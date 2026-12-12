@@ -66,6 +66,7 @@ export { default as ReviewCard } from "./ReviewCard.svelte";
 export { default as RoomList } from "./RoomList.svelte";
 export { default as Row } from "./Row.svelte";
 export { default as SearchField } from "./SearchField.svelte";
+export { default as SecondYes } from "./SecondYes.svelte";
 export { default as ShareCard } from "./ShareCard.svelte";
 export { default as SignInAskCard } from "./SignInAskCard.svelte";
 export { default as Skeleton } from "./Skeleton.svelte";

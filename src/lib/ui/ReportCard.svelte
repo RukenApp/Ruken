@@ -55,13 +55,14 @@
 
 {#if now === "thanks"}
   <Card bind:open title={r.thanks} look="done" {onclose}>
-    <p data-state={shown}>{r.soon}{#if hidden && gone} {gone}{/if}</p>
+    <p data-state={shown}>{hidden && gone ? `${r.soon} ${gone}` : r.soon}</p>
     {#snippet actions()}<Button wide onclick={() => (open = false)}>{words.common.done}</Button>{/snippet}
   </Card>
 {:else}
   <Card bind:open {title} {onclose}>
     <div class="report" data-state={shown}>
       {#if what}<div class="what">{@render what()}</div>{/if}
+      <p class="question">{r.question}</p>
       <ChoiceList label={r.question} {choices} bind:value={picked} />
       {#if otherOpen || picked === r.other}<TextArea label={r.otherLabel} bind:value={other} rows={2} />{/if}
       {#if hide}<Switch title={hide.title} line={hide.line} checked={hidden} onchange={(on) => (hidden = on)} />{/if}
@@ -79,5 +80,6 @@
 
 <style>
   .report { display: grid; gap: var(--space-3); }
+  .question { margin: 0; color: var(--sage); font: var(--weight-strong) var(--text-sm) / 1.3 var(--font-text); }
   .what { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-field); background: var(--felt-raised); }
 </style>

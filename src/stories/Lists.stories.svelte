@@ -14,6 +14,7 @@
   import Reply from "../lib/ui/Reply.svelte";
   import ReviewCard from "../lib/ui/ReviewCard.svelte";
   import Row from "../lib/ui/Row.svelte";
+  import SecondYes from "../lib/ui/SecondYes.svelte";
   import Skeleton from "../lib/ui/Skeleton.svelte";
   import StatTile from "../lib/ui/StatTile.svelte";
   import TalkRow from "../lib/ui/TalkRow.svelte";
@@ -105,3 +106,9 @@
 <Story asChild name="LoadMore, the end" tags={["display"]}><Stage column><LoadMore now="end" onmore={() => {}} onretry={() => {}} /></Stage></Story>
 <Story asChild name="QRBox, a page" tags={["display"]}><Stage><QRBox name="Pixel Fern" /></Stage></Story>
 <Story asChild name="ProgressBar, partway" tags={["display"]}><Stage column><ProgressBar value={0.4} /></Stage></Story>
+<Story asChild name="SecondYes, not asked yet"><Stage column><SecondYes who="Rosa" onask={() => {}} /></Stage></Story>
+<Story asChild name="SecondYes, waiting"><Stage column><SecondYes now="asked" who="Rosa" onremind={() => {}} ontakeback={() => {}} /></Stage></Story>
+<Story asChild name="SecondYes, said yes"><Stage column><SecondYes now="yes" who="Rosa" onfinish={() => {}} /></Stage></Story>
+<Story asChild name="SecondYes, said no" tags={["display"]}><Stage column><SecondYes now="no" who="Rosa" why="Let's keep the split as it is until the summer." /></Stage></Story>
+<Story asChild name="SecondYes, done" tags={["display"]}><Stage column><SecondYes now="done" who="Rosa" /></Stage></Story>
+<Story asChild name="SecondYes, done alone" tags={["display"]}><Stage column><SecondYes now="done" alone who="Rosa" /></Stage></Story>
