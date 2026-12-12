@@ -13,6 +13,7 @@ import {
   GAMES,
   MAKERS,
   MEMBERS,
+  putClips,
   RealAccountsFound,
   seed,
   TEST_EMAIL_DOMAIN,
@@ -116,6 +117,19 @@ describe("what the seed puts in", () => {
     expect(sent.map((one) => one.key).sort()).toEqual(CLIPS.map((clip) => clip.key).sort());
     expect(new Set(sent.map((one) => one.bucket))).toEqual(new Set(["ruken-preview-games"]));
     for (const one of sent) expect(one.bytes).toBeGreaterThan(0);
+  });
+});
+
+describe("when the clips cannot be put in the bucket", () => {
+  it("says why, on one line, and does not stop the preview", async () => {
+    const result = await putClips(async () => {
+      throw new Error("Command failed: wrangler r2 object put\n403: Forbidden");
+    });
+    expect(result).toEqual({ ok: false, why: "Command failed: wrangler r2 object put" });
+  });
+
+  it("says nothing went wrong when every clip went in", async () => {
+    expect(await putClips(async () => {})).toEqual({ ok: true });
   });
 });
 

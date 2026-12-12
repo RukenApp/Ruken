@@ -119,6 +119,20 @@ export async function uploadClips(upload: Upload) {
   for (const one of CLIPS) await upload(PREVIEW_BUCKET, one.key, join(ROOT, one.file));
 }
 
+/**
+ * Puts the clips in, and says what went wrong instead of stopping when it cannot: a preview without its clips is still a
+ * preview, so a key that may not write to the bucket is told loudly in the run, never by a failed preview.
+ */
+export async function putClips(upload: Upload): Promise<{ ok: true } | { ok: false; why: string }> {
+  try {
+    await uploadClips(upload);
+    return { ok: true };
+  } catch (error) {
+    const said = error instanceof Error ? error.message : String(error);
+    return { ok: false, why: said.split("\n")[0]!.slice(0, 300) };
+  }
+}
+
 /** The preview's own wrangler (the lockfile's), with the preview key the workflow hands this step. */
 const wranglerUpload: Upload = async (bucket, key, file) => {
   execFileSync(
@@ -208,8 +222,9 @@ async function main() {
     await prisma.$disconnect();
   }
   if (process.env.CLOUDFLARE_API_TOKEN) {
-    await uploadClips(wranglerUpload);
-    console.log(`Put ${CLIPS.length} sample clips in ${PREVIEW_BUCKET}.`);
+    const put = await putClips(wranglerUpload);
+    if (put.ok) console.log(`Put ${CLIPS.length} sample clips in ${PREVIEW_BUCKET}.`);
+    else console.log(`::warning::The clip rows are written, but the clips could not be put in ${PREVIEW_BUCKET}: ${put.why}`);
   } else if (!target.local) {
     console.log(`::warning::No CLOUDFLARE_API_TOKEN: the clip rows are written, but no clip was put in ${PREVIEW_BUCKET}.`);
   }
