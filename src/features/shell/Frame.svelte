@@ -58,7 +58,12 @@
   /* The menu sits at the bottom when upright, so the page keeps clear of it. */
   .page { --menu-clear: calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap)); }
   .main { padding: 0 var(--edge) var(--menu-clear); }
-  .offline { display: grid; place-items: center; min-height: calc(100vh - var(--top-row-height) - var(--menu-clear)); }
+  /* With no connection the frame fills the screen exactly: the top row takes what it needs and the card centres in the
+     rest, scrolling inside itself if it ever needs more, so the page never runs past the screen. */
+  .page[data-state="offline"] :global(.shell > .front) { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  .page[data-state="offline"] .main { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  .offline { display: grid; place-items: center; flex: 1 1 0; min-height: 0; }
+  .offline > :global(*) { max-height: 100%; overflow-y: auto; }
   /* A sideways phone has the menu at the top left, where the top row starts: the top row starts after it. */
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .page { --menu-clear: var(--space-3); }

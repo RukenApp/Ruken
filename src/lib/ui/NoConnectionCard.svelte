@@ -25,4 +25,6 @@
   h2 { margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--pg-font); }
   p { margin: 0; color: var(--sage); font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); }
   .bad { color: var(--wrong); font-weight: var(--weight-strong); }
+  /* A sideways phone has little height: the card closes up so all of it fits, Still no connection included. */
+  @media (max-height: 31.25rem) and (orientation: landscape) { .card { gap: var(--space-2); padding: var(--space-4) var(--space-5); } }
 </style>

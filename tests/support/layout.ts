@@ -71,3 +71,17 @@ export async function layoutProblems(page: Page): Promise<string[]> {
   }, CONTROLS);
 }
 
+
+/** Nothing running past the bottom of the screen: the page does not scroll down, and no `selector` box ends below it. */
+export async function heightProblems(page: Page, selector: string): Promise<string[]> {
+  return page.evaluate((selector) => {
+    const found: string[] = [];
+    const root = document.documentElement;
+    if (root.scrollHeight > innerHeight + 1) found.push(`the page is ${root.scrollHeight}px tall on a ${innerHeight}px screen`);
+    for (const el of document.querySelectorAll(selector)) {
+      const { top, bottom } = el.getBoundingClientRect();
+      if (top < -1 || bottom > innerHeight + 1) found.push(`"${selector}" runs from ${Math.round(top)}px to ${Math.round(bottom)}px on a ${innerHeight}px screen`);
+    }
+    return found;
+  }, selector);
+}
