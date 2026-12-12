@@ -82,7 +82,6 @@
 <div class="clip" class:framed class:upright data-state={shown} data-muted={muted ? "yes" : "no"}>
   {#if still}<span class="still">{@render still()}</span>{/if}
   {#if src}
-    <!-- svelte-ignore a11y_media_has_caption -- game clips carry no speech; makers add words in the clip itself -->
     <video
       bind:this={video}
       {src}

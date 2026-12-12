@@ -65,9 +65,8 @@
     <div class="frame">
       {#key at}
         {#if item.kind === "video"}
-          <ClipPlayer wide={item.src} poster={item.poster} label={item.label} {now} controls>
-            {#snippet still()}{#if still}{@render still(item, at)}{/if}{/snippet}
-          </ClipPlayer>
+          {#snippet clipStill()}{@render still?.(item, at)}{/snippet}
+          <ClipPlayer wide={item.src} poster={item.poster} label={item.label} {now} controls still={still ? clipStill : undefined} />
         {:else}
           <span class="picture" role="img" aria-label={item.label}>{@render still?.(item, at)}</span>
         {/if}

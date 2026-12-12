@@ -25,7 +25,7 @@
   const c = words.cookies;
 </script>
 
-<section class="notice" role="dialog" aria-labelledby="rk-cookies-title" data-state={view === "keep" ? "keep" : now}>
+<section class="notice" aria-labelledby="rk-cookies-title" data-state={view === "keep" ? "keep" : now}>
   {#if view === "choices"}
     <h2 id="rk-cookies-title">{c.title}</h2>
     <p>{c.line}</p>
