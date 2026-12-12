@@ -1,8 +1,9 @@
 // What the browser starts after the person's yes (spec slice 1, criteria 9 and 10): Sentry after "Finds what breaks",
 // PostHog after "Shows what people like", each from the consent record and nothing else. Both come in by a dynamic
 // import, so neither is in the first load and a person who never says yes never downloads either. Turning a choice
-// off stops it from the next page load, since nothing starts without the record saying yes.
-import { startAnalytics } from "./analytics.ts";
+// off stops PostHog at once and removes what it kept in the browser; Sentry stops from the next page load, since
+// nothing starts without the record saying yes.
+import { forgetAnalytics, startAnalytics } from "./analytics.ts";
 import type { Choices } from "./consent.ts";
 import { environmentOf, sentryOptions, type ErrorReports } from "./errors.ts";
 
@@ -46,7 +47,10 @@ export function startTelemetry(
     // A start that failed (no network) may be tried again on the next save or page.
     errorsStarted.catch(() => (errorsStarted = null));
   }
-  if (choices.analytics && telemetry.analyticsKey !== "" && analyticsStarted === null) {
+  if (!choices.analytics) {
+    forgetAnalytics();
+    analyticsStarted = null;
+  } else if (telemetry.analyticsKey !== "" && analyticsStarted === null) {
     analyticsStarted = startAnalytics(telemetry.analyticsKey);
     analyticsStarted.catch(() => (analyticsStarted = null));
   }

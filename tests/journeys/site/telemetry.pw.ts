@@ -106,16 +106,27 @@ test("with Finds what breaks on, a broken page reaches Sentry with its environme
   // No IP address, no cookies.
   expect(JSON.stringify(event)).not.toContain("rk_consent");
   expect((event.user as { ip_address?: string } | undefined)?.ip_address).toBeUndefined();
+  // Sentry is told not to work out the address itself from where the report came from.
+  expect((event.sdk as { settings?: { infer_ip?: string } } | undefined)?.settings?.infer_ip).toBe("never");
   expect(posthog).toEqual([]);
 });
 
 test("an error in a route on the Worker reaches Sentry with its environment and release", async ({ request }) => {
   const marker = crypto.randomUUID();
-  const answer = await request.get(`${BASE}/errors-check?check=${marker}`);
+  // Asked the way a person's browser asks through Cloudflare: with the consent cookie and the person's address.
+  const address = "203.0.113.77";
+  const answer = await request.get(`${BASE}/errors-check?check=${marker}`, {
+    headers: { cookie: "rk_consent=v2.2026-12-12.10", "cf-connecting-ip": address, "x-forwarded-for": address },
+  });
   expect(answer.status()).toBe(500);
   await expect
     .poll(async () => (await sentrySeen()).find((event) => JSON.stringify(event).includes(marker)))
     .toMatchObject({ environment: "preview", release: expect.stringMatching(/^[0-9a-f]{40}$/) });
+  // No IP address, no cookies.
+  const event = JSON.stringify((await sentrySeen()).find((one) => JSON.stringify(one).includes(marker)));
+  expect(event).not.toContain(address);
+  expect(event).not.toContain("rk_consent");
+  expect(event).not.toContain("ip_address");
 });
 
 test("when Sentry's code cannot come in, the page still works and says errors failed to start", async ({ browser }) => {

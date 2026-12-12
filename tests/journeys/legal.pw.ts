@@ -21,12 +21,25 @@ async function flip(page: Page, which: ReturnType<typeof breaks>): Promise<void>
   await expect(page.getByRole("status").getByText(words.cookiePage.saved)).toBeVisible();
 }
 
+/** PostHog's own cookies and stored keys (ph_<key>_posthog and the like) left in the browser. */
+async function postHogLeftovers(page: Page): Promise<string[]> {
+  const cookies = (await page.context().cookies()).map((cookie) => cookie.name);
+  const stored = await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]);
+  return [...cookies, ...stored].filter((name) => /^(__)?ph_/.test(name));
+}
+
+/** The reading pages are drawn without the app's menu (site.html #privacy, #cookiep), at every size. */
+async function noMenu(page: Page): Promise<void> {
+  await expect(page.locator("nav.menu")).toHaveCount(0);
+}
+
 test("the Privacy page opens with its short version and names Sentry and PostHog", async ({ page }) => {
   await openApp(page, "/privacy");
   await expect(page.getByRole("heading", { level: 1, name: words.privacy.title })).toBeVisible();
   await expect(page.getByRole("banner").getByText(words.privacy.title)).toBeVisible();
   await expect(page.getByRole("heading", { name: words.longRead.shortVersion })).toBeVisible();
   for (const line of words.privacy.short) await expect(page.getByText(line)).toBeVisible();
+  await noMenu(page);
   await expect(page.getByText(words.privacy.share.text)).toContainText("Sentry");
   await expect(page.getByText(words.privacy.share.text)).toContainText("PostHog");
   expect(await layoutProblems(page)).toEqual([]);
@@ -58,9 +71,13 @@ test("the Cookies page saves a choice, reads it back, changes it and takes it ba
   await expect(likes(page)).not.toBeChecked();
   expect(await consentNow(page)).toBeUndefined();
   expect(await layoutProblems(page)).toEqual([]);
+  await noMenu(page);
 
-  // Save: "Finds what breaks" on.
+  // Save: "Finds what breaks" on. Saved shows at the bottom of the screen, not over the words (#cookiep.saved).
   await flip(page, breaks(page));
+  const saved = await page.getByRole("status").filter({ hasText: words.cookiePage.saved }).boundingBox();
+  const screen = page.viewportSize();
+  expect(saved && screen && saved.y >= screen.height * 0.75 && saved.y + saved.height <= screen.height).toBe(true);
   expect(await consentNow(page)).toMatch(/^v2\.\d{4}-\d{2}-\d{2}\.10$/);
   await expect(pageRoot(page)).toHaveAttribute("data-errors", "on");
 
@@ -73,6 +90,7 @@ test("the Cookies page saves a choice, reads it back, changes it and takes it ba
   await flip(page, likes(page));
   expect(await consentNow(page)).toMatch(/\.11$/);
   await expect(pageRoot(page)).toHaveAttribute("data-analytics", "on");
+  await expect.poll(() => postHogLeftovers(page)).not.toEqual([]);
 
   // Take back: both off again, and the next visit says so.
   await flip(page, breaks(page));
@@ -81,9 +99,10 @@ test("the Cookies page saves a choice, reads it back, changes it and takes it ba
   await openApp(page, "/cookies");
   await expect(breaks(page)).not.toBeChecked();
   await expect(likes(page)).not.toBeChecked();
-  // Off from the next page on.
+  // Off from the next page on, and PostHog's own cookie and stored keys are gone ("until you turn them off here").
   await expect(pageRoot(page)).toHaveAttribute("data-errors", "off");
   await expect(pageRoot(page)).toHaveAttribute("data-analytics", "off");
+  expect(await postHogLeftovers(page)).toEqual([]);
 });
 
 test("V1's old cookie yes shows both switches off", async ({ page, baseURL }) => {

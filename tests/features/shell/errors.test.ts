@@ -20,6 +20,8 @@ describe("error reports", () => {
       environment: "preview",
       release: "abc123",
       sendDefaultPii: false,
+      // Sentry 11 decides by this, not sendDefaultPii: no person, no cookies, no headers (which carry the address).
+      dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [] },
     });
   });
 

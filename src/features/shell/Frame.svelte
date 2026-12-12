@@ -32,6 +32,9 @@
   // the menu, as the mockups draw it (site.html #privacy).
   const title = $derived(page.data.title as string | undefined);
   const home = $derived(page.route.id === "/");
+  // A reading page (Privacy, Cookies) says `menu: false` from its load: it has only the top row and its words, with
+  // no menu over them (site.html #privacy, #cookiep).
+  const menu = $derived(page.data.menu !== false);
   // Where Sentry and PostHog are, written on the page root for the journeys: off until the person's yes.
   const services = $state<Record<"errors" | "analytics", ServiceState>>({ errors: "off", analytics: "off" });
   setContext(SERVICES, (service: "errors" | "analytics", state: ServiceState) => (services[service] = state));
@@ -59,7 +62,7 @@
   });
 </script>
 
-<div class="page" data-page="" data-state={pageState} data-errors={services.errors} data-analytics={services.analytics}>
+<div class="page" class:bare={!menu} data-page="" data-state={pageState} data-errors={services.errors} data-analytics={services.analytics}>
   <AppShell look="solid">
     <TopRow {title} onback={title === undefined ? undefined : back} />
     <main class="main">
@@ -69,7 +72,7 @@
         <div class="offline"><NoConnectionCard now={now === "off" ? "off" : now} onretry={() => watch.retry()} /></div>
       {/if}
     </main>
-    <MenuBar current={home ? "feed" : undefined} />
+    {#if menu}<MenuBar current={home ? "feed" : undefined} />{/if}
   </AppShell>
 </div>
 
@@ -86,12 +89,15 @@
   /* A sideways phone has the menu at the top left, where the top row starts: the top row starts after it. */
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .page { --menu-clear: var(--space-3); }
-    .page :global(.top) { padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1)); }
+    .page:not(.bare) :global(.top) { padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1)); }
   }
   /* A computer has the menu as a rail down the left edge, with Ruken's mark atop it: the whole page starts after it,
      and the top row leaves out its own wordmark, so the name shows once. */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
-    .page { --menu-clear: var(--space-5); padding-left: calc(var(--rail-width) + 2 * var(--space-5)); }
-    .page :global(.top .wordmark) { visibility: hidden; }
+    .page { --menu-clear: var(--space-5); }
+    .page:not(.bare) { padding-left: calc(var(--rail-width) + 2 * var(--space-5)); }
+    .page:not(.bare) :global(.top .wordmark) { visibility: hidden; }
   }
+  /* With no menu the page keeps no room for it, and a toast sits at the bottom edge (site.html #cookiep.saved). */
+  .page.bare { --menu-clear: var(--space-5); --toast-bottom: var(--space-4); }
 </style>
