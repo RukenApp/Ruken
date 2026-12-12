@@ -1,0 +1,49 @@
+<!-- "Ask us to look again" (components.md section 3): empty → typed → sending → asked, or back to typed with a line
+     when it didn't send. Opened from Studio when a game is sent back or didn't get in, a fan clip, or a tick. A
+     different person looks; the copy never promises a time. -->
+<script lang="ts">
+  import Button from "./Button.svelte";
+  import Card from "./Card.svelte";
+  import FieldError from "./FieldError.svelte";
+  import TextArea from "./TextArea.svelte";
+  import { words } from "../words/en.ts";
+
+  let {
+    open = $bindable(false),
+    value = $bindable(""),
+    now = "rest",
+    onsend,
+    onclose,
+  }: {
+    open?: boolean;
+    value?: string;
+    now?: "rest" | "sending" | "failed" | "asked";
+    onsend?: (why: string) => void;
+    onclose?: () => void;
+  } = $props();
+  const a = words.appeal;
+  const most = 500;
+  const shown = $derived(now === "asked" ? "asked" : now === "sending" ? "sending" : now === "failed" ? "failed" : value.trim() === "" ? "empty" : "typed");
+</script>
+
+{#if now === "asked"}
+  <Card bind:open title={a.asked} look="done" {onclose}>
+    <p data-state={shown}>{a.askedLine}</p>
+    {#snippet actions()}<Button wide onclick={() => (open = false)}>{words.common.done}</Button>{/snippet}
+  </Card>
+{:else}
+  <Card bind:open title={a.title} holdsWords={value.trim() !== ""} {onclose}>
+    <div class="appeal" data-state={shown}>
+      <p>{a.line}</p>
+      <TextArea label={a.title} placeholder={a.placeholder} bind:value {most} hint={value === "" ? a.max : a.count(value.length)} />
+      {#if now === "failed"}<FieldError text={words.share.didntSend} />{/if}
+    </div>
+    {#snippet actions()}
+      <Button wide state={now === "sending" ? "busy" : now === "failed" ? "failed" : value.trim() === "" ? "disabled" : "rest"} busyWord={words.common.sending} onclick={() => onsend?.(value)}>{a.send}</Button>
+    {/snippet}
+  </Card>
+{/if}
+
+<style>
+  .appeal { display: grid; gap: var(--space-3); }
+</style>

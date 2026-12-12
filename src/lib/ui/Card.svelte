@@ -44,6 +44,15 @@
     actions?: Snippet;
   } = $props();
 
+  // A control that takes the focus under the button row, which stays stuck to the card's foot, scrolls up clear of it:
+  // the person sees the ring, and the gamepad's next move starts from where they see it.
+  function clearOfActions(control: Element): void {
+    const row = dialog?.querySelector(":scope .actions");
+    if (!dialog || !row || row.contains(control) || !body?.contains(control)) return;
+    const by = control.getBoundingClientRect().bottom - row.getBoundingClientRect().top;
+    if (by > 0) dialog.scrollBy({ top: by + 8, behavior: "instant" });
+  }
+
   const machine = card.create();
   let now = $state<CardState>(machine.state);
   machine.subscribe((next) => (now = next));
@@ -134,6 +143,7 @@
   onfocusin={(event) => {
     typingInside = (event.target as Element).matches("input, textarea");
     if (typingInside) typedField = event.target as Element;
+    clearOfActions(event.target as Element);
   }}
   onfocusout={() => (typingInside = false)}
   aria-label={now === "asking" ? words.card.leaveTitle : title}

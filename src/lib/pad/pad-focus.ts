@@ -75,6 +75,14 @@ function isControl(element: HTMLElement): boolean {
 function pinnedIn(element: Element): Element | null {
   for (let at: Element | null = element; at !== null; at = at.parentElement) {
     const look = getComputedStyle(at);
+    // A part stuck to the foot of the box it scrolls in (a card's button row) is pinned there, as a bar is to the window.
+    if (look.position === "sticky") return at;
+    // What scrolls inside a box is not pinned, even when the box itself is: an open card taller than the screen
+    // scrolls its own content, under its button row.
+    const scrolls =
+      (/auto|scroll/.test(look.overflowY) && at.scrollHeight > at.clientHeight + 1) ||
+      (/auto|scroll/.test(look.overflowX) && at.scrollWidth > at.clientWidth + 1);
+    if (at !== element && look.position === "fixed" && scrolls) return null;
     if (look.position === "fixed") return at;
     if (at !== element && (/auto|scroll/.test(look.overflowY) || /auto|scroll/.test(look.overflowX)))
       return null;
@@ -161,8 +169,10 @@ function clearing(element: Element): number {
   const over = hit === null ? null : pinnedIn(hit);
   if (over === null) return 0;
   const part = over.getBoundingClientRect();
-  return part.top > innerHeight / 2 ? box.bottom - part.top + 8 : box.top - part.bottom - 8;
+  return part.top > innerHeight / 2 ? box.bottom - part.top + CLEAR : box.top - part.bottom - CLEAR;
 }
+/** The room left between a control scrolled clear and the pinned part it was under. */
+const CLEAR = 8;
 
 /** The box that scrolls the element: its own scrolled box, else the page. */
 function scrolling(element: Element): Element {
@@ -182,7 +192,8 @@ function covered(element: Element): boolean {
   const scroller = scrolling(element);
   const room =
     by > 0 ? scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop : scroller.scrollTop;
-  return room + 1 < Math.abs(by);
+  // Covered only when even the control's own box cannot come out from under it: the extra room is a nicety.
+  return room + 1 < Math.abs(by) - CLEAR;
 }
 
 /**
@@ -209,7 +220,12 @@ function focusedControl(where: Element | Document): HTMLElement | null {
   const focused = document.activeElement;
   if (!(focused instanceof HTMLElement) || focused === document.body) return null;
   if (where !== document && !where.contains(focused)) return null;
-  return isControl(focused) && onScreen(focused) ? focused : null;
+  // A roving group (radios, tabs, a listbox) gives its other items tabindex -1; the one holding the focus still counts.
+  const roving =
+    focused.matches("[role=radio], [role=tab], [role=option]") &&
+    focused.closest("[inert], [aria-hidden='true']") === null &&
+    focused.checkVisibility({ visibilityProperty: true });
+  return (isControl(focused) || roving) && onScreen(focused) ? focused : null;
 }
 
 function focusOn(element: HTMLElement, scroll = true): void {

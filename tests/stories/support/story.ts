@@ -15,11 +15,16 @@ export function storyPath(id: string): string {
   return `/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`;
 }
 
-/** Waits until the story has drawn its state and its fonts are in. */
+/** Waits until the story has drawn its state, its fonts are in and anything that moves once (a card rising) has stopped. */
 export async function storyHasSettled(page: Page): Promise<void> {
   await expect(page.locator("#storybook-root [data-state]").first()).toBeAttached();
   await page.evaluate(async () => {
     await document.fonts.ready;
+    // A card rises as it opens: boxes measured mid-rise are not where they rest. A spinner turns for ever, so only
+    // the moves that end are waited on.
+    const ending = document.getAnimations().filter((move) => move.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.all(ending.map((move) => move.finished.catch(() => undefined)));
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   });
 }
 

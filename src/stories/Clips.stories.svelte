@@ -1,0 +1,44 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/sveltekit";
+  import Banner from "../lib/ui/Banner.svelte";
+  import ClipPlayer from "../lib/ui/ClipPlayer.svelte";
+  import ClipThumb from "../lib/ui/ClipThumb.svelte";
+  import MediaStrip from "../lib/ui/MediaStrip.svelte";
+  import MediaViewer from "../lib/ui/MediaViewer.svelte";
+  import SongChip from "../lib/ui/SongChip.svelte";
+  import Scene from "./Scene.svelte";
+  import Stage from "./Stage.svelte";
+  import tall from "./clips/tall.mp4";
+  import wide from "./clips/wide.mp4";
+
+  // Reference: Instagram Reels (clips), Linktree (a page's banner and song). Words here are sample data.
+  const { Story } = defineMeta({ title: "Clips/Clips" });
+  const items = [
+    { kind: "video" as const, length: "0:12", label: "Moss Runner trailer", src: wide },
+    { kind: "picture" as const, label: "Level 4" },
+    { kind: "picture" as const, label: "The frog hat" },
+    { kind: "picture" as const, label: "Boss fight" },
+    { kind: "picture" as const, label: "Map" },
+  ];
+  const tones = ["moss", "sky", "dusk", "coral", "moss"] as const;
+</script>
+
+{#snippet still(item: { label: string }, at: number)}<Scene tone={tones[at] ?? "moss"} label={item.label} />{/snippet}
+
+<Story asChild name="ClipPlayer, playing" tags={["pad-only"]}><Stage><ClipPlayer tall={tall} label="Moss Runner" now="playing" /></Stage></Story>
+<Story asChild name="ClipPlayer, running for real"><Stage><ClipPlayer wide={wide} label="Moss Runner" /></Stage></Story>
+<Story asChild name="ClipPlayer, loading"><Stage><ClipPlayer tall={tall} label="Moss Runner" now="loading">{#snippet still()}<Scene />{/snippet}</ClipPlayer></Stage></Story>
+<Story asChild name="ClipPlayer, paused, with controls"><Stage><ClipPlayer wide={wide} label="Moss Runner" now="paused" controls /></Stage></Story>
+<Story asChild name="ClipPlayer, ended"><Stage><ClipPlayer wide={wide} label="Moss Runner" now="ended" controls /></Stage></Story>
+<Story asChild name="ClipPlayer, didn't play"><Stage><ClipPlayer wide={wide} label="Moss Runner" now="failed" /></Stage></Story>
+<Story asChild name="ClipThumb, video"><Stage><ClipThumb label="Moss Runner trailer" length="0:12" onclick={() => {}}>{#snippet picture()}<Scene />{/snippet}</ClipThumb></Stage></Story>
+<Story asChild name="ClipThumb, picture, picked"><Stage><ClipThumb kind="picture" on label="Level 4" onclick={() => {}}>{#snippet picture()}<Scene tone="sky" />{/snippet}</ClipThumb></Stage></Story>
+<Story asChild name="MediaStrip, with more"><Stage column><MediaStrip {items} shown={3} {still} onmore={() => {}} /></Stage></Story>
+<Story asChild name="MediaViewer, a picture"><Stage><MediaViewer open {items} at={1} {still} onshare={() => {}} /></Stage></Story>
+<Story asChild name="MediaViewer, a video"><Stage><MediaViewer open {items} at={0} now="paused" {still} onshare={() => {}} /></Stage></Story>
+<Story asChild name="Banner, a picture" tags={["display"]}><Stage column><Banner label="Pixel Fern's banner">{#snippet picture()}<Scene tone="dusk" />{/snippet}</Banner></Stage></Story>
+<Story asChild name="SongChip, rest"><Stage><SongChip song="Lily Pads" artist="The Moss Band" ontoggle={() => {}} /></Stage></Story>
+<Story asChild name="SongChip, playing"><Stage><SongChip song="Lily Pads" artist="The Moss Band" now="playing" ontoggle={() => {}} /></Stage></Story>
+<Story asChild name="SongChip, starting"><Stage><SongChip song="Lily Pads" artist="The Moss Band" now="starting" /></Stage></Story>
+<Story asChild name="SongChip, can't play here"><Stage><SongChip song="Lily Pads" artist="The Moss Band" now="cantPlay" /></Stage></Story>
+

@@ -12,7 +12,21 @@ createServer(async (request, response) => {
   const file = join(root, path.endsWith("/") ? `${path}index.html` : path);
   try {
     const body = await readFile(file);
-    response.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" });
+    const type = types[extname(file)] ?? "application/octet-stream";
+    // WebKit plays a video only from a server that answers byte ranges (206), as R2 and the Worker do in the product.
+    const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? "");
+    if (range) {
+      const start = range[1] === "" ? Math.max(0, body.length - Number(range[2])) : Number(range[1]);
+      const end = range[1] !== "" && range[2] !== "" ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+      if (start > end || start >= body.length) {
+        response.writeHead(416, { "content-range": `bytes */${body.length}` }).end();
+        return;
+      }
+      response.writeHead(206, { "content-type": type, "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${body.length}`, "content-length": end - start + 1 });
+      response.end(body.subarray(start, end + 1));
+      return;
+    }
+    response.writeHead(200, { "content-type": type, "accept-ranges": "bytes", "content-length": body.length });
     response.end(body);
   } catch {
     response.writeHead(404).end();

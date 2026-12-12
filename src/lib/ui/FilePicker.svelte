@@ -2,6 +2,7 @@
      machine (section 9): none, picking, refused (with why), going (with how far), up, failed. The page runs the machine;
      this block hands it the picked file and draws where it is. -->
 <script lang="ts">
+  import ProgressBar from "./ProgressBar.svelte";
   import Button from "./Button.svelte";
   import FieldError from "./FieldError.svelte";
   import Icon from "./Icon.svelte";
@@ -56,7 +57,7 @@
 >
   {#if now === "going"}
     <p class="name">{name}</p>
-    <span class="bar" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label={words.file.going(percent)}><span style="inline-size: {percent}%"></span></span>
+    <ProgressBar value={percent / 100} label={words.file.going(percent)} />
     <p class="quiet">{words.file.going(percent)}</p>
     <Button variant="quiet" onclick={onstop}>{words.file.stop}</Button>
   {:else if now === "up"}
@@ -82,6 +83,4 @@
   .mark { display: grid; place-items: center; width: var(--drop-mark); height: var(--drop-mark); border-radius: var(--radius-round); corner-shape: var(--corner-round); background: var(--felt); color: var(--pay-light); }
   .name { margin: 0; font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); overflow-wrap: anywhere; }
   .quiet { margin: 0; color: var(--sage); font: var(--weight-text) var(--text-sm) / 1 var(--font-text); }
-  .bar { display: block; width: 100%; height: var(--space-2); border-radius: var(--radius-chip); background: var(--past); overflow: hidden; }
-  .bar span { display: block; height: 100%; background: var(--pay); }
 </style>
