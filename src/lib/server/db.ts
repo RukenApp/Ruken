@@ -4,13 +4,15 @@
 // Why one client and not one per request: every Prisma client that starts leaves 1.4 to 2.8 MB behind in a Worker
 // (`$disconnect()` does not give it back), which filled V1's Worker and made workerd abort after about 1,000 requests.
 // Why a connection per request: a Worker does not let one request use a connection another request opened. Why it is
-// closed in `finally`: a request that ends, fails or whose person has gone leaves no connection open behind it.
+// closed once the request ends: a request that ends, fails or whose person has gone leaves no connection open behind it.
+// The close runs after the answer has gone (the Worker's waitUntil), so a database that hangs never holds the answer.
 //
 // Nothing here knows Cloudflare: the composition root (root.ts) passes in how to open a connection.
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Handle } from "@sveltejs/kit/hooks";
 import type { PrismaPg } from "@prisma/adapter-pg";
 import type { PrismaClient } from "./generated/prisma/client.ts";
+import { WAIT_BUDGET_MS } from "../machines/budget.ts";
 
 export type { PrismaClient };
 
@@ -22,6 +24,14 @@ type RequestScopedAdapter = Pick<
   RequestConnection,
   "queryRaw" | "executeRaw" | "executeScript" | "startTransaction" | "getConnectionInfo" | "dispose" | "provider" | "adapterName"
 >;
+
+/**
+ * How a request's `pg` pool is set up: one connection (Hyperdrive pools the real ones in front of Neon), and opening it
+ * gives up at the wait budget, since `pg` on its own waits for ever on a database that takes the connection and is silent.
+ */
+export function poolOptions(connectionString: string) {
+  return { connectionString, max: 1, connectionTimeoutMillis: WAIT_BUDGET_MS };
+}
 
 const OUTSIDE_A_REQUEST = "The database is only reachable inside a request.";
 
@@ -109,18 +119,24 @@ export function createSharedClient(
 /**
  * Lets each request reach the database through its own connection, opened when the request first uses it and closed
  * when the request ends, however it ends. `open` gives the client a request uses (the Worker's one shared client).
+ * `afterAnswer` is the Worker's waitUntil: the close runs there, after the answer has gone, so a connection that never
+ * opens, a query that never ends or a close that fails can neither delay nor change the answer.
  */
-export function databasePerRequest(open: () => PrismaClient): Handle {
+export function databasePerRequest(open: () => PrismaClient, afterAnswer: (work: Promise<unknown>) => void): Handle {
   return ({ event, resolve }) => {
     const request: RequestDatabase = { open, client: undefined, connection: undefined, loader: undefined };
     return requests.run(request, async () => {
       try {
         return await resolve(event);
       } finally {
-        await request.connection?.then(
-          (connection) => connection.dispose(),
-          () => {},
-        );
+        if (request.connection !== undefined) {
+          afterAnswer(
+            request.connection.then(
+              (connection) => connection.dispose(),
+              () => {},
+            ).catch(() => {}),
+          );
+        }
       }
     });
   };

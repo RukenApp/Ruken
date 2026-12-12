@@ -12,6 +12,8 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const DATABASE = process.env.TEST_DATABASE_URL ?? "";
 // Nothing listens on port 9 (discard), so this app's database is down: /health's failing journey runs against it.
 const NO_DATABASE = "postgres://ruken:ruken@127.0.0.1:9/ruken";
+// tests/support/silent-db.ts listens here, takes the connection and never answers: a database that hangs.
+const SILENT_DATABASE = "postgres://ruken:ruken@127.0.0.1:4175/ruken";
 // A cloud container brings its own Chromium build (PW_CHROMIUM names it); CI uses the image's.
 const chromium = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {};
 
@@ -57,6 +59,15 @@ export default defineConfig({
       timeout: WAIT_BUDGET_MS * 24,
       env: { CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: NO_DATABASE },
     },
+    {
+      // The same build, over a database that takes the connection and never answers.
+      command: `(node tests/support/silent-db.ts 4175 &) && node tests/support/when-up.ts http://localhost:4174/ && ${app(4176, "journeys-silent-db")}`,
+      url: "http://localhost:4176/",
+      cwd: ROOT,
+      reuseExistingServer: !process.env.CI,
+      timeout: WAIT_BUDGET_MS * 30,
+      env: { CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: SILENT_DATABASE },
+    },
   ],
   projects: [
     ...engines.flatMap(({ engine, device, launchOptions }) =>
@@ -66,6 +77,11 @@ export default defineConfig({
         use: { ...device, ...size, launchOptions },
       })),
     ),
-    { name: "chromium site", testMatch: "site/**/*.pw.ts", use: { launchOptions: chromium } },
+    {
+      name: "chromium site",
+      testMatch: "site/**/*.pw.ts",
+      // An address may take the whole budget to say the database failed, so a request here may wait twice as long.
+      use: { launchOptions: chromium, actionTimeout: WAIT_BUDGET_MS * 2 },
+    },
   ],
 });

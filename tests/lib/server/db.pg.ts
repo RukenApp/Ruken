@@ -4,7 +4,7 @@
 import { afterAll, describe, expect, it } from "bun:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
-import { createSharedClient, databasePerRequest, prisma } from "../../../src/lib/server/db.ts";
+import { createSharedClient, databasePerRequest, poolOptions, prisma } from "../../../src/lib/server/db.ts";
 import { PrismaClient } from "../../support/generated/prisma/client.ts";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
@@ -20,8 +20,17 @@ afterAll(() => watcher.end());
 const openConnections = async () =>
   Number((await watcher.query("SELECT count(*) FROM pg_stat_activity WHERE application_name = $1", [NAME])).rows[0].count);
 
-const client = createSharedClient(() => new PrismaPg({ connectionString: marked, max: 1 }).connect(), PrismaClient as never);
-const handle = databasePerRequest(() => client);
+const client = createSharedClient(() => new PrismaPg(poolOptions(marked)).connect(), PrismaClient as never);
+// What the Worker finishes after the answer has gone (its waitUntil): the closes, awaited before each count.
+let after: Promise<unknown>[] = [];
+const closing = async () => {
+  await Promise.all(after);
+  after = [];
+};
+const handle = databasePerRequest(
+  () => client,
+  (work) => after.push(work),
+);
 const request = (work: () => Promise<unknown>) =>
   handle({ event: {} as never, resolve: (async () => new Response(JSON.stringify(await work()))) as never }) as Promise<Response>;
 
@@ -34,6 +43,7 @@ describe("the request's database, on Postgres", () => {
       return "ok";
     });
     expect(openWhileRunning).toBe(1);
+    await closing();
     expect(await openConnections()).toBe(0);
   });
 
@@ -44,6 +54,7 @@ describe("the request's database, on Postgres", () => {
     });
     expect(failing).rejects.toThrow("the page broke");
     await failing.catch(() => {});
+    await closing();
     expect(await openConnections()).toBe(0);
   });
 
@@ -52,6 +63,20 @@ describe("the request's database, on Postgres", () => {
       [1, 2, 3].map((n) => request(async () => (await prisma().$queryRawUnsafe<{ n: number }[]>(`SELECT ${n} AS n`))[0]?.n)),
     );
     expect(await Promise.all(answers.map((answer) => answer.json()))).toEqual([1, 2, 3]);
+    await closing();
+    expect(await openConnections()).toBe(0);
+  });
+
+  it("answers at once when the page gives up on a query that is still running, and closes it after", async () => {
+    const asked = Date.now();
+    const answer = await request(async () => {
+      // As /health does at the budget: the query keeps running, the page answers without it.
+      void prisma().$queryRaw`SELECT pg_sleep(2)`.catch(() => {});
+      return "gave up";
+    });
+    expect(await answer.json()).toBe("gave up");
+    expect(Date.now() - asked).toBeLessThan(1_000);
+    await closing();
     expect(await openConnections()).toBe(0);
   });
 });

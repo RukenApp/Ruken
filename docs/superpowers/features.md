@@ -21,4 +21,5 @@ One line per journey: what a person does, and the test that proves it, written `
 
 - The health check, database up: `tests/journeys/site/health.pw.ts` › `/health says ok when the database answers`
 - The health check, database down: `tests/journeys/site/health.pw.ts` › `/health says failed with 503 when the database is down`
+- The health check, database silent: `tests/journeys/site/health.pw.ts` › `/health says failed with 503 within the budget when the database never answers`
 - The app opens with the database down: `tests/journeys/site/health.pw.ts` › `the app still opens while the database is down`
