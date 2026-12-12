@@ -22,34 +22,88 @@ export function rawValues(text: string): { what: string }[] {
   return found.sort((a, b) => a.at - b.at).map(({ what }) => ({ what }));
 }
 
-const SPOKEN = /\b(aria-label|title|alt|placeholder)="([^"{]*[A-Za-z][^"{]*)"/g;
+// Spoken names: any letters in them are words a person hears.
+const SPOKEN = new Set(["aria-label", "aria-description", "title", "alt", "placeholder"]);
+// Attributes whose values are addresses, styling or drawing, never words.
+const NOT_WORDS = new Set(["class", "style", "href", "src", "srcset", "sizes", "id", "d", "viewbox", "points", "transform", "xmlns", "accept", "autocomplete", "rel", "media"]);
+// A quoted value reads as words when it starts with a capital or holds a space: "Save game", not "main" or "rest".
+const reads = (value: string) => /[A-Za-z]/.test(value) && (/^\s*[A-Z]/.test(value) || /[A-Za-z]\s+[A-Za-z]/.test(value));
 
-/** English typed into one Svelte block: spoken names written as literals, and words between tags. */
+/** Where each top-level {expression} of the markup starts and ends. */
+function expressions(markup: string): { from: number; to: number }[] {
+  const spans: { from: number; to: number }[] = [];
+  let depth = 0;
+  let from = 0;
+  let quote = "";
+  for (let at = 0; at < markup.length; at++) {
+    const ch = markup[at];
+    if (depth > 0 && quote) {
+      if (ch === "\\") at++;
+      else if (ch === quote) quote = "";
+    } else if (depth > 0 && ch === "/" && markup[at + 1] === "/") at = markup.indexOf("\n", at) === -1 ? markup.length : markup.indexOf("\n", at);
+    else if (depth > 0 && ch === "/" && markup[at + 1] === "*") at = markup.indexOf("*/", at) === -1 ? markup.length : markup.indexOf("*/", at) + 1;
+    else if (depth > 0 && (ch === '"' || ch === "'" || ch === "`")) quote = ch;
+    else if (ch === "{") {
+      if (depth++ === 0) from = at;
+    } else if (ch === "}" && depth > 0 && --depth === 0) spans.push({ from, to: at + 1 });
+  }
+  return spans;
+}
+
+/**
+ * English typed into one Svelte file: quoted attributes and props that read as words (spoken names whatever they
+ * hold), quoted strings inside {expressions}, and words between tags.
+ */
 export function typedWords(text: string): string[] {
   const markup = text
-    .replace(/<script[\s\S]*?<\/script>/g, "")
-    .replace(/<style[\s\S]*?<\/style>/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "");
-  const found: string[] = [];
+    .replace(/<script[\s\S]*?<\/script>/g, (all) => " ".repeat(all.length))
+    .replace(/<style[\s\S]*?<\/style>/g, (all) => " ".repeat(all.length))
+    .replace(/<!--[\s\S]*?-->/g, (all) => " ".repeat(all.length));
   const marks: { at: number; what: string }[] = [];
-  for (const m of markup.matchAll(SPOKEN)) marks.push({ at: m.index ?? 0, what: `${m[1]}="${m[2]}"` });
-  // Words between tags, once every {expression} is taken out.
-  let bare = markup;
-  for (let before = ""; before !== bare; ) {
-    before = bare;
-    bare = bare.replace(/\{[^{}]*\}/g, (all: string) => " ".repeat(all.length));
+  const spans = expressions(markup);
+  // Strings written inside {expressions}: {"Hello"}, {open ? "Close it" : "Open it"}, label={"Save"}.
+  // Left out: an event handler's code, and a string compared with ===, which is a key name ("Escape"), not words.
+  for (const { from, to } of spans) {
+    if (/\bon\w+=$/.test(markup.slice(Math.max(0, from - 40), from))) continue;
+    const code = markup.slice(from, to).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (all) => " ".repeat(all.length));
+    for (const m of code.matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`([^`$]*)`/g)) {
+      const value = m[1] ?? m[2] ?? m[3] ?? "";
+      const at = m.index ?? 0;
+      const compared = /[!=]==?\s*$/.test(code.slice(0, at)) || /^\s*[!=]==?/.test(code.slice(at + m[0].length));
+      if (!compared && reads(value)) marks.push({ at: from + at, what: value });
+    }
   }
+  // Every {expression} blanked, so what is left is the markup a person reads as typed.
+  let bare = markup;
+  for (const { from, to } of spans) bare = bare.slice(0, from) + " ".repeat(to - from) + bare.slice(to);
+  // Quoted attributes and props, in double or single quotes.
+  for (const m of bare.matchAll(/(?<=\s)([A-Za-z][\w:.-]*)=(?:"([^"]*)"|'([^']*)')/g)) {
+    const name = m[1] ?? "";
+    const value = (m[2] ?? m[3] ?? "").trim();
+    const key = name.toLowerCase();
+    if (key.startsWith("data-") || key.startsWith("on") || NOT_WORDS.has(key)) continue;
+    if (SPOKEN.has(key) ? /[A-Za-z]/.test(value) : reads(value)) marks.push({ at: m.index ?? 0, what: `${name}="${value}"` });
+  }
+  // Words between tags.
   for (const m of bare.matchAll(/>([^<>]*)</g)) {
     const words = (m[1] ?? "").trim();
     if (/[A-Za-z]/.test(words)) marks.push({ at: m.index ?? 0, what: words });
   }
-  for (const mark of marks.sort((a, b) => a.at - b.at)) found.push(mark.what);
-  return found;
+  return marks.sort((a, b) => a.at - b.at).map((mark) => mark.what);
 }
 
 /** Svelte files whose words must come from the words files: the library's blocks, every route and every feature. */
 export function checksWords(file: string): boolean {
   return /^src\/(lib\/ui|routes|features)\//.test(file) && file.endsWith(".svelte");
+}
+
+/**
+ * A block, route or feature that imports en.ts itself would speak English whatever language was picked: they take
+ * words from getWords() (blocks) or pickWords() (the root). Only the words code itself reads en.ts.
+ */
+export function readsEnglishDirectly(file: string, text: string): boolean {
+  if (!/^src\/(lib\/ui|routes|features)\//.test(file) || file === "src/lib/ui/words.ts") return false;
+  return /from\s+["'][^"']*words\/en(\.ts)?["']/.test(text);
 }
 
 function walk(dir: string): string[] {
@@ -68,6 +122,10 @@ if (process.argv[1]?.endsWith("library-lint.ts")) {
     const text = readFileSync(path, "utf8");
     for (const { what } of rawValues(text)) {
       console.error(`${file}: ${what} belongs in ${TOKENS}`);
+      bad++;
+    }
+    if (readsEnglishDirectly(file, text)) {
+      console.error(`${file}: imports words/en.ts; take words from getWords() so the picked language shows`);
       bad++;
     }
     if (checksWords(file))

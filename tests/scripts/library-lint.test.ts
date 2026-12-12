@@ -1,6 +1,6 @@
 // The two library lint rules, each with one bad and one good file (spec criteria 1 and 9).
 import { describe, expect, it } from "bun:test";
-import { checksWords, rawValues, typedWords } from "../../scripts/library-lint.ts";
+import { checksWords, rawValues, readsEnglishDirectly, typedWords } from "../../scripts/library-lint.ts";
 
 describe("rawValues (criterion 1)", () => {
   it("finds every raw colour, size, radius and glass value outside the tokens file", () => {
@@ -78,5 +78,49 @@ describe("bun lint over a whole tree (slice 1 criterion 5)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("typedWords reads props and strings in expressions (review of PR 83, finding 1)", () => {
+  it("finds English handed to a block as a prop, in single quotes, or as a string in an expression", () => {
+    const bad = `<Button label="Save game" /><MessagePage heading="Page not found" /><Field label="Phone number" />
+      <img alt='A frog' /><p aria-description="Opens the game">{"Hello there"}</p>
+      <span>{open ? "Close it" : "Open it"}</span><Tile name={\`Leaf Jump\`} />`;
+    expect(typedWords(bad)).toEqual([
+      'label="Save game"',
+      'heading="Page not found"',
+      'label="Phone number"',
+      'alt="A frog"',
+      'aria-description="Opens the game"',
+      "Hello there",
+      "Close it",
+      "Open it",
+      "Leaf Jump",
+    ]);
+  });
+
+  it("lets names, states, addresses, styling, key names and code through", () => {
+    const good = `<Button variant="main" state="rest" data-state="ready" href="/privacy" name="nowifi" type="button"
+      class="Big wide" style="color: var(--chalk)" id="Top" />
+      <svg viewBox="0 0 24 24"><path d="M3 11L12 4" /></svg>
+      <svelte:window onkeydown={(event) => { if (event.key === "Escape") close(); }} />
+      <div data-state={open ? "open" : "closed"} hidden={look !== "Done"}>{words.common.close}</div>
+      <p>{label}</p> <b>{count}</b>
+      {#if look === "done"}{@render children()}{/if}
+      <span style:--up={typing ? \`\${up / 16}rem\` : undefined}>{words.common.back}</span>
+      {open /* the card's own state */ ? words.common.close : words.common.more}`;
+    expect(typedWords(good)).toEqual([]);
+  });
+});
+
+describe("readsEnglishDirectly (review of PR 83, finding 2)", () => {
+  it("refuses a block, route or feature importing en.ts, and lets the words code and stories read it", () => {
+    const english = 'import { words } from "../words/en.ts";';
+    expect(readsEnglishDirectly("src/lib/ui/Button.svelte", english)).toBe(true);
+    expect(readsEnglishDirectly("src/routes/+page.svelte", 'import { words } from "$lib/words/en";')).toBe(true);
+    expect(readsEnglishDirectly("src/features/shell/Frame.svelte", english)).toBe(true);
+    expect(readsEnglishDirectly("src/lib/ui/words.ts", 'import { words as en } from "../words/en.ts";')).toBe(false);
+    expect(readsEnglishDirectly("src/stories/Gamepad.stories.svelte", english)).toBe(false);
+    expect(readsEnglishDirectly("src/lib/ui/Button.svelte", 'import { getWords } from "./words.ts";')).toBe(false);
   });
 });
