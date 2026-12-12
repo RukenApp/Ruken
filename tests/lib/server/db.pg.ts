@@ -4,6 +4,7 @@
 import { afterAll, describe, expect, it } from "bun:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
+import { WAIT_BUDGET_MS } from "../../../src/lib/machines/budget.ts";
 import { createSharedClient, databasePerRequest, poolOptions, prisma } from "../../../src/lib/server/db.ts";
 import { PrismaClient } from "../../support/generated/prisma/client.ts";
 
@@ -17,8 +18,19 @@ const marked = `${DATABASE}${DATABASE.includes("?") ? "&" : "?"}application_name
 const watcher = new pg.Client({ connectionString: DATABASE });
 await watcher.connect();
 afterAll(() => watcher.end());
-const openConnections = async () =>
+const countConnections = async () =>
   Number((await watcher.query("SELECT count(*) FROM pg_stat_activity WHERE application_name = $1", [NAME])).rows[0].count);
+// The connections still open once Postgres has caught up. A closed connection's server process ends a moment after the
+// client lets go, so the count is read again until it reaches `expected` or the wait budget ends.
+const openConnections = async (expected = 0) => {
+  const until = Date.now() + WAIT_BUDGET_MS;
+  let count = await countConnections();
+  while (count !== expected && Date.now() < until) {
+    await new Promise((done) => setTimeout(done, 20));
+    count = await countConnections();
+  }
+  return count;
+};
 
 const client = createSharedClient(() => new PrismaPg(poolOptions(marked)).connect(), PrismaClient as never);
 // What the Worker finishes after the answer has gone (its waitUntil): the closes, awaited before each count.
@@ -39,7 +51,7 @@ describe("the request's database, on Postgres", () => {
     let openWhileRunning = -1;
     await request(async () => {
       await prisma().$queryRaw`SELECT 1`;
-      openWhileRunning = await openConnections();
+      openWhileRunning = await openConnections(1);
       return "ok";
     });
     expect(openWhileRunning).toBe(1);
