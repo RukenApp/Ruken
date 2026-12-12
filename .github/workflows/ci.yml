@@ -209,10 +209,11 @@ jobs:
           if [ "$EVENT" = "pull_request" ]; then
             files="" ok=true page=1
             while :; do
-              batch=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files?per_page=100&page=$page" --jq '.[].filename') || { ok=false; break; }
+              batch=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files?per_page=100&page=$page" --jq '.[] | .filename, (.previous_filename // empty)') || { ok=false; break; }
               [ -z "$batch" ] && break
               files+="$batch"$'\n'
               page=$((page + 1))
+              # A renamed file counts by its old name too, so code moved into docs/ is not notes.
               # GitHub lists at most 3000 files; past that the list is cut short, so everything runs.
               [ "$page" -gt 30 ] && { ok=false; break; }
             done

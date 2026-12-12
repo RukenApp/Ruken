@@ -211,19 +211,36 @@ jobs:
         env:
           URL: ${{ steps.deploy.outputs.url }}
           VERSION: ${{ steps.deploy.outputs.version }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER: pnpm exec wrangler
           WAIT_SECONDS: 120
         run: |
+          # First the version must be at 100% (as V1's live check), so an ok from the version before never counts;
+          # then /health must say ok. Both inside one wait budget; a wrong answer at its end still fails.
           set -uo pipefail
           deadline=$((SECONDS + WAIT_SECONDS))
+          live=false
+          body=""
           while :; do
-            body=$(curl -s --max-time 10 "$URL/health") || body=""
-            if jq -e '.ok == true and .db == "ok"' <<< "$body" > /dev/null 2>&1; then
-              echo "Version $VERSION is live and /health says $body."; exit 0
+            if [ "$live" != "true" ]; then
+              status=$($WRANGLER deployments status --name ruken 2>&1) || status=""
+              if grep -E '100%' <<< "$status" | grep -qF "$VERSION"; then live=true; echo "Version $VERSION is at 100%."; fi
+            fi
+            if [ "$live" = "true" ]; then
+              body=$(curl -s --max-time 10 "$URL/health") || body=""
+              if jq -e '.ok == true and .db == "ok"' <<< "$body" > /dev/null 2>&1; then
+                echo "Version $VERSION is live and /health says $body."; exit 0
+              fi
             fi
             [ "$SECONDS" -ge "$deadline" ] && break
             sleep 5
           done
-          echo "::error::Version $VERSION did not answer ok on /health within ${WAIT_SECONDS}s; last answer: ${body:-none}."
+          if [ "$live" != "true" ]; then
+            echo "::error::Version $VERSION was not at 100% within ${WAIT_SECONDS}s; wrangler says: $(head -c 300 <<< "${status:-nothing}")"
+          else
+            echo "::error::Version $VERSION is at 100% but /health did not answer ok within ${WAIT_SECONDS}s; last answer: ${body:-none}."
+          fi
           exit 1
 
       - name: How to roll back
@@ -266,17 +283,34 @@ jobs:
         env:
           URL: ${{ steps.rollback.outputs.url }}
           VERSION: ${{ needs.target.outputs.rollback }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER: npx -y wrangler@4
           WAIT_SECONDS: 120
         run: |
+          # First the version must be at 100% (as V1's live check), so an ok from the version before never counts;
+          # then /health must say ok. Both inside one wait budget; a wrong answer at its end still fails.
           set -uo pipefail
           deadline=$((SECONDS + WAIT_SECONDS))
+          live=false
+          body=""
           while :; do
-            body=$(curl -s --max-time 10 "$URL/health") || body=""
-            if jq -e '.ok == true and .db == "ok"' <<< "$body" > /dev/null 2>&1; then
-              echo "Rolled back to $VERSION and /health says $body."; exit 0
+            if [ "$live" != "true" ]; then
+              status=$($WRANGLER deployments status --name ruken 2>&1) || status=""
+              if grep -E '100%' <<< "$status" | grep -qF "$VERSION"; then live=true; echo "Version $VERSION is at 100%."; fi
+            fi
+            if [ "$live" = "true" ]; then
+              body=$(curl -s --max-time 10 "$URL/health") || body=""
+              if jq -e '.ok == true and .db == "ok"' <<< "$body" > /dev/null 2>&1; then
+                echo "Rolled back to $VERSION and /health says $body."; exit 0
+              fi
             fi
             [ "$SECONDS" -ge "$deadline" ] && break
             sleep 5
           done
-          echo "::error::Rolled back to $VERSION but /health did not answer ok within ${WAIT_SECONDS}s; last answer: ${body:-none}. If the database changed since that version, Neon's point-in-time restore is the data rollback (docs/superpowers/rollback.md)."
+          if [ "$live" != "true" ]; then
+            echo "::error::Version $VERSION was not at 100% within ${WAIT_SECONDS}s; wrangler says: $(head -c 300 <<< "${status:-nothing}")"
+          else
+            echo "::error::Version $VERSION is at 100% but /health did not answer ok within ${WAIT_SECONDS}s; last answer: ${body:-none}. If the database changed since that version, Neon's point-in-time restore is the data rollback (docs/superpowers/rollback.md)."
+          fi
           exit 1

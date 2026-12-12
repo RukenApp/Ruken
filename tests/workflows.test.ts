@@ -318,6 +318,40 @@ describe("deploy.yml", () => {
     });
   });
 
+  // V1's live check waited for the new version to be at 100% before looking at the site, so an ok from the version
+  // before it never passes the check (review of PR 85, finding 1).
+  for (const [jobName, label] of [["deploy", "deploy"], ["rollback", "rollback"]] as const) {
+    describe(`${label}: /health waits for the version to be live`, () => {
+      const healthStep = step(jobOf(deploy, jobName), "Check /health");
+      const check = (statusLine: string, healthy = true) => {
+        const dir = scratch();
+        const bin = fakeBin(dir, {
+          wrangler: `echo "${statusLine}"`,
+          curl: healthy ? `echo '{"ok":true,"db":"ok"}'` : `echo '{"ok":false,"db":"failed"}'`,
+          sleep: "true",
+        });
+        const env = { URL: "https://ruken.example.workers.dev", VERSION: "0f2c6a1e-1111-4222-8333-944445555666", WAIT_SECONDS: "0", WRANGLER: "wrangler" };
+        return runStep(healthStep.run!, dir, env, bin);
+      };
+      test("names the wrangler command and the Cloudflare keys it needs", () => {
+        expect(healthStep.env!.WRANGLER).toMatch(/wrangler/);
+        expect(healthStep.env!.CLOUDFLARE_API_TOKEN).toBe("${{ secrets.CLOUDFLARE_API_TOKEN }}");
+        expect(healthStep.run).toContain("deployments status --name ruken");
+      });
+      test("/health ok but another version at 100%: fails", () => {
+        const r = check("(100%) 99999999-1111-4222-8333-944445555666");
+        expect(r.code).not.toBe(0);
+        expect(r.stdout).toContain("100%");
+      });
+      test("this version at 100% and /health ok: passes", () => {
+        expect(check("(100%) 0f2c6a1e-1111-4222-8333-944445555666").code).toBe(0);
+      });
+      test("this version at 100% but /health not ok: fails", () => {
+        expect(check("(100%) 0f2c6a1e-1111-4222-8333-944445555666", false).code).not.toBe(0);
+      });
+    });
+  }
+
   describe("the migration check", () => {
     const script = step(jobOf(deploy, "deploy"), "Check the migrations").run!;
     const check = (local: string[], rows: string[]) => {

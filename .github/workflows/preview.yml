@@ -77,7 +77,8 @@ jobs:
             mkdir -p cloudflare/preview/site/catalogue/
             cp -R storybook-static/. cloudflare/preview/site/catalogue/
             # The adapter's own worker files are code, never static files anyone can download.
-            printf '_worker.js\n_routes.json\n' >> "$site/.assetsignore"
+            # The adapter's file may not end in a newline, so this starts with one.
+            printf '\n_worker.js\n_routes.json\n' >> "$site/.assetsignore"
             config=cloudflare/preview/app.wrangler.jsonc
             app=true
             echo "Preview: the app, with the component catalogue at /catalogue/."
