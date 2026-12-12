@@ -14,7 +14,9 @@
   import Icon from "./Icon.svelte";
   import { LETTERS, NUMBERS, NUMBERS_AND_BACK, pressKey, type Key, type Typed } from "../pad/keyboard.ts";
   import { PAD_DONE, PAD_ERASE, PAD_KEYS, PAD_TYPE, type PadKeys } from "../pad/pad-focus.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   type Field = HTMLInputElement | HTMLTextAreaElement;
   let field = $state<Field | null>(null);

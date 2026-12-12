@@ -2,7 +2,9 @@
      pad, never by a letter, since pads print different letters (owner 2026-12-05 19:48 UTC). It shows only while a pad
      is in use; there is no always-on hint bar on pages (owner 2026-12-06 00:22 UTC). -->
 <script lang="ts">
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let { close = true }: { close?: boolean } = $props();
 </script>

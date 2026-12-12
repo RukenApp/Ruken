@@ -7,7 +7,9 @@
   import FieldError from "./FieldError.svelte";
   import Icon from "./Icon.svelte";
   import type { UploadState } from "../machines/upload.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   type Why = keyof typeof words.file.why;
   let {

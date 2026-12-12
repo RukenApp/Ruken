@@ -2,7 +2,9 @@
      where the thread opens. New messages are read out as they come. Inbox, Studio help, the apps. -->
 <script lang="ts">
   import MessageBubble from "./MessageBubble.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   type Message = { id: string; who: "you" | "studio" | "helper" | "staff"; name?: string; face?: string; text: string; when: string };
   let { messages }: { messages: Message[] } = $props();

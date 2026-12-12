@@ -8,7 +8,9 @@
   import Icon from "./Icon.svelte";
   import Spinner from "./Spinner.svelte";
   import TextField from "./TextField.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     now = "blank",

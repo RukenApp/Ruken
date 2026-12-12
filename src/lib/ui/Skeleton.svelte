@@ -1,7 +1,9 @@
 <!-- Plain shapes where rows or tiles will be, while they load (components.md section 6). No shimmer: reduced motion
      and the drunk-grandma test both want it still. -->
 <script lang="ts">
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let { shape = "row", count = 3 }: { shape?: "row" | "tile"; count?: number } = $props();
 </script>

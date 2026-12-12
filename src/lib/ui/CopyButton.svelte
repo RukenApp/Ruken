@@ -1,7 +1,9 @@
 <!-- Copy, then Copied (components.md section 4). -->
 <script lang="ts">
   import Icon from "./Icon.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let { text, copied = $bindable(false) }: { text: string; copied?: boolean } = $props();
 

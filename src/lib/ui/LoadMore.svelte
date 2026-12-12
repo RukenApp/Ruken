@@ -3,7 +3,9 @@
 <script lang="ts">
   import Button from "./Button.svelte";
   import type { LoaderState } from "../machines/loader.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let { now = "ready", onmore, onretry }: { now?: LoaderState; onmore?: () => void; onretry?: () => void } = $props();
 </script>

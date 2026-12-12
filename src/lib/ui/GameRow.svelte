@@ -6,7 +6,9 @@
   import Icon from "./Icon.svelte";
   import StatePill from "./StatePill.svelte";
   import type { CheckState } from "../machines/check.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let { name, line, now, picture, onclick }: { name: string; line?: string; now?: CheckState; picture?: Snippet; onclick?: () => void } = $props();
 

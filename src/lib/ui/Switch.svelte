@@ -3,7 +3,9 @@
 <script lang="ts">
   import { Switch } from "bits-ui";
   import Spinner from "./Spinner.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     checked = $bindable(),

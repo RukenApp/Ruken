@@ -4,7 +4,9 @@
   import Button from "./Button.svelte";
   import Card from "./Card.svelte";
   import VerifiedTick from "./VerifiedTick.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     open = $bindable(false),

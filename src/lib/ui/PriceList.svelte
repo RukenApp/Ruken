@@ -3,7 +3,9 @@
      around the world (the page shows them in a card, with `countries` listed here as rows). -->
 <script lang="ts">
   import Hint from "./Hint.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     label,

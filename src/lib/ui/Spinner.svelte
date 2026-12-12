@@ -1,6 +1,8 @@
 <!-- Always inside a button or a tile, and always ends in a result (spec section 9: no spinner without an end). -->
 <script lang="ts">
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 </script>
 
 <span class="spinner" role="status" aria-label={words.common.loading} data-state="spinning"></span>

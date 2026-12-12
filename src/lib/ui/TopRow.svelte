@@ -8,7 +8,9 @@
   import IconButton from "./IconButton.svelte";
   import LanguageButton from "./LanguageButton.svelte";
   import Wordmark from "./Wordmark.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     title,
