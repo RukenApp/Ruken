@@ -1,0 +1,55 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // The Worker's name: the live `ruken` Worker, which holds the encoder's namespace and V1's crons.
+  "name": "ruken",
+  // Written by `pnpm build` (SvelteKit's Cloudflare adapter), which writes its worker to whatever this names. What
+  // production runs is cloudflare/worker.ts (env.production.main below), which wraps it, exports the encoder's class and
+  // adds the crons; `wrangler dev` in the journeys names it on the command line.
+  "main": ".svelte-kit/cloudflare/_worker.js",
+  "compatibility_date": "2026-10-01",
+  // Node's async_hooks (each request's database connection) and the Node modules Prisma's `pg` driver needs.
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "binding": "ASSETS", "directory": ".svelte-kit/cloudflare" },
+  // The Worker answers on its free workers.dev address only, so the deploy's health check and the uptime check have an
+  // address. ruken.io stays on ruken-offline until slice 6: no routes and no custom domain here, ever (a test).
+  "workers_dev": true,
+  "preview_urls": false,
+  // Cloudflare's Workers Logs keep request details beside what a Worker writes; Ruken keeps nothing about a visitor
+  // before their yes to cookies, so the logs stay off, as in V1.
+  "observability": { "enabled": false },
+  // V1's schedules, which the live Worker runs: 09:17 UTC daily (the account purge) and every hour (decision day).
+  // cloudflare/worker.ts says which jobs each knocks on; none until the accounts and review slices bring them.
+  "triggers": { "crons": ["17 9 * * *", "0 * * * *"] },
+  // Cloudflare's connection pool in front of Neon. The id names a setting in the owner's account, not a credential.
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "eb64483c638e4f5eab2ce9dd1b7ea081" }],
+  // Games and their clips. `wrangler dev` gives a local bucket and never reaches this one.
+  "r2_buckets": [{ "binding": "GAME_FILES", "bucket_name": "ruken-games" }],
+  // Cloudflare's media tool (a clip's still). It has no local copy: under `wrangler dev --local` every call throws.
+  "media": { "binding": "MEDIA" },
+  // The deploy, and only the deploy: the same Worker plus the encoder and the private Worker. Wrangler does not pass
+  // bindings down to an environment, so each one above is repeated here.
+  "env": {
+    "production": {
+      "name": "ruken",
+      "main": "cloudflare/worker.ts",
+      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "eb64483c638e4f5eab2ce9dd1b7ea081" }],
+      "r2_buckets": [{ "binding": "GAME_FILES", "bucket_name": "ruken-games" }],
+      "media": { "binding": "MEDIA" },
+      // `ruken-private`, built from the private repo, which puts the feed in order over Workers RPC.
+      "services": [{ "binding": "PRIVATE", "service": "ruken-private" }],
+      // The live encoder, kept exactly as V1 deployed it (its namespace ruken_ClipEncoder and the container application
+      // ruken-clipencoder-production). Slice 2 brings the real class back; until then cloudflare/encoder/standby.ts
+      // answers 503. Never a deleted_classes migration: it would delete the live namespace.
+      "containers": [
+        {
+          "class_name": "ClipEncoder",
+          "image": "./cloudflare/encoder/Dockerfile",
+          "max_instances": 3,
+          "instance_type": "standard-2",
+        },
+      ],
+      "durable_objects": { "bindings": [{ "name": "ENCODER", "class_name": "ClipEncoder" }] },
+      "migrations": [{ "tag": "encoder-1", "new_sqlite_classes": ["ClipEncoder"] }],
+    },
+  },
+}

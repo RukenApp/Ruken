@@ -1,22 +1,44 @@
-// The layer rule (build: imports go down, no cycles). Features arrive in slice 1; until then the rule is the library's:
-// shared code under src/lib imports no feature, and the machines and the gamepad layer are plain TypeScript with no
-// Svelte, so pages and tests can use them anywhere.
+// The layer rule (build: imports go down, no cycles): shared code under src/lib imports no feature, the machines and the
+// gamepad layer are plain TypeScript with no Svelte, so pages and tests can use them anywhere, and the app's own layers
+// sit above the library: the server helpers, then the shell feature, then the routes (spec slice 1, step 5). Routes never
+// touch Prisma, and only the composition root knows Cloudflare (REVIEW.md; spec section 11).
 import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /** The layers, lowest first: a file may import only from its own layer or one below it. */
-const LAYERS = ["src/lib/machines", "src/lib/pad", "src/lib/words", "src/lib/ui"] as const;
+const LAYERS = [
+  "src/lib/machines",
+  "src/lib/pad",
+  "src/lib/words",
+  "src/lib/ui",
+  "src/lib/server",
+  "src/features/shell",
+  "src/routes",
+] as const;
+
+/** Prisma's own code, generated or not, and the one file that holds the request's client. */
+const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
+    if (name === "generated") return [];
     return statSync(path).isDirectory() ? files(path) : /\.(ts|svelte)$/.test(name) ? [path] : [];
   });
 }
 
 const imports = (path: string) =>
-  [...readFileSync(path, "utf8").matchAll(/(?:import|export)[^"']*?from\s+["']([^"']+)["']/g)].map((m) => m[1] ?? "");
+  [...readFileSync(path, "utf8").matchAll(/(?:import|export)[^"']*?from\s+["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']/g)].map(
+    (m) => m[1] ?? m[2] ?? "",
+  );
+
+/** Where an import lands, as a path from the repo root: relative imports and SvelteKit's $lib alias. */
+function target(path: string, from: string): string | undefined {
+  if (from.startsWith(".")) return join(path, "..", from);
+  if (from === "$lib" || from.startsWith("$lib/")) return join("src/lib", from.slice("$lib".length));
+  return undefined;
+}
 
 describe("the layer rule", () => {
   it("src/lib imports no feature", () => {
@@ -42,11 +64,37 @@ describe("the layer rule", () => {
     const wrong: string[] = [];
     for (const [index, layer] of LAYERS.entries())
       for (const path of files(layer))
-        for (const from of imports(path).filter((one) => one.startsWith("."))) {
-          const target = join(path, "..", from);
-          const at = layerOf(target);
-          if (at > index) wrong.push(`${path} -> ${target}`);
+        for (const from of imports(path)) {
+          const to = target(path, from);
+          if (to === undefined) continue;
+          const at = layerOf(to);
+          if (at > index) wrong.push(`${path} -> ${to}`);
         }
     expect(wrong).toEqual([]);
+  });
+
+  it("routes and the shell never import Prisma or the database client", () => {
+    const wrong = [...files("src/routes"), ...files("src/features")].flatMap((path) =>
+      imports(path)
+        .filter((from) => PRISMA.test(from))
+        .map((from) => `${path} -> ${from}`),
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  it("only the composition root reads the platform's env or names a binding", () => {
+    const BINDING = /\bplatform\??\.env\b|\b(HYPERDRIVE|GAME_FILES|MEDIA|ENCODER|PRIVATE|ASSETS)\b|cloudflare:workers/;
+    const wrong = files("src")
+      // Type declarations name nothing at run time (src/cloudflare.d.ts types Cloudflare's module for the root).
+      .filter((path) => path !== join("src/lib/server/root.ts") && !path.endsWith(".d.ts"))
+      .flatMap((path) =>
+        readFileSync(path, "utf8")
+          .split("\n")
+          .filter((line) => BINDING.test(line))
+          .map((line) => `${path}: ${line.trim()}`),
+      );
+    expect(wrong).toEqual([]);
+    // SvelteKit 3 has no `platform.env`: the root reads the request's bindings from Cloudflare's module.
+    expect(readFileSync("src/lib/server/root.ts", "utf8")).toContain('from "cloudflare:workers"');
   });
 });

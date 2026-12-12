@@ -4,7 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PAD, plugInPad, pressPad } from "./support/pad.ts";
+import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
 
 const entries = Object.values(

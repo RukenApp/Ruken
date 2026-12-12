@@ -1,8 +1,9 @@
-// A stand-in gamepad for the catalogue test, ported from V1 (fc1b05c, tests/browser/support/pad.ts): the page's
+// A stand-in gamepad for the catalogue test and the journeys, ported from V1 (fc1b05c, tests/browser/support/pad.ts): the page's
 // `navigator.getGamepads` gives one pad in the standard layout, and a test holds and lets go of its buttons as a person
 // would (src/lib/pad/pad-focus.ts reads it on every frame).
 import { expect, type Page } from "@playwright/test";
-import { storyHasSettled as pageHasSettled, tabKey } from "./story.ts";
+import { tabKey } from "./phone.ts";
+import { pageHasSettled } from "./wait.ts";
 
 /** The standard layout's buttons (w3c.github.io/gamepad/#remapping) that Ruken reads. */
 export const PAD = {

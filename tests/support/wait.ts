@@ -1,0 +1,27 @@
+// The test kit's waits (spec slice 1, criterion 12): every browser test, journey or story, waits on what the page says
+// about itself (`data-state`), never on a clock, and within the one wait budget the app itself uses.
+import { expect, type Locator, type Page } from "@playwright/test";
+import { WAIT_BUDGET_MS } from "../../src/lib/machines/budget.ts";
+
+export { WAIT_BUDGET_MS };
+
+/** Waits until the element says it is in `state`, for at most the wait budget. */
+export async function waitForState(locator: Locator, state: string): Promise<void> {
+  await expect(locator).toHaveAttribute("data-state", state, { timeout: WAIT_BUDGET_MS });
+}
+
+/**
+ * Waits until the page has drawn its first state, its fonts are in and anything that moves once (a card rising) has
+ * stopped, so a picture, a measure or a key press sees the page at rest.
+ */
+export async function pageHasSettled(page: Page, root = "[data-state]"): Promise<void> {
+  await expect(page.locator(root).first()).toBeAttached({ timeout: WAIT_BUDGET_MS });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    // A card rises as it opens: boxes measured mid-rise are not where they rest. A spinner turns for ever, so only
+    // the moves that end are waited on.
+    const ending = document.getAnimations().filter((move) => move.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.all(ending.map((move) => move.finished.catch(() => undefined)));
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  });
+}
