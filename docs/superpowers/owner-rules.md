@@ -367,4 +367,4 @@ Every instruction the owner gives, one dated line each, written in the turn it i
 - 2026-12-12 07:06 UTC: an invited playtester can also wishlist the game; both buttons show, as drawn.
 - 2026-12-12 07:10 UTC: the GitHub organization is renamed from `ruken-io` to `RukenApp`, so the repo is `RukenApp/Ruken` (also `RukenApp/RukenPrivate` and `RukenApp/RukenAppV1`); the ruken.io domain and site addresses do not change.
 - 2026-12-12 07:27 UTC (card): "Yes, serve the catalogue": each component pull request's preview link opens the component catalogue (Storybook), served by the preview Worker; no new cost.
-- 2026-12-12 13:19 UTC: the build was too slow, so: independent pieces of work run as parallel builder threads (within the session limits), and a review blocks a merge only on findings that break how it works; Minor findings and nits go to the follow-up list under the queue and never hold a pull request.
+- 2026-12-12 13:19 UTC: the build was too slow, so: independent pieces of work run as parallel builder threads (within the session limits), and small findings go to a follow-up list instead of blocking merges.

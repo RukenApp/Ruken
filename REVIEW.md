@@ -4,7 +4,7 @@ The reviewer reads this file from `main`, never from the pull request being judg
 
 ## Order
 
-1. The acceptance criteria come first: a gap against one is Important.
+1. The acceptance criteria come first: a gap in how one works is Important; a look or word off that breaks no standing rule is Minor.
 2. `## Reaches`: every changed exported symbol's callers are listed, and the tests listed ran. A caller left out is Important.
 3. The feature map (`docs/superpowers/features.md`): every journey the change touches still has its test.
 4. The standing rules below.
@@ -38,7 +38,7 @@ Contrast, overlap between controls, sizes, positions and how much shows through 
 ## Tags
 
 - **Important:** breaks how it works: a criterion's behaviour, a standing rule or a test. Blocks the merge.
-- **Minor:** it works, but a look, a word or a rough edge is off. Goes to the follow-up list under the queue in `docs/superpowers/plan.md`. Never blocks.
+- **Minor:** it works and breaks no standing rule and no test, but a look, a word or a rough edge is off. Goes to the follow-up list under the queue in `docs/superpowers/plan.md`. Never blocks.
 - **Nit:** noted in the pull request, fixed when that file is next touched. Never blocks.
 - **Pre-existing:** a bug that was there before this change. Queued and built without asking. Never blocks.
 

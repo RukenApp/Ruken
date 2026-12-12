@@ -12,7 +12,7 @@ Reviews find problems and change nothing but their own audit file. The implement
 - A check is a test that fails by itself, written from the brief's acceptance criteria before the work starts. A review (a model or a person reading the work) finds what no check encodes: missing requirements, confusing screens, wrong assumptions. Use both.
 - **One reviewer.** A lane 2 or 3 pull request gets one fresh reviewer (Settings names its model). It reads `REVIEW.md` and the feature map, read from `main`, never from the pull request being judged, then the acceptance criteria, `## Reaches` and the diff at a named commit. It checks with Graphify that every changed exported symbol's callers are in `## Reaches` and that the tests listed ran; a caller left out is Important. The feature map (`docs/superpowers/features.md`, one line per journey with its test) is the review and walk rubric, and a test fails when a journey on it has no test.
 - **The verdict line.** The reviewer posts a comment whose first line is the commit it examined, then PASS or FAIL in capitals: `abc1234 PASS` or `abc1234 FAIL: 2 important`. Markup may wrap it (`**abc1234 PASS**`), but nothing else comes first. Any other comment counts for nothing; the hooks read only this line, from a repo member in `prFlow.reviewers`.
-- **Tags.** Each finding is **Important** (it breaks a criterion, a standing rule or a test), **Nit** (noted in the pull request and fixed when that file is next touched) or **Pre-existing** (a bug that was there before, queued and built without asking). Only Important blocks.
+- **Tags.** Each finding is **Important** (it breaks a criterion, a standing rule or a test), **Minor** (it works and breaks no standing rule or test, but a look, a word or a rough edge is off; it goes to the follow-up list under the queue in `docs/superpowers/plan.md`), **Nit** (noted in the pull request and fixed when that file is next touched) or **Pre-existing** (a bug that was there before, queued and built without asking). Only Important blocks.
 - A changed or deleted test, golden or `verify` step is named in the body with why; read those first.
 - **The same reviewer rechecks.** After the fixes, the builder messages the same reviewer, which reads only the fix diff and posts a new verdict line. A clean merge of `main` keeps the PASS. After three failing rounds on one finding the coordinator reassesses.
 - **Edge cases and CI** are checked as `REVIEW.md` says, before any PASS.
@@ -36,7 +36,7 @@ It is the first step of every slice's end (see "Slice end" in `staged-path`).
 
 ## One finding is one unit
 
-UNIT: the file or piece. TAG: Important, Nit or Pre-existing. REQUIREMENT: the brief, the plan, a standing rule or a check it breaks. REASON: what is wrong, in one line. EVIDENCE: the failing check or the line. EXPECTED: what should happen instead. FIX: the bounded change, and the only files it may touch.
+UNIT: the file or piece. TAG: Important, Minor, Nit or Pre-existing. REQUIREMENT: the brief, the plan, a standing rule or a check it breaks. REASON: what is wrong, in one line. EVIDENCE: the failing check or the line. EXPECTED: what should happen instead. FIX: the bounded change, and the only files it may touch.
 
 ## The fix round
 
