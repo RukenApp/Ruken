@@ -1,0 +1,21 @@
+// The per-pull-request preview Worker once the app exists (slice 1): the same `ruken-preview` Worker, now running the
+// app (cloudflare/worker.ts, which wraps the SvelteKit build) over the preview's own Neon branch, bucket and media, with
+// the component catalogue at /catalogue/. preview.yml copies the app's static files and the catalogue into ./site and
+// uploads with this config. No routes, no crons, no encoder and no private Worker: nothing here is ever production.
+{
+  "name": "ruken-preview",
+  "main": "../worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": true,
+  // Nothing about a visitor is kept before their yes to cookies, so Workers Logs stay off, as on `ruken`.
+  "observability": { "enabled": false },
+  // Static files (the app's and the catalogue's) are answered before the Worker runs.
+  "assets": { "binding": "ASSETS", "directory": "./site" },
+  // The Hyperdrive in front of the Neon `preview` branch (no real data). Not a credential: it names a setting in the
+  // owner's account.
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "263c7772ae634c6ba022b4950d0cd689" }],
+  "r2_buckets": [{ "binding": "GAME_FILES", "bucket_name": "ruken-preview-games" }],
+  "media": { "binding": "MEDIA" }
+}

@@ -1,6 +1,7 @@
 // The per-pull-request preview Worker (spec, Infrastructure: `ruken-preview`, reused). Until the app exists (slice 1),
 // each preview serves the component catalogue from ./site (filled by preview.yml; static files, no binding), and this
-// placeholder page answers anything the catalogue does not have. Slice 1 replaces `main` with the built app.
+// placeholder page answers anything the catalogue does not have. Once the app exists, preview.yml uploads with
+// app.wrangler.jsonc instead.
 {
   "name": "ruken-preview",
   "main": "placeholder.js",
