@@ -9,9 +9,17 @@
     value = $bindable(),
     label,
   }: { choices: { value: string; title: string; line?: string }[]; value: string; label: string } = $props();
+
+  // Down on the last choice and Up on the first leave the list, so keys and the gamepad (which offers its directions
+  // as arrows) go on to what comes after it, such as a card's Send button. Bits would keep them inside.
+  function leave(event: KeyboardEvent): void {
+    const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role=radio]")];
+    const at = items.indexOf(event.target as HTMLElement);
+    if ((event.key === "ArrowDown" && at === items.length - 1) || (event.key === "ArrowUp" && at === 0)) event.stopPropagation();
+  }
 </script>
 
-<RadioGroup.Root bind:value class="rk-choices" aria-label={label} data-state={value || "none"}>
+<RadioGroup.Root bind:value loop={false} onkeydowncapture={leave} class="rk-choices" aria-label={label} data-state={value || "none"}>
   {#each choices as choice (choice.value)}
     <RadioGroup.Item value={choice.value} class="rk-choice">
       {#snippet children({ checked })}

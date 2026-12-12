@@ -18,6 +18,7 @@
     name = $bindable(""),
     onretry,
     onwallet,
+    wallets = true,
   }: {
     now?: "loading" | "failed" | "blank" | "filled" | "wrong";
     number?: string;
@@ -26,16 +27,20 @@
     name?: string;
     onretry?: () => void;
     onwallet?: (wallet: "apple" | "google" | "crypto") => void;
+    /** False where the way to pay was already picked (the Buy card's choosing step), so only the card shows. */
+    wallets?: boolean;
   } = $props();
 </script>
 
 <div class="pay" data-state={now}>
+  {#if wallets}
   <div class="wallets">
     <Button variant="quiet" wide onclick={() => onwallet?.("apple")}><Icon name="apple" size="small" />{words.cardForm.applePay}</Button>
     <Button variant="quiet" wide onclick={() => onwallet?.("google")}><Icon name="gpay" size="small" />{words.cardForm.googlePay}</Button>
     <Button variant="quiet" wide onclick={() => onwallet?.("crypto")}><Icon name="coin" size="small" />{words.cardForm.crypto}</Button>
   </div>
   <p class="or">{words.cardForm.orCard}</p>
+  {/if}
   {#if now === "loading"}
     <p class="wait" role="status"><Spinner />{words.cardForm.loading}</p>
   {:else if now === "failed"}

@@ -235,6 +235,30 @@ test("a list in a card opens over it: the pad lights a choice, A picks it, and B
   await expect.poll(() => focusedName(page)).not.toMatch(/^Month/);
 });
 
+test("on a sideways phone the pad reaches a card's fields before its button row, and scrolls each clear of it", async ({ page }) => {
+  await open(page, "Card, with fields");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.evaluate(() => document.documentElement.setAttribute("data-pad", "on"));
+  const card = page.locator("dialog");
+  await card.getByRole("button", { name: /^Month/ }).focus();
+  // Month, then on down through the fields: the name field comes before Make my account.
+  const seen: string[] = [];
+  for (let at = 0; at < 4; at++) {
+    await pressPad(page, PAD.down);
+    seen.push(await page.evaluate(() => (document.activeElement?.getAttribute("autocomplete") ?? document.activeElement?.textContent ?? "").trim()));
+  }
+  expect(seen.indexOf("name"), seen.join(" / ")).toBeGreaterThanOrEqual(0);
+  expect(seen.indexOf("name")).toBeLessThan(seen.findIndex((one) => one.includes("Make my account")));
+  // The ringed name field sat clear of the button row when it had the focus.
+  await card.locator("input[autocomplete=name]").focus();
+  const clear = await page.evaluate(() => {
+    const field = (document.querySelector("dialog input[autocomplete=name]")!.closest(".rk-field") as HTMLElement).getBoundingClientRect();
+    const row = document.querySelector("dialog .actions")!.getBoundingClientRect();
+    return field.bottom <= row.top;
+  });
+  expect(clear).toBe(true);
+});
+
 test("a list in a card takes a press on a choice", async ({ page }) => {
   await open(page, "Card, with fields");
   const card = page.locator("dialog");
