@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
+import { waitForState } from "../support/wait.ts";
 
 const entries = Object.values(
   (JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> })
@@ -20,7 +21,7 @@ async function open(page: Page, name: string): Promise<void> {
 test("a clip that ended plays again after Watch again, and says so", async ({ page }) => {
   await open(page, "ClipPlayer, running for real");
   const clip = page.locator("#storybook-root .clip");
-  await expect(clip).toHaveAttribute("data-state", "ended", { timeout: 15_000 });
+  await waitForState(clip, "ended");
   await page.getByRole("button", { name: "Watch again" }).click();
   await expect(clip).toHaveAttribute("data-state", "playing");
   await expect(page.getByRole("button", { name: "Watch again" })).toHaveCount(0);

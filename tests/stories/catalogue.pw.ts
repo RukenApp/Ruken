@@ -6,7 +6,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
-import { padReachesEverything, plugInPad } from "./support/pad.ts";
+import { padReachesEverything, plugInPad } from "../support/pad.ts";
+import { CONTROLS, layoutProblems as problems } from "../support/layout.ts";
 
 const LAYOUTS = [
   { name: "small phone", width: 360, height: 640 },
@@ -19,74 +20,6 @@ const index = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/inde
   entries: Record<string, StoryEntry>;
 };
 const stories = Object.values(index.entries).filter((entry) => entry.type === "story");
-
-/** What a person can press, shown on screen. */
-const CONTROLS = "button:not([disabled]), a[href], input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled]), [role=switch]:not([disabled]), [role=tab]:not([disabled]), [role=radio]:not([disabled]), [tabindex='0']";
-
-async function problems(page: Page): Promise<string[]> {
-  return page.evaluate((selector) => {
-    const found: string[] = [];
-    const root = document.documentElement;
-    if (root.scrollWidth > innerWidth + 1) found.push(`the page is ${root.scrollWidth}px wide on a ${innerWidth}px screen`);
-    const name = (el: Element) => (el.getAttribute("aria-label") ?? el.textContent ?? el.tagName).trim().slice(0, 40);
-    const scrollsAcross = (el: Element) => {
-      for (let at = el.parentElement; at; at = at.parentElement) {
-        const look = getComputedStyle(at);
-        if (/auto|scroll/.test(look.overflowX) && at.scrollWidth > at.clientWidth) return true;
-      }
-      return false;
-    };
-    const shown = [...document.querySelectorAll(selector)].filter(
-      (el) => (el as HTMLElement).checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.closest("[inert]") === null,
-    );
-    // A box counts only for the part a scrolling or clipping parent lets show: a field scrolled under a card's footer
-    // is hidden by the card body, not overlapping the footer's button.
-    const seen = (el: Element) => {
-      const r = el.getBoundingClientRect();
-      let { left, right, top, bottom } = r;
-      for (let at = el.parentElement; at; at = at.parentElement) {
-        const look = getComputedStyle(at);
-        if (look.overflowX === "visible" && look.overflowY === "visible") continue;
-        const clip = at.getBoundingClientRect();
-        if (look.overflowX !== "visible") {
-          left = Math.max(left, clip.left);
-          right = Math.min(right, clip.right);
-        }
-        if (look.overflowY !== "visible") {
-          top = Math.max(top, clip.top);
-          bottom = Math.min(bottom, clip.bottom);
-        }
-      }
-      return { left, right: Math.max(left, right), top, bottom: Math.max(top, bottom), whole: r };
-    };
-    const boxes = shown.map((el) => ({ el, box: seen(el) }));
-    // A solid sticky bar (a card's button row) is drawn over the content scrolling under it, on purpose.
-    const solidBar = (el: Element) => {
-      for (let at: Element | null = el; at; at = at.parentElement) {
-        const look = getComputedStyle(at);
-        if (look.position === "sticky") return look.backgroundColor !== "rgba(0, 0, 0, 0)" ? at : null;
-      }
-      return null;
-    };
-    const coveredByBar = (under: Element, over: Element) => {
-      const bar = solidBar(over);
-      return bar !== null && !bar.contains(under) && bar.parentElement !== null && bar.parentElement.contains(under);
-    };
-    for (const { el, box } of boxes)
-      if (!scrollsAcross(el) && (box.whole.left < -1 || box.whole.right > innerWidth + 1)) found.push(`"${name(el)}" spills past the screen edge`);
-    for (let i = 0; i < boxes.length; i++)
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i]!;
-        const b = boxes[j]!;
-        if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
-        if (coveredByBar(a.el, b.el) || coveredByBar(b.el, a.el)) continue;
-        const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
-        const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
-        if (across > 1 && down > 1) found.push(`"${name(a.el)}" and "${name(b.el)}" overlap`);
-      }
-    return found;
-  }, CONTROLS);
-}
 
 for (const story of stories) {
   test.describe(`${story.title} / ${story.name}`, () => {

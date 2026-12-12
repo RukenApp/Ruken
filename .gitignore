@@ -3,3 +3,7 @@ node_modules/
 storybook-static/
 test-results/
 playwright-report/
+.wrangler/
+.dev.vars*
+src/lib/server/generated/
+tests/support/generated/

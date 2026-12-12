@@ -4,7 +4,7 @@ import globals from "globals";
 import ts from "typescript-eslint";
 
 export default ts.config(
-  { ignores: [".svelte-kit/", "storybook-static/", "node_modules/", "docs/", ".claude/", "cloudflare/", "test-results/"] },
+  { ignores: [".svelte-kit/", "storybook-static/", "node_modules/", "docs/", ".claude/", "cloudflare/", "test-results/", ".wrangler/", "**/generated/"] },
   js.configs.recommended,
   ...ts.configs.recommended,
   ...svelte.configs.recommended,

@@ -1,2 +1,1 @@
-<!-- The app arrives in slice 1. Until then the catalogue (Storybook) is what `pnpm build` makes. -->
-<p>Ruken</p>
+<!-- The frame's empty page: the feed comes here with slice 2. -->

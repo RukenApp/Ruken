@@ -1,0 +1,71 @@
+// The journeys (spec slice 1, criteria 4, 6 and 12): a person's paths through the built app, served by `wrangler dev`,
+// the Workers runtime the real site runs in, over a real Postgres (TEST_DATABASE_URL). Chromium runs on Linux and
+// WebKit on a Mac runner, each at the four layouts; the site's own addresses (/health) run once, in "chromium site".
+// One wait budget for the suite, set here. `pnpm journeys --project='chromium*'` runs one engine.
+import { defineConfig, devices } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+import { WAIT_BUDGET_MS } from "../../src/lib/machines/budget.ts";
+import { LAYOUTS } from "../support/phone.ts";
+
+// The servers run from the repo's root, where the build, Prisma and wrangler.jsonc live.
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const DATABASE = process.env.TEST_DATABASE_URL ?? "";
+// Nothing listens on port 9 (discard), so this app's database is down: /health's failing journey runs against it.
+const NO_DATABASE = "postgres://ruken:ruken@127.0.0.1:9/ruken";
+// A cloud container brings its own Chromium build (PW_CHROMIUM names it); CI uses the image's.
+const chromium = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {};
+
+const engines = [
+  { engine: "chromium", device: devices["Desktop Chrome"], launchOptions: chromium },
+  { engine: "webkit", device: devices["Desktop Safari"], launchOptions: {} },
+] as const;
+
+/** One `wrangler dev` of the built app (cloudflare/worker.ts) on a port and a local storage folder of its own. */
+const app = (port: number, state: string) =>
+  `pnpm exec wrangler dev cloudflare/worker.ts --local --port ${port} --persist-to .wrangler/${state}`;
+
+export default defineConfig({
+  testDir: ".",
+  testMatch: "**/*.pw.ts",
+  fullyParallel: true,
+  retries: 0,
+  forbidOnly: true,
+  timeout: WAIT_BUDGET_MS * 12,
+  expect: { timeout: WAIT_BUDGET_MS },
+  reporter: process.env.CI ? [["list"], ["github"]] : "list",
+  use: { baseURL: "http://localhost:4173", trace: "off", actionTimeout: WAIT_BUDGET_MS },
+  webServer: [
+    {
+      // The database is migrated first, as the deploy does, then the app is built and served.
+      command: `pnpm exec prisma migrate deploy && pnpm build:app && ${app(4173, "journeys")}`,
+      url: "http://localhost:4173/health",
+      cwd: ROOT,
+      reuseExistingServer: !process.env.CI,
+      timeout: WAIT_BUDGET_MS * 18,
+      env: {
+        DIRECT_DATABASE_URL: DATABASE,
+        // Where `wrangler dev` points the Worker's Hyperdrive binding: the journeys' own database, and no other.
+        CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: DATABASE,
+      },
+    },
+    {
+      // The same build, over a database that is down. It starts once the first is up, so it never builds at once with it.
+      command: `node tests/support/when-up.ts http://localhost:4173/health && ${app(4174, "journeys-no-db")}`,
+      url: "http://localhost:4174/",
+      cwd: ROOT,
+      reuseExistingServer: !process.env.CI,
+      timeout: WAIT_BUDGET_MS * 24,
+      env: { CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: NO_DATABASE },
+    },
+  ],
+  projects: [
+    ...engines.flatMap(({ engine, device, launchOptions }) =>
+      Object.entries(LAYOUTS).map(([layout, size]) => ({
+        name: `${engine} ${layout}`,
+        testIgnore: "site/**",
+        use: { ...device, ...size, launchOptions },
+      })),
+    ),
+    { name: "chromium site", testMatch: "site/**/*.pw.ts", use: { launchOptions: chromium } },
+  ],
+});

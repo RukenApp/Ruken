@@ -1,0 +1,98 @@
+// The app's frame (spec slice 1, criteria 3, 4 and 13; reference: Game Pass, as the feed-a-reels.html frame): the
+// first screen at every layout, its fit measured from boxes, keys and the stand-in gamepad reaching every control,
+// fonts from the app's own address, the first load's script budget, and a page closed while it loads.
+import { expect, test } from "@playwright/test";
+import { gzipSync } from "node:zlib";
+import { words } from "../../src/lib/words/en.ts";
+import { layoutProblems } from "../support/layout.ts";
+import { padReachesEverything, plugInPad } from "../support/pad.ts";
+import { openApp, pageRoot, tabKey } from "../support/phone.ts";
+
+test("the frame opens ready with the top row, the wordmark, the language button and the menu", async ({ page }) => {
+  await openApp(page);
+  await expect(page.getByRole("banner")).toBeVisible();
+  await expect(page.getByRole("banner").getByText(words.wordmark.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: words.language.button })).toBeVisible();
+  const menu = page.getByRole("navigation", { name: words.menu.label });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("button", { name: words.menu.feed })).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveTitle(words.wordmark.name);
+});
+
+test("nothing spills past the screen and no two controls overlap", async ({ page }) => {
+  await openApp(page);
+  expect(await layoutProblems(page)).toEqual([]);
+});
+
+test("Tab reaches every control and the ring shows only for keyboard focus", async ({ page }) => {
+  await openApp(page);
+  const reached: string[] = [];
+  for (let step = 0; step < 20; step++) {
+    await page.keyboard.press(tabKey(page));
+    const focused = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!(el instanceof HTMLElement) || el === document.body) return null;
+      return {
+        name: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName,
+        ring: el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none",
+      };
+    });
+    if (focused === null || reached.includes(focused.name)) break;
+    expect(focused.ring, `the ring shows on "${focused.name}"`).toBe(true);
+    reached.push(focused.name);
+  }
+  const shown = await page.locator("button:visible, a[href]:visible").evaluateAll((all) =>
+    all.map((el) => el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName),
+  );
+  expect(reached.sort()).toEqual(shown.sort());
+
+  // A press with the pointer shows no ring.
+  await page.getByRole("button", { name: words.language.button }).click();
+  const ringAfterClick = await page.evaluate(() => {
+    const el = document.activeElement;
+    return el instanceof HTMLElement && el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none";
+  });
+  expect(ringAfterClick).toBe(false);
+});
+
+test("the stand-in gamepad reaches every control", async ({ page }) => {
+  await plugInPad(page);
+  await openApp(page);
+  await padReachesEverything(page);
+});
+
+test("a page closed while it loads opens ready next time", async ({ context }) => {
+  const leaving = await context.newPage();
+  await leaving.goto("/", { waitUntil: "commit" });
+  await leaving.close();
+  const page = await context.newPage();
+  await openApp(page);
+  await expect(pageRoot(page)).toHaveAttribute("data-state", "ready");
+});
+
+test("fonts come from the app's own address", async ({ page, baseURL }) => {
+  const fonts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "font") fonts.push(request.url());
+  });
+  await openApp(page);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  const origin = new URL(baseURL ?? "").origin;
+  expect(fonts.length).toBeGreaterThan(0);
+  expect(fonts.filter((url) => new URL(url).origin !== origin)).toEqual([]);
+});
+
+test("the app's own script on first load is under 150 KB compressed", async ({ page, baseURL }) => {
+  const scripts: Promise<number>[] = [];
+  const origin = new URL(baseURL ?? "").origin;
+  page.on("response", (response) => {
+    if (response.request().resourceType() === "script" && new URL(response.url()).origin === origin)
+      scripts.push(response.body().then((body) => gzipSync(body).length));
+  });
+  await openApp(page);
+  const total = (await Promise.all(scripts)).reduce((sum, size) => sum + size, 0);
+  expect(scripts.length).toBeGreaterThan(0);
+  expect(total).toBeLessThan(150 * 1024);
+});
