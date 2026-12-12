@@ -7,8 +7,8 @@ import { wantedLanguages } from "../features/shell/languages.ts";
 import { telemetryOf } from "../features/shell/telemetry.ts";
 import type { LayoutServerLoad } from "./$types";
 
-export const load: LayoutServerLoad = ({ request, locals, cookies }) => ({
+export const load: LayoutServerLoad = ({ request, locals, cookies, url }) => ({
   languages: wantedLanguages(request.headers.get("accept-language")),
-  telemetry: telemetryOf(locals.root.services, version),
+  telemetry: telemetryOf(locals.root.services, url.hostname, version),
   consent: readConsent(cookies.get(CONSENT_COOKIE)),
 });

@@ -6,9 +6,11 @@ import { readFileSync } from "node:fs";
 import { environmentOf, sentryOptions } from "../../../src/features/shell/errors.ts";
 
 describe("error reports", () => {
-  it("name production only where the Worker says it is production; everything else is a preview", () => {
-    expect(environmentOf("production")).toBe("production");
-    for (const said of [undefined, "", "preview", "staging", "Production"]) expect(environmentOf(said)).toBe("preview");
+  it("name a pull request's preview and a copy on this machine as preview, and every other address production", () => {
+    for (const host of ["pr-89-ruken-preview.ruken-beta.workers.dev", "ruken-preview.ruken-beta.workers.dev", "localhost", "127.0.0.1"])
+      expect(environmentOf(host)).toBe("preview");
+    for (const host of ["ruken.ruken-beta.workers.dev", "ruken.io", "www.ruken.io", "notruken-preview.example.com"])
+      expect(environmentOf(host)).toBe("production");
   });
 
   it("carry the environment and the release, and never personal data", () => {

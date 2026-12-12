@@ -13,9 +13,9 @@ export interface Root {
   askDatabase(): Promise<void>;
   /**
    * This Worker's settings for the two outside services: Sentry's address and PostHog's project key (both public,
-   * empty when the Worker has none), and which copy of the app this is (`production` only on the deploy).
+   * empty when the Worker has none).
    */
-  services: { sentryDsn: string; posthogKey: string; environment: string | undefined };
+  services: { sentryDsn: string; posthogKey: string };
 }
 
 /** The bindings this Worker has (wrangler.jsonc). The database and the two services' settings are used in slice 1. */
@@ -23,7 +23,6 @@ interface Env {
   HYPERDRIVE: { connectionString: string };
   SENTRY_DSN?: string;
   PUBLIC_POSTHOG_KEY?: string;
-  ENVIRONMENT?: string;
 }
 
 // The one client the whole Worker uses (db.ts says why), made when the first request needs it. The connection string
@@ -51,7 +50,7 @@ export function rootOf(): { root: Root; client: () => PrismaClient; afterAnswer:
       askDatabase: async () => {
         await prisma().$queryRaw`SELECT 1`;
       },
-      services: { sentryDsn: env.SENTRY_DSN ?? "", posthogKey: env.PUBLIC_POSTHOG_KEY ?? "", environment: env.ENVIRONMENT },
+      services: { sentryDsn: env.SENTRY_DSN ?? "", posthogKey: env.PUBLIC_POSTHOG_KEY ?? "" },
     },
   };
 }

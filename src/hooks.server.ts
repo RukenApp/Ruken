@@ -20,7 +20,7 @@ export const handle: Handle = ({ event, resolve }) => {
   const { root, client, afterAnswer } = rootOf();
   event.locals.root = root;
   const app = databasePerRequest(client, afterAnswer);
-  const { errors } = telemetryOf(root.services, version);
+  const { errors } = telemetryOf(root.services, event.url.hostname, version);
   if (errors.dsn === "") return app({ event, resolve });
   startSentry ??= initCloudflareSentryHandle(sentryOptions(errors));
   return sequence(startSentry, watchRequest, app)({ event, resolve });

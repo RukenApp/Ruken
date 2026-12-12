@@ -4,8 +4,8 @@
 import { error, type RequestHandler } from "@sveltejs/kit";
 import { environmentOf } from "../../features/shell/errors.ts";
 
-export const GET: RequestHandler = ({ locals, url }) => {
-  if (environmentOf(locals.root.services.environment) === "production") error(404);
+export const GET: RequestHandler = ({ url }) => {
+  if (environmentOf(url.hostname) === "production") error(404);
   // Each check names itself, so Sentry never drops one as a repeat of the last (its dedupe step).
   throw new Error(`The errors check failed on purpose (${url.searchParams.get("check") ?? "no name"}).`);
 };

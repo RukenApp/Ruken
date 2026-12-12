@@ -59,13 +59,10 @@ export function reportError(error: unknown): void {
   void errorsStarted?.then((sentry) => sentry.captureException(error));
 }
 
-/** What the page is told, from the Worker's settings and the commit the app was built from. */
-export function telemetryOf(
-  services: { sentryDsn: string; posthogKey: string; environment: string | undefined },
-  release: string,
-): Telemetry {
+/** What the page is told, from the Worker's settings, the address it was asked on and the commit it was built from. */
+export function telemetryOf(services: { sentryDsn: string; posthogKey: string }, hostname: string, release: string): Telemetry {
   return {
-    errors: { dsn: services.sentryDsn, environment: environmentOf(services.environment), release },
+    errors: { dsn: services.sentryDsn, environment: environmentOf(hostname), release },
     analyticsKey: services.posthogKey,
   };
 }

@@ -14,9 +14,14 @@ export interface ErrorReports {
   release: string;
 }
 
-/** Only the Worker's own setting says production; every other copy of the app (a preview, a journey) is a preview. */
-export function environmentOf(said: string | undefined): Environment {
-  return said === "production" ? "production" : "preview";
+/**
+ * Which copy of the app answered, from the address it was asked on: a pull request's preview (`ruken-preview`'s
+ * addresses) and a copy on this machine (a journey, `wrangler dev`) are previews; every other address is production.
+ * Read from the address, not a Worker setting, so no binding is added for it.
+ */
+export function environmentOf(hostname: string): Environment {
+  const local = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+  return local || /(^|[.-])ruken-preview\./.test(hostname) ? "preview" : "production";
 }
 
 /** Sentry's options, the same on the Worker and in the browser. */
