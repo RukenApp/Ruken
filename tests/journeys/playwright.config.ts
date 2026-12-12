@@ -61,7 +61,7 @@ export default defineConfig({
     },
     {
       // The same build, over a database that takes the connection and never answers.
-      command: `(node tests/support/silent-db.ts 4175 &) && node tests/support/when-up.ts http://localhost:4174/ && ${app(4176, "journeys-silent-db")}`,
+      command: `node tests/support/when-up.ts http://localhost:4174/ && node tests/support/silent-db.ts 4175 ${app(4176, "journeys-silent-db")}`,
       url: "http://localhost:4176/",
       cwd: ROOT,
       reuseExistingServer: !process.env.CI,
