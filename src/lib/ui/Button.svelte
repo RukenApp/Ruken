@@ -4,7 +4,9 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Spinner from "./Spinner.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   type Variant = "main" | "quiet" | "plain" | "link" | "danger" | "remove";
   type State = "rest" | "busy" | "failed" | "disabled";

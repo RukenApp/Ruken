@@ -11,7 +11,9 @@
   import Spinner from "./Spinner.svelte";
   import type { PaymentState } from "../machines/payment.ts";
   import { payment } from "../machines/payment.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   type PaymentEvent = keyof (typeof payment.table)[PaymentState];
   /** How `payNow` pays: the saved card, Apple Pay or Google Pay. */

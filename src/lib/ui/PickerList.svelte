@@ -3,7 +3,9 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import SearchField from "./SearchField.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     label,

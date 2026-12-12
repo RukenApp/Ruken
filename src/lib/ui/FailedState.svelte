@@ -2,7 +2,9 @@
      Try again. The Loader's failed state; Try again moves it back to loading. -->
 <script lang="ts">
   import Button from "./Button.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let { title = words.list.didntLoad, line = words.list.failedLine, trying = false, onretry }: { title?: string; line?: string; trying?: boolean; onretry?: () => void } = $props();
 </script>

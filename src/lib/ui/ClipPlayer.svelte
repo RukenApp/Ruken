@@ -8,7 +8,9 @@
   import IconButton from "./IconButton.svelte";
   import Spinner from "./Spinner.svelte";
   import { player, type PlayerState } from "../machines/player.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   type PlayerEvent = keyof (typeof player.table)[PlayerState];
   let {

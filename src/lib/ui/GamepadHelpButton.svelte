@@ -3,7 +3,9 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import { PAD_HELP } from "../pad/pad-focus.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let { overClip = false }: { overClip?: boolean } = $props();
 </script>

@@ -14,7 +14,9 @@
   import LanguageButton from "./LanguageButton.svelte";
   import { card, type CardState } from "../machines/card.ts";
   import { PAD_KEYS, type PadKeys } from "../pad/pad-focus.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   type Look = "card" | "done" | "confirm" | "glass";
   type CardEvent = keyof (typeof card.table)[CardState];

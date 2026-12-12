@@ -11,7 +11,9 @@
   import Icon from "./Icon.svelte";
   import QRBox from "./QRBox.svelte";
   import SearchField from "./SearchField.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   type Friend = { id: string; name: string; face?: string };
   type View = "share" | "friends" | "ways" | "qr";

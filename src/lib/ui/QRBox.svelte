@@ -2,7 +2,9 @@
      a real code (slice 5's ShareCard, spec "Not built here"); until then the frame draws a fixed stand-in pattern. -->
 <script lang="ts">
   import Face from "./Face.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let { name, face, size = "normal" }: { name: string; face?: string; size?: "small" | "normal" } = $props();
 

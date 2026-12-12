@@ -1,7 +1,9 @@
 <!-- Five stars, to read or to pick (components.md section 4). -->
 <script lang="ts">
   import Icon from "./Icon.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let { value = $bindable(0), pick = false, label }: { value?: number; pick?: boolean; label?: string } = $props();
 </script>

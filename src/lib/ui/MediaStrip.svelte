@@ -4,7 +4,9 @@
   import type { Snippet } from "svelte";
   import ClipThumb from "./ClipThumb.svelte";
   import IconButton from "./IconButton.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   type Item = { kind: "video" | "picture"; length?: string; label: string };
   let {

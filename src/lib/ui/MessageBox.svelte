@@ -4,7 +4,9 @@
   import Button from "./Button.svelte";
   import TextArea from "./TextArea.svelte";
   import type { CommandState } from "../machines/command.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     label = words.chat.write,

@@ -5,7 +5,9 @@
   import Button from "./Button.svelte";
   import Icon from "./Icon.svelte";
   import type { SecondYesState } from "../machines/second-yes.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     now = "drafted",
