@@ -13,6 +13,7 @@
   import IconButton from "./IconButton.svelte";
   import LanguageButton from "./LanguageButton.svelte";
   import { card, type CardState } from "../machines/card.ts";
+  import { PAD_KEYS, type PadKeys } from "../pad/pad-focus.ts";
   import { words } from "../words/en.ts";
 
   type Look = "card" | "done" | "confirm" | "glass";
@@ -79,6 +80,44 @@
     } else if (!open && dialog.open) shut();
   });
 
+  // The typing shape (components.md section 5): with the phone's own keyboard up over a field in the card, the card
+  // sits just above the keyboard and shows only its field and button, so both stay in view.
+  let keyboardUp = $state(0);
+  let typingInside = $state(false);
+  $effect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const measure = () => (keyboardUp = Math.max(0, innerHeight - view.height - view.offsetTop));
+    view.addEventListener("resize", measure);
+    view.addEventListener("scroll", measure);
+    return () => {
+      view.removeEventListener("resize", measure);
+      view.removeEventListener("scroll", measure);
+    };
+  });
+  // The gamepad keyboard (GamepadKeyboard) tells how tall it is while it types into a field of this card.
+  let padKeys = $state(0);
+  let typedField = $state<Element | null>(null);
+  let body: HTMLElement | undefined = $state();
+  $effect(() => {
+    const keys = (event: Event) => {
+      const { height, field } = (event as CustomEvent<PadKeys>).detail;
+      padKeys = field !== null && dialog?.contains(field) ? height : 0;
+      if (padKeys > 0) typedField = field;
+    };
+    addEventListener(PAD_KEYS, keys);
+    return () => removeEventListener(PAD_KEYS, keys);
+  });
+  const typing = $derived(padKeys > 0 || (typingInside && keyboardUp > innerHeight * 0.2));
+  const keysUp = $derived(padKeys > 0 ? padKeys : keyboardUp);
+  // While typing, the card shows only the part that holds the field (and its action row), so both fit above the keys.
+  $effect(() => {
+    if (!typing || !body) return;
+    const part = [...body.children].find((child) => typedField !== null && child.contains(typedField));
+    part?.setAttribute("data-typing-field", "");
+    return () => part?.removeAttribute("data-typing-field");
+  });
+
   $effect(() => {
     if (onback !== undefined && now === "open") go("step");
     else if (onback === undefined && now === "stacked") go("back");
@@ -90,6 +129,13 @@
   tabindex="-1"
   class="card {look}"
   class:rk-glass-heavy={look === "glass"}
+  class:typing
+  style:--keyboard-up={typing ? `${keysUp / 16}rem` : undefined}
+  onfocusin={(event) => {
+    typingInside = (event.target as Element).matches("input, textarea");
+    if (typingInside) typedField = event.target as Element;
+  }}
+  onfocusout={() => (typingInside = false)}
   aria-label={now === "asking" ? words.card.leaveTitle : title}
   data-state={now}
   oncancel={(event) => {
@@ -124,13 +170,14 @@
         <LanguageButton onCard onclick={onlanguage} />
         <IconButton icon="close" label={words.common.close} onclick={askToClose} />
       </div>
-      <div class="body" class:middle={look === "done" || look === "confirm"}>
+      <div class="body" bind:this={body} class:middle={look === "done" || look === "confirm"}>
         {#if look === "done"}<span class="big"><Icon name="check" size="big" /></span>{/if}
         {#if look === "done" || look === "confirm"}<h2>{title}</h2>{/if}
         {#if children}{@render children()}{/if}
       </div>
       {#if actions}
-        <div class="actions">{@render actions()}<HintRow /></div>
+        <!-- While typing, the keys bring their own hint row; the card's would only take the field's room. -->
+        <div class="actions">{@render actions()}{#if !typing}<HintRow />{/if}</div>
       {/if}
     {/if}
   </FocusRing>
@@ -167,6 +214,14 @@
     .card { width: min(var(--card-width-sideways), 100% - var(--space-5)); padding: var(--space-3) var(--space-5) var(--space-4); gap: var(--space-2); }
     .title, .middle h2 { font-size: var(--title-sm); }
     .big { width: var(--target); height: var(--target); }
+  }
+  /* The typing shape comes last, so it wins over each layout's place: at every size the card sits in the part of the
+     screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). */
+  .card.typing { top: auto; bottom: var(--keyboard-up); max-height: calc(100dvh - var(--keyboard-up)); animation: none; }
+  .typing .top { display: none; }
+  .typing .body:has(> :global([data-typing-field])) > :global(:not([data-typing-field])) { display: none; }
+  @media not ((max-width: 37.5rem) and (orientation: portrait)) {
+    .card.typing { bottom: calc(var(--keyboard-up) + var(--space-2)); transform: translateX(-50%); max-height: calc(100dvh - var(--keyboard-up) - var(--space-3)); }
   }
   @keyframes rise { from { translate: 0 100%; } }
   @keyframes appear { from { opacity: 0; } }

@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const UNIT: "B1" | "B2" | "B3" = "B1";
+const UNIT: "B1" | "B2" | "B3" = "B2";
 
 const MAP = "docs/superpowers/map";
 const map = readFileSync(join(MAP, "components.md"), "utf8");

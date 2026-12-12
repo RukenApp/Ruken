@@ -17,7 +17,9 @@ export type PadPress =
   | "scrollUp"
   | "scrollDown"
   | "help"
-  | "menu";
+  | "menu"
+  | "erase"
+  | "done";
 
 /** What the browser tells about one pad (the parts of the Gamepad API that are read). */
 export interface PadReading {
@@ -28,15 +30,17 @@ export interface PadReading {
 /** When each press started and when it last counted, carried from one look at the pads to the next. */
 export type PadMemory = Partial<Record<PadPress, { since: number; last: number }>>;
 
-// The standard layout (w3c.github.io/gamepad/#remapping): A, B, the two shoulder buttons, the two back triggers,
-// View (Back or Select), the D-pad, and the Home button in the middle. The right stick is axes 2 and 3.
+// The standard layout (w3c.github.io/gamepad/#remapping): A, B, X, the two shoulder buttons, the two back triggers,
+// View (Back or Select), Menu (Start), the D-pad, and the Home button in the middle. The right stick is axes 2 and 3.
 const A = 0;
 const B = 1;
+const X = 2;
 const LEFT_SHOULDER = 4;
 const RIGHT_SHOULDER = 5;
 const LEFT_TRIGGER = 6;
 const RIGHT_TRIGGER = 7;
 const VIEW = 8;
+const MENU = 9;
 const DPAD_UP = 12;
 const DPAD_DOWN = 13;
 const DPAD_LEFT = 14;
@@ -73,6 +77,9 @@ export function heldNow(pads: readonly PadReading[]): { held: Set<PadPress>; vie
     if (pressed(pad, DPAD_RIGHT) || x >= STICK_DEAD) held.add("right");
     if (pressed(pad, A)) held.add("press");
     if (pressed(pad, B)) held.add("back");
+    // X deletes a letter and Menu says Done while the gamepad keyboard is up (join.html `.pk-hints`).
+    if (pressed(pad, X)) held.add("erase");
+    if (pressed(pad, MENU)) held.add("done");
     if (pressed(pad, LEFT_SHOULDER)) held.add("tabBack");
     if (pressed(pad, RIGHT_SHOULDER)) held.add("tabNext");
     if (rightY <= -STICK_DEAD) held.add("scrollUp");

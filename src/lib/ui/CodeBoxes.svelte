@@ -1,0 +1,94 @@
+<!-- Six boxes for a texted code (components.md section 5), following the Code machine (section 9): waiting, checking,
+     right, wrong, too old, too many, resent. One real input sits over the boxes, so the phone offers the texted code and
+     a paste fills all six. Its words and buttons are sheets.html #code's: Check the code; Send it again, which waits 30
+     seconds after a resend; Change number; and Send me a new code in place of Check once a code is too old. The page
+     runs the machine and the wait, and passes both in. -->
+<script lang="ts">
+  import { watchInputWay } from "../pad/input-way.ts";
+  import Button from "./Button.svelte";
+  import FieldError from "./FieldError.svelte";
+  import type { CodeState } from "../machines/code.ts";
+  import { words } from "../words/en.ts";
+
+  let {
+    value = $bindable(""),
+    now = "waiting",
+    waitLeft = 0,
+    oncomplete,
+    onresend,
+    onchangenumber,
+  }: {
+    value?: string;
+    now?: CodeState;
+    waitLeft?: number;
+    oncomplete?: (code: string) => void;
+    onresend?: () => void;
+    onchangenumber?: () => void;
+  } = $props();
+
+  const id = $props.id();
+  let focused = $state(false);
+  const line = $derived(
+    now === "wrong" ? words.code.wrong : now === "tooOld" ? words.code.tooOld : now === "tooMany" ? words.code.tooMany : undefined,
+  );
+  const typing = (event: Event) => {
+    value = (event.currentTarget as HTMLInputElement).value.replace(/\D/g, "").slice(0, 6);
+    (event.currentTarget as HTMLInputElement).value = value;
+    if (value.length === 6) oncomplete?.(value);
+  };
+  watchInputWay();
+</script>
+
+<div class="code" data-state={now}>
+  <label class="label" for={id}>{words.code.label}</label>
+  <span class="boxes" class:wrong={line !== undefined}>
+    <input
+      {id}
+      {value}
+      inputmode="numeric"
+      autocomplete="one-time-code"
+      maxlength="6"
+      disabled={now === "checking" || now === "right" || now === "tooMany"}
+      aria-invalid={line ? true : undefined}
+      aria-describedby={line ? `${id}-line` : undefined}
+      oninput={typing}
+      onfocus={() => (focused = true)}
+      onblur={() => (focused = false)}
+    />
+    {#each [0, 1, 2, 3, 4, 5] as at (at)}
+      <span class="box" class:cur={focused && at === Math.min(value.length, 5)} aria-hidden="true">{value[at] ?? ""}</span>
+    {/each}
+  </span>
+  {#if now === "right"}<p class="status ok" role="status">{words.code.right}</p>{/if}
+  {#if now === "resent"}<p class="status" role="status">{words.code.resent}</p>{/if}
+  {#if line}<FieldError id="{id}-line" text={line} />{/if}
+  {#if now === "tooOld"}
+    <Button wide onclick={onresend}>{words.code.resend}</Button>
+  {:else if now !== "right"}
+    <Button wide state={now === "checking" ? "busy" : now === "tooMany" || value.length < 6 ? "disabled" : "rest"} busyWord={words.code.checking} onclick={() => oncomplete?.(value)}>{words.code.check}</Button>
+  {/if}
+  {#if now !== "right" && now !== "checking"}
+    <div class="two">
+      {#if now !== "tooOld"}<Button variant="quiet" state={waitLeft > 0 ? "disabled" : "rest"} onclick={onresend}>{waitLeft > 0 ? words.code.wait(waitLeft) : words.code.again}</Button>{/if}
+      <Button variant="quiet" onclick={onchangenumber}>{words.code.changeNumber}</Button>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .code { display: grid; gap: var(--space-3); width: 100%; }
+  .label { font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
+  .boxes { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, var(--code-box))); justify-content: center; gap: var(--space-2); }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; font-size: var(--text-lg); caret-color: transparent; cursor: text; }
+  .box { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius-field); background: var(--field-bg); color: var(--field-ink); font: var(--weight-strong) var(--text-xl) / 1 var(--font-text); }
+  .cur { box-shadow: 0 0 0 var(--ring-width) var(--pay-light); }
+  .wrong .box { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
+  input:focus-visible { outline: none; box-shadow: none; }
+  /* The ring for keys and the pad only, as on every field (tokens.css .rk-field); the lit box shows where typing goes. */
+  :global(:root:is(:not([data-way="pointer"]), [data-pad="on"])) .boxes:has(input:focus-visible) { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); border-radius: var(--radius-field); }
+  [data-state="checking"] .boxes, [data-state="tooMany"] .boxes { opacity: 0.6; }
+  .status { display: flex; align-items: center; gap: var(--space-2); margin: 0; font: var(--weight-strong) var(--text-sm) / var(--line-tight) var(--font-text); color: var(--sage); }
+  .ok { color: var(--pay-light); }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  @media (max-width: 37.5rem) and (orientation: portrait) { .boxes { grid-template-columns: repeat(6, minmax(0, var(--code-box-phone))); } .box { font-size: var(--text-lg); } }
+</style>

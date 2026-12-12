@@ -46,6 +46,9 @@ describe("pressesAt", () => {
     [16, "help"],
     [6, "menuBack"],
     [7, "menuNext"],
+    // X and Menu answer only the gamepad keyboard (join.html `.pk-hints`): delete a letter, and Done.
+    [2, "erase"],
+    [9, "done"],
   ] as const)("button %i counts as %j once when it goes down", (button, press) => {
     const counted = hold(pad([button]), 200);
     expect(counted).toEqual([{ at: 0, press }]);

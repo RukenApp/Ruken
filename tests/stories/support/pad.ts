@@ -8,11 +8,13 @@ import { storyHasSettled as pageHasSettled, tabKey } from "./story.ts";
 export const PAD = {
   a: 0,
   b: 1,
+  x: 2,
   lb: 4,
   rb: 5,
   lt: 6,
   rt: 7,
   view: 8,
+  menu: 9,
   up: 12,
   down: 13,
   left: 14,

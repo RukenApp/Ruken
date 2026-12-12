@@ -65,6 +65,8 @@
   --radius-chip: 14px;
   --radius-round: 50%;
   --radius-none: 0;
+  --radius-box: 14px;
+  --radius-drop: 28px;
   --target: 56px;
   --target-small: 48px;
   --target-big: 72px;
@@ -105,6 +107,16 @@
   --help-lit: #bfe3ff;
   --hint-wash: rgb(0 0 0 / 0.22);
   --switch-off: rgb(255 255 255 / 0.2);
+  --field-bg: rgb(255 255 255 / 0.94);
+  --field-ink: var(--felt-deep);
+  --field-quiet: #55635f;
+  --field-line: #c9d3cf;
+  --wrong: #ff8a78;
+  --keys-bg: #0b2421;
+  --key: #17433d;
+  --key-on: #2a6b62;
+  --drop-edge: rgb(167 212 228 / 0.5);
+  --past: rgb(255 255 255 / 0.25);
 
   /* Layout: the four layouts plus 360 by 640. Card widths: 560 upright, 600 tablet, 640 sideways. */
   --card-width-upright: 560px;
@@ -132,6 +144,19 @@
   --grab-height: 6px;
   --hint-key: 30px;
   --dot-small: 8px;
+  --field-height: 60px;
+  --field-height-phone: 54px;
+  --code-box: 64px;
+  --code-box-phone: 48px;
+  --key-height: 46px;
+  --key-height-sideways: 32px;
+  --keyboard-width: 760px;
+  --day: 44px;
+  --price-width: 120px;
+  --list-height: 320px;
+  --crop-size: 240px;
+  --drop-mark: 80px;
+  --thin-line: 1px;
   --spin-line: 3px;
   --corner-round: round;
   --help-halo-blur: 7px;
@@ -182,3 +207,21 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
 :focus { outline: none; }
 :focus-visible { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); box-shadow: 0 0 0 calc(var(--ring-width) * 3) var(--ring-glow); }
 .rk-solid :focus-visible { box-shadow: none; }
+
+/* A field's box (components.md section 5), named once so every field draws the same: while it holds the caret it shows
+   the page's thin typing line (game.html body.typing .area); the white ring and its glow follow the box, never the bare
+   input, and show only for keys and the pad, not for a press or a tap (src/lib/pad/input-way.ts). A wrong field keeps
+   its red line. */
+.rk-field :is(input, textarea):focus-visible, textarea.rk-field:focus-visible { outline: none; box-shadow: none; }
+.rk-field:is(:focus, :has(:is(input, textarea):focus)) { box-shadow: inset 0 0 0 var(--line) var(--pg-main); }
+:root:is(:not([data-way="pointer"]), [data-pad="on"]) .rk-field:is(:focus-visible, :has(:is(input, textarea):focus-visible)) {
+  outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap);
+  box-shadow: inset 0 0 0 var(--line) var(--pg-main), 0 0 0 calc(var(--ring-width) * 3) var(--ring-glow);
+}
+:root:is(:not([data-way="pointer"]), [data-pad="on"]) .rk-solid .rk-field:is(:focus-visible, :has(:is(input, textarea):focus-visible)) { box-shadow: inset 0 0 0 var(--line) var(--pg-main); }
+.rk-field.rk-field:is([aria-invalid="true"], :has([aria-invalid="true"])) { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
+
+/* While the gamepad keyboard is up (GamepadKeyboard), a page leaves room under its last field and scrolls a field into
+   view above the keys, never under them. */
+:root[data-pad-keys="up"] { scroll-padding-bottom: calc(var(--pad-keys-up) + var(--space-3)); }
+:root[data-pad-keys="up"] body { padding-bottom: var(--pad-keys-up); }

@@ -197,7 +197,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 |---|---|---|---|
 | Setup: kit, spec, CI gate, hooks, preview placeholder, scheduled tasks (task 1) | 2 | owner's repo commands | merged ([PR 1](https://github.com/RukenApp/Ruken/pull/1)) |
 | Mockups of the player screens, tablet portrait first (task 2, section 1) | 1 | setup merged | building |
-| Component library on Bits UI + Storybook, with the gamepad layer (task 3) | 2 | owner's mockup picks | waiting |
+| Component library on Bits UI + Storybook, with the gamepad layer (task 3) | 2 | owner's mockup picks | building (B1 merged PR 78, B2 PR 79 in review, B3 next) |
 | Slice 1: Base (Worker, prisma copied, CI matrix, previews, deploy, PostHog, Sentry, test kit, seed, rollback) | 3 | component library approved | waiting |
 | Slice 1 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 1 merged | waiting |
 | Slice 2: Feed, signed out (ranker port, MP4 player, encoder to MP4, re-encode, share link, offline, search) | 3 | slice 1 merged | waiting |
