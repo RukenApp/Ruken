@@ -1,0 +1,316 @@
+# Deploys the `ruken` Worker after CI is green on main (slice 1, spec criterion 8; owner 2026-12-04 22:08 UTC: deploy
+# after green with a preview per pull request), ported from V1's deploy.yml at fc1b05c. It answers on its workers.dev
+# address only: no route or custom domain is ever deployed from here (the real site stays on `ruken-offline` until
+# slice 6).
+#
+# Why a separate workflow and not a job in ci.yml: ci.yml has no secrets and forks run it. `workflow_run` always runs
+# the copy of this file on the default branch, so a pull request cannot change what deploys.
+#
+# Order: check the migrations (`prisma migrate status`, then the database's own list; stop on drift, a failed
+# migration or a pending one older than the last applied), apply them (`prisma migrate deploy`), deploy
+# (`wrangler deploy --env production`, which also builds the encoder's image with Docker), then call /health until it
+# says ok or the wait budget ends. It does nothing until there is a wrangler.jsonc on main.
+#
+# Rolling back is by hand and never automatic (a migration may already have run):
+#   gh workflow run deploy.yml -f rollback=<version id>
+# runs `wrangler rollback` to that version and calls /health. The data rollback is Neon's point-in-time restore
+# (docs/superpowers/rollback.md).
+#
+# Secrets (repository or `production` environment): CLOUDFLARE_API_TOKEN, DIRECT_DATABASE_URL; variable:
+# CLOUDFLARE_ACCOUNT_ID.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rollback:
+        description: "The version id to roll back to (from a deploy's log or `wrangler deployments list --name ruken`). Empty deploys the tip of main if its CI is green."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+# One deploy at a time, and never stop one halfway. GitHub keeps one waiting run per group, so a waiting deploy can be
+# replaced by a newer one; the target job makes that harmless by always picking the newest green commit.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  # What to do, decided with no secret: deploy the newest green commit of main, roll back, or nothing.
+  target:
+    name: what to deploy
+    # A pull request run, a fork or a red run never deploys. A fork's branch named main passes the `branches` filter,
+    # so the event and the repository are checked here. A run by hand is allowed on main only.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.target.outputs.deploy }}
+      sha: ${{ steps.target.outputs.sha }}
+      rollback: ${{ steps.target.outputs.rollback }}
+    steps:
+      - name: Pick the commit to deploy, or the version to roll back to
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          ROLLBACK: ${{ inputs.rollback }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ] && [ -n "${ROLLBACK:-}" ]; then
+            if ! [[ "$ROLLBACK" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+              echo "::error::rollback must be a version id like 0f2c6a1e-1111-4222-8333-944445555666, not \"$ROLLBACK\"."
+              exit 1
+            fi
+            echo "Rolling back to version $ROLLBACK; nothing is deployed."
+            printf 'deploy=false\nrollback=%s\n' "$ROLLBACK" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          skip() {
+            echo "Not deploying: $1"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$EVENT" = "workflow_run" ] && [ "$tip" = "${RUN_SHA:-}" ]; then
+            echo "The tip of main, $tip, whose CI run just passed."
+          else
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$tip&event=push" \
+              --jq '[.workflow_runs[] | select(.name == "CI")] | sort_by(.run_number, .run_attempt) | last
+                | if . == null then "none" else "\(.status) \(.conclusion // "")" end')
+            read -r status conclusion <<< "$latest" || true
+            if [ "$status" = "none" ]; then skip "main is at $tip and it has no CI run yet. Its own run decides."; fi
+            if [ "$status" != "completed" ]; then skip "main is at $tip and its CI run is still running. Its own run decides."; fi
+            if [ "${conclusion:-}" != "success" ]; then skip "main is at $tip and its CI run ended ${conclusion:-without a result}."; fi
+            echo "The tip of main, $tip: its CI run is green."
+          fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/contents/wrangler.jsonc?ref=$tip" --silent 2> /dev/null; then
+            skip "there is no wrangler.jsonc on main at $tip yet: nothing to deploy."
+          fi
+          printf 'deploy=true\nsha=%s\n' "$tip" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: deploy ruken
+    needs: target
+    if: needs.target.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A job here makes a GitHub deployment; the uptime check reads the address of the last successful one. Each secret
+    # is given to the one step that needs it, so install scripts and build plugins never see it.
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.target.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+
+      - name: Check the migrations
+        env:
+          DIRECT_DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DIRECT_DATABASE_URL:-}" ]; then
+            echo "::error::DIRECT_DATABASE_URL is not set (the owner's setup step)."; exit 1
+          fi
+          # The log is public. A secret masks only its exact value, so the bare host is masked too.
+          dbhost=${DIRECT_DATABASE_URL#*://}
+          dbhost=${dbhost##*@}
+          dbhost=${dbhost%%[/?:]*}
+          [ -n "$dbhost" ] && echo "::add-mask::$dbhost"
+          echo "prisma migrate status says:"
+          pnpm exec prisma migrate status || true
+          # The database's own list, judged here: prisma's status exits 1 for any pending migration, expected or not.
+          rows=$(psql "$DIRECT_DATABASE_URL" -v ON_ERROR_STOP=1 -At -F ' ' -c "SELECT migration_name,
+            CASE WHEN rolled_back_at IS NOT NULL THEN 'rolled_back' WHEN finished_at IS NULL THEN 'failed' ELSE 'applied' END
+            FROM _prisma_migrations ORDER BY migration_name")
+          work=$(mktemp -d)
+          find prisma/migrations -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort > "$work/local"
+          awk '$2 == "applied" { print $1 }' <<< "$rows" | sort > "$work/applied"
+          failed=$(awk '$2 == "failed" { print $1 }' <<< "$rows")
+          if [ -n "$failed" ]; then
+            echo "::error::A migration failed in the database and was never resolved: $failed. Nothing deployed."; exit 1
+          fi
+          drift=$(comm -13 "$work/local" "$work/applied")
+          if [ -n "$drift" ]; then
+            echo "::error::Drift: the database has migrations this commit does not: $drift. Nothing deployed."; exit 1
+          fi
+          last=$(tail -n 1 "$work/applied")
+          pending=$(comm -23 "$work/local" "$work/applied")
+          if [ -z "$pending" ]; then
+            echo "Migrations: nothing to apply (last applied: ${last:-none})."
+            exit 0
+          fi
+          while IFS= read -r name; do
+            if [ -n "$last" ] && [[ ! "$name" > "$last" ]]; then
+              echo "::error::Pending migration $name is older than the last applied one ($last): not expected. Nothing deployed."
+              exit 1
+            fi
+          done <<< "$pending"
+          echo "Migrations: new, after $last, to apply now:"
+          echo "$pending"
+
+      - name: Apply the migrations
+        env:
+          DIRECT_DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          dbhost=${DIRECT_DATABASE_URL#*://}
+          dbhost=${dbhost##*@}
+          dbhost=${dbhost%%[/?:]*}
+          [ -n "$dbhost" ] && echo "::add-mask::$dbhost"
+          pnpm exec prisma migrate deploy
+
+      - name: Deploy the Worker
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name:-}" ]; then echo "::error::$name is not set (the owner's setup step)."; exit 1; fi
+          done
+          pnpm exec wrangler deploy --env production 2>&1 | tee deploy.log
+          # From here a new version may be live, so a later failure is worth a rollback hint.
+          echo "shipped=true" >> "$GITHUB_OUTPUT"
+          version=$(grep -oE 'Current Version ID: [0-9a-f-]{36}' deploy.log | tail -n 1 | awk '{print $NF}') || true
+          url=$(grep -oE 'https://ruken\.[a-z0-9-]+\.workers\.dev' deploy.log | head -n 1) || true
+          if [ -z "$version" ] || [ -z "$url" ]; then
+            echo "::error::The deploy finished but printed no version id or workers.dev address, so /health cannot be checked."
+            exit 1
+          fi
+          printf 'version=%s\nurl=%s\n' "$version" "$url" >> "$GITHUB_OUTPUT"
+
+      # Waits for the new version to reach Cloudflare's locations: one wait budget, then a wrong answer still fails.
+      - name: Check /health
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          VERSION: ${{ steps.deploy.outputs.version }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER: pnpm exec wrangler
+          WAIT_SECONDS: 120
+        run: |
+          # First the version must be at 100% (as V1's live check), so an ok from the version before never counts;
+          # then /health must say ok. Both inside one wait budget; a wrong answer at its end still fails.
+          set -uo pipefail
+          deadline=$((SECONDS + WAIT_SECONDS))
+          live=false
+          body=""
+          while :; do
+            if [ "$live" != "true" ]; then
+              status=$($WRANGLER deployments status --name ruken 2>&1) || status=""
+              if grep -E '100%' <<< "$status" | grep -qF "$VERSION"; then live=true; echo "Version $VERSION is at 100%."; fi
+            fi
+            if [ "$live" = "true" ]; then
+              body=$(curl -s --max-time 10 "$URL/health") || body=""
+              if jq -e '.ok == true and .db == "ok"' <<< "$body" > /dev/null 2>&1; then
+                echo "Version $VERSION is live and /health says $body."; exit 0
+              fi
+            fi
+            [ "$SECONDS" -ge "$deadline" ] && break
+            sleep 5
+          done
+          if [ "$live" != "true" ]; then
+            echo "::error::Version $VERSION was not at 100% within ${WAIT_SECONDS}s; wrangler says: $(head -c 300 <<< "${status:-nothing}")"
+          else
+            echo "::error::Version $VERSION is at 100% but /health did not answer ok within ${WAIT_SECONDS}s; last answer: ${body:-none}."
+          fi
+          exit 1
+
+      - name: How to roll back
+        if: failure() && steps.deploy.outputs.shipped == 'true'
+        run: |
+          echo "::error::A new version may be live but something failed after it. To put an earlier version back, run: gh workflow run deploy.yml -f rollback=<version id> (wrangler deployments list --name ruken lists them)."
+          echo "A migration may already have run, so look at the database before rolling back code that expects the old schema."
+
+  rollback:
+    name: roll back ruken
+    needs: target
+    if: needs.target.outputs.rollback != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: ${{ steps.rollback.outputs.url }}
+    steps:
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - name: Roll back
+        id: rollback
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          VERSION: ${{ needs.target.outputs.rollback }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name:-}" ]; then echo "::error::$name is not set (the owner's setup step)."; exit 1; fi
+          done
+          npx -y wrangler@4 rollback "$VERSION" --name ruken --message "Rollback by $ACTOR from GitHub Actions" --yes
+          sub=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -r '.result.subdomain // empty')
+          if [ -z "$sub" ]; then echo "::error::Rolled back, but the workers.dev name could not be read to check /health."; exit 1; fi
+          echo "url=https://ruken.$sub.workers.dev" >> "$GITHUB_OUTPUT"
+      - name: Check /health
+        env:
+          URL: ${{ steps.rollback.outputs.url }}
+          VERSION: ${{ needs.target.outputs.rollback }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER: npx -y wrangler@4
+          WAIT_SECONDS: 120
+        run: |
+          # First the version must be at 100% (as V1's live check), so an ok from the version before never counts;
+          # then /health must say ok. Both inside one wait budget; a wrong answer at its end still fails.
+          set -uo pipefail
+          deadline=$((SECONDS + WAIT_SECONDS))
+          live=false
+          body=""
+          while :; do
+            if [ "$live" != "true" ]; then
+              status=$($WRANGLER deployments status --name ruken 2>&1) || status=""
+              if grep -E '100%' <<< "$status" | grep -qF "$VERSION"; then live=true; echo "Version $VERSION is at 100%."; fi
+            fi
+            if [ "$live" = "true" ]; then
+              body=$(curl -s --max-time 10 "$URL/health") || body=""
+              if jq -e '.ok == true and .db == "ok"' <<< "$body" > /dev/null 2>&1; then
+                echo "Rolled back to $VERSION and /health says $body."; exit 0
+              fi
+            fi
+            [ "$SECONDS" -ge "$deadline" ] && break
+            sleep 5
+          done
+          if [ "$live" != "true" ]; then
+            echo "::error::Version $VERSION was not at 100% within ${WAIT_SECONDS}s; wrangler says: $(head -c 300 <<< "${status:-nothing}")"
+          else
+            echo "::error::Version $VERSION is at 100% but /health did not answer ok within ${WAIT_SECONDS}s; last answer: ${body:-none}. If the database changed since that version, Neon's point-in-time restore is the data rollback (docs/superpowers/rollback.md)."
+          fi
+          exit 1

@@ -1,0 +1,89 @@
+# The uptime check (release, Uptime and rollback; spec criterion 8). Every 10 minutes it calls /health on the address of
+# the last successful deploy (the `production` GitHub deployment that deploy.yml makes) and keeps one issue per outage,
+# labelled `outage` and assigned to the owner, so GitHub emails them. When /health answers ok again it comments on the
+# issue and closes it. It does nothing until the first deploy has succeeded, so no outage issue opens before there is
+# an app. It reads no secret.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  uptime:
+    name: uptime
+    if: github.repository == 'RukenApp/Ruken'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      deployments: read
+    steps:
+      - name: Was there a successful deploy yet?
+        id: deployed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The newest production deployment whose status reached success, and its address.
+          url=""
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=production&per_page=20" --jq '.[].id'); do
+            url=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses?per_page=100" \
+              --jq '[.[] | select(.state == "success" and (.environment_url // "") != "")][0].environment_url // empty')
+            [ -n "$url" ] && break
+          done
+          if [ -z "$url" ]; then
+            echo "No successful deploy yet: nothing to check."
+          else
+            echo "Checking $url/health."
+            echo "url=$url" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check /health and keep the outage issue
+        if: steps.deployed.outputs.url != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.deployed.outputs.url }}
+          OWNER: mcthaydt
+          # An outage is three wrong answers in a row, 30 seconds apart, so one dropped request opens no issue.
+          TRIES: 3
+          PAUSE: 30
+        run: |
+          set -uo pipefail
+          up=false
+          for i in $(seq "$TRIES"); do
+            body=$(curl -s --max-time 10 "$URL/health") || body=""
+            if jq -e '.ok == true and .db == "ok"' <<< "$body" > /dev/null 2>&1; then up=true; break; fi
+            [ "$i" -lt "$TRIES" ] && sleep "$PAUSE"
+          done
+          now=$(date -u '+%Y-%m-%d %H:%M UTC')
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=outage&state=open&per_page=1" --jq '.[0].number // empty')
+          if [ "$up" = "true" ]; then
+            echo "/health says ok."
+            if [ -n "$open" ]; then
+              gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="Back up at $now: /health says ok." --silent
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$open" -f state=closed -f state_reason=completed --silent
+              echo "Closed outage issue #$open."
+            fi
+            exit 0
+          fi
+          echo "::warning::/health did not say ok: ${body:-no answer}."
+          if [ -n "$open" ]; then
+            echo "Outage issue #$open is already open."
+            exit 0
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/labels" -f name=outage -f color=d73a4a \
+            -f description="Ruken is down (opened and closed by the uptime check)" --silent 2> /dev/null || true
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="Ruken is down ($now)" \
+            -f body="The uptime check called $URL/health at $now and got: ${body:-no answer}. This issue closes by itself when it says ok again." \
+            -f "labels[]=outage" -f "assignees[]=$OWNER" --silent
+          echo "Opened an outage issue."
