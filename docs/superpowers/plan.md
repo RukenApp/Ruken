@@ -10,6 +10,8 @@ Sections: 1. Roadmap by slice. 2. Queue. 3. Mockup topics. 3a. Screens the drawn
 
 ## 1. Roadmap by slice
 
+**Where we are (2026-12-12 18:00 UTC, read from GitHub):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is being built:** its spec and plan merged (PR 82, 14:08 UTC); unit A (CI, preview, deploy and uptime workflows, PR 85) merged at 17:57 UTC; W (PR 83) and B (PR 86) are open, B last; units C and D start once B merges.
+
 Ticked means done and checked. Work follows this list in order, and nothing gets skipped. A step is done when: a journey test drives it the way a person would and passes on all four layouts (tablet portrait, phone portrait, phone landscape, desktop landscape) plus 360 by 640, on Chromium and on Safari's engine; and it covers the four edge cases (leaving mid-request, slow or failed network, small phone, Safari). A slice ends when all its steps are done. Where the starter prompt sets its own acceptance-criteria format, that format wins.
 
 **Slice 0: Design (the spec)**
@@ -34,31 +36,32 @@ Ticked means done and checked. Work follows this list in order, and nothing gets
 
 **Setup (new Claude project, task 1)**
 - [x] Take ruken.io offline: Worker `ruken-offline` serves Back soon since 22:11 UTC
-- [ ] Stop RukenApp's deploys from taking ruken.io back (deploy workflow off)
-- [ ] New Claude project and new public repo, from the starter prompt on mcthaydt-website
-- [ ] This spec committed as the repo's first content
-- [ ] RukenPrivate's worker type check pointed at the new repo
+- [x] Stop RukenApp's deploys from taking ruken.io back (deploy workflow off; found already off on 2026-12-04, `history.md`)
+- [x] New Claude project and new public repo, from the starter prompt on mcthaydt-website (now `RukenApp/Ruken`)
+- [x] This spec committed as the repo's first content (PR 1, 2026-12-04)
 
 **Mockups (task 2)**
 - [x] Feed, tablet portrait: directions to pick from (A picked, 23:06 UTC)
-- [ ] Feed: phone portrait, phone landscape, desktop landscape
-- [ ] Clip grown into the game, with its glass bar
-- [ ] Maker page, You page, sign-in and sign-up (with birth date), the offline note, the Share sheet with friends' faces, the taste sheet, the consent notice
-- [ ] Done when: 2 to 3 directions for the feed at tablet portrait; then each screen at all four layouts in the picked direction; the owner's pick for each screen is written into section 3 of the spec
-- [ ] Every V1 feature mocked up before its slice is built, one mockup page per topic (owner, 2026-12-05 07:47 UTC): the 13 topics in section 3 of this plan, each listing what is drawn and what still needs drawing
-- [ ] Maker studio drawn next, after the game page (owner, 2026-12-05 16:32 UTC): where makers edit the game page's text, store extras, achievements and what's new, and look after talks (section 3, topic 7)
+- [x] Feed: phone portrait, phone landscape, desktop landscape (Feed approved, 2026-12-06 00:41 UTC)
+- [x] Clip grown into the game, with its glass bar (`play.html`, approved)
+- [x] Maker page, You page, sign-in and sign-up (with birth date), the offline note, the Share sheet with friends' faces, the taste sheet, the consent notice (now the one profile page, signed off 2026-12-11 18:02 UTC, and `sheets.html`)
+- [x] Done when: 2 to 3 directions for the feed at tablet portrait; then each screen at all four layouts in the picked direction; the owner's pick for each screen is written into section 3 of the spec
+- [x] Every V1 feature mocked up before its slice is built, one mockup page per topic (owner, 2026-12-05 07:47 UTC): the 14 topics in section 3 of this plan; mockup steps 0 to 4 signed off (Studio 2026-12-11 20:31 UTC, ruken.io 2026-12-12 03:47 UTC, staff portal and money 06:41 UTC)
+- [x] Maker studio drawn next, after the game page (owner, 2026-12-05 16:32 UTC): where makers edit the game page's text, store extras, achievements and what's new, and look after talks (section 3, topic 7; signed off 2026-12-11 20:31 UTC)
+- [x] The component and architecture map of every page, made on Fable (owner, 2026-12-11 18:05 UTC): `docs/superpowers/map/` (PR 72)
 
 **Component library (task 3, before any feature is built)**
 2026-12-04 22:30 UTC, owner: "Build the component library before developing as well, we need to have much more consistency next iteration".
 2026-12-04 22:33 UTC, owner (card): **built on Bits UI** (headless Svelte components: the behaviour, keyboard and focus) **with Storybook** as the browsable catalogue. Ruken adds only the glass look and the gamepad layer.
-- [ ] Design tokens from the picked mockups (glass, colours, type, spacing, radii, motion) in one file
-- [ ] Every building block the screens use: glass panel, glass button (primary, plain, danger), round icon button, tab bar, bottom nav, sheet, tile (game, maker), clip frame, text field, phone field, birth-date field, toggle, chip, note (offline, error), spinner with an end, consent notice
-- [ ] Gamepad and keyboard on every block (owner, 22:33 UTC): Bits UI gives keyboard and focus; the old `src/lib/pad-focus.ts`, `pad-moves.ts` and `gamepad.ts` are ported on top, so the D-pad or stick moves the same focus ring, A presses, B goes back, and the shoulders switch tabs, as Xbox Game Pass does. The catalogue tests each block with both
-- [ ] Each block shown in every state (rest, pressed, focus, disabled, loading, failed) at all four layouts, in Storybook
-- [ ] Rule enforced by lint: screens build only from the library; no raw colours, sizes or glass values outside the tokens file
-- [ ] Done when: the owner has looked through the catalogue and said yes
+Approved 2026-12-12 13:48 UTC (owner: "yes to the components"), from its screens page: B1 PR 78, B2 PR 79, B3 PR 80; the rules wrap-up PR 84. Small findings left are in the follow-up list (section 2).
+- [x] Design tokens from the picked mockups (glass, colours, type, spacing, radii, motion) in one file
+- [x] Every building block the screens use: glass panel, glass button (primary, plain, danger), round icon button, tab bar, bottom nav, sheet, tile (game, maker), clip frame, text field, phone field, birth-date field, toggle, chip, note (offline, error), spinner with an end, consent notice
+- [x] Gamepad and keyboard on every block (owner, 22:33 UTC): Bits UI gives keyboard and focus; the old `src/lib/pad-focus.ts`, `pad-moves.ts` and `gamepad.ts` are ported on top, so the D-pad or stick moves the same focus ring, A presses, B goes back, and the shoulders switch tabs, as Xbox Game Pass does. The catalogue tests each block with both
+- [x] Each block shown in every state (rest, pressed, focus, disabled, loading, failed) at all four layouts, in Storybook
+- [x] Rule enforced by lint: screens build only from the library; no raw colours, sizes or glass values outside the tokens file
+- [x] Done when: the owner has looked through the catalogue and said yes
 
-**Slice 1: Base**
+**Slice 1: Base** (building; spec and plan `docs/superpowers/specs/2026-12-12-slice-1-base-design.md`, PR 82 merged 2026-12-12 14:08 UTC. Units: W words per language, PR 83; A CI, preview, deploy and uptime workflows, PR 85 merged 2026-12-12 17:57 UTC (its jobs wait with nothing to run until B adds `wrangler.jsonc`, so the CI and preview steps tick when B merges); B the app on the Worker, PR 86; then C analytics, Sentry, Privacy and Cookies, and D preview seed and rollback, after B merges. Merge order W, A, B. A step is ticked when the unit that builds it merges.)
 - [ ] SvelteKit app on the `ruken` Worker, with Hyperdrive, R2, Media and the encoder bound (composition root)
 - [ ] prisma/ copied in unchanged; the app connects to Neon
 - [ ] Uses task 3's tokens and library; fonts served from the app
@@ -81,6 +84,7 @@ Ticked means done and checked. Work follows this list in order, and nothing gets
 - [ ] Shared link opens that clip at the top of the feed
 - [ ] Offline: keep loaded clips, "No connection" note with Try again
 - [ ] Search
+- [ ] RukenPrivate's worker type check pointed at the new repo (moved here from Setup: it needs the ranker files this slice brings; its own row in the queue)
 
 **Slice 3: Accounts and play**
 - [ ] As V1: the text code screen, "What should friends call you?", About you (birthday kept, country and state filled in); change name, phone and password; a deleted maker's games stay up, handed to their studio or to Ruken (owner 19:29 UTC 12-06); the game page's media marks each thumbnail as a screenshot or a video (owner, 2026-12-05 07:47 UTC)
@@ -196,9 +200,9 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Item | Lane | Waits on | Status |
 |---|---|---|---|
 | Setup: kit, spec, CI gate, hooks, preview placeholder, scheduled tasks (task 1) | 2 | owner's repo commands | merged ([PR 1](https://github.com/RukenApp/Ruken/pull/1)) |
-| Mockups of the player screens, tablet portrait first (task 2, section 1) | 1 | setup merged | building |
-| Component library on Bits UI + Storybook, with the gamepad layer (task 3) | 2 | owner's mockup picks | approved 2026-12-12 13:48 UTC (B1 PR 78, B2 PR 79, B3 PR 80 merged) |
-| Slice 1: Base (Worker, prisma copied, CI matrix, previews, deploy, PostHog, Sentry, test kit, seed, rollback) | 3 | component library approved | waiting |
+| Mockups of the player screens, tablet portrait first (task 2, section 1) | 1 | setup merged | done (folded into the topic pages below) |
+| Component library on Bits UI + Storybook, with the gamepad layer (task 3) | 2 | owner's mockup picks | merged and approved 2026-12-12 13:48 UTC (B1 PR 78, B2 PR 79, B3 PR 80; wrap-up PR 84) |
+| Slice 1: Base (Worker, prisma copied, CI matrix, previews, deploy, PostHog, Sentry, test kit, seed, rollback) | 3 | component library approved | building: plan merged ([PR 82](https://github.com/RukenApp/Ruken/pull/82)); A [PR 85](https://github.com/RukenApp/Ruken/pull/85) merged; W [PR 83](https://github.com/RukenApp/Ruken/pull/83) and B [PR 86](https://github.com/RukenApp/Ruken/pull/86) open, B last; C and D wait on B |
 | Slice 1 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 1 merged | waiting |
 | Slice 2: Feed, signed out (ranker port, MP4 player, encoder to MP4, re-encode, share link, offline, search) | 3 | slice 1 merged | waiting |
 | Slice 2 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 2 merged | waiting |
@@ -211,7 +215,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 5 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 5 merged | waiting |
 | Slice 6: ruken.io switch (legal pages, ruken.io switch, RukenApp archived) | 3 | slice 5 merged and 20 green runs on main | waiting |
 | Slice 6 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 6 merged | waiting |
-| Mockups of every V1 feature, one page per topic (14 topics, section 3); each topic is done before its slice starts; the screens still to draw are in section 3a | 1 | nothing; runs beside the build | building (PR 8 merged 2026-12-10, 550da63: Getting in, Feed, Inbox, Play, Join and the game page approved; next steps in section 3's order, each on its own short branch) |
+| Mockups of every V1 feature, one page per topic (14 topics, section 3); each topic is done before its slice starts; the screens still to draw are in section 3a | 1 | nothing; runs beside the build | done: all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC |
 | Slice 7: People (player pages, friends' activity, block, mute, restrict, settings) | 3 | slice 6 merged; Social, and You, library and settings mockups approved | waiting |
 | Slice 7 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 7 merged | waiting |
 | Slice 8: Staff (admin portal, authenticator sign-in, AI review and appeals, reports queue, image and link checks) | 3 | slice 7 merged; Staff mockups approved | waiting |
@@ -249,6 +253,8 @@ One mockup page each (the owner's split, 2026-12-05 07:47 UTC). The mockups thre
 
 Mockup order from here (owner, 2026-12-06 21:25 UTC, "move that up": the Creator studio sits beside the Maker studio behind +, so it is drawn with it, not at slice 10a): 0. the Fable reruns of the three passes on every page that ran them on Opus (Play's visual pass, and its consistency pass if that was Opus; the game page, Join and the profile page), once Fable is back (owner, 21:27 UTC); 1. the profile page is signed off with its Fable rerun; 2. Studio and creators: the Maker studio's three passes, and all of topic 14 drawn except the money (the Creator studio: Post a clip, the creator's clips, linked Twitch or Kick; fan clips and live streams in the feed, game page and profile; the playing-now pulse; the maker's fan clips switch), then its three passes (owner, 21:27 UTC: the rest of Creators is rolled into this step); 3. ruken.io and the last pieces of the drawn pages: the landing page as one page taking in About for players and makers, How the feed works and the acceptance rate; Terms, Privacy and Cookies; Help with the help chat; Get the apps (Ruken's own download, the App Store and Google Play pages) and the app-only screens (push, open in the app, offline); and the texts Ruken sends, each shown as it lands on a phone (topics 12 and 13, slices 6 and 11); plus People's and Store's leftovers added to the pages already drawn, not new pages: block, mute and restrict with the People list, what friends are playing, members in Search and Video quality (profile, inbox, Settings, Search; slice 7), and cancel, join again and the membership refund (Join and the game store; slice 9); 4. Staff and all the money, together (topics 10, 11, 14): the staff console (review, reports, take-downs, the record of staff actions) with Ruken's own money (money in, Ruken's share, what's owed to makers and creators, payouts, cash out to a bank or as USDC; owner, 21:28 UTC; bank or USDC only, 2026-12-12 04:59 UTC), and in the Studio the maker's money, the maker's share for creators with the clips-to-streams split, and what a creator earned (slices 8, 10 and 10a). After the mockups and before any building (owner, 2026-12-11 18:05 UTC): 5. a component and architecture map, made on Fable (owner, 18:05 UTC), that covers every page: the components it uses, its state machine and the page flow; 6. build the components; 7. build the app, slice by slice as section 1 says. The owner asked for fewer, larger steps with the landing page taking in many of them (2026-12-11 17:18 UTC). Building still follows section 1: creator pay needs slice 10's payouts.
 
+Where the order stands (2026-12-12 17:11 UTC): steps 0 to 4 signed off (profile 2026-12-11 18:02 UTC, Studio 20:31 UTC, ruken.io 2026-12-12 03:47 UTC, staff portal and money 06:41 UTC); step 5, the map, merged (PR 72); step 6, the components, approved 2026-12-12 13:48 UTC; step 7 is under way with slice 1.
+
 | # | Topic | Status |
 |---|---|---|
 | 1 | Feed | Drawn (`feed-a-reels.html`), plus V1 pieces below still to draw |
@@ -257,14 +263,14 @@ Mockup order from here (owner, 2026-12-06 21:25 UTC, "move that up": the Creator
 | 4 | Sign-in and accounts | Drawn (`sheets.html`: cookies, sign-in, sign-up, code, name, about you, parent, under 13, country, password reset, language; `profile.html` Settings: name, phone, password, where you're signed in, delete my account) |
 | 5 | You, library and settings | Part (`profile.html`, which replaced `you.html` on 2026-12-06 18:30 UTC: Keep playing, your lists, Saved and Liked, Settings, Your feed); text notices, People, Video quality and Membership in Settings still to draw (section 3a) |
 | 6 | Maker page and its editor | Drawn (`profile.html`, the one page for members, makers and studios, which replaced `maker.html` on 2026-12-06 18:30 UTC: three top layouts, Edit page, colours, banner, song, Open to work, numbers, followers, Share with QR; a new maker's steps are in `studio.html#q-maker`) |
-| 7 | Maker studio: game submission (mostly solved in V1, restyled) combined with everything a maker does after the game is out: the live game, numbers, playtesters, editing the game page's text, store extras, achievements and what's new, and looking after talks (owner, 2026-12-05 16:42 UTC) | Drawn (`studio.html`, `playtesters.html`); brought to today's card, toast, picked-row and gamepad rules on 2026-12-11; its three passes wait for the owner (2026-12-11 05:39 UTC) |
+| 7 | Maker studio: game submission (mostly solved in V1, restyled) combined with everything a maker does after the game is out: the live game, numbers, playtesters, editing the game page's text, store extras, achievements and what's new, and looking after talks (owner, 2026-12-05 16:42 UTC) | Drawn and signed off after its three passes (owner, 2026-12-11 20:31 UTC): `studio.html`, `playtesters.html` |
 | 8 | Social (follow, friends, sends, block, report) | Part (share, friends list, follower lists, report panels); block, mute, restrict and what friends are playing still to draw |
 | 9 | Store: membership, DLC and season passes | Drawn (`join.html`, with joining in the apps; the game page store in `game.html#store`; Extras while playing and the achievement pop-up in `play.html`; cancel, join again and the membership refund in the profile's Settings) |
-| 10 | Maker money (sales, splits, statements, payouts) | Drawn 2026-12-12 (mockup step 4): studio `#money` `#statement` `#cashout` `#addpay` `#tax` `#cpool` `#bringfan` `#splitview`; Ruken's own money in `staff.html` `#rmoney` `#payrun` `#rcash` |
-| 11 | Staff (review, reports, admin) | Drawn 2026-12-12 (mockup step 4), redrawn the same day as an admin portal after a Fable feature audit (owner, 04:21 UTC: more AI, "enterprise-lite"): `staff.html` with rooms on the left (Desk with the AI brief and Ask box, Look up, To check, Help, Games, Money, Safety, Law, Tell people, Numbers, Set up, Staff, Record) |
-| 12 | Texts, help and Ruken's own pages | Drawn (`site.html`: landing, Terms, Privacy, Cookies, Help with its articles and topics, the texts Ruken sends; the help chat in the inbox) |
-| 13 | Apps (phone and computer) | Drawn (`site.html`: Get the apps, store pages, push, open in the app, offline, buying through a store; joining through a store in `join.html`) |
-| 14 | Creators: fan clips, live streams, creator pay, the playing-now pulse (owner, 2026-12-06 20:50 to 21:09 UTC) | Part (2026-12-11, mockup step 2: Studio home and the Creator studio in `studio.html`; fan clips, live streams and the playing-now pulse in the feed, game page and profile). Creator pay is drawn with the money at step 7; no review passes yet (owner, 2026-12-11 05:39 UTC) |
+| 10 | Maker money (sales, splits, statements, payouts) | Drawn 2026-12-12 (mockup step 4): studio `#money` `#statement` `#cashout` `#addpay` `#tax` `#cpool` `#bringfan` `#splitview`; Ruken's own money in `staff.html` `#rmoney` `#payrun` `#rcash`; signed off with step 4 (2026-12-12 06:41 UTC) |
+| 11 | Staff (review, reports, admin) | Drawn 2026-12-12 (mockup step 4), redrawn the same day as an admin portal after a Fable feature audit (owner, 04:21 UTC: more AI, "enterprise-lite"): `staff.html` with rooms on the left (Desk with the AI brief and Ask box, Look up, To check, Help, Games, Money, Safety, Law, Tell people, Numbers, Set up, Staff, Record); signed off (owner, 2026-12-12 06:41 UTC: "gold") |
+| 12 | Texts, help and Ruken's own pages | Drawn and signed off after its three passes (owner, 2026-12-12 03:47 UTC): `site.html` (landing, Terms, Privacy, Cookies, Help with its articles and topics, the texts Ruken sends; the help chat in the inbox) |
+| 13 | Apps (phone and computer) | Drawn and signed off with ruken.io (2026-12-12 03:47 UTC; `site.html`: Get the apps, store pages, push, open in the app, offline, buying through a store; joining through a store in `join.html`) |
+| 14 | Creators: fan clips, live streams, creator pay, the playing-now pulse (owner, 2026-12-06 20:50 to 21:09 UTC) | Drawn: Studio home and the Creator studio in `studio.html`, fan clips, live streams and the playing-now pulse in the feed, game page and profile (mockup step 2, signed off 2026-12-11 20:31 UTC); creator pay with the money (studio `#cpool`, mockup step 4, signed off 2026-12-12 06:41 UTC) |
 
 ## 3a. Screens the drawn pages open that aren't drawn yet
 
