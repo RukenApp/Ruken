@@ -17,7 +17,7 @@
     "storybook": "storybook dev -p 6006",
     "stories": "playwright test",
     "journeys": "playwright test -c tests/journeys/playwright.config.ts",
-    "test:pg": "bun test $(find tests -name \"*.pg.ts\" -printf \"./%p \")"
+    "test:pg": "pnpm generate && bun test $(find tests -name \"*.pg.ts\" -printf \"./%p \")"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
