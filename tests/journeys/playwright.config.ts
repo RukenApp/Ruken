@@ -6,6 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { WAIT_BUDGET_MS } from "../../src/lib/machines/budget.ts";
 import { LAYOUTS } from "../support/phone.ts";
+import { STAND_IN_POSTHOG_KEY, STAND_IN_SENTRY_DSN, STAND_IN_SENTRY_PORT } from "../support/stand-ins.ts";
 
 // The servers run from the repo's root, where the build, Prisma and wrangler.jsonc live.
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -22,9 +23,13 @@ const engines = [
   { engine: "webkit", device: devices["Desktop Safari"], launchOptions: {} },
 ] as const;
 
-/** One `wrangler dev` of the built app (cloudflare/worker.ts) on a port and a local storage folder of its own. */
+/**
+ * One `wrangler dev` of the built app (cloudflare/worker.ts) on a port and a local storage folder of its own. Its
+ * Sentry address is the stand-in's and its PostHog key a made-up one, so no journey reaches either service.
+ */
 const app = (port: number, state: string) =>
-  `pnpm exec wrangler dev cloudflare/worker.ts --local --port ${port} --persist-to .wrangler/${state}`;
+  `pnpm exec wrangler dev cloudflare/worker.ts --local --port ${port} --persist-to .wrangler/${state}` +
+  ` --var SENTRY_DSN:${STAND_IN_SENTRY_DSN} --var PUBLIC_POSTHOG_KEY:${STAND_IN_POSTHOG_KEY}`;
 
 export default defineConfig({
   testDir: ".",
@@ -37,6 +42,14 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
   use: { baseURL: "http://localhost:4173", trace: "off", actionTimeout: WAIT_BUDGET_MS },
   webServer: [
+    {
+      // The stand-in Sentry the apps report to (tests/support/stand-in-sentry.ts).
+      command: `node tests/support/stand-in-sentry.ts ${STAND_IN_SENTRY_PORT}`,
+      url: `http://127.0.0.1:${STAND_IN_SENTRY_PORT}/seen`,
+      cwd: ROOT,
+      reuseExistingServer: !process.env.CI,
+      timeout: WAIT_BUDGET_MS * 4,
+    },
     {
       // The database is migrated first, as the deploy does, then the app is built and served.
       command: `pnpm exec prisma migrate deploy && pnpm build:app && ${app(4173, "journeys")}`,

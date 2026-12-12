@@ -1,0 +1,4 @@
+- Task: Slice 1 unit C, analytics, errors, Privacy and Cookies (lane 2).
+- Last commit: built on 09fe28b (main), unit's first commit at 2026-12-12 23:09 UTC.
+- Next step: draft PR, watch CI, then the one review.
+- Open decisions: none.

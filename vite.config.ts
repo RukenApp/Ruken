@@ -1,5 +1,21 @@
 import cloudflareAdapter from "@sveltejs/adapter-cloudflare";
 import { sveltekit } from "@sveltejs/kit/vite";
+import { execFileSync } from "node:child_process";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [sveltekit({ adapter: cloudflareAdapter() })] });
+// The app's version is the commit it is built from: every error report names it as its release (spec slice 1,
+// criterion 10), and SvelteKit uses it to notice a new deploy.
+function commit(): string {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  } catch {
+    return "unknown";
+  }
+}
+
+export default defineConfig({
+  plugins: [sveltekit({ adapter: cloudflareAdapter(), version: { name: commit() } })],
+  // Sentry reports errors only, never timings (free tier, and nothing more than the owner asked for). Without its own
+  // build plugin, Sentry's browser timing code also reaches for SvelteKit 2's `$app/stores`, which SvelteKit 3 removed.
+  define: { __SENTRY_TRACING__: false },
+});

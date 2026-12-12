@@ -4,6 +4,7 @@
      or at the top when a card or a keyboard holds the bottom. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { cssTimeMs } from "./css-time.ts";
   import Icon from "./Icon.svelte";
   import { getWords } from "./words.ts";
 
@@ -32,7 +33,7 @@
 
   onMount(() => {
     if (stays) return;
-    const stay = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--toast-stay")) || 0;
+    const stay = cssTimeMs(getComputedStyle(document.documentElement).getPropertyValue("--toast-stay"));
     const timer = setTimeout(() => {
       shown = false;
       ongone?.();

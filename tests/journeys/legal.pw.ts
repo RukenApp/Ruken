@@ -1,0 +1,94 @@
+// Privacy and Cookies (spec slice 1, criteria 9 and 11; site.html #privacy, #cookiep and #cookiep.saved): each page
+// opens with its short version and its parts, the chips jump to a part, and the Cookies page's two switches save the
+// consent record: save, read back, change and take back. Every layout.
+import { expect, test, type Page } from "@playwright/test";
+import { words } from "../../src/lib/words/en.ts";
+import { layoutProblems } from "../support/layout.ts";
+import { openApp, pageRoot } from "../support/phone.ts";
+import { catchPostHog } from "../support/stand-ins.ts";
+import { waitForState } from "../support/wait.ts";
+
+const consentNow = async (page: Page) =>
+  (await page.context().cookies()).find((cookie) => cookie.name === "rk_consent")?.value;
+const breaks = (page: Page) => page.getByRole("switch", { name: new RegExp(words.cookiePage.breaks.title) });
+const likes = (page: Page) => page.getByRole("switch", { name: new RegExp(words.cookiePage.likes.title) });
+const choices = (page: Page) => page.getByRole("group", { name: words.cookiePage.choices.title });
+
+/** Presses a switch and waits for its save to finish and say Saved. */
+async function flip(page: Page, which: ReturnType<typeof breaks>): Promise<void> {
+  await which.click();
+  await waitForState(choices(page), "done");
+  await expect(page.getByRole("status").getByText(words.cookiePage.saved)).toBeVisible();
+}
+
+test("the Privacy page opens with its short version and names Sentry and PostHog", async ({ page }) => {
+  await openApp(page, "/privacy");
+  await expect(page.getByRole("heading", { level: 1, name: words.privacy.title })).toBeVisible();
+  await expect(page.getByRole("banner").getByText(words.privacy.title)).toBeVisible();
+  await expect(page.getByRole("heading", { name: words.longRead.shortVersion })).toBeVisible();
+  for (const line of words.privacy.short) await expect(page.getByText(line)).toBeVisible();
+  await expect(page.getByText(words.privacy.share.text)).toContainText("Sentry");
+  await expect(page.getByText(words.privacy.share.text)).toContainText("PostHog");
+  expect(await layoutProblems(page)).toEqual([]);
+});
+
+test("a chip on a reading page jumps to its part", async ({ page }) => {
+  await openApp(page, "/privacy");
+  const jump = page.getByRole("navigation", { name: words.longRead.onThisPage });
+  // On a phone held upright the chips fold shut behind "On this page" until it is pressed.
+  const fold = jump.getByRole("button", { name: words.longRead.onThisPage });
+  if (await fold.isVisible()) {
+    await fold.click();
+    await waitForState(jump, "open");
+  }
+  await jump.getByRole("radio", { name: words.privacy.delete.title }).click();
+  const heading = page.getByRole("heading", { name: words.privacy.delete.title });
+  await expect(heading).toBeInViewport();
+  await expect(heading).toBeFocused();
+});
+
+test("the Cookies page saves a choice, reads it back, changes it and takes it back", async ({ page }) => {
+  // Turning a switch on starts its service at once; PostHog's hosts are caught here, so nothing leaves.
+  await catchPostHog(page.context());
+  await openApp(page, "/cookies");
+  await expect(page.getByRole("heading", { level: 1, name: words.cookiePage.title })).toBeVisible();
+  await expect(page.getByText(words.cookiePage.use.text)).toContainText("Sentry");
+  await expect(page.getByText(words.cookiePage.working.always)).toBeVisible();
+  await expect(breaks(page)).not.toBeChecked();
+  await expect(likes(page)).not.toBeChecked();
+  expect(await consentNow(page)).toBeUndefined();
+  expect(await layoutProblems(page)).toEqual([]);
+
+  // Save: "Finds what breaks" on.
+  await flip(page, breaks(page));
+  expect(await consentNow(page)).toMatch(/^v2\.\d{4}-\d{2}-\d{2}\.10$/);
+  await expect(pageRoot(page)).toHaveAttribute("data-errors", "on");
+
+  // Read back: the next visit draws what was saved.
+  await openApp(page, "/cookies");
+  await expect(breaks(page)).toBeChecked();
+  await expect(likes(page)).not.toBeChecked();
+
+  // Change: "Shows what people like" on too.
+  await flip(page, likes(page));
+  expect(await consentNow(page)).toMatch(/\.11$/);
+  await expect(pageRoot(page)).toHaveAttribute("data-analytics", "on");
+
+  // Take back: both off again, and the next visit says so.
+  await flip(page, breaks(page));
+  await flip(page, likes(page));
+  expect(await consentNow(page)).toMatch(/\.00$/);
+  await openApp(page, "/cookies");
+  await expect(breaks(page)).not.toBeChecked();
+  await expect(likes(page)).not.toBeChecked();
+  // Off from the next page on.
+  await expect(pageRoot(page)).toHaveAttribute("data-errors", "off");
+  await expect(pageRoot(page)).toHaveAttribute("data-analytics", "off");
+});
+
+test("V1's old cookie yes shows both switches off", async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: "rk_consent", value: "v1.2026-11-30", url: baseURL ?? "" }]);
+  await openApp(page, "/cookies");
+  await expect(breaks(page)).not.toBeChecked();
+  await expect(likes(page)).not.toBeChecked();
+});

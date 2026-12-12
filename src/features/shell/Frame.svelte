@@ -4,13 +4,17 @@
      #offline2). The page root carries the whole page's state as `data-state`: loading until the page's script has
      started, then ready, or offline. -->
 <script lang="ts">
-  import { onMount, type Snippet } from "svelte";
+  import { onMount, setContext, type Snippet } from "svelte";
+  import { page } from "$app/state";
   import AppShell from "../../lib/ui/AppShell.svelte";
   import MenuBar from "../../lib/ui/MenuBar.svelte";
   import NoConnectionCard from "../../lib/ui/NoConnectionCard.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import { startPad } from "../../lib/pad/pad-focus.ts";
   import { startConnection, type ConnectionState } from "./connection.ts";
+  import { readConsent } from "./consent.ts";
+  import { SERVICES } from "./services.ts";
+  import { startTelemetry, type ServiceState, type Telemetry } from "./telemetry.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -24,6 +28,19 @@
   let started = $state(false);
   let now = $state<ConnectionState>("on");
   const pageState = $derived(!started ? "loading" : now === "on" ? "ready" : "offline");
+  // A page that is not the feed (Privacy, Cookies) names itself in the top row, with Back, and lights no place in
+  // the menu, as the mockups draw it (site.html #privacy).
+  const title = $derived(page.data.title as string | undefined);
+  const home = $derived(page.route.id === "/");
+  // Where Sentry and PostHog are, written on the page root for the journeys: off until the person's yes.
+  const services = $state<Record<"errors" | "analytics", ServiceState>>({ errors: "off", analytics: "off" });
+  setContext(SERVICES, (service: "errors" | "analytics", state: ServiceState) => (services[service] = state));
+
+  // Back goes where the person came from, or to the feed when they opened this page first.
+  function back(): void {
+    if (history.length > 1) history.back();
+    else location.assign("/");
+  }
 
   onMount(() => {
     const stopWatching = watch.subscribe((state) => (now = state));
@@ -31,6 +48,8 @@
     addEventListener("offline", lost);
     if (!navigator.onLine) watch.lost();
     const stopPad = startPad({ canGoBack: () => history.length > 1 });
+    // Sentry and PostHog start only after the person's yes, read from the record itself (spec slice 1, criteria 9, 10).
+    startTelemetry(readConsent(undefined, document.cookie), page.data.telemetry as Telemetry, (service, state) => (services[service] = state));
     started = true;
     return () => {
       stopWatching();
@@ -40,9 +59,9 @@
   });
 </script>
 
-<div class="page" data-page="" data-state={pageState}>
+<div class="page" data-page="" data-state={pageState} data-errors={services.errors} data-analytics={services.analytics}>
   <AppShell look="solid">
-    <TopRow />
+    <TopRow {title} onback={title === undefined ? undefined : back} />
     <main class="main">
       {#if now === "on"}
         {@render children()}
@@ -50,7 +69,7 @@
         <div class="offline"><NoConnectionCard now={now === "off" ? "off" : now} onretry={() => watch.retry()} /></div>
       {/if}
     </main>
-    <MenuBar current="feed" />
+    <MenuBar current={home ? "feed" : undefined} />
   </AppShell>
 </div>
 
