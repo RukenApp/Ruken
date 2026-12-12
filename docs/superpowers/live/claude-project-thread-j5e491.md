@@ -1,0 +1,4 @@
+- Current task: Slice 1 unit W, words per language (spec criterion 5), lane 2.
+- Last commit: words index, shape, format and the widened lint (first commit on the branch, 2026-12-12 13:56 UTC).
+- Next step: open the draft PR, watch CI, hand to the one reviewer; delete this file before the review.
+- Open decisions: none.

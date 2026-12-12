@@ -1,6 +1,7 @@
 // The component library's own lint rules (spec 2026-12-12, criteria 1 and 9), run by `bun lint`:
 // 1. no raw colour, size, radius or glass value anywhere under src/ except the tokens file;
-// 2. no English typed into a block: every visible word and spoken name comes from src/lib/words/en.ts or a prop.
+// 2. no English typed into a block, a route or a feature's screen: every visible word and spoken name comes from the
+//    words files (src/lib/words/<language>.ts) or a prop. Stories are left out: their words are sample data.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -46,6 +47,11 @@ export function typedWords(text: string): string[] {
   return found;
 }
 
+/** Svelte files whose words must come from the words files: the library's blocks, every route and every feature. */
+export function checksWords(file: string): boolean {
+  return /^src\/(lib\/ui|routes|features)\//.test(file) && file.endsWith(".svelte");
+}
+
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -64,9 +70,9 @@ if (process.argv[1]?.endsWith("library-lint.ts")) {
       console.error(`${file}: ${what} belongs in ${TOKENS}`);
       bad++;
     }
-    if (file.startsWith("src/lib/ui/") && file.endsWith(".svelte"))
+    if (checksWords(file))
       for (const what of typedWords(text)) {
-        console.error(`${file}: ${what} is typed in; take it from src/lib/words/en.ts`);
+        console.error(`${file}: ${what} is typed in; take it from the words files (src/lib/words/en.ts first)`);
         bad++;
       }
   }
