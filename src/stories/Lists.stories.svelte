@@ -95,13 +95,13 @@
 <Story asChild name="EmptyState, with an action"><Stage column><EmptyState icon="games" title="No games yet" line="Games you play show here." action="Find a game" onaction={() => {}} /></Stage></Story>
 <Story asChild name="EmptyState, words only" tags={["display"]}><Stage column><EmptyState icon="chat" title="No talks yet" /></Stage></Story>
 <Story asChild name="FailedState, rest"><Stage column><FailedState onretry={() => {}} /></Stage></Story>
-<Story asChild name="FailedState, trying" tags={["display"]}><Stage column><FailedState trying /></Stage></Story>
+<Story asChild name="FailedState, trying"><Stage column><FailedState trying /></Stage></Story>
 <Story asChild name="Skeleton, rows" tags={["display"]}><Stage column><Skeleton count={3} /></Stage></Story>
 <Story asChild name="Skeleton, tiles" tags={["display"]}><Stage><Skeleton shape="tile" count={2} /></Stage></Story>
-<Story asChild name="LoadMore, loading"><Stage column><LoadMore now="loading" onmore={() => {}} onretry={() => {}} /></Stage></Story>
+<Story asChild name="LoadMore, loading" tags={["display"]}><Stage column><LoadMore now="loading" onmore={() => {}} onretry={() => {}} /></Stage></Story>
 <Story asChild name="LoadMore, ready"><Stage column><LoadMore now="ready" onmore={() => {}} onretry={() => {}} /></Stage></Story>
 <Story asChild name="LoadMore, loading more"><Stage column><LoadMore now="loadingMore" onmore={() => {}} onretry={() => {}} /></Stage></Story>
 <Story asChild name="LoadMore, more didn't load"><Stage column><LoadMore now="moreFailed" onmore={() => {}} onretry={() => {}} /></Stage></Story>
-<Story asChild name="LoadMore, the end"><Stage column><LoadMore now="end" onmore={() => {}} onretry={() => {}} /></Stage></Story>
+<Story asChild name="LoadMore, the end" tags={["display"]}><Stage column><LoadMore now="end" onmore={() => {}} onretry={() => {}} /></Stage></Story>
 <Story asChild name="QRBox, a page" tags={["display"]}><Stage><QRBox name="Pixel Fern" /></Stage></Story>
 <Story asChild name="ProgressBar, partway" tags={["display"]}><Stage column><ProgressBar value={0.4} /></Stage></Story>

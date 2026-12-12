@@ -28,7 +28,7 @@
 <Story asChild name="MessageBox, sending"><Stage column><MessageBox value="Thanks, that worked." now="sending" /></Stage></Story>
 <Story asChild name="MessageBox, didn't send"><Stage column><MessageBox value="Thanks, that worked." now="failed" onsend={() => {}} /></Stage></Story>
 <Story asChild name="NoConnectionCard, off"><Stage><NoConnectionCard onretry={() => {}} /></Stage></Story>
-<Story asChild name="NoConnectionCard, trying" tags={["display"]}><Stage><NoConnectionCard now="trying" /></Stage></Story>
+<Story asChild name="NoConnectionCard, trying"><Stage><NoConnectionCard now="trying" /></Stage></Story>
 <Story asChild name="NoConnectionCard, still off"><Stage><NoConnectionCard now="still" onretry={() => {}} /></Stage></Story>
 <Story asChild name="CookiesNotice, choices"><Stage><CookiesNotice onsave={() => {}} onwhole={() => {}} /></Stage></Story>
 <Story asChild name="CookiesNotice, saving"><Stage><CookiesNotice now="saving" /></Stage></Story>

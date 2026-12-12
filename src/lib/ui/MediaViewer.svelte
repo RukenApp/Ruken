@@ -42,6 +42,9 @@
   const step = (by: number) => (at = Math.min(items.length - 1, Math.max(0, at + by)));
 
   function keys(event: KeyboardEvent): void {
+    // On a button the arrows move the ring (and the gamepad, which offers its directions as arrows) between Close,
+    // Share and the sides; anywhere else they step through the pictures.
+    if ((event.target as Element).closest("button")) return;
     if (event.key === "ArrowLeft") step(-1);
     else if (event.key === "ArrowRight") step(1);
     else return;

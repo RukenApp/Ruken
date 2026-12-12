@@ -41,6 +41,12 @@
     onclose?: () => void;
   } = $props();
   const r = words.report;
+  // Once Something else has opened its box, the box stays while the card is open: flicking past it with the arrows
+  // or the gamepad (which pick as they move) keeps what was typed.
+  let otherOpen = $state(false);
+  $effect(() => {
+    if (picked === r.other) otherOpen = true;
+  });
   const choices = $derived([...reasons, r.other].map((reason) => ({ value: reason, title: reason })));
   const shown = $derived(
     now === "rest" ? (picked === "" ? "nothing" : picked === r.other ? "something-else" : "picked") : now === "thanks" ? "thanks" : now,
@@ -57,7 +63,7 @@
     <div class="report" data-state={shown}>
       {#if what}<div class="what">{@render what()}</div>{/if}
       <ChoiceList label={r.question} {choices} bind:value={picked} />
-      {#if picked === r.other}<TextArea label={r.otherLabel} bind:value={other} rows={2} />{/if}
+      {#if otherOpen || picked === r.other}<TextArea label={r.otherLabel} bind:value={other} rows={2} />{/if}
       {#if hide}<Switch title={hide.title} line={hide.line} checked={hidden} onchange={(on) => (hidden = on)} />{/if}
       {#if now === "failed"}<FieldError text={r.didntSend} />{/if}
     </div>
@@ -65,7 +71,7 @@
       <Button
         wide
         state={now === "sending" ? "busy" : now === "failed" ? "failed" : picked === "" ? "disabled" : "rest"}
-        onclick={() => onsend?.({ reason: picked, other, hide: hidden })}>{picked === "" ? r.pickReason : r.send}</Button
+        onclick={() => onsend?.({ reason: picked, other: picked === r.other ? other : "", hide: hidden })}>{picked === "" ? r.pickReason : r.send}</Button
       >
     {/snippet}
   </Card>
