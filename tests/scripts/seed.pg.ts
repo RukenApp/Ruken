@@ -1,0 +1,119 @@
+// The preview seed against a real Postgres (CI's postgres job; TEST_DATABASE_URL), in a database of its own migrated
+// from prisma/migrations, as the preview workflow migrates the Neon `preview` branch before it seeds (spec slice 1,
+// criterion 7). The seed runs twice as the workflow runs it, `pnpm seed:preview`; the second run changes no row count
+// and no id. Run with `pnpm test:pg`.
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import pg from "pg";
+import { GAMES, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN } from "../../scripts/seed-preview.ts";
+
+const DATABASE = process.env.TEST_DATABASE_URL;
+if (DATABASE === undefined || DATABASE === "") throw new Error("TEST_DATABASE_URL is not set; the postgres job sets it.");
+
+const ROOT = join(import.meta.dir, "../..");
+const NAME = `ruken_seed_${process.pid}`;
+const server = new URL(DATABASE);
+const own = new URL(DATABASE);
+own.pathname = `/${NAME}`;
+const URL_OWN = own.toString();
+
+// The tables the seed writes, and the test-data mark each row carries.
+const TABLES = ["User", "MakerPage", "Game", "GamePull", "GameClip"] as const;
+
+const admin = new pg.Client({ connectionString: server.toString() });
+const db = new pg.Client({ connectionString: URL_OWN });
+
+const run = (command: string, args: string[]) => {
+  const done = spawnSync(command, args, {
+    cwd: ROOT,
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, DIRECT_DATABASE_URL: URL_OWN, DATABASE_URL: URL_OWN },
+    encoding: "utf8",
+  });
+  if (done.status !== 0) throw new Error(`${command} ${args.join(" ")} failed:\n${done.stdout}\n${done.stderr}`);
+  return done.stdout;
+};
+
+const snapshot = async () => {
+  const shot: Record<string, string[]> = {};
+  for (const table of TABLES) shot[table] = (await db.query(`SELECT id FROM "${table}" ORDER BY id`)).rows.map((row) => row.id);
+  return shot;
+};
+
+beforeAll(async () => {
+  await admin.connect();
+  await admin.query(`DROP DATABASE IF EXISTS "${NAME}"`);
+  await admin.query(`CREATE DATABASE "${NAME}"`);
+  run("pnpm", ["exec", "prisma", "migrate", "deploy"]);
+  await db.connect();
+}, 120_000);
+
+afterAll(async () => {
+  await db.end();
+  await admin.query(`DROP DATABASE IF EXISTS "${NAME}"`);
+  await admin.end();
+});
+
+describe("the preview seed, on Postgres", () => {
+  let first: Record<string, string[]>;
+
+  it("puts in at least 3 games, 2 makers and 3 accounts, all marked as test data", async () => {
+    const said = run("pnpm", ["seed:preview"]);
+    expect(said).toContain("Seeded");
+    first = await snapshot();
+
+    const users = (await db.query(`SELECT id, name, email FROM "User"`)).rows;
+    expect(users.length).toBeGreaterThanOrEqual(MAKERS.length + MEMBERS.length);
+    for (const user of users) {
+      expect(user.id.startsWith("seed-")).toBe(true);
+      expect(user.name.startsWith("Test ")).toBe(true);
+      expect(user.email.endsWith(`@${TEST_EMAIL_DOMAIN}`)).toBe(true);
+    }
+    const makers = (await db.query(`SELECT DISTINCT "userId" FROM "MakerPage"`)).rows;
+    expect(makers.length).toBeGreaterThanOrEqual(2);
+
+    const games = (await db.query(`SELECT id, name, slug, state, "makerUserId" FROM "Game"`)).rows;
+    expect(games.length).toBeGreaterThanOrEqual(3);
+    for (const game of games) {
+      expect(game.name.startsWith("Test ")).toBe(true);
+      expect(game.slug.startsWith("test-")).toBe(true);
+      expect(game.state).toBe("live");
+      expect(makers.map((maker) => maker.userId)).toContain(game.makerUserId);
+    }
+    expect(games.map((game) => game.id).sort()).toEqual(GAMES.map((game) => game.id).sort());
+  }, 60_000);
+
+  it("gives one game clips of both shapes, each with its size", async () => {
+    const both = await db.query(
+      `SELECT "gameId" FROM "GameClip" GROUP BY "gameId" HAVING count(DISTINCT shape) = 2`,
+    );
+    expect(both.rows.length).toBeGreaterThanOrEqual(1);
+    const clips = (await db.query(`SELECT key, "contentType", bytes FROM "GameClip"`)).rows;
+    for (const clip of clips) {
+      expect(clip.contentType).toBe("video/mp4");
+      expect(clip.bytes).toBeGreaterThan(0);
+    }
+  });
+
+  it("changes nothing when it runs again: the same row counts and the same ids", async () => {
+    run("pnpm", ["seed:preview"]);
+    const second = await snapshot();
+    expect(second).toEqual(first);
+    for (const table of TABLES) expect(second[table]!.length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("refuses a database holding an account not marked as test data, and writes nothing", async () => {
+    await db.query(`DELETE FROM "GameClip" WHERE id = $1`, ["seed-clip-testorbit2-wide"]);
+    await db.query(`INSERT INTO "User" (id, name, email, "updatedAt") VALUES ('real-person', 'Dana', 'dana@example.com', now())`);
+    const done = spawnSync("pnpm", ["seed:preview"], {
+      cwd: ROOT,
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: URL_OWN },
+      encoding: "utf8",
+    });
+    expect(done.status).not.toBe(0);
+    expect(done.stderr).toContain("Refused");
+    expect(done.stderr).toContain("not marked as test data");
+    const clip = await db.query(`SELECT id FROM "GameClip" WHERE id = $1`, ["seed-clip-testorbit2-wide"]);
+    expect(clip.rows).toEqual([]);
+  }, 60_000);
+});
