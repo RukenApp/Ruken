@@ -151,7 +151,16 @@ for (const story of stories) {
             const field = document.activeElement as HTMLInputElement;
             return field.maxLength > 0 && field.value.length >= field.maxLength;
           });
-          if (full) await page.keyboard.press("Backspace");
+          if (full) {
+            // WebKit puts the caret at the start of a tabbed-to box, where Backspace takes nothing out: start from the end.
+            await page.evaluate(() => {
+              const field = document.activeElement as HTMLInputElement;
+              // Some input types (email, number) have no caret to place; they start at the end anyway.
+              if (/^(text|search|tel|url|password)$|^$/.test(field.type) || field.tagName === "TEXTAREA")
+                field.setSelectionRange(field.value.length, field.value.length);
+            });
+            await page.keyboard.press("Backspace");
+          }
           const before = await page.evaluate(() => (document.activeElement as HTMLInputElement).value);
           await page.keyboard.type(numeric ? "1" : "a");
           expect(await page.evaluate(() => (document.activeElement as HTMLInputElement).value), "typing put nothing in the field").not.toBe(before);
