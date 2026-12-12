@@ -227,6 +227,13 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 12: Public launch (carriers and app stores say yes; wishlisters told) | 3 | slice 11 merged | waiting |
 | Slice 12 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 12 merged | waiting |
 
+### Follow-up list
+
+Minor review findings: they work but a look, a word or a rough edge is off (`REVIEW.md`, Tags). One line each: what, where, from which pull request. Built when that file is next touched, or as one small pull request when the list grows long. They never hold a pull request.
+
+| Finding | Where | From |
+|---|---|---|
+
 ## 3. Mockup topics
 
 One mockup page each (the owner's split, 2026-12-05 07:47 UTC). The mockups thread owns them; each topic is approved before its slice starts.

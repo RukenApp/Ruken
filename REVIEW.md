@@ -37,7 +37,8 @@ Contrast, overlap between controls, sizes, positions and how much shows through 
 
 ## Tags
 
-- **Important:** breaks a criterion, a standing rule or a test. Blocks the merge.
+- **Important:** breaks how it works: a criterion's behaviour, a standing rule or a test. Blocks the merge.
+- **Minor:** it works, but a look, a word or a rough edge is off. Goes to the follow-up list under the queue in `docs/superpowers/plan.md`. Never blocks.
 - **Nit:** noted in the pull request, fixed when that file is next touched. Never blocks.
 - **Pre-existing:** a bug that was there before this change. Queued and built without asking. Never blocks.
 
