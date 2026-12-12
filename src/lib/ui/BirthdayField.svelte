@@ -4,7 +4,9 @@
   import FieldError from "./FieldError.svelte";
   import Hint from "./Hint.svelte";
   import ListPick from "./ListPick.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     label,

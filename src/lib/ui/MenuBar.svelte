@@ -7,7 +7,9 @@
   import Icon from "./Icon.svelte";
   import Wordmark from "./Wordmark.svelte";
   import type { IconName } from "./icons.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   type Place = "feed" | "studio" | "inbox" | "you";
 

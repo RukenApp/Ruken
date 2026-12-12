@@ -4,7 +4,9 @@
      anywhere else. The picture never leaves the frame. The page passes the picture and gets the size and place back. -->
 <script lang="ts">
   import Button from "./Button.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     src,

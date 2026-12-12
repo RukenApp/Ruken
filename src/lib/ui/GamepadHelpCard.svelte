@@ -8,7 +8,9 @@
   import art from "./art/gamepad.svg?raw";
   import { pad, type PadJob } from "./art/gamepad.ts";
   import { PAD_HELP } from "../pad/pad-focus.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     jobs,

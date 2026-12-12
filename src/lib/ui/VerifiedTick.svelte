@@ -2,7 +2,9 @@
      VerifiedInfoCard, which the page owns. -->
 <script lang="ts">
   import { icons } from "./icons.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let { kind = "maker", onclick }: { kind?: "maker" | "studio"; onclick?: () => void } = $props();
   const label = $derived(kind === "studio" ? words.verified.studio : words.verified.maker);

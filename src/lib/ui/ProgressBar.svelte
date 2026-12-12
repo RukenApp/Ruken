@@ -1,6 +1,8 @@
 <!-- The bar that fills while Ruken or a game opens, or a file goes up (components.md section 7). -->
 <script lang="ts">
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let { value, label = words.progress.label }: { value: number; label?: string } = $props();
   const percent = $derived(Math.round(Math.min(1, Math.max(0, value)) * 100));

@@ -1,7 +1,9 @@
 <!-- A label and its value with Change at the right (components.md section 6), for "check it, then send" pages and
      statements. Studio, staff. -->
 <script lang="ts">
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let { label, value, onchange }: { label: string; value: string; onchange?: () => void } = $props();
 </script>

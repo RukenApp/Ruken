@@ -5,7 +5,9 @@
   import Face from "./Face.svelte";
   import Icon from "./Icon.svelte";
   import Stars from "./Stars.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     name,

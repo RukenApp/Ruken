@@ -2,7 +2,9 @@
      beside Close, the globe alone. It opens the LanguageCard, which the page owns. -->
 <script lang="ts">
   import Icon from "./Icon.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     onCard = false,

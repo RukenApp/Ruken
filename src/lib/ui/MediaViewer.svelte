@@ -7,7 +7,9 @@
   import ClipPlayer from "./ClipPlayer.svelte";
   import IconButton from "./IconButton.svelte";
   import type { PlayerState } from "../machines/player.ts";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   type Item = { kind: "video" | "picture"; label: string; src?: string; poster?: string };
   let {

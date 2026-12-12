@@ -5,6 +5,8 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import type { Component } from "svelte";
 import { createServer } from "vite";
 import { words as en } from "../../../src/lib/words/en.ts";
 import { languagesFrom, pickWords, type WordsShape } from "../../../src/lib/words/index.ts";
@@ -17,6 +19,7 @@ function fixtureLanguage(code: string, back: string): string {
   return readFileSync(join(FOLDER, "en.ts"), "utf8")
     .replace('locale: "en"', `locale: "${code}"`)
     .replace('back: "Back"', `back: "${back}"`)
+    .replace('feed: "Feed"', `feed: "${code} Feed"`)
     .replace(/\} as const;/, "} as const satisfies WordsShape;")
     .replace(/^/, 'import type { WordsShape } from "./shape.ts";\n');
 }
@@ -110,6 +113,31 @@ describe("a second language is one new file", () => {
       expect(index.pickWords("fr").locale).toBe("en");
     } finally {
       await vite.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("the blocks speak the picked language", () => {
+  it("renders a library block with the fixture language's word, and English with none set", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "words-folder-"));
+    cpSync(FOLDER, dir, { recursive: true });
+    writeFileSync(join(dir, "zz.ts"), fixtureLanguage("zz", "Zback"));
+    const words = await createServer({ root: dir, configFile: false, logLevel: "silent", server: { middlewareMode: true, hmr: false }, appType: "custom" });
+    const repo = join(import.meta.dir, "../../..");
+    const app = await createServer({ root: repo, configFile: false, logLevel: "silent", plugins: [svelte()], server: { middlewareMode: true, hmr: false }, appType: "custom" });
+    try {
+      const index = (await words.ssrLoadModule("/index.ts")) as typeof import("../../../src/lib/words/index.ts");
+      const zz = index.pickWords("zz");
+      const { WORDS } = (await app.ssrLoadModule("/src/lib/ui/words.ts")) as typeof import("../../../src/lib/ui/words.ts");
+      const { render } = (await app.ssrLoadModule("svelte/server")) as typeof import("svelte/server");
+      const MenuBar = ((await app.ssrLoadModule("/src/lib/ui/MenuBar.svelte")) as { default: Component }).default;
+      expect(render(MenuBar, { props: { current: "feed" }, context: new Map([[WORDS, zz]]) }).body).toContain("zz Feed");
+      const english = render(MenuBar, { props: { current: "feed" } }).body;
+      expect(english).toContain('"Feed"');
+      expect(english).not.toContain("zz Feed");
+    } finally {
+      await Promise.all([words.close(), app.close()]);
       rmSync(dir, { recursive: true, force: true });
     }
   });

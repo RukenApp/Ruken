@@ -9,7 +9,9 @@
   import FieldError from "./FieldError.svelte";
   import Switch from "./Switch.svelte";
   import TextArea from "./TextArea.svelte";
-  import { words } from "../words/en.ts";
+  import { getWords } from "./words.ts";
+
+  const words = getWords();
 
   let {
     open = $bindable(false),

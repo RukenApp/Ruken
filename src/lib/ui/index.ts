@@ -89,3 +89,4 @@ export { default as VerifiedTick } from "./VerifiedTick.svelte";
 export { default as Wordmark } from "./Wordmark.svelte";
 export { icons, type IconName } from "./icons.ts";
 export type { MakerColours } from "./AppShell.svelte";
+export { getWords, setWords, WORDS } from "./words.ts";
