@@ -64,8 +64,10 @@
     .page { --menu-clear: var(--space-3); }
     .page :global(.top) { padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1)); }
   }
-  /* A computer has the menu as a rail down the left edge: the whole page starts after it. */
+  /* A computer has the menu as a rail down the left edge, with Ruken's mark atop it: the whole page starts after it,
+     and the top row leaves out its own wordmark, so the name shows once. */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .page { --menu-clear: var(--space-5); padding-left: calc(var(--rail-width) + 2 * var(--space-5)); }
+    .page :global(.top .wordmark) { visibility: hidden; }
   }
 </style>

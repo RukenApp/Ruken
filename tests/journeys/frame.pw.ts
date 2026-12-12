@@ -11,7 +11,11 @@ import { openApp, pageRoot, tabKey } from "../support/phone.ts";
 test("the frame opens ready with the top row, the wordmark, the language button and the menu", async ({ page }) => {
   await openApp(page);
   await expect(page.getByRole("banner")).toBeVisible();
-  await expect(page.getByRole("banner").getByText(words.wordmark.name, { exact: true })).toBeVisible();
+  // Ruken's name shows once: in the top row, or on a computer atop the menu's rail (as its one letter) instead.
+  const rail = (page.viewportSize()?.width ?? 0) >= 1100 && (page.viewportSize()?.height ?? 0) >= 600;
+  const topName = page.getByRole("banner").getByText(words.wordmark.name, { exact: true });
+  if (rail) await expect(topName).toBeHidden();
+  else await expect(topName).toBeVisible();
   await expect(page.getByRole("button", { name: words.language.button })).toBeVisible();
   const menu = page.getByRole("navigation", { name: words.menu.label });
   await expect(menu).toBeVisible();
