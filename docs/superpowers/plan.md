@@ -197,7 +197,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 |---|---|---|---|
 | Setup: kit, spec, CI gate, hooks, preview placeholder, scheduled tasks (task 1) | 2 | owner's repo commands | merged ([PR 1](https://github.com/RukenApp/Ruken/pull/1)) |
 | Mockups of the player screens, tablet portrait first (task 2, section 1) | 1 | setup merged | building |
-| Component library on Bits UI + Storybook, with the gamepad layer (task 3) | 2 | owner's mockup picks | building (B1 PR 78 and B2 PR 79 merged, B3 in review) |
+| Component library on Bits UI + Storybook, with the gamepad layer (task 3) | 2 | owner's mockup picks | approved 2026-12-12 13:48 UTC (B1 PR 78, B2 PR 79, B3 PR 80 merged) |
 | Slice 1: Base (Worker, prisma copied, CI matrix, previews, deploy, PostHog, Sentry, test kit, seed, rollback) | 3 | component library approved | waiting |
 | Slice 1 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 1 merged | waiting |
 | Slice 2: Feed, signed out (ranker port, MP4 player, encoder to MP4, re-encode, share link, offline, search) | 3 | slice 1 merged | waiting |
@@ -233,6 +233,15 @@ Minor review findings: they work but a look, a word or a rough edge is off (`REV
 
 | Finding | Where | From |
 |---|---|---|
+| MediaViewer: Back one or Next one at the last step drops the focus to the page; arrows do nothing while a button holds the focus | `src/lib/ui/MediaViewer.svelte` | PR 80 |
+| ReportCard: words typed under Something else are lost on Close, with no "Leave without saving?" | `src/lib/ui/ReportCard.svelte` | PR 80 |
+| CookiesNotice: the focus drops to the page when the notice swaps views | `src/lib/ui/CookiesNotice.svelte` | PR 80 |
+| ClipPlayer: turning the screen while paused starts the clip; a file error while paused stays paused | `src/lib/ui/ClipPlayer.svelte` | PR 80 |
+| ShareCard: a picked friend outside the first five has no face on the first view | `src/lib/ui/ShareCard.svelte` | PR 80 |
+| MediaStrip thumbs are 73x41 on a 360 phone; PersonRow "following" cuts the name short at 360 | `src/lib/ui/MediaStrip.svelte`, `PersonRow.svelte` | PR 80 |
+| Stories: shared cards' first `data-state` is the Card's; PersonRow saving and didn't save say follow; no story for GameTile Live, MessageBubble from the helper or staff, Banner with a video, BuyCard storeSheet | `src/stories/` | PR 80 |
+| MessageBox's comment says done empties the box; `live.pw.ts` has its own 15 second wait; `pad-focus.ts` finds Back by its English name | `src/lib/ui/MessageBox.svelte`, `tests/stories/live.pw.ts`, `src/lib/pad/pad-focus.ts` | PR 80 |
+| Review skill's Important says "breaks a criterion", REVIEW.md says "a criterion's behaviour": align the words | `.claude/skills/review/SKILL.md` | PR 81 |
 
 ## 3. Mockup topics
 
