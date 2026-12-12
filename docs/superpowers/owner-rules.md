@@ -368,3 +368,5 @@ Every instruction the owner gives, one dated line each, written in the turn it i
 - 2026-12-12 07:10 UTC: the GitHub organization is renamed from `ruken-io` to `RukenApp`, so the repo is `RukenApp/Ruken` (also `RukenApp/RukenPrivate` and `RukenApp/RukenAppV1`); the ruken.io domain and site addresses do not change.
 - 2026-12-12 07:27 UTC (card): "Yes, serve the catalogue": each component pull request's preview link opens the component catalogue (Storybook), served by the preview Worker; no new cost.
 - 2026-12-12 13:19 UTC: the build was too slow, so: independent pieces of work run as parallel builder threads (within the session limits), and small findings go to a follow-up list instead of blocking merges.
+- 2026-12-12 13:48 UTC: "yes to the components": the component library (B1 PR 78, B2 PR 79, B3 PR 80) is approved from its screens page; Slice 1 may start.
+- 2026-12-12 14:01 UTC: "PARALLEL WORK WITHIN THE SAME SLICE": parallel builder threads take independent items of the same slice only, never items of the next slice.
