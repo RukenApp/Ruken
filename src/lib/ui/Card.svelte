@@ -176,7 +176,8 @@
         {#if children}{@render children()}{/if}
       </div>
       {#if actions}
-        <div class="actions">{@render actions()}<HintRow /></div>
+        <!-- While typing, the keys bring their own hint row; the card's would only take the field's room. -->
+        <div class="actions">{@render actions()}{#if !typing}<HintRow />{/if}</div>
       {/if}
     {/if}
   </FocusRing>
@@ -217,7 +218,7 @@
   /* The typing shape comes last, so it wins over each layout's place: at every size the card sits in the part of the
      screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). */
   .card.typing { top: auto; bottom: var(--keyboard-up); max-height: calc(100dvh - var(--keyboard-up)); animation: none; }
-  .typing .top, .typing :global(.hints) { display: none; }
+  .typing .top { display: none; }
   .typing .body:has(> :global([data-typing-field])) > :global(:not([data-typing-field])) { display: none; }
   @media not ((max-width: 37.5rem) and (orientation: portrait)) {
     .card.typing { bottom: calc(var(--keyboard-up) + var(--space-2)); transform: translateX(-50%); max-height: calc(100dvh - var(--keyboard-up) - var(--space-3)); }

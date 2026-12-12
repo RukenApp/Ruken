@@ -188,13 +188,21 @@ for (const size of [
     const keys = page.getByRole("group", { name: "Keyboard" });
     await expect(keys).toHaveAttribute("data-state", "letters");
     await expect(page.locator("dialog")).toHaveClass(/typing/);
+    // A pad is in use, as it is when A brought the keys up: hint rows show only then.
+    await page.evaluate(() => document.documentElement.setAttribute("data-pad", "on"));
+    // The keys' own hint row shows; the card's (Choose, Close, Move) steps aside so the field keeps its room.
+    await expect(keys.locator(".hints")).toBeVisible();
+    await expect(page.locator("dialog").getByLabel("Gamepad buttons", { exact: true })).toHaveCount(0);
     await expect
       .poll(() =>
         page.evaluate(() => {
           const top = document.querySelector("[role=group][data-state=letters]")!.getBoundingClientRect().top;
-          const field = document.querySelector("dialog input[autocomplete=name]")!.getBoundingClientRect();
+          const input = document.querySelector("dialog input[autocomplete=name]")!;
+          // The whole drawn box, not just the input inside it.
+          const field = (input.closest(".rk-field") ?? input).getBoundingClientRect();
+          const row = document.querySelector("dialog .actions")!.getBoundingClientRect();
           const main = [...document.querySelectorAll("dialog button")].find((one) => one.textContent?.includes("Make my account"))!.getBoundingClientRect();
-          return field.top >= 0 && field.bottom <= top && main.top >= 0 && main.bottom <= top;
+          return field.top >= 0 && field.bottom <= row.top && field.bottom <= top && main.top >= 0 && main.bottom <= top;
         }),
       )
       .toBe(true);
