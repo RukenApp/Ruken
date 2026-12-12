@@ -1,0 +1,65 @@
+<!-- One reply in a talk (components.md section 6): face, name, words, when, with Like, Reply and Report. Your own
+     reply gets Delete, which goes at once, like your own review (owner, 2026-12-06 02:48 UTC). Game page, Studio. -->
+<script lang="ts">
+  import Face from "./Face.svelte";
+  import Icon from "./Icon.svelte";
+  import { words } from "../words/en.ts";
+
+  let {
+    name,
+    face,
+    text,
+    when,
+    maker = false,
+    likes = 0,
+    liked = false,
+    own = false,
+    onlike,
+    onreply,
+    onreport,
+    ondelete,
+  }: {
+    name: string;
+    face?: string;
+    text: string;
+    when: string;
+    maker?: boolean;
+    likes?: number;
+    liked?: boolean;
+    own?: boolean;
+    onlike?: () => void;
+    onreply?: () => void;
+    onreport?: () => void;
+    ondelete?: () => void;
+  } = $props();
+</script>
+
+<article class="reply" data-state={own ? "own" : liked ? "liked" : "rest"}>
+  <Face src={face} {name} size="small" />
+  <div class="body">
+    <p class="who"><b>{name}</b>{#if maker}<span class="maker">{words.talk.maker}</span>{/if}<span class="when">{when}</span></p>
+    <p class="words">{text}</p>
+    <div class="foot">
+      <button type="button" class:on={liked} aria-pressed={liked} onclick={onlike}><Icon name="heart" size="small" filled={liked} />{words.talk.like}{#if likes > 0}<span>· {likes}</span>{/if}</button>
+      <button type="button" onclick={onreply}><Icon name="reply" size="small" />{words.talk.reply}</button>
+      {#if own}
+        <button type="button" onclick={ondelete}><Icon name="bin" size="small" />{words.review.delete}</button>
+      {:else}
+        <button type="button" onclick={onreport}><Icon name="flag" size="small" />{words.talk.report}</button>
+      {/if}
+    </div>
+  </div>
+</article>
+
+<style>
+  .reply { display: flex; gap: var(--space-3); padding: var(--space-3) 0; border-top: var(--thin-line) solid var(--wash); color: var(--chalk); }
+  .body { display: grid; flex: 1; gap: var(--space-1); min-width: 0; }
+  p { margin: 0; }
+  .who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font: var(--weight-strong) var(--text-md) / 1.3 var(--font-text); }
+  .maker { padding: 0 var(--space-2); border-radius: var(--radius-chip); background: var(--pay); font-size: var(--text-xs); }
+  .when { color: var(--sage); font: var(--weight-text) var(--text-xs) / 1.3 var(--font-text); }
+  .words { font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); overflow-wrap: anywhere; }
+  .foot { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-left: calc(var(--space-3) * -1); }
+  .foot button { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-field); background: none; color: var(--sage); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); cursor: pointer; }
+  .foot .on { color: var(--coral); }
+</style>
