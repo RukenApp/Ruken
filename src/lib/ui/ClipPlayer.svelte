@@ -63,6 +63,7 @@
 
   function again(): void {
     if (!video) return;
+    go("again");
     video.currentTime = 0;
     void video.play().catch(() => go("stall"));
   }
@@ -92,7 +93,7 @@
       playsinline
       preload="metadata"
       onclick={toggle}
-      onplaying={() => go("play")}
+      onplaying={() => go(live === "ended" ? "again" : "play")}
       onpause={() => !video?.ended && go("pause")}
       onended={() => go("end")}
       onwaiting={() => go("stall")}

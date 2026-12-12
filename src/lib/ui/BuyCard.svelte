@@ -14,6 +14,8 @@
   import { words } from "../words/en.ts";
 
   type PaymentEvent = keyof (typeof payment.table)[PaymentState];
+  /** How `payNow` pays: the saved card, Apple Pay or Google Pay. */
+  type PayNow = "saved" | "apple" | "google";
 
   let {
     open = $bindable(false),
@@ -38,12 +40,12 @@
     saved?: string;
     /** In the phone apps the store's own sheet takes the money. */
     inApps?: boolean;
-    onevent?: (event: PaymentEvent) => void;
+    onevent?: (event: PaymentEvent, how?: PayNow) => void;
     onplay?: () => void;
     onclose?: () => void;
   } = $props();
   const b = words.buy;
-  const send = (event: PaymentEvent) => onevent?.(event);
+  const send = (event: PaymentEvent, how?: PayNow) => onevent?.(event, how);
   const form = $derived(
     now === "formLoading" ? "loading" : now === "formFailed" ? "failed" : now === "ready" ? "filled" : now === "filling" ? "blank" : undefined,
   );
@@ -63,11 +65,13 @@
         <h3>{b.how}</h3>
         {#if saved}<p class="saved"><Icon name="card" size="small" /><span>{b.payWith} {saved}</span></p>{/if}
         <div class="ways">
+          <Button variant="quiet" onclick={() => send("payNow", "apple")}><Icon name="apple" size="small" />{words.cardForm.applePay}</Button>
+          <Button variant="quiet" onclick={() => send("payNow", "google")}><Icon name="gpay" size="small" />{words.cardForm.googlePay}</Button>
           <Button variant="quiet" onclick={() => send("card")}><Icon name="card" size="small" />{saved ? b.otherCard : b.addCard}</Button>
           <Button variant="quiet" onclick={() => send("crypto")}><Icon name="coin" size="small" />{b.crypto}</Button>
         </div>
       {:else if form}
-        <CardForm now={form} onretry={() => send("retry")} />
+        <CardForm now={form} wallets={false} onretry={() => send("retry")} />
       {:else if now === "declined"}
         <FieldError text={b.declined} />
       {:else if now === "offline"}
@@ -94,7 +98,7 @@
     </div>
     {#snippet actions()}
       {#if now === "choosing"}
-        <Button wide onclick={() => send(inApps ? "store" : saved ? "payNow" : "card")}>{b.pay(price)}</Button>
+        <Button wide onclick={() => (inApps ? send("store") : saved ? send("payNow", "saved") : send("card"))}>{b.pay(price)}</Button>
       {:else if form}
         <Button wide state={now === "ready" ? "rest" : "disabled"} onclick={() => send("pay")}>{b.pay(price)}</Button>
       {:else if now === "paying"}

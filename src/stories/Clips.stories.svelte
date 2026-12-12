@@ -26,6 +26,7 @@
 {#snippet still(item: { label: string }, at: number)}<Scene tone={tones[at] ?? "moss"} label={item.label} />{/snippet}
 
 <Story asChild name="ClipPlayer, playing" tags={["pad-only"]}><Stage><ClipPlayer tall={tall} label="Moss Runner" now="playing" /></Stage></Story>
+<Story asChild name="ClipPlayer, running for real"><Stage><ClipPlayer wide={wide} label="Moss Runner" /></Stage></Story>
 <Story asChild name="ClipPlayer, loading"><Stage><ClipPlayer tall={tall} label="Moss Runner" now="loading">{#snippet still()}<Scene />{/snippet}</ClipPlayer></Stage></Story>
 <Story asChild name="ClipPlayer, paused, with controls"><Stage><ClipPlayer wide={wide} label="Moss Runner" now="paused" controls /></Stage></Story>
 <Story asChild name="ClipPlayer, ended"><Stage><ClipPlayer wide={wide} label="Moss Runner" now="ended" controls /></Stage></Story>

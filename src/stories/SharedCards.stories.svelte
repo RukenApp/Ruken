@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import AppealCard from "../lib/ui/AppealCard.svelte";
   import BuyCard from "../lib/ui/BuyCard.svelte";
+  import BuyDemo from "./BuyDemo.svelte";
   import LanguageCard from "../lib/ui/LanguageCard.svelte";
   import ReportCard from "../lib/ui/ReportCard.svelte";
   import ShareCard from "../lib/ui/ShareCard.svelte";
@@ -82,6 +83,8 @@
 <Story asChild name="BuyCard, store sheet up"><Stage><BuyCard open inApps name="Frog Island" price="$2.99" now="storeWaiting" /></Stage></Story>
 <Story asChild name="BuyCard, store cancelled"><Stage><BuyCard open inApps name="Frog Island" price="$2.99" now="storeCancelled" /></Stage></Story>
 <Story asChild name="BuyCard, store didn't take it"><Stage><BuyCard open inApps name="Frog Island" price="$2.99" now="storeFailed" /></Stage></Story>
+<Story asChild name="BuyCard, driven by the machine"><Stage><BuyDemo /></Stage></Story>
+<Story asChild name="BuyCard, driven by the machine, with a saved card"><Stage><BuyDemo saved="Visa ending 4242" /></Stage></Story>
 <Story asChild name="BuyCard, paid"><Stage><BuyCard open name="Frog Island" price="$2.99" now="paid" onplay={() => {}} /></Stage></Story>
 
 <Story asChild name="AppealCard, empty"><Stage><AppealCard open /></Stage></Story>
