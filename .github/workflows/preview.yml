@@ -1,10 +1,12 @@
 # A playable preview per pull request (kit v15: Default stack and release, Fast CI). Cloudflare's GitHub app is not
 # connected, so this workflow uploads the pull request's head to the `ruken-preview` Worker as a version with the alias
-# pr-<number>. Until slice 1 builds the app, the version serves the component catalogue (Storybook, built by
-# `pnpm build`) as static files once there is a package.json, and the placeholder page in cloudflare/preview/ before. It never
-# touches the real site, its database or its secrets. The link goes atop the pull request's text, as one comment updated
-# by each push, as a "View deployment" button (environment preview-pr-<number>) and in the run summary. CI does not
-# wait on it. A forked pull request gets no secrets, so it gets no preview and is told so.
+# pr-<number>. Once the app exists (a wrangler.jsonc at the root, slice 1), the version is the app itself
+# (cloudflare/preview/app.wrangler.jsonc) with the component catalogue at /catalogue/; before upload, the Neon `preview`
+# branch is migrated and, once there is a `seed:preview` script, seeded with test data. Before the app, it serves the
+# catalogue as static files once there is a package.json, and the placeholder page in cloudflare/preview/ before that.
+# It never touches the real site, its database or its secrets. The link goes atop the pull request's text, as one
+# comment updated by each push, as a "View deployment" button (environment preview-pr-<number>) and in the run summary.
+# CI does not wait on it. A forked pull request gets no secrets, so it gets no preview and is told so.
 name: Preview
 
 on:
@@ -40,12 +42,15 @@ jobs:
         id: ready
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
+          HAS_PREVIEW_DB: ${{ secrets.PREVIEW_DIRECT_DATABASE_URL != '' }}
         run: |
           why=""
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             why="no preview key (CLOUDFLARE_PREVIEW_TOKEN is not set, or this is a forked pull request)"
           elif [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             why="no CLOUDFLARE_ACCOUNT_ID variable on this repository (the owner's setup step)"
+          elif [ -f wrangler.jsonc ] && [ "$HAS_PREVIEW_DB" != "true" ]; then
+            why="no PREVIEW_DIRECT_DATABASE_URL secret, so the preview database cannot be migrated (the owner's setup step)"
           fi
           echo "why=$why" >> "$GITHUB_OUTPUT"
           if [ -z "$why" ]; then echo "make=true" >> "$GITHUB_OUTPUT"; else echo "make=false" >> "$GITHUB_OUTPUT"; fi
@@ -55,18 +60,61 @@ jobs:
         with:
           node-version: 24
       - name: Build what the preview shows
+        id: build
         if: steps.ready.outputs.make == 'true'
         run: |
           set -euo pipefail
-          mkdir -p cloudflare/preview/site
-          if [ -f package.json ]; then
+          site=cloudflare/preview/site
+          mkdir -p "$site"
+          config=cloudflare/preview/wrangler.jsonc
+          app=false
+          if [ -f wrangler.jsonc ]; then
+            # `pnpm build` makes the app (.svelte-kit/cloudflare) and the catalogue (storybook-static).
             corepack enable
             pnpm install --frozen-lockfile
             pnpm build
-            cp -R storybook-static/. cloudflare/preview/site/
+            cp -R .svelte-kit/cloudflare/. "$site/"
+            mkdir -p cloudflare/preview/site/catalogue/
+            cp -R storybook-static/. cloudflare/preview/site/catalogue/
+            # The adapter's own worker files are code, never static files anyone can download.
+            printf '_worker.js\n_routes.json\n' >> "$site/.assetsignore"
+            config=cloudflare/preview/app.wrangler.jsonc
+            app=true
+            echo "Preview: the app, with the component catalogue at /catalogue/."
+          elif [ -f package.json ]; then
+            corepack enable
+            pnpm install --frozen-lockfile
+            pnpm build
+            cp -R storybook-static/. "$site/"
             echo "Preview: the component catalogue."
           else
             echo "Preview: no package.json yet, the placeholder page."
+          fi
+          echo "config=$config" >> "$GITHUB_OUTPUT"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+      # Only the Neon `preview` branch (no real data), never production. Migrations first, then the seed, which is
+      # idempotent, so every push runs both. The address is given to this one step only.
+      - name: Migrate and seed the preview database
+        if: steps.ready.outputs.make == 'true' && steps.build.outputs.app == 'true'
+        env:
+          DIRECT_DATABASE_URL: ${{ secrets.PREVIEW_DIRECT_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DIRECT_DATABASE_URL" ]; then
+            echo "::error::No PREVIEW_DIRECT_DATABASE_URL secret (the owner's setup step): the preview database cannot be migrated."
+            exit 1
+          fi
+          # The log is public. A secret masks only its exact value, so the bare host is masked too.
+          dbhost=${DIRECT_DATABASE_URL#*://}
+          dbhost=${dbhost##*@}
+          dbhost=${dbhost%%[/?:]*}
+          [ -n "$dbhost" ] && echo "::add-mask::$dbhost"
+          export DATABASE_URL="$DIRECT_DATABASE_URL"
+          pnpm exec prisma migrate deploy
+          if node -e 'process.exit(require("./package.json").scripts?.["seed:preview"] ? 0 : 1)'; then
+            pnpm seed:preview
+          else
+            echo "No seed:preview script yet: the preview has no test data."
           fi
       - name: Upload the preview version
         id: upload
@@ -74,10 +122,13 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          CONFIG: ${{ steps.build.outputs.config }}
         run: |
           set -euo pipefail
           printf 'PREVIEW_LABEL=Pull request %s at %s\n' "$NUMBER" "${SHA:0:7}" > "$RUNNER_TEMP/preview.env"
-          npx -y wrangler@4 versions upload --config cloudflare/preview/wrangler.jsonc \
+          # The app's own wrangler (its lockfile's) once it has one; before, the latest 4.x.
+          if [ -x node_modules/.bin/wrangler ]; then wrangler=(pnpm exec wrangler); else wrangler=(npx -y wrangler@4); fi
+          "${wrangler[@]}" versions upload --config "$CONFIG" \
             --preview-alias "pr-$NUMBER" --secrets-file "$RUNNER_TEMP/preview.env" \
             --message "PR #$NUMBER at $SHA" 2>&1 | tee upload.log
           url=$(grep -oE "https://pr-$NUMBER-ruken-preview\.[a-z0-9-]+\.workers\.dev" upload.log | head -n 1)
