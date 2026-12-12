@@ -36,10 +36,9 @@ Ticked means done and checked. Work follows this list in order, and nothing gets
 
 **Setup (new Claude project, task 1)**
 - [x] Take ruken.io offline: Worker `ruken-offline` serves Back soon since 22:11 UTC
-- [ ] Stop RukenApp's deploys from taking ruken.io back (deploy workflow off)
+- [x] Stop RukenApp's deploys from taking ruken.io back (deploy workflow off; found already off on 2026-12-04, `history.md`)
 - [x] New Claude project and new public repo, from the starter prompt on mcthaydt-website (now `RukenApp/Ruken`)
 - [x] This spec committed as the repo's first content (PR 1, 2026-12-04)
-- [ ] RukenPrivate's worker type check pointed at the new repo
 
 **Mockups (task 2)**
 - [x] Feed, tablet portrait: directions to pick from (A picked, 23:06 UTC)
@@ -85,6 +84,7 @@ Approved 2026-12-12 13:48 UTC (owner: "yes to the components"), from its screens
 - [ ] Shared link opens that clip at the top of the feed
 - [ ] Offline: keep loaded clips, "No connection" note with Try again
 - [ ] Search
+- [ ] RukenPrivate's worker type check pointed at the new repo (moved here from Setup: it needs the ranker files this slice brings; its own row in the queue)
 
 **Slice 3: Accounts and play**
 - [ ] As V1: the text code screen, "What should friends call you?", About you (birthday kept, country and state filled in); change name, phone and password; a deleted maker's games stay up, handed to their studio or to Ruken (owner 19:29 UTC 12-06); the game page's media marks each thumbnail as a screenshot or a video (owner, 2026-12-05 07:47 UTC)
