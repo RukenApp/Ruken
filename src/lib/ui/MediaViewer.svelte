@@ -86,6 +86,8 @@
 </dialog>
 
 <style>
+  /* The viewer itself holds the focus as it opens, so no ring shows until a key or the pad moves it (as Card). */
+  .viewer:focus, .viewer:focus-visible { outline: none; }
   .viewer { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--felt-deep); color: var(--chalk); }
   .viewer::backdrop { background: var(--felt-deep); }
   .frame { position: absolute; inset: 0; display: grid; place-items: center; }
