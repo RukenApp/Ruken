@@ -1,4 +1,4 @@
 - Current task: Slice 1 unit B, the app on the Worker (lane 3), at 2026-12-12 16:34 UTC.
-- Last commit: ad911f5 (main; this branch's first commit follows).
-- Next step: commit, push, open the draft PR, then merge main after units W and A land and adopt W's words picker.
+- Last commit: 2d6bfc0 (PR 86 opened as a draft).
+- Next step: CI green on the generate-order fix; then merge main after W and A land and adopt W's words picker.
 - Open decisions: none for the owner. adapter-cloudflare pinned 8.0.4, since 10.x no longer reads wrangler.jsonc.

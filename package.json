@@ -9,7 +9,7 @@
   },
   "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "generate": "prisma generate && svelte-kit sync",
+    "generate": "svelte-kit sync && prisma generate",
     "lint": "eslint . && node scripts/library-lint.ts",
     "check": "pnpm generate && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "build:app": "pnpm generate && vite build",
