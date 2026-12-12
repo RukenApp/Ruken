@@ -10,7 +10,7 @@ Sections: 1. Roadmap by slice. 2. Queue. 3. Mockup topics. 3a. Screens the drawn
 
 ## 1. Roadmap by slice
 
-**Where we are (2026-12-12 17:11 UTC, read from GitHub):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is being built:** its spec and plan merged (PR 82, 14:08 UTC); units W (PR 83), A (PR 85) and B (PR 86) are open, merging in the order W, A, then B; units C and D start once B merges.
+**Where we are (2026-12-12 18:00 UTC, read from GitHub):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is being built:** its spec and plan merged (PR 82, 14:08 UTC); unit A (CI, preview, deploy and uptime workflows, PR 85) merged at 17:57 UTC; W (PR 83) and B (PR 86) are open, B last; units C and D start once B merges.
 
 Ticked means done and checked. Work follows this list in order, and nothing gets skipped. A step is done when: a journey test drives it the way a person would and passes on all four layouts (tablet portrait, phone portrait, phone landscape, desktop landscape) plus 360 by 640, on Chromium and on Safari's engine; and it covers the four edge cases (leaving mid-request, slow or failed network, small phone, Safari). A slice ends when all its steps are done. Where the starter prompt sets its own acceptance-criteria format, that format wins.
 
@@ -61,7 +61,7 @@ Approved 2026-12-12 13:48 UTC (owner: "yes to the components"), from its screens
 - [x] Rule enforced by lint: screens build only from the library; no raw colours, sizes or glass values outside the tokens file
 - [x] Done when: the owner has looked through the catalogue and said yes
 
-**Slice 1: Base** (building; spec and plan `docs/superpowers/specs/2026-12-12-slice-1-base-design.md`, PR 82 merged 2026-12-12 14:08 UTC. Units: W words per language, PR 83; A CI, preview, deploy and uptime workflows, PR 85; B the app on the Worker, PR 86; then C analytics, Sentry, Privacy and Cookies, and D preview seed and rollback, after B merges. Merge order W, A, B. A step is ticked when the unit that builds it merges.)
+**Slice 1: Base** (building; spec and plan `docs/superpowers/specs/2026-12-12-slice-1-base-design.md`, PR 82 merged 2026-12-12 14:08 UTC. Units: W words per language, PR 83; A CI, preview, deploy and uptime workflows, PR 85 merged 2026-12-12 17:57 UTC (its jobs wait with nothing to run until B adds `wrangler.jsonc`, so the CI and preview steps tick when B merges); B the app on the Worker, PR 86; then C analytics, Sentry, Privacy and Cookies, and D preview seed and rollback, after B merges. Merge order W, A, B. A step is ticked when the unit that builds it merges.)
 - [ ] SvelteKit app on the `ruken` Worker, with Hyperdrive, R2, Media and the encoder bound (composition root)
 - [ ] prisma/ copied in unchanged; the app connects to Neon
 - [ ] Uses task 3's tokens and library; fonts served from the app
@@ -202,7 +202,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Setup: kit, spec, CI gate, hooks, preview placeholder, scheduled tasks (task 1) | 2 | owner's repo commands | merged ([PR 1](https://github.com/RukenApp/Ruken/pull/1)) |
 | Mockups of the player screens, tablet portrait first (task 2, section 1) | 1 | setup merged | done (folded into the topic pages below) |
 | Component library on Bits UI + Storybook, with the gamepad layer (task 3) | 2 | owner's mockup picks | merged and approved 2026-12-12 13:48 UTC (B1 PR 78, B2 PR 79, B3 PR 80; wrap-up PR 84) |
-| Slice 1: Base (Worker, prisma copied, CI matrix, previews, deploy, PostHog, Sentry, test kit, seed, rollback) | 3 | component library approved | building: plan merged ([PR 82](https://github.com/RukenApp/Ruken/pull/82)); W [PR 83](https://github.com/RukenApp/Ruken/pull/83), A [PR 85](https://github.com/RukenApp/Ruken/pull/85), B [PR 86](https://github.com/RukenApp/Ruken/pull/86) open, merging W, A, B; C and D wait on B |
+| Slice 1: Base (Worker, prisma copied, CI matrix, previews, deploy, PostHog, Sentry, test kit, seed, rollback) | 3 | component library approved | building: plan merged ([PR 82](https://github.com/RukenApp/Ruken/pull/82)); A [PR 85](https://github.com/RukenApp/Ruken/pull/85) merged; W [PR 83](https://github.com/RukenApp/Ruken/pull/83) and B [PR 86](https://github.com/RukenApp/Ruken/pull/86) open, B last; C and D wait on B |
 | Slice 1 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 1 merged | waiting |
 | Slice 2: Feed, signed out (ranker port, MP4 player, encoder to MP4, re-encode, share link, offline, search) | 3 | slice 1 merged | waiting |
 | Slice 2 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 2 merged | waiting |
