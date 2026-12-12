@@ -147,12 +147,17 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # Safari's engine runs on a Mac runner (spec section 8), never on Linux.
+  # Safari's engine runs on a Mac runner (spec section 8), never on Linux. In the same six pieces as Chromium's (Settings:
+  # browser test pieces in CI), because one Mac runner alone ran into its 30 minutes (PR 88, 2026-12-12).
   stories-webkit:
-    name: stories (webkit)
+    name: stories (webkit ${{ matrix.piece }}/6)
     if: github.event.action != 'edited'
     runs-on: macos-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        piece: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -160,26 +165,28 @@ jobs:
       - name: Is there code yet?
         id: code
         run: |
-          if [ -f package.json ]; then echo "has=true" >> "$GITHUB_OUTPUT"; echo "package.json found: running WebKit."
+          if [ -f package.json ]; then echo "has=true" >> "$GITHUB_OUTPUT"; echo "package.json found: running WebKit piece ${{ matrix.piece }}."
           elif [ -d src ]; then echo "::error::src/ exists but package.json does not; the code cannot pass empty."; exit 1
           else echo "has=false" >> "$GITHUB_OUTPUT"; echo "No package.json yet, nothing to run."; fi
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         if: steps.code.outputs.has == 'true'
         with:
           node-version: 24
-      - name: Build the catalogue and test it on WebKit
+      - name: Build the catalogue and test this piece on WebKit
         if: steps.code.outputs.has == 'true'
+        env:
+          PIECE: ${{ matrix.piece }}
         run: |
           corepack enable
           pnpm install --frozen-lockfile
           pnpm exec playwright install webkit
           pnpm build
-          pnpm exec playwright test --project=webkit --trace off
+          pnpm exec playwright test --project=webkit --shard="$PIECE/6" --trace off
       - name: Keep the failure pictures
         if: failure() && steps.code.outputs.has == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: stories-webkit
+          name: stories-webkit-${{ matrix.piece }}
           path: test-results/
           retention-days: 7
 
@@ -532,7 +539,9 @@ jobs:
           if [ "$EDITED" = "true" ]; then
             for name in hooks actionlint lint typecheck unit build \
               "stories (chromium 1/6)" "stories (chromium 2/6)" "stories (chromium 3/6)" \
-              "stories (chromium 4/6)" "stories (chromium 5/6)" "stories (chromium 6/6)" "stories (webkit)" \
+              "stories (chromium 4/6)" "stories (chromium 5/6)" "stories (chromium 6/6)" \
+              "stories (webkit 1/6)" "stories (webkit 2/6)" "stories (webkit 3/6)" \
+              "stories (webkit 4/6)" "stories (webkit 5/6)" "stories (webkit 6/6)" \
               scope postgres "journeys (chromium 1/6)" "journeys (chromium 2/6)" "journeys (chromium 3/6)" \
               "journeys (chromium 4/6)" "journeys (chromium 5/6)" "journeys (chromium 6/6)" "journeys (webkit)"; do
               while :; do
