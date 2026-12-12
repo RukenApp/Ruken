@@ -60,6 +60,18 @@ async function problems(page: Page): Promise<string[]> {
       return { left, right: Math.max(left, right), top, bottom: Math.max(top, bottom), whole: r };
     };
     const boxes = shown.map((el) => ({ el, box: seen(el) }));
+    // A solid sticky bar (a card's button row) is drawn over the content scrolling under it, on purpose.
+    const solidBar = (el: Element) => {
+      for (let at: Element | null = el; at; at = at.parentElement) {
+        const look = getComputedStyle(at);
+        if (look.position === "sticky") return look.backgroundColor !== "rgba(0, 0, 0, 0)" ? at : null;
+      }
+      return null;
+    };
+    const coveredByBar = (under: Element, over: Element) => {
+      const bar = solidBar(over);
+      return bar !== null && !bar.contains(under) && bar.parentElement !== null && bar.parentElement.contains(under);
+    };
     for (const { el, box } of boxes)
       if (!scrollsAcross(el) && (box.whole.left < -1 || box.whole.right > innerWidth + 1)) found.push(`"${name(el)}" spills past the screen edge`);
     for (let i = 0; i < boxes.length; i++)
@@ -67,6 +79,7 @@ async function problems(page: Page): Promise<string[]> {
         const a = boxes[i]!;
         const b = boxes[j]!;
         if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+        if (coveredByBar(a.el, b.el) || coveredByBar(b.el, a.el)) continue;
         const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
         const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
         if (across > 1 && down > 1) found.push(`"${name(a.el)}" and "${name(b.el)}" overlap`);
