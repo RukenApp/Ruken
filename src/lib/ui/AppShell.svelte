@@ -1,5 +1,6 @@
 <!-- The page behind everything (components.md section 2): a clip or a game edge to edge (`over-clip`), or a solid felt
-     page that scrolls (`solid`). A maker's page sets its own colours, which the blocks inside read as --pg-*. -->
+     page that scrolls (`solid`). A maker's page sets its own colours, which the blocks inside read as --pg-*. It mounts the one gamepad keyboard
+     the page's fields share. -->
 <script module lang="ts">
 export interface MakerColours {
   bg: string;
@@ -13,6 +14,7 @@ export interface MakerColours {
 
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import GamepadKeyboard from "./GamepadKeyboard.svelte";
 
   let {
     look = "solid",
@@ -32,6 +34,7 @@ export interface MakerColours {
   {#if behind}<div class="behind">{@render behind()}</div>{/if}
   <div class="front">{@render children()}</div>
 </div>
+<GamepadKeyboard />
 
 <style>
   .shell { position: relative; min-height: 100vh; color: var(--pg-text); }

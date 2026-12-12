@@ -13,7 +13,8 @@
     name: firstName = "",
     words: firstWords = "",
     answer = "yes",
-  }: { start?: FormState; name?: string; words?: string; answer?: "yes" | "wrong" | "offline" | "wait" } = $props();
+    error,
+  }: { start?: FormState; name?: string; words?: string; answer?: "yes" | "wrong" | "offline" | "wait"; error?: string } = $props();
 
   // The story's starting values are read once, as a screen's saved draft would be.
   const machine = form.create(untrack(() => start));
@@ -21,7 +22,7 @@
   machine.subscribe((next) => (now = next));
   let name = $state(untrack(() => firstName));
   let about = $state(untrack(() => firstWords));
-  let wrong = $state<string | undefined>();
+  let wrong = $state<string | undefined>(untrack(() => error));
 
   const go = (event: Parameters<typeof machine.send>[0]) => machine.can(event) && machine.send(event);
   const typed = () => {
@@ -43,9 +44,13 @@
   <TextField label="Your name" bind:value={name} error={wrong} oninput={typed} />
   <TextField label="About you" bind:value={about} oninput={typed} />
   {#if now === "noConnection"}<FieldError text="No connection. Check your Wi-Fi or data, then try again." />{/if}
-  <Button wide state={now === "sending" ? "busy" : "rest"} disabled={now === "blank" || now === "typing"} onclick={send}>Save</Button>
+  {#if now === "locked"}<FieldError text="Too many tries. Wait a little, then try again." />{/if}
+  {#if now === "saved"}<p class="saved" role="status">Saved</p>{:else if now !== "locked"}
+    <Button wide state={now === "sending" ? "busy" : "rest"} disabled={now === "blank" || now === "typing"} onclick={now === "noConnection" ? () => go("retry") : send}>{now === "noConnection" ? "Try again" : "Save"}</Button>
+  {/if}
 </div>
 
 <style>
   .form { display: grid; gap: var(--space-4); width: 100%; }
+  .saved { margin: 0; color: var(--pay-light); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
 </style>

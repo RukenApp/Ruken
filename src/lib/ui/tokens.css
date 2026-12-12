@@ -207,3 +207,21 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
 :focus { outline: none; }
 :focus-visible { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); box-shadow: 0 0 0 calc(var(--ring-width) * 3) var(--ring-glow); }
 .rk-solid :focus-visible { box-shadow: none; }
+
+/* A field's box (components.md section 5), named once so every field draws the same: while it holds the caret it shows
+   the page's thin typing line (game.html body.typing .area); the white ring and its glow follow the box, never the bare
+   input, and show only for keys and the pad, not for a press or a tap (src/lib/pad/input-way.ts). A wrong field keeps
+   its red line. */
+.rk-field :is(input, textarea):focus-visible, textarea.rk-field:focus-visible { outline: none; box-shadow: none; }
+.rk-field:is(:focus, :has(:is(input, textarea):focus)) { box-shadow: inset 0 0 0 var(--line) var(--pg-main); }
+:root:is(:not([data-way="pointer"]), [data-pad="on"]) .rk-field:is(:focus-visible, :has(:is(input, textarea):focus-visible)) {
+  outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap);
+  box-shadow: inset 0 0 0 var(--line) var(--pg-main), 0 0 0 calc(var(--ring-width) * 3) var(--ring-glow);
+}
+:root:is(:not([data-way="pointer"]), [data-pad="on"]) .rk-solid .rk-field:is(:focus-visible, :has(:is(input, textarea):focus-visible)) { box-shadow: inset 0 0 0 var(--line) var(--pg-main); }
+.rk-field.rk-field:is([aria-invalid="true"], :has([aria-invalid="true"])) { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
+
+/* While the gamepad keyboard is up (GamepadKeyboard), a page leaves room under its last field and scrolls a field into
+   view above the keys, never under them. */
+:root[data-pad-keys="up"] { scroll-padding-bottom: calc(var(--pad-keys-up) + var(--space-3)); }
+:root[data-pad-keys="up"] body { padding-bottom: var(--pad-keys-up); }

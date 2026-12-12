@@ -137,3 +137,122 @@ test("the numbers keyboard has only numbers, Delete and Done", async ({ page }) 
   await expect(keys).toHaveAttribute("data-state", "numbers");
   await expect(keys.getByRole("button")).toHaveText(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Delete", "Done"]);
 });
+
+test("123 and ABC keep the ring on a key", async ({ page }) => {
+  await open(page, "GamepadKeyboard, letters");
+  const keys = page.getByRole("group", { name: "Keyboard" });
+  await expect.poll(() => focusedName(page)).toBe("e");
+  await keys.getByRole("button", { name: "123" }).focus();
+  await pressPad(page, PAD.a);
+  await expect(keys).toHaveAttribute("data-state", "numbers");
+  await expect.poll(() => focusedName(page)).toBe("ABC");
+  await pressPad(page, PAD.a);
+  await expect(keys).toHaveAttribute("data-state", "letters");
+  await expect.poll(() => focusedName(page)).toBe("123");
+});
+
+test("A on a field in a card brings the keyboard up; Done moves on to the next control and Back returns", async ({ page }) => {
+  await open(page, "Card, with fields");
+  const card = page.locator("dialog");
+  const field = card.getByRole("textbox", { name: "Your name" });
+  const keys = page.getByRole("group", { name: "Keyboard" });
+  await expect(keys).toHaveCount(0);
+  await field.focus();
+  await pressPad(page, PAD.a);
+  await expect(keys).toHaveAttribute("data-state", "letters");
+  await expect.poll(() => focusedName(page)).toBe("e");
+  await pressPad(page, PAD.a);
+  await expect(field).toHaveValue("Same");
+  // Back puts the keys away and the ring on the field; the card stays open.
+  await pressPad(page, PAD.b);
+  await expect(keys).toHaveCount(0);
+  await expect(card).toHaveAttribute("open");
+  await expect(field).toBeFocused();
+  // Menu says Done: the ring moves on to the next control, the card's main button.
+  await pressPad(page, PAD.a);
+  await expect(keys).toHaveAttribute("data-state", "letters");
+  await pressPad(page, PAD.menu);
+  await expect(keys).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Make my account" })).toBeFocused();
+});
+
+for (const size of [
+  { width: 360, height: 640 },
+  { width: 820, height: 1180 },
+  { width: 844, height: 390 },
+  { width: 1440, height: 900 },
+])
+  test(`with the keyboard up, the card's field and button stay above it (${size.width}x${size.height})`, async ({ page }) => {
+    await open(page, "Card, typing with the gamepad");
+    await page.setViewportSize(size);
+    const keys = page.getByRole("group", { name: "Keyboard" });
+    await expect(keys).toHaveAttribute("data-state", "letters");
+    await expect(page.locator("dialog")).toHaveClass(/typing/);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const top = document.querySelector("[role=group][data-state=letters]")!.getBoundingClientRect().top;
+          const field = document.querySelector("dialog input[autocomplete=name]")!.getBoundingClientRect();
+          const main = [...document.querySelectorAll("dialog button")].find((one) => one.textContent?.includes("Make my account"))!.getBoundingClientRect();
+          return field.top >= 0 && field.bottom <= top && main.top >= 0 && main.bottom <= top;
+        }),
+      )
+      .toBe(true);
+  });
+
+test("a list in a card opens over it: the pad lights a choice, A picks it, and Back closes only the list", async ({ page }) => {
+  await open(page, "Card, with fields");
+  const card = page.locator("dialog");
+  const month = card.getByRole("button", { name: /^Month/ });
+  await month.focus();
+  await pressPad(page, PAD.a);
+  const list = page.getByRole("listbox", { name: "Month" });
+  await expect(list).toBeVisible();
+  await expect.poll(() => focusedName(page)).toBe("January");
+  await pressPad(page, PAD.down);
+  await pressPad(page, PAD.down);
+  await expect.poll(() => focusedName(page)).toBe("March");
+  await pressPad(page, PAD.a);
+  await expect(list).toBeHidden();
+  await expect(month).toHaveAccessibleName("Month, March");
+  await expect(month).toBeFocused();
+  // Back with the list open closes the list, not the card.
+  await pressPad(page, PAD.a);
+  await expect(list).toBeVisible();
+  await pressPad(page, PAD.b);
+  await expect(list).toBeHidden();
+  await expect(card).toHaveAttribute("open");
+  // A closed list lets Down pass: the ring moves on to the next field.
+  await pressPad(page, PAD.down);
+  await expect.poll(() => focusedName(page)).not.toMatch(/^Month/);
+});
+
+test("a list in a card takes a press on a choice", async ({ page }) => {
+  await open(page, "Card, with fields");
+  const card = page.locator("dialog");
+  await card.getByRole("button", { name: /^Month/ }).click();
+  await page.getByRole("option", { name: "April" }).click();
+  await expect(card.getByRole("button", { name: /^Month/ })).toHaveAccessibleName("Month, April");
+  await expect(card).toHaveAttribute("open");
+});
+
+test("the pad picks up the picture in CropBox, moves it, and puts it down", async ({ page }) => {
+  await open(page, "CropBox, bigger");
+  const frame = page.getByRole("button", { name: /^Your picture/ });
+  const picture = frame.locator("img");
+  const before = await picture.getAttribute("style");
+  await frame.focus();
+  // Not picked up: a direction moves the ring on, never the picture.
+  await pressPad(page, PAD.right);
+  await expect(picture).toHaveAttribute("style", before ?? "");
+  await frame.focus();
+  await pressPad(page, PAD.a);
+  await expect(frame).toHaveAttribute("aria-pressed", "true");
+  await pressPad(page, PAD.right);
+  await expect(picture).not.toHaveAttribute("style", before ?? "");
+  await expect(frame).toBeFocused();
+  await pressPad(page, PAD.b);
+  await expect(frame).toHaveAttribute("aria-pressed", "false");
+  await pressPad(page, PAD.down);
+  await expect(frame).not.toBeFocused();
+});

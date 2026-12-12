@@ -3,6 +3,7 @@
   import AddressField from "../lib/ui/AddressField.svelte";
   import BirthdayField from "../lib/ui/BirthdayField.svelte";
   import Calendar from "../lib/ui/Calendar.svelte";
+  import Button from "../lib/ui/Button.svelte";
   import CardForm from "../lib/ui/CardForm.svelte";
   import CodeBoxes from "../lib/ui/CodeBoxes.svelte";
   import CropBox from "../lib/ui/CropBox.svelte";
@@ -19,6 +20,7 @@
   import TextField from "../lib/ui/TextField.svelte";
   import TimePicker from "../lib/ui/TimePicker.svelte";
   import FormDemo from "./FormDemo.svelte";
+  import CardFieldsDemo from "./CardFieldsDemo.svelte";
   import KeyboardDemo from "./KeyboardDemo.svelte";
   import Stage from "./Stage.svelte";
   import picture from "../../docs/mockups/player/brand-logo.png";
@@ -26,6 +28,8 @@
   // References: sheets.html (sign in, join, code), studio.html (prices, sale days), profile.html (picture). Words are
   // sample data.
   const { Story } = defineMeta({ title: "Fields/Fields" });
+  const states = ["Alabama", "Alaska", "Arizona", "California", "Colorado", "Florida", "Georgia", "Texas", "Washington"].map((label) => ({ value: label, label }));
+  const languages = [["en", "English", ""], ["es", "Español", "Spanish"], ["pt", "Português", "Portuguese"], ["fr", "Français", "French"], ["de", "Deutsch", "German"], ["ja", "日本語", "Japanese"]].map(([value = "", label = "", aside = ""]) => ({ value, label, aside }));
   const countries = ["United States", "Canada", "Mexico", "Brazil", "United Kingdom", "Germany", "India", "Japan"].map((label) => ({ value: label, label }));
   const years = Array.from({ length: 100 }, (_, at) => 2013 - at);
   const prices = [
@@ -41,12 +45,17 @@
 <Story asChild name="TextField, full"><Stage column><TextField label="Name your game" value="The Very Long Frog" most={18} /></Stage></Story>
 <Story asChild name="TextArea, blank"><Stage column><TextArea label="About your game" placeholder="What do players do?" most={300} /></Stage></Story>
 <Story asChild name="TextArea, filled"><Stage column><TextArea label="About your game" value="Hop between lily pads and find your way home before the rain." most={300} /></Stage></Story>
+<Story asChild name="TextArea, typing"><Stage column><TextArea label="About your game" value="Hop between lily" most={300} focusNow /><Button wide>Save</Button></Stage></Story>
 <Story asChild name="TextArea, wrong"><Stage column><TextArea label="About your game" value="" most={300} error="Say a little about your game first." /></Stage></Story>
+<Story asChild name="TextArea, full"><Stage column><TextArea label="Your line" value="Hop home before the rain." most={25} /></Stage></Story>
 <Story asChild name="SearchField, blank"><Stage column><SearchField label="Search" placeholder="Games and makers" /></Stage></Story>
+<Story asChild name="SearchField, typing"><Stage column><SearchField label="Search" value="fro" /></Stage></Story>
+<Story asChild name="SearchField, results"><Stage column><SearchField label="Search" value="frog" search="results" /></Stage></Story>
 <Story asChild name="SearchField, looking"><Stage column><SearchField label="Search" value="frog" search="looking" /></Stage></Story>
 <Story asChild name="SearchField, nothing found"><Stage column><SearchField label="Search" value="zzzq" search="nothing" /></Stage></Story>
 <Story asChild name="SearchField, not working"><Stage column><SearchField label="Search" value="frog" search="failed" /></Stage></Story>
 <Story asChild name="PhoneField, blank"><Stage column><PhoneField placeholder="Your phone number" /></Stage></Story>
+<Story asChild name="PhoneField, filled"><Stage column><PhoneField value="(555) 201-0142" /></Stage></Story>
 <Story asChild name="PhoneField, too short"><Stage column><PhoneField value="(555) 201" error="That phone number looks too short. Check it and try again." /></Stage></Story>
 <Story asChild name="PhoneField, taken"><Stage column><PhoneField value="(555) 201-0142" error="An account already uses this number. Sign in instead." /></Stage></Story>
 <Story asChild name="PhoneField, country not open yet"><Stage column><PhoneField value="20 1234 5678" country="+20" notOpen /></Stage></Story>
@@ -56,19 +65,22 @@
 <Story asChild name="PasswordField, wrong"><Stage column><PasswordField label="Password" value="hop-hop" error="That password doesn't match. Try again, or use Forgot your password." /></Stage></Story>
 <Story asChild name="PasswordField, locked" tags={["display"]}><Stage column><PasswordField label="Password" value="hop" locked /></Stage></Story>
 <Story asChild name="CodeBoxes, waiting"><Stage column><CodeBoxes value="31" waitLeft={24} /></Stage></Story>
-<Story asChild name="CodeBoxes, checking" tags={["display"]}><Stage column><CodeBoxes value="314159" now="checking" /></Stage></Story>
+<Story asChild name="CodeBoxes, checking"><Stage column><CodeBoxes value="314159" now="checking" /></Stage></Story>
 <Story asChild name="CodeBoxes, right" tags={["display"]}><Stage column><CodeBoxes value="314159" now="right" /></Stage></Story>
 <Story asChild name="CodeBoxes, wrong"><Stage column><CodeBoxes value="314150" now="wrong" /></Stage></Story>
 <Story asChild name="CodeBoxes, too old"><Stage column><CodeBoxes value="314159" now="tooOld" /></Stage></Story>
-<Story asChild name="CodeBoxes, too many" tags={["display"]}><Stage column><CodeBoxes value="314150" now="tooMany" /></Stage></Story>
+<Story asChild name="CodeBoxes, too many"><Stage column><CodeBoxes value="314150" now="tooMany" /></Stage></Story>
 <Story asChild name="CodeBoxes, resent"><Stage column><CodeBoxes now="resent" waitLeft={30} /></Stage></Story>
 <Story asChild name="BirthdayField, none picked"><Stage column><BirthdayField label="Your birthday" {years} hint="We only use it to check your age." /></Stage></Story>
 <Story asChild name="BirthdayField, picked"><Stage column><BirthdayField label="Your birthday" month="4" day="12" year="2001" {years} /></Stage></Story>
 <Story asChild name="AddressField, free"><Stage column><AddressField label="Your page's address" value="pixelfern" /></Stage></Story>
 <Story asChild name="AddressField, taken"><Stage column><AddressField label="Your page's address" value="frog" taken suggestions={["frog.games", "frogmaker", "frog2026"]} /></Stage></Story>
+<Story asChild name="AddressField, picked a suggestion"><Stage column><AddressField label="Your page's address" value="frogmaker" picked /></Stage></Story>
 <Story asChild name="AddressField, letters numbers and dots only"><Stage column><AddressField label="Your page's address" value="pixel fern!" /></Stage></Story>
 <Story asChild name="PickerList, country"><Stage column><PickerList label="Country" choices={countries} picked="Canada" /></Stage></Story>
 <Story asChild name="PickerList, year"><Stage column><PickerList label="Year" choices={years.slice(0, 30).map((one) => ({ value: String(one), label: String(one) }))} search={false} /></Stage></Story>
+<Story asChild name="PickerList, state or province"><Stage column><PickerList label="State" choices={states} picked="Texas" /></Stage></Story>
+<Story asChild name="PickerList, language"><Stage column><PickerList label="Language" choices={languages} picked="en" /></Stage></Story>
 <Story asChild name="CardForm, loading"><Stage column><CardForm now="loading" /></Stage></Story>
 <Story asChild name="CardForm, didn't load"><Stage column><CardForm now="failed" /></Stage></Story>
 <Story asChild name="CardForm, blank"><Stage column><CardForm /></Stage></Story>
@@ -95,3 +107,10 @@
 <Story asChild name="Form, blank"><Stage column><FormDemo /></Stage></Story>
 <Story asChild name="Form, ready"><Stage column><FormDemo start="ready" name="Sam" words="I make frog games." /></Stage></Story>
 <Story asChild name="Form, sending"><Stage column><FormDemo start="sending" name="Sam" words="I make frog games." answer="wait" /></Stage></Story>
+<Story asChild name="Form, typing"><Stage column><FormDemo start="typing" name="Sam" /></Stage></Story>
+<Story asChild name="Form, saved"><Stage column><FormDemo start="saved" name="Sam" words="I make frog games." /></Stage></Story>
+<Story asChild name="Form, ready with what was wrong"><Stage column><FormDemo start="ready" name="Sam the very long name frog" words="I make frog games." error="Pick a shorter name. 20 letters at most." /></Stage></Story>
+<Story asChild name="Form, no connection"><Stage column><FormDemo start="noConnection" name="Sam" words="I make frog games." /></Stage></Story>
+<Story asChild name="Form, locked"><Stage column><FormDemo start="locked" name="Sam" words="I make frog games." /></Stage></Story>
+<Story asChild name="Card, with fields"><Stage><CardFieldsDemo /></Stage></Story>
+<Story asChild name="Card, typing with the gamepad" tags={["pad-only"]}><Stage pad><CardFieldsDemo typing /></Stage></Story>

@@ -39,14 +39,47 @@ async function problems(page: Page): Promise<string[]> {
     const shown = [...document.querySelectorAll(selector)].filter(
       (el) => (el as HTMLElement).checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.closest("[inert]") === null,
     );
-    const boxes = shown.map((el) => ({ el, box: el.getBoundingClientRect() }));
+    // A box counts only for the part a scrolling or clipping parent lets show: a field scrolled under a card's footer
+    // is hidden by the card body, not overlapping the footer's button.
+    const seen = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      let { left, right, top, bottom } = r;
+      for (let at = el.parentElement; at; at = at.parentElement) {
+        const look = getComputedStyle(at);
+        if (look.overflowX === "visible" && look.overflowY === "visible") continue;
+        const clip = at.getBoundingClientRect();
+        if (look.overflowX !== "visible") {
+          left = Math.max(left, clip.left);
+          right = Math.min(right, clip.right);
+        }
+        if (look.overflowY !== "visible") {
+          top = Math.max(top, clip.top);
+          bottom = Math.min(bottom, clip.bottom);
+        }
+      }
+      return { left, right: Math.max(left, right), top, bottom: Math.max(top, bottom), whole: r };
+    };
+    const boxes = shown.map((el) => ({ el, box: seen(el) }));
+    // A solid sticky bar (a card's button row) is drawn over the content scrolling under it, on purpose.
+    const solidBar = (el: Element) => {
+      for (let at: Element | null = el; at; at = at.parentElement) {
+        const look = getComputedStyle(at);
+        if (look.position === "sticky") return look.backgroundColor !== "rgba(0, 0, 0, 0)" ? at : null;
+      }
+      return null;
+    };
+    const coveredByBar = (under: Element, over: Element) => {
+      const bar = solidBar(over);
+      return bar !== null && !bar.contains(under) && bar.parentElement !== null && bar.parentElement.contains(under);
+    };
     for (const { el, box } of boxes)
-      if (!scrollsAcross(el) && (box.left < -1 || box.right > innerWidth + 1)) found.push(`"${name(el)}" spills past the screen edge`);
+      if (!scrollsAcross(el) && (box.whole.left < -1 || box.whole.right > innerWidth + 1)) found.push(`"${name(el)}" spills past the screen edge`);
     for (let i = 0; i < boxes.length; i++)
       for (let j = i + 1; j < boxes.length; j++) {
         const a = boxes[i]!;
         const b = boxes[j]!;
         if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+        if (coveredByBar(a.el, b.el) || coveredByBar(b.el, a.el)) continue;
         const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
         const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
         if (across > 1 && down > 1) found.push(`"${name(a.el)}" and "${name(b.el)}" overlap`);
@@ -112,8 +145,23 @@ for (const story of stories) {
         const onTab = await page.evaluate(() => document.activeElement?.getAttribute("role") === "tab");
         // A field takes typing, not presses: there a letter must land in it.
         if (await page.evaluate((typed) => document.activeElement?.matches(typed) ?? false, TYPED)) {
-          const before = await page.evaluate(() => (document.activeElement as HTMLInputElement).value);
           const numeric = await page.evaluate(() => /numeric|tel|decimal/.test(document.activeElement?.getAttribute("inputmode") ?? ""));
+          // A full field takes no more, as it should: one letter comes out first, so typing has room to land.
+          const full = await page.evaluate(() => {
+            const field = document.activeElement as HTMLInputElement;
+            return field.maxLength > 0 && field.value.length >= field.maxLength;
+          });
+          if (full) {
+            // WebKit puts the caret at the start of a tabbed-to box, where Backspace takes nothing out: start from the end.
+            await page.evaluate(() => {
+              const field = document.activeElement as HTMLInputElement;
+              // Some input types (email, number) have no caret to place; they start at the end anyway.
+              if (/^(text|search|tel|url|password)$|^$/.test(field.type) || field.tagName === "TEXTAREA")
+                field.setSelectionRange(field.value.length, field.value.length);
+            });
+            await page.keyboard.press("Backspace");
+          }
+          const before = await page.evaluate(() => (document.activeElement as HTMLInputElement).value);
           await page.keyboard.type(numeric ? "1" : "a");
           expect(await page.evaluate(() => (document.activeElement as HTMLInputElement).value), "typing put nothing in the field").not.toBe(before);
           return;
@@ -130,7 +178,6 @@ for (const story of stories) {
       await page.goto(storyPath(story.id));
       await storyHasSettled(page);
       test.skip((await firstControl(page).count()) === 0, "nothing here takes a press: it is busy");
-      test.skip(await isField(firstControl(page)), "a field shows its ring while it holds the caret, as it should");
       await firstControl(page).click();
       expect(await ringShows(page)).toBe(false);
     });
@@ -141,9 +188,9 @@ for (const story of stories) {
       await page.goto(storyPath(story.id));
       await storyHasSettled(page);
       const control = firstControl(page);
-      if ((await control.count()) === 0 || (await isField(control))) {
+      if ((await control.count()) === 0) {
         await phone.close();
-        test.skip(true, "nothing here takes a press (it is busy), or it is a field, which shows its ring while typed in");
+        test.skip(true, "nothing here takes a press: it is busy");
       }
       await control.evaluate((el) => {
         (window as unknown as { pressed: number }).pressed = 0;
@@ -159,8 +206,6 @@ for (const story of stories) {
 
 /** A control that takes typing: a text box of any kind, or several lines. */
 const TYPED = "textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file]):not([type=range])";
-
-const isField = (control: ReturnType<typeof firstControl>) => control.evaluate((el, typed) => el.matches(typed), TYPED);
 
 /** The first control a person sees in the story that takes a press now: not busy, not behind an open card. */
 function firstControl(page: Page) {
@@ -214,11 +259,12 @@ const presses = (page: Page) => page.evaluate(() => (window as unknown as { pres
 /**
  * Whether a ring is drawn on what holds the focus. Safari leaves the focus where it was on a click (a card keeps it,
  * and a card never draws a ring on itself), so the test asks what a person sees: a focus-visible element with its
- * ring line drawn.
+ * ring line drawn. A field draws its ring on the box around it, so the two boxes that hold it count too.
  */
 const ringShows = (page: Page) =>
   page.evaluate(() => {
     const focused = document.activeElement;
     if (!(focused instanceof HTMLElement) || focused === document.body || !focused.matches(":focus-visible")) return false;
-    return getComputedStyle(focused).outlineStyle !== "none";
+    const holders = [focused, focused.parentElement, focused.parentElement?.parentElement];
+    return holders.some((el) => el instanceof HTMLElement && getComputedStyle(el).outlineStyle !== "none");
   });

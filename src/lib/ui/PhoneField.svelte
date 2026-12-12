@@ -2,6 +2,7 @@
      Card the page owns), and the number. States: blank, too short, taken or unknown (the page passes why), and country
      not open yet. -->
 <script lang="ts">
+  import { watchInputWay } from "../pad/input-way.ts";
   import Icon from "./Icon.svelte";
   import FieldError from "./FieldError.svelte";
   import Hint from "./Hint.svelte";
@@ -30,12 +31,15 @@
   const id = $props.id();
   const digits = $derived(value.replace(/\D/g, "").length);
   const line = $derived(notOpen ? words.field.countryNotOpen : error);
-  const now = $derived(notOpen ? "not-open" : error ? "wrong" : value === "" ? "blank" : digits < 10 ? "too-short" : "filled");
+  // A number with fewer than 10 digits is too short, whether the page has said so yet or not; a long one it turned
+  // down (taken, unknown) is wrong.
+  const now = $derived(notOpen ? "not-open" : value === "" ? "blank" : digits < 10 ? "too-short" : error ? "wrong" : "filled");
+  watchInputWay();
 </script>
 
 <div class="field" data-state={now}>
   <label class="label" for={id}>{label}</label>
-  <span class="box" class:wrong={line}>
+  <span class="box rk-field" class:wrong={line}>
     <button class="cc" type="button" aria-label={words.field.countryCode(country)} onclick={oncountry}>{country}<Icon name="down" size="small" /></button>
     <input
       {id}
@@ -55,11 +59,9 @@
   .field { display: grid; gap: var(--space-2); width: 100%; }
   .label { font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
   .box { display: flex; align-items: center; gap: var(--space-2); min-height: var(--field-height); padding: 0 var(--space-4) 0 var(--space-2); border-radius: var(--radius-field); background: var(--field-bg); color: var(--field-ink); }
-  .box:has(input:focus-visible) { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); }
   .wrong { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
   .cc { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-chip); background: none; box-shadow: inset calc(var(--thin-line) * -1) 0 0 var(--field-line); color: var(--field-ink); font: var(--weight-strong) var(--text-lg) / 1 var(--font-text); cursor: pointer; }
   input { flex: 1; width: 0; min-width: 0; min-height: var(--target-small); border: 0; background: none; color: inherit; font: var(--weight-text) var(--text-lg) / 1 var(--font-text); }
   input::placeholder { color: var(--field-quiet); }
-  input:focus-visible { outline: none; }
   @media (max-width: 37.5rem) and (orientation: portrait) { .box { min-height: var(--field-height-phone); } input, .cc { font-size: var(--text-md); } }
 </style>

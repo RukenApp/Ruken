@@ -7,7 +7,8 @@
 //   the lit place there (owner, 2026-12-06 00:28 and 00:34 UTC);
 // - the right stick scrolls the box the ring is in, or the page (14:33 UTC);
 // - the middle button asks for the gamepad help card (`PAD_HELP`, 00:28 UTC);
-// - X and Menu delete a letter and say Done on the gamepad keyboard (`PAD_ERASE`, `PAD_DONE`);
+// - A on a box for words brings up the gamepad keyboard (`PAD_TYPE`); X and Menu delete a letter and say Done on it
+//   (`PAD_ERASE`, `PAD_DONE`);
 // - View held for a second asks for Ruken's menu over a game (the play screen listens for `PAD_MENU`).
 // While a pad is in use the page carries `data-pad="on"` on <html>, so the gamepad help button shows only then; a
 // touch, a click or a key takes it off.
@@ -27,6 +28,13 @@ export const PAD_HELP = "rk-pad-help";
 /** Sent on the window for X and Menu, which only the gamepad keyboard answers: delete a letter, and Done. */
 export const PAD_ERASE = "rk-pad-erase";
 export const PAD_DONE = "rk-pad-done";
+
+/** Sent on the window when the bottom button presses a box for words: the gamepad keyboard comes up for that field. */
+export const PAD_TYPE = "rk-pad-type";
+
+/** Sent on the window by the gamepad keyboard as it comes up and goes away: how tall it is, and the field it types in. */
+export const PAD_KEYS = "rk-pad-keys";
+export type PadKeys = { height: number; field: HTMLInputElement | HTMLTextAreaElement | null };
 
 /** How far one push of the right stick scrolls, as a share of the box it scrolls. */
 const SCROLL_SHARE = 0.4;
@@ -177,12 +185,19 @@ function covered(element: Element): boolean {
   return room + 1 < Math.abs(by);
 }
 
-/** Where the focus may go: inside an open sheet, inside a menu that holds the focus, or anywhere on the screen. */
+/**
+ * Where the focus may go: inside a menu that holds the focus (`data-pad-scope`: an open list, the gamepad keyboard),
+ * inside an open sheet, or anywhere on the screen. A menu counts inside the top sheet too, when it is part of that sheet.
+ */
 function scope(): Element | Document {
   const sheets = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].filter((sheet) =>
     sheet.matches(":modal"),
   );
-  return sheets.at(-1) ?? document.querySelector("[data-pad-scope]") ?? document;
+  const sheet = sheets.at(-1);
+  const held = [...document.querySelectorAll("[data-pad-scope]")].filter(
+    (menu) => menu.checkVisibility() && (sheet === undefined || sheet.contains(menu)),
+  );
+  return held.at(-1) ?? sheet ?? document;
 }
 
 function controlsIn(where: Element | Document): HTMLElement[] {
@@ -353,13 +368,15 @@ export function startPad(options: PadOptions): () => void {
       }
       return;
     }
-    // A box for words is already where the typing goes; the system's own keyboard comes up for it.
-    if (focused instanceof HTMLTextAreaElement) return;
+    // A box for words: our own gamepad keyboard comes up for it (components.md section 8), never the system's.
     if (
-      focused instanceof HTMLInputElement &&
-      !["checkbox", "radio", "submit", "button", "file", "reset"].includes(focused.type)
-    )
+      focused instanceof HTMLTextAreaElement ||
+      (focused instanceof HTMLInputElement &&
+        !["checkbox", "radio", "submit", "button", "file", "reset"].includes(focused.type))
+    ) {
+      dispatchEvent(new CustomEvent(PAD_TYPE, { detail: focused }));
       return;
+    }
     focused.click();
   }
 

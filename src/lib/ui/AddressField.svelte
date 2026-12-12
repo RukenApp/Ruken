@@ -2,6 +2,8 @@
      names to tap when the typed one is taken. States: free, taken, letters numbers and dots only, picked a suggestion.
      The page checks the name and passes `taken` and the suggestions. -->
 <script lang="ts">
+  import { untrack } from "svelte";
+  import { watchInputWay } from "../pad/input-way.ts";
   import Icon from "./Icon.svelte";
   import FieldError from "./FieldError.svelte";
   import Hint from "./Hint.svelte";
@@ -13,11 +15,21 @@
     taken = false,
     suggestions = [],
     hint,
+    picked = false,
     oninput,
-  }: { label: string; value?: string; taken?: boolean; suggestions?: string[]; hint?: string; oninput?: (value: string) => void } = $props();
+  }: {
+    label: string;
+    value?: string;
+    taken?: boolean;
+    suggestions?: string[];
+    hint?: string;
+    /** Starts as a suggestion already tapped (a page coming back to it). */
+    picked?: boolean;
+    oninput?: (value: string) => void;
+  } = $props();
 
   const id = $props.id();
-  let pickedOne = $state(false);
+  let pickedOne = $state(untrack(() => picked));
   const badLetters = $derived(/[^a-z0-9.]/i.test(value));
   const line = $derived(badLetters ? words.field.addressLetters : taken ? words.field.addressTaken : undefined);
   const now = $derived(badLetters ? "letters" : taken ? "taken" : pickedOne ? "picked" : value === "" ? "blank" : "free");
@@ -26,11 +38,12 @@
     pickedOne = true;
     oninput?.(value);
   };
+  watchInputWay();
 </script>
 
 <div class="field" data-state={now}>
   <label class="label" for={id}>{label}</label>
-  <span class="box" class:wrong={line}>
+  <span class="box rk-field" class:wrong={line}>
     <span class="start" aria-hidden="true">{words.field.addressStart}</span>
     <input
       {id}
@@ -61,11 +74,9 @@
   .field { display: grid; gap: var(--space-2); width: 100%; }
   .label { font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
   .box { display: flex; align-items: center; min-height: var(--field-height); padding: 0 var(--space-3) 0 var(--space-4); border-radius: var(--radius-field); background: var(--field-bg); color: var(--field-ink); font: var(--weight-text) var(--text-lg) / 1 var(--font-text); }
-  .box:has(input:focus-visible) { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); }
   .wrong { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
   .start { flex: none; color: var(--field-quiet); }
   input { flex: 1; width: 0; min-width: 0; min-height: var(--target-small); border: 0; background: none; color: inherit; font: inherit; }
-  input:focus-visible { outline: none; }
   .free { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: var(--felt-deep); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); }
   .tries { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .try { min-height: var(--target-small); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-chip); background: var(--felt-raised); color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); cursor: pointer; }

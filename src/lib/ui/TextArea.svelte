@@ -1,5 +1,6 @@
 <!-- Several lines to type in, with a counter (components.md section 5). The same states as TextField. -->
 <script lang="ts">
+  import { watchInputWay } from "../pad/input-way.ts";
   import FieldError from "./FieldError.svelte";
   import Hint from "./Hint.svelte";
   import { words } from "../words/en.ts";
@@ -13,6 +14,7 @@
     most,
     rows = 4,
     disabled = false,
+    focusNow = false,
     oninput,
   }: {
     label: string;
@@ -23,19 +25,28 @@
     most?: number;
     rows?: number;
     disabled?: boolean;
+    /** Puts the caret in it as it shows (a card that opens to write). */
+    focusNow?: boolean;
     oninput?: (value: string) => void;
   } = $props();
 
   const id = $props.id();
   let focused = $state(false);
+  let box: HTMLTextAreaElement | undefined = $state();
+  $effect(() => {
+    if (focusNow) box?.focus();
+  });
   const now = $derived(
     error ? "wrong" : most !== undefined && value.length >= most ? "full" : focused ? "typing" : value === "" ? "blank" : "filled",
   );
+  watchInputWay();
 </script>
 
 <label class="field" data-state={now}>
   <span class="label">{label}</span>
   <textarea
+    class="rk-field"
+    bind:this={box}
     {id}
     class:wrong={error}
     bind:value

@@ -1,6 +1,7 @@
 <!-- One line to type in (components.md section 5): a label above, an optional counter and Clear, and the line under it,
      coral when wrong. States: blank, typing, filled, wrong, full. Light field, dark words, as the mockups draw it. -->
 <script lang="ts">
+  import { watchInputWay } from "../pad/input-way.ts";
   import Icon from "./Icon.svelte";
   import FieldError from "./FieldError.svelte";
   import Hint from "./Hint.svelte";
@@ -46,11 +47,12 @@
   const now = $derived(
     error ? "wrong" : most !== undefined && value.length >= most ? "full" : focused ? "typing" : value === "" ? "blank" : "filled",
   );
+  watchInputWay();
 </script>
 
 <label class="field" data-state={now}>
   <span class="label">{label}</span>
-  <span class="box" class:wrong={error}>
+  <span class="box rk-field" class:wrong={error}>
     <input
       bind:this={input}
       {id}
@@ -84,8 +86,6 @@
   .wrong { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
   input { flex: 1; width: 0; min-width: 0; min-height: var(--target-small); border: 0; background: none; color: inherit; font: var(--weight-text) var(--text-lg) / 1 var(--font-text); }
   input::placeholder { color: var(--field-quiet); }
-  input:focus-visible { outline: none; }
-  .box:has(input:focus-visible) { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); }
   .clear { display: grid; place-items: center; flex: none; width: var(--target-small); height: var(--target-small); border: 0; border-radius: var(--radius-round); background: none; color: var(--field-quiet); cursor: pointer; }
   .under { display: flex; justify-content: space-between; gap: var(--space-3); }
   .under:empty { display: none; }
