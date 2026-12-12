@@ -49,7 +49,7 @@
 
 {#if now === "thanks"}
   <Card bind:open title={r.thanks} look="done" {onclose}>
-    <p data-state={shown}>{r.soon}{#if hidden && gone}{" "}{gone}{/if}</p>
+    <p data-state={shown}>{r.soon}{#if hidden && gone} {gone}{/if}</p>
     {#snippet actions()}<Button wide onclick={() => (open = false)}>{words.common.done}</Button>{/snippet}
   </Card>
 {:else}

@@ -31,13 +31,13 @@
   const shown = $derived(
     want === "" ? languages : languages.filter((one) => `${one.label} ${one.aside ?? ""}`.toLowerCase().includes(want)),
   );
-  const state = $derived(
+  const look = $derived(
     now !== "rest" ? now : shown.length === 0 ? "nothing" : want !== "" ? "typing" : picked === undefined ? "list" : "picked",
   );
 </script>
 
 <Card bind:open title={l.title} {onclose}>
-  <div class="language" data-state={state}>
+  <div class="language" data-state={look}>
     <SearchField label={l.find} placeholder={l.find} bind:value={looking} />
     {#if shown.length === 0}
       <p class="none" role="status">{l.none}</p>

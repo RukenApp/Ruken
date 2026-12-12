@@ -52,7 +52,7 @@
   const found = $derived(looking.trim() === "" ? friends : friends.filter((one) => one.name.toLowerCase().includes(looking.trim().toLowerCase())));
   const first = $derived(friends.find((one) => one.id === picked[0])?.name ?? "");
   const linkOnly = $derived(!signedIn || friends.length === 0);
-  const state = $derived(
+  const shown = $derived(
     view !== "share"
       ? view
       : !signedIn
@@ -83,7 +83,7 @@
 
 {#if view === "friends"}
   <Card bind:open title={s.allFriends} onback={back} {onclose}>
-    <div class="share" data-state={state}>
+    <div class="share" data-state={shown}>
       <SearchField label={s.findFriend} placeholder={s.findFriend} bind:value={looking} search={found.length === 0 ? "nothing" : "idle"} />
       <ul class="list">
         {#each found as friend (friend.id)}
@@ -100,7 +100,7 @@
   </Card>
 {:else if view === "ways"}
   <Card bind:open title={s.moreWays} onback={back} {onclose}>
-    <div class="ways" data-state={state}>
+    <div class="ways" data-state={shown}>
       {#each s.ways as way (way)}
         <button type="button" class="way" onclick={() => onway?.(way)}><span class="mark" aria-hidden="true">{way.slice(0, 1)}</span>{way}</button>
       {/each}
@@ -109,12 +109,12 @@
   </Card>
 {:else if view === "qr"}
   <Card bind:open title={s.qr} onback={back} {onclose}>
-    <div class="qr" data-state={state}><QRBox {name} /></div>
+    <div class="qr" data-state={shown}><QRBox {name} /></div>
     {#snippet actions()}<CopyButton text={link} />{/snippet}
   </Card>
 {:else}
   <Card bind:open title={s.title(name)} {onclose}>
-    <div class="share" data-state={state}>
+    <div class="share" data-state={shown}>
       {#if !signedIn}
         <p>{s.linkOnly}</p>
       {:else if friends.length === 0}
