@@ -125,6 +125,9 @@ describe("the blocks speak the picked language", () => {
     writeFileSync(join(dir, "zz.ts"), fixtureLanguage("zz", "Zback"));
     const words = await createServer({ root: dir, configFile: false, logLevel: "silent", server: { middlewareMode: true, hmr: false }, appType: "custom" });
     const repo = join(import.meta.dir, "../../..");
+    // The repo's tsconfig extends SvelteKit's generated one, which only `svelte-kit sync` writes (bun check runs it;
+    // the unit job does not), and Vite reads it to compile the block.
+    expect(Bun.spawnSync([join(repo, "node_modules/.bin/svelte-kit"), "sync"], { cwd: repo }).exitCode).toBe(0);
     const app = await createServer({ root: repo, configFile: false, logLevel: "silent", plugins: [svelte()], server: { middlewareMode: true, hmr: false }, appType: "custom" });
     try {
       const index = (await words.ssrLoadModule("/index.ts")) as typeof import("../../../src/lib/words/index.ts");
