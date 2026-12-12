@@ -1,4 +1,0 @@
-- Task: Slice 1 unit C, analytics, errors, Privacy and Cookies (lane 2).
-- Last commit: ba077d2, 2026-12-12 23:14 UTC.
-- Next step: fix CI's release in the job container, then the one review.
-- Open decisions: none.
