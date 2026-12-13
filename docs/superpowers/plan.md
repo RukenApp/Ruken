@@ -295,6 +295,9 @@ Minor review findings: they work but a look, a word or a rough edge is off (`REV
 | Design 6: switch small print is 14 px (mockup 16 on 22.4) and part headings are smaller than drawn; set the small print to the body size and line, heading step is the lead's call | `src/lib/ui/Switch.svelte`, long-read headings | PR 93 |
 | Design 7: "Still no connection." `--wrong` on `--felt-raised` is 4.15:1; lighten `--wrong` a step (tokens, lane 2) or set the line a size up | tokens, `NoConnectionCard.svelte` | PR 93 |
 | Design 9: the Privacy page's "Our texts" link was left out; add it when the texts page exists | `src/routes/privacy/+page.svelte` | PR 93, PR 89 |
+| PR 96 review 1: the help card test never checks its labels are there (passes with none drawn); assert the label texts equal the story's jobs | `tests/stories/pad.pw.ts` | PR 96 |
+| PR 96 review 2: sideways, `.page:not(.bare) :global(.top)` also pads a card's own top row by 268 px, so the help card title starts mid-card and wraps at 568x320; aim it at the page's top row only | `src/features/shell/Frame.svelte` | PR 96 |
+| PR 96 nits: the "box that scrolls the element" comment now sits over `scrollsItself`; sideways tested only at 844x390, not 640x360 or 568x320 | `src/lib/pad/pad-focus.ts`, `tests/stories/pad.pw.ts` | PR 96 |
 | Design nits: one-word last lines (`text-wrap: pretty` on card and message lines); at 360 the pad ring on Gamepad help touches Language; WebKit's heavier shadow under the pad picture; top-row title white where the mockup draws it sage | audit nits 10 to 13 | PR 93 |
 
 ## 3. Mockup topics
