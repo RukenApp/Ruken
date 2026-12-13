@@ -10,7 +10,7 @@ Sections: 1. Roadmap by slice. 2. Queue. 3. Mockup topics. 3a. Screens the drawn
 
 ## 1. Roadmap by slice
 
-**Where we are (2026-12-12 18:00 UTC, read from GitHub):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is being built:** its spec and plan merged (PR 82, 14:08 UTC); unit A (CI, preview, deploy and uptime workflows, PR 85) merged at 17:57 UTC; W (PR 83) and B (PR 86) are open, B last; units C and D start once B merges.
+**Where we are (2026-12-13 02:58 UTC, read from GitHub):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is built, not yet done:** every unit merged (W PR 83, A PR 85, B PR 86, D PRs 88 and 90, C PR 89, the walk's fixes PR 92, main d4b9fd8); its slice end is under way: the end-to-end walk passed on its rerun (PR 91) and the design round passed (PR 93); the screens page, the owner's own walk and the retrospective are still to come. Its small findings are in the follow-up list (section 2).
 
 Ticked means done and checked. Work follows this list in order, and nothing gets skipped. A step is done when: a journey test drives it the way a person would and passes on all four layouts (tablet portrait, phone portrait, phone landscape, desktop landscape) plus 360 by 640, on Chromium and on Safari's engine; and it covers the four edge cases (leaving mid-request, slow or failed network, small phone, Safari). A slice ends when all its steps are done. Where the starter prompt sets its own acceptance-criteria format, that format wins.
 
@@ -61,17 +61,17 @@ Approved 2026-12-12 13:48 UTC (owner: "yes to the components"), from its screens
 - [x] Rule enforced by lint: screens build only from the library; no raw colours, sizes or glass values outside the tokens file
 - [x] Done when: the owner has looked through the catalogue and said yes
 
-**Slice 1: Base** (building; spec and plan `docs/superpowers/specs/2026-12-12-slice-1-base-design.md`, PR 82 merged 2026-12-12 14:08 UTC. Units: W words per language, PR 83; A CI, preview, deploy and uptime workflows, PR 85 merged 2026-12-12 17:57 UTC (its jobs wait with nothing to run until B adds `wrangler.jsonc`, so the CI and preview steps tick when B merges); B the app on the Worker, PR 86; then C analytics, Sentry, Privacy and Cookies, and D preview seed and rollback, after B merges. Merge order W, A, B. A step is ticked when the unit that builds it merges.)
-- [ ] SvelteKit app on the `ruken` Worker, with Hyperdrive, R2, Media and the encoder bound (composition root)
-- [ ] prisma/ copied in unchanged; the app connects to Neon
-- [ ] Uses task 3's tokens and library; fonts served from the app
-- [ ] CI: lint, typecheck, unit tests, Chromium on Linux, Safari engine on Mac; four layouts plus 360 by 640
-- [ ] Preview per PR; deploy after green on main
-- [ ] PostHog (EU) wired behind the consent yes; Sentry on browser and Worker; Privacy and Cookies pages name both
-- [ ] Test kit: state-wait helpers, one wait budget, the shared phone fixture
-- [ ] Preview seed: a script puts a few test games, clips and accounts into the preview database on each preview
-- [ ] Rollback written down: `wrangler rollback` for code; Neon restore for data (restore window of the plan checked)
-- [ ] Every word on every screen, text and email comes from one words file per language, never typed into the code, so a new language is one new file; a test fails when a screen has a word outside the file; dates, times, numbers and prices follow the player's language and country (owner, 2026-12-05 17:24 UTC: the entire app easy to translate)
+**Slice 1: Base** (built, not yet done: the owner's walk is still to come. Spec and plan `docs/superpowers/specs/2026-12-12-slice-1-base-design.md`, PR 82 merged 2026-12-12 14:08 UTC. Units, all merged: W words per language, PR 83 (18:23 UTC); A CI, preview, deploy and uptime workflows, PR 85 (17:57 UTC); B the app on the Worker, PR 86 (22:12 UTC); D preview seed and rollback, PRs 88 (23:29 UTC) and 90 (2026-12-13 00:10 UTC); C analytics, Sentry, Privacy and Cookies, PR 89 (00:27 UTC); the walk's fixes, PR 92 (02:01 UTC). Slice end: walk PASS on rerun at d4b9fd8 (PR 91), design round PASS at d4b9fd8 (PR 93). The steps below are ticked as built; the slice is done after the owner's walk.)
+- [x] SvelteKit app on the `ruken` Worker, with Hyperdrive, R2, Media and the encoder bound (composition root)
+- [x] prisma/ copied in unchanged; the app connects to Neon
+- [x] Uses task 3's tokens and library; fonts served from the app
+- [x] CI: lint, typecheck, unit tests, Chromium on Linux, Safari engine on Mac; four layouts plus 360 by 640
+- [x] Preview per PR; deploy after green on main
+- [x] PostHog (EU) wired behind the consent yes; Sentry on browser and Worker; Privacy and Cookies pages name both
+- [x] Test kit: state-wait helpers, one wait budget, the shared phone fixture
+- [x] Preview seed: a script puts a few test games, clips and accounts into the preview database on each preview
+- [x] Rollback written down: `wrangler rollback` for code; Neon restore for data (restore window of the plan checked)
+- [x] Every word on every screen, text and email comes from one words file per language, never typed into the code, so a new language is one new file; a test fails when a screen has a word outside the file; dates, times, numbers and prices follow the player's language and country (owner, 2026-12-05 17:24 UTC: the entire app easy to translate)
 
 **Slice 2: Feed** (watching, signed out)
 - [ ] First-open hints ("Swipe up for the next game", "Tap for sound"), as V1; up to 5 upright and 5 wide clips per game, taking turns
@@ -202,8 +202,8 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Setup: kit, spec, CI gate, hooks, preview placeholder, scheduled tasks (task 1) | 2 | owner's repo commands | merged ([PR 1](https://github.com/RukenApp/Ruken/pull/1)) |
 | Mockups of the player screens, tablet portrait first (task 2, section 1) | 1 | setup merged | done (folded into the topic pages below) |
 | Component library on Bits UI + Storybook, with the gamepad layer (task 3) | 2 | owner's mockup picks | merged and approved 2026-12-12 13:48 UTC (B1 PR 78, B2 PR 79, B3 PR 80; wrap-up PR 84) |
-| Slice 1: Base (Worker, prisma copied, CI matrix, previews, deploy, PostHog, Sentry, test kit, seed, rollback) | 3 | component library approved | building: plan merged ([PR 82](https://github.com/RukenApp/Ruken/pull/82)); A [PR 85](https://github.com/RukenApp/Ruken/pull/85) merged; W [PR 83](https://github.com/RukenApp/Ruken/pull/83) and B [PR 86](https://github.com/RukenApp/Ruken/pull/86) open, B last; C and D wait on B |
-| Slice 1 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 1 merged | waiting |
+| Slice 1: Base (Worker, prisma copied, CI matrix, previews, deploy, PostHog, Sentry, test kit, seed, rollback) | 3 | component library approved | built, not yet done: plan [PR 82](https://github.com/RukenApp/Ruken/pull/82); W [PR 83](https://github.com/RukenApp/Ruken/pull/83), A [PR 85](https://github.com/RukenApp/Ruken/pull/85), B [PR 86](https://github.com/RukenApp/Ruken/pull/86), D [PR 88](https://github.com/RukenApp/Ruken/pull/88) and [PR 90](https://github.com/RukenApp/Ruken/pull/90), C [PR 89](https://github.com/RukenApp/Ruken/pull/89), walk fixes [PR 92](https://github.com/RukenApp/Ruken/pull/92) all merged; done after the owner's walk |
+| Slice 1 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 1 merged | under way: walk PASS on rerun ([PR 91](https://github.com/RukenApp/Ruken/pull/91)), design round PASS ([PR 93](https://github.com/RukenApp/Ruken/pull/93)); the screens page, the owner's walk and the retrospective to come |
 | Slice 2: Feed, signed out (ranker port, MP4 player, encoder to MP4, re-encode, share link, offline, search) | 3 | slice 1 merged | waiting |
 | Slice 2 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 2 merged | waiting |
 | RukenPrivate's worker type check pointed at the new repo (spec setup step) | 3 | slice 2 brings ranker.ts, public-ranker.ts, lib/clock.ts, lib/random.ts | waiting |
@@ -246,6 +246,58 @@ Minor review findings: they work but a look, a word or a rough edge is off (`REV
 | Stories: shared cards' first `data-state` is the Card's; PersonRow saving and didn't save say follow; no story for GameTile Live, MessageBubble from the helper or staff, Banner with a video, BuyCard storeSheet | `src/stories/` | PR 80 |
 | MessageBox's comment says done empties the box; `live.pw.ts` has its own 15 second wait; `pad-focus.ts` finds Back by its English name | `src/lib/ui/MessageBox.svelte`, `tests/stories/live.pw.ts`, `src/lib/pad/pad-focus.ts` | PR 80 |
 | Review skill's Important says "breaks a criterion", REVIEW.md says "a criterion's behaviour": align the words | `.claude/skills/review/SKILL.md` | PR 81 |
+| Pad: the first press lands on Gamepad help, not on the lit menu place; start the ring on the lit place | `src/lib/pad` | Slice 1 frame critic, round 1 (frame 2) |
+| Pad: at 820x1180, Left from Gamepad help jumps to You (same-row preference); keep Left inside the top row | `src/lib/pad` | Slice 1 frame critic, round 1 (frame 3) |
+| On a computer the only visible name is the rail's Wordmark span (aria-label "Ruken") that screen readers don't get; give it `role="img"` with the label | `src/lib/ui/Wordmark.svelte` | Slice 1 frame critic, round 2 |
+| Size journey measures gzip of the bodies (about 54 KB), not bytes on the wire (about 57 KB); count wire bytes (both are far under 150 KB) | size journey, `tests/` | Slice 1 test kit critic (2) |
+| Test kit: `pad.ts` held-press sleep, and the guard regex misses variable delays; widen the regex to catch them | `tests/support/pad.ts`, the guard test | Slice 1 test kit critic (1) |
+| Spec text: "32 migrations" should read 31 (V1 has 31); the adapter line says 10.x, B uses adapter-cloudflare 8.0.4 (10.x no longer reads `wrangler.jsonc`) | `docs/superpowers/specs/2026-12-12-slice-1-base-design.md` | Slice 1 build |
+| Sized runs ignore a rename's old name; add the old path of each rename to the changed files | `.github/workflows/ci.yml` sizing step | PR 85 |
+| `.assetsignore` is appended to rather than written whole; write the whole file | `.assetsignore` build step | PR 85 |
+| this-repo skill's CI lines are stale: name the journeys, postgres, deploy and uptime jobs, and "stories (webkit)" is now 6 pieces like Chromium | `.claude/skills/this-repo/SKILL.md` | PR 85, PR 88 |
+| verify skill still says there is nothing to start; fill it with this repo's run steps (Node 24, local Postgres, `build:app`, `wrangler dev`, seed with `CLOUDFLARE_API_TOKEN` unset); lane 1 alone | `.claude/skills/verify/SKILL.md` | PR 86, Slice 1 walk |
+| One preview database (the Neon preview branch) is shared by every PR, and the seed refuses any database holding a non-test account, so real accounts there will block it once slice 3 lets people sign in on previews; decide at slice 3: a branch per PR, or wipe or skip real accounts | seed, preview workflow | PR 85, unit D |
+| `format.ts` `release()` on a 24-hour clock drops the minutes of an on-the-hour release ("12 GMT-6"), and only US English gets "CST"; fix when slice 4 draws release times | `src/lib/words/format.ts` | PR 83 |
+| `words/index.ts` silently skips language files named like `zh-Hant.ts` or `es-419.ts`; widen the name rule when such a language is added | `src/lib/words/index.ts` | PR 83 |
+| `typedWords` lets through a one-word lowercase prop (`label="save"`), a template string holding a value, and words set in a markup event handler; `readsEnglishDirectly` misses `await import()` of `en.ts`; add a case for each | words tests | PR 83 recheck |
+| The offline screen is 4 px too tall | offline screen | PR 86 |
+| A streamed load would find its per-request database connection already closed; close after the stream ends | `src/hooks.server.ts` | PR 86 |
+| NoConnectionCard's sideways look changed; show it on the slice-end screens page | `src/lib/ui/NoConnectionCard.svelte` | PR 86 |
+| At 640x360 (outside the matrix) the Still card scrolls 20 px inside itself | `src/lib/ui/NoConnectionCard.svelte` | PR 86 |
+| Frame reaches into AppShell's internal `.shell > .front`; give AppShell a prop or slot instead | `src/features/shell/Frame.svelte`, `AppShell.svelte` | PR 86 |
+| Flaky record: name the cause "race condition"; give the connection count loop its own clear failure before the runner's 5 s limit | `docs/superpowers/flaky/2026-12-12-postgres-connection-count-lag.md`, the count test | PR 86 |
+| Deploy guard: when `_prisma_migrations` exists but is empty, every migration counts as new and `migrate deploy` runs against existing tables; stop instead when nothing is applied yet but the schema has tables | `.github/workflows/deploy.yml` | Slice 1 build |
+| Rollback to the Dec 4 placeholder failed "Version not found" (Cloudflare no longer keeps it); the runbook should name a version Cloudflare still holds | `docs/` rollback runbook | unit D |
+| rollback.md jq filter: older neonctl prints a bare array, 9.15.5 prints `{"projects": [...]}`; use `jq '(.projects? // .)[] \| {name, history_retention_seconds}'` | rollback runbook | PR 90 |
+| Record what `CLOUDFLARE_PREVIEW_TOKEN` can do: since 2026-12-13 01:08 UTC it has R2 Storage Edit account-wide, so seed uploads work in CI. Cloudflare offers no per-bucket scope for this token type, so its R2 part stays account-wide; narrow only what can be narrowed (its Workers part) and write the scope down | this-repo skill, Cloudflare token | PR 88, PR 90 |
+| A 6-byte probe object `clips/seedprobe/none.txt` is left in `ruken-preview-games`; delete it with the next R2 clean-up (an R2 delete: lane 3, the owner's word) | R2 `ruken-preview-games` | PR 90 |
+| Seed `checkTarget`: a localhost address with `?host=` or `hostaddr=` in the query passes the guard and pg connects to that other host; refuse those query params, one test | seed | PR 90 |
+| Seed's second run moves `Game.updatedAt`; update only when not live, and compare whole rows in `seed.pg.ts` | seed | PR 90 |
+| A local seed run with `CLOUDFLARE_API_TOKEN` set uploads to the real shared preview bucket (the walker's container did, harmless, same ids); keep a local run off the real bucket | seed | PR 90, Slice 1 walk |
+| Nits: the "refuses before it connects" test runs under bun while the workflow uses node; PR body said 395 tests, CI ran 397 | seed test | PR 90 |
+| `/errors-check` on public previews sends real Sentry events, for anyone with the link | `src/routes/errors-check` | PR 89 |
+| Preview release tag is the merge commit, not the PR head | preview workflow, Sentry release | PR 89 |
+| `sentry-trace` meta tags are emitted but unused | Sentry setup | PR 89 |
+| Frame's Back can leave Ruken (history back to another site); keep it inside the app | `src/features/shell/Frame.svelte` | PR 89 |
+| /privacy and /cookies top row (Back, name, Language) is not sticky as `site.html`'s `.top` is; Back scrolls away mid-page | reading pages' top row | PR 89 legal critic, round 1 |
+| "On this page" chips: none lit on load at wider sizes; the mockup lights "The short version" | `src/features/pages/LongRead.svelte` | PR 89 legal critic, round 1 |
+| Dates follow each language's format via Intl (en "December 11, 2026"), not `site.html`'s "11 December" (lead's ruling); revisit only if the owner says | reading pages | PR 89 legal critic, round 1 |
+| Menu bar and Language buttons do nothing yet (later slices wire them); check they don't read as broken | menu bar, Language | Slice 1 walk |
+| WebKit phone: a card opened by the pad then tapped can miss the tap on Close (the hint row hides on pointer down, the card shrinks, pointer up lands on the card); keep the hint row until pointer up, or reserve its space | card hint row | PR 92 |
+| The 404 page scrolls 4 px (22 px sideways): the top row draws 80 px but `--top-row-height` is 76 | `src/routes/+error.svelte`, top row | PR 92 |
+| The "This page didn't load" branch has no test or story; add one | `src/routes/+error.svelte` | PR 92 |
+| Sideways phone: the gamepad help card opens with focus on the card itself, so the right stick scrolls nothing until one move rings Done; open with the ring on Done | `src/lib/ui/GamepadHelpCard.svelte` | PR 92, Slice 1 walk rerun |
+| A tap before the page's script starts does nothing (seen once, production Chromium) | app start | Slice 1 walk rerun |
+| Design 1: the top-row title's tails are cut ("y" in Privacy); give `.title` `var(--line-tight)` | `src/lib/ui/TopRow.svelte` | PR 93 |
+| Design 2: at 1440 the reading pages' top row spans the window, the mockup keeps it in the column (x 206 to 1230); hold it to the column on bare pages | `src/features/shell/Frame.svelte` | PR 93 |
+| Design 3: "On this page" label is 12 px off its chips (4 px in the phone fold); give the label the chips' inside padding | `src/features/pages/LongRead.svelte` | PR 93 |
+| Design 4: the Saved toast covers the pressed row's small print at 844x390 (and words at 360 and 1440); sideways, move it to the bottom corner as drawn (820 and 1440 centred is right). Replaces the older "Saved toast centred" row | bare page toast place, `Frame.svelte` | PR 93 |
+| Design 5: sideways, the chip "Deleting your account" wraps with touching lines; `white-space: nowrap` on the jump chips | `src/features/pages/LongRead.svelte` | PR 93 |
+| Design 6: switch small print is 14 px (mockup 16 on 22.4) and part headings are smaller than drawn; set the small print to the body size and line, heading step is the lead's call | `src/lib/ui/Switch.svelte`, long-read headings | PR 93 |
+| Design 7: "Still no connection." `--wrong` on `--felt-raised` is 4.15:1; lighten `--wrong` a step (tokens, lane 2) or set the line a size up | tokens, `NoConnectionCard.svelte` | PR 93 |
+| Design 8: sideways, the gamepad help card shows 286 of 383 px of the pad (Move, Scroll, Choose hidden) under the Done row; show the whole pad as drawn. The one shot that reads broken: worth fixing before the owner's walk | `src/lib/ui/GamepadHelpCard.svelte` | PR 93, PR 92 |
+| Design 9: the Privacy page's "Our texts" link was left out; add it when the texts page exists | `src/routes/privacy/+page.svelte` | PR 93, PR 89 |
+| Design nits: one-word last lines (`text-wrap: pretty` on card and message lines); at 360 the pad ring on Gamepad help touches Language; WebKit's heavier shadow under the pad picture; top-row title white where the mockup draws it sage | audit nits 10 to 13 | PR 93 |
 
 ## 3. Mockup topics
 
