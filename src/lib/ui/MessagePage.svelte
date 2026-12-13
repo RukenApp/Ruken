@@ -1,6 +1,6 @@
 <!-- A whole page in place of one that cannot show (components.md section 6): a big quiet mark, a title, one line, one
      button. A game that has gone or was never there, a profile that is gone. A page that had a picture may show it
-     greyed above. -->
+     greyed above. It sits inside the page's own main area (the app's frame holds the one <main>), so it is a section. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Button from "./Button.svelte";
@@ -10,12 +10,12 @@
   let { icon, title, line, action, onaction, picture }: { icon: IconName; title: string; line: string; action: string; onaction?: () => void; picture?: Snippet } = $props();
 </script>
 
-<main class="page" data-state="message">
+<section class="page" data-state="message">
   {#if picture}<span class="pic">{@render picture()}</span>{:else}<span class="mark"><Icon name={icon} size="big" /></span>{/if}
   <h1>{title}</h1>
   <p>{line}</p>
   <Button onclick={onaction} data-pad-first="">{action}</Button>
-</main>
+</section>
 
 <style>
   .page { display: grid; place-content: center; justify-items: center; gap: var(--space-4); min-height: 100vh; padding: var(--space-5); text-align: center; color: var(--chalk); background: var(--pg-bg); }

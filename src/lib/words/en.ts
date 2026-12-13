@@ -394,6 +394,16 @@ export const words = {
     takeBack: "Take it back",
     finish: "Finish",
   },
+  // A whole page in place of one that cannot show: an address that goes nowhere, or a page that broke on our side.
+  notFound: {
+    title: "We can't find that page",
+    line: "The link may be old or have a typo.",
+    home: "Go to the feed",
+  },
+  pageBroke: {
+    title: "This page didn't load",
+    line: "Something broke on our side. Try again in a moment.",
+  },
   pad: {
     help: "Gamepad help",
     helpTitle: "Gamepad help",

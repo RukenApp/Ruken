@@ -3,7 +3,7 @@
      chips jump to each part; on a computer they sit in a column beside the text, elsewhere in a row above it. A part
      can hold more than words (the Cookies page's switches) through `more`. -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { tick, type Snippet } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
@@ -34,15 +34,19 @@
   // On a phone the chips fold shut behind "On this page", so the title comes first (site.html, phone).
   let open = $state(false);
 
-  // A chip jumps to its part and moves the focus there, so the keyboard and a screen reader carry on from it.
+  // A chip jumps to its part and moves the focus there, so the keyboard and a screen reader carry on from it. On a
+  // phone the chips fold shut first, and the jump waits until they have: folding after it would pull the page up by
+  // the panel's height, and WebKit, which keeps no scroll anchor, would leave the part's heading above the screen.
   $effect(() => {
     const id = picked[0];
     if (id === undefined) return;
     const target = document.getElementById(id);
     if (target === null) return;
-    target.scrollIntoView({ block: "start" });
-    target.focus({ preventScroll: true });
     open = false;
+    void tick().then(() => {
+      target.scrollIntoView({ block: "start" });
+      target.focus({ preventScroll: true });
+    });
   });
 </script>
 

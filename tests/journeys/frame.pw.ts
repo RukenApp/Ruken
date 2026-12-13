@@ -5,8 +5,9 @@ import { expect, test } from "@playwright/test";
 import { gzipSync } from "node:zlib";
 import { words } from "../../src/lib/words/en.ts";
 import { layoutProblems } from "../support/layout.ts";
-import { padReachesEverything, plugInPad } from "../support/pad.ts";
+import { PAD, padReachesEverything, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp, pageRoot, tabKey } from "../support/phone.ts";
+import { pageHasSettled } from "../support/wait.ts";
 
 test("the frame opens ready with the top row, the wordmark, the language button and the menu", async ({ page }) => {
   await openApp(page);
@@ -63,6 +64,42 @@ test("the stand-in gamepad reaches every control", async ({ page }) => {
   await plugInPad(page);
   await openApp(page);
   await padReachesEverything(page);
+});
+
+test("the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it", async ({ page }) => {
+  await plugInPad(page);
+  await openApp(page);
+  // The pad is read by the page's script, so a press before it has started is not seen.
+  await pageHasSettled(page);
+  const card = page.getByRole("dialog", { name: words.pad.helpTitle });
+  const focusedName = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      return el instanceof HTMLElement && el !== document.body ? (el.getAttribute("aria-label") ?? el.innerText.trim()) : null;
+    });
+
+  // A first press puts the ring on the page; the middle button opens the card, and B shuts it with the ring back.
+  await pressPad(page, PAD.right);
+  const before = await focusedName();
+  expect(before, "the pad's first press focused nothing").not.toBeNull();
+  await pressPad(page, PAD.home);
+  await expect(card).toBeVisible();
+  await expect(card.getByText(words.pad.jobs.scroll, { exact: true })).toBeVisible();
+  await pressPad(page, PAD.b);
+  await expect(card).toBeHidden();
+  await expect.poll(focusedName).toBe(before);
+
+  // The Gamepad help button in the top row, pressed with A, opens it too; Close shuts it and the ring goes back there.
+  const help = page.getByRole("button", { name: words.pad.help });
+  await expect(help).toBeVisible();
+  await help.focus();
+  await pressPad(page, PAD.a);
+  await expect(card).toBeVisible();
+  // A tap or a click puts the pad away, and Gamepad help with it, so the pad presses Close too.
+  await card.getByRole("button", { name: words.common.close }).focus();
+  await pressPad(page, PAD.a);
+  await expect(card).toBeHidden();
+  await expect(help).toBeFocused();
 });
 
 test("a page closed while it loads opens ready next time", async ({ context }) => {
