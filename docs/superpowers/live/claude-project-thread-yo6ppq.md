@@ -1,4 +1,0 @@
-- Task: fix the Slice 1 walk's F1 (gamepad help card), F2 (WebKit phone chip), F3 (wrong address page) and the feature map lines.
-- Last commit: 6e5bf37 (main, before this branch's first commit), at Sun Dec 13 01:32:20 UTC 2026.
-- Next step: open the draft PR, watch CI, then delete this file before the review.
-- Open decisions: none.
