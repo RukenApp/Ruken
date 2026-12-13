@@ -27,6 +27,7 @@
     look = "card",
     holdsWords = false,
     asking = false,
+    beside = false,
     onback,
     onlanguage,
     onclose,
@@ -39,6 +40,9 @@
     holdsWords?: boolean;
     /** For the catalogue: opens already asking Leave without saving?, as a close with typed words does. */
     asking?: boolean;
+    /** Sideways, the action row stands beside the content instead of under it: for a card whose content is one wide
+     *  picture (GamepadHelpCard), which a short sideways screen has no room for above the row. */
+    beside?: boolean;
     onback?: () => void;
     onlanguage?: () => void;
     onclose?: () => void;
@@ -141,6 +145,7 @@
   class="card {look}"
   class:rk-glass-heavy={look === "glass"}
   class:typing
+  class:beside
   style:--keyboard-up={typing ? `${keysUp / 16}rem` : undefined}
   onfocusin={(event) => {
     typingInside = (event.target as Element).matches("input, textarea");
@@ -226,6 +231,14 @@
     .card { width: min(var(--card-width-sideways), 100% - var(--space-5)); padding: var(--space-3) var(--space-5) var(--space-4); gap: var(--space-2); }
     .title, .middle h2 { font-size: var(--title-sm); }
     .big { width: var(--target); height: var(--target); }
+  }
+  /* A wide picture and its row side by side, so the picture keeps its drawn size on a short screen. */
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .card.beside:not(.typing) { grid-template-columns: minmax(0, 1fr) var(--card-beside-actions); grid-template-areas: "top top" "body actions"; column-gap: var(--space-4); }
+    .card.beside[open]:not(.typing) { display: grid; }
+    .beside .top { grid-area: top; }
+    .beside .body { grid-area: body; justify-content: center; }
+    .beside .actions { grid-area: actions; position: static; align-self: center; margin: 0; padding: 0; }
   }
   /* The typing shape comes last, so it wins over each layout's place: at every size the card sits in the part of the
      screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). */

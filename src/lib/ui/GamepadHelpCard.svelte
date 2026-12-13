@@ -43,8 +43,8 @@
   });
 </script>
 
-<Card bind:open title={words.pad.helpTitle}>
-  <figure bind:this={figure} class="fig" style="aspect-ratio: {pad.w} / {pad.h}" data-state={jobs.length > 0 ? "labelled" : "plain"}>
+<Card bind:open beside title={words.pad.helpTitle}>
+  <figure bind:this={figure} class="fig" style="aspect-ratio: {pad.w} / {pad.h}; --pad-ratio: {pad.w / pad.h}" data-state={jobs.length > 0 ? "labelled" : "plain"}>
     <svg class="draw" viewBox="0 0 {pad.w} {pad.h}" aria-hidden="true">
       <!-- eslint-disable-next-line svelte/no-at-html-tags -- the drawing is our own file, made from the approved mockup -->
       <g class="art">{@html art}</g>
@@ -79,4 +79,11 @@
   .pin { fill: var(--help-lit); }
   .label { position: absolute; white-space: nowrap; padding: 0 var(--space-2); border-radius: var(--pad-label-radius); background: var(--felt); color: var(--chalk); font: var(--weight-strong) var(--text-sm) / var(--line-tight) var(--font-text); }
   @media (max-width: 37.5rem) and (orientation: portrait) { .label { font-size: var(--text-xs); } }
+  /* Sideways the drawing stands beside Done at the mockup's size (feed-a-reels.html #padhelp: 400 px, labels .8rem),
+     and no taller than the card leaves under its top row (Card's sideways margin, padding, top row and gap), so the
+     whole pad shows without scrolling. */
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .fig { max-width: min(var(--help-width-sideways), (100vh - var(--space-6) - var(--space-3) - var(--space-4) - var(--target) - var(--space-2)) * var(--pad-ratio)); }
+    .label { font-size: var(--text-xs); }
+  }
 </style>

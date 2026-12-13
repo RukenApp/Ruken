@@ -286,7 +286,6 @@ Minor review findings: they work but a look, a word or a rough edge is off (`REV
 | WebKit phone: a card opened by the pad then tapped can miss the tap on Close (the hint row hides on pointer down, the card shrinks, pointer up lands on the card); keep the hint row until pointer up, or reserve its space | card hint row | PR 92 |
 | The 404 page scrolls 4 px (22 px sideways): the top row draws 80 px but `--top-row-height` is 76 | `src/routes/+error.svelte`, top row | PR 92 |
 | The "This page didn't load" branch has no test or story; add one | `src/routes/+error.svelte` | PR 92 |
-| Sideways phone: the gamepad help card opens with focus on the card itself, so the right stick scrolls nothing until one move rings Done; open with the ring on Done | `src/lib/ui/GamepadHelpCard.svelte` | PR 92, Slice 1 walk rerun |
 | A tap before the page's script starts does nothing (seen once, production Chromium) | app start | Slice 1 walk rerun |
 | Design 1: the top-row title's tails are cut ("y" in Privacy); give `.title` `var(--line-tight)` | `src/lib/ui/TopRow.svelte` | PR 93 |
 | Design 2: at 1440 the reading pages' top row spans the window, the mockup keeps it in the column (x 206 to 1230); hold it to the column on bare pages | `src/features/shell/Frame.svelte` | PR 93 |
@@ -295,7 +294,6 @@ Minor review findings: they work but a look, a word or a rough edge is off (`REV
 | Design 5: sideways, the chip "Deleting your account" wraps with touching lines; `white-space: nowrap` on the jump chips | `src/features/pages/LongRead.svelte` | PR 93 |
 | Design 6: switch small print is 14 px (mockup 16 on 22.4) and part headings are smaller than drawn; set the small print to the body size and line, heading step is the lead's call | `src/lib/ui/Switch.svelte`, long-read headings | PR 93 |
 | Design 7: "Still no connection." `--wrong` on `--felt-raised` is 4.15:1; lighten `--wrong` a step (tokens, lane 2) or set the line a size up | tokens, `NoConnectionCard.svelte` | PR 93 |
-| Design 8: sideways, the gamepad help card shows 286 of 383 px of the pad (Move, Scroll, Choose hidden) under the Done row; show the whole pad as drawn. The one shot that reads broken: worth fixing before the owner's walk | `src/lib/ui/GamepadHelpCard.svelte` | PR 93, PR 92 |
 | Design 9: the Privacy page's "Our texts" link was left out; add it when the texts page exists | `src/routes/privacy/+page.svelte` | PR 93, PR 89 |
 | Design nits: one-word last lines (`text-wrap: pretty` on card and message lines); at 360 the pad ring on Gamepad help touches Language; WebKit's heavier shadow under the pad picture; top-row title white where the mockup draws it sage | audit nits 10 to 13 | PR 93 |
 
