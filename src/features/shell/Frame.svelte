@@ -7,9 +7,11 @@
   import { onMount, setContext, type Snippet } from "svelte";
   import { page } from "$app/state";
   import AppShell from "../../lib/ui/AppShell.svelte";
+  import GamepadHelpCard from "../../lib/ui/GamepadHelpCard.svelte";
   import MenuBar from "../../lib/ui/MenuBar.svelte";
   import NoConnectionCard from "../../lib/ui/NoConnectionCard.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
   import { startPad } from "../../lib/pad/pad-focus.ts";
   import { startConnection, type ConnectionState } from "./connection.ts";
   import { readConsent } from "./consent.ts";
@@ -17,6 +19,8 @@
   import { startTelemetry, type ServiceState, type Telemetry } from "./telemetry.ts";
 
   let { children }: { children: Snippet } = $props();
+
+  const words = getWords();
 
   // Try again asks the app itself: any answer at all, even a failing one, means the network is back.
   const watch = startConnection(() =>
@@ -35,6 +39,14 @@
   // A reading page (Privacy, Cookies) says `menu: false` from its load: it has only the top row and its words, with
   // no menu over them (site.html #privacy, #cookiep).
   const menu = $derived(page.data.menu !== false);
+  // The gamepad help card, opened by the pad's middle button or Gamepad help in the top row (owner 2026-12-06 00:28
+  // UTC), labels what the pad does on every page; the back triggers move along the menu bar only where there is one.
+  const padJobs = $derived(
+    (["move", "scroll", "choose", "back", ...(menu ? (["menu-l", "menu-r"] as const) : []), "help"] as const).map((job) => ({
+      job,
+      label: words.pad.jobs[job],
+    })),
+  );
   // Where Sentry and PostHog are, written on the page root for the journeys: off until the person's yes.
   const services = $state<Record<"errors" | "analytics", ServiceState>>({ errors: "off", analytics: "off" });
   setContext(SERVICES, (service: "errors" | "analytics", state: ServiceState) => (services[service] = state));
@@ -73,6 +85,7 @@
       {/if}
     </main>
     {#if menu}<MenuBar current={home ? "feed" : undefined} />{/if}
+    <GamepadHelpCard jobs={padJobs} />
   </AppShell>
 </div>
 

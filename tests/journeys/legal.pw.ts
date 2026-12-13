@@ -60,6 +60,49 @@ test("a chip on a reading page jumps to its part", async ({ page }) => {
   await expect(heading).toBeFocused();
 });
 
+test("a chip lands its part's heading whole on the screen, below the top row", async ({ page }) => {
+  // On a phone the chips fold away as one is picked; the page must not move after the jump (WebKit keeps no anchor).
+  for (const [path, part] of [
+    ["/privacy", words.privacy.share.title],
+    ["/cookies", words.cookiePage.choices.title],
+  ] as const) {
+    await openApp(page, path);
+    const jump = page.getByRole("navigation", { name: words.longRead.onThisPage });
+    const fold = jump.getByRole("button", { name: words.longRead.onThisPage });
+    if (await fold.isVisible()) {
+      await fold.click();
+      await waitForState(jump, "open");
+    }
+    await jump.getByRole("radio", { name: part }).click();
+    const heading = page.getByRole("heading", { level: 2, name: part });
+    await expect(heading).toBeFocused();
+    await waitForState(jump, "shut");
+    // Read once the page has stopped moving: two frames in a row with the heading in the same place.
+    const where = () =>
+      heading.evaluate(
+        (el) =>
+          new Promise<{ top: number; bottom: number; under: number; screen: number }>((done) => {
+            let last = Number.NaN;
+            const look = () => {
+              const box = el.getBoundingClientRect();
+              if (box.top === last) {
+                const top = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+                done({ top: box.top, bottom: box.bottom, under: top, screen: innerHeight });
+              } else {
+                last = box.top;
+                requestAnimationFrame(look);
+              }
+            };
+            requestAnimationFrame(look);
+          }),
+      );
+    const box = await where();
+    // The top row may have scrolled away with the page; where it shows, the heading starts below it.
+    expect(box.top, `${path}: "${part}" starts on the screen, under the top row`).toBeGreaterThanOrEqual(Math.max(0, box.under) - 1);
+    expect(box.bottom, `${path}: "${part}" ends on the screen`).toBeLessThanOrEqual(box.screen);
+  }
+});
+
 test("the Cookies page saves a choice, reads it back, changes it and takes it back", async ({ page }) => {
   // Turning a switch on starts its service at once; PostHog's hosts are caught here, so nothing leaves.
   await catchPostHog(page.context());

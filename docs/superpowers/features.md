@@ -12,6 +12,15 @@ One line per journey: what a person does, and the test that proves it, written `
 - Leaving while it loads, then coming back: `tests/journeys/frame.pw.ts` › `a page closed while it loads opens ready next time`
 - Fonts come from Ruken itself: `tests/journeys/frame.pw.ts` › `fonts come from the app's own address`
 - The first load stays small: `tests/journeys/frame.pw.ts` › `the app's own script on first load is under 150 KB compressed`
+- The gamepad's help card opens from the middle button and from Gamepad help, and B or Close shuts it: `tests/journeys/frame.pw.ts` › `the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it`
+- A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
+
+## Words per language (slice 1)
+
+- The browser's language picks the words, and a language Ruken lacks gets English: `tests/lib/words/languages.test.ts` › `gives English when nothing is asked for or nothing matches`
+- A new language is one new file, picked with no other change: `tests/lib/words/languages.test.ts` › `is picked by the app's own index with no other change`
+- A language file that misses a word fails the type check: `tests/lib/words/languages.test.ts` › `fails a language file that misses a key en.ts has`
+- Switching language inside the app: not in slice 1 (only English ships; the Language card comes with Settings in slice 3).
 
 ## No connection (slice 1)
 
@@ -28,6 +37,7 @@ One line per journey: what a person does, and the test that proves it, written `
 
 - Reading the Privacy page: `tests/journeys/legal.pw.ts` › `the Privacy page opens with its short version and names Sentry and PostHog`
 - Jumping to a part of a reading page: `tests/journeys/legal.pw.ts` › `a chip on a reading page jumps to its part`
+- The part's heading lands whole on the screen, phone and WebKit included: `tests/journeys/legal.pw.ts` › `a chip lands its part's heading whole on the screen, below the top row`
 - Saving, reading back, changing and taking back the cookie choices: `tests/journeys/legal.pw.ts` › `the Cookies page saves a choice, reads it back, changes it and takes it back`
 - V1's old cookie yes asks again: `tests/journeys/legal.pw.ts` › `V1's old cookie yes shows both switches off`
 
@@ -40,3 +50,10 @@ One line per journey: what a person does, and the test that proves it, written `
 - Browser errors after "Finds what breaks": `tests/journeys/site/telemetry.pw.ts` › `with Finds what breaks on, a broken page reaches Sentry with its environment and release`
 - Sentry's code lost on the way, the page still works: `tests/journeys/site/telemetry.pw.ts` › `when Sentry's code cannot come in, the page still works and says errors failed to start`
 - Worker errors, always: `tests/journeys/site/telemetry.pw.ts` › `an error in a route on the Worker reaches Sentry with its environment and release`
+
+## Preview seed and rollback (slice 1)
+
+- A preview gets its test data: `tests/scripts/seed.pg.ts` › `puts in at least 3 games, 2 makers and 3 accounts, all marked as test data`
+- Seeding twice changes nothing: `tests/scripts/seed.pg.ts` › `changes nothing when it runs again: the same row counts and the same ids`
+- The seed never writes where it should not: `tests/scripts/seed.test.ts` › `refuses a remote database outside the preview workflow`
+- Rolling back the code or the data: written in `docs/superpowers/rollback.md` (`gh workflow run deploy.yml -f rollback=<version>`; Neon point-in-time restore), done once on a preview and timed there
