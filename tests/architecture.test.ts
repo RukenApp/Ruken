@@ -14,6 +14,7 @@ const LAYERS = [
   "src/lib/ui",
   "src/lib/server",
   "src/features/shell",
+  "src/features/pages",
   "src/routes",
 ] as const;
 

@@ -1,0 +1,117 @@
+<!-- A page to read (spec slice 1, criterion 11; reference: Linktree's plain reading pages, as site.html draws Privacy
+     and Cookies): the title and the day it changed, "The short version" first, then each part under its heading. The
+     chips jump to each part; on a computer they sit in a column beside the text, elsewhere in a row above it. A part
+     can hold more than words (the Cookies page's switches) through `more`. -->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import Button from "../../lib/ui/Button.svelte";
+  import Chips from "../../lib/ui/Chips.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import type { Part } from "./long-read.ts";
+
+  const words = getWords();
+
+  let {
+    title,
+    changed,
+    short,
+    parts,
+    more,
+  }: {
+    title: string;
+    /** The day the page last changed, already written the person's way. */
+    changed: string;
+    short: readonly string[];
+    parts: readonly Part[];
+    /** What a part holds beyond its words, by the part's id. */
+    more?: Snippet<[string]>;
+  } = $props();
+
+  const SHORT = "short";
+  const chips = $derived([{ value: SHORT, label: words.longRead.shortVersion }, ...parts.map((part) => ({ value: part.id, label: part.title }))]);
+  let picked = $state<string[]>([]);
+  // On a phone the chips fold shut behind "On this page", so the title comes first (site.html, phone).
+  let open = $state(false);
+
+  // A chip jumps to its part and moves the focus there, so the keyboard and a screen reader carry on from it.
+  $effect(() => {
+    const id = picked[0];
+    if (id === undefined) return;
+    const target = document.getElementById(id);
+    if (target === null) return;
+    target.scrollIntoView({ block: "start" });
+    target.focus({ preventScroll: true });
+    open = false;
+  });
+</script>
+
+<div class="long-read">
+  <nav class="jump" class:open aria-label={words.longRead.onThisPage} data-state={open ? "open" : "shut"}>
+    <b class="jump-title">{words.longRead.onThisPage}</b>
+    <span class="fold">
+      <Button variant="plain" wide aria-expanded={open} onclick={() => (open = !open)}>
+        <span class="fold-words">{words.longRead.onThisPage}</span><Icon name={open ? "up" : "down"} />
+      </Button>
+    </span>
+    <div class="chips"><Chips {chips} bind:value={picked} label={words.longRead.onThisPage} /></div>
+  </nav>
+  <article class="doc">
+    <h1>{title}</h1>
+    <span class="changed">{words.longRead.changed(changed)}</span>
+    <section class="short" id={SHORT} tabindex="-1" aria-labelledby="short-title">
+      <h2 id="short-title">{words.longRead.shortVersion}</h2>
+      <ul>
+        {#each short as line (line)}<li><Icon name="check" /><span>{line}</span></li>{/each}
+      </ul>
+    </section>
+    {#each parts as part (part.id)}
+      <section class="part" aria-labelledby="{part.id}-title">
+        <h2 id={part.id} tabindex="-1"><span id="{part.id}-title">{part.title}</span></h2>
+        {#if part.text}<p>{part.text}</p>{/if}
+        {#if more}{@render more(part.id)}{/if}
+      </section>
+    {/each}
+  </article>
+</div>
+
+<style>
+  .long-read { display: grid; gap: var(--space-5); width: min(64.25rem, 100%); margin: 0 auto; padding: var(--space-3) 0 var(--space-7); }
+  .jump { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-card); background: var(--felt-raised); }
+  .jump-title { font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); color: var(--sage); }
+  .jump :global(.rk-chips) { flex-direction: column; gap: var(--space-1); }
+  .jump :global(.rk-chip) { justify-content: flex-start; min-height: var(--target-small); padding: 0 var(--space-3); background: none; text-align: left; }
+  .jump :global(.rk-chip[data-state="on"]) { background: var(--felt); color: var(--pay-light); }
+  .fold { display: none; }
+  .fold :global(.button) { justify-content: space-between; }
+  .fold-words { flex: 1; text-align: left; }
+  /* A phone held upright: one folded row, opened by a press. */
+  @media (max-width: 37.5rem) {
+    .jump { padding: var(--space-1) var(--space-2); }
+    .jump-title { display: none; }
+    .fold { display: block; }
+    .jump:not(.open) .chips { display: none; }
+  }
+  .doc { display: grid; gap: var(--space-4); min-width: 0; max-width: 46rem; }
+  h1 { margin: 0; font: var(--weight-text) var(--title-lg) / var(--line-tight) var(--font-display); }
+  h2 { margin: 0; font: var(--weight-text) var(--title-sm) / var(--line-tight) var(--font-display); scroll-margin-top: calc(var(--top-row-height) + var(--space-3)); }
+  h2:focus, .short:focus { outline: none; }
+  .changed { font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); color: var(--sage); }
+  .short { display: grid; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-card); background: var(--felt-raised); scroll-margin-top: calc(var(--top-row-height) + var(--space-3)); }
+  .short h2 { font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); }
+  ul { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+  li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); }
+  li > :global(.icon) { color: var(--pay-light); }
+  .part { display: grid; gap: var(--space-3); margin-top: var(--space-2); }
+  p { margin: 0; font: var(--weight-text) var(--text-md) / 1.6 var(--font-text); color: var(--chalk); }
+  /* Wider than a phone held upright: the chips stand in a column beside the text and stay in view while it scrolls;
+     on a phone on its side the column is narrower and scrolls away with the page. */
+  @media (min-width: 37.5625rem) {
+    .long-read { grid-template-columns: 16.25rem minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+    .jump { position: sticky; top: calc(var(--top-row-height) + var(--space-3)); }
+  }
+  @media (min-width: 37.5625rem) and (max-height: 31.25rem) and (orientation: landscape) {
+    .long-read { grid-template-columns: 13.75rem minmax(0, 1fr); gap: var(--space-5); }
+    .jump { position: static; }
+  }
+</style>
