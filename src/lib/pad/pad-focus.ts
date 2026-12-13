@@ -175,6 +175,11 @@ function clearing(element: Element): number {
 const CLEAR = 8;
 
 /** The box that scrolls the element: its own scrolled box, else the page. */
+function scrollsItself(element: Element): boolean {
+  const look = getComputedStyle(element);
+  return /auto|scroll/.test(look.overflowY) && element.scrollHeight > element.clientHeight + 1;
+}
+
 function scrolling(element: Element): Element {
   return scrollerOf(element) ?? document.scrollingElement ?? document.documentElement;
 }
@@ -458,9 +463,16 @@ export function startPad(options: PadOptions): () => void {
   }
 
   function scroll(by: -1 | 1): void {
-    const focused = focusedControl(scope());
+    const where = scope();
+    const focused = focusedControl(where);
+    // An open card holds the focus itself until a move rings a control in it; the stick still scrolls the card, not
+    // the page behind it.
     const box =
-      focused !== null ? scrolling(focused) : (document.scrollingElement ?? document.documentElement);
+      focused !== null
+        ? scrolling(focused)
+        : where instanceof Element
+          ? scrollsItself(where) ? where : scrolling(where)
+          : (document.scrollingElement ?? document.documentElement);
     box.scrollBy({ top: by * box.clientHeight * SCROLL_SHARE, behavior: "instant" });
   }
 

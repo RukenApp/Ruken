@@ -122,6 +122,7 @@
   --card-width-upright: 560px;
   --card-width-tablet: 600px;
   --card-width-sideways: 640px;
+  --card-beside-actions: 180px;
   --page-width: 1120px;
   --rail-width: 96px;
   --edge: 16px;
@@ -138,6 +139,7 @@
   --pad-badge: 20px;
   --pad-label-radius: 8px;
   --help-width: 560px;
+  --help-width-sideways: 400px;
   --done-mark: 84px;
   --done-icon: 44px;
   --grab-width: 56px;

@@ -93,6 +93,79 @@ test("the right stick scrolls", async ({ page }) => {
   expect(await card.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
 });
 
+test("an open card scrolls with the right stick before any move puts the ring in it", async ({ page }) => {
+  await open(page, "Card, long");
+  const card = page.locator("dialog");
+  await expect(card).toHaveAttribute("data-state", "open");
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("DIALOG");
+  await page.evaluate(async () => {
+    const pad = (window as unknown as { standInPad: { stick(y: number): void; frames(n: number): Promise<void> } }).standInPad;
+    pad.stick(1);
+    await pad.frames(3);
+    pad.stick(0);
+    await pad.frames(2);
+  });
+  await expect.poll(() => card.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
+// Sideways the help card is short and wide: the whole drawing and every label show above its Done row, at the size the
+// mockup draws (feed-a-reels.html #pad.padhelp: 400 px wide, labels .8rem), at every layout, with no label
+// overlapping another or the Done row.
+for (const [layout, viewport] of Object.entries({
+  phone: { width: 360, height: 640 },
+  tablet: { width: 820, height: 1180 },
+  sideways: { width: 844, height: 390 },
+  computer: { width: 1440, height: 900 },
+})) {
+  test(`the gamepad help card shows the whole pad and every label: ${layout}`, async ({ page }) => {
+    await open(page, "GamepadHelpCard");
+    await page.setViewportSize(viewport);
+    const card = page.locator("dialog");
+    await expect(card).toHaveAttribute("data-state", "open");
+    const seen = await card.evaluate((dialog) => {
+      const box = (el: Element) => el.getBoundingClientRect();
+      const view = box(dialog);
+      const top = box(dialog.querySelector(".top")!);
+      const actions = box(dialog.querySelector(".actions")!);
+      const fig = box(dialog.querySelector("figure")!);
+      const labels = [...dialog.querySelectorAll("figure .label")].map((el) => ({
+        text: el.textContent,
+        r: box(el),
+        size: parseFloat(getComputedStyle(el).fontSize),
+      }));
+      return {
+        view: view.toJSON(),
+        top: top.toJSON(),
+        actions: actions.toJSON(),
+        fig: fig.toJSON(),
+        labels: labels.map((l) => ({ ...l, r: l.r.toJSON() })),
+        scrolls: dialog.scrollHeight > dialog.clientHeight + 1,
+      };
+    });
+    type Box = { left: number; right: number; top: number; bottom: number };
+    const apart = (a: Box, b: Box) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+    if (layout === "sideways") expect(seen.scrolls, "the card fits the short screen without scrolling").toBe(false);
+    expect(seen.fig.top).toBeGreaterThanOrEqual(seen.top.bottom - 1);
+    expect(apart(seen.fig, seen.actions), "the drawing is clear of the Done row").toBe(true);
+    expect(seen.fig.bottom, "the whole drawing is inside the card").toBeLessThanOrEqual(seen.view.bottom);
+    // The redrawn pad (520 by 356) is a little taller than the mockup's box (520 by 330), so the same height gives a
+    // few pixels less width sideways than the mockup's 400.
+    expect(seen.fig.width, "the drawing is about as big as the mockup draws it").toBeGreaterThanOrEqual(Math.min(380, viewport.width - 80));
+    for (const { text, r, size } of seen.labels) {
+      expect(r.top, `${text} is below the top row`).toBeGreaterThanOrEqual(seen.top.bottom - 1);
+      expect(apart(r, seen.actions), `${text} is clear of the Done row`).toBe(true);
+      expect(r.bottom, `${text} is inside the card`).toBeLessThanOrEqual(seen.view.bottom);
+      expect(r.left, `${text} is inside the card`).toBeGreaterThanOrEqual(seen.view.left);
+      expect(r.right, `${text} is inside the card`).toBeLessThanOrEqual(seen.view.right);
+      expect(size, `${text} is readable`).toBeGreaterThanOrEqual(12.8);
+    }
+    for (const [at, one] of seen.labels.entries())
+      for (const other of seen.labels.slice(at + 1)) {
+        expect(apart(one.r, other.r), `${one.text} and ${other.text} do not overlap`).toBe(true);
+      }
+  });
+}
+
 test("the middle button opens the gamepad help card", async ({ page }) => {
   await open(page, "GamepadHelpCard, closed");
   const card = page.locator("dialog");
