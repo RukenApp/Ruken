@@ -592,7 +592,7 @@ One line per step: journey, step, PASS or FAIL, evidence. Shot paths are under `
 
 **Commit walked: d4b9fd8** (main, PR 92 merged, main CI green: 60 success, 1 skipped). Production serves the same commit (`/_app/version.json`). **Result: PASS.** 516 steps: 514 PASS, 0 FAIL, 2 N/A (switching language inside the app, which slice 1 doesn't have).
 
-Walked 2026-12-13, 02:17 to 02:40 UTC, by the same session as the first walk, set up the same way (above): a clean rebuild of d4b9fd8 on `wrangler dev` with the seeded local Postgres, the database-down and silent-database copies, and the stand-in Sentry; production read only.
+Walked 2026-12-13, 02:17 to 02:31 UTC, by the same session as the first walk, set up the same way (above): a clean rebuild of d4b9fd8 on `wrangler dev` with the seeded local Postgres, the database-down and silent-database copies, and the stand-in Sentry; production read only.
 
 **What was rerun.** PR 92 touched `Frame.svelte` (every page's frame), `LongRead.svelte` (Privacy and Cookies), the library's `MessagePage` and `en.ts`. So every journey that runs in the browser was walked again at all four sizes, in Chromium and WebKit, with keys and with the stand-in pad: Frame, No connection, Health, Words, Privacy, Cookies, Analytics and errors, the 404 page and production. The seed and rollback were not walked again (PR 92 doesn't touch them). The step table below takes the place of the first walk's for every journey it lists.
 
