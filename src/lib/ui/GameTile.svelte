@@ -6,6 +6,7 @@
 
   let {
     name,
+    href,
     maker,
     mark,
     shape = "wide",
@@ -13,6 +14,7 @@
     onclick,
   }: {
     name: string;
+    href?: string;
     maker?: string;
     mark?: { kind: "new" | "playtest" | "live"; word: string };
     shape?: "wide" | "tall";
@@ -21,14 +23,28 @@
   } = $props();
 </script>
 
-<button type="button" class="game {shape}" data-state={mark?.kind ?? "rest"} {onclick}>
+{#snippet tile()}
   <span class="pic">{@render picture?.()}</span>
   {#if mark}<span class="mark {mark.kind}">{mark.word}</span>{/if}
   <span class="words"><b>{name}</b>{#if maker}<span>{maker}</span>{/if}</span>
-</button>
+{/snippet}
+{#if href}
+  <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The caller supplies the full game address. -->
+  <a class="game {shape}" {href} data-state={mark?.kind ?? "rest"}>{@render tile()}</a>
+{:else}
+  <button type="button" class="game {shape}" data-state={mark?.kind ?? "rest"} {onclick}>{@render tile()}</button>
+{/if}
 
 <style>
   .game { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-field); background: var(--felt-deep); color: var(--chalk); text-align: left; cursor: pointer; }
+  /* Search links show the text below the picture (Instagram Reels). */
+  a.game { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); aspect-ratio: auto; overflow: visible; background: none; text-decoration: none; }
+  a.game::after { display: none; }
+  a.game .pic { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--radius-field); background: var(--felt-deep); }
+  a.game.tall .pic { aspect-ratio: 3 / 4; }
+  a.game .words { position: static; gap: var(--space-1); min-width: 0; text-shadow: none; }
+  a.game .words span { font-size: var(--text-sm); }
+  a.game .words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tall { aspect-ratio: 3 / 4; }
   .pic { position: absolute; inset: 0; display: block; }
   .pic :global(> *) { width: 100%; height: 100%; object-fit: cover; }

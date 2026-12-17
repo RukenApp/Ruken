@@ -23,6 +23,17 @@ export const words = {
     settings: "Settings",
     signIn: "Sign in",
   },
+  search: {
+    label: "Search games and makers",
+    placeholder: "A game, a maker or a member",
+    title: "Find a game",
+    hint: "Type the name of a game, a maker or a member.",
+    games: "Games",
+    makers: "Makers",
+    nothingLine: "Check the spelling, or try a shorter word.",
+    failed: "Search isn't working",
+    failedLine: "Check your Wi-Fi or data, then try again.",
+  },
   language: { button: "Language" },
   wordmark: { name: "Ruken" },
   menu: {

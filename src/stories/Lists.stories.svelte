@@ -39,6 +39,13 @@
 <Story asChild name="PersonRow, saving"><Stage column><PersonRow name="Ava" address="@ava" following={false} state="saving" /></Stage></Story>
 <Story asChild name="PersonRow, didn't save"><Stage column><PersonRow name="Ava" address="@ava" following={false} state="failed" onfollow={() => {}} /></Stage></Story>
 <Story asChild name="PersonRow, your own"><Stage column><PersonRow name="Sam" address="@sam" onclick={() => {}} /></Stage></Story>
+<Story asChild name="PersonRow, plain"><Stage column><PersonRow plain name="Pixel Fern" address="@pixelfern" following={false} onfollow={() => {}} /></Stage></Story>
+<Story asChild name="GameTile, wide link">
+  <Stage><GameTile href="/g/moss-runner" name="Moss Runner" maker="Pixel Fern">{#snippet picture()}<Scene />{/snippet}</GameTile></Stage>
+</Story>
+<Story asChild name="GameTile, tall link">
+  <Stage><GameTile href="/g/cloud-hop" shape="tall" name="Cloud Hop" maker="Moss Works">{#snippet picture()}<Scene tone="dusk" />{/snippet}</GameTile></Stage>
+</Story>
 <Story asChild name="GameTile, wide">
   <Stage><GameTile name="Moss Runner" maker="Pixel Fern" onclick={() => {}}>{#snippet picture()}<Scene />{/snippet}</GameTile></Stage>
 </Story>

@@ -10,12 +10,16 @@
 
   let {
     label,
+    name,
+    maxlength,
     value = $bindable(""),
     placeholder,
     search = "idle",
     oninput,
   }: {
     label: string;
+    name?: string;
+    maxlength?: number;
     value?: string;
     placeholder?: string;
     search?: "idle" | "looking" | "results" | "nothing" | "failed";
@@ -30,7 +34,7 @@
 <div class="search" data-state={now}>
   <label class="box rk-field">
     <Icon name="search" size="small" />
-    <input type="search" bind:value {placeholder} aria-label={label} enterkeyhint="search" onfocus={() => (focused = true)} onblur={() => (focused = false)} oninput={() => oninput?.(value)} />
+    <input type="search" {name} {maxlength} bind:value {placeholder} aria-label={label} enterkeyhint="search" onfocus={() => (focused = true)} onblur={() => (focused = false)} oninput={(event) => oninput?.(event.currentTarget.value)} />
     {#if search === "looking"}<Spinner />{/if}
     {#if value !== ""}
       <button class="clear" type="button" aria-label={words.field.clear} onclick={() => { value = ""; oninput?.(value); }}><Icon name="close" size="small" /></button>

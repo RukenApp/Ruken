@@ -59,3 +59,12 @@ One line per journey: what a person does, and the test that proves it, written `
 - Seeding twice changes nothing: `tests/scripts/seed.pg.ts` › `changes nothing when it runs again: the same row counts and the same ids`
 - The seed never writes where it should not: `tests/scripts/seed.test.ts` › `refuses a remote database outside the preview workflow`
 - Rolling back the code or the data: written in `docs/superpowers/rollback.md` (`gh workflow run deploy.yml -f rollback=<version>`; Neon point-in-time restore), done once on a preview and timed there
+
+## Search (slice 2)
+
+- Find games and makers with the keyboard and clear results: `tests/journeys/search.pw.ts` › `search finds games and listed makers, asks before following and clears`
+- Restore searches with browser history: `tests/journeys/search.pw.ts` › `Back and Forward restore the search field and results`
+- Recover from an unavailable database: `tests/journeys/search.pw.ts` › `search retries a failed lookup and shows the recovered answer`
+- Type with a controller: `tests/journeys/search.pw.ts` › `the gamepad opens the search keyboard, types and erases`
+- Keep the latest result when answers arrive out of order: `tests/journeys/search.pw.ts` › `a late answer cannot replace the latest search`
+- Submit a search with scripts disabled: `tests/journeys/search.pw.ts` › `Enter searches without JavaScript`

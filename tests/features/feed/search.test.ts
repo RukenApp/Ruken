@@ -1,0 +1,185 @@
+import { describe, expect, it } from "bun:test";
+import type { ListedGame } from "../../../src/features/feed/ports.ts";
+import {
+  createSearch,
+  matchRank,
+  plainWords,
+  SEARCH_LONGEST,
+  SEARCH_MAX,
+} from "../../../src/features/feed/search.ts";
+
+// Search from the feed's top bar finds live games and their makers by what a person types, and nothing the feed leaves out.
+
+function game(slug: string, name: string, more: Partial<ListedGame> = {}): ListedGame {
+  return {
+    id: `id-${slug}`,
+    publicId: `pub-${slug}`,
+    slug,
+    name,
+    oneLine: `A line about ${slug}.`,
+    makerUserId: "maker-a",
+    ageRating: "age_12",
+    clips: { upright: [{ id: slug, key: `clips/${slug}-up.mp4`, ladder: [240] }], wide: [] },
+    liveSince: new Date("2026-11-20T00:00:00Z"),
+    ...more,
+  };
+}
+
+const MAKERS = new Map([
+  ["maker-a", { handle: "night-owl", name: "Night Owl", photoKey: "photos/owl.png", listed: true }],
+  ["maker-b", { handle: "sunny", name: "Sunny Days", photoKey: null, listed: true }],
+  // A maker whose page sign-up made: no maker row, and the address finds nothing.
+  ["maker-q", { handle: "quiet-quinn", name: "Quiet Quinn", photoKey: null, listed: false }],
+]);
+
+function searchOver(games: ListedGame[]) {
+  const asked: string[][] = [];
+  const search = createSearch({
+    liveGames: () => Promise.resolve(games),
+    makersOf: (ids) => {
+      asked.push([...ids]);
+      return Promise.resolve(new Map([...MAKERS].filter(([id]) => ids.includes(id))));
+    },
+    media: (key) => `https://media.test/${key}`,
+  });
+  return { search, asked };
+}
+
+describe("plain words", () => {
+  it("drops case, accents and extra spaces", () => {
+    expect(plainWords("  Pokémon   CAFÉ ")).toBe("pokemon cafe");
+  });
+});
+
+describe("how well words match", () => {
+  it("ranks a start first, then a word's start, then anywhere, and nothing as null", () => {
+    expect(matchRank("floor fifty", "floor")).toBe(0);
+    expect(matchRank("floor fifty", "fif")).toBe(1);
+    expect(matchRank("floor fifty", "oor")).toBe(2);
+    expect(matchRank("floor fifty", "zebra")).toBeNull();
+    expect(matchRank("floor fifty", "")).toBeNull();
+  });
+});
+
+describe("search", () => {
+  it("finds a game by its name, whatever the case or accents", async () => {
+    const { search } = searchOver([game("cafe", "Café Rush"), game("other", "Other")]);
+    const found = await search.find("cafe");
+    expect(found.games.map((item) => item.slug)).toEqual(["cafe"]);
+    expect(found.games[0]).toEqual({
+      slug: "cafe",
+      name: "Café Rush",
+      oneLine: "A line about cafe.",
+      maker: "Night Owl",
+      still: "https://media.test/clips/mp4/cafe-up/poster.jpg",
+    });
+  });
+
+  it("shows each game with the opening frame of its upright clip", async () => {
+    const upright = game("up", "Game").clips.upright;
+    const wide = game("wide", "Game").clips.upright;
+    const { search } = searchOver([
+      game("a", "Game", { clips: { upright, wide } }),
+      game("b", "Game", { clips: { upright: [], wide } }),
+      game("c", "Game", { makerUserId: "maker-b", clips: { upright: [], wide: [] } }),
+    ]);
+    expect((await search.find("game")).games.map((item) => item.still)).toEqual([
+      "https://media.test/clips/mp4/up-up/poster.jpg", "https://media.test/clips/mp4/wide-up/poster.jpg",
+    ]);
+    expect((await search.find("sunny")).makers).toEqual([]);
+  });
+
+  it("puts games whose name matches before games found by their line or maker", async () => {
+    const { search } = searchOver([
+      game("by-line", "Zed", { oneLine: "A rocket ride." }),
+      game("by-name", "Rocket League Lite"),
+      game("mid-name", "Big Rocket"),
+    ]);
+    const found = await search.find("rocket");
+    expect(found.games.map((item) => item.slug)).toEqual(["by-name", "mid-name", "by-line"]);
+  });
+
+  it("finds a maker by name or address, with or without the @, with their photo's whole address", async () => {
+    const { search } = searchOver([game("a", "A"), game("b", "B", { makerUserId: "maker-b" })]);
+    expect((await search.find("night")).makers).toEqual([
+      { handle: "night-owl", name: "Night Owl", photo: "https://media.test/photos/owl.png" },
+    ]);
+    expect((await search.find("@sun")).makers).toEqual([
+      { handle: "sunny", name: "Sunny Days", photo: null },
+    ]);
+  });
+
+  it("finds a maker's games by the maker's name", async () => {
+    const { search } = searchOver([game("a", "Alpha"), game("b", "Beta", { makerUserId: "maker-b" })]);
+    expect((await search.find("sunny")).games.map((item) => item.slug)).toEqual(["b"]);
+  });
+
+  it("finds no maker row for an unlisted maker, by name or by address, and still finds their game by the name", async () => {
+    const { search } = searchOver([game("q", "Quest", { makerUserId: "maker-q" })]);
+    for (const query of ["quiet", "Quiet Quinn", "quiet-quinn", "@quiet-quinn"]) {
+      expect((await search.find(query)).makers, query).toEqual([]);
+    }
+    expect((await search.find("quiet quinn")).games).toEqual([
+      expect.objectContaining({ slug: "q", maker: "Quiet Quinn" }),
+    ]);
+    expect((await search.find("quiet-quinn")).games).toEqual([]);
+  });
+
+  it("excludes a game and its maker when the only clip is unencoded", async () => {
+    const clips = { upright: [{ id: "raw", key: "clips/raw.mp4", ladder: [] }], wide: [] };
+    const { search } = searchOver([game("raw", "Night Sky", { clips })]);
+    expect(await search.find("night")).toEqual({ games: [], makers: [] });
+  });
+
+  it.each(["age_18", "eighteen"])("excludes a game rated %s and its maker", async (ageRating) => {
+    const { search } = searchOver([
+      game("adults", "Night Club", { ageRating }),
+      game("sun", "Sun", { makerUserId: "maker-b" }),
+    ]);
+    const found = await search.find("night");
+    expect(found.games).toEqual([]);
+    expect(found.makers).toEqual([]);
+  });
+
+  it("finds nothing for an empty search, and asks the database nothing", async () => {
+    const { search, asked } = searchOver([game("a", "A")]);
+    expect(await search.find("   ")).toEqual({ games: [], makers: [] });
+    expect(asked).toEqual([]);
+  });
+
+  it(`shows at most ${String(SEARCH_MAX)} of each, the same order every time`, async () => {
+    const many = Array.from({ length: SEARCH_MAX + 5 }, (_, index) =>
+      game(`g${String(index)}`, `Game ${String(index)}`),
+    );
+    const { search } = searchOver(many);
+    const first = await search.find("game");
+    expect(first.games).toHaveLength(SEARCH_MAX);
+    expect(await search.find("game")).toEqual(first);
+  });
+
+  it(`reads only the first ${String(SEARCH_LONGEST)} letters of a search`, async () => {
+    const long = "a".repeat(SEARCH_LONGEST);
+    const { search } = searchOver([game("long", long)]);
+    expect((await search.find(`${long}zzz`)).games.map((item) => item.slug)).toEqual(["long"]);
+  });
+});
+
+it("a matching line beats a matching maker even when the maker starts with the query", async () => {
+  const { search } = searchOver([
+    game("a", "Alpha"),
+    game("z", "Zulu", { makerUserId: "maker-b", oneLine: "Stay until midnight." }),
+  ]);
+  expect((await search.find("night")).games.map((item) => item.slug)).toEqual(["z", "a"]);
+});
+
+it("limits listed maker rows and breaks equal names by handle regardless of database order", async () => {
+  const ids = Array.from({ length: SEARCH_MAX + 2 }, (_, i) => String(i).padStart(2, "0"));
+  const search = createSearch({
+    liveGames: async () => ids.map((id) => game(id, "Game", { makerUserId: id })),
+    makersOf: async (keys) => new Map([...keys].reverse().map((handle) => [
+      handle, { handle, name: "Studio", listed: true, photoKey: null },
+    ])),
+    media: (key) => key,
+  });
+  expect((await search.find("studio")).makers.map((maker) => maker.handle)).toEqual(ids.slice(0, SEARCH_MAX));
+});

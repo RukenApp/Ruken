@@ -99,10 +99,13 @@ for (const story of stories) {
           expect(await page.evaluate(() => (document.activeElement as HTMLInputElement).value), "typing put nothing in the field").not.toBe(before);
           return;
         }
+        // Native links activate on Enter. Space must leave the link alone so the page can scroll.
+        const link = await page.evaluate(() => document.activeElement instanceof HTMLAnchorElement);
         await stepOffChosen(page);
         await countPresses(page);
         await page.keyboard.press(onTab ? "ArrowRight" : key === " " ? "Space" : key);
-        expect(await presses(page), `${key === " " ? "Space" : key} pressed nothing`).toBeGreaterThan(0);
+        if (link && key === " ") expect(await presses(page), "Space activated a link").toBe(0);
+        else expect(await presses(page), `${key === " " ? "Space" : key} pressed nothing`).toBeGreaterThan(0);
       }
     });
 
