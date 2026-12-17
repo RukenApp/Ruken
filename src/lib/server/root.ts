@@ -7,8 +7,16 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client.ts";
 import { createSharedClient, poolOptions, prisma } from "./db.ts";
 
+interface PrivateFeed {
+  page(req: unknown): Promise<unknown>;
+  notes(req: unknown): Promise<unknown>;
+  health(): Promise<unknown>;
+}
+
 /** What a request can ask of the outside world. */
 export interface Root {
+  feedPublic: string;
+  privateFeed(): PrivateFeed | null;
   /** Asks the database the smallest question there is; throws when it cannot answer. */
   askDatabase(): Promise<void>;
   /**
@@ -20,6 +28,8 @@ export interface Root {
 
 /** The bindings this Worker has (wrangler.jsonc). The database and the two services' settings are used in slice 1. */
 interface Env {
+  FEED_PUBLIC?: string;
+  PRIVATE?: { feed: PrivateFeed };
   HYPERDRIVE: { connectionString: string };
   SENTRY_DSN?: string;
   PUBLIC_POSTHOG_KEY?: string;
@@ -45,6 +55,8 @@ export function rootOf(): { root: Root; client: () => PrismaClient; afterAnswer:
     client: sharedClient,
     afterAnswer: waitUntil,
     root: {
+      feedPublic: env.FEED_PUBLIC ?? "",
+      privateFeed: () => env.PRIVATE?.feed ?? null,
       askDatabase: async () => {
         await prisma().$queryRaw`SELECT 1`;
       },

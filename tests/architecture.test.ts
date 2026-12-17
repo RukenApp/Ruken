@@ -17,6 +17,7 @@ const LAYERS = [
   "src/lib/server",
   "src/features/shell",
   "src/features/games",
+  "src/features/feed",
   "src/features/pages",
   "src/routes",
 ] as const;
@@ -103,12 +104,27 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("routes and the shell never import Prisma or the database client", () => {
+  it("only feature repositories outside shell and pages may reach Prisma or the database client", () => {
     const wrong = [...files("src/routes"), ...files("src/features")].flatMap((path) =>
       imports(path)
         .filter((from) => PRISMA.test(from))
+        .filter((from) => !/^src\/features\/(?!shell\/|pages\/)[^/]+\/repository\.ts$/.test(path) ||
+          !/(generated\/prisma|lib\/server\/db(\.ts)?$)/.test(from))
         .map((from) => `${path} -> ${from}`),
     );
+    expect(wrong).toEqual([]);
+  });
+
+  it("other features and routes use the feed barrels", () => {
+    const wrong: string[] = [];
+    for (const path of files("src")) {
+      if (path.startsWith("src/features/feed/")) continue;
+      for (const from of imports(path)) {
+        const to = target(path, from);
+        if (to?.startsWith("src/features/feed/") && !/^src\/features\/feed\/feed(\.browser)?\.ts$/.test(to))
+          wrong.push(`${path} -> ${to}`);
+      }
+    }
     expect(wrong).toEqual([]);
   });
 

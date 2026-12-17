@@ -189,6 +189,14 @@ model GamePull {
 
 /// A game's clip of one shape. A new upload takes the old one's place (and gets its own address).
 model GameClip {
+  /// GameClip_position_check bounds each shape to positions 0 through 4.
+  position    Int       @default(0)
+  /// GameClip_ladder_check allows only supported sizes, empty exactly until encoded.
+  ladder      Int[]     @default([])
+  width       Int?
+  height      Int?
+  durationMs  Int?
+  encodedAt   DateTime? @db.Timestamptz
   id          String    @id @default(cuid(2))
   gameId      String
   shape       ClipShape

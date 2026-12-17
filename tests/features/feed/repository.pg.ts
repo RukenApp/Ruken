@@ -1,0 +1,166 @@
+import { afterAll, beforeAll, expect, it } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { PrismaPg } from "@prisma/adapter-pg";
+import pg from "pg";
+import { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { feedRepository } from "../../../src/features/feed/repository.ts";
+import { feedOf } from "../../../src/features/feed/feed.ts";
+import { GET as more } from "../../../src/routes/api/feed/+server.ts";
+import { GET as health } from "../../../src/routes/healthz/feed/+server.ts";
+import { GAMES, MEMBERS } from "../../../scripts/seed-preview.ts";
+
+const database = process.env.TEST_DATABASE_URL;
+if (!database) throw new Error("TEST_DATABASE_URL is required");
+const name = `ruken_feed_${process.pid}`;
+const connectionString = new URL("/" + name, database).href;
+const admin = new pg.Client({ connectionString: database });
+const db = new pg.Client({ connectionString });
+const run = (...args: string[]) => execFileSync("pnpm", args, {
+  env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: connectionString, DIRECT_DATABASE_URL: connectionString },
+});
+const client = new PrismaClient({ adapter: new PrismaPg({ connectionString }), log: [{ emit: "event", level: "query" }] });
+let statements = 0;
+client.$on("query", () => { statements++; });
+const handle = databasePerRequest(() => client as never, () => {});
+const request = (work: () => Promise<void>) => handle({
+  event: {} as never,
+  resolve: async () => {
+    await work();
+    return new Response();
+  },
+});
+const game = GAMES[0];
+const user = MEMBERS[0].id;
+
+beforeAll(async () => {
+  await admin.connect();
+  await admin.query(`CREATE DATABASE "${name}"`);
+  run("exec", "prisma", "migrate", "deploy");
+  run("seed:preview");
+  await db.connect();
+}, 120_000);
+
+afterAll(async () => {
+  await client.$disconnect();
+  await db.end();
+  await admin.query(`DROP DATABASE IF EXISTS "${name}"`);
+  await admin.end();
+});
+
+it("migrations match the complete Prisma schema", () => {
+  run("exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code");
+}, 60_000);
+
+it("rolls back and reapplies clip_ladders preserving every original clip field", async () => {
+  const original = async () => (await db.query('SELECT * FROM "GameClip" ORDER BY id')).rows;
+  const before = await original();
+  expect(before.length).toBeGreaterThan(0);
+  await db.query(`ALTER TABLE "GameClip"
+    DROP CONSTRAINT "GameClip_position_check", DROP CONSTRAINT "GameClip_ladder_check",
+    DROP COLUMN "position", DROP COLUMN "ladder", DROP COLUMN "width",
+    DROP COLUMN "height", DROP COLUMN "durationMs", DROP COLUMN "encodedAt";`);
+  const legacy = await original();
+  for (const row of legacy) {
+    for (const column of ["position", "ladder", "width", "height", "durationMs", "encodedAt"])
+      expect(row).not.toHaveProperty(column);
+  }
+  await db.query(readFileSync("prisma/migrations/20261217063000_clip_ladders/migration.sql", "utf8"));
+  expect(await original()).toEqual(before);
+});
+
+it("accepts pending and encoded clips at both bounds and rejects invalid positions and ladders", async () => {
+  const update = (position: number, ladder: number[], made: boolean) =>
+    db.query(`UPDATE "GameClip" SET position=$1, ladder=$2, "encodedAt"=CASE WHEN $3 THEN now() END`,
+      [position, ladder, made]);
+  await update(0, [], false);
+  for (const position of [-1, 5])
+    await expect(update(position, [], false)).rejects.toMatchObject({ constraint: "GameClip_position_check" });
+  for (const [sizes, made] of [[[240, 241], true], [[], true], [[720], false]] as [number[], boolean][])
+    await expect(update(0, sizes, made)).rejects.toMatchObject({ constraint: "GameClip_ladder_check" });
+  await update(4, [240, 360, 480, 720, 1080], true);
+  await update(0, [], false);
+});
+
+it("reads each repository method in one statement and serves signed-out pages", async () => {
+  await db.query(`UPDATE "GameClip" SET ladder='{720,360}', "encodedAt"=now()
+    WHERE "gameId"=$1 AND shape='upright'`, [game.id]);
+  await db.query(`INSERT INTO "GameMark" (id,"gameId","userId",kind,"madeAt")
+    SELECT kind::text,$1,$2,kind,now() FROM unnest(enum_range(NULL::"MarkKind")) kind`, [game.id, user]);
+  await db.query(`UPDATE "User" SET "adultOn"='2000-01-01' WHERE id=$1`, [user]);
+  await db.query(`INSERT INTO "PlayPass" (id,"gameId","pullId","userId","madeAt","expiresAt")
+    VALUES (repeat('a',22),$1,$2,$3,'2026-12-11','2026-12-12')`, [game.id, game.pullId, user]);
+  await db.query(`INSERT INTO "PlaySession" (id,"gameId","pullId","userId","passId",basis,"tokenHash","startedAt")
+    VALUES ('session',$1,$2,$3,repeat('a',22),'member',repeat('a',64),'2026-12-11 00:00Z')`, [game.id, game.pullId, user]);
+  await db.query(`INSERT INTO "PlayBeat" ("sessionId","receivedAt",attentive) VALUES
+    ('session','2026-12-11 01:00Z',true), ('session','2026-12-11 02:00Z',false)`);
+  await db.query(`INSERT INTO "GameReview" (id,"gameId","pullId","staffUserId",decision,"decidedAt","goesOutOn")
+    VALUES ('held',$1,$2,$3,'accepted','2026-01-01Z','2026-01-02'),
+           ('live',$1,$2,$3,'accepted','2026-02-01Z','2026-02-02')`, [game.id, game.pullId, user]);
+  await db.query(`INSERT INTO "DecisionDay" (id,day,seats,"wentOutAt") VALUES ('day','2026-02-02',2,'2026-02-02 15:00Z')`);
+  await db.query(`INSERT INTO "DecisionOutcome" (id,"reviewId",result) VALUES ('yes','live','applied')`);
+  await request(async () => {
+    const repo = feedRepository();
+    const one = async <T>(read: () => Promise<T>) => {
+      statements = 0;
+      const result = await read();
+      expect(statements).toBe(1);
+      return result;
+    };
+    const games = await one(repo.liveGames);
+    const live = await one(() => repo.liveGameBySlug(game.slug));
+    expect(live).toEqual(games.find((row) => row.id === game.id) ?? null);
+    expect(live?.liveSince).toEqual(new Date("2026-02-02T15:00Z"));
+    expect(live?.clips.upright).toHaveLength(1);
+    expect(live?.clips.wide).toEqual([]);
+    expect((await one(() => repo.makersOf([game.makerUserId]))).get(game.makerUserId)?.listed).toBe(true);
+    const since = new Date("2026-12-05Z");
+    const now = new Date("2026-12-12Z");
+    expect((await one(() => repo.memberBeatsByGame(since, now))).get(game.id)).toBe(1);
+    expect(await one(() => repo.playDays(since, now, [game.id]))).toEqual([
+      { gameId: game.id, userId: user, day: "2026-12-10", beats: 1, basis: "member" },
+    ]);
+    const counts = { likes: 1, saves: 1, reposts: 1 };
+    expect((await one(() => repo.markCounts([game.id]))).get(game.id)).toEqual(counts);
+
+    const privateFeed = {
+      page: async () => ({
+        items: [{ key: "private-key", gameId: game.id, slot: 0 }], next: "next", caughtUpAt: null, ask: null,
+      }),
+      health: async () => "partial",
+      notes: async () => ({}),
+    };
+    let bound = false;
+    const root = {
+      feedPublic: "", privateFeed: () => bound ? privateFeed : null,
+      services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {},
+    };
+    const service = feedOf(root);
+    const first = await service.page(null);
+    expect(first.clips).toHaveLength(1);
+    const clip = first.clips[0];
+    expect(clip?.id).toBe(`${game.id}.${live?.clips.upright[0]?.id}.-`);
+    expect(clip?.marks).toEqual({ ...counts, liked: false, saved: false, reposted: false });
+    expect(clip?.upright?.files.map((file) => file.size)).toEqual([360, 720]);
+    expect(clip?.upright?.poster).toMatch(/^\/media\/clips\/testorbit2\/mp4\/upright-[a-f0-9]{16}\/poster.jpg$/);
+    expect(clip?.wide).toBeNull();
+    expect(await service.pageForSlug(game.slug)).toEqual(first);
+    expect(await service.pageForSlug(GAMES[1].slug)).toBeNull();
+    expect(await service.pageForSlug("missing")).toBeNull();
+    const event = (query: string) => ({ locals: { root }, url: new URL("https://example.test/api/feed" + query) }) as never;
+    for (const query of ["", "?after=", "?after=bad", "?after=o.broken", "?after=pc."])
+      await expect(more(event(query))).rejects.toMatchObject({ status: 400, body: { message: "That is not a page of the feed." } });
+    const next = await more(event("?after=" + encodeURIComponent(first.next ?? "")));
+    expect(next.status).toBe(200);
+    expect(next.headers.get("cache-control")).toBe("no-store");
+    expect((await next.json()).clips[0].id).toEqual(clip?.id);
+    const status = await health(event(""));
+    expect(status.status).toBe(200);
+    expect(status.headers.get("cache-control")).toBe("no-store");
+    expect(await status.json()).toEqual({ ranker: "open", health: "defaults" });
+    bound = true;
+    expect((await service.page(null)).next).toBe("p.next");
+    expect(await (await health(event(""))).json()).toEqual({ ranker: "private", health: "partial" });
+  });
+});

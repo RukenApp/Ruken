@@ -1,0 +1,111 @@
+import { CALENDAR_ZONE } from "../../lib/clock.ts";
+import { prisma } from "../../lib/server/db.ts";
+import type { Counts, EncodedClip, FeedRepository, ListedGame, PlayDayRow } from "./ports.ts";
+
+// V1 play/time.ts: only sessions started at most one day before the window can still send beats.
+const PLAY_SESSION_LIFE_MS = 24 * 60 * 60 * 1000;
+
+export function feedRepository(): FeedRepository {
+  const db = prisma();
+
+  async function games(slug: string | null): Promise<ListedGame[]> {
+    type Row = Omit<ListedGame, "clips"> & { clips: (EncodedClip & { shape: "upright" | "wide" })[] | null };
+    const rows = await db.$queryRaw<Row[]>`
+      SELECT g.id, g."publicId", g.slug, g.name, g."oneLine", g."makerUserId", g."ageRating"::text,
+        COALESCE((
+          SELECT MIN(COALESCE(d."wentOutAt", r."decidedAt"))
+          FROM "GameReview" r
+          LEFT JOIN "DecisionDay" d ON d.day = r."goesOutOn"
+          WHERE r."gameId" = g.id AND r.decision = 'accepted'
+            AND (r."goesOutOn" IS NULL OR EXISTS (
+              SELECT 1 FROM "DecisionOutcome" o WHERE o."reviewId" = r.id AND o.result = 'applied'
+            ))
+        ), p."createdAt") AT TIME ZONE 'UTC' AS "liveSince",
+        (SELECT jsonb_agg(jsonb_build_object('id', c.id, 'key', c.key, 'shape', c.shape, 'ladder', c.ladder)
+                          ORDER BY c.position, c.id)
+         FROM "GameClip" c WHERE c."gameId" = g.id AND c."encodedAt" IS NOT NULL
+           AND cardinality(c.ladder) > 0) AS clips
+      FROM "Game" g JOIN "GamePull" p ON p.id = g."livePullId"
+      WHERE g.state = 'live' AND g."ageRating" IS NOT NULL AND g."oneLine" IS NOT NULL
+        AND (${slug}::text IS NULL OR g.slug = ${slug})
+      ORDER BY g.id`;
+    return rows.map(({ clips, ...game }) => {
+      const byShape: ListedGame["clips"] = { upright: [], wide: [] };
+      for (const { shape, ...clip } of clips ?? []) byShape[shape].push(clip);
+      return { ...game, clips: byShape };
+    });
+  }
+
+  async function makersOf(userIds: readonly string[]) {
+    const rows = await db.makerPage.findMany({
+      where: { userId: { in: [...userIds] } },
+      select: { userId: true, handle: true, name: true, photoKey: true, listed: true },
+    });
+    return new Map(rows.map(({ userId, ...maker }) => [userId, maker]));
+  }
+
+  async function markCounts(gameIds: readonly string[]) {
+    const rows = await db.$queryRaw<(Counts & { gameId: string })[]>`
+      SELECT "gameId", count(*) FILTER (WHERE kind = 'like')::int AS likes,
+        count(*) FILTER (WHERE kind = 'save')::int AS saves,
+        count(*) FILTER (WHERE kind = 'repost')::int AS reposts
+      FROM "GameMark" WHERE "gameId" = ANY(${[...gameIds]}) GROUP BY "gameId"`;
+    return new Map(rows.map(({ gameId, ...counts }) => [gameId, counts]));
+  }
+
+  async function memberBeatsByGame(since: Date, now: Date): Promise<Map<string, number>> {
+    const earliestStart = new Date(since.getTime() - PLAY_SESSION_LIFE_MS);
+    const rows = await db.$queryRaw<{ gameId: string; beats: bigint }[]>`
+      SELECT s."gameId", COUNT(*) AS beats
+      FROM "PlaySession" s
+      JOIN "PlayBeat" b ON b."sessionId" = s.id
+      WHERE s.basis = 'member'
+        AND s."startedAt" >= ${earliestStart}
+        AND s."startedAt" <= ${now}
+        AND b.attentive
+        AND b."receivedAt" >= ${since}
+        AND b."receivedAt" <= ${now}
+      GROUP BY s."gameId"`;
+    return new Map(rows.map((row) => [row.gameId, Number(row.beats)]));
+  }
+
+  async function playDays(since: Date, now: Date, gameIds: readonly string[]): Promise<PlayDayRow[]> {
+    if (gameIds.length === 0) return [];
+    const earliestStart = new Date(since.getTime() - PLAY_SESSION_LIFE_MS);
+    const rows = await db.$queryRaw<
+      { userId: string; gameId: string; day: string; beats: bigint; basis: PlayDayRow["basis"] }[]
+    >`
+      SELECT "userId", "gameId", basis, to_char(day, 'YYYY-MM-DD') AS day, COUNT(*) AS beats
+      FROM (
+        SELECT s."userId", s."gameId", s.basis::text AS basis,
+          (b."receivedAt" AT TIME ZONE ${CALENDAR_ZONE})::date AS day
+        FROM "PlaySession" s
+        JOIN "PlayBeat" b ON b."sessionId" = s.id
+        JOIN "User" u ON u.id = s."userId"
+        WHERE s.basis::text IN ('member', 'free_game')
+          AND u."adultOn" <= (${now}::timestamptz AT TIME ZONE ${CALENDAR_ZONE})::date
+          AND u."feedPersonal"
+          AND (u."feedResetAt" IS NULL OR b."receivedAt" > u."feedResetAt")
+          AND s."gameId" = ANY(${[...gameIds]})
+          AND s."startedAt" >= ${earliestStart}
+          AND s."startedAt" <= ${now}
+          AND b.attentive
+          AND b."receivedAt" >= ${since}
+          AND b."receivedAt" <= ${now}
+      ) beat
+      GROUP BY "userId", "gameId", basis, day`;
+    return rows.map((row) => ({
+      userId: row.userId,
+      gameId: row.gameId,
+      day: row.day,
+      beats: Number(row.beats),
+      basis: row.basis,
+    }));
+  }
+
+  return {
+    liveGames: () => games(null),
+    liveGameBySlug: async (slug) => (await games(slug))[0] ?? null,
+    makersOf, markCounts, memberBeatsByGame, playDays,
+  };
+}

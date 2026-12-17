@@ -1,0 +1,45 @@
+import { systemClock } from "../../lib/clock.ts";
+import type { Root } from "../../lib/server/root.ts";
+import { readFeedPublic } from "./feed-public.ts";
+import { media, type Ranker } from "./ports.ts";
+import { isRankedPageOrBadCursor, type FeedNote } from "./ranker.ts";
+import { feedRepository } from "./repository.ts";
+import { createFeedService, InvalidRankerAnswer } from "./service.ts";
+
+export type { FeedPage, FeedClip, ClipSource } from "./service.ts";
+
+function rankerOf(root: Root): Ranker | null {
+  const rpc = root.privateFeed();
+  if (!rpc) return null;
+  return {
+    async page(request) {
+      const answer = await rpc.page(request);
+      if (!isRankedPageOrBadCursor(answer)) throw new InvalidRankerAnswer("Invalid ranker page");
+      return answer;
+    },
+    async notes(request) {
+      const answer = await rpc.notes(request);
+      if (!answer || typeof answer !== "object" || Array.isArray(answer) ||
+        !Object.values(answer).every((note) => note === null || note === "few-plays" || note === "few-taps"))
+        throw new InvalidRankerAnswer("Invalid ranker notes");
+      return answer as Record<string, FeedNote>;
+    },
+    async health() {
+      const answer = await rpc.health();
+      if (answer !== "private" && answer !== "partial" && answer !== "defaults")
+        throw new InvalidRankerAnswer("Invalid ranker health");
+      return answer;
+    },
+  };
+}
+
+export function feedOf(root: Root) {
+  return createFeedService({
+    ...feedRepository(),
+    clock: systemClock,
+    media,
+    logMissing: true,
+    privateRanker: () => rankerOf(root),
+    windowDays: () => readFeedPublic(root.feedPublic, (line) => console.warn(line)).windowDays,
+  });
+}

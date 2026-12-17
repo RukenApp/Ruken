@@ -1,9 +1,8 @@
-// V1 fc1b05c service fixture for the ranker suite until Unit B supplies the app service.
-import { chicagoDayOf, type Clock } from "../../../../src/lib/clock.ts";
-import type { ListedGame } from "./types.ts";
-import { CROWD, FEED_PUBLIC_DEFAULTS, type Asking } from "./types.ts";
-import type { ClipMarks, FriendLikes } from "./types.ts";
-import { openRanker } from "../../../../src/features/feed/public-ranker.ts";
+import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
+import type { Counts, EncodedClip, FeedRepository, ListedGame, Maker, PlayDayRow } from "./ports.ts";
+import { realClock, type Clock as Timer } from "../../lib/machines/budget.ts";
+import { CROWD, FEED_PUBLIC_DEFAULTS, type Asking } from "./feed-public.ts";
+import { openRanker } from "./public-ranker.ts";
 import {
   isRankedPageOrBadCursor,
   type FeedFacts,
@@ -12,10 +11,10 @@ import {
   type Ranker,
   type RankRequest,
   type Viewer,
-} from "../../../../src/features/feed/ranker.ts";
+} from "./ranker.ts";
 
-export { FEED_MAX } from "../../../../src/features/feed/ranker.ts";
-export { MORE_AT_LEAST } from "../../../../src/features/feed/public-ranker.ts";
+export { FEED_MAX } from "./ranker.ts";
+export { MORE_AT_LEAST } from "./public-ranker.ts";
 
 // What the feed shows, in order. The order comes from a ranker (ranker.ts); this file reads what a ranker may see,
 // picks the ranker, and turns its answer into clips. It is built from what it needs (the neighbours as plain functions)
@@ -25,7 +24,7 @@ export { MORE_AT_LEAST } from "../../../../src/features/feed/public-ranker.ts";
 const PLAYED_DAYS = 7;
 /**
  * How long one play read is used for (learned spec A10): every page in the same five minutes, for the same games and
- * window, is handed the same rows, so only the first page of each five minutes in a Worker waits for the read.
+ * window, is handed the same rows while this service is in use.
  */
 export const PLAYS_KEPT_MS = 5 * 60 * 1000;
 /** How long the private ranker has to answer before the open one answers instead. */
@@ -39,17 +38,23 @@ const OPEN_PREFIX = "o.";
 /** A private address whose page starts where the person is caught up: the page before ended right at that point. */
 const CAUGHT_UP_PREFIX = "pc.";
 
-export interface FeedServiceDeps {
+interface ClipMarks extends Counts {
+  liked: boolean;
+  saved: boolean;
+  reposted: boolean;
+}
+interface FriendLikes {
+  faces: { name: string; photoKey: string | null }[];
+  more: number;
+}
+
+export interface FeedServiceDeps extends Pick<FeedRepository, "liveGames" | "memberBeatsByGame" | "makersOf">,
+  Partial<Pick<FeedRepository, "playDays" | "liveGameBySlug" | "markCounts">> {
   clock: Clock;
-  liveGames(): Promise<ListedGame[]>;
-  memberBeatsByGame(since: Date, now: Date): Promise<Map<string, number>>;
-  /** Who played what, per person, game and Chicago day; read only for the private ranker. Left out, nobody. */
-  playDays?: (since: Date, now: Date, gameIds: readonly string[]) => Promise<PlayDayRow[]>;
-  /** How many days of play the private ranker is handed (FEED_PUBLIC's `windowDays`); left out, its safe side. */
+  timer?: Timer;
   windowDays?: () => number;
-  makersOf(
-    userIds: readonly string[],
-  ): Promise<Map<string, { handle: string; name: string; photoKey: string | null; listed: boolean }>>;
+  /** Also report an unavailable binding when resuming a private cursor (V1 resumed quietly). */
+  logMissing?: boolean;
   /** Which of these makers' accounts a person follows; left out, nobody follows anyone. */
   followedAmong?(followerId: string, makerIds: readonly string[]): Promise<Set<string>>;
   /** Every maker account a person follows, newest follow first; left out, nobody follows anyone. */
@@ -80,13 +85,19 @@ export interface FeedServiceDeps {
  * One game's clip as the feed screen needs it: whole addresses, and who made it when they have a page. `key` is its own
  * in the whole feed, because the feed goes round and shows a game again.
  */
+export interface ClipSource {
+  poster: string;
+  files: { size: number; url: string }[];
+}
+
 export interface FeedClip {
+  id: string;
   key: string;
   slug: string;
   name: string;
   oneLine: string;
-  upright: string;
-  wide: string;
+  upright: ClipSource | null;
+  wide: ClipSource | null;
   /**
    * `following` and `mine` are about the person the page was made for: whether they follow this maker, and whether the
    * game is their own (they cannot follow themselves). Both are false for someone signed out.
@@ -119,15 +130,6 @@ export interface FeedPage {
   ask?: { key: string; slug: string; name: string };
 }
 
-/** One person's play of one game on one Chicago day (`YYYY-MM-DD`), as the play read answers it. */
-export interface PlayDayRow {
-  userId: string;
-  gameId: string;
-  day: string;
-  beats: number;
-  basis: "member" | "free_game";
-}
-
 /**
  * The play rows as the ranker is sent them (FeedPlays): plain numbers, and each person a number that means nothing
  * outside this request, the viewer 0 and everyone else from 1 in order of their ids.
@@ -156,7 +158,7 @@ export function packPlays(
 }
 
 /** A clip's marks when none were read for it. */
-const NO_MARKS: ClipMarks = { likes: 0, liked: false, saved: false, reposted: false };
+const NO_MARKS: ClipMarks = { likes: 0, saves: 0, reposts: 0, liked: false, saved: false, reposted: false };
 /** A clip no friend of the viewer liked. */
 const NO_FRIENDS: FriendLikes = { faces: [], more: 0 };
 
@@ -172,7 +174,11 @@ const isHealth = (value: unknown): value is FeedHealth["health"] =>
 /** Why the private ranker's answer was not used. Never the viewer or anything they did. */
 type Miss = "threw" | "slow" | "bad answer";
 
+/** The RPC adapter rejects malformed replies before exposing them as typed results. */
+export class InvalidRankerAnswer extends Error {}
+
 export function createFeedService(deps: FeedServiceDeps) {
+  const timers = deps.timer ?? realClock;
   const open = deps.openRanker ?? openRanker;
   const privateRanker = deps.privateRanker ?? (() => null);
   const log =
@@ -202,18 +208,19 @@ export function createFeedService(deps: FeedServiceDeps) {
 
   /** What a call to the private ranker answered within PRIVATE_WAIT_MS, or why it did not. */
   async function within(call: () => Promise<unknown>): Promise<{ answer: unknown } | "slow" | "threw"> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: unknown;
     const slow = new Promise<"slow">((resolve) => {
-      timer = setTimeout(() => {
+      timer = timers.setTimeout(() => {
         resolve("slow");
       }, PRIVATE_WAIT_MS);
     });
     try {
       return await Promise.race([call().then((answer) => ({ answer })), slow]);
-    } catch {
+    } catch (error) {
+      if (error instanceof InvalidRankerAnswer) return { answer: undefined };
       return "threw";
     } finally {
-      clearTimeout(timer);
+      timers.clearTimeout(timer);
     }
   }
 
@@ -241,6 +248,23 @@ export function createFeedService(deps: FeedServiceDeps) {
     return { ranker: "open", health: await open.health() };
   }
 
+  function offered(game: ListedGame): ListedGame[] {
+    if (game.ageRating === "age_18" || game.ageRating === "eighteen") return [];
+    const ready = (clip: EncodedClip) => clip.ladder.length > 0;
+    const upright = game.clips.upright.filter(ready);
+    const wide = game.clips.wide.filter(ready);
+    return upright.length || wide.length ? [{ ...game, clips: { upright, wide } }] : [];
+  }
+
+  async function marksFor(viewer: string | null, games: ListedGame[]) {
+    if (games.length === 0) return new Map();
+    if (deps.marksOf) return deps.marksOf(viewer, games);
+    const counts = await deps.markCounts?.(games.map((game) => game.id));
+    const marks = new Map<string, ClipMarks>();
+    for (const [id, row] of counts ?? []) marks.set(id, { ...NO_MARKS, ...row });
+    return marks;
+  }
+
   /**
    * A page of the feed: with `after` null, the first; otherwise the page at that address, or null for an address the
    * feed did not make. An address made by a ranker that is not answering now gives a fresh first page. A game rated 18+
@@ -264,10 +288,11 @@ export function createFeedService(deps: FeedServiceDeps) {
       else if (after.startsWith(OPEN_PREFIX))
         cursor = { made: "open", rest: after.slice(OPEN_PREFIX.length) };
       else return null;
+      if (!cursor.rest) return null;
     }
 
     const nowMs = deps.clock.epochMs();
-    const games = (await deps.liveGames()).filter((game) => game.ageRating !== "age_18");
+    const games = (await deps.liveGames()).flatMap(offered);
 
     const since = nowMs - PLAYED_DAYS * 24 * 60 * 60 * 1000;
     const beats = await deps.memberBeatsByGame(new Date(since), new Date(nowMs));
@@ -278,7 +303,7 @@ export function createFeedService(deps: FeedServiceDeps) {
         makerId: game.makerUserId,
         liveSince: game.liveSince.getTime(),
         ageRating: game.ageRating,
-        slots: 1,
+        slots: Math.max(game.clips.upright.length, game.clips.wide.length),
       })),
       memberBeats: Object.fromEntries(beats),
       memberBeatsSince: since,
@@ -311,6 +336,8 @@ export function createFeedService(deps: FeedServiceDeps) {
 
     let ranked: RankedPage | "bad-cursor";
     let prefix: string;
+    if (bound === null && (deps.logMissing || cursor?.made !== "private"))
+      log("feed: the private ranker is missing; the open order was used.");
     if (bound === null || playsFailed) {
       // No private ranker here (or nothing to hand it): a private address is from before, and starts the feed again.
       ranked = await open.page(request(cursor?.made === "open" ? cursor.rest : null));
@@ -334,15 +361,15 @@ export function createFeedService(deps: FeedServiceDeps) {
     const byId = new Map(games.map((game) => [game.id, game]));
     const shown = ranked.items.flatMap((item) => {
       const game = byId.get(item.gameId);
-      return game === undefined ? [] : [{ key: item.key, game }];
+      return game === undefined ? [] : [{ key: item.key, slot: item.slot, game }];
     });
     const shownGames = [...new Map(shown.map(({ game }) => [game.id, game])).values()];
     const makerIds = [...new Set(shownGames.map((game) => game.makerUserId))];
     const [makers, marks, friends] = await Promise.all([
       shown.length === 0
-        ? new Map<string, { handle: string; name: string; photoKey: string | null; listed: boolean }>()
+        ? new Map<string, Maker>()
         : deps.makersOf(makerIds),
-      deps.marksOf?.(viewerId, shownGames) ?? new Map<string, ClipMarks>(),
+      marksFor(viewerId, shownGames),
       friendLikesOf(viewerId, shownGames),
     ]);
     const followed =
@@ -359,9 +386,10 @@ export function createFeedService(deps: FeedServiceDeps) {
     const carryOn = from !== null && caughtUp === undefined && prefix === PRIVATE_PREFIX;
     const result: FeedPage = {
       next: ranked.next === null ? null : `${carryOn ? CAUGHT_UP_PREFIX : prefix}${ranked.next}`,
-      clips: shown.map(({ key, game }) =>
+      clips: shown.map(({ key, slot, game }) =>
         clipOf(
           key,
+          slot,
           game,
           makers.get(game.makerUserId),
           followed.has(game.makerUserId),
@@ -394,7 +422,8 @@ export function createFeedService(deps: FeedServiceDeps) {
     if (makerIds.length === 0) return { following: 0, page: { clips: [], next: null } };
     const order = new Map(makerIds.map((id, index) => [id, index]));
     const games = (await deps.liveGames())
-      .filter((game) => game.ageRating !== "age_18" && order.has(game.makerUserId))
+      .flatMap(offered)
+      .filter((game) => order.has(game.makerUserId))
       .sort(
         (a, b) =>
           (order.get(a.makerUserId) ?? 0) - (order.get(b.makerUserId) ?? 0) ||
@@ -404,13 +433,13 @@ export function createFeedService(deps: FeedServiceDeps) {
     const [makers, marks, friends] =
       games.length === 0
         ? [
-            new Map<string, { handle: string; name: string; photoKey: string | null; listed: boolean }>(),
+            new Map<string, Maker>(),
             new Map<string, ClipMarks>(),
             new Map<string, FriendLikes>(),
           ]
         : await Promise.all([
             deps.makersOf([...new Set(games.map((game) => game.makerUserId))]),
-            deps.marksOf?.(viewerId, games) ?? new Map<string, ClipMarks>(),
+            marksFor(viewerId, games),
             friendLikesOf(viewerId, games),
           ]);
     return {
@@ -420,6 +449,7 @@ export function createFeedService(deps: FeedServiceDeps) {
         clips: games.map((game) =>
           clipOf(
             `followed-${game.publicId}`,
+            0,
             game,
             makers.get(game.makerUserId),
             true,
@@ -432,23 +462,45 @@ export function createFeedService(deps: FeedServiceDeps) {
     };
   }
 
+  function source(clip: EncodedClip | undefined): ClipSource | null {
+    if (!clip) return null;
+    const split = clip.key.lastIndexOf("/");
+    const folder = clip.key.slice(0, split) + "/mp4/" + clip.key.slice(split + 1, clip.key.lastIndexOf("."));
+    return {
+      poster: deps.media(`${folder}/poster.jpg`),
+      files: [...clip.ladder].sort((a, b) => a - b).map((size) => ({
+        size, url: deps.media(`${folder}/${size}.mp4`),
+      })),
+    };
+  }
+
+  function selection(game: ListedGame, slot: number) {
+    const pick = (clips: EncodedClip[]) => clips.length ? clips[slot % clips.length] : undefined;
+    const upright = pick(game.clips.upright);
+    const wide = pick(game.clips.wide);
+    return { upright, wide, id: `${game.id}.${upright?.id ?? "-"}.${wide?.id ?? "-"}` };
+  }
+
   function clipOf(
     key: string,
+    slot: number,
     game: ListedGame,
-    maker: { handle: string; name: string; photoKey: string | null; listed: boolean } | undefined,
+    maker: Maker | undefined,
     following: boolean,
     viewerId: string | null,
     marks: ReadonlyMap<string, ClipMarks>,
     friends: ReadonlyMap<string, FriendLikes>,
   ): FeedClip {
+    const { upright, wide, id } = selection(game, slot);
     const liked = friends.get(game.id) ?? NO_FRIENDS;
     return {
+      id,
       key,
       slug: game.slug,
       name: game.name,
       oneLine: game.oneLine,
-      upright: deps.media(game.clips.upright),
-      wide: deps.media(game.clips.wide),
+      upright: source(upright),
+      wide: source(wide),
       maker:
         maker === undefined
           ? null
@@ -483,7 +535,20 @@ export function createFeedService(deps: FeedServiceDeps) {
     );
   }
 
-  return { page, followedPage, health };
+  async function pageForSlug(slug: string): Promise<FeedPage | null> {
+    const found = await deps.liveGameBySlug?.(slug);
+    const game = found && offered(found)[0];
+    if (!game) return null;
+    const first = await page(null);
+    const { id } = selection(game, 0);
+    const existing = first.clips.find((clip) => clip.id === id);
+    const head = existing ?? clipOf(`slug~${slug}`, 0, game,
+      (await deps.makersOf([game.makerUserId])).get(game.makerUserId), false, null,
+      await marksFor(null, [game]), new Map());
+    return { ...first, clips: [head, ...first.clips.filter((clip) => clip.id !== head.id)] };
+  }
+
+  return { page, pageForSlug, followedPage, health };
 }
 
 export type FeedService = ReturnType<typeof createFeedService>;
