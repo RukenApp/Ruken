@@ -11,11 +11,13 @@
     kind = "play",
     state = "rest",
     overClip = false,
+    activateFirst = false,
     onclick,
   }: {
     kind?: "play" | "playtest" | "startPlaytesting" | "wishlist" | "wishlisted";
     state?: "rest" | "busy" | "failed";
     overClip?: boolean;
+    activateFirst?: boolean;
     onclick?: () => void;
   } = $props();
 
@@ -23,7 +25,7 @@
   const picture = $derived(kind === "wishlist" ? "plus" : kind === "wishlisted" ? "check" : kind === "play" ? "play" : "pad");
 </script>
 
-<button type="button" class="play" class:rk-glass-pay={overClip} data-pad-first="" data-state={state === "rest" ? kind : state} aria-busy={state === "busy"} onclick={() => state !== "busy" && onclick?.()}>
+<button type="button" class="play" class:rk-glass-pay={overClip} data-pad-first="" data-pad-activate={activateFirst ? "" : undefined} data-state={state === "rest" ? kind : state} aria-busy={state === "busy"} onclick={() => state !== "busy" && onclick?.()}>
   {#if state === "busy"}<Spinner />{:else}<Icon name={state === "failed" ? "restart" : picture} filled={picture === "play"} />{/if}
   {state === "failed" ? words.common.tryAgain : word}
 </button>

@@ -1,0 +1,347 @@
+import { expect, test, type Page } from "@playwright/test";
+import { layoutProblems } from "../support/layout.ts";
+import { openApp, tabKey } from "../support/phone.ts";
+import { PAD, plugInPad, pressPad } from "../support/pad.ts";
+import { waitForState } from "../support/wait.ts";
+
+const feed = (page: Page) => page.locator("[data-feed]");
+const current = (page: Page) => page.locator("[data-current=true]");
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+async function ready(page: Page, path = "/feed") {
+  await openApp(page, path);
+  await waitForState(current(page).locator(".clip"), "playing");
+}
+async function step(page: Page, by: string) {
+  const before = await current(page).getAttribute("data-id");
+  await page.keyboard.press(by);
+  await expect(current(page)).not.toHaveAttribute("data-id", before!);
+  await expect(page.locator("[data-moving]")).toHaveAttribute("data-moving", "no");
+  await waitForState(current(page).locator(".clip"), "playing");
+}
+
+test("Fresh redirects, plays muted and fits the viewport with one row of tabs", async ({ page, request }) => {
+  expect((await request.get("/", { maxRedirects: 0 })).status()).toBe(307);
+  await ready(page, "/");
+  await expect(page).toHaveURL(/\/feed$/);
+  await expect(feed(page)).toHaveAttribute("data-sound-cue", "on");
+  await expect(current(page).locator("video")).toHaveJSProperty("muted", true);
+  await expect(current(page).locator("video")).toHaveCSS("object-fit", "cover");
+  await waitForState(page.locator("[data-id]").nth(1).locator(".clip"), "ready");
+  await page.evaluate(() => document.fonts.ready);
+  expect(await layoutProblems(page)).toEqual([]);
+  const tabs = await page
+    .getByRole("tab")
+    .evaluateAll((nodes) => nodes.map((n) => [n.getBoundingClientRect().top, n.scrollWidth <= n.clientWidth]));
+  expect(tabs).toHaveLength(3);
+  expect(new Set(tabs.map((t) => t[0])).size).toBe(1);
+  expect(tabs.every((t) => t[1])).toBeTruthy();
+  if (page.viewportSize()!.width >= 844) {
+    const nav = (await page.locator("nav.menu").boundingBox())!;
+    const row = (await page.getByRole("tablist").boundingBox())!;
+    expect(nav.y + nav.height / 2).toBe(row.y + row.height / 2);
+  }
+  await page.mouse.click(170, 160);
+  await expect(current(page).locator("video")).toHaveJSProperty("paused", false);
+});
+test("sound follows one active clip and a reload is muted", async ({ page }) => {
+  await ready(page);
+  await button(page, "Turn sound on").click();
+  await expect(feed(page)).toHaveAttribute("data-sound-cue", "off");
+  await step(page, "ArrowDown");
+  await expect(current(page).locator("video")).toHaveJSProperty("muted", false);
+  expect(await page.locator("video").evaluateAll((v) => v.filter((x) => !(x as HTMLVideoElement).paused).length)).toBe(1);
+  expect(await page.locator("video").count()).toBeLessThanOrEqual(3);
+  await page.keyboard.press("m");
+  await expect(current(page).locator("video")).toHaveJSProperty("muted", true);
+  await step(page, "PageUp");
+  await page.reload();
+  await waitForState(current(page).locator(".clip"), "playing");
+  await expect(current(page).locator("video")).toHaveJSProperty("muted", true);
+});
+test("the gamepad and sideways swipes switch tabs and retain Fresh", async ({ page }) => {
+  await plugInPad(page);
+  await ready(page);
+  await pressPad(page, PAD.down);
+  await expect(page.locator("[data-id]").nth(1)).toHaveAttribute("data-current", "true");
+  const id = await current(page).getAttribute("data-id");
+  await pressPad(page, PAD.rb);
+  await expect(page.getByText("Sign in to see makers you follow")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new WheelEvent("wheel", { deltaX: 100 })));
+  await expect(page.getByText("Sign in to see games friends send")).toBeVisible();
+  await pressPad(page, PAD.lb);
+  await expect(page).toHaveURL(/feed\/followed$/);
+  await pressPad(page, PAD.lb);
+  await expect(current(page)).toHaveAttribute("data-id", id!);
+  await expect(button(page, "Gamepad help")).toBeVisible();
+});
+test("every signed-out action asks first and both account destinations return to the feed", async ({ page }) => {
+  const missing: string[] = [];
+  page.on("response", (r) => {
+    if (r.status() === 404) missing.push(r.url());
+  });
+  await ready(page);
+  for (const name of [
+    "Play",
+    "Follow",
+    "Like",
+    "Save",
+    "Repost",
+    page.viewportSize()?.width === 360 ? "More" : "More or less like this",
+    "Studio",
+    "Inbox",
+    "You",
+  ]) {
+    await button(page, name).click();
+    await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  for (const [tab, action] of [
+    ["Followed", "Sign in"],
+    ["Your turn", "Make an account"],
+  ] as const) {
+    await page.getByRole("tab", { name: tab }).click();
+    await button(page, action).click();
+    await button(page, "Back to the feed").click();
+    await waitForState(feed(page), "ready");
+  }
+  expect(missing).toEqual([]);
+});
+test("Share copies the game link, opens More ways and QR, and asks before sending", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { value: () => (document.body.dataset.native = "yes") });
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text: string) => {
+          document.body.dataset.copied = text;
+        },
+      },
+    });
+  });
+  await ready(page, "/g/test-orbit-hop");
+  await button(page, "Share").focus();
+  await page.keyboard.press("Enter");
+  await button(page, "Copy link").click();
+  await expect(button(page, "Copied")).toBeVisible();
+  expect(await page.locator("body").getAttribute("data-copied")).toBe(page.url());
+  await button(page, "More ways").click();
+  await button(page, "QR code").click();
+  await expect(page.locator("figure.qr svg path")).toHaveAttribute("d", /^M/);
+  await button(page, "Back").click();
+  await button(page, "Back").click();
+  await button(page, "Sign in to send it to friends").click();
+  await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Share")).toBeFocused();
+  await expect(page.locator("body")).not.toHaveAttribute("data-native", "yes");
+});
+test("Search opens the shared game first and swiping keeps its address", async ({ page, request }) => {
+  await ready(page);
+  await button(page, "Search").click();
+  await page.getByRole("searchbox").fill("orbit");
+  await page.getByRole("link", { name: /Test Orbit Hop/ }).click();
+  await expect(current(page)).toHaveAttribute("data-slug", "test-orbit-hop");
+  const box = page.viewportSize()!;
+  await expect(current(page).locator("video")).toHaveAttribute("src", box.width < box.height ? /upright-/ : /wide-/);
+  await step(page, "PageDown");
+  await expect(page).toHaveURL(/\/g\/test-orbit-hop$/);
+  for (const slug of ["test-night", "missing"]) expect((await request.get("/g/" + slug)).status()).toBe(404);
+});
+test("failed clips keep Play and retry one size smaller or skip", async ({ page }) => {
+  await page.route("**/360.mp4", (r) => r.abort());
+  await openApp(page, "/g/test-orbit-hop");
+  await waitForState(current(page).locator(".clip"), "failed");
+  await expect(button(page, "Play")).toBeVisible();
+  await expect(page.getByText("Test Maker Pixel", { exact: true })).toBeVisible();
+  await button(page, "Try again").click();
+  await expect(current(page).locator("video")).toHaveAttribute("src", /240.mp4$/);
+  await waitForState(current(page).locator(".clip"), "playing");
+  await page.reload();
+  await waitForState(current(page).locator(".clip"), "failed");
+  await button(page, "Next game").click();
+  await expect(current(page)).not.toHaveAttribute("data-slug", "test-orbit-hop");
+});
+
+test("keys keep the control slot, shortcuts and desktop step buttons work", async ({ page }) => {
+  await ready(page);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Play")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(button(page, "Like")).toBeFocused();
+  await step(page, "ArrowDown");
+  await expect(button(page, "Like")).toBeFocused();
+  await page.keyboard.press("r");
+  await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  if (page.viewportSize()?.width === 1440) {
+    await button(page, "Previous clip").click();
+    await expect(page.locator("[data-id]").first()).toHaveAttribute("data-current", "true");
+    await expect(page.locator("[data-moving]")).toHaveAttribute("data-moving", "no");
+    await button(page, "Next clip").click();
+    await expect(page.locator("[data-id]").nth(1)).toHaveAttribute("data-current", "true");
+  }
+  const slug = await current(page).getAttribute("data-slug");
+  await page.keyboard.press("i");
+  await expect(page).toHaveURL("/g/" + slug);
+});
+test("the rail serves real byte ranges and the open ranker reports health", async ({ page, request }) => {
+  await ready(page);
+  const src = await current(page).locator("video").getAttribute("src");
+  const range = await request.get(src!, { headers: { Range: "bytes=0-1" } });
+  expect(range.status()).toBe(206);
+  expect((await range.body()).length).toBe(2);
+  expect((await request.get("/media/clips/unknown/original.mp4")).status()).toBe(404);
+  const health = await request.get("/healthz/feed");
+  expect(health.ok()).toBeTruthy();
+  expect(await health.text()).toContain("open");
+});
+
+test("the gamepad chooses Play first, closes the card and moves to Studio", async ({ page }) => {
+  await plugInPad(page);
+  await ready(page);
+  await pressPad(page, PAD.a);
+  await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
+  await pressPad(page, PAD.b);
+  await expect(button(page, "Play")).toBeFocused();
+  await pressPad(page, PAD.rt);
+  await expect(button(page, "Studio")).toBeFocused();
+  await pressPad(page, PAD.a);
+  await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
+  await pressPad(page, PAD.b);
+  await expect(button(page, "Studio")).toBeFocused();
+});
+test("tabs wait for Enter and search replacements leave Back inside Ruken", async ({ page }) => {
+  await ready(page);
+  await page.getByRole("tab", { name: "Fresh" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Followed" })).toBeFocused();
+  await expect(page).toHaveURL("/feed");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/feed/followed");
+  await page.goto("data:text/html,Outside");
+  await openApp(page, "/search");
+  await page.getByRole("searchbox").fill("orbit");
+  await expect(page.getByRole("link", { name: /Test Orbit Hop/ })).toBeVisible();
+  await button(page, "Back").click();
+  await expect(page).toHaveURL("/feed");
+});
+test("feed, account cards and search controls have no missing destination", async ({ page }) => {
+  const missing: string[] = [];
+  page.on("response", (r) => {
+    if (r.status() === 404) missing.push(r.url());
+  });
+  await ready(page, "/g/test-tide-racer");
+  await button(page, "Feed").click();
+  await expect(page).toHaveURL("/feed");
+  await button(page, "Play").click();
+  await button(page, "Sign in").click();
+  await expect(page).toHaveURL("/sign-in");
+  await button(page, "Back to the feed").click();
+  await button(page, "Share").click();
+  await button(page, "Sign in to send it to friends").click();
+  await button(page, "Make an account").click();
+  await expect(page).toHaveURL("/sign-up");
+  await button(page, "Back to the feed").click();
+  await button(page, "Search").click();
+  await page.getByRole("searchbox").fill("pixel");
+  await button(page, "Follow").click();
+  await button(page, "Sign in").click();
+  await expect(page).toHaveURL("/sign-in");
+  await button(page, "Back to the feed").click();
+  await waitForState(current(page).locator(".clip"), "playing");
+  expect(missing).toEqual([]);
+});
+
+async function ring(page: Page, shown: boolean) {
+  await expect.poll(() => page.evaluate(() => {
+    const active = document.activeElement!;
+    return [active.matches(":focus-visible"), getComputedStyle(active).outlineStyle !== "none"];
+  })).toEqual([shown, shown]);
+}
+
+test("keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear", async ({ page }) => {
+  await plugInPad(page);
+  await ready(page);
+  await page.keyboard.press(tabKey(page));
+  await ring(page, true);
+  const stops = page.locator("[data-feed] button:visible:not([tabindex='-1'])");
+  const total = await stops.count();
+  for (let i = 0; i < total; i++) {
+    if (i) await page.keyboard.press(tabKey(page));
+    await expect(stops.nth(i)).toBeFocused();
+    await ring(page, true);
+  }
+  await button(page, "Play").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(button(page, "Like")).toBeFocused();
+  await ring(page, true);
+  await page.keyboard.press("ArrowLeft");
+  await expect(button(page, "Play")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(button(page, "Follow")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(button(page, "Search")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("tablist").locator(":focus")).toHaveCount(0);
+  await button(page, "Turn sound on").click();
+  await ring(page, false);
+  await page.locator("[data-moving]").evaluate((el) => el.scrollTo({ top: el.clientHeight, behavior: "instant" }));
+  await expect(page.locator("[data-id]").nth(1)).toHaveAttribute("data-current", "true");
+  await ring(page, false);
+  await pressPad(page, PAD.up);
+  await expect(page.locator("[data-id]").first()).toHaveAttribute("data-current", "true");
+  await expect(button(page, "Play")).toBeFocused();
+  await ring(page, true);
+  await pressPad(page, PAD.right);
+  await expect(button(page, "Like")).toBeFocused();
+  await ring(page, true);
+  await pressPad(page, PAD.left);
+  await expect(button(page, "Play")).toBeFocused();
+  await ring(page, true);
+  const play = await stops.evaluateAll((els) => els.findIndex((el) => el === document.activeElement));
+  for (let i = play - 1; i >= 0; i--) {
+    await pressPad(page, PAD.left);
+    await expect(stops.nth(i)).toBeFocused();
+    await ring(page, true);
+  }
+  const padStops = await stops.count();
+  for (let i = 1; i < padStops; i++) {
+    await pressPad(page, PAD.right);
+    await expect(stops.nth(i)).toBeFocused();
+    await ring(page, true);
+  }
+  await page.locator("[data-moving]").evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
+  await waitForState(feed(page), "end");
+  await page.keyboard.press("ArrowUp");
+  await expect(button(page, "Play")).toBeFocused();
+  await ring(page, true);
+  await page.keyboard.press("ArrowRight");
+  await expect(button(page, "Like")).toBeFocused();
+  await current(page).locator("video").dispatchEvent("error");
+  await waitForState(current(page).locator(".clip"), "failed");
+  await expect(button(page, "Play")).toBeFocused();
+  await ring(page, true);
+});
+
+test("landscape tablet keeps the menu clear of the caption and vertical rail", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await ready(page);
+  await page.evaluate(() => document.fonts.ready);
+  expect(await layoutProblems(page)).toEqual([]);
+  await expect(page.locator("header .wordmark")).toBeVisible();
+  await expect(page.locator(".rail")).toHaveCSS("flex-direction", "column");
+  const menu = (await page.locator("nav.menu").boundingBox())!;
+  const info = (await page.locator(".info").boundingBox())!;
+  const rail = (await page.locator(".rail").boundingBox())!;
+  expect(info.y + info.height).toBeLessThanOrEqual(menu.y);
+  expect(rail.y + rail.height).toBeLessThanOrEqual(menu.y);
+  expect(info.x + info.width).toBeLessThanOrEqual(rail.x);
+});
+
+test("a slow downlink limits the first clip before a download has been measured", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { downlink: 0.1 } }));
+  await ready(page, "/g/test-orbit-hop");
+  await expect(current(page).locator("video")).toHaveAttribute("src", /240.mp4$/);
+});

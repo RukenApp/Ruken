@@ -15,4 +15,4 @@
 
 <svelte:head><title>{data.title}</title></svelte:head>
 <SearchPage query={data.query} found={data.found} longest={data.longest} onsearch={search}
-  onaccount={(path) => location.assign(path)} />
+  onaccount={(path) => goto(resolve(path))} />

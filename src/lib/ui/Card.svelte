@@ -248,6 +248,10 @@
   @media not ((max-width: 37.5rem) and (orientation: portrait)) {
     .card.typing { bottom: calc(var(--keyboard-up) + var(--space-2)); transform: translateX(-50%); max-height: calc(100dvh - var(--keyboard-up) - var(--space-3)); }
   }
+  @media (prefers-reduced-motion: reduce) { .card { animation-duration: 0s; } }
   @keyframes rise { from { translate: 0 100%; } }
   @keyframes appear { from { opacity: 0; } }
+  @media (orientation: portrait) {
+    :global([data-feed]) .card {inset:auto 0 0;margin:auto;width:min(100%,var(--card-width-tablet));transform:none;animation-name:rise;border-radius:var(--radius-card-phone);border-bottom-left-radius:var(--radius-none);border-bottom-right-radius:var(--radius-none)}
+  }
 </style>

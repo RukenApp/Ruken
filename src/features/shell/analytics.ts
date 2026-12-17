@@ -75,3 +75,7 @@ export function forgetAnalytics(): void {
     }
   }
 }
+
+export function recordEvent(event: AnalyticsEvent, id: string) {
+  started?.capture(event, { id });
+}

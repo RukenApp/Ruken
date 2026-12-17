@@ -233,3 +233,49 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
    view above the keys, never under them. */
 :root[data-pad-keys="up"] { scroll-padding-bottom: calc(var(--pad-keys-up) + var(--space-3)); }
 :root[data-pad-keys="up"] body { padding-bottom: var(--pad-keys-up); }
+
+/* Instagram Reels feed geometry at the library's phone, tablet and desktop breakpoints. */
+:root {
+  --feed-edge: 32px;
+  --feed-top: 24px;
+  --feed-rail-edge: var(--space-6);
+  --feed-rail-gap: 18px;
+  --feed-tab-height: 52px;
+  --feed-end-icon: 96px;
+  --feed-end-action: 16.25rem;
+  --feed-end-title: 2.2rem;
+  --count-fill: rgb(8 30 27 / 0.5);
+  --feed-bottom: 150px;
+  --feed-clear: 140px;
+  --feed-info: 560px;
+  --feed-side: 380px;
+  --feed-tabs: 440px;
+  --feed-round: 64px;
+  --feed-gap: 14px;
+  --feed-small: 10px;
+  --feed-shade: linear-gradient(transparent 45%, rgb(0 0 0 / .62));
+  --feed-title: 2.6rem;
+  --feed-tab-small: .86rem;
+}
+@media (max-width: 37.5rem) and (orientation: portrait) {
+  :root { --feed-edge: 14px; --feed-rail-edge: var(--feed-small); --feed-rail-gap: var(--feed-gap); --feed-end-title: 1.8rem; --feed-tab-height: var(--target-small); --feed-clear: 74px; --feed-bottom: 96px; --feed-round: 48px; --feed-gap: 8px; --feed-title: 1.8rem; }
+}
+@media (orientation: landscape) and (height > 31.25rem) and (width < 68.75rem) {
+  :root { --feed-rail-gap: var(--space-2); --feed-bottom: 124px; }
+}
+@media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+  :root { --feed-bottom: var(--feed-edge); --feed-rail-edge: var(--feed-edge); --feed-rail-gap: var(--feed-gap); --feed-title: 2.4rem; }
+}
+@media (max-height: 31.25rem) and (orientation: landscape) {
+  :root { --feed-edge: 14px; --feed-round: 48px; --feed-gap: 10px; --feed-tabs: 340px; --feed-top: var(--feed-small); --feed-end-title: 1.6rem; --feed-tab-height: var(--target-small); --feed-title: 1.9rem; }
+}
+:root { --qr-side: 170px; }
+
+/* Share app marks from the approved More ways card. */
+[data-app="text"] { --share-app: #34c759; }
+[data-app="email"] { --share-app: #2a7de1; }
+[data-app="whatsapp"] { --share-app: #25d366; }
+[data-app="discord"] { --share-app: #5865f2; }
+[data-app="facebook"] { --share-app: #1877f2; }
+[data-app="x"] { --share-app: #111; }
+[data-app="reddit"] { --share-app: #ff4500; }

@@ -9,7 +9,7 @@
 </script>
 
 <div class="missing">
-  <ErrorPage status={page.status} onhome={() => goto(resolve("/"))} />
+  <ErrorPage status={page.status} onhome={() => goto(resolve("/feed"))} />
 </div>
 
 <style>

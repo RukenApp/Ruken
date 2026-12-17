@@ -8,7 +8,7 @@ import { openApp, pageRoot } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
 test("with the network gone the frame says No connection, and Try again brings it back", async ({ page, context }) => {
-  await openApp(page);
+  await openApp(page, "/privacy");
   await context.setOffline(true);
   await waitForState(pageRoot(page), "offline");
   const card = page.getByRole("alert");

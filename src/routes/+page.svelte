@@ -1,1 +1,1 @@
-<!-- The frame's empty page: the feed comes here with slice 2. -->
+<!-- The server redirects to Fresh until the landing page ships. -->

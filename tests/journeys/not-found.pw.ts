@@ -20,7 +20,7 @@ test("a wrong address says there is nothing here, keeps its 404, and goes to the
   const home = page.getByRole("button", { name: words.notFound.home });
   await expect(home).toBeVisible();
   await home.click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/feed$/);
   await waitForState(pageRoot(page), "ready");
   await expect(page.getByRole("navigation", { name: words.menu.label }).getByRole("button", { name: words.menu.feed })).toHaveAttribute(
     "aria-current",

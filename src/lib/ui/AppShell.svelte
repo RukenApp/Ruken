@@ -39,7 +39,7 @@ export interface MakerColours {
 <style>
   .shell { position: relative; min-height: 100vh; color: var(--pg-text); }
   .solid { background: var(--pg-bg); overflow-x: clip; }
-  .over-clip { height: 100vh; overflow: hidden; background: var(--felt-deep); }
+  .over-clip { min-height: 100dvh; height: 100dvh; overflow: hidden; background: var(--felt-deep); }
   .behind { position: absolute; inset: 0; }
   .front { position: relative; min-height: 100%; }
   .maker { --felt: var(--pg-bg); --felt-raised: var(--pg-card); --pay: var(--pg-main); --pay-light: var(--pg-accent); --sage: var(--pg-soft); }

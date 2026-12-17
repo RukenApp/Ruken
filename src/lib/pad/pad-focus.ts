@@ -297,7 +297,9 @@ export function startPad(options: PadOptions): () => void {
   function move(way: Way): void {
     const where = scope();
     const line = where === document ? document.querySelector("[data-pad='line']") : null;
-    if (offerKey(ARROWS[way])) {
+    // The active tab is one stop in a feed line. Shoulders change tabs, sideways moves leave the group.
+    const along = line !== null && (way === "left" || way === "right");
+    if (!(along && document.activeElement?.closest("[role=tablist]")) && offerKey(ARROWS[way])) {
       if (line !== null && (way === "up" || way === "down"))
         settle = {
           scroller: line,
@@ -317,7 +319,7 @@ export function startPad(options: PadOptions): () => void {
     }
     const others = controlsIn(where).filter((control) => control !== from);
     // A screen that is one row of things (the feed) goes left and right along it: its own controls first, then the rest.
-    if (line !== null && (way === "left" || way === "right")) {
+    if (along) {
       const row = controlsIn(where)
         .filter(onScreen)
         .sort((a, b) => Number(line.contains(b)) - Number(line.contains(a)));
@@ -398,7 +400,10 @@ export function startPad(options: PadOptions): () => void {
     const focused = focusedControl(where);
     if (focused === null) {
       const start = startingControl(where);
-      if (start !== null) focusOn(start);
+      if (start !== null) {
+        focusOn(start);
+        if (where === document && start.hasAttribute("data-pad-activate")) start.click();
+      }
       return;
     }
     if (focused instanceof HTMLSelectElement) {
@@ -502,6 +507,7 @@ export function startPad(options: PadOptions): () => void {
       return;
     }
     if (inGame) return;
+    settle = null;
     document.documentElement.dataset.pad = "on";
     if (what === "press") press();
     else if (what === "back") back();
@@ -566,6 +572,7 @@ export function startPad(options: PadOptions): () => void {
 
   function putDown(event?: MouseEvent): void {
     if (event && !event.isTrusted) return;
+    settle = null;
     delete document.documentElement.dataset.pad;
   }
 

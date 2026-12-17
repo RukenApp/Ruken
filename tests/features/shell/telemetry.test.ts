@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, mock } from "bun:test";
 import { forgetAnalytics, startAnalytics } from "../../../src/features/shell/analytics.ts";
-import { reportError, startTelemetry, telemetryOf } from "../../../src/features/shell/telemetry.ts";
+import { feedEvents } from "../../../src/features/feed/feed-events.ts";
+import { capture, reportError, startTelemetry, telemetryOf } from "../../../src/features/shell/telemetry.ts";
 
 const config = telemetryOf({ sentryDsn: "test", posthogKey: "" }, "localhost", "test");
 const off = { errors: false, analytics: false };
@@ -57,4 +58,30 @@ it("closes a running Sentry client on the same page and drops further reports", 
   await Promise.resolve();
   expect(close).toHaveBeenCalledTimes(1);
   expect(captureException).not.toHaveBeenCalled();
+});
+
+it("sends one view per game and each Play tap only with Shows what people like enabled", async () => {
+  const send = mock((event: string, properties: { id: string }) => ({ event, properties }));
+  const client = { init() {}, capture: send, opt_out_capturing() {}, set_config() {} };
+  const events = feedEvents(capture);
+  events.playing("unanswered");
+  events.play("unanswered");
+  startTelemetry({ ...off, analytics: true }, { ...config, analyticsKey: "test" }, undefined, undefined,
+    async () => ({ default: client }) as never);
+  events.playing("orbit");
+  events.playing("tide");
+  events.playing("orbit");
+  events.play("orbit");
+  events.play("orbit");
+  await new Promise<void>((done) => queueMicrotask(done));
+  startTelemetry(off, config);
+  events.playing("off");
+  events.play("off");
+  await Promise.resolve();
+  expect(send.mock.calls).toEqual([
+    ["clip viewed", { id: "orbit" }],
+    ["clip viewed", { id: "tide" }],
+    ["Play tapped", { id: "orbit" }],
+    ["Play tapped", { id: "orbit" }],
+  ]);
 });

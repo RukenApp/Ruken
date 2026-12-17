@@ -2,6 +2,7 @@
      Join and Studio. Sign in or Make an account; the page remembers where to return, and `line` says what the tap
      was for when that helps ("Then Frog Island stays with your account"). -->
 <script lang="ts">
+  import Icon from "./Icon.svelte";
   import Button from "./Button.svelte";
   import Card from "./Card.svelte";
   import { getWords } from "./words.ts";
@@ -10,17 +11,21 @@
 
   let {
     open = $bindable(false),
+    feed=false,
     line = words.signInAsk.line,
     onsignin,
     onmake,
     onclose,
-  }: { open?: boolean; line?: string; onsignin?: () => void; onmake?: () => void; onclose?: () => void } = $props();
+  }: { open?: boolean; feed?:boolean; line?: string; onsignin?: () => void; onmake?: () => void; onclose?: () => void } = $props();
 </script>
 
 <Card bind:open title={words.signInAsk.title} look="confirm" {onclose}>
-  <p data-state="ask">{line}</p>
+  {#if feed}<div class="marks">{#each ["heart","save","repost","you"] as name (name)}<Icon name={name as "heart"|"save"|"repost"|"you"}/>{/each}</div>{/if}
+  <p data-state="ask">{feed?words.feed.ask:line}</p>
   {#snippet actions()}
     <Button wide onclick={onsignin}>{words.common.signIn}</Button>
     <Button wide variant="quiet" onclick={onmake}>{words.signInAsk.make}</Button>
   {/snippet}
 </Card>
+
+<style>.marks{display:flex;gap:var(--space-4);justify-content:center}</style>

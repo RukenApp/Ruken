@@ -3,10 +3,10 @@
   import type { Snippet } from "svelte";
   import { sound } from "./sound.ts";
 
-  let { children }: { children: Snippet } = $props();
+  let { children, cue = $sound.cue }: { children: Snippet; cue?: boolean } = $props();
 </script>
 
-<span data-sound-cue={$sound.cue ? "on" : "off"}>{@render children()}</span>
+<span data-sound-cue={cue ? "on" : "off"}>{@render children()}</span>
 
 <style>
   span { display: inline-flex; border-radius: var(--radius-round); }
