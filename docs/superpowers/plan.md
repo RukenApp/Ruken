@@ -10,7 +10,7 @@ Sections: 1. Roadmap by slice. 2. Queue. 3. Mockup topics. 3a. Screens the drawn
 
 ## 1. Roadmap by slice
 
-**Where we are (2026-12-13 02:58 UTC, read from GitHub):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is built, not yet done:** every unit merged (W PR 83, A PR 85, B PR 86, D PRs 88 and 90, C PR 89, the walk's fixes PR 92, main d4b9fd8); its slice end is under way: the end-to-end walk passed on its rerun (PR 91) and the design round passed (PR 93); the screens page, the owner's own walk and the retrospective are still to come. Its small findings are in the follow-up list (section 2).
+**Where we are (2026-12-17, main `77e731f`):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is built** (every unit merged plus review fixes PR 98, workflow migration PR 97, and kit v22 PR 99; walk rerun PASS PR 91, design round PASS PR 93; owner's walk still to come). **Slice 2: Feed is built** across all eight units (spec PR 100, A PR 101, C PR 102, B PR 103, D PR 104, E PR 105, H PR 106, G PR 107, F PR 108), with independent code and visual design reviews passing; live production `reencode-clips` (`encode` and `clean-hls`), the `RukenPrivate` workflow switchover, and the owner's walk remain gated on owner approval. **Slice 3: Accounts and play** spec is starting.
 
 Ticked means done and checked. Work follows this list in order, and nothing gets skipped. A step is done when: a journey test drives it the way a person would and passes on all four layouts (tablet portrait, phone portrait, phone landscape, desktop landscape) plus 360 by 640, on Chromium and on Safari's engine; and it covers the four edge cases (leaving mid-request, slow or failed network, small phone, Safari). A slice ends when all its steps are done. Where the starter prompt sets its own acceptance-criteria format, that format wins.
 
@@ -74,17 +74,17 @@ Approved 2026-12-12 13:48 UTC (owner: "yes to the components"), from its screens
 - [x] Every word on every screen, text and email comes from one words file per language, never typed into the code, so a new language is one new file; a test fails when a screen has a word outside the file; dates, times, numbers and prices follow the player's language and country (owner, 2026-12-05 17:24 UTC: the entire app easy to translate)
 
 **Slice 2: Feed** (watching, signed out)
-- [ ] First-open hints ("Swipe up for the next game", "Tap for sound"), as V1; up to 5 upright and 5 wide clips per game, taking turns
-- [ ] Feed page state machine and stable item ids; Fresh tab
-- [ ] Game page data V1's database lacks (section 5): more clips per game (up to 5 upright and 5 wide) and its pictures
-- [ ] Ranker port: private strategy over `PRIVATE`, public fallback
-- [ ] Clip player: MP4 size picker (Auto), muted until one tap, playback state machine
-- [ ] Encoder makes MP4s in a few sizes with no start gap
-- [ ] One-off job re-encodes every existing clip to MP4; HLS files removed after
-- [ ] Shared link opens that clip at the top of the feed
-- [ ] Offline: keep loaded clips, "No connection" note with Try again
-- [ ] Search
-- [ ] RukenPrivate's worker type check pointed at the new repo (moved here from Setup: it needs the ranker files this slice brings; its own row in the queue)
+- [x] First-open cue (Sound button pulse replaced text hints per 2026-12-06 owner decision); up to 5 upright and 5 wide clips per game, taking turns (PR 103, PR 105, PR 108)
+- [x] Feed page state machine and stable item ids; Fresh tab (PR 103, PR 108)
+- [ ] Game page data V1's database lacks (section 5): up to 5 upright and 5 wide clips per game read path landed in PR 103; game pictures table deferred to Slice 3 per 2026-12-17 decision
+- [x] Ranker port: private strategy over `PRIVATE`, public fallback (PR 101, PR 103)
+- [x] Clip player: MP4 size picker (Auto), muted until one tap, playback state machine (PR 105, PR 108)
+- [x] Encoder makes MP4s in a few sizes with no start gap (PR 102)
+- [ ] One-off job re-encodes every existing clip to MP4; HLS files removed after (`scripts/reencode-clips.ts` built and verified locally/CI in PR 106; live production `encode` and `clean-hls` await two owner approvals)
+- [x] Shared link opens that clip at the top of the feed (PR 108)
+- [x] Offline: keep loaded clips, "No connection" note with Try again (PR 108)
+- [x] Search (PR 107)
+- [ ] RukenPrivate's worker type check pointed at the new repo (moved here from Setup: contract files landed in PR 101; `RukenApp/RukenPrivate` workflow switchover PR and deploy await owner approval)
 
 **Slice 3: Accounts and play**
 - [ ] As V1: the text code screen, "What should friends call you?", About you (birthday kept, country and state filled in); change name, phone and password; a deleted maker's games stay up, handed to their studio or to Ruken (owner 19:29 UTC 12-06); the game page's media marks each thumbnail as a screenshot or a video (owner, 2026-12-05 07:47 UTC)
@@ -204,10 +204,10 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Component library on Bits UI + Storybook, with the gamepad layer (task 3) | 2 | owner's mockup picks | merged and approved 2026-12-12 13:48 UTC (B1 PR 78, B2 PR 79, B3 PR 80; wrap-up PR 84) |
 | Slice 1: Base (Worker, prisma copied, CI matrix, previews, deploy, PostHog, Sentry, test kit, seed, rollback) | 3 | component library approved | built, not yet done: plan [PR 82](https://github.com/RukenApp/Ruken/pull/82); W [PR 83](https://github.com/RukenApp/Ruken/pull/83), A [PR 85](https://github.com/RukenApp/Ruken/pull/85), B [PR 86](https://github.com/RukenApp/Ruken/pull/86), D [PR 88](https://github.com/RukenApp/Ruken/pull/88) and [PR 90](https://github.com/RukenApp/Ruken/pull/90), C [PR 89](https://github.com/RukenApp/Ruken/pull/89), walk fixes [PR 92](https://github.com/RukenApp/Ruken/pull/92) all merged; done after the owner's walk |
 | Slice 1 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 1 merged | under way: walk PASS on rerun ([PR 91](https://github.com/RukenApp/Ruken/pull/91)), design round PASS ([PR 93](https://github.com/RukenApp/Ruken/pull/93)); retrospective written ([audit](audits/2026-12-13-slice-1-retrospective.md)); the screens page and the owner's walk to come |
-| Slice 2: Feed, signed out (ranker port, MP4 player, encoder to MP4, re-encode, share link, offline, search) | 3 | slice 1 merged | waiting |
-| Slice 2 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 2 merged | waiting |
-| RukenPrivate's worker type check pointed at the new repo (spec setup step) | 3 | slice 2 brings ranker.ts, public-ranker.ts, lib/clock.ts, lib/random.ts | waiting |
-| Slice 3: Accounts and play (with the Play card, the game page, and the $0 membership with its payment flow) | 3 | slice 2 merged | waiting |
+| Slice 2: Feed, signed out (spec, ranker port, MP4 player, encoder to MP4, re-encode script, share link, offline, search) | 3 | slice 1 merged | built, not yet done: spec [PR 100](https://github.com/RukenApp/Ruken/pull/100), A [PR 101](https://github.com/RukenApp/Ruken/pull/101), C [PR 102](https://github.com/RukenApp/Ruken/pull/102), B [PR 103](https://github.com/RukenApp/Ruken/pull/103), D [PR 104](https://github.com/RukenApp/Ruken/pull/104), E [PR 105](https://github.com/RukenApp/Ruken/pull/105), H [PR 106](https://github.com/RukenApp/Ruken/pull/106), G [PR 107](https://github.com/RukenApp/Ruken/pull/107), F [PR 108](https://github.com/RukenApp/Ruken/pull/108) all merged (`main` `77e731f`); production re-encode/clean-hls, RukenPrivate switchover and owner walk remain |
+| Slice 2 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 2 merged | under way: independent code and visual design reviews passed across all units; production re-encode/clean-hls, RukenPrivate switchover and owner walk to come |
+| RukenPrivate's worker type check pointed at the new repo (spec setup step) | 3 | slice 2 brings ranker.ts, public-ranker.ts, lib/clock.ts, lib/random.ts | ready for owner approval (contract files landed in [PR 101](https://github.com/RukenApp/Ruken/pull/101), `/healthz/feed` in [PR 103](https://github.com/RukenApp/Ruken/pull/103)) |
+| Slice 3: Accounts and play (with the Play card, the game page, and the $0 membership with its payment flow) | 3 | slice 2 merged | spec in progress |
 | Slice 3 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 3 merged | waiting |
 | Slice 4: Makers (submission port, review, /api/v1 games, Make it yours, playtests, game page data) | 3 | slice 3 merged | waiting |
 | Slice 4 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 4 merged | waiting |
@@ -280,6 +280,8 @@ Minor review findings: they work but a look, a word or a rough edge is off (`REV
 | Design 9: the Privacy page's "Our texts" link was left out; add it when the texts page exists | `src/routes/privacy/+page.svelte` | PR 93, PR 89 |
 | PR 96 nits: the "box that scrolls the element" comment now sits over `scrollsItself`; sideways tested only at 844x390, not 640x360 or 568x320 | `src/lib/pad/pad-focus.ts`, `tests/stories/pad.pw.ts` | PR 96 |
 | Design nits: one-word last lines (`text-wrap: pretty` on card and message lines); at 360 the pad ring on Gamepad help touches Language; WebKit's heavier shadow under the pad picture; top-row title white where the mockup draws it sage | audit nits 10 to 13 | PR 93 |
+| `dockerEncoder().close()` clears `container` but leaves `encode` set; clear `encode = undefined` on close | `scripts/reencode-clips.ts` | PR 106 |
+| Phone portrait TopRow uses 8px/4px insets vs mockup 12px/8px; 1024x768 rail heart sits 2px below Search | `src/lib/ui/TopRow.svelte`, `src/lib/ui/ActionRail.svelte` | PR 108 |
 
 ## 3. Mockup topics
 

@@ -12,3 +12,14 @@
 - Kit: mcthaydt/claude-md-kit at tag v15 (commit 2c17c6c), apps folder; base 15, apps 11.
 - Kit updated to v18 (commit 558b682; base 18, apps 12) in PR 9, 2026-12-06, and to v20 (commit 4a3d314; base 20, apps 14) on 2026-12-10 22:25 UTC, from the owner's "We need to fetch the latest kit, be thorough". Every kit file was compared line by line with v20; what differs is a blank fill or a Ruken line from an owner rule (the queue in `plan.md`, the reference bar, the REST pull request line).
 - Ruken migrated from the legacy `.claude/` kit to `AGENTS.md`, `.agents/kit-version.json`, fast PR CI and isolated `commit-authors.yml`, then updated to `mcthaydt/claude-md-kit` tag `v22` (`db03038`, base 22, apps 15).
+
+## Milestones and lessons
+
+- Workflow streamlining, Slice 1 review fixes, and kit v22 alignment merged (`PR 97` `64edee8`, `PR 98` `7a587d2`, `PR 99` `bf3f9d8`).
+- Slice 2: Feed spec and all eight units (A through H) merged onto `main` at `77e731f` (`PR 100` spec, `PR 101` Unit A, `PR 102` Unit C, `PR 103` Unit B, `PR 104` Unit D, `PR 105` Unit E, `PR 106` Unit H, `PR 107` Unit G, `PR 108` Unit F).
+- Durable engineering lessons from Slice 2:
+  - Linux CI runners (`ubuntu-latest`) include Docker with the `cloudflare/encoder` image but no host `ffmpeg` or `ffprobe`; encoder scripts and tests must support falling back to the encoder container when host binaries are absent.
+  - Responsive landscape CSS must target `(max-height: 31.25rem) and (orientation: landscape)` or `(min-width: 68.75rem) and (min-height: 37.5rem)` rather than bare `(orientation: landscape)` so landscape tablets (e.g. `1024x768`) do not overlap bottom navigation controls.
+  - Global `corner-shape: var(--corner, round)` renders `border-radius: var(--radius-round)` as a squircle in supporting browsers unless true circular badges explicitly set `corner-shape: var(--corner-round)`.
+  - Debounced search short-circuits must guard on an `inflight` counter so clearing or reverting mid-request immediately supersedes SvelteKit's in-flight `goto(...)` instead of letting a stale response overwrite the cleared input.
+  - Shell Back `depth` tracking must follow push navigations via SvelteKit metadata rather than incrementing on `replace: true` navigations.
