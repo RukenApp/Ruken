@@ -44,3 +44,33 @@ for (const [button, state, how, saved] of [
     await expect(demo).toHaveAttribute("data-how", how);
     await expect(page.locator("#storybook-root .buy")).toHaveAttribute("data-state", state);
   });
+
+test("ClipPlayer preloads at zero and loops only the active clip without a second Sound button", async ({ page }) => {
+  await open(page, "ClipPlayer, next clip");
+  const clip = page.locator("#storybook-root .clip");
+  await waitForState(clip, "ready");
+  const video = clip.locator("video");
+  expect(await video.evaluate((v: HTMLVideoElement) => [v.paused, v.currentTime])).toEqual([true, 0]);
+  await open(page, "ClipPlayer, active loop");
+  await waitForState(clip, "playing");
+  expect(await video.evaluate((v: HTMLVideoElement) => [v.paused, v.loop, v.muted])).toEqual([false, true, true]);
+  await expect(clip.getByRole("button")).toHaveCount(0);
+  await open(page, "ClipPlayer, custom failure");
+  await waitForState(clip, "failed");
+  await expect(clip.getByRole("img", { name: "Clip failed" })).toBeVisible();
+});
+
+test("SoundCue leaves a still ring with reduced motion and stays off after tapping twice", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "First clip playing");
+  const cue = page.locator("[data-sound-cue]");
+  await expect(cue).toHaveAttribute("data-sound-cue", "on");
+  await expect(cue).toHaveCSS("animation-name", "none");
+  await expect(cue).not.toHaveCSS("box-shadow", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(cue).not.toHaveCSS("animation-name", "none");
+  await cue.getByRole("button").click();
+  await expect(cue).toHaveAttribute("data-sound-cue", "off");
+  await cue.getByRole("button").click();
+  await expect(cue).toHaveAttribute("data-sound-cue", "off");
+});
