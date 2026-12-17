@@ -1,0 +1,88 @@
+import { expect, it } from "bun:test";
+import { GET, HEAD } from "../../src/routes/media/[...key]/+server.ts";
+import { MemoryFileStore } from "../support/memory-file-store.ts";
+
+const folder = "clips/testorbit2/mp4/upright-5eed00000000a001/";
+const video = folder + "240.mp4";
+const photo = "photos/0123456789abcdef";
+const bytes = new TextEncoder().encode("0123456789");
+
+function serve(files: MemoryFileStore, key: string, headers: Record<string, string> = {}, method = "GET") {
+  const request = new Request("https://example.test/media/" + key, { method, headers });
+  return (method === "HEAD" ? HEAD : GET)({ request, params: { key }, locals: { root: { files } } } as never);
+}
+
+it("serves only public media with key-derived types and immutable headers", async () => {
+  for (const [key, type] of [
+    [video, "video/mp4"], [folder + "poster.jpg", "image/jpeg"],
+    [photo + ".jpg", "image/jpeg"], [photo + ".png", "image/png"], [photo + ".webp", "image/webp"],
+  ] as const) {
+    const files = new MemoryFileStore();
+    await files.put(key, bytes);
+    const answer = await serve(files, key);
+    expect(answer.status).toBe(200);
+    expect(Object.fromEntries(answer.headers)).toEqual({
+      "cache-control": "public, max-age=31536000, immutable",
+      "content-type": type,
+      "content-length": "10",
+      "accept-ranges": "bytes",
+      "x-content-type-options": "nosniff",
+      etag: '"10-1"',
+    });
+    expect(await answer.text()).toBe("0123456789");
+  }
+});
+
+it("answers WebKit probes, middle, suffix and open ranges, ignores multiple ranges and mirrors GET on HEAD", async () => {
+  for (const [range, status, contentRange, body] of [
+    ["0-1", 206, "bytes 0-1/10", "01"],
+    ["3-6", 206, "bytes 3-6/10", "3456"],
+    ["-3", 206, "bytes 7-9/10", "789"],
+    ["8-", 206, "bytes 8-9/10", "89"],
+    ["2-3,6-8", 200, null, "0123456789"],
+    ["10-", 416, "bytes */10", ""],
+  ] as const) {
+    const files = new MemoryFileStore();
+    await files.put(video, bytes);
+    const headers = { range: "bytes=" + range };
+    const head = await serve(files, video, headers, "HEAD");
+    expect(head.status).toBe(status);
+    expect(head.body).toBeNull();
+    expect(files.reads).toEqual([video]);
+    const answer = await serve(files, video, headers);
+    expect(answer.status).toBe(status);
+    expect(Object.fromEntries(answer.headers)).toEqual(Object.fromEntries(head.headers));
+    expect(answer.headers.get("content-range")).toBe(contentRange);
+    expect(answer.headers.get("content-length")).toBe(body ? String(body.length) : null);
+    expect(await answer.text()).toBe(body);
+  }
+});
+
+it("checks the bucket etag before the range and skips the body read", async () => {
+  const files = new MemoryFileStore();
+  await files.put(video, bytes);
+  const answer = await serve(files, video, { "if-none-match": '"old", W/"10-1"', range: "bytes=50-" });
+  expect(answer.status).toBe(304);
+  expect(answer.headers.get("etag")).toBe('"10-1"');
+  expect(answer.body).toBeNull();
+  expect(files.reads).toEqual([video]);
+});
+
+it("refuses originals, marks, traversal and unknown keys before reading, and never caches misses", async () => {
+  const files = new MemoryFileStore();
+  for (const key of [
+    "clips/testorbit2/upright-5eed00000000a001.mp4", folder + "failed", folder + "facts.json",
+    folder + "120.mp4", folder + "../240.mp4", "../" + video, "/" + video, video + "/",
+    folder + "%2e%2e/240.mp4", video.replace("/mp4/", "/hls/"),
+    "stills/testorbit2/poster.jpg", photo + ".svg", "other", "",
+  ]) {
+    await files.put(key, bytes);
+    const answer = await serve(files, key);
+    expect(answer.status).toBe(404);
+    expect(answer.headers.get("cache-control")).toBe("no-store");
+  }
+  expect(files.reads).toEqual([]);
+  const missing = await serve(files, video);
+  expect(missing.status).toBe(404);
+  expect(missing.headers.get("cache-control")).toBe("no-store");
+});

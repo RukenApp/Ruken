@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import pg from "pg";
-import { GAMES, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN } from "../../scripts/seed-preview.ts";
+import { readdirSync, readFileSync } from "node:fs";
+import { CLIPS, PHOTO, GAMES, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN } from "../../scripts/seed-preview.ts";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
 if (DATABASE === undefined || DATABASE === "") throw new Error("TEST_DATABASE_URL is not set; the postgres job sets it.");
@@ -35,7 +36,7 @@ const run = (command: string, args: string[]) => {
 
 const snapshot = async () => {
   const shot: Record<string, string[]> = {};
-  for (const table of TABLES) shot[table] = (await db.query(`SELECT row_to_json(t)::text AS data FROM "${table}" t ORDER BY id`)).rows.map((row) => row.data);
+  for (const table of TABLES) shot[table] = (await db.query(`SELECT json_build_array(xmin::text, row_to_json(t))::text AS data FROM "${table}" t ORDER BY id`)).rows.map((row) => row.data);
   return shot;
 };
 
@@ -94,11 +95,52 @@ describe("the preview seed, on Postgres", () => {
     }
   });
 
+  it("matches the encoded rows to the sample files and keeps the two excluded games distinct", async () => {
+    const clips = (await db.query(`SELECT c.*, g."ageRating" FROM "GameClip" c JOIN "Game" g ON g.id=c."gameId"`)).rows;
+    expect(clips).toHaveLength(CLIPS.length);
+    expect(clips.filter(c => c.ageRating === "age_18").map(c => c.gameId)).toEqual(["seed-game-night"]);
+    expect(clips.filter(c => !c.encodedAt).map(c => c.gameId)).toEqual(["seed-game-cloud"]);
+    for (const clip of clips) {
+      expect(clip.position).toBe(0);
+      if (!clip.encodedAt) {
+        expect(clip.ladder).toEqual([]);
+        continue;
+      }
+      const folder = join(ROOT, "src/stories/clips/ladder", clip.shape === "upright" ? "tall" : "wide");
+      const facts = JSON.parse(readFileSync(join(folder, "facts.json"), "utf8"));
+      expect(clip.ladder).toEqual(facts.sizes);
+      expect([clip.width, clip.height, clip.durationMs]).toEqual([facts.width, facts.height, facts.durationMs]);
+      expect(readdirSync(folder).sort()).toEqual([...clip.ladder.map((size: number) => `${size}.mp4`), "facts.json", "poster.jpg"].sort());
+    }
+    expect((await db.query(`SELECT handle, listed, "photoKey" FROM "MakerPage" ORDER BY handle`)).rows).toEqual([
+      { handle: "test-moss", listed: false, photoKey: null },
+      { handle: "test-pixel", listed: true, photoKey: PHOTO },
+    ]);
+  });
+
   it("preserves every row including updatedAt when it runs again", async () => {
     run("pnpm", ["seed:preview"]);
     const second = await snapshot();
     expect(second).toEqual(first);
     for (const table of TABLES) expect(second[table]!.length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("upgrades existing Slice 1 clips and maker pages once", async () => {
+    await db.query(`UPDATE "GameClip" SET ladder='{}', width=NULL, height=NULL, "durationMs"=NULL, "encodedAt"=NULL
+      WHERE "gameId"='seed-game-orbit'`);
+    await db.query(`UPDATE "MakerPage" SET "photoKey"=NULL, listed=true`);
+    run("pnpm", ["seed:preview"]);
+    const upgraded = await snapshot();
+    for (const table of ["MakerPage", "GameClip"]) {
+      const values = (rows: string[]) => rows.map(row => {
+        const [, data] = JSON.parse(row);
+        delete data.updatedAt;
+        return data;
+      });
+      expect(values(upgraded[table]!)).toEqual(values(first[table]!));
+    }
+    run("pnpm", ["seed:preview"]);
+    expect(await snapshot()).toEqual(upgraded);
   }, 60_000);
 
   it("refuses a database holding an account not marked as test data, and writes nothing", async () => {

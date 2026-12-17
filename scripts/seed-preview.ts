@@ -11,9 +11,13 @@
 // (a domain that can never receive mail). Clips are the test kit's own sample MP4s (scripts/sample-clips.sh), never a
 // maker's, uploaded to the preview bucket when the preview key is there.
 import { execFileSync } from "node:child_process";
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { isDeepStrictEqual } from "node:util";
+import { ladderFolderOf } from "../src/features/games/ladders.ts";
+import { servedTypeFor } from "../src/lib/files/content-types.ts";
 
 export const TEST_EMAIL_DOMAIN = "test.ruken.invalid";
 export const PREVIEW_BUCKET = "ruken-preview-games";
@@ -52,9 +56,10 @@ export function checkTarget(env: Env): Target {
   return { ok: true, url, local: false };
 }
 
+export const PHOTO = "photos/5eed000000000001.jpg";
 export const MAKERS = [
-  { id: "seed-maker-pixel", name: "Test Maker Pixel", email: `maker-pixel@${TEST_EMAIL_DOMAIN}`, handle: "test-pixel" },
-  { id: "seed-maker-moss", name: "Test Maker Moss", email: `maker-moss@${TEST_EMAIL_DOMAIN}`, handle: "test-moss" },
+  { id: "seed-maker-pixel", name: "Test Maker Pixel", email: `maker-pixel@${TEST_EMAIL_DOMAIN}`, handle: "test-pixel", listed: true, photoKey: PHOTO },
+  { id: "seed-maker-moss", name: "Test Maker Moss", email: `maker-moss@${TEST_EMAIL_DOMAIN}`, handle: "test-moss", listed: false, photoKey: null },
 ] as const;
 
 export const MEMBERS = [
@@ -95,17 +100,72 @@ export const GAMES = [
     pullId: "seed-pull-tide",
     commitSha: "0000000000000000000000000000000000000003",
   },
+  {
+    id: "seed-game-drift",
+    publicId: "testdrift4",
+    slug: "test-drift",
+    name: "Test Drift",
+    oneLine: "Slide around the bends.",
+    makerUserId: "seed-maker-pixel",
+    pullId: "seed-pull-drift",
+    commitSha: "0000000000000000000000000000000000000004",
+  },
+  {
+    id: "seed-game-bloom",
+    publicId: "testbloom5",
+    slug: "test-bloom",
+    name: "Test Bloom",
+    oneLine: "Grow a tower of flowers.",
+    makerUserId: "seed-maker-pixel",
+    pullId: "seed-pull-bloom",
+    commitSha: "0000000000000000000000000000000000000005",
+  },
+  {
+    id: "seed-game-night",
+    publicId: "testnight6",
+    slug: "test-night",
+    name: "Test Night",
+    oneLine: "Follow the moon.",
+    makerUserId: "seed-maker-pixel",
+    pullId: "seed-pull-night",
+    commitSha: "0000000000000000000000000000000000000006",
+  },
+  {
+    id: "seed-game-cloud",
+    publicId: "testcloud7",
+    slug: "test-cloud",
+    name: "Test Cloud",
+    oneLine: "Leap between clouds.",
+    makerUserId: "seed-maker-pixel",
+    pullId: "seed-pull-cloud",
+    commitSha: "0000000000000000000000000000000000000007",
+  },
 ] as const;
 
 // Key: clips/<publicId>/<shape>-<16 hex>.mp4, as every clip's (GameClip.key).
 const clip = (gameIndex: number, shape: "upright" | "wide", hex: string) => {
   const game = GAMES[gameIndex]!;
+  const sample = shape === "upright" ? "tall" : "wide";
+  const folder = join(ROOT, "src/stories/clips/ladder", sample);
+  const facts = JSON.parse(readFileSync(join(folder, "facts.json"), "utf8")) as {
+    width: number; height: number; durationMs: number; sizes: number[];
+  };
+  const encoded = game.id !== "seed-game-cloud";
   return {
+    folder,
+    metadata: {
+      position: 0,
+      ladder: encoded ? facts.sizes : [],
+      width: encoded ? facts.width : null,
+      height: encoded ? facts.height : null,
+      durationMs: encoded ? facts.durationMs : null,
+      encodedAt: encoded ? new Date("2026-12-01T00:00:00Z") : null,
+    },
     id: `seed-clip-${game.publicId}-${shape}`,
     gameId: game.id,
     shape,
     key: `clips/${game.publicId}/${shape}-${hex}.mp4`,
-    file: `src/stories/clips/${shape === "upright" ? "tall" : "wide"}.mp4`,
+    file: `src/stories/clips/${sample}.mp4`,
   };
 };
 
@@ -115,13 +175,26 @@ export const CLIPS = [
   clip(0, "wide", "5eed00000000a002"),
   clip(1, "upright", "5eed00000000b001"),
   clip(2, "wide", "5eed00000000c002"),
+  clip(3, "wide", "5eed00000000d002"),
+  clip(4, "upright", "5eed00000000e001"),
+  clip(5, "upright", "5eed00000000f001"),
+  clip(6, "wide", "5eed00000000a102"),
 ] as const;
 
-export type Upload = (bucket: string, key: string, file: string) => Promise<void>;
+export type Upload = (bucket: string, key: string, file: string, contentType: string) => Promise<void>;
 
 /** Puts every sample clip into the preview bucket. A put of the same key replaces it, so a second run is the same. */
 export async function uploadClips(upload: Upload) {
-  for (const one of CLIPS) await upload(PREVIEW_BUCKET, one.key, join(ROOT, one.file));
+  const put = (key: string, file: string) => upload(PREVIEW_BUCKET, key, file, servedTypeFor(key).contentType);
+  for (const one of CLIPS) {
+    await put(one.key, join(ROOT, one.file));
+    if (!one.metadata.encodedAt) continue;
+    const versions = one.metadata.ladder.map(size => `${size}.mp4`);
+    for (const name of [...versions, "poster.jpg", "facts.json"]) {
+      await put(ladderFolderOf(one.key) + name, join(one.folder, name));
+    }
+  }
+  await put(PHOTO, join(ROOT, "src/stories/clips/ladder/maker-photo.jpg"));
 }
 
 /**
@@ -139,10 +212,10 @@ export async function putClips(upload: Upload): Promise<{ ok: true } | { ok: fal
 }
 
 /** The preview's own wrangler (the lockfile's), with the preview key the workflow hands this step. */
-const wranglerUpload: Upload = async (bucket, key, file) => {
+const wranglerUpload: Upload = async (bucket, key, file, contentType) => {
   execFileSync(
     "pnpm",
-    ["exec", "wrangler", "r2", "object", "put", `${bucket}/${key}`, "--file", file, "--content-type", "video/mp4", "--remote"],
+    ["exec", "wrangler", "r2", "object", "put", `${bucket}/${key}`, "--file", file, "--content-type", contentType, "--remote"],
     { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] },
   );
 };
@@ -153,7 +226,10 @@ interface Db {
     count(args: { where: object }): Promise<number>;
     upsert(args: { where: { id: string }; create: object; update: object }): Promise<unknown>;
   };
-  makerPage: { upsert(args: { where: { userId: string }; create: object; update: object }): Promise<unknown> };
+  makerPage: {
+    upsert(args: { where: { userId: string }; create: object; update: object; select: object }): Promise<unknown>;
+    update(args: { where: { userId: string }; data: object }): Promise<unknown>;
+  };
   game: {
     upsert(args: { where: { id: string }; create: object; update: object }): Promise<{ state: string; livePullId: string | null } | null>;
     update(args: { where: { id: string }; data: object }): Promise<unknown>;
@@ -162,7 +238,10 @@ interface Db {
     findUnique(args: { where: { id: string } }): Promise<unknown>;
     create(args: { data: object }): Promise<unknown>;
   };
-  gameClip: { upsert(args: { where: { id: string }; create: object; update: object }): Promise<unknown> };
+  gameClip: {
+    upsert(args: { where: { id: string }; create: object; update: object; select: object }): Promise<unknown>;
+    update(args: { where: { id: string }; data: object }): Promise<unknown>;
+  };
 }
 
 export class RealAccountsFound extends Error {}
@@ -178,17 +257,23 @@ export async function seed(db: Db) {
     await db.user.upsert({ where: { id }, create: { id, name, email }, update: {} });
   }
   for (const maker of MAKERS) {
-    await db.makerPage.upsert({
+    const data = { listed: maker.listed, photoKey: maker.photoKey };
+    const current = await db.makerPage.upsert({
+      select: { listed: true, photoKey: true },
       where: { userId: maker.id },
-      create: { id: `seed-page-${maker.handle}`, userId: maker.id, handle: maker.handle, name: maker.name },
+      create: { id: `seed-page-${maker.handle}`, userId: maker.id, handle: maker.handle, name: maker.name, ...data },
       update: {},
     });
+    if (!isDeepStrictEqual(current, data)) await db.makerPage.update({ where: { userId: maker.id }, data });
   }
   for (const game of GAMES) {
     const { id, publicId, slug, name, oneLine, makerUserId, pullId, commitSha } = game;
     // A live game has every answer (Game_answered_check) and a pull to serve (Game_live_check). The pull names its game,
     // so the game is made first as a draft, then its pull, then it goes live on that pull.
-    const answers = { oneLine, playsOn: "phone_and_computer", repoFullName: "ruken-test/sample-game", ageRating: "age_7" };
+    const answers = {
+      oneLine, playsOn: "phone_and_computer", repoFullName: "ruken-test/sample-game",
+      ...(id === "seed-game-night" ? { ageRating: "age_18", contentMarks: ["none"] } : { ageRating: "age_7" }),
+    };
     const current = await db.game.upsert({ where: { id }, create: { id, publicId, slug, name, makerUserId, ...answers }, update: {} });
     // A pull is only ever added (GamePull_append_only), so it is made once and never written again.
     if ((await db.gamePull.findUnique({ where: { id: pullId } })) === null) {
@@ -202,7 +287,14 @@ export async function seed(db: Db) {
   for (const one of CLIPS) {
     const { id, gameId, shape, key, file } = one;
     const bytes = statSync(join(ROOT, file)).size;
-    await db.gameClip.upsert({ where: { id }, create: { id, gameId, shape, key, contentType: "video/mp4", bytes }, update: {} });
+    const current = await db.gameClip.upsert({
+      where: { id },
+      create: { id, gameId, shape, key, contentType: "video/mp4", bytes, ...one.metadata },
+      update: {},
+      select: { position: true, ladder: true, width: true, height: true, durationMs: true, encodedAt: true },
+    });
+    // Upgrade Slice 1 rows once. Even an identical update would change updatedAt.
+    if (!isDeepStrictEqual(current, one.metadata)) await db.gameClip.update({ where: { id }, data: one.metadata });
   }
 }
 

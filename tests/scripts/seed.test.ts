@@ -14,6 +14,7 @@ import {
   GAMES,
   MAKERS,
   MEMBERS,
+  PHOTO,
   putClips,
   RealAccountsFound,
   seed,
@@ -112,10 +113,22 @@ describe("what the seed puts in", () => {
 
   it("uploads every clip to the preview bucket, and only there", async () => {
     const sent: { bucket: string; key: string; file: string; bytes: number }[] = [];
-    await uploadClips(async (bucket, key, file) => {
+    await uploadClips(async (bucket, key, file, contentType) => {
+      expect(contentType).toBe(key.endsWith(".jpg") ? "image/jpeg" : key.endsWith(".json") ? "application/json" : "video/mp4");
       sent.push({ bucket, key, file, bytes: statSync(file).size });
     });
-    expect(sent.map((one) => one.key).sort()).toEqual(CLIPS.map((clip) => clip.key).sort());
+    const expected = CLIPS.map(clip => clip.key);
+    for (const clip of CLIPS) {
+      if (clip.gameId === "seed-game-cloud") continue;
+      const folder = clip.key.replace("/" + clip.shape, "/mp4/" + clip.shape).slice(0, -4);
+      for (const name of ["240.mp4", "360.mp4", "poster.jpg", "facts.json"]) {
+        expected.push(folder + "/" + name);
+        const sample = clip.shape === "upright" ? "tall" : "wide";
+        expect(sent.find(item => item.key === folder + "/" + name)?.file).toBe(join(ROOT, "src/stories/clips/ladder", sample, name));
+      }
+    }
+    expect(PHOTO).toMatch(/^photos\/[0-9a-f]{16}\.jpg$/);
+    expect(sent.map(one => one.key).sort()).toEqual([...expected, PHOTO].sort());
     expect(new Set(sent.map((one) => one.bucket))).toEqual(new Set(["ruken-preview-games"]));
     for (const one of sent) expect(one.bytes).toBeGreaterThan(0);
   });
@@ -143,10 +156,10 @@ describe("a database that is not the preview's", () => {
     };
     const db = {
       user: { count: async () => 1, upsert: write("user") },
-      makerPage: { upsert: write("makerPage") },
+      makerPage: { upsert: write("makerPage"), update: write("makerPage") },
       game: { upsert: write("game"), update: write("game") },
       gamePull: { findUnique: async () => null, create: write("gamePull") },
-      gameClip: { upsert: write("gameClip") },
+      gameClip: { upsert: write("gameClip"), update: write("gameClip") },
     };
     expect(seed(db)).rejects.toBeInstanceOf(RealAccountsFound);
     await seed(db).catch(() => {});

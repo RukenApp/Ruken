@@ -12,6 +12,7 @@ mock.module("cloudflare:workers", () => ({
     ) {}
   },
   env: {
+    GAME_FILES: { head: async () => null },
     HYPERDRIVE: {
       get connectionString() {
         return address.getStore();
