@@ -1,5 +1,5 @@
-import type { ListedGame } from "./v1/types.ts";
-import type { FeedServiceDeps } from "./v1/service.ts";
+import type { ListedGame } from "../../../src/features/feed/ports.ts";
+import type { FeedServiceDeps } from "../../../src/features/feed/service.ts";
 import { seededNumber } from "../../../src/lib/random.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
@@ -21,14 +21,12 @@ function listed(index: number, world: string): ListedGame {
     slug,
     name: `Game ${slug}`,
     oneLine: `About ${slug}.`,
-    freeToPlay: false,
-    showsPlayerCount: false,
     makerUserId: `maker-${String(index % 7)}`,
-    livePullId: "pull",
-    connectHosts: [],
     ageRating: adults ? "age_18" : "age_12",
-    contentMarks: [],
-    clips: { upright: `clips/${slug}-up.mp4`, wide: `clips/${slug}-wide.mp4` },
+    clips: {
+      upright: [{ id: "up", key: `clips/${slug}-up.mp4`, ladder: [360] }],
+      wide: [{ id: "wide", key: `clips/${slug}-wide.mp4`, ladder: [360] }],
+    },
     liveSince: new Date(NOW - daysAgo * DAY - index * 1000),
   };
 }
@@ -62,6 +60,7 @@ export function worlds(): World[] {
                 .map((id) => [id, { handle: `h-${id}`, name: id, photoKey: null, listed: true }]),
             ),
           ),
+        log: () => {},
         media: (key) => `https://media.test/${key}`,
       },
     };

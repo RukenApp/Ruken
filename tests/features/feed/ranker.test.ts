@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "bun:test";
-import { vi } from "./v1/timers.ts";
-import type { ListedGame } from "./v1/types.ts";
+import { describe, expect, it } from "bun:test";
+import { fakeClock } from "../../support/clock.ts";
+import type { ListedGame } from "../../../src/features/feed/ports.ts";
 import type { RankedItem, RankedPage, Ranker, RankRequest } from "../../../src/features/feed/ranker.ts";
 import {
   createFeedService,
@@ -10,7 +10,7 @@ import {
   PRIVATE_WAIT_MS,
   type FeedPage,
   type FeedServiceDeps,
-} from "./v1/service.ts";
+} from "../../../src/features/feed/service.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { worlds } from "./worlds.ts";
 
@@ -25,14 +25,12 @@ function listed(slug: string, daysAgo: number): ListedGame {
     slug,
     name: `Game ${slug}`,
     oneLine: `About ${slug}.`,
-    freeToPlay: false,
-    showsPlayerCount: false,
     makerUserId: `maker-${slug}`,
-    livePullId: "pull",
-    connectHosts: [],
     ageRating: "age_12",
-    contentMarks: [],
-    clips: { upright: `clips/${slug}-up.mp4`, wide: `clips/${slug}-wide.mp4` },
+    clips: {
+      upright: [{ id: "up", key: `clips/${slug}-up.mp4`, ladder: [360] }],
+      wide: [{ id: "wide", key: `clips/${slug}-wide.mp4`, ladder: [360] }],
+    },
     liveSince: new Date(NOW - daysAgo * DAY),
   };
 }
@@ -96,7 +94,7 @@ describe("the open ranker gives the feed #329 shipped (old against new)", () => 
       for (const [index, want] of expected.entries()) {
         if (page === null) throw new Error(`page ${String(index)} is missing`);
         expect(
-          page.clips.map((clip) => [clip.key, clip.slug, clip.upright, clip.maker?.handle ?? null]),
+          page.clips.map((clip) => [clip.key, clip.slug, clip.upright?.files[0]?.url.replace("/mp4/", "/").replace("/360.mp4", ".mp4"), clip.maker?.handle ?? null]),
         ).toEqual(want.clips);
         expect(page.next).toBe(want.next === null ? null : `o.${want.next}`);
         if (page.next === null) break;
@@ -171,12 +169,19 @@ describe("the feed through a ranker", () => {
       ["k3", "a"],
     ]);
     expect(page.clips[0]).toEqual({
+      id: "id-c.up.wide",
       key: "k1",
       slug: "c",
       name: "Game c",
       oneLine: "About c.",
-      upright: "https://media.test/clips/c-up.mp4",
-      wide: "https://media.test/clips/c-wide.mp4",
+      upright: {
+        poster: "https://media.test/clips/mp4/c-up/poster.jpg",
+        files: [{ size: 360, url: "https://media.test/clips/mp4/c-up/360.mp4" }],
+      },
+      wide: {
+        poster: "https://media.test/clips/mp4/c-wide/poster.jpg",
+        files: [{ size: 360, url: "https://media.test/clips/mp4/c-wide/360.mp4" }],
+      },
       maker: {
         handle: "h-maker-c",
         name: "maker-c",
@@ -185,7 +190,7 @@ describe("the feed through a ranker", () => {
         following: false,
         mine: false,
       },
-      marks: { likes: 0, liked: false, saved: false, reposted: false },
+      marks: { likes: 0, saves: 0, reposts: 0, liked: false, saved: false, reposted: false },
       friends: { faces: [], more: 0 },
     });
     expect(page.next).toBe("p.private-cursor");
@@ -469,9 +474,6 @@ describe("the feed through a ranker", () => {
 });
 
 describe("when the private ranker does not answer, the open one does", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
 
   /** The open ranker's first page, for the same world. */
   async function openFirst() {
@@ -492,40 +494,41 @@ describe("when the private ranker does not answer, the open one does", () => {
   });
 
   it(`when it takes longer than ${String(PRIVATE_WAIT_MS)} ms`, async () => {
-    vi.useFakeTimers();
+    const timer = fakeClock();
     const { ranker } = stubRanker(
       () =>
         new Promise((resolve) => {
-          setTimeout(() => {
+          timer.setTimeout(() => {
             resolve(PRIVATE_PAGE);
           }, PRIVATE_WAIT_MS + 1);
         }),
     );
-    const { service, lines } = serviceWith({ privateRanker: () => ranker });
+    const { service, lines } = serviceWith({ timer, privateRanker: () => ranker });
 
     const pending = service.page(null);
-    await vi.advanceTimersByTimeAsync(PRIVATE_WAIT_MS + 1);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    timer.advance(PRIVATE_WAIT_MS + 1);
     const page = await pending;
 
-    vi.useRealTimers();
     expect(page).toEqual(await openFirst());
     expectOneLine(lines, "slow");
   });
 
   it("but not when it answers just in time", async () => {
-    vi.useFakeTimers();
+    const timer = fakeClock();
     const { ranker } = stubRanker(
       () =>
         new Promise((resolve) => {
-          setTimeout(() => {
+          timer.setTimeout(() => {
             resolve(PRIVATE_PAGE);
           }, PRIVATE_WAIT_MS - 1);
         }),
     );
-    const { service, lines } = serviceWith({ privateRanker: () => ranker });
+    const { service, lines } = serviceWith({ timer, privateRanker: () => ranker });
 
     const pending = service.page(null);
-    await vi.advanceTimersByTimeAsync(PRIVATE_WAIT_MS - 1);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    timer.advance(PRIVATE_WAIT_MS - 1);
 
     expect((await pending).next).toBe("p.private-cursor");
     expect(lines).toEqual([]);
@@ -671,21 +674,64 @@ describe("the feed's health, for /healthz/feed", () => {
   });
 
   it(`is the open order when the private ranker takes longer than ${String(PRIVATE_WAIT_MS)} ms`, async () => {
-    vi.useFakeTimers();
+    const timer = fakeClock();
     const late = () =>
       new Promise((resolve) => {
-        setTimeout(() => {
+        timer.setTimeout(() => {
           resolve("private");
         }, PRIVATE_WAIT_MS + 1);
       });
-    const { service, lines } = serviceWith({ privateRanker: () => healthOf(late) });
+    const { service, lines } = serviceWith({ timer, privateRanker: () => healthOf(late) });
 
     const pending = service.health();
-    await vi.advanceTimersByTimeAsync(PRIVATE_WAIT_MS + 1);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    timer.advance(PRIVATE_WAIT_MS + 1);
     const health = await pending;
 
-    vi.useRealTimers();
     expect(health).toEqual({ ranker: "open", health: "defaults" });
     expect(lines).toEqual(["feed: the private ranker did not answer its health (slow)."]);
+  });
+});
+
+describe("encoded clips and direct game pages", () => {
+  it("uses each shape's own slot count and preserves ids across repeat keys", async () => {
+    const game = listed("a", 1);
+    game.clips.upright.push({ id: "two", key: "clips/a-two.mov", ladder: [720, 240] });
+    const pending = listed("pending", 1);
+    pending.clips = { upright: [{ id: "pending", key: "clips/pending.mp4", ladder: [] }], wide: [] };
+    const adult = { ...listed("adult", 2), ageRating: "eighteen" };
+    const { ranker, asked } = stubRanker(() => Promise.resolve({
+      items: [1, 0, 3, 2].map((slot) => ({ gameId: game.id, slot, key: "key-" + slot })),
+      caughtUpAt: null, next: null, ask: null,
+    }));
+    const games = [game, pending, adult];
+    const { service } = serviceWith({
+      privateRanker: () => ranker,
+      liveGameBySlug: async (slug) => games.find((row) => row.slug === slug) ?? null,
+    }, games);
+    const page = await service.pageForSlug("a");
+    expect(asked[0]?.facts.games.map(({ id, slots }) => [id, slots])).toEqual([[game.id, 2]]);
+    expect(page?.clips.map(({ id, key }) => [id, key])).toEqual([
+      ["id-a.up.wide", "key-0"], ["id-a.two.wide", "key-1"], ["id-a.two.wide", "key-3"],
+    ]);
+    expect(page?.clips[1]?.upright?.files.map(({ size }) => size)).toEqual([240, 720]);
+    expect(await service.pageForSlug("adult")).toBeNull();
+    expect(await service.pageForSlug("pending")).toBeNull();
+  });
+
+  it("prepends a wide-only game missing from the ranked page", async () => {
+    const game = listed("b", 1);
+    game.clips.upright = [];
+    const { ranker } = stubRanker(() => Promise.resolve(PRIVATE_PAGE));
+    const { service } = serviceWith({ privateRanker: () => ranker, liveGameBySlug: async () => game });
+    const page = await service.pageForSlug("b");
+    expect(page?.clips.map((clip) => clip.id)).toEqual(["id-b.-.wide", "id-c.up.wide", "id-a.up.wide"]);
+    expect(page?.clips[0]?.upright).toBeNull();
+  });
+
+  it("logs just the missing binding reason on a deployed page", async () => {
+    const { service, lines } = serviceWith({ privateRanker: () => null, logMissing: true });
+    await service.page(null);
+    expect(lines).toEqual(["feed: the private ranker is missing; the open order was used."]);
   });
 });

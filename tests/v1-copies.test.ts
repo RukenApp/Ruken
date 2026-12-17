@@ -45,7 +45,6 @@ const FROM_V1: [string, string][] = [
   ["prisma/schema/accounts.prisma", "8462ca976a0a2e292a8b70ff51b5cd7b16b2a1b315db81a6223ad507e1f871bf"],
   ["prisma/schema/base.prisma", "ad750eefba25b35b5c181bb10c76e9b0630a28ee334e2d422c992989dc7fbee1"],
   ["prisma/schema/feed.prisma", "15b964ddb8ea9426d714b3f43316c748ee66f8a2f15a5d5ba66ad8aee805018c"],
-  ["prisma/schema/games.prisma", "b45f34e9d4c73479ccbae9f0864a0ad718719c8b0c9f9ef6d6622842ae2ce00f"],
   ["prisma/schema/launch.prisma", "f5eeeab12e95a26f5f35a959b87665973f3f1db94dcd2a6ad7e5d30bf28d58cf"],
   ["prisma/schema/make.prisma", "c0ab7e58386dfafd608f1b28d5aa14c5744e5c3e4e784913c6ef3201d7cabd75"],
   ["prisma/schema/membership.prisma", "719466c83b960e94c27ecf72ed7023ac08cf91ab545401f0a8cd8c6f9266503f"],

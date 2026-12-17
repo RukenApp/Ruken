@@ -1,0 +1,8 @@
+import { error, json, type RequestHandler } from "@sveltejs/kit";
+import { feedOf } from "../../../features/feed/feed.ts";
+
+export const GET: RequestHandler = async ({ url, locals }) => {
+  const page = await feedOf(locals.root).page(url.searchParams.get("after") ?? "");
+  if (page === null) error(400, "That is not a page of the feed.");
+  return json(page, { headers: { "cache-control": "no-store" } });
+};
