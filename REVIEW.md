@@ -1,10 +1,31 @@
-# Review
+# Independent review
 
-Read this guide from `main`. Check the acceptance criteria, affected callers and journey coverage
-in the [feature map](docs/superpowers/features.md). Report evidence and any checks you could not run.
+Read this guide from `main`. Read the requested outcome and inspect the current diff independently of the implementation summary.
 
-## Product and engineering
+## Evidence
 
+Check acceptance criteria, affected callers and journey coverage in the [feature map](docs/superpowers/features.md).
+
+- Checks show which commands passed for this revision.
+- Review judges whether the change solves the problem and what could break.
+- Trace the affected paths and reproduce the behavior on the current preview.
+- State what you could not verify and why.
+
+## Decisions
+
+- Block incorrect behavior, security or privacy failures, data loss, broken accessibility and missing coverage for material risks.
+- Broken behavior, standing rules or tests are **Important** and block merging. Only Important findings block.
+- Queue **Minor** polish in the [plan](docs/superpowers/plan.md), note **Nits** for the next edit and
+  track **Pre-existing** bugs separately as follow-ups.
+- Report each finding in this format.
+
+`file:line | blocking or follow-up | evidence | expected behavior | fix`
+
+## Experience
+
+- Compare previews with approved mockups on real devices. Record screen sizes and screenshots.
+- Check keyboard focus through dialogs and validation failures. Test authentication and permissions across users and roles.
+- Check empty, loading and error states. Inspect preview responses and logs for secrets and real user data.
 - Test create, read, update and delete for everything a person can make in each journey.
 - Apply the drunk-grandma test with plain words, one main action per screen, big obvious buttons and no jargon.
 - Check owner approval for visual changes. Each new screen or component names its reference
@@ -15,8 +36,11 @@ in the [feature map](docs/superpowers/features.md). Report evidence and any chec
 - Exercise leaving mid-request, slow and failed networks, 360x640 and WebKit. Record results for each.
 - Everything works with the keyboard alone and with a gamepad. Keyboard focus stays visible.
   Show focus outlines only for keyboard focus.
+
+## Product and engineering
+
 - Screens, clips and saves expose `data-state`. Tests wait on it within one shared budget. No sleeps or clock waits.
-- Routes access data through the slice’s repository port and never touch Prisma. Only the composition root reads Cloudflare bindings.
+- Routes access data through the slice’s repository port and never touch Prisma. Only `src/lib/server/root.ts` reads Cloudflare bindings.
 - Like, Save, Repost, Follow, Send and Remove use device-generated command IDs. Wait for server confirmation before advancing.
 - Key feed entries by stable game ID plus clip ID, never by position or round.
 - Build screens only from library components. Keep raw colors, sizes and glass values in the tokens file.
@@ -30,8 +54,6 @@ in the [feature map](docs/superpowers/features.md). Report evidence and any chec
 - Postgres and browser suites run once per push to `main` and stay out of PR CI. Check that failed or skipped required jobs block deployment.
 - Review check results for the exact commit and inspect failures before passing it.
 
-## Findings
+## Re-check
 
-Broken behavior, standing rules or tests are **Important** and block merging. Queue **Minor** polish
-in the [plan](docs/superpowers/plan.md), note **Nits** for the next edit and track **Pre-existing**
-bugs separately. Only Important findings block the merge.
+Have an independent reviewer reproduce each blocker on the original revision and repeat the same steps on the fix. Check for regressions and identify the reviewed commit before clearing it.
