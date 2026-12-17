@@ -95,6 +95,11 @@
   .failure { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); display: grid; text-align: center; gap: var(--space-2); padding: var(--space-4); width: min(var(--card-width-upright), 90%); border-radius: var(--radius-card); }
   p,
   h2 { margin: 0; }
+  @media (orientation: portrait) and (max-height: 50rem) {
+    .failure { top: 30%; padding: var(--space-3); gap: var(--space-1); }
+    h2 { font-size: var(--text-lg); }
+    p { font-size: var(--text-sm); }
+  }
   @media (max-width: 37.5rem) {
     .failure { top: 33%; padding: var(--space-3); gap: var(--space-1); }
     h2 { font-size: var(--text-lg); }

@@ -46,17 +46,26 @@
   const item = $derived(tab === "fresh" ? list.items[index] : undefined);
   const offline = $derived(frame.now !== "on");
   const link = $derived(page.url.origin + "/g/" + item?.slug);
-  const feedState = $derived(offline ? "offline" : tab !== "fresh" || (item && $machine === "end") ? "ready" : $machine);
+  const feedState = $derived(
+    offline ? "offline"
+      : tab !== "fresh" || (item && ($machine === "end" || $machine === "loadingMore" || $machine === "moreFailed"))
+        ? "ready"
+        : $machine,
+  );
   const events = feedEvents(frame.capture);
   const guard = command.create();
   let opener: HTMLElement | null = null;
+  let lastButton: HTMLElement | null = null;
+  function showFocus() {
+    const { pad, way } = document.documentElement.dataset;
+    return pad === "on" || way !== "pointer";
+  }
   function rememberOpener(event: MouseEvent) {
     // Safari leaves mouse-pressed buttons unfocused. Remember their actual target.
     if (event.target instanceof Element && !event.target.closest("dialog")) {
-      const button = event.target.closest("button");
-      // Clicking the already keyboard-focused button can leave Chromium's ring in place.
-      if (event.detail && button?.matches(":focus-visible")) button.blur();
-      button?.focus({ preventScroll: true, focusVisible: event.detail ? false : undefined });
+      lastButton = event.target.closest("button");
+      if (event.detail && document.activeElement instanceof HTMLElement && document.activeElement.matches(":focus-visible"))
+        document.activeElement.blur();
     }
   }
 
@@ -69,7 +78,9 @@
     if (video) sound.tap(video);
   }
   function press(kind: string) {
-    if (!share) opener = document.activeElement as HTMLElement;
+    if (!share)
+      opener = document.activeElement instanceof HTMLElement && document.activeElement.closest("button")
+        ? document.activeElement : lastButton;
     if (kind === "share") {
       share = true;
       return;
@@ -82,7 +93,11 @@
   function close() {
     if (guard.can("close")) guard.send("close");
     ask = share = false;
-    opener?.focus({ preventScroll: true });
+    if (showFocus()) opener?.focus({ preventScroll: true });
+    else {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      opener?.blur();
+    }
   }
   function way(key: string) {
     if (!item) return;
@@ -209,13 +224,14 @@
     if (tab !== "fresh" || offline) return;
     if ($machine === "loading" && !request)
       void load(data.first === undefined ? refresh : () => Promise.resolve(data.first));
-    if (index === list.items.length && $machine === "ready") {
-      if (list.end) machine.send("end");
-      else more();
-    }
+    if ($machine !== "ready") return;
+    const count = list.items.length;
+    if (list.end) {
+      if (index === count) machine.send("end");
+    } else if (count > 0 && ((index > 0 && index >= count - 2) || index === count)) more();
   });
   $effect(() => {
-    if (!item && tab === "fresh" && ($machine === "end" || offline || $machine === "moreFailed" || $machine === "failed")) {
+    if (!item && tab === "fresh" && showFocus() && ($machine === "end" || offline || $machine === "moreFailed" || $machine === "failed")) {
       void tick().then(() => document.querySelector<HTMLElement>(".last button")?.focus({ preventScroll: true }));
     }
   });
@@ -312,7 +328,7 @@
   .out { display: grid; place-items: center; padding: var(--target-big) var(--space-3) var(--feed-bottom); }
   .feed :global(button.round) { width: var(--feed-round); height: var(--feed-round); }
   .plain :global(.rk-glass) { background: var(--felt-raised); box-shadow: none; text-shadow: none; }
-  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+  @media (orientation: landscape) {
     .out { padding-bottom: var(--space-2); }
   }
 </style>

@@ -33,16 +33,20 @@ Check acceptance criteria, affected callers and journey coverage in the [feature
 - Measure contrast, control sizes, positions, overlap and panel transparency from rendered pixels.
   Controls must never overlap. Check actual tablet portrait, phone portrait (including 360x640),
   phone landscape and desktop landscape sizes in Chromium and macOS WebKit.
+  Include tablet browser bars at 1024x640, 1080x660 and 1133x590. Check all four viewport edges,
+  the top-left menu beside the tabs and the six actions beside the caption.
 - Exercise leaving mid-request, slow and failed networks, 360x640 and WebKit. Record results for each.
 - Everything works with the keyboard alone and with a gamepad. Keyboard focus stays visible.
-  Show focus outlines only for keyboard focus.
+  Show focus outlines for keys and gamepads only. Tap You and close Sign in first on WebKit. Check that no ring remains.
 
 ## Product and engineering
 
 - Screens, clips and saves expose `data-state`. Tests wait on it within one shared budget. No sleeps or clock waits.
 - Routes access data through the slice’s repository port and never touch Prisma. Only `src/lib/server/root.ts` reads Cloudflare bindings.
 - Like, Save, Repost, Follow, Send and Remove use device-generated command IDs. Wait for server confirmation before advancing.
-- Key feed entries by stable game ID plus clip ID, never by position or round.
+- Keep stable game and clip IDs. Key each appearance by ID and occurrence count. Verify signed-out Fresh
+  prefetches through shuffled rounds without moving earlier clips, repeating adjacent games when others
+  are available or showing an end card just because every game has appeared.
 - Build screens only from library components. Keep raw colors, sizes and glass values in the tokens file.
 - Ports preserve behavior, rules, words and tests even when files move or split.
 

@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { viewportProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
 
@@ -45,6 +46,44 @@ test("a corner is a squircle where the browser draws one, and plain round elsewh
   expect(corner.radius).toBeGreaterThan(0);
   if (corner.squircle) expect(corner.shape).toMatch(/^(squircle|superellipse\(2\))$/);
 });
+
+test("keyboard focus leaves the card's own shadow and draws no ring around the dialog", async ({ page }) => {
+  await open(page, "Card, open");
+  const card = page.locator("dialog");
+  await expect(card).toBeFocused();
+  await page.keyboard.press(tabKey(page));
+  await expect(card).not.toBeFocused();
+  const shadow = await card.evaluate((el) => getComputedStyle(el).boxShadow);
+  expect(shadow).not.toBe("none");
+  await card.focus();
+  await expect(page.locator("dialog:focus-visible")).toBeFocused();
+  await expect(card).toHaveCSS("outline-style", "none");
+  await expect(card).toHaveCSS("box-shadow", shadow);
+});
+
+test("Tab draws the code ring around the boxes and leaves the input bare", async ({ page }) => {
+  await open(page, "CodeBoxes, waiting");
+  await page.keyboard.press(tabKey(page));
+  const boxes = page.locator(".boxes");
+  const input = boxes.locator("input");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveCSS("outline-style", "none");
+  await expect(input).toHaveCSS("box-shadow", "none");
+  await expect(boxes).toHaveCSS("outline-style", "solid");
+});
+
+for (const size of [
+  { width: 360, height: 640 },
+  { width: 601, height: 640 },
+  { width: 640, height: 680 },
+  { width: 820, height: 1180 },
+]) {
+  test(`failed clip controls stay clear of the feed controls at ${size.width}x${size.height}`, async ({ page }) => {
+    await open(page, "Clip failed", size);
+    await expect(page.getByRole("button", { name: "Next game" })).toBeVisible();
+    expect(await viewportProblems(page)).toEqual([]);
+  });
+}
 
 test("a press on the card's own edge leaves it open; a press on the dim closes it", async ({ page }) => {
   await open(page, "Card, open");

@@ -4,7 +4,7 @@
 import { expect, test } from "@playwright/test";
 import { gzipSync } from "node:zlib";
 import { words } from "../../src/lib/words/en.ts";
-import { layoutProblems } from "../support/layout.ts";
+import { layoutProblems, viewportProblems } from "../support/layout.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp, pageRoot, tabKey } from "../support/phone.ts";
 import { pageHasSettled } from "../support/wait.ts";
@@ -24,6 +24,11 @@ test("the frame redirects to Fresh with the top row, tabs and menu", async ({ pa
 test("nothing spills past the screen and no two controls overlap", async ({ page }) => {
   await openApp(page);
   expect(await layoutProblems(page)).toEqual([]);
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await openApp(page, "/sign-in");
+  await pageHasSettled(page);
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await viewportProblems(page)).toEqual([]);
 });
 
 test("Tab reaches every control and the ring shows only for keyboard focus", async ({ page }) => {

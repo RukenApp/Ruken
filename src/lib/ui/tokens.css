@@ -213,8 +213,8 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
 /* The focus ring (components.md section 8, FocusRing): one thick white ring with a pale blue glow, for keys and the
    gamepad only, never for a tap. On a solid card it is a plain white line that hugs the thing (owner, 2026-12-05). */
 :focus { outline: none; }
-:focus-visible { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); box-shadow: 0 0 0 calc(var(--ring-width) * 3) var(--ring-glow); }
-.rk-solid :focus-visible { box-shadow: none; }
+:where(:root:is(:not([data-way="pointer"]), [data-pad="on"])) :focus-visible { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); box-shadow: 0 0 0 calc(var(--ring-width) * 3) var(--ring-glow); }
+:where(:root:is(:not([data-way="pointer"]), [data-pad="on"])) .rk-solid :focus-visible { box-shadow: none; }
 
 /* A field's box (components.md section 5), named once so every field draws the same: while it holds the caret it shows
    the page's thin typing line (game.html body.typing .area); the white ring and its glow follow the box, never the bare
@@ -253,21 +253,65 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
   --feed-round: 64px;
   --feed-gap: 14px;
   --feed-small: 10px;
-  --feed-shade: linear-gradient(transparent 45%, rgb(0 0 0 / .62));
+  --feed-shade: linear-gradient(rgb(0 0 0 / 0.34), transparent 22%, transparent 45%, rgb(0 0 0 / .62));
   --feed-title: 2.6rem;
   --feed-tab-small: .86rem;
+}
+/* The full tablet rail needs extra room above the bottom menu near square. */
+@media (orientation: portrait) and (50rem < height <= 54rem) {
+  :root { --feed-rail-gap: var(--space-1); }
+}
+@media (orientation: portrait) and (max-height: 50rem) {
+  :root { --feed-round: 48px; --feed-rail-gap: var(--space-1); --feed-bottom: 112px; --feed-gap: var(--feed-small); --feed-top: var(--space-4); }
 }
 @media (max-width: 37.5rem) and (orientation: portrait) {
   :root { --feed-edge: 14px; --feed-rail-edge: var(--feed-small); --feed-rail-gap: var(--feed-gap); --feed-end-title: 1.8rem; --feed-tab-height: var(--target-small); --feed-clear: 74px; --feed-bottom: 96px; --feed-round: 48px; --feed-gap: 8px; --feed-title: 1.8rem; }
 }
-@media (orientation: landscape) and (height > 31.25rem) and (width < 68.75rem) {
-  :root { --feed-rail-gap: var(--space-2); --feed-bottom: 124px; }
+@media (orientation: landscape) {
+  :root {
+    --feed-menu: calc(4 * var(--target-small) + 5 * var(--space-1));
+    --feed-edge: 20px;
+    --feed-top: 16px;
+    --feed-bottom: var(--feed-edge);
+    --feed-rail-edge: var(--feed-edge);
+    --feed-rail-gap: 12px;
+    --feed-gap: 12px;
+    --feed-round: 52px;
+    --feed-tabs: 380px;
+    --feed-tab-height: var(--target-small);
+    --feed-title: 2.1rem;
+  }
 }
-@media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
-  :root { --feed-bottom: var(--feed-edge); --feed-rail-edge: var(--feed-edge); --feed-rail-gap: var(--feed-gap); --feed-title: 2.4rem; }
+@media (orientation: landscape) and (max-width: 56rem) {
+  :root { --feed-edge: 14px; --feed-round: 48px; --feed-gap: 10px; --feed-rail-gap: 10px; --feed-tabs: 340px; }
 }
-@media (max-height: 31.25rem) and (orientation: landscape) {
-  :root { --feed-edge: 14px; --feed-round: 48px; --feed-gap: 10px; --feed-tabs: 340px; --feed-top: var(--feed-small); --feed-end-title: 1.6rem; --feed-tab-height: var(--target-small); --feed-title: 1.9rem; }
+@media (orientation: landscape) and (max-height: 31.25rem) {
+  :root {
+    --feed-edge: 14px;
+    --feed-top: var(--feed-small);
+    --feed-round: 48px;
+    --feed-gap: 10px;
+    --feed-rail-gap: 10px;
+    --feed-tabs: 340px;
+    --feed-end-title: 1.6rem;
+    --feed-tab-height: var(--target-small);
+    --feed-title: 1.9rem;
+  }
+}
+@media (min-width: 68.75rem) and (min-height: 37.5rem) {
+  :root {
+    --feed-menu: 344px;
+    --feed-edge: 32px;
+    --feed-top: 24px;
+    --feed-bottom: var(--feed-edge);
+    --feed-rail-edge: var(--feed-edge);
+    --feed-rail-gap: 14px;
+    --feed-gap: 14px;
+    --feed-round: 64px;
+    --feed-tabs: 440px;
+    --feed-tab-height: 52px;
+    --feed-title: 2.4rem;
+  }
 }
 :root { --qr-side: 170px; }
 

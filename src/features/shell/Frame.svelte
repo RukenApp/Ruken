@@ -14,6 +14,7 @@
   import NoConnectionCard from "../../lib/ui/NoConnectionCard.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { watchInputWay } from "../../lib/pad/input-way.ts";
   import { startPad } from "../../lib/pad/pad-focus.ts";
   import { FRAME, startConnection, type ConnectionState } from "./connection.ts";
   import { readConsent } from "./consent.ts";
@@ -91,6 +92,7 @@
     const lost = () => watch.lost();
     addEventListener("offline", lost);
     if (!navigator.onLine) watch.lost();
+    watchInputWay();
     const stopPad = startPad({ canGoBack: () => depth > 0 });
     // Sentry and PostHog start only after the person's yes, read from the record itself (spec slice 1, criteria 9, 10).
     startTelemetry(
@@ -142,8 +144,8 @@
   .page:not(.bleed)[data-state="offline"] .main { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
   .offline { display: grid; place-items: center; flex: 1 1 0; min-height: 0; }
   .offline > :global(*) { max-height: 100%; overflow-y: auto; }
-  /* A sideways phone has the menu at the top left, where the top row starts: the top row starts after it. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  /* A landscape tablet or phone has the menu at the top left, where the top row starts: the top row starts after it. */
+  @media (orientation: landscape) {
     .page { --menu-clear: var(--space-3); }
     .page:not(.bare,.bleed) :global(header.top) { padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1)); }
   }
@@ -152,6 +154,7 @@
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .page { --menu-clear: var(--space-5); }
     .page:not(.bare,.bleed) { padding-left: calc(var(--rail-width) + 2 * var(--space-5)); }
+    .page:not(.bare,.bleed) :global(header.top) { padding-left: var(--edge); }
     .page.bare :global(header.top) { padding-inline: max(var(--edge), (100% - var(--reading-width)) / 2); }
     .page:not(.bare,.bleed) :global(.top .wordmark) { visibility: hidden; }
   }

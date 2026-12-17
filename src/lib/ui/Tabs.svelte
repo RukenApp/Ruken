@@ -42,7 +42,7 @@
   @media (max-width:37.5rem) and (orientation:portrait) {
     :global(.rk-tabs.rk-glass .rk-tab) {font-size:var(--feed-tab-small)}
   }
-  @media (max-height:31.25rem) and (orientation:landscape) {
+  @media (orientation: landscape) and (max-height: 31.25rem), (orientation: landscape) and (max-width: 56rem) {
     :global(.rk-tabs.rk-glass .rk-tab) {font-size:var(--text-sm)}
   }
 </style>

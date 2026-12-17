@@ -1,6 +1,7 @@
 <!-- Instagram Reels. Native snap handles touch, wheel and trackpad scrolling. -->
 <script lang="ts">
   import { onMount, untrack, type Snippet } from "svelte";
+  import type { ListedItem } from "./item-list.ts";
   import type { FeedClip as Item } from "./service.ts";
   import FeedClip from "./FeedClip.svelte";
   import { clipRate } from "./pick-size.ts";
@@ -11,15 +12,18 @@
     playing,
     failed = $bindable(),
     children,
-  }: { items: Item[]; index: number; playing: (id: string) => void; failed: boolean; children: Snippet } = $props();
+  }: { items: ListedItem<Item>[]; index: number; playing: (id: string) => void; failed: boolean; children: Snippet } = $props();
   let pager: HTMLElement;
   let moving = $state(false),
     played = $state("");
   let frame = 0;
-  // Inserting items before a snapped end panel must show the first new clip.
+  // Keep the snapped end panel at the first new clip. Leave an in-progress swipe alone.
+  let previous = untrack(() => items.length);
   $effect(() => {
     const count = items.length;
-    if (count > 0 && pager) pager.scrollTop = untrack(() => index) * pager.clientHeight;
+    const at = untrack(() => index);
+    if (count === 0 || count < previous || at === previous) pager.scrollTop = at * pager.clientHeight;
+    previous = count;
   });
   function scroll() {
     if (!pager.clientHeight) return;
@@ -67,17 +71,17 @@
 </script>
 
 <div class="pager" tabindex="-1" data-moving={moving ? "yes" : "no"} data-pad="line" bind:this={pager} onscroll={scroll}>
-  {#each items as item, i (item.id)}
-    <section data-id={item.id} data-slug={item.slug} data-current={i === index} inert={i !== index}>
+  {#each items as item, i (item.entryKey)}
+    <section data-id={item.id} data-entry={item.entryKey} data-slug={item.slug} data-current={i === index} inert={i !== index}>
       {#if Math.abs(i - index) <= 1}
         <FeedClip
           {item}
           active={i === index}
-          ahead={i === index + 1 && played === items[index]?.id}
+          ahead={i === index + 1 && played === items[index]?.entryKey}
           next={() => move(1)}
           failure={(bad) => (failed = bad)}
           playing={() => {
-            played = item.id;
+            played = item.entryKey;
             playing(item.id);
           }}
         />

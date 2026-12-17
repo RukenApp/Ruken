@@ -47,8 +47,11 @@
   .caption { left: var(--feed-edge); right: var(--feed-clear); }
   .actions { right: var(--feed-rail-edge); }
   .steps { display: none; }
-  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+  @media (orientation: landscape) {
     .caption { right: auto; width: min(var(--feed-info), 46%); }
+  }
+  @media (orientation: landscape) and (max-width: 56rem) {
+    .caption { max-width: calc(100% - var(--feed-side) - 2 * var(--feed-edge)); }
   }
   @media (orientation: landscape) and (max-height: 31.25rem) {
     .caption { width: min(var(--feed-side), 45%); }

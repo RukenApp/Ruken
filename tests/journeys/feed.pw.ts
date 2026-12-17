@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { layoutProblems } from "../support/layout.ts";
+import { layoutProblems, viewportProblems } from "../support/layout.ts";
 import { openApp, tabKey } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { waitForState } from "../support/wait.ts";
@@ -312,6 +312,7 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
     await expect(stops.nth(i)).toBeFocused();
     await ring(page, true);
   }
+  await page.route("**/api/feed?*", (route) => route.fulfill({ json: { clips: [], next: null } }));
   await page.locator("[data-moving]").evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
   await waitForState(feed(page), "end");
   await page.keyboard.press("ArrowUp");
@@ -325,19 +326,74 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await ring(page, true);
 });
 
-test("landscape tablet keeps the menu clear of the caption and vertical rail", async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 768 });
+test("feed controls fit short portraits and landscape tablets with browser bars", async ({ page }) => {
   await ready(page);
   await page.evaluate(() => document.fonts.ready);
-  expect(await layoutProblems(page)).toEqual([]);
-  await expect(page.locator("header .wordmark")).toBeVisible();
-  await expect(page.locator(".rail")).toHaveCSS("flex-direction", "column");
-  const menu = (await page.locator("nav.menu").boundingBox())!;
-  const info = (await page.locator(".info").boundingBox())!;
-  const rail = (await page.locator(".rail").boundingBox())!;
-  expect(info.y + info.height).toBeLessThanOrEqual(menu.y);
-  expect(rail.y + rail.height).toBeLessThanOrEqual(menu.y);
-  expect(info.x + info.width).toBeLessThanOrEqual(rail.x);
+  for (const [width, height] of [
+    [1024, 640], [1080, 660], [1133, 590], [1024, 768], [768, 560], [844, 390],
+    [1440, 900], [360, 640], [820, 1180], [640, 680], [601, 640],
+    [768, 801], [667, 375], [1100, 600], [1133, 650],
+  ] as const) {
+    await test.step(`${width}x${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await viewportProblems(page)).toEqual([]);
+      if (width <= height) return;
+      await expect(page.locator("header .wordmark")).toBeHidden();
+      await expect(page.locator(".rail")).toHaveCSS("flex-direction", "row");
+      await expect(page.locator(".info p")).toBeVisible({ visible: height > 500 });
+      const nav = (await page.locator("nav.menu").boundingBox())!;
+      const tabs = (await page.getByRole("tablist").boundingBox())!;
+      const info = (await page.locator(".info").boundingBox())!;
+      const rail = (await page.locator(".rail").boundingBox())!;
+      expect(nav.y).toBeLessThan(height / 4);
+      expect(nav.height).toBe(width >= 1100 && height >= 600 ? 72 : 56);
+      if (width >= 768) expect(Math.abs(tabs.x + tabs.width / 2 - width / 2)).toBeLessThan(1);
+      expect(nav.x + nav.width).toBeLessThanOrEqual(tabs.x);
+      expect(nav.y + nav.height / 2).toBe(tabs.y + tabs.height / 2);
+      expect(info.x + info.width).toBeLessThanOrEqual(rail.x);
+    });
+  }
+});
+
+test("Fresh prefetches across rounds without moving or replacing earlier clips", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let pages = 0;
+  page.on("response", (response) => {
+    if (response.ok() && new URL(response.url()).pathname === "/api/feed") pages++;
+  });
+  await ready(page);
+  const entries = page.locator("[data-entry]");
+  const keys = () => entries.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-entry")));
+  let before = await keys();
+  expect(before).toHaveLength(5);
+  for (let i = 1; i <= 14; i++) {
+    await step(page, "ArrowDown");
+    if (i === before.length - 2) await expect(entries.nth(before.length)).toBeAttached();
+    await expect(entries.nth(i)).toHaveAttribute("data-current", "true");
+    await waitForState(feed(page), "ready");
+    const after = await keys();
+    expect(after.slice(0, before.length)).toEqual(before);
+    expect(new Set(after).size).toBe(after.length);
+    before = after;
+    expect(await page.locator("video").count()).toBeLessThanOrEqual(3);
+    await expect(page.getByText("That's all for now")).toHaveCount(0);
+  }
+  expect(pages).toBeGreaterThanOrEqual(2);
+  const ids = await entries.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-id")));
+  expect(ids.some((id, i) => id === ids[i - 1])).toBe(false);
+});
+
+test("dismissing the sign-in card by pointer leaves no ring on You", async ({ page, hasTouch }) => {
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await ready(page);
+  const press = (name: string) => hasTouch ? button(page, name).tap() : button(page, name).click();
+  await press("You");
+  await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
+  await press("Close");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await ring(page, false);
+  await expect(button(page, "You")).toHaveCSS("outline-style", "none");
 });
 
 test("a slow downlink limits the first clip before a download has been measured", async ({ page }) => {

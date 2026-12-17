@@ -7,7 +7,7 @@ One line per journey: what a person does, and the test that proves it, written `
 
 - Opening the app shows the frame: `tests/journeys/frame.pw.ts` › `the frame redirects to Fresh with the top row, tabs and menu`
 - Back stays inside the app: `tests/journeys/frame.pw.ts` › `Back from an external entry stays in Ruken in any language`
-- The frame fits every layout: `tests/journeys/frame.pw.ts` › `nothing spills past the screen and no two controls overlap`
+- The frame fits every layout, including sign-in on a landscape tablet: `tests/journeys/frame.pw.ts` › `nothing spills past the screen and no two controls overlap`
 - Keys reach every control, with the ring only for keys: `tests/journeys/frame.pw.ts` › `Tab reaches every control and the ring shows only for keyboard focus`
 - The gamepad reaches every control: `tests/journeys/frame.pw.ts` › `the stand-in gamepad reaches every control`
 - Leaving while it loads, then coming back: `tests/journeys/frame.pw.ts` › `a page closed while it loads opens ready next time`
@@ -72,12 +72,15 @@ One line per journey: what a person does, and the test that proves it, written `
 ## The feed (slice 2)
 
 - `tests/journeys/feed-edges.pw.ts` › `repeated pages never reorder the list and Watch them again resets it`
-- `tests/journeys/feed-edges.pw.ts` › `going offline keeps clips and retry resumes at the end`
+- `tests/journeys/feed-edges.pw.ts` › `prefetch leaves a swipe between clips in place`
+- `tests/journeys/feed-edges.pw.ts` › `going offline keeps clips and retry plays the first new clip`
 - `tests/journeys/feed-edges.pw.ts` › `leaving during pagination returns to a ready feed`
 - `tests/journeys/feed-edges.pw.ts` › `a slow first page shows loading, failure and a working retry`
 - `tests/journeys/feed-edges.pw.ts` › `failed pagination retries without replacing a shown clip`
 - `tests/journeys/feed.pw.ts` › `keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear`
-- `tests/journeys/feed.pw.ts` › `landscape tablet keeps the menu clear of the caption and vertical rail`
+- `tests/journeys/feed.pw.ts` › `feed controls fit short portraits and landscape tablets with browser bars`
+- `tests/journeys/feed.pw.ts` › `Fresh prefetches across rounds without moving or replacing earlier clips`
+- `tests/journeys/feed.pw.ts` › `dismissing the sign-in card by pointer leaves no ring on You`
 - `tests/journeys/feed.pw.ts` › `a slow downlink limits the first clip before a download has been measured`
 - `tests/journeys/feed.pw.ts` › `Fresh redirects, plays muted and fits the viewport with one row of tabs`
 - `tests/journeys/feed.pw.ts` › `sound follows one active clip and a reload is muted`

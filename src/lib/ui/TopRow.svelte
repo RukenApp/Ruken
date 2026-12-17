@@ -62,7 +62,14 @@
   .feed {position:absolute;inset:var(--feed-top) var(--feed-top) auto;display:grid;grid-template-columns:1fr minmax(0,var(--feed-tabs)) 1fr;padding:0;min-height:0}
   .start > span {display:none}
   .end {display:flex;justify-self:end;gap:var(--space-2)}
-  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) { .start :global(.wordmark){display:none} }
+  @media (orientation: landscape) {
+    .start :global(.wordmark) { display: none; }
+    .start { min-width: var(--feed-menu); }
+  }
+  /* Keep the tab strip centered when both sides have room for the menu. */
+  @media (orientation: landscape) and (min-width: 48rem) {
+    .feed { grid-template-columns: minmax(var(--feed-menu), 1fr) minmax(0, var(--feed-tabs)) minmax(var(--feed-menu), 1fr); }
+  }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) { .feed { min-height: var(--target-big); } }
   @media (max-width:37.5rem) and (orientation:portrait) {
     .feed{top:var(--feed-edge);inset-inline:var(--space-2);grid-template-columns:var(--target-small) minmax(0,1fr) var(--target-small);gap:var(--space-1)}

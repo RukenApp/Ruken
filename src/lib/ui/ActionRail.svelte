@@ -62,7 +62,7 @@
   .on { color: var(--pip); }
   .count { background: var(--count-fill); padding: var(--thin-line) var(--space-1); border-radius: var(--radius-small); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); text-shadow: var(--glass-ink); }
   .failed .round { box-shadow: inset 0 0 0 var(--line) var(--coral); }
-  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+  @media (orientation: landscape) {
     .rail { flex-direction: row; align-items: flex-end; }
   }
   .more { display: none; }
@@ -72,7 +72,7 @@
     .more { display: flex; }
     .extra { display: none; }
   }
-  @media (max-height: 31.25rem) {
+  @media (max-height: 31.25rem), (orientation: landscape) and (max-width: 68.6875rem) {
     .count { font-size: var(--text-xs); }
   }
 </style>
