@@ -2,7 +2,7 @@
 // DIRECT_DATABASE_URL and --folder=... locally. For R2 use --bucket=..., CLOUDFLARE_ACCOUNT_ID
 // and CLOUDFLARE_API_TOKEN. Outside the Preview job pin PREVIEW_DATABASE_HOST and pass --preview.
 // Default plan: $TMPDIR/ruken-reencode-plan.json. Show the private plan first. Obtain separate --production --owner-approved=... for each mutation.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -215,16 +215,33 @@ export function r2Store(bucket: string, env: Env, http: typeof fetch = fetch): F
   });
 }
 
-function dockerEncoder() {
+const ENCODER_DIR = join(dirname(fileURLToPath(import.meta.url)), "../cloudflare/encoder");
+let encoderImage: string | undefined;
+let localFfprobe: boolean | undefined;
+
+function buildEncoderImage(): string {
+  if (!encoderImage) {
+    const built = execFileSync("docker", ["build", "-q", ENCODER_DIR], {
+      encoding: "utf8", stdio: "pipe",
+    }).trim();
+    requireSafe(built);
+    encoderImage = built;
+  }
+  return encoderImage;
+}
+
+export function dockerEncoder() {
   let container: string | undefined;
   let encode: Encoder | undefined;
   const docker = (...args: string[]) => execFileSync("docker", args, { encoding: "utf8", stdio: "pipe" }).trim();
   return {
     async start() {
       if (!encode) {
-        const image = docker("build", "-q", join(dirname(fileURLToPath(import.meta.url)), "../cloudflare/encoder"));
+        const image = buildEncoderImage();
         container = docker("run", "-d", "--rm", "--platform", "linux/amd64", "-p", "127.0.0.1::8080", image);
-        const base = "http://" + docker("port", container, "8080/tcp");
+        const hostPort = docker("port", container, "8080/tcp").split(/\r?\n/)[0]?.trim();
+        requireSafe(hostPort);
+        const base = "http://" + hostPort;
         for (let i = 0; i < 100; i++) {
           if (await fetch(base + "/health").then(r => r.ok, () => false)) {
             encode = encoderOver({ fetch }, base);
@@ -236,8 +253,27 @@ function dockerEncoder() {
       }
       return encode;
     },
-    close() { if (container) docker("rm", "-f", container); },
+    close() {
+      if (container) {
+        const id = container;
+        container = undefined;
+        docker("rm", "-f", id);
+      }
+    },
   };
+}
+
+function ffprobeJson(bytes: Buffer) {
+  const args = ["-v", "error", "-show_entries",
+    "stream=codec_type,start_pts,start_time,sample_rate:format=start_time", "-of", "json", "pipe:0"];
+  localFfprobe ??= spawnSync("ffprobe", ["-version"], { stdio: "ignore" }).status === 0;
+  if (localFfprobe) {
+    return JSON.parse(execFileSync("ffprobe", args, { input: bytes, encoding: "utf8", stdio: "pipe" }));
+  }
+  const image = buildEncoderImage();
+  return JSON.parse(execFileSync("docker",
+    ["run", "--rm", "-i", "--platform", "linux/amd64", image, "ffprobe", ...args],
+    { input: bytes, encoding: "utf8", stdio: "pipe" }));
 }
 
 export function checkStarts(result: {
@@ -265,10 +301,7 @@ function probe(bytes: Buffer) {
     if (box === "moov") fast = true;
     if (box === "mdat") {
       requireSafe(fast);
-      const result = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries",
-        "stream=codec_type,start_pts,start_time,sample_rate:format=start_time", "-of", "json", "pipe:0"],
-      { input: bytes, encoding: "utf8", stdio: "pipe" }));
-      checkStarts(result);
+      checkStarts(ffprobeJson(bytes));
       return;
     }
     at += size;

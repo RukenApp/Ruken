@@ -1,11 +1,11 @@
 import { gzipSync } from "node:zlib";
 import { afterEach, expect, it } from "bun:test";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ffmpegArgs } from "../../cloudflare/encoder/ladder.ts";
-import { checkStarts, folderStore, r2Store, run } from "../../scripts/reencode-clips.ts";
+import { checkStarts, dockerEncoder, folderStore, r2Store, run } from "../../scripts/reencode-clips.ts";
 import { CLIPS } from "../../scripts/seed-preview.ts";
 import { factsKeyOf, ladderFolderOf, type Encoder, type LadderRepository, recordLadder } from "../../src/features/games/ladders.ts";
 import { GET } from "../../src/routes/media/[...key]/+server.ts";
@@ -83,6 +83,7 @@ it("checks for real accounts on preview before accessing storage", async () => {
 
 const legacy = (key: string) => ladderFolderOf(key).replace("/mp4/", "/hls/");
 const marker = new Uint8Array([1, 2]);
+const hasLocalFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
 
 it("plans, encodes both shapes once, probes and serves the ladder, then deletes only verified HLS", async () => {
   const { dir, files, args, plan, updates, connect } = setup();
@@ -99,7 +100,13 @@ it("plans, encodes both shapes once, probes and serves the ladder, then deletes 
   await files.put(still, marker);
   await files.put(other, marker);
   let calls = 0;
+  let docker: ReturnType<typeof dockerEncoder> | undefined;
   const encode: Encoder = async body => {
+    if (!hasLocalFfmpeg) {
+      calls++;
+      docker ??= dockerEncoder();
+      return (await docker.start())(body);
+    }
     const clip = [first, held][calls++]!;
     const outDir = join(dir, String(calls));
     mkdirSync(outDir);
@@ -118,39 +125,43 @@ it("plans, encodes both shapes once, probes and serves the ladder, then deletes 
     return GET({ request, params: { key }, locals: { root: { files } } } as never);
   }) as unknown as typeof fetch;
   const job = (...steps: string[]) => run([...steps, ...args], local, { connect, encode, http });
-  const before = (await files.list("clips/")).sort();
-  const dry = await job("plan");
-  expect(dry).toMatchObject({ clips: 2, held: 1, hls: 8, existing: 0 });
-  const saved = JSON.parse(readFileSync(plan, "utf8"));
-  expect(saved.clips).toMatchObject([{ key: first.key, table: "GameClip", original: true, made: false },
-    { key: held.key, table: "GameHeldClip", original: true, made: false }]);
-  expect([...saved.clips[0].hls, ...saved.clips[1].hls].sort()).toEqual(hls.sort());
-  expect(await files.list("clips/").then(keys => keys.sort())).toEqual(before);
-  expect(updates).toEqual([]);
-  expect((await job("clean-hls", "--delete")).failed).toBe(2);
-  const encoded = await job("encode", "--write");
-  expect(encoded.encoded).toBe(2);
-  const again = await job("encode", "--write");
-  expect(again.encoded).toBe(0);
-  expect(calls).toBe(2);
-  expect(updates).toEqual([first.key]);
-  const verified = await job("verify", "--media-base=http://localhost");
-  expect(verified.verified).toBe(2);
-  expect(ranges.length).toBe(6);
-  const poster = ladderFolderOf(held.key) + "poster.jpg";
-  await files.delete(poster);
-  expect(await job("clean-hls", "--delete")).toMatchObject({ verified: 1, failed: 1, deleted: 0 });
-  for (const key of hls) expect(await files.head(key)).not.toBeNull();
-  await files.put(poster, readFileSync(join(held.folder, "poster.jpg")));
-  const keep = (await files.list("clips/")).filter(key => !hls.includes(key)).sort();
-  const clean = await job("clean-hls", "--delete");
-  expect(clean.deleted).toBe(8);
-  expect((await files.list("clips/")).sort()).toEqual(keep);
-  expect(keep).toContain(still);
-  expect(keep).toContain(other);
-  expect(keep).toContain(first.key);
-  expect(keep).toContain(factsKeyOf(held.key));
-  console.log(JSON.stringify([dry, encoded, again, verified, clean]));
+  try {
+    const before = (await files.list("clips/")).sort();
+    const dry = await job("plan");
+    expect(dry).toMatchObject({ clips: 2, held: 1, hls: 8, existing: 0 });
+    const saved = JSON.parse(readFileSync(plan, "utf8"));
+    expect(saved.clips).toMatchObject([{ key: first.key, table: "GameClip", original: true, made: false },
+      { key: held.key, table: "GameHeldClip", original: true, made: false }]);
+    expect([...saved.clips[0].hls, ...saved.clips[1].hls].sort()).toEqual(hls.sort());
+    expect(await files.list("clips/").then(keys => keys.sort())).toEqual(before);
+    expect(updates).toEqual([]);
+    expect((await job("clean-hls", "--delete")).failed).toBe(2);
+    const encoded = await job("encode", "--write");
+    expect(encoded.encoded).toBe(2);
+    const again = await job("encode", "--write");
+    expect(again.encoded).toBe(0);
+    expect(calls).toBe(2);
+    expect(updates).toEqual([first.key]);
+    const verified = await job("verify", "--media-base=http://localhost");
+    expect(verified.verified).toBe(2);
+    expect(ranges.length).toBe(6);
+    const poster = ladderFolderOf(held.key) + "poster.jpg";
+    await files.delete(poster);
+    expect(await job("clean-hls", "--delete")).toMatchObject({ verified: 1, failed: 1, deleted: 0 });
+    for (const key of hls) expect(await files.head(key)).not.toBeNull();
+    await files.put(poster, readFileSync(join(held.folder, "poster.jpg")));
+    const keep = (await files.list("clips/")).filter(key => !hls.includes(key)).sort();
+    const clean = await job("clean-hls", "--delete");
+    expect(clean.deleted).toBe(8);
+    expect((await files.list("clips/")).sort()).toEqual(keep);
+    expect(keep).toContain(still);
+    expect(keep).toContain(other);
+    expect(keep).toContain(first.key);
+    expect(keep).toContain(factsKeyOf(held.key));
+    console.log(JSON.stringify([dry, encoded, again, verified, clean]));
+  } finally {
+    docker?.close();
+  }
 }, 60000);
 
 it("counts missing and corrupt originals and continues to the next clip", async () => {
@@ -205,7 +216,7 @@ it("keeps HLS on invalid facts, a wrong length, a non-faststart file or an incor
   expect((await run(["clean-hls", "--delete", "--media-base=http://localhost", ...args],
     local, { files, connect, http })).failed).toBe(1);
   expect(await files.head(ready)).not.toBeNull();
-});
+}, 60000);
 
 it("repairs a missing recording once and refuses cleanup for any database mismatch", async () => {
   const { db, rows, updates, args, connect, files } = setup();
@@ -243,7 +254,7 @@ it("repairs a missing recording once and refuses cleanup for any database mismat
     Object.assign(rows[0]!, recorded, mismatch);
     await blocked();
   }
-});
+}, 60000);
 
 it("allows one AAC frame of priming and rejects invalid stream or container starts", () => {
   const video = { codec_type: "video", start_pts: 0, start_time: "0" };
