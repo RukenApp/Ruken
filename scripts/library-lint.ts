@@ -66,11 +66,13 @@ export function typedWords(text: string): string[] {
   for (const { from, to } of spans) {
     if (/\bon\w+=$/.test(markup.slice(Math.max(0, from - 40), from))) continue;
     const code = markup.slice(from, to).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (all) => " ".repeat(all.length));
-    for (const m of code.matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`([^`$]*)`/g)) {
+    for (const m of code.matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)) {
       const value = m[1] ?? m[2] ?? m[3] ?? "";
       const at = m.index ?? 0;
       const compared = /[!=]==?\s*$/.test(code.slice(0, at)) || /^\s*[!=]==?/.test(code.slice(at + m[0].length));
-      if (!compared && reads(value)) marks.push({ at: from + at, what: value });
+      if (compared) continue;
+      const chunks = m[3] === undefined ? [value] : value.split(/\$\{[^}]*\}/);
+      for (const chunk of chunks) if (reads(chunk.trim())) marks.push({ at: from + at, what: chunk.trim() });
     }
   }
   // Every {expression} blanked, so what is left is the markup a person reads as typed.
@@ -103,11 +105,12 @@ export function checksWords(file: string): boolean {
  */
 export function readsEnglishDirectly(file: string, text: string): boolean {
   if (!/^src\/(lib\/ui|routes|features)\//.test(file) || file === "src/lib/ui/words.ts") return false;
-  return /from\s+["'][^"']*words\/en(\.ts)?["']/.test(text);
+  return /(?:from\s+|import\s*\(\s*)["'][^"']*words\/en(\.ts)?["']/.test(text);
 }
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
+    if (name === "generated") return [];
     const path = join(dir, name);
     return statSync(path).isDirectory() ? walk(path) : [path];
   });

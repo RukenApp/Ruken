@@ -15,8 +15,10 @@ test("the frame opens ready with the top row, the wordmark, the language button 
   // Ruken's name shows once: in the top row, or on a computer atop the menu's rail (as its one letter) instead.
   const rail = (page.viewportSize()?.width ?? 0) >= 1100 && (page.viewportSize()?.height ?? 0) >= 600;
   const topName = page.getByRole("banner").getByText(words.wordmark.name, { exact: true });
-  if (rail) await expect(topName).toBeHidden();
-  else await expect(topName).toBeVisible();
+  if (rail) {
+    await expect(topName).toBeHidden();
+    await expect(page.getByRole("img", { name: words.wordmark.name })).toBeVisible();
+  } else await expect(topName).toBeVisible();
   await expect(page.getByRole("button", { name: words.language.button })).toBeVisible();
   const menu = page.getByRole("navigation", { name: words.menu.label });
   await expect(menu).toBeVisible();
@@ -81,7 +83,7 @@ test("the gamepad's middle button and Gamepad help open the help card, and B or 
   // A first press puts the ring on the page; the middle button opens the card, and B shuts it with the ring back.
   await pressPad(page, PAD.right);
   const before = await focusedName();
-  expect(before, "the pad's first press focused nothing").not.toBeNull();
+  await expect(page.locator("[aria-current=page]")).toBeFocused();
   await pressPad(page, PAD.home);
   await expect(card).toBeVisible();
   await expect(card.getByText(words.pad.jobs.scroll, { exact: true })).toBeVisible();
@@ -93,6 +95,8 @@ test("the gamepad's middle button and Gamepad help open the help card, and B or 
   const help = page.getByRole("button", { name: words.pad.help });
   await expect(help).toBeVisible();
   await help.focus();
+  await pressPad(page, PAD.left);
+  await expect(help).toBeFocused();
   await pressPad(page, PAD.a);
   await expect(card).toBeVisible();
   // A tap or a click puts the pad away, and Gamepad help with it, so the pad presses Close too.
@@ -100,6 +104,13 @@ test("the gamepad's middle button and Gamepad help open the help card, and B or 
   await pressPad(page, PAD.a);
   await expect(card).toBeHidden();
   await expect(help).toBeFocused();
+  await pressPad(page, PAD.home);
+  await expect(card).toBeVisible();
+  expect(await card.locator(".top").evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))).toBeLessThan(60);
+  const close = card.getByRole("button", { name: words.common.close });
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await close.tap();
+  else await close.click();
+  await expect(card).toBeHidden();
 });
 
 test("a page closed while it loads opens ready next time", async ({ context }) => {
@@ -136,4 +147,13 @@ test("the app's own script on first load is under 150 KB compressed", async ({ p
   const total = (await Promise.all(scripts)).reduce((sum, size) => sum + size, 0);
   expect(scripts.length).toBeGreaterThan(0);
   expect(total).toBeLessThan(150 * 1024);
+});
+
+test("Back from an external entry stays in Ruken in any language", async ({ page }) => {
+  await plugInPad(page);
+  await page.goto("data:text/html,Outside");
+  await openApp(page, "/privacy");
+  await page.locator("[data-pad-back]").evaluate((el) => el.setAttribute("aria-label", "Volver"));
+  await pressPad(page, PAD.b);
+  await expect(page).toHaveURL(/\/$/);
 });

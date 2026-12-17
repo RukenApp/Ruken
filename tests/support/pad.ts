@@ -46,17 +46,14 @@ export async function plugInPad(page: Page): Promise<void> {
     };
     // A quick press is down for exactly one frame of the page's reading, however long a busy machine takes between
     // frames: a press held over two readings 450 ms apart would count as held, and repeat (review 3 of #409). Every
-    // reader of the pad in that frame sees it (Ruken's own and the feed top bar's shoulder buttons); a timer set during
-    // the frame runs only once all of them have, and lets go.
+    // reader of the pad in that frame sees it (Ruken's own and the feed top bar's shoulder buttons); release before the next reading.
     let tapping: number | null = null;
     Object.defineProperty(navigator, "getGamepads", {
       value: () => {
         if (tapping !== null) {
           const index = tapping;
           tapping = null;
-          setTimeout(() => {
-            set(index, false);
-          }, 0);
+          requestAnimationFrame(() => set(index, false));
         }
         return [pad, null, null, null];
       },
@@ -68,7 +65,6 @@ export async function plugInPad(page: Page): Promise<void> {
           pad.axes[3] = y;
           pad.timestamp = performance.now();
         },
-        hold: set,
         tap(index: number) {
           set(index, true);
           tapping = index;
@@ -91,33 +87,19 @@ export async function plugInPad(page: Page): Promise<void> {
 }
 
 interface StandIn {
-  hold(index: number, down: boolean): void;
   tap(index: number): void;
   up(index: number): boolean;
   frames(count: number): Promise<void>;
 }
 
-/**
- * Presses a button: a quick press by default, down for one reading of the pad; or held for `ms`, then let go. Either
- * way it waits for the page to see it.
- */
-export async function pressPad(page: Page, button: number, ms = 0): Promise<void> {
-  await page.evaluate(
-    async ({ button, ms }) => {
-      const pad = (window as unknown as { standInPad: StandIn }).standInPad;
-      if (ms === 0) {
-        pad.tap(button);
-        while (!pad.up(button)) await pad.frames(1);
-      } else {
-        pad.hold(button, true);
-        await pad.frames(2);
-        await new Promise((done) => setTimeout(done, ms));
-        pad.hold(button, false);
-      }
-      await pad.frames(2);
-    },
-    { button, ms },
-  );
+/** Press for one reading, then let the page see the release. Held presses use the unit test's simulated frames. */
+export async function pressPad(page: Page, button: number): Promise<void> {
+  await page.evaluate(async (button) => {
+    const pad = (window as unknown as { standInPad: StandIn }).standInPad;
+    pad.tap(button);
+    while (!pad.up(button)) await pad.frames(1);
+    await pad.frames(2);
+  }, button);
 }
 
 /**

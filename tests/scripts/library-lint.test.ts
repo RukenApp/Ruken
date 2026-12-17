@@ -1,5 +1,8 @@
 // The two library lint rules, each with one bad and one good file (spec criteria 1 and 9).
 import { describe, expect, it } from "bun:test";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { checksWords, rawValues, readsEnglishDirectly, typedWords } from "../../scripts/library-lint.ts";
 
 describe("rawValues (criterion 1)", () => {
@@ -123,4 +126,24 @@ describe("readsEnglishDirectly (review of PR 83, finding 2)", () => {
     expect(readsEnglishDirectly("src/stories/Gamepad.stories.svelte", english)).toBe(false);
     expect(readsEnglishDirectly("src/lib/ui/Button.svelte", 'import { getWords } from "./words.ts";')).toBe(false);
   });
+});
+
+it("catches dynamic English imports and template text on either side of a value", () => {
+  expect(readsEnglishDirectly("src/routes/+page.svelte", 'import("../lib/words/en.ts")')).toBe(true);
+  expect(typedWords('<p>{`Hello ${name} Try again`}</p>')).toEqual(["Hello", "Try again"]);
+  expect(typedWords('<p>{`${words.greeting}`}</p>')).toEqual([]);
+});
+
+it("skips generated source while still scanning its siblings", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "library-lint-"));
+  const lint = () => Bun.spawnSync([process.execPath, resolve("scripts/library-lint.ts")], { cwd }).exitCode;
+  try {
+    mkdirSync(join(cwd, "src/generated"), { recursive: true });
+    writeFileSync(join(cwd, "src/generated/schema.ts"), 'const sample = "10px";');
+    expect(lint()).toBe(0);
+    writeFileSync(join(cwd, "src/style.css"), "p { padding: 10px; }");
+    expect(lint()).toBe(1);
+  } finally {
+    rmSync(cwd, { recursive: true });
+  }
 });

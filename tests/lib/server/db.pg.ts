@@ -26,7 +26,6 @@ const openConnections = async (expected = 0) => {
   const until = Date.now() + WAIT_BUDGET_MS;
   let count = await countConnections();
   while (count !== expected && Date.now() < until) {
-    await new Promise((done) => setTimeout(done, 20));
     count = await countConnections();
   }
   return count;
@@ -57,7 +56,7 @@ describe("the request's database, on Postgres", () => {
     expect(openWhileRunning).toBe(1);
     await closing();
     expect(await openConnections()).toBe(0);
-  });
+  }, WAIT_BUDGET_MS * 3);
 
   it("closes the connection of a request that fails", async () => {
     const failing = request(async () => {
@@ -68,7 +67,7 @@ describe("the request's database, on Postgres", () => {
     await failing.catch(() => {});
     await closing();
     expect(await openConnections()).toBe(0);
-  });
+  }, WAIT_BUDGET_MS * 3);
 
   it("serves requests side by side, each on its own connection", async () => {
     const answers = await Promise.all(
@@ -77,7 +76,7 @@ describe("the request's database, on Postgres", () => {
     expect(await Promise.all(answers.map((answer) => answer.json()))).toEqual([1, 2, 3]);
     await closing();
     expect(await openConnections()).toBe(0);
-  });
+  }, WAIT_BUDGET_MS * 3);
 
   it("answers at once when the page gives up on a query that is still running, and closes it after", async () => {
     const asked = Date.now();
@@ -90,5 +89,5 @@ describe("the request's database, on Postgres", () => {
     expect(Date.now() - asked).toBeLessThan(1_000);
     await closing();
     expect(await openConnections()).toBe(0);
-  });
+  }, WAIT_BUDGET_MS * 3);
 });

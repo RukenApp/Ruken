@@ -38,3 +38,17 @@ export function sentryOptions(reports: ErrorReports) {
     dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [] as never[] },
   };
 }
+
+/** An isolate can answer several hosts. The release is constant for the life of the Worker. */
+export function cacheHandles<T>(create: (errors: ErrorReports) => T) {
+  const handles = new Map<string, T>();
+  return (errors: ErrorReports): T => {
+    const key = errors.dsn + "\0" + errors.environment;
+    const cached = handles.get(key);
+    if (cached !== undefined) return cached;
+    const handle = create(errors);
+    if (handles.size >= 8) handles.delete(handles.keys().next().value!);
+    handles.set(key, handle);
+    return handle;
+  };
+}

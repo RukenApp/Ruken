@@ -15,7 +15,7 @@ async function consent(context: BrowserContext, value: string): Promise<void> {
 /** Throws an error in the page outside any handler, as a broken screen would. */
 async function breakThePage(page: Page, marker: string): Promise<void> {
   await page.evaluate((message) => {
-    setTimeout(() => {
+    requestAnimationFrame(() => {
       throw new Error(message);
     });
   }, marker);

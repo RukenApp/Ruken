@@ -15,9 +15,10 @@ export const connection = define("on", {
 export type ConnectionState = keyof typeof connection.table;
 
 /** Starts watching; `check` asks the app once and says whether any answer came. */
-export function startConnection(check: () => Promise<boolean>, clock: Clock = realClock) {
+export function startConnection(check: (signal: AbortSignal) => Promise<boolean>, clock: Clock = realClock) {
   const machine = connection.create();
-  let attempt = 0;
+  let cancel: (() => void) | undefined;
+  let stopped = false;
 
   return {
     get state() {
@@ -26,20 +27,32 @@ export function startConnection(check: () => Promise<boolean>, clock: Clock = re
     subscribe: machine.subscribe,
     /** The network has gone, or a fetch failed. */
     lost(): void {
-      if (machine.can("lost")) machine.send("lost");
+      if (!stopped && machine.can("lost")) machine.send("lost");
+    },
+    stop(): void {
+      stopped = true;
+      cancel?.();
     },
     /** Try again. */
     retry(): void {
-      if (!machine.can("retry")) return;
+      if (stopped || !machine.can("retry")) return;
       machine.send("retry");
-      const mine = ++attempt;
+      const controller = new AbortController();
       const settle = (event: "back" | "failed") => {
-        if (mine !== attempt || machine.state !== "trying") return;
+        if (controller.signal.aborted || machine.state !== "trying") return;
         clock.clearTimeout(timer);
+        cancel = undefined;
         machine.send(event);
       };
-      const timer = clock.setTimeout(() => settle("failed"), WAIT_BUDGET_MS);
-      check().then(
+      const timer = clock.setTimeout(() => {
+        settle("failed");
+        controller.abort();
+      }, WAIT_BUDGET_MS);
+      cancel = () => {
+        clock.clearTimeout(timer);
+        controller.abort();
+      };
+      check(controller.signal).then(
         (answered) => settle(answered ? "back" : "failed"),
         () => settle("failed"),
       );

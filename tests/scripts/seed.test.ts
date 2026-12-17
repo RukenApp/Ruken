@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import {
   checkTarget,
+  shouldUpload,
   CLIPS,
   GAMES,
   MAKERS,
@@ -177,4 +178,15 @@ describe("the preview workflow runs the seed with what it needs", () => {
     const scripts = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).scripts;
     expect(scripts["seed:preview"]).toBe("node scripts/seed-preview.ts");
   });
+});
+
+it("rejects alternative hosts and non-Postgres schemes", () => {
+  for (const url of ["https://localhost/db", ...["host", "hostaddr", "HoSt", "%68ost"].map((key) => "postgres://localhost/db?" + key + "=remote")])
+    expect(checkTarget({ ...PREVIEW_JOB, DATABASE_URL: url }).ok).toBe(false);
+});
+
+it("never uploads local seed clips even with a token", () => {
+  expect(shouldUpload(true, "present")).toBe(false);
+  expect(shouldUpload(false, undefined)).toBe(false);
+  expect(shouldUpload(false, "present")).toBe(true);
 });

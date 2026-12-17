@@ -107,3 +107,19 @@ test("the menu bar on a computer shows the short mark R, over a clip and on a so
     await expect(page.locator(".mark .wordmark"), name).toHaveText("R");
   }
 });
+
+for (const name of ["NoConnectionCard, still off", "Switch, didn't save"]) {
+  test(name + " has readable error text on a raised panel", async ({ page }) => {
+    await open(page, name);
+    const ratio = await page.locator("#storybook-root .bad").evaluate((el) => {
+      const luminance = (color: string) => (color.match(/\d+/g) ?? []).reduce((sum, part, i) => {
+        const n = Number(part) / 255;
+        return sum + ([0.2126, 0.7152, 0.0722][i] ?? 0) * (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
+      }, 0);
+      const panel = el.closest(".card, .rk-switch") as HTMLElement;
+      if (panel.matches(".rk-switch")) panel.style.background = "var(--felt-raised)";
+      return (luminance(getComputedStyle(el).color) + 0.05) / (luminance(getComputedStyle(panel).backgroundColor) + 0.05);
+    });
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+}

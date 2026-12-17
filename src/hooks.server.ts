@@ -6,14 +6,12 @@ import { handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from 
 import type { Handle } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
 import { version } from "$app/env";
-import { sentryOptions } from "./features/shell/errors.ts";
+import { cacheHandles, sentryOptions } from "./features/shell/errors.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
 import { rootOf } from "./lib/server/root.ts";
 
-// Sentry's settings come from the Worker's bindings, which only exist inside a request: its start is made by the
-// first request that has an address, and kept for the Worker's life.
-let startSentry: Handle | undefined;
+const startSentry = cacheHandles((errors) => initCloudflareSentryHandle(sentryOptions(errors)));
 const watchRequest = sentryHandle();
 
 export const handle: Handle = ({ event, resolve }) => {
@@ -22,8 +20,7 @@ export const handle: Handle = ({ event, resolve }) => {
   const app = databasePerRequest(client, afterAnswer);
   const { errors } = telemetryOf(root.services, event.url.hostname, version);
   if (errors.dsn === "") return app({ event, resolve });
-  startSentry ??= initCloudflareSentryHandle(sentryOptions(errors));
-  return sequence(startSentry, watchRequest, app)({ event, resolve });
+  return sequence(startSentry(errors), watchRequest, app)({ event, resolve });
 };
 
 export const handleError = handleErrorWithSentry();

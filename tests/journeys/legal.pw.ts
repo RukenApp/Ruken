@@ -48,16 +48,30 @@ test("the Privacy page opens with its short version and names Sentry and PostHog
 test("a chip on a reading page jumps to its part", async ({ page }) => {
   await openApp(page, "/privacy");
   const jump = page.getByRole("navigation", { name: words.longRead.onThisPage });
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await expect(page.locator("#short")).not.toBeFocused();
   // On a phone held upright the chips fold shut behind "On this page" until it is pressed.
   const fold = jump.getByRole("button", { name: words.longRead.onThisPage });
   if (await fold.isVisible()) {
     await fold.click();
     await waitForState(jump, "open");
   }
-  await jump.getByRole("radio", { name: words.privacy.delete.title }).click();
+  const first = jump.getByRole("radio", { name: words.longRead.shortVersion });
+  await expect(first).toBeChecked();
+  const chip = jump.getByRole("radio", { name: words.privacy.delete.title });
+  await chip.click();
   const heading = page.getByRole("heading", { name: words.privacy.delete.title });
   await expect(heading).toBeInViewport();
   await expect(heading).toBeFocused();
+  expect(await page.locator("header").evaluate((el) => el.getBoundingClientRect().top)).toBe(0);
+  expect(await layoutProblems(page)).toEqual([]);
+  await page.evaluate(() => scrollTo(0, 0));
+  if (await fold.isVisible()) await fold.click();
+  await chip.click();
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  if (!(await fold.isVisible())) await expect(chip).toBeChecked();
+  await expect(heading).toHaveCSS("box-shadow", "none");
 });
 
 test("a chip lands its part's heading whole on the screen, below the top row", async ({ page }) => {
@@ -97,7 +111,7 @@ test("a chip lands its part's heading whole on the screen, below the top row", a
           }),
       );
     const box = await where();
-    // The top row may have scrolled away with the page; where it shows, the heading starts below it.
+    // Each jump clears the sticky header.
     expect(box.top, `${path}: "${part}" starts on the screen, under the top row`).toBeGreaterThanOrEqual(Math.max(0, box.under) - 1);
     expect(box.bottom, `${path}: "${part}" ends on the screen`).toBeLessThanOrEqual(box.screen);
   }
@@ -121,6 +135,10 @@ test("the Cookies page saves a choice, reads it back, changes it and takes it ba
   const saved = await page.getByRole("status").filter({ hasText: words.cookiePage.saved }).boundingBox();
   const screen = page.viewportSize();
   expect(saved && screen && saved.y >= screen.height * 0.75 && saved.y + saved.height <= screen.height).toBe(true);
+  if (saved && screen && screen.height < 500 && screen.width > 600) {
+    const row = await breaks(page).boundingBox();
+    expect(saved.x + saved.width).toBeLessThanOrEqual(row?.x ?? 0);
+  }
   expect(await consentNow(page)).toMatch(/^v2\.\d{4}-\d{2}-\d{2}\.10$/);
   await expect(pageRoot(page)).toHaveAttribute("data-errors", "on");
 
@@ -137,6 +155,7 @@ test("the Cookies page saves a choice, reads it back, changes it and takes it ba
 
   // Take back: both off again, and the next visit says so.
   await flip(page, breaks(page));
+  await expect(pageRoot(page)).toHaveAttribute("data-errors", "off");
   await flip(page, likes(page));
   expect(await consentNow(page)).toMatch(/\.00$/);
   await openApp(page, "/cookies");
@@ -153,4 +172,13 @@ test("V1's old cookie yes shows both switches off", async ({ page, baseURL }) =>
   await openApp(page, "/cookies");
   await expect(breaks(page)).not.toBeChecked();
   await expect(likes(page)).not.toBeChecked();
+});
+
+test("Cookies remembers a saved choice after client navigation", async ({ page }) => {
+  await openApp(page, "/cookies");
+  await flip(page, breaks(page));
+  await page.getByRole("button", { name: words.common.back }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goBack();
+  await expect(breaks(page)).toBeChecked();
 });
