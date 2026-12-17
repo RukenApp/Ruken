@@ -1,8 +1,7 @@
 // What the browser starts after the person's yes (spec slice 1, criteria 9 and 10): Sentry after "Finds what breaks",
 // PostHog after "Shows what people like", each from the consent record and nothing else. Both come in by a dynamic
 // import, so neither is in the first load and a person who never says yes never downloads either. Turning a choice
-// off stops PostHog at once and removes what it kept in the browser; Sentry stops from the next page load, since
-// nothing starts without the record saying yes.
+// off stops that service at once and removes what PostHog kept in the browser when analytics is off.
 import { forgetAnalytics, startAnalytics } from "./analytics.ts";
 import type { Choices } from "./consent.ts";
 import { environmentOf, sentryOptions, type ErrorReports } from "./errors.ts";
@@ -17,8 +16,12 @@ export interface Telemetry {
 /** Where each service is: off (no yes, or no address), starting (its code is coming in), on, or failed to start. */
 export type ServiceState = "off" | "starting" | "on" | "failed";
 
-let errorsStarted: Promise<{ captureException(error: unknown): unknown }> | null = null;
+type Sentry = Pick<typeof import("@sentry/sveltekit"), "init" | "close" | "captureException">;
+let errorsStarted: Promise<void> | null = null;
+let active: Sentry | undefined;
+let closing = Promise.resolve();
 let analyticsStarted: Promise<void> | null = null;
+let generation = 0;
 
 /** A service's start, followed: `starting` now, then `on` or `failed`. */
 function follow(start: Promise<unknown> | null, tell: (state: ServiceState) => void): void {
@@ -38,29 +41,51 @@ export function startTelemetry(
   choices: Choices,
   telemetry: Telemetry,
   tell: (service: "errors" | "analytics", state: ServiceState) => void = () => {},
+  loadErrors: () => Promise<Sentry> = () => import("@sentry/sveltekit"),
 ): void {
-  if (choices.errors && telemetry.errors.dsn !== "" && errorsStarted === null) {
-    errorsStarted = import("@sentry/sveltekit").then((sentry) => {
+  const mine = ++generation;
+  if (!choices.errors) {
+    errorsStarted = null;
+    if (active) {
+      const client = active;
+      active = undefined;
+      closing = Promise.resolve(client.close()).then(() => {}, () => {});
+    }
+  } else if (telemetry.errors.dsn && !errorsStarted) {
+    const start = Promise.all([loadErrors(), closing]).then(([sentry]) => {
+      if (errorsStarted !== start) return;
       sentry.init(sentryOptions(telemetry.errors));
-      return sentry;
+      active = sentry;
     });
-    // A start that failed (no network) may be tried again on the next save or page.
-    errorsStarted.catch(() => (errorsStarted = null));
+    errorsStarted = start;
+    start.catch(() => {
+      if (errorsStarted === start) errorsStarted = null;
+    });
   }
   if (!choices.analytics) {
     forgetAnalytics();
     analyticsStarted = null;
-  } else if (telemetry.analyticsKey !== "" && analyticsStarted === null) {
-    analyticsStarted = startAnalytics(telemetry.analyticsKey);
-    analyticsStarted.catch(() => (analyticsStarted = null));
+  } else if (telemetry.analyticsKey && !analyticsStarted) {
+    const start = startAnalytics(telemetry.analyticsKey);
+    analyticsStarted = start;
+    start.catch(() => {
+      if (analyticsStarted === start) analyticsStarted = null;
+    });
   }
-  follow(errorsStarted, (state) => tell("errors", state));
-  follow(analyticsStarted, (state) => tell("analytics", state));
+  follow(errorsStarted, (state) => {
+    if (generation === mine) tell("errors", state);
+  });
+  follow(analyticsStarted, (state) => {
+    if (generation === mine) tell("analytics", state);
+  });
 }
 
 /** Sends an error SvelteKit caught (a page's load failing) to Sentry, when the person said yes to it. */
 export function reportError(error: unknown): void {
-  void errorsStarted?.then((sentry) => sentry.captureException(error));
+  const start = errorsStarted;
+  void start?.then(() => {
+    if (start === errorsStarted) active?.captureException(error);
+  }, () => {});
 }
 
 /** What the page is told, from the Worker's settings, the address it was asked on and the commit it was built from. */

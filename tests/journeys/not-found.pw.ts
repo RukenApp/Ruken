@@ -2,7 +2,7 @@
 // the page says so in plain words from the words file, with one big way on, to the feed. Every layout.
 import { expect, test } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
-import { layoutProblems } from "../support/layout.ts";
+import { heightProblems, layoutProblems } from "../support/layout.ts";
 import { pageRoot } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -13,6 +13,7 @@ test("a wrong address says there is nothing here, keeps its 404, and goes to the
   await expect(page.getByRole("heading", { level: 1, name: words.notFound.title })).toBeVisible();
   await expect(page.getByText(words.notFound.line)).toBeVisible();
   await expect(page.getByText("Not Found")).toHaveCount(0);
+  expect(await heightProblems(page, "main")).toEqual([]);
   expect(await layoutProblems(page)).toEqual([]);
   await expect(page.locator("main")).toHaveCount(1);
 

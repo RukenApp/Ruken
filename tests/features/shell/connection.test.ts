@@ -61,3 +61,21 @@ describe("the connection", () => {
     expect(Object.keys(connection.table).sort()).toEqual(["off", "on", "still", "trying"]);
   });
 });
+
+it("aborts a retry at the deadline or when the frame leaves", () => {
+  for (const leave of [false, true]) {
+    const clock = fakeClock();
+    const signals: AbortSignal[] = [];
+    const watch = startConnection((signal) => {
+      signals.push(signal);
+      return new Promise(() => {});
+    }, clock as never);
+    watch.lost();
+    watch.retry();
+    expect(signals[0]?.aborted).toBe(false);
+    if (leave) watch.stop();
+    else clock.advance(WAIT_BUDGET_MS);
+    expect(signals[0]?.aborted).toBe(true);
+    expect(clock.waiting()).toBe(0);
+  }
+});

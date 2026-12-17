@@ -8,7 +8,7 @@
   let { overClip = false, short = false }: { overClip?: boolean; short?: boolean } = $props();
 </script>
 
-<span class="wordmark" class:glass={overClip} class:short data-state={overClip ? "over-clip" : "solid"} aria-label={short ? words.wordmark.name : undefined}>{short ? words.wordmark.name.charAt(0) : words.wordmark.name}</span>
+<span role={short ? "img" : undefined} class="wordmark" class:glass={overClip} class:short data-state={overClip ? "over-clip" : "solid"} aria-label={short ? words.wordmark.name : undefined}>{short ? words.wordmark.name.charAt(0) : words.wordmark.name}</span>
 
 <style>
   .wordmark { font: var(--weight-text) var(--title-sm) / 1 var(--font-display); letter-spacing: 0.01em; color: var(--chalk); white-space: nowrap; }

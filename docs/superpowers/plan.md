@@ -244,13 +244,9 @@ Minor review findings: they work but a look, a word or a rough edge is off (`REV
 | ShareCard: a picked friend outside the first five has no face on the first view | `src/lib/ui/ShareCard.svelte` | PR 80 |
 | MediaStrip thumbs are 73x41 on a 360 phone; PersonRow "following" cuts the name short at 360 | `src/lib/ui/MediaStrip.svelte`, `PersonRow.svelte` | PR 80 |
 | Stories: shared cards' first `data-state` is the Card's; PersonRow saving and didn't save say follow; no story for GameTile Live, MessageBubble from the helper or staff, Banner with a video, BuyCard storeSheet | `src/stories/` | PR 80 |
-| MessageBox's comment says done empties the box; `live.pw.ts` has its own 15 second wait; `pad-focus.ts` finds Back by its English name | `src/lib/ui/MessageBox.svelte`, `tests/stories/live.pw.ts`, `src/lib/pad/pad-focus.ts` | PR 80 |
+| MessageBox's comment says done empties the box; `live.pw.ts` has its own 15 second wait | `src/lib/ui/MessageBox.svelte`, `tests/stories/live.pw.ts` | PR 80 |
 | Review skill's Important says "breaks a criterion", REVIEW.md says "a criterion's behaviour": align the words | `.claude/skills/review/SKILL.md` | PR 81 |
-| Pad: the first press lands on Gamepad help, not on the lit menu place; start the ring on the lit place | `src/lib/pad` | Slice 1 frame critic, round 1 (frame 2) |
-| Pad: at 820x1180, Left from Gamepad help jumps to You (same-row preference); keep Left inside the top row | `src/lib/pad` | Slice 1 frame critic, round 1 (frame 3) |
-| On a computer the only visible name is the rail's Wordmark span (aria-label "Ruken") that screen readers don't get; give it `role="img"` with the label | `src/lib/ui/Wordmark.svelte` | Slice 1 frame critic, round 2 |
 | Size journey measures gzip of the bodies (about 54 KB), not bytes on the wire (about 57 KB); count wire bytes (both are far under 150 KB) | size journey, `tests/` | Slice 1 test kit critic (2) |
-| Test kit: `pad.ts` held-press sleep, and the guard regex misses variable delays; widen the regex to catch them | `tests/support/pad.ts`, the guard test | Slice 1 test kit critic (1) |
 | Spec text: "32 migrations" should read 31 (V1 has 31); the adapter line says 10.x, B uses adapter-cloudflare 8.0.4 (10.x no longer reads `wrangler.jsonc`) | `docs/superpowers/specs/2026-12-12-slice-1-base-design.md` | Slice 1 build |
 | Sized runs ignore a rename's old name; add the old path of each rename to the changed files | `.github/workflows/ci.yml` sizing step | PR 85 |
 | `.assetsignore` is appended to rather than written whole; write the whole file | `.assetsignore` build step | PR 85 |
@@ -259,46 +255,29 @@ Minor review findings: they work but a look, a word or a rough edge is off (`REV
 | One preview database (the Neon preview branch) is shared by every PR, and the seed refuses any database holding a non-test account, so real accounts there will block it once slice 3 lets people sign in on previews; decide at slice 3: a branch per PR, or wipe or skip real accounts | seed, preview workflow | PR 85, unit D |
 | `format.ts` `release()` on a 24-hour clock drops the minutes of an on-the-hour release ("12 GMT-6"), and only US English gets "CST"; fix when slice 4 draws release times | `src/lib/words/format.ts` | PR 83 |
 | `words/index.ts` silently skips language files named like `zh-Hant.ts` or `es-419.ts`; widen the name rule when such a language is added | `src/lib/words/index.ts` | PR 83 |
-| `typedWords` lets through a one-word lowercase prop (`label="save"`), a template string holding a value, and words set in a markup event handler; `readsEnglishDirectly` misses `await import()` of `en.ts`; add a case for each | words tests | PR 83 recheck |
+| `typedWords` lets through a one-word lowercase prop (`label="save"`), and words set in a markup event handler; add a case for each | words tests | PR 83 recheck |
 | The offline screen is 4 px too tall | offline screen | PR 86 |
 | A streamed load would find its per-request database connection already closed; close after the stream ends | `src/hooks.server.ts` | PR 86 |
 | NoConnectionCard's sideways look changed; show it on the slice-end screens page | `src/lib/ui/NoConnectionCard.svelte` | PR 86 |
 | At 640x360 (outside the matrix) the Still card scrolls 20 px inside itself | `src/lib/ui/NoConnectionCard.svelte` | PR 86 |
 | Frame reaches into AppShell's internal `.shell > .front`; give AppShell a prop or slot instead | `src/features/shell/Frame.svelte`, `AppShell.svelte` | PR 86 |
-| Flaky record: name the cause "race condition"; give the connection count loop its own clear failure before the runner's 5 s limit | `docs/superpowers/flaky/2026-12-12-postgres-connection-count-lag.md`, the count test | PR 86 |
+| Flaky record: name the cause "race condition" | `docs/superpowers/flaky/2026-12-12-postgres-connection-count-lag.md`, the count test | PR 86 |
 | Deploy guard: when `_prisma_migrations` exists but is empty, every migration counts as new and `migrate deploy` runs against existing tables; stop instead when nothing is applied yet but the schema has tables | `.github/workflows/deploy.yml` | Slice 1 build |
 | Rollback to the Dec 4 placeholder failed "Version not found" (Cloudflare no longer keeps it); the runbook should name a version Cloudflare still holds | `docs/` rollback runbook | unit D |
 | rollback.md jq filter: older neonctl prints a bare array, 9.15.5 prints `{"projects": [...]}`; use `jq '(.projects? // .)[] \| {name, history_retention_seconds}'` | rollback runbook | PR 90 |
 | Record what `CLOUDFLARE_PREVIEW_TOKEN` can do: since 2026-12-13 01:08 UTC it has R2 Storage Edit account-wide, so seed uploads work in CI. Cloudflare offers no per-bucket scope for this token type, so its R2 part stays account-wide; narrow only what can be narrowed (its Workers part) and write the scope down | this-repo skill, Cloudflare token | PR 88, PR 90 |
 | A 6-byte probe object `clips/seedprobe/none.txt` is left in `ruken-preview-games`; delete it with the next R2 clean-up (an R2 delete: lane 3, the owner's word) | R2 `ruken-preview-games` | PR 90 |
-| Seed `checkTarget`: a localhost address with `?host=` or `hostaddr=` in the query passes the guard and pg connects to that other host; refuse those query params, one test | seed | PR 90 |
-| Seed's second run moves `Game.updatedAt`; update only when not live, and compare whole rows in `seed.pg.ts` | seed | PR 90 |
-| A local seed run with `CLOUDFLARE_API_TOKEN` set uploads to the real shared preview bucket (the walker's container did, harmless, same ids); keep a local run off the real bucket | seed | PR 90, Slice 1 walk |
 | Nits: the "refuses before it connects" test runs under bun while the workflow uses node; PR body said 395 tests, CI ran 397 | seed test | PR 90 |
-| `/errors-check` on public previews sends real Sentry events, for anyone with the link | `src/routes/errors-check` | PR 89 |
 | Preview release tag is the merge commit, not the PR head | preview workflow, Sentry release | PR 89 |
 | `sentry-trace` meta tags are emitted but unused | Sentry setup | PR 89 |
-| Frame's Back can leave Ruken (history back to another site); keep it inside the app | `src/features/shell/Frame.svelte` | PR 89 |
-| /privacy and /cookies top row (Back, name, Language) is not sticky as `site.html`'s `.top` is; Back scrolls away mid-page | reading pages' top row | PR 89 legal critic, round 1 |
-| "On this page" chips: none lit on load at wider sizes; the mockup lights "The short version" | `src/features/pages/LongRead.svelte` | PR 89 legal critic, round 1 |
 | Dates follow each language's format via Intl (en "December 11, 2026"), not `site.html`'s "11 December" (lead's ruling); revisit only if the owner says | reading pages | PR 89 legal critic, round 1 |
 | Menu bar and Language buttons do nothing yet (later slices wire them); check they don't read as broken | menu bar, Language | Slice 1 walk |
-| WebKit phone: a card opened by the pad then tapped can miss the tap on Close (the hint row hides on pointer down, the card shrinks, pointer up lands on the card); keep the hint row until pointer up, or reserve its space | card hint row | PR 92 |
-| The 404 page scrolls 4 px (22 px sideways): the top row draws 80 px but `--top-row-height` is 76 | `src/routes/+error.svelte`, top row | PR 92 |
-| The "This page didn't load" branch has no test or story; add one | `src/routes/+error.svelte` | PR 92 |
 | A tap before the page's script starts does nothing (seen once, production Chromium) | app start | Slice 1 walk rerun |
-| Design 1: the top-row title's tails are cut ("y" in Privacy); give `.title` `var(--line-tight)` | `src/lib/ui/TopRow.svelte` | PR 93 |
-| Design 2: at 1440 the reading pages' top row spans the window, the mockup keeps it in the column (x 206 to 1230); hold it to the column on bare pages | `src/features/shell/Frame.svelte` | PR 93 |
-| Design 3: "On this page" label is 12 px off its chips (4 px in the phone fold); give the label the chips' inside padding | `src/features/pages/LongRead.svelte` | PR 93 |
-| Design 4: the Saved toast covers the pressed row's small print at 844x390 (and words at 360 and 1440); sideways, move it to the bottom corner as drawn (820 and 1440 centred is right). Replaces the older "Saved toast centred" row | bare page toast place, `Frame.svelte` | PR 93 |
-| Design 5: sideways, the chip "Deleting your account" wraps with touching lines; `white-space: nowrap` on the jump chips | `src/features/pages/LongRead.svelte` | PR 93 |
+| Design 4: check whether the centred Saved toast covers words at 360 and 1440 | bare page toast place, `Frame.svelte` | PR 93 |
 | Design 6: switch small print is 14 px (mockup 16 on 22.4) and part headings are smaller than drawn; set the small print to the body size and line, heading step is the lead's call | `src/lib/ui/Switch.svelte`, long-read headings | PR 93 |
-| Design 7: "Still no connection." `--wrong` on `--felt-raised` is 4.15:1; lighten `--wrong` a step (tokens, lane 2) or set the line a size up | tokens, `NoConnectionCard.svelte` | PR 93 |
 | Preview job: the migrate and seed step fails when the Neon Free preview compute is suspended (P1001 on :5432); wait out the compute waking with a connect timeout and its own clear error, so an idle preview database doesn't fail a PR | preview workflow, migrate and seed step | PR 95, 02:58 to 04:13 UTC 12-13 |
 | Reviewer-miss replay for Slice 1 (not run at the retrospective, usage): replay the walk's 3 misses (help card never mounted, WebKit chip, bare 404) against the reviewer prompt in a fresh session | `REVIEW.md`, retrospective lesson 4 | Slice 1 retrospective |
 | Design 9: the Privacy page's "Our texts" link was left out; add it when the texts page exists | `src/routes/privacy/+page.svelte` | PR 93, PR 89 |
-| PR 96 review 1: the help card test never checks its labels are there (passes with none drawn); assert the label texts equal the story's jobs | `tests/stories/pad.pw.ts` | PR 96 |
-| PR 96 review 2: sideways, `.page:not(.bare) :global(.top)` also pads a card's own top row by 268 px, so the help card title starts mid-card and wraps at 568x320; aim it at the page's top row only | `src/features/shell/Frame.svelte` | PR 96 |
 | PR 96 nits: the "box that scrolls the element" comment now sits over `scrollsItself`; sideways tested only at 844x390, not 640x360 or 568x320 | `src/lib/pad/pad-focus.ts`, `tests/stories/pad.pw.ts` | PR 96 |
 | Design nits: one-word last lines (`text-wrap: pretty` on card and message lines); at 360 the pad ring on Gamepad help touches Language; WebKit's heavier shadow under the pad picture; top-row title white where the mockup draws it sage | audit nits 10 to 13 | PR 93 |
 

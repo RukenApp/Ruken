@@ -5,21 +5,11 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import MessagePage from "../lib/ui/MessagePage.svelte";
-  import { getWords } from "../lib/ui/words.ts";
-
-  const words = getWords();
-  const missing = $derived(page.status === 404);
+  import ErrorPage from "../features/pages/ErrorPage.svelte";
 </script>
 
 <div class="missing">
-  <MessagePage
-    icon={missing ? "search" : "flag"}
-    title={missing ? words.notFound.title : words.pageBroke.title}
-    line={missing ? words.notFound.line : words.pageBroke.line}
-    action={words.notFound.home}
-    onaction={() => goto(resolve("/"))}
-  />
+  <ErrorPage status={page.status} onhome={() => goto(resolve("/"))} />
 </div>
 
 <style>
@@ -27,4 +17,7 @@
      phone never has to scroll to reach its button. */
   .missing { display: contents; }
   .missing > :global(section.page) { min-height: calc(100vh - var(--top-row-height) - var(--menu-clear)); min-height: calc(100dvh - var(--top-row-height) - var(--menu-clear)); }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .missing > :global(section.page) { gap: var(--space-2); padding-block: var(--space-2); }
+  }
 </style>

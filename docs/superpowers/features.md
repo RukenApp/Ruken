@@ -6,6 +6,7 @@ One line per journey: what a person does, and the test that proves it, written `
 ## The frame (slice 1)
 
 - Opening the app shows the frame: `tests/journeys/frame.pw.ts` › `the frame opens ready with the top row, the wordmark, the language button and the menu`
+- Back stays inside the app: `tests/journeys/frame.pw.ts` › `Back from an external entry stays in Ruken in any language`
 - The frame fits every layout: `tests/journeys/frame.pw.ts` › `nothing spills past the screen and no two controls overlap`
 - Keys reach every control, with the ring only for keys: `tests/journeys/frame.pw.ts` › `Tab reaches every control and the ring shows only for keyboard focus`
 - The gamepad reaches every control: `tests/journeys/frame.pw.ts` › `the stand-in gamepad reaches every control`
@@ -38,6 +39,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - Reading the Privacy page: `tests/journeys/legal.pw.ts` › `the Privacy page opens with its short version and names Sentry and PostHog`
 - Jumping to a part of a reading page: `tests/journeys/legal.pw.ts` › `a chip on a reading page jumps to its part`
 - The part's heading lands whole on the screen, phone and WebKit included: `tests/journeys/legal.pw.ts` › `a chip lands its part's heading whole on the screen, below the top row`
+- Returning to saved choices: `tests/journeys/legal.pw.ts` › `Cookies remembers a saved choice after client navigation`
 - Saving, reading back, changing and taking back the cookie choices: `tests/journeys/legal.pw.ts` › `the Cookies page saves a choice, reads it back, changes it and takes it back`
 - V1's old cookie yes asks again: `tests/journeys/legal.pw.ts` › `V1's old cookie yes shows both switches off`
 

@@ -1,9 +1,9 @@
 <!-- The Cookies page's choices (spec slice 1, criteria 9 and 11; site.html #cookiep and #cookiep.saved): what always
      stays on, then the owner's two switches. A switch saves at once through the Command machine: it writes the consent
      record, reads it back to be sure, and says Saved; when the browser keeps no cookies it goes back and says it didn't
-     save. Turning one on starts its service now; turning one off stops it from the next page. -->
+     save. Turning one on starts its service now; turning one off stops it at once. -->
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { page } from "$app/state";
   import Switch from "../../lib/ui/Switch.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
@@ -25,6 +25,11 @@
   let saved: Choices = { ...start };
   let which = $state<keyof Choices | null>(null);
   let now = $state<CommandState>("idle");
+
+  onMount(() => {
+    saved = readConsent(undefined, document.cookie);
+    shown = { ...saved };
+  });
 
   function write(): boolean {
     document.cookie = consentCookie(consentValue(shown, new Date()), location.protocol === "https:");

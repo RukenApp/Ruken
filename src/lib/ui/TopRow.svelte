@@ -31,8 +31,8 @@
   } = $props();
 </script>
 
-<header class="top" data-state={signedOut ? "signed-out" : "signed-in"}>
-  {#if onback}<IconButton icon="back" label={words.common.back} {overClip} onclick={onback} />{/if}
+<header class="top" class:solid={!overClip} data-state={signedOut ? "signed-out" : "signed-in"}>
+  {#if onback}<IconButton icon="back" data-pad-back="" label={words.common.back} {overClip} onclick={onback} />{/if}
   <span class="where">
     {#if title}<span class="title">{title}</span>{:else}<Wordmark {overClip} />{/if}
   </span>
@@ -44,8 +44,9 @@
 
 <style>
   .top { position: sticky; top: 0; z-index: var(--layer-top); display: flex; align-items: center; gap: var(--space-3); min-height: var(--top-row-height); padding: var(--space-3) var(--edge); }
+  .solid { background: var(--pg-bg); }
   .top > :global(*) { flex: none; }
   .where { flex: 1 1 0; min-width: 0; overflow: hidden; }
-  .title { display: block; font: var(--weight-strong) var(--text-md) / 1 var(--font-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title { display: block; font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 37.5rem) and (orientation: portrait) { .top { gap: var(--space-2); } }
 </style>

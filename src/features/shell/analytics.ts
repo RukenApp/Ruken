@@ -30,11 +30,14 @@ export function posthogOptions(): Partial<PostHogConfig> {
 type PostHog = (typeof import("posthog-js"))["default"];
 
 /** PostHog, once it has come in and started on this page. */
+let generation = 0;
 let started: PostHog | null = null;
 
 /** Starts PostHog with the project's key. Called only once the person has said yes. */
-export async function startAnalytics(key: string): Promise<void> {
-  const { default: posthog } = await import("posthog-js");
+export async function startAnalytics(key: string, load = () => import("posthog-js")): Promise<void> {
+  const mine = ++generation;
+  const { default: posthog } = await load();
+  if (mine !== generation) return;
   if (started === null) posthog.init(key, posthogOptions());
   else {
     // Turned off and on again on the same page: PostHog was started once and stopped, so it carries on.
@@ -52,6 +55,7 @@ export const isPostHogName = (name: string): boolean => /^(__)?ph_/.test(name);
  * left is removed, so nothing of it stays in the browser (the Cookies page says it lasts until turned off).
  */
 export function forgetAnalytics(): void {
+  generation++;
   if (started !== null) {
     started.opt_out_capturing();
     started.set_config({ disable_persistence: true });
@@ -62,7 +66,12 @@ export function forgetAnalytics(): void {
   for (const name of document.cookie.split(";").map((pair) => pair.split("=")[0]?.trim() ?? "")) {
     if (isPostHogName(name)) for (const domain of domains) document.cookie = `${name}=; Path=/; Max-Age=0${domain}`;
   }
-  for (const storage of [localStorage, sessionStorage]) {
-    for (const name of Object.keys(storage)) if (isPostHogName(name)) storage.removeItem(name);
+  for (const key of ["localStorage", "sessionStorage"] as const) {
+    try {
+      const storage = globalThis[key];
+      for (const name of Object.keys(storage)) if (isPostHogName(name)) storage.removeItem(name);
+    } catch {
+      // A restricted browser can deny even reading the storage property.
+    }
   }
 }

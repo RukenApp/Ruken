@@ -5,6 +5,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { words } from "../../src/lib/words/en.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
@@ -151,6 +152,8 @@ for (const [layout, viewport] of Object.entries({
     // The redrawn pad (520 by 356) is a little taller than the mockup's box (520 by 330), so the same height gives a
     // few pixels less width sideways than the mockup's 400.
     expect(seen.fig.width, "the drawing is about as big as the mockup draws it").toBeGreaterThanOrEqual(Math.min(380, viewport.width - 80));
+    const expected = (["move", "scroll", "choose", "back", "tabs", "menu-l", "menu-r", "help"] as const).map((job) => words.pad.jobs[job]);
+    expect(seen.labels.map(({ text }) => text)).toEqual(expected);
     for (const { text, r, size } of seen.labels) {
       expect(r.top, `${text} is below the top row`).toBeGreaterThanOrEqual(seen.top.bottom - 1);
       expect(apart(r, seen.actions), `${text} is clear of the Done row`).toBe(true);

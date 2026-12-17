@@ -1,7 +1,6 @@
 // The preview seed against a real Postgres (CI's postgres job; TEST_DATABASE_URL), in a database of its own migrated
 // from prisma/migrations, as the preview workflow migrates the Neon `preview` branch before it seeds (spec slice 1,
-// criterion 7). The seed runs twice as the workflow runs it, `pnpm seed:preview`; the second run changes no row count
-// and no id. Run with `pnpm test:pg`.
+// criterion 7). The seed runs twice as the workflow runs it, `pnpm seed:preview`; the second run leaves every row unchanged. Run with `pnpm test:pg`.
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
@@ -36,7 +35,7 @@ const run = (command: string, args: string[]) => {
 
 const snapshot = async () => {
   const shot: Record<string, string[]> = {};
-  for (const table of TABLES) shot[table] = (await db.query(`SELECT id FROM "${table}" ORDER BY id`)).rows.map((row) => row.id);
+  for (const table of TABLES) shot[table] = (await db.query(`SELECT row_to_json(t)::text AS data FROM "${table}" t ORDER BY id`)).rows.map((row) => row.data);
   return shot;
 };
 
@@ -95,7 +94,7 @@ describe("the preview seed, on Postgres", () => {
     }
   });
 
-  it("changes nothing when it runs again: the same row counts and the same ids", async () => {
+  it("preserves every row including updatedAt when it runs again", async () => {
     run("pnpm", ["seed:preview"]);
     const second = await snapshot();
     expect(second).toEqual(first);

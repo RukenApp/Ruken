@@ -111,7 +111,7 @@
   --field-ink: var(--felt-deep);
   --field-quiet: #55635f;
   --field-line: #c9d3cf;
-  --wrong: #ff8a78;
+  --wrong: #ffaa9b;
   --keys-bg: #0b2421;
   --key: #17433d;
   --key-on: #2a6b62;
@@ -128,7 +128,8 @@
   --edge: 16px;
   --toast-top: 86px;
   --toast-bottom: 112px;
-  --top-row-height: 76px;
+  --top-row-height: 80px;
+  --reading-width: 64.25rem;
   --menu-item: 64px;
   --menu-item-wide: 88px;
   --menu-item-narrow: 72px;

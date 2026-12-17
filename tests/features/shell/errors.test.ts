@@ -3,7 +3,8 @@
 // replay are ever sent.
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
-import { environmentOf, sentryOptions } from "../../../src/features/shell/errors.ts";
+import { GET } from "../../../src/routes/errors-check/+server.ts";
+import { cacheHandles, environmentOf, sentryOptions } from "../../../src/features/shell/errors.ts";
 
 describe("error reports", () => {
   it("name a pull request's preview and a copy on this machine as preview, and every other address production", () => {
@@ -31,4 +32,25 @@ describe("error reports", () => {
     expect(source).toMatch(/import\(\s*["']@sentry\/sveltekit["']\s*\)/);
     expect(source).not.toMatch(/replay/i);
   });
+});
+
+it("restricts the deliberate error to loopback", () => {
+  const get = (host: string) => GET({ url: new URL("http://" + host + "/errors-check") } as never);
+  for (const host of ["localhost", "127.0.0.1", "[::1]"]) expect(() => get(host)).toThrow("failed on purpose");
+  for (const host of ["ruken-preview.example.workers.dev", "pr-1-ruken-preview.example.workers.dev", "ruken.io"]) {
+    try {
+      get(host);
+      throw new Error("expected a 404");
+    } catch (error) {
+      expect(error).toMatchObject({ status: 404 });
+    }
+  }
+});
+
+it("separates Sentry handles by environment and DSN", () => {
+  const handle = cacheHandles(() => ({}));
+  const preview = { dsn: "one", environment: "preview", release: "build" } as const;
+  expect(handle(preview)).toBe(handle(preview));
+  expect(handle(preview)).not.toBe(handle({ ...preview, environment: "production" }));
+  expect(handle(preview)).not.toBe(handle({ ...preview, dsn: "two" }));
 });

@@ -34,7 +34,7 @@
   :global(.rk-switch-row[data-disabled]) { cursor: progress; }
   .words { flex: 1; display: grid; gap: var(--space-1); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
   small { font-weight: var(--weight-text); color: var(--sage); }
-  .bad { color: var(--coral); }
+  .bad { color: var(--wrong); }
   .track { position: relative; flex: none; width: var(--target); height: calc(var(--target) * 0.58); border-radius: var(--radius-button); background: var(--switch-off); }
   :global(.rk-switch-row[data-state="checked"]) .track { background: var(--pay); }
   :global(.rk-thumb) { position: absolute; top: 12%; left: 8%; width: 44%; height: 76%; border-radius: var(--radius-round); background: var(--chalk); transition: left var(--move-quick) var(--move-ease); }

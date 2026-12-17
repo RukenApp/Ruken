@@ -1,3 +1,4 @@
+import { padConnected } from "../../../src/lib/pad/pad-focus.ts";
 import { describe, expect, it } from "bun:test";
 import {
   MENU_HOLD_MS,
@@ -122,4 +123,8 @@ describe("pressesAt", () => {
     const read = pressesAt([pad([0]), pad([1])], {}, null, 0);
     expect(read.presses.sort()).toEqual(["back", "press"]);
   });
+});
+
+it("handles a browser without the gamepad API", () => {
+  expect(padConnected()).toBe(false);
 });

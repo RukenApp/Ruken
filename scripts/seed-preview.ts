@@ -35,7 +35,12 @@ export function checkTarget(env: Env): Target {
   }
   let host: string;
   try {
-    host = new URL(url).hostname;
+    const address = new URL(url);
+    if (!["postgres:", "postgresql:"].includes(address.protocol) ||
+        [...address.searchParams.keys()].some((key) => /^(host|hostaddr)$/i.test(key))) {
+      return { ok: false, why: "Use a Postgres address without a host override." };
+    }
+    host = address.hostname;
   } catch {
     return { ok: false, why: "The database address cannot be read." };
   }
@@ -150,7 +155,7 @@ interface Db {
   };
   makerPage: { upsert(args: { where: { userId: string }; create: object; update: object }): Promise<unknown> };
   game: {
-    upsert(args: { where: { id: string }; create: object; update: object }): Promise<unknown>;
+    upsert(args: { where: { id: string }; create: object; update: object }): Promise<{ state: string; livePullId: string | null } | null>;
     update(args: { where: { id: string }; data: object }): Promise<unknown>;
   };
   gamePull: {
@@ -184,20 +189,25 @@ export async function seed(db: Db) {
     // A live game has every answer (Game_answered_check) and a pull to serve (Game_live_check). The pull names its game,
     // so the game is made first as a draft, then its pull, then it goes live on that pull.
     const answers = { oneLine, playsOn: "phone_and_computer", repoFullName: "ruken-test/sample-game", ageRating: "age_7" };
-    await db.game.upsert({ where: { id }, create: { id, publicId, slug, name, makerUserId, ...answers }, update: {} });
+    const current = await db.game.upsert({ where: { id }, create: { id, publicId, slug, name, makerUserId, ...answers }, update: {} });
     // A pull is only ever added (GamePull_append_only), so it is made once and never written again.
     if ((await db.gamePull.findUnique({ where: { id: pullId } })) === null) {
       await db.gamePull.create({
         data: { id: pullId, gameId: id, commitSha, fileCount: 1, totalBytes: 1, connectHosts: [], pulledAt: new Date(0) },
       });
     }
-    await db.game.update({ where: { id }, data: { state: "live", livePullId: pullId } });
+    if (current?.state !== "live" || current.livePullId !== pullId)
+      await db.game.update({ where: { id }, data: { state: "live", livePullId: pullId } });
   }
   for (const one of CLIPS) {
     const { id, gameId, shape, key, file } = one;
     const bytes = statSync(join(ROOT, file)).size;
     await db.gameClip.upsert({ where: { id }, create: { id, gameId, shape, key, contentType: "video/mp4", bytes }, update: {} });
   }
+}
+
+export function shouldUpload(local: boolean, token: string | undefined): boolean {
+  return !local && Boolean(token);
 }
 
 async function main() {
@@ -221,7 +231,7 @@ async function main() {
   } finally {
     await prisma.$disconnect();
   }
-  if (process.env.CLOUDFLARE_API_TOKEN) {
+  if (shouldUpload(target.local, process.env.CLOUDFLARE_API_TOKEN)) {
     const put = await putClips(wranglerUpload);
     if (put.ok) console.log(`Put ${CLIPS.length} sample clips in ${PREVIEW_BUCKET}.`);
     else console.log(`::warning::The clip rows are written, but the clips could not be put in ${PREVIEW_BUCKET}: ${put.why}`);

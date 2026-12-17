@@ -254,6 +254,7 @@ function startingControl(where: Element | Document): HTMLElement | null {
     shown.find((control) => control.matches(FIRST) && whole(control)) ??
     shown.find((control) => control.matches(FIRST)) ??
     shown.find((control) => control.closest("main") !== null) ??
+    shown.find((control) => control.hasAttribute("aria-current")) ??
     shown[0] ??
     null
   );
@@ -270,7 +271,7 @@ function offerKey(key: string): boolean {
 
 /** Whether a gamepad is plugged in and has been seen by this page. */
 export function padConnected(): boolean {
-  return [...navigator.getGamepads()].some((pad) => pad?.connected === true);
+  return [...(navigator.getGamepads?.() ?? [])].some((pad) => pad?.connected === true);
 }
 
 export function startPad(options: PadOptions): () => void {
@@ -290,7 +291,7 @@ export function startPad(options: PadOptions): () => void {
   } | null = null;
 
   function pads(): PadReading[] {
-    return [...navigator.getGamepads()].filter((pad): pad is Gamepad => pad !== null && pad.connected);
+    return [...(navigator.getGamepads?.() ?? [])].filter((pad): pad is Gamepad => pad !== null && pad.connected);
   }
 
   function move(way: Way): void {
@@ -325,7 +326,13 @@ export function startPad(options: PadOptions): () => void {
       if (next !== undefined) focusOn(next);
       return;
     }
-    const shown = others.filter(onScreen);
+    const layer = pinnedIn(from);
+    const shown = others.filter((control) => {
+      if (!onScreen(control)) return false;
+      if (layer === null || way === "up" || way === "down") return true;
+      const other = pinnedIn(control);
+      return other === null || other === layer;
+    });
     const box = from.getBoundingClientRect();
     let index = nextBox(
       box,
@@ -370,7 +377,20 @@ export function startPad(options: PadOptions): () => void {
       way,
     );
     const hidden = inBox[index];
-    if (hidden !== undefined) focusOn(hidden);
+    if (hidden !== undefined) {
+      focusOn(hidden);
+      return;
+    }
+    // On a sideways phone the menu and header share a row. Keep their normal Up/Down
+    // connection when there is no vertical gap for nextBox to find.
+    if (way === "up" && layer?.matches("[data-pad-menubar]")) {
+      const first = shown.find((control) => control.closest("header"));
+      if (first) focusOn(first);
+    } else if (way === "down" && layer?.matches("header")) {
+      const menu = shown.filter((control) => control.closest("[data-pad-menubar]"));
+      const place = menu.find((control) => control.hasAttribute("aria-current")) ?? menu[0];
+      if (place) focusOn(place);
+    }
   }
 
   function press(): void {
@@ -417,7 +437,7 @@ export function startPad(options: PadOptions): () => void {
       return;
     }
     const own = controlsIn(document).find(
-      (control) => control.getAttribute("aria-label") === "Back" && onScreen(control),
+      (control) => control.hasAttribute("data-pad-back") && onScreen(control),
     );
     if (own !== undefined) own.click();
     else if (options.canGoBack()) history.back();
@@ -544,12 +564,13 @@ export function startPad(options: PadOptions): () => void {
     if (event.isTrusted) putDown();
   }
 
-  function putDown(): void {
+  function putDown(event?: MouseEvent): void {
+    if (event && !event.isTrusted) return;
     delete document.documentElement.dataset.pad;
   }
 
   addEventListener("gamepadconnected", wake);
-  addEventListener("pointerdown", putDown, true);
+  addEventListener("click", putDown, true);
   addEventListener("keydown", putDownOnKey, true);
   // A pad already connected before this page opened shows up at once in some browsers, with no event.
   if (pads().length > 0) wake();
@@ -557,7 +578,7 @@ export function startPad(options: PadOptions): () => void {
     cancelAnimationFrame(frame);
     frame = 0;
     removeEventListener("gamepadconnected", wake);
-    removeEventListener("pointerdown", putDown, true);
+    removeEventListener("click", putDown, true);
     removeEventListener("keydown", putDownOnKey, true);
     putDown();
   };

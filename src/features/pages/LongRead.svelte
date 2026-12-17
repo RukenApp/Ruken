@@ -30,16 +30,14 @@
 
   const SHORT = "short";
   const chips = $derived([{ value: SHORT, label: words.longRead.shortVersion }, ...parts.map((part) => ({ value: part.id, label: part.title }))]);
-  let picked = $state<string[]>([]);
+  let picked = $state<string[]>([SHORT]);
   // On a phone the chips fold shut behind "On this page", so the title comes first (site.html, phone).
   let open = $state(false);
 
   // A chip jumps to its part and moves the focus there, so the keyboard and a screen reader carry on from it. On a
   // phone the chips fold shut first, and the jump waits until they have: folding after it would pull the page up by
   // the panel's height, and WebKit, which keeps no scroll anchor, would leave the part's heading above the screen.
-  $effect(() => {
-    const id = picked[0];
-    if (id === undefined) return;
+  function jump(id: string): void {
     const target = document.getElementById(id);
     if (target === null) return;
     open = false;
@@ -47,7 +45,7 @@
       target.scrollIntoView({ block: "start" });
       target.focus({ preventScroll: true });
     });
-  });
+  }
 </script>
 
 <div class="long-read">
@@ -58,7 +56,7 @@
         <span class="fold-words">{words.longRead.onThisPage}</span><Icon name={open ? "up" : "down"} />
       </Button>
     </span>
-    <div class="chips"><Chips {chips} bind:value={picked} label={words.longRead.onThisPage} /></div>
+    <div class="chips"><Chips {chips} bind:value={picked} onpick={jump} label={words.longRead.onThisPage} /></div>
   </nav>
   <article class="doc">
     <h1>{title}</h1>
@@ -80,9 +78,9 @@
 </div>
 
 <style>
-  .long-read { display: grid; gap: var(--space-5); width: min(64.25rem, 100%); margin: 0 auto; padding: var(--space-3) 0 var(--space-7); }
+  .long-read { display: grid; gap: var(--space-5); width: min(var(--reading-width), 100%); margin: 0 auto; padding: var(--space-3) 0 var(--space-7); }
   .jump { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-card); background: var(--felt-raised); }
-  .jump-title { font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); color: var(--sage); }
+  .jump-title { padding-inline: var(--space-3); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); color: var(--sage); }
   .jump :global(.rk-chips) { flex-direction: column; gap: var(--space-1); }
   .jump :global(.rk-chip) { justify-content: flex-start; min-height: var(--target-small); padding: 0 var(--space-3); background: none; text-align: left; }
   .jump :global(.rk-chip[data-state="on"]) { background: var(--felt); color: var(--pay-light); }
@@ -99,7 +97,7 @@
   .doc { display: grid; gap: var(--space-4); min-width: 0; max-width: 46rem; }
   h1 { margin: 0; font: var(--weight-text) var(--title-lg) / var(--line-tight) var(--font-display); }
   h2 { margin: 0; font: var(--weight-text) var(--title-sm) / var(--line-tight) var(--font-display); scroll-margin-top: calc(var(--top-row-height) + var(--space-3)); }
-  h2:focus, .short:focus { outline: none; }
+  h2:focus, .short:focus { outline: none; box-shadow: none; }
   .changed { font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); color: var(--sage); }
   .short { display: grid; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-card); background: var(--felt-raised); scroll-margin-top: calc(var(--top-row-height) + var(--space-3)); }
   .short h2 { font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); }

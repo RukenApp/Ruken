@@ -28,11 +28,10 @@ interface Env {
 // The one client the whole Worker uses (db.ts says why), made when the first request needs it. The connection string
 // is read per request, from that request's binding.
 let workerClient: PrismaClient | undefined;
-let databaseUrl = "";
 
 function sharedClient(): PrismaClient {
   workerClient ??= createSharedClient(
-    () => new PrismaPg(poolOptions(databaseUrl)).connect(),
+    () => new PrismaPg(poolOptions((platformEnv as Env).HYPERDRIVE.connectionString)).connect(),
     PrismaClient,
   );
   return workerClient;
@@ -42,7 +41,6 @@ function sharedClient(): PrismaClient {
 export function rootOf(): { root: Root; client: () => PrismaClient; afterAnswer: (work: Promise<unknown>) => void } {
   const env = platformEnv as Env | undefined;
   if (env?.HYPERDRIVE === undefined) throw new Error("The Worker has no HYPERDRIVE binding (wrangler.jsonc).");
-  databaseUrl = env.HYPERDRIVE.connectionString;
   return {
     client: sharedClient,
     afterAnswer: waitUntil,

@@ -5,6 +5,8 @@
      started, then ready, or offline. -->
 <script lang="ts">
   import { onMount, setContext, type Snippet } from "svelte";
+  import { afterNavigate, goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import AppShell from "../../lib/ui/AppShell.svelte";
   import GamepadHelpCard from "../../lib/ui/GamepadHelpCard.svelte";
@@ -23,8 +25,8 @@
   const words = getWords();
 
   // Try again asks the app itself: any answer at all, even a failing one, means the network is back.
-  const watch = startConnection(() =>
-    fetch("/health", { cache: "no-store" }).then(
+  const watch = startConnection((signal) =>
+    fetch("/health", { signal, cache: "no-store" }).then(
       () => true,
       () => false,
     ),
@@ -52,9 +54,15 @@
   setContext(SERVICES, (service: "errors" | "analytics", state: ServiceState) => (services[service] = state));
 
   // Back goes where the person came from, or to the feed when they opened this page first.
+  let depth = 0;
+  afterNavigate((navigation) => {
+    if (navigation.type === "enter") depth = 0;
+    else if (navigation.type === "popstate") depth = Math.max(0, depth + navigation.delta);
+    else depth++;
+  });
   function back(): void {
-    if (history.length > 1) history.back();
-    else location.assign("/");
+    if (depth > 0) history.back();
+    else void goto(resolve("/"));
   }
 
   onMount(() => {
@@ -62,12 +70,13 @@
     const lost = () => watch.lost();
     addEventListener("offline", lost);
     if (!navigator.onLine) watch.lost();
-    const stopPad = startPad({ canGoBack: () => history.length > 1 });
+    const stopPad = startPad({ canGoBack: () => depth > 0 });
     // Sentry and PostHog start only after the person's yes, read from the record itself (spec slice 1, criteria 9, 10).
     startTelemetry(readConsent(undefined, document.cookie), page.data.telemetry as Telemetry, (service, state) => (services[service] = state));
     started = true;
     return () => {
       stopWatching();
+      watch.stop();
       removeEventListener("offline", lost);
       stopPad();
     };
@@ -102,15 +111,19 @@
   /* A sideways phone has the menu at the top left, where the top row starts: the top row starts after it. */
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .page { --menu-clear: var(--space-3); }
-    .page:not(.bare) :global(.top) { padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1)); }
+    .page:not(.bare) :global(header.top) { padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1)); }
   }
   /* A computer has the menu as a rail down the left edge, with Ruken's mark atop it: the whole page starts after it,
      and the top row leaves out its own wordmark, so the name shows once. */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .page { --menu-clear: var(--space-5); }
     .page:not(.bare) { padding-left: calc(var(--rail-width) + 2 * var(--space-5)); }
+    .page.bare :global(header.top) { padding-inline: max(var(--edge), (100% - var(--reading-width)) / 2); }
     .page:not(.bare) :global(.top .wordmark) { visibility: hidden; }
   }
   /* With no menu the page keeps no room for it, and a toast sits at the bottom edge (site.html #cookiep.saved). */
   .page.bare { --menu-clear: var(--space-5); --toast-bottom: var(--space-4); }
+  @media (min-width: 37.5625rem) and (max-height: 31.25rem) and (orientation: landscape) {
+    .page.bare :global(.toast) { left: var(--edge); transform: none; }
+  }
 </style>

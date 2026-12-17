@@ -3,6 +3,7 @@
   import ChatThread from "../lib/ui/ChatThread.svelte";
   import CookiesNotice from "../lib/ui/CookiesNotice.svelte";
   import MessageBox from "../lib/ui/MessageBox.svelte";
+  import ErrorPage from "../features/pages/ErrorPage.svelte";
   import MessagePage from "../lib/ui/MessagePage.svelte";
   import NoConnectionCard from "../lib/ui/NoConnectionCard.svelte";
   import Stage from "./Stage.svelte";
@@ -34,3 +35,7 @@
 <Story asChild name="CookiesNotice, saving"><Stage><CookiesNotice now="saving" /></Stage></Story>
 <Story asChild name="CookiesNotice, didn't save"><Stage><CookiesNotice now="failed" onsave={() => {}} /></Stage></Story>
 <Story asChild name="CookiesNotice, what always stays"><Stage><CookiesNotice view="keep" onwhole={() => {}} /></Stage></Story>
+
+<Story asChild name="MessagePage, load failed">
+  <Stage><ErrorPage status={500} onhome={() => {}} /></Stage>
+</Story>

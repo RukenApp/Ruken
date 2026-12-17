@@ -2,9 +2,10 @@
 // V1's two schedules, which knocks on no job until the accounts and review slices bring theirs.
 import { describe, expect, it, mock } from "bun:test";
 
+import "../support/worker.ts";
+
 const appFetch = mock(() => new Response("app"));
 mock.module("../../.svelte-kit/cloudflare/_worker.js", () => ({ default: { fetch: appFetch } }));
-mock.module("cloudflare:workers", () => ({ DurableObject: class {} }));
 
 // Named through a variable so the type check does not follow it into the adapter's build (cloudflare/ is checked by
 // these tests, not by the type check, as V1's worker was).
