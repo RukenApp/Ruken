@@ -1,0 +1,18 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/sveltekit";
+  import { SearchPage } from "../features/feed/feed.browser.ts";
+  import poster from "./clips/ladder/tall/poster.jpg";
+  import photo from "./clips/ladder/maker-photo.jpg";
+  import Stage from "./Stage.svelte";
+
+  const { Story } = defineMeta({ title: "Feed/SearchPage" });
+  const games = [{ name: "Moss Runner", slug: "moss-runner", oneLine: "", maker: "Pixel Fern", still: poster }];
+  const makers = [{ name: "Moss Works", handle: "moss", photo }];
+</script>
+
+<Story asChild name="Blank"><Stage column><SearchPage query="" found={null} longest={80} /></Stage></Story>
+<Story asChild name="Looking"><Stage column><SearchPage query="moss" looking found={null} longest={80} /></Stage></Story>
+<Story asChild name="GamesOnly"><Stage column><SearchPage query="runner" found={{ games, makers: [] }} longest={80} /></Stage></Story>
+<Story asChild name="Results"><Stage column><SearchPage query="moss" found={{ games, makers }} longest={80} /></Stage></Story>
+<Story asChild name="Nothing"><Stage column><SearchPage query="zzqx" found={{ games: [], makers: [] }} longest={80} /></Stage></Story>
+<Story asChild name="Failed"><Stage column><SearchPage query="moss" found={null} longest={80} /></Stage></Story>

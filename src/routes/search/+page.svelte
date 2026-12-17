@@ -1,0 +1,18 @@
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
+  import { SearchPage } from "../../features/feed/feed.browser.ts";
+  import type { PageProps } from "./$types";
+
+  let { data }: PageProps = $props();
+
+  function search(query: string) {
+    return goto(resolve(query ? `/search?q=${encodeURIComponent(query)}` : "/search"), {
+      replace: true, reset: false, refreshAll: query === data.query,
+    });
+  }
+</script>
+
+<svelte:head><title>{data.title}</title></svelte:head>
+<SearchPage query={data.query} found={data.found} longest={data.longest} onsearch={search}
+  onaccount={(path) => location.assign(path)} />

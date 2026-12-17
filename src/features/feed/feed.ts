@@ -1,3 +1,4 @@
+import { createSearch } from "./search.ts";
 import { systemClock } from "../../lib/clock.ts";
 import type { Root } from "../../lib/server/root.ts";
 import { readFeedPublic } from "./feed-public.ts";
@@ -42,4 +43,10 @@ export function feedOf(root: Root) {
     privateRanker: () => rankerOf(root),
     windowDays: () => readFeedPublic(root.feedPublic, (line) => console.warn(line)).windowDays,
   });
+}
+
+export { SEARCH_LONGEST } from "./search.ts";
+
+export function searchFeed(query: string) {
+  return createSearch({ ...feedRepository(), media }).find(query);
 }

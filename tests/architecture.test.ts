@@ -147,3 +147,20 @@ describe("the layer rule", () => {
     expect(readFileSync("src/lib/server/root.ts", "utf8")).toContain('from "cloudflare:workers"');
   });
 });
+
+it("the feed browser barrel cannot reach server code, repositories or Prisma", () => {
+  const source = new Set(files("src"));
+  const visited = new Set<string>();
+  function visit(path: string) {
+    if (visited.has(path)) return;
+    visited.add(path);
+    for (const from of imports(path)) {
+      const to = target(path, from);
+      expect(PRISMA.test(from) || /(^|\/)repository(\.ts)?$|^src\/lib\/server\//.test(to ?? ""), path + " -> " + from).toBe(false);
+      if (!to) continue;
+      const next = [to, to + ".ts", to + "/index.ts"].find((file) => source.has(file));
+      if (next) visit(next);
+    }
+  }
+  visit("src/features/feed/feed.browser.ts");
+});
