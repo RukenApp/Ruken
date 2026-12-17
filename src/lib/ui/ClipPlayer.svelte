@@ -1,13 +1,13 @@
 <!-- One clip, edge to edge or in a frame (components.md section 7): an upright file and a wide file, picked by how the
      screen is held; muted until one tap on Sound (owner card, 2026-12-04 22:10 UTC). The Player machine (section 9)
-     follows the video: loading, playing, paused, ended (Watch again), stalled, failed (Try again). A page or the
+     follows the video: loading, ready, playing, paused, ended (Watch again), stalled, failed (Try again). A page or the
      catalogue may hold it at one state with `now`. Reference: Reels (edge to edge, sound off until asked). -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Button from "./Button.svelte";
   import IconButton from "./IconButton.svelte";
   import Spinner from "./Spinner.svelte";
-  import { player, type PlayerState } from "../machines/player.ts";
+  import { playClip, player, watchPlayer, type PlayerState } from "../machines/player.ts";
   import { getWords } from "./words.ts";
 
   const words = getWords();
@@ -20,6 +20,11 @@
     label,
     framed = false,
     controls = false,
+    active = true,
+    loop = false,
+    preload = "metadata",
+    sound = true,
+    failed,
     muted = $bindable(true),
     now,
     still,
@@ -32,6 +37,11 @@
     framed?: boolean;
     /** Pause and Play beside Sound, for the MediaViewer. */
     controls?: boolean;
+    active?: boolean;
+    loop?: boolean;
+    preload?: "none" | "metadata" | "auto";
+    sound?: boolean;
+    failed?: Snippet;
     muted?: boolean;
     /** Holds the player at one state (the catalogue, or a page that knows better than the video). */
     now?: PlayerState;
@@ -60,25 +70,56 @@
 
   const src = $derived(upright ? (tall ?? wide) : (wide ?? tall));
   const go = (event: PlayerEvent) => {
-    if (machine.can(event as never)) machine.send(event as never);
+    if (machine.can(event)) machine.send(event);
   };
 
+  $effect(() => {
+    if (!now && src && (active || preload === "auto")) return watchPlayer(machine);
+  });
+
+  let attempt = 0;
+  function play(clip: HTMLVideoElement) {
+    const id = ++attempt;
+    const current = () => id === attempt && active && machine.state !== "failed";
+    void playClip(clip, current, () => (muted = true)).catch(() => {
+      if (current()) go("stall");
+    });
+  }
+
+  $effect(() => {
+    if (!video || now || !src) return;
+    if (active) play(video);
+    else {
+      video.pause();
+      if (video.currentTime > 0) video.currentTime = 0;
+      if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) go("reset");
+    }
+    return () => { attempt++; };
+  });
+
+  $effect(() => {
+    if (!now && live === "failed") video?.pause();
+  });
+
   function again(): void {
-    if (!video) return;
-    go("again");
+    if (!video || !active) return;
     video.currentTime = 0;
-    void video.play().catch(() => go("stall"));
+    play(video);
   }
 
   function retry(): void {
     go("retry");
     video?.load();
+    if (active && video) play(video);
   }
 
   function toggle(): void {
-    if (!video || now) return;
-    if (video.paused) void video.play().catch(() => go("stall"));
-    else video.pause();
+    if (!video || now || !active || live === "failed") return;
+    if (video.paused) play(video);
+    else {
+      attempt++;
+      video.pause();
+    }
   }
 </script>
 
@@ -90,15 +131,22 @@
       {src}
       {poster}
       aria-label={label}
-      autoplay={!now}
+      {loop}
       {muted}
       playsinline
-      preload="metadata"
+      {preload}
       onclick={toggle}
-      onplaying={() => go(live === "ended" ? "again" : "play")}
-      onpause={() => !video?.ended && go("pause")}
-      onended={() => go("end")}
-      onwaiting={() => go("stall")}
+      oncanplay={() => {
+        if (live === "loading") go("canplay");
+        else if (!active) go("reset");
+      }}
+      onplaying={() => {
+        if (!active || live === "failed") video?.pause();
+        else go(live === "ended" ? "again" : "play");
+      }}
+      onpause={() => active && !video?.ended && go("pause")}
+      onended={() => !loop && go("end")}
+      onwaiting={() => active && live !== "loading" && go("stall")}
       onerror={() => {
         go("stall");
         go("fail");
@@ -112,13 +160,15 @@
   {:else if shown === "ended"}
     <span class="middle"><Button overClip onclick={again}>{words.clip.again}</Button></span>
   {:else if shown === "failed"}
+    {#if failed}{@render failed()}{:else}
     <span class="middle failed rk-glass"><span>{words.clip.didntPlay}</span><Button overClip onclick={retry}>{words.common.tryAgain}</Button></span>
+    {/if}
   {/if}
   <span class="sound">
     {#if controls && (shown === "playing" || shown === "paused")}
       <IconButton overClip icon={shown === "playing" ? "pause" : "play"} label={shown === "playing" ? words.viewer.pause : words.viewer.play} onclick={toggle} />
     {/if}
-    <IconButton overClip icon={muted ? "muted" : "sound"} label={muted ? words.sound.turnOn : words.sound.turnOff} on={!muted} onclick={() => (muted = !muted)} />
+    {#if sound}<IconButton overClip icon={muted ? "muted" : "sound"} label={muted ? words.sound.turnOn : words.sound.turnOff} on={!muted} onclick={() => (muted = !muted)} />{/if}
   </span>
 </div>
 

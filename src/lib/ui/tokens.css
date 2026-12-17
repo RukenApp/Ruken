@@ -179,6 +179,11 @@
   --move-card: 260ms;
   --move-toast: 220ms;
   --move-press: 90ms;
+  --sound-ring: 0 0 0 2px var(--ring);
+  --sound-start: var(--sound-ring), 0 0 0 4px rgb(255 255 255 / 0.45);
+  --sound-end: var(--sound-ring), 0 0 0 12px rgb(255 255 255 / 0);
+  --sound-still: var(--sound-ring), 0 0 0 7px rgb(255 255 255 / 0.25);
+  --move-sound: 1.4s ease-out infinite;
   --move-spin: 900ms;
   --move-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --press-scale: 0.96;

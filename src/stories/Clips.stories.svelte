@@ -42,3 +42,9 @@
 <Story asChild name="SongChip, starting"><Stage><SongChip song="Lily Pads" artist="The Moss Band" now="starting" /></Stage></Story>
 <Story asChild name="SongChip, can't play here"><Stage><SongChip song="Lily Pads" artist="The Moss Band" now="cantPlay" /></Stage></Story>
 
+<Story asChild name="ClipPlayer, ready"><Stage><ClipPlayer wide={wide} label="Moss Runner" now="ready" /></Stage></Story>
+<Story asChild name="ClipPlayer, next clip" tags={["display"]}><Stage><ClipPlayer wide={wide} label="Moss Runner" active={false} preload="auto" sound={false} /></Stage></Story>
+<Story asChild name="ClipPlayer, active loop" tags={["display"]}><Stage><ClipPlayer wide={wide} label="Moss Runner" active loop sound={false} /></Stage></Story>
+<Story asChild name="ClipPlayer, custom failure" tags={["display"]}><Stage>
+  <ClipPlayer label="Moss Runner" now="failed" sound={false}>{#snippet failed()}<Scene tone="coral" label="Clip failed" />{/snippet}</ClipPlayer>
+</Stage></Story>
