@@ -9,6 +9,7 @@ import { feedRepository } from "../../../src/features/feed/repository.ts";
 import { feedOf } from "../../../src/features/feed/feed.ts";
 import { GET as more } from "../../../src/routes/api/feed/+server.ts";
 import { GET as health } from "../../../src/routes/healthz/feed/+server.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { GAMES, MEMBERS } from "../../../scripts/seed-preview.ts";
 
 const database = process.env.TEST_DATABASE_URL;
@@ -55,6 +56,8 @@ it("migrations match the complete Prisma schema", () => {
 
 it("rolls back and reapplies clip_ladders preserving every original clip field", async () => {
   const original = async () => (await db.query('SELECT * FROM "GameClip" ORDER BY id')).rows;
+  // Rehearse with Slice 1 rows, before any encoder has written the new columns.
+  await db.query(`UPDATE "GameClip" SET ladder='{}', width=NULL, height=NULL, "durationMs"=NULL, "encodedAt"=NULL`);
   const before = await original();
   expect(before.length).toBeGreaterThan(0);
   await db.query(`ALTER TABLE "GameClip"
@@ -133,6 +136,7 @@ it("reads each repository method in one statement and serves signed-out pages", 
     };
     let bound = false;
     const root = {
+      files: new MemoryFileStore(),
       feedPublic: "", privateFeed: () => bound ? privateFeed : null,
       services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {},
     };

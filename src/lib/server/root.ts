@@ -7,6 +7,9 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client.ts";
 import { createSharedClient, poolOptions, prisma } from "./db.ts";
 
+import { r2FileStore, type R2Bucket } from "../files/r2-store.ts";
+import type { FileStore } from "../files/store.ts";
+
 interface PrivateFeed {
   page(req: unknown): Promise<unknown>;
   notes(req: unknown): Promise<unknown>;
@@ -15,6 +18,7 @@ interface PrivateFeed {
 
 /** What a request can ask of the outside world. */
 export interface Root {
+  files: FileStore;
   feedPublic: string;
   privateFeed(): PrivateFeed | null;
   /** Asks the database the smallest question there is; throws when it cannot answer. */
@@ -28,6 +32,7 @@ export interface Root {
 
 /** The bindings this Worker has (wrangler.jsonc). The database and the two services' settings are used in slice 1. */
 interface Env {
+  GAME_FILES: R2Bucket;
   FEED_PUBLIC?: string;
   PRIVATE?: { feed: PrivateFeed };
   HYPERDRIVE: { connectionString: string };
@@ -51,10 +56,12 @@ function sharedClient(): PrismaClient {
 export function rootOf(): { root: Root; client: () => PrismaClient; afterAnswer: (work: Promise<unknown>) => void } {
   const env = platformEnv as Env | undefined;
   if (env?.HYPERDRIVE === undefined) throw new Error("The Worker has no HYPERDRIVE binding (wrangler.jsonc).");
+  if (env.GAME_FILES === undefined) throw new Error("The Worker has no GAME_FILES binding (wrangler.jsonc).");
   return {
     client: sharedClient,
     afterAnswer: waitUntil,
     root: {
+      files: r2FileStore(env.GAME_FILES),
       feedPublic: env.FEED_PUBLIC ?? "",
       privateFeed: () => env.PRIVATE?.feed ?? null,
       askDatabase: async () => {

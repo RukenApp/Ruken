@@ -52,12 +52,13 @@ export default defineConfig({
     },
     {
       // The database is migrated first, as the deploy does, then the app is built and served.
-      command: `pnpm exec prisma migrate deploy && pnpm build:app && ${app(4173, "journeys")}`,
+      command: `pnpm exec prisma migrate deploy && pnpm build:app && node tests/support/local-bucket.ts && ${app(4173, "journeys")}`,
       url: "http://localhost:4173/health",
       cwd: ROOT,
       reuseExistingServer: !process.env.CI,
       timeout: WAIT_BUDGET_MS * 18,
       env: {
+        DATABASE_URL: DATABASE,
         DIRECT_DATABASE_URL: DATABASE,
         // Where `wrangler dev` points the Worker's Hyperdrive binding: the journeys' own database, and no other.
         CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: DATABASE,
