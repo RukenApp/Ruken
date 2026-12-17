@@ -20,7 +20,7 @@
     { kind: "picture" as const, label: "Boss fight" },
     { kind: "picture" as const, label: "Map" },
   ];
-  const tones = ["moss", "sky", "dusk", "coral", "moss"] as const;
+  const tones = ["moss", "daylight", "dusk", "coral", "moss"] as const;
 </script>
 
 {#snippet still(item: { label: string }, at: number)}<Scene tone={tones[at] ?? "moss"} label={item.label} />{/snippet}
@@ -32,7 +32,7 @@
 <Story asChild name="ClipPlayer, ended"><Stage><ClipPlayer wide={wide} label="Moss Runner" now="ended" controls /></Stage></Story>
 <Story asChild name="ClipPlayer, didn't play"><Stage><ClipPlayer wide={wide} label="Moss Runner" now="failed" /></Stage></Story>
 <Story asChild name="ClipThumb, video"><Stage><ClipThumb label="Moss Runner trailer" length="0:12" onclick={() => {}}>{#snippet picture()}<Scene />{/snippet}</ClipThumb></Stage></Story>
-<Story asChild name="ClipThumb, picture, picked"><Stage><ClipThumb kind="picture" on label="Level 4" onclick={() => {}}>{#snippet picture()}<Scene tone="sky" />{/snippet}</ClipThumb></Stage></Story>
+<Story asChild name="ClipThumb, picture, picked"><Stage><ClipThumb kind="picture" on label="Level 4" onclick={() => {}}>{#snippet picture()}<Scene tone="daylight" />{/snippet}</ClipThumb></Stage></Story>
 <Story asChild name="MediaStrip, with more"><Stage column><MediaStrip {items} shown={3} {still} onmore={() => {}} /></Stage></Story>
 <Story asChild name="MediaViewer, a picture"><Stage><MediaViewer open {items} at={1} {still} onshare={() => {}} /></Stage></Story>
 <Story asChild name="MediaViewer, a video"><Stage><MediaViewer open {items} at={0} now="paused" {still} onshare={() => {}} /></Stage></Story>

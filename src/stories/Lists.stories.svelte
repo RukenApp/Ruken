@@ -32,7 +32,7 @@
 <Story asChild name="Row, plain"><Stage column><Row title="Moss Runner" line="by Pixel Fern" onclick={() => {}} /></Stage></Story>
 <Story asChild name="Row, new since last look"><Stage column><Row fresh title="Leo replied" line="Try jumping twice on the purple ones." onclick={() => {}} /></Stage></Story>
 <Story asChild name="Row, with a picture and a value">
-  <Stage column><Row title="Frog Island" line="A new island to explore" value="$2.99" onclick={() => {}}>{#snippet picture()}<Scene tone="sky" />{/snippet}</Row></Stage>
+  <Stage column><Row title="Frog Island" line="A new island to explore" value="$2.99" onclick={() => {}}>{#snippet picture()}<Scene tone="daylight" />{/snippet}</Row></Stage>
 </Story>
 <Story asChild name="PersonRow, follow"><Stage column><PersonRow name="Pixel Fern" address="@pixelfern" tick="maker" following={false} onfollow={() => {}} /></Stage></Story>
 <Story asChild name="PersonRow, following"><Stage column><PersonRow name="Moss Works" address="@mossworks" tick="studio" following onfollow={() => {}} /></Stage></Story>
