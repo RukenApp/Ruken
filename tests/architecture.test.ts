@@ -5,6 +5,7 @@
 import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 
 /** The layers, lowest first: a file may import only from its own layer or one below it. */
 const LAYERS = [
@@ -42,6 +43,24 @@ function target(path: string, from: string): string | undefined {
 }
 
 describe("the layer rule", () => {
+  it("the PRIVATE contract imports only its four files and the Temporal polyfill", () => {
+    const contract = new Set([
+      "src/lib/clock.ts",
+      "src/lib/random.ts",
+      "src/features/feed/ranker.ts",
+      "src/features/feed/public-ranker.ts",
+    ]);
+    const wrong: string[] = [];
+    for (const path of contract) {
+      const { importedFiles } = ts.preProcessFile(readFileSync(path, "utf8"), true, true);
+      for (const { fileName: from } of importedFiles) {
+        if (from === "@js-temporal/polyfill") continue;
+        if (!from.startsWith(".") || !contract.has(join(path, "..", from))) wrong.push(`${path} -> ${from}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it("src/lib imports no feature", () => {
     const wrong = files("src/lib").flatMap((path) =>
       imports(path)
@@ -91,6 +110,9 @@ describe("the layer rule", () => {
       .flatMap((path) =>
         readFileSync(path, "utf8")
           .split("\n")
+          // V1's pinned comment describes the binding without reading it.
+          .filter((line) => path !== "src/features/feed/ranker.ts" ||
+            line !== "// reached by the `PRIVATE` binding; when that is missing, slow or broken the open ranker (public-ranker.ts) answers")
           .filter((line) => BINDING.test(line))
           .map((line) => `${path}: ${line.trim()}`),
       );

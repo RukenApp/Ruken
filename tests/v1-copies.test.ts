@@ -1,7 +1,7 @@
-// Files copied from V1 at fc1b05c37a8d881c2c0ed75fd501446e98122d1b byte for byte (spec slice 1, criterion 2): the
-// database (its 31 migrations already ran on live Neon, so a changed byte would be drift) and the live encoder's
-// container. The list was taken from V1 with sha256sum; a file added later under prisma/ is a new migration, judged on its
-// own pull request, so only these files are pinned.
+// Byte-for-byte copies from V1 at fc1b05c37a8d881c2c0ed75fd501446e98122d1b.
+// cloudflare/encoder/ pins the live encoder until the MP4 conversion. prisma.config.ts and prisma/ pin
+// the database, including 31 migrations already applied on Neon. Later migrations get their own review.
+// The four src/ files are the PRIVATE contract, type-checked by the private Worker at these exact paths.
 import { describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -56,6 +56,10 @@ const FROM_V1: [string, string][] = [
   ["prisma/schema/play.prisma", "6788c62cdc6cc533d488a237650ea647b6a1a1897d249148c4cf59b9783095cb"],
   ["prisma/schema/playtest.prisma", "a1edfa70943ea57b3cff9a79b963f78fa8b4c4e9d361d9b6763d12c40ffe037f"],
   ["prisma/schema/sends.prisma", "612121ac761d68b64170a42fa0b2101affee34a397fd1de03f99485d7f875607"],
+  ["src/lib/clock.ts", "492fb0dd1cbb3549267de3eeb496dc549474be4a84276c8dace466c2234bfe0e"],
+  ["src/lib/random.ts", "42e7fbdad7fd6e876b2728cbefe4975215dd6afd0dc2becaa5c4d6edf45bf0fd"],
+  ["src/features/feed/ranker.ts", "42af623b171c2e7680bc0954d077995638b30d599ef57a695ca98bfeda905677"],
+  ["src/features/feed/public-ranker.ts", "a8d24b15f2f5a7e5d36864bb04e43737980e04b1be3b60aa70053768b0c02500"],
 ];
 
 describe("files copied from V1", () => {

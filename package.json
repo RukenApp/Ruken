@@ -47,6 +47,7 @@
     "wrangler": "4.173.1"
   },
   "dependencies": {
+    "@js-temporal/polyfill": "0.5.1",
     "@prisma/adapter-pg": "~7.10.1",
     "@prisma/client": "~7.10.1",
     "pg": "^8.23.1"
