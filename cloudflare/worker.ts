@@ -5,7 +5,7 @@
 // wrangler.jsonc without one shows as a failed run instead of doing nothing.
 import app from "../.svelte-kit/cloudflare/_worker.js";
 
-export { ClipEncoder } from "./encoder/standby.ts";
+export { ClipEncoder } from "./encoder/durable-object.ts";
 
 const JOBS: Readonly<Record<string, readonly string[]>> = {
   // 09:17 UTC every day: the account purge (slice 3).

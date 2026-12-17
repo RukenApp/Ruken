@@ -1,0 +1,122 @@
+import type { ByteRange } from "./byte-range.ts";
+import { checkFolderPrefix, type FileStore, type StoredFile } from "./store.ts";
+
+// Only the operations this adapter uses. The app does not generate global Worker types.
+interface R2Object {
+  size: number;
+  httpEtag: string;
+}
+export interface R2Bucket {
+  head(key: string): Promise<R2Object | null>;
+  get(key: string, options?: { range: ByteRange }): Promise<(R2Object & { body: ReadableStream<Uint8Array> }) | null>;
+  put(key: string, body: Uint8Array | ReadableStream<Uint8Array>): Promise<unknown>;
+  delete(key: string | string[]): Promise<void>;
+  list(options: { prefix: string; cursor?: string; limit?: number }): Promise<{
+    objects: { key: string }[];
+    truncated: boolean;
+    cursor?: string;
+  }>;
+}
+
+declare const FixedLengthStream: new (length: number) => TransformStream<Uint8Array, Uint8Array>;
+
+/** R2 knows the whole file's size even for a ranged read, and gives the tag already quoted for an HTTP header. */
+function describe(object: R2Object): StoredFile {
+  return { size: object.size, etag: object.httpEtag };
+}
+
+/** How many times a put is tried before its error is thrown. */
+const PUT_TRIES = 3;
+
+/**
+ * Whether an R2 error is one that passes. The local R2 the journeys run on is a Durable Object inside workerd, and on a
+ * busy machine the call to it can drop with "Network connection lost." (run 44922343233 lost a clip so); Cloudflare
+ * marks such errors `retryable`, and asks that an `overloaded` one is not tried again, since that adds to the load.
+ */
+function passes(problem: unknown): boolean {
+  if (!(problem instanceof Error)) return false;
+  const marks = problem as Error & { retryable?: boolean; overloaded?: boolean };
+  if (marks.overloaded === true) return false;
+  return marks.retryable === true || problem.message.startsWith("Network connection lost");
+}
+
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** `wait` is how a retry pauses; tests pass one that does not. */
+export function r2FileStore(
+  bucket: R2Bucket,
+  options: { wait?: (ms: number) => Promise<void> } = {},
+): FileStore {
+  const wait = options.wait ?? pause;
+
+  return {
+    async head(key) {
+      const object = await bucket.head(key);
+      return object === null ? null : describe(object);
+    },
+    async get(key, range?: ByteRange) {
+      const object = await bucket.get(key, range === undefined ? undefined : { range });
+      return object === null
+        ? null
+        : { file: describe(object), body: object.body };
+    },
+    async put(key, bytes) {
+      // Only buffered writes can be safely replayed on transient errors.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await bucket.put(key, bytes);
+          return;
+        } catch (problem) {
+          if (attempt >= PUT_TRIES || !passes(problem)) throw problem;
+          await wait(100 * 2 ** (attempt - 1));
+        }
+      }
+    },
+    async putStream(key, body, size) {
+      // R2 needs a stream with a known length. A failed upload must stop reading the tar too.
+      const stream = new FixedLengthStream(size);
+      const abort = new AbortController();
+      try {
+        await Promise.all([
+          body.pipeTo(stream.writable, { signal: abort.signal }),
+          bucket.put(key, stream.readable),
+        ]);
+      } finally {
+        abort.abort();
+      }
+    },
+    async delete(key) {
+      await bucket.delete(key);
+    },
+    async deleteAll(prefix) {
+      checkFolderPrefix(prefix);
+      let gone = 0;
+      let cursor: string | undefined;
+      // R2 lists a page at a time (at most 1000 keys) and deletes up to 1000 keys in one call, so a page is one delete.
+      do {
+        // exactOptionalPropertyTypes: the first page has no cursor to pass, not an undefined one.
+        const page = await bucket.list(cursor === undefined ? { prefix } : { prefix, cursor });
+        const keys = page.objects.map((object) => object.key);
+        if (keys.length > 0) await bucket.delete(keys);
+        gone += keys.length;
+        cursor = page.truncated ? page.cursor : undefined;
+      } while (cursor !== undefined);
+      return gone;
+    },
+    async hasAny(prefix) {
+      checkFolderPrefix(prefix);
+      return (await bucket.list({ prefix, limit: 1 })).objects.length > 0;
+    },
+    async list(prefix) {
+      checkFolderPrefix(prefix);
+      const keys: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await bucket.list(cursor === undefined ? { prefix } : { prefix, cursor });
+        keys.push(...page.objects.map((object) => object.key));
+        cursor = page.truncated ? page.cursor : undefined;
+      } while (cursor !== undefined);
+      return keys;
+    },
+  };
+}

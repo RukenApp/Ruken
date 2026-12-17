@@ -13,8 +13,10 @@ const LAYERS = [
   "src/lib/pad",
   "src/lib/words",
   "src/lib/ui",
+  "src/lib/files",
   "src/lib/server",
   "src/features/shell",
+  "src/features/games",
   "src/features/pages",
   "src/routes",
 ] as const;
@@ -31,8 +33,8 @@ function files(dir: string): string[] {
 }
 
 const imports = (path: string) =>
-  [...readFileSync(path, "utf8").matchAll(/(?:import|export)[^"']*?from\s+["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']/g)].map(
-    (m) => m[1] ?? m[2] ?? "",
+  [...readFileSync(path, "utf8").matchAll(/import\s*["']([^"']+)["']|(?:import|export)[^"']*?from\s+["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']/g)].map(
+    (m) => m[1] ?? m[2] ?? m[3] ?? "",
   );
 
 /** Where an import lands, as a path from the repo root: relative imports and SvelteKit's $lib alias. */
@@ -61,6 +63,14 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("the encoder object depends only on Workers, ladders and file storage", () => {
+    const path = "cloudflare/encoder/durable-object.ts";
+    expect(imports(path).filter((from) => {
+      const to = target(path, from);
+      return from !== "cloudflare:workers" && to !== "src/features/games/ladders.ts" && !to?.startsWith("src/lib/files/");
+    })).toEqual([]);
+  });
+
   it("src/lib imports no feature", () => {
     const wrong = files("src/lib").flatMap((path) =>
       imports(path)
@@ -70,7 +80,7 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it.each(["src/lib/machines", "src/lib/pad", "src/lib/words"])("%s has no Svelte in it", (dir) => {
+  it.each(["src/lib/machines", "src/lib/pad", "src/lib/words", "src/lib/files"])("%s has no Svelte in it", (dir) => {
     const wrong = files(dir).flatMap((path) =>
       imports(path)
         .filter((from) => from === "svelte" || from.startsWith("svelte/") || from.endsWith(".svelte"))

@@ -1,15 +1,14 @@
 // Byte-for-byte copies from V1 at fc1b05c37a8d881c2c0ed75fd501446e98122d1b.
-// cloudflare/encoder/ pins the live encoder until the MP4 conversion. prisma.config.ts and prisma/ pin
-// the database, including 31 migrations already applied on Neon. Later migrations get their own review.
-// The four src/ files are the PRIVATE contract, type-checked by the private Worker at these exact paths.
+// cloudflare/encoder/Dockerfile pins the encoder image while ladder.ts and server.ts moved to MP4 (tested in
+// tests/cloudflare/encoder-ladder.test.ts). prisma.config.ts and prisma/ pin the database, including 31 migrations
+// already applied on Neon; later migrations get their own review. The four src/ files are the PRIVATE contract,
+// type-checked by the private Worker at these exact paths.
 import { describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const FROM_V1: [string, string][] = [
   ["cloudflare/encoder/Dockerfile", "cc2d72d08f71760d8e62afe781046402f22a74ce66e3abfac1f41f549e4b7f02"],
-  ["cloudflare/encoder/ladder.ts", "09e8f8bd8b0948f69644fb0295bdaa02e96cf6a0377d9bd305a407cd2d54fba9"],
-  ["cloudflare/encoder/server.ts", "eb24be7b663e53a6c3d1496b5802e283b0dd0c02fd17c25270c1e706eb0b58de"],
   ["prisma.config.ts", "457558b80c91e1287129a75360ca4125ba48c4b637b67613e922708684c52122"],
   ["prisma/migrations/20261113220000_accounts/migration.sql", "7d48e499a82b2c7c2ac5a6b8213d9ce5c3e50268ba3615f5c9c0dfdeb3b27896"],
   ["prisma/migrations/20261113230000_membership/migration.sql", "398e4255914c7d9d6902592d995450e81bb2ec2d698f424cc432a87275956326"],
