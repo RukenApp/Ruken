@@ -1,0 +1,200 @@
+import type { FileStore } from "../../lib/files/store.ts";
+import { tarEntries } from "../../lib/files/tar.ts";
+
+export const PHOTO_KEY = /^photos\/[0-9a-f]{16}\.(?:jpg|png|webp)$/;
+export const isClipKey = (key: string) =>
+  /^clips\/[a-z2-7]{10}\/(?:upright|wide)-[0-9a-f]{16}\.(?:mp4|webm|mov)$/.test(key);
+
+export type Encoder = (
+  original: ReadableStream<Uint8Array>,
+) => Promise<ReadableStream<Uint8Array<ArrayBuffer>>>;
+
+/** A failed clip is tried again an hour after its last try, and given up on after three. */
+export const LADDER_RETRY_MS = 60 * 60 * 1000;
+export const LADDER_TRIES = 3;
+/** How many clips one hourly run asks the encoder for, so a first run over every stored clip does not start hundreds. */
+export const LADDERS_PER_RUN = 30;
+
+const LADDER_KEY =
+  /^clips\/[a-z2-7]{10}\/mp4\/(?:upright|wide)-[0-9a-f]{16}\/(?:(?:240|360|480|720|1080)\.mp4|poster\.jpg)$/;
+
+/** `clips/<public id>/mp4/<shape>-<16 hex>/`: inside the game's clips folder, so taking a game off empties it too. */
+export function ladderFolderOf(clipKey: string): string {
+  const slash = clipKey.lastIndexOf("/");
+  const name = clipKey.slice(slash + 1);
+  return `${clipKey.slice(0, slash)}/mp4/${name.slice(0, name.lastIndexOf("."))}/`;
+}
+
+export const factsKeyOf = (clipKey: string): string => `${ladderFolderOf(clipKey)}facts.json`;
+export const failedMarkOf = (clipKey: string): string => `${ladderFolderOf(clipKey)}failed`;
+
+export function isLadderKey(key: string): boolean {
+  return LADDER_KEY.test(key);
+}
+
+/** Removes a clip's ladder: the facts mark first, so nothing is served while the pieces go. */
+export async function deleteLadderOf(files: FileStore, clipKey: string): Promise<void> {
+  await files.delete(factsKeyOf(clipKey));
+  await files.deleteAll(ladderFolderOf(clipKey));
+}
+
+interface Failure {
+  tries: number;
+  at: number;
+}
+
+async function failureOf(files: FileStore, clipKey: string): Promise<Failure | null> {
+  const kept = await files.get(failedMarkOf(clipKey));
+  if (kept === null) return null;
+  try {
+    const read = JSON.parse(await new Response(kept.body).text()) as Partial<Failure>;
+    return { tries: Number(read.tries) || 0, at: Number(read.at) || 0 };
+  } catch {
+    return { tries: 0, at: 0 };
+  }
+}
+
+export interface LadderDeps {
+  files: FileStore;
+  encode: Encoder;
+  now: () => number;
+  log?: (line: string) => void;
+}
+
+/**
+ * Makes `clipKey`'s ladder. The clip is looked for before, after the pieces and after the facts mark: a clip removed
+ * at any point leaves nothing behind and nothing served. A failure empties the folder and marks it, for the hourly job.
+ */
+export async function makeLadder(deps: LadderDeps, clipKey: string): Promise<"made" | "gone" | "failed"> {
+  const { files } = deps;
+  if (!isClipKey(clipKey)) return "gone";
+  const folder = ladderFolderOf(clipKey);
+  try {
+    const original = await files.get(clipKey);
+    if (original === null) {
+      await files.deleteAll(folder);
+      return "gone";
+    }
+    await files.delete(factsKeyOf(clipKey));
+    let facts: Uint8Array | undefined;
+    const stored = new Set<string>();
+    for await (const entry of tarEntries(await deps.encode(original.body))) {
+      const name = entry.path.replace(/^\.\//, "");
+      if (entry.kind !== "file") continue;
+      if (name === "facts.json") facts = await entry.bytes(4096);
+      else if (isLadderKey(folder + name) && entry.size > 0) {
+        await files.putStream(folder + name, entry.stream(), entry.size);
+        stored.add(name);
+      }
+    }
+    if (!facts) throw new Error("Missing ladder facts.");
+    const { sizes } = parseFacts(facts);
+    if (!stored.has("poster.jpg") || stored.size !== sizes.length + 1 ||
+        sizes.some((size) => !stored.has(`${size}.mp4`))) throw new Error("Incomplete ladder.");
+    await files.delete(failedMarkOf(clipKey));
+    if ((await files.head(clipKey)) === null) {
+      await files.deleteAll(folder);
+      return "gone";
+    }
+    await files.put(factsKeyOf(clipKey), facts);
+    if ((await files.head(clipKey)) === null) {
+      await deleteLadderOf(files, clipKey);
+      return "gone";
+    }
+    return "made";
+  } catch (problem) {
+    const before = await failureOf(files, clipKey);
+    await files.deleteAll(folder);
+    if ((await files.head(clipKey)) === null) return "gone";
+    const failure: Failure = { tries: (before?.tries ?? 0) + 1, at: deps.now() };
+    await files.put(failedMarkOf(clipKey), new TextEncoder().encode(JSON.stringify(failure)));
+    if ((await files.head(clipKey)) === null) {
+      await files.deleteAll(folder);
+      return "gone";
+    }
+    (deps.log ?? console.error)(
+      `${clipKey} could not be encoded (try ${String(failure.tries)} of ${String(LADDER_TRIES)}): ${
+        problem instanceof Error ? problem.message : String(problem)
+      }`,
+    );
+    return "failed";
+  }
+}
+
+/**
+ * The stored clips the hourly job asks the encoder for: every clip with no facts mark, unless it failed under an hour
+ * ago or has failed three times. That one rule covers a job that died, a failure, and the clips stored before ladders.
+ */
+export async function clipsToEncode(
+  files: FileStore,
+  now: number,
+  limit = LADDERS_PER_RUN,
+): Promise<string[]> {
+  const keys = await files.list("clips/");
+  const stored = new Set(keys);
+  const picked: string[] = [];
+  for (const key of keys) {
+    if (picked.length >= limit) break;
+    if (!isClipKey(key) || stored.has(factsKeyOf(key))) continue;
+    if (stored.has(failedMarkOf(key))) {
+      const failure = await failureOf(files, key);
+      if (failure !== null && (failure.tries >= LADDER_TRIES || now - failure.at < LADDER_RETRY_MS)) continue;
+    }
+    picked.push(key);
+  }
+  return picked;
+}
+
+/**
+ * The encoder as the site and the Durable Object reach it: the encoder's server (cloudflare/encoder/server.ts) at
+ * `/encode`, through anything that can `fetch` it (the Container's port, or the journeys' stand-in on this machine).
+ */
+export function encoderOver(target: { fetch: typeof fetch }, base = "http://encoder"): Encoder {
+  return async (original) => {
+    const answer = await target.fetch(`${base}/encode`, {
+      method: "POST",
+      body: original,
+      // A stream sent as a body has to say it goes one way at a time.
+      ...({ duplex: "half" } as object),
+    });
+    if (!answer.ok || answer.body === null)
+      throw new Error(
+        `The encoder answered ${String(answer.status)}: ${(await answer.text()).slice(0, 300)}`,
+      );
+    return answer.body;
+  };
+}
+
+interface LadderFacts {
+  width: number;
+  height: number;
+  durationMs: number;
+  hasAudio: boolean;
+  sizes: number[];
+}
+
+function parseFacts(bytes: Uint8Array): LadderFacts {
+  const raw: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  if (raw === null || typeof raw !== "object") throw new Error("Invalid ladder facts.");
+  const facts = raw as LadderFacts;
+  const { width, height, durationMs, hasAudio, sizes } = facts;
+  const expected = [240, 360, 480, 720, 1080].filter(size => size === 240 || size <= Math.min(width, height));
+  if (![width, height, durationMs].every(n => Number.isSafeInteger(n) && n > 0) ||
+      typeof hasAudio !== "boolean" || !Array.isArray(sizes) ||
+      sizes.length !== expected.length || sizes.some((size, index) => size !== expected[index]))
+    throw new Error("Invalid ladder facts.");
+  return facts;
+}
+
+export interface LadderRepository {
+  /** Set encodedAt with the repository clock in the same update, matching only this original key. */
+  updateGameClip(clipKey: string, data: { width: number; height: number; durationMs: number; ladder: number[] }): Promise<void>;
+}
+
+export async function recordLadder(repo: LadderRepository, files: FileStore, clipKey: string): Promise<void> {
+  if (!isClipKey(clipKey)) return;
+  const mark = await files.get(factsKeyOf(clipKey));
+  if (!mark) return;
+  const { width, height, durationMs, sizes } = parseFacts(new Uint8Array(await new Response(mark.body).arrayBuffer()));
+  await repo.updateGameClip(clipKey, { width, height, durationMs, ladder: sizes });
+}

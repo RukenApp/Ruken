@@ -1,14 +1,14 @@
 // The encoder: a small web server in the Container, with ffmpeg beside it. Node runs it as it is (it strips the types). It is asked over the Container's port only
 // (its Durable Object in cloudflare/worker.js), never from the internet. One request is one clip: the original's bytes
-// in, a gzipped tar of its HLS stream out (ladder.ts). It keeps nothing between requests.
+// in, a gzipped tar of its MP4s, poster and facts out (ladder.ts). It keeps nothing between requests.
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { ffmpegArgs } from "./ladder.ts";
+import { ffmpegArgs, versionsFor } from "./ladder.ts";
 
 const PORT = Number(process.env.PORT ?? 8080);
 
@@ -29,17 +29,18 @@ function run(program: string, args: string[]): Promise<string> {
 }
 
 interface Probe {
-  streams: { codec_type: string; width?: number; height?: number }[];
+  streams: { codec_type: string; width?: number; height?: number; side_data_list?: { rotation?: number }[] }[];
+  format: { duration: string };
 }
 
 /** The original's size and whether it has sound, from ffprobe. */
-async function describe(input: string): Promise<{ width: number; height: number; hasAudio: boolean }> {
+async function describe(input: string): Promise<{ width: number; height: number; hasAudio: boolean; durationMs: number; sizes: number[] }> {
   const probe = JSON.parse(
     await run("ffprobe", [
       "-v",
       "error",
       "-show_entries",
-      "stream=codec_type,width,height",
+      "stream=codec_type,width,height:stream_side_data=rotation:format=duration",
       "-of",
       "json",
       input,
@@ -48,18 +49,24 @@ async function describe(input: string): Promise<{ width: number; height: number;
   const video = probe.streams.find((stream) => stream.codec_type === "video");
   if (video?.width === undefined || video.height === undefined) throw new Error("The file has no video.");
   const hasAudio = probe.streams.some((stream) => stream.codec_type === "audio");
-  return { width: video.width, height: video.height, hasAudio };
+  const rotation = video.side_data_list?.find(data => data.rotation !== undefined)?.rotation ?? 0;
+  const [width, height] = Math.abs(rotation) % 180 === 90
+    ? [video.height, video.width] : [video.width, video.height];
+  const durationMs = Math.round(Number(probe.format.duration) * 1000);
+  if (!Number.isSafeInteger(durationMs) || durationMs <= 0) throw new Error("Missing clip duration.");
+  return { width, height, durationMs, hasAudio, sizes: versionsFor(width, height).map(v => v.short) };
 }
 
 async function encode(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const work = await mkdtemp(join(tmpdir(), "clip-"));
   try {
     const input = join(work, "original");
-    const outDir = join(work, "hls");
+    const outDir = join(work, "mp4");
     await pipeline(request, createWriteStream(input));
     const facts = await describe(input);
     await mkdir(outDir);
     await run("ffmpeg", ffmpegArgs({ input, outDir, ...facts }));
+    await writeFile(join(outDir, "facts.json"), JSON.stringify(facts));
     response.writeHead(200, { "content-type": "application/gzip" });
     const tar = spawn("tar", ["-cz", "-C", outDir, "."]);
     await pipeline(tar.stdout, response);
@@ -71,8 +78,9 @@ async function encode(request: IncomingMessage, response: ServerResponse): Promi
   }
 }
 
-createServer((request, response) => {
+const server = createServer((request, response) => {
   if (request.method === "GET" && request.url === "/health") response.end("ok");
   else if (request.method === "POST" && request.url === "/encode") void encode(request, response);
   else response.writeHead(404).end();
-}).listen(PORT);
+});
+server.listen(PORT, () => process.send?.(server.address()));
