@@ -1,0 +1,56 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/sveltekit";
+  import { ClipInfo } from "../features/feed/feed.browser.ts";
+  import ActionRail from "../lib/ui/ActionRail.svelte";
+  import IconButton from "../lib/ui/IconButton.svelte";
+  import FeedStage from "./FeedStage.svelte";
+  import QRBox from "../lib/ui/QRBox.svelte";
+  import Tabs from "../lib/ui/Tabs.svelte";
+  import TopRow from "../lib/ui/TopRow.svelte";
+  import ClipPlayer from "../lib/ui/ClipPlayer.svelte";
+  import Stage from "./Stage.svelte";
+  import wide from "./clips/wide.mp4";
+  const { Story } = defineMeta({ title: "Clips/Feed" });
+  const link = "https://example.org/g/orbit";
+  const tabs = ["Fresh", "Followed", "Your turn"].map((label) => ({ value: label, label }));
+</script>
+
+<Story asChild name="ClipInfo"
+  ><Stage clip
+    ><ClipInfo
+      item={{
+        name: "Orbit",
+        oneLine: "Hop from moon to moon.",
+        maker: { name: "Pixel", handle: "pixel", listed: true, mine: false, following: false, photo: null },
+      }}
+      press={() => {}}
+    /></Stage
+  ></Story
+>
+
+<Story asChild name="ActionRail with sound"
+  ><Stage clip
+    ><ActionRail counts={{ like: "1.2k", save: "318", repost: "96", share: "Share" }}
+      >{#snippet sound()}<IconButton icon="muted" overClip label="Sound" />{/snippet}</ActionRail
+    ></Stage
+  ></Story
+>
+<Story asChild name="TopRow with feed Tabs"
+  ><Stage clip><TopRow overClip>{#snippet center()}<Tabs {tabs} value="Fresh" label="Feed" overClip />{/snippet}</TopRow></Stage></Story
+>
+
+<Story asChild name="QRBox game link" tags={["display"]}><Stage clip><QRBox name="Orbit" {link} /></Stage></Story>
+<Story asChild name="ClipPlayer without tap to pause" tags={["display"]}
+  ><Stage clip><ClipPlayer {wide} label="Orbit" tapToPause={false} loop sound={false} /></Stage></Story
+>
+
+<Story asChild name="Fresh playing"><FeedStage /></Story>
+<Story asChild name="Sound pulse"><FeedStage cue /></Story>
+<Story asChild name="Clip failed"><FeedStage failed /></Story>
+<Story asChild name="FeedEnd"><FeedStage end /></Story>
+<Story asChild name="Followed signed out"><FeedStage tab="followed" /></Story>
+<Story asChild name="Your turn signed out"><FeedStage tab="your-turn" /></Story>
+<Story asChild name="ShareCard signed out"><FeedStage card="share" /></Story>
+<Story asChild name="More ways"><FeedStage card="ways" /></Story>
+<Story asChild name="QR"><FeedStage card="qr" /></Story>
+<Story asChild name="SignInAskCard"><FeedStage card="ask" /></Story>

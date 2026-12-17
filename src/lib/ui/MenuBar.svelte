@@ -59,13 +59,14 @@
   .mark, .search { display: none; }
   @media (max-width: 37.5rem) and (orientation: portrait) { .menu { bottom: var(--space-3); } .item { min-width: var(--menu-item-narrow); min-height: var(--target); } }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .menu { left: var(--space-3); top: var(--space-2); bottom: auto; transform: none; padding: var(--space-1); border-radius: var(--radius-field); }
+    .menu { left: var(--space-3); top: var(--feed-top); bottom: auto; transform: none; padding: var(--space-1); border-radius: var(--radius-field); }
+    .rk-glass .item { min-width: var(--target-small); }
     .item { min-width: var(--target); min-height: var(--target-small); border-radius: var(--radius-chip); }
   }
   /* On a computer: over a clip, one glass bar lying flat at the top left, with Ruken first and Search left to the page
      (feed); on a solid page, bare pictures down the left edge with Ruken on top and Search among them (profile). */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
-    .menu { left: var(--space-5); top: var(--space-5); bottom: auto; transform: none; display: flex; align-items: center; }
+    .menu { left: var(--feed-top); top: var(--feed-top); bottom: auto; transform: none; display: flex; align-items: center; }
     .mark { display: grid; place-items: center; }
     .rk-glass { flex-direction: row; gap: var(--space-1); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); }
     .rk-glass .mark { padding-right: var(--space-3); }

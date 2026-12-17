@@ -9,17 +9,12 @@ import { PAD, padReachesEverything, plugInPad, pressPad } from "../support/pad.t
 import { openApp, pageRoot, tabKey } from "../support/phone.ts";
 import { pageHasSettled } from "../support/wait.ts";
 
-test("the frame opens ready with the top row, the wordmark, the language button and the menu", async ({ page }) => {
+test("the frame redirects to Fresh with the top row, tabs and menu", async ({ page }) => {
   await openApp(page);
   await expect(page.getByRole("banner")).toBeVisible();
-  // Ruken's name shows once: in the top row, or on a computer atop the menu's rail (as its one letter) instead.
-  const rail = (page.viewportSize()?.width ?? 0) >= 1100 && (page.viewportSize()?.height ?? 0) >= 600;
-  const topName = page.getByRole("banner").getByText(words.wordmark.name, { exact: true });
-  if (rail) {
-    await expect(topName).toBeHidden();
-    await expect(page.getByRole("img", { name: words.wordmark.name })).toBeVisible();
-  } else await expect(topName).toBeVisible();
-  await expect(page.getByRole("button", { name: words.language.button })).toBeVisible();
+  await expect(page).toHaveURL(/\/feed$/);
+  await expect(page.getByRole("tablist")).toBeVisible();
+  await expect(page.getByRole("tab",{name:words.feed.tabs.fresh})).toHaveAttribute("aria-selected","true");
   const menu = page.getByRole("navigation", { name: words.menu.label });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("button", { name: words.menu.feed })).toHaveAttribute("aria-current", "page");
@@ -32,7 +27,7 @@ test("nothing spills past the screen and no two controls overlap", async ({ page
 });
 
 test("Tab reaches every control and the ring shows only for keyboard focus", async ({ page }) => {
-  await openApp(page);
+  await openApp(page, "/sign-in");
   const reached: string[] = [];
   for (let step = 0; step < 20; step++) {
     await page.keyboard.press(tabKey(page));
@@ -64,13 +59,13 @@ test("Tab reaches every control and the ring shows only for keyboard focus", asy
 
 test("the stand-in gamepad reaches every control", async ({ page }) => {
   await plugInPad(page);
-  await openApp(page);
+  await openApp(page, "/sign-in");
   await padReachesEverything(page);
 });
 
 test("the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it", async ({ page }) => {
   await plugInPad(page);
-  await openApp(page);
+  await openApp(page, "/sign-in");
   // The pad is read by the page's script, so a press before it has started is not seen.
   await pageHasSettled(page);
   const card = page.getByRole("dialog", { name: words.pad.helpTitle });
@@ -83,7 +78,7 @@ test("the gamepad's middle button and Gamepad help open the help card, and B or 
   // A first press puts the ring on the page; the middle button opens the card, and B shuts it with the ring back.
   await pressPad(page, PAD.right);
   const before = await focusedName();
-  await expect(page.locator("[aria-current=page]")).toBeFocused();
+  await expect(page.locator("main [data-pad-first]")).toBeFocused();
   await pressPad(page, PAD.home);
   await expect(card).toBeVisible();
   await expect(card.getByText(words.pad.jobs.scroll, { exact: true })).toBeVisible();
@@ -94,7 +89,7 @@ test("the gamepad's middle button and Gamepad help open the help card, and B or 
   // The Gamepad help button in the top row, pressed with A, opens it too; Close shuts it and the ring goes back there.
   const help = page.getByRole("button", { name: words.pad.help });
   await expect(help).toBeVisible();
-  await help.focus();
+  await page.getByRole("button", { name: words.language.button }).focus();
   await pressPad(page, PAD.left);
   await expect(help).toBeFocused();
   await pressPad(page, PAD.a);
@@ -155,5 +150,5 @@ test("Back from an external entry stays in Ruken in any language", async ({ page
   await openApp(page, "/privacy");
   await page.locator("[data-pad-back]").evaluate((el) => el.setAttribute("aria-label", "Volver"));
   await pressPad(page, PAD.b);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/feed$/);
 });

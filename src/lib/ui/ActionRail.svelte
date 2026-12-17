@@ -1,6 +1,7 @@
 <!-- Like, Save, Repost, Share and More with their counts, down the right of a clip (components.md section 4). Each
      is on or off; a tap that didn't save goes back. Reference: Reels. -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons.ts";
   import { getWords } from "./words.ts";
@@ -12,8 +13,15 @@
     on = {},
     counts = {},
     failed,
+    sound,
     onaction,
-  }: { on?: Partial<Record<Action, boolean>>; counts?: Partial<Record<Action, string>>; failed?: Action; onaction?: (action: Action) => void } = $props();
+  }: {
+    sound?: Snippet;
+    on?: Partial<Record<Action, boolean>>;
+    counts?: Partial<Record<Action, string>>;
+    failed?: Action;
+    onaction?: (action: Action) => void;
+  } = $props();
 
   const items: { action: Action; icon: IconName }[] = [
     { action: "like", icon: "heart" },
@@ -26,19 +34,45 @@
 
 <div class="rail over-clip" data-state={failed ? `failed-${failed}` : "rest"}>
   {#each items as item (item.action)}
-    <button type="button" class="item" class:on={on[item.action]} class:failed={failed === item.action} aria-pressed={item.action === "share" || item.action === "more" ? undefined : (on[item.action] ?? false)} aria-label={words.rail[item.action]} onclick={() => onaction?.(item.action)}>
+    <button
+      type="button"
+      class="item"
+      class:more={!!sound && item.action === "more"}
+      class:on={on[item.action]}
+      class:failed={failed === item.action}
+      aria-pressed={item.action === "share" || item.action === "more" ? undefined : (on[item.action] ?? false)}
+      aria-label={words.rail[item.action]}
+      onclick={() => onaction?.(item.action)}
+    >
       <span class="round rk-glass"><Icon name={item.icon} filled={on[item.action] ?? false} /></span>
       {#if counts[item.action]}<span class="count">{counts[item.action]}</span>{/if}
     </button>
   {/each}
+  {#if sound}
+    <button class="item extra" type="button" aria-label={words.feed.taste} onclick={() => onaction?.("more")}
+      ><span class="round rk-glass"><Icon name="taste" /></span><span class="count">{words.feed.settings}</span></button
+    >
+    <span class="item extra">{@render sound()}<span class="count">{words.feed.sound}</span></span>
+  {/if}
 </div>
-
 <style>
   .rail { display: flex; flex-direction: column; gap: var(--space-3); align-items: center; }
   .item { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: 0; border: 0; background: none; color: var(--chalk); cursor: pointer; }
   .round { display: grid; place-items: center; width: var(--target); height: var(--target); border-radius: var(--radius-round); }
   .on { color: var(--pip); }
-  .count { font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); text-shadow: var(--glass-ink); }
+  .count { background: var(--count-fill); padding: var(--thin-line) var(--space-1); border-radius: var(--radius-small); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); text-shadow: var(--glass-ink); }
   .failed .round { box-shadow: inset 0 0 0 var(--line) var(--coral); }
-  @media (orientation: landscape) { .rail { flex-direction: row; align-items: flex-end; } }
+  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+    .rail { flex-direction: row; align-items: flex-end; }
+  }
+  .more { display: none; }
+  .rail:has(.extra) { gap: var(--feed-rail-gap); }
+  .rail:has(.extra) :global(.round) { width: var(--feed-round); height: var(--feed-round); }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .more { display: flex; }
+    .extra { display: none; }
+  }
+  @media (max-height: 31.25rem) {
+    .count { font-size: var(--text-xs); }
+  }
 </style>

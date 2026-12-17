@@ -1,5 +1,6 @@
 <!-- Instagram Reels search, as drawn in feed-a-reels.html. AppShell hosts GamepadKeyboard. -->
 <script lang="ts">
+  import { rememberPress } from "./share.ts";
   import { onDestroy, onMount } from "svelte";
   import { EmptyState, FailedState, GameTile, getWords, PersonRow, SearchField, SignInAskCard, Spinner } from "../../lib/ui/index.ts";
   import type { Found } from "./search.ts";
@@ -102,7 +103,7 @@
             <h2>{copy.makers}</h2>
             {#each found.makers as maker (maker.handle)}
               <PersonRow plain name={maker.name} address={"@" + maker.handle} face={maker.photo ?? undefined}
-                following={false} onfollow={() => (ask = true)} />
+                following={false} onfollow={() => { rememberPress(maker.handle, "follow", location.pathname + location.search); ask = true; }} />
             {/each}
           </div>
         {/if}

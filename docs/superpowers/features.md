@@ -5,7 +5,7 @@ One line per journey: what a person does, and the test that proves it, written `
 
 ## The frame (slice 1)
 
-- Opening the app shows the frame: `tests/journeys/frame.pw.ts` › `the frame opens ready with the top row, the wordmark, the language button and the menu`
+- Opening the app shows the frame: `tests/journeys/frame.pw.ts` › `the frame redirects to Fresh with the top row, tabs and menu`
 - Back stays inside the app: `tests/journeys/frame.pw.ts` › `Back from an external entry stays in Ruken in any language`
 - The frame fits every layout: `tests/journeys/frame.pw.ts` › `nothing spills past the screen and no two controls overlap`
 - Keys reach every control, with the ring only for keys: `tests/journeys/frame.pw.ts` › `Tab reaches every control and the ring shows only for keyboard focus`
@@ -68,3 +68,37 @@ One line per journey: what a person does, and the test that proves it, written `
 - Type with a controller: `tests/journeys/search.pw.ts` › `the gamepad opens the search keyboard, types and erases`
 - Keep the latest result when answers arrive out of order: `tests/journeys/search.pw.ts` › `a late answer cannot replace the latest search`
 - Submit a search with scripts disabled: `tests/journeys/search.pw.ts` › `Enter searches without JavaScript`
+
+## The feed (slice 2)
+
+- `tests/journeys/feed-edges.pw.ts` › `repeated pages never reorder the list and Watch them again resets it`
+- `tests/journeys/feed-edges.pw.ts` › `going offline keeps clips and retry resumes at the end`
+- `tests/journeys/feed-edges.pw.ts` › `leaving during pagination returns to a ready feed`
+- `tests/journeys/feed-edges.pw.ts` › `a slow first page shows loading, failure and a working retry`
+- `tests/journeys/feed-edges.pw.ts` › `failed pagination retries without replacing a shown clip`
+- `tests/journeys/feed.pw.ts` › `keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear`
+- `tests/journeys/feed.pw.ts` › `landscape tablet keeps the menu clear of the caption and vertical rail`
+- `tests/journeys/feed.pw.ts` › `a slow downlink limits the first clip before a download has been measured`
+- `tests/journeys/feed.pw.ts` › `Fresh redirects, plays muted and fits the viewport with one row of tabs`
+- `tests/journeys/feed.pw.ts` › `sound follows one active clip and a reload is muted`
+- `tests/journeys/feed.pw.ts` › `the gamepad and sideways swipes switch tabs and retain Fresh`
+- `tests/journeys/feed.pw.ts` › `every signed-out action asks first and both account destinations return to the feed`
+- `tests/journeys/feed.pw.ts` › `Share copies the game link, opens More ways and QR, and asks before sending`
+- `tests/journeys/feed.pw.ts` › `Search opens the shared game first and swiping keeps its address`
+- `tests/journeys/feed.pw.ts` › `failed clips keep Play and retry one size smaller or skip`
+- `tests/journeys/feed.pw.ts` › `keys keep the control slot, shortcuts and desktop step buttons work`
+- `tests/journeys/feed.pw.ts` › `the rail serves real byte ranges and the open ranker reports health`
+- `tests/journeys/feed.pw.ts` › `the gamepad chooses Play first, closes the card and moves to Studio`
+- `tests/journeys/feed.pw.ts` › `tabs wait for Enter and search replacements leave Back inside Ruken`
+- `tests/journeys/feed.pw.ts` › `feed, account cards and search controls have no missing destination`
+- `tests/journeys/site/feed-budget.pw.ts` › `the phone feed stays under 150 KiB and starts within 2.5 seconds on 4G`
+- `tests/journeys/site/feed-budget.pw.ts` › `a vertical finger swipe advances one clip and a sideways swipe opens Followed`
+
+Search coverage is listed above. The supporting checks cover the remaining feed journeys.
+
+- Ranker timeout and fallback to open order are covered in `tests/features/feed/ranker.test.ts` › `when it takes longer than 800 ms` and `when its answer is not shaped right`.
+- Seeded ladders and a second seed are covered in `tests/scripts/seed.pg.ts` › `matches the encoded rows to the sample files and keeps the two excluded games distinct` and `preserves every row including updatedAt when it runs again`.
+- Safe re-encoding is covered in `tests/scripts/reencode-clips.test.ts` › `plans, encodes both shapes once, probes and serves the ladder, then deletes only verified HLS`.
+- The pinned ranking contract is checked in `tests/v1-copies.test.ts` and replayed in `tests/features/feed/ranker.test.ts` › `the open ranker gives the feed #329 shipped (old against new)`.
+- The encoder and automatic size choice are checked in `tests/cloudflare/encoder-ladder.test.ts` and `tests/features/feed/pick-size.test.ts`.
+- Migration and rollback are checked in `tests/features/feed/repository.pg.ts` › `migrations match the complete Prisma schema` and `rolls back and reapplies clip_ladders preserving every original clip field`.

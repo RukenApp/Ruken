@@ -1,0 +1,111 @@
+<!-- Instagram Reels. Native snap handles touch, wheel and trackpad scrolling. -->
+<script lang="ts">
+  import { onMount, untrack, type Snippet } from "svelte";
+  import type { FeedClip as Item } from "./service.ts";
+  import FeedClip from "./FeedClip.svelte";
+  import { clipRate } from "./pick-size.ts";
+  import { sound } from "./sound.ts";
+  let {
+    items,
+    index = $bindable(),
+    playing,
+    failed = $bindable(),
+    children,
+  }: { items: Item[]; index: number; playing: (id: string) => void; failed: boolean; children: Snippet } = $props();
+  let pager: HTMLElement;
+  let moving = $state(false),
+    played = $state("");
+  let frame = 0;
+  // Inserting items before a snapped end panel must show the first new clip.
+  $effect(() => {
+    const count = items.length;
+    if (count > 0 && pager) pager.scrollTop = untrack(() => index) * pager.clientHeight;
+  });
+  function scroll() {
+    if (!pager.clientHeight) return;
+    moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    cancelAnimationFrame(frame);
+    const top = pager.scrollTop;
+    const at = Math.min(items.length, Math.max(0, Math.round(top / pager.clientHeight)));
+    if (index !== at) {
+      sound.leave();
+      index = at;
+      failed = false;
+    }
+    // The first animation callback may run in the scroll event's own frame.
+    if (moving)
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          if (top === pager.scrollTop) moving = false;
+        });
+      });
+  }
+  export function move(by: number) {
+    const at = Math.min(items.length, Math.max(0, index + by));
+    if (at === index) return;
+    moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    pager.scrollTo({
+      top: at * pager.clientHeight,
+      behavior: moving ? "smooth" : "instant",
+    });
+  }
+  onMount(() => {
+    pager.scrollTop = index * pager.clientHeight;
+    const record = (entries: PerformanceEntry[]) => {
+      for (const entry of entries)
+        if (entry.name.startsWith(location.origin + "/media/") && entry.name.endsWith(".mp4"))
+          clipRate.record(entry as PerformanceResourceTiming);
+    };
+    record(performance.getEntriesByType("resource"));
+    const observer = new PerformanceObserver((list) => record(list.getEntries()));
+    observer.observe({ entryTypes: ["resource"] });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  });
+</script>
+
+<div class="pager" tabindex="-1" data-moving={moving ? "yes" : "no"} data-pad="line" bind:this={pager} onscroll={scroll}>
+  {#each items as item, i (item.id)}
+    <section data-id={item.id} data-slug={item.slug} data-current={i === index} inert={i !== index}>
+      {#if Math.abs(i - index) <= 1}
+        <FeedClip
+          {item}
+          active={i === index}
+          ahead={i === index + 1 && played === items[index]?.id}
+          next={() => move(1)}
+          failure={(bad) => (failed = bad)}
+          playing={() => {
+            played = item.id;
+            playing(item.id);
+          }}
+        />
+      {:else}
+        <picture
+          ><source media="(orientation: portrait)" srcset={item.upright?.poster ?? item.wide?.poster} /><img
+            loading="lazy"
+            alt=""
+            src={item.wide?.poster ?? item.upright?.poster}
+          /></picture
+        >
+      {/if}
+    </section>
+  {/each}
+  {#key items.length}
+    <section class="last" inert={index !== items.length}>
+      {#if index === items.length}{@render children()}{/if}
+    </section>
+  {/key}
+</div>
+<style>
+  .pager { position: absolute; inset: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+  section,
+  img { width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; scroll-snap-stop: always; }
+  section { position: relative; }
+  section:not(.last)::after { content: ""; position: absolute; inset: 0; background: var(--feed-shade); pointer-events: none; }
+  .last { display: grid; place-items: center; padding: var(--feed-bottom) var(--space-3); }
+  @media (orientation: landscape) {
+    .last { padding-block: var(--target-big) var(--space-2); }
+  }
+</style>

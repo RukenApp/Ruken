@@ -41,6 +41,7 @@ export function makeFormat(place: Place, now: () => Date = () => new Date()) {
     date: (at: Date = now()) => new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: zone }).format(at),
     /** A time of day, by default now: "1:50 PM". */
     time: (at: Date = now()) => new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: zone }).format(at),
+    short: (value:number) => new Intl.NumberFormat(locale,{notation:"compact",maximumFractionDigits:1}).format(value).replace(/K$/, "k"),
     /** A count: "1,240". */
     number: (value: number) => new Intl.NumberFormat(locale).format(value),
     /** A price from its smallest units (cents) and its currency: 499, "USD" makes "$4.99". */

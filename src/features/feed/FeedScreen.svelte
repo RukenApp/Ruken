@@ -1,0 +1,318 @@
+<!-- Instagram Reels feed, with the Game Pass menu. -->
+<script lang="ts">
+  import { feedEvents } from "./feed-events.ts";
+  import { getContext, onDestroy, tick, untrack } from "svelte";
+  import { goto, invalidateAll } from "$app/navigation";
+  import { resolve } from "$app/paths";
+  import { page } from "$app/state";
+  import { FRAME, type FrameContext } from "../shell/connection.ts";
+  import { loader } from "../../lib/machines/loader.ts";
+  import { command } from "../../lib/machines/command.ts";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { getWords } from "../../lib/ui/words.ts";
+  import AppShell from "../../lib/ui/AppShell.svelte";
+  import MenuBar from "../../lib/ui/MenuBar.svelte";
+  import TopRow from "../../lib/ui/TopRow.svelte";
+  import Tabs from "../../lib/ui/Tabs.svelte";
+  import IconButton from "../../lib/ui/IconButton.svelte";
+  import ShareCard from "../../lib/ui/ShareCard.svelte";
+  import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
+  import FailedState from "../../lib/ui/FailedState.svelte";
+  import NoConnectionCard from "../../lib/ui/NoConnectionCard.svelte";
+  import Spinner from "../../lib/ui/Spinner.svelte";
+  import FeedEnd from "./FeedEnd.svelte";
+  import FeedOverlay from "./FeedOverlay.svelte";
+  import FeedPager from "./FeedPager.svelte";
+  import SoundCue from "./SoundCue.svelte";
+  import { sound } from "./sound.ts";
+  import { append, emptyList, type FirstPage } from "./item-list.ts";
+  import { rememberPress, shareTargets } from "./share.ts";
+  import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
+  import type { FeedClip, FeedPage } from "./service.ts";
+
+  let { data, tab }: { data: FirstPage; tab: TabKey } = $props();
+  const words = getWords(),
+    w = words.feed;
+  const frame = getContext<FrameContext>(FRAME);
+  const tabs = TABS.map(({ key }) => ({ value: key, label: w.tabs[key] }));
+  const first = untrack(() => data.first);
+  let list = $state.raw(first ? append(emptyList<FeedClip>(), first) : emptyList<FeedClip>());
+  let machine = $state.raw(loader.create(first ? "ready" : "loading"));
+  let index = $state(0),
+    failed = $state(false),
+    share = $state(false),
+    ask = $state(false);
+  let pager: FeedPager | undefined = $state();
+  const item = $derived(tab === "fresh" ? list.items[index] : undefined);
+  const offline = $derived(frame.now !== "on");
+  const link = $derived(page.url.origin + "/g/" + item?.slug);
+  const feedState = $derived(offline ? "offline" : tab !== "fresh" || (item && $machine === "end") ? "ready" : $machine);
+  const events = feedEvents(frame.capture);
+  const guard = command.create();
+  let opener: HTMLElement | null = null;
+  function rememberOpener(event: MouseEvent) {
+    // Safari leaves mouse-pressed buttons unfocused. Remember their actual target.
+    if (event.target instanceof Element && !event.target.closest("dialog")) {
+      const button = event.target.closest("button");
+      // Clicking the already keyboard-focused button can leave Chromium's ring in place.
+      if (event.detail && button?.matches(":focus-visible")) button.blur();
+      button?.focus({ preventScroll: true, focusVisible: event.detail ? false : undefined });
+    }
+  }
+
+  function playing(id: string) {
+    sound.playing();
+    events.playing(id);
+  }
+  function toggle() {
+    const video = document.querySelector<HTMLVideoElement>("[data-current=true] video");
+    if (video) sound.tap(video);
+  }
+  function press(kind: string) {
+    if (!share) opener = document.activeElement as HTMLElement;
+    if (kind === "share") {
+      share = true;
+      return;
+    }
+    share = false;
+    if (kind === "play" && item) events.play(item.id);
+    rememberPress(item?.slug ?? "", kind, page.url.pathname + page.url.search);
+    if (guard.can("signedOut")) ask = guard.send("signedOut") === "askSignIn";
+  }
+  function close() {
+    if (guard.can("close")) guard.send("close");
+    ask = share = false;
+    opener?.focus({ preventScroll: true });
+  }
+  function way(key: string) {
+    if (!item) return;
+    const targets = shareTargets(w.message(item.name), link);
+    const target = targets[key as keyof typeof targets];
+    if (!target) return;
+    if (key === "instagram" || key === "discord") {
+      const popup = window.open("about:blank", "_blank");
+      if (popup) popup.opener = null;
+      void navigator.clipboard?.writeText(link).then(
+        () => {
+          if (popup) popup.location.replace(target);
+          else location.assign(target);
+        },
+        () => popup?.close(),
+      );
+      if (!navigator.clipboard) popup?.close();
+    } else window.open(target, "_blank", "noopener,noreferrer");
+  }
+  const signin = () => goto(resolve("/sign-in"));
+  const make = () => goto(resolve("/sign-up"));
+  function choose(value: string) {
+    const next = TABS.find((t) => t.key === value);
+    if (next && (next.key !== tab || page.url.pathname !== next.href)) {
+      if (item) sound.leave();
+      void goto(resolve(next.href), { reset: false });
+    }
+  }
+  function step(by: 1 | -1 | null) {
+    const next = by && tabFrom(tab, by);
+    if (next) choose(next.key);
+  }
+  let wheel = WHEEL_STILL;
+  let touch: Touch | undefined;
+  function swipe(event: WheelEvent) {
+    if (document.querySelector("dialog[open]") || event.ctrlKey) return;
+    if (event.deltaY && document.activeElement instanceof HTMLElement && document.activeElement.matches(":focus-visible"))
+      document.activeElement.blur();
+    const result = stepOfWheel(wheel, event.deltaX, event.deltaY, event.timeStamp);
+    wheel = result.swipe;
+    step(result.step);
+  }
+  function key(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]"))
+      return;
+    const key = event.key.toLowerCase();
+    const focus = document.activeElement;
+    if (focus?.closest("[role=tablist]") && event.isTrusted && key.startsWith("arrow")) return;
+    if (key === "arrowright" || key === "arrowleft") {
+      if (!event.isTrusted) return;
+      const buttons = [...document.querySelectorAll<HTMLElement>("main button,header button,nav button")].filter(
+        (b) => b.offsetWidth && !b.closest("[inert], [role=tablist]"),
+      );
+      const from = buttons.indexOf(focus as HTMLElement);
+      const target =
+        from < 0
+          ? document.querySelector<HTMLElement>("main [data-pad-first]")
+          : buttons[(from + (key === "arrowright" ? 1 : -1) + buttons.length) % buttons.length];
+      target?.focus({ preventScroll: true });
+    } else if (tab !== "fresh") return;
+    else if (key === "arrowdown" || key === "pagedown" || (key === " " && !focus?.closest("button"))) move(1);
+    else if (key === "arrowup" || key === "pageup") move(-1);
+    else if (key === "m") {
+      if (!event.repeat) toggle();
+    } else if (item && key === "r") {
+      if (!event.repeat) press("repost");
+    } else if (item && key === "i") {
+      if (!event.repeat) void goto(resolve("/g/[slug]", { slug: item.slug }));
+    } else if (item && key === "enter" && !focus?.closest("button")) {
+      document.querySelector<HTMLElement>(".info .play")?.focus();
+      press("play");
+    } else return;
+    event.preventDefault();
+  }
+  function move(by: number) {
+    if (!document.activeElement?.closest(".info,.rail")) {
+      const { pad, way } = document.documentElement.dataset;
+      document.querySelector<HTMLElement>(".info .play")?.focus({
+        preventScroll: true, focusVisible: pad === "on" || way === "keys",
+      });
+    }
+    pager?.move(by);
+  }
+  let request: AbortController | undefined;
+  async function load(task: (signal: AbortSignal) => Promise<FeedPage | null | undefined>) {
+    request?.abort();
+    const mine = (request = new AbortController());
+    // Reserve the rest of the shared budget for rendering the retry state.
+    const timer = setTimeout(() => mine.abort(), WAIT_BUDGET_MS * 0.9);
+    try {
+      const result = await Promise.race([
+        task(mine.signal),
+        new Promise<null>((resolve) => (mine.signal.onabort = () => resolve(null))),
+      ]);
+      if (request !== mine) return;
+      if (!result) throw new Error();
+      list = append(list, result);
+      machine.send("loaded");
+    } catch {
+      if (request === mine) machine.send("failed");
+    } finally {
+      clearTimeout(timer);
+      if (request === mine) request = undefined;
+    }
+  }
+  function more() {
+    machine.send(machine.state === "moreFailed" ? "retry" : "more");
+    void load(async (signal) => {
+      const response = await fetch("/api/feed?after=" + encodeURIComponent(list.next ?? ""), { signal });
+      return response.ok ? response.json() : null;
+    });
+  }
+  async function refresh() {
+    await invalidateAll();
+    return data.first;
+  }
+  function again() {
+    index = 0;
+    list = emptyList<FeedClip>();
+    machine = loader.create();
+    void load(refresh);
+  }
+  $effect(() => {
+    if (tab !== "fresh" || offline) return;
+    if ($machine === "loading" && !request)
+      void load(data.first === undefined ? refresh : () => Promise.resolve(data.first));
+    if (index === list.items.length && $machine === "ready") {
+      if (list.end) machine.send("end");
+      else more();
+    }
+  });
+  $effect(() => {
+    if (!item && tab === "fresh" && ($machine === "end" || offline || $machine === "moreFailed" || $machine === "failed")) {
+      void tick().then(() => document.querySelector<HTMLElement>(".last button")?.focus({ preventScroll: true }));
+    }
+  });
+  // Capture modality before the outgoing button becomes inert or unmounts.
+  function restorePlay() {
+    const visible = document.activeElement?.matches(":focus-visible") || document.documentElement.dataset.pad === "on";
+    void tick().then(() => document.querySelector<HTMLElement>(".info .play")?.focus({
+      preventScroll: true, focusVisible: visible,
+    }));
+  }
+  function changeIndex(next: number) {
+    if (!item && list.items[next] && document.activeElement?.closest(".last")) restorePlay();
+    index = next;
+  }
+  function changeFailure(bad: boolean) {
+    if (bad && document.activeElement?.closest(".rail")) restorePlay();
+    failed = bad;
+  }
+  onDestroy(() => {
+    request?.abort();
+    request = undefined;
+    if (typeof window !== "undefined" && item) sound.leave();
+  });
+</script>
+
+<svelte:window
+  onclickcapture={rememberOpener}
+  onkeydown={key}
+  onwheel={swipe}
+  ontouchstart={(e) => {
+    touch = e.touches.length === 1 && !document.querySelector("dialog[open]") ? e.touches[0] : undefined;
+  }}
+  ontouchend={(e) => {
+    const end = e.changedTouches[0];
+    if (touch && end && !onBrowserEdge(touch.clientX, innerWidth))
+      step(stepOfSwipe(end.clientX - touch.clientX, end.clientY - touch.clientY));
+    touch = undefined;
+  }}
+/>
+{#snippet volume()}
+  <SoundCue
+    ><IconButton
+      icon={$sound.muted ? "muted" : "sound"}
+      overClip
+      label={$sound.muted ? words.sound.turnOn : words.sound.turnOff}
+      aria-pressed={!$sound.muted}
+      onclick={toggle}
+    /></SoundCue
+  >
+{/snippet}
+<AppShell look="over-clip">
+  <div class="feed" class:plain={!item} data-feed="" data-state={feedState} data-sound-cue={$sound.cue ? "on" : "off"}>
+    <TopRow overClip>
+      {#snippet center()}<Tabs {tabs} value={tab} manual label={w.feeds} overClip onchange={choose} />{/snippet}
+      {#snippet left()}{#if item}{@render volume()}{/if}{/snippet}
+      {#snippet buttons()}<IconButton
+          icon="search"
+          label={words.common.search}
+          overClip
+          onclick={() => goto(resolve("/search"))}
+        />{/snippet}
+    </TopRow>
+    <main>
+      {#if tab === "fresh"}
+        <FeedPager bind:this={pager} items={list.items} bind:index={() => index, changeIndex} bind:failed={() => failed, changeFailure} {playing}>
+          {#if frame.now !== "on"}<NoConnectionCard now={frame.now} onretry={() => frame.retry()} />
+          {:else if $machine === "end"}<FeedEnd {again} />
+          {:else if $machine === "failed" || $machine === "moreFailed"}<FailedState
+              onretry={$machine === "failed" ? again : more}
+            />
+          {:else}<Spinner />{/if}
+        </FeedPager>
+        {#if list.items.length}<FeedOverlay {item} {failed} {volume} {press} {move} />{/if}
+      {:else}
+        <div class="out"><FeedEnd {tab} {signin} {make} /></div>
+      {/if}
+    </main>
+    <MenuBar current="feed" overClip onpick={(place) => (place === "feed" ? choose("fresh") : press(place))} />
+    {#if share && item}<ShareCard
+        open
+        name={item.name}
+        {link}
+        signedIn={false}
+        onway={way}
+        onsignin={() => press("send")}
+        onclose={close}
+      />{/if}
+    {#if ask}<SignInAskCard feed open onsignin={signin} onmake={make} onclose={close} />{/if}
+  </div>
+</AppShell>
+<style>
+  .feed,
+  .out { position: absolute; inset: 0; }
+  .out { display: grid; place-items: center; padding: var(--target-big) var(--space-3) var(--feed-bottom); }
+  .feed :global(button.round) { width: var(--feed-round); height: var(--feed-round); }
+  .plain :global(.rk-glass) { background: var(--felt-raised); box-shadow: none; text-shadow: none; }
+  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+    .out { padding-bottom: var(--space-2); }
+  }
+</style>

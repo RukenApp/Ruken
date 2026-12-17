@@ -24,6 +24,7 @@
     loop = false,
     preload = "metadata",
     sound = true,
+    tapToPause = true,
     failed,
     muted = $bindable(true),
     now,
@@ -41,6 +42,7 @@
     loop?: boolean;
     preload?: "none" | "metadata" | "auto";
     sound?: boolean;
+    tapToPause?: boolean;
     failed?: Snippet;
     muted?: boolean;
     /** Holds the player at one state (the catalogue, or a page that knows better than the video). */
@@ -135,7 +137,7 @@
       {muted}
       playsinline
       {preload}
-      onclick={toggle}
+      onclick={tapToPause ? toggle : undefined}
       oncanplay={() => {
         if (live === "loading") go("canplay");
         else if (!active) go("reset");

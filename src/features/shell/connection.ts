@@ -59,3 +59,10 @@ export function startConnection(check: (signal: AbortSignal) => Promise<boolean>
     },
   };
 }
+
+export const FRAME = Symbol("frame");
+export interface FrameContext {
+  readonly now: ConnectionState;
+  retry(): void;
+  capture(event: "clip viewed" | "Play tapped", id: string): void;
+}

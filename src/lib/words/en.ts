@@ -5,6 +5,18 @@
 export const words = {
   /** The language these words are in, for dates and numbers. */
   locale: "en",
+  feed: {
+    feeds:"Feeds",
+    tabs: {fresh:"Fresh",followed:"Followed","your-turn":"Your turn"},
+    signedOut: {followed:"Sign in to see makers you follow","your-turn":"Sign in to see games friends send",line:"It's free. You only need a phone number."},
+    end: {title:"That's all for now",line:"You've seen every new game. More are on the way.",again:"Watch them again"},
+    clipFailed: {title:"This clip won't play",line:"Check your Wi-Fi or data, then try again, or go to the next game."},
+    next:"Next game",previous:"Previous clip",nextClip:"Next clip",taste:"More or less like this",settings:"Settings",sound:"Sound",
+    message:(name:string)=>`Play ${name} on Ruken`,
+    ask:"Ruken keeps what you pick: likes, saves, reposts, your wishlist, the makers you follow, your feed settings and reports.",
+    soon:"Sign-in is coming soon.",makeSoon:"You'll be able to make an account soon.",
+    back:"Back to the feed"
+  },
   common: {
     back: "Back",
     close: "Close",
@@ -310,8 +322,9 @@ export const words = {
     moreWays: "More ways",
     notSent: "Not sent.",
     signInToSend: "Sign in to send it to friends",
-    ways: ["Text", "Email", "WhatsApp", "Discord", "Facebook", "X", "Reddit"],
+    ways: {text:"Text", email:"Email", whatsapp:"WhatsApp", discord:"Discord", facebook:"Facebook", x:"X", reddit:"Reddit"},
     qr: "QR code",
+    qrInstruction: (name: string) => `Point a phone's camera at this to open ${name}.`,
   },
   report: {
     question: "What's wrong with it?",

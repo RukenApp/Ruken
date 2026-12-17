@@ -1,0 +1,41 @@
+<!-- Instagram Reels end and signed-out tabs. -->
+<script lang="ts">
+  import Button from "../../lib/ui/Button.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import type { TabKey } from "./tabs.ts";
+  let {
+    tab = "fresh",
+    again,
+    signin,
+    make,
+  }: { tab?: TabKey; again?: () => void; signin?: () => void; make?: () => void } = $props();
+  const words = getWords(),
+    { end, signedOut } = words.feed;
+</script>
+
+<section data-state={tab === "fresh" ? "end" : tab === "followed" ? "followedout" : "yourturnout"}>
+  <span><Icon name={tab === "fresh" ? "check" : "you"} size="big" /></span>
+  {#if tab === "fresh"}
+    <h1>{end.title}</h1>
+    <p>{end.line}</p>
+    <Button data-pad-first="" onclick={again}>{end.again}</Button>
+  {:else}
+    <h1>{signedOut[tab]}</h1>
+    <p>{signedOut.line}</p>
+    <Button data-pad-first="" onclick={signin}>{words.common.signIn}</Button>
+    <Button variant="quiet" onclick={make}>{words.signInAsk.make}</Button>
+  {/if}
+</section>
+<style>
+  section { display: grid; justify-items: center; text-align: center; gap: var(--space-4); max-width: var(--card-width-upright); }
+  span { display: grid; place-items: center; background: var(--felt-raised); color: var(--pay-light); width: var(--feed-end-icon); height: var(--feed-end-icon); border-radius: var(--radius-round); corner-shape: var(--corner-round); }
+  section :global(button) { width: min(100%, var(--feed-end-action)); }
+  h1 { font: var(--weight-text) var(--feed-end-title)/1.1 var(--font-display); }
+  h1,
+  p { margin: 0; }
+  @media (max-height: 31.25rem) {
+    section { gap: var(--space-2); }
+    span { width: var(--target); height: var(--target); }
+  }
+</style>

@@ -2,7 +2,7 @@
 // PostHog after "Shows what people like", each from the consent record and nothing else. Both come in by a dynamic
 // import, so neither is in the first load and a person who never says yes never downloads either. Turning a choice
 // off stops that service at once and removes what PostHog kept in the browser when analytics is off.
-import { forgetAnalytics, startAnalytics } from "./analytics.ts";
+import { forgetAnalytics, startAnalytics, recordEvent, type AnalyticsEvent } from "./analytics.ts";
 import type { Choices } from "./consent.ts";
 import { environmentOf, sentryOptions, type ErrorReports } from "./errors.ts";
 
@@ -42,6 +42,7 @@ export function startTelemetry(
   telemetry: Telemetry,
   tell: (service: "errors" | "analytics", state: ServiceState) => void = () => {},
   loadErrors: () => Promise<Sentry> = () => import("@sentry/sveltekit"),
+  loadAnalytics?: Parameters<typeof startAnalytics>[1],
 ): void {
   const mine = ++generation;
   if (!choices.errors) {
@@ -49,7 +50,10 @@ export function startTelemetry(
     if (active) {
       const client = active;
       active = undefined;
-      closing = Promise.resolve(client.close()).then(() => {}, () => {});
+      closing = Promise.resolve(client.close()).then(
+        () => {},
+        () => {},
+      );
     }
   } else if (telemetry.errors.dsn && !errorsStarted) {
     const start = Promise.all([loadErrors(), closing]).then(([sentry]) => {
@@ -66,7 +70,7 @@ export function startTelemetry(
     forgetAnalytics();
     analyticsStarted = null;
   } else if (telemetry.analyticsKey && !analyticsStarted) {
-    const start = startAnalytics(telemetry.analyticsKey);
+    const start = startAnalytics(telemetry.analyticsKey, loadAnalytics);
     analyticsStarted = start;
     start.catch(() => {
       if (analyticsStarted === start) analyticsStarted = null;
@@ -83,15 +87,33 @@ export function startTelemetry(
 /** Sends an error SvelteKit caught (a page's load failing) to Sentry, when the person said yes to it. */
 export function reportError(error: unknown): void {
   const start = errorsStarted;
-  void start?.then(() => {
-    if (start === errorsStarted) active?.captureException(error);
-  }, () => {});
+  void start?.then(
+    () => {
+      if (start === errorsStarted) active?.captureException(error);
+    },
+    () => {},
+  );
 }
 
 /** What the page is told, from the Worker's settings, the address it was asked on and the commit it was built from. */
-export function telemetryOf(services: { sentryDsn: string; posthogKey: string }, hostname: string, release: string): Telemetry {
+export function telemetryOf(
+  services: { sentryDsn: string; posthogKey: string },
+  hostname: string,
+  release: string,
+): Telemetry {
   return {
     errors: { dsn: services.sentryDsn, environment: environmentOf(hostname), release },
     analyticsKey: services.posthogKey,
   };
+}
+
+export function capture(event: AnalyticsEvent, id: string) {
+  const start = analyticsStarted;
+  if (start)
+    void start.then(
+      () => {
+        if (start === analyticsStarted) recordEvent(event, id);
+      },
+      () => {},
+    );
 }
