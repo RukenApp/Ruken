@@ -198,11 +198,12 @@ describe("commit-authors.yml", () => {
     expect(authors.concurrency?.group).toBe("commit-authors-${{ github.event.pull_request.number }}");
     expect(authors.concurrency?.group).not.toBe(ci.concurrency?.group);
     expect(authors.concurrency?.["cancel-in-progress"]).toBe(true);
-    expect(authors.permissions).toEqual({ contents: "read", "pull-requests": "write" });
+    expect(authors.permissions).toEqual({ contents: "read" });
   });
 
   test("runs the validator from the base commit without persisting credentials", () => {
     const job = jobOf(authors, "commit-authors");
+    expect(job.permissions).toEqual({ contents: "read", "pull-requests": "write" });
     expect(job["timeout-minutes"]).toBe(5);
     expect(job.steps[0]?.uses).toMatch(/^actions\/checkout@/);
     expect(job.steps[0]?.with).toEqual({

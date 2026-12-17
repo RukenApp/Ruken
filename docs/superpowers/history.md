@@ -11,3 +11,4 @@
 
 - Kit: mcthaydt/claude-md-kit at tag v15 (commit 2c17c6c), apps folder; base 15, apps 11.
 - Kit updated to v18 (commit 558b682; base 18, apps 12) in PR 9, 2026-12-06, and to v20 (commit 4a3d314; base 20, apps 14) on 2026-12-10 22:25 UTC, from the owner's "We need to fetch the latest kit, be thorough". Every kit file was compared line by line with v20; what differs is a blank fill or a Ruken line from an owner rule (the queue in `plan.md`, the reference bar, the REST pull request line).
+- Ruken migrated from the legacy `.claude/` kit to `AGENTS.md`, `.agents/kit-version.json`, fast PR CI and isolated `commit-authors.yml`, then updated to `mcthaydt/claude-md-kit` tag `v22` (`db03038`, base 22, apps 15).

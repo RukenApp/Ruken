@@ -82,12 +82,15 @@ test("only the exact trailing tool footer can be removed, owner credit stays las
   expect(checkLastLine("", null)).toBeNull();
 });
 
-test("missing, truncated and overlapping commit histories fail closed", () => {
+test("missing, truncated, overlapping and stale commit histories fail closed", () => {
   const entry = { sha: "abc", author: OWNER, committer: OWNER, message: "Change" };
-  expect(() => requireCompleteHistory(1, [entry])).not.toThrow();
-  expect(() => requireCompleteHistory(0, [])).toThrow();
-  expect(() => requireCompleteHistory(2, [entry])).toThrow();
-  expect(() => requireCompleteHistory(2, [entry, entry])).toThrow();
+  expect(() => requireCompleteHistory(1, [entry], entry.sha)).not.toThrow();
+  expect(() => requireCompleteHistory(0, [], entry.sha)).toThrow();
+  expect(() => requireCompleteHistory(2, [entry], entry.sha)).toThrow();
+  expect(() => requireCompleteHistory(2, [entry, entry], entry.sha)).toThrow();
+  const message = "GitHub did not return the complete pull request history.";
+  expect(() => requireCompleteHistory(1, [entry], "")).toThrow(message);
+  expect(() => requireCompleteHistory(1, [entry], "def")).toThrow(message);
 });
 
 test("the CLI rejects missing settings and invalid PR numbers before contacting GitHub", () => {

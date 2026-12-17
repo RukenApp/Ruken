@@ -343,9 +343,15 @@ async function withoutToolFooter(repo: string, number: string, token: string, bo
   return stripped
 }
 
-/** Reject truncated or overlapping API pages before validating or editing the description. */
-export function requireCompleteHistory(expected: number, commits: readonly CommitInfo[]): void {
-  if (!expected || commits.length !== expected || new Set(commits.map(({ sha }) => sha)).size !== expected) {
+/** Reject incomplete, overlapping or stale history before validating or editing the description. */
+export function requireCompleteHistory(expected: number, commits: readonly CommitInfo[], headSha: string): void {
+  if (
+    !expected ||
+    commits.length !== expected ||
+    new Set(commits.map(({ sha }) => sha)).size !== expected ||
+    !headSha ||
+    !commits.some(({ sha }) => sha === headSha)
+  ) {
     throw new Error('GitHub did not return the complete pull request history.')
   }
 }
@@ -358,13 +364,14 @@ async function main(): Promise<void> {
   }
   const pull = (await get(`/repos/${repo}/pulls/${number}`, token)) as {
     commits: number
+    head: { sha: string }
     title: string
     body: string | null
     base: { ref: string }
     user: { login: string } | null
   }
   const commits = await readCommits(repo, number, token)
-  requireCompleteHistory(pull.commits, commits)
+  requireCompleteHistory(pull.commits, commits, pull.head.sha)
   const body = await withoutToolFooter(repo, number, token, pull.body ?? '')
   const problems = findProblems(commits, pull.title, body)
   const lastLine = checkLastLine(body, pull.user?.login ?? null)
