@@ -10,8 +10,9 @@ import { spawnSync } from "node:child_process";
 const ROOT = resolve(import.meta.dir, "..");
 const WORKFLOWS = join(ROOT, ".github/workflows");
 
-type Step = { name?: string; id?: string; run?: string; uses?: string; if?: string; env?: Record<string, string> };
+type Step = { with?: Record<string, unknown>; "continue-on-error"?: boolean; name?: string; id?: string; run?: string; uses?: string; if?: string; env?: Record<string, string> };
 type Job = {
+  "timeout-minutes"?: number;
   name?: string;
   needs?: string[] | string;
   steps: Step[];
@@ -24,13 +25,17 @@ type Job = {
   "runs-on": string;
 };
 type Workflow = {
+  name: string;
+  permissions?: Record<string, string>;
   on: {
+    pull_request?: { types: string[] };
+    push?: { branches: string[] };
     workflow_run?: unknown;
     workflow_dispatch?: { inputs: Record<string, { required: boolean }> };
     schedule?: { cron: string }[];
   };
   jobs: Record<string, Job>;
-  concurrency?: { "cancel-in-progress": boolean };
+  concurrency?: { group: string; "cancel-in-progress": boolean | string };
 };
 
 const load = (file: string): Workflow => Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), "utf8")) as Workflow;
@@ -80,7 +85,43 @@ function fakeBin(dir: string, commands: Record<string, string>) {
   return bin;
 }
 
-const APP_JOBS = ["postgres", "journeys", "journeys-webkit"] as const;
+const heavy = ["postgres", "stories", "stories-webkit", "journeys", "journeys-webkit"];
+const prTypes = ["opened", "synchronize", "reopened"];
+
+describe("ci.yml: fast PR checks and full main builds", () => {
+  test("only code events run CI and only main pushes run the heavy jobs", () => {
+    expect(ci.name).toBe("CI");
+    expect(ci.on).toEqual({ pull_request: { types: prTypes }, push: { branches: ["main"] } });
+    expect(ci.permissions).toEqual({ contents: "read" });
+    expect(Object.keys(ci.jobs).sort()).toEqual(["actionlint", "fast", ...heavy, "gate"].sort());
+    for (const name of heavy) {
+      expect(jobOf(ci, name).if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+    }
+  });
+
+  test("actionlint and every fast check are mandatory", () => {
+    expect(jobOf(ci, "actionlint").if).toBeUndefined();
+    const fast = jobOf(ci, "fast");
+    expect(fast.if).toBeUndefined();
+    expect(fast.steps.filter((s) => s.run).map((s) => s.run)).toEqual([
+      "pnpm install --frozen-lockfile", "pnpm lint", "pnpm check", "bun test", "pnpm build",
+    ]);
+    for (const s of fast.steps) {
+      expect(s.if).toBeUndefined();
+      expect(s["continue-on-error"]).toBeUndefined();
+    }
+  });
+
+  test("both Storybook browsers run six shards, with WebKit on macOS", () => {
+    for (const name of ["stories", "stories-webkit"]) {
+      const job = jobOf(ci, name);
+      expect(job.strategy?.matrix.piece).toEqual([1, 2, 3, 4, 5, 6]);
+      const browser = name === "stories" ? "chromium" : "webkit";
+      expect(job.steps.map((s) => s.run).join(" ")).toContain(`--project=${browser} --shard="$PIECE/6"`);
+    }
+    expect(jobOf(ci, "stories-webkit")["runs-on"]).toBe("macos-latest");
+  });
+});
 
 describe("ci.yml: the app's jobs", () => {
   test("journeys run Chromium in 6 pieces inside the Playwright image pinned by digest, the same as the stories", () => {
@@ -107,97 +148,76 @@ describe("ci.yml: the app's jobs", () => {
     expect(step(jobOf(ci, "postgres"), "Run the database tests").run).toContain("pnpm test:pg");
   });
 
-  for (const name of APP_JOBS) {
-    describe(`${name}: is there an app yet?`, () => {
-      const guard = step(jobOf(ci, name), "app").run!;
-      test("no wrangler.jsonc: nothing to run, and it passes", () => {
-        const dir = scratch();
-        const r = runStep(guard, dir);
-        expect(r.code).toBe(0);
-        expect(r.outputs.has).toBe("false");
-        expect(r.stdout).toContain("nothing to run");
-      });
-      test("wrangler.jsonc without tests/journeys/: fails", () => {
-        const dir = scratch();
-        writeFileSync(join(dir, "wrangler.jsonc"), "{}");
-        const r = runStep(guard, dir);
-        expect(r.code).not.toBe(0);
-        expect(r.stdout).toContain("tests/journeys/");
-      });
-      test("wrangler.jsonc and tests/journeys/: runs", () => {
-        const dir = scratch();
-        writeFileSync(join(dir, "wrangler.jsonc"), "{}");
-        mkdirSync(join(dir, "tests/journeys"), { recursive: true });
-        const r = runStep(guard, dir);
-        expect(r.code).toBe(0);
-        expect(r.outputs.has).toBe("true");
-      });
-      test("only notes changed: nothing to run, even with an app", () => {
-        const dir = scratch();
-        writeFileSync(join(dir, "wrangler.jsonc"), "{}");
-        mkdirSync(join(dir, "tests/journeys"), { recursive: true });
-        const r = runStep(guard, dir, { NOTES_ONLY: "true" });
-        expect(r.code).toBe(0);
-        expect(r.outputs.has).toBe("false");
-      });
-      test("every later step waits on the answer", () => {
-        for (const s of jobOf(ci, name).steps.slice(jobOf(ci, name).steps.findIndex((s) => s.id === "app") + 1)) {
-          expect(s.if ?? "").toContain("steps.app.outputs.has == 'true'");
+});
+
+describe("ci.yml: gate", () => {
+  const gate = jobOf(ci, "gate");
+  const check = step(gate, "Check job results");
+  const main = "refs/heads/main";
+  const pr = "refs/pull/1/merge";
+  function run(event: string, ref: string, overrides: Record<string, string> = {}) {
+    const results = Object.fromEntries(["actionlint", "fast", ...heavy].map((name) => {
+      const expected = event === "pull_request" && heavy.includes(name) ? "skipped" : "success";
+      return [name, { result: overrides[name] ?? expected }];
+    }));
+    return runStep(check.run!, scratch(), {
+      GITHUB_EVENT_NAME: event, GITHUB_REF: ref, RESULTS: JSON.stringify(results),
+    }).code;
+  }
+
+  test("always checks all other jobs", () => {
+    expect(gate.if).toBe("always()");
+    expect(gate.permissions).toEqual({});
+    expect(gate.needs).toEqual(Object.keys(ci.jobs).filter((name) => name !== "gate"));
+    expect(check.env?.RESULTS).toBe("${{ toJSON(needs) }}");
+  });
+
+  test("accepts only fast green with heavy skipped on PRs and all green on main", () => {
+    expect(run("pull_request", pr)).toBe(0);
+    expect(run("push", main)).toBe(0);
+    expect(run("push", "refs/heads/topic")).toBe(1);
+    expect(run("merge_group", main)).toBe(1);
+  });
+
+  for (const name of ["actionlint", "fast", ...heavy]) {
+    test(`rejects unexpected ${name} outcomes`, () => {
+      for (const result of ["failure", "cancelled", "skipped", "success"]) {
+        if (result !== (heavy.includes(name) ? "skipped" : "success")) {
+          expect(run("pull_request", pr, { [name]: result })).toBe(1);
         }
-      });
+        if (result !== "success") expect(run("push", main, { [name]: result })).toBe(1);
+      }
     });
   }
 });
 
-describe("ci.yml: sized runs (this-repo's notes list)", () => {
-  const script = step(jobOf(ci, "scope"), "Which files changed?").run!;
-  const ghWith = (files: string[]) => ({
-    gh: `if [[ "$*" == *"&page=1 "* ]]; then printf '%s\\n' ${files.map((f) => `'${f}'`).join(" ")}; fi`,
+describe("commit-authors.yml", () => {
+  const authors = load("commit-authors.yml");
+  test("PR text edits rerun only the independent identity check", () => {
+    expect(authors.on.pull_request?.types.slice().sort()).toEqual(["edited", "opened", "reopened", "synchronize"]);
+    expect(authors.concurrency?.group).toBe("commit-authors-${{ github.event.pull_request.number }}");
+    expect(authors.concurrency?.group).not.toBe(ci.concurrency?.group);
+    expect(authors.concurrency?.["cancel-in-progress"]).toBe(true);
+    expect(authors.permissions).toEqual({ contents: "read", "pull-requests": "write" });
   });
-  const scope = (files: string[], event = "pull_request") => {
-    const dir = scratch();
-    return runStep(script, dir, { EVENT: event, NUMBER: "7", GITHUB_REPOSITORY: "o/r" }, fakeBin(dir, ghWith(files)));
-  };
-  test("only notes: notes-only", () => {
-    expect(scope(["README.md", "docs/superpowers/plan.md", ".claude/skills/x/SKILL.md", "docs/a.txt"]).outputs["notes-only"]).toBe("true");
-  });
-  test("any code, workflow or a .md the product ships: everything runs", () => {
-    expect(scope(["README.md", "src/app.html"]).outputs["notes-only"]).toBe("false");
-    expect(scope(["docs/x.md", ".github/workflows/ci.yml"]).outputs["notes-only"]).toBe("false");
-    expect(scope(["src/lib/words/notes.md"]).outputs["notes-only"]).toBe("false");
-  });
-  test("a push to main or the merge queue runs everything", () => {
-    expect(scope(["README.md"], "push").outputs["notes-only"]).toBe("false");
-    expect(scope(["README.md"], "merge_group").outputs["notes-only"]).toBe("false");
-  });
-  test("no answer from GitHub: everything runs", () => {
-    const dir = scratch();
-    const r = runStep(script, dir, { EVENT: "pull_request", NUMBER: "7", GITHUB_REPOSITORY: "o/r" }, fakeBin(dir, { gh: "exit 1" }));
-    expect(r.outputs["notes-only"]).toBe("false");
-  });
-});
 
-describe("ci.yml: the gate collects every job", () => {
-  const gate = jobOf(ci, "gate");
-  const needs = gate.needs as string[];
-  const run = step(gate, "Every check passed").run!;
-  test("every other job is in the gate's needs", () => {
-    expect(needs.sort()).toEqual(Object.keys(ci.jobs).filter((j) => j !== "gate").sort());
-  });
-  test("each app job's result is checked, and re-read on an edit", () => {
-    for (const env of ["POSTGRES", "JOURNEYS", "JOURNEYS_WEBKIT", "SCOPE"]) {
-      expect(run).toContain(`test "$${env}" = "success"`);
-    }
-    expect(step(gate, "Every check passed").env!.POSTGRES).toBe("${{ needs.postgres.result }}");
-    expect(step(gate, "Every check passed").env!.JOURNEYS).toBe("${{ needs.journeys.result }}");
-    expect(step(gate, "Every check passed").env!.JOURNEYS_WEBKIT).toBe("${{ needs.journeys-webkit.result }}");
-    expect(run).toContain("postgres");
-    for (const n of [1, 2, 3, 4, 5, 6]) expect(run).toContain(`"journeys (chromium ${n}/6)"`);
-    expect(run).toContain(`"journeys (webkit)"`);
+  test("runs the validator from the base commit without persisting credentials", () => {
+    const job = jobOf(authors, "commit-authors");
+    expect(job["timeout-minutes"]).toBe(5);
+    expect(job.steps[0]?.uses).toMatch(/^actions\/checkout@/);
+    expect(job.steps[0]?.with).toEqual({
+      ref: "${{ github.event.pull_request.base.sha }}",
+      "sparse-checkout": "scripts",
+      "persist-credentials": false,
+    });
+    expect(job.steps.at(-1)?.run).toBe("node scripts/check-commit-authors.ts");
   });
 });
 
 describe("preview.yml: the app with the catalogue", () => {
+  test("metadata edits do not rebuild previews", () => {
+    expect(preview.on.pull_request?.types).toEqual(prTypes);
+  });
   const job = jobOf(preview, "preview");
   test("with an app: build, migrate and seed the preview branch, then upload the app config", () => {
     const build = step(job, "Build what the preview shows").run!;

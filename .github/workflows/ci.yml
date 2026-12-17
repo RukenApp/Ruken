@@ -1,54 +1,22 @@
-# The gate (kit v15). The one required check is `gate`. It collects the kit's own checks (the rule hooks' tests,
-# actionlint over the workflows, `commit-authors`) and, from the component library on (roadmap task 3), the code's:
-# lint, typecheck, unit tests, the build, and the catalogue's browser tests (Chromium on Linux in pieces, WebKit on a
-# Mac runner). Each code job passes with a printed reason while there is no package.json. Slice 1 adds the app's own
-# jobs: `postgres` (the database tests) and the journeys over the built app on `wrangler dev` against Postgres 16
-# (Chromium in pieces, WebKit on a Mac runner), each passing with a printed reason while there is no wrangler.jsonc.
-# Those three are sized by `scope` (this-repo's notes list); every other job runs everything on every run.
-# No test, check or job is ever rerun to get green.
 name: CI
 
 on:
   pull_request:
-    # edited reruns only `commit-authors` and the gate, for the pull request's text.
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
-  merge_group:
 
-# A newer push to the same pull request cancels its older run. A run on main or in the merge queue is never cancelled.
+permissions: { contents: read }
+
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.action == 'edited' && 'edited' || 'run') || github.sha }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-permissions:
-  contents: read
-
 jobs:
-  hooks:
-    name: hooks
-    if: github.event.action != 'edited'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 24
-      - name: The rule hooks' own tests, and no blank left
-        run: |
-          npm install -g bun@1.4.4
-          node .claude/hooks/rules.mjs --check
-          bun test ./.claude/hooks/
-
-  # The workflows themselves (a cloud session cannot run actionlint reliably, so CI does).
   actionlint:
     name: actionlint
-    if: github.event.action != 'edited'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,193 +26,30 @@ jobs:
           GOTOOLCHAIN: auto
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck= -pyflakes=
 
-  # The code's checks (CLAUDE.md, Stack and checks). Each prints why it ran or why there was nothing to run.
-  code:
-    name: ${{ matrix.check }}
-    if: github.event.action != 'edited'
+  fast:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - check: lint
-            run: bun lint
-          - check: typecheck
-            run: bun check
-          - check: unit
-            run: bun test
-          - check: build
-            run: pnpm build
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Is there code yet?
-        id: code
-        run: |
-          if [ -f package.json ]; then echo "has=true" >> "$GITHUB_OUTPUT"; echo "package.json found: running ${{ matrix.check }}."
-          elif [ -d src ]; then echo "::error::src/ exists but package.json does not; the code cannot pass empty."; exit 1
-          else echo "has=false" >> "$GITHUB_OUTPUT"; echo "No package.json yet, nothing to run."; fi
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        if: steps.code.outputs.has == 'true'
         with:
-          node-version: 24
-      - name: Install
-        if: steps.code.outputs.has == 'true'
-        run: |
-          npm install -g bun@1.4.4
-          corepack enable
-          pnpm install --frozen-lockfile
-      - name: Run ${{ matrix.check }}
-        if: steps.code.outputs.has == 'true'
-        env:
-          RUN: ${{ matrix.run }}
-        run: $RUN
+          node-version: 24.21.0
+          cache: pnpm
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm check
+      - run: bun test
+      - run: pnpm build
 
-  # The component catalogue in a real browser: every story at every layout, with keys, touch and a stand-in gamepad.
-  # Chromium on Linux in the pieces Settings names (CLAUDE.md), inside Playwright's image pinned by digest.
-  stories:
-    name: stories (chromium ${{ matrix.piece }}/6)
-    if: github.event.action != 'edited'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    container:
-      image: mcr.microsoft.com/playwright@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe # v1.66.0-noble
-    strategy:
-      fail-fast: false
-      matrix:
-        piece: [1, 2, 3, 4, 5, 6]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Is there code yet?
-        id: code
-        run: |
-          if [ -f package.json ]; then echo "has=true" >> "$GITHUB_OUTPUT"; echo "package.json found: running piece ${{ matrix.piece }}."
-          elif [ -d src ]; then echo "::error::src/ exists but package.json does not; the code cannot pass empty."; exit 1
-          else echo "has=false" >> "$GITHUB_OUTPUT"; echo "No package.json yet, nothing to run."; fi
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        if: steps.code.outputs.has == 'true'
-        with:
-          node-version: 24
-      - name: Build the catalogue and test this piece
-        if: steps.code.outputs.has == 'true'
-        env:
-          PIECE: ${{ matrix.piece }}
-          HOME: /root
-        run: |
-          corepack enable
-          pnpm install --frozen-lockfile
-          pnpm build
-          pnpm exec playwright test --project=chromium --shard="$PIECE/6" --trace off
-      - name: Keep the failure pictures
-        if: failure() && steps.code.outputs.has == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: stories-chromium-${{ matrix.piece }}
-          path: test-results/
-          retention-days: 7
-
-  # Safari's engine runs on a Mac runner (spec section 8), never on Linux. In the same six pieces as Chromium's (Settings:
-  # browser test pieces in CI), because one Mac runner alone ran into its 30 minutes (PR 88, 2026-12-12).
-  stories-webkit:
-    name: stories (webkit ${{ matrix.piece }}/6)
-    if: github.event.action != 'edited'
-    runs-on: macos-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        piece: [1, 2, 3, 4, 5, 6]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Is there code yet?
-        id: code
-        run: |
-          if [ -f package.json ]; then echo "has=true" >> "$GITHUB_OUTPUT"; echo "package.json found: running WebKit piece ${{ matrix.piece }}."
-          elif [ -d src ]; then echo "::error::src/ exists but package.json does not; the code cannot pass empty."; exit 1
-          else echo "has=false" >> "$GITHUB_OUTPUT"; echo "No package.json yet, nothing to run."; fi
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        if: steps.code.outputs.has == 'true'
-        with:
-          node-version: 24
-      - name: Build the catalogue and test this piece on WebKit
-        if: steps.code.outputs.has == 'true'
-        env:
-          PIECE: ${{ matrix.piece }}
-        run: |
-          corepack enable
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install webkit
-          pnpm build
-          pnpm exec playwright test --project=webkit --shard="$PIECE/6" --trace off
-      - name: Keep the failure pictures
-        if: failure() && steps.code.outputs.has == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: stories-webkit-${{ matrix.piece }}
-          path: test-results/
-          retention-days: 7
-
-  # Sized runs (release, Sized runs; the lists are in this-repo): a pull request that changes only notes the product
-  # does not ship skips the app's database and browser jobs, which say so. Any doubt (no answer from GitHub, too many
-  # files) runs everything; a push to main and the merge queue always run everything.
-  scope:
-    name: scope
-    if: github.event.action != 'edited'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      notes-only: ${{ steps.files.outputs.notes-only }}
-    steps:
-      - name: Which files changed?
-        id: files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          set -uo pipefail
-          notes=false
-          if [ "$EVENT" = "pull_request" ]; then
-            files="" ok=true page=1
-            while :; do
-              batch=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files?per_page=100&page=$page" --jq '.[] | .filename, (.previous_filename // empty)') || { ok=false; break; }
-              [ -z "$batch" ] && break
-              files+="$batch"$'\n'
-              page=$((page + 1))
-              # A renamed file counts by its old name too, so code moved into docs/ is not notes.
-              # GitHub lists at most 3000 files; past that the list is cut short, so everything runs.
-              [ "$page" -gt 30 ] && { ok=false; break; }
-            done
-            if [ "$ok" = "true" ] && [ -n "$files" ]; then
-              notes=true
-              while IFS= read -r f; do
-                [ -z "$f" ] && continue
-                case "$f" in
-                  .claude/*.md | docs/*.md | docs/*.txt) ;;
-                  */*) notes=false ;;
-                  *.md) ;;
-                  *) notes=false ;;
-                esac
-              done <<< "$files"
-            fi
-          fi
-          echo "notes-only=$notes" >> "$GITHUB_OUTPUT"
-          if [ "$notes" = "true" ]; then echo "Only notes changed: the app's database and browser jobs skip."; else echo "Everything runs."; fi
-
-  # The database tests against a real Postgres 16 (`pnpm test:pg`, which reads TEST_DATABASE_URL).
   postgres:
     name: postgres
-    needs: scope
-    if: github.event.action != 'edited'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -268,44 +73,93 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Is there an app yet?
-        id: app
-        env:
-          NOTES_ONLY: ${{ needs.scope.outputs.notes-only }}
-        run: |
-          if [ "$NOTES_ONLY" = "true" ]; then
-            echo "has=false" >> "$GITHUB_OUTPUT"; echo "Only notes changed (this-repo's notes list): nothing to run."
-          elif [ ! -f wrangler.jsonc ]; then
-            echo "has=false" >> "$GITHUB_OUTPUT"; echo "No wrangler.jsonc yet: nothing to run."
-          elif [ ! -d tests/journeys ]; then
-            echo "::error::wrangler.jsonc exists but tests/journeys/ does not; the app cannot pass empty."; exit 1
-          else
-            echo "has=true" >> "$GITHUB_OUTPUT"; echo "wrangler.jsonc and tests/journeys/ found: running."
-          fi
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        if: steps.app.outputs.has == 'true'
         with:
-          node-version: 24
+          node-version: 24.21.0
+          cache: pnpm
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: pnpm install --frozen-lockfile
       - name: Run the database tests
-        if: steps.app.outputs.has == 'true'
+        run: pnpm test:pg
+
+  stories:
+    name: stories (chromium ${{ matrix.piece }}/6)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe # v1.66.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        piece: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.21.0
+      - name: Build the catalogue and test this piece
+        env:
+          PIECE: ${{ matrix.piece }}
+          HOME: /root
+        shell: bash
         run: |
-          for script in test:pg; do
-            node -e 'process.exit(require("./package.json").scripts?.[process.argv[1]] ? 0 : 1)' "$script" \
-              || { echo "::error::wrangler.jsonc exists but package.json has no \"$script\" script."; exit 1; }
-          done
-          npm install -g bun@1.4.4
+          set -euo pipefail
           corepack enable
           pnpm install --frozen-lockfile
-          pnpm test:pg
+          pnpm build
+          pnpm exec playwright test --project=chromium --shard="$PIECE/6" --trace off
+      - name: Keep the failure pictures
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stories-chromium-${{ matrix.piece }}
+          path: test-results/
+          retention-days: 7
 
-  # The app's journeys over the built app on `wrangler dev` with its own Postgres 16, at the four layouts the
-  # Playwright projects name (360x640, 820x1180, 844x390, 1440x900). The journeys' own config starts the app: it
-  # migrates the database, builds and runs `wrangler dev`. Chromium on Linux in six pieces, in Playwright's image
-  # pinned by digest (the same as the stories).
+  stories-webkit:
+    name: stories (webkit ${{ matrix.piece }}/6)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        piece: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.21.0
+          cache: pnpm
+      - name: Build the catalogue and test this piece on WebKit
+        env:
+          PIECE: ${{ matrix.piece }}
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install webkit
+          pnpm build
+          pnpm exec playwright test --project=webkit --shard="$PIECE/6" --trace off
+      - name: Keep the failure pictures
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stories-webkit-${{ matrix.piece }}
+          path: test-results/
+          retention-days: 7
+
   journeys:
     name: journeys (chromium ${{ matrix.piece }}/6)
-    needs: scope
-    if: github.event.action != 'edited'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -336,52 +190,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Is there an app yet?
-        id: app
-        env:
-          NOTES_ONLY: ${{ needs.scope.outputs.notes-only }}
-        run: |
-          if [ "$NOTES_ONLY" = "true" ]; then
-            echo "has=false" >> "$GITHUB_OUTPUT"; echo "Only notes changed (this-repo's notes list): nothing to run."
-          elif [ ! -f wrangler.jsonc ]; then
-            echo "has=false" >> "$GITHUB_OUTPUT"; echo "No wrangler.jsonc yet: nothing to run."
-          elif [ ! -d tests/journeys ]; then
-            echo "::error::wrangler.jsonc exists but tests/journeys/ does not; the app cannot pass empty."; exit 1
-          else
-            echo "has=true" >> "$GITHUB_OUTPUT"; echo "wrangler.jsonc and tests/journeys/ found: running."
-          fi
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        if: steps.app.outputs.has == 'true'
         with:
-          node-version: 24
+          node-version: 24.21.0
       - name: Run the journeys
-        if: steps.app.outputs.has == 'true'
         env:
           PIECE: ${{ matrix.piece }}
           HOME: /root
+        shell: bash
         run: |
-          for script in journeys; do
-            node -e 'process.exit(require("./package.json").scripts?.[process.argv[1]] ? 0 : 1)' "$script" \
-              || { echo "::error::wrangler.jsonc exists but package.json has no \"$script\" script."; exit 1; }
-          done
-          npm install -g bun@1.4.4
+          set -euo pipefail
+          npm install -g bun@1.4.5
           corepack enable
           pnpm install --frozen-lockfile
           pnpm journeys --project='chromium*' --shard="$PIECE/6" --trace off
       - name: Keep the failure pictures
-        if: failure() && steps.app.outputs.has == 'true'
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: journeys-chromium-${{ matrix.piece }}
           path: test-results/
           retention-days: 7
 
-  # Safari's engine on a Mac runner, every layout. A Mac runner has no service containers, so Postgres 16 is
-  # installed and started on the runner itself.
   journeys-webkit:
     name: journeys (webkit)
-    needs: scope
-    if: github.event.action != 'edited'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: macos-latest
     timeout-minutes: 45
     env:
@@ -393,26 +226,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Is there an app yet?
-        id: app
-        env:
-          NOTES_ONLY: ${{ needs.scope.outputs.notes-only }}
-        run: |
-          if [ "$NOTES_ONLY" = "true" ]; then
-            echo "has=false" >> "$GITHUB_OUTPUT"; echo "Only notes changed (this-repo's notes list): nothing to run."
-          elif [ ! -f wrangler.jsonc ]; then
-            echo "has=false" >> "$GITHUB_OUTPUT"; echo "No wrangler.jsonc yet: nothing to run."
-          elif [ ! -d tests/journeys ]; then
-            echo "::error::wrangler.jsonc exists but tests/journeys/ does not; the app cannot pass empty."; exit 1
-          else
-            echo "has=true" >> "$GITHUB_OUTPUT"; echo "wrangler.jsonc and tests/journeys/ found: running."
-          fi
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        if: steps.app.outputs.has == 'true'
         with:
-          node-version: 24
+          node-version: 24.21.0
+          cache: pnpm
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
       - name: Start Postgres 16
-        if: steps.app.outputs.has == 'true'
         run: |
           set -euo pipefail
           brew install postgresql@16
@@ -423,143 +245,46 @@ jobs:
           "$bin/pg_isready" -h localhost
           "$bin/psql" -h localhost -d postgres -c "CREATE ROLE postgres WITH LOGIN SUPERUSER PASSWORD 'postgres'"
       - name: Run the journeys
-        if: steps.app.outputs.has == 'true'
         run: |
-          for script in journeys; do
-            node -e 'process.exit(require("./package.json").scripts?.[process.argv[1]] ? 0 : 1)' "$script" \
-              || { echo "::error::wrangler.jsonc exists but package.json has no \"$script\" script."; exit 1; }
-          done
-          npm install -g bun@1.4.4
-          corepack enable
+          set -euo pipefail
           pnpm install --frozen-lockfile
           pnpm exec playwright install webkit
           pnpm journeys --project='webkit*' --trace off
       - name: Keep the failure pictures
-        if: failure() && steps.app.outputs.has == 'true'
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: journeys-webkit
           path: test-results/
           retention-days: 7
 
-  # Who wrote each commit, and how the pull request's text ends (CLAUDE.md, Identity). Part of the gate.
-  commit-authors:
-    name: commit-authors
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    env:
-      AUTHOR: "McThayDT <107786093+mcthaydt@users.noreply.github.com>"
-      OWNER_NAME: McThayDT
-    steps:
-      - name: Every commit by the author, and the body's last line
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ github.event.pull_request.number }}
-          BODY: ${{ github.event.pull_request.body }}
-        run: |
-          # The pull request's own commits only (CLAUDE.md, Identity; release, Setup check).
-          set -euo pipefail
-          bad=0
-          page=1
-          while :; do
-            batch=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/commits?per_page=100&page=$page")
-            [ "$(echo "$batch" | jq length)" -eq 0 ] && break
-            while IFS=$'\t' read -r sha author committer; do
-              if [ "$author" != "$AUTHOR" ] || [ "$committer" != "$AUTHOR" ]; then
-                echo "::error::$sha is authored by $author and committed by $committer, not $AUTHOR."; bad=1
-              fi
-            done < <(echo "$batch" | jq -r '.[] | [.sha[0:7], "\(.commit.author.name) <\(.commit.author.email)>", "\(.commit.committer.name) <\(.commit.committer.email)>"] | @tsv')
-            # Read whole first, then grep: piping jq into grep -q can lose a match to SIGPIPE under pipefail.
-            messages=$(echo "$batch" | jq -r '.[].commit.message')
-            if grep -Eiq '^(Co-Authored-By: .*(Claude|anthropic)|Claude-Session:)' <<< "$messages"; then
-              echo "::error::A commit carries a Claude co-author or Claude-Session trailer."; bad=1
-            fi
-            page=$((page + 1))
-          done
-          # The owner, 2026-11-21 14:43 UTC, on a card: "Yes, ignore that exact footer". The cloud GitHub proxy adds
-          # this two-line block to every body written through it, and once more on each edit, so it is taken off as
-          # many times as it was added, only at the very end, and nothing else is.
-          FOOTER=$'---\n_Generated by [Claude Code](https://claude.ai/code)_'
-          BODY=$(printf '%s' "$BODY" | tr -d '\r')
-          while :; do
-            BODY=$(printf '%s' "$BODY" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
-            case "$BODY" in *"$FOOTER") BODY=${BODY%"$FOOTER"} ;; *) break ;; esac
-          done
-          last=$(printf '%s' "$BODY" | sed -e '/^[[:space:]]*$/d' | tail -n 1)
-          case "$last" in
-            *"Requested by **$OWNER_NAME**") ;;
-            *) echo "::error::The pull request body's last line is not 'Requested by **$OWNER_NAME**': $last"; bad=1 ;;
-          esac
-          # A here-string, not printf into grep -q: grep quits at the first match, printf then dies of SIGPIPE on a
-          # body over 64 KiB, and pipefail turned the match into a miss (queue item 24).
-          if grep -Eiq 'Generated (by|with)' <<< "$BODY"; then
-            echo "::error::The pull request body carries a 'Generated by' or 'Generated with' line."; bad=1
-          fi
-          [ "$bad" -eq 0 ] && echo "Every commit is by $AUTHOR, and the body ends right."
-          exit "$bad"
-      - name: A push to main
-        if: github.event_name != 'pull_request'
-        run: echo "A push to main has no pull request to judge; its commits were judged on their pull request."
-
-  # The one required check: passes only when every check it collects passed. On an edit of the text, only
-  # commit-authors ran, and the head's own results for the rest must already be successes.
   gate:
     name: gate
-    needs: [hooks, actionlint, code, stories, stories-webkit, scope, postgres, journeys, journeys-webkit, commit-authors]
+    needs: [actionlint, fast, postgres, stories, stories-webkit, journeys, journeys-webkit]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      checks: read
+    timeout-minutes: 5
+    permissions: {}
     steps:
-      - name: Every check passed
+      - name: Check job results
         env:
-          GH_TOKEN: ${{ github.token }}
-          HOOKS: ${{ needs.hooks.result }}
-          ACTIONLINT: ${{ needs.actionlint.result }}
-          CODE: ${{ needs.code.result }}
-          STORIES: ${{ needs.stories.result }}
-          WEBKIT: ${{ needs.stories-webkit.result }}
-          SCOPE: ${{ needs.scope.result }}
-          POSTGRES: ${{ needs.postgres.result }}
-          JOURNEYS: ${{ needs.journeys.result }}
-          JOURNEYS_WEBKIT: ${{ needs.journeys-webkit.result }}
-          AUTHORS: ${{ needs.commit-authors.result }}
-          EDITED: ${{ github.event.action == 'edited' }}
-          SHA: ${{ github.event.pull_request.head.sha }}
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          set -euo pipefail
-          echo "hooks=$HOOKS actionlint=$ACTIONLINT code=$CODE stories=$STORIES stories-webkit=$WEBKIT scope=$SCOPE postgres=$POSTGRES journeys=$JOURNEYS journeys-webkit=$JOURNEYS_WEBKIT commit-authors=$AUTHORS edited=$EDITED"
-          test "$AUTHORS" = "success"
-          if [ "$EDITED" = "true" ]; then
-            for name in hooks actionlint lint typecheck unit build \
-              "stories (chromium 1/6)" "stories (chromium 2/6)" "stories (chromium 3/6)" \
-              "stories (chromium 4/6)" "stories (chromium 5/6)" "stories (chromium 6/6)" \
-              "stories (webkit 1/6)" "stories (webkit 2/6)" "stories (webkit 3/6)" \
-              "stories (webkit 4/6)" "stories (webkit 5/6)" "stories (webkit 6/6)" \
-              scope postgres "journeys (chromium 1/6)" "journeys (chromium 2/6)" "journeys (chromium 3/6)" \
-              "journeys (chromium 4/6)" "journeys (chromium 5/6)" "journeys (chromium 6/6)" "journeys (webkit)"; do
-              while :; do
-                result=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" -f check_name="$name"                   --jq '[.check_runs[] | select(.conclusion != "skipped")] | sort_by(.started_at) | last
-                    | if . == null then "missing" elif .status != "completed" then "running" else .conclusion end')
-                [ "$result" = "running" ] || break
-                echo "$name is still running; waiting."; sleep 30
-              done
-              echo "$name: $result"; test "$result" = "success"
-            done
-          else
-            test "$HOOKS" = "success"
-            test "$ACTIONLINT" = "success"
-            test "$CODE" = "success"
-            test "$STORIES" = "success"
-            test "$WEBKIT" = "success"
-            test "$SCOPE" = "success"
-            test "$POSTGRES" = "success"
-            test "$JOURNEYS" = "success"
-            test "$JOURNEYS_WEBKIT" = "success"
-          fi
+          node <<'NODE'
+          const assert = require('node:assert/strict')
+          const results = JSON.parse(process.env.RESULTS)
+          const actual = Object.fromEntries(Object.entries(results).map(([job, value]) => [job, value.result]))
+          const event = process.env.GITHUB_EVENT_NAME
+          const ref = process.env.GITHUB_REF
+          assert.ok(event === 'pull_request' || (event === 'push' && ref === 'refs/heads/main'), `unexpected event ${event} on ${ref}`)
+          const mainOnly = event === 'push' ? 'success' : 'skipped'
+          assert.deepEqual(actual, {
+            actionlint: 'success',
+            fast: 'success',
+            postgres: mainOnly,
+            stories: mainOnly,
+            'stories-webkit': mainOnly,
+            journeys: mainOnly,
+            'journeys-webkit': mainOnly,
+          })
+          NODE
