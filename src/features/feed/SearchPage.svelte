@@ -3,7 +3,7 @@
   import { rememberPress } from "./share.ts";
   import { onDestroy, onMount } from "svelte";
   import { EmptyState, FailedState, GamepadHelpButton, GameTile, getWords, IconButton, PersonRow, SearchField, SignInAskCard, Spinner } from "../../lib/ui/index.ts";
-  import type { Found } from "./search.ts";
+  import type { Found } from "./ports.ts";
 
   let { query, found, longest, looking = false, onback, onsearch, onaccount }: {
     query: string;

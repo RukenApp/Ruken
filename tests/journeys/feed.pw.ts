@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { layoutProblems, viewportProblems } from "../support/layout.ts";
-import { openApp, tabKey } from "../support/phone.ts";
+import { openApp, pageRoot, tabKey } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -9,6 +9,7 @@ const current = (page: Page) => page.locator("[data-current=true]");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 async function ready(page: Page, path = "/feed") {
   await openApp(page, path);
+  if (path.startsWith("/g/")) await button(page, "Back").click();
   await waitForState(current(page).locator(".clip"), "playing");
 }
 async function step(page: Page, by: string) {
@@ -42,6 +43,9 @@ test("Fresh redirects, plays muted and fits the viewport with one row of tabs", 
     expect(nav.y + nav.height / 2).toBe(row.y + row.height / 2);
   }
   await page.mouse.click(170, 160);
+  await expect(page.locator("[data-game-page=ready]")).toBeVisible();
+  await button(page, "Back").click();
+  await waitForState(current(page).locator(".clip"), "playing");
   await expect(current(page).locator("video")).toHaveJSProperty("paused", false);
 });
 test("sound follows one active clip and a reload is muted", async ({ page }) => {
@@ -144,6 +148,8 @@ test("Search opens the shared game first and swiping keeps its address", async (
   await button(page, "Search").click();
   await page.getByRole("searchbox").fill("orbit");
   await page.getByRole("link", { name: /Test Orbit Hop/ }).click();
+  await waitForState(page.locator("[data-game-page]"), "ready");
+  await button(page, "Back").click();
   await expect(current(page)).toHaveAttribute("data-slug", "test-orbit-hop");
   const box = page.viewportSize()!;
   await expect(current(page).locator("video")).toHaveAttribute("src", box.width < box.height ? /upright-/ : /wide-/);
@@ -154,6 +160,7 @@ test("Search opens the shared game first and swiping keeps its address", async (
 test("failed clips keep Play and retry one size smaller or skip", async ({ page }) => {
   await page.route("**/360.mp4", (r) => r.abort());
   await openApp(page, "/g/test-orbit-hop");
+  await button(page, "Back").click();
   await waitForState(current(page).locator(".clip"), "failed");
   await expect(button(page, "Play")).toBeVisible();
   await expect(page.getByText("Test Maker Pixel", { exact: true })).toBeVisible();
@@ -161,6 +168,8 @@ test("failed clips keep Play and retry one size smaller or skip", async ({ page 
   await expect(current(page).locator("video")).toHaveAttribute("src", /240.mp4$/);
   await waitForState(current(page).locator(".clip"), "playing");
   await page.reload();
+  await waitForState(pageRoot(page), "ready");
+  await button(page, "Back").click();
   await waitForState(current(page).locator(".clip"), "failed");
   await button(page, "Next game").click();
   await expect(current(page)).not.toHaveAttribute("data-slug", "test-orbit-hop");
@@ -283,6 +292,8 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await ring(page, true);
   await page.keyboard.press("ArrowLeft");
   await expect(button(page, "Play")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".info h1 button")).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(button(page, "Follow")).toBeFocused();
   await page.keyboard.press("ArrowLeft");
@@ -432,4 +443,32 @@ test("a slow downlink limits the first clip before a download has been measured"
   await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { downlink: 0.1 } }));
   await ready(page, "/g/test-orbit-hop");
   await expect(current(page).locator("video")).toHaveAttribute("src", /240.mp4$/);
+});
+
+test("Back to Followed after Search still loads Fresh", async ({ page }) => {
+  await openApp(page, "/feed/followed");
+  await button(page, "Search").click();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/feed/followed");
+  await page.getByRole("tab", { name: "Fresh" }).click();
+  await expect(page).toHaveURL("/feed");
+  await waitForState(current(page).locator(".clip"), "playing");
+});
+
+test("Back restores the visible clip after swiping through a shared game feed", async ({ page }) => {
+  await ready(page, "/g/test-orbit-hop");
+  await step(page, "PageDown");
+  const entry = await current(page).getAttribute("data-entry");
+  await button(page, "Search").click();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/g/test-orbit-hop");
+  await waitForState(current(page).locator(".clip"), "playing");
+  await expect(current(page)).toHaveAttribute("data-entry", entry!);
+  await expect.poll(() => current(page).evaluate(clip => {
+    const pager = clip.parentElement!;
+    return pager.scrollTop / pager.clientHeight;
+  })).toBeCloseTo(1);
+  await expect(current(page)).toBeInViewport({ ratio: 0.99 });
 });

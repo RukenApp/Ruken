@@ -1,5 +1,4 @@
-<!-- The row of thumbs under a game's big clip, with "more" when they don't all fit (components.md section 7). Picking
-     one shows it in the big frame; "more" opens the MediaViewer. -->
+<!-- Game Pass media carousel. Keep every thumbnail reachable at every width. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import ClipThumb from "./ClipThumb.svelte";
@@ -12,24 +11,41 @@
   let {
     items,
     picked = $bindable(0),
-    shown = 5,
+    shown = items.length,
+    onpick,
     still,
     onmore,
-  }: { items: Item[]; picked?: number; shown?: number; still: Snippet<[Item, number]>; onmore?: () => void } = $props();
+  }: { items: Item[]; picked?: number; shown?: number; onpick?: (index: number) => void; still: Snippet<[Item, number]>; onmore?: () => void } = $props();
   const rest = $derived(Math.max(0, items.length - shown));
+  let strip: HTMLDivElement;
+  let width = $state(0), overflow = $state(false), atEnd = $state(false);
+  function measure() {
+    overflow = strip.scrollWidth > width + 1;
+    atEnd = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+  }
+  $effect(() => {
+    if (width && shown) measure();
+  });
 </script>
 
-<div class="strip" data-state={rest > 0 ? "more" : "all"}>
-  {#each items.slice(0, shown) as item, i (i)}
-    <ClipThumb kind={item.kind} length={item.length} label={item.label} on={i === picked} onclick={() => (picked = i)}>
-      {#snippet picture()}{@render still(item, i)}{/snippet}
-    </ClipThumb>
-  {/each}
-  {#if rest > 0}<span class="more"><IconButton icon="next" label={words.strip.more(rest)} onclick={onmore} /></span>{/if}
+<div class="row" bind:clientWidth={width}>
+  <div class="strip" bind:this={strip} onscroll={measure} data-state={rest > 0 ? "more" : "all"}>
+    {#each items.slice(0, shown) as item, i (i)}
+      <ClipThumb kind={item.kind} length={item.length} label={item.label} on={i === picked} onclick={() => { picked = i; onpick?.(i); }}>
+        {#snippet picture()}{@render still(item, i)}{/snippet}
+      </ClipThumb>
+    {/each}
+    {#if rest > 0}<span class="more"><IconButton icon="next" label={words.strip.more(rest)} onclick={onmore} /></span>{/if}
+  </div>
+  {#if overflow}
+    <IconButton icon={atEnd ? "back" : "next"} size="small" label={atEnd ? words.viewer.back : words.viewer.next}
+      onclick={() => strip.scrollBy({ left: (atEnd ? -1 : 1) * strip.clientWidth })} />
+  {/if}
 </div>
 
 <style>
-  .strip { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
-  .more { position: absolute; top: 50%; right: var(--space-1); transform: translateY(-50%); }
-  @media (max-width: 40rem) { .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } .strip > :global(:nth-child(5)) { display: none; } }
+  .row { display: flex; align-items: center; min-width: 0; }
+  .strip { flex: 1; display: flex; align-items: center; gap: var(--space-2); overflow-x: auto; scroll-snap-type: x proximity; padding: var(--space-2); }
+  .strip :global(.thumb) { flex: 0 0 max(calc(20% - var(--space-2)), calc(2 * var(--target))); scroll-snap-align: center; }
+  .more { flex: none; }
 </style>

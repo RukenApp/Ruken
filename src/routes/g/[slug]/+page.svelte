@@ -1,7 +1,60 @@
 <script lang="ts">
-  import { FeedScreen } from "../../../features/feed/feed.browser.ts";
+  import { afterNavigate, goto, invalidateAll } from "$app/navigation";
+  import { resolve } from "$app/paths";
+  import { page } from "$app/state";
+  import { FeedScreen, shareVia } from "../../../features/feed/feed.browser.ts";
+  import { GamePageScreen } from "../../../features/games/games.browser.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
+  let preparing = $state(false);
+  const navigation = $derived(page.state as { fromClip?: boolean; shared?: boolean; revealed?: boolean });
+  const revealed = $derived(!preparing && !!navigation.revealed);
+  let feed: FeedScreen | undefined = $state();
+  export const snapshot = {
+    capture: () => revealed ? feed?.capture() : undefined,
+    restore: (saved?: ReturnType<FeedScreen["capture"]>) => {
+      if (saved) feed?.restore(saved);
+    },
+  };
+  function dismissResult() {
+    void goto(resolve("/g/[slug]", { slug: page.params.slug! }), { replace: true });
+  }
+  function visit(path: string) {
+    // All destinations are local game, account, feed or search addresses.
+    // eslint-disable-next-line svelte/no-navigation-without-resolve
+    void goto(path);
+  }
+  function back() {
+    if (navigation.fromClip || navigation.shared) history.back();
+    else void goto(resolve("/feed"));
+  }
+  // A direct link has no feed history entry. Put the revealed clip immediately below it.
+  afterNavigate(({ shallow }) => {
+    if (shallow) return;
+    if (!data.first || navigation.fromClip || navigation.shared || navigation.revealed) return;
+    preparing = true;
+    void goto(resolve("/g/[slug]", { slug: page.params.slug! }), { shallow: true, replace: true, state: { revealed: true } })
+      .then(() => goto(resolve("/g/[slug]", { slug: page.params.slug! }), { shallow: true, state: { shared: true } }))
+      .finally(() => { preparing = false; });
+  });
+  $effect(() => {
+    if (!data.result) return;
+    if (data.result !== "waiting") {
+      // A reload or a copied link must never replay a verification result.
+      void goto(resolve("/g/[slug]", { slug: page.params.slug! }), { replace: true, shallow: true });
+      return;
+    }
+    const timer = setInterval(() => void invalidateAll(), 3000);
+    return () => clearInterval(timer);
+  });
 </script>
-
-{#key data.first}<FeedScreen {data} tab="fresh" />{/key}
+{#if data.first}
+  <div hidden={!revealed} inert={!revealed}>
+    {#key data.first}<FeedScreen bind:this={feed} data={{ first: data.first }} tab="fresh" covered={!revealed} />{/key}
+  </div>
+{/if}
+{#if !revealed || !data.first}
+  {#key data.game.state === "ready" ? data.game.slug : data.game.state}
+    <GamePageScreen game={data.game} result={data.result} origin={page.url.origin} ondismiss={dismissResult} onback={back} {visit} onway={shareVia} />
+  {/key}
+{/if}

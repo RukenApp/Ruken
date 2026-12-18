@@ -110,3 +110,13 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`
 - A teen asks a parent by texted link and the parent says yes or turns it off: `tests/journeys/parent-yes.pw.ts` › `a teen texts a parent link, the parent says yes to unlock the learned feed, and Change to no turns it off`
+
+## Slice 3 game pages and age check
+
+- `tests/journeys/game-page.pw.ts` › `tapping a clip opens the bento game page with about, facts, updates, achievements, and media marks`
+- `tests/journeys/game-page.pw.ts` › `media thumbnails mark screenshots and videos and the viewer navigates with keyboard and gamepad`
+- `tests/journeys/age-check.pw.ts` › `18+ games return 404 to signed-out and teen viewers and run the age check once for adults`
+- `tests/journeys/feed.pw.ts` › `Back to Followed after Search still loads Fresh`
+- `tests/journeys/feed.pw.ts` › `Back restores the visible clip after swiping through a shared game feed`
+- `tests/journeys/game-page.pw.ts` › `sign-in keeps the interrupted Play or Share destination`
+- `tests/journeys/age-check.pw.ts` › `the waiting age check keeps keyboard focus across a poll and shows the result in place`

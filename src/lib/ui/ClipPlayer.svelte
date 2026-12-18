@@ -19,11 +19,14 @@
     poster,
     label,
     framed = false,
+    fixedWide = false,
     controls = false,
     active = true,
     loop = false,
     preload = "metadata",
     sound = true,
+    solidSound = false,
+    onclip,
     tapToPause = true,
     failed,
     muted = $bindable(true),
@@ -36,12 +39,15 @@
     poster?: string;
     label: string;
     framed?: boolean;
+    fixedWide?: boolean;
     /** Pause and Play beside Sound, for the MediaViewer. */
     controls?: boolean;
     active?: boolean;
     loop?: boolean;
     preload?: "none" | "metadata" | "auto";
     sound?: boolean;
+    solidSound?: boolean;
+    onclip?: () => void;
     tapToPause?: boolean;
     failed?: Snippet;
     muted?: boolean;
@@ -63,6 +69,10 @@
   let upright = $state(false);
 
   $effect(() => {
+    if (fixedWide) {
+      upright = false;
+      return;
+    }
     const query = matchMedia("(orientation: portrait)");
     upright = query.matches;
     const turn = () => (upright = query.matches);
@@ -137,7 +147,7 @@
       {muted}
       playsinline
       {preload}
-      onclick={tapToPause ? toggle : undefined}
+      onclick={onclip ?? (tapToPause ? toggle : undefined)}
       oncanplay={() => {
         if (live === "loading") go("canplay");
         else if (!active) go("reset");
@@ -170,7 +180,7 @@
     {#if controls && (shown === "playing" || shown === "paused")}
       <IconButton overClip icon={shown === "playing" ? "pause" : "play"} label={shown === "playing" ? words.viewer.pause : words.viewer.play} onclick={toggle} />
     {/if}
-    {#if sound}<IconButton overClip icon={muted ? "muted" : "sound"} label={muted ? words.sound.turnOn : words.sound.turnOff} on={!muted} onclick={() => (muted = !muted)} />{/if}
+    {#if sound && !(solidSound && shown === "failed")}<IconButton overClip={!solidSound} icon={muted ? "muted" : "sound"} label={muted ? words.sound.turnOn : words.sound.turnOff} on={!muted} onclick={() => (muted = !muted)} />{/if}
   </span>
 </div>
 

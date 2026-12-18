@@ -13,6 +13,7 @@
     active,
     ahead,
     next,
+    onclip,
     playing,
     failure,
     now,
@@ -22,6 +23,7 @@
     ahead: boolean;
     next: () => void;
     playing: () => void;
+    onclip?: () => void;
     failure: (bad: boolean) => void;
     now?: "failed";
   } = $props();
@@ -58,6 +60,7 @@
 {#if source}
   {#key attempt}
     <ClipPlayer
+      {onclip}
       {now}
       wide={source.files.find((file) => file.size === size)?.url}
       poster={source.poster}

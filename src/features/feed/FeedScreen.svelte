@@ -26,11 +26,11 @@
   import SoundCue from "./SoundCue.svelte";
   import { sound } from "./sound.ts";
   import { append, emptyList, type FirstPage } from "./item-list.ts";
-  import { rememberPress, shareTargets } from "./share.ts";
+  import { rememberPress, shareVia } from "./share.ts";
   import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
   import type { FeedClip, FeedPage } from "./service.ts";
 
-  let { data, tab }: { data: FirstPage; tab: TabKey } = $props();
+  let { data, tab, covered = false }: { data: FirstPage; tab: TabKey; covered?: boolean } = $props();
   const words = getWords(),
     w = words.feed;
   const frame = getContext<FrameContext>(FRAME);
@@ -42,6 +42,18 @@
     failed = $state(false),
     share = $state(false),
     ask = $state(false);
+  // Kit snapshots restore even an occurrence reached after many shuffled rounds.
+  export function capture() {
+    if (!list.items.length) return undefined;
+    return { index, items: list.items, next: list.next, end: list.end };
+  }
+  export function restore(saved?: ReturnType<typeof capture>) {
+    if (!saved?.items.length) return;
+    list = { ...append(emptyList<FeedClip>(), { clips: saved.items, next: saved.next }), end: saved.end };
+    machine = loader.create("ready");
+    index = saved.index;
+    void tick().then(() => pager?.restore(index));
+  }
   let pager: FeedPager | undefined = $state();
   const item = $derived(tab === "fresh" ? list.items[index] : undefined);
   const offline = $derived(frame.now !== "on");
@@ -62,7 +74,7 @@
   }
   function rememberOpener(event: MouseEvent) {
     // Safari leaves mouse-pressed buttons unfocused. Remember their actual target.
-    if (event.target instanceof Element && !event.target.closest("dialog")) {
+    if (!covered && event.target instanceof Element && !event.target.closest("dialog")) {
       lastButton = event.target.closest("button");
       if (event.detail && document.activeElement instanceof HTMLElement && document.activeElement.matches(":focus-visible"))
         document.activeElement.blur();
@@ -77,7 +89,11 @@
     const video = document.querySelector<HTMLVideoElement>("[data-current=true] video");
     if (video) sound.tap(video);
   }
+  function openGame() {
+    if (item) void goto(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
+  }
   function press(kind: string) {
+    if (kind === "game") return openGame();
     if (!share)
       opener = document.activeElement instanceof HTMLElement && document.activeElement.closest("button")
         ? document.activeElement : lastButton;
@@ -100,22 +116,7 @@
     }
   }
   function way(key: string) {
-    if (!item) return;
-    const targets = shareTargets(w.message(item.name), link);
-    const target = targets[key as keyof typeof targets];
-    if (!target) return;
-    if (key === "instagram" || key === "discord") {
-      const popup = window.open("about:blank", "_blank");
-      if (popup) popup.opener = null;
-      void navigator.clipboard?.writeText(link).then(
-        () => {
-          if (popup) popup.location.replace(target);
-          else location.assign(target);
-        },
-        () => popup?.close(),
-      );
-      if (!navigator.clipboard) popup?.close();
-    } else window.open(target, "_blank", "noopener,noreferrer");
+    if (item) shareVia(key, w.message(item.name), link);
   }
   const signin = () => goto(resolve("/sign-in"));
   const make = () => goto(resolve("/sign-up"));
@@ -133,7 +134,7 @@
   let wheel = WHEEL_STILL;
   let touch: Touch | undefined;
   function swipe(event: WheelEvent) {
-    if (document.querySelector("dialog[open]") || event.ctrlKey) return;
+    if (covered || document.querySelector("dialog[open]") || event.ctrlKey) return;
     if (event.deltaY && document.activeElement instanceof HTMLElement && document.activeElement.matches(":focus-visible"))
       document.activeElement.blur();
     const result = stepOfWheel(wheel, event.deltaX, event.deltaY, event.timeStamp);
@@ -141,7 +142,7 @@
     step(result.step);
   }
   function key(event: KeyboardEvent) {
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]"))
+    if (covered || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]"))
       return;
     const key = event.key.toLowerCase();
     const focus = document.activeElement;
@@ -165,7 +166,7 @@
     } else if (item && key === "r") {
       if (!event.repeat) press("repost");
     } else if (item && key === "i") {
-      if (!event.repeat) void goto(resolve("/g/[slug]", { slug: item.slug }));
+      if (!event.repeat) openGame();
     } else if (item && key === "enter" && !focus?.closest("button")) {
       document.querySelector<HTMLElement>(".info .play")?.focus();
       press("play");
@@ -221,7 +222,7 @@
     void load(refresh);
   }
   $effect(() => {
-    if (tab !== "fresh" || offline) return;
+    if (covered || tab !== "fresh" || offline) return;
     if ($machine === "loading" && !request)
       void load(data.first === undefined ? refresh : () => Promise.resolve(data.first));
     if ($machine !== "ready") return;
@@ -262,7 +263,7 @@
   onkeydown={key}
   onwheel={swipe}
   ontouchstart={(e) => {
-    touch = e.touches.length === 1 && !document.querySelector("dialog[open]") ? e.touches[0] : undefined;
+    touch = !covered && e.touches.length === 1 && !document.querySelector("dialog[open]") ? e.touches[0] : undefined;
   }}
   ontouchend={(e) => {
     const end = e.changedTouches[0];
@@ -295,7 +296,7 @@
     </TopRow>
     <main>
       {#if tab === "fresh"}
-        <FeedPager bind:this={pager} items={list.items} bind:index={() => index, changeIndex} bind:failed={() => failed, changeFailure} {playing}>
+        <FeedPager {covered} onclip={openGame} bind:this={pager} items={list.items} bind:index={() => index, changeIndex} bind:failed={() => failed, changeFailure} {playing}>
           {#if frame.now !== "on"}<NoConnectionCard now={frame.now} onretry={() => frame.retry()} />
           {:else if $machine === "end"}<FeedEnd {again} />
           {:else if $machine === "failed" || $machine === "moreFailed"}<FailedState

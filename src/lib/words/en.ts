@@ -5,6 +5,31 @@
 export const words = {
   /** The language these words are in, for dates and numbers. */
   locale: "en",
+  gamePage: {
+    title: "Game page", back: "Back to game page", tags: "Genres and moods", media: "Pictures and videos",
+    about: "About", updates: "What's new", allUpdates: "All updates", empty: "No updates yet",
+    later: (maker: string) => `${maker}'s updates will show here.`,
+    facts: "Good to know", age: "Age", controls: "Plays with", players: "Players", languages: "Languages",
+    gamepad: "Gamepad", touch: "Touch", keyboard: "Keyboard and mouse", size: "Size", released: "Released",
+    ages: { age_3: "All Ages", age_7: "All Ages", age_12: "13+", age_16: "16+", age_18: "18+" },
+    marks: { gore: "Blood and gore", sex_or_nudity: "Sex or nudity", drugs: "Drugs", none: "None of these" },
+    more: (maker: string) => `More from ${maker}`, out: "Out since", ready: "Ready in", reviews: "Reviews",
+    week: "This week", seconds: (n: number) => `${n} sec`, dash: "—",
+    achievements: "Achievements", allAchievements: "All achievements", fresh: "New", hidden: "Hidden achievement",
+    have: "have it", earned: "Got it", filters: { all: "All", mine: "I have", left: "Still to get" },
+    none: "No achievements yet", noneEarned: "You haven't earned any yet.", done: "You've got them all!",
+    gone: (name: string, removed: boolean) => removed ? `${name} isn't on Ruken` : `${name} isn't on Ruken right now`,
+    taken: (maker: string, removed: boolean) => (removed ? "We took it down because it broke our rules." :
+      `${maker} took it off for now.`) + " Anything you bought and your saves are kept.",
+    missing: "We can't find that game", missingLine: "The link may be wrong, or the game may have a new name.",
+    find: "Search for it",
+  },
+  ageCheck: {
+    title: "This game is for grown-ups", has: "It has:", back: "Go back", start: "Start with Didit",
+    line: "Didit checks you're 18 or over. Ruken doesn't keep your photo or ID.",
+    waiting: "Waiting for your age check", passed: "You're all set.", failed: "We couldn't confirm you're 18 or over.",
+    unavailable: "The age check didn't load.",
+  },
   feed: {
     feeds:"Feeds",
     tabs: {fresh:"Fresh",followed:"Followed","your-turn":"Your turn"},
