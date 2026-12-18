@@ -72,3 +72,11 @@ test("account links continue Play once and discard presses from another page", (
   rememberPress("test-orbit-hop", "save", "/g/test-orbit-hop");
   expect(destination("/g/test-orbit-hop")).toBe("/g/test-orbit-hop");
 });
+
+test("You returns to Settings once, only on the page where it was pressed", () => {
+  rememberPress("", "you", "/feed?tab=fresh");
+  expect(destination("/feed?tab=fresh")).toBe("/settings");
+  expect(destination("/feed?tab=fresh")).toBe("/feed?tab=fresh");
+  rememberPress("", "you", "/feed");
+  expect(destination("/feed/followed")).toBe("/feed/followed");
+});

@@ -1,3 +1,4 @@
+import { pickWords } from "../../lib/words/index.ts";
 import { createHash, randomBytes } from "node:crypto";
 import type { Clock } from "../../lib/clock.ts";
 import { type AccountDatabase, saveComputerRequest, deleteOldestExpired, computerRequest, dropComputerRequest,
@@ -27,17 +28,18 @@ const FINISH_PER_CODE = { max: 1, windowMs: 5_000 } as const;
 const WRONG_CODES_PER_ADDRESS = { max: 5, windowMs: 10 * MINUTE_MS } as const;
 const YES_PER_MAKER = { max: 20, windowMs: HOUR_MS } as const;
 
+const cli = pickWords().linkComputer;
 export const WORDS = {
   tooManyStarts: "Too many tries. Wait a while and try again.",
   slowDown: "Slow down. Wait 5 seconds and ask again.",
   wrongCode: "That code isn't right. Run `npx ruken sign-in` again.",
-  tooManyWrongCodes: "Too many wrong codes. Wait 10 minutes and try again.",
+  tooManyWrongCodes: cli.problem.too_many_wrong,
   codeRanOut: "That code ran out. Run `npx ruken sign-in` again.",
   pressedNo: "You pressed No on Ruken. Run `npx ruken sign-in` again if you want to try again.",
-  tooManyComputers: "You have 20 computers. Remove one first.",
-  tooManyYes: "Too many tries. Wait a while and try again.",
+  tooManyComputers: cli.problem.too_many_computers,
+  tooManyYes: cli.problem.limited,
   signInAgain: "Sign in again: npx ruken sign-in",
-  somewhere: "somewhere we can't tell",
+  somewhere: cli.somewhere,
 } as const;
 
 // No I, O, 0 or 1: nobody mistakes one for another when reading a code off a screen.
@@ -116,7 +118,7 @@ export function placeWarning(startedFrom: Place, here: Place): string | null {
   // A city is compared only when both sides know one.
   const sameCity = startedFrom.city === null || here.city === null || startedFrom.city === here.city;
   if (sameCountry && sameCity) return null;
-  return `This was asked from ${placeWords(startedFrom)}. You're in ${placeWords(here)}. If you didn't just type \`npx ruken sign-in\`, press No.`;
+  return cli.warning(placeWords(here));
 }
 
 function placeOfJson(json: string | null): Place {
@@ -159,7 +161,7 @@ export async function startSignIn(
       await saveComputerRequest(prisma, {
           code,
           deviceSecretHash: sha256(deviceSecret),
-          name: input.name.trim().slice(0, NAME_MAX) || "A computer",
+          name: input.name.trim().slice(0, NAME_MAX) || cli.defaultName,
           startedFrom: JSON.stringify(input.startedFrom),
           createdAt: new Date(now),
           expiresAt,

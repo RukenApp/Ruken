@@ -15,6 +15,7 @@
     label,
     value = $bindable(""),
     taken = false,
+    checked = true,
     suggestions = [],
     hint,
     picked = false,
@@ -23,6 +24,7 @@
     label: string;
     value?: string;
     taken?: boolean;
+    checked?: boolean;
     suggestions?: string[];
     hint?: string;
     /** Starts as a suggestion already tapped (a page coming back to it). */
@@ -34,7 +36,7 @@
   let pickedOne = $state(untrack(() => picked));
   const badLetters = $derived(/[^a-z0-9.]/i.test(value));
   const line = $derived(badLetters ? words.field.addressLetters : taken ? words.field.addressTaken : undefined);
-  const now = $derived(badLetters ? "letters" : taken ? "taken" : pickedOne ? "picked" : value === "" ? "blank" : "free");
+  const now = $derived(badLetters ? "letters" : taken ? "taken" : value === "" ? "blank" : !checked ? "checking" : pickedOne ? "picked" : "free");
   const pick = (name: string) => {
     value = name;
     pickedOne = true;
@@ -55,9 +57,9 @@
       spellcheck="false"
       aria-invalid={line ? true : undefined}
       aria-describedby={line || hint || now === "free" ? `${id}-line` : undefined}
-      oninput={() => {
+      oninput={event => {
         pickedOne = false;
-        oninput?.(value);
+        oninput?.(event.currentTarget.value);
       }}
     />
     {#if now === "free" || now === "picked"}<span class="free"><Icon name="check" size="small" />{words.field.free}</span>{/if}

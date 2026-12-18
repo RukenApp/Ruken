@@ -1,3 +1,5 @@
+import type { Viewer } from "./ports.ts";
+import { sessionDetails } from "./session-label.ts";
 import { hashNumber } from "./phone.ts";
 import { isSignInPaused, SIGN_IN_FAILURE_LIMIT, SIGN_IN_PAUSE_MS, SIGN_IN_WINDOW_MS } from "./sign-in-guard.ts";
 import type { ComputerDeps, AnswerResult } from "./computer-keys.ts";
@@ -22,6 +24,71 @@ export async function hasMoney(db: AccountDatabase, userId: string) {
 
 export function repository(db: AccountDatabase, clock: Clock) {
   return {
+    async settings(id: string) {
+      const user = await db.user.findUniqueOrThrow({ where: { id }, select: {
+        name: true, phoneNumber: true, adultOn: true, feedPersonal: true,
+        makerPage: { select: { handle: true } },
+        parentAsks: { orderBy: { askedAt: "desc" }, take: 1, select: { answer: true } },
+        _count: { select: { sessions: { where: { expiresAt: { gt: new Date(clock.epochMs()) } } } } },
+      } });
+      return {
+        name: user.name, handle: user.makerPage?.handle ?? "", ending: user.phoneNumber?.slice(-4) ?? "",
+        count: user._count.sessions, teen: !isAdultOn(user.adultOn, clock), learning: user.feedPersonal,
+        refused: user.parentAsks[0]?.answer === "no",
+        maker: !!await db.game.count({ where: { makerUserId: id, state: "live" } }),
+      };
+    },
+    setLearning: (id: string, feedPersonal: boolean) => db.user.updateMany({
+      where: { id, status: "active", parentAsks: { some: { answer: "yes", revokedAt: null } } },
+      data: { feedPersonal },
+    }),
+    async available(userId: string, handle: string) {
+      const free = async (candidate: string) => !await db.makerPage.count({ where: { handle: candidate, userId: { not: userId } } });
+      return await free(handle) ? [] : suggestHandles(handle, free);
+    },
+    async sessions({ userId, sessionId }: Viewer) {
+      const list = await db.session.findMany({
+        where: { userId, expiresAt: { gt: new Date(clock.epochMs()) } }, orderBy: { updatedAt: "desc" },
+        select: { id: true, userAgent: true, updatedAt: true },
+      });
+      return list.map(row => ({ id: row.id, current: row.id === sessionId, when: row.updatedAt,
+        ...sessionDetails(row.userAgent) })).sort((a, b) => Number(b.current) - Number(a.current));
+    },
+    revoke: ({ userId, sessionId }: Viewer, id?: string) => db.session.deleteMany({
+      where: { userId, id: { equals: id, not: sessionId } },
+    }),
+    credentials: (id: string) => db.user.findUniqueOrThrow({ where: { id, status: "active" }, select: {
+      phoneNumber: true, accounts: { where: { providerId: "credential" }, select: { password: true } },
+    } }),
+    async replacePhone(viewer: Viewer, old: string, hash: string, phoneNumber: string) {
+      try {
+        const now = new Date(clock.epochMs());
+        return !!(await db.user.updateMany({
+          where: { id: viewer.userId, phoneNumber: old, status: "active",
+            accounts: { some: { providerId: "credential", password: hash } },
+            sessions: { some: { id: viewer.sessionId, expiresAt: { gt: now } } } },
+          data: { phoneNumber, phoneNumberVerified: true, phoneConfirmedAt: now },
+        })).count;
+      } catch (error) {
+        if (isUniqueViolation(error)) return false;
+        throw error;
+      }
+    },
+    replacePassword({ userId, sessionId }: Viewer, phoneNumber: string, old: string, password: string) {
+      return db.$transaction(async tx => {
+        await lockComputers(tx, userId);
+        const changed = await tx.account.updateMany({
+          where: { userId, providerId: "credential", password: old,
+            user: { status: "active", phoneNumber, sessions: { some: { id: sessionId, expiresAt: { gt: new Date(clock.epochMs()) } } } } },
+          data: { password },
+        });
+        if (!changed.count) return false;
+        await tx.session.deleteMany({ where: { userId, id: { not: sessionId } } });
+        await tx.computerKey.deleteMany({ where: { userId } });
+        await tx.computerSignIn.deleteMany({ where: { userId } });
+        return true;
+      });
+    },
     async identity(sessionId: string, userId: string) {
       const now = new Date(clock.epochMs());
       const row = await db.session.findFirst({

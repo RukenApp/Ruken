@@ -1,0 +1,40 @@
+import type { Choices } from "../shell/consent.ts";
+
+export const sections = ["name", "phone", "password", "devices", "cookies", "language", "delete", "feed"] as const;
+export type Section = typeof sections[number];
+export type Device = "phone" | "tablet" | "computer";
+export interface Devices {
+  sessions: { id: string; current: boolean; device: Device; place: string; when: Date }[];
+  computers: { id: string; name: string; lastUsedAt: Date }[];
+}
+export interface Settings {
+  name: string;
+  handle: string;
+  ending: string;
+  count: number;
+  maker: boolean;
+  teen: boolean;
+  learning: boolean;
+  parent: "waiting" | "yes" | "no" | "none";
+  date: Date;
+  deleting: boolean;
+  consent: Choices;
+  country: string | null;
+  devices?: Devices;
+}
+export interface ComputerAsk {
+  code: string;
+  name: string;
+  from: string;
+  seconds: number;
+  warning: string | null;
+}
+
+export async function change(step: string, values: Record<string, string> = {}, signal?: AbortSignal) {
+  const response = await fetch("/api/accounts/settings", {
+    method: "POST", headers: { "content-type": "application/json" }, signal,
+    body: JSON.stringify({ step, ...values }),
+  });
+  if (!response.ok) throw new Error("Settings unavailable");
+  return await response.json() as { outcome: string; proof?: string; suggestions?: string[] };
+}

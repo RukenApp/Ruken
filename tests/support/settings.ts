@@ -1,0 +1,30 @@
+import { createHmac } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
+import type { Page, TestInfo } from "@playwright/test";
+import { accountFixture, secret } from "./accounts.ts";
+
+export async function settingsFixture(page: Page, info: TestInfo, area: string) {
+  const fixture = accountFixture(page, info, area);
+  const { db, phone } = fixture;
+  const id = crypto.randomUUID();
+  const token = crypto.randomUUID();
+  const password = "eight123";
+  const sessionId = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + 3600000);
+  await db.user.create({ data: {
+    id, name: "Dana", email: id + "@test.ruken.invalid", phoneNumber: phone, phoneNumberVerified: true,
+    adultOn: new Date("2020-01-01"), sessions: { create: { id: sessionId, token, expiresAt } },
+    accounts: { create: { accountId: id, providerId: "credential", password: await hashPassword(password) } },
+  } });
+  const signed = token + "." + createHmac("sha256", secret).update(token).digest("base64");
+  await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(signed), url: info.project.use.baseURL! }]);
+  const another = (userAgent: string) => db.session.create({ data: { userId: id, token: crypto.randomUUID(), expiresAt, userAgent } });
+  return { ...fixture, id, sessionId, password, another,
+    async finish() {
+      await db.deletionRequest.deleteMany({ where: { userId: id } });
+      await db.makerPage.deleteMany({ where: { userId: id } });
+      await db.user.deleteMany({ where: { id } });
+      await fixture.cleanup();
+    },
+  };
+}

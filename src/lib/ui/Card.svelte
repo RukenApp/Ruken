@@ -209,7 +209,7 @@
   .card::backdrop { background: var(--dim); }
   .card::before { content: ""; align-self: center; flex: none; width: var(--grab-width); height: var(--grab-height); border-radius: var(--grab-height); background: var(--grab); }
   .glass { background: var(--glass-heavy); }
-  .top { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target); }
+  .top { display: flex; flex: none; align-items: center; gap: var(--space-2); min-height: var(--target); }
   .title { flex: 1; min-width: 0; margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
   .body { display: flex; flex-direction: column; gap: var(--space-3); }
   .body :global(p) { margin: 0; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); color: var(--sage); }

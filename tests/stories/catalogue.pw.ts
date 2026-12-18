@@ -24,7 +24,7 @@ const stories = Object.values(index.entries).filter((entry) => entry.type === "s
 for (const story of stories) {
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
-      const modal = /Membership\/Join|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList/.test(story.title + story.name);
+      const modal = /Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList/.test(story.title + story.name);
       const sizes = modal ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
         { name: "short sideways", width: 844, height: 320 }] : LAYOUTS;
       for (const layout of sizes) {
@@ -43,6 +43,7 @@ for (const story of stories) {
             await expect(page.locator(".tile").filter({ has: another }), layout.name).toHaveCSS("background-color", "rgb(0, 79, 70)");
           }
         }
+        if (modal) await checkCardLayout(page, story, layout.name);
         if (story.title.endsWith("GettingInSheets")) await checkSheet(page, story.name, layout.height);
         if (/PickerList| (ccpick|yrpick|pickc?)$/.test(story.name)) {
           const choices = page.locator(".picker:visible .choice");
@@ -230,6 +231,29 @@ const ringShows = (page: Page) =>
     const holders = [focused, focused.parentElement, focused.parentElement?.parentElement];
     return holders.some((el) => el instanceof HTMLElement && getComputedStyle(el).outlineStyle !== "none");
   });
+
+async function checkCardLayout(page: Page, story: StoryEntry, layout: string) {
+  const headers = page.locator("dialog[open] .top:visible:has(+ .body)");
+  if (story.title === "Accounts/Settings") await expect(headers).toHaveCount(1);
+  const overlaps = await headers.evaluateAll(tops => tops.map(top => {
+    // A shrinking flex item can leave its title outside its own box.
+    const bottom = Math.max(top.getBoundingClientRect().bottom,
+      ...Array.from(top.children, child => child.getBoundingClientRect().bottom));
+    return bottom - top.nextElementSibling!.getBoundingClientRect().top;
+  }));
+  for (const overlap of overlaps) expect(overlap, layout).toBeLessThanOrEqual(0);
+
+  if (story.name.startsWith("LinkComputerPage")) {
+    const dialog = page.getByRole("dialog");
+    expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth), layout).toBe(0);
+    const targets = await dialog.locator(`:is(${CONTROLS}):visible`).evaluateAll(controls =>
+      controls.map(control => {
+        const { width, height } = control.getBoundingClientRect();
+        return Math.min(width, height);
+      }));
+    expect(Math.min(...targets), layout).toBeGreaterThanOrEqual(48);
+  }
+}
 
 async function checkSheet(page: Page, name: string, height: number) {
   const card = page.getByRole("dialog");

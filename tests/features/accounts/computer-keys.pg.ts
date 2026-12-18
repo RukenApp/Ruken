@@ -565,14 +565,14 @@ describe("where a request came from", () => {
 
   it("warns, in plain words, for a different city or a different country", () => {
     expect(placeWarning(LISBON, CHICAGO)).toBe(
-      "This was asked from Lisbon, Portugal. You're in Chicago, United States. If you didn't just type `npx ruken sign-in`, press No.",
+      "You're in Chicago, United States. If you didn't just type npx ruken sign-in, press No.",
     );
-    expect(placeWarning({ city: "Austin", country: "United States" }, CHICAGO)).toContain("Austin");
+    expect(placeWarning({ city: "Austin", country: "United States" }, CHICAGO)).toContain("You're in Chicago");
   });
 
   it("compares countries alone when a side has no city", () => {
     expect(placeWarning({ city: null, country: "United States" }, CHICAGO)).toBeNull();
-    expect(placeWarning({ city: null, country: "Portugal" }, CHICAGO)).toContain("Portugal. You're in");
+    expect(placeWarning({ city: null, country: "Portugal" }, CHICAGO)).toContain("You're in Chicago");
   });
 
   it("writes a place as words", () => {

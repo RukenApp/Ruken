@@ -30,7 +30,7 @@ const engines = [
  */
 const app = (port: number, state: string) =>
   `pnpm exec wrangler dev cloudflare/worker.ts --local --port ${port} --persist-to .wrangler/${state}` +
-  ` --var PLAY_PASS_SECRET:${LOCAL_PASS_SECRET} --var 'GAME_ADDRESS_PATTERN:http://localhost:${GAMES_PORT}/{name}'` +
+  ` --var JOBS_SECRET:local-journeys-only --var PLAY_PASS_SECRET:${LOCAL_PASS_SECRET} --var 'GAME_ADDRESS_PATTERN:http://localhost:${GAMES_PORT}/{name}'` +
   ` --var SITE_ORIGIN:http://localhost:${port}` +
   ` --var SENTRY_DSN:${STAND_IN_SENTRY_DSN} --var PUBLIC_POSTHOG_KEY:${STAND_IN_POSTHOG_KEY}`;
 

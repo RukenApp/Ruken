@@ -78,6 +78,10 @@
     if (video) sound.tap(video);
   }
   function press(kind: string) {
+    if (kind === "you" && page.data.signedIn) {
+      location.assign("/settings");
+      return;
+    }
     if (!share)
       opener = document.activeElement instanceof HTMLElement && document.activeElement.closest("button")
         ? document.activeElement : lastButton;

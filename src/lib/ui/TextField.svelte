@@ -11,6 +11,7 @@
 
   let {
     label,
+    name,
     value = $bindable(""),
     placeholder,
     hint,
@@ -25,6 +26,7 @@
     oninput,
   }: {
     label: string;
+    name?: string;
     value?: string;
     placeholder?: string;
     hint?: string;
@@ -58,6 +60,7 @@
     <input
       bind:this={input}
       {id}
+      {name}
       {type}
       bind:value
       {placeholder}

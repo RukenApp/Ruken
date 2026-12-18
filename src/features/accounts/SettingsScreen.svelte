@@ -1,0 +1,124 @@
+<!-- Linktree Settings on a solid Xbox Game Pass shell. -->
+<script lang="ts">
+  import { untrack } from "svelte";
+  import Button from "../../lib/ui/Button.svelte";
+  import Card from "../../lib/ui/Card.svelte";
+  import FieldError from "../../lib/ui/FieldError.svelte";
+  import Row from "../../lib/ui/Row.svelte";
+  import Switch from "../../lib/ui/Switch.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { consentCookie, consentValue, readConsent } from "../shell/consent.ts";
+  import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import DevicesCard from "./DevicesCard.svelte";
+  import AccountFields from "./AccountFields.svelte";
+  import { change, type Settings, type Section } from "./settings.ts";
+
+  let { settings, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
+    settings: Settings; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
+  } = $props();
+  const words = getWords();
+  const w = words.settings;
+  const date = $derived(new Intl.DateTimeFormat(words.locale, { day: "numeric", month: "long", timeZone: "America/Chicago" }).format(settings.date));
+  let language = $state(untrack(() => section === "language"));
+  const onlanguage = () => language = true;
+  const onback = () => visit("/settings");
+  const onclose = () => visit("/feed");
+  const navigate = (path: string) => settings.deleting ? undefined : () => visit(path);
+  let errors = $state(untrack(() => settings.consent.errors));
+  let analytics = $state(untrack(() => settings.consent.analytics));
+  let busy = $state(false);
+  let failure = $state("");
+  const status = $derived(busy ? "saving" : failure ? "failed" : settings.deleting ? "deleting" : kept ? "saved" : "rest");
+
+  async function save() {
+    if (busy) return;
+    busy = true;
+    try {
+      if (section === "cookies") {
+        document.cookie = consentCookie(consentValue({ errors, analytics }, new Date()), location.protocol === "https:");
+        const saved = readConsent(undefined, document.cookie);
+        if (saved.day && saved.errors === errors && saved.analytics === analytics) return onback();
+      } else {
+        const result = await change("delete");
+        if (result.outcome === "deleting") return onback();
+        if (result.outcome === "staff") { failure = w.staff; return; }
+      }
+      failure = words.common.didntSave;
+    } catch { failure = words.gettingIn.noconn; }
+    finally { busy = false; }
+  }
+</script>
+
+{#if !section}
+  <Card open look="solid" title={words.feed.settings} {onclose} {onlanguage}>
+    <div data-state={status} data-settings="settings" class="list">
+      {#if settings.deleting}
+        <div role="status" class="banner"><strong>{w.goes(date)}</strong> {w.until}</div>
+      {:else if kept}<p role="status">{w.kept}</p>{/if}
+      <div class="rows">
+        <Row title={w.name} value={settings.name} onclick={navigate("/settings/name")} />
+        <Row title={w.phone} value={settings.ending && "•••• " + settings.ending} onclick={navigate("/settings/phone")} />
+        <Row title={words.gettingIn.password} onclick={navigate("/settings/password")} />
+        <Row title={w.devices} value={w.places(settings.count)} onclick={navigate("/settings/devices")} />
+        {#if settings.teen}<Row title={w.feed} onclick={navigate("/settings/feed")} />{/if}
+        <Row title={words.languageCard.title} value={words.language.name} onclick={navigate("/settings/language")} />
+        <Row title={words.cookies.title} value={w.cookies(Number(errors) + Number(analytics))} onclick={navigate("/settings/cookies")} />
+        <Row title={words.gettingIn.privacy} onclick={navigate("/privacy")} />
+      </div>
+    </div>
+    {#snippet actions()}
+      {#if settings.deleting}
+        <form method="post" action="?/keep" onsubmit={() => busy = true}>
+          <Button type="submit" wide state={busy ? "busy" : "rest"}>{w.keep}</Button>
+        </form>
+      {:else}
+        <div class="pair">
+          <form method="post" action="/sign-out"><Button type="submit" wide variant="quiet">{w.signOut}</Button></form>
+          <Button wide variant="remove" onclick={navigate("/settings/delete")}>{w.delete}</Button>
+        </div>
+      {/if}
+    {/snippet}
+  </Card>
+{:else if section === "devices" && settings.devices}
+  <DevicesCard devices={settings.devices} {onback} {onclose} {onlanguage} />
+{:else if section === "cookies" || section === "delete"}
+  <Card open look="solid" title={section === "cookies" ? words.cookies.title : w.question} {onback} {onclose} {onlanguage}>
+    <div class="details" data-state={status} data-settings={section}>
+      {#if section === "cookies"}
+        <p>{words.cookies.line}</p>
+        <Switch {...words.cookies.breaks} bind:checked={errors} />
+        <Switch {...words.cookies.likes} bind:checked={analytics} />
+        <p>{words.cookies.note}</p>
+        <Button variant="link" onclick={() => visit("/cookies")}>{words.cookies.whole}</Button>
+      {:else}
+        <p>{w.goes(date)} {w.lost}</p>
+        {#if settings.maker}<p>{w.maker}</p>{/if}
+      {/if}
+      {#if failure}<FieldError text={failure} />{/if}
+    </div>
+    {#snippet actions()}
+      <div class="pair">
+        <Button wide variant={section === "delete" ? "danger" : "main"} state={busy ? "busy" : "rest"}
+          busyWord={words.common.saving} onclick={save}>{section === "delete" ? w.delete : words.cookies.save}</Button>
+        {#if section === "delete"}<Button wide variant="quiet" onclick={onback}>{w.keep}</Button>{/if}
+      </div>
+    {/snippet}
+  </Card>
+{:else if section !== "language" && section !== "devices"}
+  <AccountFields {settings} {section} {sample} {onback} {onclose} {onlanguage} />
+{/if}
+<LanguagePicker solid bind:open={language} onclose={() => { if (section === "language") onback(); }} />
+
+<style>
+  .list :global(.value) { max-width: 44%; overflow: hidden; text-overflow: ellipsis; }
+  .list { display: grid; gap: var(--space-3); }
+  .rows, .banner { background: var(--felt-raised); border-radius: var(--radius-box); }
+  .rows :global(.row) { border-radius: var(--radius-none); }
+  .rows :global(.row:first-child) { border-top: 0; }
+  .banner { padding: var(--space-3); color: var(--sage); }
+  .banner strong { display: block; color: var(--coral); font-size: var(--text-lg); }
+  .details, .pair { display: grid; gap: var(--space-2); }
+  @media (orientation: landscape) and (max-height: 31.25rem) {
+    .pair:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>

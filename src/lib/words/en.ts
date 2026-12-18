@@ -36,6 +36,63 @@ export const words = {
     ask:"Ruken keeps what you pick: likes, saves, reposts, your wishlist, the makers you follow, your feed settings and reports.",
     back:"Back to the feed"
   },
+  settings: {
+    name: "Name and address", display: "Name", savedName: "Name and address changed",
+    page: (handle: string) => `Your page is now ruken.io/@${handle}.`,
+    invalid: "Type a name.", badaddr: "Use 3 to 30 lowercase letters, numbers and dots.",
+    phone: "Phone number", first: "Your password first", why: "So nobody else can change your number.",
+    current: "Your password now", newPhone: "New phone number",
+    number: (end: string) => `Your number ends in ${end} right now. Type the new one.`,
+    checkPhone: "We text a code to check it's yours.", savedPhone: "Phone number changed",
+    changedPhone: (phone: string) => `From now on, sign in with ${phone}. We also texted your old number to say it changed.`,
+    changedText: (site: string) => `Your Ruken phone number changed. If this wasn't you, visit ${site} for help.`,
+    usedph: "Someone already uses this number on Ruken. Type a different one.",
+    shutph: "Ruken isn't open in that country yet.", expired: "Time ran out. Please start again.",
+    forgot: (end: string) => `We'll text a code to your phone, the one ending in ${end}. Then you pick a new password.`,
+    sent: (end: string) => `We sent 6 numbers to your phone, the one ending in ${end}.`,
+    savedPassword: "Password changed", nextPassword: "Use your new password next time you sign in.",
+    devices: "Where you're signed in", places: (n: number) => n === 1 ? "1 place" : `${n} places`,
+    here: "You're here", device: { phone: "Phone", tablet: "Tablet", computer: "Computer" },
+    unknown: "Unknown location", only: "You're only signed in here.", others: "Sign out everywhere else",
+    signedOut: "Signed out.", out: "Signed out everywhere else", tip: "Don't know one? Sign it out, then change your password.",
+    computers: "Your computers", empty: "No computers can use your Ruken.",
+    timestamp: (month: string, day: string, year: string, hour: string, minute: string, period: string) =>
+      `${month} ${day}, ${year}, ${hour}:${minute} ${period}`,
+    last: (date: string) => `Last used on ${date}`, itsName: "Its name", rename: "Rename", cancelRename: "Cancel", remove: "Remove",
+    renamed: "Renamed.", removed: "Removed. That computer can't use your Ruken any more.",
+    signOut: "Sign out", delete: "Delete my account", question: "Delete your account?",
+    goes: (date: string) => `Your account goes away on ${date}.`, until: "Until then nothing is lost.",
+    lost: "Change your mind before then and nothing is lost. After that, your saves, reviews and anything you bought are gone for good.",
+    maker: "Your games stay up. Ruken looks after them.", keep: "Keep my account", kept: "Your account is staying.",
+    staff: "Another staff member needs to remove your staff role first.",
+    cookies: (count: number) => `${count} of 2 on`, feed: "Your feed", learn: "Learn from what I watch",
+    parent: { none: "A parent says yes first.", waiting: "We texted your parent.", yes: "Your parent said yes. Turn it on or off any time.", no: "Your parent said no." },
+    ask: "We text your parent one link. When they tap yes, your feed learns what you like.",
+    cancel: "Cancel request", again: "Ask again",
+  },
+  linkComputer: {
+    defaultName: "A computer", somewhere: "somewhere we can't tell",
+    warning: (here: string) =>
+      `You're in ${here}. If you didn't just type npx ruken sign-in, press No.`,
+    title: "Let this computer use your Ruken?", type: "Let a computer use your Ruken?",
+    instructions: "Type npx ruken sign-in on your computer. It shows a code. Type that code here.",
+    code: "Your code", named: (name: string) => `It calls itself: ${name}`,
+    from: (place: string, seconds: number) => {
+      const n = seconds < 60 ? seconds : Math.floor(seconds / 60);
+      return `Asked from ${place}, ${n} ${seconds < 60 ? "second" : "minute"}${n === 1 ? "" : "s"} ago.`;
+    },
+    caution: "Only press Yes if you just typed npx ruken sign-in yourself.", yes: "Yes", no: "No",
+    done: "You can close this page and go back to your terminal.", see: "See your computers",
+    refused: "No problem", stopped: "That computer can't use your Ruken.", back: "Back to your account",
+    problem: {
+      wrong: "That code isn't right. Run npx ruken sign-in again.",
+      ran_out: "That code ran out. Run npx ruken sign-in again.",
+      answered: "That code has already been answered. Run npx ruken sign-in again.",
+      too_many_wrong: "Too many wrong codes. Wait 10 minutes and try again.",
+      too_many_computers: "You have 20 computers. Remove one first.",
+      limited: "Too many tries. Wait a while and try again.",
+    },
+  },
   gettingIn: {
     title: {
       signin: "Sign in to play", signup: "Make an account", code: "Type the code we texted you",

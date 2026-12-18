@@ -273,3 +273,20 @@ for (const name of ["NoConnectionCard, still off", "Switch, didn't save"]) {
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 }
+
+test("Accounts/Settings shows the same Central time for sessions and computers", async ({ page }) => {
+  await open(page, "sdev", { width: 360, height: 640 });
+  const stamp = "Dec 19, 2026, 9:30 AM";
+  expect(await page.locator(".device .line").allTextContents()).toEqual([
+    stamp + " · Unknown location", stamp + " · Texas", stamp + " · Texas",
+  ]);
+  await expect(page.getByText("Last used on " + stamp, { exact: true })).toBeVisible();
+});
+
+test("Accounts/Settings gives the link location only once and shows the command as plain text", async ({ page }) => {
+  await open(page, "LinkComputerPage warning", { width: 360, height: 540 });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Lisbon, Portugal", { exact: false })).toHaveCount(1);
+  await expect(dialog.getByRole("alert")).toContainText("You're in Texas, US.");
+  await expect(dialog).not.toContainText("`");
+});
