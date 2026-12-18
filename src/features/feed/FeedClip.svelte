@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
   import Button from "../../lib/ui/Button.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import type { FeedClip, ClipSource } from "./service.ts";
   import { pickSize, clipRate, nextSmallerSize } from "./pick-size.ts";
@@ -79,12 +80,11 @@
     >
       {#snippet failed()}
         {#if active}
-          <div class="failure rk-glass-heavy" role="alert">
+          <div class="failure" role="alert">
             <h2>{words.feed.clipFailed.title}</h2>
             <p>{words.feed.clipFailed.line}</p>
-            <Button onclick={retry}>{words.common.tryAgain}</Button><Button variant="quiet" onclick={next}
-              >{words.feed.next}</Button
-            >
+            <Button wide onclick={retry}><Icon name="restart" size="small" />{words.common.tryAgain}</Button>
+            <Button wide variant="quiet" onclick={next}>{words.feed.next}</Button>
           </div>
         {/if}
       {/snippet}
@@ -92,17 +92,41 @@
   {/key}
 {/if}
 <style>
-  .failure { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); display: grid; text-align: center; gap: var(--space-2); padding: var(--space-4); width: min(var(--card-width-upright), 90%); border-radius: var(--radius-card); }
-  p,
-  h2 { margin: 0; }
-  @media (max-width: 37.5rem) {
-    .failure { top: 33%; padding: var(--space-3); gap: var(--space-1); }
-    h2 { font-size: var(--text-lg); }
+  /* Center within the space above the maker, title and Play. Keep the card above the clip shade. */
+  .failure {
+    position: absolute; z-index: 1; inset: calc(var(--feed-top) + var(--top-row-height)) 0 calc(var(--feed-bottom) + 3 * var(--target-big));
+    margin: auto; width: min(var(--feed-fail-width), calc(100% - var(--space-7))); height: fit-content;
+    display: grid; align-items: stretch; text-align: left; gap: var(--space-3);
+    padding: var(--space-6); background: var(--felt); border-radius: var(--radius-card);
+  }
+  h2 { margin: 0; font: var(--weight-text) var(--title-md)/1.1 var(--font-display); }
+  p { margin: 0; color: var(--sage); font: var(--weight-text) var(--text-md)/var(--line-text) var(--font-text); }
+  @media (max-width: 37.5rem), (max-height: 45rem) {
+    .failure { top: calc(var(--feed-top) + var(--menu-item)); bottom: calc(var(--feed-bottom) + 3 * var(--target)); padding: var(--space-4) var(--space-5); gap: var(--space-2); }
+    h2 { font-size: var(--text-xl); }
     p { font-size: var(--text-sm); }
   }
-  @media (max-height: 31.25rem) {
-    /* Leave the maker and Play clear on the left of a sideways phone. */
-    .failure { top: 46%; left: 68%; width: 50%; }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .failure { margin-block: 0; }
+  }
+  @media (max-height: 38rem) {
+    .failure { padding: var(--space-2) var(--space-5); gap: var(--space-1); }
+    h2 { font-size: var(--title-sm); }
+    p { font: var(--weight-text) var(--text-xs)/var(--line-tight) var(--font-text); }
+    .failure :global(.button) { min-height: var(--target-small); }
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .failure {
+      --caption-end: min(50%, calc(var(--feed-side) + var(--feed-edge) + var(--space-2)), calc(100% - var(--feed-side) - var(--feed-edge) + var(--space-2)));
+      inset: calc(var(--feed-top) + var(--menu-item)) var(--feed-edge) auto max(var(--caption-end), calc(50% + var(--space-5) - var(--feed-fail-width) / 2));
+      margin-inline: 0; width: auto; max-width: var(--feed-fail-width);
+      padding: var(--space-3) var(--space-5); gap: var(--space-2);
+    }
+  }
+  @media (orientation: landscape) and (height < 22rem) {
     p { display: none; }
+  }
+  @media (min-width: 68.75rem) and (min-height: 37.5rem) {
+    .failure { top: calc(var(--feed-top) + var(--top-row-height)); bottom: calc(var(--feed-bottom) + 3 * var(--target-big)); }
   }
 </style>

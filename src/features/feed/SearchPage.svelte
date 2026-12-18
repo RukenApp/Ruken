@@ -2,14 +2,15 @@
 <script lang="ts">
   import { rememberPress } from "./share.ts";
   import { onDestroy, onMount } from "svelte";
-  import { EmptyState, FailedState, GameTile, getWords, PersonRow, SearchField, SignInAskCard, Spinner } from "../../lib/ui/index.ts";
+  import { EmptyState, FailedState, GamepadHelpButton, GameTile, getWords, IconButton, PersonRow, SearchField, SignInAskCard, Spinner } from "../../lib/ui/index.ts";
   import type { Found } from "./search.ts";
 
-  let { query, found, longest, looking = false, onsearch, onaccount }: {
+  let { query, found, longest, looking = false, onback, onsearch, onaccount }: {
     query: string;
     found: Found | null;
     longest: number;
     looking?: boolean;
+    onback?: () => void;
     onsearch?: (query: string) => Promise<void>;
     onaccount?: (path: "/sign-in" | "/sign-up") => void;
   } = $props();
@@ -71,10 +72,14 @@
 </script>
 
 <section aria-label={words.common.search} data-state={now}>
-  <form bind:this={form} role="search" method="get" action="/search"
-    onsubmit={(event) => { event.preventDefault(); request(typed, true); }}>
-    <SearchField name="q" maxlength={longest} label={copy.label} placeholder={copy.placeholder} value={typed} oninput={request} />
-  </form>
+  <div class="bar">
+    {#if onback}<IconButton icon="back" data-pad-back="" label={words.common.back} onclick={onback} />{/if}
+    <form bind:this={form} role="search" method="get" action="/search"
+      onsubmit={(event) => { event.preventDefault(); request(typed, true); }}>
+      <SearchField name="q" maxlength={longest} label={copy.label} placeholder={copy.placeholder} value={typed} oninput={request} />
+    </form>
+    <GamepadHelpButton />
+  </div>
   <div class="body" aria-live="polite">
     {#if now === "blank"}
       <EmptyState icon="search" title={copy.title} line={copy.hint} />
@@ -114,7 +119,9 @@
 <SignInAskCard bind:open={ask} onsignin={() => onaccount?.("/sign-in")} onmake={() => onaccount?.("/sign-up")} />
 
 <style>
-  section { display: flex; flex-direction: column; width: min(var(--reading-width), 100%); margin: 0 auto; height: calc(100dvh - var(--top-row-height) - var(--menu-clear, var(--space-5))); }
+  section { display: flex; flex-direction: column; width: min(var(--reading-width), 100%); margin: 0 auto; height: 100dvh; padding: var(--feed-top) var(--feed-edge) 0; }
+  .bar { position: sticky; top: 0; display: flex; align-items: center; gap: var(--space-3); background: var(--felt); }
+  form { flex: 1; min-width: 0; }
   .body { overflow-y: auto; padding: var(--space-3); flex: 1; }
   .body:not(:has(.groups)), .looking { display: grid; place-items: center; gap: var(--space-3); }
   .groups, .games { display: grid; gap: var(--space-4); align-items: start; }
@@ -127,5 +134,5 @@
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .groups:has(> div + div) { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   }
-  h2 { margin: 0 0 var(--space-3); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
+  h2 { color: var(--sage); margin: 0 0 var(--space-3); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
 </style>

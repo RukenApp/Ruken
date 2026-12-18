@@ -89,6 +89,9 @@
 
   /* Glass: only on controls floating over a playing clip or game. Pages, cards and their buttons are solid. */
   --glass: linear-gradient(160deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.04) 45%, rgb(17 19 20 / 0.18));
+  --glass-tabs: linear-gradient(rgb(8 30 27 / 0.52), rgb(8 30 27 / 0.52)), var(--glass);
+  --tab-on: rgb(255 255 255 / 0.92);
+  --glass-follow: rgb(0 40 30 / 0.45);
   --glass-filter: blur(40px) saturate(2) brightness(0.9);
   --glass-heavy: linear-gradient(165deg, rgb(255 255 255 / 0.16), rgb(17 19 20 / 0.3) 60%, rgb(17 19 20 / 0.42));
   --glass-heavy-filter: blur(72px) saturate(1.8) brightness(0.78);
@@ -134,8 +137,8 @@
   --menu-item-wide: 88px;
   --menu-item-narrow: 72px;
   --menu-gap: 28px;
-  --menu-radius: 26px;
-  --menu-item-radius: 20px;
+  --menu-radius: 34px;
+  --menu-item-radius: 24px;
   --rooms-width: 280px;
   --pad-badge: 20px;
   --pad-label-radius: 8px;
@@ -213,8 +216,8 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
 /* The focus ring (components.md section 8, FocusRing): one thick white ring with a pale blue glow, for keys and the
    gamepad only, never for a tap. On a solid card it is a plain white line that hugs the thing (owner, 2026-12-05). */
 :focus { outline: none; }
-:focus-visible { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); box-shadow: 0 0 0 calc(var(--ring-width) * 3) var(--ring-glow); }
-.rk-solid :focus-visible { box-shadow: none; }
+:where(:root:is(:not([data-way="pointer"]), [data-pad="on"])) :focus-visible { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); box-shadow: 0 0 0 calc(var(--ring-width) * 3) var(--ring-glow); }
+:where(:root:is(:not([data-way="pointer"]), [data-pad="on"])) .rk-solid :focus-visible { box-shadow: none; }
 
 /* A field's box (components.md section 5), named once so every field draws the same: while it holds the caret it shows
    the page's thin typing line (game.html body.typing .area); the white ring and its glow follow the box, never the bare
@@ -237,8 +240,15 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
 /* Instagram Reels feed geometry at the library's phone, tablet and desktop breakpoints. */
 :root {
   --feed-edge: 32px;
-  --feed-top: 24px;
-  --feed-rail-edge: var(--space-6);
+  --feed-top: 28px;
+  --feed-rail-edge: var(--feed-edge);
+  --feed-rail-bottom: var(--feed-bottom);
+  --feed-empty-top: 24vh;
+  --feed-fail-width: 420px;
+  --play-pad: 44px;
+  --play-text: 1.75rem;
+  --clip-dim: blur(18px) brightness(0.65);
+  --clip-blur-scale: 1.06;
   --feed-rail-gap: 18px;
   --feed-tab-height: 52px;
   --feed-end-icon: 96px;
@@ -250,25 +260,111 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
   --feed-info: 560px;
   --feed-side: 380px;
   --feed-tabs: 440px;
+  --feed-menu: var(--target-big);
   --feed-round: 64px;
   --feed-gap: 14px;
   --feed-small: 10px;
-  --feed-shade: linear-gradient(transparent 45%, rgb(0 0 0 / .62));
-  --feed-title: 2.6rem;
-  --feed-tab-small: .86rem;
+  --feed-shade: linear-gradient(transparent 45%, rgb(0 0 0 / 0.55));
+  --feed-title: var(--title-lg);
+  --feed-tab-small: 0.82rem;
+}
+
+/* Browser bars reduce the room for the tablet column. Its bottom can sit beside the menu on wider tablets. */
+@media (min-width: 37.5625rem) and (max-height: 54rem) {
+  :root { --feed-top: 20px; --feed-round: 52px; --feed-rail-gap: 10px; --feed-bottom: 120px; }
+}
+@media (min-width: 48rem) and (max-height: 54rem) {
+  :root { --feed-rail-bottom: 24px; }
+}
+@media (min-width: 37.5625rem) and (max-height: 45rem) {
+  :root { --feed-empty-top: 16vh; }
+}
+@media (min-width: 37.5625rem) and (max-height: 45rem), (orientation: landscape) and (31.25rem < height <= 37.5rem) {
+  :root {
+    --feed-top: 14px;
+    --feed-edge: 20px;
+    --feed-tab-height: var(--target-small);
+    --feed-round: 48px;
+    --feed-rail-gap: 8px;
+    --feed-gap: 8px;
+    --feed-title: 1.9rem;
+    --feed-bottom: 92px;
+    --feed-clear: 100px;
+  }
+}
+@media (min-width: 48rem) and (max-height: 45rem) {
+  :root { --feed-rail-bottom: 20px; }
+}
+@media (min-width: 37.5625rem) and (max-height: 38rem), (orientation: landscape) and (31.25rem < height <= 37.5rem) {
+  :root { --feed-rail-gap: 4px; --feed-top: 10px; --feed-rail-bottom: 14px; }
 }
 @media (max-width: 37.5rem) and (orientation: portrait) {
-  :root { --feed-edge: 14px; --feed-rail-edge: var(--feed-small); --feed-rail-gap: var(--feed-gap); --feed-end-title: 1.8rem; --feed-tab-height: var(--target-small); --feed-clear: 74px; --feed-bottom: 96px; --feed-round: 48px; --feed-gap: 8px; --feed-title: 1.8rem; }
+  :root {
+    --feed-edge: 12px;
+    --feed-top: 14px;
+    --feed-rail-gap: 8px;
+    --feed-end-title: 1.8rem;
+    --feed-tab-height: var(--target-small);
+    --feed-clear: 74px;
+    --feed-bottom: 96px;
+    --feed-round: 48px;
+    --feed-gap: 8px;
+    --feed-title: 1.8rem;
+  }
 }
-@media (orientation: landscape) and (height > 31.25rem) and (width < 68.75rem) {
-  :root { --feed-rail-gap: var(--space-2); --feed-bottom: 124px; }
-}
-@media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
-  :root { --feed-bottom: var(--feed-edge); --feed-rail-edge: var(--feed-edge); --feed-rail-gap: var(--feed-gap); --feed-title: 2.4rem; }
+@media (max-width: 37.5rem) and (orientation: portrait) and (max-height: 36rem) {
+  :root { --feed-top: 10px; --feed-bottom: 82px; --feed-rail-gap: 4px; --feed-gap: 6px; }
 }
 @media (max-height: 31.25rem) and (orientation: landscape) {
-  :root { --feed-edge: 14px; --feed-round: 48px; --feed-gap: 10px; --feed-tabs: 340px; --feed-top: var(--feed-small); --feed-end-title: 1.6rem; --feed-tab-height: var(--target-small); --feed-title: 1.9rem; }
+  :root {
+    --feed-menu: calc(4 * var(--target-small) + 5 * var(--space-1));
+    --feed-edge: 12px;
+    --feed-top: var(--feed-small);
+    --feed-bottom: var(--feed-edge);
+    --feed-rail-bottom: var(--feed-bottom);
+    --feed-round: 48px;
+    --feed-gap: 10px;
+    --feed-rail-gap: 10px;
+    --feed-tabs: 340px;
+    --feed-end-title: 1.6rem;
+    --feed-tab-height: var(--target-small);
+    --feed-title: 1.9rem;
+  }
 }
+@media (orientation: landscape) and (max-height: 22rem) {
+  :root { --feed-top: 8px; --feed-edge: 10px; --feed-round: 44px; --feed-rail-gap: 6px; --feed-gap: 6px; }
+}
+@media (min-width: 68.75rem) and (min-height: 37.5rem) {
+  :root {
+    --feed-menu: 332px;
+    --feed-edge: 24px;
+    --feed-top: 24px;
+    --feed-bottom: 32px;
+    --feed-rail-bottom: var(--feed-bottom);
+    --feed-rail-gap: 14px;
+    --feed-gap: 14px;
+    --feed-round: 64px;
+    --feed-tab-height: 52px;
+    --feed-title: 2.4rem;
+  }
+}
+@media (min-width: 68.75rem) and (min-height: 37.5rem) and (max-width: 75rem) {
+  :root { --feed-tabs: 380px; }
+}
+@media (max-height: 31.25rem), (max-height: 36rem) and (max-width: 37.5rem) {
+  :root { --feed-empty-top: 94px; }
+}
+
+[data-plain] .rk-glass, [data-plain] .rk-tabs.rk-glass {
+  background: var(--felt-raised);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  text-shadow: none;
+}
+[data-plain] .rk-tabs.rk-glass .rk-tab[data-state="active"] { background: var(--chalk); color: var(--felt-deep); text-shadow: none; }
+[data-plain], .over-clip .card:not(.glass) { --glass-icon: none; --glass-ink: none; }
+[data-plain] .icon { filter: none; }
 :root { --qr-side: 170px; }
 
 /* Share app marks from the approved More ways card. */

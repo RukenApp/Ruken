@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { layoutProblems } from "../support/layout.ts";
+import { layoutProblems, viewportProblems } from "../support/layout.ts";
 import { openApp, tabKey } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { waitForState } from "../support/wait.ts";
@@ -35,7 +35,8 @@ test("Fresh redirects, plays muted and fits the viewport with one row of tabs", 
   expect(tabs).toHaveLength(3);
   expect(new Set(tabs.map((t) => t[0])).size).toBe(1);
   expect(tabs.every((t) => t[1])).toBeTruthy();
-  if (page.viewportSize()!.width >= 844) {
+  const { width, height } = page.viewportSize()!;
+  if ((width >= 1100 && height >= 600) || (height <= 500 && width > height)) {
     const nav = (await page.locator("nav.menu").boundingBox())!;
     const row = (await page.getByRole("tablist").boundingBox())!;
     expect(nav.y + nav.height / 2).toBe(row.y + row.height / 2);
@@ -123,9 +124,12 @@ test("Share copies the game link, opens More ways and QR, and asks before sendin
   await page.keyboard.press("Enter");
   await button(page, "Copy link").click();
   await expect(button(page, "Copied")).toBeVisible();
+  await expect(button(page, "Copied")).toHaveCSS("background-color", "rgb(31, 107, 79)");
   expect(await page.locator("body").getAttribute("data-copied")).toBe(page.url());
   await button(page, "More ways").click();
+  await expect(page.locator(".way[data-app] .mark")).toHaveText(["T", "@", "W", "D", "f", "X", "R"]);
   await button(page, "QR code").click();
+  await expect(page.locator("dialog .copy")).toHaveCount(0);
   await expect(page.locator("figure.qr svg path")).toHaveAttribute("d", /^M/);
   await button(page, "Back").click();
   await button(page, "Back").click();
@@ -312,6 +316,7 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
     await expect(stops.nth(i)).toBeFocused();
     await ring(page, true);
   }
+  await page.route("**/api/feed?*", (route) => route.fulfill({ json: { clips: [], next: null } }));
   await page.locator("[data-moving]").evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
   await waitForState(feed(page), "end");
   await page.keyboard.press("ArrowUp");
@@ -325,19 +330,102 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await ring(page, true);
 });
 
-test("landscape tablet keeps the menu clear of the caption and vertical rail", async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 768 });
+test("feed controls fit short portraits and landscape tablets with browser bars", async ({ page }) => {
   await ready(page);
   await page.evaluate(() => document.fonts.ready);
-  expect(await layoutProblems(page)).toEqual([]);
-  await expect(page.locator("header .wordmark")).toBeVisible();
-  await expect(page.locator(".rail")).toHaveCSS("flex-direction", "column");
-  const menu = (await page.locator("nav.menu").boundingBox())!;
-  const info = (await page.locator(".info").boundingBox())!;
-  const rail = (await page.locator(".rail").boundingBox())!;
-  expect(info.y + info.height).toBeLessThanOrEqual(menu.y);
-  expect(rail.y + rail.height).toBeLessThanOrEqual(menu.y);
-  expect(info.x + info.width).toBeLessThanOrEqual(rail.x);
+  for (const [width, height] of [
+    [1024, 640], [1080, 660], [1133, 590], [1024, 768], [768, 560], [844, 390],
+    [1440, 900], [360, 640], [820, 1180], [640, 680], [601, 640],
+    [600, 501], [601, 609], [768, 801], [667, 375], [1100, 600], [1133, 650], [1024, 520], [360, 540], [844, 320], [667, 300],
+  ] as const) {
+    await test.step(`${width}x${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await viewportProblems(page)).toEqual([]);
+      const desktop = width >= 1100 && height >= 600;
+      const sideways = width > height && height <= 500;
+      const upright = width <= height && width <= 600;
+      const tablet = !desktop && !sideways && !upright;
+      const nav = (await page.locator("nav.menu").boundingBox())!;
+      const tabs = (await page.getByRole("tablist").boundingBox())!;
+      const info = (await page.locator(".info").boundingBox())!;
+      const rail = (await page.locator(".rail").boundingBox())!;
+      const search = (await button(page, "Search").boundingBox())!;
+      const labels = await page.getByRole("tab").evaluateAll((els) =>
+        els.map((el) => [el.getBoundingClientRect().top, el.scrollWidth <= el.clientWidth]));
+      expect(labels).toHaveLength(3);
+      expect(new Set(labels.map(([top]) => top)).size).toBe(1);
+      expect(labels.every(([, fits]) => fits)).toBe(true);
+      await expect(page.locator("header .wordmark")).toBeVisible({ visible: tablet });
+      await expect(page.locator("nav .wordmark")).toBeVisible({ visible: desktop });
+      await expect(page.locator(".rail")).toHaveCSS("flex-direction", desktop || sideways ? "row" : "column");
+      await expect(page.locator(".rail button:visible")).toHaveCount(upright ? 5 : 6);
+      await expect(page.locator(".info p")).toBeVisible({ visible: !sideways });
+      await expect(page.locator(".steps")).toBeVisible({ visible: desktop });
+      expect(info.x + info.width).toBeLessThanOrEqual(rail.x);
+      expect(tabs.x + tabs.width).toBeLessThanOrEqual(search.x);
+      if (!sideways || width >= 768) expect(Math.abs(tabs.x + tabs.width / 2 - width / 2)).toBeLessThan(1);
+      if (desktop || sideways) {
+        expect(nav.y).toBeLessThan(height / 4);
+        expect(nav.height).toBe(desktop ? 72 : 56);
+        expect(nav.x + nav.width).toBeLessThanOrEqual(tabs.x);
+        expect(nav.y + nav.height / 2).toBe(tabs.y + tabs.height / 2);
+      } else {
+        expect(nav.x + nav.width / 2).toBeCloseTo(width / 2);
+        expect(nav.y + nav.height).toBeLessThanOrEqual(height);
+        expect(nav.y).toBeGreaterThan(height * 0.75);
+        expect(info.y + info.height).toBeLessThanOrEqual(nav.y);
+        expect(search.y + search.height).toBeLessThanOrEqual(rail.y);
+        if (tablet) {
+          const mark = (await page.locator("header .wordmark").boundingBox())!;
+          expect(mark.x).toBeGreaterThanOrEqual(0);
+          expect(mark.x + mark.width).toBeLessThanOrEqual(tabs.x);
+          expect(rail.x).toBeGreaterThanOrEqual(nav.x + nav.width);
+          await expect(page.locator(".rail")).toContainText("Settings");
+        }
+      }
+    });
+  }
+});
+
+test("Fresh prefetches across rounds without moving or replacing earlier clips", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let pages = 0;
+  page.on("response", (response) => {
+    if (response.ok() && new URL(response.url()).pathname === "/api/feed") pages++;
+  });
+  await ready(page);
+  const entries = page.locator("[data-entry]");
+  const keys = () => entries.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-entry")));
+  let before = await keys();
+  expect(before).toHaveLength(5);
+  for (let i = 1; i <= 14; i++) {
+    await step(page, "ArrowDown");
+    if (i === before.length - 2) await expect(entries.nth(before.length)).toBeAttached();
+    await expect(entries.nth(i)).toHaveAttribute("data-current", "true");
+    await waitForState(feed(page), "ready");
+    const after = await keys();
+    expect(after.slice(0, before.length)).toEqual(before);
+    expect(new Set(after).size).toBe(after.length);
+    before = after;
+    expect(await page.locator("video").count()).toBeLessThanOrEqual(3);
+    await expect(page.getByText("That's all for now")).toHaveCount(0);
+  }
+  expect(pages).toBeGreaterThanOrEqual(2);
+  const ids = await entries.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-id")));
+  expect(ids.some((id, i) => id === ids[i - 1])).toBe(false);
+});
+
+test("dismissing the sign-in card by pointer leaves no ring on You", async ({ page, hasTouch }) => {
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await ready(page);
+  const press = (name: string) => hasTouch ? button(page, name).tap() : button(page, name).click();
+  await press("You");
+  await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
+  await press("Close");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await ring(page, false);
+  await expect(button(page, "You")).toHaveCSS("outline-style", "none");
 });
 
 test("a slow downlink limits the first clip before a download has been measured", async ({ page }) => {

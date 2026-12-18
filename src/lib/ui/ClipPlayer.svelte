@@ -179,6 +179,7 @@
   .framed { height: auto; aspect-ratio: 16 / 9; min-height: 0; border-radius: var(--radius-field); }
   .framed.upright { aspect-ratio: 9 / 16; max-height: 80vh; }
   .still, video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+  .clip[data-state="failed"] :is(video, .still) { filter: var(--clip-dim); transform: scale(var(--clip-blur-scale)); }
   .still :global(> *) { width: 100%; height: 100%; object-fit: cover; }
   .middle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; }
   .round { width: var(--target-big); height: var(--target-big); border-radius: var(--radius-round); }

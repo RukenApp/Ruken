@@ -21,7 +21,9 @@
 </button>
 
 <style>
-  .follow { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target-small); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-field); background: none; box-shadow: inset 0 0 0 var(--line) currentColor; color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); cursor: pointer; white-space: nowrap; }
+  .follow { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target-small); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-field); color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); cursor: pointer; white-space: nowrap; }
+  .follow:not(.rk-glass) { background: none; box-shadow: inset 0 0 0 var(--line) currentColor; }
+  .follow.rk-glass { background: var(--glass-follow); }
   .on { color: var(--pay-light); }
   [data-state="failed"] { color: var(--coral); }
 </style>

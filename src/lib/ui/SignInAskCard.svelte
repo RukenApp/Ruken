@@ -19,13 +19,21 @@
   }: { open?: boolean; feed?:boolean; line?: string; onsignin?: () => void; onmake?: () => void; onclose?: () => void } = $props();
 </script>
 
-<Card bind:open title={words.signInAsk.title} look="confirm" {onclose}>
+<Card bind:open title={words.signInAsk.title} look="card" {onclose}>
   {#if feed}<div class="marks">{#each ["heart","save","repost","you"] as name (name)}<Icon name={name as "heart"|"save"|"repost"|"you"}/>{/each}</div>{/if}
   <p data-state="ask">{feed?words.feed.ask:line}</p>
   {#snippet actions()}
-    <Button wide onclick={onsignin}>{words.common.signIn}</Button>
-    <Button wide variant="quiet" onclick={onmake}>{words.signInAsk.make}</Button>
+    <div class="pair">
+      <Button wide onclick={onsignin}>{words.common.signIn}</Button>
+      <Button wide variant="quiet" onclick={onmake}>{words.signInAsk.make}</Button>
+    </div>
   {/snippet}
 </Card>
 
-<style>.marks{display:flex;gap:var(--space-4);justify-content:center}</style>
+<style>
+  .marks { display: flex; gap: var(--space-4); justify-content: flex-start; color: var(--pay-light); }
+  .pair { display: grid; gap: var(--space-2); }
+  @media (orientation: landscape) and (max-height: 22rem) {
+    .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>

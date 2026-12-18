@@ -7,7 +7,16 @@ export const CONTROLS = "button:not([disabled]), a[href], input:not([type=hidden
 
 /** Nothing spilling and no two controls overlapping on the screen as it is now; each problem in words. */
 export async function layoutProblems(page: Page): Promise<string[]> {
-  return page.evaluate((selector) => {
+  return measureControls(page, false);
+}
+
+/** Fixed screens must keep every control inside the viewport, even before clipping. */
+export async function viewportProblems(page: Page): Promise<string[]> {
+  return measureControls(page, true);
+}
+
+async function measureControls(page: Page, viewport: boolean): Promise<string[]> {
+  return page.evaluate(({ selector, viewport }) => {
     const found: string[] = [];
     const root = document.documentElement;
     if (root.scrollWidth > innerWidth + 1) found.push(`the page is ${root.scrollWidth}px wide on a ${innerWidth}px screen`);
@@ -55,8 +64,13 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       const bar = solidBar(over);
       return bar !== null && !bar.contains(under) && bar.parentElement !== null && bar.parentElement.contains(under);
     };
-    for (const { el, box } of boxes)
-      if (!scrollsAcross(el) && (box.whole.left < -1 || box.whole.right > innerWidth + 1)) found.push(`"${name(el)}" spills past the screen edge`);
+    for (const { el, box } of boxes) {
+      const { left, right, top, bottom } = box.whole;
+      if ((viewport || !scrollsAcross(el)) && (left < -1 || right > innerWidth + 1))
+        found.push(`"${name(el)}" spills past the screen edge`);
+      if (viewport && (top < -1 || bottom > innerHeight + 1))
+        found.push(`"${name(el)}" runs from ${top} to ${bottom} on a screen of height ${innerHeight}`);
+    }
     for (let i = 0; i < boxes.length; i++)
       for (let j = i + 1; j < boxes.length; j++) {
         const a = boxes[i]!;
@@ -68,7 +82,7 @@ export async function layoutProblems(page: Page): Promise<string[]> {
         if (across > 1 && down > 1) found.push(`"${name(a.el)}" and "${name(b.el)}" overlap`);
       }
     return found;
-  }, CONTROLS);
+  }, { selector: CONTROLS, viewport });
 }
 
 

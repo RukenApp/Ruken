@@ -19,5 +19,5 @@
 
 <style>
   .copy { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target); padding: 0 var(--space-5); border: 0; border-radius: var(--radius-button); background: var(--felt-raised); color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); cursor: pointer; }
-  [data-state="copied"] { color: var(--pay-light); }
+  [data-state="copied"] { background: var(--done); color: var(--chalk); }
 </style>

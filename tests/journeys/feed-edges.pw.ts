@@ -7,20 +7,48 @@ const ids = (page: Page) => page.locator("[data-id]").evaluateAll((nodes) => nod
 async function last(page: Page) {
   await page.locator("[data-moving]").evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
 }
+async function continued(page: Page, before: (string | null)[]) {
+  const next = page.locator("[data-id]").nth(before.length);
+  await expect(next).toHaveAttribute("data-current", "true");
+  await waitForState(next.locator(".clip"), "playing");
+  await waitForState(feed(page), "ready");
+  expect((await ids(page)).slice(0, before.length)).toEqual(before);
+  expect(await next.getAttribute("data-id")).not.toBe(before.at(-1));
+}
 test("repeated pages never reorder the list and Watch them again resets it", async ({ page }) => {
   await openApp(page, "/feed");
   await waitForState(feed(page), "ready");
   const before = await ids(page);
   expect(before.length).toBeGreaterThan(1);
   await last(page);
+  await continued(page, before);
+  const grown = await ids(page);
+  await page.route("**/api/feed?*", (route) => route.fulfill({ json: { clips: [], next: null } }));
+  await last(page);
   await waitForState(feed(page), "end");
-  expect(await ids(page)).toEqual(before);
+  expect(await ids(page)).toEqual(grown);
   await page.getByRole("button", { name: "Watch them again" }).click();
   await waitForState(feed(page), "ready");
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
+  expect(await ids(page)).toEqual(before);
   await expect(page.locator("[data-id]").first()).toHaveAttribute("data-current", "true");
 });
-test("going offline keeps clips and retry resumes at the end", async ({ page, context }) => {
+test("prefetch leaves a swipe between clips in place", async ({ page }) => {
+  await openApp(page, "/feed");
+  await waitForState(feed(page), "ready");
+  const count = await page.locator("[data-entry]").count();
+  const pager = page.locator("[data-moving]");
+  // Hold a fractional scroll position while the page arrives, without a browser snap on release.
+  const top = await pager.evaluate((el, count) => {
+    (el as HTMLElement).style.scrollSnapType = "none";
+    el.scrollTop = (count - 1.75) * el.clientHeight;
+    return el.scrollTop;
+  }, count);
+  await expect(page.locator("[data-entry]").nth(count)).toBeAttached();
+  await expect(page.locator("[data-entry]").nth(count - 2)).toHaveAttribute("data-current", "true");
+  expect(await pager.evaluate((el) => el.scrollTop)).toBe(top);
+});
+test("going offline keeps clips and retry plays the first new clip", async ({ page, context }) => {
   await openApp(page, "/feed");
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
   const before = await ids(page);
@@ -32,7 +60,7 @@ test("going offline keeps clips and retry resumes at the end", async ({ page, co
   await expect(page.getByRole("heading", { name: "No connection" })).toBeVisible();
   await context.setOffline(false);
   await page.getByRole("button", { name: "Try again" }).click();
-  await waitForState(feed(page), "end");
+  await continued(page, before);
 });
 test("leaving during pagination returns to a ready feed", async ({ page }) => {
   await openApp(page, "/feed");
@@ -65,6 +93,5 @@ test("failed pagination retries without replacing a shown clip", async ({ page }
   await last(page);
   await waitForState(feed(page), "moreFailed");
   await page.getByRole("button", { name: "Try again" }).click();
-  await waitForState(feed(page), "end");
-  expect(await ids(page)).toEqual(before);
+  await continued(page, before);
 });

@@ -58,15 +58,17 @@ Not here: sign-in, accounts, the cookies notice, Play itself and the game page (
 
 The three feed tabs and `/g/[slug]` share one layout (`src/routes/feed/+layout.svelte` holding the top row with Tabs, Search and Sound; `/g/[slug]` renders the same feed screen with Fresh lit). Moving between tabs is client navigation, so the sound choice and the loaded Fresh list survive it. `/g/<slug>` for a slug that is not a live game, or is rated 18+, is the existing not-found page with status 404 (no stub, owner 2026-12-11 15:13 UTC). The address stays `/g/<slug>` while the person swipes on; a reload shows the same clip first.
 
-The not-found page's "Go to the feed" and `Frame.svelte`'s `back()` fall back to `/feed`. `Frame.svelte` adds a `fullBleed` mode (`overClip`) for `/feed/*` and `/g/[slug]` while keeping root `data-state`, `data-errors`, `data-analytics`, telemetry, `startPad` (`GamepadHelpCard`), and connection context active, so `FeedScreen` renders `<AppShell look="overClip">` edge to edge without double-wrapping a solid `AppShell` or hiding already-loaded clips when the network drops. Solid pages (`/privacy`, `/cookies`, `/search`, `/sign-in`, `/sign-up`, 404) keep `Frame.svelte`'s solid `AppShell` and `TopRow`.
+The not-found page's "Go to the feed" and `Frame.svelte`'s `back()` fall back to `/feed`. `Frame.svelte` adds a `fullBleed` mode (`overClip`) for `/feed/*` and `/g/[slug]` while keeping root `data-state`, `data-errors`, `data-analytics`, telemetry, `startPad` (`GamepadHelpCard`), and connection context active, so `FeedScreen` renders `<AppShell look="overClip">` edge to edge without double-wrapping a solid `AppShell` or hiding already-loaded clips when the network drops. Solid pages keep the frame’s solid `AppShell`. Search supplies its own sticky row with Back, the field and gamepad help. Other solid pages keep `TopRow`.
 
 ### The four layouts
 
-All four come from the mockup's own breakpoints, moved into `tokens.css` as named sizes. Measured at 820x1180, 360x640, 844x390 and 1440x900 (design order: tablet portrait first).
+Match [Feed A](../../mockups/player/feed-a-reels.html) and the [shared styles](../../mockups/player/shared.css) at 820x1180, 360x640, 844x390 and 1440x900. The owner’s 2026-12-17 instruction was “Shrink things to fit to deal with the toolbar.” Keep the tablet layout unless the viewport is an upright phone up to 600px wide, a sideways phone up to 500px high or a desktop at least 1100px wide and 600px high. A sideways tablet plays the wide clip with the same vertical actions, Settings label, one-line description and bottom menu as an upright tablet.
 
-| Piece | Tablet portrait | Phone portrait (360x640 and up) | Phone landscape | Desktop landscape |
+Check 768x560, 1024x640, 1080x660, 1133x590, 1024x520, 1024x768, 601x640, 640x680 and 768x801. Shrink controls and spacing in place, letting the rail extend beside the menu. Check 360x540 and 844x320 with phone browser bars and 1100x600 at the desktop boundary. Keep glass on controls over clips. Use solid felt for cards and empty tabs. Blur the failed clip and hide its description while keeping the maker, title and Play clear of the retry card.
+
+| Piece | Tablet | Phone portrait | Phone landscape | Desktop landscape |
 |---|---|---|---|---|
-| Clip | upright file, edge to edge | upright file, edge to edge | wide file, edge to edge | wide file, edge to edge |
+| Clip | upright or wide file by orientation, edge to edge | upright file, edge to edge | wide file, edge to edge | wide file, edge to edge |
 | Top row | Wordmark left, Tabs middle, Search right | Sound left, Tabs middle, Search right; no Wordmark | MenuBar left, Tabs middle, Search right | MenuBar (with Wordmark) left, Tabs middle, Search right |
 | MenuBar | bar at the bottom middle | bar at the bottom middle | in the top row, left | floating top left |
 | ClipInfo (face, maker, Follow, game name, one line, Play) | bottom left, above the MenuBar | bottom left, above the MenuBar | bottom left; the one line is hidden | bottom left, 560 wide |
@@ -85,7 +87,7 @@ Rules measured on every layout and both engines: nothing spills past the screen,
 | Keyboard | Arrow Up and Down, Page Up and Down | Tab reaches the tab list; the arrow keys inside it move, Enter chooses | Arrow Left and Right move along the clip's buttons; Enter or Space presses the one in focus; with nothing in focus Enter presses Play; `M` turns sound on and off; Escape closes a card |
 | Gamepad | D-pad or left stick up and down | shoulders | D-pad or left stick sideways moves along the buttons; bottom face button chooses (Play first); right face button closes a card; back triggers move along the MenuBar; middle button opens GamepadHelpCard; the top face button ("Game page" in the mockup) does nothing until slice 3 |
 
-Focus: the ring shows only for keyboard or gamepad focus (`FocusRing`, `input-way.ts`). After a clip change the focus stays on the same control of the new clip (Play by default), never on a control that scrolled away. A card traps focus and returns it to the button that opened it. With a gamepad the top row gains GamepadHelpButton and search opens GamepadKeyboard. V1's `tests/browser/feed-shortcuts.test.ts` is read during the port; where it names a key this table lacks, V1's key is added, not dropped.
+Focus: the ring shows only for keyboard or gamepad focus (`FocusRing`, `input-way.ts`). After a clip change the focus stays on the same control of the new clip (Play by default), never on a control that scrolled away. A card traps focus. On keyboard or gamepad dismissal, return focus to the opener. A tap or click to dismiss leaves no ring on the opener. With a gamepad the top row gains GamepadHelpButton and search opens GamepadKeyboard. V1's `tests/browser/feed-shortcuts.test.ts` is read during the port; where it names a key this table lacks, V1's key is added, not dropped.
 
 Reduced motion: no pulse animation (a still ring instead), cards appear without sliding, clip changes snap without smooth scrolling.
 
@@ -250,12 +252,13 @@ The file changes with the units that change what it pins:
 
 In this slice `asking` is always the crowd and `viewerId` is null. `feed-public.ts` (`readFeedPublic`, `askingFor`, `askingOf`) is ported with its tests so `windowDays` and the safe sides are right from the first deploy; its caller wiring arrives with accounts.
 
-### Stable identity and the end of Fresh
+### Stable identity and endless Fresh
 
 - `slots` for a game is the larger of its count of upright and of wide clips. A ranked `slot` picks `upright[slot mod count]` and `wide[slot mod count]`.
-- A feed item's `id` is `<gameId>.<uprightClipId or "-">.<wideClipId or "-">`: the game's own id plus its clips' ids, never a position, a round or the ranker's key (REVIEW.md). The list on screen is keyed by `id` and only ever grows at its end; an item already on screen is never replaced or reordered.
-- The ranker's `key` (the open ranker's is `<round>~<slug>`) stays on the item as `key`, used only for what the ranker points at (`caughtUp`, `ask`), never as the list key.
-- The rankers go round for ever; the approved Fresh has an end. The screen drops an arriving item whose `id` it already shows. A page that adds nothing new, or reaching the item `caughtUp` names, is the Loader's `end`: FeedEnd, "That's all for now", "You've seen every new game. More are on the way.", Watch them again (which clears the list and reloads `/feed`'s server load via `invalidateAll()` for a fresh first page, keeping `/api/feed`'s rule untouched). At most three pages are asked for in a row without a new item.
+- A feed item's `id` is `<gameId>.<uprightClipId or "-">.<wideClipId or "-">`: the game's own id plus its clips' ids, never a position, a round or the ranker's key (REVIEW.md). The first appearance uses `id` as its `entryKey`. Later appearances add an occurrence suffix such as `#2`. Append only and preserve earlier entries and their order.
+- Signed-out Fresh continues through shuffled rounds. Drop exact replays of a ranker `key` (`<round>~<slug>` in the open order). Skip adjacent identical clips when another is available. A single game can repeat across rounds.
+- Once the viewer moves, prefetch within the final two loaded clips. Keep the current clip ready and leave scroll position alone while fetching. At the end of the loaded list, show the first new clip or offer retry on failure.
+- Show FeedEnd only for `next: null`, a `caughtUp` boundary or three consecutive pages that add nothing. Watch them again clears the list and reloads the first page with `invalidateAll()`.
 - `/g/<slug>`: that game's item first (slot 0), then the first page with that `id` dropped.
 
 ### `GET /api/feed?after=<cursor>`
@@ -364,7 +367,7 @@ src/features/feed/
   repository.ts                            the Prisma adapter, wired only inside feed.ts
   feed.ts                                  what routes import (server); wires repository and root.privateFeed() into service
   feed.browser.ts                          what screens may import (no server code reachable)
-  pick-size.ts, sound.ts, tabs.ts, share.ts, item-list.ts (the keyed list, the drop-repeats rule, the end)
+  pick-size.ts, sound.ts, tabs.ts, share.ts, item-list.ts (the keyed list, replayed keys and later rounds, the end)
   FeedScreen.svelte, FeedPager.svelte, ClipInfo.svelte, FeedEnd.svelte, SoundCue.svelte, SearchPage.svelte
 src/routes/
   +page.server.ts                          the redirect
@@ -392,7 +395,7 @@ These reads belonged to V1's games, pages, play and marks services. They sit in 
 
 **Layers.** `tests/architecture.test.ts` adds `src/lib/files` below `src/lib/server` (alongside `src/lib/words`), and above `src/lib/server` in order: `src/features/shell`, `src/features/games`, `src/features/feed`, `src/features/pages`, `src/routes`. Existing `src/lib imports no feature` and `LAYERS` rules stand (`root.ts` imports nothing from `src/features/*`); `tests/architecture.test.ts` narrows the Prisma check so only `src/features/*/repository.ts` adapters may import `generated/prisma` or `lib/server/db`, while `src/routes/**`, `src/features/shell/**`, `src/features/pages/**`, and all other `src/features/**` files stay forbidden from touching Prisma or the database client. New rules: the four contract files import only each other and `@js-temporal/polyfill`; `feed.browser.ts` reaches no file that imports `src/lib/server`, Prisma or `repository.ts`; nothing outside `src/features/feed/` imports a file in it except `feed.ts` or `feed.browser.ts`; `cloudflare/encoder/durable-object.ts` imports only `src/features/games/ladders.ts` and `src/lib/files/`. `root.ts` remains the only file naming a binding (`HYPERDRIVE`, `GAME_FILES`, `PRIVATE`, `ENCODER` in use). V1's private-boundary test is ported.
 
-**Library and tokens.** Screens are composed only of `src/lib/ui` blocks: AppShell (over a clip), MenuBar, Wordmark, Tabs, IconButton, PlayButton, FollowButton, ActionRail, Face, ClipPlayer, Card on glass, Dim, ShareCard, QRBox, SignInAskCard, SearchField, GameTile, PersonRow, EmptyState, FailedState, NoConnectionCard, Spinner, Toast, GamepadHelpButton, GamepadHelpCard, GamepadKeyboard, FocusRing. The feed-only pieces (FeedPager, ClipInfo, FeedEnd, SoundCue, SearchPage) live in the feature and use only tokens: every size, colour, glass value, breakpoint and the pulse's timing they need is added to `tokens.css` by name, and `scripts/library-lint.ts` keeps raw values out. Where a library block lacks something the mockup draws (ActionRail's row form and its Sound and More items, Tabs over a clip, ShareCard's signed-out state), the block is extended in `src/lib/ui` with a story, not worked around in the feature. Glass only on controls over the clip.
+**Library and tokens.** Screens are composed only of `src/lib/ui` blocks: AppShell (over a clip), MenuBar, Wordmark, Tabs, IconButton, PlayButton, FollowButton, ActionRail, Face, ClipPlayer, Card, Dim, ShareCard, QRBox, SignInAskCard, SearchField, GameTile, PersonRow, EmptyState, FailedState, NoConnectionCard, Spinner, Toast, GamepadHelpButton, GamepadHelpCard, GamepadKeyboard, FocusRing. The feed-only pieces (FeedPager, ClipInfo, FeedEnd, SoundCue, SearchPage) live in the feature and use only tokens: every size, colour, glass value, breakpoint and the pulse's timing they need is added to `tokens.css` by name, and `scripts/library-lint.ts` keeps raw values out. Where a library block lacks something the mockup draws (ActionRail's row form and its Sound and More items, Tabs over a clip, ShareCard's signed-out state), the block is extended in `src/lib/ui` with a story, not worked around in the feature. Glass only on controls over the clip.
 
 **Words.** Every string above comes from `en.ts` (`feed.tabs`, `feed.end`, `feed.signedOut`, `feed.clipFailed`, `search.*`, the share message), with the mockup's words; `format.ts` shortens counts ("1.2k") by language. The existing typed-words lint and the missing-key type check cover them.
 
@@ -406,7 +409,7 @@ Each is observed by a program unless it says "the owner".
 
 1. **Contract.** The four files match V1 byte for byte (pinned); they import only each other and `@js-temporal/polyfill`; V1's `ranker.test.ts`, `order.test.ts` and the 329-page fixture pass unchanged but for the test runner's import.
 2. **Ranking.** With a stand-in private ranker: its page is used; slow (past 800 ms on an injected clock), throwing or misshapen, the open order answers and one line is logged; cursors only go back to their maker. With none bound, the open order. 18+ games and clips with no ladder never appear.
-3. **Identity.** Across first page, more pages and a ranker that repeats, no item is replaced or moved, the list key is the `id`, a repeat is dropped, and the end shows FeedEnd; Watch them again starts over.
+3. **Identity.** Prefetch across two more pages with stable entry keys and no scroll jump. Drop replayed keys and preserve later rounds. Watch them again resets a genuinely finished list.
 4. **Endpoints.** `/api/feed` (next page, missing `after` 400, bad address 400, no-store), `/healthz/feed`, `/search?q=` and `/media/` (200, 206 for `bytes=0-1`, a middle range and a suffix range, 304, 416, 404 for an original, a mark and a made-up key, headers as written) answer as specified.
 5. **Ladder.** For an upright and a wide source at 360, 720 and 1080 short sides, the encoder image makes exactly `versionsFor`'s sizes, each passing the six file rules by `ffprobe`; a source with no sound makes video-only files.
 6. **Player.** On Chromium and WebKit: the first clip reaches `playing` from 0 with no seek; only the clip on screen plays; the next is `ready` before it is reached; a clip that never loads becomes `failed` within the budget and shows the card with Try again and Next game; Try again picks one size down.
@@ -415,7 +418,7 @@ Each is observed by a program unless it says "the owner".
 9. **Layouts.** At 360x640, 820x1180, 844x390 and 1440x900 on both engines: the right shape of clip, each piece where the table puts it, nothing spilling, no overlap, every state in "Routes" and "Taps" reachable.
 10. **Taps.** Each row of the taps table does what it says; no click, key or pad press on any control leads to a 404 (a journey follows every control on the feed, the cards and search).
 11. **Share.** Signed out: the link is `/g/<slug>` on the app's origin, Copy link shows Copied, More ways and QR open and go Back, `navigator.share` is never called.
-12. **Keys and gamepad.** The input table, on the feed, each card and search, with the ring only for keyboard or pad focus and focus returning from cards.
+12. **Keys and gamepad.** The input table, on the feed, each card and search, with the ring only for keyboard or pad focus and focus returning from cards for those inputs. Dismissing Sign in first by touch leaves You without a ring.
 13. **Edges.** Network gone at the end of the loaded clips: they stay, NoConnectionCard shows, Try again carries on. Leaving while a page loads and coming back opens `ready`. A slow first page shows loading, then failed with Try again within the budget.
 14. **Migration.** Forward and back on the CI Postgres; the checks hold; schema and migrations agree.
 15. **Seed.** As section 4, twice, the same.
@@ -463,8 +466,8 @@ Journeys added to `docs/superpowers/features.md` under "The feed (slice 2)", eac
 
 - opening Ruken lands on Fresh and the first clip plays muted from the start; `/` goes to `/feed`;
 - swiping (and the keys, the Previous and Next buttons, the gamepad) moves one clip at a time and only the clip on screen plays;
-- the list never swaps a clip under the finger: more pages only add, and a repeat is dropped;
-- the end of Fresh says so, and Watch them again starts over;
+- the list never swaps a clip under the finger: new rounds append and replayed keys are dropped;
+- a terminal page shows FeedEnd, and Watch them again starts over;
 - turning sound on carries to the next clips and a reload is quiet; the Sound button pulses on first open and stops;
 - a clip that won't play keeps its game, maker and Play, with Try again and Next game;
 - Followed and Your turn show their signed-out screens; sideways swipes and the shoulders step through the tabs;

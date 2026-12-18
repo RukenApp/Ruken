@@ -49,6 +49,9 @@
     onclose?: () => void;
   } = $props();
   const s = words.share;
+  const marks: Record<keyof typeof s.ways, string> = {
+    text: "T", email: "@", whatsapp: "W", discord: "D", facebook: "f", x: "X", reddit: "R",
+  };
   let looking = $state("");
   const few = $derived(friends.slice(0, 5));
   const found = $derived(looking.trim() === "" ? friends : friends.filter((one) => one.name.toLowerCase().includes(looking.trim().toLowerCase())));
@@ -84,7 +87,7 @@
 {/snippet}
 
 {#if view === "friends"}
-  <Card bind:open look={signedIn ? "card" : "glass"} title={s.allFriends} onback={back} {onclose}>
+  <Card bind:open look="card" title={s.allFriends} onback={back} {onclose}>
     <div class="share" data-state={shown}>
       <SearchField label={s.findFriend} placeholder={s.findFriend} bind:value={looking} search={found.length === 0 ? "nothing" : "idle"} />
       <ul class="list">
@@ -101,21 +104,20 @@
     {#snippet actions()}{@render sendButton()}{/snippet}
   </Card>
 {:else if view === "ways"}
-  <Card bind:open look={signedIn ? "card" : "glass"} title={s.moreWays} onback={back} {onclose}>
+  <Card bind:open look="card" title={s.moreWays} onback={back} {onclose}>
     <div class="ways" data-state={shown}>
-      {#each Object.entries(s.ways) as [key, way] (key)}
-        <button type="button" class="way" data-app={key} onclick={() => onway?.(key)}><span class="mark" aria-hidden="true">{way.slice(0, 1)}</span>{way}</button>
+      {#each Object.entries(marks) as [key, mark] (key)}
+        <button type="button" class="way" data-app={key} onclick={() => onway?.(key)}><span class="mark" aria-hidden="true">{mark}</span>{s.ways[key as keyof typeof marks]}</button>
       {/each}
-      <button type="button" class="way" onclick={() => (view = "qr")}><span class="mark" aria-hidden="true"><Icon name="code" size="small" /></span>{s.qr}</button>
+      <button type="button" class="way" onclick={() => (view = "qr")}><span class="mark" aria-hidden="true"><Icon name="qr" /></span>{s.qr}</button>
     </div>
   </Card>
 {:else if view === "qr"}
-  <Card bind:open look={signedIn ? "card" : "glass"} title={s.qr} onback={back} {onclose}>
+  <Card bind:open look="card" title={s.qr} onback={back} {onclose}>
     <div class="qr" data-state={shown}><QRBox {link} {name} /><p>{s.qrInstruction(name)}</p></div>
-    {#snippet actions()}<CopyButton text={link} />{/snippet}
   </Card>
 {:else}
-  <Card bind:open look={signedIn ? "card" : "glass"} title={s.title(name)} {onclose}>
+  <Card bind:open look="card" title={s.title(name)} {onclose}>
     <div class="share" data-state={shown}>
       {#if !signedIn}
         <p>{s.linkOnly}</p>
@@ -166,13 +168,24 @@
     .ways { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   }
   .way { display: grid; justify-items: center; gap: var(--space-2); min-height: var(--target); padding: 0; border: 0; border-radius: var(--radius-field); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-sm) / 1.2 var(--font-text); cursor: pointer; }
-  .mark { display: grid; place-items: center; width: var(--target-small); height: var(--target-small); border-radius: var(--radius-round); background: var(--chalk); color: var(--felt-deep); box-shadow: var(--glass-edge); font-size: var(--text-lg); }
+  .mark { display: grid; place-items: center; width: var(--menu-item); height: var(--menu-item); border-radius: var(--radius-round); background: var(--chalk); color: var(--felt-deep); font-size: var(--text-lg); }
+  .way[data-app="x"] .mark { box-shadow: inset 0 0 0 var(--line) var(--quiet-line); }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .mark { width: var(--field-height-phone); height: var(--field-height-phone); }
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .mark { width: var(--target-small); height: var(--target-small); }
+  }
   .way[data-app] .mark { color: var(--chalk); background: var(--share-app); }
   @media (max-width: 37.5rem), (max-height: 31.25rem) { .way { font-size: var(--feed-tab-small); } }
   .qr { display: grid; place-items: center; text-align: center; gap: var(--space-2); }
   .qr p { margin: 0; }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
   .quiet { color: var(--sage); }
-  .two.out {grid-template-columns:1fr}
-  .out :global(.copy){justify-content:center;background:var(--pay)}
+  .two.out { grid-template-columns: 1fr; }
+  .out :global(.copy) { justify-content: center; min-height: var(--target); font-size: var(--text-lg); }
+  @media (orientation: landscape) and (max-height: 22rem) {
+    .two.out { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .out :global(.copy[data-state="rest"]) { background: var(--pay); }
 </style>

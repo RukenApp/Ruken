@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { getContext } from "svelte";
+  import { FRAME, type FrameContext } from "../../features/shell/connection.ts";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { SearchPage } from "../../features/feed/feed.browser.ts";
   import type { PageProps } from "./$types";
 
+  const frame = getContext<FrameContext>(FRAME);
   let { data }: PageProps = $props();
 
   function search(query: string) {
@@ -14,5 +17,5 @@
 </script>
 
 <svelte:head><title>{data.title}</title></svelte:head>
-<SearchPage query={data.query} found={data.found} longest={data.longest} onsearch={search}
+<SearchPage onback={frame.back} query={data.query} found={data.found} longest={data.longest} onsearch={search}
   onaccount={(path) => goto(resolve(path))} />
