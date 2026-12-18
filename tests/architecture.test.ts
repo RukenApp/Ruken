@@ -17,6 +17,7 @@ const LAYERS = [
   "src/lib/server",
   "src/features/shell",
   "src/features/accounts",
+  "src/features/membership",
   "src/features/games",
   "src/features/play",
   "src/features/feed",
@@ -24,7 +25,7 @@ const LAYERS = [
   "src/routes",
 ] as const;
 
-const BARRELS = ["accounts", "games", "play", "feed"];
+const BARRELS = ["accounts", "membership", "games", "play", "feed"];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
