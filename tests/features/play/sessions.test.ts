@@ -1,0 +1,35 @@
+import { expect, it, spyOn } from "bun:test";
+import * as play from "../../../src/features/play/play.ts";
+import type { PlayRepository } from "../../../src/features/play/ports.ts";
+import { recordBeat } from "../../../src/features/play/sessions.ts";
+import { POST } from "../../../src/routes/api/play/load-failed/+server.ts";
+import { TestClock } from "../../support/test-clock.ts";
+
+it("treats a short or malformed stored token hash as an unknown session", async () => {
+  const clock = new TestClock("2030-01-01T00:00:00Z");
+  const unexpected = () => { throw new Error("Expected only a session lookup"); };
+  for (const tokenHash of ["abcd", "zz".repeat(32)]) {
+    const repository: PlayRepository = {
+      gameBySlug: unexpected, reusablePass: unexpected, addPass: unexpected, addSession: unexpected,
+      appendBeat: unexpected, reportBroken: unexpected,
+      session: async () => ({ tokenHash, startedAt: new Date(clock.epochMs()) }),
+    };
+    expect(await recordBeat(repository, clock, { sessionId: "s", token: "token", attentive: true })).toBe("unknown");
+  }
+});
+
+it("accepts mixed-case JSON media types with parameters for load failure reports", async () => {
+  const report = spyOn(play, "reportLoadFailure").mockResolvedValue(true);
+  try {
+    for (const type of ["Application/JSON; charset=utf-8", "application/json ; charset=utf-8"]) {
+      const request = new Request("https://app.test/api/play/load-failed", {
+        method: "POST", headers: { "content-type": type }, body: JSON.stringify({ gameId: "game" }),
+      });
+      const response = await POST({ request, locals: { viewer: { userId: "player" } } } as never);
+      expect(response.status).toBe(204);
+    }
+    expect(report).toHaveBeenCalledWith("player", "game");
+  } finally {
+    report.mockRestore();
+  }
+});

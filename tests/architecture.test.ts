@@ -17,10 +17,13 @@ const LAYERS = [
   "src/lib/server",
   "src/features/shell",
   "src/features/games",
+  "src/features/play",
   "src/features/feed",
   "src/features/pages",
   "src/routes",
 ] as const;
+
+const BARRELS = ["play", "feed"];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
@@ -72,6 +75,21 @@ describe("the layer rule", () => {
     })).toEqual([]);
   });
 
+  it("the games Worker reaches only the gate, pass and file helpers", () => {
+    const visited = new Set<string>();
+    function visit(path: string) {
+      if (visited.has(path)) return;
+      visited.add(path);
+      for (const { fileName: from } of ts.preProcessFile(readFileSync(path, "utf8"), true, true).importedFiles) {
+        if (path === "src/features/play/pass.ts" && from === "node:crypto") continue;
+        const to = target(path, from);
+        expect(to, path + " -> " + from).toMatch(/^src\/(features\/play\/(gate|pass)\.ts$|lib\/files\/)/);
+        if (to) visit(to);
+      }
+    }
+    visit("cloudflare/games/worker.ts");
+  });
+
   it("src/lib imports no feature", () => {
     const wrong = files("src/lib").flatMap((path) =>
       imports(path)
@@ -115,13 +133,14 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("other features and routes use the feed barrels", () => {
+  it.each(BARRELS)("other features and routes use the %s barrels", (feature) => {
+    const dir = `src/features/${feature}/`;
     const wrong: string[] = [];
     for (const path of files("src")) {
-      if (path.startsWith("src/features/feed/")) continue;
+      if (path.startsWith(dir)) continue;
       for (const from of imports(path)) {
         const to = target(path, from);
-        if (to?.startsWith("src/features/feed/") && !/^src\/features\/feed\/feed(\.browser)?\.ts$/.test(to))
+        if (to?.startsWith(dir) && to !== dir + feature + ".ts" && to !== dir + feature + ".browser.ts")
           wrong.push(`${path} -> ${to}`);
       }
     }
@@ -148,7 +167,7 @@ describe("the layer rule", () => {
   });
 });
 
-it("the feed browser barrel cannot reach server code, repositories or Prisma", () => {
+it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories or Prisma", (feature) => {
   const source = new Set(files("src"));
   const visited = new Set<string>();
   function visit(path: string) {
@@ -162,5 +181,5 @@ it("the feed browser barrel cannot reach server code, repositories or Prisma", (
       if (next) visit(next);
     }
   }
-  visit("src/features/feed/feed.browser.ts");
+  visit(`src/features/${feature}/${feature}.browser.ts`);
 });

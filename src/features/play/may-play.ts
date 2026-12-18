@@ -1,0 +1,58 @@
+export interface PlayViewer {
+  userId: string;
+  isStaff: boolean;
+  isMember: boolean;
+  ageBand: "under16" | "under18" | "adult";
+  ageVerified: boolean;
+}
+
+export interface PlayGame {
+  id: string;
+  publicId: string;
+  state: string;
+  livePullId: string | null;
+  connectHosts: string[];
+  ageRating: "age_3" | "age_7" | "age_12" | "age_16" | "age_18" | null;
+  freeToPlay: boolean;
+  makerUserId: string;
+}
+
+export type PlayBasis = "own_game" | "staff" | "free_game" | "member";
+
+// Only member plays count for pay. A member's own game, staff play and free play take precedence.
+export function playBasis({ game, viewer }: {
+  game: Pick<PlayGame, "freeToPlay" | "makerUserId">;
+  viewer: Pick<PlayViewer, "userId" | "isStaff" | "isMember"> | null;
+}): PlayBasis | null {
+  if (!viewer) return null;
+  if (viewer.userId === game.makerUserId) return "own_game";
+  if (viewer.isStaff) return "staff";
+  if (game.freeToPlay) return "free_game";
+  return viewer.isMember ? "member" : null;
+}
+
+export type PlayDecision =
+  | { refused: "missing" | "sign-in" | "age-check" | "join" }
+  | { basis: PlayBasis; userId: string; game: PlayGame; pullId: string };
+
+export function mayPlay(game: PlayGame | null, viewer: PlayViewer | null): PlayDecision {
+  if (!game || game.state !== "live" || !game.livePullId || !game.ageRating) return { refused: "missing" };
+  if (game.ageRating === "age_18" && viewer?.ageBand !== "adult") return { refused: "missing" };
+  if (game.ageRating === "age_16" && viewer?.ageBand === "under16") return { refused: "missing" };
+  if (!viewer) return { refused: "sign-in" };
+  if (game.ageRating === "age_18" && !viewer.ageVerified) return { refused: "age-check" };
+  const basis = playBasis({ game, viewer });
+  if (!basis) return { refused: "join" };
+  return { basis, userId: viewer.userId, game, pullId: game.livePullId };
+}
+
+/**
+ * What the browser says it is: a phone (`Mobi` is in an iPhone's and most Androids' User-Agent), a tablet (an iPad, or an
+ * Android with no `Mobile`), or a computer. An iPad that says it is a Mac is told apart by the page's script.
+ */
+export function deviceOf(userAgent: string | null): "phone" | "tablet" | "computer" {
+  const says = userAgent ?? "";
+  if (/iPad|Tablet/.test(says) || (/Android/.test(says) && !/Mobile/.test(says))) return "tablet";
+  if (/Mobi/.test(says)) return "phone";
+  return "computer";
+}

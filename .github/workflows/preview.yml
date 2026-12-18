@@ -119,6 +119,11 @@ jobs:
           else
             echo "No seed:preview script yet: the preview has no test data."
           fi
+      - name: Deploy the preview games Worker
+        if: steps.ready.outputs.make == 'true' && steps.build.outputs.app == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_TOKEN }}
+        run: pnpm exec wrangler deploy --config cloudflare/games/preview.wrangler.jsonc
       - name: Upload the preview version
         id: upload
         if: steps.ready.outputs.make == 'true'

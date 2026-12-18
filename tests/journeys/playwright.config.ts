@@ -5,6 +5,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { WAIT_BUDGET_MS } from "../../src/lib/machines/budget.ts";
+import { GAMES_PORT, LOCAL_PASS_SECRET } from "../support/games-gate.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { STAND_IN_POSTHOG_KEY, STAND_IN_SENTRY_DSN, STAND_IN_SENTRY_PORT } from "../support/stand-ins.ts";
 
@@ -29,6 +30,8 @@ const engines = [
  */
 const app = (port: number, state: string) =>
   `pnpm exec wrangler dev cloudflare/worker.ts --local --port ${port} --persist-to .wrangler/${state}` +
+  ` --var PLAY_PASS_SECRET:${LOCAL_PASS_SECRET} --var 'GAME_ADDRESS_PATTERN:http://localhost:${GAMES_PORT}/{name}'` +
+  ` --var SITE_ORIGIN:http://localhost:${port}` +
   ` --var SENTRY_DSN:${STAND_IN_SENTRY_DSN} --var PUBLIC_POSTHOG_KEY:${STAND_IN_POSTHOG_KEY}`;
 
 export default defineConfig({
@@ -63,6 +66,14 @@ export default defineConfig({
         // Where `wrangler dev` points the Worker's Hyperdrive binding: the journeys' own database, and no other.
         CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: DATABASE,
       },
+    },
+    {
+      // The app seeds the shared local bucket before this separate origin opens it.
+      command: "node tests/support/when-up.ts http://localhost:4173/health && node tests/support/games-gate.ts",
+      url: `http://localhost:${GAMES_PORT}/__ruken/health`,
+      cwd: ROOT,
+      reuseExistingServer: !process.env.CI,
+      timeout: WAIT_BUDGET_MS * 24,
     },
     {
       // The same build, over a database that is down. It starts once the first is up, so it never builds at once with it.
