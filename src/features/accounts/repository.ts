@@ -6,7 +6,6 @@ import type { ParentPage, ParentChoice } from "./parent-asks.ts";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Clock } from "../../lib/clock.ts";
-import type { Viewer, WaitingSession } from "./ports.ts";
 import { ageBand, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf } from "./countries.ts";
@@ -23,7 +22,7 @@ export async function hasMoney(db: AccountDatabase, userId: string) {
 
 export function repository(db: AccountDatabase, clock: Clock) {
   return {
-    async identity(sessionId: string, userId: string): Promise<Viewer | WaitingSession | null> {
+    async identity(sessionId: string, userId: string) {
       const now = new Date(clock.epochMs());
       const row = await db.session.findFirst({
         where: { id: sessionId, userId, expiresAt: { gt: now } },
@@ -41,13 +40,9 @@ export function repository(db: AccountDatabase, clock: Clock) {
         const wait = user.deletionRequests[0];
         return user.status === "pending_deletion" && wait ? { userId, sessionId, purgeAfter: wait.purgeAfter } : null;
       }
-      const m = user.premiumMembership;
-      const isMember = !!m && ((m.isBetaFree && m.state === "active") ||
-        (m.state !== "ended" && m.currentPeriodEnd > now &&
-          (m.state !== "past_due" || !m.pastDueSince || +now < +m.pastDueSince + 7 * 86400000)));
       return { userId, sessionId, name: user.name, handle: user.makerPage?.handle ?? null,
         ageBand: ageBand(user.adultOn, clock), ageVerified: !!user.ageVerifiedAt,
-        isMember, isStaff: user.staffAssignments.length > 0 };
+        membership: user.premiumMembership, isStaff: user.staffAssignments.length > 0 } as const;
     },
 
     async learnerOf(id: string) {

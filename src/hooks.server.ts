@@ -7,6 +7,8 @@ import type { Handle } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
 import { version } from "$app/env";
 import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/accounts.ts";
+import { gameSlugOfNext, premiumAccess } from "./features/membership/membership.ts";
+import { systemClock } from "./lib/clock.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
@@ -24,10 +26,18 @@ const identify: Handle = async ({ event, resolve }) => {
   if (!url.pathname.startsWith("/api/v1/") && cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName)) {
     const session = await accountsOf(locals.root).session(request.headers);
     if (session?.identity) {
-      if ("purgeAfter" in session.identity) locals.pendingDeletion = session.identity;
-      else locals.viewer = session.identity;
+      if (session.identity.purgeAfter) locals.pendingDeletion = session.identity;
+      else {
+        const { membership, ...viewer } = session.identity;
+        locals.viewer = { ...viewer, isMember: premiumAccess(membership, systemClock.epochMs()) };
+      }
       if (!["/api/auth/sign-out", "/sign-out", "/api/accounts/getting-in"].includes(url.pathname)) copyAuthCookies(cookies, session.setCookies);
     }
+  }
+  // Until Unit H registers the Play route, keep the signed-in return from Play working.
+  if (!event.route.id && request.method === "GET" && locals.viewer && !locals.viewer.isMember &&
+      url.pathname.startsWith("/play/") && gameSlugOfNext(url.pathname)) {
+    return Response.redirect(new URL("/join?next=" + encodeURIComponent(url.pathname), url), 303);
   }
   return resolve(event);
 };

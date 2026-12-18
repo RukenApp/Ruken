@@ -125,3 +125,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/feed.pw.ts` › `Back restores the visible clip after swiping through a shared game feed`
 - `tests/journeys/game-page.pw.ts` › `sign-in keeps the interrupted Play or Share destination`
 - `tests/journeys/age-check.pw.ts` › `the waiting age check keeps keyboard focus across a poll and shows the result in place`
+
+## Membership at $0 (slice 3)
+
+- Signed-out Play returns through checkout to the game link in `tests/journeys/join-and-play.pw.ts` › `tapping Play signed out signs in, joins for $0 through checkout, and launches the game`
+- Concurrent joins, access after the beta period end and duplicate deliveries are covered by `tests/features/membership/membership.pg.ts`.
