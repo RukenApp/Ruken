@@ -60,14 +60,14 @@
 </section>
 
 <style>
-  .notice { display: grid; gap: var(--space-3); width: min(100%, var(--card-width-upright)); padding: var(--space-6); border-radius: var(--radius-card); background: var(--felt); color: var(--chalk); box-shadow: var(--card-shadow); }
+  .notice { display: grid; max-height: calc(100dvh - var(--space-5)); overflow: auto; scroll-padding-block: var(--space-2); gap: var(--space-3); width: min(100%, var(--card-width-upright)); padding: var(--space-6); border-radius: var(--radius-card); background: var(--felt); color: var(--chalk); box-shadow: var(--card-shadow); }
   header h2 { flex: 1; }
   header { display: flex; align-items: center; gap: var(--space-2); }
   h2 { margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
   p { margin: 0; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); }
   .switches { display: grid; gap: var(--space-2); }
   .note { color: var(--sage); font-size: var(--text-sm); }
-  .switches :global(.rk-switch-row) { background: var(--wash); border-radius: var(--radius-field); padding-inline: var(--space-3); }
+  .switches :global(.rk-switch-row) { background: var(--felt-raised); border-radius: var(--radius-field); padding-inline: var(--space-3); }
   dl { display: grid; gap: var(--space-3); margin: 0; }
   dl div { border-top: var(--line) solid var(--wash); padding-top: var(--space-2); }
   dt { font: var(--weight-strong) var(--text-md) / 1.3 var(--font-text); }
@@ -75,6 +75,11 @@
   @media (max-width: 37.5rem) and (orientation: portrait) {
     .notice { padding: var(--space-4); gap: var(--space-2); }
     h2 { font-size: var(--title-sm); }
+  }
+  @media (max-height: 35rem) and (orientation: portrait) {
+    dl { gap: var(--space-1); }
+    dl div { padding-top: var(--space-1); }
+    dt, dd { line-height: var(--line-tight); }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .notice { width: min(100%, var(--card-width-sideways)); padding: var(--space-3) var(--space-5); grid-template-columns: 1fr 1fr; gap: var(--space-2); }

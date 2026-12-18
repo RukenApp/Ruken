@@ -26,13 +26,14 @@ test("nothing spills past the screen and no two controls overlap", async ({ page
   expect(await layoutProblems(page)).toEqual([]);
   await page.setViewportSize({ width: 1024, height: 640 });
   await openApp(page, "/sign-in");
-  await pageHasSettled(page);
+  await pageHasSettled(page, "[data-sheet=signin]");
   expect(await layoutProblems(page)).toEqual([]);
   expect(await viewportProblems(page)).toEqual([]);
 });
 
 test("Tab reaches every control and the ring shows only for keyboard focus", async ({ page }) => {
   await openApp(page, "/sign-in");
+  await pageHasSettled(page, "[data-sheet=signin]");
   const reached: string[] = [];
   for (let step = 0; step < 20; step++) {
     await page.keyboard.press(tabKey(page));
@@ -40,16 +41,16 @@ test("Tab reaches every control and the ring shows only for keyboard focus", asy
       const el = document.activeElement;
       if (!(el instanceof HTMLElement) || el === document.body) return null;
       return {
-        name: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName,
-        ring: el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none",
+        name: el.id || el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName,
+        ring: el.matches(":focus-visible") && [el, el.parentElement].some(node => node && getComputedStyle(node).outlineStyle !== "none"),
       };
     });
     if (focused === null || reached.includes(focused.name)) break;
     expect(focused.ring, `the ring shows on "${focused.name}"`).toBe(true);
     reached.push(focused.name);
   }
-  const shown = await page.locator("button:visible, a[href]:visible").evaluateAll((all) =>
-    all.map((el) => el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName),
+  const shown = await page.locator("dialog[open] :is(button, input, a[href]):enabled:visible").evaluateAll((all) =>
+    all.map((el) => el.id || el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName),
   );
   expect(reached.sort()).toEqual(shown.sort());
 
@@ -65,12 +66,24 @@ test("Tab reaches every control and the ring shows only for keyboard focus", asy
 test("the stand-in gamepad reaches every control", async ({ page }) => {
   await plugInPad(page);
   await openApp(page, "/sign-in");
+  await pageHasSettled(page, "[data-sheet=signin]");
   await padReachesEverything(page);
+  const keyboard = page.getByRole("group", { name: words.keyboard.label });
+  for (const [selector, layout] of [["input[type=tel]", "numbers"], ["input[type=password]", "letters"]] as const) {
+    const field = page.locator("[data-sheet=signin] " + selector);
+    await field.focus();
+    await pressPad(page, PAD.a);
+    await expect(keyboard).toHaveAttribute("data-state", layout);
+    await pressPad(page, PAD.a);
+    await expect(field).toHaveValue(/^.$/);
+    await pressPad(page, PAD.b);
+    await expect(field).toBeFocused();
+  }
 });
 
 test("the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it", async ({ page }) => {
   await plugInPad(page);
-  await openApp(page, "/sign-in");
+  await openApp(page, "/missing");
   // The pad is read by the page's script, so a press before it has started is not seen.
   await pageHasSettled(page);
   const card = page.getByRole("dialog", { name: words.pad.helpTitle });

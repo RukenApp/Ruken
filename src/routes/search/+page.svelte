@@ -18,4 +18,4 @@
 
 <svelte:head><title>{data.title}</title></svelte:head>
 <SearchPage onback={frame.back} query={data.query} found={data.found} longest={data.longest} onsearch={search}
-  onaccount={(path) => goto(resolve(path))} />
+  onaccount={(path) => goto(resolve(`${path}?next=${encodeURIComponent(location.pathname + location.search)}`))} />

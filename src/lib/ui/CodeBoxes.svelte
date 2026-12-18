@@ -16,6 +16,7 @@
     value = $bindable(""),
     now = "waiting",
     waitLeft = 0,
+    fieldsOnly = false,
     oncomplete,
     onresend,
     onchangenumber,
@@ -23,6 +24,7 @@
     value?: string;
     now?: CodeState;
     waitLeft?: number;
+    fieldsOnly?: boolean;
     oncomplete?: (code: string) => void;
     onresend?: () => void;
     onchangenumber?: () => void;
@@ -64,6 +66,7 @@
   {#if now === "right"}<p class="status ok" role="status">{words.code.right}</p>{/if}
   {#if now === "resent"}<p class="status" role="status">{words.code.resent}</p>{/if}
   {#if line}<FieldError id="{id}-line" text={line} />{/if}
+  {#if !fieldsOnly}
   {#if now === "tooOld"}
     <Button wide onclick={onresend}>{words.code.resend}</Button>
   {:else if now !== "right"}
@@ -74,6 +77,7 @@
       {#if now !== "tooOld"}<Button variant="quiet" state={waitLeft > 0 ? "disabled" : "rest"} onclick={onresend}>{waitLeft > 0 ? words.code.wait(waitLeft) : words.code.again}</Button>{/if}
       <Button variant="quiet" onclick={onchangenumber}>{words.code.changeNumber}</Button>
     </div>
+  {/if}
   {/if}
 </div>
 
@@ -93,4 +97,7 @@
   .ok { color: var(--pay-light); }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
   @media (max-width: 37.5rem) and (orientation: portrait) { .boxes { grid-template-columns: repeat(6, minmax(0, var(--code-box-phone))); } .box { font-size: var(--text-lg); } }
+  @media (max-height: 22rem) and (orientation: landscape) {
+    .code { --code-box: var(--code-box-phone); gap: var(--space-1); }
+  }
 </style>

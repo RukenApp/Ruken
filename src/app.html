@@ -9,16 +9,19 @@
     <div style="display: contents">%sveltekit.body%</div>
     <!-- This must run independently of the app bundle. A stalled download cannot mount a retry handler. -->
     <script>
-      const opening = document.querySelector("[data-opening]");
-      if (opening) {
-        document.querySelector("[data-page] .content").inert = true;
-        setTimeout(() => {
-          if (!opening.isConnected) return;
-          opening.dataset.state = "failed";
-          const retry = opening.querySelector("button");
-          retry.onclick = () => location.reload();
-          retry.focus();
-        }, Number(opening.dataset.opening));
+      {
+        const opening = document.querySelector("[data-opening]");
+        if (opening) {
+          const content = document.querySelector("[data-page] .content");
+          if (content) content.inert = true;
+          setTimeout(() => {
+            if (!opening.isConnected) return;
+            opening.dataset.state = "failed";
+            const retry = opening.querySelector("button");
+            retry.onclick = () => location.reload();
+            retry.focus();
+          }, Number(opening.dataset.opening));
+        }
       }
     </script>
   </body>

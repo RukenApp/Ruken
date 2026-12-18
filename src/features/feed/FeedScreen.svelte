@@ -26,7 +26,7 @@
   import SoundCue from "./SoundCue.svelte";
   import { sound } from "./sound.ts";
   import { append, emptyList, type FirstPage } from "./item-list.ts";
-  import { rememberPress, shareVia } from "./share.ts";
+  import { destination, rememberPress, shareVia, takePress } from "./share.ts";
   import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
   import type { FeedClip, FeedPage } from "./service.ts";
 
@@ -102,12 +102,19 @@
       return;
     }
     share = false;
-    if (kind === "play" && item) events.play(item.id);
+    if (kind === "play" && item) {
+      events.play(item.id);
+      if (page.data.signedIn) {
+        location.assign("/play/" + encodeURIComponent(item.slug));
+        return;
+      }
+    }
     rememberPress(item?.slug ?? "", kind, page.url.pathname + page.url.search);
     if (guard.can("signedOut")) ask = guard.send("signedOut") === "askSignIn";
   }
   function close() {
     if (guard.can("close")) guard.send("close");
+    takePress();
     ask = share = false;
     if (showFocus()) opener?.focus({ preventScroll: true });
     else {
@@ -118,8 +125,13 @@
   function way(key: string) {
     if (item) shareVia(key, w.message(item.name), link);
   }
-  const signin = () => goto(resolve("/sign-in"));
-  const make = () => goto(resolve("/sign-up"));
+  function account(path: "/sign-in" | "/sign-up") {
+    const next = destination(page.url.pathname + page.url.search);
+    close();
+    void goto(resolve(`${path}?next=${encodeURIComponent(next)}`), { shallow: true, reset: false, state: { account: true } });
+  }
+  const signin = () => account("/sign-in");
+  const make = () => account("/sign-up");
   function choose(value: string) {
     const next = TABS.find((t) => t.key === value);
     if (next && (next.key !== tab || page.url.pathname !== next.href)) {

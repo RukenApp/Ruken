@@ -23,6 +23,12 @@ export function takePress() {
   return press;
 }
 
+export function destination(fallback: string) {
+  const press = takePress();
+  if (!press || press.address !== fallback) return fallback;
+  return press.kind === "play" && press.game ? "/play/" + encodeURIComponent(press.game) : press.address;
+}
+
 export function shareVia(key: string, message: string, link: string) {
   const targets = shareTargets(message, link);
   const target = targets[key as keyof typeof targets];

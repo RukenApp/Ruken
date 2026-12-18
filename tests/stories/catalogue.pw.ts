@@ -24,11 +24,26 @@ const stories = Object.values(index.entries).filter((entry) => entry.type === "s
 for (const story of stories) {
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
-      for (const layout of LAYOUTS) {
+      const modal = /GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList/.test(story.title + story.name);
+      const sizes = modal ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
+        { name: "short sideways", width: 844, height: 320 }] : LAYOUTS;
+      for (const layout of sizes) {
         await page.setViewportSize(layout);
         await page.goto(storyPath(story.id));
         await storyHasSettled(page);
         expect(await problems(page), layout.name).toEqual([]);
+        if (story.title.endsWith("GettingInSheets")) await checkSheet(page, story.name, layout.height);
+        if (/PickerList| (ccpick|yrpick|pickc?)$/.test(story.name)) {
+          const choices = page.locator(".picker:visible .choice");
+          await choices.nth(-2).press("ArrowDown");
+          await expect(choices.last()).toBeFocused();
+          await checkRing(page, ".picker:visible .list");
+        }
+        if (story.name === "CookiesNotice, what always stays") {
+          await page.locator(".notice .main").press(tabKey(page));
+          await expect(page.locator(".notice .link")).toBeFocused();
+          await checkRing(page, ".notice");
+        }
       }
     });
 
@@ -204,3 +219,52 @@ const ringShows = (page: Page) =>
     const holders = [focused, focused.parentElement, focused.parentElement?.parentElement];
     return holders.some((el) => el instanceof HTMLElement && getComputedStyle(el).outlineStyle !== "none");
   });
+
+async function checkSheet(page: Page, name: string, height: number) {
+  const card = page.getByRole("dialog");
+  const look = await card.evaluate((el) => {
+    const style = getComputedStyle(el);
+    const main = el.querySelector(".main");
+    const grid = el.querySelector("form");
+    const title = el.querySelector("h2")!;
+    return {
+      solid: el.classList.contains("rk-solid"),
+      felt: style.backgroundColor,
+      filter: style.backdropFilter,
+      sage: style.getPropertyValue("--sage").trim(),
+      glassButton: !!el.querySelector(".rk-glass-pay"),
+      button: main && getComputedStyle(main).backgroundColor,
+      overflow: el.scrollHeight - el.clientHeight,
+      oneLine: title.getBoundingClientRect().height <= Math.ceil(parseFloat(getComputedStyle(title).lineHeight)),
+      alignment: grid && getComputedStyle(grid).alignItems,
+      fieldHeights: [...el.querySelectorAll("form > .field > .rk-field")].map(field => field.getBoundingClientRect().height),
+    };
+  });
+  // Sage on opaque felt has 8.49:1 contrast, independent of the clip behind the dialog.
+  expect(look).toMatchObject({ solid: true, felt: "rgb(17, 47, 44)", sage: "#b4cdc2", filter: "none", glassButton: false });
+  if (look.button) expect(look.button).toBe("rgb(0, 110, 184)");
+  if (height <= 390 && look.alignment) {
+    expect(look.alignment).toBe("start");
+    for (const h of look.fieldHeights) expect(h).toBeLessThanOrEqual(48);
+  }
+  if (["signin locked", "parent blank", "code waiting", "signup blank"].includes(name)) expect(look.overflow).toBe(0);
+  if (name === "signup blank") expect(look.oneLine).toBe(true);
+  if (name === "signin locked") {
+    await expect(card.getByRole("alert")).toHaveCount(1);
+    await expect(card.getByRole("alert")).toContainText("Text me the code");
+    await expect(card.getByRole("button", { name: "Forgot your password?" })).toHaveCount(0);
+  }
+}
+
+async function checkRing(page: Page, container: string) {
+  const clearance = await page.locator(container).evaluate((box) => {
+    const focused = document.activeElement!;
+    const style = getComputedStyle(focused);
+    const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const outer = box.getBoundingClientRect();
+    const inner = focused.getBoundingClientRect();
+    return { ring, space: Math.min(inner.left - outer.left, outer.right - inner.right, inner.top - outer.top, outer.bottom - inner.bottom) };
+  });
+  expect(clearance.ring).toBeGreaterThan(0);
+  expect(clearance.space).toBeGreaterThanOrEqual(clearance.ring);
+}

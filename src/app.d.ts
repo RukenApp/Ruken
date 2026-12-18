@@ -6,6 +6,12 @@ import type { AppRoot as Root } from "./lib/server/root.ts";
 
 declare global {
   namespace App {
+    interface PageState {
+      account?: boolean;
+      fromClip?: boolean;
+      shared?: boolean;
+      revealed?: boolean;
+    }
     interface Locals {
       /** What this request can ask of the outside world (the composition root). */
       root: Root;

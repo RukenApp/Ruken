@@ -18,7 +18,7 @@
 
   const words = getWords();
 
-  type Look = "card" | "done" | "confirm" | "glass";
+  type Look = "card" | "done" | "confirm" | "glass" | "solid";
   type CardEvent = keyof (typeof card.table)[CardState];
 
   let {
@@ -143,6 +143,7 @@
   bind:this={dialog}
   tabindex="-1"
   class="card {look}"
+  class:rk-solid={look === "solid"}
   class:rk-glass-heavy={look === "glass"}
   class:typing
   class:beside
@@ -183,8 +184,9 @@
     {:else}
       <div class="top">
         {#if onback}<IconButton icon="back" label={words.common.back} onclick={() => onback?.()} />{/if}
+        {#if look === "solid"}<LanguageButton current onclick={onlanguage} />{/if}
         {#if look !== "done" && look !== "confirm"}<h2 class="title">{title}</h2>{:else}<span class="title"></span>{/if}
-        <LanguageButton onCard onclick={onlanguage} />
+        {#if look !== "solid"}<LanguageButton onCard onclick={onlanguage} />{/if}
         <IconButton icon="close" label={words.common.close} onclick={askToClose} />
       </div>
       <div class="body" bind:this={body} class:middle={look === "done" || look === "confirm"}>
@@ -224,6 +226,8 @@
     .card::before { display: none; }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
+    .solid .top { flex-wrap: wrap; justify-content: space-between; row-gap: var(--space-1); }
+    .solid .title { order: 1; flex-basis: 100%; }
     .card { padding: var(--space-3) var(--space-5) var(--space-5); }
     .actions { bottom: calc(var(--space-5) * -1); padding-bottom: var(--space-5); margin-bottom: calc(var(--space-5) * -1); }
     .title, .middle h2 { font-size: var(--text-xl); }

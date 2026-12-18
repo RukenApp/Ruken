@@ -10,7 +10,7 @@ import { GET as fake, POST as complete } from "../../../src/routes/api/accounts/
 import { createFakeTexter } from "../../../src/lib/server/text.ts";
 
 it("allows relative destinations only and avoids returning into auth", () => {
-  for (const path of ["//bad.test", "/\\bad", "/sign-up?x", "https://bad.test", "/%2fsomewhere", "/a/../sign-in", "/sign-out/"])
+  for (const path of ["//bad.test", "/\\bad", "/sign-up?x", "https://bad.test", "/%2fsomewhere", "/a/../sign-in", "/sign-out/", "/forgot-password", "/api/auth/sign-out"])
     expect(safeNext(path)).toBe("/feed");
   expect(safeNext("/play/test-orbit-hop")).toBe("/play/test-orbit-hop");
 });

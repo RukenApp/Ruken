@@ -7,7 +7,7 @@
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
   let preparing = $state(false);
-  const navigation = $derived(page.state as { fromClip?: boolean; shared?: boolean; revealed?: boolean });
+  const navigation = $derived(page.state);
   const revealed = $derived(!preparing && !!navigation.revealed);
   let feed: FeedScreen | undefined = $state();
   export const snapshot = {

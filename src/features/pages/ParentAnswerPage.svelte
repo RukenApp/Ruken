@@ -82,8 +82,11 @@
 <LanguagePicker bind:open={language} />
 
 <style>
-  .parent { min-height: 100dvh; display: grid; place-items: center; background: var(--felt); }
+  .parent { height: 100dvh; display: grid; place-items: start center; overflow: auto; scroll-padding-block: var(--space-2); padding-block: 0 var(--space-3); background: var(--felt); }
   section { display: grid; gap: var(--space-4); width: min(100%, var(--card-width-upright)); padding: var(--space-6); overflow-wrap: anywhere; }
+  @media (min-width: 37.5625rem) and (orientation: portrait) { .parent { padding-top: calc(2 * var(--space-3)); } }
+  @media (orientation: landscape) { .parent { padding-top: calc(4 * var(--space-3)); } }
+  @media (max-height: 31.25rem) and (orientation: landscape) { .parent { padding-top: var(--space-3); } }
   header, h1 { display: flex; align-items: center; gap: var(--space-3); }
   header { justify-content: space-between; }
   header, dd, .note { color: var(--sage); font-size: var(--text-sm); }

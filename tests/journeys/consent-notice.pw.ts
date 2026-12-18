@@ -15,6 +15,9 @@ test("the first-visit cookie notice saves choices, preserves focus across What a
   const switches = notice.getByRole("switch");
   await expect(root).toHaveAttribute("data-consent-notice", "open");
   await waitForState(notice, "choices");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(notice).toBeVisible();
   await expect(switches).toHaveCount(2);
   for (const control of await switches.all()) await expect(control).not.toBeChecked();
   await button(words.language.button).click();

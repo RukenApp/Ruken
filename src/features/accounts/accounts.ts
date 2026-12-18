@@ -1,3 +1,4 @@
+import { isSignInPausedFor } from "./sign-in-guards.ts";
 import { systemClock } from "../../lib/clock.ts";
 import type { AppRoot as Root } from "../../lib/server/root.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
@@ -11,7 +12,7 @@ import { DiditAgeVerifier } from "./didit.ts";
 import { FakeAgeVerifier } from "./fake-age-check.ts";
 import { COUNTRIES } from "./countries.ts";
 import { typedNumber, hashNumber } from "./phone.ts";
-import { ageCheck, type BirthDate } from "./age.ts";
+import { ageCheck, isAdultOn, type BirthDate } from "./age.ts";
 import { keepPending, takePending } from "./pending-sign-up.ts";
 import { makeAccount, removeHalfMadeAccount } from "./sign-up-account.ts";
 import * as computers from "./computer-keys.ts";
@@ -30,6 +31,13 @@ export { typedNumber, shownAs } from "./phone.ts";
 export type { ParentChoice, ParentPage } from "./parent-asks.ts";
 export type { WaitingSession } from "./ports.ts";
 
+async function codeFailure(response: Response) {
+  const { code } = await response.json().catch(() => ({}));
+  if (response.status === 429 || code === "TOO_MANY_ATTEMPTS") return "many" as const;
+  if (code === "OTP_EXPIRED" || code === "OTP_NOT_FOUND") return "old" as const;
+  return code === "INVALID_OTP" ? "wrong" as const : "failed" as const;
+}
+
 export function accountsOf(root: Root, db = database(), clock = systemClock) {
   const rows = repository(db, clock);
   const limiter = createRateLimiter(db, clock);
@@ -45,12 +53,28 @@ export function accountsOf(root: Root, db = database(), clock = systemClock) {
       cookies: cookiePolicy(baseURL), runInBackground: root.runInBackground,
     });
   }
-  function postPhone(path: "send-otp" | "verify", address: string, body: object) {
-    return auth().handler(new Request(new URL("/api/auth/phone-number/" + path, baseURL), {
+  function postPhone(path: "send-otp" | "verify" | "request-password-reset" | "reset-password" | "signin", address: string, body: object) {
+    return auth().handler(new Request(new URL(path === "signin" ? "/api/auth/sign-in/phone-number" : "/api/auth/phone-number/" + path, baseURL), {
       method: "POST",
       headers: { "content-type": "application/json", origin: new URL(baseURL).origin, [CLIENT_IP_HEADER]: address },
       body: JSON.stringify(body),
     }));
+  }
+  async function checkSignUp(number: string, browser: string, code: string, address: string) {
+    if (!(await limiter.hit(`api:signup:${address}`, { max: 10, windowMs: 900_000 })).allowed) return "many" as const;
+    const kept = await takePending(pending, { number, browser });
+    if (!kept || await rows.hasAccount(number)) return "old" as const;
+    const response = await postPhone("verify", address, { phoneNumber: number, code });
+    if (!response.ok) return codeFailure(response);
+    const { user } = await response.json();
+    try {
+      await makeAccount(pending, { userId: user.id, number, ...kept });
+    } catch {
+      await removeHalfMadeAccount(db, user.id);
+      return "failed" as const;
+    }
+    root.runInBackground(() => root.texter.codeUsed(number));
+    return { cookies: response.headers.getSetCookie(), adult: isAdultOn(kept.adultOn, clock) };
   }
   return {
     auth,
@@ -66,10 +90,10 @@ export function accountsOf(root: Root, db = database(), clock = systemClock) {
     },
     async beginSignUp(input: { country: string; phone: string; birthDate: BirthDate; password: string; browser: string; address: string }) {
       if (!COUNTRIES.some(c => c.open && c.code === input.country)) return "closed";
-      const number = typedNumber(input.country, input.phone);
-      if (!number || (!production && !isMadeUpNumber(number))) return "bad-phone";
       const age = ageCheck(input.birthDate, clock);
       if (age.kind === "invalid" || age.kind === "under13") return age.kind;
+      const number = typedNumber(input.country, input.phone);
+      if (!number || (!production && !isMadeUpNumber(number))) return "bad-phone";
       if (!input.browser || input.password.length < 8 || input.password.length > 128) return "invalid";
       const context = await auth().$context;
       const passwordHash = await context.password.hash(input.password);
@@ -78,21 +102,27 @@ export function accountsOf(root: Root, db = database(), clock = systemClock) {
       if (!response.ok) return response.status === 429 ? "too-many" : "not-sent";
       return await rows.hasAccount(number) ? "taken" : "sent";
     },
+    checkSignUp,
     async finishSignUp(number: string, browser: string, code: string, address: string) {
-      if (!(await limiter.hit(`api:signup:${address}`, { max: 10, windowMs: 900_000 })).allowed) return null;
-      const kept = await takePending(pending, { number, browser });
-      if (!kept || await rows.hasAccount(number)) return null;
-      const response = await postPhone("verify", address, { phoneNumber: number, code });
-      if (!response.ok) return null;
-      const { user } = await response.json();
-      try {
-        await makeAccount(pending, { userId: user.id, number, ...kept });
-      } catch {
-        await removeHalfMadeAccount(db, user.id);
-        return null;
+      const result = await checkSignUp(number, browser, code, address);
+      return typeof result === "string" ? null : result.cookies;
+    },
+    async forgot(phoneNumber: string, address: string) {
+      const answer = await postPhone("request-password-reset", address, { phoneNumber });
+      if (answer.status === 429) return "many";
+      return answer.ok ? "sent" : "failed";
+    },
+    async signIn(phoneNumber: string, password: string, address: string, otp?: string) {
+      if (otp !== undefined) {
+        const reset = await postPhone("reset-password", address, { phoneNumber, otp, newPassword: password });
+        if (!reset.ok) return codeFailure(reset);
+        await rows.clearPasswordAttempts(hashNumber(phoneNumber, secret), address);
       }
-      root.runInBackground(() => root.texter.codeUsed(number));
-      return response.headers.getSetCookie();
+      const answer = await postPhone("signin", address, { phoneNumber, password });
+      if (answer.ok) return answer.headers.getSetCookie();
+      if (await isSignInPausedFor({ db, clock, secret }, phoneNumber)) return "locked";
+      if (answer.status === 429) return "many";
+      return answer.status === 401 ? "wrongpw" : "failed";
     },
     async waitlist(country: string, phone: string, address: string) {
       if (!secret) return 503;
