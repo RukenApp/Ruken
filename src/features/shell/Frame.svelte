@@ -43,11 +43,13 @@
     get now() {
       return now;
     },
+    back,
     retry: () => watch.retry(),
     capture,
   });
   // A reading page (Privacy, Cookies) says `menu: false` from its load: it has only the top row and its words, with
   // no menu over them (site.html #privacy, #cookiep).
+  const topRow = $derived(page.data.topRow !== false);
   const menu = $derived(page.data.menu !== false);
   // The gamepad help card, opened by the pad's middle button or Gamepad help in the top row (owner 2026-12-06 00:28
   // UTC), labels what the pad does on every page; the back triggers move along the menu bar only where there is one.
@@ -113,6 +115,7 @@
 <div
   class="page"
   class:bare={!menu}
+  class:headless={!topRow}
   class:bleed={fullBleed}
   data-page=""
   data-state={pageState}
@@ -121,7 +124,7 @@
 >
   {#if fullBleed}{@render children()}{:else}
     <AppShell look="solid">
-      <TopRow {title} onback={title === undefined ? undefined : back} />
+      {#if topRow}<TopRow {title} onback={title === undefined ? undefined : back} />{/if}
       <main class="main">
         {#if now === "on"}
           {@render children()}
@@ -144,8 +147,8 @@
   .page:not(.bleed)[data-state="offline"] .main { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
   .offline { display: grid; place-items: center; flex: 1 1 0; min-height: 0; }
   .offline > :global(*) { max-height: 100%; overflow-y: auto; }
-  /* A landscape tablet or phone has the menu at the top left, where the top row starts: the top row starts after it. */
-  @media (orientation: landscape) {
+  /* A landscape phone has the menu at the top left, where the top row starts: the top row starts after it. */
+  @media (max-height: 31.25rem) and (orientation: landscape) {
     .page { --menu-clear: var(--space-3); }
     .page:not(.bare,.bleed) :global(header.top) { padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1)); }
   }
@@ -159,6 +162,7 @@
     .page:not(.bare,.bleed) :global(.top .wordmark) { visibility: hidden; }
   }
   /* With no menu the page keeps no room for it, and a toast sits at the bottom edge (site.html #cookiep.saved). */
+  .page.bare.headless .main { padding: 0; }
   .page.bare { --menu-clear: var(--space-5); --toast-bottom: var(--space-4); }
   @media (min-width: 37.5625rem) and (max-height: 31.25rem) and (orientation: landscape) {
     .page.bare :global(.toast) { left: var(--edge); transform: none; }

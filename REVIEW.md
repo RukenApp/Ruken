@@ -33,8 +33,10 @@ Check acceptance criteria, affected callers and journey coverage in the [feature
 - Measure contrast, control sizes, positions, overlap and panel transparency from rendered pixels.
   Controls must never overlap. Check actual tablet portrait, phone portrait (including 360x640),
   phone landscape and desktop landscape sizes in Chromium and macOS WebKit.
-  Include tablet browser bars at 1024x640, 1080x660 and 1133x590. Check all four viewport edges,
-  the top-left menu beside the tabs and the six actions beside the caption.
+  Match the four layouts in the [feed mockup](docs/mockups/player/feed-a-reels.html) and [shared styles](docs/mockups/player/shared.css).
+  With browser bars visible, shrink controls and gaps in place. At 1024x640, 1080x660, 1133x590 and 1024x520,
+  check the tablet wordmark, centered tabs, Search, six actions down the right, caption and bottom-center menu.
+  Check the failure card against the header and Play. Verify solid felt on cards and empty tabs.
 - Exercise leaving mid-request, slow and failed networks, 360x640 and WebKit. Record results for each.
 - Everything works with the keyboard alone and with a gamepad. Keyboard focus stays visible.
   Show focus outlines for keys and gamepads only. Tap You and close Sign in first on WebKit. Check that no ring remains.

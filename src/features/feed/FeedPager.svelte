@@ -109,7 +109,9 @@
   section { position: relative; }
   section:not(.last)::after { content: ""; position: absolute; inset: 0; background: var(--feed-shade); pointer-events: none; }
   .last { display: grid; place-items: center; padding: var(--feed-bottom) var(--space-3); }
-  @media (orientation: landscape) {
+  @media (max-height: 31.25rem) and (orientation: landscape),
+         (min-width: 68.75rem) and (min-height: 37.5rem) {
     .last { padding-block: var(--target-big) var(--space-2); }
   }
+  .last:has(> :global([data-state="end"])) { align-content: start; padding-top: var(--feed-empty-top); }
 </style>

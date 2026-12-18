@@ -283,10 +283,9 @@
   >
 {/snippet}
 <AppShell look="over-clip">
-  <div class="feed" class:plain={!item} data-feed="" data-state={feedState} data-sound-cue={$sound.cue ? "on" : "off"}>
-    <TopRow overClip>
+  <div class="feed" data-plain={!item ? "" : undefined} data-feed="" data-state={feedState} data-sound-cue={$sound.cue ? "on" : "off"}>
+    <TopRow overClip left={item ? volume : undefined}>
       {#snippet center()}<Tabs {tabs} value={tab} manual label={w.feeds} overClip onchange={choose} />{/snippet}
-      {#snippet left()}{#if item}{@render volume()}{/if}{/snippet}
       {#snippet buttons()}<IconButton
           icon="search"
           label={words.common.search}
@@ -325,10 +324,11 @@
 <style>
   .feed,
   .out { position: absolute; inset: 0; }
-  .out { display: grid; place-items: center; padding: var(--target-big) var(--space-3) var(--feed-bottom); }
+  [data-plain] { background: var(--felt); }
+  .out { display: grid; justify-items: center; align-content: start; padding: var(--feed-empty-top) var(--space-3) var(--feed-bottom); }
   .feed :global(button.round) { width: var(--feed-round); height: var(--feed-round); }
-  .plain :global(.rk-glass) { background: var(--felt-raised); box-shadow: none; text-shadow: none; }
-  @media (orientation: landscape) {
+  @media (max-height: 31.25rem) and (orientation: landscape),
+         (min-width: 68.75rem) and (min-height: 37.5rem) {
     .out { padding-bottom: var(--space-2); }
   }
 </style>

@@ -10,9 +10,9 @@
   const makers = [{ name: "Moss Works", handle: "moss", photo }];
 </script>
 
-<Story asChild name="Blank"><Stage column><SearchPage query="" found={null} longest={80} /></Stage></Story>
-<Story asChild name="Looking"><Stage column><SearchPage query="moss" looking found={null} longest={80} /></Stage></Story>
-<Story asChild name="GamesOnly"><Stage column><SearchPage query="runner" found={{ games, makers: [] }} longest={80} /></Stage></Story>
-<Story asChild name="Results"><Stage column><SearchPage query="moss" found={{ games, makers }} longest={80} /></Stage></Story>
-<Story asChild name="Nothing"><Stage column><SearchPage query="zzqx" found={{ games: [], makers: [] }} longest={80} /></Stage></Story>
-<Story asChild name="Failed"><Stage column><SearchPage query="moss" found={null} longest={80} /></Stage></Story>
+<Story asChild name="Blank"><Stage><SearchPage onback={() => {}} query="" found={null} longest={80} /></Stage></Story>
+<Story asChild name="Looking"><Stage><SearchPage onback={() => {}} query="moss" looking found={null} longest={80} /></Stage></Story>
+<Story asChild name="GamesOnly"><Stage><SearchPage onback={() => {}} query="runner" found={{ games, makers: [] }} longest={80} /></Stage></Story>
+<Story asChild name="Results"><Stage><SearchPage onback={() => {}} query="moss" found={{ games, makers }} longest={80} /></Stage></Story>
+<Story asChild name="Nothing"><Stage><SearchPage onback={() => {}} query="zzqx" found={{ games: [], makers: [] }} longest={80} /></Stage></Story>
+<Story asChild name="Failed"><Stage><SearchPage onback={() => {}} query="moss" found={null} longest={80} /></Stage></Story>

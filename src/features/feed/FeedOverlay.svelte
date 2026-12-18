@@ -21,7 +21,7 @@
 </script>
 
 {#if item}
-  <div class="caption"><ClipInfo {item} {press} /></div>
+  <div class="caption"><ClipInfo {item} {press} {failed} /></div>
   {#if !failed}
     <div class="actions">
       <ActionRail
@@ -42,21 +42,14 @@
   {#if item && !failed}<IconButton overClip icon="down" label={w.nextClip} onclick={() => move(1)} />{/if}
 </div>
 <style>
-  .caption,
-  .actions { position: absolute; bottom: var(--feed-bottom); }
-  .caption { left: var(--feed-edge); right: var(--feed-clear); }
-  .actions { right: var(--feed-rail-edge); }
+  .caption { position: absolute; bottom: var(--feed-bottom); left: var(--feed-edge); right: var(--feed-clear); max-width: var(--feed-info); }
+  .actions { position: absolute; bottom: var(--feed-rail-bottom); right: var(--feed-rail-edge); }
   .steps { display: none; }
-  @media (orientation: landscape) {
-    .caption { right: auto; width: min(var(--feed-info), 46%); }
-  }
-  @media (orientation: landscape) and (max-width: 56rem) {
-    .caption { max-width: calc(100% - var(--feed-side) - 2 * var(--feed-edge)); }
-  }
-  @media (orientation: landscape) and (max-height: 31.25rem) {
-    .caption { width: min(var(--feed-side), 45%); }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .caption { width: min(var(--feed-side), 45%); max-width: calc(100% - var(--feed-side) - 2 * var(--feed-edge)); }
   }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
+    .caption { width: min(var(--feed-info), 46%); }
     .steps { display: grid; gap: var(--space-3); position: absolute; right: var(--feed-edge); top: 50%; transform: translateY(-50%); }
   }
 </style>

@@ -39,9 +39,8 @@
   <SoundCue {cue}><IconButton icon="muted" overClip label="Turn sound on" /></SoundCue>
 {/snippet}
 <Stage clip={!empty}>
-  <div class="screen" inert={!!card} class:empty data-pad="line">
-    <TopRow overClip>
-      {#snippet left()}{#if !empty}{@render volume()}{/if}{/snippet}
+  <div class="screen" inert={!!card} class:empty data-plain={empty ? "" : undefined} data-pad="line">
+    <TopRow overClip left={empty ? undefined : volume}>
       {#snippet center()}<Tabs {tabs} value={tab} label="Feed" overClip />{/snippet}
       {#snippet buttons()}<IconButton icon="search" label="Search" overClip />{/snippet}
     </TopRow>
@@ -66,8 +65,6 @@
   .screen, .video { position: absolute; inset: 0; }
   .screen { display: grid; place-items: center; }
   .screen :global(button.round) { width: var(--feed-round); height: var(--feed-round); }
-  .empty { background: var(--felt); padding: var(--target-big) var(--space-3) var(--feed-bottom); }
-  .empty :global(.rk-glass) { background: var(--felt-raised); box-shadow: none; text-shadow: none; }
+  .empty { background: var(--felt); align-content: start; padding: var(--feed-empty-top) var(--space-3) var(--feed-bottom); }
   .video::after { content: ""; position: absolute; inset: 0; background: var(--feed-shade); pointer-events: none; }
-  @media (orientation: landscape) { .empty { padding-bottom: var(--space-2); } }
 </style>

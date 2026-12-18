@@ -225,10 +225,12 @@
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
     .card { padding: var(--space-3) var(--space-5) var(--space-5); }
+    .actions { bottom: calc(var(--space-5) * -1); padding-bottom: var(--space-5); margin-bottom: calc(var(--space-5) * -1); }
     .title, .middle h2 { font-size: var(--text-xl); }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .card { width: min(var(--card-width-sideways), 100% - var(--space-5)); padding: var(--space-3) var(--space-5) var(--space-4); gap: var(--space-2); }
+    .actions { bottom: calc(var(--space-4) * -1); padding-bottom: var(--space-4); margin-bottom: calc(var(--space-4) * -1); }
     .title, .middle h2 { font-size: var(--title-sm); }
     .big { width: var(--target); height: var(--target); }
   }

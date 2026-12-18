@@ -63,6 +63,7 @@ export function startConnection(check: (signal: AbortSignal) => Promise<boolean>
 export const FRAME = Symbol("frame");
 export interface FrameContext {
   readonly now: ConnectionState;
+  back(): void;
   retry(): void;
   capture(event: "clip viewed" | "Play tapped", id: string): void;
 }

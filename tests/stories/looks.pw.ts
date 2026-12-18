@@ -72,16 +72,127 @@ test("Tab draws the code ring around the boxes and leaves the input bare", async
   await expect(boxes).toHaveCSS("outline-style", "solid");
 });
 
+for (const name of ["Followed signed out", "FeedEnd"]) {
+  test(name + " keeps the phone portrait inset", async ({ page }) => {
+    await open(page, name, { width: 360, height: 640 });
+    const inset = await page.locator(".screen.empty").evaluate((el) => parseFloat(getComputedStyle(el).paddingTop));
+    expect(inset).toBeGreaterThanOrEqual(145);
+    expect(await viewportProblems(page)).toEqual([]);
+  });
+}
+
+test("More ways shows the QR drawing on the QR code tile", async ({ page }) => {
+  await open(page, "More ways");
+  const tile = page.getByRole("button", { name: "QR code", exact: true });
+  await expect(tile.locator('svg path[d*="M14 14"]')).toHaveCount(1);
+});
+
+async function expectMessageAboveActions(page: Page, messageSelector: string): Promise<void> {
+  expect(await viewportProblems(page)).toEqual([]);
+  const message = (await page.locator(messageSelector).boundingBox())!;
+  const actions = (await page.locator("dialog .actions").boundingBox())!;
+  expect(message.y + message.height).toBeLessThanOrEqual(actions.y);
+}
+
+async function expectNoDialogScroll(page: Page): Promise<void> {
+  const { scrollHeight, clientHeight } = await page.locator("dialog").evaluate((dialog) => ({
+    scrollHeight: dialog.scrollHeight,
+    clientHeight: dialog.clientHeight,
+  }));
+  expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
+}
+
+for (const size of [
+  { width: 360, height: 540 },
+  { width: 360, height: 640 },
+  { width: 844, height: 320 },
+  { width: 1440, height: 900 },
+]) {
+  test(`signed-out sharing fits at ${size.width}x${size.height}`, async ({ page }) => {
+    await open(page, "ShareCard signed out", size);
+    const copy = (await page.getByRole("button", { name: "Copy link", exact: true }).boundingBox())!;
+    expect(copy.height).toBeGreaterThanOrEqual(54);
+    expect(copy.height).toBeLessThanOrEqual(58);
+    await expectMessageAboveActions(page, "dialog .share p");
+    if (size.height === 540 || size.height === 320) await expectNoDialogScroll(page);
+  });
+}
+
+for (const size of [
+  { width: 844, height: 320 },
+  { width: 667, height: 300 },
+  { width: 844, height: 390 },
+  { width: 667, height: 375 },
+  { width: 360, height: 540 },
+  { width: 360, height: 640 },
+]) {
+  test(`SignInAskCard fits over the feed at ${size.width}x${size.height}`, async ({ page }) => {
+    await open(page, "SignInAskCard", size);
+    await expectMessageAboveActions(page, 'dialog [data-state="ask"]');
+    if (size.height <= 320) await expectNoDialogScroll(page);
+  });
+}
+
 for (const size of [
   { width: 360, height: 640 },
+  { width: 360, height: 540 },
+  { width: 768, height: 801 },
+  { width: 844, height: 390 },
+  { width: 844, height: 320 },
+  { width: 667, height: 375 },
+  { width: 667, height: 300 },
+  { width: 1024, height: 640 },
+  { width: 1080, height: 660 },
+  { width: 1133, height: 590 },
+  { width: 1024, height: 520 },
+  { width: 1100, height: 600 },
+  { width: 1440, height: 900 },
+  { width: 600, height: 501 },
   { width: 601, height: 640 },
   { width: 640, height: 680 },
   { width: 820, height: 1180 },
 ]) {
   test(`failed clip controls stay clear of the feed controls at ${size.width}x${size.height}`, async ({ page }) => {
     await open(page, "Clip failed", size);
+    if (size.height >= 352) await expect(page.locator(".failure p")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Next game" })).toBeVisible();
     expect(await viewportProblems(page)).toEqual([]);
+    const card = (await page.locator(".failure").boundingBox())!;
+    const top = (await page.locator("header.top").boundingBox())!;
+    const info = (await page.locator(".info").boundingBox())!;
+    expect(card.y).toBeGreaterThanOrEqual(top.y + top.height);
+    expect(card.y + card.height <= info.y || card.x >= info.x + info.width).toBe(true);
+    await expect(page.locator(".info p")).toHaveCount(0);
+  });
+}
+
+for (const [name, selector] of [["Clip failed", ".failure"], ["ShareCard signed out", "dialog"]] as const) {
+  test(name + " uses solid felt", async ({ page }) => {
+    await open(page, name);
+    const card = page.locator(selector);
+    await expect(card).toHaveCSS("background-color", "rgb(17, 47, 44)");
+    await expect(card).toHaveCSS("background-image", "none");
+    await expect(card).toHaveCSS("backdrop-filter", "none");
+    if (name === "Clip failed") await expect(page.locator("video")).toHaveCSS("filter", /blur\(18px\)/);
+  });
+}
+
+test("feed tabs and Follow tint the clip beneath them", async ({ page }) => {
+  await open(page, "Fresh playing");
+  await expect(page.getByRole("tablist")).toHaveCSS("background-image", /linear-gradient\(rgba\(8, 30, 27, 0.52\)/);
+  await expect(page.locator(".follow")).toHaveCSS("background-color", "rgba(0, 40, 30, 0.45)");
+  await expect(page.locator(".follow")).toHaveCSS("backdrop-filter", /blur/);
+});
+
+for (const size of [{ width: 360, height: 540 }, { width: 844, height: 320 }, { width: 667, height: 300 }, { width: 1024, height: 520 }]) {
+  test(`signed-out tabs fit on solid felt at ${size.width}x${size.height}`, async ({ page }) => {
+    await open(page, "Your turn signed out", size);
+    expect(await viewportProblems(page)).toEqual([]);
+    const tabs = page.getByRole("tablist");
+    await expect(tabs).toHaveCSS("background-color", "rgb(0, 79, 70)");
+    await expect(tabs).toHaveCSS("backdrop-filter", "none");
+    await expect(tabs.getByRole("tab", { selected: true })).toHaveCSS("background-color", "rgb(255, 255, 255)");
   });
 }
 
