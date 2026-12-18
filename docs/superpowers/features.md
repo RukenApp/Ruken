@@ -115,3 +115,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`
 - A teen asks a parent by texted link and the parent says yes or turns it off: `tests/journeys/parent-yes.pw.ts` › `a teen texts a parent link, the parent says yes to unlock the learned feed, and Change to no turns it off`
+
+## Membership at $0 (slice 3)
+
+- Signed-out Play returns through checkout to the game link in `tests/journeys/join-and-play.pw.ts` › `tapping Play signed out signs in, joins for $0 through checkout, and launches the game`
+- Concurrent joins, access after the beta period end and duplicate deliveries are covered by `tests/features/membership/membership.pg.ts`.

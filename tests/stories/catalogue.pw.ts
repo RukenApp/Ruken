@@ -24,7 +24,7 @@ const stories = Object.values(index.entries).filter((entry) => entry.type === "s
 for (const story of stories) {
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
-      const modal = /GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList/.test(story.title + story.name);
+      const modal = /Membership\/Join|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList/.test(story.title + story.name);
       const sizes = modal ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
         { name: "short sideways", width: 844, height: 320 }] : LAYOUTS;
       for (const layout of sizes) {
@@ -32,6 +32,17 @@ for (const story of stories) {
         await page.goto(storyPath(story.id));
         await storyHasSettled(page);
         expect(await problems(page), layout.name).toEqual([]);
+        if (story.title === "Membership/Join") {
+          if (story.name === "join" || story.name === "join signed-out") {
+            const privacy = page.getByRole("link", { name: "Privacy", exact: true });
+            expect(await privacy.evaluate(el => el.getBoundingClientRect().height), layout.name).toBeGreaterThanOrEqual(48);
+          }
+          if (story.name === "pay failed" || story.name === "pay offbuy") {
+            const another = page.getByRole("button", { name: "Use another card" });
+            await expect(another, layout.name).toHaveCSS("background-color", "rgb(17, 47, 44)");
+            await expect(page.locator(".tile").filter({ has: another }), layout.name).toHaveCSS("background-color", "rgb(0, 79, 70)");
+          }
+        }
         if (story.title.endsWith("GettingInSheets")) await checkSheet(page, story.name, layout.height);
         if (/PickerList| (ccpick|yrpick|pickc?)$/.test(story.name)) {
           const choices = page.locator(".picker:visible .choice");
