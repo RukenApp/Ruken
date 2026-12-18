@@ -1,0 +1,137 @@
+import { systemClock } from "../../lib/clock.ts";
+import type { AppRoot as Root } from "../../lib/server/root.ts";
+import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { isMadeUpNumber } from "../../lib/server/text.ts";
+import { database, repository } from "./repository.ts";
+import { requestDeletion, restoreOnSignIn, purgeDueAccounts } from "./deletion.ts";
+import { createAuth, sessionInfo, CLIENT_IP_HEADER } from "./auth.ts";
+import { cookiePolicy } from "./cookies.ts";
+import { createParentAsks, readParentAskLimits } from "./parent-asks.ts";
+import { DiditAgeVerifier } from "./didit.ts";
+import { FakeAgeVerifier } from "./fake-age-check.ts";
+import { COUNTRIES } from "./countries.ts";
+import { typedNumber, hashNumber } from "./phone.ts";
+import { ageCheck, type BirthDate } from "./age.ts";
+import { keepPending, takePending } from "./pending-sign-up.ts";
+import { makeAccount, removeHalfMadeAccount } from "./sign-up-account.ts";
+import * as computers from "./computer-keys.ts";
+
+export * from "./accounts.browser.ts";
+export * from "./cookies.ts";
+export * from "./forward.ts";
+export { PUBLIC_AUTH_PATHS, CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER } from "./auth.ts";
+export { purgePreviewAccounts } from "./deletion.ts";
+export { outcomes, type AgeOutcome } from "./age-check.ts";
+export { WORDS as COMPUTER_WORDS } from "./computer-keys.ts";
+export { newBrowserValue, PENDING_MS } from "./pending-sign-up.ts";
+export { isAdultOn } from "./age.ts";
+export { setBirthDate, isKnownAdult } from "./birthday.ts";
+export { typedNumber, shownAs } from "./phone.ts";
+export type { WaitingSession } from "./ports.ts";
+
+export function accountsOf(root: Root, db = database(), clock = systemClock) {
+  const rows = repository(db, clock);
+  const limiter = createRateLimiter(db, clock);
+  const deps = { prisma: db, clock, limiter };
+  const { secret, baseURL, production } = root.auth;
+  const pending = { db, clock, secret };
+  const verifier = production ? new DiditAgeVerifier(root.ageCheck, clock) : new FakeAgeVerifier();
+  let instance: ReturnType<typeof createAuth> | undefined;
+  function auth() {
+    if (!secret) throw new Error("Authentication unavailable");
+    return instance ??= createAuth({
+      ...root.auth, prisma: db, clock, texter: root.texter, mailer: root.mailer,
+      cookies: cookiePolicy(baseURL), runInBackground: root.runInBackground,
+    });
+  }
+  function postPhone(path: "send-otp" | "verify", address: string, body: object) {
+    return auth().handler(new Request(new URL("/api/auth/phone-number/" + path, baseURL), {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: new URL(baseURL).origin, [CLIENT_IP_HEADER]: address },
+      body: JSON.stringify(body),
+    }));
+  }
+  return {
+    auth,
+    clock,
+    learnerOf: rows.learnerOf,
+    saveName: rows.saveName,
+    savePlace: rows.savePlace,
+    async session(headers: Headers) {
+      if (!secret) return null;
+      const info = await sessionInfo(auth(), headers);
+      if (!info) return null;
+      return { identity: await rows.identity(info.sessionId, info.userId), setCookies: info.setCookies ?? [] };
+    },
+    async beginSignUp(input: { country: string; phone: string; birthDate: BirthDate; password: string; browser: string; address: string }) {
+      if (!COUNTRIES.some(c => c.open && c.code === input.country)) return "closed";
+      const number = typedNumber(input.country, input.phone);
+      if (!number || (!production && !isMadeUpNumber(number))) return "bad-phone";
+      const age = ageCheck(input.birthDate, clock);
+      if (age.kind === "invalid" || age.kind === "under13") return age.kind;
+      if (!input.browser || input.password.length < 8 || input.password.length > 128) return "invalid";
+      const context = await auth().$context;
+      const passwordHash = await context.password.hash(input.password);
+      await keepPending(pending, { number, browser: input.browser, passwordHash, adultOn: new Date(age.adultOn) });
+      const response = await postPhone("send-otp", input.address, { phoneNumber: number });
+      if (!response.ok) return response.status === 429 ? "too-many" : "not-sent";
+      return await rows.hasAccount(number) ? "taken" : "sent";
+    },
+    async finishSignUp(number: string, browser: string, code: string, address: string) {
+      if (!(await limiter.hit(`api:signup:${address}`, { max: 10, windowMs: 900_000 })).allowed) return null;
+      const kept = await takePending(pending, { number, browser });
+      if (!kept || await rows.hasAccount(number)) return null;
+      const response = await postPhone("verify", address, { phoneNumber: number, code });
+      if (!response.ok) return null;
+      const { user } = await response.json();
+      try {
+        await makeAccount(pending, { userId: user.id, number, ...kept });
+      } catch {
+        await removeHalfMadeAccount(db, user.id);
+        return null;
+      }
+      root.runInBackground(() => root.texter.codeUsed(number));
+      return response.headers.getSetCookie();
+    },
+    async waitlist(country: string, phone: string, address: string) {
+      if (!secret) return 503;
+      const entry = COUNTRIES.find(c => c.code === country && !c.open);
+      if (!entry || !/^\+[1-9]\d{7,14}$/.test(phone) || (production && !phone.startsWith(entry.dialing)) ||
+          (!production && !isMadeUpNumber(phone))) return 400;
+      if (!(await limiter.hit(`api:waitlist:${hashNumber(address, secret)}`, { max: 10, windowMs: 3600000 })).allowed) return 429;
+      await rows.waitlist(country, phone);
+      return 200;
+    },
+    parents: (teenPersonal = false) => createParentAsks({
+      db, clock, texting: () => ({ secret, texter: root.texter }), teenPersonal: () => teenPersonal,
+      limits: () => readParentAskLimits(root.parentAsks.limits, console.warn),
+    }),
+    async startAgeCheck(userId: string, returnUrl: string) {
+      const session = await verifier.startSession({ userId, returnUrl });
+      await rows.recordAttempt(userId, production ? "didit" : "fake", session.sessionId);
+      return session;
+    },
+    async webhook(request: Request) {
+      const result = await verifier.parseWebhook(request);
+      return result.ok && rows.complete(result);
+    },
+    fakeResult: (result: Parameters<typeof rows.complete>[0], userId: string) =>
+      !production && rows.complete(result, userId),
+    requestDeletion: (userId: string, keepSessionId: string | null) => requestDeletion(deps, userId, keepSessionId),
+    restoreOnSignIn: (userId: string) => restoreOnSignIn(db, clock, userId),
+    purge() {
+      if (!secret) throw new Error("Authentication unavailable");
+      return purgeDueAccounts({ ...deps, secret, files: root.files });
+    },
+    startSignIn: (input: Parameters<typeof computers.startSignIn>[1]) => computers.startSignIn(deps, input),
+    lookAtSignIn: (code: string, address: string) => computers.lookAtSignIn(deps, code, address),
+    answerSignIn: (input: Parameters<typeof computers.answerSignIn>[1]) => computers.answerSignIn(deps, input),
+    finishSignIn: (input: Parameters<typeof computers.finishSignIn>[1]) => computers.finishSignIn(deps, input),
+    readKey: (header: string | null) => computers.readKey(deps, header),
+    whoIs: rows.whoIs,
+    allowed: async (id: string) => (await limiter.hit(`api:v1:${id}`, { max: 120, windowMs: 60000 })).allowed,
+    computersOf: (id: string) => computers.computersOf(deps, id),
+    renameComputer: (userId: string, id: string, name: string) => computers.renameComputer(deps, userId, id, name),
+    removeComputer: (userId: string, id: string) => computers.removeComputer(deps, userId, id),
+  };
+}

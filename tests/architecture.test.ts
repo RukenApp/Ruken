@@ -16,6 +16,7 @@ const LAYERS = [
   "src/lib/files",
   "src/lib/server",
   "src/features/shell",
+  "src/features/accounts",
   "src/features/games",
   "src/features/play",
   "src/features/feed",
@@ -23,16 +24,16 @@ const LAYERS = [
   "src/routes",
 ] as const;
 
-const BARRELS = ["play", "feed"];
+const BARRELS = ["accounts", "games", "play", "feed"];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
 
-function files(dir: string): string[] {
+function files(dir: string, extensions = /\.(ts|svelte)$/): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (name === "generated") return [];
-    return statSync(path).isDirectory() ? files(path) : /\.(ts|svelte)$/.test(name) ? [path] : [];
+    return statSync(path).isDirectory() ? files(path, extensions) : extensions.test(name) ? [path] : [];
   });
 }
 
@@ -133,14 +134,14 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it.each(BARRELS)("other features and routes use the %s barrels", (feature) => {
-    const dir = `src/features/${feature}/`;
+  it.each(BARRELS)("other features and routes use the %s barrels", (name) => {
+    const dir = `src/features/${name}/`;
     const wrong: string[] = [];
     for (const path of files("src")) {
       if (path.startsWith(dir)) continue;
       for (const from of imports(path)) {
         const to = target(path, from);
-        if (to?.startsWith(dir) && to !== dir + feature + ".ts" && to !== dir + feature + ".browser.ts")
+        if (to?.startsWith(dir) && ![dir + name + ".ts", dir + name + ".browser.ts"].includes(to))
           wrong.push(`${path} -> ${to}`);
       }
     }
@@ -167,7 +168,7 @@ describe("the layer rule", () => {
   });
 });
 
-it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories or Prisma", (feature) => {
+it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories or Prisma", (name) => {
   const source = new Set(files("src"));
   const visited = new Set<string>();
   function visit(path: string) {
@@ -181,5 +182,23 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
       if (next) visit(next);
     }
   }
-  visit(`src/features/${feature}/${feature}.browser.ts`);
+  visit(`src/features/${name}/${name}.browser.ts`);
+});
+
+const sourceFiles = files("src", /\.(?:[cm]?[jt]sx?|svelte|html|css|json|txt)$/);
+
+it("only the request hook, locals type and settings may name the deletion wait", () => {
+  const allowed = ["src/hooks.server.ts", "src/app.d.ts", "src/routes/settings/+page.server.ts"];
+  expect(sourceFiles.filter(path => !allowed.includes(path) && /\bpendingDeletion\b/.test(readFileSync(path, "utf8")))).toEqual([]);
+});
+
+it("the accounts country table is the only country list", () => {
+  expect(sourceFiles.filter(path => {
+    if (path === "src/features/accounts/countries.ts") return false;
+    const source = readFileSync(path, "utf8");
+    return /\b(?:const|let|var)\s+\w*countries\s*(?::[^=;]+)?=\s*(?:\[|\{|new (?:Map|Set))/i.test(source) ||
+      /(?:["']?code["']?\s*:\s*["'][A-Z]{2}["'][^}]*}\s*,\s*{[^}]*["']?code["']?\s*:\s*["'][A-Z]{2}["'])/.test(source) ||
+      /["']?dialing["']?\s*:\s*["']\+\d/.test(source) ||
+      /\[\s*["'][A-Z]{2}["']\s*,\s*["'][A-Z]{2}["']/.test(source);
+  })).toEqual([]);
 });

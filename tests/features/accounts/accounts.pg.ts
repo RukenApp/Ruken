@@ -1,0 +1,117 @@
+import { beforeAll, afterAll, it, expect } from "bun:test";
+import { accountsOf, newBrowserValue } from "../../../src/features/accounts/accounts.ts";
+import { createFakeTexter } from "../../../src/lib/server/text.ts";
+import { createSinkMailer } from "../../../src/lib/server/mail.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { startTestDatabase, type TestDatabase } from "./database.ts";
+
+const clock = new TestClock(new Date().toISOString());
+const texter = createFakeTexter();
+const tasks: Promise<void>[] = [];
+const origin = "http://localhost:5173";
+const root = {
+  auth: { baseURL: origin, secret: "test-secret-long-enough-for-better-auth", production: false },
+  mailer: createSinkMailer(), texter, runInBackground: (task: () => Promise<void>) => tasks.push(task()),
+} as unknown as App.Locals["root"];
+let database: TestDatabase;
+let service: ReturnType<typeof accountsOf>;
+beforeAll(async () => {
+  database = await startTestDatabase();
+  service = accountsOf(root, database.prisma, clock);
+});
+afterAll(async () => { await database?.stop(); });
+
+const address = "192.0.2.1";
+const input = {
+  country: "US", phone: "+13125550149", birthDate: { year: 2000, month: 3, day: 4 },
+  password: "abcdefgh", browser: newBrowserValue(), address,
+};
+
+function signIn(phoneNumber: string, password: string) {
+  return service.auth().handler(new Request(origin + "/api/auth/sign-in/phone-number", {
+    method: "POST", headers: { origin, "content-type": "application/json", "x-ruken-client-ip": address },
+    body: JSON.stringify({ phoneNumber, password }),
+  }));
+}
+
+it("checks country, synthetic phone and birthday before storing or sending anything", async () => {
+  expect(await service.beginSignUp({ ...input, country: "GB" })).toBe("closed");
+  expect(await service.beginSignUp({ ...input, phone: "+13125550201" })).toBe("bad-phone");
+  expect(await service.beginSignUp({ ...input, birthDate: { year: 2020, month: 2, day: 29 } })).toBe("under13");
+  expect(tasks).toHaveLength(0);
+  const db = database.prisma;
+  expect(await db.user.count()).toBe(0);
+  expect(await db.verification.count()).toBe(0);
+  expect(await db.pendingSignUp.count()).toBe(0);
+  expect(await db.rateLimit.count()).toBe(0);
+});
+
+it("waitlists one synthetic contact, sends nothing and caps attempts by address", async () => {
+  for (let i = 0; i < 10; i++) expect(await service.waitlist("GB", input.phone, address)).toBe(200);
+  expect(await service.waitlist("GB", input.phone, address)).toBe(429);
+  expect(await service.waitlist("US", input.phone, address)).toBe(400);
+  expect(await database.prisma.countryWaitlist.count()).toBe(1);
+  expect(texter.last(input.phone)).toBeNull();
+});
+
+it("signs in a fixed V1 scrypt credential without replacing it", async () => {
+  const phoneNumber = "+13125550199";
+  const password = "842da78873205eb51e1f454c2bd68d87:976d103f7f74b9f4a97aae1cda7a47bb97b8ae5e2966bc907f832ede2a081364d986be990f0b50dd1e5aef185f93ba301e6def4b27473a9f7f93be0c9cec94a0";
+  await database.prisma.user.create({ data: {
+    id: "existing", name: "Player", email: "existing@phone.ruken.invalid", phoneNumber, phoneNumberVerified: true,
+    accounts: { create: { providerId: "credential", accountId: "existing", password } },
+  } });
+  expect((await signIn(phoneNumber, "v1-fixture")).status).toBe(200);
+  expect((await database.prisma.account.findFirstOrThrow({ where: { userId: "existing" } })).password).toBe(password);
+});
+
+it("requires the same browser and a code, accepts eight characters and narrows the kept session", async () => {
+  const db = database.prisma;
+  expect(await service.beginSignUp(input)).toBe("sent");
+  await Promise.all(tasks);
+  const code = texter.last(input.phone)?.code;
+  if (!code) throw new Error("No code");
+  expect(await service.finishSignUp(input.phone, newBrowserValue(), code, address)).toBeNull();
+  const cookies = await service.finishSignUp(input.phone, input.browser, code, address);
+  expect(cookies?.join(" ")).toContain("rk_session=");
+  await Promise.all(tasks);
+  expect(texter.last(input.phone)).toBeNull();
+  expect(await db.pendingSignUp.count()).toBe(0);
+  const user = await db.user.findUniqueOrThrow({ where: { phoneNumber: input.phone } });
+  expect(user.email).toMatch(/^[a-f0-9-]{36}@preview\.ruken\.invalid$/);
+  expect(user.adultOn).toEqual(new Date("2018-03-04"));
+  expect(await service.saveName(user.id, "Person", "test.person")).toEqual({ status: "saved" });
+  expect(await service.saveName("existing", "Second", "test.person")).toEqual({
+    status: "taken", suggestions: ["test.person1", "test.person2", "test.person3"],
+  });
+  expect(await service.savePlace(user.id, "GB", null)).toBe(false);
+  expect(await service.savePlace(user.id, "US", "IL")).toBe(true);
+  const login = await signIn(input.phone, input.password);
+  expect(login.status).toBe(200);
+  const headers = new Headers({ cookie: login.headers.getSetCookie().map(line => line.split(";")[0]).join("; ") });
+  const viewer = (await service.session(headers))?.identity;
+  expect(viewer).toMatchObject({ userId: user.id, name: "Person", handle: "test.person", ageBand: "adult" });
+  if (!viewer) throw new Error("No viewer");
+  const { sessionId, userId } = viewer;
+  const deletion = await service.requestDeletion(userId, sessionId);
+  expect((await service.session(headers))?.identity).toEqual({ sessionId, userId, ...deletion as { purgeAfter: Date } });
+  expect(await db.session.count({ where: { userId } })).toBe(1);
+  clock.advance(14 * 86400000);
+  expect((await service.session(headers))?.identity).toBeNull();
+  expect(await service.restoreOnSignIn(userId)).toBe(false);
+});
+
+it("accepts only the initiating adult's attempt, rejects replay and requires ID after a borderline estimate", async () => {
+  const db = database.prisma;
+  const user = await db.user.create({ data: { name: "Adult", email: "one@example.test", adultOn: new Date("2010-03-15") } });
+  for (const outcome of ["failed", "banned_face", "borderline"] as const) {
+    const { sessionId } = await service.startAgeCheck(user.id, origin);
+    expect(await service.fakeResult({ sessionId, outcome: "passed", tier: "face" }, "existing")).toBe(false);
+    await service.fakeResult({ sessionId, outcome, tier: "face" }, user.id);
+    await service.fakeResult({ sessionId, outcome: "passed", tier: "face" }, user.id);
+    expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).ageVerifiedAt).toBeNull();
+    expect((await db.ageCheckAttempt.findUniqueOrThrow({ where: { providerSessionId: sessionId } })).status).toBe(outcome);
+    if (outcome === "borderline") await service.fakeResult({ sessionId, outcome: "passed", tier: "id" }, user.id);
+  }
+  expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).ageCheckTier).toBe("id");
+});

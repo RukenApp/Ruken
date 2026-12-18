@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import { COUNTRIES } from "../features/accounts/accounts.browser.ts";
   import AddressField from "../lib/ui/AddressField.svelte";
   import BirthdayField from "../lib/ui/BirthdayField.svelte";
   import Calendar from "../lib/ui/Calendar.svelte";
@@ -30,12 +31,16 @@
   const { Story } = defineMeta({ title: "Fields/Fields" });
   const states = ["Alabama", "Alaska", "Arizona", "California", "Colorado", "Florida", "Georgia", "Texas", "Washington"].map((label) => ({ value: label, label }));
   const languages = [["en", "English", ""], ["es", "Español", "Spanish"], ["pt", "Português", "Portuguese"], ["fr", "Français", "French"], ["de", "Deutsch", "German"], ["ja", "日本語", "Japanese"]].map(([value = "", label = "", aside = ""]) => ({ value, label, aside }));
-  const countries = ["United States", "Canada", "Mexico", "Brazil", "United Kingdom", "Germany", "India", "Japan"].map((label) => ({ value: label, label }));
+  const countries = COUNTRIES.map(({ name: label }) => ({ value: label, label }));
   const years = Array.from({ length: 100 }, (_, at) => 2013 - at);
   const prices = [
     ["$0.99", "$0.46"], ["$1.99", "$1.14"], ["$2.99", "$1.82"], ["$3.99", "$2.50"], ["$4.99", "$3.18"], ["$9.99", "$6.58"],
   ].map(([price = "", youGet = ""]) => ({ price, youGet }));
-  const world = [["United States", "$2.99"], ["Mexico", "MX$39"], ["Brazil", "R$9.90"], ["India", "₹99"], ["Japan", "¥400"]].map(([country = "", price = ""]) => ({ country, price }));
+  const samplePrices: Record<string, string> = { US: "$2.99", MX: "MX$39", BR: "R$9.90", IN: "₹99", JP: "¥400" };
+  const world = Object.entries(samplePrices).flatMap(([code, price]) => {
+    const country = COUNTRIES.find(entry => entry.code === code);
+    return country ? [{ country: country.name, price }] : [];
+  });
 </script>
 
 <Story asChild name="TextField, blank"><Stage column><TextField label="Name your game" placeholder="Frog Island" /></Stage></Story>

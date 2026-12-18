@@ -1,5 +1,5 @@
 import type { RequestHandler } from "@sveltejs/kit";
-import { isLadderKey, PHOTO_KEY } from "../../../features/games/ladders.ts";
+import { isLadderKey, PHOTO_KEY } from "../../../features/games/games.ts";
 import { matchesEtag, parseRange } from "../../../lib/files/byte-range.ts";
 import { servedTypeFor } from "../../../lib/files/content-types.ts";
 

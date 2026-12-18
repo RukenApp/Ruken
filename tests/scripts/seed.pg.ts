@@ -207,14 +207,20 @@ describe("the preview seed, on Postgres", () => {
     expect(await snapshot()).toEqual(upgraded);
   }, 60_000);
 
-  it("leaves preview and deleted accounts alone, even when older than seven days", async () => {
+  it("tombstones only preview accounts older than seven days and is idempotent", async () => {
     await db.query(`INSERT INTO "User" (id, name, email, "phoneNumber", "createdAt", "updatedAt") VALUES
       ('review', 'Review', 'review@preview.ruken.invalid', '+13125550199', now(), now()),
       ('older', 'Older', 'older@preview.ruken.invalid', '+14155550100', now() - interval '8 days', now()),
       ('gone', 'Deleted', 'gone@deleted.invalid', NULL, now(), now())`);
-    const before = await snapshot();
+    const kept = async () => (await db.query(`SELECT * FROM "User" WHERE id IN ('review','gone') ORDER BY id`)).rows;
+    const before = await kept();
     run("pnpm", ["seed:preview"]);
-    expect(await snapshot()).toEqual(before);
+    expect(await kept()).toEqual(before);
+    expect((await db.query(`SELECT status, email, "phoneNumber" FROM "User" WHERE id='older'`)).rows)
+      .toEqual([{ status: "deleted", email: "deleted-older@deleted.invalid", phoneNumber: null }]);
+    const after = await snapshot();
+    run("pnpm", ["seed:preview"]);
+    expect(await snapshot()).toEqual(after);
   }, 60_000);
 
   it.each([

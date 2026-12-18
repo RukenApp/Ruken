@@ -6,7 +6,9 @@ import { handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from 
 import type { Handle } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
 import { version } from "$app/env";
-import { cacheHandles, sentryOptions } from "./features/shell/errors.ts";
+import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/accounts.ts";
+import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
+import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
 import { rootOf } from "./lib/server/root.ts";
@@ -14,10 +16,36 @@ import { rootOf } from "./lib/server/root.ts";
 const startSentry = cacheHandles((errors) => initCloudflareSentryHandle(sentryOptions(errors)));
 const watchRequest = sentryHandle();
 
+const identify: Handle = async ({ event, resolve }) => {
+  const { locals, cookies, url, request } = event;
+  locals.consent = readConsent(cookies.get(CONSENT_COOKIE));
+  locals.viewer = null;
+  locals.pendingDeletion = null;
+  if (!url.pathname.startsWith("/api/v1/") && cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName)) {
+    const session = await accountsOf(locals.root).session(request.headers);
+    if (session?.identity) {
+      if ("purgeAfter" in session.identity) locals.pendingDeletion = session.identity;
+      else locals.viewer = session.identity;
+      if (url.pathname !== "/api/auth/sign-out") copyAuthCookies(cookies, session.setCookies);
+    }
+  }
+  return resolve(event);
+};
+
 export const handle: Handle = ({ event, resolve }) => {
-  const { root, client, afterAnswer } = rootOf();
+  const { root, client, afterAnswer } = rootOf(event.url.origin, environmentOf(event.url.hostname) === "production");
   event.locals.root = root;
-  const app = databasePerRequest(client, afterAnswer);
+  const scope = databasePerRequest(client, afterAnswer);
+  // A reset can check money history after the response has closed its database connection.
+  // Give deferred auth work its own connection, opened only if it queries the database.
+  const schedule = root.runInBackground;
+  root.runInBackground = (task) => schedule(async () => {
+    await scope({ event, resolve: async () => {
+      await task();
+      return new Response(null, { status: 204 });
+    } });
+  });
+  const app = sequence(scope, identify);
   const { errors } = telemetryOf(root.services, event.url.hostname, version);
   if (errors.dsn === "") return app({ event, resolve });
   return sequence(startSentry(errors), watchRequest, app)({ event, resolve });
