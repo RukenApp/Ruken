@@ -1,3 +1,4 @@
+import { canList, type ListAge } from "./list-age.ts";
 import { ladderFolderOf } from "../games/games.ts";
 import type { FeedRepository, Maker } from "./ports.ts";
 
@@ -76,12 +77,12 @@ function inOrder<T extends { name: string; slug: string } | { name: string; hand
 
 export function createSearch(deps: SearchDeps) {
   /** The games and makers that match `query`. An empty search finds nothing. */
-  async function find(query: string): Promise<Found> {
+  async function find(query: string, ageBand: ListAge = null): Promise<Found> {
     const wanted = plainWords(query.slice(0, SEARCH_LONGEST));
     if (wanted === "") return { games: [], makers: [] };
 
     const games = (await deps.liveGames()).flatMap((game) => {
-      if (game.ageRating === "age_18" || game.ageRating === "eighteen") return [];
+      if (!canList(game.ageRating, ageBand)) return [];
       const clip = [...game.clips.upright, ...game.clips.wide].find((item) => item.ladder.length > 0);
       return clip ? [{ ...game, clip }] : [];
     });

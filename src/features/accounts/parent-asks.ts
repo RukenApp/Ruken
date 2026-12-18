@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Clock } from "../../lib/clock.ts";
+import { isAdultOn } from "./age.ts";
+import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
 import { type AccountDatabase, holdsYes, parentRepository } from "./repository.ts";
 import type { Texter } from "../../lib/server/text.ts";
 import { hashNumber, typedNumber } from "./phone.ts";
@@ -161,6 +162,19 @@ export function createParentAsks(deps: ParentAsksDeps) {
     /** Ends the teen's open ask, if there is one: its link then says it has ended. */
     async cancel(teenUserId: string): Promise<void> {
       await rows.cancel(teenUserId);
+    },
+
+    // A bearer link never exposes account identifiers, contact details or the stored birthday.
+    async details(token: string) {
+      const row = await rows.find(hashOf(token));
+      if (!row || row.teen.status !== "active" || isAdultOn(row.teen.adultOn, clock)) return { kind: "ended" } as const;
+      const page = pageOfRow(row);
+      if (page.kind === "ended") return page;
+      const today = chicagoDayOf(clock.epochMs());
+      const adult = row.teen.adultOn?.toISOString().slice(0, 10);
+      const age = adult ? 18 + Number(today.slice(0, 4)) - Number(adult.slice(0, 4)) -
+        Number(today.slice(5) < adult.slice(5)) : null;
+      return { ...page, name: row.teen.name.trim().split(/\s+/)[0] ?? "", age, answeredAt: row.answeredAt };
     },
 
     /** What the parent's link shows. A link Ruken never made shows the same as an ended one. */

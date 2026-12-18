@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openApp } from "../support/phone.ts";
+import { openApp, presetConsent } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
 const feed = (page: Page) => page.locator("[data-feed]");
@@ -74,6 +74,7 @@ test("leaving during pagination returns to a ready feed", async ({ page }) => {
   await waitForState(feed(page), "ready");
 });
 test("a slow first page shows loading, failure and a working retry", async ({ page }) => {
+  await presetConsent(page);
   await page.goto("http://localhost:4176/feed", { waitUntil: "commit" });
   await waitForState(feed(page), "loading");
   await waitForState(page.locator("[data-page]"), "ready");

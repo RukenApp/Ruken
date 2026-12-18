@@ -3,10 +3,11 @@
 import { expect, test } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
 import { heightProblems, layoutProblems } from "../support/layout.ts";
-import { pageRoot } from "../support/phone.ts";
+import { pageRoot, presetConsent } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
 test("a wrong address says there is nothing here, keeps its 404, and goes to the feed", async ({ page }) => {
+  await presetConsent(page);
   const answer = await page.goto("/no-such-place");
   expect(answer?.status()).toBe(404);
   await waitForState(pageRoot(page), "ready");

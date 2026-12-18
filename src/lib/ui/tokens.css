@@ -122,6 +122,8 @@
   --past: rgb(255 255 255 / 0.25);
 
   /* Layout: the four layouts plus 360 by 640. Card widths: 560 upright, 600 tablet, 640 sideways. */
+  --opening-mark: clamp(3.5rem, 12vw, 6.5rem);
+  --opening-bar: 280px;
   --card-width-upright: 560px;
   --card-width-tablet: 600px;
   --card-width-sideways: 640px;

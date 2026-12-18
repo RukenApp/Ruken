@@ -1,0 +1,23 @@
+import { expect, it } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { consentRoute } from "../../../src/features/shell/consent-routes.ts";
+
+it("classifies every page and endpoint, including server-only routes", () => {
+  const files = readdirSync("src/routes", { recursive: true, encoding: "utf8" });
+  const routes = new Set(files.filter((path) => /(^|\/)\+(page|server)\./.test(path))
+    .map((path) => dirname(path) === "." ? "/" : "/" + dirname(path)));
+  expect(routes.has("/feed")).toBe(true);
+  for (const id of routes) {
+    const expected = /^\/(privacy$|cookies$|parent\/|play\/)/.test(id) ? "defer"
+      : /^\/(api\/|jobs\/|webhooks\/|health|media\/|errors-check$)/.test(id) ? "machine" : "show";
+    expect(consentRoute(id), id).toBe(expected);
+  }
+});
+
+it("only analytics touches optional device storage", () => {
+  const sources = readdirSync("src", { recursive: true, encoding: "utf8" })
+    .filter((file) => !file.includes("generated/") && /\.(?:[tj]s|svelte|html)$/.test(file));
+  expect(sources.filter((file) => /\b(localStorage|sessionStorage|indexedDB|caches)\b/.test(readFileSync("src/" + file, "utf8"))))
+    .toEqual(["features/shell/analytics.ts"]);
+});

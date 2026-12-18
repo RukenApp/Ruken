@@ -694,7 +694,10 @@ export function parentRepository(db: AccountDatabase, clock: Clock, lifetime: nu
     cancel: (teenUserId: string) => db.parentAsk.updateMany({ where: open(teenUserId), data: { revokedAt: now() } }),
     end: (id: string) => db.parentAsk.update({ where: { id }, data: { revokedAt: now() } }),
     find: (tokenHash: string) => db.parentAsk.findUnique({
-      where: { tokenHash }, select: { askedAt: true, answer: true, revokedAt: true },
+      where: { tokenHash }, select: {
+        askedAt: true, answer: true, revokedAt: true, answeredAt: true,
+        teen: { select: { name: true, status: true, adultOn: true } },
+      },
     }),
     keep(teenUserId: string, number: string, phoneHash: string, tokenHash: string, limit: number) {
       return db.$transaction(async (tx) => {
@@ -759,8 +762,10 @@ export function parentRepository(db: AccountDatabase, clock: Clock, lifetime: nu
         await tx.$queryRaw`SELECT "id" FROM "ParentAsk" WHERE "id" = ${found.id} FOR UPDATE`;
         const row = await tx.parentAsk.findUniqueOrThrow({
           where: { id: found.id },
-          select: { teenUserId: true, askedAt: true, answer: true, revokedAt: true },
+          select: { teenUserId: true, askedAt: true, answer: true, revokedAt: true,
+            teen: { select: { status: true, adultOn: true } } },
         });
+        if (row.teen.status !== "active" || isAdultOn(row.teen.adultOn, clock)) return { kind: "ended" } as const;
         const page = pageOfRow(row);
         if (page.kind === "open" && choice !== "off") {
           const answered = { answer: choice, answeredAt: now() };

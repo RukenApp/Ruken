@@ -1,5 +1,8 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import OpeningScreen from "../features/shell/OpeningScreen.svelte";
+  import ParentAnswerPage from "../features/pages/ParentAnswerPage.svelte";
+  import ConsentDialog from "../features/shell/ConsentDialog.svelte";
   import ChatThread from "../lib/ui/ChatThread.svelte";
   import CookiesNotice from "../lib/ui/CookiesNotice.svelte";
   import MessageBox from "../lib/ui/MessageBox.svelte";
@@ -10,6 +13,9 @@
 
   // Reference: Game Pass (one message, one action). Words here are sample data a page would pass.
   const { Story } = defineMeta({ title: "Pages/Pages" });
+  const teen = { kind: "open", name: "Dana", age: 16, answeredAt: null } as const;
+  const answer = async (choice: "yes" | "no" | "off") =>
+    choice === "yes" ? { kind: choice, held: true } as const : { kind: choice };
   const messages = [
     { id: "1", who: "you" as const, text: "My Hat Pack isn't showing in the game.", when: "10:02" },
     { id: "2", who: "studio" as const, name: "Pixel Fern", text: "Sorry! Restart the game and it will be there.", when: "10:15" },
@@ -39,3 +45,12 @@
 <Story asChild name="MessagePage, load failed">
   <Stage><ErrorPage status={500} onhome={() => {}} /></Stage>
 </Story>
+
+<Story asChild name="CookiesNotice, with Language"><Stage clip><ConsentDialog onsaved={() => {}} onwhole={() => {}} /></Stage></Story>
+<Story asChild name="OpeningScreen, opening" tags={["display"]}><OpeningScreen state="opening" /></Story>
+<Story asChild name="OpeningScreen, failed"><OpeningScreen state="failed" onretry={() => {}} /></Story>
+<Story asChild name="ParentAnswerPage, ask"><ParentAnswerPage details={teen} {answer} /></Story>
+<Story asChild name="ParentAnswerPage, said yes"><ParentAnswerPage details={{ ...teen, kind: "yes", answeredAt: new Date("2026-12-05T12:00Z") }} {answer} /></Story>
+<Story asChild name="ParentAnswerPage, yes"><ParentAnswerPage details={teen} done={{ kind: "yes", held: true }} {answer} /></Story>
+<Story asChild name="ParentAnswerPage, no"><ParentAnswerPage details={teen} done={{ kind: "no" }} {answer} /></Story>
+<Story asChild name="ParentAnswerPage, gone"><ParentAnswerPage details={{ kind: "ended" }} {answer} /></Story>

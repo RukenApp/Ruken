@@ -1,3 +1,4 @@
+import type { ListAge } from "./list-age.ts";
 import { createSearch } from "./search.ts";
 import { systemClock } from "../../lib/clock.ts";
 import type { Root } from "../../lib/server/root.ts";
@@ -45,8 +46,9 @@ export function feedOf(root: Root) {
   });
 }
 
+export { askingOf, readFeedPublic } from "./feed-public.ts";
 export { SEARCH_LONGEST } from "./search.ts";
 
-export function searchFeed(query: string) {
-  return createSearch({ ...feedRepository(), media }).find(query);
+export function searchFeed(query: string, ageBand: ListAge = null) {
+  return createSearch({ ...feedRepository(), media }).find(query, ageBand);
 }

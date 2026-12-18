@@ -6,6 +6,7 @@ import pg from "pg";
 import { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { feedRepository } from "../../../src/features/feed/repository.ts";
+import type { RankRequest, Viewer } from "../../../src/features/feed/ranker.ts";
 import { feedOf } from "../../../src/features/feed/feed.ts";
 import { GET as more } from "../../../src/routes/api/feed/+server.ts";
 import { GET as health } from "../../../src/routes/healthz/feed/+server.ts";
@@ -127,10 +128,14 @@ it("reads each repository method in one statement and serves signed-out pages", 
     const counts = { likes: 1, saves: 1, reposts: 1 };
     expect((await one(() => repo.markCounts([game.id]))).get(game.id)).toEqual(counts);
 
+    const viewers: Viewer[] = [];
     const privateFeed = {
-      page: async () => ({
-        items: [{ key: "private-key", gameId: game.id, slot: 0 }], next: "next", caughtUpAt: null, ask: null,
-      }),
+      page: async ({ viewer }: RankRequest) => {
+        viewers.push(viewer);
+        return {
+          items: [{ key: "private-key", gameId: game.id, slot: 0 }], next: "next", caughtUpAt: null, ask: null,
+        };
+      },
       health: async () => "partial",
       notes: async () => ({}),
     };
@@ -152,7 +157,10 @@ it("reads each repository method in one statement and serves signed-out pages", 
     expect(await service.pageForSlug(game.slug)).toEqual(first);
     expect(await service.pageForSlug(GAMES[1].slug)).toBeNull();
     expect(await service.pageForSlug("missing")).toBeNull();
-    const event = (query: string) => ({ locals: { root }, url: new URL("https://example.test/api/feed" + query) }) as never;
+    const event = (query: string) => ({
+      locals: { root, viewer: null, consent: { day: null, analytics: false, errors: false } },
+      url: new URL("https://example.test/api/feed" + query),
+    }) as never;
     for (const query of ["", "?after=", "?after=bad", "?after=o.broken", "?after=pc."])
       await expect(more(event(query))).rejects.toMatchObject({ status: 400, body: { message: "That is not a page of the feed." } });
     const next = await more(event("?after=" + encodeURIComponent(first.next ?? "")));
@@ -166,5 +174,18 @@ it("reads each repository method in one statement and serves signed-out pages", 
     bound = true;
     expect((await service.page(null)).next).toBe("p.next");
     expect(await (await health(event(""))).json()).toEqual({ ranker: "private", health: "partial" });
+
+    // A private cursor is not permission to keep learning after a change of consent.
+    const personal = {
+      ...root, auth: { production: false }, feedPublic: JSON.stringify({ learned: true, teenPersonal: true, windowDays: 7 }),
+    };
+    for (const analytics of [true, false]) {
+      const response = await more({
+        locals: { root: personal, viewer: { userId: user, ageBand: "adult" }, consent: { analytics } },
+        url: new URL("https://example.test/api/feed?after=p.next"),
+      } as never);
+      expect(response.status).toBe(200);
+      expect(viewers.at(-1)).toMatchObject(analytics ? { kind: "full", id: user } : { kind: "crowd" });
+    }
   });
 });

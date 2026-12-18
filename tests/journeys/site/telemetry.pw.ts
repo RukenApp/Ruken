@@ -40,7 +40,7 @@ async function openCounting(page: Page) {
   page.on("request", (request) => {
     if (toSentry(request)) sentry.push(request);
   });
-  await openApp(page, `${BASE}/`);
+  await openApp(page, `${BASE}/`, "preserve");
   await page.waitForLoadState("networkidle");
   return { posthog, sentry };
 }

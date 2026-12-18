@@ -1,3 +1,4 @@
+import { presetConsent } from "../../support/phone.ts";
 import { expect, test } from "@playwright/test";
 import { gzipSync } from "node:zlib";
 import { waitForState } from "../../support/wait.ts";
@@ -35,6 +36,7 @@ test("a vertical finger swipe advances one clip and a sideways swipe opens Follo
   await page.setViewportSize({ width: 360, height: 640 });
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await presetConsent(page);
   await page.goto("/feed");
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
   async function swipe(dx: number, dy: number) {

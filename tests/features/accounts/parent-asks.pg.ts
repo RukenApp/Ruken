@@ -287,3 +287,13 @@ describe("the parent's answer", () => {
     expect(await asking(id)).toEqual({ kind: "crowd" });
   });
 });
+
+it("shows only the first name and age, and closes the link when the teen becomes an adult", async () => {
+  const id = await teen();
+  await db().user.update({ where: { id }, data: { name: "Dana Player" } });
+  const token = await askAndToken(id);
+  expect(await parents.details(token)).toEqual({ kind: "open", name: "Dana", age: 15, answeredAt: null });
+  await db().user.update({ where: { id }, data: { adultOn: new Date("2020-01-01") } });
+  expect(await parents.details(token)).toEqual({ kind: "ended" });
+  expect(await parents.answer(token, "yes")).toEqual({ kind: "ended" });
+});
