@@ -103,7 +103,9 @@ test("every signed-out action asks first and both account destinations return to
   ] as const) {
     await page.getByRole("tab", { name: tab }).click();
     await button(page, action).click();
-    await button(page, "Back to the feed").click();
+    await waitForState(page.locator("[data-sheet]"), "blank");
+    await button(page, "Close").click();
+    await expect(page.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
     await waitForState(feed(page), "ready");
   }
   expect(missing).toEqual([]);
@@ -241,19 +243,22 @@ test("feed, account cards and search controls have no missing destination", asyn
   await expect(page).toHaveURL("/feed");
   await button(page, "Play").click();
   await button(page, "Sign in").click();
-  await expect(page).toHaveURL("/sign-in");
-  await button(page, "Back to the feed").click();
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fplay%2F/);
+  await waitForState(page.locator('[data-sheet="signin"]'), "blank");
+  await button(page, "Close").click();
   await button(page, "Share").click();
   await button(page, "Sign in to send it to friends").click();
   await button(page, "Make an account").click();
-  await expect(page).toHaveURL("/sign-up");
-  await button(page, "Back to the feed").click();
+  await expect(page).toHaveURL("/sign-up?next=%2Ffeed");
+  await waitForState(page.locator('[data-sheet="signup"]'), "blank");
+  await button(page, "Close").click();
   await button(page, "Search").click();
   await page.getByRole("searchbox").fill("pixel");
   await button(page, "Follow").click();
   await button(page, "Sign in").click();
-  await expect(page).toHaveURL("/sign-in");
-  await button(page, "Back to the feed").click();
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fsearch/);
+  await waitForState(page.locator('[data-sheet="signin"]'), "blank");
+  await button(page, "Close").click();
   await waitForState(current(page).locator(".clip"), "playing");
   expect(missing).toEqual([]);
 });

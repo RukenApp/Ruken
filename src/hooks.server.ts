@@ -26,7 +26,7 @@ const identify: Handle = async ({ event, resolve }) => {
     if (session?.identity) {
       if ("purgeAfter" in session.identity) locals.pendingDeletion = session.identity;
       else locals.viewer = session.identity;
-      if (url.pathname !== "/api/auth/sign-out") copyAuthCookies(cookies, session.setCookies);
+      if (!["/api/auth/sign-out", "/sign-out", "/api/accounts/getting-in"].includes(url.pathname)) copyAuthCookies(cookies, session.setCookies);
     }
   }
   return resolve(event);

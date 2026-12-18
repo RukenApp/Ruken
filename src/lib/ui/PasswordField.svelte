@@ -20,7 +20,7 @@
 
   const id = $props.id();
   let shown = $state(false);
-  const line = $derived(locked ? words.field.locked : error);
+  const line = $derived(error ?? (locked ? words.field.locked : undefined));
   // A new password the page turns down is too short (its only rule); a password for signing in it turns down is wrong.
   const now = $derived(locked ? "locked" : error ? (fresh ? "too-short" : "wrong") : value === "" ? "blank" : "typed");
   watchInputWay();

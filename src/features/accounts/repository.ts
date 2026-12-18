@@ -61,6 +61,9 @@ export function repository(db: AccountDatabase, clock: Clock) {
       return { adult, learning } as const;
     },
 
+    // Only a verified reset clears this device's password attempts. Other limits and devices stay intact.
+    clearPasswordAttempts: (numberHash: string, address: string) =>
+      db.rateLimit.deleteMany({ where: { key: `api:auth:/sign-in/phone-number:${address}:${numberHash}` } }),
     hasAccount: async (phoneNumber: string) => !!await db.user.count({ where: { phoneNumber } }),
     async whoIs(id: string) {
       const user = await db.user.findUniqueOrThrow({ where: { id }, select: {

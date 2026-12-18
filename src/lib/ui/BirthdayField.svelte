@@ -14,9 +14,10 @@
     day = $bindable(""),
     year = $bindable(""),
     years,
+    onlist,
     hint,
     error,
-  }: { label: string; month?: string; day?: string; year?: string; years: number[]; hint?: string; error?: string } = $props();
+  }: { label: string; month?: string; day?: string; year?: string; years: number[]; onlist?: (part: "month" | "day" | "year", choices: {value:string; label:string}[]) => void; hint?: string; error?: string } = $props();
 
   const id = $props.id();
   const months = words.field.months.map((name, at) => ({ value: String(at + 1), label: name }));
@@ -32,9 +33,9 @@
 <fieldset class="field" data-state={now} aria-describedby={error || hint ? `${id}-line` : undefined}>
   <legend class="label">{label}</legend>
   <div class="three">
-    <ListPick label={words.field.month} choices={months} bind:value={month} />
-    <ListPick label={words.field.day} choices={days} bind:value={day} />
-    <ListPick label={words.field.year} choices={yearList} bind:value={year} />
+    <ListPick label={words.field.month} choices={months} bind:value={month} onopen={onlist ? () => onlist?.("month", months) : undefined} />
+    <ListPick label={words.field.day} choices={days} bind:value={day} onopen={onlist ? () => onlist?.("day", days) : undefined} />
+    <ListPick label={words.field.year} choices={yearList} bind:value={year} onopen={onlist ? () => onlist?.("year", yearList) : undefined} />
   </div>
   {#if error}<FieldError id="{id}-line" text={error} />{:else if hint}<Hint id="{id}-line" text={hint} />{/if}
 </fieldset>

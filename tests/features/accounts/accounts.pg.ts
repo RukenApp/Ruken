@@ -65,6 +65,25 @@ it("signs in a fixed V1 scrypt credential without replacing it", async () => {
   expect((await database.prisma.account.findFirstOrThrow({ where: { userId: "existing" } })).password).toBe(password);
 });
 
+it("a verified reset signs in from the real address even after its fifth guess", async () => {
+  const phone = "+13125550111";
+  const id = "reset-at-limit";
+  const db = database.prisma;
+  await db.user.create({ data: {
+    id, name: "Player", email: id + "@test.ruken.invalid", phoneNumber: phone, phoneNumberVerified: true,
+    accounts: { create: { providerId: "credential", accountId: id,
+      password: await (await service.auth().$context).password.hash("oldpassword") } },
+  } });
+  for (let i = 0; i < 5; i++) expect(await service.signIn(phone, "notright", address)).toBe("wrongpw");
+  expect(await service.signIn(phone, "oldpassword", address)).toBe("many");
+  expect(await service.forgot(phone, address)).toBe("sent");
+  await Promise.all(tasks);
+  const code = texter.last(phone)?.code;
+  if (!code) throw new Error("No reset code");
+  expect(await service.signIn(phone, "newpassword", address, code)).toBeArray();
+  expect((await db.session.findFirstOrThrow({ where: { userId: id } })).ipAddress).toBe(address);
+});
+
 it("requires the same browser and a code, accepts eight characters and narrows the kept session", async () => {
   const db = database.prisma;
   expect(await service.beginSignUp(input)).toBe("sent");

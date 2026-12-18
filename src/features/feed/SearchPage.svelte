@@ -2,7 +2,16 @@
 <script lang="ts">
   import { rememberPress } from "./share.ts";
   import { onDestroy, onMount } from "svelte";
-  import { EmptyState, FailedState, GamepadHelpButton, GameTile, getWords, IconButton, PersonRow, SearchField, SignInAskCard, Spinner } from "../../lib/ui/index.ts";
+  import EmptyState from "../../lib/ui/EmptyState.svelte";
+  import FailedState from "../../lib/ui/FailedState.svelte";
+  import GamepadHelpButton from "../../lib/ui/GamepadHelpButton.svelte";
+  import GameTile from "../../lib/ui/GameTile.svelte";
+  import IconButton from "../../lib/ui/IconButton.svelte";
+  import PersonRow from "../../lib/ui/PersonRow.svelte";
+  import SearchField from "../../lib/ui/SearchField.svelte";
+  import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
+  import Spinner from "../../lib/ui/Spinner.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
   import type { Found } from "./search.ts";
 
   let { query, found, longest, looking = false, onback, onsearch, onaccount }: {

@@ -22,3 +22,9 @@ export function takePress() {
   waiting = null;
   return press;
 }
+
+export function destination(fallback: string) {
+  const press = takePress();
+  if (!press || press.address !== fallback) return fallback;
+  return press.kind === "play" && press.game ? "/play/" + encodeURIComponent(press.game) : press.address;
+}
