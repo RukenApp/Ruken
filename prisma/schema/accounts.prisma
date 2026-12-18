@@ -42,6 +42,11 @@ model User {
   /// The date of the 18th birthday, worked out once at sign-up. The birth date itself is
   /// never stored. Null means the age is unknown, and every under-18 default applies.
   adultOn       DateTime?  @db.Date
+  /// SQL checks country and region and requires a tier and verification time together.
+  countryCode   String?
+  regionCode    String?
+  ageVerifiedAt DateTime?  @db.Timestamptz
+  ageCheckTier  String?
   /// Your feed's "Learn from what I do". Off, the feed treats the person like everyone else and keeps nothing new.
   feedPersonal  Boolean    @default(true)
   /// When the person last pressed Start over (or turned learning on again): nothing personal before it is read.
@@ -49,6 +54,7 @@ model User {
   createdAt     DateTime   @default(now()) @db.Timestamptz
   updatedAt     DateTime   @updatedAt @db.Timestamptz
 
+  ageCheckAttempts AgeCheckAttempt[]
   sessions         Session[]
   accounts         Account[]
   staffAssignments StaffAssignment[]
@@ -67,7 +73,8 @@ model User {
   broughtMembershipStarts MembershipStart[]   @relation("MembershipStartMaker")
 
   // The games feature's tables point at a person; they are declared in games.prisma.
-  games Game[]
+  games              Game[]
+  playerAchievements PlayerAchievement[]
 
   // The play feature's tables point at a person; they are declared in play.prisma.
   playPasses   PlayPass[]
@@ -281,4 +288,40 @@ model ComputerSignIn {
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+}
+
+/// SQL checks the two-letter country code and E.164 number.
+model CountryWaitlist {
+  id          String    @id @default(cuid(2))
+  countryCode String
+  phoneNumber String
+  createdAt   DateTime  @default(now()) @db.Timestamptz
+  notifiedAt  DateTime? @db.Timestamptz
+
+  @@unique([phoneNumber, countryCode])
+  @@index([countryCode])
+}
+
+enum AgeCheckStatus {
+  pending
+  passed
+  borderline
+  failed
+  banned_face
+}
+
+/// Only the session reference and outcome stay here. SQL limits provider and tier.
+model AgeCheckAttempt {
+  id                String         @id @default(cuid(2))
+  userId            String
+  provider          String
+  providerSessionId String         @unique
+  tier              String
+  status            AgeCheckStatus @default(pending)
+  createdAt         DateTime       @default(now()) @db.Timestamptz
+  completedAt       DateTime?      @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

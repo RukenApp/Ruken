@@ -6,7 +6,8 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import pg from "pg";
 import { readdirSync, readFileSync } from "node:fs";
-import { CLIPS, PHOTO, GAMES, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN } from "../../scripts/seed-preview.ts";
+import { verifyPassword } from "better-auth/crypto";
+import { CLIPS, FIXTURE_PASSWORD, uploadSamples, PHOTO, GAMES, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN } from "../../scripts/seed-preview.ts";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
 if (DATABASE === undefined || DATABASE === "") throw new Error("TEST_DATABASE_URL is not set; the postgres job sets it.");
@@ -19,7 +20,10 @@ own.pathname = `/${NAME}`;
 const URL_OWN = own.toString();
 
 // The tables the seed writes, and the test-data mark each row carries.
-const TABLES = ["User", "MakerPage", "Game", "GamePull", "GameClip"] as const;
+const TABLES = [
+  "User", "Account", "MakerPage", "AgeCheckAttempt", "BillingCustomer", "PremiumMembership", "MembershipStart",
+  "CheckoutIntent", "Game", "GamePull", "GameClip", "GamePicture", "GameUpdate", "GameAchievement",
+] as const;
 
 const admin = new pg.Client({ connectionString: server.toString() });
 const db = new pg.Client({ connectionString: URL_OWN });
@@ -65,10 +69,15 @@ describe("the preview seed, on Postgres", () => {
     const users = (await db.query(`SELECT id, name, email FROM "User"`)).rows;
     expect(users.length).toBeGreaterThanOrEqual(MAKERS.length + MEMBERS.length);
     for (const user of users) {
-      expect(user.id.startsWith("seed-")).toBe(true);
-      expect(user.name.startsWith("Test ")).toBe(true);
+      if (user.id === "ruken-custodian") expect(user.name).toBe("Ruken");
+      else {
+        expect(user.id.startsWith("seed-")).toBe(true);
+        expect(user.name.startsWith("Test ")).toBe(true);
+      }
       expect(user.email.endsWith(`@${TEST_EMAIL_DOMAIN}`)).toBe(true);
     }
+    expect((await db.query(`SELECT u."phoneNumber", a.id FROM "User" u LEFT JOIN "Account" a ON u.id=a."userId"
+      WHERE u.id='ruken-custodian'`)).rows).toEqual([{ phoneNumber: null, id: null }]);
     const makers = (await db.query(`SELECT DISTINCT "userId" FROM "MakerPage"`)).rows;
     expect(makers.length).toBeGreaterThanOrEqual(2);
 
@@ -113,9 +122,62 @@ describe("the preview seed, on Postgres", () => {
       expect(readdirSync(folder).sort()).toEqual([...clip.ladder.map((size: number) => `${size}.mp4`), "facts.json", "poster.jpg"].sort());
     }
     expect((await db.query(`SELECT handle, listed, "photoKey" FROM "MakerPage" ORDER BY handle`)).rows).toEqual([
+      { handle: "ruken", listed: false, photoKey: null },
       { handle: "test-moss", listed: false, photoKey: null },
       { handle: "test-pixel", listed: true, photoKey: PHOTO },
+      ...MEMBERS.map(({ handle }) => ({ handle, listed: false, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
     ]);
+  });
+
+  it("provides five scrypt sign-ins, two free memberships and one passed age check", async () => {
+    const accounts = (await db.query(`SELECT u.id, "phoneNumber", "phoneNumberVerified", "countryCode",
+      "adultOn"::text, "ageVerifiedAt", "ageCheckTier", a."providerId", a."accountId", a.password, p.handle
+      FROM "User" u JOIN "Account" a ON a."userId"=u.id JOIN "MakerPage" p ON p."userId"=u.id`)).rows;
+    expect(accounts).toHaveLength(5);
+    for (const [index, person] of [...MEMBERS, ...MAKERS].entries()) {
+      const user = accounts.find(row => row.id === person.id);
+      expect(user).toMatchObject({
+        phoneNumber: `+1312555010${index + 1}`, phoneNumberVerified: true, countryCode: "US",
+        adultOn: index === 2 ? "2029-12-01" : "2000-01-01", handle: person.handle,
+        ageCheckTier: index === 0 ? "face" : null, providerId: "credential", accountId: person.id,
+      });
+      expect(Boolean(user.ageVerifiedAt)).toBe(index === 0);
+      expect(await verifyPassword({ hash: user.password, password: FIXTURE_PASSWORD })).toBe(true);
+    }
+    expect((await db.query(`SELECT "userId", status, tier, provider FROM "AgeCheckAttempt"`)).rows).toEqual([
+      { userId: "seed-member-one", status: "passed", tier: "face", provider: "fake" },
+    ]);
+    expect((await db.query(`SELECT m."userId" FROM "PremiumMembership" m
+      JOIN "MembershipStart" s ON s."userId"=m."userId" AND s."providerSubscriptionId"=m."providerSubscriptionId"
+      JOIN "CheckoutIntent" c ON c.id=s."checkoutIntentId" AND c.state='completed'
+      WHERE m."isBetaFree" AND m.provider='fake' AND m.state='active' AND m.plan='monthly' ORDER BY 1`)).rows)
+      .toEqual([{ userId: "seed-member-one" }, { userId: "seed-member-three" }]);
+    for (const table of ["MembershipPayment", "ParentAsk"])
+      expect((await db.query(`SELECT id FROM "${table}"`)).rows).toEqual([]);
+  });
+
+  it("matches every game's pictures and playable file to the uploaded objects", async () => {
+    const uploads = new Map<string, number>();
+    await uploadSamples(async (_, key, file) => { uploads.set(key, readFileSync(file).length); });
+    for (const game of GAMES) {
+      const row = (await db.query(`SELECT g.*, p."totalBytes" FROM "Game" g JOIN "GamePull" p ON g."livePullId"=p.id
+        WHERE g.id=$1`, [game.id])).rows[0];
+      expect(uploads.get(`files/${game.publicId}/${game.pullId}/index.html`)).toBe(Number(row.totalBytes));
+      expect(row.releasedAt).toBeInstanceOf(Date);
+      for (const field of ["about", "controls", "playerModes", "languages", "genres", "moods"])
+        expect(row[field].length).toBeGreaterThan(0);
+      const pictures = (await db.query(`SELECT * FROM "GamePicture" WHERE "gameId"=$1 ORDER BY position`, [game.id])).rows;
+      expect(pictures.map(p => p.position)).toEqual([0, 1, 2]);
+      for (const picture of pictures) {
+        expect(picture.key.startsWith(`pictures/${game.publicId}/`)).toBe(true);
+        expect(uploads.get(picture.key)).toBe(picture.bytes);
+        expect(picture.alt.length).toBeGreaterThan(0);
+      }
+      const posts = (await db.query(`SELECT "pictureKey" FROM "GameUpdate" WHERE "gameId"=$1`, [game.id])).rows;
+      expect(posts).toHaveLength(2);
+      for (const post of posts) expect(pictures.map(p => p.key)).toContain(post.pictureKey);
+      expect((await db.query(`SELECT code FROM "GameAchievement" WHERE "gameId"=$1`, [game.id])).rows).toHaveLength(3);
+    }
   });
 
   it("preserves every row including updatedAt when it runs again", async () => {
@@ -125,13 +187,15 @@ describe("the preview seed, on Postgres", () => {
     for (const table of TABLES) expect(second[table]!.length).toBeGreaterThan(0);
   }, 60_000);
 
-  it("upgrades existing Slice 1 clips and maker pages once", async () => {
+  it("upgrades existing accounts, games, clips and maker pages once", async () => {
     await db.query(`UPDATE "GameClip" SET ladder='{}', width=NULL, height=NULL, "durationMs"=NULL, "encodedAt"=NULL
       WHERE "gameId"='seed-game-orbit'`);
     await db.query(`UPDATE "MakerPage" SET "photoKey"=NULL, listed=true`);
+    await db.query(`UPDATE "User" SET "phoneNumber"=NULL, "countryCode"=NULL, "adultOn"=NULL WHERE id='seed-maker-pixel'`);
+    await db.query(`UPDATE "Game" SET about=NULL, controls='{gamepad}', "releasedAt"=NULL`);
     run("pnpm", ["seed:preview"]);
     const upgraded = await snapshot();
-    for (const table of ["MakerPage", "GameClip"]) {
+    for (const table of ["MakerPage", "GameClip", "User", "Game"]) {
       const values = (rows: string[]) => rows.map(row => {
         const [, data] = JSON.parse(row);
         delete data.updatedAt;
@@ -143,9 +207,27 @@ describe("the preview seed, on Postgres", () => {
     expect(await snapshot()).toEqual(upgraded);
   }, 60_000);
 
-  it("refuses a database holding an account not marked as test data, and writes nothing", async () => {
+  it("leaves preview and deleted accounts alone, even when older than seven days", async () => {
+    await db.query(`INSERT INTO "User" (id, name, email, "phoneNumber", "createdAt", "updatedAt") VALUES
+      ('review', 'Review', 'review@preview.ruken.invalid', '+13125550199', now(), now()),
+      ('older', 'Older', 'older@preview.ruken.invalid', '+14155550100', now() - interval '8 days', now()),
+      ('gone', 'Deleted', 'gone@deleted.invalid', NULL, now(), now())`);
+    const before = await snapshot();
+    run("pnpm", ["seed:preview"]);
+    expect(await snapshot()).toEqual(before);
+  }, 60_000);
+
+  it.each([
+    ["dana@example.com", null],
+    ["dana@phone.ruken.invalid", "+13125550198"],
+    ["dana@test.ruken.invalid", "+13125550200"],
+    ["dana@preview.ruken.invalid", "+441234567890"],
+    ["dana@deleted.invalid", "+131255501000"],
+  ])("refuses unsafe data for %s before writing", async (email, phone) => {
     await db.query(`DELETE FROM "GameClip" WHERE id = $1`, ["seed-clip-testorbit2-wide"]);
-    await db.query(`INSERT INTO "User" (id, name, email, "updatedAt") VALUES ('real-person', 'Dana', 'dana@example.com', now())`);
+    await db.query(`INSERT INTO "User" (id, name, email, "phoneNumber", "updatedAt")
+      VALUES ('real-person', 'Dana', $1, $2, now())`, [email, phone]);
+    const before = await snapshot();
     const done = spawnSync("pnpm", ["seed:preview"], {
       cwd: ROOT,
       env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: URL_OWN },
@@ -156,5 +238,7 @@ describe("the preview seed, on Postgres", () => {
     expect(done.stderr).toContain("not marked as test data");
     const clip = await db.query(`SELECT id FROM "GameClip" WHERE id = $1`, ["seed-clip-testorbit2-wide"]);
     expect(clip.rows).toEqual([]);
+    expect(await snapshot()).toEqual(before);
+    await db.query(`DELETE FROM "User" WHERE id='real-person'`);
   }, 60_000);
 });

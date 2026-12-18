@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Star Catch</title>
+<style>
+  body { margin: 0; display: grid; place-items: center; height: 100dvh; background: #101433; }
+  canvas { width: min(100%, 177.77dvh); touch-action: none; }
+</style>
+<canvas width="800" height="450" aria-label="Catch falling stars. Move with the arrow keys, gamepad or touch."></canvas>
+<script>
+  const canvas = document.querySelector("canvas");
+  const ctx = canvas.getContext("2d");
+  const keys = new Set();
+  const sky = ctx.createLinearGradient(0, 0, 0, 450);
+  sky.addColorStop(0, "#101433");
+  sky.addColorStop(1, "#4d429d");
+  let x, starX, starY, score, turn, last;
+  let audio, muted = false, paused = false;
+  function drop() {
+    starX = 60 + (turn++ * 257 + 340) % 680;
+    starY = 76;
+  }
+  function restart() {
+    x = 400;
+    turn = score = 0;
+    paused = false;
+    drop();
+  }
+  function chime() {
+    if (muted || !audio) return;
+    const tone = audio.createOscillator();
+    const gain = audio.createGain();
+    tone.frequency.value = 660;
+    gain.gain.setValueAtTime(0.12, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.15);
+    tone.connect(gain).connect(audio.destination);
+    tone.start();
+    tone.stop(audio.currentTime + 0.15);
+  }
+  function step(dt) {
+    const pad = Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
+    const left = keys.has("ArrowLeft") || pad?.buttons[14]?.pressed || pad?.axes[0] < -0.3;
+    const right = keys.has("ArrowRight") || pad?.buttons[15]?.pressed || pad?.axes[0] > 0.3;
+    x = Math.min(755, Math.max(45, x + (Number(right) - Number(left)) * 420 * dt));
+    starY += dt * Math.min(330, 140 + score * 12);
+    if (starY >= 362 && starY < 394 && Math.abs(starX - x) < 52) {
+      score++;
+      chime();
+      drop();
+    } else if (starY > 465) {
+      score = 0;
+      drop();
+    }
+  }
+  function circle(x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  function draw() {
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 800, 450);
+    for (let i = 0; i < 100; i++) circle(i * 83 % 800, i * i * 23 % 450, i % 3 + 0.5, "#c6c9ff66");
+    circle(654, 164, 88, "#a18ce5");
+    circle(679, 143, 60, "#b3a6fe");
+    ctx.strokeStyle = "#f5bcd1";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.ellipse(654, 164, 135, 22, -0.44, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 5; i > 0; i--) circle(starX, starY - i * 12, 13 - i * 2, "#ffdd7044");
+    ctx.fillStyle = "#ffec83";
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const angle = i * Math.PI / 5;
+      const r = i % 2 ? 10 : 22;
+      ctx.lineTo(starX + Math.sin(angle) * r, starY - Math.cos(angle) * r);
+    }
+    ctx.fill();
+    circle(x, 379, 23, "#e2ffff");
+    ctx.fillStyle = "#53e1d4";
+    ctx.beginPath();
+    ctx.ellipse(x, 386, 45, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (const offset of [-26, 0, 26]) circle(x + offset, 386, 4, "#12446a");
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 24px system-ui";
+    ctx.fillText("Star Catch   " + score, 24, 42);
+    ctx.font = "16px system-ui";
+    ctx.fillText(paused ? "Paused" : "Move with ← →, the left stick or touch", 24, 430);
+  }
+  function frame(now) {
+    if (!paused) step(Math.min((now - (last ?? now)) / 1000, 0.05));
+    last = now;
+    draw();
+    requestAnimationFrame(frame);
+  }
+  addEventListener("keydown", event => {
+    keys.add(event.key);
+    audio ??= new AudioContext();
+  });
+  addEventListener("keyup", event => keys.delete(event.key));
+  addEventListener("blur", () => keys.clear());
+  function move(event) {
+    if (!paused) x = event.offsetX * 800 / canvas.clientWidth;
+  }
+  canvas.onpointerdown = event => {
+    audio ??= new AudioContext();
+    canvas.setPointerCapture(event.pointerId);
+    move(event);
+  };
+  canvas.onpointermove = event => { if (event.buttons) move(event); };
+  addEventListener("message", ({ source, data }) => {
+    if (source !== parent || data?.ruken !== 1) return;
+    switch (data.type) {
+      case "ruken:pause": paused = true; break;
+      case "ruken:resume": paused = false; break;
+      case "ruken:mute": muted = data.muted === true; break;
+      case "ruken:restart": restart(); break;
+    }
+  });
+  restart();
+  requestAnimationFrame(frame);
+  parent.postMessage({ ruken: 1, type: "ruken:ready" }, "*");
+</script>
+</html>

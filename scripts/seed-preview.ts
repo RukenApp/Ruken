@@ -7,15 +7,14 @@
 // refuses before it connects, and it refuses a database that holds an account not marked as test data, so a production
 // address handed to it by mistake is never written.
 //
-// Test data is marked three ways: ids start with "seed-", names with "Test ", and every email is at test.ruken.invalid
-// (a domain that can never receive mail). Clips are the test kit's own sample MP4s (scripts/sample-clips.sh), never a
-// maker's, uploaded to the preview bucket when the preview key is there.
+// The custodian is the only fixture without a seed- id. It has no login.
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { isDeepStrictEqual } from "node:util";
+import type { Prisma, PrismaClient } from "../tests/support/generated/prisma/client.ts";
 import { ladderFolderOf } from "../src/features/games/ladders.ts";
 import { servedTypeFor } from "../src/lib/files/content-types.ts";
 
@@ -56,16 +55,18 @@ export function checkTarget(env: Env): Target {
   return { ok: true, url, local: false };
 }
 
+// Public test input, shared by the journeys and the synthetic sign-ins.
+export const FIXTURE_PASSWORD = TEST_EMAIL_DOMAIN;
 export const PHOTO = "photos/5eed000000000001.jpg";
 export const MAKERS = [
-  { id: "seed-maker-pixel", name: "Test Maker Pixel", email: `maker-pixel@${TEST_EMAIL_DOMAIN}`, handle: "test-pixel", listed: true, photoKey: PHOTO },
-  { id: "seed-maker-moss", name: "Test Maker Moss", email: `maker-moss@${TEST_EMAIL_DOMAIN}`, handle: "test-moss", listed: false, photoKey: null },
+  { id: "seed-maker-pixel", name: "Test Maker Pixel", email: `maker-pixel@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550104", handle: "test-pixel", listed: true, photoKey: PHOTO },
+  { id: "seed-maker-moss", name: "Test Maker Moss", email: `maker-moss@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550105", handle: "test-moss", listed: false, photoKey: null },
 ] as const;
 
 export const MEMBERS = [
-  { id: "seed-member-one", name: "Test Player One", email: `player-one@${TEST_EMAIL_DOMAIN}` },
-  { id: "seed-member-two", name: "Test Player Two", email: `player-two@${TEST_EMAIL_DOMAIN}` },
-  { id: "seed-member-three", name: "Test Player Three", email: `player-three@${TEST_EMAIL_DOMAIN}` },
+  { id: "seed-member-one", name: "Test Player One", email: `player-one@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550101", handle: "test-player-one", listed: false, photoKey: null },
+  { id: "seed-member-two", name: "Test Player Two", email: `player-two@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550102", handle: "test-player-two", listed: false, photoKey: null },
+  { id: "seed-member-three", name: "Test Player Three", email: `player-three@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550103", handle: "test-player-three", listed: false, photoKey: null },
 ] as const;
 
 // publicId: ten base32 characters (Game_publicId_check). commitSha: forty hex characters (GamePull_commitSha_check).
@@ -183,8 +184,8 @@ export const CLIPS = [
 
 export type Upload = (bucket: string, key: string, file: string, contentType: string) => Promise<void>;
 
-/** Puts every sample clip into the preview bucket. A put of the same key replaces it, so a second run is the same. */
-export async function uploadClips(upload: Upload) {
+/** Puts the sample clips, pictures and games into the preview bucket. A put of the same key replaces it, so a second run is the same. */
+export async function uploadSamples(upload: Upload) {
   const put = (key: string, file: string) => upload(PREVIEW_BUCKET, key, file, servedTypeFor(key).contentType);
   for (const one of CLIPS) {
     await put(one.key, join(ROOT, one.file));
@@ -195,15 +196,19 @@ export async function uploadClips(upload: Upload) {
     }
   }
   await put(PHOTO, join(ROOT, "src/stories/clips/ladder/maker-photo.jpg"));
+  for (const game of GAMES) {
+    for (const shot of pictures(game.publicId)) await put(shot.key, shot.file);
+    await put(`files/${game.publicId}/${game.pullId}/index.html`, ENTRY);
+  }
 }
 
 /**
- * Puts the clips in, and says what went wrong instead of stopping when it cannot: a preview without its clips is still a
+ * Uploads the sample files, and says what went wrong instead of stopping when it cannot: a preview without its files is still a
  * preview, so a key that may not write to the bucket is told loudly in the run, never by a failed preview.
  */
-export async function putClips(upload: Upload): Promise<{ ok: true } | { ok: false; why: string }> {
+export async function putSamples(upload: Upload): Promise<{ ok: true } | { ok: false; why: string }> {
   try {
-    await uploadClips(upload);
+    await uploadSamples(upload);
     return { ok: true };
   } catch (error) {
     const said = error instanceof Error ? error.message : String(error);
@@ -220,69 +225,188 @@ const wranglerUpload: Upload = async (bucket, key, file, contentType) => {
   );
 };
 
-/** The part of Prisma's client the seed uses, so it is the same with Node's client and in a test. */
-interface Db {
-  user: {
-    count(args: { where: object }): Promise<number>;
-    upsert(args: { where: { id: string }; create: object; update: object }): Promise<unknown>;
-  };
-  makerPage: {
-    upsert(args: { where: { userId: string }; create: object; update: object; select: object }): Promise<unknown>;
-    update(args: { where: { userId: string }; data: object }): Promise<unknown>;
-  };
-  game: {
-    upsert(args: { where: { id: string }; create: object; update: object }): Promise<{ state: string; livePullId: string | null } | null>;
-    update(args: { where: { id: string }; data: object }): Promise<unknown>;
-  };
-  gamePull: {
-    findUnique(args: { where: { id: string } }): Promise<unknown>;
-    create(args: { data: object }): Promise<unknown>;
-  };
-  gameClip: {
-    upsert(args: { where: { id: string }; create: object; update: object; select: object }): Promise<unknown>;
-    update(args: { where: { id: string }; data: object }): Promise<unknown>;
-  };
-}
-
 export class RealAccountsFound extends Error {}
 
-/** Writes the test rows. Refuses a database that holds any account not marked as test data. */
-export async function seed(db: Db) {
-  const real = await db.user.count({ where: { NOT: { email: { endsWith: `@${TEST_EMAIL_DOMAIN}` } } } });
-  if (real > 0) {
-    throw new RealAccountsFound(`This database holds ${real} account(s) not marked as test data, so it is not the preview's.`);
-  }
-  for (const person of [...MAKERS, ...MEMBERS]) {
-    const { id, name, email } = person;
-    await db.user.upsert({ where: { id }, create: { id, name, email }, update: {} });
-  }
-  for (const maker of MAKERS) {
-    const data = { listed: maker.listed, photoKey: maker.photoKey };
-    const current = await db.makerPage.upsert({
+const MADE_UP_NUMBER = /^\+1\d{3}55501\d\d$/;
+const TEST_DOMAINS = [`@${TEST_EMAIL_DOMAIN}`, "@preview.ruken.invalid", "@deleted.invalid"];
+const CUSTODIAN = {
+  id: "ruken-custodian", name: "Ruken", email: `custodian@${TEST_EMAIL_DOMAIN}`,
+  phoneNumber: null, handle: "ruken", listed: false, photoKey: null,
+};
+const START = new Date("2026-12-01T12:00:00Z");
+
+async function seedMembership(db: PrismaClient, userId: string) {
+  const provider = "fake";
+  const plan = "monthly";
+  const checkoutIntentId = `seed-checkout-${userId}`;
+  const providerSubscriptionId = `seed-sub-${userId}`;
+  await db.billingCustomer.upsert({
+    where: { userId }, update: {},
+    create: { id: `seed-billing-${userId}`, userId, provider, providerCustomerId: `seed-customer-${userId}` },
+  });
+  await db.checkoutIntent.upsert({
+    where: { id: checkoutIntentId }, update: {},
+    create: {
+      id: checkoutIntentId, userId, provider, plan, providerSessionId: `seed-session-${userId}`,
+      returnTo: "/feed", state: "completed", completedAt: START,
+    },
+  });
+  await db.premiumMembership.upsert({
+    where: { userId }, update: {},
+    create: {
+      id: `seed-membership-${userId}`, userId, provider, providerSubscriptionId, plan, state: "active",
+      isBetaFree: true, currentPeriodEnd: new Date("2027-01-01T12:00:00Z"),
+    },
+  });
+  await db.membershipStart.upsert({
+    where: { checkoutIntentId }, update: {},
+    create: { id: `seed-start-${userId}`, checkoutIntentId, userId, provider, providerSubscriptionId, plan, startedAt: START },
+  });
+}
+
+async function seedAccounts(db: PrismaClient) {
+  const { hashPassword } = await import("better-auth/crypto");
+  for (const person of [...MEMBERS, ...MAKERS, CUSTODIAN]) {
+    const { id, name, email, handle, listed, photoKey } = person;
+    const login = person.phoneNumber !== null;
+    const verified = id === "seed-member-one";
+    const data = {
+      countryCode: "US",
+      phoneNumber: person.phoneNumber,
+      phoneNumberVerified: login,
+      phoneConfirmedAt: login ? START : null,
+      adultOn: id === "seed-member-three" ? new Date("2029-12-01") : new Date("2000-01-01"),
+      ageVerifiedAt: verified ? START : null,
+      ageCheckTier: verified ? "face" : null,
+    };
+    const { email: existingEmail, ...current } = await db.user.upsert({
+      where: { id }, create: { id, name, email, ...data }, update: {},
+      select: {
+        email: true, countryCode: true, phoneNumber: true, phoneNumberVerified: true, phoneConfirmedAt: true,
+        adultOn: true, ageVerifiedAt: true, ageCheckTier: true,
+      },
+    });
+    if (existingEmail !== email) continue;
+    if (!isDeepStrictEqual(current, data)) await db.user.update({ where: { id }, data });
+    const page = await db.makerPage.upsert({
       select: { listed: true, photoKey: true },
-      where: { userId: maker.id },
-      create: { id: `seed-page-${maker.handle}`, userId: maker.id, handle: maker.handle, name: maker.name, ...data },
+      where: { userId: id },
+      create: { id: `seed-page-${handle}`, userId: id, handle, name, listed, photoKey },
       update: {},
     });
-    if (!isDeepStrictEqual(current, data)) await db.makerPage.update({ where: { userId: maker.id }, data });
+    if (!isDeepStrictEqual(page, { listed, photoKey }))
+      await db.makerPage.update({ where: { userId: id }, data: { listed, photoKey } });
+    if (!login) continue;
+    const credentialId = `seed-credential-${id}`;
+    if (!await db.account.findUnique({ where: { id: credentialId } })) {
+      await db.account.create({
+        data: {
+          id: credentialId, userId: id, accountId: id, providerId: "credential",
+          password: await hashPassword(FIXTURE_PASSWORD),
+        },
+      });
+    }
+    if (verified) {
+      const attempt = `seed-check-${id}`;
+      await db.ageCheckAttempt.upsert({
+        where: { id: attempt }, update: {},
+        create: {
+          id: attempt, userId: id, provider: "fake", providerSessionId: attempt,
+          tier: "face", status: "passed", createdAt: START, completedAt: START,
+        },
+      });
+    }
+    if (id === "seed-member-one" || id === "seed-member-three") await seedMembership(db, id);
   }
+}
+
+const SAMPLE = join(ROOT, "tests/support/sample-game");
+const ENTRY = join(SAMPLE, "index.html");
+const AWARDS = [
+  { code: "first", title: "First light", description: "Catch a star." },
+  { code: "five", title: "A handful", description: "Catch five stars in a row." },
+  { code: "ten", title: "Constellation", description: "Catch ten stars in a row." },
+];
+const POSTS = [
+  { title: "Ready to play", body: "Catch the falling stars with your flying saucer.", publishedAt: START },
+  { title: "A faster fall", body: "Each star you catch makes the next one fall faster.", publishedAt: new Date("2026-12-08T12:00:00Z") },
+];
+
+function pictures(publicId: string) {
+  return ["right", "left", "middle"].map((side, position) => ({
+    file: join(SAMPLE, `${position}.jpg`),
+    key: `pictures/${publicId}/5eed00000000000${position}.jpg`,
+    position,
+    alt: `A flying saucer catches a star on the ${side} of the screen.`,
+  }));
+}
+
+async function seedPage(db: PrismaClient, { id: gameId, publicId }: typeof GAMES[number]) {
+  const shots = pictures(publicId);
+  for (const { file, ...shot } of shots) {
+    const id = `seed-picture-${publicId}-${shot.position}`;
+    await db.gamePicture.upsert({
+      where: { id }, update: {},
+      create: { id, gameId, ...shot, contentType: "image/jpeg", bytes: statSync(file).size, width: 800, height: 450 },
+    });
+  }
+  for (const [position, post] of POSTS.entries()) {
+    const id = `seed-update-${publicId}-${position}`;
+    await db.gameUpdate.upsert({
+      where: { id }, update: {}, create: { id, gameId, ...post, pictureKey: shots[position]!.key },
+    });
+  }
+  for (const [position, award] of AWARDS.entries()) {
+    const id = `seed-achievement-${publicId}-${award.code}`;
+    await db.gameAchievement.upsert({
+      where: { id }, update: {}, create: { id, gameId, position, ...award },
+    });
+  }
+}
+
+/** Refuse before writing anything. Never print an address or phone number. */
+export async function seed(db: PrismaClient) {
+  const real = await db.user.count({
+    where: { NOT: { OR: TEST_DOMAINS.map(endsWith => ({ email: { endsWith } })) } },
+  });
+  if (real) {
+    throw new RealAccountsFound(`This database holds ${real} account(s) not marked as test data, so it is not the preview's.`);
+  }
+  const phones = await db.user.findMany({ where: { phoneNumber: { not: null } }, select: { phoneNumber: true } });
+  if (phones.some(({ phoneNumber }) => phoneNumber === null || !MADE_UP_NUMBER.test(phoneNumber))) {
+    throw new RealAccountsFound("This database holds a phone number not marked as test data.");
+  }
+  await seedAccounts(db);
   for (const game of GAMES) {
     const { id, publicId, slug, name, oneLine, makerUserId, pullId, commitSha } = game;
     // A live game has every answer (Game_answered_check) and a pull to serve (Game_live_check). The pull names its game,
     // so the game is made first as a draft, then its pull, then it goes live on that pull.
-    const answers = {
+    const page = {
+      about: `${oneLine} In this preview, guide your saucer under falling stars and try to catch ten in a row.`,
+      releasedAt: START, controls: ["gamepad", "touch", "keyboard_mouse"], playerModes: ["Single player"],
+      languages: ["English"], genres: ["Arcade"], moods: ["Relaxing"],
+    };
+    const answers: Prisma.GameUncheckedCreateInput = {
+      id, publicId, slug, name, makerUserId,
       oneLine, playsOn: "phone_and_computer", repoFullName: "ruken-test/sample-game",
       ...(id === "seed-game-night" ? { ageRating: "age_18", contentMarks: ["none"] } : { ageRating: "age_7" }),
     };
-    const current = await db.game.upsert({ where: { id }, create: { id, publicId, slug, name, makerUserId, ...answers }, update: {} });
+    const current = await db.game.upsert({
+      where: { id }, create: { ...answers, ...page }, update: {},
+      select: {
+        state: true, livePullId: true, about: true, releasedAt: true, controls: true,
+        playerModes: true, languages: true, genres: true, moods: true,
+      },
+    });
     // A pull is only ever added (GamePull_append_only), so it is made once and never written again.
     if ((await db.gamePull.findUnique({ where: { id: pullId } })) === null) {
       await db.gamePull.create({
-        data: { id: pullId, gameId: id, commitSha, fileCount: 1, totalBytes: 1, connectHosts: [], pulledAt: new Date(0) },
+        data: { id: pullId, gameId: id, commitSha, fileCount: 1, totalBytes: statSync(ENTRY).size, connectHosts: [], pulledAt: new Date(0) },
       });
     }
-    if (current?.state !== "live" || current.livePullId !== pullId)
-      await db.game.update({ where: { id }, data: { state: "live", livePullId: pullId } });
+    const live = { state: "live", livePullId: pullId, ...page } as const;
+    if (!isDeepStrictEqual(current, live)) await db.game.update({ where: { id }, data: live });
+    await seedPage(db, game);
   }
   for (const one of CLIPS) {
     const { id, gameId, shape, key, file } = one;
@@ -313,7 +437,7 @@ async function main() {
   const { PrismaClient } = await import("../tests/support/generated/prisma/client.ts");
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: target.url }) });
   try {
-    await seed(prisma as unknown as Db);
+    await seed(prisma);
   } catch (error) {
     if (error instanceof RealAccountsFound) {
       console.error(`Refused: ${error.message}`);
@@ -324,11 +448,11 @@ async function main() {
     await prisma.$disconnect();
   }
   if (shouldUpload(target.local, process.env.CLOUDFLARE_API_TOKEN)) {
-    const put = await putClips(wranglerUpload);
-    if (put.ok) console.log(`Put ${CLIPS.length} sample clips in ${PREVIEW_BUCKET}.`);
-    else console.log(`::warning::The clip rows are written, but the clips could not be put in ${PREVIEW_BUCKET}: ${put.why}`);
+    const put = await putSamples(wranglerUpload);
+    if (put.ok) console.log(`Put sample clips, pictures and games in ${PREVIEW_BUCKET}.`);
+    else console.log(`::warning::The sample rows are written, but the files could not be put in ${PREVIEW_BUCKET}: ${put.why}`);
   } else if (!target.local) {
-    console.log(`::warning::No CLOUDFLARE_API_TOKEN: the clip rows are written, but no clip was put in ${PREVIEW_BUCKET}.`);
+    console.log(`::warning::No CLOUDFLARE_API_TOKEN: the sample rows are written, but no file was put in ${PREVIEW_BUCKET}.`);
   }
   console.log(`Seeded ${GAMES.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers and ${MEMBERS.length} accounts.`);
 }

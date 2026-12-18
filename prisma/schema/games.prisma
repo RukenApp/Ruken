@@ -64,7 +64,7 @@ enum ClipShape {
 /// A game is answered one question at a time, so each answer is null until the maker gives it; Game_answered_check
 /// holds every game past `draft` to having them all.
 /// CHECKs: Game_publicId_check, Game_slug_check, Game_repoFolder_check, Game_live_check, Game_marks_check,
-/// Game_answered_check, Game_held_check.
+/// Game_answered_check, Game_held_check, Game_about_check, Game_controls_check.
 model Game {
   id            String        @id @default(cuid(2))
   publicId      String        @unique
@@ -72,6 +72,13 @@ model Game {
   makerUserId   String
   name          String
   oneLine       String?
+  about         String?
+  releasedAt    DateTime?     @db.Timestamptz
+  controls      String[]      @default(["gamepad"])
+  playerModes   String[]      @default([])
+  languages     String[]      @default([])
+  genres        String[]      @default([])
+  moods         String[]      @default([])
   playsOn       GamePlaysOn?
   state         GameState     @default(draft)
   /// Why staff took a game down, in their words (slice 4). Nothing writes it in slice 2: a game sent back says why
@@ -125,6 +132,9 @@ model Game {
   pendingPull GamePull?    @relation("GamePendingPull", fields: [pendingPullId], references: [id], onDelete: Restrict)
   pulls       GamePull[]   @relation("GamePulls")
   clips       GameClip[]
+  pictures    GamePicture[]
+  updates     GameUpdate[]
+  achievements GameAchievement[]
   /// Friends' sends of this game (sends.prisma).
   sends       GameSend[]
   heldClips   GameHeldClip[]
@@ -345,4 +355,71 @@ model DecisionOutcome {
   createdAt DateTime       @default(now()) @db.Timestamptz
 
   review GameReview @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+}
+
+/// SQL checks position, key, byte count and dimensions.
+model GamePicture {
+  id          String   @id @default(cuid(2))
+  gameId      String
+  position    Int
+  key         String   @unique
+  contentType String
+  bytes       Int
+  width       Int?
+  height      Int?
+  alt         String
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
+
+  @@unique([gameId, position])
+}
+
+/// SQL checks title and body lengths and the optional picture key.
+model GameUpdate {
+  id          String   @id @default(cuid(2))
+  gameId      String
+  title       String
+  body        String
+  pictureKey  String?
+  publishedAt DateTime @db.Timestamptz
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([gameId, publishedAt])
+}
+
+model GameAchievement {
+  id          String   @id @default(cuid(2))
+  gameId      String
+  code        String
+  title       String
+  description String
+  hidden      Boolean  @default(false)
+  retired     Boolean  @default(false)
+  position    Int
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  game    Game                @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  players PlayerAchievement[]
+
+  @@unique([gameId, code])
+  @@index([gameId, position])
+}
+
+model PlayerAchievement {
+  id            String   @id @default(cuid(2))
+  achievementId String
+  userId        String
+  earnedAt      DateTime @default(now()) @db.Timestamptz
+
+  achievement GameAchievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([achievementId, userId])
+  @@index([userId])
 }
