@@ -1,5 +1,5 @@
-// The membership feature's tables: who pays, what Stripe says about it, and the facts slice 5 will post.
-// Money is whole cents (BigInt). Every amount, tax, fee and date here is read from Stripe; nobody types one.
+// SQL restricts providers to stripe, coinflow and fake. Customer, membership, checkout
+// and start rows require a Stripe id or a provider id. Stripe payment facts stay append-only.
 
 enum PremiumPlan {
   monthly
@@ -22,22 +22,27 @@ enum CheckoutState {
   cancelled
 }
 
-/// The Stripe customer a person pays as. One per person, made the first time they start to pay.
+/// The billing customer a person pays as. One per person, made the first time they start to pay.
 model BillingCustomer {
   id               String   @id @default(cuid(2))
   userId           String   @unique
-  stripeCustomerId String   @unique
+  stripeCustomerId   String? @unique
+  provider           String @default("stripe")
+  providerCustomerId String? @unique
   createdAt        DateTime @default(now()) @db.Timestamptz
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 }
 
-/// Mirrors the member's Stripe subscription. "Is this person a member" is read from this row and the
+/// Mirrors the member's subscription. "Is this person a member" is read from this row and the
 /// clock, never from a flag a person can set.
 model PremiumMembership {
   id                   String       @id @default(cuid(2))
   userId               String       @unique
-  stripeSubscriptionId String       @unique
+  stripeSubscriptionId   String? @unique
+  provider               String @default("stripe")
+  providerSubscriptionId String? @unique
+  isBetaFree             Boolean @default(false)
   plan                 PremiumPlan
   state                PremiumState
   currentPeriodEnd     DateTime     @db.Timestamptz
@@ -51,7 +56,7 @@ model PremiumMembership {
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 }
 
-/// A hosted Stripe Checkout, found again by its ref when the person comes back from paying.
+/// A hosted checkout, found again by its ref when the person comes back from paying.
 /// The three arrival columns are the arrival as it stood when this checkout started: the maker whose
 /// link the person last arrived through, that link's path, and when. They are copied to
 /// MembershipStart when the checkout completes.
@@ -59,7 +64,9 @@ model CheckoutIntent {
   id                      String        @id @default(cuid(2))
   userId                  String
   plan                    PremiumPlan
-  stripeCheckoutSessionId String        @unique
+  stripeCheckoutSessionId String? @unique
+  provider                String @default("stripe")
+  providerSessionId       String? @unique
   /// A relative path on Ruken.
   returnTo                String
   state                   CheckoutState @default(open)
@@ -76,11 +83,12 @@ model CheckoutIntent {
   @@index([userId])
 }
 
-/// Every Stripe event that passed its signature check, kept as received, so slice 5 can post them and
-/// a failed one can be handled again. `deliveryId` is Stripe's event id: the same event twice is one row.
+/// Every provider event that passed its signature check, kept as received, so slice 5 can post them and
+/// a failed one can be handled again. `deliveryId` is the provider's event id: the same event twice is one row.
 model WebhookInbox {
   id          String    @id @default(cuid(2))
   deliveryId  String    @unique
+  provider    String    @default("stripe")
   payload     Json
   receivedAt  DateTime  @db.Timestamptz
   processedAt DateTime? @db.Timestamptz
@@ -124,7 +132,9 @@ model MembershipStart {
   id                   String      @id @default(cuid(2))
   checkoutIntentId     String      @unique
   userId               String
-  stripeSubscriptionId String
+  stripeSubscriptionId   String?
+  provider               String @default("stripe")
+  providerSubscriptionId String?
   plan                 PremiumPlan
   startedAt            DateTime    @db.Timestamptz
   broughtByUserId      String?

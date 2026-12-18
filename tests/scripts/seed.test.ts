@@ -15,11 +15,11 @@ import {
   MAKERS,
   MEMBERS,
   PHOTO,
-  putClips,
+  putSamples,
   RealAccountsFound,
   seed,
   TEST_EMAIL_DOMAIN,
-  uploadClips,
+  uploadSamples,
 } from "../../scripts/seed-preview.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -111,10 +111,13 @@ describe("what the seed puts in", () => {
     }
   });
 
-  it("uploads every clip to the preview bucket, and only there", async () => {
+  it("uploads every clip, picture and game to the preview bucket, and only there", async () => {
     const sent: { bucket: string; key: string; file: string; bytes: number }[] = [];
-    await uploadClips(async (bucket, key, file, contentType) => {
-      expect(contentType).toBe(key.endsWith(".jpg") ? "image/jpeg" : key.endsWith(".json") ? "application/json" : "video/mp4");
+    const types: Record<string, string> = {
+      html: "text/html; charset=utf-8", jpg: "image/jpeg", json: "application/json", mp4: "video/mp4",
+    };
+    await uploadSamples(async (bucket, key, file, contentType) => {
+      expect(contentType).toBe(types[key.split(".").pop()!]!);
       sent.push({ bucket, key, file, bytes: statSync(file).size });
     });
     const expected = CLIPS.map(clip => clip.key);
@@ -127,6 +130,16 @@ describe("what the seed puts in", () => {
         expect(sent.find(item => item.key === folder + "/" + name)?.file).toBe(join(ROOT, "src/stories/clips/ladder", sample, name));
       }
     }
+    for (const game of GAMES) {
+      const html = `files/${game.publicId}/${game.pullId}/index.html`;
+      expected.push(html);
+      expect(sent.find(item => item.key === html)?.file).toBe(join(ROOT, "tests/support/sample-game/index.html"));
+      for (let i = 0; i < 3; i++) {
+        const key = `pictures/${game.publicId}/5eed00000000000${i}.jpg`;
+        expected.push(key);
+        expect(sent.find(item => item.key === key)?.file).toBe(join(ROOT, `tests/support/sample-game/${i}.jpg`));
+      }
+    }
     expect(PHOTO).toMatch(/^photos\/[0-9a-f]{16}\.jpg$/);
     expect(sent.map(one => one.key).sort()).toEqual([...expected, PHOTO].sort());
     expect(new Set(sent.map((one) => one.bucket))).toEqual(new Set(["ruken-preview-games"]));
@@ -136,14 +149,14 @@ describe("what the seed puts in", () => {
 
 describe("when the clips cannot be put in the bucket", () => {
   it("says why, on one line, and does not stop the preview", async () => {
-    const result = await putClips(async () => {
+    const result = await putSamples(async () => {
       throw new Error("Command failed: wrangler r2 object put\n403: Forbidden");
     });
     expect(result).toEqual({ ok: false, why: "Command failed: wrangler r2 object put" });
   });
 
   it("says nothing went wrong when every clip went in", async () => {
-    expect(await putClips(async () => {})).toEqual({ ok: true });
+    expect(await putSamples(async () => {})).toEqual({ ok: true });
   });
 });
 
@@ -160,19 +173,22 @@ describe("a database that is not the preview's", () => {
       game: { upsert: write("game"), update: write("game") },
       gamePull: { findUnique: async () => null, create: write("gamePull") },
       gameClip: { upsert: write("gameClip"), update: write("gameClip") },
-    };
-    expect(seed(db)).rejects.toBeInstanceOf(RealAccountsFound);
-    await seed(db).catch(() => {});
+    } as never;
+    await expect(seed(db)).rejects.toBeInstanceOf(RealAccountsFound);
     expect(writes).toEqual([]);
   });
 
-  it("counts every account whose email is not at the test domain", async () => {
+  it("counts every account outside the three synthetic domains", async () => {
     let asked: unknown;
     const db = {
       user: { count: async (args: unknown) => ((asked = args), 1), upsert: async () => null },
     } as never;
     await seed(db).catch(() => {});
-    expect(asked).toEqual({ where: { NOT: { email: { endsWith: `@${TEST_EMAIL_DOMAIN}` } } } });
+    expect(asked).toEqual({ where: { NOT: { OR: [
+      { email: { endsWith: "@test.ruken.invalid" } },
+      { email: { endsWith: "@preview.ruken.invalid" } },
+      { email: { endsWith: "@deleted.invalid" } },
+    ] } } });
   });
 });
 
