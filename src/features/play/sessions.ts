@@ -1,0 +1,68 @@
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import type { Clock } from "../../lib/clock.ts";
+import { mayPlay, type PlayViewer } from "./may-play.ts";
+import { passFor } from "./passes.ts";
+import type { PlayLimiter, PlayRepository } from "./ports.ts";
+import { BEAT_TOO_SOON_MS, PLAY_SESSION_LIFE_MS } from "./time.ts";
+
+export const PLAY_STARTS_PER_ADDRESS = { max: 30, windowMs: 60_000 };
+const sha256 = (text: string) => createHash("sha256").update(text).digest();
+
+export interface PlaySettings {
+  rateLimiter: PlayLimiter;
+  passSecret: string;
+  siteOrigin: string;
+  address(name: string): string;
+}
+
+export async function startPlay(
+  deps: PlaySettings & { repository: PlayRepository; clock: Clock },
+  input: { slug: string; viewer: PlayViewer | null; clientAddress: string },
+) {
+  const { repository, clock } = deps;
+  const decision = mayPlay(await repository.gameBySlug(input.slug), input.viewer);
+  if ("refused" in decision) return decision;
+  const { game, basis, pullId, userId } = decision;
+  const limit = await deps.rateLimiter.hit(`api:play-start:${input.clientAddress}`, PLAY_STARTS_PER_ADDRESS);
+  if (!limit.allowed) return { refused: "busy" } as const;
+
+  // A same-origin sandbox with both scripts and storage would let a game remove its sandbox.
+  const name = `g-${game.publicId}`;
+  const base = deps.address(name);
+  if (!deps.passSecret.trim() || !URL.canParse(base) || !URL.canParse(deps.siteOrigin)) return { refused: "unavailable" } as const;
+  const url = new URL(base);
+  const local = url.hostname === "localhost" || url.hostname.endsWith(".localhost");
+  const gameHost = url.hostname.startsWith(name + ".") && url.pathname === "/";
+  const gamePath = url.pathname === "/" + name;
+  if ((!gameHost && !gamePath) || url.origin === new URL(deps.siteOrigin).origin ||
+      !(url.protocol === "https:" || (local && url.protocol === "http:")) ||
+      url.search || url.hash || url.username || url.password) return { refused: "unavailable" } as const;
+
+  const owner = { userId, gameId: game.id, pullId };
+  const now = clock.epochMs();
+  const { id: passId, pass } = await passFor(repository, owner, game.publicId, game.connectHosts, deps.passSecret, now);
+  const token = randomBytes(32).toString("base64url");
+  const id = randomUUID();
+  await repository.addSession({
+    ...owner, id, passId, basis, tokenHash: sha256(token).toString("hex"), startedAt: new Date(now),
+  });
+  url.pathname = url.pathname.replace(/\/$/, "") + `/${pass}/`;
+  return { frameUrl: url.href, session: { id, token } };
+}
+
+export type BeatResult = "recorded" | "too_soon" | "over" | "unknown";
+
+export async function recordBeat(
+  repository: PlayRepository, clock: Clock, input: { sessionId: string; token: string; attentive: boolean },
+): Promise<BeatResult> {
+  const session = await repository.session(input.sessionId);
+  if (!session) return "unknown";
+  const expected = Buffer.from(session.tokenHash, "hex");
+  if (expected.length !== 32 || !timingSafeEqual(sha256(input.token), expected)) return "unknown";
+  const now = clock.epochMs();
+  if (now > session.startedAt.getTime() + PLAY_SESSION_LIFE_MS) return "over";
+  const recorded = await repository.appendBeat({
+    sessionId: input.sessionId, receivedAt: new Date(now), attentive: input.attentive,
+  }, BEAT_TOO_SOON_MS);
+  return recorded ? "recorded" : "too_soon";
+}

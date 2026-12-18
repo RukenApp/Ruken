@@ -1,0 +1,16 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "ruken-preview-games",
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "r2_buckets": [{ "binding": "GAME_FILES", "bucket_name": "ruken-preview-games" }],
+  "vars": {
+    // Only this shared Worker uses path routing on workers.dev. Each PR has its own app origin.
+    "PATH_HOST": "ruken-preview-games",
+    "PREVIEW_ANCESTOR": "^https://pr-\\d+-ruken-preview\\.[a-z0-9-]+\\.workers\\.dev$"
+  }
+}
