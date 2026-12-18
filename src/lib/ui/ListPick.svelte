@@ -12,11 +12,13 @@
     label,
     choices,
     value = $bindable(""),
+    onopen,
     onpick,
   }: {
     label: string;
     choices: { value: string; label: string }[];
     value?: string;
+    onopen?: () => void;
     onpick?: (value: string) => void;
   } = $props();
 
@@ -130,16 +132,17 @@
     type="button"
     class="rk-pick"
     aria-label={shown ? `${label}, ${shown}` : label}
-    aria-haspopup="listbox"
+    aria-haspopup={onopen ? "dialog" : "listbox"}
     aria-expanded={open}
     aria-controls={id}
     data-pointer={byPointer ? "" : undefined}
     onpointerdown={() => (byPointer = true)}
     onkeydown={() => (byPointer = false)}
-    onclick={() => (open ? hide() : show())}
+    onclick={onopen ?? (() => (open ? hide() : show()))}
   >
     <span class="words" class:quiet={shown === undefined}>{shown ?? label}</span><Icon name="down" size="small" />
   </button>
+  {#if !onopen}
   <div
     bind:this={list}
     {id}
@@ -166,6 +169,7 @@
       </button>
     {/each}
   </div>
+  {/if}
 </div>
 
 <style>

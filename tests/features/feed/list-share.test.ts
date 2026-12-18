@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { append, emptyList } from "../../../src/features/feed/item-list.ts";
-import { shareTargets, rememberPress, takePress } from "../../../src/features/feed/share.ts";
+import { destination, shareTargets, rememberPress, takePress } from "../../../src/features/feed/share.ts";
 const clip = (round: number, id: string) => ({ id, key: `${round}~${id}` });
 
 test("Fresh keeps stable entries across rounds and ignores replayed keys", () => {
@@ -61,4 +61,14 @@ test("a caught-up marker stops the page even when its item is a repeat", () => {
   expect(last.items).toEqual([{ ...a, entryKey: "a" }, { ...b, entryKey: "b" }]);
   expect(last.end).toBe(true);
   expect(append(last, { clips: [], next: null })).toBe(last);
+});
+
+test("account links continue Play once and discard presses from another page", () => {
+  rememberPress("test-orbit-hop", "play", "/feed");
+  expect(destination("/feed")).toBe("/play/test-orbit-hop");
+  expect(destination("/feed")).toBe("/feed");
+  rememberPress("someone", "follow", "/search?q=someone");
+  expect(destination("/feed/followed")).toBe("/feed/followed");
+  rememberPress("test-orbit-hop", "save", "/g/test-orbit-hop");
+  expect(destination("/g/test-orbit-hop")).toBe("/g/test-orbit-hop");
 });

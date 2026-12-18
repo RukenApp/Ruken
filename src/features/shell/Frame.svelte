@@ -25,7 +25,7 @@
   import { SERVICES } from "./services.ts";
   import { capture, startTelemetry, type ServiceState, type Telemetry } from "./telemetry.ts";
 
-  let { children }: { children: Snippet } = $props();
+  let { children, account, signingIn = false }: { children: Snippet; account?: Snippet; signingIn?: boolean } = $props();
 
   const words = getWords();
 
@@ -39,7 +39,8 @@
   let started = $state(false);
   let language = $state(false);
   let needsConsent = $state(false);
-  const notice = $derived(started && needsConsent && consentRoute(page.route.id ?? "/") === "show");
+  const routeClass = $derived(consentRoute(page.route.id ?? "/"));
+  const notice = $derived(started && needsConsent && routeClass !== "defer" && routeClass !== "machine");
   let now = $state<ConnectionState>("on");
   const pageState = $derived(!started ? "loading" : now === "on" ? "ready" : "offline");
   // A page that is not the feed (Privacy, Cookies) names itself in the top row, with Back, and lights no place in
@@ -131,6 +132,7 @@
     const consent = currentConsent();
     if (consent.day !== null)
       startTelemetry(consent, page.data.telemetry as Telemetry, (service, state) => (services[service] = state));
+    needsConsent = consent.day === null;
     started = true;
     return () => {
       stopWatching();
@@ -153,7 +155,7 @@
   data-analytics={services.analytics}
 >
   {#if !started}<OpeningScreen />{/if}
-  <div class="content">
+  <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}
       <AppShell look="solid">
         {#if topRow}<TopRow {title} onlanguage={() => (language = true)} onback={title === undefined ? undefined : back} />{/if}
@@ -170,6 +172,7 @@
     <GamepadHelpCard jobs={padJobs} />
   </div>
   <LanguagePicker bind:open={language} />
+  {#if started && !notice && account}{@render account()}{/if}
   {#if notice}
     <ConsentDialog onsaved={saved} onwhole={() => goto(resolve("/cookies"))} />
   {/if}

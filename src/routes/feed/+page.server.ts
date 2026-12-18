@@ -20,5 +20,5 @@ export const load: PageServerLoad = async ({ locals, setHeaders, isDataRequest }
     }),
   ]);
   clearTimeout(timer);
-  return { first };
+  return { first, fullBleed: true };
 };

@@ -13,10 +13,16 @@
   let view = $state<"choices" | "keep">("choices");
   let now = $state<"rest" | "saving" | "failed">("rest");
 
+  let active = false;
+  function recover() {
+    if (active && dialog?.isConnected && !dialog.open) dialog.showModal();
+  }
+
   onMount(() => {
+    active = true;
     dialog.showModal();
     dialog.focus();
-    return () => dialog?.close();
+    return () => { active = false; dialog?.close(); };
   });
 
   async function save({ breaks, likes }: { breaks: boolean; likes: boolean }) {
@@ -28,6 +34,7 @@
       document.cookie = consentCookie(value, location.protocol === "https:");
       const saved = readConsent(undefined, document.cookie);
       if (saved.day && saved.errors === breaks && saved.analytics === likes) {
+        active = false;
         dialog.close();
         onsaved(choices);
         return;
@@ -45,7 +52,7 @@
 </script>
 
 <Dim />
-<dialog tabindex="-1" bind:this={dialog} aria-labelledby="rk-cookies-title" oncancel={cancel}>
+<dialog tabindex="-1" bind:this={dialog} aria-labelledby="rk-cookies-title" oncancel={cancel} onclose={recover}>
   <CookiesNotice bind:this={notice} bind:view {now} onsave={save} {onwhole} onlanguage={() => (language = true)} />
 </dialog>
 <LanguagePicker bind:open={language} />

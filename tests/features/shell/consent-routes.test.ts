@@ -7,6 +7,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
   const files = readdirSync("src/routes", { recursive: true, encoding: "utf8" });
   const routes = new Set(files.filter((path) => /(^|\/)\+(page|server)\./.test(path))
     .map((path) => dirname(path) === "." ? "/" : "/" + dirname(path)));
+  expect(consentRoute("/unknown")).toBeUndefined();
   expect(routes.has("/feed")).toBe(true);
   for (const id of routes) {
     const expected = /^\/(privacy$|cookies$|parent\/|play\/)/.test(id) ? "defer"
