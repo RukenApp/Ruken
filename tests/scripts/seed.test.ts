@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import {
   checkTarget,
+  listPreviewKeys,
   shouldUpload,
   CLIPS,
   GAMES,
@@ -109,6 +110,21 @@ describe("what the seed puts in", () => {
       const game = GAMES.find((one) => one.id === clip.gameId)!;
       expect(clip.key).toMatch(new RegExp(`^clips/${game.publicId}/${clip.shape}-[0-9a-f]{16}\\.mp4$`));
     }
+  });
+
+  it("stops listing preview keys at the last page even when it has a cursor", async () => {
+    const keys = await listPreviewKeys("pictures/game/", async query => {
+      expect(query.get("prefix")).toBe("pictures/game/");
+      const cursor = query.get("cursor");
+      if (cursor === null) return {
+        result: [{ key: "pictures/game/a.jpg" }], result_info: { is_truncated: true, cursor: "next" },
+      };
+      expect(cursor).toBe("next");
+      return {
+        result: [{ key: "pictures/game/b.jpg" }], result_info: { is_truncated: false, cursor: "end" },
+      };
+    });
+    expect(keys).toEqual(["pictures/game/a.jpg", "pictures/game/b.jpg"]);
   });
 
   it("uploads every clip, picture and game to the preview bucket, and only there", async () => {
@@ -218,4 +234,9 @@ it("never uploads local seed clips even with a token", () => {
   expect(shouldUpload(true, "present")).toBe(false);
   expect(shouldUpload(false, undefined)).toBe(false);
   expect(shouldUpload(false, "present")).toBe(true);
+});
+
+it("rejects a non-made-up phone even on a synthetic account, before writing", async () => {
+  const db = { user: { count: async () => 0, findMany: async () => [{ phoneNumber: "+13125550200" }] } };
+  await expect(seed(db as never)).rejects.toBeInstanceOf(RealAccountsFound);
 });

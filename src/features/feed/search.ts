@@ -1,4 +1,4 @@
-import { ladderFolderOf } from "../games/ladders.ts";
+import { ladderFolderOf } from "../games/games.ts";
 import type { FeedRepository, Maker } from "./ports.ts";
 
 // Search, from the feed's top bar: the games on the feed and the makers who made them, found by what a person types.

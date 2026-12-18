@@ -16,6 +16,10 @@ import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import type { Prisma, PrismaClient } from "../tests/support/generated/prisma/client.ts";
 import { ladderFolderOf } from "../src/features/games/ladders.ts";
+import { systemClock } from "../src/lib/clock.ts";
+import { isMadeUpNumber } from "../src/lib/server/text.ts";
+import { purgePreviewAccounts } from "../src/features/accounts/accounts.ts";
+import { r2FileStore, type R2Bucket } from "../src/lib/files/r2-store.ts";
 import { servedTypeFor } from "../src/lib/files/content-types.ts";
 
 export const TEST_EMAIL_DOMAIN = "test.ruken.invalid";
@@ -227,7 +231,6 @@ const wranglerUpload: Upload = async (bucket, key, file, contentType) => {
 
 export class RealAccountsFound extends Error {}
 
-const MADE_UP_NUMBER = /^\+1\d{3}55501\d\d$/;
 const TEST_DOMAINS = [`@${TEST_EMAIL_DOMAIN}`, "@preview.ruken.invalid", "@deleted.invalid"];
 const CUSTODIAN = {
   id: "ruken-custodian", name: "Ruken", email: `custodian@${TEST_EMAIL_DOMAIN}`,
@@ -364,8 +367,88 @@ async function seedPage(db: PrismaClient, { id: gameId, publicId }: typeof GAMES
   }
 }
 
+export async function listPreviewKeys(
+  prefix: string,
+  objects: (query: URLSearchParams) => Promise<{
+    result: { key: string }[];
+    result_info?: { is_truncated?: boolean; cursor?: string };
+  }>,
+) {
+  const query = new URLSearchParams({ prefix });
+  const keys: string[] = [];
+  for (;;) {
+    const page = await objects(query);
+    for (const item of page.result) {
+      if (!item.key.startsWith(prefix)) throw new Error("Unexpected preview bucket key.");
+      keys.push(item.key);
+    }
+    if (!page.result_info?.is_truncated || !page.result_info?.cursor) return keys;
+    query.set("cursor", page.result_info.cursor);
+  }
+}
+
+// Reach the preview bucket only from the preview job, never from a local seed.
+// Open local Wrangler state lazily. Most stale accounts have no files at all.
+async function cleanPreview(db: PrismaClient, remote: boolean) {
+  let local: Awaited<ReturnType<typeof getLocal>> | undefined;
+  async function getLocal() {
+    const { getPlatformProxy } = await import("wrangler");
+    return getPlatformProxy<{ GAME_FILES: R2Bucket }>({
+      persist: { path: ".wrangler/journeys/v3" }, remoteBindings: false,
+    });
+  }
+  async function store() {
+    local ??= await getLocal();
+    return r2FileStore(local.env.GAME_FILES);
+  }
+
+  async function objects(query: URLSearchParams, keys?: string[]) {
+    const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
+    if (!account || !token) throw new Error("Preview bucket unavailable.");
+    const url = `https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets/${PREVIEW_BUCKET}/objects`;
+    const response = await fetch(url + "?" + query, {
+      method: keys ? "DELETE" : "GET",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: keys ? JSON.stringify(keys) : undefined,
+    });
+    const body = await response.json();
+    if (!response.ok || !body.success) throw new Error("Preview bucket cleanup failed.");
+    return body;
+  }
+
+  async function list(prefix: string) {
+    if (!remote) return (await store()).list(prefix);
+    return listPreviewKeys(prefix, objects);
+  }
+
+  try {
+    await purgePreviewAccounts({
+      // Both clients use the same schema, with different generated runtimes.
+      prisma: db as unknown as import("../src/lib/server/db.ts").PrismaClient,
+      clock: systemClock, secret: process.env.BETTER_AUTH_SECRET || "ruken-synthetic-preview-accounts-only",
+      files: {
+        list,
+        async delete(key) {
+          if (!remote) return (await store()).delete(key);
+          const keys = (await list(key)).filter(found => found === key);
+          if (keys.length) await objects(new URLSearchParams(), keys);
+        },
+        async deleteAll(prefix) {
+          if (!remote) return (await store()).deleteAll(prefix);
+          const keys = await list(prefix);
+          for (let i = 0; i < keys.length; i += 1000)
+            await objects(new URLSearchParams(), keys.slice(i, i + 1000));
+          return keys.length;
+        },
+      },
+    });
+  } finally {
+    await local?.dispose();
+  }
+}
+
 /** Refuse before writing anything. Never print an address or phone number. */
-export async function seed(db: PrismaClient) {
+export async function seed(db: PrismaClient, remote = false) {
   const real = await db.user.count({
     where: { NOT: { OR: TEST_DOMAINS.map(endsWith => ({ email: { endsWith } })) } },
   });
@@ -373,9 +456,10 @@ export async function seed(db: PrismaClient) {
     throw new RealAccountsFound(`This database holds ${real} account(s) not marked as test data, so it is not the preview's.`);
   }
   const phones = await db.user.findMany({ where: { phoneNumber: { not: null } }, select: { phoneNumber: true } });
-  if (phones.some(({ phoneNumber }) => phoneNumber === null || !MADE_UP_NUMBER.test(phoneNumber))) {
+  if (phones.some(({ phoneNumber }) => phoneNumber === null || !isMadeUpNumber(phoneNumber))) {
     throw new RealAccountsFound("This database holds a phone number not marked as test data.");
   }
+  await cleanPreview(db, remote);
   await seedAccounts(db);
   for (const game of GAMES) {
     const { id, publicId, slug, name, oneLine, makerUserId, pullId, commitSha } = game;
@@ -437,7 +521,7 @@ async function main() {
   const { PrismaClient } = await import("../tests/support/generated/prisma/client.ts");
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: target.url }) });
   try {
-    await seed(prisma);
+    await seed(prisma, !target.local);
   } catch (error) {
     if (error instanceof RealAccountsFound) {
       console.error(`Refused: ${error.message}`);

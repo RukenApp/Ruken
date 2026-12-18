@@ -1,0 +1,25 @@
+import type { RequestHandler } from "@sveltejs/kit";
+import { accountsOf } from "../../../../features/accounts/accounts.ts";
+
+export const POST: RequestHandler = async ({ request, locals, url }) => {
+  const { root, viewer } = locals;
+  if (!viewer || viewer.ageBand === "adult") return new Response(null, { status: 403 });
+  if (request.headers.get("origin") && request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+  const data = await request.json().catch(() => null);
+  const name = data?.name ?? viewer.name;
+  const country = data?.country ?? data?.countryCode;
+  const phone = data?.phone ?? data?.phoneNumber;
+  if (typeof name !== "string" || typeof country !== "string" || typeof phone !== "string")
+    return Response.json({ outcome: "bad-phone" });
+  const answer = await accountsOf(root).parents().ask(viewer.userId, { name, country, phone }, url.origin);
+  const outcome = answer === "bad-number" ? "bad-phone" :
+    ["bad-name", "refused-number", "adult"].includes(answer) ? "not-sent" : answer;
+  return Response.json({ outcome });
+};
+
+export const DELETE: RequestHandler = async ({ request, locals, url }) => {
+  if (!locals.viewer) return new Response(null, { status: 403 });
+  if (request.headers.get("origin") && request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+  await accountsOf(locals.root).parents().cancel(locals.viewer.userId);
+  return new Response(null, { status: 204 });
+};

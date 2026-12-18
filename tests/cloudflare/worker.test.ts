@@ -1,10 +1,10 @@
 // What Cloudflare runs (cloudflare/worker.ts): the built app's fetch, the encoder's class, and the cron handler for
-// V1's two schedules, which knocks on no job until the accounts and review slices bring theirs.
+// V1's two schedules, with the daily account purge.
 import { describe, expect, it, mock } from "bun:test";
 
 import "../support/worker.ts";
 
-const appFetch = mock(() => new Response("app"));
+const appFetch = mock((request: Request) => new Response(request.url));
 mock.module("../../.svelte-kit/cloudflare/_worker.js", () => ({ default: { fetch: appFetch } }));
 
 // Named through a variable so the type check does not follow it into the adapter's build (cloudflare/ is checked by
@@ -24,7 +24,17 @@ describe("cloudflare/worker.ts", () => {
     expect(worker.default.fetch).toBe(appFetch as never);
   });
 
-  it.each(["17 9 * * *", "0 * * * *"])("runs the %s cron without knocking on any job yet", async (cron) => {
+  it("runs only the account purge at 09:17 UTC", async () => {
+    appFetch.mockClear();
+    await worker.default.scheduled({ cron: "17 9 * * *" }, { JOBS_SECRET: "example" }, {});
+    expect(appFetch).toHaveBeenCalledTimes(1);
+    const request = appFetch.mock.calls[0]?.[0];
+    expect(request?.url).toBe("http://ruken.internal/jobs/purge-accounts");
+    expect(request?.method).toBe("POST");
+    expect(request?.headers.get("authorization")).toBe("Bearer example");
+  });
+
+  it.each(["0 * * * *"])("runs the %s cron without knocking on any job yet", async (cron) => {
     appFetch.mockClear();
     await worker.default.scheduled({ cron } as never, {} as never, {} as never);
     expect(appFetch).not.toHaveBeenCalled();

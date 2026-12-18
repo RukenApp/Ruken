@@ -1,0 +1,782 @@
+import { hashNumber } from "./phone.ts";
+import { isSignInPaused, SIGN_IN_FAILURE_LIMIT, SIGN_IN_PAUSE_MS, SIGN_IN_WINDOW_MS } from "./sign-in-guard.ts";
+import type { ComputerDeps, AnswerResult } from "./computer-keys.ts";
+import type { PendingSignUp } from "./pending-sign-up.ts";
+import type { ParentPage, ParentChoice } from "./parent-asks.ts";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { prisma, type PrismaClient } from "../../lib/server/db.ts";
+import type { Clock } from "../../lib/clock.ts";
+import type { Viewer, WaitingSession } from "./ports.ts";
+import { ageBand, isAdultOn } from "./age.ts";
+import type { AgeResult } from "./age-check.ts";
+import { countryOf } from "./countries.ts";
+import { validHandle, suggestHandles } from "./handle.ts";
+
+export type AccountDatabase = PrismaClient;
+export const database = prisma;
+export const authAdapter = (db: AccountDatabase) => prismaAdapter(db, { provider: "postgresql" });
+
+export async function hasMoney(db: AccountDatabase, userId: string) {
+  return !!await db.billingCustomer.findUnique({ where: { userId }, select: { id: true } }) ||
+    await db.journalLine.count({ where: { makerUserId: userId } }) > 0;
+}
+
+export function repository(db: AccountDatabase, clock: Clock) {
+  return {
+    async identity(sessionId: string, userId: string): Promise<Viewer | WaitingSession | null> {
+      const now = new Date(clock.epochMs());
+      const row = await db.session.findFirst({
+        where: { id: sessionId, userId, expiresAt: { gt: now } },
+        select: { user: { select: {
+          status: true, name: true, adultOn: true, ageVerifiedAt: true,
+          makerPage: { select: { handle: true } },
+          staffAssignments: { take: 1, select: { id: true } },
+          deletionRequests: { where: { cancelledAt: null, purgedAt: null, purgeAfter: { gt: now } }, select: { purgeAfter: true } },
+          premiumMembership: { select: { state: true, currentPeriodEnd: true, isBetaFree: true, pastDueSince: true } },
+        } } },
+      });
+      const user = row?.user;
+      if (!user) return null;
+      if (user.status !== "active") {
+        const wait = user.deletionRequests[0];
+        return user.status === "pending_deletion" && wait ? { userId, sessionId, purgeAfter: wait.purgeAfter } : null;
+      }
+      const m = user.premiumMembership;
+      const isMember = !!m && ((m.isBetaFree && m.state === "active") ||
+        (m.state !== "ended" && m.currentPeriodEnd > now &&
+          (m.state !== "past_due" || !m.pastDueSince || +now < +m.pastDueSince + 7 * 86400000)));
+      return { userId, sessionId, name: user.name, handle: user.makerPage?.handle ?? null,
+        ageBand: ageBand(user.adultOn, clock), ageVerified: !!user.ageVerifiedAt,
+        isMember, isStaff: user.staffAssignments.length > 0 };
+    },
+
+    async learnerOf(id: string) {
+      const user = await db.user.findUnique({
+        where: { id, status: "active" },
+        select: { adultOn: true, feedPersonal: true,
+          parentAsks: { where: { answer: "yes", revokedAt: null }, take: 1, select: { id: true } } },
+      });
+      const adult = isAdultOn(user?.adultOn ?? null, clock);
+      const learning = !user?.adultOn || (!adult && !user.parentAsks.length) ? "locked" : user.feedPersonal ? "on" : "off";
+      return { adult, learning } as const;
+    },
+
+    hasAccount: async (phoneNumber: string) => !!await db.user.count({ where: { phoneNumber } }),
+    async whoIs(id: string) {
+      const user = await db.user.findUniqueOrThrow({ where: { id }, select: {
+        phoneNumber: true, makerPage: { select: { handle: true } },
+      } });
+      return { handle: user.makerPage?.handle ?? null, phoneEnding: user.phoneNumber?.slice(-4) ?? null };
+    },
+
+    async saveName(userId: string, typed: string, handle: string) {
+      const name = typed.trim();
+      if (!name || [...name].length > 40 || !validHandle(handle)) return { status: "invalid" } as const;
+      try {
+        await db.$transaction([
+          db.user.update({ where: { id: userId, status: "active" }, data: { name } }),
+          db.makerPage.upsert({ where: { userId }, update: { handle, name }, create: { userId, name, handle, listed: false } }),
+        ]);
+        return { status: "saved" } as const;
+      } catch (error) {
+        if (!(error instanceof Error && "code" in error && error.code === "P2002")) throw error;
+        return { status: "taken", suggestions: await suggestHandles(handle, async candidate =>
+          !await db.makerPage.count({ where: { handle: candidate } })) } as const;
+      }
+    },
+
+    async savePlace(id: string, countryCode: string, regionCode: string | null) {
+      const country = countryOf(countryCode);
+      if (!country || (country.subdivisionKind ? !country.subdivisions?.some(r => r.code === regionCode) : regionCode !== null)) return false;
+      return !!(await db.user.updateMany({ where: { id, status: "active" }, data: { countryCode, regionCode } })).count;
+    },
+
+    async waitlist(countryCode: string, phoneNumber: string) {
+      const data = { countryCode, phoneNumber };
+      await db.countryWaitlist.upsert({ where: { phoneNumber_countryCode: data }, update: {}, create: data });
+    },
+
+    async recordAttempt(userId: string, provider: string, providerSessionId: string) {
+      await db.ageCheckAttempt.upsert({
+        where: { providerSessionId }, update: {},
+        create: { userId, provider, providerSessionId, tier: "face", createdAt: new Date(clock.epochMs()) },
+      });
+    },
+
+    async complete(result: AgeResult, owner?: string) {
+      const now = new Date(clock.epochMs());
+      return db.$transaction(async tx => {
+        const row = await tx.ageCheckAttempt.findFirst({
+          where: { providerSessionId: result.sessionId, provider: owner === undefined ? "didit" : "fake", userId: owner },
+          select: { id: true, userId: true, user: { select: { adultOn: true, status: true } } },
+        });
+        if (!row || row.user.status !== "active" || !isAdultOn(row.user.adultOn, clock)) return false;
+        const { tier, outcome } = result;
+        const changed = await tx.ageCheckAttempt.updateMany({
+          where: { id: row.id, status: { in: tier === "id" || outcome !== "passed" ? ["pending", "borderline"] : ["pending"] } },
+          data: { tier, status: outcome, completedAt: outcome === "borderline" ? null : now },
+        });
+        if (changed.count && outcome === "passed") {
+          await tx.user.updateMany({ where: { id: row.userId, status: "active", ageVerifiedAt: null },
+            data: { ageVerifiedAt: now, ageCheckTier: tier } });
+        }
+        return true;
+      });
+    },
+  };
+}
+
+export function accountByPhone(db: AccountDatabase, phoneNumber: string) {
+  return db.user.findUnique({ where: { phoneNumber }, select: { id: true, phoneNumber: true, paperEmail: true } });
+}
+
+export function recordBirthday(db: AccountDatabase, id: string, adultOn: Date) {
+  return db.user.updateMany({ where: { id, adultOn: null }, data: { adultOn } });
+}
+
+export function birthdayOf(db: AccountDatabase, id: string) {
+  return db.user.findUnique({ where: { id }, select: { adultOn: true } });
+}
+
+/**
+ * The newest moment the person is known to have held the number: their latest session, or the last time a code proved
+ * it. An account with neither is as old as the account itself.
+ */
+export async function heldSince(db: AccountDatabase, user: { id: string }): Promise<Date> {
+  const [session, row] = await Promise.all([
+    db.session.findFirst({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    }),
+    db.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { phoneConfirmedAt: true, createdAt: true },
+    }),
+  ]);
+  const known = [session?.createdAt, row.phoneConfirmedAt].filter((date): date is Date => date != null);
+  if (known.length === 0) return row.createdAt;
+  return new Date(Math.max(...known.map((date) => date.getTime())));
+}
+
+// The SignInGuard table behind the sign-in pause. Rows are keyed by the number's keyed hash
+// (sign-in-guard.ts), so a number with no account is kept the same way as one with an account.
+//
+// How one password sign-in uses it (sign-in-pause-plugin.ts):
+// 1. reserveSignInAttempt, before the password is checked: counts the guess and says whether it may
+//    go ahead. Counting first, in one statement, is what keeps the limit at ten when many requests
+//    for one number arrive at once (from many client addresses, so no per-IP limit stops them).
+//    Counting afterwards would let every request already in flight be checked, and requests that
+//    read the count at the same moment would overwrite each other's +1.
+// 2. Then, by the answer: a right password calls clearSignInFailures; a wrong one calls
+//    recordWrongPassword, which starts the pause when the limit is reached; anything else (a body
+//    better-auth refused, a server error) calls releaseSignInAttempt, because it was not a guess.
+
+/** What every function here needs. `secret` is BETTER_AUTH_SECRET, the key for the number hash. */
+export interface SignInGuards {
+  db: AccountDatabase;
+  clock: Clock;
+  secret: string;
+}
+
+/** Whether password sign-in is paused for this number at the clock's time. */
+export async function isSignInPausedFor(guards: SignInGuards, number: string): Promise<boolean> {
+  const row = await guards.db.signInGuard.findUnique({
+    where: { numberHash: hashNumber(number, guards.secret) },
+  });
+  return isSignInPaused(row, new Date(guards.clock.epochMs()));
+}
+
+/**
+ * Counts one guess for this number and says whether it may be checked. One SQL statement does the
+ * whole step, so concurrent requests take turns on the row (Postgres applies `ON CONFLICT DO
+ * UPDATE` to one row at a time) and no count is lost:
+ * - no row yet: insert a count of 1 with the window starting now;
+ * - paused: change nothing (the pause is not stretched);
+ * - the window has ended (which a pause that has ended always has, since it was set inside its
+ *   window): restart it at now with a count of 1 and no pause;
+ * - otherwise: add one.
+ * The guess may go ahead when the number is not paused and the new count is at most the limit.
+ * Guesses past the limit are counted too; that changes nothing, because the window start stays put.
+ */
+export async function reserveSignInAttempt(
+  guards: SignInGuards,
+  number: string,
+): Promise<{ allowed: boolean }> {
+  const numberHash = hashNumber(number, guards.secret);
+  const now = new Date(guards.clock.epochMs());
+  const windowEndedBefore = new Date(now.getTime() - SIGN_IN_WINDOW_MS);
+  const rows = await guards.db.$queryRaw<{ failures: number; pausedUntil: Date | null }[]>`
+    INSERT INTO "SignInGuard" ("numberHash", failures, "windowStartedAt", "pausedUntil", "updatedAt")
+    VALUES (${numberHash}, 1, ${now}, NULL, ${now})
+    ON CONFLICT ("numberHash") DO UPDATE SET
+      failures = CASE
+        WHEN "SignInGuard"."pausedUntil" > ${now} THEN "SignInGuard".failures
+        WHEN "SignInGuard"."windowStartedAt" <= ${windowEndedBefore} THEN 1
+        ELSE "SignInGuard".failures + 1
+      END,
+      "windowStartedAt" = CASE
+        WHEN "SignInGuard"."pausedUntil" > ${now} THEN "SignInGuard"."windowStartedAt"
+        WHEN "SignInGuard"."windowStartedAt" <= ${windowEndedBefore} THEN ${now}
+        ELSE "SignInGuard"."windowStartedAt"
+      END,
+      "pausedUntil" = CASE
+        WHEN "SignInGuard"."pausedUntil" > ${now} THEN "SignInGuard"."pausedUntil"
+        WHEN "SignInGuard"."windowStartedAt" <= ${windowEndedBefore} THEN NULL
+        ELSE "SignInGuard"."pausedUntil"
+      END,
+      "updatedAt" = ${now}
+    RETURNING failures, "pausedUntil"`;
+  const row = rows[0];
+  if (row === undefined) throw new Error("sign-in guard upsert returned no row");
+  const paused = row.pausedUntil !== null && row.pausedUntil.getTime() > now.getTime();
+  return { allowed: !paused && row.failures <= SIGN_IN_FAILURE_LIMIT };
+}
+
+/**
+ * A reserved guess was a wrong password. When the count has reached the limit and no pause is set
+ * yet, this starts the pause, and `pauseStarted` is true for exactly one caller (the update only
+ * matches while `pausedUntil` is empty), so the notice mail goes out once.
+ */
+export async function recordWrongPassword(
+  guards: SignInGuards,
+  number: string,
+): Promise<{ pauseStarted: boolean }> {
+  const now = guards.clock.epochMs();
+  const { count } = await guards.db.signInGuard.updateMany({
+    where: {
+      numberHash: hashNumber(number, guards.secret),
+      pausedUntil: null,
+      failures: { gte: SIGN_IN_FAILURE_LIMIT },
+    },
+    data: { pausedUntil: new Date(now + SIGN_IN_PAUSE_MS) },
+  });
+  return { pauseStarted: count > 0 };
+}
+
+/**
+ * Gives back a reserved guess that was not a guess after all (better-auth refused the body, or the
+ * request failed). The row's check needs a count of at least 1, so a count of 1 removes the row.
+ * A paused row is left as it is. Each statement is atomic; the pair is not, which at worst leaves
+ * one extra count.
+ */
+export async function releaseSignInAttempt(guards: SignInGuards, number: string): Promise<void> {
+  const numberHash = hashNumber(number, guards.secret);
+  const removed = await guards.db.signInGuard.deleteMany({
+    where: { numberHash, pausedUntil: null, failures: 1 },
+  });
+  if (removed.count > 0) return;
+  await guards.db.signInGuard.updateMany({
+    where: { numberHash, pausedUntil: null, failures: { gt: 1 } },
+    data: { failures: { decrement: 1 } },
+  });
+}
+
+/** Forgets the guesses for this number and lifts any pause: after a correct password, and after a password reset. */
+export async function clearSignInFailures(
+  guards: Pick<SignInGuards, "db" | "secret">,
+  number: string,
+): Promise<void> {
+  await guards.db.signInGuard.deleteMany({ where: { numberHash: hashNumber(number, guards.secret) } });
+}
+
+export function storePending(db: AccountDatabase, numberHash: string, browserHash: string, expiresAt: Date,
+  { passwordHash, adultOn }: PendingSignUp) {
+  return db.pendingSignUp.upsert({
+    where: { numberHash_browserHash: { numberHash, browserHash } },
+    create: { numberHash, browserHash, passwordHash, adultOn, expiresAt },
+    update: { passwordHash, adultOn, expiresAt },
+  });
+}
+
+export function findPending(db: AccountDatabase, numberHash: string, browserHash: string) {
+  return db.pendingSignUp.findUnique({ where: { numberHash_browserHash: { numberHash, browserHash } } });
+}
+
+export function dropPending(db: Pick<AccountDatabase, "pendingSignUp">, numberHash: string, browserHash?: string) {
+  return db.pendingSignUp.deleteMany({ where: { numberHash, browserHash } });
+}
+
+export async function saveCredential(db: AccountDatabase, input: PendingSignUp & { userId: string }, numberHash: string, now: Date) {
+  const { userId, passwordHash, adultOn } = input;
+  await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+    if (await tx.account.count({ where: { userId, providerId: "credential" } })) throw new Error("Account already exists");
+    await tx.account.create({ data: { userId, providerId: "credential", accountId: userId, password: passwordHash } });
+    await tx.user.updateMany({ where: { id: userId, adultOn: null }, data: { adultOn } });
+    await tx.user.update({ where: { id: userId }, data: { phoneConfirmedAt: now } });
+    await dropPending(tx, numberHash);
+  });
+}
+
+export async function removeHalfMadeAccount(db: AccountDatabase, userId: string) {
+  // A concurrent verification may have finished the same account. Never remove its credentials.
+  await db.user.deleteMany({ where: { id: userId, accounts: { none: {} }, adultOn: null } });
+}
+
+export async function deleteOldestExpired(deps: ComputerDeps, count: number): Promise<void> {
+  const old = await deps.prisma.computerSignIn.findMany({
+    where: { expiresAt: { lte: new Date(deps.clock.epochMs()) } },
+    orderBy: { expiresAt: "asc" },
+    take: count,
+    select: { id: true },
+  });
+  if (old.length > 0) {
+    await deps.prisma.computerSignIn.deleteMany({ where: { id: { in: old.map((row) => row.id) } } });
+  }
+}
+
+/**
+ * One maker's computers are changed one at a time: answering Yes, collecting a key, removing every computer and
+ * deleting the account all take this lock first, inside their transaction, and it lets go when the transaction ends.
+ * Without it two of them could each look, find room or a live Yes, and both go on.
+ */
+export async function lockComputers(tx: Pick<AccountDatabase, "$executeRaw">, userId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`computers:${userId}`}, 0))`;
+}
+
+/** The maker's computers: keys made, and Yes answers whose terminal has not collected its key yet. */
+async function computersCounted(
+  tx: Pick<AccountDatabase, "computerKey" | "computerSignIn">,
+  userId: string,
+  nowMs: number,
+): Promise<number> {
+  const [keys, coming] = await Promise.all([
+    tx.computerKey.count({ where: { userId } }),
+    tx.computerSignIn.count({ where: { userId, answer: "yes", expiresAt: { gt: new Date(nowMs) } } }),
+  ]);
+  return keys + coming;
+}
+
+export async function saveComputerAnswer(prisma: AccountDatabase, clock: Clock, id: string,
+  input: { userId: string; yes: boolean }, cap: number) {
+  return prisma.$transaction(async (tx): Promise<AnswerResult> => {
+    await lockComputers(tx, input.userId);
+    if (!await tx.user.count({ where: { id: input.userId, status: "active" } })) return "wrong";
+    if (input.yes && (await computersCounted(tx, input.userId, clock.epochMs())) >= cap) {
+      return "too_many_computers";
+    }
+    // Only a code nobody has answered: two presses at once let one in.
+    const answered = await tx.computerSignIn.updateMany({
+      where: { id, answer: null, expiresAt: { gt: new Date(clock.epochMs()) } },
+      data: { userId: input.userId, answer: input.yes ? "yes" : "no" },
+    });
+    if (answered.count === 0) return "answered";
+    return input.yes ? "yes" : "no";
+  });
+}
+
+
+export function computerRequest(db: AccountDatabase, code: string) {
+  return db.computerSignIn.findUnique({ where: { code } });
+}
+
+export function dropComputerRequest(db: AccountDatabase, id: string) {
+  return db.computerSignIn.deleteMany({ where: { id } });
+}
+
+export function saveComputerRequest(db: AccountDatabase, data: {
+  code: string; name: string; deviceSecretHash: string; startedFrom: string; createdAt: Date; expiresAt: Date;
+}) {
+  return db.computerSignIn.create({ data });
+}
+
+export function exchangeComputerKey(db: AccountDatabase, id: string, userId: string, name: string,
+  keyHash: string, clock: Clock, cap: number) {
+  return db.$transaction(async tx => {
+    await lockComputers(tx, userId);
+    const now = new Date(clock.epochMs());
+    const taken = await tx.computerSignIn.deleteMany({ where: { id, userId, answer: "yes", expiresAt: { gt: now } } });
+    if (!taken.count) return "gone";
+    if (await tx.computerKey.count({ where: { userId } }) >= cap) return "full";
+    await tx.computerKey.create({ data: { userId, name, keyHash, createdAt: now, lastUsedAt: now } });
+    return "saved";
+  });
+}
+
+export function computerByHash(db: AccountDatabase, keyHash: string) {
+  return db.computerKey.findUnique({
+    where: { keyHash },
+    select: { id: true, userId: true, lastUsedAt: true, user: { select: { status: true } } },
+  });
+}
+
+export function touchComputer(db: AccountDatabase, id: string, before: Date, now: Date) {
+  return db.computerKey.updateMany({ where: { id, lastUsedAt: { lt: before } }, data: { lastUsedAt: now } });
+}
+
+export function setComputerName(db: AccountDatabase, userId: string, id: string, name: string) {
+  return db.computerKey.updateMany({ where: { id, userId }, data: { name } });
+}
+
+export function computersOf(deps: ComputerDeps, userId: string) {
+  return deps.prisma.computerKey.findMany({
+    where: { userId },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, name: true, createdAt: true, lastUsedAt: true },
+  });
+}
+
+/** Removes one of the maker's own computers. It stops working on its next request. */
+export async function removeComputer(deps: ComputerDeps, userId: string, id: string): Promise<boolean> {
+  const done = await deps.prisma.computerKey.deleteMany({ where: { id, userId } });
+  return done.count > 0;
+}
+
+/** Removes every computer of a maker: a changed or reset password. A deleted account does the same inside its own transaction. */
+export async function removeAllComputers(
+  prisma: Pick<AccountDatabase, "$transaction">,
+  userId: string,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await lockComputers(tx, userId);
+    await tx.computerKey.deleteMany({ where: { userId } });
+    // A Yes given before this is no way to collect a key after it.
+    await tx.computerSignIn.deleteMany({ where: { userId } });
+  });
+}
+/** Prisma's "unique constraint failed" error (P2002). */
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
+}
+
+/** The open request (at most one: a partial unique index), if any. */
+function openRequest(db: Pick<AccountDatabase, "deletionRequest">, userId: string) {
+  return db.deletionRequest.findFirst({
+    where: { userId, cancelledAt: null, purgedAt: null },
+    select: { purgeAfter: true },
+  });
+}
+
+export async function beginDeletion(prisma: AccountDatabase, userId: string, keepSessionId: string | null, now: number, purgeAfter: Date) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await lockComputers(tx, userId);
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+      if ((await tx.staffAssignment.count({ where: { userId } })) > 0) return "staff" as const;
+      const open = await openRequest(tx, userId);
+      if (open !== null) return { purgeAfter: open.purgeAfter };
+
+      await tx.deletionRequest.create({ data: { userId, requestedAt: new Date(now), purgeAfter } });
+      await tx.user.update({ where: { id: userId, status: "active" }, data: { status: "pending_deletion" } });
+      // Only the requesting session can still reach the undo action.
+      await tx.session.deleteMany({ where: { userId, ...(keepSessionId === null ? {} : { id: { not: keepSessionId } }) } });
+      // And every computer's key: a key stops working with the sessions.
+      await tx.computerKey.deleteMany({ where: { userId } });
+      await tx.computerSignIn.deleteMany({ where: { userId } });
+      return { purgeAfter };
+    });
+  } catch (error) {
+    // Two requests at the same moment: the partial unique index lets one in. The other answers with the
+    // request that won, as a second request after the first would.
+    if (isUniqueViolation(error)) {
+      const open = await openRequest(prisma, userId);
+      if (open !== null) return { purgeAfter: open.purgeAfter };
+    }
+    throw error;
+  }
+}
+
+export function cancelDeletion(prisma: AccountDatabase, userId: string, now: Date) {
+  return prisma.$transaction(async (tx) => {
+    const cancelled = await tx.deletionRequest.updateMany({
+      where: { userId, cancelledAt: null, purgedAt: null, purgeAfter: { gt: now } },
+      data: { cancelledAt: now },
+    });
+    if (cancelled.count === 0) return false;
+    await tx.user.update({ where: { id: userId }, data: { status: "active" } });
+    return true;
+  });
+}
+
+export function dueDeletions(prisma: AccountDatabase, now: Date) {
+  return prisma.deletionRequest.findMany({
+    where: { cancelledAt: null, purgedAt: null, purgeAfter: { lte: now } },
+    select: { id: true, userId: true },
+  });
+}
+
+function removedGames(makerUserId: string) {
+  return { makerUserId, state: { not: "live" as const } };
+}
+
+export async function accountFiles(prisma: AccountDatabase, userId: string) {
+  const page = await prisma.makerPage.findUnique({ where: { userId }, select: { photoKey: true } });
+  const games = await prisma.game.findMany({ where: removedGames(userId), select: { publicId: true } });
+  return { photoKey: page?.photoKey, games };
+}
+
+export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string) {
+  const removed = removedGames(userId);
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.deletionRequest.updateMany({
+      where: { id, userId, cancelledAt: null, purgedAt: null, purgeAfter: { lte: now } },
+      data: { purgedAt: now },
+    });
+    if (claimed.count === 0) return false;
+
+    const { email, phoneNumber } = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { email: true, phoneNumber: true },
+    });
+    await tx.session.deleteMany({ where: { userId } });
+    await tx.computerKey.deleteMany({ where: { userId } });
+    await tx.computerSignIn.deleteMany({ where: { userId } });
+    await tx.ageCheckAttempt.deleteMany({ where: { userId } });
+    await tx.playerAchievement.deleteMany({ where: { userId } });
+    await tx.gamePicture.deleteMany({ where: { game: removed } });
+    await tx.gameClip.deleteMany({ where: { game: removed } });
+    await tx.account.deleteMany({ where: { userId } });
+    // What GitHub said the person can reach is theirs; their repositories go with their installations.
+    await tx.gitHubInstallation.deleteMany({ where: { userId } });
+    // The games a person wanted are theirs. The launch email's row (`WishlistMail`) is left: it holds only the
+    // tombstone's id and when a mail went, and is add-only, so the job still finds it and never mails twice.
+    await tx.wishlist.deleteMany({ where: { userId } });
+    // What the person told Ruken about games is theirs too.
+    await tx.gameReport.deleteMany({ where: { userId } });
+    // Drop the player's tastes and any preferences tied to their identity or removed games.
+    await tx.feedTaste.deleteMany({
+      where: { OR: [{ userId }, { makerUserId: userId }, { game: removed }] },
+    });
+    await tx.goodPickAsked.deleteMany({ where: { userId } });
+    // A teen's asks for a parent's yes, and any yes, are theirs.
+    await tx.parentAsk.deleteMany({ where: { teenUserId: userId } });
+    // Other players' marks, tastes and playtests stay on live games.
+    await tx.gameMark.deleteMany({ where: { OR: [{ userId }, { game: removed }] } });
+    // Whom the person follows, and who follows them: both sides of a follow name the account.
+    await tx.makerFollow.deleteMany({ where: { OR: [{ followerId: userId }, { makerId: userId }] } });
+    // The games the person sent and was sent: every row names the account.
+    await tx.gameSend.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });
+    // Drop this account’s own playtests and links for removed games.
+    await tx.playtester.deleteMany({ where: { OR: [{ userId }, { game: removed }] } });
+    await tx.playtestLink.deleteMany({ where: { game: removed } });
+    await tx.playtestOldLink.deleteMany({ where: { game: removed } });
+    // The person's page, and its links with it, so the address is free for someone else. It stays up for the 14
+    // days of the wait, and goes only here.
+    await tx.makerPage.deleteMany({ where: { userId } });
+    await takeGamesOff(tx, userId);
+    // A code is kept by the number (and, for a password reset, by the number and a suffix), a mail link by address
+    // or by the person's id, so every way is cleared. A sign-up kept for the number goes too.
+    const kept = [{ identifier: email }, { value: email }, { value: userId }];
+    if (phoneNumber !== null) {
+      kept.push({ identifier: phoneNumber }, { identifier: `${phoneNumber}-request-password-reset` });
+      await dropPending(tx, hashNumber(phoneNumber, secret));
+    }
+    await tx.verification.deleteMany({ where: { OR: kept } });
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        status: "deleted",
+        // `.invalid` can never be a real address (RFC 2606), and the person's own address is free to sign up again.
+        email: `deleted-${userId}@deleted.invalid`,
+        name: "Deleted",
+        emailVerified: false,
+        // The number is free for someone else (or for the same person, signing up again).
+        phoneNumber: null,
+        phoneNumberVerified: false,
+        phoneConfirmedAt: null,
+        paperEmail: null,
+        image: null,
+        adultOn: null,
+        ageVerifiedAt: null, ageCheckTier: null, countryCode: null, regionCode: null,
+        feedResetAt: null, feedPersonal: false,
+      },
+    });
+    return true;
+  });
+}
+
+async function takeGamesOff(
+  tx: Pick<AccountDatabase, "game" | "gameHeldClip" | "$queryRaw" | "user" | "makerPage">,
+  userId: string,
+): Promise<void> {
+  const live = { makerUserId: userId, state: "live" as const };
+  if (await tx.game.count({ where: live })) {
+    const id = "ruken-custodian";
+    await tx.user.upsert({
+      where: { id }, update: {}, create: { id, name: "Ruken", email: "custodian@test.ruken.invalid" },
+    });
+    // An existing maker can own @ruken. The custodian needs only an unlisted, unique address.
+    if (!await tx.makerPage.count({ where: { userId: id } })) {
+      let handle = "ruken";
+      for (let suffix = 1; await tx.makerPage.count({ where: { handle } }); suffix++) {
+        handle = `ruken${suffix}`;
+      }
+      await tx.makerPage.upsert({
+        where: { userId: id }, update: {}, create: { userId: id, name: "Ruken", handle, listed: false },
+      });
+    }
+    // Staff approval locks the game before the held clips. Keep that order during handoff.
+    await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} AND state = 'live' FOR UPDATE`;
+    await tx.gameHeldClip.deleteMany({ where: { game: live } });
+    await tx.game.updateMany({
+      where: live,
+      data: { makerUserId: id, pendingPullId: null, pendingSince: null, heldAgeRating: null, heldContentMarks: [], toFix: [] },
+    });
+  }
+  await tx.game.updateMany({
+    where: { makerUserId: userId, state: "waiting" },
+    data: {
+      state: "taken_off",
+      stateReason: null,
+      livePullId: null,
+      pendingPullId: null,
+      pendingSince: null,
+      heldAgeRating: null,
+      heldContentMarks: [],
+      toFix: [],
+    },
+  });
+  await tx.gameHeldClip.deleteMany({ where: { game: { makerUserId: userId } } });
+  // Each thrown-away game's address is made from its own public id, so they are changed one at a time.
+  const unsent = await tx.game.findMany({
+    where: { makerUserId: userId, state: { in: ["draft", "sent_back"] } },
+    select: { id: true, publicId: true },
+  });
+  for (const game of unsent) {
+    await tx.game.update({
+      where: { id: game.id },
+      data: {
+        state: "thrown_away",
+        slug: `x-${game.publicId}`,
+        pendingPullId: null,
+        pendingSince: null,
+        toFix: [],
+      },
+    });
+  }
+}
+
+export async function stalePreviewUsers(prisma: AccountDatabase, cutoff: Date) {
+  const stale = { email: { endsWith: "@preview.ruken.invalid" }, createdAt: { lt: cutoff } };
+  return prisma.user.findMany({ where: stale, select: { id: true } });
+}
+
+export async function claimPreview(prisma: AccountDatabase, userId: string, now: Date, cutoff: Date) {
+  const stale = { email: { endsWith: "@preview.ruken.invalid" }, createdAt: { lt: cutoff } };
+  return prisma.$transaction(async tx => {
+    await lockComputers(tx, userId);
+    const claimed = await tx.user.updateMany({
+      where: { id: userId, ...stale, staffAssignments: { none: {} } }, data: { status: "pending_deletion" },
+    });
+    if (!claimed.count) return null;
+    const open = await tx.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null } });
+    const data = { requestedAt: new Date(+now - 1), purgeAfter: now };
+    return open ? tx.deletionRequest.update({ where: { id: open.id }, data }) :
+      tx.deletionRequest.create({ data: { userId, ...data } });
+  });
+}
+
+/** Whether a parent's yes holds for this person now. */
+export async function holdsYes(db: AccountDatabase, teenUserId: string): Promise<boolean> {
+  return (await db.parentAsk.count({ where: { teenUserId, answer: "yes", revokedAt: null } })) > 0;
+}
+
+interface ParentRow {
+  askedAt: Date;
+  answer: "yes" | "no" | null;
+  revokedAt: Date | null;
+}
+
+export function parentRepository(db: AccountDatabase, clock: Clock, lifetime: number, textsPerDay: number) {
+  const now = () => new Date(clock.epochMs());
+  const openSince = () => new Date(clock.epochMs() - lifetime);
+  /** The open ask's filter: nobody answered or ended it, and it is under five days old. */
+  const open = (teenUserId: string) => ({
+    teenUserId,
+    answer: null,
+    revokedAt: null,
+    askedAt: { gt: openSince() },
+  });
+
+  return {
+    hasOpen: async (teenUserId: string) => await db.parentAsk.count({ where: open(teenUserId) }) > 0,
+    cancel: (teenUserId: string) => db.parentAsk.updateMany({ where: open(teenUserId), data: { revokedAt: now() } }),
+    end: (id: string) => db.parentAsk.update({ where: { id }, data: { revokedAt: now() } }),
+    find: (tokenHash: string) => db.parentAsk.findUnique({
+      where: { tokenHash }, select: { askedAt: true, answer: true, revokedAt: true },
+    }),
+    keep(teenUserId: string, number: string, phoneHash: string, tokenHash: string, limit: number) {
+      return db.$transaction(async (tx) => {
+        // The teen's row is locked first, so two asks at once are counted one after the other.
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${teenUserId} FOR UPDATE`;
+        const user = await tx.user.findUnique({ where: { id: teenUserId, status: "active" }, select: { adultOn: true } });
+        if (user === null || isAdultOn(user.adultOn, clock)) return "adult" as const;
+        if ((await tx.parentAsk.count({ where: { teenUserId, answer: "yes", revokedAt: null } })) > 0)
+          return "has-yes" as const;
+        if ((await tx.parentAsk.count({ where: open(teenUserId) })) > 0) return "waiting" as const;
+        const today = await tx.parentAsk.count({
+          where: { teenUserId, askedAt: { gt: new Date(clock.epochMs() - 86400000) } },
+        });
+        if (today >= textsPerDay) return "too-many" as const;
+        // A parent's number, never a teen's: not the teen's own, and not one on any account that is not a known adult's.
+        const holder = await tx.user.findUnique({
+          where: { phoneNumber: number },
+          select: { id: true, adultOn: true },
+        });
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${phoneHash}, 0))`;
+        const refused =
+          (holder !== null && (holder.id === teenUserId || !isAdultOn(holder.adultOn, clock))) ||
+          // A parent who said no is not texted again by this teen.
+          (await tx.parentAsk.count({ where: { teenUserId, phoneHash, answer: "no" } })) > 0 ||
+          // One number is texted only so often a day, from every teen together, so nobody can flood a stranger's phone.
+          (await tx.parentAsk.count({
+            where: { phoneHash, askedAt: { gt: new Date(clock.epochMs() - 86400000) } },
+          })) >= limit;
+        if (refused) {
+          // Every refusal reads the same, so it never tells a teen whose number it is, and it counts toward the three
+          // a day like a text, so nobody can try numbers without end. It is kept already ended, and nothing is sent.
+          await tx.parentAsk.create({
+            data: { teenUserId, phoneHash, tokenHash, askedAt: now(), revokedAt: now() },
+            select: { id: true },
+          });
+          return holder?.id === teenUserId ? "own" as const : "refused-number" as const;
+        }
+        // An ask that ran out of days is ended for good, so a teen only ever has one ask open.
+        await tx.parentAsk.updateMany({
+          where: { teenUserId, answer: null, revokedAt: null },
+          data: { revokedAt: now() },
+        });
+        const row = await tx.parentAsk.create({
+          data: {
+            teenUserId,
+            phoneHash,
+            tokenHash,
+            askedAt: now(),
+          },
+          select: { id: true },
+        });
+        return row;
+      });
+    },
+    answer(tokenHash: string, choice: ParentChoice, pageOfRow: (row: ParentRow) => ParentPage) {
+      return db.$transaction(async (tx) => {
+        const found = await tx.parentAsk.findUnique({
+          where: { tokenHash },
+          select: { id: true },
+        });
+        if (found === null) return { kind: "ended" } as const;
+        await tx.$queryRaw`SELECT "id" FROM "ParentAsk" WHERE "id" = ${found.id} FOR UPDATE`;
+        const row = await tx.parentAsk.findUniqueOrThrow({
+          where: { id: found.id },
+          select: { teenUserId: true, askedAt: true, answer: true, revokedAt: true },
+        });
+        const page = pageOfRow(row);
+        if (page.kind === "open" && choice !== "off") {
+          const answered = { answer: choice, answeredAt: now() };
+          await tx.parentAsk.update({ where: { id: found.id }, data: answered });
+          return pageOfRow({ ...row, ...answered });
+        }
+        if (page.kind === "yes" && choice === "off") {
+          const at = now();
+          await tx.parentAsk.update({ where: { id: found.id }, data: { revokedAt: at } });
+          await tx.feedTaste.deleteMany({ where: { userId: row.teenUserId } });
+          await tx.goodPickAsked.deleteMany({ where: { userId: row.teenUserId } });
+          await tx.user.update({ where: { id: row.teenUserId }, data: { feedResetAt: at } });
+          return { kind: "off" } as const;
+        }
+        return page;
+      });
+    },
+  };
+}
