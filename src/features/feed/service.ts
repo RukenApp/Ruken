@@ -1,3 +1,4 @@
+import { canList, type ListAge } from "./list-age.ts";
 import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
 import type { Counts, EncodedClip, FeedRepository, ListedGame, Maker, PlayDayRow } from "./ports.ts";
 import { realClock, type Clock as Timer } from "../../lib/machines/budget.ts";
@@ -248,8 +249,8 @@ export function createFeedService(deps: FeedServiceDeps) {
     return { ranker: "open", health: await open.health() };
   }
 
-  function offered(game: ListedGame): ListedGame[] {
-    if (game.ageRating === "age_18" || game.ageRating === "eighteen") return [];
+  function offered(game: ListedGame, ageBand: ListAge): ListedGame[] {
+    if (!canList(game.ageRating, ageBand)) return [];
     const ready = (clip: EncodedClip) => clip.ladder.length > 0;
     const upright = game.clips.upright.filter(ready);
     const wide = game.clips.wide.filter(ready);
@@ -272,12 +273,13 @@ export function createFeedService(deps: FeedServiceDeps) {
    * not be one. `viewerId` is the signed-in person the page is for, whatever the ranker is told: it only marks which
    * makers they follow.
    */
-  async function page(after: null, asking?: Asking, viewerId?: string | null): Promise<FeedPage>;
-  async function page(after: string, asking?: Asking, viewerId?: string | null): Promise<FeedPage | null>;
+  async function page(after: null, asking?: Asking, viewerId?: string | null, ageBand?: ListAge): Promise<FeedPage>;
+  async function page(after: string, asking?: Asking, viewerId?: string | null, ageBand?: ListAge): Promise<FeedPage | null>;
   async function page(
     after: string | null,
     asking: Asking = CROWD,
     viewerId: string | null = null,
+    ageBand: ListAge = null,
   ): Promise<FeedPage | null> {
     let cursor: { made: "private" | "open"; rest: string; caughtUp?: true } | null = null;
     if (after !== null) {
@@ -292,7 +294,7 @@ export function createFeedService(deps: FeedServiceDeps) {
     }
 
     const nowMs = deps.clock.epochMs();
-    const games = (await deps.liveGames()).flatMap(offered);
+    const games = (await deps.liveGames()).flatMap((game) => offered(game, ageBand));
 
     const since = nowMs - PLAYED_DAYS * 24 * 60 * 60 * 1000;
     const beats = await deps.memberBeatsByGame(new Date(since), new Date(nowMs));
@@ -417,12 +419,12 @@ export function createFeedService(deps: FeedServiceDeps) {
    * maker's newest game first, all on one page (a person follows a few makers, not the whole of Ruken), so it ends.
    * `following` is how many makers they follow (0 says so on the screen), so the screen can say so; no game of theirs live is an empty page.
    */
-  async function followedPage(viewerId: string): Promise<{ following: number; page: FeedPage }> {
+  async function followedPage(viewerId: string, ageBand: ListAge = null): Promise<{ following: number; page: FeedPage }> {
     const makerIds = deps.followedMakerIds === undefined ? [] : await deps.followedMakerIds(viewerId);
     if (makerIds.length === 0) return { following: 0, page: { clips: [], next: null } };
     const order = new Map(makerIds.map((id, index) => [id, index]));
     const games = (await deps.liveGames())
-      .flatMap(offered)
+      .flatMap((game) => offered(game, ageBand))
       .filter((game) => order.has(game.makerUserId))
       .sort(
         (a, b) =>
@@ -535,16 +537,23 @@ export function createFeedService(deps: FeedServiceDeps) {
     );
   }
 
-  async function pageForSlug(slug: string): Promise<FeedPage | null> {
+  async function pageForSlug(slug: string, asking: Asking = CROWD, viewerId: string | null = null, ageBand: ListAge = null): Promise<FeedPage | null> {
     const found = await deps.liveGameBySlug?.(slug);
-    const game = found && offered(found)[0];
+    const game = found && offered(found, ageBand)[0];
     if (!game) return null;
-    const first = await page(null);
+    const first = await page(null, asking, viewerId, ageBand);
     const { id } = selection(game, 0);
-    const existing = first.clips.find((clip) => clip.id === id);
-    const head = existing ?? clipOf(`slug~${slug}`, 0, game,
-      (await deps.makersOf([game.makerUserId])).get(game.makerUserId), false, null,
-      await marksFor(null, [game]), new Map());
+    let head = first.clips.find((clip) => clip.id === id);
+    if (!head) {
+      const makerId = game.makerUserId;
+      const [makers, follows, marks, friends] = await Promise.all([
+        deps.makersOf([makerId]),
+        viewerId === null ? undefined : deps.followedAmong?.(viewerId, [makerId]),
+        marksFor(viewerId, [game]),
+        friendLikesOf(viewerId, [game]),
+      ]);
+      head = clipOf(`slug~${slug}`, 0, game, makers.get(makerId), !!follows?.has(makerId), viewerId, marks, friends);
+    }
     return { ...first, clips: [head, ...first.clips.filter((clip) => clip.id !== head.id)] };
   }
 

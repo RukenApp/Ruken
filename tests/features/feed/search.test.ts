@@ -183,3 +183,15 @@ it("limits listed maker rows and breaks equal names by handle regardless of data
   });
   expect((await search.find("studio")).makers.map((maker) => maker.handle)).toEqual(ids.slice(0, SEARCH_MAX));
 });
+
+it("hides age-restricted games and their makers before matching", async () => {
+  const { search } = searchOver([
+    game("older", "Game", { ageRating: "age_16" }),
+    game("adult", "Game", { ageRating: "age_18", makerUserId: "maker-b" }),
+  ]);
+  for (const band of [null, "under16", "under18", "adult"] as const) {
+    expect((await search.find("game", band)).games.map((g) => g.slug)).toEqual(band === "under16" ? [] : ["older"]);
+    expect((await search.find("night", band)).makers).toHaveLength(band === "under16" ? 0 : 1);
+    expect((await search.find("sunny", band)).makers).toEqual([]);
+  }
+});

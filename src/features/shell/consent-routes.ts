@@ -1,0 +1,9 @@
+// Match Kit route IDs, including dynamic segments. New page families need an explicit decision.
+const show = new Set(["/", "/feed", "/feed/followed", "/feed/your-turn", "/g/[slug]", "/search", "/sign-in", "/sign-up"]);
+
+export function consentRoute(id: string): "show" | "defer" | "machine" | undefined {
+  if (show.has(id)) return "show";
+  if (id === "/cookies" || id === "/privacy" || /^\/(parent|play)\//.test(id)) return "defer";
+  if (id === "/errors-check" || /^\/(health|(?:api|jobs|webhooks|media)\/)/.test(id)) return "machine";
+  return undefined;
+}

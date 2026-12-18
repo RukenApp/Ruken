@@ -4,7 +4,7 @@
      #offline2). The page root carries the whole page's state as `data-state`: loading until the page's script has
      started, then ready, or offline. -->
 <script lang="ts">
-  import { onMount, setContext, type Snippet } from "svelte";
+  import { onMount, setContext, tick, type Snippet } from "svelte";
   import { afterNavigate, goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
@@ -17,7 +17,11 @@
   import { watchInputWay } from "../../lib/pad/input-way.ts";
   import { startPad } from "../../lib/pad/pad-focus.ts";
   import { FRAME, startConnection, type ConnectionState } from "./connection.ts";
-  import { readConsent } from "./consent.ts";
+  import ConsentDialog from "./ConsentDialog.svelte";
+  import OpeningScreen from "./OpeningScreen.svelte";
+  import LanguagePicker from "./LanguagePicker.svelte";
+  import { consentRoute } from "./consent-routes.ts";
+  import { readConsent, type Choices } from "./consent.ts";
   import { SERVICES } from "./services.ts";
   import { capture, startTelemetry, type ServiceState, type Telemetry } from "./telemetry.ts";
 
@@ -33,6 +37,9 @@
     ),
   );
   let started = $state(false);
+  let language = $state(false);
+  let needsConsent = $state(false);
+  const notice = $derived(started && needsConsent && consentRoute(page.route.id ?? "/") === "show");
   let now = $state<ConnectionState>("on");
   const pageState = $derived(!started ? "loading" : now === "on" ? "ready" : "offline");
   // A page that is not the feed (Privacy, Cookies) names itself in the top row, with Back, and lights no place in
@@ -76,7 +83,15 @@
   // Back goes where the person came from, or to the feed when they opened this page first.
   let depth = 0;
   let previous: number | undefined;
+  function currentConsent() {
+    try {
+      return readConsent(undefined, document.cookie);
+    } catch {
+      return readConsent(null);
+    }
+  }
   afterNavigate((navigation) => {
+    needsConsent = currentConsent().day === null;
     // Kit keeps the index unchanged when a search replaces its history entry.
     const index = history.state?.["sveltekit:metadata"]?.historyIndex;
     if (navigation.type === "enter") depth = 0;
@@ -89,6 +104,22 @@
     else void goto(resolve("/feed"));
   }
 
+  async function saved(choices: Choices) {
+    needsConsent = false;
+    startTelemetry(choices, page.data.telemetry as Telemetry, (service, state) => (services[service] = state));
+    // WebKit can leave focus on Save until the closed dialog leaves the DOM.
+    await tick();
+    if (document.activeElement === document.body) {
+      document.querySelector<HTMLElement>(".content :is([role=tab][aria-selected=true], main [data-pad-first], main button:enabled, main input)")?.focus({ preventScroll: true });
+    }
+  }
+
+  // Release the server-rendered page before its children run their own focus handlers.
+  $effect.pre(() => {
+    const content = document.querySelector<HTMLElement>("[data-page] .content");
+    if (content) content.inert = false;
+  });
+
   onMount(() => {
     const stopWatching = watch.subscribe((state) => (now = state));
     const lost = () => watch.lost();
@@ -97,11 +128,9 @@
     watchInputWay();
     const stopPad = startPad({ canGoBack: () => depth > 0 });
     // Sentry and PostHog start only after the person's yes, read from the record itself (spec slice 1, criteria 9, 10).
-    startTelemetry(
-      readConsent(undefined, document.cookie),
-      page.data.telemetry as Telemetry,
-      (service, state) => (services[service] = state),
-    );
+    const consent = currentConsent();
+    if (consent.day !== null)
+      startTelemetry(consent, page.data.telemetry as Telemetry, (service, state) => (services[service] = state));
     started = true;
     return () => {
       stopWatching();
@@ -119,25 +148,34 @@
   class:bleed={fullBleed}
   data-page=""
   data-state={pageState}
+  data-consent-notice={notice ? "open" : "closed"}
   data-errors={services.errors}
   data-analytics={services.analytics}
 >
-  {#if fullBleed}{@render children()}{:else}
-    <AppShell look="solid">
-      {#if topRow}<TopRow {title} onback={title === undefined ? undefined : back} />{/if}
-      <main class="main">
-        {#if now === "on"}
-          {@render children()}
-        {:else}
-          <div class="offline"><NoConnectionCard now={now === "off" ? "off" : now} onretry={() => watch.retry()} /></div>
-        {/if}
-      </main>
-      {#if menu}<MenuBar onsearch={() => goto(resolve("/search"))} onpick={() => goto(resolve("/feed"))} />{/if}
-    </AppShell>
+  {#if !started}<OpeningScreen />{/if}
+  <div class="content">
+    {#if fullBleed}{@render children()}{:else}
+      <AppShell look="solid">
+        {#if topRow}<TopRow {title} onlanguage={() => (language = true)} onback={title === undefined ? undefined : back} />{/if}
+        <main class="main">
+          {#if now === "on"}
+            {@render children()}
+          {:else}
+            <div class="offline"><NoConnectionCard now={now === "off" ? "off" : now} onretry={() => watch.retry()} /></div>
+          {/if}
+        </main>
+        {#if menu}<MenuBar onsearch={() => goto(resolve("/search"))} onpick={() => goto(resolve("/feed"))} />{/if}
+      </AppShell>
+    {/if}
+    <GamepadHelpCard jobs={padJobs} />
+  </div>
+  <LanguagePicker bind:open={language} />
+  {#if notice}
+    <ConsentDialog onsaved={saved} onwhole={() => goto(resolve("/cookies"))} />
   {/if}
-  <GamepadHelpCard jobs={padJobs} />
 </div>
 <style>
+  .content { display: contents; }
   /* The menu sits at the bottom when upright, so the page keeps clear of it. */
   .page { --menu-clear: calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap)); }
   .main { padding: 0 var(--edge) var(--menu-clear); }

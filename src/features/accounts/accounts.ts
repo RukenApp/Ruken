@@ -27,6 +27,7 @@ export { newBrowserValue, PENDING_MS } from "./pending-sign-up.ts";
 export { isAdultOn } from "./age.ts";
 export { setBirthDate, isKnownAdult } from "./birthday.ts";
 export { typedNumber, shownAs } from "./phone.ts";
+export type { ParentChoice, ParentPage } from "./parent-asks.ts";
 export type { WaitingSession } from "./ports.ts";
 
 export function accountsOf(root: Root, db = database(), clock = systemClock) {

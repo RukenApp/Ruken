@@ -16,8 +16,20 @@ export type Layout = keyof typeof LAYOUTS;
 /** The page's root, which carries the whole page's state. */
 export const pageRoot = (page: Page) => page.locator("[data-page]");
 
+/** Keep a journey's own saved choices across subsequent visits. */
+export async function presetConsent(page: Page, consent: "saved" | "unset" | "v1" = "saved") {
+  const context = page.context();
+  const name = "rk_consent";
+  if (consent === "unset") return context.clearCookies({ name });
+  const url = "http://localhost:4173";
+  if (consent === "saved" && (await context.cookies(url)).some((cookie) => cookie.name === name)) return;
+  const value = consent === "v1" ? "v1.2026-11-30" : "v2.2026-12-12.00";
+  await context.addCookies([{ name, value, url }]);
+}
+
 /** Opens an address of the app and waits until the page says it is ready. */
-export async function openApp(page: Page, path = "/"): Promise<void> {
+export async function openApp(page: Page, path = "/", consent: "saved" | "unset" | "v1" | "preserve" = "saved"): Promise<void> {
+  if (consent !== "preserve") await presetConsent(page, consent);
   await page.goto(path);
   await waitForState(pageRoot(page), "ready");
 }

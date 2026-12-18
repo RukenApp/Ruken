@@ -21,7 +21,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - The browser's language picks the words, and a language Ruken lacks gets English: `tests/lib/words/languages.test.ts` › `gives English when nothing is asked for or nothing matches`
 - A new language is one new file, picked with no other change: `tests/lib/words/languages.test.ts` › `is picked by the app's own index with no other change`
 - A language file that misses a word fails the type check: `tests/lib/words/languages.test.ts` › `fails a language file that misses a key en.ts has`
-- Switching language inside the app: not in slice 1 (only English ships; the Language card comes with Settings in slice 3).
+- The Language card lists installed translations. Only English ships today.
 
 ## No connection (slice 1)
 
@@ -105,3 +105,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - The pinned ranking contract is checked in `tests/v1-copies.test.ts` and replayed in `tests/features/feed/ranker.test.ts` › `the open ranker gives the feed #329 shipped (old against new)`.
 - The encoder and automatic size choice are checked in `tests/cloudflare/encoder-ladder.test.ts` and `tests/features/feed/pick-size.test.ts`.
 - Migration and rollback are checked in `tests/features/feed/repository.pg.ts` › `migrations match the complete Prisma schema` and `rolls back and reapplies clip_ladders preserving every original clip field`.
+
+## Accounts and getting in (slice 3)
+
+- First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`
+- A teen asks a parent by texted link and the parent says yes or turns it off: `tests/journeys/parent-yes.pw.ts` › `a teen texts a parent link, the parent says yes to unlock the learned feed, and Change to no turns it off`

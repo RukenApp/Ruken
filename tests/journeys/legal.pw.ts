@@ -120,7 +120,8 @@ test("a chip lands its part's heading whole on the screen, below the top row", a
 test("the Cookies page saves a choice, reads it back, changes it and takes it back", async ({ page }) => {
   // Turning a switch on starts its service at once; PostHog's hosts are caught here, so nothing leaves.
   await catchPostHog(page.context());
-  await openApp(page, "/cookies");
+  await openApp(page, "/cookies", "unset");
+  await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "closed");
   await expect(page.getByRole("heading", { level: 1, name: words.cookiePage.title })).toBeVisible();
   await expect(page.getByText(words.cookiePage.use.text)).toContainText("Sentry");
   await expect(page.getByText(words.cookiePage.working.always)).toBeVisible();
@@ -167,9 +168,14 @@ test("the Cookies page saves a choice, reads it back, changes it and takes it ba
   expect(await postHogLeftovers(page)).toEqual([]);
 });
 
-test("V1's old cookie yes shows both switches off", async ({ page, baseURL }) => {
-  await page.context().addCookies([{ name: "rk_consent", value: "v1.2026-11-30", url: baseURL ?? "" }]);
-  await openApp(page, "/cookies");
+test("V1's old cookie yes shows both switches off", async ({ page }) => {
+  await openApp(page, "/cookies", "v1");
+  await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "closed");
+  await expect(breaks(page)).not.toBeChecked();
+  await expect(likes(page)).not.toBeChecked();
+  await page.getByRole("button", { name: words.common.back }).click();
+  await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "open");
+  await waitForState(page.locator(".notice"), "choices");
   await expect(breaks(page)).not.toBeChecked();
   await expect(likes(page)).not.toBeChecked();
 });

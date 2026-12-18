@@ -496,3 +496,19 @@ describe("the Followed tab", () => {
     expect(await service.followedPage("me")).toEqual({ following: 1, page: { clips: [], next: null } });
   });
 });
+
+it("filters both the requested clip and the rest of the page for this viewer", async () => {
+  const games = [listed("all", 1), listed("older", 2, { ageRating: "age_16" }), listed("adult", 3, { ageRating: "age_18" })];
+  const { deps } = depsFor(games);
+  const service = createFeedService({ ...deps, liveGameBySlug: async (slug) => games.find((g) => g.slug === slug) ?? null });
+  for (const band of [null, "under16", "under18", "adult"] as const) {
+    const allowed = band === "under16" ? ["all"] : ["all", "older"];
+    const first = await service.page(null, undefined, "maker-all", band);
+    expect([...new Set(first.clips.map((clip) => clip.slug))].sort()).toEqual(allowed);
+    for (const { slug } of games) {
+      const shared = await service.pageForSlug(slug, undefined, "maker-all", band);
+      expect(shared?.clips[0]?.slug ?? null).toBe(allowed.includes(slug) ? slug : null);
+      expect(shared?.clips.every((clip) => allowed.includes(clip.slug)) ?? true).toBe(true);
+    }
+  }
+});
