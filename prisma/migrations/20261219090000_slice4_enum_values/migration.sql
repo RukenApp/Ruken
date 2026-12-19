@@ -1,0 +1,9 @@
+ALTER TYPE "GamePart" ADD VALUE 'about';
+ALTER TYPE "GamePart" ADD VALUE 'kind';
+ALTER TYPE "GamePart" ADD VALUE 'facts';
+ALTER TYPE "GamePart" ADD VALUE 'pictures';
+ALTER TYPE "GamePart" ADD VALUE 'release';
+ALTER TYPE "GamePart" ADD VALUE 'updates';
+ALTER TYPE "GamePart" ADD VALUE 'page_look';
+ALTER TYPE "PageLinkKind" ADD VALUE 'social';
+ALTER TYPE "ReviewDecision" ADD VALUE 'taken_down';

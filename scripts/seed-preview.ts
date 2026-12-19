@@ -73,6 +73,11 @@ export const MEMBERS = [
   { id: "seed-member-three", name: "Test Player Three", email: `player-three@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550103", handle: "test-player-three", listed: false, photoKey: null },
 ] as const;
 
+export const STAFF = {
+  id: "seed-staff-one", name: "Test Staff One", email: `staff-one@${TEST_EMAIL_DOMAIN}`,
+  phoneNumber: "+13125550106", handle: "test-staff-one", listed: false, photoKey: null,
+} as const;
+
 // publicId: ten base32 characters (Game_publicId_check). commitSha: forty hex characters (GamePull_commitSha_check).
 export const GAMES = [
   {
@@ -147,9 +152,20 @@ export const GAMES = [
   },
 ] as const;
 
+export const STUDIO_GAMES = ([
+  { code: "draft", publicId: "testdraft2", state: "draft", name: "Test Star Jump" },
+  { code: "waiting", publicId: "testwaiti3", state: "waiting", name: "Test Sky Catch" },
+  { code: "sentback", publicId: "testbackk4", state: "sent_back", name: "Test Star Trail" },
+  { code: "off", publicId: "testoffff5", state: "taken_off", name: "Test Moon Run" },
+] as const).map(({ code, ...game }, i) => ({
+  ...game, id: `seed-game-${code}`, slug: `test-${code}`, makerUserId: MAKERS[0].id,
+  oneLine: "Catch the falling stars.", pullId: `seed-pull-${code}`, commitSha: `a${i}`.padStart(40, "0"),
+}));
+const games = [...GAMES.map(game => ({ ...game, state: "live" as const })), ...STUDIO_GAMES];
+const BANNER = `pictures/${GAMES[0].publicId}/5eed00000000face.png`;
+
 // Key: clips/<publicId>/<shape>-<16 hex>.mp4, as every clip's (GameClip.key).
-const clip = (gameIndex: number, shape: "upright" | "wide", hex: string) => {
-  const game = GAMES[gameIndex]!;
+const clip = (game: { id: string; publicId: string }, shape: "upright" | "wide", hex: string) => {
   const sample = shape === "upright" ? "tall" : "wide";
   const folder = join(ROOT, "src/stories/clips/ladder", sample);
   const facts = JSON.parse(readFileSync(join(folder, "facts.json"), "utf8")) as {
@@ -176,14 +192,15 @@ const clip = (gameIndex: number, shape: "upright" | "wide", hex: string) => {
 
 /** The first game has clips of both shapes; the others one each. */
 export const CLIPS = [
-  clip(0, "upright", "5eed00000000a001"),
-  clip(0, "wide", "5eed00000000a002"),
-  clip(1, "upright", "5eed00000000b001"),
-  clip(2, "wide", "5eed00000000c002"),
-  clip(3, "wide", "5eed00000000d002"),
-  clip(4, "upright", "5eed00000000e001"),
-  clip(5, "upright", "5eed00000000f001"),
-  clip(6, "wide", "5eed00000000a102"),
+  clip(GAMES[0], "upright", "5eed00000000a001"),
+  clip(GAMES[0], "wide", "5eed00000000a002"),
+  clip(GAMES[1], "upright", "5eed00000000b001"),
+  clip(GAMES[2], "wide", "5eed00000000c002"),
+  clip(GAMES[3], "wide", "5eed00000000d002"),
+  clip(GAMES[4], "upright", "5eed00000000e001"),
+  clip(GAMES[5], "upright", "5eed00000000f001"),
+  clip(GAMES[6], "wide", "5eed00000000a102"),
+  ...STUDIO_GAMES.map(game => clip(game, "wide", "5eed00000000b002")),
 ] as const;
 
 export type Upload = (bucket: string, key: string, file: string, contentType: string) => Promise<void>;
@@ -200,7 +217,8 @@ export async function uploadSamples(upload: Upload) {
     }
   }
   await put(PHOTO, join(ROOT, "src/stories/clips/ladder/maker-photo.jpg"));
-  for (const game of GAMES) {
+  await put(BANNER, join(ROOT, "docs/mockups/player/img/landing/friends-playing.png"));
+  for (const game of games) {
     for (const shot of pictures(game.publicId)) await put(shot.key, shot.file);
     await put(`files/${game.publicId}/${game.pullId}/index.html`, ENTRY);
   }
@@ -269,7 +287,7 @@ async function seedMembership(db: PrismaClient, userId: string) {
 
 async function seedAccounts(db: PrismaClient) {
   const { hashPassword } = await import("better-auth/crypto");
-  for (const person of [...MEMBERS, ...MAKERS, CUSTODIAN]) {
+  for (const person of [...MEMBERS, ...MAKERS, STAFF, CUSTODIAN]) {
     const { id, name, email, handle, listed, photoKey } = person;
     const login = person.phoneNumber !== null;
     const verified = id === "seed-member-one";
@@ -291,14 +309,22 @@ async function seedAccounts(db: PrismaClient) {
     });
     if (existingEmail !== email) continue;
     if (!isDeepStrictEqual(current, data)) await db.user.update({ where: { id }, data });
+    const pixel = id === MAKERS[0].id;
+    const details = pixel ? { oneLine: "Small games for short breaks.", themeId: 48 } : {};
     const page = await db.makerPage.upsert({
-      select: { listed: true, photoKey: true },
+      select: { id: true, listed: true, photoKey: true, oneLine: true, themeId: true },
       where: { userId: id },
-      create: { id: `seed-page-${handle}`, userId: id, handle, name, listed, photoKey },
+      create: { id: `seed-page-${handle}`, userId: id, handle, name, listed, photoKey, ...details },
       update: {},
     });
-    if (!isDeepStrictEqual(page, { listed, photoKey }))
-      await db.makerPage.update({ where: { userId: id }, data: { listed, photoKey } });
+    if (page.listed !== listed || page.photoKey !== photoKey ||
+        (pixel && (page.themeId !== details.themeId || page.oneLine !== details.oneLine)))
+      await db.makerPage.update({ where: { userId: id }, data: { listed, photoKey, ...details } });
+    if (pixel) await seedMaker(db, id, page.id);
+    if (id === STAFF.id) await db.staffAssignment.upsert({
+      where: { userId_role: { userId: id, role: "curator" } }, update: {},
+      create: { id: "seed-curator", userId: id, role: "curator" },
+    });
     if (!login) continue;
     const credentialId = `seed-credential-${id}`;
     if (!await db.account.findUnique({ where: { id: credentialId } })) {
@@ -323,6 +349,34 @@ async function seedAccounts(db: PrismaClient) {
   }
 }
 
+const REPO = "preview-maker/sample-game";
+
+async function seedMaker(db: PrismaClient, userId: string, pageId: string) {
+  await db.makerAgreement.upsert({
+    where: { userId_version: { userId, version: "4" } }, update: {},
+    create: { id: "seed-agreement-pixel", userId, version: "4", acceptedAt: START },
+  });
+  const links = [
+    { kind: "link", title: "My website", url: "https://pixel.example/" },
+    { kind: "game_elsewhere", title: "Star Quest", url: "https://games.example/star-quest" },
+    { kind: "social", title: "Follow Pixel", url: "https://youtube.com/@test-pixel" },
+  ] as const;
+  await db.pageLink.createMany({
+    data: links.map((link, position) => ({ id: `seed-link-${link.kind}`, pageId, position, ...link })),
+    skipDuplicates: true,
+  });
+  const connection = await db.gitHubInstallation.upsert({
+    where: { userId_installationId: { userId, installationId: 1n } }, update: {},
+    create: { id: "seed-installation", userId, installationId: 1n, accountLogin: "preview-maker" },
+  });
+  await db.gitHubRepository.createMany({
+    data: [REPO, "preview-maker/star-quest"].map((fullName, i) => ({
+      id: `seed-repository-${i}`, connectionId: connection.id, fullName, defaultBranch: "main",
+    })),
+    skipDuplicates: true,
+  });
+}
+
 const SAMPLE = join(ROOT, "tests/support/sample-game");
 const ENTRY = join(SAMPLE, "index.html");
 const AWARDS = [
@@ -344,7 +398,7 @@ function pictures(publicId: string) {
   }));
 }
 
-async function seedPage(db: PrismaClient, { id: gameId, publicId }: typeof GAMES[number]) {
+async function seedPage(db: PrismaClient, { id: gameId, publicId, state }: typeof games[number]) {
   const shots = pictures(publicId);
   for (const { file, ...shot } of shots) {
     const id = `seed-picture-${publicId}-${shot.position}`;
@@ -353,6 +407,7 @@ async function seedPage(db: PrismaClient, { id: gameId, publicId }: typeof GAMES
       create: { id, gameId, ...shot, contentType: "image/jpeg", bytes: statSync(file).size, width: 800, height: 450 },
     });
   }
+  if (state !== "live") return;
   for (const [position, post] of POSTS.entries()) {
     const id = `seed-update-${publicId}-${position}`;
     await db.gameUpdate.upsert({
@@ -447,6 +502,92 @@ async function cleanPreview(db: PrismaClient, remote: boolean) {
   }
 }
 
+const FIXES = [
+  { part: "about", note: "Describe what players do." },
+  { part: "pictures", note: "Show the game in play." },
+] as const;
+
+async function seedGame(db: PrismaClient, game: typeof games[number]) {
+  const { id, publicId, slug, name, oneLine, makerUserId, pullId, commitSha, state } = game;
+  const draft = state === "draft";
+  const adult = id === "seed-game-night";
+  const waiting = state === "waiting";
+  // The pull needs a game before the game can point to its live or waiting pull.
+  const current = await db.game.upsert({
+    where: { id }, update: {}, create: { id, publicId, slug, name, makerUserId },
+  });
+  const bytes = statSync(ENTRY).size;
+  await db.gamePull.upsert({
+    where: { id: pullId }, update: {},
+    create: { id: pullId, gameId: id, commitSha, fileCount: 1, totalBytes: bytes, connectHosts: [], pulledAt: new Date(0) },
+  });
+  await db.gameFile.upsert({
+    where: { pullId_path: { pullId, path: "index.html" } }, update: {},
+    create: { id: `seed-file-${publicId}`, pullId, path: "index.html", bytes, contentType: servedTypeFor("index.html").contentType },
+  });
+  const hosts = waiting ? ["outside.example"] : [];
+  await db.gamePullScan.upsert({
+    where: { pullId }, update: {},
+    create: {
+      pullId, scannedAt: START, saidOffline: draft ? null : true, outsideHosts: hosts, unlistedHosts: hosts,
+      flags: waiting ? ["unlisted_host", "offline_mismatch"] : [],
+    },
+  });
+  const answers = {
+    state, oneLine, playsOn: "phone_and_computer", repoFullName: REPO, madeWith: "custom_web",
+    livePullId: state === "live" ? pullId : null,
+    pendingPullId: waiting ? pullId : null, pendingSince: waiting ? START : null,
+    toFix: state === "sent_back" ? FIXES.map(fix => fix.part) : [],
+    controls: ["gamepad", "touch", "keyboard_mouse"],
+    about: draft ? null : `${oneLine} In this preview, guide your saucer under falling stars and try to catch ten in a row.`,
+    releasedAt: state === "live" ? START : null,
+    ...(draft ? {} : {
+      playerModes: ["alone", "online"], languages: ["English"], genres: ["jumping"], moods: ["cozy"],
+      serverAreas: ["anywhere"], goodToKnow: ["one_hand"], playsOffline: true,
+      contentAnswers: {
+        fighting: "none", scary: "none", language: "none", drugs: "none",
+        nudity: adult ? "sex_or_nudity" : "none", gambling: "none", jokes: "none", lootBoxes: "none",
+      },
+    }),
+    ageRating: draft ? null : adult ? "age_18" : "age_3",
+    contentMarks: adult ? ["sex_or_nudity"] : [],
+    ...(id === "seed-game-orbit" ? { look: { set: 253, order: [0, 1, 2, 3], font: "plain" }, bannerKey: BANNER } : {}),
+    ...(id === "seed-game-tide" ? { heldAnswers: { about: "Race the tide and catch the stars." } } : {}),
+  } satisfies Prisma.GameUncheckedUpdateInput;
+  // Even a no-op update would change xmin and updatedAt.
+  if (Object.entries(answers).some(([key, value]) => !isDeepStrictEqual(current[key as keyof typeof current], value)))
+    await db.game.update({ where: { id }, data: answers });
+
+  if (state === "sent_back") {
+    const reviewId = "seed-review-sentback";
+    await db.gameReview.upsert({
+      where: { id: reviewId }, update: {},
+      create: { id: reviewId, gameId: id, pullId, staffUserId: STAFF.id, decision: "sent_back", decidedAt: START },
+    });
+    await db.gameReviewPart.createMany({
+      data: FIXES.map(fix => ({ id: `seed-fix-${fix.part}`, reviewId, reason: "something_else", ...fix })),
+      skipDuplicates: true,
+    });
+  }
+}
+
+async function seedReports(db: PrismaClient) {
+  await db.gameReport.createMany({
+    data: [
+      { id: "seed-report-tide", userId: MEMBERS[0].id, gameId: "seed-game-tide", reason: "broken", madeAt: START, changedAt: START },
+      { id: "seed-report-bloom", userId: MEMBERS[1].id, gameId: "seed-game-bloom", reason: "ads", madeAt: START, changedAt: START },
+    ],
+    skipDuplicates: true,
+  });
+  await db.pageReport.upsert({
+    where: { userId_pageUserId: { userId: MEMBERS[0].id, pageUserId: MAKERS[0].id } }, update: {},
+    create: {
+      id: "seed-report-pixel", userId: MEMBERS[0].id, pageUserId: MAKERS[0].id, reason: "scam",
+      madeAt: START, changedAt: START,
+    },
+  });
+}
+
 /** Refuse before writing anything. Never print an address or phone number. */
 export async function seed(db: PrismaClient, remote = false) {
   const real = await db.user.count({
@@ -461,37 +602,11 @@ export async function seed(db: PrismaClient, remote = false) {
   }
   await cleanPreview(db, remote);
   await seedAccounts(db);
-  for (const game of GAMES) {
-    const { id, publicId, slug, name, oneLine, makerUserId, pullId, commitSha } = game;
-    // A live game has every answer (Game_answered_check) and a pull to serve (Game_live_check). The pull names its game,
-    // so the game is made first as a draft, then its pull, then it goes live on that pull.
-    const page = {
-      about: `${oneLine} In this preview, guide your saucer under falling stars and try to catch ten in a row.`,
-      releasedAt: START, controls: ["gamepad", "touch", "keyboard_mouse"], playerModes: ["Single player"],
-      languages: ["English"], genres: ["Arcade"], moods: ["Relaxing"],
-    };
-    const answers: Prisma.GameUncheckedCreateInput = {
-      id, publicId, slug, name, makerUserId,
-      oneLine, playsOn: "phone_and_computer", repoFullName: "ruken-test/sample-game",
-      ...(id === "seed-game-night" ? { ageRating: "age_18", contentMarks: ["none"] } : { ageRating: "age_7" }),
-    };
-    const current = await db.game.upsert({
-      where: { id }, create: { ...answers, ...page }, update: {},
-      select: {
-        state: true, livePullId: true, about: true, releasedAt: true, controls: true,
-        playerModes: true, languages: true, genres: true, moods: true,
-      },
-    });
-    // A pull is only ever added (GamePull_append_only), so it is made once and never written again.
-    if ((await db.gamePull.findUnique({ where: { id: pullId } })) === null) {
-      await db.gamePull.create({
-        data: { id: pullId, gameId: id, commitSha, fileCount: 1, totalBytes: statSync(ENTRY).size, connectHosts: [], pulledAt: new Date(0) },
-      });
-    }
-    const live = { state: "live", livePullId: pullId, ...page } as const;
-    if (!isDeepStrictEqual(current, live)) await db.game.update({ where: { id }, data: live });
+  for (const game of games) {
+    await seedGame(db, game);
     await seedPage(db, game);
   }
+  await seedReports(db);
   for (const one of CLIPS) {
     const { id, gameId, shape, key, file } = one;
     const bytes = statSync(join(ROOT, file)).size;
@@ -538,7 +653,7 @@ async function main() {
   } else if (!target.local) {
     console.log(`::warning::No CLOUDFLARE_API_TOKEN: the sample rows are written, but no file was put in ${PREVIEW_BUCKET}.`);
   }
-  console.log(`Seeded ${GAMES.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers and ${MEMBERS.length} accounts.`);
+  console.log(`Seeded ${games.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers, ${MEMBERS.length} members and one curator.`);
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) await main();

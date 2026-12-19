@@ -1,0 +1,15 @@
+model PageReport {
+  id         String       @id @default(cuid(2))
+  userId     String
+  pageUserId String
+  reason     ReportReason
+  note       String?
+  madeAt     DateTime     @default(now()) @db.Timestamptz
+  changedAt  DateTime     @db.Timestamptz
+
+  user User @relation("PageReporter", fields: [userId], references: [id], onDelete: Restrict)
+  page User @relation("ReportedPage", fields: [pageUserId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, pageUserId])
+  @@index([pageUserId])
+}

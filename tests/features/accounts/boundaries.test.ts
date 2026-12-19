@@ -3,7 +3,9 @@ import { safeNext, validHandle, suggestHandles, COUNTRIES } from "../../../src/f
 import { POST as auth } from "../../../src/routes/api/auth/[...path]/+server.ts";
 import { accountsOf } from "../../../src/features/accounts/accounts.ts";
 import { purgeDueAccounts, purgePreviewAccounts } from "../../../src/features/accounts/deletion.ts";
-import { DELETE as cancelAsk } from "../../../src/routes/api/accounts/parent-ask/+server.ts";
+import { POST as waitlist } from "../../../src/routes/api/accounts/country-waitlist/+server.ts";
+import { POST as startCheck } from "../../../src/routes/api/accounts/age-check/start/+server.ts";
+import { POST as ask, DELETE as cancelAsk } from "../../../src/routes/api/accounts/parent-ask/+server.ts";
 import { POST as purge } from "../../../src/routes/jobs/purge-accounts/+server.ts";
 import { GET as texts } from "../../../src/routes/api/test-sink/texts/+server.ts";
 import { GET as fake, POST as complete } from "../../../src/routes/api/accounts/age-check/fake/+server.ts";
@@ -24,7 +26,8 @@ it("reserves complete address segments and suggests three available addresses", 
 
 it("refuses direct phone verification, invalid job credentials and all production test endpoints", async () => {
   const url = new URL("https://example.test/api/auth/phone-number/verify");
-  const event = { url, locals: { root: { auth: { production: true } } } } as never;
+  const request = new Request(url, { method: "POST", headers: { origin: url.origin } });
+  const event = { url, request, locals: { root: { auth: { production: true } } } } as never;
   for (const handler of [auth, texts, fake, complete]) expect((await handler(event)).status).toBe(404);
   for (const secret of [undefined, "", "expected"]) {
     for (const authorization of ["", "Bearer wrong", "expected"]) {
@@ -47,11 +50,19 @@ it("fails closed before purging when the auth secret is missing", async () => {
   expect((await purge({ request, locals: { root } } as never)).status).toBe(503);
 });
 
-it("rejects cross-origin cancellation of a signed-in viewer's parent request", async () => {
-  const url = new URL("https://example.test/api/accounts/parent-ask");
-  const request = new Request(url, { method: "DELETE", headers: { origin: "https://other.test" } });
-  const locals = { viewer: { userId: "teen" } };
-  expect((await cancelAsk({ request, locals, url } as never)).status).toBe(403);
+it.each([
+  ["country-waitlist", "POST", waitlist, "adult"],
+  ["age-check/start", "POST", startCheck, "adult"],
+  ["age-check/fake", "POST", complete, "adult"],
+  ["parent-ask", "POST", ask, "under16"],
+  ["parent-ask", "DELETE", cancelAsk, "under16"],
+] as const)("%s %s refuses missing and foreign origins", async (path, method, handler, ageBand) => {
+  const url = new URL(`https://example.test/api/accounts/${path}`);
+  const locals = { root: { auth: { production: false } }, viewer: { userId: "viewer", ageBand } };
+  for (const origin of [undefined, "https://evil.example"]) {
+    const request = new Request(url, { method, headers: origin ? { origin } : {} });
+    expect((await handler({ request, locals, url } as never)).status).toBe(403);
+  }
 });
 
 it("the US Minor Outlying Islands use the +1 dialing code", () => {

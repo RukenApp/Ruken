@@ -2,9 +2,9 @@ import type { RequestHandler } from "@sveltejs/kit";
 import { accountsOf } from "../../../../features/accounts/accounts.ts";
 
 export const POST: RequestHandler = async ({ request, locals, url }) => {
+  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   const { root, viewer } = locals;
   if (!viewer || viewer.ageBand === "adult") return new Response(null, { status: 403 });
-  if (request.headers.get("origin") && request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   const data = await request.json().catch(() => null);
   const name = data?.name ?? viewer.name;
   const country = data?.country ?? data?.countryCode;
@@ -18,8 +18,8 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 };
 
 export const DELETE: RequestHandler = async ({ request, locals, url }) => {
+  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   if (!locals.viewer) return new Response(null, { status: 403 });
-  if (request.headers.get("origin") && request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   await accountsOf(locals.root).parents().cancel(locals.viewer.userId);
   return new Response(null, { status: 204 });
 };

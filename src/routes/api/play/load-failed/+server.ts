@@ -1,11 +1,10 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { reportLoadFailure } from "../../../../features/play/play.ts";
 
-export const POST: RequestHandler = async ({ request, locals }) => {
+export const POST: RequestHandler = async ({ request, url, locals }) => {
+  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   const { viewer } = locals;
   if (!viewer) return new Response(null, { status: 401 });
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return new Response(null, { status: 403 });
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
     return new Response(null, { status: 415 });
   const body: unknown = await request.json().catch(() => null);

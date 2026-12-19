@@ -13,8 +13,10 @@ import {
   shouldUpload,
   CLIPS,
   GAMES,
+  STUDIO_GAMES,
   MAKERS,
   MEMBERS,
+  STAFF,
   PHOTO,
   putSamples,
   RealAccountsFound,
@@ -86,12 +88,12 @@ describe("what the seed puts in", () => {
     expect(GAMES.length).toBeGreaterThanOrEqual(3);
     expect(MAKERS.length).toBeGreaterThanOrEqual(2);
     expect(MEMBERS.length).toBeGreaterThanOrEqual(3);
-    for (const person of [...MAKERS, ...MEMBERS]) {
+    for (const person of [...MAKERS, ...MEMBERS, STAFF]) {
       expect(person.email.endsWith(`@${TEST_EMAIL_DOMAIN}`)).toBe(true);
       expect(person.name.startsWith("Test ")).toBe(true);
       expect(person.id.startsWith("seed-")).toBe(true);
     }
-    for (const game of GAMES) {
+    for (const game of [...GAMES, ...STUDIO_GAMES]) {
       expect(game.name.startsWith("Test ")).toBe(true);
       expect(game.slug.startsWith("test-")).toBe(true);
       expect(game.publicId.startsWith("test")).toBe(true);
@@ -107,7 +109,7 @@ describe("what the seed puts in", () => {
     for (const clip of CLIPS) {
       expect(clip.file.startsWith("src/stories/clips/")).toBe(true);
       expect(existsSync(join(ROOT, clip.file))).toBe(true);
-      const game = GAMES.find((one) => one.id === clip.gameId)!;
+      const game = [...GAMES, ...STUDIO_GAMES].find((one) => one.id === clip.gameId)!;
       expect(clip.key).toMatch(new RegExp(`^clips/${game.publicId}/${clip.shape}-[0-9a-f]{16}\\.mp4$`));
     }
   });
@@ -130,7 +132,7 @@ describe("what the seed puts in", () => {
   it("uploads every clip, picture and game to the preview bucket, and only there", async () => {
     const sent: { bucket: string; key: string; file: string; bytes: number }[] = [];
     const types: Record<string, string> = {
-      html: "text/html; charset=utf-8", jpg: "image/jpeg", json: "application/json", mp4: "video/mp4",
+      html: "text/html; charset=utf-8", jpg: "image/jpeg", png: "image/png", json: "application/json", mp4: "video/mp4",
     };
     await uploadSamples(async (bucket, key, file, contentType) => {
       expect(contentType).toBe(types[key.split(".").pop()!]!);
@@ -146,7 +148,7 @@ describe("what the seed puts in", () => {
         expect(sent.find(item => item.key === folder + "/" + name)?.file).toBe(join(ROOT, "src/stories/clips/ladder", sample, name));
       }
     }
-    for (const game of GAMES) {
+    for (const game of [...GAMES, ...STUDIO_GAMES]) {
       const html = `files/${game.publicId}/${game.pullId}/index.html`;
       expected.push(html);
       expect(sent.find(item => item.key === html)?.file).toBe(join(ROOT, "tests/support/sample-game/index.html"));
@@ -156,6 +158,7 @@ describe("what the seed puts in", () => {
         expect(sent.find(item => item.key === key)?.file).toBe(join(ROOT, `tests/support/sample-game/${i}.jpg`));
       }
     }
+    expected.push("pictures/testorbit2/5eed00000000face.png");
     expect(PHOTO).toMatch(/^photos\/[0-9a-f]{16}\.jpg$/);
     expect(sent.map(one => one.key).sort()).toEqual([...expected, PHOTO].sort());
     expect(new Set(sent.map((one) => one.bucket))).toEqual(new Set(["ruken-preview-games"]));

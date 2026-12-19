@@ -84,6 +84,9 @@ it("preserves all V1 fields and the append-only trigger through forward, back an
   for (const unit of units) await forward(unit);
   expect(await snapshot()).toEqual(migrated);
   await appendOnly();
+  // Compare Prisma with the current head after rehearsing the Slice 3 rollback.
+  for (const folder of readdirSync(migrations).sort())
+    if (/^\d/.test(folder) && folder > units.at(-1)!) await forward(folder);
   execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
     env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: connectionString, DIRECT_DATABASE_URL: connectionString },
   });
