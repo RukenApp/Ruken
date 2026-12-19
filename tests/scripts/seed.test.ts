@@ -1,3 +1,4 @@
+import { outsideRepo, previewFile, sampleRepo } from "../../src/features/gamefiles/fake-github.ts";
 // The preview seed's guard and its plan, without a database (spec slice 1, criterion 7, seed side). The seed writes to
 // the Neon `preview` branch only: it refuses any address that is not this machine's own unless it runs in the preview
 // workflow's own job, and it refuses before it connects. The rows and clips are checked against Postgres in
@@ -84,6 +85,16 @@ describe("where the seed may write", () => {
 });
 
 describe("what the seed puts in", () => {
+  it("never updates or deletes rows through append-only Prisma delegates", () => {
+    const source = readFileSync(join(ROOT, "scripts/seed-preview.ts"), "utf8");
+    const delegates = [
+      "membershipPayment", "membershipStart", "gamePull", "playPass", "playSession", "playBeat", "gameReview",
+      "makerAgreement", "wishlistMail", "journalEntry", "gameReviewPart", "textSent", "decisionDay", "decisionOutcome",
+    ];
+    const mutation = new RegExp(String.raw`\b(${delegates.join("|")})\s*\.\s*(update|delete)(Many)?\s*\(`, "g");
+    expect(source.match(mutation) ?? []).toEqual([]);
+  });
+
   it("at least 3 games, 2 makers and 3 accounts, each marked as test data", () => {
     expect(GAMES.length).toBeGreaterThanOrEqual(3);
     expect(MAKERS.length).toBeGreaterThanOrEqual(2);
@@ -151,7 +162,7 @@ describe("what the seed puts in", () => {
     for (const game of [...GAMES, ...STUDIO_GAMES]) {
       const html = `files/${game.publicId}/${game.pullId}/index.html`;
       expected.push(html);
-      expect(sent.find(item => item.key === html)?.file).toBe(join(ROOT, "tests/support/sample-game/index.html"));
+      expect(sent.find(item => item.key === html)?.bytes).toBe(previewFile(game.id === "seed-game-waiting" ? outsideRepo : sampleRepo).bytes.length);
       for (let i = 0; i < 3; i++) {
         const key = `pictures/${game.publicId}/5eed00000000000${i}.jpg`;
         expected.push(key);

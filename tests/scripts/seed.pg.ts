@@ -1,3 +1,6 @@
+import { previewFile, sampleRepo } from "../../src/features/gamefiles/fake-github.ts";
+import { startTestDatabase } from "../features/accounts/database.ts";
+import type { PrismaClient } from "../support/generated/prisma/client.ts";
 // The preview seed against a real Postgres (CI's postgres job; TEST_DATABASE_URL), in a database of its own migrated
 // from prisma/migrations, as the preview workflow migrates the Neon `preview` branch before it seeds (spec slice 1,
 // criterion 7). The seed runs twice as the workflow runs it, `pnpm seed:preview`; the second run leaves every row unchanged. Run with `pnpm test:pg`.
@@ -8,7 +11,7 @@ import pg from "pg";
 import { readdirSync, readFileSync } from "node:fs";
 import { verifyPassword } from "better-auth/crypto";
 import {
-  CLIPS, HELD_CLIP, FIXTURE_PASSWORD, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
+  CLIPS, HELD_CLIP, FIXTURE_PASSWORD, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
 } from "../../scripts/seed-preview.ts";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
@@ -42,11 +45,11 @@ const run = (command: string, args: string[]) => {
   return done.stdout;
 };
 
-const snapshot = async () => {
+const snapshot = async (client = db) => {
   const shot: Record<string, string[]> = {};
   for (const table of TABLES) {
     const key = table === "GamePullScan" ? "pullId" : "id";
-    shot[table] = (await db.query(`SELECT json_build_array(xmin::text, row_to_json(t))::text AS data
+    shot[table] = (await client.query(`SELECT json_build_array(xmin::text, row_to_json(t))::text AS data
       FROM "${table}" t ORDER BY "${key}"`)).rows.map(row => row.data);
   }
   return shot;
@@ -172,7 +175,7 @@ describe("the preview seed, on Postgres", () => {
       .toEqual([{ kind: "link" }, { kind: "game_elsewhere" }, { kind: "social" }]);
     expect((await db.query(`SELECT "fullName" FROM "GitHubRepository" r JOIN "GitHubInstallation" i ON r."connectionId"=i.id
       WHERE "userId"='seed-maker-pixel' AND "accountLogin"='preview-maker' ORDER BY 1`)).rows)
-      .toEqual([{ fullName: "preview-maker/sample-game" }, { fullName: "preview-maker/star-quest" }]);
+      .toEqual([{ fullName: "preview-maker/sample-game" }, { fullName: "preview-maker/star-quest" }, { fullName: "preview-maker/unfinished" }]);
   });
 
   it("sets up the draft through clips, the queue, two fixes, a curator and reports", async () => {
@@ -202,8 +205,8 @@ describe("the preview seed, on Postgres", () => {
   });
 
   it("matches every pull to its file and scan, and keeps answers and held changes valid", async () => {
-    const uploads = new Map<string, number>();
-    await uploadSamples(async (_, key, file) => { uploads.set(key, readFileSync(file).length); });
+    const uploads = new Map<string, Uint8Array>();
+    await uploadSamples(async (_, key, file) => { uploads.set(key, new Uint8Array(readFileSync(file))); });
     const rows = (await db.query(`SELECT g.*, p.id AS pull, p."totalBytes", p."fileCount", f.path, f.bytes, f."contentType", s.flags,
       g."contentMarks"::text[] AS marks FROM "Game" g JOIN "GamePull" p ON p."gameId"=g.id
       JOIN "GameFile" f ON f."pullId"=p.id JOIN "GamePullScan" s ON s."pullId"=p.id`)).rows;
@@ -213,7 +216,9 @@ describe("the preview seed, on Postgres", () => {
         playsOn: "phone_and_computer", path: "index.html", fileCount: 1, bytes: Number(row.totalBytes),
         contentType: "text/html; charset=utf-8", marks: row.ageRating === "age_18" ? ["sex_or_nudity"] : [],
       });
-      expect(uploads.get(`files/${row.publicId}/${row.pull}/index.html`)).toBe(row.bytes);
+      const contents = uploads.get(`files/${row.publicId}/${row.pull}/index.html`);
+      expect(contents).toEqual(previewFile(row.repoFullName).bytes);
+      expect(contents?.length).toBe(row.bytes);
       if (row.state !== "live") continue;
       expect(row.ageRating).toBe(row.id === "seed-game-night" ? "age_18" : "age_3");
       expect(row).toMatchObject({
@@ -228,7 +233,7 @@ describe("the preview seed, on Postgres", () => {
       .toEqual([{ userId: "seed-member-one", state: "asked" }, { userId: "seed-member-two", state: "in" }]);
     const styled = rows.filter(row => row.look);
     expect(styled).toMatchObject([{ look: { set: 253, order: [0, 1, 2, 3], font: "plain" } }]);
-    expect(uploads.get(styled[0].bannerKey)).toBeGreaterThan(0);
+    expect(uploads.get(styled[0].bannerKey)?.length).toBeGreaterThan(0);
     expect(rows.filter(row => row.heldAnswers)).toMatchObject([{ state: "live", heldAnswers: { about: expect.any(String) } }]);
   });
 
@@ -268,6 +273,34 @@ describe("the preview seed, on Postgres", () => {
     const second = await snapshot();
     expect(second).toEqual(first);
     for (const table of TABLES) expect(second[table]!.length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("preserves an append-only legacy pull across two seed runs", async () => {
+    const legacy = await startTestDatabase();
+    const prisma = legacy.prisma as unknown as PrismaClient;
+    const client = new pg.Client({ connectionString: legacy.url });
+    try {
+      await client.connect();
+      const { id, publicId, slug, name, makerUserId, pullId, commitSha } = GAMES[0];
+      const maker = MAKERS[0];
+      await prisma.user.create({ data: { id: maker.id, name: maker.name, email: maker.email } });
+      await prisma.game.create({ data: { id, publicId, slug, name, makerUserId } });
+      const pull = await prisma.gamePull.create({ data: {
+        id: pullId, gameId: id, commitSha, fileCount: 1, totalBytes: 1024n, connectHosts: [], pulledAt: new Date(0),
+      } });
+      const bytes = previewFile(sampleRepo).bytes.length;
+      expect(BigInt(bytes)).not.toBe(pull.totalBytes);
+
+      await seed(prisma);
+      expect(await prisma.gamePull.findUnique({ where: { id: pullId } })).toEqual(pull);
+      expect(await prisma.gameFile.findMany({ where: { pullId } })).toMatchObject([{ path: "index.html", bytes }]);
+      const seeded = await snapshot(client);
+      await seed(prisma);
+      expect(await snapshot(client)).toEqual(seeded);
+    } finally {
+      await client.end();
+      await legacy.stop();
+    }
   }, 60_000);
 
   it("upgrades existing accounts, games, clips and maker pages once", async () => {

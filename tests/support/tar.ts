@@ -11,7 +11,7 @@ function putText(header: Uint8Array, offset: number, text: string): void {
  * One 512-byte ustar header. `name` is cut to what the field holds (100 bytes); a longer path is carried by a pax
  * header before it, as `git archive` and GitHub do.
  */
-function headerFor(name: string, size: number, type: string, linkTarget = ""): Uint8Array {
+export function headerFor(name: string, size: number, type: string, linkTarget = ""): Uint8Array {
   const header = new Uint8Array(BLOCK);
   putText(header, 0, name.slice(0, 100));
   putText(header, 100, "0000644\0");

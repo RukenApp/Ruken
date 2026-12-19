@@ -22,12 +22,13 @@ const LAYERS = [
   "src/features/play",
   "src/features/feed",
   "src/features/profiles",
+  "src/features/gamefiles",
   "src/features/playtest",
   "src/features/pages",
   "src/routes",
 ] as const;
 
-const BARRELS = ["accounts", "membership", "games", "play", "feed", "profiles", "playtest"];
+const BARRELS = ["accounts", "membership", "games", "play", "feed", "profiles", "gamefiles", "playtest"];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
@@ -152,7 +153,7 @@ describe("the layer rule", () => {
   });
 
   it("only the composition root reads the platform's env or names a binding", () => {
-    const BINDING = /\bplatform\??\.env\b|\b(HYPERDRIVE|GAME_FILES|MEDIA|ENCODER|PRIVATE|ASSETS)\b|cloudflare:workers/;
+    const BINDING = /\bplatform\??\.env\b|\b(GITHUB_APP_(?:ID|SLUG|CLIENT_ID|CLIENT_SECRET|PRIVATE_KEY)|HYPERDRIVE|GAME_FILES|MEDIA|ENCODER|PRIVATE|ASSETS)\b|cloudflare:workers/;
     const wrong = files("src")
       // Type declarations name nothing at run time (src/cloudflare.d.ts types Cloudflare's module for the root).
       .filter((path) => path !== join("src/lib/server/root.ts") && !path.endsWith(".d.ts"))
@@ -193,6 +194,7 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
     }
   }
   visit(`src/features/${name}/${name}.browser.ts`);
+  if (name === "feed") expect([...visited].filter(path => path.startsWith("src/features/gamefiles/"))).toEqual([]);
 });
 
 const sourceFiles = files("src", /\.(?:[cm]?[jt]sx?|svelte|html|css|json|txt)$/);
@@ -274,6 +276,29 @@ it("keeps SvelteKit's origin protection for form actions", () => {
   expect(configs.length).toBeGreaterThan(0);
   for (const path of configs)
     expect(readFileSync(path, "utf8"), path).not.toMatch(/\b(checkOrigin|csrf)\b["']?\s*:\s*false\b|\btrustedOrigins\b/);
+});
+
+it("only the GitHub adapters name GitHub addresses in application code", () => {
+  expect(sourceFiles.filter(path => !path.endsWith("-LICENSE.txt") &&
+    path !== "src/features/profiles/social.ts" && // Recognizes social links without making GitHub requests.
+    !/^src\/features\/gamefiles\/github[^/]*\.ts$/.test(path) &&
+    /\bgithub\.com\b/i.test(readFileSync(path, "utf8")))).toEqual([]);
+});
+
+it("the fake GitHub adapter is reachable only through the nonproduction branch", async () => {
+  expect(sourceFiles.filter(path => imports(path).some(from => from.includes("fake-github"))))
+    .toEqual(["src/features/gamefiles/github.ts"]);
+  const { githubOf } = await import("../src/features/gamefiles/github.ts");
+  const auth = { production: true, secret: "synthetic", baseURL: "https://example.test" };
+  const github = { appId: "app", appSlug: "app", clientId: "client", clientSecret: "secret", privateKey: "invalid" };
+  for (const key of Object.keys(github)) {
+    await expect(githubOf({ auth, github: { ...github, [key]: "" } })).rejects.toMatchObject({ status: 503 });
+  }
+  await expect(githubOf({ auth, github: null })).rejects.toMatchObject({ status: 503 });
+  const real = await githubOf({ auth, github });
+  expect(real.address("state", false)).toStartWith("https://github.com/login/oauth/authorize?");
+  expect(real.address("state", true)).toStartWith("https://github.com/apps/app/installations/new?");
+  await expect(real.installationOf("preview-maker/sample-game")).rejects.toMatchObject({ status: 503 });
 });
 
 it("allows only the preview encoder branch to construct the fake", async () => {
