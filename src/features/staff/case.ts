@@ -1,0 +1,73 @@
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickWords } from "../../lib/words/index.ts";
+import { GAME_PARTS, heldParts, standing, type Case, type ReviewSnapshot } from "../checks/checks.ts";
+import { ladderFolderOf, languages, mergedAnswers, serverAreas, type HeldAnswers, type Part } from "../games/games.ts";
+
+const { questions, checks, studio, content, staff, gameFiles } = pickMakerWords("en");
+const page = pickWords("en").gamePage;
+const label = (labels: Record<string, string>, key: string) => Object.hasOwn(labels, key) ? labels[key]! : key;
+const list = (labels: Record<string, string>, codes: string[]) => codes.map(key => label(labels, key)).join(", ");
+
+export function revision({ id, state, pendingPullId, livePullId, pendingSince, changedAt }: ReviewSnapshot) {
+  return JSON.stringify([id, state, pendingPullId, livePullId, pendingSince, changedAt]);
+}
+
+function answers(game: Case) {
+  const topics = Object.entries(game.contentAnswers ?? {}).flatMap(([key, value]) =>
+    Object.hasOwn(content.topics, key) ? [label(content.topics, key) + " · " + label(content.choices, String(value))] : []);
+  return {
+    name: game.name, one_line: game.oneLine, about: game.about,
+    kind: list(questions.kinds, [...game.genres, ...game.moods]),
+    facts: [list(studio.controls, game.controls), list(questions.playerModes, game.playerModes),
+      list(languages, game.languages), list(serverAreas, game.serverAreas), list(studio.good, game.goodToKnow),
+      game.playsOffline === null ? null : staff.offline + " · " + (game.playsOffline ? studio.yes : studio.no)].filter(Boolean).join("\n"),
+    age_rating: [game.ageRating && page.ages[game.ageRating], list(page.marks, game.contentMarks.filter(m => m !== "none")),
+      game.contentNote, ...topics].filter(Boolean).join("\n"),
+    other_websites: checks.sites(game.connectHosts),
+    release: game.releasedAt?.toLocaleString("en-US", { timeZone: "America/Chicago", timeZoneName: "short" }) ?? questions.now,
+  };
+}
+
+export function caseView(game: Case, files: { path: string; bytes: number }[]) {
+  const { kind, decided } = standing(game);
+  const held = new Set(heldParts(game));
+  const next = { ...game, ...mergedAnswers({ ...game, heldAnswers: game.heldAnswers as HeldAnswers | null }) };
+  const current = answers(game);
+  const rows = Object.entries(answers(next)).map(([key, value]) => ({
+    title: checks.parts[key as Part][0], value, before: held.has(key as Part) ? current[key as keyof typeof current] : null,
+  }));
+  const pull = game.pendingPull?.gameId === game.id ? game.pendingPull : null;
+  const scan = pull?.scan;
+  const findings = scan?.flags.map(flag => {
+    if (flag === "offline_mismatch") return gameFiles.mismatch(scan.outsideHosts.join(", "));
+    if (flag === "unlisted_host") return gameFiles.unlisted + " · " + scan.unlistedHosts.join(", ");
+    if (flag === "service_worker") return staff.worker;
+    return staff.incomplete;
+  });
+  const changes = GAME_PARTS.filter(part => held.has(part)).map(part => checks.parts[part][0]);
+  if (game.livePullId && pull && game.livePullId !== pull.id) changes.push(staff.newFiles);
+  const media = (key: string) => "/media/" + key;
+  const clips = [...game.heldClips, ...game.clips].flatMap(clip => {
+    const size = clip.ladder.find(n => n >= 720) ?? clip.ladder.at(-1);
+    if (!size) return [];
+    const folder = media(ladderFolderOf(clip.key));
+    return [{ src: folder + size + ".mp4", poster: folder + "poster.jpg",
+      label: clip.shape === "wide" ? studio.wide : studio.upright, held: game.heldClips.includes(clip) }];
+  });
+  const pictures = [...game.heldPictures, ...game.pictures].map(p => ({ src: media(p.key), held: game.heldPictures.includes(p) }));
+  if (game.bannerKey) pictures.unshift({ src: media(game.bannerKey), held: false });
+  if (game.heldBannerKey) pictures.unshift({ src: media(game.heldBannerKey), held: true });
+  const updates = game.updates.map(u => {
+    const key = u.heldPictureKey ?? u.pictureKey;
+    return { title: u.heldTitle ?? u.title, body: u.heldBody ?? u.body, picture: key && media(key) };
+  });
+  return {
+    slug: game.slug, name: next.name, maker: game.maker.name, admitted: game.maker._count.games, kind, decided,
+    version: revision(game), rows, clips, pictures, updates, changes, findings, files,
+    size: pull && checks.files(pull.fileCount, Math.ceil(Number(pull.totalBytes) / 1_000_000)),
+    sites: pull && checks.sites(pull.connectHosts), outside: scan?.outsideHosts, canPlay: !!(pull && game.pendingSince),
+    waiting: !!(pull && game.pendingSince && !decided && !game.pullProblem),
+    canRemove: !decided && (kind !== "game" || game.state === "taken_off"),
+    parts: GAME_PARTS.filter(p => game.state !== "live" || ["name", "one_line", "files"].includes(p) || held.has(p)),
+  };
+}

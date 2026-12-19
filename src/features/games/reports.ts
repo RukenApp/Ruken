@@ -73,6 +73,16 @@ export function createReports(repository: ReturnType<typeof reportRepository>, c
   };
 }
 
+export async function myGameReport(viewer: Viewer, slug: string, rows = reportRepository(systemClock)) {
+  const game = await rows.visibleGame(slug, viewer);
+  if (!game) return 404;
+  if (game.makerUserId === viewer.userId) return 403;
+  return {
+    mine: () => rows.mine(viewer.userId, game.id),
+    withdraw: () => rows.withdraw(viewer.userId, game.id),
+  };
+}
+
 export async function saveReport(viewer: Viewer, slug: string, input: ReportInput, clock: Clock = systemClock) {
   const repository = reportRepository(clock);
   const game = await repository.visibleGame(slug, viewer);

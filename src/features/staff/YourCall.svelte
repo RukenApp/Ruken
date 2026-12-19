@@ -1,0 +1,99 @@
+<!-- Xbox Game Pass decision tile and solid confirmation card (staff.html). -->
+<script lang="ts">
+  import Button from "../../lib/ui/Button.svelte";
+  import Card from "../../lib/ui/Card.svelte";
+  import ChoiceList from "../../lib/ui/ChoiceList.svelte";
+  import Switch from "../../lib/ui/Switch.svelte";
+  import TextArea from "../../lib/ui/TextArea.svelte";
+  import Tile from "../../lib/ui/Tile.svelte";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { reasonsFor, SOMETHING_ELSE, partsProblem, noteProblem } from "../checks/checks.browser.ts";
+  import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import { visit, type Review, type Reported } from "./views.ts";
+
+  type Action = "send-back" | "take-down" | "leave-up";
+  let { view, action = $bindable(), phase = $bindable("ready") }: {
+    view: Review | Reported; action?: Action; phase?: string;
+  } = $props();
+  const { staff: w, checks } = pickMakerWords(getWords().locale);
+  const titles = { "send-back": w.send, "take-down": w.down, "leave-up": w.leave, accept: w.accept };
+  const list = $derived("reports" in view ? "/staff/reports" : "/staff/games");
+  let language = $state(false), reason = $state(""), message = $state("");
+  // svelte-ignore state_referenced_locally
+  let choices = $state(("parts" in view ? view.parts : []).map(part => ({ part, checked: false, reason: "", note: "" })));
+  const parts = $derived(choices.filter(c => c.checked).map(({ part, reason, note }) =>
+    ({ part, reason, note: reason === SOMETHING_ELSE ? note : null })));
+  const busy = $derived(phase === "deciding");
+  function close() {
+    action = undefined;
+    if (phase === "failed") phase = "ready";
+  }
+  async function decide(order: Action | "accept") {
+    if (busy) return;
+    const problem = order === "send-back" ? partsProblem(parts) : order === "take-down" ? noteProblem(reason) : null;
+    if (problem) { message = problem; phase = "failed"; return; }
+    phase = "deciding";
+    try {
+      const response = await fetch("/api" + list + "/" + view.slug, {
+        method: "POST", headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(WAIT_BUDGET_MS),
+        body: JSON.stringify({ do: order, version: view.version, reason, parts }),
+      });
+      message = (await response.json()).says;
+      phase = response.ok ? "decided" : response.status === 409 ? "conflict" : "failed";
+      if (phase !== "failed") action = undefined;
+    } catch { phase = "failed"; message = w.failed; }
+  }
+</script>
+
+<div inert={!!action}><Tile title={w.call}>
+  {#if phase === "decided" || phase === "conflict"}
+    <p role="status">{message}</p>
+    <Button wide onclick={() => visit(list)}>{list === "/staff/reports" ? w.reports : w.queue}</Button>
+  {:else if "decided" in view && view.decided}
+    <p>{view.decided}</p>
+  {:else}
+    {#if phase === "failed" && !action}<p role="alert">{message}</p>{/if}
+    {#if "waiting" in view && view.waiting}
+      <Button wide state={busy ? "busy" : "rest"} onclick={() => decide("accept")}>{w.accept}</Button>
+      <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => action = "send-back"}>{w.send}</Button>
+    {/if}
+    {#if "reports" in view ? view.state !== "taken_down" : view.canRemove}
+      <Button wide variant="danger" state={busy ? "disabled" : "rest"} onclick={() => action = "take-down"}>{w.down}</Button>
+    {/if}
+    {#if "reports" in view}
+      <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => action = "leave-up"}>{w.leave}</Button>
+    {/if}
+  {/if}
+</Tile></div>
+{#if action}
+  <Card open look="solid" title={titles[action]} onclose={close} onlanguage={() => language = true}>
+    <div class="decision" data-state={action}>
+      {#if action === "send-back"}
+        <p>{w.fix}</p>
+        {#each choices as choice (choice.part)}
+          {@const title = checks.parts[choice.part][0]}
+          <Switch {title} bind:checked={choice.checked} />
+          {#if choice.checked}
+            <ChoiceList label={title} bind:value={choice.reason}
+              choices={reasonsFor(choice.part).map(r => ({ value: r.code, title: r.staff }))} />
+            {#if choice.reason === SOMETHING_ELSE}<TextArea label={w.reason} bind:value={choice.note} most={500} rows={2} />{/if}
+          {/if}
+        {/each}
+      {:else if action === "take-down"}
+        <TextArea label={w.reason} bind:value={reason} most={500} rows={3} />
+      {:else}<p>{w.confirm(view.name)}</p>{/if}
+    </div>
+    {#snippet actions()}
+      {#if phase === "failed"}<p role="alert">{message}</p>{/if}
+      <Button wide variant={action === "take-down" ? "danger" : "main"} state={busy ? "busy" : "rest"}
+        onclick={() => action && decide(action)}>{action && titles[action]}</Button>
+    {/snippet}
+  </Card>
+{/if}
+{#if language}<LanguagePicker bind:open={language} />{/if}
+<style>
+  .decision { display: grid; gap: var(--space-2); }
+  :global(.staff .card:has(.decision) .body) { min-height: 0; overflow: auto; padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
+</style>

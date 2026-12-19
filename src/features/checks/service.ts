@@ -14,6 +14,13 @@ import { makerWords, noteProblem, partsProblem } from "./send-back.ts";
 import { mayCheck, mayReadReports, ownerPhone } from "./staff.ts";
 
 const words = pickMakerWords("en").checks;
+const staff = pickMakerWords("en").staff;
+
+type ReportCase = NonNullable<Awaited<ReturnType<ReturnType<typeof checksRepository>["reportCase"]>>>;
+async function reportVersion(game: ReportCase) {
+  const bytes = new TextEncoder().encode(JSON.stringify(game));
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), byte => byte.toString(16).padStart(2, "0")).join("");
+}
 const conflict = () => new GameError(words.changed, 409);
 
 function checkSnapshot(before: ReviewSnapshot, after: ReviewSnapshot, call: Call) {
@@ -65,6 +72,11 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return { waiting, week: { ...week, taken: await rows.taken(new Date(week.day)) } };
   }
 
+  async function files(userId: string, game: Case) {
+    await requireStaff(userId);
+    return game.pendingPull?.gameId === game.id ? rows.files(game.pendingPull.id) : [];
+  }
+
   async function reports(userId: string) {
     await requireStaff(userId, true);
     return rows.reports();
@@ -86,12 +98,38 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return lookAnswer(game, url, await rows.playedSeconds(game.id), root.play.siteOrigin);
   }
 
+  async function reported(userId: string, slug: string) {
+    await requireStaff(userId, true);
+    const game = await rows.reportCase(slug);
+    if (!game) throw new GameError(words.missing, 404);
+    return { slug, name: game.name, state: game.state, reports: game.reports, version: await reportVersion(game) };
+  }
+
+  type Resolution = { do: "leave-up" } | Extract<Call, { do: "take-down" }>;
+  async function resolveReports(userId: string, slug: string, version: string, call: Resolution) {
+    await requireStaff(userId, true);
+    const before = await rows.reportCase(slug);
+    if (!before) throw conflict();
+    return commit(userId, before, call, { slug, version });
+  }
+
   async function decide(userId: string, before: ReviewSnapshot, call: Call) {
     await requireStaff(userId);
+    return commit(userId, before, call);
+  }
+
+  async function commit(userId: string, before: ReviewSnapshot, call: Call | Resolution, reports?: { slug: string; version: string }) {
     const { says, removed } = await rows.locked(async tx => {
       if (!await tx.lock(before.id)) throw conflict();
       const game = await tx.game(before.id);
       if (!game) throw conflict();
+      if (reports) {
+        const current = await tx.reportCase(reports.slug, game.id);
+        if (!current || current.id !== game.id || await reportVersion(current) !== reports.version) throw conflict();
+        // The game row blocks new references. Lock existing reports before closing just the set staff read.
+        if (await tx.closeReports(game.id) !== current.reports.length) throw conflict();
+      }
+      if (call.do === "leave-up") return { says: staff.keep(game.name), removed: [] };
       checkSnapshot(before, game, call);
       const decision = decisionFor(game, call);
       const { kind, day } = standing(game);
@@ -164,7 +202,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
   }
 
   return {
-    requireStaff, list, reports, gameForReview, look, decide, review, sendOutDecisionDays, makerState,
+    requireStaff, list, files, reports, reported, resolveReports, gameForReview, look, decide, review, sendOutDecisionDays, makerState,
     markAcceptedSeen: rows.markAcceptedSeen,
     acceptance: async () => acceptanceWords(await rows.acceptance()),
     grantFirstOwner: (phone: string) => rows.grantFirstOwner(ownerPhone(phone)),

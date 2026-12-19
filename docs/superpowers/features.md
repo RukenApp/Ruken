@@ -166,3 +166,11 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - The maker's colours, title font, and banner: `tests/journeys/make-it-yours.pw.ts` › `a maker picks colours, swaps two, picks a title font, and players see the dressed game page`
 - A new banner waits for a check: `tests/journeys/make-it-yours.pw.ts` › `a new banner shows Being checked and reaches players only after a staff yes`
+
+## Staff review and game reports (slice 4)
+
+- `tests/journeys/staff-review.pw.ts` › `staff addresses answer 404 to members, makers, and signed-out visitors`
+- `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back two parts with different reasons`
+- `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
+- `tests/journeys/game-page.pw.ts` › `a player reports a game, changes the reason and takes back the report`
+- `tests/journeys/staff-review.pw.ts` › `a curator sees held changes and plays a waiting game without a player session`

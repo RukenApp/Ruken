@@ -1,0 +1,115 @@
+<script lang="ts">
+  import Button from "../../lib/ui/Button.svelte";
+  import Tile from "../../lib/ui/Tile.svelte";
+  import ClipThumb from "../../lib/ui/ClipThumb.svelte";
+  import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { GameFrame } from "../play/play.browser.ts";
+  import StaffPage from "./StaffPage.svelte";
+  import YourCall from "./YourCall.svelte";
+  import type { Review } from "./views.ts";
+  let { onback, view, initial }: { onback?: () => void; view: Review; initial?: "send-back" | "take-down" } = $props();
+  const words = getWords();
+  const { staff: w, gameFiles, studio } = pickMakerWords(words.locale);
+  // svelte-ignore state_referenced_locally
+  let action = $state<"send-back" | "take-down" | "leave-up" | undefined>(initial);
+  let phase = $state("ready"), expanded = $state(false), viewing = $state(-1);
+  let frameUrl = $state(""), playState = $state("rest");
+  function failed() { playState = "failed"; frameUrl = ""; }
+  async function play() {
+    playState = "loading";
+    try {
+      const result = await fetch("/api/staff/games/" + view.slug, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ do: "look", version: view.version }), signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
+      if (!result.ok) return failed();
+      frameUrl = (await result.json()).look;
+    } catch { failed(); }
+  }
+</script>
+
+<StaffPage {onback} blocked={!!action || !!frameUrl} title={w.queue} back="/staff/games" {phase}>
+  <h1>{view.name}</h1>
+  <Tile title={w.answers}>
+    {#each view.rows as row (row.title)}
+      {#if row.value || row.before}
+        <div><small>{row.title}</small>
+          {#if row.before}<p><small>{w.live} · {row.before}</small></p>{/if}
+          <p>{row.value || words.gamePage.dash}</p>
+        </div>
+      {/if}
+    {/each}
+    {#each view.updates as update, i (i)}
+      <b>{update.title}</b><p>{update.body}</p>
+      {#if update.picture}<img src={update.picture} alt={update.title} />{/if}
+    {/each}
+  </Tile>
+  {#if view.clips.length || view.pictures.length}
+    <Tile title={words.gamePage.media}>
+      {#each view.clips as clip, i (clip.src)}
+        <small>{clip.label} · {i + 1}{clip.held ? " · " + w.pending : ""}</small>
+        {#if viewing === i}
+          <ClipPlayer wide={clip.src} poster={clip.poster} label={clip.label} framed contained fixedWide controls solidSound loop />
+          <Button wide variant="quiet" onclick={() => viewing = -1}>{studio.stop}</Button>
+        {:else}
+          <ClipThumb label={clip.label} onclick={() => viewing = i}>
+            {#snippet picture()}<img src={clip.poster} alt="" />{/snippet}
+          </ClipThumb>
+        {/if}
+      {/each}
+      {#each view.pictures as picture, i (i)}
+        {#if picture.held}<b>{w.pending}</b>{/if}
+        <img src={picture.src} alt={studio.picture(i + 1)} loading="lazy" />
+      {/each}
+    </Tile>
+  {/if}
+  {#if view.size}
+    <Tile title={w.files}>
+      <b>{view.size}</b><p>{view.sites}</p>
+      <b>{!view.findings ? w.noScan : view.findings.length ? gameFiles.flagged : w.clean}</b>
+      {#if view.outside?.length}<p>{w.outside(view.outside.join(", "))}</p>{/if}
+      {#each view.findings ?? [] as finding (finding)}<p>{finding}</p>{/each}
+      <Button variant="quiet" wide aria-expanded={expanded} onclick={() => expanded = !expanded}>{w.list}</Button>
+      {#if expanded}
+        {#each view.files as file (file.path)}
+          <div class="file"><span>{file.path}</span><small>{w.bytes(file.bytes)}</small></div>
+        {/each}
+      {/if}
+    </Tile>
+  {/if}
+  {#snippet side()}
+    <div class="side" inert={!!frameUrl}>
+    <Tile title={w.maker}>
+      <b>{view.maker}</b><p>{w.admitted(view.admitted)}</p>
+      <small>{w.kind[view.kind]}</small>
+      {#if view.changes.length}<b>{w.changes}</b><p>{view.changes.join(" · ")}</p>{/if}
+    </Tile>
+    {#if view.canPlay}
+      <div inert={!!action} data-state={playState}>
+        {#if playState === "failed"}<p role="alert">{w.failed}</p>{/if}
+        <Button variant="quiet" wide state={playState === "loading" ? "busy" : "rest"} onclick={play}>{w.play}</Button>
+        <small>{w.playing}</small>
+      </div>
+    {/if}
+    <YourCall {view} bind:action bind:phase />
+    </div>
+  {/snippet}
+</StaffPage>
+{#if frameUrl}
+  <div class="session rk-solid" data-state={playState}>
+    <header><b>{w.playing}</b><Button variant="quiet" onclick={() => { frameUrl = ""; playState = "rest"; }}>{w.stop}</Button></header>
+    <div class="frame"><GameFrame {frameUrl} title={view.name} paused={false} onloaded={() => playState = "ready"}
+      onready={() => playState = "ready"} onfailed={failed} /></div>
+  </div>
+{/if}
+
+<style>
+  .side { display: grid; gap: var(--space-4); min-width: 0; }
+  img { width: 100%; display: block; border-radius: var(--radius-field); }
+  .file, header { display: flex; gap: var(--space-3); justify-content: space-between; align-items: center; }
+  .file small, header :global(button) { flex: none; }
+  header { padding: var(--space-3); }
+  .session { position: fixed; inset: 0; z-index: var(--layer-card); display: grid; grid-template-rows: auto 1fr; background: var(--felt); }
+  .frame { position: relative; }
+</style>

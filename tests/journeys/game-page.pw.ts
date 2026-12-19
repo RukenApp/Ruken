@@ -1,3 +1,4 @@
+import { player } from "../support/playing.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { layoutProblems } from "../support/layout.ts";
 import { openApp, pageRoot, tabKey } from "../support/phone.ts";
@@ -102,4 +103,40 @@ test("sign-in keeps the interrupted Play or Share destination", async ({ page })
   await button(page, "Sign in to send it to friends").click();
   await button(page, "Make an account").click();
   await expect(page).toHaveURL("/sign-up?next=%2Fg%2Ftest-orbit-hop");
+});
+
+test("a player reports a game, changes the reason and takes back the report", async ({ page }) => {
+  await openApp(page, "/g/test-orbit-hop");
+  const report = page.locator("[data-game-report]");
+  const open = () => button(page, "Report this game").click();
+  await open();
+  await waitForState(report, "signedOut");
+  await expect(report).toContainText("Sign in to report a game.");
+  await button(page, "Sign in").click();
+  await expect(page).toHaveURL("/sign-in?next=%2Fg%2Ftest-orbit-hop");
+  const member = await player(page);
+  try {
+    await openApp(page, "/g/test-orbit-hop");
+    await open();
+    await waitForState(report, "rest");
+    await expect(report.getByRole("radio")).toHaveCount(9);
+    await report.getByRole("radio", { name: "Ads" }).click();
+    await report.getByRole("textbox").fill("After each level.");
+    await button(page, "Send report").click();
+    await waitForState(report, "thanks");
+    await button(page, "Done").click();
+    await open();
+    await waitForState(report, "rest");
+    await expect(report.getByRole("textbox")).toHaveValue("After each level.");
+    await report.getByRole("radio", { name: "Gambling" }).click();
+    await button(page, "Save changes").click();
+    await waitForState(report, "thanks");
+    expect(await member.reports()).toEqual([{ reason: "gambling", note: "After each level." }]);
+    await button(page, "Done").click();
+    await open();
+    await waitForState(report, "rest");
+    await button(page, "Take back my report").click();
+    await expect(report).toHaveCount(0);
+    expect(await member.reports()).toEqual([]);
+  } finally { await member.cleanup(); }
 });
