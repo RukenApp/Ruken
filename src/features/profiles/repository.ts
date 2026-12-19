@@ -56,6 +56,17 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
   };
 }
 
+export async function reportedPages(db = prisma()) {
+  const pages = await db.makerPage.findMany({
+    where: { user: { pageReportsReceived: { some: {} } } },
+    select: { handle: true, name: true, user: { select: { pageReportsReceived: {
+      orderBy: { changedAt: "desc" }, select: { reason: true, note: true, changedAt: true },
+    } } } },
+  });
+  return pages.map(({ handle, name, user }) => ({ handle, name, reports: user.pageReportsReceived }))
+    .sort((a, b) => b.reports.length - a.reports.length);
+}
+
 export function editorRepository(userId: string, db = prisma()) {
   return {
     read: () => db.makerPage.findUniqueOrThrow({ where: { userId }, include: { links: { orderBy: [...orderBy] } } }),

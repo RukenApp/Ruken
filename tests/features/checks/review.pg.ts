@@ -251,3 +251,44 @@ it("keeps earlier days committed when a later day fails and retries just the mis
   expect(sent.flat()).toEqual(["Friday 27 November went out: 1 got in, 0 went back."]);
   expect(await db.decisionOutcome.count()).toBe(1);
 });
+
+it("restricts API decisions to curators and resolves only the anonymous reports a moderator opened", async () => {
+  const { GET, POST } = await import("../../../src/routes/api/staff/games/[slug]/+server.ts");
+  const api = await import("../../../src/routes/api/staff/reports/[slug]/+server.ts");
+  const game = await waiting();
+  const moderator = await createUser(db);
+  await appoint(moderator, "moderator");
+  await appoint();
+  const url = new URL("https://example.test/");
+  function run(handler: typeof GET | typeof api.GET, userId: string, body?: object) {
+    const request = new Request(url, { method: body ? "POST" : "GET", headers: { origin: url.origin },
+      body: body && JSON.stringify(body) });
+    return databasePerRequest(() => db, () => {})({
+      event: {} as never, resolve: async () => handler({ request, url, params: { slug: game.slug },
+        locals: { viewer: { userId }, root } } as never),
+    });
+  }
+  for (const id of [maker, moderator]) {
+    expect((await run(GET, id)).status).toBe(404);
+    expect((await run(POST, id, {})).status).toBe(404);
+  }
+  const { version } = await (await run(GET, staff)).json();
+  const calls = await Promise.all(["accept", "send-back"].map(action =>
+    run(POST, staff, { version, do: action, parts: [{ part: "about", reason: "something_else", note: "Add details." }] })));
+  expect(calls.map(r => r.status).sort()).toEqual([200, 409]);
+  expect(await db.gameReview.count()).toBe(1);
+  const row = await db.gameReport.create({ data: { gameId: game.id, userId: maker,
+    madeAt: new Date(start), changedAt: new Date(start), reason: "ads", note: "Pop-ups." } });
+  expect((await run(api.GET, maker)).status).toBe(404);
+  const opened = await (await run(api.GET, moderator)).json();
+  expect(opened.reports).toEqual([{ changedAt: start, reason: "ads", note: "Pop-ups." }]);
+  expect(JSON.stringify(opened)).not.toContain(maker);
+  expect(JSON.stringify(opened)).not.toContain("userId");
+  await db.gameReport.update({ where: { id: row.id }, data: { note: "More pop-ups." } });
+  expect((await run(api.POST, moderator, { do: "leave-up", version: opened.version })).status).toBe(409);
+  expect(await db.gameReport.count()).toBe(1);
+  const current = await (await run(api.GET, moderator)).json();
+  expect((await run(api.POST, moderator, { do: "accept", version: current.version })).status).toBe(400);
+  expect((await run(api.POST, moderator, { do: "leave-up", version: current.version })).status).toBe(200);
+  expect(await db.gameReport.count()).toBe(0);
+});

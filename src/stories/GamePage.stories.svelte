@@ -69,3 +69,12 @@
 <Story asChild name="ThemeEditor failed">{@render edit("failed")}</Story>
 <Story asChild name="ThemeEditor leave">{@render edit("leave")}</Story>
 <Story asChild name="ThemeEditor rejected">{@render edit("banner", true)}</Story>
+
+<Story asChild name="GamePageScreen report"><GamePageScreen game={{ ...game, signedIn: true }} initialReport={{ phase: "rest" }} /></Story>
+<Story asChild name="GamePageScreen custom report"><GamePageScreen game={{ ...custom, signedIn: true }}
+  initialReport={{ phase: "rest", saved: { reason: "ads", note: "An ad after every level." } }} /></Story>
+<Story asChild name="GamePageScreen report signed out"><GamePageScreen {game} initialReport={{ phase: "signedOut" }} /></Story>
+<Story asChild name="GamePageScreen report own game"><GamePageScreen {game} initialReport={{ phase: "own" }} /></Story>
+<Story asChild name="GamePageScreen report limited"><GamePageScreen {game} initialReport={{ phase: "limited" }} /></Story>
+<Story asChild name="GamePageScreen report failed"><GamePageScreen {game} initialReport={{ phase: "failed" }} /></Story>
+<Story asChild name="GamePageScreen report thanks"><GamePageScreen {game} initialReport={{ phase: "thanks" }} /></Story>

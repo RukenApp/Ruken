@@ -18,6 +18,7 @@
     open = $bindable(false),
     title,
     reasons = words.report.reasons,
+    details,
     picked = $bindable(""),
     other = $bindable(""),
     hide,
@@ -34,6 +35,7 @@
     open?: boolean;
     title: string;
     reasons?: readonly string[];
+    details?: { note: string; pick: string; thanks: string; soon: string };
     picked?: string;
     other?: string;
     /** The switch, where it fits: "Hide everything from Rosa" and its line. */
@@ -72,9 +74,9 @@
 </script>
 
 {#if now === "thanks"}
-  <Card bind:open title={r.thanks} look={solid ? "solid" : "done"} {onlanguage} {onclose}>
+  <Card bind:open title={details?.thanks ?? r.thanks} look={solid ? "solid" : "done"} {onlanguage} {onclose}>
     {#if solid}<span class="done"><Icon name="check" size="big" /></span>{/if}
-    <p data-state={shown}>{hidden && gone ? `${r.soon} ${gone}` : r.soon}</p>
+    <p data-state={shown}>{hidden && gone ? `${r.soon} ${gone}` : details?.soon ?? r.soon}</p>
     {#snippet actions()}<Button wide onclick={() => (open = false)}>{words.common.done}</Button>{/snippet}
   </Card>
 {:else}
@@ -83,7 +85,7 @@
       {#if what}<div class="what">{@render what()}</div>{/if}
       <p class="question">{r.question}</p>
       <ChoiceList label={r.question} {choices} bind:value={picked} />
-      {#if otherOpen || picked === r.other}<TextArea label={r.otherLabel} bind:value={other} rows={2} most={solid ? 500 : undefined} />{/if}
+      {#if details || otherOpen || picked === r.other}<TextArea label={details?.note ?? r.otherLabel} bind:value={other} rows={2} most={solid ? 500 : undefined} />{/if}
       {#if hide}<Switch title={hide.title} line={hide.line} checked={hidden} onchange={(on) => (hidden = on)} />{/if}
       {#if now === "failed"}<FieldError text={r.didntSend} />{/if}
     </div>
@@ -92,7 +94,7 @@
       <Button
         wide
         state={now === "sending" ? "busy" : now === "failed" ? "failed" : picked === "" ? "disabled" : "rest"}
-        onclick={() => onsend?.({ reason: picked, other: picked === r.other ? other : "", hide: hidden })}>{picked === "" ? r.pickReason : edit ? edit.change : r.send}</Button
+        onclick={() => onsend?.({ reason: picked, other: details || picked === r.other ? other : "", hide: hidden })}>{picked === "" ? details?.pick ?? r.pickReason : edit ? edit.change : r.send}</Button
       >
     {/snippet}
   </Card>

@@ -6,7 +6,7 @@ export { gameLook, offeredSets, readLook } from "./look.ts";
 export { gamePage, checkResult, reportRepository, themeEditor, pictureAccess } from "./repository.ts";
 export const PICTURE_KEY = /^pictures\/[a-z2-7]{10}\/[0-9a-f]{16}\.(?:jpg|png|webp)$/;
 export { visibleAges } from "./page.ts";
-export { createReports, readReport, REASON_WORDS, saveReport, REPORT_LIMITS, REPORT_REASONS, NOTE_MAX } from "./reports.ts";
+export { createReports, readReport, REASON_WORDS, myGameReport, saveReport, REPORT_LIMITS, REPORT_REASONS, NOTE_MAX } from "./reports.ts";
 export * from "./questions.ts";
 export * from "./fields.ts";
 export * from "./content.ts";

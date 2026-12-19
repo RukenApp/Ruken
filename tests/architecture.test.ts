@@ -26,11 +26,12 @@ const LAYERS = [
   "src/features/profiles",
   "src/features/playtest",
   "src/features/studio",
+  "src/features/staff",
   "src/features/pages",
   "src/routes",
 ] as const;
 
-const BARRELS = ["accounts", "membership", "games", "play", "feed", "profiles", "gamefiles", "checks", "playtest", "studio"];
+const BARRELS = ["accounts", "membership", "games", "play", "feed", "profiles", "gamefiles", "checks", "playtest", "studio", "staff"];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
@@ -186,7 +187,7 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
     if (visited.has(path)) return;
     if (name === "feed") expect(path).not.toStartWith("src/features/playtest/");
     visited.add(path);
-    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio)|lib\/words\/maker)\//);
+    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff)|lib\/words\/(maker|staff))\//);
     for (const from of imports(path)) {
       const to = target(path, from);
       expect(PRISMA.test(from) || /(^|\/)repository(\.ts)?$|^src\/lib\/server\//.test(to ?? ""), path + " -> " + from).toBe(false);
@@ -251,7 +252,8 @@ it("requires a strict Origin check on each browser API mutation", () => {
         expect(hasCallAwaitOrNew(statement), `${path} ${method} before Origin check`).toBe(false);
         return false;
       });
-      const response = path.startsWith("src/routes/api/make/[game]/look/") ? uncachedForbidden : forbidden;
+      const response = path.startsWith("src/routes/api/make/[game]/look/") || path.startsWith("src/routes/api/staff/") ||
+        path === "src/routes/api/games/[slug]/report/+server.ts" ? uncachedForbidden : forbidden;
       expect(guard && ts.isIfStatement(guard) && strict.test(guard.expression.getText(file)) &&
         response.test(guard.thenStatement.getText(file)), `${path} ${method}`).toBe(true);
     }

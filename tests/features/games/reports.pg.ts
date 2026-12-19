@@ -179,3 +179,37 @@ describe("reports", () => {
     expect(REPORT_LIMITS.rules.map((one) => one.name)).toEqual(["hour", "day"]);
   });
 });
+
+it("the report endpoint reads and withdraws only this player's report without spending a send", async () => {
+  const { GET, DELETE } = await import("../../../src/routes/api/games/[slug]/report/+server.ts");
+  const { databasePerRequest } = await import("../../../src/lib/server/db.ts");
+  const game = await newGame();
+  const now = new Date();
+  await db().gamePull.create({ data: { id: game.slug, gameId: game.id, commitSha: "a".repeat(40),
+    fileCount: 1, totalBytes: 1, connectHosts: [], pulledAt: now } });
+  await db().game.update({ where: { id: game.id }, data: { state: "live", livePullId: game.slug, ageRating: "age_7",
+    oneLine: "Play a game.", repoFullName: "games/test", playsOn: "computer_only" } });
+  const player = await createUser(db()), other = await createUser(db());
+  await reports.save(player, game, { reason: "ads", note: "Mine" });
+  await reports.save(other, game, { reason: "broken", note: "Theirs" });
+  const url = new URL("https://example.test");
+  const request = new Request(url, { headers: { origin: url.origin } });
+  const run = (handler: typeof GET, userId = player) => databasePerRequest(db, () => {})({
+    event: {} as never, resolve: async () => handler({ request, url, params: { slug: game.slug },
+      locals: { viewer: { userId, ageBand: "adult" } } } as never),
+  });
+  const limits = () => db().rateLimit.findMany({ orderBy: { key: "asc" } });
+  const before = await limits();
+  expect((await run(GET, game.makerUserId)).status).toBe(403);
+  const result = await run(GET);
+  expect(result.headers.get("cache-control")).toBe("no-store");
+  expect(await result.json()).toEqual({ reason: "ads", note: "Mine" });
+  for (let i = 0; i < 2; i++) {
+    const response = await run(DELETE);
+    expect(response.status).toBe(204);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  }
+  expect(await (await run(GET)).json()).toBeNull();
+  expect(await (await run(GET, other)).json()).toEqual({ reason: "broken", note: "Theirs" });
+  expect(await limits()).toEqual(before);
+});

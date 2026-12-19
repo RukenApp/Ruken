@@ -26,7 +26,7 @@ const stories = Object.values(index.entries).filter((entry) => entry.type === "s
 for (const story of stories) {
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
-      const modal = /Studio|ThemeEditor|GamePageScreen custom|PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|PlaytestersRoom (invitepl|stopq)|PlaytestNotes (withdraw|leave card)|MakerPage.*(report|pmenu)/.test(story.title + story.name);
+      const modal = /Staff|GamePageScreen report|Studio|ThemeEditor|GamePageScreen custom|PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|PlaytestersRoom (invitepl|stopq)|PlaytestNotes (withdraw|leave card)|MakerPage.*(report|pmenu)/.test(story.title + story.name);
       const contained = story.name.startsWith("ClipPlayer,") && story.name.includes("contained");
       const feedBadge = story.title === "Clips/Feed" && story.name === "ClipInfo";
       const gameNotes = /^GamePageScreen (out soon can-ask|asked|picked)$/.test(story.name);
@@ -37,7 +37,7 @@ for (const story of stories) {
         await page.goto(storyPath(story.id));
         await storyHasSettled(page);
         expect(await problems(page), layout.name).toEqual([]);
-        if (story.name === "GamePageScreen custom") {
+        if (story.name.startsWith("GamePageScreen custom")) {
           const screen = page.locator('[data-themed="true"]');
           await expect(screen).toBeVisible();
           const leaks = await screen.locator("*:visible").evaluateAll(elements => {
@@ -61,6 +61,29 @@ for (const story of stories) {
           }));
           expect(Math.min(...targets), layout.name).toBeGreaterThanOrEqual(48);
           if (story.name.endsWith("leave")) await expect(page.getByRole("dialog")).toHaveAccessibleName("Leave without saving?");
+        }
+        if (story.title === "Staff" || story.name.includes("GamePageScreen") && story.name.includes("report")) {
+          const scope = story.title === "Staff" ? ".staff" : "[data-game-report]";
+          await expect(page.locator(story.title === "Staff" ? scope : scope + " dialog")).toBeVisible();
+          const glass = await page.locator(scope + " *").evaluateAll(nodes => nodes.some(node => getComputedStyle(node).backdropFilter !== "none"));
+          expect(glass).toBe(false);
+          const small = await page.locator(`${scope} :is(${CONTROLS}):visible`).evaluateAll(nodes => nodes.filter(node => {
+            const { width, height } = node.getBoundingClientRect();
+            return Math.min(width, height) < 48;
+          }).map(node => node.outerHTML.slice(0, 100)));
+          expect(small).toEqual([]);
+          if (story.name === "GamePageScreen custom report") {
+            const pairs = await page.locator("dialog[open] :is(button, textarea, h2, p, b, .label, .count):visible").evaluateAll(nodes => {
+              const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map(n => Number(n).toString(16).padStart(2, "0")).join("");
+              return nodes.map(node => {
+                let bg = node;
+                while (getComputedStyle(bg).backgroundColor === "rgba(0, 0, 0, 0)" && bg.parentElement) bg = bg.parentElement;
+                return { text: hex(getComputedStyle(node).color), bg: hex(getComputedStyle(bg).backgroundColor) };
+              });
+            });
+            expect(pairs.length).toBeGreaterThan(9);
+            for (const pair of pairs) expect(contrast(pair.text, pair.bg)).toBeGreaterThanOrEqual(4.5);
+          }
         }
         if (story.title.startsWith("Studio/")) {
           const studio = page.locator(".studio");

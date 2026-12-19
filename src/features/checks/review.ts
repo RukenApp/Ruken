@@ -9,9 +9,9 @@ export type Case = NonNullable<Awaited<ReturnType<ReturnType<typeof checksReposi
 export function standing(game: Pick<Case, "state" | "pendingSince" | "changedAt" | "pendingPullId" | "livePullId" | "reviews">) {
   const held = game.reviews.find(r => r.goesOutOn && !r.outcome && !lapsed(r, game));
   const back = !!game.livePullId || game.reviews.some(r => r.decision === "accepted" && (!r.goesOutOn || r.outcome?.result === "applied"));
-  const kind = game.state === "live" ? "update" : back ? "back" : "game";
+  const kind: "game" | "back" | "update" = game.state === "live" ? "update" : back ? "back" : "game";
   const decided = !held ? null : held.decision === "accepted" ? words.yes : words.back;
-  return { kind, decided, day: held?.goesOutOn?.toISOString().slice(0, 10) };
+  return { kind, decided, day: held?.goesOutOn?.toISOString().slice(0, 10) } as const;
 }
 
 function rating(age: Case["ageRating"], marks: string[]) {

@@ -45,6 +45,16 @@ const details = {
       heldPictureKey: true, pictureKey: true, waiting: true } },
 } satisfies Prisma.GameSelect;
 
+function reportCase(db: Prisma.TransactionClient, slug: string) {
+  return db.game.findFirst({
+    where: { slug, reports: { some: {} } },
+    select: { ...snapshot, slug: true, name: true, reports: {
+      orderBy: [{ changedAt: "desc" }, { id: "asc" }],
+      select: { reason: true, note: true, changedAt: true },
+    } },
+  });
+}
+
 async function taken(db: Prisma.TransactionClient, day: Date) {
   const yeses = await db.gameReview.findMany({
     where: { goesOutOn: day, decision: "accepted", outcome: null },
@@ -62,6 +72,13 @@ export function checksRepository(clock: Clock, db = prisma()) {
         const [game] = await tx.$queryRaw<ReviewSnapshot[]>`SELECT id, state::text, "pendingPullId",
           "pendingSince", "livePullId", "changedAt" FROM "Game" WHERE id = ${id} FOR UPDATE`;
         return game ?? null;
+      },
+      async reportCase(slug: string, id: string) {
+        await tx.$queryRaw`SELECT id FROM "GameReport" WHERE "gameId" = ${id} FOR UPDATE`;
+        return reportCase(tx, slug);
+      },
+      async closeReports(gameId: string) {
+        return (await tx.gameReport.deleteMany({ where: { gameId } })).count;
       },
       game: (id: string) => tx.game.findUnique({ where: { id }, select: details }),
       taken: (day: Date) => taken(tx, day),
@@ -85,6 +102,9 @@ export function checksRepository(clock: Clock, db = prisma()) {
     } satisfies DayStore & Record<string, unknown>;
   }
   return {
+    files: (pullId: string) => db.gameFile.findMany({
+      where: { pullId }, orderBy: { path: "asc" }, select: { path: true, bytes: true },
+    }),
     roles: (userId: string) => staffRolesOf(userId, db),
     async firstGameStaff() {
       const row = await db.staffAssignment.findFirst({
@@ -115,6 +135,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
       select: { ...standing, maker: { select: { name: true } }, pendingPull: { select: { scan: { select: { flags: true } } } } },
     }),
     game: (slug: string) => db.game.findUnique({ where: { slug }, select: details }),
+    reportCase: (slug: string) => reportCase(db, slug),
     reports: () => createReports(reportRepository(clock, db), clock).forReview(),
     async playedSeconds(gameId: string) {
       const sessions = await db.playSession.findMany({

@@ -18,11 +18,13 @@
   import GrownUpGate from "./GrownUpGate.svelte";
   import AchievementsList from "./AchievementsList.svelte";
   import UpdatesList from "./UpdatesList.svelte";
+  import GameReport, { type ReportPreview } from "./GameReport.svelte";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import GoodToKnow from "./GoodToKnow.svelte";
   import type { GameScreen, Gate } from "./page.ts";
 
-  let { game, editing = false, notes, badge, soon, picked, inner, onback, visit, onway, result, ondismiss, origin = "" }: {
-    editing?: boolean; notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
+  let { game, initialReport, editing = false, notes, badge, soon, picked, inner, onback, visit, onway, result, ondismiss, origin = "" }: {
+    initialReport?: ReportPreview; editing?: boolean; notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
     game: GameScreen; inner?: "updates" | "achievements"; onback?: () => void;
     visit?: (path: string) => void; origin?: string; onway?: (key: string, message: string, link: string) => void;
     result?: Gate; ondismiss?: () => void;
@@ -34,6 +36,9 @@
     // Without a provider result, Play controls the gate locally.
     if (result) gate = result;
   });
+  const reportWords = pickMakerWords(words.locale).gameReport;
+  // svelte-ignore state_referenced_locally
+  let reporting = $state(!!initialReport);
   let language = $state(false);
   let share = $state(false), ask = $state(""), moving = $state(false);
   const offline = $derived(game.state === "offline" || (frame && frame.now !== "on"));
@@ -83,11 +88,13 @@
 <PageColours look={game.state === "ready" ? game.look : null}>
 <div class="screen rk-solid" data-themed={game.state === "ready" && !!game.look && game.look.main === game.look.text} data-game-page={shown} data-state={shown}>
   {#if !editing}
+    <div class="top-wrap" inert={reporting}>
     <TopRow title={inner && game.state === "ready" ? game.name : ""} {onback} onlanguage={() => (language = true)}>
       {#snippet buttons()}
         <IconButton icon="search" label={words.common.search} onclick={() => visit?.("/search")} />
       {/snippet}
     </TopRow>
+    </div>
   {/if}
   {#if language}<LanguagePicker bind:open={language} />{/if}
   {#if offline}
@@ -105,9 +112,9 @@
         </Tile>
       </main>
     {:else}
-      <main class="bento">
+      <main class="bento" inert={reporting}>
         {#if game.banner}<img class="banner" src={game.banner} alt="" />{/if}
-        <GameTop bind:this={top} {notes} {badge} {soon} {picked} {game} {moving} paused={editing || !!gate || share || !!ask || language} onplay={() => { restoreShare = false; void play(); }}
+        <GameTop bind:this={top} {notes} {badge} {soon} {picked} {game} {moving} paused={reporting || editing || !!gate || share || !!ask || language} onplay={() => { restoreShare = false; void play(); }}
           onshare={openShare}
           ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))} />
         <div class="column">
@@ -117,7 +124,7 @@
           </Tile>
         </div>
         <div class="column">
-          <Tile title={w.facts}><GoodToKnow {game} /></Tile>
+          <Tile title={w.facts} more={reportWords.title} onmore={() => reporting = true}><GoodToKnow {game} /></Tile>
           <Tile title={w.achievements} more={w.allAchievements} onmore={() => visit?.(path + "/achievements")}>
             <AchievementsList {game} preview />
           </Tile>
@@ -134,6 +141,10 @@
           </Tile></div>
         {/if}
       </main>
+      {#if reporting}
+        <GameReport {game} preview={initialReport} onclose={() => reporting = false} onlanguage={() => language = true}
+          onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(path))} />
+      {/if}
       {#if share}
         <ShareCard open name={game.name} link={origin + path} signedIn={game.signedIn} onclose={close}
           onway={key => onway?.(key, words.feed.message(game.name), origin + path)}
@@ -150,12 +161,13 @@
 </div>
 </PageColours>
 <style>
+  .top-wrap { display: contents; }
   .screen { background: var(--pg-bg); color: var(--pg-text); min-height: 100dvh; overflow-wrap: anywhere; }
   .banner { grid-column: 1 / -1; display: block; width: 100%; aspect-ratio: 3 / 1; max-height: 8.75rem; object-fit: cover; border-radius: var(--radius-tile); }
   [data-themed="true"] :global(:focus-visible) { outline-color: var(--pg-text); }
   [data-themed="true"] main :global(.gallery .row > button),
   [data-themed="true"] main :global(.gallery .strip .more button),
-  [data-themed="true"] > :global(.top button:not(.rk-glass)) { background: var(--pg-card); color: var(--pg-text); }
+  [data-themed="true"] > .top-wrap :global(.top button:not(.rk-glass)) { background: var(--pg-card); color: var(--pg-text); }
   .screen main :global(.tile h2) { font-weight: var(--pg-title-weight); }
   [data-themed="true"] main :global(.tile .more),
   [data-themed="true"] main :global(.heading .button.plain),
