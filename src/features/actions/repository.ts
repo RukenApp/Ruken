@@ -1,0 +1,319 @@
+import { systemClock, type Clock } from "../../lib/clock.ts";
+import { prisma } from "../../lib/server/db.ts";
+import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { createRateLimiter, type RateLimitResult } from "../../lib/server/rate-limit.ts";
+import { isAdultOn } from "../accounts/accounts.ts";
+import { visibleAges } from "../games/games.ts";
+import { fingerprint } from "./fingerprint.ts";
+import { actionLimit } from "./limits.ts";
+import { clipMarks } from "./marks.ts";
+import { tasteRows, valueOf } from "./taste.ts";
+import { canWishlist } from "./wishlist.ts";
+import type { ActionRepository, Answer, Change, Mark, Player, Refusal, Result, Undo } from "./ports.ts";
+
+type Tx = Prisma.TransactionClient;
+type Effect = Refusal | { result: Result; undo?: Undo };
+interface Receipt {
+  userId: string;
+  id: string;
+  kind: string;
+  fingerprint: string;
+  limit?: () => Promise<RateLimitResult>;
+}
+
+class Refused {
+  constructor(readonly status: Refusal) {}
+}
+
+/** A committed replay costs no quota. A concurrent insert waits for the winning transaction. */
+export async function receipted(input: Receipt, effect: (tx: Tx, now: Date) => Promise<Effect>,
+  clock = systemClock): Promise<Answer> {
+  const db = prisma();
+  const { userId, id, kind, fingerprint } = input;
+  const where = { userId_id: { userId, id } };
+  function replay(row: { kind: string; fingerprint: string; result: Prisma.JsonValue }): Answer {
+    return row.kind === kind && row.fingerprint === fingerprint ? { result: row.result as Result } : 409;
+  }
+  const existing = await db.commandReceipt.findUnique({ where, select: { kind: true, result: true, fingerprint: true } });
+  if (existing) return replay(existing);
+  const limit = await (input.limit?.() ?? actionLimit(createRateLimiter(db, clock), userId));
+  if (!limit.allowed) return { limited: limit.retryAfterSeconds };
+
+  try {
+    return await db.$transaction(async tx => {
+      const now = new Date(clock.epochMs());
+      const inserted = await tx.$executeRaw`
+        INSERT INTO "CommandReceipt" ("userId", id, kind, fingerprint, "madeAt")
+        VALUES (${userId}, ${id}, ${kind}, ${fingerprint}, ${now})
+        ON CONFLICT ("userId", id) DO NOTHING`;
+      if (!inserted) return replay(await tx.commandReceipt.findUniqueOrThrow({ where }));
+      const answer = await effect(tx, now);
+      if (typeof answer === "number") throw new Refused(answer);
+      for (const [key, value] of Object.entries(answer.result)) {
+        if (typeof value === "boolean" || typeof value === "number" && Number.isFinite(value)) continue;
+        if (typeof value === "string" && /^(id|[a-zA-Z]+Id)$/.test(key) && /^[a-zA-Z0-9_-]+$/.test(value)) continue;
+        throw new TypeError("Invalid receipt result");
+      }
+      await tx.commandReceipt.update({ where, data: answer });
+      return { result: answer.result };
+    });
+  } catch (error) {
+    if (error instanceof Refused) return error.status;
+    throw error;
+  }
+}
+
+function visible(viewer: Player) {
+  return { state: "live" as const, livePullId: { not: null }, ageRating: { in: visibleAges(viewer) } };
+}
+
+const target = { id: true, makerUserId: true, releasedAt: true, genres: true, moods: true } as const;
+
+export function actionRepository(clock = systemClock): ActionRepository {
+  return {
+    game: (viewer, slug) => prisma().game.findFirst({ where: { slug, ...visible(viewer) }, select: target }),
+    maker: handle => prisma().makerPage.findFirst({
+      where: { handle, listed: true, user: { status: "active" } }, select: { userId: true },
+    }),
+    async save(viewer, id, change) {
+      const { kind, ...fields } = change;
+      const input = { userId: viewer.userId, id, kind, fingerprint: await fingerprint(kind, fields) };
+      return receipted(input, (tx, now) => apply(tx, viewer, change, now, clock), clock);
+    },
+  };
+}
+
+// Parent revocation takes the ask lock first. Serialize changes to chips on their owner,
+// including opposite directions, which the unique key alone would allow together.
+async function lockFeed(tx: Tx, userId: string, clock: Clock) {
+  const yes = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "ParentAsk" WHERE "teenUserId" = ${userId} AND answer = 'yes' AND "revokedAt" IS NULL FOR SHARE`;
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+  const user = await tx.user.findUniqueOrThrow({ where: { id: userId },
+    select: { adultOn: true, feedPersonal: true, feedResetAt: true } });
+  return { ...user, allowed: isAdultOn(user.adultOn, clock) || (user.adultOn !== null && yes.length > 0) };
+}
+
+async function apply(tx: Tx, viewer: Player, change: Change, now: Date, clock: Clock): Promise<Effect> {
+  const { userId } = viewer;
+  if (change.kind === "follow-maker") {
+    const { makerId, on } = change;
+    if (makerId === userId) return 403;
+    if (!await tx.makerPage.count({ where: { userId: makerId, listed: true, user: { status: "active" } } })) return 404;
+    const where = { followerId: userId, makerId };
+    if (on) await tx.makerFollow.createMany({ data: [{ ...where, followedAt: now }], skipDuplicates: true });
+    else await tx.makerFollow.deleteMany({ where });
+    return { result: { on } };
+  }
+  if (!("gameId" in change)) {
+    const feed = await lockFeed(tx, userId, clock);
+    if (change.kind === "learning") {
+      if (change.on && !feed.allowed) return 409;
+      await tx.user.update({ where: { id: userId }, data: {
+        feedPersonal: change.on, feedResetAt: change.on && !feed.feedPersonal ? now : undefined,
+      } });
+      return { result: { on: change.on } };
+    }
+    if (change.kind === "delete-chip") {
+      const { count } = await tx.feedTaste.deleteMany({ where: { userId, id: change.chipId } });
+      return count ? { result: { removed: true } } : 404;
+    }
+    const chips = await tx.$queryRaw<Omit<Prisma.FeedTasteGetPayload<true>, "userId">[]>`
+      DELETE FROM "FeedTaste" WHERE "userId" = ${userId}
+      RETURNING id, kind, direction, value, "makerUserId", "gameId", "createdAt"`;
+    const asked = await tx.$queryRaw<Omit<Prisma.GoodPickAskedGetPayload<true>, "userId">[]>`
+      DELETE FROM "GoodPickAsked" WHERE "userId" = ${userId}
+      RETURNING id, "gameId", "askedAt", answer`;
+    await tx.user.update({ where: { id: userId }, data: { feedResetAt: now } });
+    return { result: { fresh: true }, undo: {
+      type: "fresh", resetAt: feed.feedResetAt?.toISOString() ?? null,
+      chips: chips.map(row => ({ ...row, createdAt: row.createdAt.toISOString() })),
+      asked: asked.map(row => ({ ...row, askedAt: row.askedAt.toISOString() })),
+    } };
+  }
+
+  const { gameId } = change;
+  const where = { userId, gameId };
+  const game = await tx.game.findFirst({ where: { id: gameId, ...visible(viewer) }, select: target });
+  if (!game) return 404;
+  if (change.kind === "taste") {
+    if (game.makerUserId === userId) return 403;
+    const feed = await lockFeed(tx, userId, clock);
+    if (!feed.allowed || !feed.feedPersonal) return 409;
+    const { choice: kind, direction } = change;
+    const value = valueOf(game, kind);
+    if (!value) return 404;
+    const chip = { userId, kind, value };
+    await tx.feedTaste.deleteMany({ where: { ...chip, direction: direction === "none" ? undefined : { not: direction } } });
+    if (direction !== "none") await tx.feedTaste.createMany({ skipDuplicates: true, data: [{
+      ...chip, direction, createdAt: now, gameId: kind === "game" ? gameId : null,
+      makerUserId: kind === "maker" ? game.makerUserId : null,
+    }] });
+    return { result: { on: direction !== "none" } };
+  }
+  const { on } = change;
+  switch (change.kind) {
+    case "mark": {
+      const key = { ...where, kind: change.mark };
+      if (on) await tx.gameMark.createMany({ data: [{ ...key, madeAt: now }], skipDuplicates: true });
+      else await tx.gameMark.deleteMany({ where: key });
+      const count = await tx.gameMark.count({ where: { gameId, kind: change.mark, user: { status: "active" } } });
+      return { result: { on, count } };
+    }
+    case "follow-game":
+      if (game.makerUserId === userId) return 403;
+      if (on) await tx.gameFollow.createMany({ data: [{ ...where, followedAt: now }], skipDuplicates: true });
+      else await tx.gameFollow.deleteMany({ where });
+      break;
+    case "wishlist":
+      if (!canWishlist(game.releasedAt, now, on)) return 409;
+      if (on) await tx.wishlist.createMany({ data: [{ ...where, addedAt: now }], skipDuplicates: true });
+      else await tx.wishlist.deleteMany({ where });
+      break;
+  }
+  return { result: { on } };
+}
+
+export async function undoCommand(userId: string, id: string, clock = systemClock): Promise<Answer> {
+  const db = prisma();
+  const limit = await actionLimit(createRateLimiter(db, clock), userId);
+  if (!limit.allowed) return { limited: limit.retryAfterSeconds };
+  return db.$transaction(async tx => {
+    const [row] = await tx.$queryRaw<{ undo: Undo | null; undoneAt: Date | null }[]>`
+      SELECT undo, "undoneAt" FROM "CommandReceipt" WHERE "userId" = ${userId} AND id = ${id} FOR UPDATE`;
+    if (!row?.undo) return 404;
+    const result = { undone: true };
+    if (row.undoneAt) return { result };
+    const undo = row.undo;
+    switch (undo.type) {
+      case "send":
+        await tx.gameSend.deleteMany({ where: { fromId: userId, id: { in: undo.ids } } });
+        break;
+      case "remove": {
+        const key = { userId, gameId: undo.gameId };
+        if (undo.removedAt === null) await tx.yourTurnRemoval.deleteMany({ where: key });
+        else await tx.yourTurnRemoval.updateMany({ where: key, data: { removedAt: undo.removedAt } });
+        break;
+      }
+      case "fresh": {
+        const feed = await lockFeed(tx, userId, clock);
+        if (!feed.allowed) return 409;
+        const current = await tx.feedTaste.findMany({ where: { userId }, select: { kind: true, value: true } });
+        const missing = undo.chips.filter(c => !current.some(row => row.kind === c.kind && row.value === c.value));
+        await tx.feedTaste.createMany({ data: missing.map(chip => ({ ...chip, userId })), skipDuplicates: true });
+        await tx.goodPickAsked.createMany({ data: undo.asked.map(ask => ({ ...ask, userId })), skipDuplicates: true });
+        await tx.user.update({ where: { id: userId }, data: { feedResetAt: undo.resetAt } });
+        break;
+      }
+      default: return 404;
+    }
+    await tx.commandReceipt.update({ where: { userId_id: { userId, id } }, data: { undoneAt: new Date(clock.epochMs()) } });
+    return { result };
+  });
+}
+
+export async function sweepCommands(clock = systemClock) {
+  const before = new Date(clock.epochMs() - 24 * 60 * 60_000);
+  let removed = 0;
+  for (;;) {
+    const count = await prisma().$executeRaw`
+      DELETE FROM "CommandReceipt" WHERE "madeAt" < ${before} AND ("userId", id) IN (
+        SELECT "userId", id FROM "CommandReceipt" WHERE "madeAt" < ${before}
+        ORDER BY "madeAt" LIMIT 500 FOR UPDATE SKIP LOCKED
+      )`;
+    removed += count;
+    if (count < 500) return removed;
+  }
+}
+
+export async function markCounts(gameIds: readonly string[]) {
+  const rows = await prisma().gameMark.groupBy({
+    by: ["gameId", "kind"], where: { gameId: { in: [...gameIds] }, user: { status: "active" } }, _count: true,
+  });
+  const counts = new Map(gameIds.map(id => [id, { likes: 0, saves: 0, reposts: 0 }]));
+  for (const row of rows) counts.get(row.gameId)![`${row.kind}s`] = row._count;
+  return counts;
+}
+
+export async function marksOf(viewerId: string | null, games: readonly { id: string }[]) {
+  const gameIds = games.map(game => game.id);
+  const mine = viewerId ? await prisma().gameMark.findMany({
+    where: { userId: viewerId, gameId: { in: gameIds } }, select: { gameId: true, kind: true },
+  }) : [];
+  return clipMarks(games, await markCounts(gameIds), mine);
+}
+
+export async function friendLikesOf(viewerId: string | null, gameIds: readonly string[], clock = systemClock) {
+  const likes = new Map<string, { faces: { name: string; photoKey: string | null }[]; more: number }>();
+  if (!viewerId || !gameIds.length) return likes;
+  const rows = await prisma().gameMark.findMany({
+    where: { kind: "like", gameId: { in: [...gameIds] }, user: {
+      status: "active", makerPage: { listed: true },
+      followers: { some: { followerId: viewerId } }, follows: { some: { makerId: viewerId } },
+    } },
+    select: { gameId: true, user: { select: { adultOn: true, makerPage: { select: { name: true, photoKey: true } } } } },
+    orderBy: [{ madeAt: "desc" }, { id: "desc" }],
+  });
+  for (const { gameId, user } of rows) {
+    const entry = likes.get(gameId) ?? { faces: [], more: 0 };
+    const page = user.makerPage!;
+    if (entry.faces.length === 3) entry.more++;
+    else entry.faces.push({ name: page.name, photoKey: isAdultOn(user.adultOn, clock) ? page.photoKey : null });
+    likes.set(gameId, entry);
+  }
+  return likes;
+}
+
+export async function followedMakerIds(followerId: string, makerIds?: readonly string[]) {
+  const rows = await prisma().makerFollow.findMany({
+    where: { followerId, makerId: makerIds && { in: [...makerIds] }, maker: { status: "active", makerPage: { listed: true } } },
+    orderBy: [{ followedAt: "desc" }, { id: "desc" }], select: { makerId: true },
+  });
+  return rows.map(row => row.makerId);
+}
+
+export async function followedAmong(followerId: string, makerIds: readonly string[]) {
+  return new Set(await followedMakerIds(followerId, makerIds));
+}
+
+const tile = { id: true, slug: true, name: true, oneLine: true, releasedAt: true, makerUserId: true } as const;
+
+export function markedGames(viewer: Player, kind: Mark) {
+  return prisma().gameMark.findMany({
+    where: { userId: viewer.userId, kind, game: visible(viewer) },
+    select: { madeAt: true, game: { select: tile } }, orderBy: [{ madeAt: "desc" }, { id: "desc" }],
+  });
+}
+
+export function wishlistOf(viewer: Player) {
+  return prisma().wishlist.findMany({
+    where: { userId: viewer.userId, game: visible(viewer) }, select: { addedAt: true, game: { select: tile } },
+    orderBy: [{ game: { releasedAt: "asc" } }, { id: "desc" }],
+  });
+}
+
+export async function gameActions(userId: string, gameId: string) {
+  const where = { userId, gameId };
+  const following = await prisma().gameFollow.count({ where });
+  const wishlisted = await prisma().wishlist.count({ where });
+  return { following: !!following, wishlisted: !!wishlisted };
+}
+
+export function chipsOf(viewer: Player) {
+  return prisma().feedTaste.findMany({
+    where: { userId: viewer.userId, OR: [{ game: null }, { game: visible(viewer) }] },
+    select: { id: true, value: true, kind: true, direction: true,
+      game: { select: { name: true } }, maker: { select: { makerPage: { select: { name: true } } } } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+}
+
+export async function gameTaste(viewer: Player, slug: string) {
+  const game = await actionRepository().game(viewer, slug);
+  if (!game) return null;
+  const chips = await prisma().feedTaste.findMany({
+    where: { userId: viewer.userId, value: { in: [game.id, game.makerUserId, ...game.moods, ...game.genres] } },
+    select: { value: true, direction: true, kind: true },
+  });
+  return { rows: tasteRows(game, chips) };
+}

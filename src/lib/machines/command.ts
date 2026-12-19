@@ -1,12 +1,14 @@
 // Command: anything that saves (components.md section 9; spec section 11, "Command, with an idempotency key").
+import { pageQueue } from "./command-queue.ts";
 import { define } from "./machine.ts";
 import { WAIT_BUDGET_MS, realClock, type Clock } from "./budget.ts";
 
 export const command = define("idle", {
-  idle: { signedOut: "askSignIn", tap: "sending" },
+  idle: { signedOut: "askSignIn", tap: "sending", queue: "queued" },
+  queued: { dispatch: "sending" },
   askSignIn: { close: "idle" },
   sending: { yes: "done", no: "failed" },
-  failed: { retry: "sending" },
+  failed: { retry: "sending", queue: "queued" },
   done: { settle: "idle", undo: "undoing" },
   undoing: { yes: "idle", no: "undoFailed" },
   // An undo that did not go through says so with Try again; when its Toast leaves, the save stands.
@@ -24,6 +26,7 @@ export interface CommandOptions {
   clock?: Clock;
   /** How long a save may go unanswered before it is failed (spec section 9: no spinner without an end). */
   budget?: number;
+  queue?: typeof pageQueue;
 }
 
 /**
@@ -39,25 +42,35 @@ export function startCommand(send: (id: string) => Promise<boolean>, options: Co
   const budget = options.budget ?? WAIT_BUDGET_MS;
   let id: string | null = null;
   let left = false;
-  let attempt = 0;
-  let timer: unknown = null;
+  let cancelTimer: (() => void) | undefined;
 
-  // Each try has its own number: an answer, or the budget running out, counts only for the try still waiting. The id
-  // stays the same through Try again, so the server saves once however many tries reach it.
-  function go(): void {
-    const mine = id as string;
-    const now = ++attempt;
-    timer = clock.setTimeout(() => answer(now, mine, false), budget);
-    send(mine).then(
-      (yes) => answer(now, mine, yes),
-      () => answer(now, mine, false),
-    );
-  }
-
-  function answer(now: number, mine: string, yes: boolean): void {
-    if (left || now !== attempt || mine !== id || machine.state !== "sending") return;
-    clock.clearTimeout(timer);
-    machine.send(yes ? "yes" : "no");
+  function go(event: "tap" | "retry") {
+    const mine = id!;
+    function run(queued: boolean) {
+      return new Promise<void>(resolve => {
+        let finished = false;
+        const timer = clock.setTimeout(() => answer(false), budget);
+        if (!queued) cancelTimer = () => clock.clearTimeout(timer);
+        function answer(yes: boolean) {
+          if (finished) return;
+          finished = true;
+          clock.clearTimeout(timer);
+          resolve();
+          if (!left) machine.send(yes ? "yes" : "no");
+        }
+        try {
+          send(mine).then(answer, () => answer(false));
+        } catch {
+          answer(false);
+        }
+      });
+    }
+    const queued = (options.queue ?? pageQueue).defer(() => {
+      if (!left) machine.send("dispatch");
+      return run(true);
+    });
+    machine.send(queued ? "queue" : event);
+    if (!queued) void run(false);
   }
 
   return {
@@ -66,21 +79,21 @@ export function startCommand(send: (id: string) => Promise<boolean>, options: Co
       return id;
     },
     tap(): void {
+      if (left || !machine.can("tap")) return;
       if (options.signedIn !== undefined && !options.signedIn()) {
         machine.send("signedOut");
         return;
       }
       id = newId();
-      machine.send("tap");
-      go();
+      go("tap");
     },
     retry(): void {
-      machine.send("retry");
-      go();
+      if (left || machine.state !== "failed") return;
+      go("retry");
     },
     leave(): void {
       left = true;
-      clock.clearTimeout(timer);
+      cancelTimer?.();
     },
   };
 }

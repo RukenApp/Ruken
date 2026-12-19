@@ -81,3 +81,11 @@ export function playRepository(): PlayRepository {
     },
   };
 }
+
+export function playedSessions(userId: string, gameId?: string) {
+  return prisma().playSession.findMany({
+    where: { userId, gameId, basis: { notIn: ["own_game", "staff"] } },
+    select: { gameId: true, basis: true, startedAt: true, beats: { select: { receivedAt: true, attentive: true } } },
+    orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+  });
+}

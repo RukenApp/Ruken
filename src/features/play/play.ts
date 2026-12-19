@@ -8,6 +8,7 @@ import { gameAddress, recordBeat, startPlay, type PlaySettings } from "./session
 export { deviceOf, mayPlay, playBasis, type PlayBasis, type PlayGame, type PlayViewer } from "./may-play.ts";
 export { type PlaySettings, type BeatResult } from "./sessions.ts";
 export { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX } from "./frame.ts";
+export { playedBy, playedSecondsOf } from "./played.ts";
 export { countedMs, LONGEST_COUNTED_GAP_MS, PLAY_SESSION_LIFE_MS } from "./time.ts";
 
 export function playOf(settings: PlaySettings) {

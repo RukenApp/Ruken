@@ -417,7 +417,8 @@ export async function playerNumbers(gameId: string, start: Date, end: Date, incl
       count(*) FILTER (WHERE first >= ${start})::int AS newcomers,
       (SELECT coalesce(sum(least(45000, greatest(0, extract(epoch FROM gap) * 1000))), 0)::float8
         FROM beats WHERE attentive) AS ms,
-      (SELECT count(*)::int FROM "Wishlist" WHERE "gameId" = ${gameId} AND "addedAt" >= ${start}
+      (SELECT count(*)::int FROM "Wishlist" w JOIN "Game" g ON g.id = w."gameId"
+        WHERE w."gameId" = ${gameId} AND w."userId" <> g."makerUserId" AND "addedAt" >= ${start}
         AND ("addedAt" < ${end} OR (${inclusive} AND "addedAt" = ${end}))) AS wishlists,
       (SELECT coalesce(json_agg(daily ORDER BY day), '[]') FROM daily) AS daily,
       (SELECT coalesce(json_agg(retention), '[]') FROM retention) AS retention
