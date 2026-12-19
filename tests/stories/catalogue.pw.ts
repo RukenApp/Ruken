@@ -71,6 +71,9 @@ for (const story of stories) {
           expect(leaks, layout.name).toEqual([]);
         }
         if (story.name.startsWith("ThemeEditor")) {
+          const preview = page.locator("[data-theme-editor] .heading");
+          await expect(preview).toHaveCount(1);
+          await expect(preview.locator(".follow, [aria-label='Get updates about Orbit Hop']")).toHaveCount(0);
           const panel = page.locator("[data-theme-editor] aside");
           await expect(panel).toHaveCSS("background-color", "rgb(17, 47, 44)");
           const targets = await panel.locator("button:visible").evaluateAll(buttons => buttons.map(button => {

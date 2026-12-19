@@ -12,9 +12,8 @@
   import MessagePage from "../../lib/ui/MessagePage.svelte";
   import NoConnectionCard from "../../lib/ui/NoConnectionCard.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
-  import ShareCard from "../../lib/ui/ShareCard.svelte";
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
-  import GameTop from "./GameTop.svelte";
+  import GameTop, { type GameControls } from "./GameTop.svelte";
   import GrownUpGate from "./GrownUpGate.svelte";
   import AchievementsList from "./AchievementsList.svelte";
   import UpdatesList from "./UpdatesList.svelte";
@@ -23,10 +22,12 @@
   import GoodToKnow from "./GoodToKnow.svelte";
   import type { GameScreen, Gate } from "./page.ts";
 
-  let { game, initialReport, editing = false, notes, badge, soon, picked, inner, onback, visit, onway, result, ondismiss, origin = "" }: {
+  let { game, initialReport, editing = false, notes, badge, soon, picked, inner, onback, visit, result, ondismiss,
+    sendCard, reviews, talks, feedback, onshare, asking, ...controls }: GameControls & {
+    sendCard?: Snippet<[() => void, () => void]>; reviews?: Snippet; talks?: Snippet; feedback?: Snippet; asking?: boolean;
     initialReport?: ReportPreview; editing?: boolean; notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
     game: GameScreen; inner?: "updates" | "achievements"; onback?: () => void;
-    visit?: (path: string) => void; origin?: string; onway?: (key: string, message: string, link: string) => void;
+    visit?: (path: string) => void;
     result?: Gate; ondismiss?: () => void;
   } = $props();
   const words = getWords(), w = words.gamePage;
@@ -70,7 +71,7 @@
           viewerOpener?.focus({ preventScroll: true });
           return;
         }
-        document.querySelector<HTMLElement>("[data-game-page] .actions " + (restoreShare ? ".button" : ".play"))?.focus();
+        document.querySelector<HTMLElement>("[data-game-page] .actions " + (restoreShare ? "[data-share]" : ".play"))?.focus();
       });
   }
   let restoreShare = false;
@@ -78,6 +79,7 @@
   function openShare() {
     viewerOpener = document.activeElement instanceof HTMLElement && document.activeElement.closest("dialog[open]")
       ? document.activeElement : undefined;
+    onshare?.();
     restoreShare = share = true;
   }
   function back(event: KeyboardEvent) {
@@ -114,17 +116,19 @@
     {:else}
       <main class="bento" inert={reporting}>
         {#if game.banner}<img class="banner" src={game.banner} alt="" />{/if}
-        <GameTop bind:this={top} {notes} {badge} {soon} {picked} {game} {moving} paused={reporting || editing || !!gate || share || !!ask || language} onplay={() => { restoreShare = false; void play(); }}
+        <GameTop {...controls} bind:this={top} {notes} {badge} {soon} {picked} {game} {moving} paused={!!asking || reporting || editing || !!gate || share || !!ask || language} onplay={() => { restoreShare = false; void play(); }}
           onshare={openShare}
           ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))} />
         <div class="column">
           <Tile title={w.about}><p>{game.about}</p></Tile>
+          {@render reviews?.()}
           <Tile title={w.updates} more={game.updates.length ? w.allUpdates : undefined} onmore={() => visit?.(path + "/updates")}>
             <UpdatesList {game} preview />
           </Tile>
         </div>
         <div class="column">
           <Tile title={w.facts} more={reportWords.title} onmore={() => reporting = true}><GoodToKnow {game} /></Tile>
+          {@render talks?.()}
           <Tile title={w.achievements} more={w.allAchievements} onmore={() => visit?.(path + "/achievements")}>
             <AchievementsList {game} preview />
           </Tile>
@@ -145,11 +149,8 @@
         <GameReport {game} preview={initialReport} onclose={() => reporting = false} onlanguage={() => language = true}
           onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(path))} />
       {/if}
-      {#if share}
-        <ShareCard open name={game.name} link={origin + path} signedIn={game.signedIn} onclose={close}
-          onway={key => onway?.(key, words.feed.message(game.name), origin + path)}
-          onsignin={() => { share = false; ask = path; }} />
-      {/if}
+      {@render feedback?.()}
+      {#if share}{@render sendCard?.(close, () => { share = false; ask = path; })}{/if}
       {#if ask}
         <SignInAskCard open onclose={close}
           onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(ask))}
@@ -163,7 +164,20 @@
 <style>
   .top-wrap { display: contents; }
   .screen { background: var(--pg-bg); color: var(--pg-text); min-height: 100dvh; overflow-wrap: anywhere; }
+  .screen :global(.toast) { top: var(--toast-top); bottom: auto; }
+  @media (orientation: landscape) and (min-width: 43rem) {
+    .screen :global(.toast) { left: var(--edge); transform: none; max-width: 50%; }
+    /* Keep Undo and Try again directly below Back for directional focus, regardless of message length. */
+    :global(html[data-pad="on"]) .screen :global(.toast button) { order: -1; }
+  }
   .banner { grid-column: 1 / -1; display: block; width: 100%; aspect-ratio: 3 / 1; max-height: 8.75rem; object-fit: cover; border-radius: var(--radius-tile); }
+  [data-themed="true"] {
+    --felt: var(--pg-bg); --felt-raised: var(--pg-card); --felt-deep: var(--pg-card);
+    --chalk: var(--pg-text); --pay: var(--pg-text); --pay-light: var(--pg-text); --sage: var(--pg-text);
+    --toast-edge: var(--pg-text); --coral: var(--pg-text); --done: var(--pg-card);
+  }
+  [data-themed="true"] :global(.button.main), [data-themed="true"] :global(.out .copy[data-state="rest"]),
+  [data-themed="true"] :global(.pic .badge) { color: var(--pg-card); }
   [data-themed="true"] :global(:focus-visible) { outline-color: var(--pg-text); }
   [data-themed="true"] main :global(.gallery .row > button),
   [data-themed="true"] main :global(.gallery .strip .more button),
@@ -174,6 +188,7 @@
   [data-themed="true"] main :global(.heading .asked .button) { color: var(--pg-text); background: var(--pg-bg); }
   [data-themed="true"] main :global(.heading .play:not(.rk-glass-pay)),
   [data-themed="true"] main :global(.earned b) { background: var(--pg-main); color: var(--pg-card); }
+  [data-themed="true"] main :global(.heading .wished .play:not(.rk-glass-pay)) { background: var(--pg-bg); color: var(--pg-text); }
   [data-themed="true"] main :global(.earned > strong) { color: var(--pg-text); }
   .center, .screen :global(.page) { min-height: calc(100dvh - var(--top-row-height)); }
   .center { display: grid; place-items: center; padding: var(--edge); }

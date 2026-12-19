@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, MAKERS, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
 import {
   actionRepository, chipsOf, fingerprint, followedAmong, followedMakerIds, friendLikesOf, gameActions,
-  markedGames, marksOf, receipted, sweepCommands, undoCommand, wishlist, wishlistOf,
+  markedGames, marksOf, pageActions, receipted, sweepCommands, undoCommand, wishlist, wishlistOf,
 } from "../../../src/features/actions/actions.ts";
 import { playerNumbers } from "../../../src/features/games/repository.ts";
 import { playedBy, playedSecondsOf } from "../../../src/features/play/play.ts";
@@ -30,6 +30,26 @@ beforeAll(async () => {
   await seed(db() as unknown as PrismaClient);
 }, 60000);
 afterAll(async () => { await database?.stop(); });
+
+it("shows only an active listed maker’s handle and identifies the game owner", () => inside(async () => {
+  const handle = MAKERS[0].handle;
+  expect(await pageActions(slug, pixel)).toMatchObject({ own: true, handle });
+  expect(await pageActions(slug, two)).toMatchObject({ own: false, handle });
+  expect(await pageActions(slug, undefined)).toEqual({
+    own: false, handle, following: false, updates: false, wishlisted: false, reposted: false,
+  });
+  const listed = (listed: boolean) => db().makerPage.update({ where: { userId: pixel }, data: { listed } });
+  try {
+    await listed(false);
+    expect(await pageActions(slug, two)).toMatchObject({ own: false, handle: null });
+    await listed(true);
+    await db().user.update({ where: { id: pixel }, data: { status: "pending_deletion" } });
+    expect(await pageActions(slug, undefined)).toMatchObject({ own: false, handle: null });
+  } finally {
+    await listed(true);
+    await db().user.update({ where: { id: pixel }, data: { status: "active" } });
+  }
+}));
 
 it("races one id, replays the winning answer, isolates callers and never stores input text", () => inside(async () => {
   const id = key();

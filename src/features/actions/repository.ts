@@ -317,3 +317,27 @@ export async function gameTaste(viewer: Player, slug: string) {
   });
   return { rows: tasteRows(game, chips) };
 }
+
+// Called after gamePage has checked the viewer's age. Never expose an unlisted handle or a user id.
+export async function pageActions(slug: string, userId: string | undefined) {
+  const where = { userId: userId ?? { in: [] } };
+  const game = await prisma().game.findFirst({
+    where: { slug, state: "live" },
+    select: {
+      makerUserId: true,
+      maker: { select: {
+        status: true, makerPage: { select: { handle: true, listed: true } },
+        _count: { select: { followers: { where: { followerId: where.userId } } } },
+      } },
+      _count: { select: { gameFollows: { where }, wishlist: { where }, marks: { where: { ...where, kind: "repost" } } } },
+    },
+  });
+  if (!game) return null;
+  const { maker, _count } = game;
+  return {
+    own: userId === game.makerUserId,
+    handle: maker.status === "active" && maker.makerPage?.listed ? maker.makerPage.handle : null,
+    following: !!maker._count.followers, updates: !!_count.gameFollows,
+    wishlisted: !!_count.wishlist, reposted: !!_count.marks,
+  };
+}

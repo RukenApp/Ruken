@@ -9,5 +9,5 @@ export { wishlist } from "./wishlist.ts";
 export { readTaste, taste } from "./taste.ts";
 export {
   actionRepository, receipted, undoCommand, sweepCommands, marksOf, markCounts, friendLikesOf,
-  followedAmong, followedMakerIds, gameActions, markedGames, wishlistOf, chipsOf, gameTaste,
+  followedAmong, followedMakerIds, gameActions, pageActions, markedGames, wishlistOf, chipsOf, gameTaste,
 } from "./repository.ts";
