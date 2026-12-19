@@ -204,6 +204,10 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ## Wishlist and the game page's actions (slice 5)
 
 - Wishlist in place of Play on the feed: `tests/journeys/feed-wishlist.pw.ts` › `a game not out yet shows Wishlist on its clip with no day and cannot be played`
+- Release-day layout on the game page: `tests/journeys/game-actions.pw.ts` › `the release-day countdown keeps the actions at their first-paint position`
+- Wishlist, the day, and coming out on the game page: `tests/journeys/game-actions.pw.ts` › `a game page shows Comes out with Wishlist, takes it off with Undo, and offers Play when the day arrives`
+- Follow, the bell, and Repost on the game page: `tests/journeys/game-actions.pw.ts` › `a player follows the maker, turns the game's updates on and off, and reposts from the game page`
+- Follow on a maker's page: `tests/journeys/game-actions.pw.ts` › `a player follows a maker from the maker's page and the two become friends when followed back`
 
 ## The You page (slice 5)
 

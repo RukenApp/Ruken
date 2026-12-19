@@ -5,9 +5,56 @@
   import { FeedScreen, shareVia } from "../../../features/feed/feed.browser.ts";
   import { PlaytestNotes } from "../../../features/playtest/playtest.browser.ts";
   import { GamePageScreen, loadThemeEditor } from "../../../features/games/games.browser.ts";
+  import { followGame, followMaker, mark, wishlist } from "../../../features/actions/actions.browser.ts";
+  import Card from "../../../lib/ui/Card.svelte";
+  import Button from "../../../lib/ui/Button.svelte";
+  import { getWords } from "../../../lib/ui/words.ts";
+  import { pickActionWords } from "../../../lib/words/actions/index.ts";
+  import { pickGamePageWords } from "../../../lib/words/gamepage/index.ts";
+  import PageFeedback from "../../PageFeedback.svelte";
+  import { pageCommands } from "../../page-actions.svelte.ts";
+  import ReviewsSlot from "./ReviewsSlot.svelte";
+  import TalksSlot from "./TalksSlot.svelte";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
   let look = $derived(data.look);
+  const words = getWords();
+  const copy = pickActionWords(words.locale);
+  const actions = $derived.by(() => {
+    const { game, actions } = data;
+    if (game.state !== "ready" || !actions) return;
+    const { name, slug, signedIn, maker } = game;
+    const { handle, own } = actions;
+    const commands = pageCommands("/g/" + slug, signedIn, copy.failed);
+    const follow = handle && !own ? commands.toggle("follow", actions.following,
+      (id, on) => followMaker(handle, id, on), copy.unfollowed(maker)) : undefined;
+    const bell = !own ? commands.toggle("updates", actions.updates,
+      (id, on) => followGame(slug, id, on), copy.stopped(name), copy.updates(name)) : undefined;
+    const wish = commands.toggle("wishlist", actions.wishlisted,
+      (id, on) => wishlist(slug, id, on), copy.removed, copy.wishlist(name));
+    const repost = commands.toggle("repost", actions.reposted,
+      (id, on) => mark(slug, "repost", id, on), pickGamePageWords(words.locale).unreposted);
+    return { commands, follow, bell, wish, repost };
+  });
+  const loadSend = () => import("../../../features/sends/sends.browser.ts");
+  let sharing = $state<ReturnType<typeof loadSend>>();
+  let now = $derived(data.now);
+  $effect(() => {
+    const { game, soon, now: start } = data;
+    if (game.state !== "ready" || !game.released) return;
+    const deadline = game.released.getTime() + (soon ? 0 : 7 * 86400000);
+    if (deadline <= start.getTime() || (!soon && !data.actions?.wishlisted)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function update() {
+      const current = new Date(Date.now());
+      now = current;
+      const left = deadline - current.getTime();
+      if (left > 0) timer = setTimeout(update, left % 60000 || 60000);
+      else if (soon) void invalidateAll();
+    }
+    update();
+    return () => clearTimeout(timer);
+  });
   let editor = $state<{ confirmLeave(): boolean }>();
   beforeNavigate(event => {
     if (editor?.confirmLeave()) event.cancel();
@@ -71,8 +118,31 @@
 {/if}
 {#if !revealed || !data.first}
   {#key data.game.state === "ready" ? data.game.slug : data.game.state}
-    <GamePageScreen game={data.game} result={data.result} origin={page.url.origin} ondismiss={dismissResult} onback={back} {visit} onway={shareVia}
+    <GamePageScreen game={data.game} result={data.result} ondismiss={dismissResult} onback={back} {visit}
+      {now} own={data.actions?.own} handle={data.actions?.handle} staff={data.staff} asking={actions?.commands.asking}
+      following={actions?.follow?.on} followState={actions?.follow?.phase} onfollow={actions?.follow?.tap}
+      updates={actions?.bell?.on} updatesState={actions?.bell?.phase} onupdates={actions?.bell?.tap}
+      wishlisted={actions?.wish.on} wishlistState={actions?.wish.phase} onwishlist={actions?.wish.tap}
+      reposted={actions?.repost.on} repostState={actions?.repost.phase} onrepost={actions?.repost.tap}
+      onshare={() => sharing = loadSend()}
       badge={look?.badge} picked={look?.action === "play"} soon={data.soon}>
+      {#snippet feedback()}{#if actions}<PageFeedback commands={actions.commands} />{/if}{/snippet}
+      {#snippet reviews()}<ReviewsSlot />{/snippet}
+      {#snippet talks()}<TalksSlot />{/snippet}
+      {#snippet sendCard(onclose, onsignin)}
+        {#if sharing && data.game.state === "ready"}
+          {@const game = data.game}
+          {@const link = page.url.origin + "/g/" + game.slug}
+          {#await sharing then { SendCard }}
+            <SendCard game={game.slug} name={game.name} signedIn={game.signedIn} {link} {onclose} {onsignin}
+              onway={key => shareVia(key, words.feed.message(game.name), link)} />
+          {:catch}
+            <Card open look="solid" title={words.list.didntLoad} {onclose}>
+              <Button onclick={() => sharing = loadSend()}>{words.common.tryAgain}</Button>
+            </Card>
+          {/await}
+        {/if}
+      {/snippet}
       {#snippet notes(onplay)}
         {#if look && data.game.state === "ready"}
           <PlaytestNotes bind:look game={data.game} soon={data.soon} {onplay} {visit} />

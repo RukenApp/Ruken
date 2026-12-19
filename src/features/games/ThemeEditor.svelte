@@ -136,7 +136,7 @@
 <svelte:window onkeydown={back} />
 <div class="editor" data-theme-editor="" data-state={now}>
   <div class="preview" inert>
-    <GamePageScreen game={shown} editing {soon} />
+    <GamePageScreen game={shown} own editing {soon} />
   </div>
   <aside class="rk-solid" aria-label={w.title} inert={now === "leave"}>
     <header>

@@ -1,3 +1,6 @@
+import { rememberPress, takePress } from "../../lib/sign-in-press.ts";
+export { rememberPress, takePress } from "../../lib/sign-in-press.ts";
+
 export function shareTargets(message: string, url: string) {
   const both = encodeURIComponent(message + " " + url);
   return {
@@ -12,21 +15,10 @@ export function shareTargets(message: string, url: string) {
   };
 }
 
-// Only set from a browser gesture. Never persist across reloads.
-let waiting: { game: string; kind: string; address: string } | null = null;
-export function rememberPress(game: string, kind: string, address: string) {
-  waiting = { game, kind, address };
-}
-export function takePress() {
-  const press = waiting;
-  waiting = null;
-  return press;
-}
-
 export function destination(fallback: string) {
   const press = takePress();
   if (!press || press.address !== fallback) return fallback;
-  if (["like", "save", "repost", "follow", "wishlist", "more"].includes(press.kind)) waiting = press;
+  if (["like", "save", "repost", "follow", "wishlist", "more"].includes(press.kind)) rememberPress(press.game, press.kind, press.address);
   if (press.kind === "you") return "/me";
   return press.kind === "play" && press.game ? "/play/" + encodeURIComponent(press.game) : press.address;
 }

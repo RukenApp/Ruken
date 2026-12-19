@@ -2,6 +2,10 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { previewLook, type EditorState, loadThemeEditor, GamePageScreen, GrownUpGate, type GamePage } from "../features/games/games.browser.ts";
   import { PlaytestNotes } from "../features/playtest/playtest.browser.ts";
+  import { loadPostReport } from "../features/actions/actions.browser.ts";
+  import Toast from "../lib/ui/Toast.svelte";
+  import PageColours from "../lib/ui/PageColours.svelte";
+  import { words as copy } from "../lib/words/actions/en.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
   import banner from "./orbit-banner.svg";
@@ -27,6 +31,7 @@
   import sets from "./game-sets.json";
   const look = { set: 263, order: [0, 1, 2, 3], font: "young" as const };
   const custom = { ...game, media: game.media.slice(1), look: previewLook(look, sets), banner };
+  const release = new Date(2027, 0, 30, 12);
   const soonGame = { ...game, signedIn: true, released: new Date("2027-03-12T18:00Z") };
 </script>
 {#snippet playtest(action: "ask" | "asked" | "play")}
@@ -78,3 +83,59 @@
 <Story asChild name="GamePageScreen report limited"><GamePageScreen {game} initialReport={{ phase: "limited" }} /></Story>
 <Story asChild name="GamePageScreen report failed"><GamePageScreen {game} initialReport={{ phase: "failed" }} /></Story>
 <Story asChild name="GamePageScreen report thanks"><GamePageScreen {game} initialReport={{ phase: "thanks" }} /></Story>
+
+{#snippet actions(state: "head" | "followfail" | "own" | "staff" | "soon" | "wished" | "unwished" | "wishfail" | "today" | "outnow" | "news" | "newsoff", themed = false)}
+  {@const soon = ["own", "staff", "soon", "wished", "unwished", "wishfail", "today"].includes(state)}
+  {@const now = state === "today" ? new Date(2027, 0, 30, 9, 46) : new Date(2027, 0, soon ? 28 : 31)}
+  <GamePageScreen onback={() => {}} game={{ ...game, look: themed ? custom.look : null, released: release, signedIn: true }}
+    {soon} {now} handle="pixelfern" following={state === "news"} updates={state === "news"} reposted={state === "news"}
+    wishlisted={state === "own" || state === "wished" || state === "outnow"} own={state === "own"} staff={state === "staff"}>
+    {#snippet feedback()}
+      {#if state === "unwished"}<Toast stays kind="undo" message={copy.removed} />
+      {:else if state === "wished"}<Toast stays message={copy.wishlist(game.name)} />
+      {:else if state === "wishfail" || state === "followfail"}<Toast stays kind="failed" message={copy.failed} />
+      {:else if state === "news"}<Toast stays message={copy.updates(game.name)} />
+      {:else if state === "newsoff"}<Toast stays kind="undo" message={copy.stopped(game.name)} />{/if}
+    {/snippet}
+  </GamePageScreen>
+{/snippet}
+<Story asChild name="Game actions ruken.head">{@render actions("head")}</Story>
+<Story asChild name="Game actions ruken.head Wada">{@render actions("head", true)}</Story>
+<Story asChild name="Game actions follow failed">{@render actions("followfail")}</Story>
+<Story asChild name="Game actions soon.own">{@render actions("own")}</Story>
+<Story asChild name="Game actions soon.staff">{@render actions("staff")}</Story>
+<Story asChild name="Game actions soon">{@render actions("soon")}</Story>
+<Story asChild name="Game actions soon Wada">{@render actions("soon", true)}</Story>
+<Story asChild name="Game actions soon.wished">{@render actions("wished")}</Story>
+<Story asChild name="Game actions soon.wished Wada">{@render actions("wished", true)}</Story>
+<Story asChild name="Game actions soon.unwished">{@render actions("unwished")}</Story>
+<Story asChild name="Game actions soon.unwished Wada">{@render actions("unwished", true)}</Story>
+<Story asChild name="Game actions soon.wishfail">{@render actions("wishfail")}</Story>
+<Story asChild name="Game actions soon.wishfail Wada">{@render actions("wishfail", true)}</Story>
+<Story asChild name="Game actions soon.today">{@render actions("today")}</Story>
+<Story asChild name="Game actions soon.today Wada">{@render actions("today", true)}</Story>
+<Story asChild name="Game actions ruken.outnow">{@render actions("outnow")}</Story>
+<Story asChild name="Game actions ruken.outnow Wada">{@render actions("outnow", true)}</Story>
+<Story asChild name="Game actions ruken.news">{@render actions("news")}</Story>
+<Story asChild name="Game actions ruken.news Wada">{@render actions("news", true)}</Story>
+<Story asChild name="Game actions ruken.newsoff">{@render actions("newsoff")}</Story>
+<Story asChild name="Game actions ruken.newsoff Wada">{@render actions("newsoff", true)}</Story>
+
+{#snippet report(themed: boolean, initial: "rest" | "sending" | "failed" | "thanks" = "rest", saved = false)}
+  <PageColours look={themed ? custom.look : null}>
+    <div data-themed={themed} style="min-height:100dvh; background:var(--pg-bg)">
+      {#await loadPostReport() then PostReport}
+        <PostReport kind={saved ? "answer" : "review"} id="sample" {initial} onclose={() => {}} onlanguage={() => {}}
+          existing={saved ? { reason: "scam", note: null } : undefined}>
+          {#snippet what()}<b>Orbit Hop</b>{/snippet}
+        </PostReport>
+      {/await}
+    </div>
+  </PageColours>
+{/snippet}
+<Story asChild name="PostReport">{@render report(false)}</Story>
+<Story asChild name="PostReport Wada">{@render report(true)}</Story>
+<Story asChild name="PostReport sending">{@render report(false, "sending")}</Story>
+<Story asChild name="PostReport failed">{@render report(false, "failed")}</Story>
+<Story asChild name="PostReport thanks Wada">{@render report(true, "thanks")}</Story>
+<Story asChild name="PostReport saved answer Wada">{@render report(true, "rest", true)}</Story>

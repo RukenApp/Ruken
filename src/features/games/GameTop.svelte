@@ -1,8 +1,21 @@
 <!-- Xbox Game Pass game header, with the Reels trailer. -->
+<script module lang="ts">
+  type Phase = "rest" | "saving";
+  export interface GameControls {
+    handle?: string | null; own?: boolean; staff?: boolean;
+    following?: boolean; updates?: boolean; wishlisted?: boolean; reposted?: boolean;
+    followState?: Phase; updatesState?: Phase; wishlistState?: Phase; repostState?: Phase;
+    onfollow?: () => void; onupdates?: () => void; onwishlist?: () => void; onrepost?: () => void;
+    onshare?: () => void; now?: Date;
+  }
+</script>
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { cssTimeMs } from "../../lib/ui/css-time.ts";
-  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
+  import Button from "../../lib/ui/Button.svelte";
+  import FollowButton from "../../lib/ui/FollowButton.svelte";
+  import IconButton from "../../lib/ui/IconButton.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { makeFormat } from "../../lib/words/format.ts";
   import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
@@ -10,17 +23,43 @@
   import MediaViewer from "../../lib/ui/MediaViewer.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import PlayButton from "../../lib/ui/PlayButton.svelte";
-  import Button from "../../lib/ui/Button.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import type { GamePage } from "./page.ts";
 
-  let { game, notes, badge, soon, picked, onplay, onshare, ontag, moving, paused }: {
+  let { game, notes, badge, soon, picked, onplay, onshare, ontag, moving, paused,
+    handle, own, staff, following, updates = false, wishlisted = false, reposted = false, now,
+    followState, updatesState = "rest", wishlistState = "rest", repostState = "rest",
+    onfollow, onupdates, onwishlist, onrepost }: GameControls & {
     notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
     game: GamePage; onplay: () => void; onshare: () => void; ontag: (tag: string) => void;
     moving: boolean; paused: boolean;
   } = $props();
   const words = getWords(), w = words.gamePage;
+  const copy = pickGamePageWords(words.locale);
   const format = makeFormat({ language: words.locale, timeZone: "America/Chicago" });
+  let local = $state(false);
+  onMount(() => { local = true; });
+  const release = $derived.by(() => {
+    const at = game.released;
+    if (!at) return;
+    const remaining = at.getTime() - (now?.getTime() ?? 0);
+    if (!soon) return wishlisted && now && remaining <= 0 && remaining > -7 * 86400000 ? copy.outNow : undefined;
+    if (!local) return "\u00a0";
+    const day = new Intl.DateTimeFormat(words.locale, { day: "numeric", month: "long" });
+    const time = new Intl.DateTimeFormat(words.locale, {
+      hour: "numeric", minute: at.getMinutes() ? "2-digit" : undefined, timeZoneName: "short",
+    }).format(at);
+    if (!now || at.toDateString() !== now.toDateString()) return copy.comesOut(day.format(at), time);
+    const minutes = Math.max(1, Math.ceil(remaining / 60000));
+    return copy.today(time, Math.floor(minutes / 60), minutes % 60);
+  });
+
+  // The shared PlayButton has no pressed prop. Only its wishlist variants are toggles.
+  function wishlistPressed(row: HTMLElement) {
+    $effect(() => {
+      row.querySelector("button")?.setAttribute("aria-pressed", String(wishlisted));
+    });
+  }
   let viewing = $state(false), at = $state(0);
   let box: HTMLDivElement | undefined = $state();
   export async function grow() {
@@ -33,6 +72,7 @@
     ], { duration: cssTimeMs(style.getPropertyValue("--move-card")), easing: style.getPropertyValue("--move-ease"), fill: "forwards" });
     await animation.finished;
   }
+  const showPlay = $derived(!picked && (!soon || own || staff));
   const trailer = $derived(game.media.find(item => item.kind === "video"));
   // Estimate transfer at 10 Mbit/s until Play has measured this connection.
   const seconds = $derived(Math.max(1, Math.ceil(game.bytes / 1250000)));
@@ -55,7 +95,15 @@
 {/if}
 <section class="heading" class:full={!game.media.length}>
   <h1>{game.name}{#if badge} <span class="badge" role="img" aria-label={words.playtest.badge} title={words.playtest.badge}><Icon name="pad" /></span>{/if}</h1>
-  <strong>{game.maker}</strong>
+  <div class="maker">
+    <strong>{game.maker}</strong>
+    {#if !own}
+      {#if handle}<FollowButton {following} state={followState} onclick={onfollow} />{/if}
+      <IconButton size="small" icon="bell" label={copy.bell(game.name)} on={updates} aria-pressed={updates}
+        data-state={updatesState === "rest" ? updates ? "on" : "off" : updatesState}
+        aria-busy={updatesState === "saving"} onclick={onupdates} />
+    {/if}
+  </div>
   <div class="tags">
     <b>{w.ages[game.age]}</b>
     {#if game.tags.length}
@@ -68,19 +116,38 @@
     <div>{w.out}<strong>{game.released ? format.date(game.released) : w.dash}</strong></div>
     <div>{w.ready}<strong>{w.seconds(seconds)}</strong></div>
   </div>
+  {#if release}<strong class="release" class:out={!soon}>{release}</strong>{/if}
   <div class="actions">
-    {#if soon && game.released}
-      <strong>{pickMakerWords(words.locale).playtestNotes.soon(format.release(game.released).day)}</strong>
-    {:else if !picked}
-      <PlayButton onclick={onplay} />
+    {#if showPlay}<PlayButton onclick={onplay} />{/if}
+    {#if soon && (showPlay || picked)}
+      <IconButton icon={wishlisted ? "check" : "heart"} label={wishlisted ? words.play.wishlisted : words.play.wishlist}
+        on={wishlisted} aria-pressed={wishlisted} aria-busy={wishlistState === "saving"}
+        data-state={wishlistState === "saving" ? "busy" : wishlisted ? "wishlisted" : "wishlist"}
+        onclick={wishlistState === "saving" ? undefined : onwishlist} />
+    {:else if soon}
+      <div class="wishlist" class:wished={wishlisted} {@attach wishlistPressed}>
+        <PlayButton kind={wishlisted ? "wishlisted" : "wishlist"} onclick={onwishlist}
+          state={wishlistState === "saving" ? "busy" : wishlistState} />
+      </div>
     {/if}
-    <Button variant="plain" onclick={onshare}><Icon name="share" />{words.common.share}</Button>
+    <IconButton icon="repost" label={words.rail.repost} on={reposted} aria-pressed={reposted}
+      data-state={repostState === "rest" ? reposted ? "on" : "off" : repostState}
+      aria-busy={repostState === "saving"} onclick={onrepost} />
+    <Button variant="plain" aria-label={words.common.share} data-share onclick={onshare}><Icon name="share" /></Button>
   </div>
   {#if notes}<div class="notes">{@render notes(onplay)}</div>{/if}
 </section>
 <style>
   .badge { display: inline-flex; vertical-align: middle; color: var(--pg-accent); --icon: var(--space-6); }
-  .actions strong { align-self: center; }
+  .maker { display: flex; gap: var(--space-2); align-items: center; }
+  .maker strong { margin-right: auto; min-width: 0; }
+  .maker :global(button) { scroll-margin-block-start: var(--top-row-height); }
+  .maker :global(.follow) { padding-inline: var(--space-3); color: var(--pg-text); }
+  .maker :global(.round:not(.rk-glass)), .actions :global(.round:not(.rk-glass)) { background: var(--pg-bg); color: var(--pg-text); }
+  .maker :global(.follow.on), .maker :global(.round.on:not(.rk-glass)), .actions :global(.round.on:not(.rk-glass)) { background: var(--pg-text); color: var(--pg-card); box-shadow: none; }
+  .release { color: var(--pg-accent); }
+  .release:not(.out) { min-block-size: 2lh; }
+  .out { background: var(--pg-bg); color: var(--pg-text); border-radius: var(--radius-field); padding: var(--space-3); }
   section { min-width: 0; display: grid; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-tile); background: var(--pg-card); }
   [data-moving] { transform-origin: top left; }
   [data-moving="yes"] { position: relative; z-index: var(--layer-dim); }
@@ -90,10 +157,19 @@
   .full { grid-column: 1 / -1; }
   h1 { font: var(--pg-title-weight) var(--title-lg)/1.05 var(--pg-font); margin: 0; }
   .tags, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-  .tags b, .tags :global(.rk-chip), .actions :global(.button) { background: var(--pg-bg); }
+  .tags b, .tags :global(.rk-chip) { background: var(--pg-bg); }
   .tags b { padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); }
-  .actions { align-items: stretch; }
-  .actions :global(.play) { flex: 1; }
+  .actions { align-items: stretch; container-type: inline-size; }
+  .actions :global(.button.plain) { width: var(--target); padding: 0; background: var(--pg-bg); color: var(--pg-text); }
+  .actions :global(.round) { height: auto; min-height: var(--target); }
+  .wishlist { display: flex; flex: 1; min-width: 0; }
+  .actions :global(.play) { flex: 1; min-width: 0; padding-inline: var(--space-3); }
+  .wishlist :global(.play) { font-size: var(--text-lg); gap: var(--space-2); }
+  .wishlist.wished :global(.play:not(.rk-glass-pay)) { color: var(--pg-text); background: var(--pg-bg); }
+  @container (max-width: 21rem) {
+    .actions :global(.button.plain), .actions :global(.round) { width: var(--target-small); }
+    .wishlist :global(.play) { font-size: var(--text-md); }
+  }
   .numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
   .numbers div { display: grid; align-content: start; gap: var(--space-1); background: var(--pg-bg); padding: var(--space-3); border-radius: var(--radius-field); color: var(--pg-soft); font-size: var(--text-sm); }
   .numbers div:first-child:nth-last-child(3) { grid-column: 1 / -1; }
@@ -101,9 +177,9 @@
   @media (max-width: 37.5rem), (max-height: 31.25rem) {
     h1 { font-size: var(--title-md); }
     .heading { padding: var(--space-3); gap: var(--space-2); }
-    .actions, .notes { order: -1; }
-    h1, .heading > strong { order: -2; }
-    .actions :global(.play) { min-height: var(--target); padding-inline: var(--space-4); }
+    .actions, .notes, .release { order: -1; }
+    h1, .maker { order: -2; }
+    .actions :global(.play) { min-height: var(--target); padding-inline: var(--space-2); }
     .numbers div { padding: var(--space-2); }
   }
 </style>

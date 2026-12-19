@@ -1,6 +1,8 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { MakerPageScreen, type MakerPage } from "../features/profiles/profiles.browser.ts";
+  import Toast from "../lib/ui/Toast.svelte";
+  import { words as copy } from "../lib/words/actions/en.ts";
   import PageColours from "../lib/ui/PageColours.svelte";
   import look from "./wada-2.json";
   import photo from "./clips/ladder/maker-photo.jpg";
@@ -30,3 +32,15 @@
 <Story asChild name="under 18"><MakerPageScreen profile={{ ...profile, details: null }} /></Story>
 <Story asChild name="one game"><MakerPageScreen profile={{ ...profile, details: null, games: profile.games.slice(0, 1) }} /></Story>
 <Story asChild name="pgone missing"><MakerPageScreen profile={{ state: "gone" }} /></Story>
+<Story asChild name="Maker follow"><MakerPageScreen {profile} /></Story>
+<Story asChild name="Maker follow failed">
+  <MakerPageScreen {profile}>
+    {#snippet feedback()}<Toast stays kind="failed" message={copy.failed} />{/snippet}
+  </MakerPageScreen>
+</Story>
+<Story asChild name="Maker follow undo">
+  <MakerPageScreen {profile}>
+    {#snippet feedback()}<Toast stays kind="undo" message={copy.unfollowed("Pixel Fern Studio")} />{/snippet}
+  </MakerPageScreen>
+</Story>
+<Story asChild name="Maker following Wada"><PageColours {look}><MakerPageScreen profile={{ ...profile, look }} following /></PageColours></Story>

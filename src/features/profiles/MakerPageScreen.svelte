@@ -1,12 +1,13 @@
 <!-- Linktree, profile.html#maker. The identity and links stay together above the games. -->
 <script lang="ts">
-  import { getContext, tick } from "svelte";
+  import { getContext, tick, type Snippet } from "svelte";
   import { resolve } from "$app/paths";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import Face from "../../lib/ui/Face.svelte";
+  import FollowButton from "../../lib/ui/FollowButton.svelte";
   import GameTile from "../../lib/ui/GameTile.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
@@ -20,7 +21,8 @@
   import type { MakerScreen, PageReport } from "./ports.ts";
 
   type Sheet = "menu" | "ask" | "report" | null;
-  let { profile, languages, onhome, initial = null, phase, existing }: {
+  let { profile, languages, onhome, initial = null, phase, existing, following, followState, onfollow, feedback }: {
+    following?: boolean; followState?: "rest" | "saving"; onfollow?: () => void; feedback?: Snippet;
     languages?: readonly string[]; profile: MakerScreen; onhome?: () => void; initial?: Sheet;
     phase?: "rest" | "thanks" | "failed"; existing?: PageReport;
   } = $props();
@@ -32,6 +34,15 @@
   let sheet = $state<Sheet>(initial);
   let language = $state(false);
   let actions = $state<HTMLElement>();
+  // The pad otherwise skips fixed feedback on its way down to Follow.
+  function reachFeedback(event: KeyboardEvent) {
+    if (event.key !== "ArrowDown") return;
+    const action = actions?.closest("main")?.querySelector<HTMLButtonElement>(".toast button");
+    if (action) {
+      event.preventDefault();
+      action.focus({ focusVisible: true });
+    }
+  }
   async function close() {
     sheet = null;
     await tick();
@@ -56,7 +67,7 @@
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The editor is mounted by Unit G. -->
             <a class="edit" href="/make/page">{m.edit}</a>
           {:else}
-            <IconButton icon="more" label={m.more} aria-haspopup="dialog" onclick={() => sheet = "menu"} />
+            <IconButton icon="more" label={m.more} onkeydown={reachFeedback} aria-haspopup="dialog" onclick={() => sheet = "menu"} />
           {/if}
         </div>
       </header>
@@ -66,6 +77,10 @@
         <span>@{profile.handle}</span>
         {#if details?.oneLine}<p>{details.oneLine}</p>{/if}
       </div>
+      {#if !profile.own}
+        <FollowButton {following} state={followState} onclick={onfollow} />
+      {/if}
+      {@render feedback?.()}
       {#if details?.links.length}
         <nav class="links" aria-label={m.links}>
           {#each details.links as link (link.id)}
@@ -114,11 +129,23 @@
 </div>
 
 <style>
-  .maker { display: grid; align-content: start; justify-items: center; gap: var(--space-5); min-height: 100dvh; padding: var(--space-4) var(--edge) var(--space-7); background: var(--pg-bg); color: var(--pg-text); overflow-wrap: anywhere; }
+  .maker { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; gap: var(--space-5); min-height: 100dvh; padding: var(--space-4) var(--edge) var(--space-7); background: var(--pg-bg); color: var(--pg-text); overflow-wrap: anywhere; }
   header { width: min(100%, var(--reading-width)); display: flex; align-items: center; justify-content: space-between; }
   header :global(button.round:not(.rk-glass)), .links a { background: var(--pg-card); color: var(--pg-text); }
   [data-themed="true"] :global(:focus-visible) { outline-color: var(--pg-text); }
   #pmenu :global(.plain) { justify-content: flex-start; }
+  .maker :global(.toast) { top: var(--toast-top); bottom: auto; }
+  @media (orientation: landscape) and (min-width: 43rem) {
+    .maker :global(.toast) { left: auto; right: var(--edge); transform: none; max-width: 50%; }
+  }
+  .maker :global(.follow) { min-height: var(--target); justify-content: center; min-width: min(100%, var(--game-tile)); color: var(--pg-text); }
+  .maker :global(.follow.on) { background: var(--pg-text); color: var(--pg-bg); box-shadow: none; }
+  [data-themed="true"] {
+    --felt: var(--pg-bg); --felt-raised: var(--pg-card); --felt-deep: var(--pg-card);
+    --chalk: var(--pg-text); --pay: var(--pg-text); --pay-light: var(--pg-text); --sage: var(--pg-text);
+    --coral: var(--pg-text); --toast-edge: var(--pg-text);
+  }
+  [data-themed="true"] :global(.button.main) { color: var(--pg-card); }
   .identity { display: grid; justify-items: center; text-align: center; gap: var(--space-2); max-width: var(--card-width-tablet); }
   h1 { margin: 0; font: var(--pg-title-weight) var(--title-lg) / var(--line-tight) var(--pg-font); }
   .identity span, small { color: var(--pg-soft); font-size: var(--text-sm); }

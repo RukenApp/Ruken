@@ -21,3 +21,5 @@ export const learning = (id: string, on: boolean) => toggle("/api/me/feed/learni
 export const fresh = (id: string) => send("/api/me/feed/fresh", { method: "POST", id });
 export const deleteChip = (chip: string, id: string) => send(`/api/me/feed/chips/${chip}`, { method: "DELETE", id });
 export const undo = (id: string) => send(`/api/commands/${id}/undo`, { method: "POST" });
+
+export const loadPostReport = () => import("./PostReport.svelte").then(module => module.default);
