@@ -24,7 +24,7 @@ const stories = Object.values(index.entries).filter((entry) => entry.type === "s
 for (const story of stories) {
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
-      const modal = /Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList/.test(story.title + story.name);
+      const modal = /PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList/.test(story.title + story.name);
       const sizes = modal ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
         { name: "short sideways", width: 844, height: 320 }] : LAYOUTS;
       for (const layout of sizes) {
@@ -32,6 +32,34 @@ for (const story of stories) {
         await page.goto(storyPath(story.id));
         await storyHasSettled(page);
         expect(await problems(page), layout.name).toEqual([]);
+        if (story.title === "Play/PlayScreen" && story.name.startsWith("open")) {
+          const card = page.locator("[data-play-card]");
+          await expect(card).toHaveCSS("background-color", "rgb(17, 47, 44)");
+          if (layout.width === 820) expect(await card.evaluate(el => el.clientWidth)).toBe(560);
+          await expect(card).not.toHaveCSS("box-shadow", "none");
+          await expect(card.locator("h2")).toHaveCSS("text-shadow", "none");
+          await expect(card.locator(".maker")).toHaveCSS("font-size", "20px");
+          await expect(card.locator("svg").first()).toHaveCSS("filter", "none");
+        }
+        if (story.title === "Play/PlayScreen" && [360, 844].includes(layout.width) && ["problem", "problem.unsafe"].includes(story.name)) {
+          const card = page.locator("[data-play-card]");
+          const body = card.locator(".body");
+          for (const box of [card, body]) {
+            expect(await box.evaluate(el => el.scrollHeight - el.clientHeight), layout.name).toBeLessThanOrEqual(0);
+          }
+          const reasons = body.getByRole("button");
+          await expect(reasons).toHaveCount(story.name === "problem" ? 4 : 5);
+          if (story.name === "problem") await expect(reasons.last()).toHaveText("Something not OK is in it");
+          for (const control of [...await card.getByRole("button").all(), body.getByRole("textbox")]) {
+            await expect(control, layout.name).toBeInViewport({ ratio: 1 });
+            expect(await control.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(48);
+          }
+        }
+        if (story.title === "Play/PlayScreen" && /^(restart|problemsent)/.test(story.name) && layout.height > layout.width) {
+          const box = await page.locator("[data-play-card]").boundingBox();
+          expect(box?.width).toBe(layout.width === 820 ? 600 : layout.width);
+          if (layout.width === 360) expect(box!.y + box!.height).toBe(layout.height);
+        }
         if (story.title === "Membership/Join") {
           if (story.name === "join" || story.name === "join signed-out") {
             const privacy = page.getByRole("link", { name: "Privacy", exact: true });
@@ -91,6 +119,14 @@ for (const story of stories) {
       expect(ring, "Tab reached nothing").not.toBeNull();
       expect(ring?.visible).toBe(true);
       expect(ring?.outline, "the ring is drawn").not.toBe("none");
+      if (story.title === "Play/PlayScreen" && await page.locator("[data-play-card]").count()) {
+        const controls = page.locator("[data-play-card] :is(button, textarea):enabled");
+        await controls.last().press(tabKey(page));
+        await expect(controls.first()).toBeFocused();
+        await checkRing(page, "[data-play-card]");
+        await page.keyboard.press("Shift+" + tabKey(page));
+        await expect(controls.last()).toBeFocused();
+      }
       await padReachesEverything(page);
     });
 

@@ -1,3 +1,4 @@
+import { playing } from "../support/playing.ts";
 import { expect, test } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { words } from "../../src/lib/words/en.ts";
@@ -80,6 +81,9 @@ test("tapping Play signed out signs in, joins for $0 through checkout, and launc
     expect(await db.premiumMembership.findUnique({ where: { userId: id } })).toMatchObject({
       state: "active", plan: "monthly", isBetaFree: true, provider: "fake",
     });
+    await screen.getByRole("link", { name: w.play(name) }).click();
+    await expect(page).toHaveURL(play);
+    await playing(page);
     await openApp(page, "/join" + query);
     await waitForState(screen, "member");
     await openApp(page, "/join/done?next=%2Fg%2Ftest-night");

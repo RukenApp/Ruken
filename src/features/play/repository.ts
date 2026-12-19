@@ -1,5 +1,10 @@
 import { prisma } from "../../lib/server/db.ts";
+import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { systemClock } from "../../lib/clock.ts";
+import { ladderFolderOf, visibleAges } from "../games/games.ts";
 import type { PlayRepository } from "./ports.ts";
+
+export const playLimiter = () => createRateLimiter(prisma(), systemClock);
 
 export function playRepository(): PlayRepository {
   const db = prisma();
@@ -8,13 +13,24 @@ export function playRepository(): PlayRepository {
       const game = await db.game.findUnique({
         where: { slug },
         select: {
+          name: true, maker: { select: { name: true, makerPage: { select: { name: true } } } },
+          clips: { where: { encodedAt: { not: null }, ladder: { isEmpty: false } },
+            select: { shape: true, key: true, ladder: true } },
           id: true, publicId: true, state: true, livePullId: true, ageRating: true,
           freeToPlay: true, makerUserId: true, livePull: { select: { gameId: true, connectHosts: true } },
         },
       });
       if (!game || game.livePull?.gameId !== game.id) return null;
-      const { livePull, ...details } = game;
-      return { ...details, connectHosts: livePull.connectHosts };
+      const { livePull, name, maker, clips, ...details } = game;
+      const preview = {
+        id: game.id, slug, name,
+        maker: game.makerUserId === "ruken-custodian" ? "Ruken" : maker.makerPage?.name ?? maker.name,
+        clips: clips.map(({ shape, key, ladder }) => {
+          const folder = "/media/" + ladderFolderOf(key);
+          return { shape, poster: folder + "poster.jpg", src: folder + String(ladder[0]) + ".mp4" };
+        }),
+      };
+      return { ...details, preview, connectHosts: livePull.connectHosts };
     },
     reusablePass(owner, through) {
       return db.playPass.findFirst({
@@ -44,9 +60,10 @@ export function playRepository(): PlayRepository {
         return true;
       });
     },
-    async reportBroken(userId, gameId, now) {
+    async reportBroken(viewer, gameId, now) {
+      const { userId } = viewer;
       const game = await db.game.findFirst({
-        where: { id: gameId, state: "live", livePullId: { not: null } }, select: { id: true },
+        where: { id: gameId, state: "live", ageRating: { in: visibleAges(viewer) }, livePullId: { not: null } }, select: { id: true },
       });
       if (!game) return false;
       const report = { reason: "broken", note: null, changedAt: now } as const;

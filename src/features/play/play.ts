@@ -1,5 +1,7 @@
 import { systemClock } from "../../lib/clock.ts";
-import { playRepository } from "./repository.ts";
+import type { PlayViewer } from "./may-play.ts";
+import type { AppRoot } from "../../lib/server/root.ts";
+import { playLimiter, playRepository } from "./repository.ts";
 import { recordBeat, startPlay, type PlaySettings } from "./sessions.ts";
 
 export { deviceOf, mayPlay, playBasis, type PlayBasis, type PlayGame, type PlayViewer } from "./may-play.ts";
@@ -17,6 +19,10 @@ export function takeBeat(input: Parameters<typeof recordBeat>[2]) {
   return recordBeat(playRepository(), systemClock, input);
 }
 
-export function reportLoadFailure(userId: string, gameId: string) {
-  return playRepository().reportBroken(userId, gameId, new Date(systemClock.epochMs()));
+export function playerFor({ play }: AppRoot) {
+  return playOf({ ...play, rateLimiter: playLimiter(), address: name => play.gameAddressPattern.replace("{name}", name) });
+}
+
+export function reportLoadFailure(viewer: Pick<PlayViewer, "userId" | "ageBand">, gameId: string) {
+  return playRepository().reportBroken(viewer, gameId, new Date(systemClock.epochMs()));
 }

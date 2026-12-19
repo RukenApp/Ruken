@@ -22,7 +22,7 @@
   function visit(path: string) {
     // All destinations are local game, account, feed or search addresses.
     // eslint-disable-next-line svelte/no-navigation-without-resolve
-    void goto(path);
+    void goto(path, path.startsWith("/play/") ? { state: { playFrom: "grown" } } : {});
   }
   function back() {
     if (navigation.fromClip || navigation.shared) history.back();

@@ -1,0 +1,33 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/sveltekit";
+  import { PlayScreen } from "../features/play/play.browser.ts";
+  import wide from "./clips/wide.mp4";
+  import tall from "./clips/tall.mp4";
+  const { Story } = defineMeta({ title: "Play/PlayScreen" });
+  const game = { name: "Moss Runner", maker: "Pixel Fern", slug: "moss-runner", id: "moss",
+    clips: [{ src: wide, shape: "wide", poster: "" }, { src: tall, shape: "upright", poster: "" }] };
+  const props = { game, frameUrl: "", session: { id: "", token: "" }, onback: () => {} };
+</script>
+
+<Story asChild name="closed"><PlayScreen {...props} sample={{ state: "playing" }} /></Story>
+<Story asChild name="closedlow"><PlayScreen {...props} sample={{ state: "playing", place: { side: "left", height: .58 } }} /></Story>
+<Story asChild name="closedright"><PlayScreen {...props} sample={{ state: "playing", place: { side: "right", height: .25 } }} /></Story>
+<Story asChild name="drag"><PlayScreen {...props} sample={{ state: "playing", dragging: true, place: { side: "left", height: .4 } }} /></Story>
+<Story asChild name="open"><PlayScreen {...props} sample={{ state: "paused" }} /></Story>
+<Story asChild name="openright"><PlayScreen {...props} sample={{ state: "paused", place: { side: "right", height: .25 } }} /></Story>
+<Story asChild name="open muted"><PlayScreen {...props} sample={{ state: "paused", muted: true }} /></Story>
+<Story asChild name="open fullscreen"><PlayScreen {...props} sample={{ state: "paused", full: true }} /></Story>
+<Story asChild name="open offline"><PlayScreen {...props} sample={{ state: "paused", offline: true }} /></Story>
+<Story asChild name="open without kit or fullscreen"><PlayScreen {...props} sample={{ state: "paused", noControls: true }} /></Story>
+<Story asChild name="restart"><PlayScreen {...props} sample={{ state: "paused", panel: "restart" }} /></Story>
+<Story asChild name="problem"><PlayScreen {...props} sample={{ state: "paused", panel: "problem" }} /></Story>
+<Story asChild name="problem.unsafe"><PlayScreen {...props} sample={{ state: "paused", panel: "problem.unsafe" }} /></Story>
+<Story asChild name="problemsent"><PlayScreen {...props} sample={{ state: "paused", panel: "problemsent" }} /></Story>
+<Story asChild name="problemsent.unsafe"><PlayScreen {...props} sample={{ state: "paused", panel: "problemsent.unsafe" }} /></Story>
+<Story asChild name="problem picked"><PlayScreen {...props} sample={{ state: "paused", panel: "problem", report: "picked" }} /></Story>
+<Story asChild name="problem busy"><PlayScreen {...props} sample={{ state: "paused", panel: "problem", report: "busy" }} /></Story>
+<Story asChild name="problem failed"><PlayScreen {...props} sample={{ state: "paused", panel: "problem", report: "failed" }} /></Story>
+<Story asChild name="game"><PlayScreen {...props} sample={{ state: "getting-ready" }} /></Story>
+<Story asChild name="game.fail"><PlayScreen {...props} sample={{ state: "failed" }} /></Story>
+<Story asChild name="game.fail.again"><PlayScreen {...props} sample={{ state: "failed-again" }} /></Story>
+<Story asChild name="game.fail.again.told"><PlayScreen {...props} sample={{ state: "told-maker" }} /></Story>

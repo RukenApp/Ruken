@@ -149,9 +149,37 @@ it("takes the reporter only from locals and updates their one broken-game report
     expect(await post({ viewer: null }, game.id)).toBe(401);
     expect(await post({ viewer }, game.id, "https://games.test")).toBe(403);
     expect(await post({ viewer }, "missing")).toBe(404);
+    for (const ageBand of ["under16", "under18"]) {
+      expect(await post({ viewer: { ...viewer, ageBand } }, "seed-game-night")).toBe(404);
+    }
+    await db.game.update({ where: { id: GAMES[1].id }, data: { ageRating: "age_16" } });
+    expect(await post({ viewer: { ...viewer, ageBand: "under16" } }, GAMES[1].id)).toBe(404);
     expect(await post({ viewer }, game.id)).toBe(204);
     expect(await post({ viewer }, game.id)).toBe(204);
     expect(await db.gameReport.findMany({ select: { userId: true, gameId: true, reason: true } }))
       .toEqual([{ userId: viewer.userId, gameId: game.id, reason: "broken" }]);
+  });
+});
+
+it("limits problem reports by viewer and never discloses a hidden game", async () => {
+  const { POST } = await import("../../../src/routes/api/games/[slug]/report/+server.ts");
+  await request(async () => {
+    const url = new URL("https://app.test/api/games/" + game.slug + "/report");
+    const post = async (slug: string, identity: object | null, origin: string | null = url.origin, reason = "broken") =>
+      POST({ locals: { viewer: identity }, url, params: { slug }, request: new Request(url, {
+        method: "POST", headers: { "content-type": "application/json", ...(origin ? { origin } : {}) },
+        body: JSON.stringify({ reason, note: "  test  ", userId: MEMBERS[1].id }),
+      }) } as never);
+    expect((await post(game.slug, null)).status).toBe(401);
+    for (const origin of [null, "https://games.test"]) expect((await post(game.slug, viewer, origin)).status).toBe(403);
+    expect((await post(game.slug, viewer, url.origin, "invalid")).status).toBe(400);
+    expect((await post("test-night", { ...viewer, ageBand: "under18" })).status).toBe(404);
+    expect((await post(game.slug, { ...viewer, userId: "seed-maker-pixel" })).status).toBe(403);
+    for (let i = 0; i < 10; i++) expect((await post(game.slug, viewer, url.origin, "scam")).status).toBe(204);
+    const blocked = await post(game.slug, viewer);
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(await db.gameReport.findMany({ select: { userId: true, gameId: true, reason: true, note: true } }))
+      .toEqual([{ userId: viewer.userId, gameId: game.id, reason: "scam", note: "test" }]);
   });
 });

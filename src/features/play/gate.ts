@@ -81,7 +81,13 @@ async function serveFile(request: Request, deps: GateDeps, key: string, headers:
     );
   }
   const status = range === "none" ? 200 : 206;
-  if (request.method === "HEAD") return new Response(null, { status, headers });
+  if (request.method === "HEAD") {
+    // An iframe fires load even for a network error. Let only the app check the entry without reading its bytes.
+    if (key.endsWith("/index.html") && deps.siteOrigin !== "'none'") {
+      headers.set("access-control-allow-origin", deps.siteOrigin);
+    }
+    return new Response(null, { status, headers });
+  }
 
   const found = await deps.files.get(key, range === "none" ? undefined : range);
   if (found === null) return plain(404, NOT_FOUND, deps);

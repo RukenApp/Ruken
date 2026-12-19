@@ -1,0 +1,63 @@
+<!-- Xbox Game Pass full-window game. Only this frame can speak for the game. -->
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { gameBridge, type GameCommand } from "./bridge.ts";
+  import { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX } from "./frame.ts";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+
+  let { frameUrl, title, paused, onready, onloaded, onfailed }: {
+    frameUrl: string; title: string; paused: boolean;
+    onready: () => void; onloaded: () => void; onfailed: () => void;
+  } = $props();
+  let frame = $state<HTMLIFrameElement>();
+  let mounted = $state(false);
+  let ready = false;
+  let loaded = false;
+  const abort = new AbortController();
+
+  function bridge() {
+    return frame?.contentWindow && gameBridge(frameUrl, frame.contentWindow);
+  }
+  export function send(command: GameCommand) { bridge()?.send(command); }
+  export function focus() { frame?.focus(); }
+  export function attending() {
+    const box = frame?.getBoundingClientRect();
+    return {
+      frameFocused: document.activeElement === frame && document.hasFocus(),
+      frameOnScreen: !!box && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth,
+    };
+  }
+  function message(event: MessageEvent) {
+    if (!bridge()?.ready(event)) return;
+    ready = true;
+    onready();
+  }
+  async function load() {
+    if (loaded) return;
+    // Browsers also fire load for error pages. Without a kit handshake check the entry on the gate.
+    if (!ready) {
+      const response = await fetch(frameUrl, { method: "HEAD", cache: "no-store", credentials: "omit", signal: abort.signal }).catch(() => null);
+      if (abort.signal.aborted) return;
+      if (!ready && !response?.ok) return onfailed();
+    }
+    loaded = true;
+    onloaded();
+  }
+  onMount(() => {
+    if (new URL(frameUrl).origin === location.origin) {
+      onfailed();
+      return;
+    }
+    mounted = true;
+    const timer = setTimeout(() => { if (!loaded) onfailed(); }, WAIT_BUDGET_MS);
+    return () => { clearTimeout(timer); abort.abort(); };
+  });
+</script>
+<svelte:window onmessage={message} />
+{#if mounted}
+  <iframe bind:this={frame} {title} src={frameUrl} sandbox={GAME_FRAME_SANDBOX} allow={GAME_FRAME_ALLOW}
+    referrerpolicy="strict-origin" inert={paused} onload={load} onerror={onfailed}></iframe>
+{/if}
+<style>
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+</style>

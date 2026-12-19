@@ -165,6 +165,21 @@ export const words = {
     notOpen: "We can't make accounts there for now, so you can't play yet. You can still watch every clip.",
     tell: "Tell me when", told: "We'll tell you", wait: (phone: string) => `We'll send one text to ${phone} when Ruken opens in your country.`,
   },
+  playCard: {
+    menu: "Game menu", paused: "Game paused", keep: "Keep playing", back: "Back to game page",
+    sound: "Sound", full: "Full screen", restart: "Start over", confirm: "Start over?",
+    saves: (name: string) => `You go back to the start of ${name}. Your saves are kept.`,
+    offline: "No connection. The game still plays.", problem: "Report a problem",
+    broken: ["It froze or won't load", "No sound, or the picture is wrong", "The buttons don't work"],
+    unsafe: "Something not OK is in it", unsafeQuestion: "What's not OK in it?", happened: "What happened?",
+    sent: (maker: string) => `${maker} and Ruken will look at it.`,
+  },
+  gameLoading: {
+    gettingReady: "Getting it ready", back: "Go back", tell: "Tell the maker about it",
+    failed: (name: string) => `${name} didn't load`, again: (name: string) => `${name} still won't load`,
+    check: "Check your Wi-Fi or data, then try again.", help: "It might be the game, not you. We can tell the maker.",
+    told: (maker: string) => `Thanks, we told ${maker}`, sent: "We sent what went wrong, so you don't have to type anything.",
+  },
   common: {
     back: "Back",
     close: "Close",
@@ -501,6 +516,15 @@ export const words = {
     ways: {text:"Text", email:"Email", whatsapp:"WhatsApp", discord:"Discord", facebook:"Facebook", x:"X", reddit:"Reddit"},
     qr: "QR code",
     qrInstruction: (name: string) => `Point a phone's camera at this to open ${name}.`,
+  },
+  moderation: {
+    reasons: {
+      sexual: "Sexual content", gambling: "Gambling", ads: "Ads", violence: "Graphic violence",
+      hateful: "Hate or bullying", scam: "A scam or steals your info", copied: "Copied from someone else",
+      broken: "It doesn't work", other: "Something else",
+    },
+    pick: "Pick what's wrong.", unreadable: "That note can't be read.",
+    tooLong: (limit: number) => `Keep it under ${limit} letters.`,
   },
   report: {
     question: "What's wrong with it?",
