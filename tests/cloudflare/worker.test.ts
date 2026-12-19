@@ -12,7 +12,7 @@ mock.module("../../.svelte-kit/cloudflare/_worker.js", () => ({ default: { fetch
 const WORKER = "../../cloudflare/worker.ts";
 const worker = (await import(WORKER)) as {
   ClipEncoder: unknown;
-  default: { fetch: unknown; scheduled(controller: { cron: string }, env: unknown, ctx: unknown): Promise<void> };
+  default: { fetch(request: Request, env: unknown, ctx: unknown): Promise<Response>; scheduled(controller: { cron: string }, env: unknown, ctx: unknown): Promise<void> };
 };
 
 describe("cloudflare/worker.ts", () => {
@@ -20,8 +20,20 @@ describe("cloudflare/worker.ts", () => {
     expect(typeof worker.ClipEncoder).toBe("function");
   });
 
-  it("answers requests with the built app", () => {
-    expect(worker.default.fetch).toBe(appFetch as never);
+  it("forwards requests to the built app and preserves its cache policy", async () => {
+    const request = new Request("https://example.org/feed");
+    const env = {}, ctx = {};
+    const response = await worker.default.fetch(request, env, ctx);
+    expect(appFetch).toHaveBeenCalledWith(request, env, ctx);
+    expect(await response.text()).toBe(request.url);
+    expect(response.headers.get("cache-control")).toBeNull();
+  });
+
+  it.each(["/parent/token/__route.js?x=1", "/page.html__route.js"])("prevents caching route metadata at %s", async path => {
+    const request = new Request(new URL(path, "https://example.org"));
+    const response = await worker.default.fetch(request, {}, {});
+    expect(await response.text()).toBe(request.url);
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
   it("runs only the account purge at 09:17 UTC", async () => {

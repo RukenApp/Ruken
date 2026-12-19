@@ -1,6 +1,6 @@
-// Every request starts here: the composition root builds the request's Root from the Worker's bindings, and the
+// After Kit resolves the route, the composition root builds the request's Root from the Worker's bindings, and the
 // request gets its own database connection, closed after its answer has gone (src/lib/server/db.ts). Sentry watches
-// every request on the Worker, always (spec slice 1, criterion 10: the server's own errors, nothing from the device),
+// requests that reach this hook (spec slice 1, criterion 10: the server's own errors, nothing from the device),
 // when the Worker has Sentry's address; each report names its environment and the commit (src/features/shell/errors.ts).
 import { handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from "@sentry/sveltekit";
 import type { Handle } from "@sveltejs/kit/hooks";

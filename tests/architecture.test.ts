@@ -265,7 +265,7 @@ it("only actions and accounts write User.feedPersonal and User.feedResetAt", () 
   }
 });
 
-it("registers the two small route matchers", async () => {
+it("keeps the id and post matchers independent of feature imports during server routing", async () => {
   const { params } = await import("../src/params/index.ts");
   for (const name of ["id", "post"] as const) expect(imports(`src/params/${name}.ts`)).toEqual([]);
   const id = "a" + "1".repeat(23);

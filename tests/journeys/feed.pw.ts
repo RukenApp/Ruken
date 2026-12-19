@@ -1,7 +1,7 @@
 import { selectClip } from "../support/feed-actions.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { layoutProblems, viewportProblems } from "../support/layout.ts";
-import { openApp, pageRoot, tabKey } from "../support/phone.ts";
+import { openApp, pageRoot, presetConsent, tabKey } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -499,6 +499,25 @@ test("Back to Followed after Search still loads Fresh", async ({ page }) => {
   await page.getByRole("tab", { name: "Fresh" }).click();
   await expect(page).toHaveURL("/feed");
   await waitForState(current(page).locator(".clip"), "playing");
+});
+
+test("Back during route resolution reveals the shared game instead of Fresh", async ({ page }) => {
+  const release = Promise.withResolvers<void>();
+  const lookup = "**/g/test-orbit-hop/__route.js";
+  const requested = page.waitForRequest(lookup);
+  await page.route(lookup, async route => {
+    await release.promise;
+    await route.continue();
+  });
+  await presetConsent(page);
+  await page.goto("/g/test-orbit-hop", { waitUntil: "domcontentloaded" });
+  await waitForState(pageRoot(page), "ready");
+  await requested;
+  await button(page, "Back").click();
+  release.resolve();
+  await waitForState(current(page).locator(".clip"), "playing");
+  await expect(page).toHaveURL("/g/test-orbit-hop");
+  await expect(current(page)).toHaveAttribute("data-slug", "test-orbit-hop");
 });
 
 test("Back restores the visible clip after swiping through a shared game feed", async ({ page }) => {

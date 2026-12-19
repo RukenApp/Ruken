@@ -15,7 +15,7 @@ function commit(): string {
 }
 
 export default defineConfig({
-  plugins: [sveltekit({ adapter: cloudflareAdapter(), version: { name: commit() } })],
+  plugins: [sveltekit({ adapter: cloudflareAdapter(), router: { resolution: "server" }, version: { name: commit() } })],
   // Sentry reports errors only, never timings (free tier, and nothing more than the owner asked for). Without its own
   // build plugin, Sentry's browser timing code also reaches for SvelteKit 2's `$app/stores`, which SvelteKit 3 removed.
   define: { __SENTRY_TRACING__: false },
