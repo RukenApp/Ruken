@@ -10,6 +10,8 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(consentRoute("/unknown")).toBeUndefined();
   expect(consentRoute("/play/[slug]")).toBe("defer");
   expect(consentRoute("/api/games/[slug]/report")).toBe("machine");
+  expect(consentRoute("/make/[game]/playtesters")).toBe("show");
+  expect(consentRoute("/p/[token]")).toBe("machine");
   for (const id of ["/make/page", "/make/page/[room]", "/make/page/links", "/make/page/links/[link]",
     "/make/page/links/[link]/where", "/make/page/take-down"]) {
     expect(routes.has(id), id).toBe(true);
@@ -18,7 +20,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(routes.has("/feed")).toBe(true);
   for (const id of routes) {
     const expected = /^\/(privacy$|cookies$|parent\/|play\/)/.test(id) ? "defer"
-      : /^\/(api\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|media\/|errors-check$)/.test(id) ? "machine" : "show";
+      : /^\/(api\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|media\/|errors-check$)/.test(id) ? "machine" : "show";
     expect(consentRoute(id), id).toBe(expected);
   }
 });

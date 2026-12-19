@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { GamePageScreen, GrownUpGate, type GamePage } from "../features/games/games.browser.ts";
+  import { PlaytestNotes } from "../features/playtest/playtest.browser.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
   import shot from "../../tests/support/sample-game/0.jpg";
@@ -22,7 +23,18 @@
     ],
     more: [{ name: "Moss Runner", slug: "moss-runner", poster }],
   };
+  const soonGame = { ...game, signedIn: true, released: new Date("2027-03-12T18:00Z") };
 </script>
+{#snippet playtest(action: "ask" | "asked" | "play")}
+  <GamePageScreen game={soonGame} soon badge={action !== "play"} picked={action === "play"} onback={() => {}}>
+    {#snippet notes(onplay)}
+      <PlaytestNotes game={soonGame} soon look={{ badge: action !== "play", action }} {onplay} />
+    {/snippet}
+  </GamePageScreen>
+{/snippet}
+<Story asChild name="GamePageScreen out soon can-ask">{@render playtest("ask")}</Story>
+<Story asChild name="GamePageScreen asked">{@render playtest("asked")}</Story>
+<Story asChild name="GamePageScreen picked">{@render playtest("play")}</Story>
 <Story asChild name="GamePageScreen ready"><GamePageScreen {game} onback={() => {}} /></Story>
 <Story asChild name="GamePageScreen updates"><GamePageScreen {game} inner="updates" onback={() => {}} /></Story>
 <Story asChild name="GamePageScreen achievements"><GamePageScreen {game} inner="achievements" onback={() => {}} /></Story>

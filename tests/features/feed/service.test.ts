@@ -100,7 +100,7 @@ describe("feed", () => {
     const clips = await firstPage(service);
 
     expect(clips[0]).toEqual({
-      id: "id-with.up.wide",
+      id: "id-with.up.wide", gameId: "id-with",
       key: "0~with",
       slug: "with",
       name: "Game with",

@@ -1,6 +1,6 @@
 <!-- Xbox Game Pass bento page and solid inner pages (game.html). -->
 <script lang="ts">
-  import { getContext, tick } from "svelte";
+  import { getContext, tick, type Snippet } from "svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import { getWords } from "../../lib/ui/words.ts";
@@ -20,7 +20,8 @@
   import GoodToKnow from "./GoodToKnow.svelte";
   import type { GameScreen, Gate } from "./page.ts";
 
-  let { game, inner, onback, visit, onway, result, ondismiss, origin = "" }: {
+  let { game, notes, badge, soon, picked, inner, onback, visit, onway, result, ondismiss, origin = "" }: {
+    notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
     game: GameScreen; inner?: "updates" | "achievements"; onback?: () => void;
     visit?: (path: string) => void; origin?: string; onway?: (key: string, message: string, link: string) => void;
     result?: Gate; ondismiss?: () => void;
@@ -101,7 +102,7 @@
       </main>
     {:else}
       <main class="bento">
-        <GameTop bind:this={top} {game} {moving} paused={!!gate || share || !!ask || language} onplay={() => { restoreShare = false; void play(); }}
+        <GameTop bind:this={top} {notes} {badge} {soon} {picked} {game} {moving} paused={!!gate || share || !!ask || language} onplay={() => { restoreShare = false; void play(); }}
           onshare={openShare}
           ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))} />
         <div class="column">

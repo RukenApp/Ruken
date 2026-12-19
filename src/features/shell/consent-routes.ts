@@ -1,11 +1,11 @@
 // Match Kit route IDs, including dynamic segments. New page families need an explicit decision.
-const show = new Set(["/", "/[handle=at]", "/feed", "/feed/followed", "/feed/your-turn", "/g/[slug]", "/g/[slug]/updates", "/g/[slug]/achievements", "/search", "/sign-in", "/sign-up", "/forgot-password", "/sign-out", "/join", "/join/pay", "/join/done"]);
+const show = new Set(["/", "/[handle=at]", "/make/[game]/playtesters", "/feed", "/feed/followed", "/feed/your-turn", "/g/[slug]", "/g/[slug]/updates", "/g/[slug]/achievements", "/search", "/sign-in", "/sign-up", "/forgot-password", "/sign-out", "/join", "/join/pay", "/join/done"]);
 
 export function consentRoute(id: string): "show" | "defer" | "machine" | undefined {
   if (id === "/make/page" || id.startsWith("/make/page/")) return "show";
   if (show.has(id) || id === "/me" || id === "/me/link" || id === "/settings" || id.startsWith("/settings/")) return "show";
   if (id === "/cookies" || id === "/privacy" || id === "/play/[slug]" || id.startsWith("/parent/")) return "defer";
   if (id === "/make/github" || id === "/make/github/callback") return "machine";
-  if (id === "/out/[link]" || id === "/errors-check" || /^\/(health|(?:api|jobs|webhooks|media)\/)/.test(id)) return "machine";
+  if (id === "/out/[link]" || id === "/p/[token]" || id === "/errors-check" || /^\/(health|(?:api|jobs|webhooks|media)\/)/.test(id)) return "machine";
   return undefined;
 }

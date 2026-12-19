@@ -45,7 +45,14 @@
             if (page.state.account && page.shallow && !address.searchParams.has("step")) history.back();
             else location.replace(resolve("/feed"));
           }}
-          ondone={() => location.replace(accounts.safeNext(address.searchParams.get("next")))} />
+          ondone={() => {
+            const next = accounts.safeNext(address.searchParams.get("next"));
+            // Keep a game page's in-memory press through sign-in. A copied address has no press.
+            if (next.startsWith("/g/")) {
+              // eslint-disable-next-line svelte/no-navigation-without-resolve
+              void goto(next, { replace: true, invalidateAll: true });
+            } else location.replace(next);
+          }} />
         {/await}
       {/await}
     {:else if data.welcome && !welcomed}

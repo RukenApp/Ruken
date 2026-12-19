@@ -1,5 +1,6 @@
 import { error, redirect } from "@sveltejs/kit";
 import { checkResult, gamePage } from "../../../features/games/games.ts";
+import { playtests } from "../../../features/playtest/playtest.ts";
 import { playerFor } from "../../../features/play/play.ts";
 import type { PageServerLoad } from "./$types";
 
@@ -8,7 +9,10 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders, ge
   const { viewer, root } = locals;
   const { slug } = params;
   const screen = { fullBleed: true, menu: false, slug };
-  const play = await playerFor(root).startPlay({ slug, viewer, clientAddress: getClientAddress() });
+  const isPlaytester = !!viewer && (await playtests(root).viewOf(slug, viewer)).action === "play";
+  const play = await playerFor(root).startPlay({
+    slug, viewer: viewer && { ...viewer, isPlaytester }, clientAddress: getClientAddress(),
+  });
   if (!("refused" in play)) return { ...screen, play };
   switch (play.refused) {
     case "sign-in":
