@@ -5,7 +5,8 @@ import { match } from "../../../src/params/at.ts";
 import { cleanLinkUrl, linkProblem, readLink, siteNameOf } from "../../../src/features/profiles/links.ts";
 import { socialSiteOf } from "../../../src/features/profiles/social.ts";
 import { isPhotoKey, photoKeyFor, photoProblem, PHOTO_MAX_BYTES } from "../../../src/features/profiles/photo.ts";
-import { contrast, pageLook, THEMES } from "../../../src/features/profiles/themes.ts";
+import previews from "../../../src/stories/wada-editor.json";
+import { contrast, offeredThemes, pageLook, THEMES } from "../../../src/features/profiles/themes.ts";
 import { readPageReport } from "../../../src/features/profiles/page-reports.ts";
 import icons from "../../../src/features/profiles/library/social-icons.json";
 import sample from "../../../src/stories/wada-2.json";
@@ -52,6 +53,7 @@ it("offers readable pairs and the catalogue shows a real server palette", () => 
   expect(pageLook(0)).toBeNull();
   expect(pageLook(999)).toBeNull();
   expect(pageLook(2)).toEqual(sample);
+  expect(offeredThemes().slice(0, 6)).toEqual(previews);
   for (const theme of THEMES) {
     expect(contrast(theme.ground, theme.text)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(theme.button, theme.buttonText)).toBeGreaterThanOrEqual(4.5);

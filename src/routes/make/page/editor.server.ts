@@ -1,0 +1,31 @@
+import { error, fail, redirect, type RequestEvent } from "@sveltejs/kit";
+import { pageEditor, type EditorProblem } from "../../../features/profiles/profiles.ts";
+import { wantedLanguages } from "../../../features/shell/languages.ts";
+import { pickProfileWords } from "../../../lib/words/profiles/index.ts";
+
+export function owner({ locals, url, request, cookies }: RequestEvent) {
+  if (!locals.viewer) redirect(303, "/sign-in?next=" + encodeURIComponent(url.pathname));
+  if (!locals.viewer.handle) redirect(303, "/settings/name");
+  const languages = [cookies.get("rk_lang") ?? "", ...wantedLanguages(request.headers.get("accept-language"))];
+  return {
+    edit: pageEditor(locals.viewer.userId, locals.root.files, undefined, languages),
+    words: pickProfileWords(languages).makerPage,
+  };
+}
+
+export async function submission(event: RequestEvent) {
+  if (event.request.headers.get("origin") !== event.url.origin) error(403);
+  const editor = owner(event);
+  const form = await event.request.formData();
+  const text = (field: string) => {
+    const value = form.get(field);
+    if (typeof value !== "string") error(400);
+    return value;
+  };
+  return { ...editor, form, text };
+}
+
+export function finish(problem: EditorProblem | null, path = "/make/page") {
+  if (problem) return fail(400, problem);
+  redirect(303, path);
+}

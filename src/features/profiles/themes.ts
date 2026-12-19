@@ -106,6 +106,10 @@ export function contrast(foreground: string, background: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+export function offeredThemes() {
+  return THEMES.map(({ id }) => ({ id, look: pageLook(id) }));
+}
+
 export function pageLook(themeId: number): PageLook | null {
   const theme = offeredTheme(themeId);
   if (!theme) return null;

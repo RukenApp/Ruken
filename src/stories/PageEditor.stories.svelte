@@ -1,0 +1,32 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/sveltekit";
+  import { PageEditor, PageRoom, LinkRooms, type EditorPage } from "../features/profiles/profiles.browser.ts";
+  import { pickProfileWords } from "../lib/words/profiles/index.ts";
+  import themes from "./wada-editor.json";
+  import photo from "./clips/ladder/maker-photo.jpg";
+
+  const { Story } = defineMeta({ title: "Profiles/PageEditor" });
+  const profile: EditorPage = {
+    handle: "pixelfern", name: "Pixel Fern", oneLine: "Small games for short breaks.", themeId: 2, photo, views: 127, listed: true,
+    links: [
+      { id: "web", title: "My website", url: "https://example.org/", kind: "link", hidden: false },
+      { id: "star", title: "Star Quest", url: "https://store.steampowered.com/app/1", kind: "game_elsewhere", hidden: true },
+      { id: "videos", title: "Videos", url: "https://youtube.com/@pixelfern", kind: "social", hidden: false },
+    ],
+  };
+  const { makerPage } = pickProfileWords();
+</script>
+<Story asChild name="rest"><PageEditor {profile} /></Story>
+<Story asChild name="taken down"><PageEditor profile={{ ...profile, listed: false }} /></Story>
+<Story asChild name="address"><PageRoom {profile} room="address" /></Story>
+<Story asChild name="address taken"><PageRoom {profile} room="address"
+  initial={{ problem: makerPage.taken, suggestions: ["pixelfern1", "pixelfern2", "pixelfern3"] }} /></Story>
+<Story asChild name="name"><PageRoom {profile} room="name" /></Story>
+<Story asChild name="about"><PageRoom {profile} room="about" /></Story>
+<Story asChild name="photo CropBox"><PageRoom {profile} room="photo" /></Story>
+<Story asChild name="colours Wada"><PageRoom {profile} room="colours" {themes} /></Story>
+<Story asChild name="links"><LinkRooms links={profile.links} /></Story>
+<Story asChild name="add link"><LinkRooms link={null} /></Story>
+<Story asChild name="add link where"><LinkRooms link={profile.links[0]} where /></Story>
+<Story asChild name="unknown icon"><LinkRooms link={{ ...profile.links[2]!, url: "https://example.org/" }} where initial={{ problem: makerPage.unknown }} /></Story>
+<Story asChild name="take down confirmation"><PageRoom {profile} room="take-down" /></Story>

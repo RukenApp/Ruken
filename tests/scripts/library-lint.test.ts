@@ -147,3 +147,10 @@ it("skips generated source while still scanning its siblings", () => {
     rmSync(cwd, { recursive: true });
   }
 });
+
+it("refuses direct imports of a feature's English words", () => {
+  const route = "src/routes/make/page/+page.svelte";
+  expect(readsEnglishDirectly(route, 'import { words } from "$lib/words/profiles/en.ts"')).toBe(true);
+  expect(readsEnglishDirectly(route, "import('../words/maker/en')")).toBe(true);
+  expect(readsEnglishDirectly(route, 'import { pickProfileWords } from "$lib/words/profiles/index.ts"')).toBe(false);
+});
