@@ -109,7 +109,9 @@
     if (kind === "play" && item) {
       events.play(item.id);
       if (page.data.signedIn) {
-        location.assign("/play/" + encodeURIComponent(item.slug));
+        const box = document.querySelector("[data-current=true] video")?.getBoundingClientRect();
+        const playFrom = box && { left: box.left, top: box.top, width: box.width, height: box.height };
+        void goto(resolve("/play/[slug]", { slug: item.slug }), { state: { playFrom } });
         return;
       }
     }

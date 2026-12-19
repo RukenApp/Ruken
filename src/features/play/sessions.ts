@@ -20,7 +20,9 @@ export async function startPlay(
   input: { slug: string; viewer: PlayViewer | null; clientAddress: string },
 ) {
   const { repository, clock } = deps;
-  const decision = mayPlay(await repository.gameBySlug(input.slug), input.viewer);
+  const found = await repository.gameBySlug(input.slug);
+  if (!found) return { refused: "missing" } as const;
+  const decision = mayPlay(found, input.viewer);
   if ("refused" in decision) return decision;
   const { game, basis, pullId, userId } = decision;
   const limit = await deps.rateLimiter.hit(`api:play-start:${input.clientAddress}`, PLAY_STARTS_PER_ADDRESS);
@@ -47,7 +49,7 @@ export async function startPlay(
     ...owner, id, passId, basis, tokenHash: sha256(token).toString("hex"), startedAt: new Date(now),
   });
   url.pathname = url.pathname.replace(/\/$/, "") + `/${pass}/`;
-  return { frameUrl: url.href, session: { id, token } };
+  return { game: found.preview, frameUrl: url.href, session: { id, token } };
 }
 
 export type BeatResult = "recorded" | "too_soon" | "over" | "unknown";

@@ -25,10 +25,10 @@ it("accepts mixed-case JSON media types with parameters for load failure reports
       const request = new Request("https://app.test/api/play/load-failed", {
         method: "POST", headers: { "content-type": type }, body: JSON.stringify({ gameId: "game" }),
       });
-      const response = await POST({ request, locals: { viewer: { userId: "player" } } } as never);
+      const response = await POST({ request, locals: { viewer: { userId: "player", ageBand: "under16" } } } as never);
       expect(response.status).toBe(204);
     }
-    expect(report).toHaveBeenCalledWith("player", "game");
+    expect(report).toHaveBeenCalledWith({ userId: "player", ageBand: "under16" }, "game");
   } finally {
     report.mockRestore();
   }

@@ -230,6 +230,13 @@ describe("a game's files", () => {
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4]));
   });
 
+  it("lets only the app check the entry status without sharing game contents", async () => {
+    const header = "access-control-allow-origin";
+    expect((await get(`/${pass}/`, { method: "HEAD" })).headers.get(header)).toBe(SITE);
+    expect((await get(`/${pass}/main.js`, { method: "HEAD" })).headers.get(header)).toBeNull();
+    expect((await get(`/${pass}/`)).headers.get(header)).toBeNull();
+  });
+
   it("answers HEAD with the headers and no body, without reading the file", async () => {
     const response = await get(`/${pass}/main.js`, { method: "HEAD" });
     expect(response.status).toBe(200);

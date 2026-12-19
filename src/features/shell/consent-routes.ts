@@ -3,7 +3,7 @@ const show = new Set(["/", "/feed", "/feed/followed", "/feed/your-turn", "/g/[sl
 
 export function consentRoute(id: string): "show" | "defer" | "machine" | undefined {
   if (show.has(id) || id === "/me" || id === "/me/link" || id === "/settings" || id.startsWith("/settings/")) return "show";
-  if (id === "/cookies" || id === "/privacy" || /^\/(parent|play)\//.test(id)) return "defer";
+  if (id === "/cookies" || id === "/privacy" || id === "/play/[slug]" || id.startsWith("/parent/")) return "defer";
   if (id === "/errors-check" || /^\/(health|(?:api|jobs|webhooks|media)\/)/.test(id)) return "machine";
   return undefined;
 }

@@ -61,7 +61,7 @@
   // the menu, as the mockups draw it (site.html #privacy).
   const title = $derived(page.data.title as string | undefined);
   // Missing games render their own game-page navigation, too.
-  const fullBleed = $derived(page.status === 404 && page.route.id?.startsWith("/g/")
+  const fullBleed = $derived(page.status === 404 && (page.route.id?.startsWith("/g/") || page.route.id === "/play/[slug]")
     || page.status === 200 && page.data.fullBleed === true);
   setContext(FRAME, {
     get now() {

@@ -1,0 +1,31 @@
+import { error, redirect } from "@sveltejs/kit";
+import { checkResult, gamePage } from "../../../features/games/games.ts";
+import { playerFor } from "../../../features/play/play.ts";
+import type { PageServerLoad } from "./$types";
+
+export const load: PageServerLoad = async ({ locals, params, url, setHeaders, getClientAddress }) => {
+  setHeaders({ "cache-control": "private, no-store" });
+  const { viewer, root } = locals;
+  const { slug } = params;
+  const screen = { fullBleed: true, menu: false, slug };
+  const play = await playerFor(root).startPlay({ slug, viewer, clientAddress: getClientAddress() });
+  if (!("refused" in play)) return { ...screen, play };
+  switch (play.refused) {
+    case "sign-in":
+    case "join":
+      return redirect(303, "/" + play.refused + "?next=" + encodeURIComponent(url.pathname));
+    case "age-check": {
+      const game = await gamePage(slug, viewer);
+      if (game.state !== "ready" || !viewer) error(404);
+      const initial = url.searchParams.has("checked") ? await checkResult(viewer) : undefined;
+      return { ...screen, gate: { marks: game.marks, initial } };
+    }
+    case "busy": return error(429);
+    case "unavailable": return error(503);
+    case "missing": {
+      const game = await gamePage(slug, viewer);
+      if (game.state === "gone") error(404, { message: "Not Found", gone: game });
+      return error(404);
+    }
+  }
+};

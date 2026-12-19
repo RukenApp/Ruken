@@ -128,7 +128,9 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 ## Membership at $0 (slice 3)
 
-- Signed-out Play returns through checkout to the game link in `tests/journeys/join-and-play.pw.ts` › `tapping Play signed out signs in, joins for $0 through checkout, and launches the game`
+- Signed-out Play returns through checkout to the running game in `tests/journeys/join-and-play.pw.ts` › `tapping Play signed out signs in, joins for $0 through checkout, and launches the game`
+- A game plays in a cross-origin sandboxed frame with the R tab, the Play card, Start over, and Report a problem: `tests/journeys/play.pw.ts` › `a game loads in a cross-origin sandboxed iframe with draggable R tab, Play card, restart, and problem report`
+- The loading screens recover from slow, failed, and offline states: `tests/journeys/play-edges.pw.ts` › `game loading handles failure, retry, Tell the maker, and offline play without losing the game`
 - Concurrent joins, access after the beta period end and duplicate deliveries are covered by `tests/features/membership/membership.pg.ts`.
 
 ## Settings, deletion, and the CLI (slice 3)

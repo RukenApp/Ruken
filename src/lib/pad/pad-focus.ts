@@ -502,7 +502,9 @@ export function startPad(options: PadOptions): () => void {
   }
 
   function act(what: PadPress, inGame: boolean): void {
-    if (what === "menu") {
+    // Menu means Done while typing. Over a game it must also work when the frame has focus.
+    if (what === "menu" || (what === "done" && !document.documentElement.dataset.padKeys && document.querySelector("[data-pad-menu]"))) {
+      document.documentElement.dataset.pad = "on";
       dispatchEvent(new CustomEvent(PAD_MENU));
       return;
     }

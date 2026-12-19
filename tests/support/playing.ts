@@ -1,0 +1,45 @@
+import { expect, type Page } from "@playwright/test";
+import { makeSignature } from "better-auth/crypto";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "./generated/prisma/client.ts";
+import { secret } from "./accounts.ts";
+import { waitForState } from "./wait.ts";
+import { GAMES_PORT } from "./games-gate.ts";
+
+export const screen = (page: Page) => page.locator("[data-play-screen]");
+
+export async function playing(page: Page) {
+  await waitForState(screen(page), "playing");
+  const frame = screen(page).locator("iframe");
+  const url = new URL((await frame.getAttribute("src"))!);
+  expect(url.origin).toBe("http://localhost:" + GAMES_PORT);
+  expect(url.origin).not.toBe(new URL(page.url()).origin);
+  await expect(frame.contentFrame().locator("canvas")).toBeVisible();
+  return frame;
+}
+
+// Play history is append-only. Use a new synthetic member per browser and revoke its session afterwards.
+export async function player(page: Page) {
+  const url = new URL(process.env.TEST_DATABASE_URL!);
+  if (!["localhost", "127.0.0.1", "[::1]", "postgres"].includes(url.hostname) || url.search)
+    throw new Error("Play journeys need the disposable test database");
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.href }) });
+  const id = crypto.randomUUID(), token = crypto.randomUUID().replaceAll("-", "");
+  const expiresAt = new Date("2099-01-01");
+  await db.user.create({ data: {
+    id, email: id + "@test.ruken.invalid", name: "Test Player", adultOn: new Date("2000-01-01"),
+    sessions: { create: { token, expiresAt } },
+    premiumMembership: { create: { provider: "fake", providerSubscriptionId: id,
+      state: "active", plan: "monthly", currentPeriodEnd: expiresAt, isBetaFree: true } },
+  } });
+  const signature = await makeSignature(token, secret);
+  await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + signature),
+    url: "http://localhost:4173", httpOnly: true }]);
+  return {
+    reports: () => db.gameReport.findMany({ where: { userId: id }, select: { reason: true, note: true } }),
+    async cleanup() {
+      try { await db.session.deleteMany({ where: { userId: id } }); }
+      finally { await db.$disconnect(); }
+    },
+  };
+}

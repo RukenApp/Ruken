@@ -1,3 +1,4 @@
+import type { PlayFrom } from "./features/play/play.browser.ts";
 import type { Viewer, WaitingSession } from "./features/accounts/accounts.ts";
 import type { Consent } from "./features/shell/consent.ts";
 // The types SvelteKit gives every request. The Worker's bindings are read only by the composition root
@@ -6,9 +7,14 @@ import type { AppRoot as Root } from "./lib/server/root.ts";
 
 declare global {
   namespace App {
+    interface Error {
+      message: string;
+      gone?: { state: "gone"; name: string; maker: string; removed: boolean };
+    }
     interface PageState {
       account?: boolean;
       fromClip?: boolean;
+      playFrom?: PlayFrom;
       shared?: boolean;
       revealed?: boolean;
     }

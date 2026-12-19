@@ -1,0 +1,101 @@
+<!-- Xbox Game Pass launch and retry, over the game's Reels clip. -->
+<script module lang="ts">
+  export type Loading = "getting-ready" | "failed" | "failed-again" | "told-maker";
+</script>
+<script lang="ts">
+  import { onMount } from "svelte";
+  import Button from "../../lib/ui/Button.svelte";
+  import Face from "../../lib/ui/Face.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
+  import IconButton from "../../lib/ui/IconButton.svelte";
+  import HintRow from "../../lib/ui/HintRow.svelte";
+  import ProgressBar from "../../lib/ui/ProgressBar.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import type { GamePreview } from "./ports.ts";
+
+  let { game, now, onback, onretry, ontold }: {
+    game: GamePreview; now: Loading; onback: () => void; onretry: () => void; ontold: () => void;
+  } = $props();
+  const words = getWords(), w = words.gameLoading;
+  let wide = $state(false);
+  const clip = $derived(game.clips.find(c => c.shape === (wide ? "wide" : "upright")) ?? game.clips[0]);
+  let progress = $state(0);
+  let sending = $state<"rest" | "busy" | "failed">("rest");
+  const cancel = new AbortController();
+  onMount(() => {
+    wide = innerWidth > innerHeight;
+    return () => cancel.abort();
+  });
+  $effect(() => {
+    if (now !== "getting-ready") return;
+    const start = performance.now();
+    const timer = setInterval(() => progress = .96 * (1 - Math.exp(-5 * (performance.now() - start) / WAIT_BUDGET_MS)), 100);
+    return () => clearInterval(timer);
+  });
+  async function tell() {
+    sending = "busy";
+    const response = await fetch("/api/play/load-failed", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ gameId: game.id }),
+      signal: AbortSignal.any([cancel.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+    }).catch(() => null);
+    if (cancel.signal.aborted) return;
+    if (response?.ok) ontold();
+    else sending = "failed";
+  }
+</script>
+<svelte:window onresize={() => wide = innerWidth > innerHeight} />
+<div class="loading" data-game-loading="" data-state={now}>
+  {#if clip}
+    <video muted autoplay playsinline loop aria-hidden="true" src={clip.src} poster={clip.poster}></video>
+  {/if}
+  {#if now === "getting-ready"}
+    <div class="back"><IconButton icon="back" overClip data-pad-back="" label={words.common.back} onclick={onback} /></div>
+  {/if}
+  <section class="rk-solid" aria-live="polite">
+    {#if now === "getting-ready"}
+      <h1>{game.name}</h1>
+      <strong><Face name={game.maker} size="small" />{game.maker}</strong>
+      <ProgressBar value={progress} label={w.gettingReady} />
+      <p>{w.gettingReady}</p>
+    {:else if now === "told-maker"}
+      <h1><span><Icon name="check" /></span>{w.told(game.maker)}</h1>
+      <p>{w.sent}</p>
+      <Button wide data-pad-first="" data-pad-back="" onclick={onback}>{w.back}</Button>
+    {:else}
+      <h1>{now === "failed" ? w.failed(game.name) : w.again(game.name)}</h1>
+      <p>{now === "failed" ? w.check : w.help}</p>
+      {#if sending === "failed"}<p role="alert">{words.report.didntSend}</p>{/if}
+      <div class="actions">
+        <Button wide data-pad-first="" onclick={onretry}>{words.common.tryAgain}</Button>
+        {#if now === "failed-again"}
+          <Button variant="link" state={sending === "busy" ? "busy" : "rest"} onclick={tell}>{w.tell}</Button>
+        {/if}
+        <Button variant="link" data-pad-back="" onclick={onback}>{w.back}</Button>
+      </div>
+    {/if}
+    <HintRow close={false} />
+  </section>
+</div>
+<style>
+  .loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--felt); overflow: hidden; }
+  video { position: absolute; width: 100%; height: 100%; object-fit: cover; filter: var(--play-blur); transform: scale(var(--clip-blur-scale)); }
+  .back { position: absolute; left: var(--space-4); top: max(var(--space-4), env(safe-area-inset-top)); }
+  section { position: relative; width: min(var(--card-width-upright), 100% - 2 * var(--space-4)); max-height: calc(100dvh - 2 * var(--space-3));
+    overflow: auto; background: var(--felt); border-radius: var(--radius-card); box-shadow: var(--play-shadow);
+    display: grid; gap: var(--space-4); padding: var(--space-6); overflow-wrap: anywhere; }
+  h1, strong { display: flex; align-items: center; gap: var(--space-3); margin: 0; }
+  h1 { font: var(--weight-text) var(--play-title)/1.1 var(--font-display); }
+  span { display: grid; place-items: center; flex: none; width: var(--target-small); aspect-ratio: 1; border-radius: var(--radius-round); background: var(--done); }
+  p { margin: 0; color: var(--sage); font-size: var(--text-md); }
+  section :global(.main) { min-height: var(--play-action); font-size: var(--play-action-text); }
+  section :global(.link) { text-decoration: none; font-size: var(--text-md); }
+  .actions { display: grid; gap: var(--space-1); }
+  @media (max-width: 37.5rem), (max-height: 31.25rem) {
+    section { padding: var(--space-5); gap: var(--space-3); }
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    section { padding-block: var(--space-4); width: min(var(--card-width-sideways), 100% - 4 * var(--target-small)); }
+    .actions { display: flex; flex-wrap: wrap; justify-content: space-evenly; }
+  }
+</style>
