@@ -1,3 +1,5 @@
+import { gameLook, offeredSets, readLook } from "./look.ts";
+import { original, type Editor } from "./game-theme.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
@@ -20,6 +22,40 @@ const clip = {
 } satisfies Prisma.Game$clipsArgs;
 const folder = (key: string) => "/media/" + ladderFolderOf(key);
 
+export async function themeEditor(slug: string, makerUserId: string): Promise<Editor | null> {
+  const game = await prisma().game.findFirst({
+    where: { slug, makerUserId, state: "live" },
+    select: { look: true, heldBannerKey: true, toFix: true },
+  });
+  if (!game) return null;
+  const rejected = game.toFix.includes("page_look");
+  return { sets: offeredSets, look: gameLook(game.look) ? readLook(game.look) : original,
+    held: !!game.heldBannerKey && !rejected, rejected };
+}
+
+// A file can exist before its transaction commits, or after a cleanup fails.
+// Only a published reference makes a picture public.
+export async function pictureAccess(key: string, viewer: Viewer | null): Promise<"public" | "private" | null> {
+  const publicId = key.split("/")[1];
+  const published = await prisma().game.findFirst({
+    where: { publicId, state: "live", OR: [
+      { bannerKey: key }, { pictures: { some: { key } } }, { updates: { some: { pictureKey: key, waiting: false } } },
+    ] },
+    select: { id: true },
+  });
+  if (published) return "public";
+  if (!viewer) return null;
+  const preview = await prisma().game.findFirst({
+    where: { publicId, ...(viewer.isStaff ? {} : { makerUserId: viewer.userId }), OR: [
+      { bannerKey: key }, { heldBannerKey: key },
+      { pictures: { some: { key } } }, { heldPictures: { some: { key } } },
+      { updates: { some: { OR: [{ pictureKey: key }, { heldPictureKey: key }] } } },
+    ] },
+    select: { id: true },
+  });
+  return preview ? "private" : null;
+}
+
 export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock = systemClock): Promise<GameScreen> {
   const db = prisma();
   const now = new Date(clock.epochMs());
@@ -27,7 +63,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
   const game = await db.game.findFirst({
     where: { slug, ageRating: { in: ages }, state: { in: ["live", "taken_off", "taken_down"] } },
     select: {
-      id: true, name: true, state: true, makerUserId: true, oneLine: true, about: true, releasedAt: true,
+      id: true, look: true, bannerKey: true, name: true, state: true, makerUserId: true, oneLine: true, about: true, releasedAt: true,
       ageRating: true, contentMarks: true, controls: true, playerModes: true, languages: true, genres: true,
       moods: true, showsPlayerCount: true, livePull: { select: { totalBytes: true } },
       maker: { select: { name: true, makerPage: { select: { name: true } } } },
@@ -63,6 +99,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     media.push({ kind: "picture", label: alt, poster: "/media/" + key, src: "/media/" + key });
   return {
     state: "ready", slug, name, maker, age, marks: game.contentMarks, signedIn: !!viewer,
+    look: gameLook(game.look), banner: game.bannerKey && "/media/" + game.bannerKey,
     needsCheck: age === "age_18" && !viewer?.ageVerified,
     about: [...(game.about ?? game.oneLine ?? "")].slice(0, 280).join(""),
     controls: game.controls,

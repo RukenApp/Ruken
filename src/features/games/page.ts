@@ -6,6 +6,8 @@ export type Gate = "start" | "waiting" | "passed" | "failed" | "unavailable";
 export type Media = { kind: "video" | "picture"; label: string; src: string; poster: string; length?: string };
 export interface GamePage {
   state: "ready";
+  look?: import("../../lib/ui/PageColours.svelte").PageLook | null;
+  banner?: string | null;
   slug: string;
   name: string;
   maker: string;

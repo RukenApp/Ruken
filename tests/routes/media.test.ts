@@ -1,4 +1,5 @@
 import { expect, it } from "bun:test";
+import { databasePerRequest } from "../../src/lib/server/db.ts";
 import { GET, HEAD } from "../../src/routes/media/[...key]/+server.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
 
@@ -6,11 +7,20 @@ const folder = "clips/testorbit2/mp4/upright-5eed00000000a001/";
 const video = folder + "240.mp4";
 const photo = "photos/0123456789abcdef";
 const picture = "pictures/testorbit2/0123456789abcdef";
+const preview = "pictures/testorbit2/abcdef0123456789.jpg";
 const bytes = new TextEncoder().encode("0123456789");
 
-function serve(files: MemoryFileStore, key: string, headers: Record<string, string> = {}, method = "GET") {
+function serve(files: MemoryFileStore, key: string, headers: Record<string, string> = {}, method = "GET",
+  viewer: { userId: string; isStaff: boolean } | null = null) {
   const request = new Request("https://example.test/media/" + key, { method, headers });
-  return (method === "HEAD" ? HEAD : GET)({ request, params: { key }, locals: { root: { files } } } as never);
+  const handle = databasePerRequest(() => ({ game: {
+    async findFirst({ where }: { where: { state?: string; makerUserId?: string } }) {
+      if (key !== preview) return { id: "live" };
+      return where.state || (where.makerUserId && where.makerUserId !== "maker") ? null : { id: "preview" };
+    },
+  } }) as never, () => {});
+  return handle({ event: {} as never, resolve: async () =>
+    (method === "HEAD" ? HEAD : GET)({ request, params: { key }, locals: { viewer, root: { files } } } as never) });
 }
 
 it("serves only public media with key-derived types and immutable headers", async () => {
@@ -32,6 +42,29 @@ it("serves only public media with key-derived types and immutable headers", asyn
       etag: '"10-1"',
     });
     expect(await answer.text()).toBe("0123456789");
+  }
+});
+
+it("keeps preview pictures private for every range, conditional request and HEAD", async () => {
+  const files = new MemoryFileStore();
+  const key = preview;
+  await files.put(key, bytes);
+  for (const viewer of [null, { userId: "other", isStaff: false }]) {
+    const answer = await serve(files, key, {}, "GET", viewer);
+    expect(answer.status).toBe(404);
+    expect(answer.headers.get("cache-control")).toBe("no-store");
+  }
+  expect(files.reads).toEqual([]);
+  for (const viewer of [{ userId: "maker", isStaff: false }, { userId: "staff", isStaff: true }]) {
+    for (const [headers, status] of [
+      [{}, 200], [{ range: "bytes=1-3" }, 206], [{ "if-none-match": '"10-1"' }, 304], [{ range: "bytes=10-" }, 416],
+    ] as const) for (const method of ["GET", "HEAD"]) {
+      const answer = await serve(files, key, headers, method, viewer);
+      expect(answer.status).toBe(status);
+      expect(answer.headers.get("cache-control")).toBe("private, no-store");
+      expect(answer.headers.get("vary")).toBe("Cookie");
+      if (method === "HEAD") expect(answer.body).toBeNull();
+    }
   }
 });
 

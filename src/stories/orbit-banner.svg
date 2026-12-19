@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400">
+  <defs>
+    <linearGradient id="twilight" x2="0" y2="1">
+      <stop stop-color="#141544"/>
+      <stop offset="1" stop-color="#5d4084"/>
+    </linearGradient>
+    <path id="star" fill="#fff6bd" d="M0-18Q2-2 14 0Q2 2 0 18Q-2 2-14 0Q-2-2 0-18"/>
+    <pattern id="dust" width="213" height="167" patternUnits="userSpaceOnUse">
+      <g fill="#c1c5ff"><circle cx="28" cy="40" r="2"/><circle cx="110" cy="147" r="3"/><circle cx="178" cy="91" r="2"/></g>
+    </pattern>
+  </defs>
+  <path fill="url(#twilight)" d="M0 0h1200v400H0z"/>
+  <path fill="url(#dust)" d="M0 0h1200v400H0z"/>
+  <g transform="translate(925 203) rotate(-16)">
+    <circle r="152" fill="#ffab70"/>
+    <path fill="#eb6579" d="M-152 0Q0 69 152 0A152 152 0 0 1-152 0"/>
+    <ellipse rx="255" ry="48" fill="none" stroke="#ffdf95" stroke-width="20"/>
+    <path fill="#ffab70" d="M-152 0A152 152 0 0 1 152 0Q0 69-152 0"/>
+  </g>
+  <g transform="translate(330 195) rotate(-12)">
+    <path fill="none" stroke="#bca4ff" stroke-width="8" d="M-360 0h260M-287 23h165M-215 46h129"/>
+    <circle r="63" fill="#85f5e4"/>
+    <ellipse rx="111" ry="33" fill="#8860be"/>
+    <ellipse cy="-13" rx="111" ry="30" fill="#e0c9ff"/>
+    <ellipse cy="-21" rx="60" ry="15" fill="#85f5e4"/>
+    <g fill="#fff6bd"><circle cx="-56" cy="4" r="6"/><circle cy="10" r="6"/><circle cx="56" cy="4" r="6"/></g>
+  </g>
+  <use href="#star" x="80" y="115"/><use href="#star" x="209" y="319"/>
+  <use href="#star" x="500" y="183"/><use href="#star" x="560" y="147"/><use href="#star" x="625" y="129"/>
+  <use href="#star" x="720" y="337"/><use href="#star" x="1140" y="231"/>
+</svg>

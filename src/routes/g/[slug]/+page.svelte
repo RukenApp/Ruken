@@ -1,13 +1,20 @@
 <script lang="ts">
-  import { afterNavigate, goto, invalidateAll } from "$app/navigation";
+  import { afterNavigate, beforeNavigate, goto, invalidateAll } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { FeedScreen, shareVia } from "../../../features/feed/feed.browser.ts";
   import { PlaytestNotes } from "../../../features/playtest/playtest.browser.ts";
-  import { GamePageScreen } from "../../../features/games/games.browser.ts";
+  import { GamePageScreen, loadThemeEditor } from "../../../features/games/games.browser.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
   let look = $derived(data.look);
+  let editor = $state<{ confirmLeave(): boolean }>();
+  beforeNavigate(event => {
+    if (editor?.confirmLeave()) event.cancel();
+  });
+  function closeEditor() {
+    void goto(resolve("/g/[slug]", { slug: page.params.slug! }), { replace: true, invalidateAll: true });
+  }
   let preparing = $state(false);
   const navigation = $derived(page.state);
   const revealed = $derived(!preparing && !!navigation.revealed);
@@ -50,6 +57,13 @@
     return () => clearInterval(timer);
   });
 </script>
+{#if data.editor && data.game.state === "ready"}
+  {#key data.game.slug}
+    {#await loadThemeEditor() then ThemeEditor}
+      <ThemeEditor bind:this={editor} game={data.game} editor={data.editor} onclose={closeEditor} soon={data.soon} />
+    {/await}
+  {/key}
+{:else}
 {#if data.first}
   <div hidden={!revealed} inert={!revealed}>
     {#key data.first}<FeedScreen bind:this={feed} data={{ first: data.first }} tab="fresh" covered={!revealed} />{/key}
@@ -66,4 +80,5 @@
       {/snippet}
     </GamePageScreen>
   {/key}
+{/if}
 {/if}

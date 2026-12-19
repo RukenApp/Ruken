@@ -26,7 +26,7 @@ const stories = Object.values(index.entries).filter((entry) => entry.type === "s
 for (const story of stories) {
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
-      const modal = /Studio|PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|PlaytestersRoom (invitepl|stopq)|PlaytestNotes (withdraw|leave card)|MakerPage.*(report|pmenu)/.test(story.title + story.name);
+      const modal = /Studio|ThemeEditor|GamePageScreen custom|PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|PlaytestersRoom (invitepl|stopq)|PlaytestNotes (withdraw|leave card)|MakerPage.*(report|pmenu)/.test(story.title + story.name);
       const contained = story.name.startsWith("ClipPlayer,") && story.name.includes("contained");
       const feedBadge = story.title === "Clips/Feed" && story.name === "ClipInfo";
       const gameNotes = /^GamePageScreen (out soon can-ask|asked|picked)$/.test(story.name);
@@ -37,6 +37,31 @@ for (const story of stories) {
         await page.goto(storyPath(story.id));
         await storyHasSettled(page);
         expect(await problems(page), layout.name).toEqual([]);
+        if (story.name === "GamePageScreen custom") {
+          const screen = page.locator('[data-themed="true"]');
+          await expect(screen).toBeVisible();
+          const leaks = await screen.locator("*:visible").evaluateAll(elements => {
+            const probe = document.body.appendChild(document.createElement("span"));
+            const defaults = ["--felt", "--felt-raised", "--pay"].map(token => {
+              probe.style.backgroundColor = "var(" + token + ")";
+              return getComputedStyle(probe).backgroundColor;
+            });
+            probe.remove();
+            return elements.filter(el => !el.closest("[data-theme-editor]") && defaults.includes(getComputedStyle(el).backgroundColor))
+              .map(el => el.outerHTML.slice(0, 160));
+          });
+          expect(leaks, layout.name).toEqual([]);
+        }
+        if (story.name.startsWith("ThemeEditor")) {
+          const panel = page.locator("[data-theme-editor] aside");
+          await expect(panel).toHaveCSS("background-color", "rgb(17, 47, 44)");
+          const targets = await panel.locator("button:visible").evaluateAll(buttons => buttons.map(button => {
+            const { width, height } = button.getBoundingClientRect();
+            return Math.min(width, height);
+          }));
+          expect(Math.min(...targets), layout.name).toBeGreaterThanOrEqual(48);
+          if (story.name.endsWith("leave")) await expect(page.getByRole("dialog")).toHaveAccessibleName("Leave without saving?");
+        }
         if (story.title.startsWith("Studio/")) {
           const studio = page.locator(".studio");
           await expect(studio).toHaveClass(/rk-solid/);

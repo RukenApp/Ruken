@@ -161,3 +161,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Default answers and exact release times: `tests/journeys/studio-questions.pw.ts` › `Next accepts the default content answers and a saved release minute stays selected`
 - GitHub connect, the copy, and its refusals: `tests/journeys/studio-files.pw.ts` › `a maker connects GitHub, picks a project, copies the game, and sees each refusal`
 - Clips and pictures go up, are measured, and are counted: `tests/journeys/studio-clips.pw.ts` › `clips of 15 to 60 seconds and three pictures go up, a long clip is refused, and the fifth is the most`
+
+## Make it yours (slice 4)
+
+- The maker's colours, title font, and banner: `tests/journeys/make-it-yours.pw.ts` › `a maker picks colours, swaps two, picks a title font, and players see the dressed game page`
+- A new banner waits for a check: `tests/journeys/make-it-yours.pw.ts` › `a new banner shows Being checked and reaches players only after a staff yes`

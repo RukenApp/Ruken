@@ -1,4 +1,7 @@
 import type { FileStore } from "../../lib/files/store.ts";
+import { readLook } from "./look.ts";
+import { PICTURE_MAX_BYTES, pictureInfo } from "./pictures.ts";
+import { randomKey, storeUpload, uploadBytes } from "./media.ts";
 import { recordClips } from "./clips.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
@@ -183,6 +186,36 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
   }
   return {
     gameForMaker: repository.gameForMaker,
+    async saveLook(owner: MakerGame, request: Request, files: FileStore, banner = false, keyOf = randomKey) {
+      if (owner.state !== "live") throw new GameError(w.missing, 404);
+      const bytes = await uploadBytes(request, banner ? PICTURE_MAX_BYTES : 1024,
+        banner ? words.media.largePicture : () => words.look.invalid);
+      const input = banner ? request.headers.get("x-game-look") : new TextDecoder().decode(bytes);
+      let draft: unknown;
+      try { draft = input === null ? undefined : JSON.parse(input); }
+      catch { throw new GameError(words.look.invalid); }
+      const look = draft === undefined ? undefined : readLook(draft);
+      const save = (key?: string) => own(owner.slug, owner.makerUserId, async (store, game) => {
+        if (game.id !== owner.id || game.state !== "live") throw new GameError(w.missing, 404);
+        const data: Changes = { look };
+        if (key) {
+          const toFix = game.toFix.filter(part => part !== "page_look");
+          if (toFix.length || game.pullProblem || !game.livePullId) throw new GameError(w.fix);
+          Object.assign(data, { heldBannerKey: key, toFix, changedAt: changed(game, clock),
+            pendingSince: game.pendingSince ?? now(clock), pendingPullId: game.pendingPullId ?? game.livePullId });
+        }
+        await store.save(game.id, data);
+        return game.heldBannerKey;
+      });
+      if (!banner) {
+        await save();
+        return;
+      }
+      const info = pictureInfo(bytes, true);
+      const key = `pictures/${owner.publicId}/${keyOf()}.${info.ext}`;
+      const old = await storeUpload(files, key, bytes, () => save(key));
+      if (old && old !== key) await files.delete(old);
+    },
     freeSlug: (slug: string) => freeSlug(slug, repository.taken),
     hasAgreed: (userId: string) => hasAgreed(repository, userId),
     recordAgreement: (userId: string) => recordAgreement(repository, clock, userId),
@@ -220,8 +253,14 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       const keys: string[] = [];
       const data: Changes = { changedAt: changed(game, clock) };
       if (part) {
-        if (!Object.hasOwn(game.heldAnswers ?? {}, part)) throw new GameError(w.invalid);
-        Object.assign(data, withoutHeld(game, part as keyof HeldAnswers));
+        if (part === "page_look") {
+          if (!game.heldBannerKey) throw new GameError(w.invalid);
+          data.heldBannerKey = null;
+          keys.push(game.heldBannerKey);
+        } else {
+          if (!Object.hasOwn(game.heldAnswers ?? {}, part)) throw new GameError(w.invalid);
+          Object.assign(data, withoutHeld(game, part as keyof HeldAnswers));
+        }
         data.toFix = game.toFix.filter(item => item !== part);
         if (part === "files") {
           data.pullProblem = null;
@@ -262,9 +301,11 @@ export function applyDecision(id: string, decision: Decision, clock: Clock = sys
     const reset = { pendingSince: null, pendingPullId: null, changedAt: null };
     if (decision.decision === "sent_back") {
       if (!decision.parts.length) throw new GameError(w.invalid);
+      const rejected = decision.parts.includes("page_look") && game.heldBannerKey;
       await store.save(id, { ...reset, state: live ? "live" : "sent_back", toFix: decision.parts,
+        ...(rejected && { heldBannerKey: null }),
         ...(game.everLive && game.pendingPullId !== game.livePullId && { pendingPullId: game.pendingPullId }) });
-      return [];
+      return rejected ? [rejected] : [];
     }
     const changes = mergedAnswers(game);
     if ((changes.ageRating ?? game.ageRating) === "age_18" && !isAdultOn(game.adultOn, clock))
@@ -277,7 +318,9 @@ export function applyDecision(id: string, decision: Decision, clock: Clock = sys
       playsOn: playsOnFromControls(changes.controls ?? game.controls), stateReason: null, toFix: [],
       ...(!game.everLive && { acceptedSeenAt: null }),
     });
-    return live ? store.promoteMedia(id, at) : [];
+    const unused = live ? await store.promoteMedia(id, at) : [];
+    if (game.heldBannerKey && game.bannerKey && game.bannerKey !== game.heldBannerKey) unused.push(game.bannerKey);
+    return unused;
   });
 }
 
