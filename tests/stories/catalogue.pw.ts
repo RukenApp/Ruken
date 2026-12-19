@@ -26,7 +26,7 @@ const stories = Object.values(index.entries).filter((entry) => entry.type === "s
 for (const story of stories) {
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
-      const modal = /PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PlaytestersRoom (invitepl|stopq)|PlaytestNotes (withdraw|leave card)|MakerPage.*(report|pmenu)/.test(story.title + story.name);
+      const modal = /PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|PlaytestersRoom (invitepl|stopq)|PlaytestNotes (withdraw|leave card)|MakerPage.*(report|pmenu)/.test(story.title + story.name);
       const contained = story.name.startsWith("ClipPlayer,") && story.name.includes("contained");
       const feedBadge = story.title === "Clips/Feed" && story.name === "ClipInfo";
       const gameNotes = /^GamePageScreen (out soon can-ask|asked|picked)$/.test(story.name);

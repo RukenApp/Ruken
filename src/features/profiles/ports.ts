@@ -1,5 +1,6 @@
 import type { PageLook } from "../../lib/ui/PageColours.svelte";
 import type { Viewer } from "../accounts/accounts.browser.ts";
+import type { LinkInput } from "./links.ts";
 import type { SocialSite } from "./social.ts";
 
 export type Visitor = Pick<Viewer, "userId" | "ageBand"> | null;
@@ -23,3 +24,16 @@ export interface MakerPage {
 export type MakerScreen = MakerPage | { state: "loading" } | { state: "gone" };
 export type PageReason = "sexual" | "hateful" | "copied" | "scam" | "other";
 export interface PageReport { reason: PageReason; note: string | null }
+
+export type EditorRoom = "address" | "name" | "about" | "photo" | "colours" | "take-down";
+export type EditorProblem = { problem: string; suggestions?: string[] };
+export interface EditorPage {
+  name: string;
+  handle: string;
+  oneLine: string;
+  photo: string | null;
+  themeId: number;
+  listed: boolean;
+  views: number;
+  links: (LinkInput & { id: string; hidden: boolean })[];
+}

@@ -1,0 +1,141 @@
+<!-- Linktree, studio.html#q-maker. -->
+<script lang="ts">
+  import { onDestroy, untrack } from "svelte";
+  import Button from "../../lib/ui/Button.svelte";
+  import CropBox from "../../lib/ui/CropBox.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
+  import IconButton from "../../lib/ui/IconButton.svelte";
+  import PageColours, { type PageLook } from "../../lib/ui/PageColours.svelte";
+  import TextField from "../../lib/ui/TextField.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickProfileWords } from "../../lib/words/profiles/index.ts";
+  import { cropPhoto } from "./crop.ts";
+  import EditorForm from "./EditorForm.svelte";
+  import { PHOTO_MAX_BYTES, photoProblem } from "./photo.ts";
+  import type { EditorPage, EditorProblem, EditorRoom } from "./ports.ts";
+
+  let { profile, room, themes = [], initial }: {
+    profile: EditorPage; room: EditorRoom; themes?: { id: number; look: PageLook | null }[]; initial?: EditorProblem;
+  } = $props();
+  const { pageEditor: w, makerPage: errors } = pickProfileWords(getWords().locale);
+  let issue = $state(untrack(() => initial));
+  let address = $state(untrack(() => profile.handle));
+  let theme = $state(untrack(() => profile.themeId));
+  const choices = $derived([{ id: 0, look: null }, ...themes]);
+  const perPage = 6;
+  let start = $state(untrack(() => Math.floor(Math.max(0, choices.findIndex(item => item.id === theme)) / perPage) * perPage));
+
+  let picker = $state<HTMLInputElement>();
+  let preview = $state<string>();
+  const photo = $derived(preview ?? profile.photo);
+  let size = $state(1), x = $state(0), y = $state(0);
+  let picking = $state(false);
+  let refused = $state(false);
+  let closed = false;
+  onDestroy(() => {
+    closed = true;
+    if (preview) URL.revokeObjectURL(preview);
+  });
+
+  async function pick(file?: File) {
+    if (!picker || !file || picking) return;
+    picking = true;
+    refused = true;
+    picker.value = "";
+    let src: string | undefined;
+    try {
+      const problem = file.size > PHOTO_MAX_BYTES ? errors.photoLarge((file.size / 1_000_000).toFixed(1))
+        : photoProblem({ contentType: file.type, bytes: new Uint8Array(await file.arrayBuffer()) }, errors);
+      if (problem) {
+        issue = { problem };
+        return;
+      }
+      src = URL.createObjectURL(file);
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      if (closed) return;
+      if (preview) URL.revokeObjectURL(preview);
+      preview = src;
+      refused = false;
+      size = 1;
+      x = y = 0;
+      issue = undefined;
+    } catch {
+      issue = { problem: errors.photoBad };
+    } finally {
+      if (src && src !== preview) URL.revokeObjectURL(src);
+      picking = false;
+    }
+  }
+
+  async function prepare(form: FormData): Promise<"send" | "stop"> {
+    if (room === "photo") {
+      if (!photo || picking || refused) return "stop";
+      form.set("photo", await cropPhoto(photo, size, x, y), "photo.png");
+    }
+    return "send";
+  }
+</script>
+
+<EditorForm title={w.questions[room]} back="/make/page" bind:issue {prepare}
+  disabled={room === "photo" && (!photo || picking || refused)}
+  action={room === "take-down" ? w.takeDown : w.save}>
+  {#snippet children(saving)}
+    {#if room === "photo"}
+      {#if photo}
+        <div inert={saving}><CropBox src={photo} bind:size bind:x bind:y /></div>
+      {/if}
+      <input hidden type="file" bind:this={picker} accept="image/jpeg,image/png,image/webp" onchange={() => pick(picker?.files?.[0])} />
+      <Button variant={photo ? "quiet" : "main"} disabled={picking || saving} onclick={() => picker?.click()}>
+        <Icon name="photo" />{photo ? w.another : w.photo}
+      </Button>
+    {:else if room === "colours"}
+      <input type="hidden" name="value" value={theme} />
+      <div class="themes">
+        {#each choices.slice(start, start + perPage) as item (item.id)}
+          <PageColours look={item.look}>
+            <Button variant="plain" disabled={saving} aria-pressed={theme === item.id} onclick={() => theme = item.id}>
+              <span class="sample">{item.id ? w.theme(item.id) : w.original}
+                <span class="mark">{#if theme === item.id}<Icon name="check" size="small" />{/if}</span>
+              </span>
+            </Button>
+          </PageColours>
+        {/each}
+      </div>
+      {#if choices.length > perPage}
+        <div class="pages">
+          <IconButton icon="back" label={w.previous} disabled={start === 0 || saving} onclick={() => start -= perPage} />
+          {w.range(start + 1, Math.min(start + perPage, choices.length), choices.length)}
+          <IconButton icon="next" label={w.more} disabled={start + perPage >= choices.length || saving} onclick={() => start += perPage} />
+        </div>
+      {/if}
+    {:else if room === "address"}
+      <TextField name="value" label={w.rooms.address} bind:value={address} disabled={saving}
+        hint={w.address(address)} oninput={() => issue = undefined} autocomplete="username" />
+      {#each issue?.suggestions ?? [] as suggestion (suggestion)}
+        <Button variant="quiet" onclick={() => { address = suggestion; issue = undefined; }}>@{suggestion}</Button>
+      {/each}
+    {:else if room === "name"}
+      <TextField name="value" label={w.rooms.name} value={profile.name} hint={errors.name} disabled={saving} />
+    {:else if room === "about"}
+      <TextField name="value" label={w.rooms.about} value={profile.oneLine} hint={errors.line} disabled={saving} />
+    {:else}
+      <TextField name="value" label={w.rooms.address} hint={w.confirm(profile.handle)} disabled={saving} autocomplete="off" />
+    {/if}
+  {/snippet}
+</EditorForm>
+
+<style>
+  .themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .themes :global(.button) { padding: var(--space-1); border-radius: var(--radius-field); }
+  .themes :global([aria-pressed="false"]) { background: var(--felt-raised); }
+  .themes :global([aria-pressed="true"]) { background: var(--pay-light); }
+  .sample { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--target-big);
+    padding: var(--space-2); border-radius: var(--radius-box); background: var(--pg-bg); color: var(--pg-text);
+    font: var(--pg-title-weight) var(--text-md) / var(--line-tight) var(--pg-font); }
+  .mark { display: grid; place-items: center; flex: none; width: var(--space-6); height: var(--space-6);
+    border-radius: var(--radius-round); background: var(--pg-main); color: var(--pg-bg); }
+  .pages { display: flex; justify-content: space-between; align-items: center; color: var(--sage); }
+  .pages :global(:disabled) { opacity: 0.45; }
+</style>
