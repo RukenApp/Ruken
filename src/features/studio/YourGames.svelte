@@ -27,9 +27,9 @@
     held: "held", waiting: "waiting", sentBack: "sentBack" } as const;
   const add = () => visit("/make/new");
   function resume(row: GameRow) {
-    if (row.next) return row.next;
-    if (row.mark === "draft" && !agreed) return "agreement";
-    return row.mark === "draft" ? "name" : "name?onechange";
+    if (row.next) return "/" + row.next;
+    if (row.mark === "draft" && !agreed) return "/agreement";
+    return row.mark === "draft" ? "/check" : "";
   }
 </script>
 
@@ -53,7 +53,7 @@
         {#each rows as row (row.slug)}
           {@const word = row.update && row.mark === "sentBack" ? w.returned :
             row.mark === "live" && row.soon ? w.soon(date.format(row.soon)) : w.state[row.mark]}
-          <a class="panel split" data-state={row.mark} href={resolve(`make/${row.slug}/${resume(row)}`)}>
+          <a class="panel split" data-state={row.mark} href={resolve("/make/" + row.slug + resume(row))}>
             <span class="group"><b>{row.name}</b>
               {#if row.next}<span class="hint">{w.resume(counterOf(row.next).n)}</span>{/if}
             </span>

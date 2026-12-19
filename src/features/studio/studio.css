@@ -25,3 +25,22 @@
 @media (max-width: 37.5rem) {
   .studio .cal { width: min(100vw, calc(100% + 2 * var(--space-3) + 2 * var(--edge))); justify-self: center; }
 }
+.studio .cover { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: var(--radius-box); }
+.studio .split .cover { max-width: 12rem; }
+.studio .button[data-state="disabled"] { opacity: 1; color: var(--sage); background: var(--felt-raised); }
+.studio.rooms { width: min(100%, var(--page-width)); }
+.studio .sheet { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+.studio .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); }
+.studio .row + .row { border-top: var(--line) solid var(--wash); padding-top: var(--space-3); }
+.studio .issue, .studio .panel .remove { color: var(--wrong); }
+.studio .tiles, .studio .columns { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+.studio .columns, .studio .stack { align-content: start; }
+.studio a.tile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-4); color: var(--chalk); text-decoration: none; }
+.studio .tile b { font-size: var(--text-lg); }
+.studio .tile .hint { font-weight: var(--weight-text); }
+.studio .tile:hover { box-shadow: inset 0 0 0 var(--line) var(--pay-light); }
+.studio a { gap: var(--space-1); }
+@media (min-width: 48rem) {
+  .studio .columns { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: var(--space-6); }
+  .studio .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

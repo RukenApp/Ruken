@@ -54,6 +54,7 @@ test("a maker answers the nine questions with each rule refused in its own words
     await field.fill("Jump over the pond.");
     await button("Finish later").click();
     await waitForState(page.locator("#games"), "ready");
+    await waitForState(pageRoot(page), "ready");
     await page.getByRole("link", { name: /Go on from question 6/ }).click();
     await refuse("Pick at least 1.");
     for (const chip of ["Jumping", "Cute", "Funny", "Hard"]) await button(chip).click();
@@ -73,6 +74,7 @@ test("a maker answers the nine questions with each rule refused in its own words
     await next("whats-in");
     await button("Finish later").click();
     await waitForState(page.locator("#games"), "ready");
+    await waitForState(pageRoot(page), "ready");
     await expect(page).toHaveURL("/make?saved");
     expect((await db.game.findUniqueOrThrow({ where: { slug } })).contentAnswers).toBeNull();
     await page.getByRole("link", { name: /Go on from question 8/ }).click();
@@ -97,20 +99,22 @@ test("a maker answers the nine questions with each rule refused in its own words
     await waitForState(pageRoot(page), "ready");
     await expect(page.getByText("Read the whole deal")).toHaveAttribute("href", "/legal/maker-agreement");
     await button("I agree").click();
-    await waitForState(page.locator("#games"), "ready");
+    await waitForState(page.locator("#check"), "ready");
     expect(await db.makerAgreement.count({ where: { userId: id, version: "4" } })).toBe(1);
     expect(await db.game.findUnique({ where: { slug }, include: { _count: { select: { clips: true, pictures: true } } } }))
       .toMatchObject({ name: slug, oneLine: "Save the frogs.", repoFullName: "preview-maker/sample-game",
         about: "Jump over the pond.", genres: ["jumping"], moods: ["cute", "funny"], playsOn: "phone_and_computer",
         serverAreas: ["anywhere"], ageRating: "age_12", contentNote: "One song.", contentAnswers: { rightAway: true },
         _count: { clips: 1, pictures: 3 } });
-    await openApp(page, "/make/" + slug + "/line?onechange");
+    await waitForState(pageRoot(page), "ready");
+    await page.getByRole("link", { name: "Change One line" }).click();
+    await waitForState(page.locator("#q-line"), "typing");
     await expect(field).toHaveValue("Save the frogs.");
     await expect(button("Finish later")).toHaveCount(0);
     await expect(button("Throw this draft away")).toHaveCount(0);
     await field.fill("Catch the frogs.");
     await button("Save").click();
-    await waitForState(page.locator("#games"), "ready");
+    await waitForState(page.locator("#check"), "ready");
     expect((await db.game.findUniqueOrThrow({ where: { slug } })).oneLine).toBe("Catch the frogs.");
   } finally { await finish(); }
 });
@@ -149,6 +153,7 @@ test("Next accepts the default content answers and a saved release minute stays 
     await next("when");
     await button("Finish later").click();
     await waitForState(page.locator("#games"), "ready");
+    await waitForState(pageRoot(page), "ready");
     const game = await db.game.findUniqueOrThrow({ where: { slug } });
     expect(game.contentAnswers).toMatchObject({ fighting: "none" });
     expect(game.contentAnswers).not.toHaveProperty("rightAway");
@@ -158,7 +163,7 @@ test("Next accepts the default content answers and a saved release minute stays 
     await openApp(page, "/make/" + slug + "/when?onechange");
     await expect(button("Minute, 17")).toBeVisible();
     await button("Save").click();
-    await waitForState(page.locator("#games"), "ready");
+    await waitForState(page.locator("#q-line"), "typing");
     expect((await db.game.findUniqueOrThrow({ where: { slug } })).releasedAt).toEqual(releasedAt);
   } finally { await finish(); }
 });

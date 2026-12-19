@@ -161,6 +161,15 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Default answers and exact release times: `tests/journeys/studio-questions.pw.ts` › `Next accepts the default content answers and a saved release minute stays selected`
 - GitHub connect, the copy, and its refusals: `tests/journeys/studio-files.pw.ts` › `a maker connects GitHub, picks a project, copies the game, and sees each refusal`
 - Clips and pictures go up, are measured, and are counted: `tests/journeys/studio-clips.pw.ts` › `clips of 15 to 60 seconds and three pictures go up, a long clip is refused, and the fifth is the most`
+- The maker deal, the check, and Send for a check: `tests/journeys/studio-send.pw.ts` › `a maker agrees to the deal, tries the game, reads the machine's report, and sends it for a check`
+- A draft is thrown away: `tests/journeys/studio-send.pw.ts` › `a maker throws a draft away after its question`
+
+## A live game (slice 4)
+
+- Changes wait for a check while players see the old page: `tests/journeys/studio-live.pw.ts` › `a live game's new about text, clip, and update wait for a check and show after a staff yes`
+- Take off, put back, and the off-Ruken page: `tests/journeys/studio-live.pw.ts` › `a maker takes a game off Ruken, players see it is off, and Put it back returns it`
+- Numbers and the played-this-week switch: `tests/journeys/studio-numbers.pw.ts` › `Numbers shows people played by period and the switch shows the week's count on the game page`
+- A game with a release day comes out at its moment: `tests/journeys/studio-live.pw.ts` › `a game let in with a future day shows Comes out and is playable once the day arrives`
 
 ## Make it yours (slice 4)
 

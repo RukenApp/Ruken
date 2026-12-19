@@ -1,0 +1,28 @@
+<!-- Xbox Game Pass, studio.html#check -->
+<script lang="ts">
+  import Button from "../../lib/ui/Button.svelte";
+  import FieldError from "../../lib/ui/FieldError.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { post } from "./answers.ts";
+  let { slug, label, status = $bindable("rest"), disabled = false }: {
+    slug: string; label: string; status?: string; disabled?: boolean;
+  } = $props();
+  const { studio: w } = pickMakerWords(getWords().locale);
+  let problem = $state("");
+  async function send() {
+    status = "sending";
+    problem = "";
+    try {
+      await post("/api/make/" + slug + "/send", {}, w.mediaFailed);
+      status = "waiting";
+      location.assign("/make/" + slug);
+    } catch (e) {
+      problem = e instanceof Error ? e.message : w.mediaFailed;
+      status = "failed";
+    }
+  }
+</script>
+
+{#if problem}<FieldError text={problem} />{/if}
+<Button wide state={disabled ? "disabled" : status === "sending" || status === "waiting" ? "busy" : "rest"} onclick={send}>{label}</Button>

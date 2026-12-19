@@ -1,4 +1,5 @@
-import { GameError } from "../../../../../features/games/games.ts";
+import { createChecks } from "../../../../../features/checks/checks.ts";
+import { GameError, setShowsPlayerCount, text, undoRemoval } from "../../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import type { RequestHandler } from "./$types";
 import { bodyOf, makerRequest } from "../maker.server.ts";
@@ -11,10 +12,15 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   if (!viewer) return new Response(null, { status: 401 });
   const { userId } = viewer;
   const slug = params.game;
-  return makerRequest(slug, userId, async games => {
-    const { action, part } = await bodyOf(request);
+  return makerRequest(slug, userId, async (games, game) => {
+    const { action, part, show, token } = await bodyOf(request);
     let keys: string[];
     switch (action) {
+      case "undo": return undoRemoval(locals.root, game, text(token));
+      case "seen": return createChecks(locals.root).markAcceptedSeen(userId, slug);
+      case "count":
+        if (typeof show !== "boolean") throw new GameError(words.questions.invalid);
+        return setShowsPlayerCount(slug, userId, show);
       case "take-off": keys = await games.takeOff(slug, userId); break;
       case "put-back": return games.putBack(slug, userId);
       case "throw-away": keys = await games.throwAway(slug, userId); break;

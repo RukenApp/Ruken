@@ -33,6 +33,7 @@ export interface MakerGame extends Answers, Held {
   madeWith: string | null;
   connectHosts: string[];
   toFix: Part[];
+  poster?: string;
   everLive: boolean;
   hasHeldMedia: boolean;
   showsPlayerCount: boolean;

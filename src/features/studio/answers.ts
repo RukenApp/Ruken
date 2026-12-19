@@ -62,9 +62,9 @@ export function chips(words: Record<string, string>) {
   return Object.entries(words).map(([value, label]) => ({ value, label }));
 }
 
-export async function post<T>(path: string, input: unknown, fallback: string, signal?: AbortSignal): Promise<T> {
+export async function post<T>(path: string, input: unknown, fallback: string, signal?: AbortSignal, method = "POST"): Promise<T> {
   const response = await fetch(path, {
-    method: "POST", body: JSON.stringify(input), headers: { "content-type": "application/json" }, signal,
+    method, body: JSON.stringify(input), headers: { "content-type": "application/json" }, signal,
   }).catch(() => null);
   if (!response) throw new Error(fallback);
   if (response.status === 204) return undefined as T;

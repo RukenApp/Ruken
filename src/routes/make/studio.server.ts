@@ -25,3 +25,9 @@ export async function owned(event: RequestEvent, slug: string) {
     throw e;
   }
 }
+
+export async function editable(event: RequestEvent) {
+  const { game } = await owned(event, event.params.game!);
+  if (game.state === "taken_down") error(404);
+  return game;
+}

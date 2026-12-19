@@ -1,3 +1,4 @@
+import { keepForUndo } from "./undo.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
@@ -96,17 +97,19 @@ export function clipsOf(root: Root, owner: MakerGame, shape: Shape, clock: Clock
       }
       return clip;
     },
-    async remove(key: string) {
-      await repo.edit(owner, partOf(shape), clock, async (store, game) => {
+    async remove(key: string, undo = false) {
+      const { game, item, held } = await repo.edit(owner, partOf(shape), clock, async (store, game) => {
         const rows = await store.clips(shape);
         const held = isHeld(rows, key);
+        const item = (held ? rows.held : rows.public).find(row => row.key === key)!;
         if (!held && (game.state === "live" || game.state === "waiting")) {
-          const target = rows.public.find(clip => clip.key === key)!;
-          if (game.clipCount <= 1 || (target.encodedAt && target.ladder.length > 0 && game.encodedClips <= 1))
+          if (game.clipCount <= 1 || (item.encodedAt && item.ladder.length > 0 && game.encodedClips <= 1))
             throw new GameError(w.keepClip);
         }
         await store.removeClip(held, key);
+        return { game, item, held };
       });
+      if (undo) return keepForUndo(root, game, item, held, clock);
       await files.delete(key);
       await deleteLadderOf(files, key);
     },
