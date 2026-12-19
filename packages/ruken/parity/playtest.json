@@ -1,0 +1,79 @@
+[
+  {
+    "id": "playtesters",
+    "browser": "List playtesters",
+    "command": "playtesters",
+    "mcp": "list_playtesters",
+    "endpoint": "GET /api/v1/games/<game>/playtesters",
+    "actions": [
+      "api/make/[game]/playtesters#GET"
+    ],
+    "built": true
+  },
+  {
+    "id": "playtesters-on",
+    "browser": "Open playtesting",
+    "command": "playtesters on",
+    "mcp": "open_playtesting",
+    "endpoint": "PATCH /api/v1/games/<game>/playtesters",
+    "actions": [
+      "api/make/[game]/playtesters#PATCH"
+    ],
+    "built": true
+  },
+  {
+    "id": "playtesters-off",
+    "browser": "Close playtesting",
+    "command": "playtesters off",
+    "mcp": "close_playtesting",
+    "endpoint": "PATCH /api/v1/games/<game>/playtesters",
+    "actions": [
+      "api/make/[game]/playtesters#PATCH"
+    ],
+    "built": true
+  },
+  {
+    "id": "playtesters-invite",
+    "browser": "Invite playtesters",
+    "command": "playtesters invite",
+    "mcp": "invite_playtesters",
+    "endpoint": "POST /api/v1/games/<game>/playtesters/link",
+    "actions": [
+      "api/make/[game]/playtesters#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "playtesters-yes",
+    "browser": "Accept playtester",
+    "command": "playtesters yes",
+    "mcp": "accept_playtester",
+    "endpoint": "POST /api/v1/games/<game>/playtesters/<handle>",
+    "actions": [
+      "api/make/[game]/playtesters#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "playtesters-no",
+    "browser": "Decline playtester",
+    "command": "playtesters no",
+    "mcp": "decline_playtester",
+    "endpoint": "POST /api/v1/games/<game>/playtesters/<handle>",
+    "actions": [
+      "api/make/[game]/playtesters#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "playtesters-remove",
+    "browser": "Remove playtester",
+    "command": "playtesters remove",
+    "mcp": "remove_playtester",
+    "endpoint": "DELETE /api/v1/games/<game>/playtesters/<handle>",
+    "actions": [
+      "api/make/[game]/playtesters#DELETE"
+    ],
+    "built": true
+  }
+]

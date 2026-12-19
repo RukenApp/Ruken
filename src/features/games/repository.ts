@@ -433,6 +433,10 @@ export function v1MakerGames(makerUserId: string, slug?: string) {
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: {
       slug: true, name: true, state: true, stateReason: true, oneLine: true, ageRating: true, contentMarks: true,
+      about: true, genres: true, moods: true, controls: true, playerModes: true, serverAreas: true,
+      languages: true, playsOffline: true, goodToKnow: true, contentAnswers: true, contentNote: true,
+      releasedAt: true, madeWith: true, heldAnswers: true,
+      _count: { select: { pictures: true, clips: { where: clip.where } } },
       heldAgeRating: true, heldContentMarks: true, showsPlayerCount: true, repoFullName: true, repoBranch: true,
       repoFolder: true, connectHosts: true, pullProblem: true, pendingSince: true, toFix: true,
       clips: first, heldClips: first, pulls: { take: 1, select: { id: true } },

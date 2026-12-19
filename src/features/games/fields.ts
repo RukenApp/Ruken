@@ -95,20 +95,24 @@ export function picks(value: unknown, allowed: string[]) {
 export const playsOnFromControls = (controls: readonly string[]) =>
   controls.includes("touch") ? "phone_and_computer" as const : "computer_only" as const;
 
-export function factsFrom(input: Record<string, unknown>) {
+export function factFields(input: Record<string, unknown>) {
   const controls = picks(input.controls ?? [], ["gamepad", "touch", "keyboard_mouse"]);
   const playerModes = picks(input.playerModes, ["alone", "one_device", "online"]);
-  if (!playerModes.length) throw new GameError(w.choose);
-  const online = playerModes.includes("online");
-  const areas = online ? picks(input.serverAreas ?? [], Object.keys(serverAreas)) : [];
-  if (online && !areas.length) throw new GameError(w.choose);
+  const areas = picks(input.serverAreas ?? [], Object.keys(serverAreas));
   if (areas.includes("anywhere") && areas.length > 1) throw new GameError(w.areas);
   const codes = picks(input.languages ?? [], Object.keys(languages));
   const goodToKnow = picks(input.goodToKnow ?? [], ["one_hand", "needs_sound", "subtitles", "flashing_lights"]);
-  if (typeof input.playsOffline !== "boolean") throw new GameError(w.offline);
   return {
     controls: ["gamepad", ...controls.filter(code => code !== "gamepad")], playsOn: playsOnFromControls(controls),
     playerModes, serverAreas: areas, languages: ["en", ...codes.filter(code => code !== "en")],
-    goodToKnow, playsOffline: input.playsOffline,
+    goodToKnow,
   };
+}
+
+export function factsFrom(input: Record<string, unknown>) {
+  const online = Array.isArray(input.playerModes) && input.playerModes.includes("online");
+  const facts = factFields({ ...input, serverAreas: online ? input.serverAreas : [] });
+  if (!facts.playerModes.length || (online && !facts.serverAreas.length)) throw new GameError(w.choose);
+  if (typeof input.playsOffline !== "boolean") throw new GameError(w.offline);
+  return { ...facts, playsOffline: input.playsOffline };
 }

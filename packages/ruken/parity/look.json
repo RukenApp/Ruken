@@ -1,0 +1,33 @@
+[
+  {
+    "id": "look",
+    "browser": "Game colours, font and banner",
+    "command": "look",
+    "mcp": "show_look",
+    "endpoint": "GET /api/v1/games/<game>/look",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "look-set",
+    "browser": "Change colours and font",
+    "command": "look set",
+    "mcp": "set_look",
+    "endpoint": "PATCH /api/v1/games/<game>/look",
+    "actions": [
+      "api/make/[game]/look#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "look-banner",
+    "browser": "Change the banner",
+    "command": "look banner",
+    "mcp": "set_banner",
+    "endpoint": "PUT /api/v1/games/<game>/look/banner, DELETE /api/v1/games/<game>/look/banner",
+    "actions": [
+      "api/make/[game]/look/banner#POST"
+    ],
+    "built": true
+  }
+]

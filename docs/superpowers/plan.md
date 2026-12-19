@@ -10,9 +10,11 @@ Sections: 1. Roadmap by slice. 2. Queue. 3. Mockup topics. 3a. Screens the drawn
 
 ## 1. Roadmap by slice
 
-**Where we are (2026-12-19 UTC, main `626458e`):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is built** (every unit merged plus review fixes PR 98, workflow migration PR 97, and kit v22 PR 99; walk rerun PASS PR 91, design round PASS PR 93; owner's walk still to come). **Slice 2: Feed is built** across all eight units plus the iPad preview walk and mockup-parity fixes (spec PR 100, A PR 101, C PR 102, B PR 103, D PR 104, E PR 105, H PR 106, G PR 107, F PR 108, walk/parity PR 110), with owner iPad preview approval and independent code and visual design reviews passing. The production clip conversion and worker switchover still need run credentials.
+**Where we are (2026-12-19 UTC, main `fc5d672`):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is built** (every unit merged plus review fixes PR 98, workflow migration PR 97, and kit v22 PR 99; walk rerun PASS PR 91, design round PASS PR 93; owner's walk still to come). **Slice 2: Feed is built** across all eight units plus the iPad preview walk and mockup-parity fixes (spec PR 100, A PR 101, C PR 102, B PR 103, D PR 104, E PR 105, H PR 106, G PR 107, F PR 108, walk/parity PR 110), with owner iPad preview approval and independent code and visual design reviews passing. The production clip conversion and worker switchover still need run credentials.
 
-**Slice 3: Accounts and play is built.** The [spec](specs/2026-12-17-slice-3-accounts-and-play-design.md) and all nine units merged on `main` at `626458e`. The Slice 4 Makers spec comes next.
+**Slice 3: Accounts and play is built.** The [spec](specs/2026-12-17-slice-3-accounts-and-play-design.md) and all nine units merged on `main` at `626458e`.
+
+**Slice 4 Makers is implemented.** The [makers spec](specs/2026-12-19-slice-4-makers-design.md) covers units A through N. The CLI and local MCP server use the maker API. Publishing the package still needs owner approval.
 
 Ticked means done and checked. Work follows this list in order, and nothing gets skipped. A step is done when: a journey test drives it the way a person would and passes on all four layouts (tablet portrait, phone portrait, phone landscape, desktop landscape) plus 360 by 640, on Chromium and on Safari's engine; and it covers the four edge cases (leaving mid-request, slow or failed network, small phone, Safari). A slice ends when all its steps are done. Where the starter prompt sets its own acceptance-criteria format, that format wins.
 
@@ -110,16 +112,16 @@ The checks below cover the merged implementation and preview flows (spec PR 111)
 - [x] A parent can allow or turn off a teen's learned feed through a texted link (PR 115, PR 116, PR 118).
 
 **Slice 4: Makers**
-- [ ] As V1: the new questions (about, genre, tags, languages, players, servers, good to know, 3 to 10 screenshots, up to 5 clips of each shape at 15 to 60 seconds, All Ages, 13+, 16+ or 18+); a new maker's three steps; the page editor one question at a time with social icons and Wada themes; Sent back, Accepted and the acceptance rate; decision day with weekly seats; a live game's rooms and changes held for review; a maker's numbers and the played-this-week switch; test videos; the CLI and `npx ruken mcp` doing everything the browser does; Report this page
-- [ ] Game page data V1's database lacks (section 5): the game's own colours (Make it yours)
-- [ ] Submission flow ported (new game, questions, check, agreement, take off, throw away, GitHub connect, and the maker page editor `/make/page` with links and take-down), restyled in glass
-- [ ] The "plays offline?" question, plus the file scan flagged to staff; file list with sizes stored
-- [ ] Staff review before a game goes live (ported), and Report a game
-- [ ] /api/v1 games, GitHub and agreement, with CLI contract tests
-- [ ] Maker page: links and game tiles
-- [ ] You page: My games for makers
-- [ ] Make it yours: the maker's own colours, title font and banner on their game page
-- [ ] Playtests, as V1 (spec section 3, 00:10 UTC): Ask to playtest, the maker's Playtesters page with invite link, Let them play and Stop; playtesters play free until Ruken opens
+- [x] As V1: the new questions (about, genre, tags, languages, players, servers, good to know, 3 to 10 screenshots, up to 5 clips of each shape at 15 to 60 seconds, age calculated from the content answers); a new maker's three steps; the page editor one question at a time with social icons and Wada themes; Sent back, Accepted and the acceptance rate; decision day with weekly seats; a live game's rooms and changes held for review; a maker's numbers and the played-this-week switch; test videos; the CLI and `npx ruken mcp` doing everything the browser does; Report this page
+- [x] Game page data V1's database lacks (section 5): the game's own colours (Make it yours)
+- [x] Submission flow ported (new game, questions, check, agreement, take off, throw away, GitHub connect, and the maker page editor `/make/page` with links and take-down), restyled in glass
+- [x] The "plays offline?" question, plus the file scan flagged to staff; file list with sizes stored
+- [x] Staff review before a game goes live (ported), and Report a game
+- [x] `/api/v1` games, GitHub, agreement, media, appearance, numbers, playtesters and maker pages with CLI and MCP contract tests
+- [x] Maker page: links and game tiles
+- [x] You page: My games for makers
+- [x] Make it yours: the maker's own colours, title font and banner on their game page
+- [x] Playtests, as V1 (spec section 3, 00:10 UTC): Ask to playtest, the maker's Playtesters page with invite link, Let them play and Stop; playtesters play free until Ruken opens
 
 **Slice 5: Actions, Followed, sends, Your turn**
 - [ ] As V1: follow a game; Your games (Continue, recently played, hours, what you own, your wishlist); Your feed (`/me/feed`); Report on reviews, replies and talks
@@ -214,7 +216,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | RukenPrivate's worker type check pointed at the new repo (spec setup step) | 3 | slice 2 brings ranker.ts, public-ranker.ts, lib/clock.ts, lib/random.ts | ready for owner approval (contract files landed in [PR 101](https://github.com/RukenApp/Ruken/pull/101), `/healthz/feed` in [PR 103](https://github.com/RukenApp/Ruken/pull/103)) |
 | Slice 3: Accounts and play (Play card, game page and $0 membership) | 3 | slice 2 merged | [PR 111](https://github.com/RukenApp/Ruken/pull/111) and all nine units merged on `main` at `626458e` (A PR 113, C PR 114, B PR 115, D PR 116, E PR 118, G PR 119, F PR 117, I PR 120, H PR 121). Live services remain behind Gates 3–4. |
 | Slice 3 end: end-to-end walk, design round, screens page and retrospective | 1 | slice 3 merged | All nine units merged on `main` at `626458e`. [Lessons recorded](history.md#slice-3-accounts-and-play). The [standing instruction](owner-rules.md) keeps internal reviews and lets Slice 4 start without waiting for the owner's walk or Gate 5. |
-| Slice 4: Makers (submission port, review, /api/v1 games, Make it yours, playtests, game page data) | 3 | slice 3 merged | spec next |
+| Slice 4: Makers (submission port, review, /api/v1 games, Make it yours, playtests, game page data) | 3 | slice 3 merged | A–M merged, N implemented locally |
 | Slice 4 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 4 merged | waiting |
 | Slice 5: Actions, Followed, sends, Your turn, wishlist, reviews, talks | 3 | slice 4 merged | waiting |
 | Slice 5 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 5 merged | waiting |

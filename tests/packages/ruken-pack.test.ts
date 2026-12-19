@@ -13,6 +13,11 @@ it("installs the tarball outside the workspace and runs npx ruken --help", () =>
     execFileSync("npm", ["install", "--offline", "--no-audit", "--no-fund", join(cwd, archive)], options);
     const help = execFileSync("npx", ["--no-install", "ruken", "--help"], options);
     expect(help).toContain("npx ruken sign-in");
+    expect(help).toContain("npx ruken mcp");
+    const tools = execFileSync("npx", ["--no-install", "ruken", "mcp"], {
+      ...options, input: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n',
+    });
+    expect(JSON.parse(tools).result.tools).toContainEqual(expect.objectContaining({ name: "set_banner" }));
     expect(help).toContain("npx ruken video <game> upright|wide <file>");
   } finally {
     rmSync(cwd, { recursive: true, force: true });

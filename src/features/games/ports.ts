@@ -40,7 +40,8 @@ export interface MakerGame extends Answers, Held {
   clipCount: number;
 }
 
-export type Changes = Omit<ReturnType<typeof mergedAnswers>, "contentAnswers"> & Partial<Held> & {
+export type Changes = Omit<ReturnType<typeof mergedAnswers>, "contentAnswers" | "bannerKey"> & Partial<Held> & {
+  bannerKey?: string | null;
   contentAnswers?: (ContentAnswers & { rightAway?: true }) | { rightAway: true } | null;
   look?: import("./game-theme.ts").Look;
   slug?: string;

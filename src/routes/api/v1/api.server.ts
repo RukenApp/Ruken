@@ -1,8 +1,10 @@
 import type { RequestEvent } from "@sveltejs/kit";
-import { accountsOf, COMPUTER_WORDS } from "../../../features/accounts/accounts.ts";
-import { GameError } from "../../../features/games/games.ts";
+import { accountsOf, COMPUTER_WORDS, validHandle } from "../../../features/accounts/accounts.ts";
+import { GameError, slugProblem, uploadBytes, checkedLength } from "../../../features/games/games.ts";
 
 const JSON_MAX_BYTES = 20_000;
+// Both tables use CUID2. The preview seed supplies stable link and post IDs.
+const itemId = /^(?:[a-z][a-z0-9]{23}|seed-link-(?:link|social|game_elsewhere)|seed-update-(?:waiting|[a-z2-7]{10}-[0-9]+))$/;
 
 /** An answer that ends the request from deep inside a helper: `maker` throws a 401 or a 429 as one. */
 export class Answered extends Error {
@@ -22,6 +24,15 @@ export function api<Event extends RequestEvent>(handler: (event: Event) => Promi
   return async (event: Event): Promise<Response> => {
     let response: Response;
     try {
+      // Reject malformed path parameters before even looking up a computer key.
+      const { game, shape, n, part, handle, id } = event.params;
+      if ((game !== undefined && slugProblem(game)) ||
+          (shape !== undefined && shape !== "upright" && shape !== "wide") ||
+          (part !== undefined && !["age", "upright", "wide"].includes(part)) ||
+          (n !== undefined && !(shape ? /^[0-4]$/ : /^[0-9]$/).test(n)) ||
+          (handle !== undefined && !validHandle(handle)) ||
+          (id !== undefined && !itemId.test(id)))
+        throw new GameError("We can't find that game.", 404);
       response = await handler(event);
     } catch (thrown) {
       if (thrown instanceof Answered) response = thrown.response;
@@ -57,29 +68,25 @@ export async function maker(event: RequestEvent) {
   const caller = await service.readKey(event.request.headers.get("authorization"));
   if (!caller) throw new Answered(problem(401, COMPUTER_WORDS.signInAgain));
   if (!await service.allowed(caller.userId)) throw new Answered(problem(429, "Wait a minute and try again."));
+  // Commands with no input still send an empty JSON object. Bound those bodies too.
+  const { request, url } = event;
+  if (request.body && (request.method === "DELETE" || url.pathname === "/api/v1/agreement" ||
+      url.pathname === "/api/v1/page" && request.method === "PUT" ||
+      /^\/api\/v1\/games\/[^/]+\/(send|new-version|take-off|put-back)$/.test(url.pathname)))
+    checkedLength(request, JSON_MAX_BYTES, () => "That answer is too long.");
   return { service, ...caller };
 }
 
-/** A JSON object from the request, or null when the body is not one or is too big. */
+export async function upload(event: RequestEvent, caller: Awaited<ReturnType<typeof maker>>, limit: number) {
+  checkedLength(event.request, limit, () => "That file is too big.");
+  await countUpload(caller);
+  return event.request;
+}
+
 export async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const length = request.headers.get("content-length");
-  if (length !== null && (!/^\d+$/.test(length) || Number(length) > JSON_MAX_BYTES)) return null;
-  if (!request.body) return null;
+  const bytes = await uploadBytes(request, JSON_MAX_BYTES, () => "That answer is too long.");
   try {
-    const reader = request.body.getReader();
-    const bytes = new Uint8Array(JSON_MAX_BYTES);
-    let size = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (size + value.length > JSON_MAX_BYTES) {
-        await reader.cancel();
-        return null;
-      }
-      bytes.set(value, size);
-      size += value.length;
-    }
-    const body: unknown = JSON.parse(new TextDecoder().decode(bytes.subarray(0, size)));
+    const body: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     return typeof body === "object" && body !== null && !Array.isArray(body)
       ? (body as Record<string, unknown>)
       : null;

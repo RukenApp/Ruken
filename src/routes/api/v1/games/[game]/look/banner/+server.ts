@@ -1,0 +1,13 @@
+import { PICTURE_MAX_BYTES } from "../../../../../../../features/games/games.ts";
+import { upload } from "../../../../api.server.ts";
+import { cleanUp, onGame } from "../../../../games/game-call.server.ts";
+
+export const PUT = onGame(async ({ event, caller, game, service }) => {
+  await service.saveLook(game, await upload(event, caller, PICTURE_MAX_BYTES), event.locals.root.files, true);
+  return Response.json({ waitsForReview: true });
+});
+
+export const DELETE = onGame(async ({ event, game, userId, service }) => {
+  await cleanUp(event.locals.root.files, await service.removeBanner(game.slug, userId));
+  return Response.json({ removed: true });
+});

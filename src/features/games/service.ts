@@ -9,7 +9,7 @@ import { isAdultOn } from "../accounts/accounts.ts";
 import { hasAgreed, recordAgreement } from "./agreement.ts";
 import { contentFrom } from "./content.ts";
 import {
-  aboutProblem, factsFrom, filesFrom, freeSlug, GameError, nameProblem, oneLineProblem,
+  aboutProblem, factFields, factsFrom, MADE_WITH, filesFrom, freeSlug, GameError, nameProblem, oneLineProblem,
   playsOnFromControls, slugOf, text, websites,
 } from "./fields.ts";
 import { clearedHeld, mergedAnswers, withoutHeld, type HeldAnswers } from "./held.ts";
@@ -180,6 +180,47 @@ async function leaveLive(store: GameStore, game: MakerGame, state: "taken_off" |
   return keys;
 }
 
+const factKeys = {
+  plays: "controls", players: "playerModes", servers: "serverAreas",
+  languages: "languages", offline: "playsOffline", alsoTrue: "goodToKnow",
+} as const;
+type SingleField = keyof typeof factKeys | "address" | "madeWith";
+
+// Read sibling answers under the same lock as the write. A draft can answer the facts in any order.
+async function changeField(store: GameStore, game: MakerGame, key: SingleField, value: unknown, clock: Clock) {
+  if (game.state === "taken_down") throw new GameError(w.locked);
+  if (key === "address") {
+    if (game.state !== "draft") throw new GameError(w.fixed);
+    return answer(store, game, { question: "name", name: game.name, slug: value }, clock);
+  }
+  const current = { ...game, ...mergedAnswers(game) };
+  if (key === "madeWith") {
+    const madeWith = text(value);
+    if (!MADE_WITH.includes(madeWith)) throw new GameError(w.engine);
+    if (game.state === "draft" && !current.repoFullName)
+      return store.save(game.id, { madeWith, changedAt: changed(game, clock) });
+    return answer(store, game, { ...current, question: "files", madeWith }, clock);
+  }
+  if (key === "offline" ? typeof value !== "boolean" : !Array.isArray(value)) throw new GameError(w.invalid);
+  const input = { ...current, [factKeys[key]]: value };
+  const fields = factFields(input);
+  if (key === "players" && !fields.playerModes.length) throw new GameError(w.choose);
+  if (key === "players" && !fields.playerModes.includes("online")) fields.serverAreas = [];
+  if (game.state === "draft") {
+    await store.save(game.id, { ...fields, ...(typeof value === "boolean" && { playsOffline: value }),
+      changedAt: changed(game, clock) });
+    return;
+  }
+  // A maker switching a live game to online play can choose its servers first.
+  if (key === "servers" && !fields.playerModes.includes("online") && !game.pendingSince) {
+    if (typeof current.playsOffline !== "boolean") throw new GameError(w.offline);
+    const facts = { ...fields, playsOffline: current.playsOffline };
+    return store.save(game.id, { changedAt: changed(game, clock), ...(game.state === "live"
+      ? { heldAnswers: { ...game.heldAnswers, facts } } : facts) });
+  }
+  return answer(store, game, { ...input, question: "facts" }, clock);
+}
+
 export function createGames(repository: GamesRepository = gamesRepository(), clock: Clock = systemClock,
   random = () => crypto.getRandomValues(new Uint8Array(10))) {
   function own<T>(slug: string, userId: string, work: (store: GameStore, game: MakerGame) => Promise<T>) {
@@ -221,6 +262,17 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       const old = await storeUpload(files, key, bytes, () => save(key));
       if (old && old !== key) await files.delete(old);
     },
+    changeField: (slug: string, userId: string, key: SingleField, value: unknown) =>
+      own(slug, userId, (store, game) => changeField(store, game, key, value, clock)),
+    removeBanner: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
+      if (game.state !== "live") throw new GameError(w.missing, 404);
+      const data: Changes = { bannerKey: null, heldBannerKey: null, changedAt: changed(game, clock),
+        toFix: game.toFix.filter(part => part !== "page_look") };
+      if (game.heldBannerKey && !hasChanges({ ...game, ...data }))
+        Object.assign(data, { pendingPullId: null, pendingSince: null });
+      await store.save(game.id, data);
+      return [game.bannerKey, game.heldBannerKey].filter((key): key is string => !!key);
+    }),
     freeSlug: (slug: string) => freeSlug(slug, repository.taken),
     hasAgreed: (userId: string) => hasAgreed(repository, userId),
     recordAgreement: (userId: string) => recordAgreement(repository, clock, userId),

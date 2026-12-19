@@ -37,7 +37,8 @@ export async function changeFiles({ event, game, userId, service }: GameCall, fi
 export async function change(call: GameCall, body: Record<string, unknown> | null) {
   if (!body) return bad();
   const { game, userId, service } = call;
-  const keys = Object.keys(body).filter(key => key !== "contentMarks" || body.ageRating === undefined);
+  const keys = Object.keys(body).filter(key =>
+    !(key === "contentMarks" && body.ageRating !== undefined) && !(key === "note" && body.content !== undefined));
   if (keys.length > 1) return problem(400, "Change one thing at a time.");
   const [key] = keys;
   const { name, oneLine, websites, ageRating, contentMarks, playerCount } = body;
@@ -52,6 +53,29 @@ export async function change(call: GameCall, body: Record<string, unknown> | nul
       case "oneLine":
         if (typeof oneLine !== "string") return bad();
         return await service.answers(game.slug, userId, { question: "line", oneLine: oneLine.replace(/\s*[\r\n]+\s*/g, " ") });
+      case "about":
+      case "kind":
+        return await service.answers(game.slug, userId, { question: key, [key]: body[key] });
+      case "content": {
+        const content = body.content;
+        if (!content || typeof content !== "object" || Array.isArray(content)) return bad();
+        const { note, ...answers } = content as Record<string, unknown>;
+        if (note !== undefined && body.note !== undefined) return bad();
+        return await service.answers(game.slug, userId, {
+          question: "whats-in", contentAnswers: answers, contentNote: note === undefined ? body.note : note,
+        });
+      }
+      case "release":
+        return await service.answers(game.slug, userId, { question: "when", release: body.release });
+      case "address":
+      case "madeWith":
+      case "plays":
+      case "players":
+      case "servers":
+      case "languages":
+      case "offline":
+      case "alsoTrue":
+        return await service.changeField(game.slug, userId, key, body[key]);
       case "files": return await changeFiles(call, body.files);
       case "websites":
         if (!Array.isArray(websites) || websites.some(value => typeof value !== "string")) return bad();

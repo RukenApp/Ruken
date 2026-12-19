@@ -1,0 +1,44 @@
+import type { RequestEvent } from "@sveltejs/kit";
+import { pageEditor, isPhotoKey, type EditorProblem } from "../../../../features/profiles/profiles.ts";
+import { pickProfileWords } from "../../../../lib/words/profiles/index.ts";
+import { api, maker, problem, readJson } from "../api.server.ts";
+
+export const words = pickProfileWords("en").makerPage;
+type Editor = ReturnType<typeof pageEditor>;
+type PageCall = { event: RequestEvent; caller: Awaited<ReturnType<typeof maker>>; edit: Editor };
+
+async function view(edit: Editor) {
+  const { handle, name, oneLine, themeId, listed, views, photoKey, links } = await edit.read();
+  return { handle, name, oneLine, themeId, listed, views,
+    photo: photoKey && isPhotoKey(photoKey) ? "/media/" + photoKey : null,
+    links: links.map(({ id, title, url, kind, hidden }) => ({ id, title, url, kind, hidden })) };
+}
+
+export function onPage(run: (call: PageCall) => Promise<Response | EditorProblem | null | void>, links = false) {
+  return api(async event => {
+    const caller = await maker(event);
+    if (!(await caller.service.whoIs(caller.userId)).handle) return problem(404, words.gone);
+    const edit = pageEditor(caller.userId, event.locals.root.files, undefined, ["en"]);
+    const result = await run({ event, caller, edit });
+    if (result instanceof Response) return result;
+    if (result) return Response.json(result, { status: result.problem === words.missing ? 404 : 400 });
+    const page = await view(edit);
+    return Response.json(links ? { links: page.links } : page, { status: event.request.method === "POST" ? 201 : 200 });
+  });
+}
+
+export async function saveLink({ event, edit }: PageCall) {
+  const { id } = event.params;
+  const link = id ? (await edit.read()).links.find(row => row.id === id) : undefined;
+  if (id && !link) return problem(404, words.missing);
+  const body = await readJson(event.request);
+  if (!body) return problem(400, words.kind);
+  if (id && Object.keys(body).length === 1) {
+    if (typeof body.hidden === "boolean") return edit.hidden(id, body.hidden);
+    if (body.move === "up" || body.move === "down") return edit.move(id, body.move);
+  }
+  const { kind = link?.kind ?? "link", title = link?.title ?? "", url = link?.url } = body;
+  if ((kind !== "link" && kind !== "social" && kind !== "game_elsewhere") ||
+      typeof title !== "string" || typeof url !== "string") return problem(400, words.kind);
+  return edit.link({ kind, title, url }, id);
+}

@@ -1,7 +1,7 @@
 import { beforeAll, afterAll, it, expect, spyOn } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { startTestDatabase, type TestDatabase } from "../features/accounts/database.ts";
 import { databasePerRequest } from "../../src/lib/server/db.ts";
 import { accountsOf, COMPUTER_WORDS } from "../../src/features/accounts/accounts.ts";
@@ -17,8 +17,6 @@ import { TestClock } from "../support/test-clock.ts";
 import { finishGitHub, startGitHub } from "../../src/features/gamefiles/gamefiles.ts";
 import { createChecks } from "../../src/features/checks/checks.ts";
 import { POST as review } from "../../src/routes/jobs/review/+server.ts";
-import { POST as answers } from "../../src/routes/api/make/[game]/answers/+server.ts";
-import { POST as pictures } from "../../src/routes/api/make/[game]/pictures/+server.ts";
 import * as games from "../../src/routes/api/v1/games/+server.ts";
 import * as game from "../../src/routes/api/v1/games/[game]/+server.ts";
 import * as files from "../../src/routes/api/v1/games/[game]/files/+server.ts";
@@ -33,10 +31,29 @@ import { GET as github } from "../../src/routes/api/v1/github/+server.ts";
 import { GET as repos } from "../../src/routes/api/v1/github/repos/+server.ts";
 import { GET as branches } from "../../src/routes/api/v1/github/repos/[owner]/[repo]/branches/+server.ts";
 
+import * as clips from "../../src/routes/api/v1/games/[game]/clips/[shape]/+server.ts";
+import * as clip from "../../src/routes/api/v1/games/[game]/clips/[shape]/[n]/+server.ts";
+import * as pictures from "../../src/routes/api/v1/games/[game]/pictures/+server.ts";
+import * as picture from "../../src/routes/api/v1/games/[game]/pictures/[n]/+server.ts";
+import * as posts from "../../src/routes/api/v1/games/[game]/updates/+server.ts";
+import * as post from "../../src/routes/api/v1/games/[game]/updates/[id]/+server.ts";
+import * as look from "../../src/routes/api/v1/games/[game]/look/+server.ts";
+import * as banner from "../../src/routes/api/v1/games/[game]/look/banner/+server.ts";
+import * as numbers from "../../src/routes/api/v1/games/[game]/numbers/+server.ts";
+import * as testers from "../../src/routes/api/v1/games/[game]/playtesters/+server.ts";
+import * as invite from "../../src/routes/api/v1/games/[game]/playtesters/link/+server.ts";
+import * as tester from "../../src/routes/api/v1/games/[game]/playtesters/[handle]/+server.ts";
+import * as page from "../../src/routes/api/v1/page/+server.ts";
+import * as colours from "../../src/routes/api/v1/page/colours/+server.ts";
+import * as photo from "../../src/routes/api/v1/page/photo/+server.ts";
+import * as links from "../../src/routes/api/v1/page/links/+server.ts";
+import * as link from "../../src/routes/api/v1/page/links/[id]/+server.ts";
+
 const tasks: (() => Promise<void>)[] = [];
 let db: TestDatabase;
 let userId: string;
 const root = {
+  opensAt: null,
   auth: { production: false, secret: "test-secret", baseURL: "http://localhost" },
   files: new MemoryFileStore(), jobs: { secret: "example" },
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
@@ -54,8 +71,39 @@ const routes = Object.entries({
   "GET /api/v1/agreement": agreement.GET, "POST /api/v1/agreement": agreement.POST,
   "GET /api/v1/github": github, "GET /api/v1/github/repos": repos,
   "GET /api/v1/github/repos/:owner/:repo/branches": branches,
+  "GET /api/v1/games/:game/clips/:shape": clips.GET,
+  "POST /api/v1/games/:game/clips/:shape": clips.POST,
+  "DELETE /api/v1/games/:game/clips/:shape/:n": clip.DELETE,
+  "GET /api/v1/games/:game/pictures": pictures.GET,
+  "POST /api/v1/games/:game/pictures": pictures.POST,
+  "DELETE /api/v1/games/:game/pictures/:n": picture.DELETE,
+  "GET /api/v1/games/:game/updates": posts.GET,
+  "POST /api/v1/games/:game/updates": posts.POST,
+  "PATCH /api/v1/games/:game/updates/:id": post.PATCH,
+  "DELETE /api/v1/games/:game/updates/:id": post.DELETE,
+  "GET /api/v1/games/:game/look": look.GET,
+  "PATCH /api/v1/games/:game/look": look.PATCH,
+  "PUT /api/v1/games/:game/look/banner": banner.PUT,
+  "DELETE /api/v1/games/:game/look/banner": banner.DELETE,
+  "GET /api/v1/games/:game/numbers": numbers.GET,
+  "GET /api/v1/games/:game/playtesters": testers.GET,
+  "PATCH /api/v1/games/:game/playtesters": testers.PATCH,
+  "POST /api/v1/games/:game/playtesters/link": invite.POST,
+  "POST /api/v1/games/:game/playtesters/:handle": tester.POST,
+  "DELETE /api/v1/games/:game/playtesters/:handle": tester.DELETE,
+  "GET /api/v1/page": page.GET,
+  "PUT /api/v1/page": page.PUT,
+  "PATCH /api/v1/page": page.PATCH,
+  "DELETE /api/v1/page": page.DELETE,
+  "GET /api/v1/page/colours": colours.GET,
+  "PUT /api/v1/page/photo": photo.PUT,
+  "DELETE /api/v1/page/photo": photo.DELETE,
+  "GET /api/v1/page/links": links.GET,
+  "POST /api/v1/page/links": links.POST,
+  "PATCH /api/v1/page/links/:id": link.PATCH,
+  "DELETE /api/v1/page/links/:id": link.DELETE,
   "POST /jobs/review": review,
-  "POST /api/make/:game/answers": answers, "POST /api/make/:game/pictures": pictures,
+  "GET /api/v1/games/:game/files": files.GET,
   "GET /api/v1/me": me, "DELETE /api/v1/me/key": signOut,
 }).map(([route, handler]) => {
   const [method, pathname] = route.split(" ");
@@ -78,8 +126,8 @@ async function dispatch(request: Request) {
   if (!route) return new Response(null, { status: 404 });
   const { handler } = route;
   const params = route.pattern.exec(request.url)!.pathname.groups;
-  if (params.game) params.game = decodeURIComponent(params.game);
-  const viewer = url.pathname.startsWith("/api/make/") ? { userId } : null;
+  for (const [key, value] of Object.entries(params)) if (value) params[key] = decodeURIComponent(value);
+  const viewer = null;
   const event = { request, url, params, locals: { root, viewer }, getClientAddress: () => "127.0.0.1" } as never;
   return databasePerRequest(() => db.prisma, () => {})({ event, resolve: async () => {
     const response = await handler(event);
@@ -89,7 +137,13 @@ async function dispatch(request: Request) {
   } });
 }
 
-it("runs the pinned CLI from sign-in through review, live changes, removal and sign-out", async () => {
+function jsonRequest(url: string, method: string, data: object, authorization = "") {
+  const body = JSON.stringify(data);
+  return new Request(url, { method, body, headers: { authorization, "content-type": "application/json",
+    "content-length": String(Buffer.byteLength(body)) } });
+}
+
+it("runs the CLI from sign-in through review, live changes, removal and sign-out", async () => {
   const dir = mkdtempSync(join(tmpdir(), "ruken-cli-"));
   const file = join(dir, "key");
   const service = accountsOf(root, db.prisma);
@@ -146,8 +200,7 @@ it("runs the pinned CLI from sign-in through review, live changes, removal and s
 
 it("pins start, pending, slow, declined, incorrect and expired answers", async () => {
   const service = accountsOf(root, db.prisma);
-  const post = (path: string, body: unknown) => dispatch(new Request("http://localhost/api/v1/sign-in/" + path,
-    { method: "POST", body: JSON.stringify(body) }));
+  const post = (path: string, body: unknown) => dispatch(jsonRequest("http://localhost/api/v1/sign-in/" + path, "POST", body as object));
   for (const scenario of ["waiting", "no", "wrong", "expired"]) {
     const started = await post("start", {});
     expect(started.status).toBe(200);
@@ -172,6 +225,12 @@ it("pins start, pending, slow, declined, incorrect and expired answers", async (
     }
   }
 });
+
+const fields = { about: "A race through space.", kind: "racing", plays: "touch", players: "alone", servers: "none",
+  languages: "en", offline: "yes", alsoTrue: "one_hand", madeWith: "godot", release: "now" };
+const content = { fighting: "none", scary: "none", language: "none", drugs: "none",
+  nudity: "none", gambling: "none", jokes: "none", lootBoxes: "none" };
+const png = Buffer.from("89504e470d0a1a0a0000000d494844520000050000000300", "hex");
 
 async function makerJourney(cli: (command: string, input?: string) => Promise<string>, origin: string, key: string, dir: string) {
   const slug = "moon-run";
@@ -199,12 +258,12 @@ preview-maker/unfinished (main branch: main)
   expect(await cli("branches preview-maker/sample-game")).toBe("Branches of preview-maker/sample-game:\nmain\n");
   expect(await cli("files moon-run preview-maker/sample-game")).toBe(saved);
   expect((await state()).files).toEqual({ repo: "preview-maker/sample-game", branch: null, folder: "" });
-  const defaultBranch = await dispatch(new Request(origin + "/api/v1/games/moon-run/files", { method: "PATCH",
-    headers: { authorization: "Bearer " + key }, body: JSON.stringify({ repo: "preview-maker/sample-game" }) }));
+  const defaultBranch = await dispatch(jsonRequest(origin + "/api/v1/games/moon-run/files", "PATCH",
+    { repo: "preview-maker/sample-game" }, "Bearer " + key));
   expect(defaultBranch.status).toBe(200);
   expect((await defaultBranch.json()).files.branch).toBeNull();
-  const selection = await dispatch(new Request(origin + "/api/v1/games/moon-run/files", { method: "PATCH",
-    headers: { authorization: "Bearer " + key }, body: JSON.stringify({ repo: "preview-maker/sample-game", branch: "main" }) }));
+  const selection = await dispatch(jsonRequest(origin + "/api/v1/games/moon-run/files", "PATCH",
+    { repo: "preview-maker/sample-game", branch: "main" }, "Bearer " + key));
   expect(selection.status).toBe(200);
   const movie = readFileSync("src/stories/clips/tall.mp4");
   movie.writeUInt32BE(15000, movie.indexOf("mvhd") + 20);
@@ -215,25 +274,26 @@ preview-maker/unfinished (main branch: main)
       .toBe(`Added. Moon Run's ${shape} video is in. See it with: npx ruken game moon-run\n`);
   }
   expect(await db.prisma.gameClip.count()).toBe(2);
-  // The pinned CLI predates pictures and the new questions. Complete them through the maker's screen endpoints.
-  const png = Buffer.from("89504e470d0a1a0a0000000d494844520000028000000300", "hex");
-  for (let n = 0; n < 3; n++) {
-    const response = await dispatch(new Request(origin + "/api/make/moon-run/pictures", { method: "POST",
-      headers: { origin, "content-type": "image/png", "content-length": String(png.length) }, body: new Uint8Array(png) }));
-    expect(await response.json()).toMatchObject({ position: n });
+  expect(await cli("clips add moon-run upright " + file)).toContain("position 1");
+  expect(await cli("clips moon-run upright")).toContain("bytes");
+  expect(await cli("clips remove moon-run upright 1")).toBe("Removed.\n");
+  const picture = join(dir, "moon.png");
+  writeFileSync(picture, png);
+  for (let n = 0; n < 4; n++) expect(await cli("pictures add moon-run " + picture)).toContain("position " + n);
+  expect(await cli("pictures remove moon-run 3")).toBe("Removed.\n");
+  expect(await cli("pictures moon-run")).toContain("bytes");
+  expect(await cli("files list moon-run")).toContain("index.html");
+  for (const [field, value] of Object.entries(fields)) {
+    expect(await cli("set moon-run " + field + " " + value)).toBe(saved);
   }
-  for (const answer of [
-    { question: "about", about: "A race through space." }, { question: "kind", kind: ["racing"] },
-    { question: "facts", playerModes: ["alone"], playsOffline: true },
-    { question: "whats-in", contentAnswers: { fighting: "none", scary: "none", language: "none", drugs: "none",
-      nudity: "none", gambling: "none", jokes: "none", lootBoxes: "none" } },
-    { question: "when", release: null },
-  ]) {
-    const response = await dispatch(new Request(origin + "/api/make/moon-run/answers", {
-      method: "POST", headers: { origin }, body: JSON.stringify(answer),
-    }));
-    expect(await response.json()).toEqual({ slug });
-  }
+  expect(await cli("set moon-run content " + JSON.stringify(content) + " --note Peaceful"))
+    .toBe(saved + "Who it is for: 3+\n");
+  expect(await state()).toMatchObject({ note: "Peaceful", content, players: ["alone"], offline: true,
+    plays: ["gamepad", "touch"], madeWith: "godot", kind: ["racing"], releaseAnswered: true });
+  const postId = (await cli("post moon-run News Welcome")).split(" ")[2]!.split(".")[0];
+  expect(await cli("post change moon-run " + postId + " News Updated")).toContain("Saved post");
+  expect(await cli("post moon-run")).toContain("Updated");
+  expect(await cli("post delete moon-run " + postId)).toContain("Removed");
   expect(await cli("agree moon-run", "yes")).toBe(`Ruken maker agreement, version 4
 1. It's still your game. You keep it, and you can take it off Ruken any time.
 2. We check every game and every change before players see it.
@@ -271,6 +331,41 @@ It is waiting for review.
     return new Response();
   } });
   expect((await state()).state).toBe("live");
+  expect(await cli("numbers moon-run 28")).toBeTruthy();
+  expect(await cli("look set moon-run 0 old")).toContain("Saved");
+  expect(await cli("look moon-run")).toContain("font old");
+  expect(await cli("playtesters on moon-run")).toContain("on");
+  for (const handle of ["rose", "lily"]) {
+    const player = await createUser(db.prisma);
+    await db.prisma.makerPage.create({ data: { userId: player, handle, name: handle } });
+    await db.prisma.playtester.create({ data: {
+      game: { connect: { slug } }, user: { connect: { id: player } }, state: "asked", via: "ask", askedAt: new Date(),
+    } });
+  }
+  expect(await cli("playtesters moon-run")).toContain("@rose");
+  expect(await cli("playtesters yes moon-run rose")).toContain("Playing\n@rose");
+  expect(await cli("playtesters no moon-run lily")).not.toContain("@lily");
+  expect(await cli("playtesters remove moon-run rose")).not.toContain("@rose");
+  const invite = await cli("playtesters invite moon-run");
+  expect(invite).toContain(origin + "/p/");
+  expect(await cli("playtesters invite moon-run --new")).not.toBe(invite);
+  expect(await cli("playtesters off moon-run")).toContain("off");
+  expect(await cli("page set name Moon Maker")).toContain("Moon Maker");
+  expect(await cli("page colours")).toContain("#");
+  expect(await cli("page photo " + picture)).toContain("Photo: added");
+  expect(await cli("page photo remove")).toContain("Photo: none");
+  expect(await cli("page put-back")).toContain("listed");
+  expect(await cli("page take-down", "player.one")).toContain("off Ruken");
+  const linkId = (await cli("links add Home https://example.org")).split(" ")[0]!;
+  expect(await cli("links set " + linkId + " More https://example.org")).toContain("More");
+  await cli("links add Site https://example.com");
+  expect((await cli("links down " + linkId)).split("\n")[1]).toContain("More");
+  expect((await cli("links up " + linkId)).split("\n")[0]).toContain("More");
+  const second = (await cli("links")).split("\n")[1]!.split(" ")[0];
+  await cli("links remove " + second);
+  expect(await cli("links hide " + linkId)).toContain("hidden");
+  expect(await cli("links show " + linkId)).not.toContain("hidden");
+  expect(await cli("links remove " + linkId)).toContain("No links");
   expect(await cli("video moon-run upright " + file))
     .toBe("Sent. Moon Run's new upright video waits for review. See it with: npx ruken game moon-run\n");
   expect((await state()).videos.upright.waitsForReview).toBe(true);
@@ -323,7 +418,7 @@ it("checks the key and ownership before parsing changes, then enforces one answe
   for (const key of ["", "Bearer rk_" + "a".repeat(52)]) {
     await refusal(new Request(games, { headers: { authorization: key, cookie } }), 401, "Sign in again: npx ruken sign-in");
   }
-  const created = await dispatch(new Request(games, { method: "POST", headers: { authorization }, body: '{"name":"Ice Cave"}' }));
+  const created = await dispatch(jsonRequest(games, "POST", { name: "Ice Cave" }, authorization));
   expect(created.status).toBe(201);
   const empty = { added: false, bytes: null, waitsForReview: false };
   expect(await created.json()).toMatchObject({
@@ -342,8 +437,7 @@ it("checks the key and ownership before parsing changes, then enforces one answe
   for (const method of ["GET", "PATCH", "DELETE"]) {
     await refusal(new Request(url, { method, headers: { authorization: other } }), 404, "We can't find that game.");
   }
-  await refusal(new Request(url, { method: "PATCH", headers: { authorization },
-    body: '{"oneLine":"Cold","name":"New Cave"}' }), 400, "Change one thing at a time.");
+  await refusal(jsonRequest(url, "PATCH", { oneLine: "Cold", name: "New Cave" }, authorization), 400, "Change one thing at a time.");
   expect((await db.prisma.game.findUniqueOrThrow({ where: { slug: "ice-cave" } })).oneLine).toBeNull();
   for (const [length, status, message] of [
     ["no", 411, "Send the video again."], ["-1", 411, "Send the video again."],
@@ -364,7 +458,7 @@ it("shares both limits across a maker's keys, including rejected uploads, indepe
   const keys = [await computer(maker), await computer(maker)];
   const headers = (n: number) => ({ authorization: keys[n % 2]! });
   const url = apiUrl + "games";
-  const created = await dispatch(new Request(url, { method: "POST", headers: headers(0), body: '{"name":"Tiny Star"}' }));
+  const created = await dispatch(jsonRequest(url, "POST", { name: "Tiny Star" }, headers(0).authorization));
   expect(created.status).toBe(201);
   const upload = (n: number) => new Request(url + "/tiny-star/videos/wide", { method: "PUT",
     headers: { ...headers(n), "content-type": "video/mp4", "content-length": "1" }, body: "x" });
@@ -396,8 +490,11 @@ it("bounds streamed JSON by actual bytes even without a trustworthy content leng
     const request = new Request(apiUrl + "games", { method: "POST", headers: { authorization }, body: stream });
     if (length) request.headers.set("content-length", length);
     else request.headers.delete("content-length");
-    await refusal(request, 400, "Say the game's name.");
-    if (length === "-1") expect(request.bodyUsed).toBe(false);
+    if (length === "10") await refusal(request, 413, "That answer is too long.");
+    else {
+      expect((await dispatch(request)).status).toBe(411);
+      expect(request.bodyUsed).toBe(false);
+    }
   }
 });
 
@@ -442,4 +539,171 @@ it("deletes only committed pulls after clearing the game, preserving files on da
   } finally {
     cleanup.mockRestore();
   }
+});
+
+it("runs npx ruken mcp over stdio from draft to live, keeping personal actions in the terminal", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ruken-mcp-"));
+  const owner = await createUser(db.prisma);
+  const key = (await computer(owner)).slice(7);
+  const keyFile = join(dir, "key");
+  const bin = join(dir, "node_modules/.bin");
+  mkdirSync(bin, { recursive: true });
+  symlinkSync(resolve("packages/ruken/bin.js"), join(bin, "ruken"));
+  writeFileSync(join(dir, "package.json"), '{"name":"maker","private":true}');
+  writeFileSync(keyFile, key);
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
+  const origin = "http://localhost:" + server.port;
+  const env = { PATH: process.env.PATH, RUKEN_URL: origin, RUKEN_NO_BROWSER: "1", RUKEN_KEY_FILE: keyFile,
+    npm_config_offline: "true", npm_config_cache: join(dir, "cache") };
+  const child = Bun.spawn(["npx", "--no-install", "ruken", "mcp"], {
+    cwd: dir, env, stdin: "pipe", stdout: "pipe", stderr: "pipe", timeout: 45000,
+  });
+  const stderr = new Response(child.stderr).text();
+  const reader = child.stdout.getReader();
+  const decoder = new TextDecoder();
+  const secret = "file-content-must-not-appear";
+  let id = 0;
+  async function rpc(method: string, params: object = {}) {
+    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }) + "\n");
+    await child.stdin.flush();
+    let line = "";
+    while (!line.endsWith("\n")) {
+      const part = await reader.read();
+      if (part.done) throw new Error("MCP closed early");
+      line += decoder.decode(part.value, { stream: true });
+    }
+    expect(line).not.toContain(key);
+    expect(line).not.toContain(secret);
+    const reply = JSON.parse(line);
+    expect(reply.id).toBe(id);
+    return reply.result;
+  }
+  async function call(name: string, args: object, error = false) {
+    const result = await rpc("tools/call", { name, arguments: args });
+    expect(result.isError, name + " " + result.content[0].text).toBe(error);
+    return result.content[0].text as string;
+  }
+  async function terminal(command: string, input: string) {
+    const process = Bun.spawn(["node", "packages/ruken/bin.js", command, "sun-run"], {
+      env, stdin: new TextEncoder().encode(input + "\n"), stdout: "pipe", stderr: "pipe",
+    });
+    expect(await process.exited).toBe(0);
+    return new Response(process.stdout).text();
+  }
+  const game = "sun-run";
+  try {
+    expect((await rpc("initialize", { protocolVersion: "2025-06-18" })).capabilities).toHaveProperty("tools");
+    child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+    const names = (await rpc("tools/list")).tools.map((tool: { name: string }) => tool.name);
+    for (const [name, command] of [["agree", "agree"], ["throw_away", "throw-away"], ["take_page_down", "page take-down"]] as const) {
+      expect(names).not.toContain(name);
+      expect(await call(name, { game }, true)).toContain("npx ruken " + command);
+    }
+    for (const name of ["take_off", "delete_left_files"]) {
+      expect(await call(name, { game }, true)).toContain("confirm");
+      expect(await call(name, { game, confirm: "other" }, true)).toContain("confirm");
+    }
+    expect(await call("start_game", { name: "Sun Run" })).toContain("Started Sun Run");
+    expect(await call("list_games", {})).toContain(game);
+    expect(await call("send_for_review", { game }, true)).toContain("npx ruken agree");
+    for (const [question, value] of Object.entries({ ...fields, line: "Race home", address: game, content })) {
+      const answer = await call("set_answer", { game, question, value });
+      expect(answer).toContain(question === "content" ? "3+" : "Saved.");
+    }
+    await databasePerRequest(() => db.prisma, () => {})({ event: {} as never, resolve: async () => {
+      const link = await startGitHub(root, owner, new URLSearchParams());
+      expect(await finishGitHub(root, owner, new URL(link, origin).searchParams)).toBe("/make");
+      return new Response();
+    } });
+    expect(await call("github_status", {})).toContain("3 game folders");
+    expect(await call("set_files", { game, repo: "preview-maker/sample-game" })).toContain("Saved.");
+    expect(await call("list_files", { game })).toContain("index.html");
+    const movie = readFileSync("src/stories/clips/tall.mp4");
+    movie.writeUInt32BE(15000, movie.indexOf("mvhd") + 20);
+    const file = join(dir, "game.mp4");
+    writeFileSync(file, movie);
+    expect(await call("add_clip", { game, shape: "upright", file })).toContain("position 0");
+    const photo = join(dir, "game.png");
+    writeFileSync(photo, Buffer.concat([png, Buffer.from(secret)]));
+    for (let n = 0; n < 3; n++)
+      expect(await call("add_picture", { game, file: photo })).toContain("position " + n);
+    expect(await call("list_pictures", { game })).toContain("bytes");
+    expect(await terminal("agree", "yes")).toContain("You have agreed");
+    expect(await call("send_for_review", { game })).toContain("waits for review");
+    const waiting = await call("show_game", { game });
+    expect(waiting).toContain("Waiting for review");
+    expect(waiting).toContain("Every question is answered.");
+    await db.prisma.staffAssignment.create({ data: { userId: await createUser(db.prisma), role: "curator" } });
+    const review = async (body: object) => {
+      const response = await dispatch(jsonRequest(origin + "/jobs/review", "POST", { game, ...body }, "Bearer example"));
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const { seen } = await review({ do: "look" });
+    await review({ do: "accept", seen });
+    const { goesOutOn } = await db.prisma.gameReview.findFirstOrThrow({ where: { game: { slug: game } } });
+    const clock = new TestClock(new Date(+goesOutOn! + 86400000).toISOString());
+    await databasePerRequest(() => db.prisma, () => {})({ event: {} as never, resolve: async () => {
+      await createChecks(root, clock).sendOutDecisionDays();
+      return new Response();
+    } });
+    expect(await call("show_game", { game })).toContain("Live");
+    expect(await call("set_banner", { game, file: photo })).toContain("check");
+    expect(await call("set_banner", { game, file: "remove" })).toContain("Saved");
+    await call("set_answer", { game, question: "about", value: "A new race." });
+    expect(await call("send_new_version", { game })).toContain("new version waits");
+    expect(await call("set_player_count", { game, on: false })).toContain("no longer shows");
+    expect(await call("take_off", { game, confirm: game })).toContain("off Ruken");
+    expect(await call("put_back", { game })).toContain("Put back.");
+    await call("take_off", { game, confirm: game });
+    expect(await call("delete_left_files", { game, confirm: game })).toContain("Deleted");
+    expect(await terminal("throw-away", game)).toContain("thrown away");
+    await child.stdin.end();
+    expect(await child.exited).toBe(0);
+    const errors = await stderr;
+    expect(errors).not.toContain(key);
+    expect(errors).not.toContain(secret);
+  } finally {
+    if (child.exitCode === null) child.kill();
+    await server.stop(true);
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 60000);
+
+it("rejects malformed path segments before key lookup and bounds every raw upload", async () => {
+  const owner = await createUser(db.prisma);
+  const authorization = await computer(owner);
+  const headers = { authorization };
+  await db.prisma.makerPage.create({ data: { userId: owner, name: "River", handle: "river" } });
+  await dispatch(jsonRequest(apiUrl + "games", "POST", { name: "River Boat" }, authorization));
+  const base = "games/river-boat/";
+  for (const [method, path] of [
+    ["GET", "games/boat%00"], ["DELETE", base + "playtesters/person%00"], ["GET", base + "clips/wide%00"],
+    ["DELETE", base + "clips/upright/5"], ["DELETE", base + "pictures/0%00"], ["DELETE", base + "pictures/01"],
+    ["DELETE", base + "updates/bad%00"], ["PATCH", "page/links/invalid"], ["DELETE", "page/links/link%00"],
+  ] as const) {
+    // No key. If the request reaches authentication it would be a 401.
+    expect((await dispatch(new Request(apiUrl + path, { method }))).status).toBe(404);
+  }
+  for (const [method, path, limit] of [
+    ["POST", base + "clips/wide", 30_000_000], ["POST", base + "pictures", 5_000_000],
+    ["PUT", base + "look/banner", 5_000_000], ["PUT", "page/photo", 5_000_000],
+    ["PATCH", base.slice(0, -1), 20_000], ["POST", "page/links", 20_000],
+  ] as const) {
+    for (const length of [null, "-2", String(limit + 1)]) {
+      const request = new Request(apiUrl + path, { method, headers, body: "unread" });
+      if (length) request.headers.set("content-length", length);
+      else request.headers.delete("content-length");
+      expect((await dispatch(request)).status, path).toBe(length === String(limit + 1) ? 413 : 411);
+      expect(request.bodyUsed).toBe(false);
+    }
+  }
+  const overflow = new Request(apiUrl + base + "pictures", { method: "POST", body: "too long",
+    headers: { authorization, "content-length": "2" } });
+  expect((await dispatch(overflow)).status).toBe(413);
+  expect((await dispatch(jsonRequest(apiUrl + base.slice(0, -1), "PATCH",
+    { content, note: "Hello", about: "Another change" }, authorization))).status).toBe(400);
+  const other = await computer(await createUser(db.prisma));
+  for (const route of ["page", base + "pictures", base + "files", base + "numbers", base + "look", base + "playtesters"])
+    expect((await dispatch(new Request(apiUrl + route, { headers: { authorization: other } }))).status).toBe(404);
 });

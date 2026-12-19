@@ -166,7 +166,7 @@ async function set(args, ctx) {
   const game = needGame(name);
   if (!question) throw new Told(words.badQuestion);
   const text = value.join(" ").trim();
-  if (text === "") throw new Told(words.needsValue);
+  if (text === "" && !(question === "about" && value.length)) throw new Told(words.needsValue);
   /** @type {Record<string, unknown>} */
   let json;
   if (question === "name") json = { name: text };
@@ -177,9 +177,26 @@ async function set(args, ctx) {
   else if (question === "age") {
     json = { ageRating: ageOf(text) };
     if (flags.marks !== undefined) json.contentMarks = marksOf(flags.marks);
+  } else if (["about", "address", "madeWith"].includes(question)) json = { [question]: text };
+  else if (["kind", "plays", "players", "servers", "languages", "alsoTrue"].includes(question))
+    json = { [question]: text === "none" ? [] : text.split(/[,\s]+/) };
+  else if (question === "offline") {
+    if (!["yes", "no", "true", "false", "on", "off"].includes(text)) throw new Told(words.offline);
+    json = { offline: ["yes", "true", "on"].includes(text) };
+  } else if (question === "release") json = { release: text === "now" ? null : text };
+  else if (question === "content") {
+    try {
+      json = { content: JSON.parse(text), note: flags.note };
+    } catch {
+      throw new Told(words.content);
+    }
   } else throw new Told(words.badQuestion);
   const { status, body } = await ask(ctx, "PATCH", `/api/v1/games/${game}`, { json });
-  if (status >= 200 && status < 300) return saidSaved(ctx, body);
+  if (status >= 200 && status < 300) {
+    saidSaved(ctx, body);
+    if (question === "content") ctx.out(words.ratingLine(body.heldRating ?? body.rating, null));
+    return;
+  }
   // The browser sends a maker on to the marks question; a command has no next screen, so it says what to type.
   if (body?.field === "marks" && question === "age" && flags.marks === undefined) {
     throw new Told(words.needsMarks(decodeURIComponent(game)));
@@ -191,6 +208,14 @@ async function set(args, ctx) {
 async function files(args, ctx) {
   const { rest, flags } = flagged(args);
   const [name, repo] = rest;
+  if (name === "list" && rest.length === 2 && !repo?.includes("/")) {
+    const result = await askOrTell(ctx, "GET", `/api/v1/games/${needGame(repo)}/files`);
+    for (const file of result.files) ctx.out(words.file(file.path, file.bytes));
+    if (result.scan) ctx.out(words.scan(result.scan));
+    if (result.problem) ctx.out(words.copyProblem(result.problem));
+    if (!result.files.length) ctx.out(words.noFiles);
+    return;
+  }
   const game = needGame(name);
   if (!repo) throw new Told(words.filesUsage);
   const saved = await askOrTell(ctx, "PATCH", `/api/v1/games/${game}`, {
@@ -337,14 +362,14 @@ export const games = [
   {
     name: "set",
     usage: words.setUsage,
-    summary: "Answer a question about a game: its name, one line, age, marks or other websites.",
+    summary: "Answer one question about a game.",
     common: true,
     run: set,
   },
   {
     name: "files",
     usage: words.filesUsage,
-    summary: "Choose the GitHub folder a game is played from.",
+    summary: "Choose a GitHub folder or list the stored files with files list <game>.",
     common: true,
     run: files,
   },

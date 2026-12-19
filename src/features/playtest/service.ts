@@ -10,6 +10,11 @@ export function eligible(game: Pick<Game, "releasedAt" | "state">, now: Date, op
   return game.state === "live" && (opensAt === null || now < opensAt || !!game.releasedAt && game.releasedAt > now);
 }
 
+// Only the computer API addresses playtesters by handle. Keep the browser room unchanged.
+export function computerPlaytests(root: { opensAt: Date | null }) {
+  return playtests(root, playtestRepository(true));
+}
+
 export function playtests({ opensAt }: { opensAt: Date | null }, store: PlaytestStore = playtestRepository(),
   now = new Date(systemClock.epochMs()), token = newLinkToken) {
   function visible(game: Game | null, viewer: Player | null): game is Game {

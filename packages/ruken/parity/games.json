@@ -14,7 +14,9 @@
     "command": "new",
     "mcp": "start_game",
     "endpoint": "POST /api/v1/games",
-    "actions": ["make/new#answer"],
+    "actions": [
+      "api/make/new#POST"
+    ],
     "built": true
   },
   {
@@ -28,11 +30,13 @@
   },
   {
     "id": "set",
-    "browser": "Answer name, one line, age, marks, websites",
+    "browser": "Answer one question, including the eight content answers and the age they give",
     "command": "set",
     "mcp": "set_answer",
     "endpoint": "PATCH /api/v1/games/<game>",
-    "actions": ["make/[game]/[question=question]#answer"],
+    "actions": [
+      "api/make/[game]/answers#POST"
+    ],
     "built": true
   },
   {
@@ -41,7 +45,10 @@
     "command": "files",
     "mcp": "set_files",
     "endpoint": "PATCH /api/v1/games/<game>",
-    "actions": [],
+    "actions": [
+      "api/make/[game]/branches#POST",
+      "api/make/[game]/answers#POST"
+    ],
     "built": true
   },
   {
@@ -50,7 +57,7 @@
     "command": "video",
     "mcp": "send_video",
     "endpoint": "PUT /api/v1/games/<game>/videos/<upright|wide>",
-    "actions": ["make/[game]/[question=question]#clip"],
+    "actions": [],
     "built": true
   },
   {
@@ -59,7 +66,10 @@
     "command": "keep-old",
     "mcp": "keep_old",
     "endpoint": "DELETE /api/v1/games/<game>/waiting/<part>",
-    "actions": ["make/[game]/[question=question]#keepOld"],
+    "actions": [
+      "api/make/[game]/state#POST",
+      "api/make/[game]/state#take-back-held"
+    ],
     "built": true
   },
   {
@@ -68,7 +78,9 @@
     "command": "agree",
     "mcp": null,
     "endpoint": "POST /api/v1/agreement",
-    "actions": ["make/[game]/agreement#default"],
+    "actions": [
+      "make/[game]/agreement#default"
+    ],
     "built": true
   },
   {
@@ -77,7 +89,9 @@
     "command": "send",
     "mcp": "send_for_review",
     "endpoint": "POST /api/v1/games/<game>/send",
-    "actions": ["make/[game]/check#send", "make/[game]#send", "make/[game]#sendAgain"],
+    "actions": [
+      "api/make/[game]/send#POST"
+    ],
     "built": true
   },
   {
@@ -86,7 +100,9 @@
     "command": "update",
     "mcp": "send_new_version",
     "endpoint": "POST /api/v1/games/<game>/new-version",
-    "actions": ["make/[game]#newVersion"],
+    "actions": [
+      "api/make/[game]/send#POST"
+    ],
     "built": true
   },
   {
@@ -95,7 +111,10 @@
     "command": "player-count",
     "mcp": "set_player_count",
     "endpoint": "PATCH /api/v1/games/<game>",
-    "actions": ["make/[game]#playerCount"],
+    "actions": [
+      "api/make/[game]/state#POST",
+      "api/make/[game]/state#count"
+    ],
     "built": true
   },
   {
@@ -104,7 +123,10 @@
     "command": "take-off",
     "mcp": "take_off",
     "endpoint": "POST /api/v1/games/<game>/take-off",
-    "actions": ["make/[game]/take-off#takeOff"],
+    "actions": [
+      "api/make/[game]/state#POST",
+      "api/make/[game]/state#take-off"
+    ],
     "built": true
   },
   {
@@ -113,7 +135,10 @@
     "command": "put-back",
     "mcp": "put_back",
     "endpoint": "POST /api/v1/games/<game>/put-back",
-    "actions": ["make/[game]#putBack"],
+    "actions": [
+      "api/make/[game]/state#POST",
+      "api/make/[game]/state#put-back"
+    ],
     "built": true
   },
   {
@@ -122,7 +147,7 @@
     "command": "delete-files",
     "mcp": "delete_left_files",
     "endpoint": "DELETE /api/v1/games/<game>/files",
-    "actions": ["make/[game]#deleteLeft"],
+    "actions": [],
     "built": true
   },
   {
@@ -131,7 +156,19 @@
     "command": "throw-away",
     "mcp": null,
     "endpoint": "DELETE /api/v1/games/<game>",
-    "actions": ["make#throwAway"],
+    "actions": [
+      "api/make/[game]/state#POST",
+      "api/make/[game]/state#throw-away"
+    ],
+    "built": true
+  },
+  {
+    "id": "files-list",
+    "browser": "Stored files, sizes and scan",
+    "command": "files list",
+    "mcp": "list_files",
+    "endpoint": "GET /api/v1/games/<game>/files",
+    "actions": [],
     "built": true
   }
 ]
