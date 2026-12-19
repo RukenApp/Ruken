@@ -531,11 +531,10 @@ async function seedGame(db: PrismaClient, game: typeof games[number]) {
   const repoFullName = repoFor(game);
   const file = previewFile(repoFullName);
   const bytes = file.bytes.length;
-  const pull = await db.gamePull.upsert({
+  await db.gamePull.upsert({
     where: { id: pullId }, update: {},
     create: { id: pullId, gameId: id, commitSha, fileCount: 1, totalBytes: bytes, connectHosts: [], pulledAt: new Date(0) },
   });
-  if (pull.totalBytes !== BigInt(bytes)) await db.gamePull.update({ where: { id: pullId }, data: { totalBytes: bytes } });
   const stored = await db.gameFile.upsert({
     where: { pullId_path: { pullId, path: "index.html" } }, update: {},
     create: { id: `seed-file-${publicId}`, pullId, path: "index.html", bytes, contentType: servedTypeFor("index.html").contentType },

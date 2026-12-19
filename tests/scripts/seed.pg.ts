@@ -1,4 +1,6 @@
-import { previewFile } from "../../src/features/gamefiles/fake-github.ts";
+import { previewFile, sampleRepo } from "../../src/features/gamefiles/fake-github.ts";
+import { startTestDatabase } from "../features/accounts/database.ts";
+import type { PrismaClient } from "../support/generated/prisma/client.ts";
 // The preview seed against a real Postgres (CI's postgres job; TEST_DATABASE_URL), in a database of its own migrated
 // from prisma/migrations, as the preview workflow migrates the Neon `preview` branch before it seeds (spec slice 1,
 // criterion 7). The seed runs twice as the workflow runs it, `pnpm seed:preview`; the second run leaves every row unchanged. Run with `pnpm test:pg`.
@@ -9,7 +11,7 @@ import pg from "pg";
 import { readdirSync, readFileSync } from "node:fs";
 import { verifyPassword } from "better-auth/crypto";
 import {
-  CLIPS, FIXTURE_PASSWORD, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
+  CLIPS, FIXTURE_PASSWORD, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
 } from "../../scripts/seed-preview.ts";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
@@ -43,11 +45,11 @@ const run = (command: string, args: string[]) => {
   return done.stdout;
 };
 
-const snapshot = async () => {
+const snapshot = async (client = db) => {
   const shot: Record<string, string[]> = {};
   for (const table of TABLES) {
     const key = table === "GamePullScan" ? "pullId" : "id";
-    shot[table] = (await db.query(`SELECT json_build_array(xmin::text, row_to_json(t))::text AS data
+    shot[table] = (await client.query(`SELECT json_build_array(xmin::text, row_to_json(t))::text AS data
       FROM "${table}" t ORDER BY "${key}"`)).rows.map(row => row.data);
   }
   return shot;
@@ -262,6 +264,34 @@ describe("the preview seed, on Postgres", () => {
     const second = await snapshot();
     expect(second).toEqual(first);
     for (const table of TABLES) expect(second[table]!.length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("preserves an append-only legacy pull across two seed runs", async () => {
+    const legacy = await startTestDatabase();
+    const prisma = legacy.prisma as unknown as PrismaClient;
+    const client = new pg.Client({ connectionString: legacy.url });
+    try {
+      await client.connect();
+      const { id, publicId, slug, name, makerUserId, pullId, commitSha } = GAMES[0];
+      const maker = MAKERS[0];
+      await prisma.user.create({ data: { id: maker.id, name: maker.name, email: maker.email } });
+      await prisma.game.create({ data: { id, publicId, slug, name, makerUserId } });
+      const pull = await prisma.gamePull.create({ data: {
+        id: pullId, gameId: id, commitSha, fileCount: 1, totalBytes: 1024n, connectHosts: [], pulledAt: new Date(0),
+      } });
+      const bytes = previewFile(sampleRepo).bytes.length;
+      expect(BigInt(bytes)).not.toBe(pull.totalBytes);
+
+      await seed(prisma);
+      expect(await prisma.gamePull.findUnique({ where: { id: pullId } })).toEqual(pull);
+      expect(await prisma.gameFile.findMany({ where: { pullId } })).toMatchObject([{ path: "index.html", bytes }]);
+      const seeded = await snapshot(client);
+      await seed(prisma);
+      expect(await snapshot(client)).toEqual(seeded);
+    } finally {
+      await client.end();
+      await legacy.stop();
+    }
   }, 60_000);
 
   it("upgrades existing accounts, games, clips and maker pages once", async () => {

@@ -85,6 +85,16 @@ describe("where the seed may write", () => {
 });
 
 describe("what the seed puts in", () => {
+  it("never updates or deletes rows through append-only Prisma delegates", () => {
+    const source = readFileSync(join(ROOT, "scripts/seed-preview.ts"), "utf8");
+    const delegates = [
+      "membershipPayment", "membershipStart", "gamePull", "playPass", "playSession", "playBeat", "gameReview",
+      "makerAgreement", "wishlistMail", "journalEntry", "gameReviewPart", "textSent", "decisionDay", "decisionOutcome",
+    ];
+    const mutation = new RegExp(String.raw`\b(${delegates.join("|")})\s*\.\s*(update|delete)(Many)?\s*\(`, "g");
+    expect(source.match(mutation) ?? []).toEqual([]);
+  });
+
   it("at least 3 games, 2 makers and 3 accounts, each marked as test data", () => {
     expect(GAMES.length).toBeGreaterThanOrEqual(3);
     expect(MAKERS.length).toBeGreaterThanOrEqual(2);
