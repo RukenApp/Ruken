@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import type { FeedClip } from "./service.ts";
   import { getWords } from "../../lib/ui/words.ts";
-  import { makeFormat } from "../../lib/words/format.ts";
+  import { shortCount } from "../../lib/words/short.ts";
   import ActionRail from "../../lib/ui/ActionRail.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
   import ClipInfo from "./ClipInfo.svelte";
@@ -17,7 +17,7 @@
   } = $props();
   const words = getWords();
   const w = words.feed;
-  const format = makeFormat({ language: words.locale });
+  const short = shortCount(words.locale);
 </script>
 
 {#if item}
@@ -26,9 +26,9 @@
     <div class="actions">
       <ActionRail
         counts={{
-          like: format.short(item.marks.likes),
-          save: format.short(item.marks.saves),
-          repost: format.short(item.marks.reposts),
+          like: short(item.marks.likes),
+          save: short(item.marks.saves),
+          repost: short(item.marks.reposts),
           share: words.rail.share,
         }}
         onaction={press}

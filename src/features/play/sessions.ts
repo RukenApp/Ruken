@@ -22,7 +22,7 @@ export async function startPlay(
   const { repository, clock } = deps;
   const found = await repository.gameBySlug(input.slug);
   if (!found) return { refused: "missing" } as const;
-  const decision = mayPlay(found, input.viewer);
+  const decision = mayPlay(found, input.viewer, new Date(clock.epochMs()));
   if ("refused" in decision) return decision;
   const { game, basis, pullId, userId } = decision;
   const limit = await deps.rateLimiter.hit(`api:play-start:${input.clientAddress}`, PLAY_STARTS_PER_ADDRESS);

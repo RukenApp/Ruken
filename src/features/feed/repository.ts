@@ -1,14 +1,15 @@
-import { CALENDAR_ZONE } from "../../lib/clock.ts";
+import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Counts, EncodedClip, FeedRepository, ListedGame, PlayDayRow } from "./ports.ts";
 
 // V1 play/time.ts: only sessions started at most one day before the window can still send beats.
 const PLAY_SESSION_LIFE_MS = 24 * 60 * 60 * 1000;
 
-export function feedRepository(): FeedRepository {
+export function feedRepository(clock: Clock = systemClock): FeedRepository {
   const db = prisma();
 
   async function games(slug: string | null): Promise<ListedGame[]> {
+    const now = new Date(clock.epochMs());
     type Row = Omit<ListedGame, "clips"> & { clips: (EncodedClip & { shape: "upright" | "wide" })[] | null };
     const rows = await db.$queryRaw<Row[]>`
       SELECT g.id, g."publicId", g.slug, g.name, g."oneLine", g."makerUserId", g."ageRating"::text,
@@ -27,6 +28,7 @@ export function feedRepository(): FeedRepository {
            AND cardinality(c.ladder) > 0) AS clips
       FROM "Game" g JOIN "GamePull" p ON p.id = g."livePullId"
       WHERE g.state = 'live' AND g."ageRating" IS NOT NULL AND g."oneLine" IS NOT NULL
+        AND (g."releasedAt" IS NULL OR g."releasedAt" <= ${now})
         AND (${slug}::text IS NULL OR g.slug = ${slug})
       ORDER BY g.id`;
     return rows.map(({ clips, ...game }) => {

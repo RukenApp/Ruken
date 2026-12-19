@@ -99,7 +99,7 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
   // and not after: if the bucket fails, the account is not yet marked done and tomorrow's run tries again, where a
   // photo left behind once the page is gone would have nothing pointing at it to be found by. A missing file is
   // not an error, so a run that comes back to an account an earlier run half finished is fine.
-  const { photoKey, games } = await accountFiles(prisma, userId);
+  const { photoKey, games, orphanedKeys } = await accountFiles(prisma, userId);
   if (photoKey) await files.delete(photoKey);
   for (const { publicId } of games) {
     await files.deleteAll(`files/${publicId}/`);
@@ -110,7 +110,14 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     await files.deleteAll(`pictures/${publicId}/`);
   }
 
-  return finishDeletion(prisma, id, userId, now, deps.secret);
+  const finished = await finishDeletion(prisma, id, userId, now, deps.secret);
+  if (finished) {
+    for (const key of await orphanedKeys()) {
+      await files.delete(key);
+      if (key.startsWith("clips/")) await files.deleteAll(key.replace(/\/([^/]+)\.\w+$/, "/mp4/$1/"));
+    }
+  }
+  return finished;
 }
 
 // The seed has already checked every account. Restrict each claim again, so unrelated

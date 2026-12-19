@@ -1,7 +1,7 @@
 import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock } from "../../lib/clock.ts";
-import { ladderFolderOf, visibleAges } from "../games/games.ts";
+import { ladderFolderOf, visibleAges, testPlayPullId } from "../games/games.ts";
 import type { PlayRepository } from "./ports.ts";
 
 export const playLimiter = () => createRateLimiter(prisma(), systemClock);
@@ -16,12 +16,15 @@ export function playRepository(): PlayRepository {
           name: true, maker: { select: { name: true, makerPage: { select: { name: true } } } },
           clips: { where: { encodedAt: { not: null }, ladder: { isEmpty: false } },
             select: { shape: true, key: true, ladder: true } },
-          id: true, publicId: true, state: true, livePullId: true, ageRating: true,
+          id: true, publicId: true, state: true, livePullId: true, ageRating: true, releasedAt: true,
+          pendingPullId: true, pendingPull: { select: { gameId: true, connectHosts: true } },
+          pulls: { orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1, select: { id: true, connectHosts: true } },
           freeToPlay: true, makerUserId: true, livePull: { select: { gameId: true, connectHosts: true } },
         },
       });
-      if (!game || game.livePull?.gameId !== game.id) return null;
-      const { livePull, name, maker, clips, ...details } = game;
+      if (!game || (game.livePull && game.livePull.gameId !== game.id) ||
+          (game.pendingPull && game.pendingPull.gameId !== game.id)) return null;
+      const { livePull, pendingPull, pendingPullId, pulls, name, maker, clips, ...details } = game;
       const preview = {
         id: game.id, slug, name,
         maker: game.makerUserId === "ruken-custodian" ? "Ruken" : maker.makerPage?.name ?? maker.name,
@@ -30,7 +33,9 @@ export function playRepository(): PlayRepository {
           return { shape, poster: folder + "poster.jpg", src: folder + String(ladder[0]) + ".mp4" };
         }),
       };
-      return { ...details, preview, connectHosts: livePull.connectHosts };
+      const testPullId = testPlayPullId({ state: game.state, livePullId: game.livePullId, pendingPullId, newestPullId: pulls[0]?.id ?? null });
+      return { ...details, preview, testPullId, connectHosts: livePull?.connectHosts ?? [],
+        waitingHosts: pendingPull?.connectHosts ?? pulls[0]?.connectHosts };
     },
     reusablePass(owner, through) {
       return db.playPass.findFirst({

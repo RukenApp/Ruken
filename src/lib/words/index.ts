@@ -8,8 +8,8 @@ export type { WordsShape };
 const LANGUAGE_FILE = /(?:^|\/)([a-z]{2,3}(?:-[A-Z]{2})?)\.ts$/;
 
 /** The languages among a folder's modules, by the name of their file; files not named for a language are left out. */
-export function languagesFrom(files: Record<string, WordsShape>): Map<string, WordsShape> {
-  const found = new Map<string, WordsShape>();
+export function languagesFrom<T>(files: Record<string, T>): Map<string, T> {
+  const found = new Map<string, T>();
   for (const [path, words] of Object.entries(files)) {
     const name = LANGUAGE_FILE.exec(path)?.[1];
     if (name) found.set(name, words);
@@ -20,7 +20,7 @@ export function languagesFrom(files: Record<string, WordsShape>): Map<string, Wo
 function folder(): Record<string, WordsShape> {
   try {
     // Vite turns this into one import per file at build time.
-    return import.meta.glob<WordsShape>(["./*.ts", "!./index.ts", "!./format.ts", "!./shape.ts"], {
+    return import.meta.glob<WordsShape>(["./*.ts", "!./index.ts", "!./format.ts", "!./short.ts", "!./shape.ts"], {
       eager: true,
       import: "words",
     });
@@ -37,12 +37,16 @@ export const languages: ReadonlyMap<string, WordsShape> = languagesFrom(folder()
  * alone (`pt`); English when none match. `wanted` is in the person's order, as the browser sends it.
  */
 export function pickWords(wanted: string | readonly string[] = []): WordsShape {
+  return pickLanguage(languages, en, wanted);
+}
+
+export function pickLanguage<T>(available: ReadonlyMap<string, T>, fallback: T, wanted: string | readonly string[]): T {
   const list = typeof wanted === "string" ? [wanted] : wanted;
   for (const tag of list) {
     const [language = "", country] = tag.trim().split(/[-_]/);
     const whole = country ? `${language.toLowerCase()}-${country.toUpperCase()}` : language.toLowerCase();
-    const hit = languages.get(whole) ?? languages.get(language.toLowerCase());
+    const hit = available.get(whole) ?? available.get(language.toLowerCase());
     if (hit) return hit;
   }
-  return en;
+  return fallback;
 }

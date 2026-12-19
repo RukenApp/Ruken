@@ -40,14 +40,14 @@ describe("release times in Central Time", () => {
   it("is today when it falls on today's date in Chicago, whatever the reader's zone", () => {
     const noon = new Date("2026-12-12T18:00:00Z");
     const release = us.release(noon);
-    expect({ ...release, time: plain(release.time) }).toEqual({ today: true, day: "December 12", time: "12 PM CST" });
+    expect({ ...release, time: plain(release.time) }).toEqual({ today: true, day: "December 12", time: "12 PM Central Time" });
     expect(de.release(noon).today).toBe(true);
   });
 
-  it("shows minutes only when the time has them, and the summer zone name in summer", () => {
+  it("omits whole-hour minutes on a 12-hour clock in winter and summer", () => {
     const later = makeFormat({ language: "en", country: "US" }, clock);
-    expect(plain(later.release(new Date("2027-01-30T15:30:00Z")).time)).toBe("9:30 AM CST");
-    expect(plain(later.release(new Date("2027-07-04T17:00:00Z")).time)).toBe("12 PM CDT");
+    expect(plain(later.release(new Date("2027-01-30T15:30:00Z")).time)).toBe("9:30 AM Central Time");
+    expect(plain(later.release(new Date("2027-07-04T17:00:00Z")).time)).toBe("12 PM Central Time");
     expect(later.release(new Date("2027-01-30T15:30:00Z"))).toMatchObject({ today: false, day: "January 30" });
   });
 
@@ -69,4 +69,10 @@ describe("localeOf", () => {
     expect(localeOf({ language: "fr" })).toBe("fr");
     expect(localeOf({ language: "not a tag!" })).toBe("en-US");
   });
+});
+
+it.each(["en-GB", "fr-FR", "de-DE"])("keeps minutes on a 24-hour clock in %s", language => {
+  const format = makeFormat({ language });
+  expect(plain(format.release(new Date("2027-06-01T17:00:00Z")).time)).toBe("12:00 Central Time");
+  expect(plain(format.release(new Date("2027-06-01T17:05:00Z")).time)).toBe("12:05 Central Time");
 });

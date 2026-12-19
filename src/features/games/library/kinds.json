@@ -1,0 +1,4 @@
+{
+  "genres": ["jumping", "puzzle", "racing", "story", "shooting", "fighting", "cards", "sports"],
+  "moods": ["cute", "short_levels", "scary", "cozy", "with_friends", "funny", "hard"]
+}

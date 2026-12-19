@@ -568,7 +568,28 @@ function removedGames(makerUserId: string) {
 export async function accountFiles(prisma: AccountDatabase, userId: string) {
   const page = await prisma.makerPage.findUnique({ where: { userId }, select: { photoKey: true } });
   const games = await prisma.game.findMany({ where: removedGames(userId), select: { publicId: true } });
-  return { photoKey: page?.photoKey, games };
+  const live = await prisma.game.findMany({
+    where: { makerUserId: userId, state: "live" },
+    select: { id: true, heldBannerKey: true, heldClips: { select: { key: true } }, heldPictures: { select: { key: true } },
+      updates: { select: { waiting: true, pictureKey: true, heldPictureKey: true } } },
+  });
+  const held = live.flatMap(game => [
+    game.heldBannerKey, ...game.heldClips.map(c => c.key), ...game.heldPictures.map(p => p.key),
+    ...game.updates.flatMap(u => [u.heldPictureKey, u.waiting ? u.pictureKey : null]),
+  ]).filter((key): key is string => !!key);
+  // Approval may win the row lock after this read. Keep anything it made public before handoff.
+  async function orphanedKeys() {
+    if (!held.length) return [];
+    const kept = await prisma.game.findMany({
+      where: { id: { in: live.map(g => g.id) } },
+      select: { bannerKey: true, clips: { select: { key: true } }, pictures: { select: { key: true } },
+        updates: { select: { pictureKey: true } } },
+    });
+    const used = new Set(kept.flatMap(g => [g.bannerKey, ...g.clips.map(c => c.key),
+      ...g.pictures.map(p => p.key), ...g.updates.map(u => u.pictureKey)]));
+    return held.filter(key => !used.has(key));
+  }
+  return { photoKey: page?.photoKey, games, orphanedKeys };
 }
 
 export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string) {
@@ -652,7 +673,7 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
 }
 
 async function takeGamesOff(
-  tx: Pick<AccountDatabase, "game" | "gameHeldClip" | "$queryRaw" | "user" | "makerPage">,
+  tx: Pick<AccountDatabase, "game" | "gameHeldClip" | "gameHeldPicture" | "gameUpdate" | "$executeRaw" | "$queryRaw" | "user" | "makerPage">,
   userId: string,
 ): Promise<void> {
   const live = { makerUserId: userId, state: "live" as const };
@@ -674,6 +695,14 @@ async function takeGamesOff(
     // Staff approval locks the game before the held clips. Keep that order during handoff.
     await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} AND state = 'live' FOR UPDATE`;
     await tx.gameHeldClip.deleteMany({ where: { game: live } });
+    await tx.gameHeldPicture.deleteMany({ where: { game: live } });
+    await tx.gameUpdate.deleteMany({ where: { game: live, waiting: true } });
+    await tx.gameUpdate.updateMany({
+      where: { game: live, OR: [{ heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] },
+      data: { heldTitle: null, heldBody: null, heldPictureKey: null },
+    });
+    await tx.$executeRaw`UPDATE "Game" SET "heldAnswers" = NULL, "heldBannerKey" = NULL
+      WHERE "makerUserId" = ${userId} AND state = 'live'`;
     await tx.game.updateMany({
       where: live,
       data: { makerUserId: id, pendingPullId: null, pendingSince: null, heldAgeRating: null, heldContentMarks: [], toFix: [] },

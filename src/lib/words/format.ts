@@ -1,3 +1,6 @@
+import { pickMakerWords } from "./maker/index.ts";
+import { shortCount } from "./short.ts";
+
 // Dates, times, numbers and prices in the person's language and country, and a game's release time in Central
 // Time (owner 2026-12-05 16:47 UTC: a release has a time of day in Central Time, shown to makers and players).
 // Everything comes from Intl, so a new language needs no code here. `now` is injected so tests hold the clock.
@@ -14,7 +17,7 @@ export interface Release {
   today: boolean;
   /** The release's date in Central Time, written the person's way: "January 30". */
   day: string;
-  /** The release's time of day with the zone's short name: "12 PM CST", "9:30 AM CDT". */
+  /** The release's time of day in Central Time. */
   time: string;
 }
 
@@ -41,7 +44,7 @@ export function makeFormat(place: Place, now: () => Date = () => new Date()) {
     date: (at: Date = now()) => new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: zone }).format(at),
     /** A time of day, by default now: "1:50 PM". */
     time: (at: Date = now()) => new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: zone }).format(at),
-    short: (value:number) => new Intl.NumberFormat(locale,{notation:"compact",maximumFractionDigits:1}).format(value).replace(/K$/, "k"),
+    short: shortCount(locale),
     /** A count: "1,240". */
     number: (value: number) => new Intl.NumberFormat(locale).format(value),
     /** A price from its smallest units (cents) and its currency: 499, "USD" makes "$4.99". */
@@ -51,17 +54,16 @@ export function makeFormat(place: Place, now: () => Date = () => new Date()) {
     },
     /** A release, in Central Time whoever reads it, and whether it is today there. */
     release: (at: Date): Release => {
-      const minutes = new Intl.DateTimeFormat("en-US", { timeZone: CENTRAL, minute: "numeric" }).format(at);
+      const { hour12 } = new Intl.DateTimeFormat(locale, { hour: "numeric" }).resolvedOptions();
       const time = new Intl.DateTimeFormat(locale, {
         timeZone: CENTRAL,
         hour: "numeric",
-        minute: Number(minutes) === 0 ? undefined : "2-digit",
-        timeZoneName: "short",
+        minute: hour12 && at.getUTCMinutes() === 0 ? undefined : "2-digit",
       }).format(at);
       return {
         today: centralDay(at) === centralDay(now()),
         day: new Intl.DateTimeFormat(locale, { timeZone: CENTRAL, month: "long", day: "numeric" }).format(at),
-        time,
+        time: time + " " + pickMakerWords(place.language).questions.central,
       };
     },
   };

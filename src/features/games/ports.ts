@@ -1,0 +1,66 @@
+import type { AgreementStore } from "./agreement.ts";
+import type { ContentAnswers } from "./content.ts";
+import type { Held, mergedAnswers } from "./held.ts";
+import type { Age } from "./page.ts";
+import type { Answers, Part } from "./questions.ts";
+
+export type State = "draft" | "waiting" | "live" | "sent_back" | "taken_off" | "taken_down" | "thrown_away";
+export interface MakerGame extends Answers, Held {
+  id: string;
+  slug: string;
+  publicId: string;
+  makerUserId: string;
+  state: State;
+  adultOn: Date | null;
+  livePullId: string | null;
+  pendingPullId: string | null;
+  newestPullId: string | null;
+  pullProblem: string | null;
+  pendingSince: Date | null;
+  changedAt: Date | null;
+  releasedAt: Date | null;
+  ageRating: Age | null;
+  contentNote: string | null;
+  controls: string[];
+  serverAreas: string[];
+  languages: string[];
+  goodToKnow: string[];
+  repoFullName: string | null;
+  repoFolder: string;
+  repoBranch: string | null;
+  madeWith: string | null;
+  connectHosts: string[];
+  toFix: Part[];
+  everLive: boolean;
+  hasHeldMedia: boolean;
+  clipCount: number;
+}
+
+export type Changes = Omit<ReturnType<typeof mergedAnswers>, "contentAnswers"> & Partial<Held> & {
+  contentAnswers?: (ContentAnswers & { rightAway?: true }) | { rightAway: true } | null;
+  slug?: string;
+  state?: State;
+  stateReason?: string | null;
+  livePullId?: string | null;
+  pendingPullId?: string | null;
+  pendingSince?: Date | null;
+  pullProblem?: string | null;
+  changedAt?: Date | null;
+  acceptedSeenAt?: Date | null;
+  playtestAsking?: boolean;
+  toFix?: Part[];
+};
+
+export interface GameStore extends AgreementStore {
+  gameForMaker(slug: string, userId: string): Promise<MakerGame | null>;
+  taken(candidates: string[]): Promise<string[]>;
+  create(data: { name: string; slug: string; publicId: string; makerUserId: string }): Promise<{ id: string; slug: string }>;
+  save(id: string, changes: Changes): Promise<void>;
+  discardHeld(id: string): Promise<string[]>;
+  ownsPull(id: string, pullId: string): Promise<boolean>;
+}
+
+export interface GamesRepository extends GameStore {
+  locked<T>(slug: string, userId: string, action: (store: GameStore) => Promise<T>): Promise<T>;
+  byId<T>(id: string, action: (store: GameStore, game: MakerGame) => Promise<T>): Promise<T>;
+}

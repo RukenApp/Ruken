@@ -166,7 +166,7 @@ describe("the preview seed, on Postgres", () => {
 
   it("gives Pixel an agreement, a themed page, all link kinds and a synthetic GitHub connection", async () => {
     expect((await db.query(`SELECT version, "themeId", "oneLine" FROM "MakerAgreement" JOIN "MakerPage" USING ("userId")
-      WHERE "userId"='seed-maker-pixel'`)).rows).toEqual([{ version: "4", themeId: 48, oneLine: "Small games for short breaks." }]);
+      WHERE "userId"='seed-maker-pixel'`)).rows).toEqual([{ version: "4", themeId: 2, oneLine: "Small games for short breaks." }]);
     expect((await db.query(`SELECT kind FROM "PageLink" l JOIN "MakerPage" p ON l."pageId"=p.id
       WHERE p."userId"='seed-maker-pixel' AND url LIKE 'https://%' ORDER BY position`)).rows)
       .toEqual([{ kind: "link" }, { kind: "game_elsewhere" }, { kind: "social" }]);
@@ -221,6 +221,9 @@ describe("the preview seed, on Postgres", () => {
       });
       expect(Object.keys(row.contentAnswers)).toHaveLength(8);
     }
+    expect(rows.find(row => row.id === "seed-game-soon")).toMatchObject({
+      state: "live", releasedAt: new Date("2027-06-01T17:00:00Z"), playtestAsking: true, marks: [], flags: [],
+    });
     const styled = rows.filter(row => row.look);
     expect(styled).toMatchObject([{ look: { set: 253, order: [0, 1, 2, 3], font: "plain" } }]);
     expect(uploads.get(styled[0].bannerKey)).toBeGreaterThan(0);
@@ -230,7 +233,7 @@ describe("the preview seed, on Postgres", () => {
   it("matches every game's pictures and playable file to the uploaded objects", async () => {
     const uploads = new Map<string, number>();
     await uploadSamples(async (_, key, file) => { uploads.set(key, readFileSync(file).length); });
-    for (const game of GAMES) {
+    for (const game of [...GAMES, ...STUDIO_GAMES.filter(game => game.state === "live")]) {
       const row = (await db.query(`SELECT g.*, p."totalBytes" FROM "Game" g JOIN "GamePull" p ON g."livePullId"=p.id
         WHERE g.id=$1`, [game.id])).rows[0];
       expect(uploads.get(`files/${game.publicId}/${game.pullId}/index.html`)).toBe(Number(row.totalBytes));
