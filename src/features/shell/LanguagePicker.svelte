@@ -4,7 +4,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { languages } from "../../lib/words/index.ts";
 
-  let { open = $bindable(false) }: { open: boolean } = $props();
+  let { open = $bindable(false), solid = false, onclose }: { open: boolean; solid?: boolean; onclose?: () => void } = $props();
   const words = getWords();
   const options = [...languages].map(([value, language]) => ({ value, label: language.language.name }));
   let looking = $state("");
@@ -26,4 +26,4 @@
   }
 </script>
 
-<LanguageCard bind:open bind:looking onclose={() => { failed = false; looking = ""; }} languages={options} picked={words.locale} now={failed ? "failed" : "rest"} onpick={pick} />
+<LanguageCard {solid} bind:open bind:looking onclose={() => { failed = false; looking = ""; onclose?.(); }} languages={options} picked={words.locale} now={failed ? "failed" : "rest"} onpick={pick} />

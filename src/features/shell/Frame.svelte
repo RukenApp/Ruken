@@ -8,6 +8,7 @@
   import { afterNavigate, goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
+  import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import AppShell from "../../lib/ui/AppShell.svelte";
   import GamepadHelpCard from "../../lib/ui/GamepadHelpCard.svelte";
   import MenuBar from "../../lib/ui/MenuBar.svelte";
@@ -36,6 +37,19 @@
       () => false,
     ),
   );
+  let ask = $state(false);
+  let opener: HTMLButtonElement | undefined;
+  function closeAsk() {
+    ask = false;
+    const { pad, way } = document.documentElement.dataset;
+    if (pad === "on" || way !== "pointer") opener?.focus({ preventScroll: true });
+    else {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      opener?.blur();
+    }
+    opener = undefined;
+  }
+
   let started = $state(false);
   let language = $state(false);
   let needsConsent = $state(false);
@@ -168,7 +182,19 @@
             <div class="offline"><NoConnectionCard now={now === "off" ? "off" : now} onretry={() => watch.retry()} /></div>
           {/if}
         </main>
-        {#if menu}<MenuBar onsearch={() => goto(resolve("/search"))} onpick={() => goto(resolve("/feed"))} />{/if}
+        {#if menu}
+          <MenuBar current={page.url.pathname.startsWith("/settings") ? "you" : undefined}
+            onsearch={() => goto(resolve("/search"))} onpick={(place, button) => {
+              if (place !== "you") void goto(resolve("/feed"));
+              else if (page.data.signedIn) void goto(resolve("/settings"));
+              else {
+                opener = button;
+                ask = true;
+              }
+            }} />
+          {#if ask}<SignInAskCard bind:open={ask} onclose={closeAsk} onsignin={() => location.assign("/sign-in?next=/settings")}
+            onmake={() => location.assign("/sign-up?next=/settings")} />{/if}
+        {/if}
       </AppShell>
     {/if}
     <GamepadHelpCard jobs={padJobs} />

@@ -12,6 +12,7 @@
 
   let {
     open = $bindable(false),
+    solid = false,
     languages,
     picked = $bindable(),
     looking = $bindable(""),
@@ -20,6 +21,7 @@
     onclose,
   }: {
     open?: boolean;
+    solid?: boolean;
     /** Each language in its own words, with its English name aside where that helps. */
     languages: { value: string; label: string; aside?: string }[];
     picked?: string;
@@ -38,7 +40,7 @@
   );
 </script>
 
-<Card bind:open title={l.title} {onclose}>
+<Card look={solid ? "solid" : "card"} bind:open title={l.title} {onclose}>
   <div class="language" data-state={look}>
     <SearchField label={l.find} placeholder={l.find} bind:value={looking} />
     {#if shown.length === 0}

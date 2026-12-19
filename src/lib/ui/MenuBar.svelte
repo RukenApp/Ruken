@@ -23,7 +23,7 @@
     current?: Place;
     inboxNew?: number;
     overClip?: boolean;
-    onpick?: (place: Place) => void;
+    onpick?: (place: Place, button: HTMLButtonElement) => void;
     onsearch?: () => void;
   } = $props();
 
@@ -43,7 +43,7 @@
     {#if at === 1}
       <button class="item search" type="button" aria-label={words.common.search} onclick={onsearch}><Icon name="search" /></button>
     {/if}
-    <button class="item" class:on={place === current} type="button" aria-label={named(place)} aria-current={place === current ? "page" : undefined} onclick={() => onpick?.(place)}>
+    <button class="item" class:on={place === current} type="button" aria-label={named(place)} aria-current={place === current ? "page" : undefined} onclick={(event) => onpick?.(place, event.currentTarget)}>
       <Icon name={icon} />
       {#if place === "inbox" && inboxNew > 0}<span class="dot"><Dot kind="inbox" /></span>{/if}
     </button>

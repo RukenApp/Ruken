@@ -130,3 +130,11 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - Signed-out Play returns through checkout to the game link in `tests/journeys/join-and-play.pw.ts` › `tapping Play signed out signs in, joins for $0 through checkout, and launches the game`
 - Concurrent joins, access after the beta period end and duplicate deliveries are covered by `tests/features/membership/membership.pg.ts`.
+
+## Settings, deletion, and the CLI (slice 3)
+
+- Settings changes name, `@handle`, phone, password, language, and cookies: `tests/journeys/settings.pw.ts` › `Settings updates name, handle, phone with old-number notice, password, language, and cookies`
+- Sessions and CLI computers: `tests/journeys/devices-and-cli.pw.ts` › `Where you're signed in manages browser sessions and CLI computers approved through /me/link`
+- Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
+- `tests/journeys/settings.pw.ts` › `signed-out You in the shared frame restores focus for keys and clears it for taps`
+- `tests/journeys/settings.pw.ts` › `signed-out You in the feed returns to Settings after sign-in`

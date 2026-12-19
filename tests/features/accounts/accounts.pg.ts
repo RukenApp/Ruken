@@ -100,6 +100,8 @@ it("requires the same browser and a code, accepts eight characters and narrows t
   expect(user.email).toMatch(/^[a-f0-9-]{36}@preview\.ruken\.invalid$/);
   expect(user.adultOn).toEqual(new Date("2018-03-04"));
   expect(await service.saveName(user.id, "Person", "test.person")).toEqual({ status: "saved" });
+  expect(await service.available(user.id, "test.person")).toEqual([]);
+  expect(await service.available("existing", "test.person")).toEqual(["test.person1", "test.person2", "test.person3"]);
   expect(await service.saveName("existing", "Second", "test.person")).toEqual({
     status: "taken", suggestions: ["test.person1", "test.person2", "test.person3"],
   });
@@ -133,4 +135,50 @@ it("accepts only the initiating adult's attempt, rejects replay and requires ID 
     if (outcome === "borderline") await service.fakeResult({ sessionId, outcome: "passed", tier: "id" }, user.id);
   }
   expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).ageCheckTier).toBe("id");
+});
+
+it("binds phone changes to a password and session, and resets by code without losing this session", async () => {
+  const db = database.prisma;
+  const id = "settings-test", password = "eight123", phoneNumber = "+13125550192";
+  const phone = "+13125550193", country = "US";
+  const expiresAt = new Date(clock.epochMs() + 3600000);
+  await db.user.create({ data: {
+    id, name: "Dana", email: id + "@test.ruken.invalid", phoneNumber, phoneNumberVerified: true,
+    accounts: { create: { providerId: "credential", accountId: id,
+      password: await (await service.auth().$context).password.hash(password) } },
+    sessions: { create: [{ id, token: id, expiresAt }, { id: "another", token: "another", expiresAt }] },
+  } });
+  const viewer = { userId: id, sessionId: id, name: "Dana", handle: null, ageBand: "adult",
+    ageVerified: false, isMember: false, isStaff: false } as const;
+  const run = (step: string, input: Record<string, string>, sessionId = id) =>
+    service.credentials({ ...viewer, sessionId }, address, step, key => input[key] ?? "");
+  expect((await run("current", { password: "wrong" })).outcome).toBe("wrongpw");
+  const check = await run("current", { password });
+  if (!("proof" in check)) throw new Error("No password proof");
+  const proof = check.proof;
+  expect((await run("phone", { proof, country, phone }, "another")).outcome).toBe("expired");
+  expect((await run("phone", { proof, country: "GB", phone })).outcome).toBe("shutph");
+  expect((await run("phone", { proof, country, phone: phoneNumber })).outcome).toBe("usedph");
+  expect((await run("phone", { proof, country, phone })).outcome).toBe("sent");
+  await Promise.all(tasks);
+  const code = texter.last(phone)?.code;
+  if (!code) throw new Error("No phone code");
+  expect((await run("confirm", { proof, country, phone, code: code === "000000" ? "111111" : "000000" })).outcome).toBe("wrong");
+  expect((await run("confirm", { proof, country, phone, code })).outcome).toBe("saved");
+  await Promise.all(tasks);
+  expect(texter.last(phoneNumber)?.body).toContain("phone number changed");
+  expect((await run("phone", { proof, country, phone: phoneNumber })).outcome).toBe("expired");
+  expect((await run("forgot", {})).outcome).toBe("sent");
+  await Promise.all(tasks);
+  const reset = texter.last(phone)?.code;
+  if (!reset) throw new Error("No reset code");
+  const verified = await run("check", { code: reset });
+  if (!("proof" in verified)) throw new Error("No reset proof");
+  await db.computerKey.create({ data: { userId: id, keyHash: "a".repeat(64), name: "Desk" } });
+  const fresh = "newpass1";
+  expect((await run("reset", { proof: verified.proof, fresh })).outcome).toBe("saved");
+  expect((await run("reset", { proof: verified.proof, fresh })).outcome).toBe("expired");
+  expect(await db.session.findMany({ where: { userId: id }, select: { id: true } })).toEqual([{ id }]);
+  expect(await db.computerKey.count({ where: { userId: id } })).toBe(0);
+  expect(await service.signIn(phone, fresh, address)).toBeArray();
 });

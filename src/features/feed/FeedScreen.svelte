@@ -45,13 +45,13 @@
   // Kit snapshots restore even an occurrence reached after many shuffled rounds.
   export function capture() {
     if (!list.items.length) return undefined;
-    return { index, items: list.items, next: list.next, end: list.end };
+    return { index: Math.min(Math.max(0, index), list.items.length - 1), items: list.items, next: list.next, end: list.end };
   }
   export function restore(saved?: ReturnType<typeof capture>) {
     if (!saved?.items.length) return;
     list = { ...append(emptyList<FeedClip>(), { clips: saved.items, next: saved.next }), end: saved.end };
     machine = loader.create("ready");
-    index = saved.index;
+    index = Math.min(Math.max(0, saved.index), saved.items.length - 1);
     void tick().then(() => pager?.restore(index));
   }
   let pager: FeedPager | undefined = $state();
@@ -93,6 +93,10 @@
     if (item) void goto(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
   }
   function press(kind: string) {
+    if (kind === "you" && page.data.signedIn) {
+      location.assign("/settings");
+      return;
+    }
     if (kind === "game") return openGame();
     if (!share)
       opener = document.activeElement instanceof HTMLElement && document.activeElement.closest("button")

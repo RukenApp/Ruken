@@ -11,7 +11,7 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
   const field = (key: string): string => typeof data[key] === "string" ? data[key] : "";
   const step = field("step");
   const { root, viewer } = locals;
-  const accounts = accountsOf(root);
+  const accounts = accountsOf(root, undefined, undefined, request);
   const country = field("country");
   if (step === "name" || step === "about") {
     if (!viewer) return new Response(null, { status: 401 });

@@ -26,6 +26,7 @@ export function takePress() {
 export function destination(fallback: string) {
   const press = takePress();
   if (!press || press.address !== fallback) return fallback;
+  if (press.kind === "you") return "/settings";
   return press.kind === "play" && press.game ? "/play/" + encodeURIComponent(press.game) : press.address;
 }
 

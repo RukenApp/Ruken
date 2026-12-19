@@ -1,0 +1,17 @@
+import { error, redirect } from "@sveltejs/kit";
+import { accountsOf, sections } from "../../../features/accounts/accounts.ts";
+import type { PageServerLoad } from "./$types";
+
+export const load: PageServerLoad = async ({ locals, params, request }) => {
+  const section = sections.find(part => part === params.section);
+  if (!section) error(404);
+  const { viewer, root, consent } = locals;
+  if (!viewer) redirect(303, "/sign-in?next=/settings/" + section);
+  if (section === "feed" && viewer.ageBand === "adult") redirect(303, "/settings");
+  const service = accountsOf(root);
+  const settings = await service.settings(viewer.userId, consent, root.placeOf(request).country);
+  if (section === "devices") settings.devices = {
+    sessions: await service.sessions(viewer), computers: await service.computersOf(viewer.userId),
+  };
+  return { settings, section };
+};

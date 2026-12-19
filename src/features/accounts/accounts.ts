@@ -1,10 +1,13 @@
+import { credentials } from "./credentials.ts";
+import { sessionLabel } from "./session-label.ts";
+import type { Settings } from "./settings.ts";
 import { isSignInPausedFor } from "./sign-in-guards.ts";
 import { systemClock } from "../../lib/clock.ts";
 import type { AppRoot as Root } from "../../lib/server/root.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
 import { database, repository } from "./repository.ts";
-import { requestDeletion, restoreOnSignIn, purgeDueAccounts } from "./deletion.ts";
+import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts } from "./deletion.ts";
 import { createAuth, sessionInfo, CLIENT_IP_HEADER } from "./auth.ts";
 import { cookiePolicy } from "./cookies.ts";
 import { createParentAsks, readParentAskLimits } from "./parent-asks.ts";
@@ -23,7 +26,7 @@ export * from "./forward.ts";
 export { PUBLIC_AUTH_PATHS, CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER } from "./auth.ts";
 export { purgePreviewAccounts } from "./deletion.ts";
 export { outcomes, type AgeOutcome } from "./age-check.ts";
-export { WORDS as COMPUTER_WORDS } from "./computer-keys.ts";
+export { placeWarning, placeWords, WORDS as COMPUTER_WORDS } from "./computer-keys.ts";
 export { newBrowserValue, PENDING_MS } from "./pending-sign-up.ts";
 export { isAdultOn } from "./age.ts";
 export { setBirthDate, isKnownAdult } from "./birthday.ts";
@@ -38,7 +41,7 @@ async function codeFailure(response: Response) {
   return code === "INVALID_OTP" ? "wrong" as const : "failed" as const;
 }
 
-export function accountsOf(root: Root, db = database(), clock = systemClock) {
+export function accountsOf(root: Root, db = database(), clock = systemClock, request?: Request) {
   const rows = repository(db, clock);
   const limiter = createRateLimiter(db, clock);
   const deps = { prisma: db, clock, limiter };
@@ -56,7 +59,10 @@ export function accountsOf(root: Root, db = database(), clock = systemClock) {
   function postPhone(path: "send-otp" | "verify" | "request-password-reset" | "reset-password" | "signin", address: string, body: object) {
     return auth().handler(new Request(new URL(path === "signin" ? "/api/auth/sign-in/phone-number" : "/api/auth/phone-number/" + path, baseURL), {
       method: "POST",
-      headers: { "content-type": "application/json", origin: new URL(baseURL).origin, [CLIENT_IP_HEADER]: address },
+      headers: {
+        ...(request && { "user-agent": sessionLabel(request, root.placeOf(request)) }),
+        "content-type": "application/json", origin: new URL(baseURL).origin, [CLIENT_IP_HEADER]: address,
+      },
       body: JSON.stringify(body),
     }));
   }
@@ -79,6 +85,17 @@ export function accountsOf(root: Root, db = database(), clock = systemClock) {
   return {
     auth,
     clock,
+    credentials: credentials({ db, clock, root, auth, limiter, send: postPhone, codeFailure }),
+    available: rows.available,
+    revoke: rows.revoke,
+    setLearning: rows.setLearning,
+    async settings(id: string, consent: Settings["consent"], country: string | null, date?: Date): Promise<Settings> {
+      const { refused, ...summary } = await rows.settings(id);
+      const state = summary.teen ? await this.parents().stateOf(id) : "none";
+      return { ...summary, consent, country, parent: state === "none" && refused ? "no" : state,
+        date: date ?? new Date(clock.epochMs() + DELETION_WAIT_DAYS * 86400000), deleting: !!date };
+    },
+    sessions: rows.sessions,
     learnerOf: rows.learnerOf,
     saveName: rows.saveName,
     savePlace: rows.savePlace,
