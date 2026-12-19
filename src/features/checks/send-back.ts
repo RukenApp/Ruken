@@ -1,0 +1,70 @@
+import type { Part as GamePart } from "../games/games.browser.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import reasons from "./library/send-back-reasons.json" with { type: "json" };
+
+const words = pickMakerWords("en").checks;
+
+// Staff send a game back part by part, each with a reason from a short list (spec 11.2). The words staff choose from and
+// the words the maker reads are written once, in library/send-back-reasons.json, so the two stay a pair.
+
+/** The code of the one reason every part has: staff write their own line, and the maker reads that line. */
+export const SOMETHING_ELSE = "something_else";
+
+export interface SendBackReason {
+  part: GamePart;
+  code: string;
+  /** What staff read and choose. */
+  staff: string;
+  /** What the maker reads; {name} stands for the game's name. For something_else it is empty: the maker reads staff's line. */
+  maker: string;
+}
+
+/** The reasons a part can be sent back for, in the order staff see them, always ending with Something else. */
+export function reasonsFor(part: GamePart): SendBackReason[] {
+  const own = reasons
+    .filter((reason) => reason.parts.includes(part))
+    .map((reason) => ({ part, code: reason.code, staff: reason.staff, maker: reason.maker }));
+  return [...own, { part, code: SOMETHING_ELSE, staff: words.other, maker: "" }];
+}
+
+/** Whether `code` is one of the reasons offered for `part`. */
+export function isReasonFor(part: GamePart, code: string): boolean {
+  return reasonsFor(part).some((reason) => reason.code === code);
+}
+
+/** What the maker reads on the card: the reason's own words with {name} filled in; for Something else, staff's line. */
+export function makerWords(part: GamePart, code: string, note: string | null, gameName: string): string {
+  if (code === SOMETHING_ELSE) return note ?? "";
+  const reason = reasonsFor(part).find((one) => one.code === code);
+  return (reason?.maker ?? "").replaceAll("{name}", () => gameName);
+}
+
+/** The heading of a card for a part sent back: "Name: Floor Fifty", "Upright video". */
+export function partTitle(part: GamePart, gameName: string): string {
+  return part === "name" ? words.name(gameName) : words.parts[part][0];
+}
+
+export function partNoun(part: GamePart) {
+  return words.parts[part][1];
+}
+
+export const GAME_PARTS = Object.keys(words.parts) as GamePart[];
+export interface Fix { part: GamePart; reason: string; note?: string | null }
+
+export function noteProblem(note: string) {
+  if (!note.trim() || note.includes("\0")) return words.missingNote;
+  if ([...note.trim()].length > 500) return words.long;
+}
+
+export function partsProblem(parts: Fix[]) {
+  if (!parts.length) return words.tick;
+  const chosen = new Set<GamePart>();
+  for (const { part, reason, note } of parts) {
+    if (chosen.has(part) || !GAME_PARTS.includes(part) || !isReasonFor(part, reason)) return words.reason;
+    chosen.add(part);
+    if (reason === SOMETHING_ELSE || note?.trim()) {
+      const problem = noteProblem(note ?? "");
+      if (problem) return problem;
+    }
+  }
+}

@@ -15,6 +15,21 @@ export interface PlaySettings {
   address(name: string): string;
 }
 
+export function gameAddress(deps: Omit<PlaySettings, "rateLimiter">, publicId: string) {
+  // A same-origin sandbox with both scripts and storage would let a game remove its sandbox.
+  const name = `g-${publicId}`;
+  const base = deps.address(name);
+  if (!deps.passSecret.trim() || !URL.canParse(base) || !URL.canParse(deps.siteOrigin)) return null;
+  const url = new URL(base);
+  const local = url.hostname === "localhost" || url.hostname.endsWith(".localhost");
+  const gameHost = url.hostname.startsWith(name + ".") && url.pathname === "/";
+  const gamePath = url.pathname === "/" + name;
+  if ((!gameHost && !gamePath) || url.origin === new URL(deps.siteOrigin).origin ||
+      !(url.protocol === "https:" || (local && url.protocol === "http:")) ||
+      url.search || url.hash || url.username || url.password) return null;
+  return url;
+}
+
 export async function startPlay(
   deps: PlaySettings & { repository: PlayRepository; clock: Clock },
   input: { slug: string; viewer: PlayViewer | null; clientAddress: string },
@@ -28,17 +43,8 @@ export async function startPlay(
   const limit = await deps.rateLimiter.hit(`api:play-start:${input.clientAddress}`, PLAY_STARTS_PER_ADDRESS);
   if (!limit.allowed) return { refused: "busy" } as const;
 
-  // A same-origin sandbox with both scripts and storage would let a game remove its sandbox.
-  const name = `g-${game.publicId}`;
-  const base = deps.address(name);
-  if (!deps.passSecret.trim() || !URL.canParse(base) || !URL.canParse(deps.siteOrigin)) return { refused: "unavailable" } as const;
-  const url = new URL(base);
-  const local = url.hostname === "localhost" || url.hostname.endsWith(".localhost");
-  const gameHost = url.hostname.startsWith(name + ".") && url.pathname === "/";
-  const gamePath = url.pathname === "/" + name;
-  if ((!gameHost && !gamePath) || url.origin === new URL(deps.siteOrigin).origin ||
-      !(url.protocol === "https:" || (local && url.protocol === "http:")) ||
-      url.search || url.hash || url.username || url.password) return { refused: "unavailable" } as const;
+  const url = gameAddress(deps, game.publicId);
+  if (!url) return { refused: "unavailable" } as const;
 
   const owner = { userId, gameId: game.id, pullId };
   const now = clock.epochMs();

@@ -21,6 +21,7 @@ import { makeAccount, removeHalfMadeAccount } from "./sign-up-account.ts";
 import * as computers from "./computer-keys.ts";
 
 export * from "./accounts.browser.ts";
+export { staffRolesOf } from "./repository.ts";
 export * from "./cookies.ts";
 export * from "./forward.ts";
 export { PUBLIC_AUTH_PATHS, CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER } from "./auth.ts";
