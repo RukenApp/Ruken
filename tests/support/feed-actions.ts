@@ -18,9 +18,11 @@ export async function player(page: Page, info: TestInfo, area: string) {
 export async function clip(page: Page, slug?: string) {
   await openApp(page, "/feed");
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
-  if (slug) {
-    await page.locator(`[data-slug="${slug}"]`).first().evaluate(el => el.scrollIntoView({ behavior: "instant" }));
-    await expect(page.locator("[data-current=true]")).toHaveAttribute("data-slug", slug);
-    await waitForState(page.locator("[data-current=true] .clip"), "playing");
-  }
+  if (slug) await selectClip(page, slug);
+}
+
+export async function selectClip(page: Page, slug: string) {
+  await page.locator(`[data-slug="${slug}"]`).first().evaluate(el => el.scrollIntoView({ behavior: "instant" }));
+  await expect(page.locator("[data-current=true]")).toHaveAttribute("data-slug", slug);
+  await waitForState(page.locator("[data-current=true] .clip"), "playing");
 }

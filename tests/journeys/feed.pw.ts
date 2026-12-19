@@ -1,3 +1,4 @@
+import { selectClip } from "../support/feed-actions.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { layoutProblems, viewportProblems } from "../support/layout.ts";
 import { openApp, pageRoot, tabKey } from "../support/phone.ts";
@@ -10,12 +11,6 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 async function ready(page: Page, path = "/feed") {
   await openApp(page, path);
   if (path.startsWith("/g/")) await button(page, "Back").click();
-  await waitForState(current(page).locator(".clip"), "playing");
-}
-// The daily shuffle can now start on a Wishlist clip or an unlisted maker.
-async function releasedClip(page: Page) {
-  await page.locator('[data-slug="test-orbit-hop"]').first().evaluate(el => el.scrollIntoView({ behavior: "instant" }));
-  await expect(current(page)).toHaveAttribute("data-slug", "test-orbit-hop");
   await waitForState(current(page).locator(".clip"), "playing");
 }
 async function step(page: Page, by: string) {
@@ -117,7 +112,7 @@ test("every signed-out action asks first and both account destinations return to
     if (r.status() === 404) missing.push(r.url());
   });
   await ready(page);
-  await releasedClip(page);
+  await selectClip(page, "test-orbit-hop");
   for (const name of [
     "Play",
     "Follow",
@@ -281,7 +276,7 @@ test("feed, account cards and search controls have no missing destination", asyn
   await ready(page, "/g/test-tide-racer");
   await button(page, "Feed").click();
   await expect(page).toHaveURL("/feed");
-  await releasedClip(page);
+  await selectClip(page, "test-orbit-hop");
   await button(page, "Play").click();
   await button(page, "Sign in").click();
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fplay%2F/);
@@ -323,7 +318,7 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
     await expect(stops.nth(i)).toBeFocused();
     await ring(page, true);
   }
-  await releasedClip(page);
+  await selectClip(page, "test-orbit-hop");
   await button(page, "Play").focus();
   await page.keyboard.press("ArrowRight");
   await expect(button(page, "Like")).toBeFocused();
@@ -370,8 +365,7 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await page.route("**/api/feed?*", (route) => route.fulfill({ json: { clips: [], next: null } }));
   await page.locator("[data-moving]").evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
   await waitForState(feed(page), "end");
-  const last = await page.locator("[data-entry]").last().getAttribute("data-slug");
-  const primary = button(page, last === "test-soon" ? "Wishlist" : "Play");
+  const primary = button(page, "Play").or(button(page, "Wishlist"));
   await page.keyboard.press("ArrowUp");
   await expect(primary).toBeFocused();
   await ring(page, true);
@@ -451,10 +445,16 @@ test("Fresh prefetches across rounds without moving or replacing earlier clips",
   const entries = page.locator("[data-entry]");
   const keys = () => entries.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-entry")));
   let before = await keys();
-  expect(before).toHaveLength(6);
-  await expect(entries.and(page.locator('[data-slug="test-soon"]'))).toHaveCount(1);
-  // Later pages fill whole rounds. Step into the third round to trigger the second prefetch.
-  for (let i = 1; i <= 17; i++) {
+  // Round zero has every seed exactly once. Other journeys can publish games alongside them.
+  const slugs = await entries.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-slug")));
+  expect(slugs.filter(slug => slug?.startsWith("test-")).sort()).toEqual([
+    "test-bloom", "test-drift", "test-mossy-maze", "test-orbit-hop", "test-soon", "test-tide-racer",
+  ]);
+  expect(new Set(slugs).size).toBe(before.length);
+  expect(pages).toBe(0);
+  // Later pages fill whole rounds. Walk to the second prefetch even with a larger first round.
+  let last = before.length - 1;
+  for (let i = 1; i <= last; i++) {
     await step(page, "ArrowDown");
     if (i === before.length - 2) await expect(entries.nth(before.length)).toBeAttached();
     await expect(entries.nth(i)).toHaveAttribute("data-current", "true");
@@ -462,6 +462,7 @@ test("Fresh prefetches across rounds without moving or replacing earlier clips",
     const after = await keys();
     expect(after.slice(0, before.length)).toEqual(before);
     expect(new Set(after).size).toBe(after.length);
+    if (after.length > before.length && pages === 1) last = after.length - 1;
     before = after;
     expect(await page.locator("video").count()).toBeLessThanOrEqual(3);
     await expect(page.getByText("That's all for now")).toHaveCount(0);

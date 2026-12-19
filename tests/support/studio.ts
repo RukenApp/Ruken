@@ -53,6 +53,8 @@ export async function studio(page: Page, info: TestInfo, area: string) {
   async function finish() {
     // Pulls are append-only. Revoke the synthetic session and release its phone for the next run.
     try {
+      // Future releases are visible in Fresh too. Retire this maker's live fixtures between layouts.
+      await db.game.updateMany({ where: { makerUserId: id, state: "live" }, data: { state: "taken_down" } });
       await db.session.deleteMany({ where: { userId: id } });
       await db.user.update({ where: { id }, data: { phoneNumber: null, phoneNumberVerified: false } });
     } finally { await db.$disconnect(); }
