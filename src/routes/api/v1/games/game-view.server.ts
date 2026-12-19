@@ -1,0 +1,91 @@
+import { makerWords, partTitle } from "../../../../features/checks/checks.ts";
+import { GameError, makerGames, liveSendOf, slugProblem } from "../../../../features/games/games.ts";
+
+type Game = Awaited<ReturnType<typeof makerGames>>[number];
+
+const states = {
+  draft: "Not sent yet", waiting: "Waiting for review", live: "Live", sent_back: "Sent back",
+  taken_off: "Taken off Ruken", taken_down: "Taken down", thrown_away: "Thrown away",
+};
+
+function next(game: Game) {
+  if (game.oneLine === null) return "line";
+  if (!game.pulls.length || game.pullProblem) return "files";
+  if (!game.clips.some(row => row.shape === "upright")) return "upright";
+  if (!game.clips.some(row => row.shape === "wide")) return "wide";
+  if (!game.ageRating) return "age";
+  if (game.ageRating === "age_18" && !game.contentMarks.length) return "marks";
+  return null;
+}
+
+function rating(age: Game["ageRating"], marks: Game["contentMarks"]) {
+  if (!age) return null;
+  const names = { sex_or_nudity: "Sex or nudity", gore: "Gore", drugs: "Drugs", none: "" };
+  const labels = (Object.keys(names) as Game["contentMarks"]).filter(key => marks.includes(key) && names[key]);
+  return age.slice(4) + "+" + (labels.length ? " · " + labels.map(key => names[key]).join(", ") : "");
+}
+
+export function liveSend(game: Game) {
+  return liveSendOf({ hasPending: !!game.pendingSince, sentBackLast: game.reviews[0]?.decision === "sent_back",
+    pullProblem: game.pullProblem, toFix: game.toFix.map(part => ({ part })) });
+}
+
+function listWords(game: Game) {
+  if (game.state === "draft") {
+    const question = next(game);
+    const number = question && ["name", "line", "files", "upright", "wide", "age", "marks"].indexOf(question) + 1;
+    return number ? `Not finished. Go on from question ${number}.` : "Ready to send.";
+  }
+  if (game.state === "live") {
+    if (game.pendingSince) return "Live. Your update is waiting for review";
+    if (game.toFix.length) return "Live. Your update was sent back. See what to fix.";
+    if (liveSend(game) === "again") return "Live. Your update is fixed. Send it again.";
+  }
+  if (game.state === "sent_back") return game.toFix.length ? "Sent back. See what to fix." : "Fixed. Send it again.";
+  if (game.state === "taken_down") return "Taken down. See why.";
+  return states[game.state];
+}
+
+export async function gameList(userId: string) {
+  return (await makerGames(userId)).map(row => ({ game: row.slug, name: row.name, words: listWords(row) }));
+}
+
+export function gameSlug(slug: string | undefined) {
+  if (!slug || slugProblem(slug)) throw new GameError("We can't find that game.", 404);
+  return slug;
+}
+
+export async function readGame(slug: string | undefined, userId: string) {
+  const [game] = await makerGames(userId, gameSlug(slug));
+  if (!game) throw new GameError("We can't find that game.", 404);
+  return game;
+}
+
+export function gameView(game: Game) {
+  const video = (shape: "upright" | "wide") => {
+    const held = game.heldClips.find(row => row.shape === shape);
+    const clip = held ?? game.clips.find(row => row.shape === shape);
+    return { added: !!clip, bytes: clip?.bytes ?? null, waitsForReview: !!held };
+  };
+  const waitsForReview = !!game.pendingSince;
+  const reason = waitsForReview ? null : game.stateReason;
+  let words = states[game.state];
+  if (game.state === "live") {
+    if (waitsForReview) words = "Live. Your update is waiting for review";
+    else if (reason || game.toFix.length) words = "Live. Your update was sent back";
+  }
+  const toFix = game.toFix.map(part => {
+    const fix = game.reviews[0]?.parts.find(row => row.part === part);
+    const note = fix?.note ?? null;
+    return { part, title: partTitle(part, game.name), words: fix ? makerWords(part, fix.reason, note, game.name) : "", note };
+  });
+  return {
+    game: game.slug, name: game.name, state: game.state, words: reason ? words + ": " + reason : words,
+    reason, oneLine: game.oneLine, ageRating: game.ageRating, rating: rating(game.ageRating, game.contentMarks),
+    heldRating: rating(game.heldAgeRating, game.heldContentMarks), contentMarks: game.contentMarks,
+    heldAgeRating: game.heldAgeRating, heldContentMarks: game.heldContentMarks, playerCount: game.showsPlayerCount,
+    files: { repo: game.repoFullName, branch: game.repoBranch, folder: game.repoFolder },
+    websites: game.connectHosts, pullProblem: game.pullProblem, videos: { upright: video("upright"), wide: video("wide") },
+    waitsForReview, next: next(game), toFix,
+  };
+}

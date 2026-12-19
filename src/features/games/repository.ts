@@ -174,6 +174,10 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
     async record(userId, version, acceptedAt) {
       await db.makerAgreement.createMany({ data: [{ userId, version, acceptedAt }], skipDuplicates: true });
     },
+    async pullIds(gameId) {
+      const pulls = await db.gamePull.findMany({ where: { gameId }, select: { id: true } });
+      return pulls.map(pull => pull.id);
+    },
     async ownsPull(gameId, id) { return !!await db.gamePull.count({ where: { gameId, id } }); },
     async promoteMedia(gameId, publishedAt) {
       const removed: string[] = [];
@@ -370,4 +374,24 @@ export async function playerNumbers(gameId: string, start: Date, end: Date, incl
       (SELECT coalesce(json_agg(retention), '[]') FROM retention) AS retention
     FROM people`;
   return row!;
+}
+
+// The maker's list and single-game read use the same effective review, never a decision held for Friday.
+export function makerGames(makerUserId: string, slug?: string) {
+  const first = { where: { position: 0 }, select: { shape: true, bytes: true } };
+  return prisma().game.findMany({
+    where: { makerUserId, slug, state: { not: "thrown_away" } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: {
+      slug: true, name: true, state: true, stateReason: true, oneLine: true, ageRating: true, contentMarks: true,
+      heldAgeRating: true, heldContentMarks: true, showsPlayerCount: true, repoFullName: true, repoBranch: true,
+      repoFolder: true, connectHosts: true, pullProblem: true, pendingSince: true, toFix: true,
+      clips: first, heldClips: first, pulls: { take: 1, select: { id: true } },
+      reviews: {
+        where: { OR: [{ goesOutOn: null }, { outcome: { result: "applied" } }] },
+        orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }], take: 1,
+        select: { decision: true, parts: { select: { part: true, reason: true, note: true } } },
+      },
+    },
+  });
 }

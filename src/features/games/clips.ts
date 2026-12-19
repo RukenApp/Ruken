@@ -73,16 +73,27 @@ export function clipsOf(root: Root, owner: MakerGame, shape: Shape, clock: Clock
         state: clip.encodedAt ? "added" : ((await failureOf(files, clip.key))?.tries ?? 0) >= LADDER_TRIES ? "failed" : "encoding",
       })));
     },
-    async upload(request: Request) {
+    async upload(request: Request, mode: "add" | "first" = "add") {
       const bytes = await uploadBytes(request, CLIP_MAX_BYTES, w.largeVideo);
       const { contentType, extension: ext } = clipInfo(request.headers.get("content-type") ?? "", bytes);
       const encoder = encoderOf(root, ladderRepository(clock));
       const key = `clips/${owner.publicId}/${shape}-${random()}.${ext}`;
+      let replaced: string | undefined;
       const clip = await storeUpload(files, key, bytes, () => repo.edit(owner, partOf(shape), clock, async (store, game) => {
-        const position = nextPosition(await store.clips(shape), 5, w.clipsFull);
-        return store.addClip(game.state === "live", { key, shape, contentType, bytes: bytes.length, position });
+        const rows = await store.clips(shape);
+        const held = game.state === "live";
+        const position = mode === "first" ? 0 : nextPosition(rows, 5, w.clipsFull);
+        if (mode === "first") {
+          replaced = (held ? rows.held : rows.public).find(row => row.position === 0)?.key;
+          if (replaced) await store.removeClip(held, replaced);
+        }
+        return store.addClip(held, { key, shape, contentType, bytes: bytes.length, position });
       }));
       root.runInBackground(() => encoder.stream(key));
+      if (replaced) {
+        await files.delete(replaced);
+        await deleteLadderOf(files, replaced);
+      }
       return clip;
     },
     async remove(key: string) {

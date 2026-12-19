@@ -1,0 +1,798 @@
+[
+  {
+    "command": "sign-in",
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/v1/sign-in/start",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": "{\"name\":\"Laptop\"}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/sign-in/finish",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": "{\"code\":\"ABCD-EFGH\",\"deviceSecret\":\"example\"}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Open http://localhost/me/link and press Yes. Your code is ABCD-EFGH."
+      },
+      {
+        "err": "Waiting for you to press Yes..."
+      },
+      {
+        "out": "Signed in as @player.one. You can close the browser."
+      }
+    ]
+  },
+  {
+    "command": "whoami",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/me",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key"
+        },
+        "body": ""
+      }
+    ],
+    "output": [
+      {
+        "out": "You're signed in as @player.one."
+      }
+    ]
+  },
+  {
+    "command": "account",
+    "requests": [],
+    "output": [
+      {
+        "out": "Your account, your membership and your password are on http://localhost/me."
+      }
+    ]
+  },
+  {
+    "command": "games",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/games",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key"
+        },
+        "body": ""
+      }
+    ],
+    "output": [
+      {
+        "out": "Moon Run (moon-run): Live"
+      }
+    ]
+  },
+  {
+    "command": "game moon-run",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key"
+        },
+        "body": ""
+      }
+    ],
+    "output": [
+      {
+        "out": "Moon Run (moon-run)"
+      },
+      {
+        "out": "Where it is: Live"
+      },
+      {
+        "out": "One line: Run home"
+      },
+      {
+        "out": "Who it is for: 12+. Waiting for review: 16+"
+      },
+      {
+        "out": "Files: maker/moon, branch main, folder dist"
+      },
+      {
+        "out": "Other websites: example.org"
+      },
+      {
+        "out": "Player count on its page: on"
+      },
+      {
+        "out": "Upright video: added"
+      },
+      {
+        "out": "Wide video: added, waiting for review"
+      },
+      {
+        "out": "To fix: Name. Try a different name."
+      },
+      {
+        "out": "Next to answer: line"
+      },
+      {
+        "out": "It is waiting for review."
+      }
+    ]
+  },
+  {
+    "command": "new Moon Run",
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/v1/games",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{\"name\":\"Moon Run\"}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Started Moon Run. Its address is moon-run. Next: npx ruken set moon-run line \"<what it is, in one line>\""
+      }
+    ]
+  },
+  {
+    "command": "set moon-run name Moon Run",
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{\"name\":\"Moon Run\"}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+      },
+      {
+        "out": "It is waiting for review."
+      }
+    ]
+  },
+  {
+    "command": "set moon-run line Run home",
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{\"oneLine\":\"Run home\"}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+      },
+      {
+        "out": "It is waiting for review."
+      }
+    ]
+  },
+  {
+    "command": "set moon-run age 12",
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{\"ageRating\":\"age_12\"}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+      },
+      {
+        "out": "It is waiting for review."
+      }
+    ]
+  },
+  {
+    "command": "set moon-run age 18 --marks gore,drugs",
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{\"ageRating\":\"age_18\",\"contentMarks\":[\"gore\",\"drugs\"]}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+      },
+      {
+        "out": "It is waiting for review."
+      }
+    ]
+  },
+  {
+    "command": "set moon-run marks none",
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{\"contentMarks\":[\"none\"]}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+      },
+      {
+        "out": "It is waiting for review."
+      }
+    ]
+  },
+  {
+    "command": "set moon-run websites example.org",
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{\"websites\":[\"example.org\"]}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+      },
+      {
+        "out": "It is waiting for review."
+      }
+    ]
+  },
+  {
+    "command": "files moon-run maker/moon",
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{\"files\":{\"repo\":\"maker/moon\",\"branch\":null,\"folder\":\"\"}}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+      },
+      {
+        "out": "It is waiting for review."
+      }
+    ]
+  },
+  {
+    "command": "files moon-run maker/moon --branch main --folder dist",
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{\"files\":{\"repo\":\"maker/moon\",\"branch\":\"main\",\"folder\":\"dist\"}}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+      },
+      {
+        "out": "It is waiting for review."
+      }
+    ]
+  },
+  {
+    "command": "video moon-run upright run.mp4",
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/api/v1/games/moon-run/videos/upright",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "video/mp4",
+          "content-length": "4"
+        },
+        "body": "\u0000ÿ\u0001*"
+      }
+    ],
+    "output": [
+      {
+        "err": "Sending run.mp4 (0.0 MB)"
+      },
+      {
+        "out": "Added. Moon Run's upright video is in. See it with: npx ruken game moon-run"
+      }
+    ]
+  },
+  {
+    "command": "video moon-run wide run.webm",
+    "requests": [
+      {
+        "method": "PUT",
+        "path": "/api/v1/games/moon-run/videos/wide",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "video/webm",
+          "content-length": "4"
+        },
+        "body": "\u0000ÿ\u0001*"
+      }
+    ],
+    "output": [
+      {
+        "err": "Sending run.webm (0.0 MB)"
+      },
+      {
+        "out": "Sent. Moon Run's new wide video waits for review. See it with: npx ruken game moon-run"
+      }
+    ]
+  },
+  {
+    "command": "keep-old moon-run age",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v1/games/moon-run/waiting/age",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Kept the old one. Players of Moon Run still see what they saw."
+      }
+    ]
+  },
+  {
+    "command": "keep-old moon-run upright",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v1/games/moon-run/waiting/upright",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Kept the old one. Players of Moon Run still see what they saw."
+      }
+    ]
+  },
+  {
+    "command": "keep-old moon-run wide",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v1/games/moon-run/waiting/wide",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Kept the old one. Players of Moon Run still see what they saw."
+      }
+    ]
+  },
+  {
+    "command": "agree moon-run",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/agreement",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key"
+        },
+        "body": ""
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/agreement",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Ruken maker agreement, version 4"
+      },
+      {
+        "out": "1. One. Example."
+      },
+      {
+        "prompt": "Type yes to agree, or anything else to stop:"
+      },
+      {
+        "out": "Thank you. You have agreed. Now send it: npx ruken send moon-run"
+      }
+    ]
+  },
+  {
+    "command": "send moon-run",
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/v1/games/moon-run/send",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Sent. Moon Run waits for review. See it with: npx ruken game moon-run"
+      }
+    ]
+  },
+  {
+    "command": "update moon-run",
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/v1/games/moon-run/new-version",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Sent. Moon Run's new version waits for review. See it with: npx ruken game moon-run"
+      }
+    ]
+  },
+  {
+    "command": "player-count moon-run off",
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{\"playerCount\":false}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Done. Moon Run no longer shows its player count."
+      }
+    ]
+  },
+  {
+    "command": "player-count moon-run on",
+    "requests": [
+      {
+        "method": "PATCH",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{\"playerCount\":true}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Done. Moon Run shows its player count."
+      }
+    ]
+  },
+  {
+    "command": "take-off moon-run",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key"
+        },
+        "body": ""
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/games/moon-run/take-off",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{}"
+      }
+    ],
+    "output": [
+      {
+        "prompt": "Type the game's name (Moon Run) to go on:"
+      },
+      {
+        "out": "Moon Run is off Ruken. Put it back with: npx ruken put-back moon-run"
+      }
+    ]
+  },
+  {
+    "command": "put-back moon-run",
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/v1/games/moon-run/put-back",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Put back. Moon Run waits for review. See it with: npx ruken game moon-run"
+      }
+    ]
+  },
+  {
+    "command": "delete-files moon-run",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key"
+        },
+        "body": ""
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/v1/games/moon-run/files",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{}"
+      }
+    ],
+    "output": [
+      {
+        "prompt": "Type the game's name (Moon Run) to go on:"
+      },
+      {
+        "out": "Deleted the files Moon Run left behind."
+      }
+    ]
+  },
+  {
+    "command": "throw-away moon-run",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key"
+        },
+        "body": ""
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/v1/games/moon-run",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{}"
+      }
+    ],
+    "output": [
+      {
+        "prompt": "Type the game's name (Moon Run) to go on:"
+      },
+      {
+        "out": "Moon Run is thrown away."
+      }
+    ]
+  },
+  {
+    "command": "github",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/github",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key"
+        },
+        "body": ""
+      }
+    ],
+    "output": [
+      {
+        "out": "GitHub is connected. Ruken can see 1 game folder. See them with: npx ruken repos"
+      }
+    ]
+  },
+  {
+    "command": "github connect",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/github",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key"
+        },
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/github",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key"
+        },
+        "body": ""
+      }
+    ],
+    "output": [
+      {
+        "out": "Open http://localhost/make/github and follow GitHub's steps. I'll wait here."
+      },
+      {
+        "err": "Waiting for you to finish on GitHub..."
+      },
+      {
+        "out": "Connected. Ruken can see 1 game folder on GitHub. See them with: npx ruken repos"
+      }
+    ]
+  },
+  {
+    "command": "repos",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/github/repos",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key"
+        },
+        "body": ""
+      }
+    ],
+    "output": [
+      {
+        "out": "maker/moon (main branch: main)"
+      }
+    ]
+  },
+  {
+    "command": "branches maker/moon",
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/github/repos/maker/moon/branches",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key"
+        },
+        "body": ""
+      }
+    ],
+    "output": [
+      {
+        "out": "Branches of maker/moon:"
+      },
+      {
+        "out": "main"
+      },
+      {
+        "out": "test"
+      }
+    ]
+  },
+  {
+    "command": "sign-out",
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/api/v1/me/key",
+        "headers": {
+          "accept": "application/json",
+          "authorization": "Bearer test-key",
+          "content-type": "application/json"
+        },
+        "body": "{}"
+      }
+    ],
+    "output": [
+      {
+        "out": "Signed out. This computer can't use your Ruken any more."
+      }
+    ]
+  }
+]

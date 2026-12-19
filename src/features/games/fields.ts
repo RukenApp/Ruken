@@ -73,11 +73,12 @@ export function websites(input: unknown) {
 }
 
 export function filesFrom(input: Record<string, unknown>) {
-  const repoFullName = text(input.repoFullName), repoBranch = text(input.repoBranch), repoFolder = text(input.repoFolder ?? "");
+  const repoBranch = input.repoBranch === null ? null : text(input.repoBranch);
+  const repoFullName = text(input.repoFullName), repoFolder = text(input.repoFolder ?? "");
   if (!/^[A-Za-z0-9_.-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(repoFullName) ||
       repoFullName.split("/").some(part => /^\.+$/.test(part))) throw new GameError(w.repo);
-  if (!repoBranch || repoBranch.length > 200 || repoBranch.includes("..") ||
-      [...repoBranch].some(c => c <= " " || c === "\x7f")) throw new GameError(w.branch);
+  if (repoBranch !== null && (!repoBranch || repoBranch.length > 200 || repoBranch.includes("..") ||
+      [...repoBranch].some(c => c <= " " || c === "\x7f"))) throw new GameError(w.branch);
   if (repoFolder.length > 200 || repoFolder.startsWith("/") || repoFolder.endsWith("/") ||
       repoFolder.split("/").includes("..")) throw new GameError(w.folder);
   const madeWith = text(input.madeWith);

@@ -7,6 +7,7 @@ const words = pickMakerWords("en");
 
 export function gameFilesRepository(db = prisma()): GameFilesRepository {
   return {
+    connected: async userId => (await db.gitHubInstallation.count({ where: { userId } })) > 0,
     async remember(userId, connections) {
       await db.$transaction(async tx => {
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
