@@ -1,3 +1,4 @@
+import { countedMs } from "../../src/features/play/time.ts";
 import { previewFile, sampleRepo } from "../../src/features/gamefiles/fake-github.ts";
 import { startTestDatabase } from "../features/accounts/database.ts";
 import type { PrismaClient } from "../support/generated/prisma/client.ts";
@@ -26,6 +27,9 @@ const URL_OWN = own.toString();
 
 // The tables the seed writes, and the test-data mark each row carries.
 const TABLES = [
+  "PlayPass", "PlaySession", "PlayBeat", "MakerFollow", "GameMark", "FeedTaste", "Wishlist", "GameSend",
+  "GameFollow", "YourTurnRemoval", "PlayerReview", "ReviewVote", "ReviewAnswer", "ReviewReport",
+  "Talk", "TalkReply", "TalkLike", "TalkReport",
   "User", "Account", "MakerPage", "AgeCheckAttempt", "BillingCustomer", "PremiumMembership", "MembershipStart",
   "MakerAgreement", "PageLink", "GitHubInstallation", "GitHubRepository", "StaffAssignment",
   "GameFile", "GamePullScan", "GameReview", "GameReviewPart", "GameReport", "PageReport", "Playtester",
@@ -47,10 +51,14 @@ const run = (command: string, args: string[]) => {
 
 const snapshot = async (client = db) => {
   const shot: Record<string, string[]> = {};
+  const keys: Partial<Record<typeof TABLES[number], string[]>> = {
+    GamePullScan: ["pullId"], YourTurnRemoval: ["userId", "gameId"],
+    ReviewVote: ["reviewId", "userId"], ReviewAnswer: ["reviewId"], PlayBeat: ["sessionId", "receivedAt", "id"],
+  };
   for (const table of TABLES) {
-    const key = table === "GamePullScan" ? "pullId" : "id";
+    const key = (keys[table] ?? ["id"]).map(column => `"${column}"`).join(", ");
     shot[table] = (await client.query(`SELECT json_build_array(xmin::text, row_to_json(t))::text AS data
-      FROM "${table}" t ORDER BY "${key}"`)).rows.map(row => row.data);
+      FROM "${table}" t ORDER BY ${key}`)).rows.map(row => row.data);
   }
   return shot;
 };
@@ -136,7 +144,7 @@ describe("the preview seed, on Postgres", () => {
       { handle: "ruken", listed: false, photoKey: null },
       { handle: "test-moss", listed: false, photoKey: null },
       { handle: "test-pixel", listed: true, photoKey: PHOTO },
-      ...[...MEMBERS, STAFF].map(({ handle }) => ({ handle, listed: false, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
+      ...[...MEMBERS, STAFF].map(({ handle }) => ({ handle, listed: handle !== STAFF.handle, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
     ]);
   });
 
@@ -266,6 +274,28 @@ describe("the preview seed, on Postgres", () => {
     expect(positions.rows.map(row => row.position)).toEqual([0, 1, 2, 3, 4]);
     expect((await db.query('SELECT key FROM "GameHeldClip"')).rows).toEqual([{ key: HELD_CLIP.key }]);
     expect((await db.query('SELECT id FROM "GameUpdate" WHERE waiting')).rows).toEqual([{ id: "seed-update-waiting" }]);
+  });
+
+  it("counts the seven plays from attentive beats and has a separate open invitation", async () => {
+    const sessions = (await db.query('SELECT * FROM "PlaySession" ORDER BY "userId", "gameId"')).rows;
+    const played = [];
+    for (const session of sessions) {
+      const beats = (await db.query('SELECT * FROM "PlayBeat" WHERE "sessionId"=$1', [session.id])).rows;
+      const time = countedMs(session.startedAt.getTime(), beats.map(b => ({ atMs: b.receivedAt.getTime(), attentive: b.attentive })));
+      played.push([session.userId, session.gameId, session.basis, time / 60_000]);
+    }
+    expect(played).toEqual([
+      ["seed-maker-moss", "seed-game-orbit", "member", 20],
+      ["seed-member-one", "seed-game-moss", "member", 20],
+      ["seed-member-one", "seed-game-orbit", "member", 120],
+      ["seed-member-three", "seed-game-orbit", "member", 9],
+      ["seed-member-two", "seed-game-moss", "member", 20],
+      ["seed-member-two", "seed-game-orbit", "member", 20],
+      ["seed-member-two", "seed-game-soon", "playtest", 30],
+    ]);
+    expect((await db.query(`SELECT "gameId" FROM "Playtester" p JOIN "Game" g ON g.id=p."gameId"
+      WHERE p."userId"='seed-member-one' AND p.via='invite' AND p.state='in' AND g.state='live'
+        AND g."playtestAsking" AND g.id <> 'seed-game-soon'`)).rows).toHaveLength(1);
   });
 
   it("preserves every row including updatedAt when it runs again", async () => {

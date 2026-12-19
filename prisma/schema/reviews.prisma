@@ -1,0 +1,87 @@
+enum PostReportReason {
+  not_for_kids
+  hateful
+  scam
+  private_info
+  other
+}
+
+/// CHECKs: PlayerReview_stars_check, PlayerReview_words_check, PlayerReview_played_check, PlayerReview_counts_check, PlayerReview_changed_check, PlayerReview_hidden_check.
+model PlayerReview {
+  id            String            @id @default(cuid(2))
+  gameId        String
+  userId        String
+  stars         Int
+  tellAFriend   Boolean?
+  words         String?
+  showsPlayed   Boolean           @default(true)
+  playedSeconds Int
+  fromPlaytest  Boolean           @default(false)
+  yesCount      Int               @default(0)
+  noCount       Int               @default(0)
+  madeAt        DateTime          @db.Timestamptz
+  changedAt     DateTime          @db.Timestamptz
+  hiddenAt      DateTime?         @db.Timestamptz
+  hiddenReason  PostReportReason?
+  hiddenById    String?
+
+  game     Game           @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  user     User           @relation("PlayerReviewWriter", fields: [userId], references: [id], onDelete: Restrict)
+  hiddenBy User?          @relation("PlayerReviewModerator", fields: [hiddenById], references: [id], onDelete: SetNull)
+  votes    ReviewVote[]
+  answer   ReviewAnswer?
+  reports  ReviewReport[]
+
+  @@unique([gameId, userId])
+  @@index([gameId, madeAt])
+  @@index([userId])
+}
+
+model ReviewVote {
+  reviewId String
+  userId   String
+  helpful  Boolean
+  votedAt  DateTime @db.Timestamptz
+
+  review PlayerReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([reviewId, userId])
+  @@index([userId])
+}
+
+/// CHECKs: ReviewAnswer_words_check, ReviewAnswer_changed_check, ReviewAnswer_hidden_check.
+model ReviewAnswer {
+  reviewId     String            @id
+  userId       String
+  words        String
+  madeAt       DateTime          @db.Timestamptz
+  changedAt    DateTime          @db.Timestamptz
+  hiddenAt     DateTime?         @db.Timestamptz
+  hiddenReason PostReportReason?
+  hiddenById   String?
+
+  review   PlayerReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user     User         @relation("ReviewAnswerWriter", fields: [userId], references: [id], onDelete: Restrict)
+  hiddenBy User?        @relation("ReviewAnswerModerator", fields: [hiddenById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+/// CHECKs: ReviewReport_note_check.
+model ReviewReport {
+  id        String           @id @default(cuid(2))
+  userId    String
+  reviewId  String
+  onAnswer  Boolean          @default(false)
+  reason    PostReportReason
+  note      String?
+  madeAt    DateTime         @db.Timestamptz
+  changedAt DateTime         @db.Timestamptz
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  review PlayerReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, reviewId, onAnswer])
+  @@index([reviewId])
+}

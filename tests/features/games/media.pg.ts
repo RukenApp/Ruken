@@ -224,7 +224,8 @@ it("retains a held update's picture across text edits and gallery replacements",
 it("counts eligible players, attentive time, wishlists and return days and masks small groups", async () => {
   await request(async () => {
     const db = database.prisma;
-    const { id: gameId, slug, makerUserId, pullId } = GAMES[0];
+    // Drift starts with no plays. Orbit already has the social preview sessions.
+    const { id: gameId, slug, makerUserId, pullId } = GAMES[3];
     expect(await numbers(slug, makerUserId, "7d", clock)).toMatchObject({ state: "empty" });
     const ids = Array.from({ length: 13 }, (_, i) => "test-player-" + i);
     await db.user.createMany({ data: ids.map(id => ({ id, email: id + "@test.invalid", name: id })) });

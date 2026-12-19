@@ -1,13 +1,13 @@
 // The preview seed (spec slice 1, criterion 7): test data for the Neon `preview` branch, never production. The preview
-// workflow runs it as `pnpm seed:preview` after `prisma migrate deploy`, on every push, so it is idempotent: every row
-// has a fixed id, and a second run finds each one and changes nothing.
+// workflow runs it as `pnpm seed:preview` after `prisma migrate deploy` on every push. A second run finds the same
+// rows and changes nothing.
 //
 // Where it may write: this machine's own Postgres (CI's postgres service, a builder's container), or any other address
 // only from the preview workflow's own job (GitHub sets GITHUB_WORKFLOW and GITHUB_JOB; the deploy's are different). It
 // refuses before it connects, and it refuses a database that holds an account not marked as test data, so a production
 // address handed to it by mistake is never written.
 //
-// The custodian is the only fixture without a seed- id. It has no login.
+// The custodian is the only account without a seed- id. It has no login.
 import { tmpdir } from "node:os";
 import { outsideRepo, previewConnection, previewFile, sampleRepo } from "../src/features/gamefiles/fake-github.ts";
 import { scanFiles } from "../src/features/gamefiles/scan.ts";
@@ -71,9 +71,9 @@ export const MAKERS = [
 ] as const;
 
 export const MEMBERS = [
-  { id: "seed-member-one", name: "Test Player One", email: `player-one@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550101", handle: "test-player-one", listed: false, photoKey: null },
-  { id: "seed-member-two", name: "Test Player Two", email: `player-two@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550102", handle: "test-player-two", listed: false, photoKey: null },
-  { id: "seed-member-three", name: "Test Player Three", email: `player-three@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550103", handle: "test-player-three", listed: false, photoKey: null },
+  { id: "seed-member-one", name: "Test Player One", email: `player-one@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550101", handle: "test-player-one", listed: true, photoKey: null },
+  { id: "seed-member-two", name: "Test Player Two", email: `player-two@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550102", handle: "test-player-two", listed: true, photoKey: null },
+  { id: "seed-member-three", name: "Test Player Three", email: `player-three@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550103", handle: "test-player-three", listed: true, photoKey: null },
 ] as const;
 
 export const STAFF = {
@@ -552,8 +552,9 @@ async function seedGame(db: PrismaClient, game: typeof games[number]) {
     toFix: state === "sent_back" ? FIXES.map(fix => fix.part) : [],
     controls: ["gamepad", "touch", "keyboard_mouse"],
     about: draft ? null : `${oneLine} In this preview, guide your saucer under falling stars and try to catch ten in a row.`,
-    releasedAt: id === "seed-game-soon" ? new Date("2027-06-01T17:00:00Z") : state === "live" ? START : null,
-    playtestAsking: id === "seed-game-soon",
+    releasedAt: id === "seed-game-cloud" ? new Date("2027-07-01T17:00:00Z")
+      : id === "seed-game-soon" ? new Date("2027-06-01T17:00:00Z") : state === "live" ? START : null,
+    playtestAsking: id === "seed-game-soon" || id === "seed-game-cloud",
     ...(draft ? {} : {
       playerModes: ["alone", "online"], languages: ["en"], genres: ["jumping"], moods: ["cozy"],
       serverAreas: ["anywhere"], goodToKnow: ["one_hand"], playsOffline: true,
@@ -601,6 +602,161 @@ async function seedReports(db: PrismaClient) {
   });
 }
 
+const one = MEMBERS[0].id, two = MEMBERS[1].id, three = MEMBERS[2].id;
+const pixel = MAKERS[0].id, moss = MAKERS[1].id;
+const orbit = "seed-game-orbit", garden = "seed-game-moss", soon = "seed-game-soon";
+const tide = "seed-game-tide", drift = "seed-game-drift", night = "seed-game-night";
+const moment = (minutes: number) => new Date(Date.UTC(2026, 11, 4, 12, minutes));
+const posted = (minutes: number) => ({ madeAt: moment(minutes), changedAt: moment(minutes) });
+
+async function seedPlays(db: PrismaClient) {
+  const plays = [
+    [one, orbit, 120], [one, garden, 20], [two, orbit, 20], [two, garden, 20],
+    [two, soon, 30], [moss, orbit, 20], [three, orbit, 9],
+  ] as const;
+  const sessions = plays.map(([userId, gameId, minutes], i) => {
+    const startedAt = new Date(Date.UTC(2026, 11, 3, i * 3));
+    const expiresAt = new Date(startedAt.getTime() + 3 * 3_600_000);
+    const pullId = games.find(game => game.id === gameId)!.pullId;
+    const key = userId.split("-").at(-1) + "-" + gameId.slice("seed-game-".length);
+    const passId = `seed-pass-${key}`.padEnd(22, "0");
+    const id = `seed-play-${key}`.padEnd(22, "0");
+    const basis = gameId === soon ? "playtest" : "member";
+    return {
+      pass: { id: passId, gameId, pullId, userId, madeAt: startedAt, createdAt: startedAt, expiresAt },
+      session: { id, gameId, pullId, userId, passId, basis, startedAt, createdAt: startedAt, tokenHash: String(i).padStart(64, "0") },
+      minutes,
+    } as const;
+  });
+  await db.playPass.createMany({ data: sessions.map(row => row.pass), skipDuplicates: true });
+  await db.playSession.createMany({ data: sessions.map(row => row.session), skipDuplicates: true });
+  for (const { session: { id: sessionId, startedAt }, minutes } of sessions) {
+    if (await db.playBeat.count({ where: { sessionId } })) continue;
+    await db.playBeat.createMany({ data: Array.from({ length: minutes * 2 }, (_, i) => ({
+      sessionId, attentive: true, receivedAt: new Date(startedAt.getTime() + (i + 1) * 30_000),
+    })) });
+  }
+}
+
+export const TASTES = [
+  { id: "seedtastemoreorbit000000", direction: "more", value: orbit },
+  { id: "seedtastelessdrift000000", direction: "less", value: drift },
+] as const;
+
+async function seedActions(db: PrismaClient) {
+  const invite = { gameId: "seed-game-cloud", userId: one };
+  await db.playtester.upsert({
+    where: { gameId_userId: invite }, update: {},
+    create: { ...invite, id: "seed-invite-cloud", state: "in", via: "invite", decidedAt: START },
+  });
+  for (const [followerId, makerId] of [
+    [one, pixel], [pixel, one], [one, two], [two, one], [two, three], [three, two], [moss, pixel],
+  ] as const) {
+    const key = { followerId, makerId };
+    await db.makerFollow.upsert({
+      where: { followerId_makerId: key }, update: {},
+      create: { ...key, id: `${followerId}-follows-${makerId}`, followedAt: START },
+    });
+  }
+  for (const gameId of [garden, tide, "seed-game-bloom"]) {
+    for (const kind of ["like", "save", "repost"] as const) {
+      const key = { userId: one, gameId, kind };
+      await db.gameMark.upsert({
+        where: { userId_gameId_kind: key }, update: {}, create: { ...key, id: `${gameId}-${kind}`, madeAt: moment(0) },
+      });
+    }
+  }
+  await db.gameFollow.upsert({
+    where: { userId_gameId: { userId: one, gameId: garden } }, update: {},
+    create: { id: "seed-follow-moss", userId: one, gameId: garden, followedAt: moment(0) },
+  });
+  for (const { id, direction, value } of TASTES) {
+    const key = { userId: one, direction, kind: "game" as const, value };
+    await db.feedTaste.upsert({
+      where: { userId_direction_kind_value: key }, update: {}, create: { ...key, id, gameId: value, createdAt: moment(0) },
+    });
+  }
+  await db.wishlist.upsert({
+    where: { userId_gameId: { userId: one, gameId: soon } }, update: {},
+    create: { id: "seed-wishlist-soon", userId: one, gameId: soon, addedAt: moment(0) },
+  });
+  for (const [fromId, toId, gameId, minute] of [
+    [two, one, tide, 6], [pixel, one, tide, 5], [two, three, drift, 4],
+    [two, three, night, 3], [two, one, night, 2], [two, one, orbit, 0],
+  ] as const) {
+    const key = { fromId, toId, gameId };
+    await db.gameSend.upsert({
+      where: { fromId_toId_gameId: key }, update: {},
+      create: { ...key, id: `${fromId}-to-${toId}-${gameId}`, sentAt: moment(minute) },
+    });
+  }
+  await db.yourTurnRemoval.upsert({
+    where: { userId_gameId: { userId: one, gameId: orbit } }, update: {},
+    create: { userId: one, gameId: orbit, removedAt: moment(1) },
+  });
+}
+
+export const REVIEWS = [
+  { id: "seedrevieworbitone000000", gameId: orbit, userId: one, stars: 5, playedSeconds: 7200, words: "I loved the last jump.", ...posted(10) },
+  { id: "seedrevieworbittwo000000", gameId: orbit, userId: two, stars: 2, playedSeconds: 1200, yesCount: 1, ...posted(11) },
+  { id: "seedrevieworbitmoss00000", gameId: orbit, userId: moss, stars: 4, playedSeconds: 1200, ...posted(12) },
+  { id: "seedreviewmossone0000000", gameId: garden, userId: one, stars: 4, playedSeconds: 1200, ...posted(13) },
+  { id: "seedreviewmosstwo0000000", gameId: garden, userId: two, stars: 3, playedSeconds: 1200, ...posted(14),
+    hiddenAt: moment(20), hiddenReason: "other", hiddenById: STAFF.id },
+  { id: "seedreviewsoontwo0000000", gameId: soon, userId: two, stars: 5, playedSeconds: 1800, fromPlaytest: true, ...posted(15) },
+] as const;
+
+async function seedReviews(db: PrismaClient) {
+  for (const create of REVIEWS) {
+    const { gameId, userId } = create;
+    await db.playerReview.upsert({ where: { gameId_userId: { gameId, userId } }, update: {}, create });
+  }
+  const reviewId = REVIEWS[0].id;
+  await db.reviewAnswer.upsert({
+    where: { reviewId }, update: {}, create: { reviewId, userId: pixel, words: "Thanks for playing!", ...posted(16) },
+  });
+  const vote = { reviewId: REVIEWS[1].id, userId: one };
+  await db.reviewVote.upsert({
+    where: { reviewId_userId: vote }, update: {}, create: { ...vote, helpful: true, votedAt: moment(17) },
+  });
+  const report = { userId: two, reviewId, onAnswer: false };
+  await db.reviewReport.upsert({
+    where: { userId_reviewId_onAnswer: report }, update: {},
+    create: { ...report, id: "seed-report-review", reason: "other", ...posted(18) },
+  });
+}
+
+export const TALKS = [
+  { id: "seedtalkorbitpinned00000", gameId: orbit, userId: pixel, title: "Welcome to Orbit Hop", pinnedAt: moment(22), ...posted(21) },
+  { id: "seedtalkorbitclosed00000", gameId: orbit, userId: two, title: "First week scores", closedAt: moment(24), ...posted(23) },
+  { id: "seedtalkorbitjumps000000", gameId: orbit, userId: one, title: "How do you reach the moon?", ...posted(25),
+    likeCount: 1, replyCount: 2, lastReplyAt: moment(27) },
+  { id: "seedtalkmossmaze00000000", gameId: garden, userId: two, title: "Which path is fastest?", ...posted(28) },
+] as const;
+const thread = TALKS[2].id;
+const firstReply = "seedreplyorbitfirst00000";
+export const REPLIES = [
+  { id: firstReply, talkId: thread, userId: two, words: "Jump from the highest planet.", likeCount: 1, ...posted(26) },
+  { id: "seedreplyorbitsecond0000", talkId: thread, parentId: firstReply, userId: one, words: "That worked!", ...posted(27) },
+] as const;
+
+async function seedTalks(db: PrismaClient) {
+  for (const create of TALKS) await db.talk.upsert({ where: { id: create.id }, update: {}, create });
+  for (const create of REPLIES) await db.talkReply.upsert({ where: { id: create.id }, update: {}, create });
+  const talk = { userId: two, talkId: thread };
+  const reply = { userId: one, replyId: firstReply };
+  await db.talkLike.upsert({
+    where: { userId_talkId: talk }, update: {}, create: { ...talk, id: "seed-like-talk", likedAt: moment(29) },
+  });
+  await db.talkLike.upsert({
+    where: { userId_replyId: reply }, update: {}, create: { ...reply, id: "seed-like-reply", likedAt: moment(30) },
+  });
+  const report = { userId: three, replyId: firstReply };
+  await db.talkReport.upsert({
+    where: { userId_replyId: report }, update: {}, create: { ...report, id: "seed-report-reply", reason: "other", ...posted(31) },
+  });
+}
+
 /** Refuse before writing anything. Never print an address or phone number. */
 export async function seed(db: PrismaClient, remote = false) {
   const real = await db.user.count({
@@ -624,6 +780,10 @@ export async function seed(db: PrismaClient, remote = false) {
     { gameId: "seed-game-soon", userId: "seed-member-two", state: "in", via: "link", decidedAt: START },
   ] });
   await seedReports(db);
+  await seedPlays(db);
+  await seedActions(db);
+  await seedReviews(db);
+  await seedTalks(db);
   const { gameId, shape, id, key, file, metadata } = HELD_CLIP;
   await db.gameHeldClip.upsert({
     where: { id }, update: {},

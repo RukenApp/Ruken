@@ -1,0 +1,41 @@
+/// CHECKs: CommandReceipt_id_check, CommandReceipt_kind_check, CommandReceipt_fingerprint_check, CommandReceipt_result_check, CommandReceipt_undo_check.
+model CommandReceipt {
+  userId      String
+  id          String
+  kind        String
+  fingerprint String
+  result      Json?
+  undo        Json?
+  undoneAt    DateTime? @db.Timestamptz
+  madeAt      DateTime  @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([userId, id])
+  @@index([madeAt])
+}
+
+model GameFollow {
+  id         String   @id @default(cuid(2))
+  userId     String
+  gameId     String
+  followedAt DateTime @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, gameId])
+  @@index([gameId])
+}
+
+model YourTurnRemoval {
+  userId    String
+  gameId    String
+  removedAt DateTime @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
+
+  @@id([userId, gameId])
+  @@index([gameId])
+}
