@@ -1,5 +1,5 @@
 import type { RequestHandler } from "@sveltejs/kit";
-import { isLadderKey, PHOTO_KEY, PICTURE_KEY } from "../../../features/games/games.ts";
+import { pictureAccess, isLadderKey, PHOTO_KEY, PICTURE_KEY } from "../../../features/games/games.ts";
 import { matchesEtag, parseRange } from "../../../lib/files/byte-range.ts";
 import { servedTypeFor } from "../../../lib/files/content-types.ts";
 
@@ -9,7 +9,9 @@ function missing() {
 
 export const GET: RequestHandler = async ({ locals, params, request }) => {
   const key = params.key ?? "";
-  if (!isLadderKey(key) && !PHOTO_KEY.test(key) && !PICTURE_KEY.test(key)) return missing();
+  const access = PICTURE_KEY.test(key) ? await pictureAccess(key, locals.viewer)
+    : isLadderKey(key) || PHOTO_KEY.test(key) ? "public" : null;
+  if (!access) return missing();
   const { files } = locals.root;
   const stored = await files.head(key);
   if (!stored) return missing();
@@ -17,11 +19,12 @@ export const GET: RequestHandler = async ({ locals, params, request }) => {
   const { size, etag } = stored;
   const headers = new Headers({
     "accept-ranges": "bytes",
-    "cache-control": "public, max-age=31536000, immutable",
+    "cache-control": access === "private" ? "private, no-store" : "public, max-age=31536000, immutable",
     "content-type": servedTypeFor(key).contentType,
     "x-content-type-options": "nosniff",
     etag,
   });
+  if (access === "private") headers.set("vary", "Cookie");
   if (matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
 
   const range = parseRange(request.headers.get("range"), size);

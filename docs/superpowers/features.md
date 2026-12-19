@@ -152,3 +152,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - Ask to playtest, the maker's yes, and playing free: `tests/journeys/playtest.pw.ts` › `a player asks to playtest, the maker lets them play, and they play free as a playtester`
 - The invite link, a new link, No, Stop, and Leave: `tests/journeys/playtest.pw.ts` › `the invite link makes a playtester, a new link ends the old one, and No, Stop, and Leave each show the right page`
+
+## Make it yours (slice 4)
+
+- The maker's colours, title font, and banner: `tests/journeys/make-it-yours.pw.ts` › `a maker picks colours, swaps two, picks a title font, and players see the dressed game page`
+- A new banner waits for a check: `tests/journeys/make-it-yours.pw.ts` › `a new banner shows Being checked and reaches players only after a staff yes`

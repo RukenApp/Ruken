@@ -4,6 +4,7 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import PageColours from "../../lib/ui/PageColours.svelte";
   import GameTile from "../../lib/ui/GameTile.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
@@ -20,8 +21,8 @@
   import GoodToKnow from "./GoodToKnow.svelte";
   import type { GameScreen, Gate } from "./page.ts";
 
-  let { game, notes, badge, soon, picked, inner, onback, visit, onway, result, ondismiss, origin = "" }: {
-    notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
+  let { game, editing = false, notes, badge, soon, picked, inner, onback, visit, onway, result, ondismiss, origin = "" }: {
+    editing?: boolean; notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
     game: GameScreen; inner?: "updates" | "achievements"; onback?: () => void;
     visit?: (path: string) => void; origin?: string; onway?: (key: string, message: string, link: string) => void;
     result?: Gate; ondismiss?: () => void;
@@ -75,16 +76,19 @@
     restoreShare = share = true;
   }
   function back(event: KeyboardEvent) {
-    if (event.key === "Escape" && !document.querySelector("dialog[open]")) onback?.();
+    if (!editing && event.key === "Escape" && !document.querySelector("dialog[open]")) onback?.();
   }
 </script>
 <svelte:window onkeydown={back} />
-<div class="screen rk-solid" data-game-page={shown} data-state={shown}>
-  <TopRow title={inner && game.state === "ready" ? game.name : ""} {onback} onlanguage={() => (language = true)}>
-    {#snippet buttons()}
-      <IconButton icon="search" label={words.common.search} onclick={() => visit?.("/search")} />
-    {/snippet}
-  </TopRow>
+<PageColours look={game.state === "ready" ? game.look : null}>
+<div class="screen rk-solid" data-themed={game.state === "ready" && !!game.look && game.look.main === game.look.text} data-game-page={shown} data-state={shown}>
+  {#if !editing}
+    <TopRow title={inner && game.state === "ready" ? game.name : ""} {onback} onlanguage={() => (language = true)}>
+      {#snippet buttons()}
+        <IconButton icon="search" label={words.common.search} onclick={() => visit?.("/search")} />
+      {/snippet}
+    </TopRow>
+  {/if}
   {#if language}<LanguagePicker bind:open={language} />{/if}
   {#if offline}
     <div class="center"><NoConnectionCard now={frame?.now === "on" ? "off" : frame?.now} onretry={() => frame?.retry()} /></div>
@@ -102,7 +106,8 @@
       </main>
     {:else}
       <main class="bento">
-        <GameTop bind:this={top} {notes} {badge} {soon} {picked} {game} {moving} paused={!!gate || share || !!ask || language} onplay={() => { restoreShare = false; void play(); }}
+        {#if game.banner}<img class="banner" src={game.banner} alt="" />{/if}
+        <GameTop bind:this={top} {notes} {badge} {soon} {picked} {game} {moving} paused={editing || !!gate || share || !!ask || language} onplay={() => { restoreShare = false; void play(); }}
           onshare={openShare}
           ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))} />
         <div class="column">
@@ -143,8 +148,21 @@
     {/if}
   {:else}<div class="center"><Spinner /></div>{/if}
 </div>
+</PageColours>
 <style>
   .screen { background: var(--pg-bg); color: var(--pg-text); min-height: 100dvh; overflow-wrap: anywhere; }
+  .banner { grid-column: 1 / -1; display: block; width: 100%; aspect-ratio: 3 / 1; max-height: 8.75rem; object-fit: cover; border-radius: var(--radius-tile); }
+  [data-themed="true"] :global(:focus-visible) { outline-color: var(--pg-text); }
+  [data-themed="true"] main :global(.gallery .row > button),
+  [data-themed="true"] main :global(.gallery .strip .more button),
+  [data-themed="true"] > :global(.top button:not(.rk-glass)) { background: var(--pg-card); color: var(--pg-text); }
+  .screen main :global(.tile h2) { font-weight: var(--pg-title-weight); }
+  [data-themed="true"] main :global(.tile .more),
+  [data-themed="true"] main :global(.heading .button.plain),
+  [data-themed="true"] main :global(.heading .asked .button) { color: var(--pg-text); background: var(--pg-bg); }
+  [data-themed="true"] main :global(.heading .play:not(.rk-glass-pay)),
+  [data-themed="true"] main :global(.earned b) { background: var(--pg-main); color: var(--pg-card); }
+  [data-themed="true"] main :global(.earned > strong) { color: var(--pg-text); }
   .center, .screen :global(.page) { min-height: calc(100dvh - var(--top-row-height)); }
   .center { display: grid; place-items: center; padding: var(--edge); }
   main { margin-inline: auto; padding: 0 var(--edge) var(--space-7); font: var(--weight-text) var(--text-md)/var(--line-text) var(--font-text); }
@@ -157,6 +175,9 @@
   @media (orientation: portrait), (max-width: 43rem) {
     .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .bento > :global(section) { grid-column: 1 / -1; }
+  }
+  @media (max-width: 37.5rem), (max-height: 31.25rem) {
+    .banner { max-height: 5.25rem; }
   }
   @media (max-width: 37.5rem) {
     .bento { grid-template-columns: minmax(0, 1fr); padding-inline: var(--space-3); }

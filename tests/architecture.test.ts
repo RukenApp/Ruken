@@ -239,6 +239,7 @@ it("requires a strict Origin check on each browser API mutation", () => {
   }
   const strict = /^(?:!viewer\s*\|\|\s*)?request\.headers\.get\(["']origin["']\)\s*!==\s*url\.origin$/;
   const forbidden = /^return new Response\(null,\s*\{\s*status:\s*403\s*}\)/;
+  const uncachedForbidden = /^return new Response\(null,\s*\{\s*status:\s*403,\s*headers: noStore\s*}\)/;
   for (const path of files("src/routes/api", /^\+server\.ts$/)) {
     if (path === beat || /^src\/routes\/api\/(v1|auth|test-sink)\//.test(path)) continue;
     const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
@@ -249,8 +250,9 @@ it("requires a strict Origin check on each browser API mutation", () => {
         expect(hasCallAwaitOrNew(statement), `${path} ${method} before Origin check`).toBe(false);
         return false;
       });
+      const response = path.startsWith("src/routes/api/make/[game]/look/") ? uncachedForbidden : forbidden;
       expect(guard && ts.isIfStatement(guard) && strict.test(guard.expression.getText(file)) &&
-        forbidden.test(guard.thenStatement.getText(file)), `${path} ${method}`).toBe(true);
+        response.test(guard.thenStatement.getText(file)), `${path} ${method}`).toBe(true);
     }
     for (const statement of file.statements) {
       if (ts.isExportDeclaration(statement)) {
