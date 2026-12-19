@@ -29,3 +29,21 @@ export function destination(fallback: string) {
   if (press.kind === "you") return "/settings";
   return press.kind === "play" && press.game ? "/play/" + encodeURIComponent(press.game) : press.address;
 }
+
+export function shareVia(key: string, message: string, link: string) {
+  const targets = shareTargets(message, link);
+  const target = targets[key as keyof typeof targets];
+  if (!target) return;
+  if (key === "instagram" || key === "discord") {
+    const popup = window.open("about:blank", "_blank");
+    if (popup) popup.opener = null;
+    void navigator.clipboard?.writeText(link).then(
+      () => {
+        if (popup) popup.location.replace(target);
+        else location.assign(target);
+      },
+      () => popup?.close(),
+    );
+    if (!navigator.clipboard) popup?.close();
+  } else window.open(target, "_blank", "noopener,noreferrer");
+}

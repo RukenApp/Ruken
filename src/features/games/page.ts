@@ -1,0 +1,52 @@
+import type { Viewer } from "../accounts/accounts.browser.ts";
+
+export type Age = "age_3" | "age_7" | "age_12" | "age_16" | "age_18";
+export type Mark = "sex_or_nudity" | "gore" | "drugs" | "none";
+export type Gate = "start" | "waiting" | "passed" | "failed" | "unavailable";
+export type Media = { kind: "video" | "picture"; label: string; src: string; poster: string; length?: string };
+export interface GamePage {
+  state: "ready";
+  slug: string;
+  name: string;
+  maker: string;
+  about: string;
+  age: Age;
+  marks: Mark[];
+  tags: string[];
+  controls: string[];
+  players: string[];
+  languages: string[];
+  released: Date | null;
+  bytes: number;
+  week: number | null;
+  signedIn: boolean;
+  needsCheck: boolean;
+  media: Media[];
+  updates: { title: string; body: string; date: Date; picture: string | null }[];
+  achievements: { title: string | null; description: string | null; earned: boolean; percent: number | null }[];
+  more: { name: string; slug: string; poster: string | null }[];
+}
+
+export type GameScreen = GamePage | { state: "gone"; name: string; maker: string; removed: boolean }
+  | { state: "loading" | "offline" | "missing" };
+
+export function visibleAges(viewer: Pick<Viewer, "ageBand"> | null): Age[] {
+  const ages: Age[] = ["age_3", "age_7", "age_12"];
+  if (viewer?.ageBand !== "under16") ages.push("age_16");
+  if (viewer?.ageBand === "adult") ages.push("age_18");
+  return ages;
+}
+
+export function achievement(row: { hidden: boolean; title: string; description: string }, earned: boolean,
+  count: number, players: number) {
+  const hide = row.hidden && !earned;
+  return {
+    earned, title: hide ? null : row.title, description: hide ? null : row.description,
+    percent: players < 50 ? null : Math.min(100, Math.round(count * 100 / players)),
+  };
+}
+
+export function duration(ms: number) {
+  const seconds = Math.ceil(ms / 1000);
+  return String(Math.floor(seconds / 60)) + ":" + String(seconds % 60).padStart(2, "0");
+}

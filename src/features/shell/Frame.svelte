@@ -60,7 +60,9 @@
   // A page that is not the feed (Privacy, Cookies) names itself in the top row, with Back, and lights no place in
   // the menu, as the mockups draw it (site.html #privacy).
   const title = $derived(page.data.title as string | undefined);
-  const fullBleed = $derived(page.status === 200 && page.data.fullBleed === true);
+  // Missing games render their own game-page navigation, too.
+  const fullBleed = $derived(page.status === 404 && page.route.id?.startsWith("/g/")
+    || page.status === 200 && page.data.fullBleed === true);
   setContext(FRAME, {
     get now() {
       return now;

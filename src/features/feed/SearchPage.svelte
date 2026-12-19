@@ -12,7 +12,7 @@
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  import type { Found } from "./search.ts";
+  import type { Found } from "./ports.ts";
 
   let { query, found, longest, looking = false, onback, onsearch, onaccount }: {
     query: string;

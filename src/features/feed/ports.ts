@@ -49,3 +49,9 @@ export interface FeedRepository {
 }
 
 export const media = (key: string) => `/media/${key}`;
+
+// The view contract stays independent of the server search and game repositories.
+export interface Found {
+  games: (Pick<ListedGame, "slug" | "name" | "oneLine"> & { maker: string | null; still: string })[];
+  makers: (Pick<Maker, "handle" | "name"> & { photo: string | null })[];
+}

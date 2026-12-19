@@ -43,7 +43,7 @@
   {:else}
   {#if onback}<IconButton icon="back" data-pad-back="" label={words.common.back} {overClip} onclick={onback} />{/if}
   <span class="where">
-    {#if title}<span class="title">{title}</span>{:else}<Wordmark {overClip} />{/if}
+    {#if title !== undefined}<span class="title">{title}</span>{:else}<Wordmark {overClip} />{/if}
   </span>
   {#if buttons}{@render buttons()}{/if}
   {#if signedOut}<Button variant={overClip ? "main" : "quiet"} {overClip} onclick={onsignin}>{words.common.signIn}</Button>{/if}

@@ -9,10 +9,12 @@
   let {
     items,
     index = $bindable(),
+    covered,
+    onclip,
     playing,
     failed = $bindable(),
     children,
-  }: { items: ListedItem<Item>[]; index: number; playing: (id: string) => void; failed: boolean; children: Snippet } = $props();
+  }: { items: ListedItem<Item>[]; index: number; covered: boolean; onclip: () => void; playing: (id: string) => void; failed: boolean; children: Snippet } = $props();
   let pager: HTMLElement;
   let moving = $state(false),
     played = $state("");
@@ -44,6 +46,7 @@
         });
       });
   }
+  export function restore(at: number) { pager.scrollTop = at * pager.clientHeight; }
   export function move(by: number) {
     const at = Math.min(items.length, Math.max(0, index + by));
     if (at === index) return;
@@ -53,8 +56,11 @@
       behavior: moving ? "smooth" : "instant",
     });
   }
+  // A covered pager has zero height, including when Kit restores its snapshot.
+  $effect(() => {
+    if (!covered) restore(untrack(() => index));
+  });
   onMount(() => {
-    pager.scrollTop = index * pager.clientHeight;
     const record = (entries: PerformanceEntry[]) => {
       for (const entry of entries)
         if (entry.name.startsWith(location.origin + "/media/") && entry.name.endsWith(".mp4"))
@@ -70,13 +76,14 @@
   });
 </script>
 
-<div class="pager" tabindex="-1" data-moving={moving ? "yes" : "no"} data-pad="line" bind:this={pager} onscroll={scroll}>
+<div class="pager" tabindex="-1" data-moving={covered ? undefined : moving ? "yes" : "no"} data-pad={covered ? undefined : "line"} bind:this={pager} onscroll={scroll}>
   {#each items as item, i (item.entryKey)}
-    <section data-id={item.id} data-entry={item.entryKey} data-slug={item.slug} data-current={i === index} inert={i !== index}>
+    <section data-id={item.id} data-entry={item.entryKey} data-slug={item.slug} data-current={!covered && i === index} inert={i !== index}>
       {#if Math.abs(i - index) <= 1}
         <FeedClip
+          {onclip}
           {item}
-          active={i === index}
+          active={!covered && i === index}
           ahead={i === index + 1 && played === items[index]?.entryKey}
           next={() => move(1)}
           failure={(bad) => (failed = bad)}

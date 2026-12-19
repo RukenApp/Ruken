@@ -32,6 +32,8 @@
 
   /* Maker colours: a maker's dressed page swaps this one set; components inside it read these, never the base. */
   --pg-bg: var(--felt);
+  --game-width: 76rem;
+  --game-tile: 14rem;
   --pg-card: var(--felt-raised);
   --pg-text: var(--chalk);
   --pg-soft: var(--sage);
