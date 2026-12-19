@@ -1,0 +1,112 @@
+[
+  {
+    "id": "clips",
+    "browser": "List clips",
+    "command": "clips",
+    "mcp": "list_clips",
+    "endpoint": "GET /api/v1/games/<game>/clips/<shape>",
+    "actions": [
+      "api/make/[game]/clips/[shape]#GET"
+    ],
+    "built": true
+  },
+  {
+    "id": "clips-add",
+    "browser": "Add clips",
+    "command": "clips add",
+    "mcp": "add_clip",
+    "endpoint": "POST /api/v1/games/<game>/clips/<shape>",
+    "actions": [
+      "api/make/[game]/clips/[shape]#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "clips-remove",
+    "browser": "Remove clips",
+    "command": "clips remove",
+    "mcp": "remove_clip",
+    "endpoint": "DELETE /api/v1/games/<game>/clips/<shape>/<n>",
+    "actions": [
+      "api/make/[game]/clips/[shape]#DELETE"
+    ],
+    "built": true
+  },
+  {
+    "id": "pictures",
+    "browser": "List pictures",
+    "command": "pictures",
+    "mcp": "list_pictures",
+    "endpoint": "GET /api/v1/games/<game>/pictures",
+    "actions": [
+      "api/make/[game]/pictures#GET"
+    ],
+    "built": true
+  },
+  {
+    "id": "pictures-add",
+    "browser": "Add pictures",
+    "command": "pictures add",
+    "mcp": "add_picture",
+    "endpoint": "POST /api/v1/games/<game>/pictures",
+    "actions": [
+      "api/make/[game]/pictures#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "pictures-remove",
+    "browser": "Remove pictures",
+    "command": "pictures remove",
+    "mcp": "remove_picture",
+    "endpoint": "DELETE /api/v1/games/<game>/pictures/<n>",
+    "actions": [
+      "api/make/[game]/pictures#DELETE"
+    ],
+    "built": true
+  },
+  {
+    "id": "post-list",
+    "browser": "List posts",
+    "command": "post list",
+    "mcp": "list_posts",
+    "endpoint": "GET /api/v1/games/<game>/updates",
+    "actions": [
+      "api/make/[game]/updates#GET"
+    ],
+    "built": true
+  },
+  {
+    "id": "post",
+    "browser": "Add post",
+    "command": "post",
+    "mcp": "add_post",
+    "endpoint": "POST /api/v1/games/<game>/updates",
+    "actions": [
+      "api/make/[game]/updates#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "post-change",
+    "browser": "Change post",
+    "command": "post change",
+    "mcp": "change_post",
+    "endpoint": "PATCH /api/v1/games/<game>/updates/<id>",
+    "actions": [
+      "api/make/[game]/updates#PATCH"
+    ],
+    "built": true
+  },
+  {
+    "id": "post-delete",
+    "browser": "Delete post",
+    "command": "post delete",
+    "mcp": "delete_post",
+    "endpoint": "DELETE /api/v1/games/<game>/updates/<id>",
+    "actions": [
+      "api/make/[game]/updates#DELETE"
+    ],
+    "built": true
+  }
+]

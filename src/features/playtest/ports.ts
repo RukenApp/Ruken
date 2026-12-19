@@ -7,6 +7,7 @@ export type Decision = "yes" | "no" | "stop";
 export type MakerAction = { asking: boolean } | { link: "get" | "new" } | { action: Decision; id: string };
 
 export interface Person {
+  handle?: string | null;
   id: string;
   name: string | null;
   photo: string | null;

@@ -1,0 +1,129 @@
+import { createInterface } from "node:readline";
+import { readKey } from "../lib/settings.js";
+import { mcp as words } from "../words/mcp.js";
+import account from "../parity/account.json" with { type: "json" };
+import games from "../parity/games.json" with { type: "json" };
+import github from "../parity/github.json" with { type: "json" };
+import page from "../parity/page.json" with { type: "json" };
+import media from "../parity/media.json" with { type: "json" };
+import look from "../parity/look.json" with { type: "json" };
+import playtest from "../parity/playtest.json" with { type: "json" };
+import numbers from "../parity/numbers.json" with { type: "json" };
+
+// Arguments are positional unless marked as a flag. Never accept a command line from a client.
+/** @typedef {import("../lib/types.js").Ctx} Ctx */
+/** @typedef {(argv: string[], ctx: Ctx) => Promise<number>} Main */
+/** @typedef {{name?:string, arguments?:Record<string,unknown>}} Params */
+/** @type {Record<string, string>} */
+const inputs = {
+  whoami: "", games: "", new: "name", game: "game", set: "game question value --note --marks",
+  files: "game repo --branch --folder", "files list": "game", video: "game shape file",
+  "keep-old": "game part", send: "game", update: "game", "player-count": "game on",
+  "take-off": "game confirm", "put-back": "game", "delete-files": "game confirm",
+  github: "", repos: "", branches: "repo",
+  clips: "game shape", "clips add": "game shape file", "clips remove": "game shape position",
+  pictures: "game", "pictures add": "game file", "pictures remove": "game position",
+  "post list": "game", post: "game title body --picture", "post change": "game id title body --picture", "post delete": "game id",
+  look: "game", "look set": "game set font order?", "look banner": "game file",
+  numbers: "game days?", playtesters: "game", "playtesters on": "game", "playtesters off": "game",
+  "playtesters invite": "game --new", "playtesters yes": "game handle", "playtesters no": "game handle",
+  "playtesters remove": "game handle", page: "", "page set": "field value", "page photo": "file",
+  "page colours": "", "page put-back": "", links: "", "links add": "title url kind?", "links set": "id title url kind?",
+  "links hide": "id", "links show": "id", "links up": "id", "links down": "id", "links remove": "id",
+};
+const personal = new Map([
+  ["agree", "agree <game>"], ["agree_to_deal", "agree <game>"], ["throw_away", "throw-away <game>"],
+  ["take_page_down", "page take-down"], ["page_take_down", "page take-down"],
+]);
+
+/** @param {{command:string, browser:string, mcp:string|null}} row */
+function tool(row) {
+  const fields = (inputs[row.command] ?? "").split(" ").filter(Boolean).map(token => ({
+    key: token.replace(/^--|\?$/g, ""), flag: token.startsWith("--"),
+    optional: token.startsWith("--") || token.endsWith("?"),
+  }));
+  const properties = Object.fromEntries(fields.map(({ key }) => [key, {
+    type: ["new", "on"].includes(key) ? "boolean" : ["position", "set"].includes(key) ? "integer"
+      : key === "value" ? ["string", "boolean", "integer", "object", "array"] : "string",
+  }]));
+  const required = fields.filter(field => !field.optional).map(field => field.key);
+  const inputSchema = { type: "object", properties, required, additionalProperties: false };
+  return { command: row.command, fields, spec: { name: row.mcp, description: row.browser, inputSchema } };
+}
+
+const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers]
+  .filter(row => row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
+
+/** @param {string} text */
+function answer(text, isError = false) {
+  return { content: [{ type: "text", text }], isError };
+}
+
+/** @param {Main} main @param {Ctx} ctx @param {Params} params */
+async function call(main, ctx, params) {
+  const name = params?.name ?? "";
+  const item = tools.find(tool => tool.spec.name === name);
+  if (!item) return answer(personal.has(name) ? words.person(personal.get(name) ?? "") : words.unknown, true);
+  const args = params.arguments ?? {};
+  if (typeof args !== "object" || Array.isArray(args) ||
+      Object.keys(args).some(key => !Object.hasOwn(item.spec.inputSchema.properties, key))) return answer(words.invalid, true);
+  const argv = item.command === "post" ? ["post", "add"] : item.command.split(" ");
+  for (const { key, optional, flag } of item.fields) {
+    const value = args[key];
+    if (optional && value === undefined) continue;
+    if (key === "confirm") {
+      if (value !== args.game) return answer(words.confirm, true);
+      continue;
+    }
+    if (key === "game" && (typeof value !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value)))
+      return answer(words.invalid, true);
+    const type = item.spec.inputSchema.properties[key]?.type;
+    const actual = Number.isInteger(value) ? "integer" : typeof value;
+    if (value == null || !(Array.isArray(type) ? type.includes(actual) : type === actual)) return answer(words.invalid, true);
+    if (flag && value !== false) argv.push("--" + key);
+    if (key === "new") continue;
+    if (key === "on") argv.push(value ? "on" : "off");
+    else if (Array.isArray(value)) argv.push(value.join(",") || "none");
+    else argv.push(typeof value === "object" ? JSON.stringify(value) : String(value));
+  }
+  /** @type {string[]} */
+  const log = [];
+  const code = await main(argv, { ...ctx, interactive: false, raw: () => {}, prompt: async () => String(args.confirm ?? ""),
+    out: line => log.push(line), err: line => log.push(line) });
+  const key = await readKey(ctx.env);
+  const text = log.join("\n").replace(/rk_[a-z2-7]{52}/g, "[redacted]");
+  return answer(key ? text.replaceAll(key, "[redacted]") : text, code !== 0);
+}
+
+/** @param {Main} main @param {Ctx} ctx @param {{id?:string|number, method:string, params?:Params}} request */
+async function respond(main, ctx, request) {
+  const { id, method, params } = request;
+  /** @type {Record<string,unknown>} */
+  const reply = { jsonrpc: "2.0", id };
+  if (id === undefined) return;
+  switch (method) {
+    case "initialize":
+      reply.result = { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "ruken", version: "0.1.0" } };
+      break;
+    case "tools/list": reply.result = { tools: tools.map(tool => tool.spec) }; break;
+    case "tools/call": reply.result = await call(main, ctx, params ?? {}); break;
+    default: reply.error = { code: -32601, message: "Method not found" };
+  }
+  ctx.out(JSON.stringify(reply));
+}
+
+/** @param {Main} main @returns {import("../lib/types.js").Command} */
+export function mcp(main) {
+  return {
+    name: "mcp", usage: words.usage, summary: words.summary, common: true,
+    async run(_, ctx) {
+      for await (const line of createInterface({ input: process.stdin })) {
+        try {
+          await respond(main, ctx, JSON.parse(line));
+        } catch {
+          ctx.out(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Invalid request" } }));
+        }
+      }
+    },
+  };
+}

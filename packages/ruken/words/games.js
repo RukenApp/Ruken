@@ -1,6 +1,14 @@
 import { PREFIX } from "./prefix.js";
 
 export const games = {
+  offline: "Say yes or no.",
+  content: "Give all eight answers as a JSON object. Add a note with --note.",
+  /** @param {string} path @param {number} bytes */
+  file: (path, bytes) => `${path} (${bytes} bytes)`,
+  /** @param {{fileCount:number, totalBytes:number, unlistedHosts:string[]}} scan */
+  scan: ({ fileCount, totalBytes, unlistedHosts }) =>
+    `${fileCount} files, ${totalBytes} bytes. Unlisted websites: ${unlistedHosts.join(", ") || "none"}.`,
+  noFiles: "No files yet.",
   none: `You have no games yet. Start one with: ${PREFIX} new "<name>"`,
   /** @param {string} name @param {string} address @param {string} words */
   listLine: (name, address, words) => `${name} (${address}): ${words}`,
@@ -57,7 +65,7 @@ export const games = {
   /** @param {string} name */
   keptOld: (name) => `Kept the old one. Players of ${name} still see what they saw.`,
   newUsage: `${PREFIX} new "<name>"`,
-  setUsage: `${PREFIX} set <game> name|line|age|marks|websites <value>`,
+  setUsage: `${PREFIX} set <game> name|line|age|marks|websites|about|kind|plays|players|servers|languages|offline|alsoTrue|content|release|madeWith|address <value> [--note <words>]`,
   filesUsage: `${PREFIX} files <game> <owner/repo> [--branch <branch>] [--folder <folder>]`,
   agreeUsage: `${PREFIX} agree <game>`,
   sendUsage: `${PREFIX} send <game>`,
@@ -68,7 +76,7 @@ export const games = {
   deleteFilesUsage: `${PREFIX} delete-files <game>`,
   throwAwayUsage: `${PREFIX} throw-away <game>`,
   needsName: `Say the game's name, like: ${PREFIX} new "Floor Fifty"`,
-  badQuestion: "Say what to set: name, line, age, marks or websites.",
+  badQuestion: "Choose a question with npx ruken help set.",
   needsValue: "Say what to set it to.",
   badAge: "Who is it for? Say 3, 7, 12, 16 or 18.",
   /** @param {string} word */

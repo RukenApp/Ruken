@@ -28,13 +28,29 @@ export async function storeUpload<T>(files: FileStore, key: string, bytes: Uint8
   }
 }
 
-export async function uploadBytes(request: Request, limit: number, problem: (size: number) => string) {
+export function checkedLength(request: Request, limit: number, problem: (size: number) => string) {
   const length = request.headers.get("content-length");
   if (!length || !/^\d+$/.test(length)) throw new GameError(words.questions.invalid, 411);
   const size = Number(length);
   if (size > limit) throw new GameError(problem(size), 413);
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.length > limit) throw new GameError(problem(bytes.length), 413);
-  if (bytes.length !== size) throw new GameError(words.questions.invalid);
+  return size;
+}
+
+export async function uploadBytes(request: Request, limit: number, problem: (size: number) => string) {
+  const size = checkedLength(request, limit, problem);
+  const bytes = new Uint8Array(size);
+  const reader = request.body?.getReader();
+  let offset = 0;
+  while (reader) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    if (offset + value.length > size) {
+      void reader.cancel().catch(() => {});
+      throw new GameError(problem(offset + value.length), 413);
+    }
+    bytes.set(value, offset);
+    offset += value.length;
+  }
+  if (offset !== size) throw new GameError(words.questions.invalid);
   return bytes;
 }

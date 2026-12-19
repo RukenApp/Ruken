@@ -1,5 +1,5 @@
 import { makerWords, partTitle } from "../../../../features/checks/checks.ts";
-import { GameError, v1MakerGames, liveSendOf, slugProblem } from "../../../../features/games/games.ts";
+import { counterOf, firstUnanswered, GameError, v1MakerGames, liveSendOf, slugProblem, type HeldAnswers } from "../../../../features/games/games.ts";
 
 type Game = Awaited<ReturnType<typeof v1MakerGames>>[number];
 
@@ -8,14 +8,14 @@ const states = {
   taken_off: "Taken off Ruken", taken_down: "Taken down", thrown_away: "Thrown away",
 };
 
-function next(game: Game) {
-  if (game.oneLine === null) return "line";
-  if (!game.pulls.length || game.pullProblem) return "files";
-  if (!game.clips.some(row => row.shape === "upright")) return "upright";
-  if (!game.clips.some(row => row.shape === "wide")) return "wide";
-  if (!game.ageRating) return "age";
-  if (game.ageRating === "age_18" && !game.contentMarks.length) return "marks";
-  return null;
+function answers(game: Game) {
+  const { rightAway, ...content } = (game.contentAnswers ?? {}) as Record<string, unknown>;
+  return {
+    contentAnswers: Object.keys(content).length ? content : null,
+    releaseAnswered: !!rightAway || !!game.releasedAt || game.state !== "draft",
+    hasFiles: !!(game.repoFullName && game.madeWith && game.pulls.length && !game.pullProblem),
+    encodedClips: game._count.clips, pictures: game._count.pictures,
+  };
 }
 
 function rating(age: Game["ageRating"], marks: Game["contentMarks"]) {
@@ -32,8 +32,8 @@ export function liveSend(game: Game) {
 
 function listWords(game: Game) {
   if (game.state === "draft") {
-    const question = next(game);
-    const number = question && ["name", "line", "files", "upright", "wide", "age", "marks"].indexOf(question) + 1;
+    const question = firstUnanswered({ ...game, ...answers(game) });
+    const number = question && counterOf(question).n;
     return number ? `Not finished. Go on from question ${number}.` : "Ready to send.";
   }
   if (game.state === "live") {
@@ -67,6 +67,10 @@ export function gameView(game: Game) {
     const clip = held ?? game.clips.find(row => row.shape === shape);
     return { added: !!clip, bytes: clip?.bytes ?? null, waitsForReview: !!held };
   };
+  const held = game.heldAnswers as HeldAnswers | null;
+  const saved = answers(game);
+  const facts = held?.facts ?? game;
+  const kind = held?.kind ?? game;
   const waitsForReview = !!game.pendingSince;
   const reason = waitsForReview ? null : game.stateReason;
   let words = states[game.state];
@@ -80,12 +84,19 @@ export function gameView(game: Game) {
     return { part, title: partTitle(part, game.name), words: fix ? makerWords(part, fix.reason, note, game.name) : "", note };
   });
   return {
+    address: game.slug, about: held?.about ?? game.about, kind: [...kind.genres, ...kind.moods],
+    plays: facts.controls, players: facts.playerModes, servers: facts.serverAreas, languages: facts.languages,
+    offline: facts.playsOffline, alsoTrue: facts.goodToKnow, madeWith: held?.files?.madeWith ?? game.madeWith,
+    content: held?.age_rating?.contentAnswers ?? saved.contentAnswers,
+    note: held?.age_rating?.contentNote ?? game.contentNote,
+    release: held?.release !== undefined ? held.release : game.releasedAt,
+    releaseAnswered: saved.releaseAnswered,
     game: game.slug, name: game.name, state: game.state, words: reason ? words + ": " + reason : words,
     reason, oneLine: game.oneLine, ageRating: game.ageRating, rating: rating(game.ageRating, game.contentMarks),
     heldRating: rating(game.heldAgeRating, game.heldContentMarks), contentMarks: game.contentMarks,
     heldAgeRating: game.heldAgeRating, heldContentMarks: game.heldContentMarks, playerCount: game.showsPlayerCount,
     files: { repo: game.repoFullName, branch: game.repoBranch, folder: game.repoFolder },
     websites: game.connectHosts, pullProblem: game.pullProblem, videos: { upright: video("upright"), wide: video("wide") },
-    waitsForReview, next: next(game), toFix,
+    waitsForReview, next: firstUnanswered({ ...game, ...saved }), toFix,
   };
 }

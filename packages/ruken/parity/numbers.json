@@ -1,0 +1,11 @@
+[
+  {
+    "id": "numbers",
+    "browser": "Players, time, wishlists and retention",
+    "command": "numbers",
+    "mcp": "show_numbers",
+    "endpoint": "GET /api/v1/games/<game>/numbers?days=<days>",
+    "actions": [],
+    "built": true
+  }
+]

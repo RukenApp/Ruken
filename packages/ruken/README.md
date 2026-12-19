@@ -10,3 +10,81 @@ npx ruken video my-game upright my-video.mp4
 
 Type `npx ruken` to see the commands. You press **Yes** on ruken.io once; after that this computer can act for you,
 and you can remove it any time on ruken.io/me/computers.
+
+## Send a game
+
+Use Node 22 or newer. Run `npx ruken help all` for the full list and
+`npx ruken help set` for the answer names. Replace the game address, GitHub
+project, files and answers in this example with your own.
+
+```sh
+npx ruken new "Moon Run"
+npx ruken set moon-run line "A race across the moon"
+npx ruken github connect
+npx ruken repos
+npx ruken files moon-run maker/moon --branch main --folder dist
+npx ruken files list moon-run
+npx ruken set moon-run madeWith godot
+npx ruken clips add moon-run upright race.mp4
+npx ruken pictures add moon-run start.png
+npx ruken pictures add moon-run race.png
+npx ruken pictures add moon-run finish.png
+npx ruken set moon-run about "Race a friend across three craters."
+npx ruken set moon-run kind racing,with_friends
+npx ruken set moon-run plays touch,keyboard_mouse
+npx ruken set moon-run players alone,one_device
+npx ruken set moon-run languages en,es
+npx ruken set moon-run offline yes
+npx ruken set moon-run alsoTrue subtitles
+npx ruken set moon-run content '{"fighting":"none","scary":"none","language":"none","drugs":"none","nudity":"none","gambling":"none","jokes":"none","lootBoxes":"none"}' --note "No chat"
+npx ruken set moon-run release now
+npx ruken agree moon-run
+npx ruken send moon-run
+npx ruken game moon-run
+```
+
+The content answers determine the age shown after saving. Use `release now`
+or a Central time in the form `YYYY-MM-DDTHH:mm`. Change the address before
+sending with `set moon-run address new-address`. For online play choose
+`servers anywhere` or the server areas first, then add `online` to `players`.
+
+## Manage a game
+
+- Run `clips moon-run upright` or `pictures moon-run` to see positions, starting
+  at 0. Use `clips remove moon-run upright 1` or `pictures remove moon-run 2`.
+  The original `video moon-run wide movie.mp4` replaces the first wide clip.
+- Read updates with `post moon-run`. Write one with `post moon-run "Title" "Body"`.
+  Use `post change moon-run ID "Title" "Body"` or `post delete moon-run ID`.
+  Add `--picture KEY` with a key from the picture list, or `--picture none`.
+- Run `look moon-run` for colour sets. Try `look set moon-run 0 old` or
+  `look banner moon-run banner.png`. Replace the filename with `remove` to clear it.
+- Run `numbers moon-run 28` for the last 28 days. Other choices are 7, 365 and all.
+- Run `playtesters moon-run` for the list. Use `playtesters on moon-run` or
+  `playtesters off moon-run`, then `playtesters invite moon-run` to copy a link.
+  Add `--new` to replace it. Use `playtesters yes moon-run handle`, `no` or `remove`.
+
+## Edit your page
+
+Use `page`, `page set name "Studio name"`, `page set address my-studio` or
+`page set about "What we make"`. Pick a number from `page colours` and use
+`page set colours 0` for the original colours. Use `page photo me.jpg` or
+`page photo remove`. The command `page take-down` asks for your address.
+Use `page put-back` to show the page again.
+
+Use `links add "Home" https://example.org` and `links` to find the link ID.
+Change it with `links set ID "News" https://example.org/news`. For a social
+profile or another game, add `social` or `game_elsewhere` after the URL.
+Use `links hide ID`, `links show ID`, `links up ID`, `links down ID` or `links remove ID`.
+
+## Use an MCP client
+
+Sign in yourself first. Configure the client to run `npx` with arguments
+`["ruken", "mcp"]` over standard input and output. It uses this computer's key.
+Only connect a client you trust to edit your games and send local media.
+The server exposes the command tools listed in the parity files.
+For `set_answer`, supply the game address in `game`, the answer name in
+`question` and its `value`. Content accepts an object and an optional `note`.
+
+You must run `npx ruken agree <game>`, `npx ruken throw-away <game>` and
+`npx ruken page take-down` yourself. The tools `take_off` and
+`delete_left_files` require `confirm` to match `game` exactly.
