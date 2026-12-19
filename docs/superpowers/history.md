@@ -26,3 +26,29 @@
   - Debounced search short-circuits must guard on an `inflight` counter so clearing or reverting mid-request immediately supersedes SvelteKit's in-flight `goto(...)` instead of letting a stale response overwrite the cleared input.
   - Shell Back `depth` tracking must follow push navigations via SvelteKit metadata rather than incrementing on `replace: true` navigations.
   - Running 7 concurrent macOS WebKit jobs on `main` pushes queued jobs past GitHub's 15-minute macOS runner queue limit (`steps: []`, cancelled); rerunning only failed/cancelled jobs recovers cleanly until workflow concurrency is adjusted with owner approval.
+
+### Slice 3 Accounts and play
+
+The spec and all nine units merged on `main` by 2026-12-19 UTC, in this order.
+
+| PR | Work | Merge commit |
+|---|---|---|
+| PR 111 | Spec | `536f5a362cac4036da3b0ab94f2e1958be0fd6e4` |
+| PR 113 | A · Migrations and preview seed | `193c216481b449bf37edabe35674933e977bb5c1` |
+| PR 114 | C · Games Worker and play backend | `ea3ebc2d547c4466b2a2af21d5c8735aeec84ce5` |
+| PR 115 | B · Accounts, CLI API and purge | `ef33549859f57684bda2fdd79e747698294c377a` |
+| PR 116 | D · Consent, opening and parent permission | `be0b674a6e52b67a2a1aa3b855db8519db120a86` |
+| PR 118 | E · Sign-in, sign-up and return | `2d77b70df255d697aa02c0fee01fc7d9bb2a4e00` |
+| PR 119 | G · Membership at $0 | `39a4db22b7a9aef31d7cb56fc861afa3d4bf57c1` |
+| PR 117 | F · Game page, gallery and age check | `e2f03a27dc9e36265ecb39eac4154d18eba6c7d2` |
+| PR 120 | I · Settings, devices and deletion | `13cfe9eef023d7f691ae1fd4e0d86614d9cc3575` |
+| PR 121 | H · Play screen | `626458e459a9dba7a78acaf1e77f049c41783219` |
+
+#### What to keep in later slices
+
+- Import UI components directly under `src/`. Never import through `src/lib/ui/index.ts` there. The `/feed` journey checks the 150 KiB first-load budget.
+- On solid backgrounds, use solid felt sheets (`look="solid"`, `rk-solid`) instead of glass.
+- Keep `.top { flex: none; }` in `Card.svelte` so wrapped titles keep their height and clear the body on long, narrow cards.
+- In `FeedScreen.svelte`, clamp the snapshot index to `[0, items.length - 1]` on save and restore. Going back from `/search` during `loadingMore` then restores the last loaded clip.
+- Keep `referrerpolicy="strict-origin"` on the `GameFrame.svelte` iframe. Its initial `GET` sends only the PR preview origin in `Referer` to `ruken-preview-games`. Game responses keep `referrer-policy: no-referrer` so the game URL stays private.
+- If a macOS WebKit job on `main` is cancelled after 15 minutes in the queue with `steps: 0`, rerun the affected jobs with `gh run rerun <run-id> --failed`. No test ran in the cancelled job.
