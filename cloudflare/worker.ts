@@ -18,7 +18,15 @@ interface Env {
 }
 
 export default {
-  fetch: app.fetch,
+  async fetch(request: Request, env: Env, ctx: unknown): Promise<Response> {
+    const response = await app.fetch(request, env, ctx);
+    // Kit resolves routes before handle. These modules contain path params and build-specific imports.
+    const { pathname } = new URL(request.url);
+    if (pathname.endsWith("/__route.js") || pathname.endsWith(".html__route.js")) {
+      response.headers.set("cache-control", "no-store");
+    }
+    return response;
+  },
   async scheduled(controller: { cron: string }, env: Env, ctx: unknown): Promise<void> {
     const jobs = JOBS[controller.cron];
     if (jobs === undefined) throw new Error(`No job is set for the cron "${controller.cron}".`);

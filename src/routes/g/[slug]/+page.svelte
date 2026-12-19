@@ -62,7 +62,7 @@
   function closeEditor() {
     void goto(resolve("/g/[slug]", { slug: page.params.slug! }), { replace: true, invalidateAll: true });
   }
-  let preparing = $state(false);
+  let preparing = $state<Promise<void>>();
   const navigation = $derived(page.state);
   const revealed = $derived(!preparing && !!navigation.revealed);
   let feed: FeedScreen | undefined = $state();
@@ -80,7 +80,9 @@
     // eslint-disable-next-line svelte/no-navigation-without-resolve
     void goto(path, path.startsWith("/play/") ? { state: { playFrom: "grown" } } : {});
   }
-  function back() {
+  async function back() {
+    // Even a shallow goto can wait for the server to resolve the shared address.
+    if (preparing) await preparing;
     if (navigation.fromClip || navigation.shared) history.back();
     else void goto(resolve("/feed"));
   }
@@ -88,10 +90,9 @@
   afterNavigate(({ shallow }) => {
     if (shallow) return;
     if (!data.first || navigation.fromClip || navigation.shared || navigation.revealed) return;
-    preparing = true;
-    void goto(resolve("/g/[slug]", { slug: page.params.slug! }), { shallow: true, replace: true, state: { revealed: true } })
+    preparing = goto(resolve("/g/[slug]", { slug: page.params.slug! }), { shallow: true, replace: true, state: { revealed: true } })
       .then(() => goto(resolve("/g/[slug]", { slug: page.params.slug! }), { shallow: true, state: { shared: true } }))
-      .finally(() => { preparing = false; });
+      .finally(() => { preparing = undefined; });
   });
   $effect(() => {
     if (!data.result) return;
