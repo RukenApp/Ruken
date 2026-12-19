@@ -1,0 +1,10 @@
+{
+  "bg": "#f99d1b",
+  "text": "#12354e",
+  "main": "#12354e",
+  "accent": "#12354e",
+  "card": "#e7951f",
+  "soft": "#293f49",
+  "font": "var(--font-display)",
+  "titleWeight": 400
+}

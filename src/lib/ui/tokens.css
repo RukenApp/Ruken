@@ -40,6 +40,7 @@
   --pg-accent: var(--pay-light);
   --pg-main: var(--pay);
   --pg-font: var(--font-display);
+  --pg-title-weight: 400;
 
   /* Type */
   --font-display: "Ruken Digits", "Young Serif", Georgia, serif;

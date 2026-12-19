@@ -13,7 +13,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(routes.has("/feed")).toBe(true);
   for (const id of routes) {
     const expected = /^\/(privacy$|cookies$|parent\/|play\/)/.test(id) ? "defer"
-      : /^\/(api\/|jobs\/|webhooks\/|health|media\/|errors-check$)/.test(id) ? "machine" : "show";
+      : /^\/(api\/|out\/|jobs\/|webhooks\/|health|media\/|errors-check$)/.test(id) ? "machine" : "show";
     expect(consentRoute(id), id).toBe(expected);
   }
 });

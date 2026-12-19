@@ -1050,3 +1050,22 @@ it("erases age and achievement history while preserving other players' achieveme
   expect(await db().playerAchievement.findMany({ where: { achievementId: achievement.id }, select: { userId: true } }))
     .toEqual([{ userId: other.id }]);
 });
+
+it.each(["reporter", "owner"])("purging the page %s deletes their report and leaves unrelated reports", async side => {
+  const reporter = await seedPerson();
+  const owner = await seedPerson();
+  const other = await seedPerson();
+  const changedAt = new Date(START);
+  await db().makerPage.create({ data: { userId: owner.id, name: "Maker", handle: "maker-" + side } });
+  const report = await db().pageReport.create({ data: {
+    userId: reporter.id, pageUserId: owner.id, reason: "scam", changedAt,
+  } });
+  const kept = await db().pageReport.create({ data: {
+    userId: other.id, pageUserId: side === "owner" ? reporter.id : owner.id, reason: "other", changedAt,
+  } });
+  const clock = await askToBeDeleted(side === "owner" ? owner.id : reporter.id);
+  clock.advance(15 * DAY_MS);
+  expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET })).toBe(1);
+  expect(await db().pageReport.findUnique({ where: { id: report.id } })).toBeNull();
+  expect(await db().pageReport.findUnique({ where: { id: kept.id } })).toEqual(kept);
+});
