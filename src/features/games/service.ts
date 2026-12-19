@@ -154,6 +154,10 @@ async function send(store: GameStore, game: MakerGame, clock: Clock, live: boole
   filesFrom({ ...preview, repoBranch: preview.repoBranch ?? "main" });
   const facts = factsFrom(preview);
   const content = contentFrom(preview.contentAnswers, preview.contentNote ?? "");
+  if (game.heldAgeRating && (game.heldAgeRating !== content.ageRating ||
+      game.heldContentMarks.length !== content.contentMarks.length ||
+      game.heldContentMarks.some(mark => !content.contentMarks.includes(mark))))
+    throw new GameError(w.unfinished, 400, "whats-in");
   if (content.ageRating === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
   if (game.toFix.length) throw new GameError(w.fix);
   if (!await hasAgreed(store, game.makerUserId)) throw new GameError(w.agreement);
@@ -225,6 +229,36 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       const publicId = Array.from(random(), b => "abcdefghijklmnopqrstuvwxyz234567"[b % 32]).join("");
       return repository.create({ name, slug, makerUserId: userId, publicId });
     },
+    // A V1 rating is a declaration, never a substitute for the eight content answers.
+    declareRating: (slug: string, userId: string, age?: NonNullable<MakerGame["ageRating"]>, marks?: MakerGame["contentMarks"]) =>
+      own(slug, userId, async (store, game) => {
+        if (game.state === "taken_down") throw new GameError(w.locked);
+        const current = game.heldAgeRating ?? game.ageRating;
+        const ageRating = age ?? current;
+        if (!age && current !== "age_18") throw new GameError("This question is only for games that are 18+.");
+        if (!ageRating) throw new GameError(w.invalid);
+        const selected = marks ?? (game.heldAgeRating ? game.heldContentMarks : game.contentMarks);
+        const contentMarks: MakerGame["contentMarks"] = ageRating !== "age_18" ? [] :
+          selected.includes("none") ? ["none"] : [...new Set(selected)];
+        if (ageRating === "age_18" && !contentMarks.length && (marks || game.state !== "draft"))
+          throw new GameError("Choose at least one, or None of these.", 400, "marks");
+        if (game.pendingSince && ageRating === "age_18" && !isAdultOn(game.adultOn, clock))
+          throw new GameError(words.content.adult);
+        const live = game.state === "live";
+        const same = ageRating === game.ageRating && contentMarks.length === game.contentMarks.length &&
+          contentMarks.every(mark => game.contentMarks.includes(mark));
+        if (live && same && !game.heldAgeRating) return;
+        if (!same && game.contentAnswers && (game.pendingSince || (!live && game.state !== "draft")))
+          throw new GameError(w.unfinished, 400, "whats-in");
+        await store.save(game.id, {
+          changedAt: changed(game, clock), toFix: game.toFix.filter(part => part !== "age_rating"),
+          ...(live ? (same ? withoutHeld(game, "age_rating") : { heldAgeRating: ageRating, heldContentMarks: contentMarks }) :
+            { ageRating, contentMarks }),
+          ...(!live && !same && game.contentAnswers ? {
+            contentAnswers: game.releaseAnswered && !game.releasedAt ? { rightAway: true } : null,
+          } : {}),
+        });
+      }),
     answers: (slug: string, userId: string, input: Record<string, unknown>) =>
       own(slug, userId, (store, game) => answer(store, game, input, clock)),
     sendForReview: (slug: string, userId: string, files?: FileStore) => submit(slug, userId, false, files),
@@ -232,6 +266,14 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
     takeOff: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
       if (game.state !== "live") throw new GameError(w.live);
       return leaveLive(store, game, "taken_off", null);
+    }),
+    deleteLeftFiles: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
+      if (game.state !== "taken_off") throw new GameError(w.off);
+      const pulls = await store.pullIds(game.id);
+      await store.save(game.id, {
+        livePullId: null, pendingPullId: null, pullProblem: w.noPull, changedAt: changed(game, clock),
+      });
+      return pulls.map(id => `files/${game.publicId}/${id}/`);
     }),
     putBack: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
       if (game.state !== "taken_off") throw new GameError(w.off);
@@ -258,7 +300,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
           data.heldBannerKey = null;
           keys.push(game.heldBannerKey);
         } else {
-          if (!Object.hasOwn(game.heldAnswers ?? {}, part)) throw new GameError(w.invalid);
+          if (!(part === "age_rating" && game.heldAgeRating) && !Object.hasOwn(game.heldAnswers ?? {}, part)) throw new GameError(w.invalid);
           Object.assign(data, withoutHeld(game, part as keyof HeldAnswers));
         }
         data.toFix = game.toFix.filter(item => item !== part);

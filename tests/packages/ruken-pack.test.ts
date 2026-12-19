@@ -1,0 +1,20 @@
+import { expect, it } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+it("installs the tarball outside the workspace and runs npx ruken --help", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "ruken-pack-"));
+  try {
+    const options = { cwd, encoding: "utf8", env: { ...process.env, npm_config_cache: join(cwd, "cache") } } as const;
+    const archive = execFileSync("npm", ["pack", "--silent", resolve("packages/ruken")], options).trim();
+    writeFileSync(join(cwd, "package.json"), '{"name":"a-maker","private":true}');
+    execFileSync("npm", ["install", "--offline", "--no-audit", "--no-fund", join(cwd, archive)], options);
+    const help = execFileSync("npx", ["--no-install", "ruken", "--help"], options);
+    expect(help).toContain("npx ruken sign-in");
+    expect(help).toContain("npx ruken video <game> upright|wide <file>");
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}, 60000);

@@ -12,6 +12,7 @@ export type * from "./ports.ts";
 export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
   const repository = gameFilesRepository();
   return {
+    connected: repository.connected,
     repositories: repository.repositories,
     files: repository.files,
     makerReport: repository.makerReport,

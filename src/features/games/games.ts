@@ -19,6 +19,6 @@ export * from "./agreement.ts";
 export * from "./service.ts";
 export * from "./own-game.ts";
 export type * from "./ports.ts";
-export { gamesRepository } from "./repository.ts";
+export { gamesRepository, v1MakerGames } from "./repository.ts";
 export * from "./numbers.ts";
 export { makerGameCount, makerGames } from "./repository.ts";

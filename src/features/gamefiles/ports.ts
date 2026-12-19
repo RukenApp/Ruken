@@ -41,6 +41,7 @@ export interface PullStore {
 }
 
 export interface GameFilesRepository {
+  connected(userId: string): Promise<boolean>;
   remember(userId: string, connections: Connection[]): Promise<void>;
   repositories(userId: string): Promise<Connection["repositories"]>;
   installation(userId: string, repo: string): Promise<bigint | null>;

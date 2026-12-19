@@ -1,5 +1,14 @@
 export const words = {
   locale: "en",
+  deal: [
+    { number: 1, title: "It's still your game.", body: "You keep it, and you can take it off Ruken any time." },
+    { number: 2, title: "We check every game and every change", body: "before players see it." },
+    { number: 3, title: "You keep 70% of each sale of an extra.", body: "Card fees and tax come off first." },
+    { number: 4, title: "You get paid when members play.",
+      body: "Half of every membership goes into a pool, shared by how long members play each game." },
+    { number: 5, title: "Players can't get refunds on extras,", body: "so they must work as you say." },
+    { number: 6, title: "We can take a game off", body: "if it breaks the rules. We always tell you why." },
+  ],
   studio: {
     title: "Studio", maker: "Maker studio", mine: "My games", games: "Your games", add: "Add a game",
     invite: "Make games? Put yours on Ruken.", count: (n: number) => n === 1 ? "1 game" : `${n} games`,

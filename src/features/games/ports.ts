@@ -1,7 +1,7 @@
 import type { AgreementStore } from "./agreement.ts";
 import type { ContentAnswers } from "./content.ts";
 import type { Held, mergedAnswers } from "./held.ts";
-import type { Age } from "./page.ts";
+import type { Age, Mark } from "./page.ts";
 import type { Answers, Part } from "./questions.ts";
 
 export type State = "draft" | "waiting" | "live" | "sent_back" | "taken_off" | "taken_down" | "thrown_away";
@@ -21,6 +21,7 @@ export interface MakerGame extends Answers, Held {
   changedAt: Date | null;
   releasedAt: Date | null;
   ageRating: Age | null;
+  contentMarks: Mark[];
   contentNote: string | null;
   controls: string[];
   serverAreas: string[];
@@ -62,6 +63,7 @@ export interface GameStore extends AgreementStore {
   save(id: string, changes: Changes): Promise<void>;
   promoteMedia(id: string, at: Date): Promise<string[]>;
   discardHeld(id: string): Promise<string[]>;
+  pullIds(gameId: string): Promise<string[]>;
   ownsPull(id: string, pullId: string): Promise<boolean>;
 }
 

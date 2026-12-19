@@ -178,6 +178,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     finishSignIn: (input: Parameters<typeof computers.finishSignIn>[1]) => computers.finishSignIn(deps, input),
     readKey: (header: string | null) => computers.readKey(deps, header),
     whoIs: rows.whoIs,
+    uploadAllowed: async (id: string) => (await limiter.hit(`api:v1-upload:${id}`, { max: 30, windowMs: 3600000 })).allowed,
     allowed: async (id: string) => (await limiter.hit(`api:v1:${id}`, { max: 120, windowMs: 60000 })).allowed,
     computersOf: (id: string) => computers.computersOf(deps, id),
     renameComputer: (userId: string, id: string, name: string) => computers.renameComputer(deps, userId, id, name),
