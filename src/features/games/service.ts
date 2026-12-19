@@ -1,0 +1,299 @@
+import { systemClock, type Clock } from "../../lib/clock.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { isAdultOn } from "../accounts/accounts.ts";
+import { hasAgreed, recordAgreement } from "./agreement.ts";
+import { contentFrom } from "./content.ts";
+import {
+  aboutProblem, factsFrom, filesFrom, freeSlug, GameError, nameProblem, oneLineProblem,
+  playsOnFromControls, slugOf, text, websites,
+} from "./fields.ts";
+import { clearedHeld, mergedAnswers, withoutHeld, type HeldAnswers } from "./held.ts";
+import { kindsFrom } from "./kinds.ts";
+import { canPutBack } from "./live-send.ts";
+import { ownGameOr404 } from "./own-game.ts";
+import type { Changes, GamesRepository, GameStore, MakerGame, State } from "./ports.ts";
+import { firstUnanswered, type Part } from "./questions.ts";
+import { releaseAt } from "./release.ts";
+import { gamesRepository } from "./repository.ts";
+
+const words = pickMakerWords("en");
+
+const w = words.questions;
+const now = (clock: Clock) => new Date(clock.epochMs());
+const changed = (game: MakerGame, clock: Clock) => new Date(Math.max(clock.epochMs(), Number(game.changedAt) + 1));
+
+function check(problem: string | undefined) {
+  if (problem) throw new GameError(problem);
+}
+
+async function address(store: GameStore, name: string, requested?: unknown, current?: string) {
+  check(nameProblem(name));
+  const slug = requested === undefined ? current ?? slugOf(name) ?? "game" : text(requested);
+  if (current === slug) return slug;
+  const other = await freeSlug(slug, store.taken);
+  if (other !== slug) throw new GameError(w.taken(slug, other), 409, "name", other);
+  return slug;
+}
+
+function checkClips(game: MakerGame) {
+  if (!game.clipCount) throw new GameError(w.noClip, 400, "clips");
+  if (!game.encodedClips) throw new GameError(w.encoding, 400, "clips");
+  if (game.pictures < 3) throw new GameError(w.pictures, 400, "clips");
+}
+
+function checkFiles(game: MakerGame) {
+  if (game.pullProblem) throw new GameError(w.refusedPull, 400, "files");
+  if (!game.newestPullId) throw new GameError(w.noPull, 400, "files");
+}
+
+function hasChanges(game: MakerGame) {
+  return !!(game.heldAnswers || game.heldAgeRating || game.heldBannerKey || game.hasHeldMedia ||
+    (game.pendingPullId && game.pendingPullId !== game.livePullId));
+}
+
+async function answer(store: GameStore, game: MakerGame, body: Record<string, unknown>, clock: Clock) {
+  if (game.state === "taken_down") throw new GameError(w.locked);
+  const live = game.state === "live";
+  const data: Changes = { changedAt: changed(game, clock) };
+  const held: HeldAnswers = {};
+  switch (body.question) {
+    case "name": {
+      const name = text(body.name).trim();
+      if (game.state !== "draft" && body.slug !== undefined && body.slug !== game.slug) throw new GameError(w.fixed);
+      data.slug = await address(store, name, body.slug, game.slug);
+      held.name = name;
+      break;
+    }
+    case "line":
+      held.one_line = text(body.oneLine).trim();
+      check(oneLineProblem(held.one_line));
+      break;
+    case "files": {
+      const { connectHosts, ...files } = filesFrom(body);
+      held.files = files;
+      held.other_websites = connectHosts;
+      const current = live && game.heldAnswers?.files ? game.heldAnswers.files : game;
+      if (files.repoFullName !== current.repoFullName || files.repoBranch !== current.repoBranch ||
+          files.repoFolder !== current.repoFolder) {
+        data.pullProblem = w.noPull;
+        data.pendingPullId = null;
+      }
+      break;
+    }
+    case "websites":
+      held.other_websites = websites(body.connectHosts);
+      break;
+    case "clips":
+      checkClips(game);
+      return { slug: game.slug };
+    case "about":
+      held.about = text(body.about);
+      check(aboutProblem(held.about));
+      break;
+    case "kind":
+      held.kind = kindsFrom(body.kind);
+      break;
+    case "facts":
+      held.facts = factsFrom(body);
+      break;
+    case "whats-in": {
+      const { contentAnswers, contentNote, ageRating, contentMarks } = contentFrom(body.contentAnswers, body.contentNote);
+      held.age_rating = { contentAnswers, contentNote };
+      if (game.pendingSince && ageRating === "age_18" && !isAdultOn(game.adultOn, clock))
+        throw new GameError(words.content.adult);
+      if (live) Object.assign(data, { heldAgeRating: ageRating, heldContentMarks: contentMarks });
+      else Object.assign(data, { ageRating, contentMarks });
+      break;
+    }
+    case "when":
+      held.release = releaseAt(body.release, clock)?.toISOString() ?? null;
+      break;
+    default: throw new GameError(w.invalid);
+  }
+  const fixed = Object.keys(held) as Part[];
+  if (live) {
+    data.heldAnswers = { ...game.heldAnswers, ...held };
+  } else {
+    Object.assign(data, mergedAnswers({ ...clearedHeld, heldAnswers: held }));
+    // A draft needs to distinguish an explicit "Right away" from an unanswered last question.
+    // The marker lives only until send, when the eight answers are written back on their own.
+    if (game.state === "draft" && (held.release !== undefined || held.age_rating)) {
+      const rightAway = held.release === null || (held.release === undefined && game.releaseAnswered && !game.releasedAt);
+      const answers = held.age_rating?.contentAnswers ?? game.contentAnswers;
+      if (answers) {
+        const { contentAnswers } = contentFrom(answers);
+        data.contentAnswers = rightAway ? { ...contentAnswers, rightAway } : contentAnswers;
+      } else {
+        data.contentAnswers = rightAway ? { rightAway } : null;
+      }
+    }
+  }
+  data.toFix = game.toFix.filter(part => !fixed.includes(part) || part === "files");
+  await store.save(game.id, data);
+  return { slug: data.slug ?? game.slug };
+}
+
+async function send(store: GameStore, game: MakerGame, clock: Clock, live: boolean) {
+  if (live ? game.state !== "live" : !["draft", "sent_back", "taken_off"].includes(game.state)) throw new GameError(w.locked);
+  if (live && !hasChanges(game)) throw new GameError(w.noChanges);
+  const preview = { ...game, ...mergedAnswers(game) };
+  preview.hasFiles = !!(preview.repoFullName && preview.madeWith && preview.newestPullId && !preview.pullProblem);
+  const missing = firstUnanswered(preview);
+  if (missing === "files") checkFiles(game);
+  if (missing === "clips") checkClips(game);
+  if (missing) throw new GameError(w.unfinished, 400, missing);
+  check(nameProblem(preview.name));
+  if (!live || game.heldAnswers?.one_line !== undefined) check(oneLineProblem(preview.oneLine!));
+  check(aboutProblem(preview.about!));
+  kindsFrom([...preview.genres, ...preview.moods]);
+  filesFrom({ ...preview, repoBranch: preview.repoBranch ?? "main" });
+  const facts = factsFrom(preview);
+  const content = contentFrom(preview.contentAnswers, preview.contentNote ?? "");
+  if (content.ageRating === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
+  if (game.toFix.length) throw new GameError(w.fix);
+  if (!await hasAgreed(store, game.makerUserId)) throw new GameError(w.agreement);
+  const pendingPullId = game.pendingPullId ?? (live ? game.livePullId : game.newestPullId);
+  if (!pendingPullId || !await store.ownsPull(game.id, pendingPullId)) throw new GameError(w.noPull);
+  await store.save(game.id, {
+    pendingPullId, pendingSince: now(clock), changedAt: changed(game, clock),
+    ...(!live && { state: "waiting", ...content, ...facts }),
+  });
+}
+
+async function leaveLive(store: GameStore, game: MakerGame, state: "taken_off" | "taken_down", reason: string | null) {
+  const keys = await store.discardHeld(game.id);
+  if (game.heldBannerKey) keys.push(game.heldBannerKey);
+  await store.save(game.id, {
+    state, stateReason: reason, ...clearedHeld, changedAt: null, toFix: [], pendingPullId: null, pendingSince: null,
+    pullProblem: null, playtestAsking: false,
+  });
+  return keys;
+}
+
+export function createGames(repository: GamesRepository = gamesRepository(), clock: Clock = systemClock,
+  random = () => crypto.getRandomValues(new Uint8Array(10))) {
+  function own<T>(slug: string, userId: string, work: (store: GameStore, game: MakerGame) => Promise<T>) {
+    return repository.locked(slug, userId, async store => work(store, await ownGameOr404(store, slug, userId)));
+  }
+  return {
+    gameForMaker: repository.gameForMaker,
+    freeSlug: (slug: string) => freeSlug(slug, repository.taken),
+    hasAgreed: (userId: string) => hasAgreed(repository, userId),
+    recordAgreement: (userId: string) => recordAgreement(repository, clock, userId),
+    async createGame(userId: string, name: string, requested?: string) {
+      name = text(name).trim();
+      const slug = await address(repository, name, requested);
+      const publicId = Array.from(random(), b => "abcdefghijklmnopqrstuvwxyz234567"[b % 32]).join("");
+      return repository.create({ name, slug, makerUserId: userId, publicId });
+    },
+    answers: (slug: string, userId: string, input: Record<string, unknown>) =>
+      own(slug, userId, (store, game) => answer(store, game, input, clock)),
+    sendForReview: (slug: string, userId: string) => own(slug, userId, (store, game) => send(store, game, clock, false)),
+    sendLiveChanges: (slug: string, userId: string) => own(slug, userId, (store, game) => send(store, game, clock, true)),
+    takeOff: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
+      if (game.state !== "live") throw new GameError(w.live);
+      return leaveLive(store, game, "taken_off", null);
+    }),
+    putBack: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
+      if (game.state !== "taken_off") throw new GameError(w.off);
+      if (!canPutBack(game)) return send(store, game, clock, false);
+      return store.save(game.id, { state: "live" });
+    }),
+    throwAway: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
+      if (game.state !== "draft" && game.state !== "taken_off" &&
+          (game.everLive || !["waiting", "sent_back"].includes(game.state))) throw new GameError(w.throw);
+      await store.discardHeld(game.id);
+      await store.save(game.id, {
+        state: "thrown_away", slug: "x-" + game.publicId, livePullId: null, pendingPullId: null,
+        pendingSince: null, changedAt: changed(game, clock), toFix: [], ...clearedHeld,
+      });
+      return ["files", "clips", "pictures"].map(folder => folder + "/" + game.publicId + "/");
+    }),
+    takeBackHeld: (slug: string, userId: string, part?: string) => own(slug, userId, async (store, game) => {
+      if (game.state !== "live") throw new GameError(w.live);
+      const keys: string[] = [];
+      const data: Changes = { changedAt: changed(game, clock) };
+      if (part) {
+        if (!Object.hasOwn(game.heldAnswers ?? {}, part)) throw new GameError(w.invalid);
+        Object.assign(data, withoutHeld(game, part as keyof HeldAnswers));
+        data.toFix = game.toFix.filter(item => item !== part);
+        if (part === "files") {
+          data.pullProblem = null;
+          data.pendingPullId = game.pendingSince ? game.livePullId : null;
+        }
+      } else {
+        Object.assign(data, clearedHeld, { pendingPullId: null, pullProblem: null });
+        keys.push(...await store.discardHeld(game.id));
+        if (game.heldBannerKey) keys.push(game.heldBannerKey);
+      }
+      if (!part || !hasChanges({ ...game, ...data }))
+        Object.assign(data, { pendingPullId: null, pendingSince: null, toFix: [] });
+      await store.save(game.id, data);
+      return keys;
+    }),
+  };
+}
+
+export type Decision = {
+  state: State;
+  pullId: string;
+  seen: Date | null;
+} & ({ decision: "accepted" } | { decision: "sent_back"; parts: Part[] } | { decision: "taken_down"; reason: string });
+
+export function applyDecision(id: string, decision: Decision, clock: Clock = systemClock, repository = gamesRepository()) {
+  return repository.byId(id, async (store, game) => {
+    const conflict = () => new GameError(w.changed, 409);
+    if (game.state !== decision.state || game.changedAt?.getTime() !== decision.seen?.getTime()) throw conflict();
+    if (decision.decision === "taken_down") {
+      if ((!["live", "taken_off"].includes(game.state) && !game.everLive) ||
+          !decision.reason.trim() || [...decision.reason].length > 500 ||
+          decision.pullId !== (game.livePullId ?? game.pendingPullId ?? game.newestPullId)) throw conflict();
+      return leaveLive(store, game, "taken_down", decision.reason);
+    }
+    const live = game.state === "live";
+    if (!(live || game.state === "waiting") || !game.pendingSince || game.pendingPullId !== decision.pullId ||
+        !await store.ownsPull(id, decision.pullId) || game.pullProblem) throw conflict();
+    const reset = { pendingSince: null, pendingPullId: null, changedAt: null };
+    if (decision.decision === "sent_back") {
+      if (!decision.parts.length) throw new GameError(w.invalid);
+      await store.save(id, { ...reset, state: live ? "live" : "sent_back", toFix: decision.parts,
+        ...(game.everLive && game.pendingPullId !== game.livePullId && { pendingPullId: game.pendingPullId }) });
+      return [];
+    }
+    const changes = mergedAnswers(game);
+    if ((changes.ageRating ?? game.ageRating) === "age_18" && !isAdultOn(game.adultOn, clock))
+      throw new GameError(words.content.adult);
+    const release = changes.releasedAt === undefined ? game.releasedAt : changes.releasedAt;
+    const at = now(clock);
+    await store.save(id, {
+      ...changes, ...clearedHeld, ...reset, state: "live", livePullId: decision.pullId,
+      releasedAt: live && changes.releasedAt === undefined ? release : release && release > at ? release : at,
+      playsOn: playsOnFromControls(changes.controls ?? game.controls), stateReason: null, toFix: [],
+      ...(!game.everLive && { acceptedSeenAt: null }),
+    });
+    return [];
+  });
+}
+
+export function pullLanded(id: string, pullId: string, clock: Clock = systemClock, repository = gamesRepository()) {
+  return repository.byId(id, async (store, game) => {
+    if (game.state === "taken_down" || !await store.ownsPull(id, pullId)) throw new GameError(w.changed, 409);
+    await store.save(id, { pullProblem: null, pendingPullId: game.state === "draft" ? null : pullId,
+      changedAt: changed(game, clock),
+      toFix: game.toFix.filter(part => part !== "files") });
+  });
+}
+
+export function pullRefused(id: string, problem: string, clock: Clock = systemClock, repository = gamesRepository()) {
+  return repository.byId(id, async (store, game) => {
+    if (game.state === "taken_down") throw new GameError(w.locked);
+    await store.save(id, { pullProblem: problem, changedAt: changed(game, clock) });
+  });
+}
+
+export function setPlaytestAsking(id: string, asking: boolean, repository = gamesRepository()) {
+  return repository.byId(id, async (store, game) => {
+    if (game.state !== "live") throw new GameError(w.live);
+    await store.save(id, { playtestAsking: asking });
+  });
+}

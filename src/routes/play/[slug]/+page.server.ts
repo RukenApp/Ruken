@@ -22,6 +22,7 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders, ge
     }
     case "busy": return error(429);
     case "unavailable": return error(503);
+    case "not-out": return error(404);
     case "missing": {
       const game = await gamePage(slug, viewer);
       if (game.state === "gone") error(404, { message: "Not Found", gone: game });

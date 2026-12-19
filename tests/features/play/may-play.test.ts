@@ -75,7 +75,7 @@ describe("deviceOf", () => {
 
 describe("mayPlay", () => {
   const live: PlayGame = {
-    ...game, state: "live", id: "game", publicId: "aaaaaaaaaa", livePullId: "p1", ageRating: "age_7", connectHosts: [],
+    ...game, state: "live", releasedAt: null, id: "game", publicId: "aaaaaaaaaa", livePullId: "p1", ageRating: "age_7", connectHosts: [],
   };
   const adult = { ...viewer, ageBand: "adult", ageVerified: false } as const;
   const rated = { ...live, ageRating: "age_18" } as const;
@@ -93,6 +93,16 @@ describe("mayPlay", () => {
     expect(mayPlay(sixteen, teen)).toEqual({ refused: "join" });
     expect(mayPlay(sixteen, null)).toEqual({ refused: "sign-in" });
     expect(mayPlay({ ...live, freeToPlay: true }, null)).toEqual({ refused: "sign-in" });
+  });
+  it("keeps a future game private to staff and its maker until the exact release time", () => {
+    const future = { ...live, releasedAt: new Date(1000), freeToPlay: true, testPullId: "new", waitingHosts: ["test.example"] };
+    for (const viewer of [null, adult, { ...adult, isMember: true }])
+      expect(mayPlay(future, viewer, new Date(999))).toEqual({ refused: "not-out" });
+    expect(mayPlay(future, { ...adult, isStaff: true }, new Date(999))).toMatchObject({ basis: "staff", pullId: "p1" });
+    expect(mayPlay(future, { ...adult, userId: "maker" }, new Date(999))).toMatchObject({
+      basis: "own_game", pullId: "new", game: { connectHosts: ["test.example"] },
+    });
+    expect(mayPlay(future, adult, new Date(1000))).toMatchObject({ basis: "free_game", pullId: "p1" });
   });
   it("checks adulthood before access, including for a game's maker", () => {
     expect(mayPlay(rated, adult)).toEqual({ refused: "age-check" });

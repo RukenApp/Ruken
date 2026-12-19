@@ -857,9 +857,21 @@ describe("purgeDueAccounts", () => {
     await db().gameHeldClip.create({
       data: { gameId: live.id, shape: "wide", key: heldKey, contentType: "video/mp4", bytes: 3 },
     });
+    const picture = (n: number) => `pictures/${live.publicId}/${String(n).repeat(16)}.jpg`;
+    const poster = `clips/${live.publicId}/mp4/wide-${"1".repeat(16)}/poster.jpg`;
+    const keys = [poster, picture(2), picture(3), picture(4), picture(5)];
+    for (const key of keys) await files.put(key, new Uint8Array([1]));
+    const update = { gameId: live.id, title: "Old", body: "Still here", publishedAt: new Date(START) };
+    await db().gameUpdate.createMany({ data: [
+      { ...update, waiting: true, pictureKey: picture(4) },
+      { ...update, heldTitle: "New", heldBody: "Change", heldPictureKey: picture(5) },
+    ] });
+    await db().gameHeldPicture.create({
+      data: { gameId: live.id, key: picture(3), position: 1, contentType: "image/jpeg", bytes: 1, alt: "Game" },
+    });
     await db().game.update({
       where: { id: live.id },
-      data: { heldAgeRating: "age_18", heldContentMarks: ["gore"] },
+      data: { heldAgeRating: "age_18", heldContentMarks: ["gore"], heldAnswers: { about: "New" }, heldBannerKey: picture(2) },
     });
     const clock = await askToBeDeleted(leaving.id);
 
@@ -872,7 +884,14 @@ describe("purgeDueAccounts", () => {
       heldAgeRating: null,
       heldContentMarks: [],
     });
-    expect(await files.head(heldKey)).not.toBeNull();
+    expect(await db().game.findUniqueOrThrow({ where: { id: live.id } })).toMatchObject({
+      makerUserId: "ruken-custodian", heldAnswers: null, heldBannerKey: null,
+    });
+    expect(await db().gameHeldPicture.count({ where: { gameId: live.id } })).toBe(0);
+    expect(await db().gameUpdate.findMany({ where: { gameId: live.id } })).toMatchObject([
+      { ...update, waiting: false, heldTitle: null, heldBody: null, heldPictureKey: null },
+    ]);
+    for (const key of [heldKey, ...keys]) expect(await files.head(key)).toBeNull();
     expect(await files.hasAny(`clips/${live.publicId}/`)).toBe(true);
   });
 

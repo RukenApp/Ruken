@@ -10,6 +10,7 @@ import type { Component } from "svelte";
 import { createServer } from "vite";
 import { words as en } from "../../../src/lib/words/en.ts";
 import { languagesFrom, pickWords, type WordsShape } from "../../../src/lib/words/index.ts";
+import { pickMakerWords } from "../../../src/lib/words/maker/index.ts";
 
 const FOLDER = join(import.meta.dir, "../../../src/lib/words");
 const LANGUAGE_FILE = /^[a-z]{2,3}(?:-[A-Z]{2})?\.ts$/;
@@ -95,6 +96,13 @@ describe("pickWords", () => {
   });
 });
 
+it("picks English maker words by default and keeps them out of the shared words", () => {
+  expect(pickMakerWords().questions.when).toBe("When can people play it?");
+  expect(pickMakerWords(["xx-YY", "qq"]).content.topics.scary).toBe("Scary bits");
+  expect(pickWords()).not.toHaveProperty("questions");
+  expect(pickWords()).not.toHaveProperty("content");
+});
+
 describe("a second language is one new file", () => {
   it("is picked by the app's own index with no other change", async () => {
     // A copy of the real folder, so the real index.ts runs under Vite (as the app does) and finds the new file.
@@ -102,6 +110,8 @@ describe("a second language is one new file", () => {
     cpSync(FOLDER, dir, { recursive: true });
     writeFileSync(join(dir, "zz.ts"), fixtureLanguage("zz", "Zback"));
     writeFileSync(join(dir, "pt-BR.ts"), fixtureLanguage("pt-BR", "Voltar"));
+    writeFileSync(join(dir, "maker/zz.ts"), readFileSync(join(FOLDER, "maker/en.ts"), "utf8")
+      .replace('locale: "en"', 'locale: "zz"').replace('now: "Right away"', 'now: "Znow"'));
     const vite = await createServer({ root: dir, configFile: false, logLevel: "silent", server: { middlewareMode: true, hmr: false }, appType: "custom" });
     try {
       const index = (await vite.ssrLoadModule("/index.ts")) as typeof import("../../../src/lib/words/index.ts");
@@ -111,6 +121,9 @@ describe("a second language is one new file", () => {
       expect(index.pickWords(["pt-PT", "en"]).common.back).toBe("Back");
       expect(index.pickWords(["zz-QQ"]).locale).toBe("zz");
       expect(index.pickWords("fr").locale).toBe("en");
+      const maker = await vite.ssrLoadModule("/maker/index.ts") as typeof import("../../../src/lib/words/maker/index.ts");
+      expect(maker.pickMakerWords(["fr", "zz-QQ"]).questions.now).toBe("Znow");
+      expect(maker.pickMakerWords("pt-BR").locale).toBe("en");
     } finally {
       await vite.close();
       rmSync(dir, { recursive: true, force: true });

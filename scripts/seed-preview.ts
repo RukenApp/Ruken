@@ -157,6 +157,7 @@ export const STUDIO_GAMES = ([
   { code: "waiting", publicId: "testwaiti3", state: "waiting", name: "Test Sky Catch" },
   { code: "sentback", publicId: "testbackk4", state: "sent_back", name: "Test Star Trail" },
   { code: "off", publicId: "testoffff5", state: "taken_off", name: "Test Moon Run" },
+  { code: "soon", publicId: "testsoonn6", state: "live", name: "Test Solar Hop" },
 ] as const).map(({ code, ...game }, i) => ({
   ...game, id: `seed-game-${code}`, slug: `test-${code}`, makerUserId: MAKERS[0].id,
   oneLine: "Catch the falling stars.", pullId: `seed-pull-${code}`, commitSha: `a${i}`.padStart(40, "0"),
@@ -310,7 +311,7 @@ async function seedAccounts(db: PrismaClient) {
     if (existingEmail !== email) continue;
     if (!isDeepStrictEqual(current, data)) await db.user.update({ where: { id }, data });
     const pixel = id === MAKERS[0].id;
-    const details = pixel ? { oneLine: "Small games for short breaks.", themeId: 48 } : {};
+    const details = pixel ? { oneLine: "Small games for short breaks.", themeId: 2 } : {};
     const page = await db.makerPage.upsert({
       select: { id: true, listed: true, photoKey: true, oneLine: true, themeId: true },
       where: { userId: id },
@@ -540,9 +541,10 @@ async function seedGame(db: PrismaClient, game: typeof games[number]) {
     toFix: state === "sent_back" ? FIXES.map(fix => fix.part) : [],
     controls: ["gamepad", "touch", "keyboard_mouse"],
     about: draft ? null : `${oneLine} In this preview, guide your saucer under falling stars and try to catch ten in a row.`,
-    releasedAt: state === "live" ? START : null,
+    releasedAt: id === "seed-game-soon" ? new Date("2027-06-01T17:00:00Z") : state === "live" ? START : null,
+    playtestAsking: id === "seed-game-soon",
     ...(draft ? {} : {
-      playerModes: ["alone", "online"], languages: ["English"], genres: ["jumping"], moods: ["cozy"],
+      playerModes: ["alone", "online"], languages: ["en"], genres: ["jumping"], moods: ["cozy"],
       serverAreas: ["anywhere"], goodToKnow: ["one_hand"], playsOffline: true,
       contentAnswers: {
         fighting: "none", scary: "none", language: "none", drugs: "none",

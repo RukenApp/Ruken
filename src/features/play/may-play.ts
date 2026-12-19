@@ -1,3 +1,5 @@
+import { systemClock } from "../../lib/clock.ts";
+
 export interface PlayViewer {
   userId: string;
   isStaff: boolean;
@@ -10,6 +12,9 @@ export interface PlayGame {
   id: string;
   publicId: string;
   state: string;
+  releasedAt: Date | null;
+  waitingHosts?: string[];
+  testPullId?: string | null;
   livePullId: string | null;
   connectHosts: string[];
   ageRating: "age_3" | "age_7" | "age_12" | "age_16" | "age_18" | null;
@@ -32,18 +37,24 @@ export function playBasis({ game, viewer }: {
 }
 
 export type PlayDecision =
-  | { refused: "missing" | "sign-in" | "age-check" | "join" }
+  | { refused: "missing" | "not-out" | "sign-in" | "age-check" | "join" }
   | { basis: PlayBasis; userId: string; game: PlayGame; pullId: string };
 
-export function mayPlay(game: PlayGame | null, viewer: PlayViewer | null): PlayDecision {
-  if (!game || game.state !== "live" || !game.livePullId || !game.ageRating) return { refused: "missing" };
+export function mayPlay(game: PlayGame | null, viewer: PlayViewer | null, now = new Date(systemClock.epochMs())): PlayDecision {
+  if (!game) return { refused: "missing" };
+  const basis = playBasis({ game, viewer });
+  const own = basis === "own_game";
+  const live = game.state === "live" && game.ageRating ? game.livePullId : null;
+  const pullId = own && game.testPullId !== undefined ? game.testPullId : live;
+  if (!pullId) return { refused: "missing" };
+  if (game.releasedAt && game.releasedAt > now && !own && basis !== "staff") return { refused: "not-out" };
   if (game.ageRating === "age_18" && viewer?.ageBand !== "adult") return { refused: "missing" };
   if (game.ageRating === "age_16" && viewer?.ageBand === "under16") return { refused: "missing" };
   if (!viewer) return { refused: "sign-in" };
   if (game.ageRating === "age_18" && !viewer.ageVerified) return { refused: "age-check" };
-  const basis = playBasis({ game, viewer });
   if (!basis) return { refused: "join" };
-  return { basis, userId: viewer.userId, game, pullId: game.livePullId };
+  if (pullId !== game.livePullId) game = { ...game, connectHosts: game.waitingHosts ?? [] };
+  return { basis, userId: viewer.userId, game, pullId };
 }
 
 /**
