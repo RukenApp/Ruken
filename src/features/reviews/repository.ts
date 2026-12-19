@@ -1,0 +1,215 @@
+import { systemClock } from "../../lib/clock.ts";
+import { prisma } from "../../lib/server/db.ts";
+import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { isAdultOn } from "../accounts/accounts.ts";
+import { fingerprint, receipted, type Player, type Refusal, type Result } from "../actions/actions.ts";
+import { mayReadReports } from "../checks/checks.ts";
+import { visibleAges } from "../games/games.ts";
+import { playedSecondsOf } from "../play/play.ts";
+import type { PostKind, ReviewChange, ReviewPage, ReviewRepository } from "./ports.ts";
+import { reportLimit } from "./reports.ts";
+import { minimumSeconds } from "./rules.ts";
+import { reviewScore } from "./score.ts";
+
+type Tx = Prisma.TransactionClient;
+type Effect = Refusal | { result: Result };
+const active = { user: { status: "active" } } as const;
+const up = { hiddenAt: null, ...active };
+const live = { state: "live" as const, livePullId: { not: null } };
+const visible = (viewer: Player | null) => ({
+  ...live, ageRating: { in: visibleAges(viewer) },
+});
+
+export function reviewRepository(clock = systemClock): ReviewRepository {
+  return {
+    game: (viewer, slug) => prisma().game.findFirst({ where: { slug, ...visible(viewer) }, select: { id: true } }),
+    async save(viewer, id, change) {
+      const { userId } = viewer;
+      const { kind, ...fields } = change;
+      const limiter = createRateLimiter(prisma(), clock);
+      const limit = kind === "report-review" ? () => reportLimit(limiter, userId)
+        : kind === "review" ? () => limiter.hit(`api:review:${userId}`, { max: 10, windowMs: 3_600_000 }) : undefined;
+      // The Worker's request owns one connection. Read beats before opening the receipt transaction.
+      const played = change.kind === "review" && change.input ? await playedSecondsOf(userId, change.gameId) : null;
+      return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, fields), limit }, async (tx, now) => {
+        if (change.kind !== "review") return onPost(tx, viewer, change, now);
+        const { gameId, input } = change;
+        const game = await tx.game.findFirst({ where: { id: gameId, ...visible(viewer) }, select: { makerUserId: true } });
+        if (!game) return 404;
+        if (game.makerUserId === userId) return 403;
+        // Serialize even two first writes, when there is no review row to lock yet.
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+        await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE "gameId" = ${gameId} AND "userId" = ${userId} FOR UPDATE`;
+        const where = { gameId_userId: { gameId, userId } };
+        const prior = await tx.playerReview.findUnique({ where, select: { hiddenAt: true, changedAt: true } });
+        if (!input) {
+          await tx.playerReview.deleteMany({ where: { gameId, userId } });
+          return { result: { deleted: true } };
+        }
+        if (prior?.hiddenAt) return 404;
+        if (!played || played.seconds < minimumSeconds) return 403;
+        const data = { ...input, playedSeconds: played.seconds, changedAt: revision(now, prior) };
+        const result = await tx.playerReview.upsert({ where, update: data, select: { id: true },
+          create: { ...data, userId, gameId, madeAt: now, fromPlaytest: played.playtestOnly } });
+        return { result };
+      }, clock);
+    },
+  };
+}
+
+function revision(now: Date, prior: { changedAt: Date } | null) {
+  return prior && prior.changedAt >= now ? new Date(prior.changedAt.getTime() + 1) : now;
+}
+
+async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { kind: "review" }>, now: Date): Promise<Effect> {
+  const { userId } = viewer, { reviewId } = change;
+  if (change.kind === "moderate-review" && !await staff(tx, userId)) return 404;
+  await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${reviewId} FOR UPDATE`;
+  const review = await tx.playerReview.findFirst({
+    where: { id: reviewId, ...up, game: change.kind === "moderate-review" ? live : visible(viewer) },
+    select: { userId: true, changedAt: true, game: { select: { slug: true, makerUserId: true } },
+      answer: { select: { userId: true, changedAt: true, hiddenAt: true, user: { select: { status: true } } } } },
+  });
+  if (!review) return 404;
+  if (change.kind === "helpful") {
+    if (review.userId === userId) return 403;
+    const key = { reviewId, userId };
+    const data = { helpful: change.vote === "yes", votedAt: now };
+    if (change.vote === null) await tx.reviewVote.deleteMany({ where: key });
+    else await tx.reviewVote.upsert({ where: { reviewId_userId: key }, create: { ...key, ...data }, update: data });
+    const counts = await tx.reviewVote.groupBy({ by: ["helpful"], where: { reviewId, ...active }, _count: true });
+    const yes = counts.find(row => row.helpful)?._count ?? 0, no = counts.find(row => !row.helpful)?._count ?? 0;
+    await tx.playerReview.update({ where: { id: reviewId }, data: { yesCount: yes, noCount: no } });
+    return { result: { yes, no, voted: change.vote !== null } };
+  }
+  const answer = review.answer;
+  const visibleAnswer = answer && !answer.hiddenAt && answer.user.status === "active" ? answer : null;
+  if (change.kind === "answer") {
+    if (review.game.slug !== change.game || review.game.makerUserId !== userId ||
+      (answer && (!visibleAnswer || answer.userId !== userId))) return 404;
+    const data = { words: change.words, changedAt: revision(now, answer) };
+    await tx.reviewAnswer.upsert({ where: { reviewId }, create: { ...data, reviewId, userId, madeAt: now }, update: data });
+    return { result: { id: reviewId } };
+  }
+  const onAnswer = change.post === "answer";
+  const post = onAnswer ? visibleAnswer : review;
+  if (!post) return 404;
+  if (change.kind === "report-review") {
+    if (post.userId === userId) return 403;
+    const key = { userId, reviewId, onAnswer };
+    const data = { ...change.report, changedAt: now };
+    if (!change.report) await tx.reviewReport.deleteMany({ where: key });
+    else await tx.reviewReport.upsert({ where: { userId_reviewId_onAnswer: key }, select: { id: true },
+      create: { ...key, ...change.report, madeAt: now, changedAt: now }, update: data });
+    return { result: { reported: !!change.report } };
+  }
+  const { decision } = change;
+  if (post.changedAt.toISOString() !== decision.version) return 409;
+  if (!await tx.reviewReport.count({ where: { reviewId, onAnswer, ...active } })) return 404;
+  const hidden = decision.action === "take-down";
+  if (hidden) {
+    const data = { hiddenAt: now, hiddenById: userId, hiddenReason: decision.reason };
+    if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId }, data });
+    else await tx.playerReview.update({ where: { id: reviewId }, data });
+  }
+  await tx.reviewReport.deleteMany({ where: { reviewId, onAnswer: hidden && !onAnswer ? undefined : onAnswer } });
+  return { result: { hidden } };
+}
+
+async function staff(tx: Tx, userId: string) {
+  const roles = await tx.staffAssignment.findMany({ where: { userId, ...active }, select: { role: true } });
+  return mayReadReports(roles.map(row => row.role));
+}
+
+const author = { select: { name: true, adultOn: true, makerPage: { select: { photoKey: true, listed: true } } } } as const;
+const dates = { madeAt: true, changedAt: true } as const;
+
+export async function reviewsOf(viewer: Player | null, slug: string, page: ReviewPage, clock = systemClock) {
+  return prisma().$transaction(async tx => {
+    const game = await tx.game.findFirst({ where: { slug, ...visible(viewer) }, select: { id: true } });
+    if (!game) return null;
+    const gameId = game.id;
+    const groups = await tx.playerReview.groupBy({ by: ["stars", "tellAFriend", "fromPlaytest"],
+      where: { gameId, ...up }, _count: true });
+    const { sort, cursor } = page;
+    // Resolve a cursor only within this game's visible, sorted set.
+    const ids = await tx.$queryRaw<{ id: string }[]>`
+      WITH ranked AS (
+        SELECT r.id, row_number() OVER (ORDER BY
+          CASE WHEN ${sort} = 'helpful' THEN r."yesCount" - r."noCount" END DESC,
+          CASE WHEN ${sort} = 'lowest' THEN r.stars END, r."madeAt" DESC, r.id) AS position
+        FROM "PlayerReview" r JOIN "User" u ON u.id = r."userId"
+        WHERE r."gameId" = ${gameId} AND r."hiddenAt" IS NULL AND u.status = 'active'
+          AND (${sort} <> 'playtest' OR r."fromPlaytest")
+      )
+      SELECT id FROM ranked WHERE ${cursor}::text IS NULL OR position > (SELECT position FROM ranked WHERE id = ${cursor})
+      ORDER BY position LIMIT 11`;
+    const selected = ids.slice(0, 10).map(row => row.id);
+    const rows = await tx.playerReview.findMany({ where: { gameId, ...active, OR: [
+      { id: { in: selected }, hiddenAt: null }, ...(viewer ? [{ userId: viewer.userId }] : []),
+    ] }, select: {
+      id: true, userId: true, user: author, hiddenAt: true, stars: true, words: true, ...dates, tellAFriend: true,
+      showsPlayed: true, playedSeconds: true, fromPlaytest: true, yesCount: true, noCount: true,
+      votes: { where: { userId: viewer?.userId ?? "", ...active }, select: { helpful: true } },
+      answer: { select: { userId: true, words: true, ...dates, hiddenAt: true, user: { select: { status: true, name: true } } } },
+    } });
+    const cards = rows.map(({ user, userId, hiddenAt, votes, answer, playedSeconds, yesCount, noCount, ...row }) => {
+      const mine = viewer?.userId === userId;
+      return { ...row, mine, hidden: Boolean(hiddenAt), name: user.name,
+        photo: user.makerPage?.listed && isAdultOn(user.adultOn, clock) ? user.makerPage.photoKey : null,
+        playedSeconds: row.showsPlayed || mine ? playedSeconds : null,
+        yes: yesCount, no: noCount, voted: votes[0] ? votes[0].helpful ? "yes" : "no" : null,
+        answer: answer && answer.user.status === "active" && (!answer.hiddenAt || viewer?.userId === answer.userId) ? {
+          hidden: Boolean(answer.hiddenAt),
+          name: answer.user.name, words: answer.words, madeAt: answer.madeAt, changedAt: answer.changedAt,
+        } : null };
+    });
+    return { score: reviewScore(groups), mine: cards.find(card => card.mine) ?? null,
+      reviews: selected.map(id => cards.find(card => card.id === id)!), cursor: ids.length > 10 ? selected[9] : null };
+  }, { isolationLevel: "RepeatableRead" });
+}
+
+export async function makerReviews(viewer: Player, game: string, cursor: string | null = null, clock = systemClock) {
+  const row = await prisma().game.findFirst({ where: { slug: game, makerUserId: viewer.userId, ...visible(viewer) },
+    select: { slug: true } });
+  return row ? reviewsOf(viewer, row.slug, { sort: "newest", cursor }, clock) : null;
+}
+
+const snippet = (words: string) => [...words].slice(0, 100).join("");
+
+export async function reportedReviews(userId: string) {
+  if (!await staff(prisma(), userId)) return null;
+  const rows = await prisma().playerReview.findMany({
+    where: { ...up, reports: { some: active }, game: live },
+    select: { id: true, words: true, stars: true, game: { select: { slug: true, name: true } },
+      answer: { select: { words: true, hiddenAt: true, user: { select: { status: true } } } },
+      reports: { where: active, select: { onAnswer: true } } },
+  });
+  return rows.flatMap(({ id, game, words, stars, answer, reports }) => {
+    const answers = reports.filter(r => r.onAnswer).length, reviews = reports.length - answers;
+    return [
+      ...(reviews ? [{ kind: "review" as const, id, game, stars, words: words === null ? null : snippet(words), count: reviews }] : []),
+      ...(answers && answer && !answer.hiddenAt && answer.user.status === "active"
+        ? [{ kind: "answer" as const, id, game, stars: null, words: snippet(answer.words), count: answers }] : []),
+    ];
+  });
+}
+
+export async function reviewCase(userId: string, kind: PostKind, id: string) {
+  if (!await staff(prisma(), userId)) return null;
+  const onAnswer = kind === "answer";
+  const row = await prisma().playerReview.findFirst({
+    where: { id, ...up, ...(onAnswer ? { answer: up } : {}), game: live },
+    select: { words: true, stars: true, changedAt: true, user: { select: { name: true } },
+      game: { select: { slug: true, name: true } },
+      answer: { select: { words: true, changedAt: true, user: { select: { name: true } } } },
+      reports: { where: { onAnswer, ...active }, select: { reason: true, note: true, changedAt: true }, orderBy: { changedAt: "asc" } },
+    },
+  });
+  if (!row?.reports.length) return null;
+  const post = onAnswer ? row.answer! : row;
+  return { id, kind, game: row.game, words: post.words, stars: onAnswer ? null : row.stars,
+    writer: post.user.name, version: post.changedAt.toISOString(),
+    reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })) };
+}
