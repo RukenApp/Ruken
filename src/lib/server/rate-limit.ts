@@ -19,8 +19,8 @@ export const RATE_LIMIT_ROWS_KEPT_MS = 24 * 60 * 60_000;
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
 export interface RateLimiter {
-  /** Counts one request against `key` and says whether it may go ahead. */
-  hit(key: string, rule: RateLimitRule): Promise<RateLimitResult>;
+  /** Counts a whole batch against `key` and says whether it may go ahead. */
+  hit(key: string, rule: RateLimitRule, by?: number): Promise<RateLimitResult>;
   /** How many requests `key` has counted in its current window, without counting one. 0 once the window has passed. */
   count(key: string, rule: RateLimitRule): Promise<number>;
 }
@@ -32,14 +32,15 @@ export interface RateLimiter {
  *
  * One SQL statement does the whole check, so concurrent requests cannot both read "2 of 3" and both
  * go ahead: Postgres applies `ON CONFLICT DO UPDATE` to the row one request at a time.
- * - No row yet: insert count 1 with the window starting now.
- * - The window has ended: restart it at now with count 1.
- * - Otherwise: add one to the count.
+ * - No row yet: insert the batch size with the window starting now.
+ * - The window has ended: restart it at now with the batch size.
+ * - Otherwise: add the batch size to the count.
  * Refused requests are counted too; that changes nothing, because the window start stays put.
  */
 export function createRateLimiter(prisma: PrismaClient, clock: Clock): RateLimiter {
   return {
-    async hit(key, rule) {
+    async hit(key, rule, by = 1) {
+      if (!Number.isSafeInteger(by) || by < 1) throw new RangeError("Invalid rate-limit increment");
       if (rule.windowMs > RATE_LIMIT_ROWS_KEPT_MS) {
         throw new Error(
           `a rate-limit window of ${String(rule.windowMs)} ms outlives the time counters are kept`,
@@ -49,9 +50,9 @@ export function createRateLimiter(prisma: PrismaClient, clock: Clock): RateLimit
       const windowEndedBefore = BigInt(now - rule.windowMs);
       const rows = await prisma.$queryRaw<{ count: number; lastRequest: bigint }[]>`
         INSERT INTO "RateLimit" (id, key, count, "lastRequest")
-        VALUES (${randomUUID()}, ${key}, 1, ${BigInt(now)})
+        VALUES (${randomUUID()}, ${key}, ${by}, ${BigInt(now)})
         ON CONFLICT (key) DO UPDATE SET
-          count = CASE WHEN "RateLimit"."lastRequest" <= ${windowEndedBefore} THEN 1 ELSE "RateLimit".count + 1 END,
+          count = CASE WHEN "RateLimit"."lastRequest" <= ${windowEndedBefore} THEN EXCLUDED.count ELSE "RateLimit".count + EXCLUDED.count END,
           "lastRequest" = CASE WHEN "RateLimit"."lastRequest" <= ${windowEndedBefore} THEN ${BigInt(now)} ELSE "RateLimit"."lastRequest" END
         RETURNING count, "lastRequest"`;
       const row = rows[0];

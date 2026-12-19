@@ -5,6 +5,8 @@
   import BuyDemo from "./BuyDemo.svelte";
   import LanguageCard from "../lib/ui/LanguageCard.svelte";
   import ReportCard from "../lib/ui/ReportCard.svelte";
+  import { SendCard } from "../features/sends/sends.browser.ts";
+  import { pickSendWords } from "../lib/words/sends/index.ts";
   import ShareCard from "../lib/ui/ShareCard.svelte";
   import SignInAskCard from "../lib/ui/SignInAskCard.svelte";
   import VerifiedInfoCard from "../lib/ui/VerifiedInfoCard.svelte";
@@ -22,6 +24,9 @@
     { id: "ben", name: "Ben" },
     { id: "sam", name: "Sam" },
   ];
+  const pick = pickSendWords().pick;
+  const people = friends.map(({ id, name }) => ({ handle: id, name, photoKey: null }));
+  const gameShare = { name: "Moss Runner", game: "moss-runner", signedIn: true, onway: () => {} };
   const link = "https://ruken.io/@pixelfern/moss-runner";
   const languages = [
     { value: "en", label: "English" },
@@ -38,18 +43,41 @@
 
 <Story asChild name="SignInAskCard, ask"><Stage><SignInAskCard open onsignin={() => {}} onmake={() => {}} /></Stage></Story>
 
-<Story asChild name="ShareCard, nobody picked"><Stage><ShareCard open name="Moss Runner" {link} {friends} /></Stage></Story>
-<Story asChild name="ShareCard, one picked"><Stage><ShareCard open name="Moss Runner" {link} {friends} picked={["ava"]} /></Stage></Story>
-<Story asChild name="ShareCard, several picked"><Stage><ShareCard open name="Moss Runner" {link} {friends} picked={["ava", "leo", "mia"]} /></Stage></Story>
-<Story asChild name="ShareCard, sending"><Stage><ShareCard open name="Moss Runner" {link} {friends} picked={["ava"]} now="sending" /></Stage></Story>
-<Story asChild name="ShareCard, sent"><Stage><ShareCard open name="Moss Runner" {link} {friends} picked={["ava", "leo", "mia"]} now="sent" onundo={() => {}} /></Stage></Story>
-<Story asChild name="ShareCard, didn't send"><Stage><ShareCard open name="Moss Runner" {link} {friends} picked={["ava"]} now="failed" /></Stage></Story>
-<Story asChild name="ShareCard, undone"><Stage><ShareCard open name="Moss Runner" {link} {friends} picked={["ava"]} now="undone" /></Stage></Story>
-<Story asChild name="ShareCard, all friends"><Stage><ShareCard open name="Moss Runner" {link} {friends} picked={["ava"]} view="friends" /></Stage></Story>
-<Story asChild name="ShareCard, more ways"><Stage><ShareCard open name="Moss Runner" {link} {friends} view="ways" /></Stage></Story>
-<Story asChild name="ShareCard, QR code"><Stage><ShareCard open name="Moss Runner" {link} {friends} view="qr" /></Stage></Story>
-<Story asChild name="ShareCard, no friends yet"><Stage><ShareCard open name="Moss Runner" {link} /></Stage></Story>
-<Story asChild name="ShareCard, signed out"><Stage><ShareCard open name="Moss Runner" {link} signedIn={false} onsignin={() => {}} /></Stage></Story>
+<Story asChild name="ShareCard, nobody picked"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} /></Stage></Story>
+<Story asChild name="ShareCard, one picked"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} picked={["ava"]} /></Stage></Story>
+<Story asChild name="ShareCard, several picked"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} picked={["ava", "leo", "mia"]} /></Stage></Story>
+<Story asChild name="ShareCard, sending"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} picked={["ava"]} now="sending" /></Stage></Story>
+<Story asChild name="ShareCard, sent"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} picked={["ava", "leo", "mia"]} now="sent" onundo={() => {}} /></Stage></Story>
+<Story asChild name="ShareCard, didn't send"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} picked={["ava"]} now="failed" /></Stage></Story>
+<Story asChild name="ShareCard, undone"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} picked={["ava"]} now="undone" /></Stage></Story>
+<Story asChild name="ShareCard, all friends"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} picked={["ava"]} view="friends" /></Stage></Story>
+<Story asChild name="ShareCard, more ways"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} view="ways" /></Stage></Story>
+<Story asChild name="ShareCard, QR code"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} view="qr" /></Stage></Story>
+<Story asChild name="ShareCard, no friends yet"><Stage><ShareCard {pick} open name="Moss Runner" {link} /></Stage></Story>
+<Story asChild name="ShareCard, signed out"><Stage><ShareCard {pick} open name="Moss Runner" {link} signedIn={false} onsignin={() => {}} /></Stage></Story>
+
+<Story asChild name="ShareCard, loading"><Stage><ShareCard {pick} open name="Moss Runner" {link} now="loading" /></Stage></Story>
+<Story asChild name="ShareCard, picked beyond five"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} picked={["sam"]} /></Stage></Story>
+<Story asChild name="ShareCard, all picked"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} picked={friends.map(friend => friend.id)} /></Stage></Story>
+<Story asChild name="ShareCard, undoing"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} picked={["ava"]} now="undoing" /></Stage></Story>
+
+<Story asChild name="SendCard, loading"><Stage><SendCard {...gameShare} {link} initial={{ friends: [], now: "loading" }} /></Stage></Story>
+<Story asChild name="SendCard, signed out"><Stage><SendCard {...gameShare} {link} signedIn={false} initial={{ friends: [] }} /></Stage></Story>
+<Story asChild name="SendCard, no friends"><Stage><SendCard {...gameShare} {link} initial={{ friends: [] }} /></Stage></Story>
+<Story asChild name="SendCard, nobody"><Stage><SendCard {...gameShare} {link} initial={{ friends: people }} /></Stage></Story>
+<Story asChild name="SendCard, one"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, picked: ["ava"] }} /></Stage></Story>
+<Story asChild name="SendCard, several"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, picked: ["ava", "leo", "mia"] }} /></Stage></Story>
+<Story asChild name="SendCard, all friends"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, view: "friends" }} /></Stage></Story>
+<Story asChild name="SendCard, all picked"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, picked: people.map(friend => friend.handle) }} /></Stage></Story>
+<Story asChild name="SendCard, picked beyond five"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, picked: ["sam"] }} /></Stage></Story>
+<Story asChild name="SendCard, more ways"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, view: "ways" }} /></Stage></Story>
+<Story asChild name="SendCard, QR code"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, view: "qr" }} /></Stage></Story>
+<Story asChild name="SendCard, sending"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, picked: ["ava"], now: "sending" }} /></Stage></Story>
+<Story asChild name="SendCard, sent"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, picked: ["ava"], now: "sent" }} /></Stage></Story>
+<Story asChild name="SendCard, failed"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, picked: ["ava"], now: "failed" }} /></Stage></Story>
+<Story asChild name="SendCard, undoing"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, picked: ["ava"], now: "undoing" }} /></Stage></Story>
+<Story asChild name="SendCard, undone"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, picked: ["ava"], now: "undone" }} /></Stage></Story>
+<Story asChild name="SendCard, live"><Stage><SendCard {...gameShare} {link} /></Stage></Story>
 
 <Story asChild name="ReportCard, nothing picked"><Stage><ReportCard open title="Report this game" what={game} /></Stage></Story>
 <Story asChild name="ReportCard, a reason picked"><Stage><ReportCard open title="Report this game" what={game} picked="It doesn't work" /></Stage></Story>

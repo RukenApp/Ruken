@@ -8,6 +8,7 @@ import { PrismaClient } from "./generated/prisma/client.ts";
 import { createSharedClient, poolOptions, prisma } from "./db.ts";
 
 import { r2FileStore, type R2Bucket } from "../files/r2-store.ts";
+import { RATE_LIMIT_ROWS_KEPT_MS, type RateLimitRule } from "./rate-limit.ts";
 import type { ClipEncoder } from "./encoder.ts";
 import type { FileStore } from "../files/store.ts";
 
@@ -44,7 +45,32 @@ export interface Root {
   services: { sentryDsn: string; posthogKey: string };
 }
 
+export interface SendLimits {
+  rules: readonly { name: string; rule: RateLimitRule }[];
+}
+
+const hour = 60 * 60_000;
+const standIns: SendLimits = { rules: [
+  { name: "hour", rule: { max: 60, windowMs: hour } },
+  { name: "day", rule: { max: 300, windowMs: 24 * hour } },
+] };
+
+async function sendLimits(worker: Env["PRIVATE"]): Promise<SendLimits> {
+  if (!worker) return standIns;
+  try {
+    const answer = await worker.sendLimits();
+    if (Array.isArray(answer?.rules) && answer.rules.length && answer.rules.every(({ name, rule }) =>
+      typeof name === "string" && name && Number.isSafeInteger(rule.max) && rule.max > 0 &&
+      Number.isSafeInteger(rule.windowMs) && rule.windowMs > 0 && rule.windowMs <= RATE_LIMIT_ROWS_KEPT_MS))
+      return answer;
+  } catch {
+    // Older workers expose only the feed.
+  }
+  return standIns;
+}
+
 export interface AppRoot extends Root {
+  sendLimits(): Promise<SendLimits>;
   github: { appId: string; appSlug: string; clientId: string; clientSecret: string; privateKey: string } | null;
   encoder: ClipEncoder | null;
   opensAt: Date | null;
@@ -102,7 +128,7 @@ interface Env {
   COINFLOW_ENV?: string;
   GAME_FILES: R2Bucket;
   FEED_PUBLIC?: string;
-  PRIVATE?: { feed: PrivateFeed };
+  PRIVATE?: { feed: PrivateFeed; sendLimits(): Promise<SendLimits> };
   HYPERDRIVE: { connectionString: string };
   SENTRY_DSN?: string;
   PUBLIC_POSTHOG_KEY?: string;
@@ -160,6 +186,7 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       parentAsks: { limits: env.PARENT_ASK_LIMITS },
       files: r2FileStore(env.GAME_FILES),
       feedPublic: env.FEED_PUBLIC ?? "",
+      sendLimits: () => sendLimits(env.PRIVATE),
       privateFeed: () => env.PRIVATE?.feed ?? null,
       askDatabase: async () => {
         await prisma().$queryRaw`SELECT 1`;

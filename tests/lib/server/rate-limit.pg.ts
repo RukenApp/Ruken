@@ -68,3 +68,18 @@ describe("rate limits on the RateLimit table", () => {
     expect(await limiter.count("api:test:f", rule)).toBe(0);
   });
 });
+
+it("admits only one simultaneous batch of fifty under sixty and resets by the whole batch", async () => {
+  const clock = new TestClock("2026-12-19T12:00:00Z");
+  const limiter = createRateLimiter(database.prisma, clock);
+  const key = "api:test:batch";
+  const hourly = { max: 60, windowMs: 3600000 };
+  for (const by of [0, -1, 0.5, NaN, Infinity]) await expect(limiter.hit(key, hourly, by)).rejects.toThrow();
+  expect(await limiter.count(key, hourly)).toBe(0);
+  const hits = await Promise.all([limiter.hit(key, hourly, 50), limiter.hit(key, hourly, 50)]);
+  expect(hits.filter(hit => hit.allowed)).toHaveLength(1);
+  expect(await limiter.count(key, hourly)).toBe(100);
+  clock.advance(hourly.windowMs);
+  expect(await limiter.hit(key, hourly, 50)).toEqual({ allowed: true });
+  expect(await limiter.count(key, hourly)).toBe(50);
+});
