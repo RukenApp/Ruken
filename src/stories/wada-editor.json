@@ -1,0 +1,8 @@
+[
+  {"id":2,"look":{"bg":"#f99d1b","text":"#12354e","main":"#12354e","accent":"#12354e","card":"#e7951f","soft":"#293f49","font":"var(--font-display)","titleWeight":400}},
+  {"id":4,"look":{"bg":"#c5a56e","text":"#59256a","main":"#59256a","accent":"#59256a","card":"#c3a26e","soft":"#59256a","font":"var(--font-display)","titleWeight":400}},
+  {"id":6,"look":{"bg":"#f48067","text":"#051230","main":"#051230","accent":"#051230","card":"#e17763","soft":"#292338","font":"var(--font-display)","titleWeight":400}},
+  {"id":16,"look":{"bg":"#82241f","text":"#a7d4e4","main":"#a7d4e4","accent":"#a7d4e4","card":"#85322f","soft":"#a5cbda","font":"var(--font-display)","titleWeight":400}},
+  {"id":18,"look":{"bg":"#d1b0a7","text":"#4e1d4c","main":"#4e1d4c","accent":"#4e1d4c","card":"#c7a4a0","soft":"#5b2c55","font":"var(--font-display)","titleWeight":400}},
+  {"id":19,"look":{"bg":"#653514","text":"#87c540","main":"#87c540","accent":"#87c540","card":"#663b16","soft":"#87c540","font":"var(--font-display)","titleWeight":400}}
+]

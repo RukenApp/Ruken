@@ -1,0 +1,215 @@
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { layoutProblems } from "../support/layout.ts";
+import { PAD, plugInPad, pressPad } from "../support/pad.ts";
+import { openApp, tabKey } from "../support/phone.ts";
+import { settingsFixture } from "../support/settings.ts";
+import { waitForState } from "../support/wait.ts";
+
+const home = "/make/page";
+
+async function maker(page: Page, info: TestInfo, area: string) {
+  const { db, id, finish } = await settingsFixture(page, info, area);
+  const handle = "fern-" + id.slice(0, 8);
+  const profile = await db.makerPage.create({ data: { handle, name: "Dana", userId: id, views: 12 } });
+  const editor = page.locator("[data-editor]");
+  const button = (name: string) => editor.getByRole("button", { name, exact: true });
+  const link = (name: string) => editor.getByRole("link", { name, exact: true });
+  const field = editor.getByRole("textbox");
+  const state = (name: string) => waitForState(editor, name);
+  const save = async (path = home) => {
+    await button("Save").click();
+    await expect(page).toHaveURL(path);
+    await state("rest");
+  };
+  return { db, profile, editor, handle, finish, button, link, field, state, save };
+}
+
+test("a maker changes the address, name, one line, photo, colours, and links one question at a time", async ({ page }, info) => {
+  await plugInPad(page);
+  const { db, profile, editor, handle, finish, button, link, field, state, save } = await maker(page, info, "681");
+  const address = handle + "-new";
+  const links = home + "/links";
+  const read = () => db.makerPage.findUniqueOrThrow({ where: { id: profile.id } });
+  try {
+    await openApp(page, home);
+    await state("rest");
+    await expect(editor).toContainText("Opened 12 times.");
+    expect(await layoutProblems(page)).toEqual([]);
+    await link("Name").focus();
+    await page.keyboard.press("Shift+" + tabKey(page));
+    await expect(link("Address")).toBeFocused();
+    await expect(link("Address")).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+    await expect(link("Address")).toHaveCSS("outline-style", "solid");
+    await expect(link("Address")).toHaveCSS("outline-width", "3px");
+    await pressPad(page, PAD.a);
+    await expect(page).toHaveURL(home + "/address");
+    await expect(button("Save")).toHaveCSS("background-color", "rgb(0, 110, 184)");
+    for (const taken of ["feed", "test-pixel"]) {
+      await field.fill(taken);
+      await button("Save").click();
+      await state("taken");
+      await expect(editor.getByRole("alert")).toHaveText("That one is taken. Pick another.");
+      const suggestions = editor.getByRole("button", { name: /^@/ });
+      await expect(suggestions).toHaveCount(3);
+      await suggestions.first().click();
+      await expect(field).toHaveValue(new RegExp("^" + taken + "[0-9]+$"));
+    }
+    await field.fill(address);
+    await save();
+    await expect(link("See your page")).toHaveAttribute("href", "/@" + address);
+
+    await link("Name").click();
+    await field.fill(" ");
+    await button("Save").click();
+    await state("failed");
+    await field.fill("Fern Arcade");
+    await page.route(home + "/name", route => route.abort(), { times: 1 });
+    await button("Save").click();
+    await expect(editor.getByRole("alert")).toContainText("Try again");
+    await expect(field).toHaveValue("Fern Arcade");
+    await save();
+
+    await link("About you").click();
+    await field.fill("A".repeat(101));
+    await button("Save").click();
+    await state("failed");
+    await field.fill("Games for rainy days.");
+    await save();
+
+    await link("Photo").click();
+    const file = editor.locator('input[type="file"]');
+    await file.setInputFiles({ name: "bad.png", mimeType: "image/png", buffer: Buffer.from("not a picture") });
+    await state("failed");
+    await file.setInputFiles("src/stories/clips/ladder/maker-photo.jpg");
+    await button("Bigger").click();
+    await waitForState(editor.locator(".crop"), "bigger");
+    await save();
+    const key = (await read()).photoKey!;
+    expect(key).toMatch(/^photos\/[0-9a-f]{16}\.png$/);
+    const image = await page.request.get("/media/" + key);
+    expect(image.status()).toBe(200);
+    const png = await image.body();
+    // The source is 64 by 64. One Bigger step shows 1 / 1.25 of each side.
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([52, 52]);
+    await link("Photo").click();
+    await button("Bigger").click();
+    await save();
+    expect((await page.request.get("/media/" + key)).status()).toBe(404);
+
+    await link("Colours").click();
+    await expect(button("Wada 2").locator(".sample")).toHaveCSS("background-color", "rgb(249, 157, 27)");
+    await button("More colours").click();
+    await expect(button("Wada 19")).toBeVisible();
+    await button("Previous colours").click();
+    await button("Wada 2").click();
+    await expect(button("Wada 2")).toHaveAttribute("aria-pressed", "true");
+    const invalid = await page.request.post(home + "/colours", {
+      headers: { origin: info.project.use.baseURL!, accept: "application/json", "x-sveltekit-action": "true" }, form: { value: "999" },
+    });
+    expect(invalid.status()).toBe(400);
+    expect(await invalid.text()).toContain("Pick one of the colours shown.");
+    await save();
+    expect(await read()).toMatchObject({ name: "Fern Arcade", handle: address, oneLine: "Games for rainy days.", themeId: 2 });
+
+    await link("Links").click();
+    await link("Add a link").click();
+    await field.fill("Videos");
+    await editor.getByRole("radio", { name: /small icon/ }).click();
+    await button("Next").click();
+    await expect(page).toHaveURL(links + "/add/where");
+    await field.fill("http://example.org");
+    await button("Save").click();
+    await expect(editor.getByRole("alert")).toHaveText("A link starts with https://");
+    await field.fill("https://example.org");
+    await button("Save").click();
+    await expect(editor.getByRole("alert")).toHaveText("We don't have an icon for that site yet. Add it as a link.");
+    await field.fill("https://youtube.com/@fern");
+    await save(links);
+
+    await link("Add a link").click();
+    await field.fill("Play");
+    await editor.getByRole("radio", { name: "A game somewhere else" }).click();
+    await button("Next").click();
+    await expect(page).toHaveURL(links + "/add/where");
+    await field.fill("https://fern.itch.io");
+    await save(links);
+    const row = editor.getByRole("region", { name: "Play" });
+    await row.getByRole("link", { name: "Change" }).click();
+    await expect(field).toHaveValue("Play");
+    await field.fill("Play here");
+    await button("Next").click();
+    await expect(field).toHaveValue("https://fern.itch.io/");
+    await save(links);
+    const changed = editor.getByRole("region", { name: "Play here" });
+    await changed.getByRole("button", { name: "Up" }).click();
+    await expect(editor.getByRole("region").first()).toHaveAccessibleName("Play here");
+    await changed.getByRole("button", { name: "Hide" }).click();
+    await changed.getByRole("button", { name: "Show" }).click();
+    await expect(changed.getByRole("button", { name: "Hide" })).toBeEnabled();
+    await changed.getByRole("button", { name: "Remove" }).click();
+    await expect(changed).toHaveCount(0);
+
+    await db.pageLink.createMany({ data: Array.from({ length: 29 }, (_, i) => ({
+      pageId: profile.id, title: "Extra " + i, position: i + 2, url: "https://example.org/", kind: "link" as const,
+    })) });
+    await link("Add a link").click();
+    await field.fill("One more");
+    await button("Next").click();
+    await expect(page).toHaveURL(links + "/add/where");
+    await field.fill("https://example.org");
+    await button("Save").click();
+    await state("failed");
+    await expect(editor.getByRole("alert")).toHaveText("You can have up to 30 links.");
+    expect(await db.pageLink.count({ where: { pageId: profile.id } })).toBe(30);
+  } finally { await finish(); }
+});
+
+test("a maker takes the page down so others get the missing page and puts it back", async ({ page, browser }, info) => {
+  const origin = info.project.use.baseURL!;
+  const path = home + "/take-down";
+  const guest = await browser.newPage({ baseURL: origin });
+  const { db, profile, handle, finish, button, link, field, state } = await maker(page, info, "682");
+  try {
+    await openApp(guest, path);
+    expect(new URL(guest.url()).searchParams.get("next")).toBe(path);
+    expect((await page.request.get(home + "/unknown")).status()).toBe(404);
+    for (const headers of [undefined, { origin: "https://example.org" }]) {
+      expect((await page.request.post(path, { headers, form: { value: handle } })).status()).toBe(403);
+    }
+    await openApp(page, home);
+    await link("Take down").click();
+    await field.fill("someone-else");
+    await button("Take down").click();
+    await state("failed");
+    const pending = Promise.withResolvers<void>();
+    await page.route(path, async route => {
+      await pending.promise;
+      await route.fulfill({ status: 503 });
+    }, { times: 1 });
+    await field.fill(handle);
+    await button("Take down").click();
+    await state("saving");
+    await link("Back").click();
+    await expect(page).toHaveURL(home);
+    pending.resolve();
+    await state("rest");
+    await link("Take down").click();
+    await field.fill("@" + handle);
+    await button("Take down").click();
+    await expect(page).toHaveURL(home);
+    await expect(page.getByText("Your page is down.")).toBeVisible();
+    expect((await db.makerPage.findUniqueOrThrow({ where: { id: profile.id } })).listed).toBe(false);
+    expect((await guest.goto("/@" + handle))?.status()).toBe(404);
+    await waitForState(guest.locator("[data-maker-page]"), "gone");
+    await button("Put it back").click();
+    await state("saved");
+    expect((await guest.goto("/@" + handle))?.status()).toBe(200);
+    await waitForState(guest.locator("[data-maker-page]"), "ready");
+    // A session can exist before sign-up has created the maker's first address.
+    await db.makerPage.delete({ where: { id: profile.id } });
+    expect((await page.request.get(home, { maxRedirects: 0 })).headers().location).toBe("/settings/name");
+  } finally {
+    await guest.close();
+    await finish();
+  }
+});

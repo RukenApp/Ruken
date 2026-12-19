@@ -10,6 +10,11 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(consentRoute("/unknown")).toBeUndefined();
   expect(consentRoute("/play/[slug]")).toBe("defer");
   expect(consentRoute("/api/games/[slug]/report")).toBe("machine");
+  for (const id of ["/make/page", "/make/page/[room]", "/make/page/links", "/make/page/links/[link]",
+    "/make/page/links/[link]/where", "/make/page/take-down"]) {
+    expect(routes.has(id), id).toBe(true);
+    expect(consentRoute(id)).toBe("show");
+  }
   expect(routes.has("/feed")).toBe(true);
   for (const id of routes) {
     const expected = /^\/(privacy$|cookies$|parent\/|play\/)/.test(id) ? "defer"

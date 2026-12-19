@@ -105,7 +105,7 @@ export function checksWords(file: string): boolean {
  */
 export function readsEnglishDirectly(file: string, text: string): boolean {
   if (!/^src\/(lib\/ui|routes|features)\//.test(file) || file === "src/lib/ui/words.ts") return false;
-  return /(?:from\s+|import\s*\(\s*)["'][^"']*words\/en(\.ts)?["']/.test(text);
+  return /(?:from\s+|import\s*\(\s*)["'][^"']*words\/(?:[^"']*\/)?en(\.ts)?["']/.test(text);
 }
 
 function walk(dir: string): string[] {

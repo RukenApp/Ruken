@@ -37,12 +37,16 @@ export function cleanLinkUrl(raw: string): string | null {
   return address !== null && address.length <= LINK_URL_MAX ? address : null;
 }
 
+export function linkTitleProblem(raw: string, words = pickProfileWords().makerPage): string | null {
+  const title = raw.trim();
+  if (!title || title.includes("\0")) return words.title;
+  return title.length > LINK_TITLE_MAX ? words.titleLong : null;
+}
+
 /** What is wrong with a link a maker typed, in a person's words, or null when it is fine. First problem found wins. */
 export function linkProblem(input: { title: string; url: string }, words = pickProfileWords().makerPage): string | null {
-  const title = input.title.trim();
-  if (!title || title.includes("\0")) return words.title;
-  if (title.length > LINK_TITLE_MAX)
-    return words.titleLong;
+  const problem = linkTitleProblem(input.title, words);
+  if (problem) return problem;
   // Measured twice: as typed (so a huge paste is refused before it is parsed) and as kept (a short address with
   // non-ASCII characters grows once they are written out).
   if (input.url.trim().length > LINK_URL_MAX) return words.addressLong;
