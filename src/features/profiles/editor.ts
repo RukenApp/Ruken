@@ -1,0 +1,79 @@
+import type { FileStore } from "../../lib/files/store.ts";
+import { pickProfileWords } from "../../lib/words/profiles/index.ts";
+import { validHandle, suggestHandles } from "../accounts/accounts.ts";
+import { RESERVED_HANDLES } from "./handle.ts";
+import { readLink, type LinkInput } from "./links.ts";
+import { isPhotoContentType, isPhotoKey, photoKeyFor, photoProblem } from "./photo.ts";
+import { editorRepository } from "./repository.ts";
+import { offeredTheme } from "./themes.ts";
+
+type Result = { problem: string; suggestions?: string[] } | null;
+
+export function pageEditor(userId: string, files: FileStore, rows = editorRepository(userId),
+  languages: readonly string[] = []) {
+  const words = pickProfileWords(languages).makerPage;
+  const free = async (handle: string) => !RESERVED_HANDLES.has(handle) && await rows.free(handle);
+  const missing = { problem: words.missing };
+  return {
+    read: rows.read,
+    async handle(handle: string): Promise<Result> {
+      if (!validHandle(handle)) return { problem: words.address };
+      if (!RESERVED_HANDLES.has(handle) && await rows.update({ handle })) return null;
+      return { problem: words.taken, suggestions: await suggestHandles(handle, free) };
+    },
+    async name(raw: string): Promise<Result> {
+      const name = raw.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim();
+      if (!name || name.includes("\0") || [...name].length > 40) return { problem: words.name };
+      await rows.update({ name });
+      return null;
+    },
+    async oneLine(raw: string): Promise<Result> {
+      const oneLine = raw.trim();
+      if (oneLine.includes("\0") || [...oneLine].length > 100) return { problem: words.line };
+      await rows.update({ oneLine });
+      return null;
+    },
+    async theme(themeId: number): Promise<Result> {
+      if (themeId !== 0 && !offeredTheme(themeId)) return { problem: words.theme };
+      await rows.update({ themeId });
+      return null;
+    },
+    async photo(upload: { bytes: Uint8Array; contentType: string } | null,
+      random = () => crypto.randomUUID().replaceAll("-", "").slice(-16)): Promise<Result> {
+      let key = null;
+      if (upload) {
+        const problem = photoProblem(upload, words);
+        if (problem || !isPhotoContentType(upload.contentType)) return { problem: problem ?? words.photoType };
+        key = photoKeyFor(random(), upload.contentType);
+        if (!isPhotoKey(key)) throw new Error("Invalid photo key");
+        await files.put(key, upload.bytes);
+      }
+      const old = await rows.photo(key).catch(async error => {
+        if (key) await files.delete(key);
+        throw error;
+      });
+      if (old && old !== key && isPhotoKey(old)) await files.delete(old);
+      return null;
+    },
+    async link(input: LinkInput, id?: string): Promise<Result> {
+      const link = readLink(input, words);
+      if ("problem" in link) return link;
+      if (id !== undefined) return (await rows.editLink(id, link)).count ? null : missing;
+      return await rows.arrange(link) ? null : { problem: words.limit };
+    },
+    async hidden(id: string, hidden: boolean): Promise<Result> {
+      return (await rows.editLink(id, { hidden })).count ? null : missing;
+    },
+    async move(id: string, direction: "up" | "down"): Promise<Result> {
+      return await rows.arrange({ id, direction }) ? null : missing;
+    },
+    async remove(id: string): Promise<Result> {
+      return (await rows.remove(id)).count ? null : missing;
+    },
+    async takeDown(address: string): Promise<Result> {
+      const handle = address.trim().replace(/^(?:https:\/\/)?(?:ruken\.io\/)?@?/, "");
+      return await rows.update({ listed: false }, handle) ? null : { problem: words.confirm };
+    },
+    putBack: () => rows.update({ listed: true }),
+  };
+}

@@ -140,3 +140,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
 - `tests/journeys/settings.pw.ts` › `signed-out You in the shared frame restores focus for keys and clears it for taps`
 - `tests/journeys/settings.pw.ts` › `signed-out You in the feed returns to Settings after sign-in`
+
+## The maker page (slice 4)
+
+- A maker's page shows games, links, and social icons in its colours: `tests/journeys/maker-page.pw.ts` › `a maker page shows the photo, game tiles, links, and social icons in its theme and counts a link tap`
+- Report this page: `tests/journeys/maker-page.pw.ts` › `a member reports a page, changes the report, and takes it back`

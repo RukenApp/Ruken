@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
 import { padReachesEverything, plugInPad } from "../support/pad.ts";
+import { contrast } from "../../src/features/profiles/themes.ts";
+import wada from "../../src/stories/wada-2.json" with { type: "json" };
 import { CONTROLS, layoutProblems as problems } from "../support/layout.ts";
 
 const LAYOUTS = [
@@ -24,14 +26,29 @@ const stories = Object.values(index.entries).filter((entry) => entry.type === "s
 for (const story of stories) {
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
-      const modal = /PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList/.test(story.title + story.name);
-      const sizes = modal ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
+      const modal = /PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|MakerPage.*(report|pmenu)/.test(story.title + story.name);
+      const sizes = modal || ["Profiles/MakerPage", "Cards/Shared cards"].includes(story.title) ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
         { name: "short sideways", width: 844, height: 320 }] : LAYOUTS;
       for (const layout of sizes) {
         await page.setViewportSize(layout);
         await page.goto(storyPath(story.id));
         await storyHasSettled(page);
         expect(await problems(page), layout.name).toEqual([]);
+        if (story.title === "Profiles/MakerPage") await checkMakerPage(page, story.name, layout);
+        if (story.title === "Profiles/MakerPage" && modal) {
+          const dialog = page.getByRole("dialog");
+          await expect(dialog).toHaveClass(/rk-solid/);
+          await expect(dialog).toHaveCSS("background-color", "rgb(17, 47, 44)");
+          if (story.name === "pmenu open") {
+            await expect(dialog).toHaveAccessibleName("Pixel Fern");
+            await expect(dialog.getByRole("button", { name: "Report this page" })).toHaveClass(/plain/);
+            await expect(dialog.locator(".main")).toHaveCount(0);
+          } else {
+            await expect(dialog.locator(".main")).toHaveCSS("background-color", "rgb(0, 110, 184)");
+          }
+          expect(await dialog.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]), layout.name)
+            .toEqual([0, 0]);
+        }
         if (story.title === "Play/PlayScreen" && story.name.startsWith("open")) {
           const card = page.locator("[data-play-card]");
           await expect(card).toHaveCSS("background-color", "rgb(17, 47, 44)");
@@ -267,6 +284,53 @@ const ringShows = (page: Page) =>
     const holders = [focused, focused.parentElement, focused.parentElement?.parentElement];
     return holders.some((el) => el instanceof HTMLElement && getComputedStyle(el).outlineStyle !== "none");
   });
+
+async function checkMakerPage(page: Page, name: string, layout: { name: string; height: number }) {
+  if (name === "PageColours Wada") {
+    const buttons = page.locator("header button.round");
+    await expect(buttons).toHaveCount(2);
+    const colours = await buttons.evaluateAll(nodes => nodes.map(button => {
+      const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.map(n => Number(n).toString(16).padStart(2, "0")).join("");
+      return { ink: hex(getComputedStyle(button.querySelector("svg")!).color), card: hex(getComputedStyle(button).backgroundColor) };
+    }));
+    for (const { ink, card } of colours) {
+      expect([ink, card], layout.name).toEqual([wada.text, wada.card]);
+      expect(contrast(ink, card), layout.name).toBeGreaterThanOrEqual(4.5);
+    }
+    await page.keyboard.press(tabKey(page));
+    await expect(buttons.first()).toBeFocused();
+    await expect(buttons.first()).toHaveCSS("outline-color", await buttons.first().evaluate(el => getComputedStyle(el).color));
+    await page.keyboard.press(tabKey(page));
+    await expect(buttons.last()).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#pmenu")).toHaveAttribute("data-state", "open");
+    await page.keyboard.press(tabKey(page));
+    const focused = page.locator("dialog :focus");
+    await expect(focused).toHaveCSS("outline-width", "3px");
+    await expect(focused).toHaveCSS("outline-style", "solid");
+    await expect(focused).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+  }
+  if (name === "under 18" || name === "games top" || name === "one game") {
+    const games = page.locator(".games a.game");
+    await expect(games).toHaveCount(name === "one game" ? 1 : 2);
+    const heading = (await page.locator(".identity h1").boundingBox())!;
+    const first = (await games.first().boundingBox())!;
+    const last = (await games.last().boundingBox())!;
+    expect(first.y, layout.name).toBe(last.y);
+    expect(first.width, layout.name).toBeLessThanOrEqual(224);
+    expect(first.width, layout.name).toBe(last.width);
+    expect(Math.abs((first.x + last.x + last.width) / 2 - (heading.x + heading.width / 2)), layout.name).toBeLessThan(1);
+  }
+  if (name === "report rest" && layout.height === 640) {
+    await expect(page.locator(".report .what")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".report .question")).toBeInViewport({ ratio: 1 });
+  }
+  if (name === "report filled") {
+    await expect(page.getByRole("radio", { checked: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("textbox")).toBeInViewport({ ratio: 1 });
+  }
+  if (name === "report saved") await expect(page.locator("dialog .done .icon.big")).toBeVisible();
+}
 
 async function checkCardLayout(page: Page, story: StoryEntry, layout: string) {
   const headers = page.locator("dialog[open] .top:visible:has(+ .body)");

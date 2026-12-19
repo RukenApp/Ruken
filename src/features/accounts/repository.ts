@@ -639,6 +639,7 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     await tx.playtestOldLink.deleteMany({ where: { game: removed } });
     // The person's page, and its links with it, so the address is free for someone else. It stays up for the 14
     // days of the wait, and goes only here.
+    await tx.pageReport.deleteMany({ where: { OR: [{ userId }, { pageUserId: userId }] } });
     await tx.makerPage.deleteMany({ where: { userId } });
     await takeGamesOff(tx, userId);
     // A code is kept by the number (and, for a password reset, by the number and a suffix), a mail link by address

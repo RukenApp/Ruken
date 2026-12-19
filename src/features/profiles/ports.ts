@@ -1,0 +1,25 @@
+import type { PageLook } from "../../lib/ui/PageColours.svelte";
+import type { Viewer } from "../accounts/accounts.browser.ts";
+import type { SocialSite } from "./social.ts";
+
+export type Visitor = Pick<Viewer, "userId" | "ageBand"> | null;
+
+export interface MakerPage {
+  state: "ready";
+  name: string;
+  handle: string;
+  own: boolean;
+  signedIn: boolean;
+  look: PageLook | null;
+  games: { slug: string; name: string; poster: string | null }[];
+  details: {
+    photo: string | null;
+    oneLine: string;
+    links: { id: string; title: string; gameOn: string | null }[];
+    social: { id: string; title: string; site: SocialSite }[];
+  } | null;
+}
+
+export type MakerScreen = MakerPage | { state: "loading" } | { state: "gone" };
+export type PageReason = "sexual" | "hateful" | "copied" | "scam" | "other";
+export interface PageReport { reason: PageReason; note: string | null }
