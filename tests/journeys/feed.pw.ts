@@ -118,7 +118,6 @@ test("every signed-out action asks first and both account destinations return to
     "Save",
     "Repost",
     page.viewportSize()?.width === 360 ? "More" : "More or less like this",
-    "Studio",
     "Inbox",
     "You",
   ]) {
@@ -249,9 +248,8 @@ test("the gamepad chooses Play first, closes the card and moves to Studio", asyn
   await pressPad(page, PAD.rt);
   await expect(button(page, "Studio")).toBeFocused();
   await pressPad(page, PAD.a);
-  await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
-  await pressPad(page, PAD.b);
-  await expect(button(page, "Studio")).toBeFocused();
+  await waitForState(page.locator("#home"), "signed-out");
+  await expect(button(page, "Add a game")).toBeVisible();
 });
 test("tabs wait for Enter and search replacements leave Back inside Ruken", async ({ page }) => {
   await ready(page);
