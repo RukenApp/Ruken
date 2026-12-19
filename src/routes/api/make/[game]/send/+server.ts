@@ -1,3 +1,4 @@
+import { gameFilesOf } from "../../../../../features/gamefiles/gamefiles.ts";
 import type { RequestHandler } from "./$types";
 import { makerRequest } from "../maker.server.ts";
 
@@ -7,6 +8,12 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   if (!viewer) return new Response(null, { status: 401 });
   const { userId } = viewer;
   const slug = params.game;
-  return makerRequest(slug, userId, (games, game) => game.state === "live"
-    ? games.sendLiveChanges(slug, userId) : games.sendForReview(slug, userId));
+  return makerRequest(slug, userId, async (games, game) => {
+    if (!["draft", "sent_back", "taken_off", "live"].includes(game.state)) return games.sendForReview(slug, userId);
+    if (game.state === "live" && !game.heldAnswers?.files && !game.pendingPullId &&
+        (game.heldAnswers || game.heldBannerKey || game.hasHeldMedia))
+      return games.sendLiveChanges(slug, userId);
+    if (!game.repoFullName && !game.heldAnswers?.files) return games.sendForReview(slug, userId);
+    await gameFilesOf(locals.root).pull(game, true);
+  });
 };

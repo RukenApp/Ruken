@@ -8,8 +8,11 @@
 // address handed to it by mistake is never written.
 //
 // The custodian is the only fixture without a seed- id. It has no login.
+import { tmpdir } from "node:os";
+import { outsideRepo, previewConnection, previewFile, sampleRepo } from "../src/features/gamefiles/fake-github.ts";
+import { scanFiles } from "../src/features/gamefiles/scan.ts";
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -221,7 +224,15 @@ export async function uploadSamples(upload: Upload) {
   await put(BANNER, join(ROOT, "docs/mockups/player/img/landing/friends-playing.png"));
   for (const game of games) {
     for (const shot of pictures(game.publicId)) await put(shot.key, shot.file);
-    await put(`files/${game.publicId}/${game.pullId}/index.html`, ENTRY);
+    const { path, bytes } = previewFile(repoFor(game));
+    const dir = mkdtempSync(join(tmpdir(), "ruken-sample-"));
+    try {
+      const file = join(dir, path);
+      writeFileSync(file, bytes);
+      await put(`files/${game.publicId}/${game.pullId}/${path}`, file);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 }
 
@@ -350,7 +361,7 @@ async function seedAccounts(db: PrismaClient) {
   }
 }
 
-const REPO = "preview-maker/sample-game";
+const repoFor = (game: typeof games[number]) => game.state === "waiting" ? outsideRepo : sampleRepo;
 
 async function seedMaker(db: PrismaClient, userId: string, pageId: string) {
   await db.makerAgreement.upsert({
@@ -366,20 +377,20 @@ async function seedMaker(db: PrismaClient, userId: string, pageId: string) {
     data: links.map((link, position) => ({ id: `seed-link-${link.kind}`, pageId, position, ...link })),
     skipDuplicates: true,
   });
+  const { installationId, accountLogin, repositories } = previewConnection;
   const connection = await db.gitHubInstallation.upsert({
-    where: { userId_installationId: { userId, installationId: 1n } }, update: {},
-    create: { id: "seed-installation", userId, installationId: 1n, accountLogin: "preview-maker" },
+    where: { userId_installationId: { userId, installationId } }, update: {},
+    create: { id: "seed-installation", userId, installationId, accountLogin },
   });
   await db.gitHubRepository.createMany({
-    data: [REPO, "preview-maker/star-quest"].map((fullName, i) => ({
-      id: `seed-repository-${i}`, connectionId: connection.id, fullName, defaultBranch: "main",
+    data: repositories.map((repo, i) => ({
+      id: `seed-repository-${i}`, connectionId: connection.id, ...repo,
     })),
     skipDuplicates: true,
   });
 }
 
 const SAMPLE = join(ROOT, "tests/support/sample-game");
-const ENTRY = join(SAMPLE, "index.html");
 const AWARDS = [
   { code: "first", title: "First light", description: "Catch a star." },
   { code: "five", title: "A handful", description: "Catch five stars in a row." },
@@ -517,25 +528,26 @@ async function seedGame(db: PrismaClient, game: typeof games[number]) {
   const current = await db.game.upsert({
     where: { id }, update: {}, create: { id, publicId, slug, name, makerUserId },
   });
-  const bytes = statSync(ENTRY).size;
-  await db.gamePull.upsert({
+  const repoFullName = repoFor(game);
+  const file = previewFile(repoFullName);
+  const bytes = file.bytes.length;
+  const pull = await db.gamePull.upsert({
     where: { id: pullId }, update: {},
     create: { id: pullId, gameId: id, commitSha, fileCount: 1, totalBytes: bytes, connectHosts: [], pulledAt: new Date(0) },
   });
-  await db.gameFile.upsert({
+  if (pull.totalBytes !== BigInt(bytes)) await db.gamePull.update({ where: { id: pullId }, data: { totalBytes: bytes } });
+  const stored = await db.gameFile.upsert({
     where: { pullId_path: { pullId, path: "index.html" } }, update: {},
     create: { id: `seed-file-${publicId}`, pullId, path: "index.html", bytes, contentType: servedTypeFor("index.html").contentType },
   });
-  const hosts = waiting ? ["outside.example"] : [];
+  if (stored.bytes !== bytes) await db.gameFile.update({ where: { id: stored.id }, data: { bytes } });
+  const scan = scanFiles([file], { playsOffline: draft ? null : true, connectHosts: [] });
   await db.gamePullScan.upsert({
     where: { pullId }, update: {},
-    create: {
-      pullId, scannedAt: START, saidOffline: draft ? null : true, outsideHosts: hosts, unlistedHosts: hosts,
-      flags: waiting ? ["unlisted_host", "offline_mismatch"] : [],
-    },
+    create: { pullId, scannedAt: START, ...scan },
   });
   const answers = {
-    state, oneLine, playsOn: "phone_and_computer", repoFullName: REPO, madeWith: "custom_web",
+    state, oneLine, playsOn: "phone_and_computer", repoFullName, madeWith: "custom_web",
     livePullId: state === "live" ? pullId : null,
     pendingPullId: waiting ? pullId : null, pendingSince: waiting ? START : null,
     toFix: state === "sent_back" ? FIXES.map(fix => fix.part) : [],

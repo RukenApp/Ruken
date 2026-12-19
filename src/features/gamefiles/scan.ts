@@ -1,0 +1,64 @@
+export type Flag = "unlisted_host" | "offline_mismatch" | "service_worker" | "scan_incomplete";
+type Answers = { connectHosts: readonly string[]; playsOffline: boolean | null };
+type Source = { path: string; bytes: Uint8Array };
+
+const FILE_LIMIT = 5_000_000;
+const TOTAL_LIMIT = 50_000_000;
+
+// Feed one file at a time so neither the text nor the archive has to survive the scan.
+export function fileScanner({ connectHosts, playsOffline }: Answers) {
+  const hosts = new Set<string>();
+  const listed = new Set(connectHosts.map(host => host.toLowerCase()));
+  let remaining = TOTAL_LIMIT;
+  let incomplete = false;
+  let worker = false;
+  return {
+    start(path: string, size: number) {
+      if (!/\.(?:html?|m?js|css|json)$/i.test(path)) return;
+      const limit = Math.min(remaining, FILE_LIMIT, size);
+      remaining -= limit;
+      if (limit < size || remaining === 0) incomplete = true;
+      if (!limit) return;
+      const decoder = new TextDecoder();
+      let text = "";
+      let left = limit;
+      return {
+        write(chunk: Uint8Array) {
+          if (!left) return;
+          const part = chunk.subarray(0, left);
+          left -= part.length;
+          text += decoder.decode(part, { stream: true });
+        },
+        finish() {
+          text += decoder.decode();
+          worker ||= /\bserviceWorker\s*\??\.\s*register\s*\(/.test(text);
+          for (const [address] of text.matchAll(/(?:https?|wss?):\/\/[^\s/"'\x60<>?#(),;\\]+/gi)) {
+            const url = URL.parse(address);
+            if (!url || url.hostname === "localhost" || url.hostname === "www.w3.org") continue;
+            hosts.add(url.host);
+          }
+        },
+      };
+    },
+    result() {
+      const outsideHosts = [...hosts].sort();
+      const unlistedHosts = outsideHosts.filter(host => !listed.has(host));
+      const flags: Flag[] = [];
+      if (unlistedHosts.length) flags.push("unlisted_host");
+      if (playsOffline && outsideHosts.length) flags.push("offline_mismatch");
+      if (worker) flags.push("service_worker");
+      if (incomplete) flags.push("scan_incomplete");
+      return { outsideHosts, unlistedHosts, flags, saidOffline: playsOffline };
+    },
+  };
+}
+
+export function scanFiles(files: Iterable<Source>, answers: Answers) {
+  const scan = fileScanner(answers);
+  for (const { path, bytes } of files) {
+    const file = scan.start(path, bytes.length);
+    file?.write(bytes);
+    file?.finish();
+  }
+  return scan.result();
+}

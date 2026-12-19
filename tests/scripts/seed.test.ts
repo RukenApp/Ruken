@@ -1,3 +1,4 @@
+import { outsideRepo, previewFile, sampleRepo } from "../../src/features/gamefiles/fake-github.ts";
 // The preview seed's guard and its plan, without a database (spec slice 1, criterion 7, seed side). The seed writes to
 // the Neon `preview` branch only: it refuses any address that is not this machine's own unless it runs in the preview
 // workflow's own job, and it refuses before it connects. The rows and clips are checked against Postgres in
@@ -151,7 +152,7 @@ describe("what the seed puts in", () => {
     for (const game of [...GAMES, ...STUDIO_GAMES]) {
       const html = `files/${game.publicId}/${game.pullId}/index.html`;
       expected.push(html);
-      expect(sent.find(item => item.key === html)?.file).toBe(join(ROOT, "tests/support/sample-game/index.html"));
+      expect(sent.find(item => item.key === html)?.bytes).toBe(previewFile(game.id === "seed-game-waiting" ? outsideRepo : sampleRepo).bytes.length);
       for (let i = 0; i < 3; i++) {
         const key = `pictures/${game.publicId}/5eed00000000000${i}.jpg`;
         expected.push(key);

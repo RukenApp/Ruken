@@ -1,0 +1,75 @@
+import { prisma } from "../../lib/server/db.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { createGames, GameError, gamesRepository, pullLanded, pullRefused } from "../games/games.ts";
+import type { GameFilesRepository } from "./ports.ts";
+
+const words = pickMakerWords("en");
+
+export function gameFilesRepository(db = prisma()): GameFilesRepository {
+  return {
+    async remember(userId, connections) {
+      await db.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+        await tx.gitHubInstallation.deleteMany({ where: { userId } });
+        for (const { installationId, accountLogin, repositories } of connections) {
+          await tx.gitHubInstallation.create({ data: {
+            userId, installationId, accountLogin, repositories: { createMany: { data: repositories } },
+          } });
+        }
+      });
+    },
+    repositories: userId => db.gitHubRepository.findMany({
+      where: { connection: { userId } }, select: { fullName: true, defaultBranch: true }, orderBy: { fullName: "asc" },
+    }),
+    async installation(userId, fullName) {
+      const row = await db.gitHubRepository.findFirst({
+        where: { fullName, connection: { userId } }, select: { connection: { select: { installationId: true } } },
+      });
+      return row?.connection.installationId ?? null;
+    },
+    files: pullId => db.gameFile.findMany({
+      where: { pullId }, select: { path: true, bytes: true, contentType: true }, orderBy: { path: "asc" },
+    }),
+    async makerReport(makerUserId, id) {
+      const row = await db.gamePull.findFirst({
+        where: { id, game: { makerUserId } },
+        select: { fileCount: true, totalBytes: true, scan: { select: { unlistedHosts: true } } },
+      });
+      if (!row?.scan) return null;
+      return { fileCount: row.fileCount, totalBytes: Number(row.totalBytes), unlistedHosts: row.scan.unlistedHosts };
+    },
+    staffScan: pullId => db.gamePullScan.findUnique({
+      where: { pullId },
+      select: { outsideHosts: true, unlistedHosts: true, flags: true, saidOffline: true, scannedAt: true },
+    }),
+    withPull(target, clock, work) {
+      return db.$transaction(async tx => {
+        const games = gamesRepository(db, tx);
+        const { id, makerUserId, changedAt, connectHosts } = target;
+        const game = await games.byId(id, async (_, game) => {
+          if (game.makerUserId !== makerUserId || game.changedAt?.getTime() !== changedAt?.getTime())
+            throw new GameError(words.questions.changed, 409);
+          return game;
+        });
+        return work({
+          async refuse(problem) {
+            await pullRefused(id, problem, clock, games);
+          },
+          async land(pull, files, scan) {
+            const pulledAt = new Date(clock.epochMs());
+            await tx.gamePull.create({ data: {
+              ...pull, totalBytes: BigInt(pull.totalBytes), pulledAt, gameId: id, connectHosts,
+              files: { createMany: { data: files } }, scan: { create: { ...scan, scannedAt: pulledAt } },
+            } });
+            await pullLanded(id, pull.id, clock, games);
+            if (target.send) {
+              const service = createGames(games, clock);
+              if (game.state === "live") await service.sendLiveChanges(game.slug, makerUserId);
+              else await service.sendForReview(game.slug, makerUserId);
+            }
+          },
+        });
+      });
+    },
+  };
+}

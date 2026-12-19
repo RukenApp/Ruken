@@ -1,3 +1,4 @@
+import { previewFile } from "../../src/features/gamefiles/fake-github.ts";
 // The preview seed against a real Postgres (CI's postgres job; TEST_DATABASE_URL), in a database of its own migrated
 // from prisma/migrations, as the preview workflow migrates the Neon `preview` branch before it seeds (spec slice 1,
 // criterion 7). The seed runs twice as the workflow runs it, `pnpm seed:preview`; the second run leaves every row unchanged. Run with `pnpm test:pg`.
@@ -172,7 +173,7 @@ describe("the preview seed, on Postgres", () => {
       .toEqual([{ kind: "link" }, { kind: "game_elsewhere" }, { kind: "social" }]);
     expect((await db.query(`SELECT "fullName" FROM "GitHubRepository" r JOIN "GitHubInstallation" i ON r."connectionId"=i.id
       WHERE "userId"='seed-maker-pixel' AND "accountLogin"='preview-maker' ORDER BY 1`)).rows)
-      .toEqual([{ fullName: "preview-maker/sample-game" }, { fullName: "preview-maker/star-quest" }]);
+      .toEqual([{ fullName: "preview-maker/sample-game" }, { fullName: "preview-maker/star-quest" }, { fullName: "preview-maker/unfinished" }]);
   });
 
   it("sets up the draft through clips, the queue, two fixes, a curator and reports", async () => {
@@ -202,8 +203,8 @@ describe("the preview seed, on Postgres", () => {
   });
 
   it("matches every pull to its file and scan, and keeps answers and held changes valid", async () => {
-    const uploads = new Map<string, number>();
-    await uploadSamples(async (_, key, file) => { uploads.set(key, readFileSync(file).length); });
+    const uploads = new Map<string, Uint8Array>();
+    await uploadSamples(async (_, key, file) => { uploads.set(key, new Uint8Array(readFileSync(file))); });
     const rows = (await db.query(`SELECT g.*, p.id AS pull, p."totalBytes", p."fileCount", f.path, f.bytes, f."contentType", s.flags,
       g."contentMarks"::text[] AS marks FROM "Game" g JOIN "GamePull" p ON p."gameId"=g.id
       JOIN "GameFile" f ON f."pullId"=p.id JOIN "GamePullScan" s ON s."pullId"=p.id`)).rows;
@@ -213,7 +214,9 @@ describe("the preview seed, on Postgres", () => {
         playsOn: "phone_and_computer", path: "index.html", fileCount: 1, bytes: Number(row.totalBytes),
         contentType: "text/html; charset=utf-8", marks: row.ageRating === "age_18" ? ["sex_or_nudity"] : [],
       });
-      expect(uploads.get(`files/${row.publicId}/${row.pull}/index.html`)).toBe(row.bytes);
+      const contents = uploads.get(`files/${row.publicId}/${row.pull}/index.html`);
+      expect(contents).toEqual(previewFile(row.repoFullName).bytes);
+      expect(contents?.length).toBe(row.bytes);
       if (row.state !== "live") continue;
       expect(row.ageRating).toBe(row.id === "seed-game-night" ? "age_18" : "age_3");
       expect(row).toMatchObject({
@@ -226,7 +229,7 @@ describe("the preview seed, on Postgres", () => {
     });
     const styled = rows.filter(row => row.look);
     expect(styled).toMatchObject([{ look: { set: 253, order: [0, 1, 2, 3], font: "plain" } }]);
-    expect(uploads.get(styled[0].bannerKey)).toBeGreaterThan(0);
+    expect(uploads.get(styled[0].bannerKey)?.length).toBeGreaterThan(0);
     expect(rows.filter(row => row.heldAnswers)).toMatchObject([{ state: "live", heldAnswers: { about: expect.any(String) } }]);
   });
 
