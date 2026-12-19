@@ -1,0 +1,78 @@
+<!-- Xbox Game Pass, studio.html#live and #offhome -->
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { resolve } from "$app/paths";
+  import Icon from "../../lib/ui/Icon.svelte";
+  import StatePill from "../../lib/ui/StatePill.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import GameAction from "./GameAction.svelte";
+  import HeldChanges from "./HeldChanges.svelte";
+  import { release, type Game } from "./rooms.ts";
+  import "./studio.css";
+
+  let { game, waiting, reason, confirm }: {
+    game: Game; waiting?: string | null; reason?: string | null; confirm?: "take-off" | "throw-away";
+  } = $props();
+  let off = $state(untrack(() => confirm === "take-off"));
+  let discard = $state(untrack(() => confirm === "throw-away"));
+  let put = $state(false);
+  const { locale } = getWords();
+  const { rooms: r, studio: w } = pickMakerWords(locale);
+  const base = $derived("/make/" + game.slug);
+  const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
+    : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
+  const rooms = $derived([
+    ["edit", r.page, r.pageHint, base + "/page"],
+    ["image", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
+    ["bars", r.numbers, r.visits, base + "/numbers"],
+    ["pad", r.testers, r.invite, base + "/playtesters"],
+  ] as const);
+</script>
+
+<section id="live" class="studio rooms rk-solid" data-state={view}>
+  <div class="stack" inert={off || discard || put}>
+    <a href={resolve("/make")}><Icon name="back" />{w.games}</a>
+    <div class="panel split">
+      {#if game.poster}<img class="cover" src={game.poster} alt="" />{/if}
+      <div class="group">
+        <div><StatePill kind={view === "live" ? "live" : view === "waiting" || view === "soon" ? "waiting" : "retired"}
+          word={view === "down" ? w.state.refused : view === "off" ? w.state.off : view === "waiting" ? w.waiting
+            : game.soon ? w.soon(release(game.soon, locale)) : w.state.live} /></div>
+        <h1>{game.name}</h1>
+        {#if game.state === "live"}<p class="hint">{game.soon ? r.wishlist : r.find}</p>{/if}
+      </div>
+      {#if game.state === "live"}<a href={resolve("/g/[slug]", { slug: game.slug })}>{r.see}<Icon name="next" /></a>{/if}
+    </div>
+    {#if view === "down"}
+      <p>{reason}</p>
+    {:else if view !== "off"}
+      {#if waiting}
+        <div class="group" role="status">
+          {#if game.state === "live"}<h2>{w.state.held}</h2>{/if}
+          <p>{waiting}</p>
+        </div>
+      {/if}
+      {#if view === "waiting"}
+        <a href={resolve(base + "/check")}>{r.edit}</a>
+      {:else}
+        <HeldChanges {game} />
+        <nav class="tiles">
+          {#each rooms as [icon, title, hint, path] (path)}
+            <a class="panel tile" href={resolve(path)}>
+              <Icon name={icon} /><span class="group"><b>{title}</b><span class="hint">{hint}</span></span><Icon name="next" />
+            </a>
+          {/each}
+        </nav>
+      {/if}
+    {/if}
+  </div>
+  {#if game.state === "live"}
+    <GameAction {game} action="take-off" bind:open={off} />
+  {:else if view === "off"}
+    <GameAction {game} action="put-back" bind:open={put} inactive={discard} />
+    <GameAction {game} action="throw-away" bind:open={discard} inactive={put} />
+  {:else if view === "waiting" && !game.everLive}
+    <GameAction {game} action="throw-away" bind:open={discard} />
+  {/if}
+</section>

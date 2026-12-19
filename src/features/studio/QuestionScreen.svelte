@@ -23,11 +23,11 @@
 
   let {
     visit = (path: string) => location.assign(path), question, initial = {}, projects = [], today = "",
-    agreed = false, onechange = false, confirm = false,
+    agreed = false, onechange = false, returnTo = "", confirm = false,
   }: {
     visit?: (path: string) => void;
     question: QuestionId; initial?: Initial; projects?: Project[]; today?: string;
-    agreed?: boolean; onechange?: boolean; confirm?: boolean;
+    agreed?: boolean; onechange?: boolean; returnTo?: string; confirm?: boolean;
   } = $props();
   const { questions: q, studio: w, gameFiles } = pickMakerWords(getWords().locale);
   const original = untrack(() => answers(initial));
@@ -57,7 +57,7 @@
 
   function back() {
     const previous = questionBefore(question);
-    visit(!onechange && previous ? "/make/" + slug + "/" + previous : "/make");
+    visit(onechange ? "/make/" + slug + returnTo : previous ? "/make/" + slug + "/" + previous : "/make");
   }
 
   async function save(finish = false) {
@@ -78,8 +78,8 @@
         if (!finish) return;
       }
       saved = true;
-      const next = QUESTIONS[step.n] ?? (agreed ? null : "agreement");
-      visit(finish || onechange || !next ? later : "/make/" + result.slug + "/" + next);
+      const next = QUESTIONS[step.n] ?? (agreed ? "check" : "agreement");
+      visit(finish ? later : "/make/" + result.slug + (onechange ? returnTo : "/" + next));
     } catch (e) {
       const message = e instanceof Error ? e.message : w.failed;
       if (question === "files") {

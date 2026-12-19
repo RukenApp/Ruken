@@ -8,6 +8,7 @@ import { ageFrom, contentFrom, contentLine, contentMarks, type ContentAnswers } 
 import { releaseAt } from "../../../src/features/games/release.ts";
 import { kinds, kindsFrom } from "../../../src/features/games/kinds.ts";
 import { clearedHeld, mergedAnswers, withoutHeld } from "../../../src/features/games/held.ts";
+import { gamesRepository } from "../../../src/features/games/repository.ts";
 import { ownGameOr404 } from "../../../src/features/games/own-game.ts";
 import { canPutBack, liveSendOf } from "../../../src/features/games/live-send.ts";
 import { testPlayPullId } from "../../../src/features/games/test-play.ts";
@@ -128,6 +129,15 @@ it("previews changes by part without touching the live answers", () => {
   expect(mergedAnswers(held)).toEqual({ about: "", oneLine: "Hop", releasedAt: null, ageRating: "age_16", contentMarks: [] });
   expect(withoutHeld(held, "about").heldAnswers).toEqual({ one_line: "Hop", release: null });
   expect(held.heldAnswers.about).toBe("");
+});
+
+it("rejects malformed game addresses before a lookup or lock can reach Postgres", async () => {
+  const games = gamesRepository();
+  const missing = { status: 404, message: "We can't find that game." };
+  for (const slug of ["bad--slug", "bad%00slug", "bad\0slug"]) {
+    await expect(ownGameOr404(games, slug, "me")).rejects.toMatchObject(missing);
+    await expect(games.locked(slug, "me", async () => {})).rejects.toMatchObject(missing);
+  }
 });
 
 it("gives the same 404 for lost, discarded and other makers' games", async () => {

@@ -1,0 +1,48 @@
+<!-- Xbox Game Pass, studio.html#check -->
+<script lang="ts">
+  import { resolve } from "$app/paths";
+  import Icon from "../../lib/ui/Icon.svelte";
+  import FieldError from "../../lib/ui/FieldError.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { counterOf } from "../games/games.browser.ts";
+  import AnswerList from "./AnswerList.svelte";
+  import SendButton from "./SendButton.svelte";
+  import GameAction from "./GameAction.svelte";
+  import type { Game, Summary } from "./rooms.ts";
+  import "./studio.css";
+
+  let { game, answers, agreed, acceptance, report }: {
+    game: Game; answers: Summary; agreed: boolean; acceptance: string; report: string | null;
+  } = $props();
+  const { rooms: r, studio: w, questions: q } = pickMakerWords(getWords().locale);
+  const base = $derived("/make/" + game.slug);
+  const missing = $derived(answers.missing === "whats-in" ? q.whatsIn : answers.missing && q[answers.missing]);
+  let status = $state("rest");
+</script>
+
+<section id="check" class="studio rooms rk-solid" data-state={game.sent ? "waiting" : status === "rest" ? answers.missing ? "missing" : "ready" : status}>
+  <nav class="split"><a href={resolve("/make")}><Icon name="back" />{w.games}</a><a href={resolve("/make?saved")}>{w.later}</a></nav>
+  <div class="columns">
+    <div class="stack">
+      <div class="group"><strong class="hint">{r.last}</strong><h1>{game.sent ? w.waiting : r.check}</h1><p>{acceptance}</p></div>
+      {#if answers.copied}
+        <div class="panel split"><h2>{r.try}</h2><a data-sveltekit-preload-data="off" href={resolve(base + "/play")}><Icon name="play" />{r.play}</a></div>
+      {/if}
+      {#if report}
+        <div class="group"><p>{report === "found" ? r.found : r.machine}</p><a href={resolve(base + "/report")}>{r.report}</a></div>
+      {/if}
+      {#if answers.missing}
+        <FieldError text={q.unfinished} /><a href={resolve(base + "/" + answers.missing)}>{w.resume(counterOf(answers.missing).n)} {typeof missing === "function" ? missing(answers.name) : missing}</a>
+      {:else if game.sent || game.state === "sent_back"}
+        <a href={resolve(base)}>{r.home}</a>
+      {:else if !agreed}
+        <a href={resolve(base + "/agreement")}>{w.deal}</a>
+      {:else}
+        <SendButton slug={game.slug} label={r.send} bind:status />
+      {/if}
+    </div>
+    <AnswerList slug={game.slug} {answers} from="check" />
+  </div>
+  {#if !game.everLive}<GameAction {game} action="throw-away" />{/if}
+</section>

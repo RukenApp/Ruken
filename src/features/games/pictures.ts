@@ -1,3 +1,4 @@
+import { keepForUndo } from "./undo.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
@@ -66,13 +67,16 @@ export function picturesOf(files: FileStore, owner: MakerGame, clock: Clock = sy
         });
       }));
     },
-    async remove(key: string) {
-      const unused = await repo.edit(owner, "pictures", clock, async (store, game) => {
+    async remove(key: string, undo?: Parameters<typeof keepForUndo>[0]) {
+      const { game, item, held, unused } = await repo.edit(owner, "pictures", clock, async (store, game) => {
         const rows = await store.pictures();
         const held = isHeld(rows, key);
         if (!held && (game.state === "live" || game.state === "waiting") && rows.public.length <= 3) throw new GameError(w.keepPictures);
-        return store.removePicture(held, key);
+        const item = (held ? rows.held : rows.public).find(row => row.key === key)!;
+        const unused = await store.removePicture(held, key);
+        return { game, item, held, unused };
       });
+      if (undo) return keepForUndo(undo, game, item, held, clock);
       if (unused) await files.delete(key);
     },
   };

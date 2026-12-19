@@ -86,6 +86,15 @@ for (const story of stories) {
           }
         }
         if (story.title.startsWith("Studio/")) {
+          if (story.name === "clips") {
+            await expect(page.locator('[data-slot="wide"]')).toContainText("0:22");
+            await expect(page.locator('[data-slot="pictures"]')).not.toContainText(/\d+:\d{2}/);
+          }
+          if (["takeoffp", "throwq"].includes(story.name)) {
+            const dialog = page.getByRole("dialog");
+            await expect(dialog).toBeVisible();
+            await expect(dialog).toHaveAccessibleName(story.name === "takeoffp" ? "Take Moss Runner off Ruken?" : "Throw Moss Runner away?");
+          }
           const studio = page.locator(".studio");
           await expect(studio).toHaveClass(/rk-solid/);
           await expect(studio).toHaveCSS("background-color", "rgb(17, 47, 44)");
@@ -98,6 +107,20 @@ for (const story of stories) {
               return box.width < 48 || box.height < 48;
             }).map(el => el.getAttribute("aria-label") ?? el.textContent));
           expect(small, layout.name).toEqual([]);
+          if (["check", "autocheck", "sentback", "golive", "live", "r-page", "r-post", "clips", "r-numbers", "takeoffp", "throwq"].includes(story.name)) {
+            const colours = await page.locator(":is(.studio, dialog[open]) *:visible").evaluateAll(elements => {
+              const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map(n => Number(n).toString(16).padStart(2, "0")).join("");
+              return elements.flatMap(el => {
+                if (![...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())) return [];
+                for (let box: Element | null = el; box; box = box.parentElement) {
+                  const bg = getComputedStyle(box).backgroundColor;
+                  if (bg.startsWith("rgb(")) return [{ label: el.textContent, ink: hex(getComputedStyle(el).color), bg: hex(bg) }];
+                }
+                return [];
+              });
+            });
+            expect(colours.filter(({ ink, bg }) => contrast(ink, bg) < 4.5), layout.name).toEqual([]);
+          }
         }
         if (contained) {
           await expect(page.locator("video")).toHaveCSS("object-fit", "contain");

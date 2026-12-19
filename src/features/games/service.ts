@@ -116,6 +116,7 @@ async function answer(store: GameStore, game: MakerGame, body: Record<string, un
     default: throw new GameError(w.invalid);
   }
   const fixed = Object.keys(held) as Part[];
+  if (held.facts) fixed.push("plays_on");
   if (live) {
     data.heldAnswers = { ...game.heldAnswers, ...held };
   } else {

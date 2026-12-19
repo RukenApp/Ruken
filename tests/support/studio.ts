@@ -59,3 +59,32 @@ export async function studio(page: Page, info: TestInfo, area: string) {
   }
   return { db, id, slug, handle, button, next, start, connect, pick, slot, video, pictures, finish };
 }
+
+// Start with a real copied pull, an encoded clip and three uploaded pictures. Only the text answers are prefilled.
+export async function completeGame(page: Page, fixture: Awaited<ReturnType<typeof studio>>, live = true) {
+  const { slug, db, id, start, connect, pick, button, video, pictures, slot } = fixture;
+  await start();
+  const base = "/make/" + slug;
+  await openApp(page, base + "/files");
+  await connect();
+  await pick("sample-game");
+  await page.getByRole("radio", { name: "Custom web", exact: true }).click();
+  await button("Copy my game").click();
+  await waitForState(page.locator("[data-files]"), "copied");
+  await fixture.next("clips");
+  await video("wide", 16000);
+  await expect(slot("wide").locator('[data-state="added"]')).toHaveCount(1);
+  await pictures();
+  const pull = await db.gamePull.findFirstOrThrow({ where: { game: { slug } } });
+  const now = new Date();
+  if (live) await db.makerAgreement.create({ data: { userId: id, version: "4", acceptedAt: now } });
+  await db.game.update({ where: { slug }, data: {
+    oneLine: "Collect every coin.", about: "Jump over the pond.", genres: ["jumping"], languages: ["en"],
+    playsOn: "computer_only", playerModes: ["alone"], controls: ["gamepad"], playsOffline: true,
+    contentAnswers: { fighting: "none", scary: "none", language: "none", drugs: "none", nudity: "none",
+      gambling: "none", jokes: "none", lootBoxes: "none", ...(!live && { rightAway: true }) },
+    ageRating: "age_3", showsPlayerCount: false,
+    ...(live && { state: "live", livePullId: pull.id, releasedAt: new Date("2099-01-01"), changedAt: null }),
+  } });
+  return { base, pull, link: (name: string) => page.getByRole("link", { name, exact: true }) };
+}

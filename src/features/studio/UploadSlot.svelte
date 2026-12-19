@@ -1,6 +1,7 @@
 <!-- Instagram Reels, studio.html#q-clips -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { post } from "./answers.ts";
   import Button from "../../lib/ui/Button.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import { upload } from "../../lib/machines/upload.ts";
@@ -8,16 +9,34 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { clipLength, duration, ladderFolderOf } from "../games/games.browser.ts";
 
-  type Item = { key: string; position: number; state?: string; held?: boolean; durationMs?: number };
-  let { slug, shape, busy = $bindable(false) }: {
-    slug: string; shape: "pictures" | "upright" | "wide"; busy?: boolean;
+  type Item = { key: string; position: number; state?: string; held?: boolean; poster?: string; durationMs?: number };
+  let { slug, shape, busy = $bindable(false), undo = false, sample = [] }: {
+    slug: string; shape: "pictures" | "upright" | "wide"; busy?: boolean; undo?: boolean; sample?: Item[];
   } = $props();
-  const { studio: w, media, gameFiles } = pickMakerWords(getWords().locale);
+  const { studio: w, media, gameFiles, rooms } = pickMakerWords(getWords().locale);
   const pictures = $derived(shape === "pictures");
   const limit = $derived(pictures ? 10 : 5);
   const path = $derived("/api/make/" + slug + (pictures ? "/pictures" : "/clips/" + shape));
   let picker = $state<HTMLInputElement>();
   let items = $state<Item[]>([]);
+  let receipts = $state<{ token: string; expiry: ReturnType<typeof setTimeout> }[]>([]);
+  function forget(token: string) {
+    clearTimeout(receipts.find(item => item.token === token)?.expiry);
+    receipts = receipts.filter(item => item.token !== token);
+  }
+  async function restore(token: string) {
+    if (pending) return;
+    busy = true;
+    try {
+      await post("/api/make/" + slug + "/state", { action: "undo", token }, w.failed);
+      forget(token);
+      issue = problem = "";
+      await refresh();
+    } catch (e) {
+      issue = e instanceof Error ? e.message : w.failed;
+      problem = "failed";
+    } finally { busy = false; }
+  }
   let issue = $state("");
   let machine = $state.raw(upload.create());
   let sending = $state<AbortController>();
@@ -29,7 +48,7 @@
   let timer: ReturnType<typeof setTimeout>;
   const status = $derived(pending || problem || (items.length >= limit ? "full" : items.length ? "added" : "empty"));
   async function request(options?: Parameters<typeof fetch>[1]) {
-    const response = await fetch(path, options).catch(() => null);
+    const response = await fetch(path + (undo && options?.method === "DELETE" ? "?undo" : ""), options).catch(() => null);
     if (!response?.ok) {
       const error = await response?.json().catch(() => null);
       throw new Error(error?.problem ?? w.mediaFailed);
@@ -54,7 +73,14 @@
   onMount(() => {
     mounted = true;
     if (slug) void refresh();
-    return () => { mounted = false; generation++; clearTimeout(timer); sending?.abort(); };
+    else items = sample;
+    return () => {
+      mounted = false;
+      generation++;
+      clearTimeout(timer);
+      for (const receipt of receipts) clearTimeout(receipt.expiry);
+      sending?.abort();
+    };
   });
   async function change(file?: File, key?: string) {
     if (pending || (!file && !key)) return;
@@ -91,7 +117,11 @@
         await request({ method: "POST", body: file, signal: sending.signal });
         machine.send("up");
       } else {
-        await request({ method: "DELETE", body: JSON.stringify({ key }) });
+        const result = await request({ method: "DELETE", body: JSON.stringify({ key }) });
+        if (undo) {
+          const { token } = await result.json();
+          if (mounted) receipts.push({ token, expiry: setTimeout(() => forget(token), 10000) });
+        }
       }
       await refresh();
     } catch (e) {
@@ -119,7 +149,7 @@
   {#each items as item, i (item.key)}
     <div class="panel split" data-state={item.held ? "waiting" : item.state ?? "added"}>
       {#if pictures || item.state === "added"}
-        <img src={"/media/" + (pictures ? item.key : ladderFolderOf(item.key) + "poster.jpg")} alt="" />
+        <img src={item.poster ?? "/media/" + (pictures ? item.key : ladderFolderOf(item.key) + "poster.jpg")} alt="" />
       {/if}
       <div class="group">
         <strong>{pictures ? w.picture(i + 1) : w.clip(i + 1)}</strong>
@@ -129,6 +159,11 @@
         {:else if item.durationMs}{item.position === 0 ? media.first : ""} {duration(item.durationMs)}{/if}
       </div>
       <Button variant="remove" state={busy ? "disabled" : "rest"} onclick={() => change(undefined, item.key)}>{w.remove}</Button>
+    </div>
+  {/each}
+  {#each receipts as { token } (token)}
+    <div class="split" role="status">{pictures ? rooms.removed : media.removed}
+      <Button variant="link" state={busy ? "disabled" : "rest"} onclick={() => restore(token)}>{media.undo}</Button>
     </div>
   {/each}
   {#if issue}

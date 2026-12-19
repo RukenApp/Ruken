@@ -2,7 +2,9 @@
 const show = new Set([
   "/staff", "/staff/games", "/staff/games/[slug]", "/staff/reports", "/staff/reports/[slug]",
   "/studio", "/make", "/make/new", "/make/[game]/playtesters", "/make/[game]/[question=question]",
-  "/make/[game]/agreement", "/legal/maker-agreement", "/", "/[handle=at]",
+  "/make/[game]/agreement", "/make/[game]", "/make/[game]/play", "/make/[game]/report",
+  "/make/[game]/check", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers",
+  "/legal/maker-agreement", "/", "/[handle=at]",
   "/feed", "/feed/followed", "/feed/your-turn", "/g/[slug]",
   "/g/[slug]/updates", "/g/[slug]/achievements", "/search", "/sign-in",
   "/sign-up", "/forgot-password", "/sign-out", "/join",

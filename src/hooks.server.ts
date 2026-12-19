@@ -20,6 +20,9 @@ const watchRequest = sentryHandle();
 
 const identify: Handle = async ({ event, resolve }) => {
   const { locals, cookies, url, request } = event;
+  const studio = /^\/(api\/)?make(?:\/|$)/.test(url.pathname);
+  if (studio && !["GET", "HEAD", "OPTIONS"].includes(request.method) && request.headers.get("origin") !== url.origin)
+    return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
   locals.consent = readConsent(cookies.get(CONSENT_COOKIE));
   locals.viewer = null;
   locals.pendingDeletion = null;
@@ -34,7 +37,9 @@ const identify: Handle = async ({ event, resolve }) => {
       if (!["/api/auth/sign-out", "/sign-out", "/api/accounts/getting-in"].includes(url.pathname)) copyAuthCookies(cookies, session.setCookies);
     }
   }
-  return resolve(event);
+  const response = await resolve(event);
+  if (studio) response.headers.set("cache-control", "no-store");
+  return response;
 };
 
 export const handle: Handle = ({ event, resolve }) => {

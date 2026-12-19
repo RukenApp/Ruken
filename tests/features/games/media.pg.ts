@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { GAMES, HELD_CLIP, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
 import {
-  clipsOf, picturesOf, updatesOf, applyDecision, createGames, gamesRepository, ownGameOr404, gamePage,
+  clipsOf, picturesOf, updatesOf, undoRemoval, applyDecision, createGames, gamesRepository, ownGameOr404, gamePage,
   factsKeyOf, ladderFolderOf, failedMarkOf, numbers, setShowsPlayerCount,
 } from "../../../src/features/games/games.ts";
 import { feedRepository } from "../../../src/features/feed/repository.ts";
@@ -255,3 +255,69 @@ it("counts eligible players, attentive time, wishlists and return days and masks
     }
   });
 }, 30000);
+
+it("leaves no undo receipt or cleanup task when removing media rolls back at commit", async () => {
+  await request(async () => {
+    const { makerUserId } = GAMES[0];
+    const { slug } = await games.createGame(makerUserId, "Undo rollback");
+    const owner = await ownGameOr404(games, slug, makerUserId);
+    const pending: (() => Promise<void>)[] = [];
+    const storage = { ...root, files: new MemoryFileStore(), runInBackground: (task: () => Promise<void>) => pending.push(task) };
+    const pictures = picturesOf(storage.files, owner, clock);
+    const clips = clipsOf(storage, owner, "wide", clock);
+    const photo = await pictures.upload(upload(picture, "image/png"));
+    const clip = await clips.upload(upload(video, "video/mp4"));
+    await pending.pop()!();
+
+    const db = database.prisma;
+    await db.$executeRaw`CREATE TABLE "KeepMedia" (
+      picture text REFERENCES "GamePicture"(key) DEFERRABLE INITIALLY DEFERRED,
+      clip text REFERENCES "GameClip"(key) DEFERRABLE INITIALLY DEFERRED
+    )`;
+    try {
+      await db.$executeRaw`INSERT INTO "KeepMedia" VALUES (${photo.key}, ${clip.key})`;
+      await expect(pictures.remove(photo.key, storage)).rejects.toThrow();
+      await expect(clips.remove(clip.key, true)).rejects.toThrow();
+      expect((await pictures.list()).public[0]?.key).toBe(photo.key);
+      expect((await clips.list())[0]?.key).toBe(clip.key);
+      expect(await storage.files.list("undo/")).toEqual([]);
+      expect(pending).toHaveLength(0);
+    } finally {
+      await db.$executeRaw`DROP TABLE "KeepMedia"`;
+    }
+  });
+});
+
+it("removes immediately, restores only the owner's original media, then expires unused receipts", async () => {
+  await request(async () => {
+    const { makerUserId } = GAMES[0];
+    const { slug } = await games.createGame(makerUserId, "Undo media");
+    const owner = await ownGameOr404(games, slug, makerUserId);
+    const fresh = new TestClock("2027-03-01T12:00:00Z");
+    const pending: (() => Promise<void>)[] = [];
+    const storage = { ...root, files: new MemoryFileStore(), runInBackground: (task: () => Promise<void>) => pending.push(task) };
+    const pictures = picturesOf(storage.files, owner, fresh);
+    const original = await pictures.upload(upload(picture, "image/png"));
+    const saved = await pictures.remove(original.key, storage);
+    expect((await pictures.list()).public).toHaveLength(0);
+    const another = await ownGameOr404(games, GAMES[0].slug, makerUserId);
+    await expect(undoRemoval(storage, another, saved!.token, fresh)).rejects.toThrow();
+    await undoRemoval(storage, owner, saved!.token, fresh);
+    expect((await pictures.list()).public[0]?.key).toBe(original.key);
+    await expect(undoRemoval(storage, owner, saved!.token, fresh)).rejects.toThrow();
+    const clips = clipsOf(storage, owner, "wide", fresh);
+    const clip = await clips.upload(upload(video, "video/mp4"));
+    await pending.pop()!();
+    const removed = await clips.remove(clip.key, true);
+    expect(await clips.list()).toHaveLength(0);
+    await undoRemoval(storage, owner, removed!.token, fresh);
+    expect(await clips.list()).toMatchObject([{ key: clip.key, state: "added", position: 0 }]);
+    const last = await pictures.remove(original.key, storage);
+    fresh.advance(13000);
+    await expect(undoRemoval(storage, owner, last!.token, fresh)).rejects.toThrow();
+    for (const task of pending) await task();
+    expect(await storage.files.head(original.key)).toBeNull();
+    expect(await storage.files.head(clip.key)).not.toBeNull();
+    expect(await storage.files.list("undo/")).toEqual([]);
+  });
+});

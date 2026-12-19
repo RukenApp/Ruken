@@ -28,3 +28,23 @@ export function editorValues(game: MakerGame) {
       .toPlainDateTime().toString({ smallestUnit: "minute" }) : null,
   };
 }
+
+export function roomGame(game: MakerGame, clock = systemClock) {
+  const { slug, name, state, everLive, releasedAt, pendingSince, heldAnswers } = game;
+  const parts = Object.keys(heldAnswers ?? {}) as (keyof NonNullable<typeof heldAnswers>)[];
+  const other = game.hasHeldMedia || !!game.heldBannerKey || !!(game.pendingPullId && game.pendingPullId !== game.livePullId && !heldAnswers?.files);
+  return { slug, name, state, everLive, poster: game.poster, soon: releasedAt && +releasedAt > clock.epochMs() ? releasedAt : null,
+    sent: !!pendingSince, parts, other };
+}
+
+export function summary(game: MakerGame) {
+  const g = { ...game, ...mergedAnswers(game) };
+  return { ...editorValues(game), age: g.ageRating, releasedAt: g.releasedAt, clips: g.clipCount,
+    pictures: g.pictures, missing: firstUnanswered(g) };
+}
+
+export function updateForMaker(post: { id: string; title: string; body: string; pictureKey: string | null;
+  heldTitle: string | null; heldBody: string | null; heldPictureKey: string | null; waiting: boolean }) {
+  return { id: post.id, title: post.heldTitle ?? post.title, body: post.heldBody ?? post.body,
+    pictureKey: post.heldTitle ? post.heldPictureKey : post.pictureKey, waiting: post.waiting || !!post.heldTitle };
+}

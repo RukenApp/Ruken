@@ -1,0 +1,96 @@
+<!-- Xbox Game Pass, studio.html#r-numbers -->
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { resolve } from "$app/paths";
+  import Switch from "../../lib/ui/Switch.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { post } from "./answers.ts";
+  import type { Game } from "./rooms.ts";
+  import "./studio.css";
+
+  const periods = ["7d", "28d", "12m", "all"] as const;
+  const { locale } = getWords();
+  const { numbers: w, rooms: r, studio } = pickMakerWords(locale);
+  const metrics = { peoplePlayed: w.played, newPlayers: w.newPlayers, cameBack: w.cameBack, timePerPlayerMs: w.time, newWishlists: w.wishlists };
+  const labels = { nextDay: w.nextDay, afterWeek: w.week, afterMonth: w.month };
+  type Figure = number | string;
+  type Metrics = keyof typeof metrics;
+  type Figures = { period: string; showsPlayerCount: boolean } & ({ state: "empty" } | ({
+    state: "ready"; change: Record<Metrics, number | null>; retention: Record<keyof typeof labels, Figure>;
+    daily: { day: string; people: Figure }[];
+  } & Record<Metrics, Figure>));
+  let { game, figures }: { game: Game; figures: Figures } = $props();
+  let checked = $state(untrack(() => figures.showsPlayerCount));
+  let status = $state<"rest" | "saving" | "failed">("rest");
+  const base = $derived("/make/" + game.slug);
+  const max = $derived(figures.state === "ready" ? Math.max(1, ...figures.daily.map(d => typeof d.people === "number" ? d.people : 0)) : 1);
+  const date = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  function display(value: Figure, time = false, percent = false) {
+    return typeof value === "string" ? value : time ? r.minutes(Math.round(value / 60000)) : value.toLocaleString(locale) + (percent ? "%" : "");
+  }
+  async function toggle(show: boolean) {
+    status = "saving";
+    try {
+      await post("/api/make/" + game.slug + "/state", { action: "count", show }, studio.failed);
+      status = "rest";
+    } catch {
+      status = "failed";
+      checked = !show;
+    }
+  }
+</script>
+
+<section id="r-numbers" class="studio rooms rk-solid" data-state={figures.state}>
+  <a href={resolve(base)}><Icon name="back" />{game.name}</a>
+  <h1>{r.numbers}</h1>
+  <nav class="periods">
+    {#each periods as period, i (period)}
+      <a href={resolve(base + "/numbers?period=" + period)} aria-current={figures.period === period ? "page" : undefined}>{w.periods[i]}</a>
+    {/each}
+  </nav>
+  {#if figures.state === "empty"}<h2>{w.empty}</h2>
+  {:else}
+    <div class="metrics">
+      {#each Object.keys(metrics) as key (key)}
+        {@const metric = key as Metrics}
+        {@const time = metric === "timePerPlayerMs"}
+        {@const change = figures.change[metric]}
+        <div class="panel group">
+          <b>{metrics[metric]}</b><strong>{display(figures[metric], time)}</strong>
+          {#if change !== null}<span class="hint" title={r.comparison}>{change > 0 ? "+" : ""}{display(change, time, !time)}</span>{/if}
+        </div>
+      {/each}
+    </div>
+    <div class="tiles">
+      <div class="panel group">
+        <h2>{w.daily}</h2>
+        <div class="group days">
+          {#each figures.daily as { day, people } (day)}
+            <div class="group"><div class="split"><time datetime={day}>{date.format(new Date(day))}</time><b>{display(people)}</b></div>
+              {#if typeof people === "number"}<span class="bar" style:width={100 * people / max + "%"}></span>{/if}
+            </div>
+          {:else}<p>{w.empty}</p>{/each}
+        </div>
+      </div>
+      <div class="panel group">
+        <h2>{w.retention}</h2>
+        {#each Object.entries(figures.retention) as [key, value] (key)}
+          <div class="split">{labels[key as keyof typeof labels]}<b>{display(value, false, true)}</b></div>
+        {/each}
+      </div>
+    </div>
+  {/if}
+  <Switch title={w.show} bind:checked state={status} onchange={toggle} />
+</section>
+
+<style>
+  .periods { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .periods a { padding-inline: var(--space-4); background: var(--felt-raised); border-radius: var(--radius-button); text-decoration: none; color: var(--chalk); }
+  .periods a[aria-current] { background: var(--chalk); color: var(--felt); }
+  .metrics { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+  strong { font-size: var(--text-xl); }
+  .panel { align-content: start; }
+  .bar { background: var(--pay-light); height: var(--space-2); border-radius: var(--radius-button); }
+</style>

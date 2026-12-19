@@ -12,6 +12,6 @@ export const actions: Actions = {
     if (event.request.headers.get("origin") !== event.url.origin) error(403);
     const { games, userId } = await owned(event, event.params.game);
     await games.recordAgreement(userId);
-    redirect(303, "/make?saved");
+    redirect(303, "/make/" + event.params.game + "/check");
   },
 };

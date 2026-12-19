@@ -3,7 +3,7 @@ import { original, type Editor } from "./game-theme.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { GameError, languages, freeSlug } from "./fields.ts";
+import { GameError, languages, freeSlug, slugProblem } from "./fields.ts";
 import type { GameStore, GamesRepository, MakerGame } from "./ports.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { ReportInput } from "./reports.ts";
@@ -166,7 +166,7 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
         include: {
           maker: { select: { adultOn: true } },
           pulls: { select: { id: true }, orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1 },
-          clips: { select: { encodedAt: true, ladder: true } },
+          clips: { select: { key: true, encodedAt: true, ladder: true }, orderBy: [{ shape: "desc" }, { position: "asc" }] },
           _count: { select: {
             pictures: true, heldPictures: true, heldClips: true,
             reviews: { where: { decision: "accepted", OR: [{ goesOutOn: null }, { outcome: { result: "applied" } }] } },
@@ -180,11 +180,13 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
       const { rightAway, ...topics } = (stored ?? {}) as Prisma.JsonObject;
       const contentAnswers = Object.keys(topics).length ? topics : null;
       const newestPullId = pulls[0]?.id ?? null;
+      const encoded = clips.filter(c => c.encodedAt && c.ladder.length);
       return {
         ...game, adultOn: maker.adultOn, newestPullId, contentAnswers, heldAnswers: heldAnswers as MakerGame["heldAnswers"],
         hasFiles: !!(game.repoFullName && game.madeWith && newestPullId && !game.pullProblem),
         everLive: !!game.livePullId || _count.reviews > 0,
-        clipCount: clips.length, encodedClips: clips.filter(c => c.encodedAt && c.ladder.length).length,
+        clipCount: clips.length, encodedClips: encoded.length,
+        poster: encoded[0] ? folder(encoded[0].key) + "poster.jpg" : undefined,
         pictures: _count.pictures, hasHeldMedia: !!(_count.heldClips || _count.heldPictures || _count.updates),
         releaseAnswered: game.state !== "draft" || !!game.releasedAt || rightAway === true,
       };
@@ -273,12 +275,15 @@ export function gamesRepository(client = prisma(), transaction?: Prisma.Transact
   }
   return {
     ...gameStore(transaction ?? client),
-    locked: (slug, userId, action) => run(async tx => {
-      const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Game"
-        WHERE slug = ${slug} AND "makerUserId" = ${userId} AND state <> 'thrown_away' FOR UPDATE`;
-      if (!rows.length) throw new GameError(words.questions.missing, 404);
-      return action(gameStore(tx));
-    }),
+    async locked(slug, userId, action) {
+      if (slugProblem(slug)) throw new GameError(words.questions.missing, 404);
+      return run(async tx => {
+        const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Game"
+          WHERE slug = ${slug} AND "makerUserId" = ${userId} AND state <> 'thrown_away' FOR UPDATE`;
+        if (!rows.length) throw new GameError(words.questions.missing, 404);
+        return action(gameStore(tx));
+      });
+    },
     byId: (id, action) => run(async tx => {
       const [row] = await tx.$queryRaw<{ slug: string; makerUserId: string }[]>`SELECT slug, "makerUserId" FROM "Game"
         WHERE id = ${id} FOR UPDATE`;
@@ -324,7 +329,7 @@ function mediaStore(db: Prisma.TransactionClient, gameId: string) {
       const data = { gameId, ...clip };
       return held ? db.gameHeldClip.create({ data }) : db.gameClip.create({ data });
     },
-    async addPicture(held: boolean, picture: Upload & { width: number; height: number; alt: string }) {
+    async addPicture(held: boolean, picture: Upload & { width: number | null; height: number | null; alt: string }) {
       const data = { gameId, ...picture };
       return held ? db.gameHeldPicture.create({ data }) : db.gamePicture.create({ data });
     },
@@ -353,6 +358,13 @@ function mediaStore(db: Prisma.TransactionClient, gameId: string) {
 export function mediaRepository(client = prisma()) {
   return {
     forGame: (id: string) => mediaStore(client, id),
+    inUse: (gameId: string, key: string) => client.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${gameId} FOR UPDATE`;
+      const where = { gameId, key };
+      return !!(await tx.gameClip.count({ where }) || await tx.gameHeldClip.count({ where }) ||
+        await tx.gamePicture.count({ where }) || await tx.gameHeldPicture.count({ where }) ||
+        await tx.gameUpdate.count({ where: { gameId, OR: [{ pictureKey: key }, { heldPictureKey: key }] } }));
+    }),
     edit<T>(owner: MakerGame, part: MakerGame["toFix"][number], clock: Clock,
       work: (store: ReturnType<typeof mediaStore>, game: MakerGame) => Promise<T>) {
       return client.$transaction(tx => gamesRepository(client, tx).locked(owner.slug, owner.makerUserId, async store => {
