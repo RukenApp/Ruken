@@ -21,12 +21,29 @@ async function step(page: Page, by: string) {
 }
 
 test("Fresh redirects, plays muted and fits the viewport with one row of tabs", async ({ page, request }) => {
+  const clip = current(page).locator(".clip");
+  const video = clip.locator("video");
+  const backdrop = clip.locator("img.backdrop");
+  async function expectFit(fit: "cover" | "contain") {
+    await expect(video).toHaveCSS("object-fit", fit);
+    if (fit === "contain") {
+      await expect(clip).toContainClass("contained");
+      await expect(backdrop).toBeVisible();
+      await expect(backdrop).toHaveCSS("filter", /blur/);
+      await expect(backdrop).toHaveAttribute("src", (await video.getAttribute("poster"))!);
+    } else {
+      await expect(clip).not.toContainClass("contained");
+      await expect(backdrop).toHaveCount(0);
+    }
+  }
+
   expect((await request.get("/", { maxRedirects: 0 })).status()).toBe(307);
   await ready(page, "/");
   await expect(page).toHaveURL(/\/feed$/);
   await expect(feed(page)).toHaveAttribute("data-sound-cue", "on");
-  await expect(current(page).locator("video")).toHaveJSProperty("muted", true);
-  await expect(current(page).locator("video")).toHaveCSS("object-fit", "cover");
+  await expect(video).toHaveJSProperty("muted", true);
+  const contained = await clip.evaluate((node) => node.classList.contains("contained"));
+  await expectFit(contained ? "contain" : "cover");
   await waitForState(page.locator("[data-id]").nth(1).locator(".clip"), "ready");
   await page.evaluate(() => document.fonts.ready);
   expect(await layoutProblems(page)).toEqual([]);
@@ -45,8 +62,17 @@ test("Fresh redirects, plays muted and fits the viewport with one row of tabs", 
   await page.mouse.click(170, 160);
   await expect(page.locator("[data-game-page=ready]")).toBeVisible();
   await button(page, "Back").click();
-  await waitForState(current(page).locator(".clip"), "playing");
-  await expect(current(page).locator("video")).toHaveJSProperty("paused", false);
+  await waitForState(clip, "playing");
+  await expect(video).toHaveJSProperty("paused", false);
+
+  // Fresh changes order daily. Open known games to exercise both fits on every layout.
+  await ready(page, "/g/test-orbit-hop");
+  await expect(current(page)).toHaveAttribute("data-slug", "test-orbit-hop");
+  await expectFit("cover");
+  const otherShape = width > height ? "test-mossy-maze" : "test-tide-racer";
+  await ready(page, `/g/${otherShape}`);
+  await expect(current(page)).toHaveAttribute("data-slug", otherShape);
+  await expectFit("contain");
 });
 test("sound follows one active clip and a reload is muted", async ({ page }) => {
   await ready(page);
