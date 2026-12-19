@@ -71,7 +71,7 @@ it("races one id, replays the winning answer, isolates callers and never stores 
   const receipts = await db().commandReceipt.findMany({ where: { id } });
   expect(receipts).toHaveLength(2);
   expect(JSON.stringify(receipts)).not.toContain("private words");
-  expect(await undoCommand(one, id)).toBe(404);
+  expect(await undoCommand({ ...viewer, userId: one }, id)).toBe(404);
 }));
 
 it("rolls the effect and reservation back on errors and refusals, then allows the retry", () => inside(async () => {
@@ -137,14 +137,20 @@ it("allows maker and playtester wishlists, counts only the latter in Studio and 
   const id = key();
   expect(await wishlist(repo, viewer, id, slug, true)).toEqual({ result: { on: true } });
   expect(await wishlist(repo, { ...viewer, userId: pixel }, key(), slug, true)).toEqual({ result: { on: true } });
-  const [row] = await wishlistOf(viewer);
+  const before = await wishlistOf(viewer);
+  const [row] = before;
   expect(row?.game.slug).toBe(slug);
   expect((await playerNumbers(row!.game.id, new Date(now.epochMs()), new Date(now.epochMs() + 1), false)).wishlists).toBe(1);
   now.advance(1);
   expect(await wishlist(repo, viewer, id, slug, true)).toEqual({ result: { on: true } });
   expect(await wishlist(repo, viewer, key(), slug, true)).toBe(409);
-  expect(await wishlist(repo, viewer, key(), slug, false)).toEqual({ result: { on: false } });
+  const removal = key();
+  expect(await wishlist(repo, viewer, removal, slug, false)).toEqual({ result: { on: false } });
   expect(await wishlistOf(viewer)).toEqual([]);
+  expect(await undoCommand({ ...viewer, userId: one }, removal)).toBe(404);
+  for (let i = 0; i < 2; i++) expect(await undoCommand(viewer, removal)).toEqual({ result: { undone: true } });
+  expect(await wishlistOf(viewer)).toEqual(before);
+  await wishlist(repo, viewer, key(), slug, false);
   await call("wishlist", 409);
   await call("wishlist", 200, { body: { on: false } });
 }));

@@ -4,7 +4,7 @@ import { GameError, ownGameOr404, setPlaytestAsking, visibleAges } from "../game
 import { newLinkToken } from "./link.ts";
 import { lookOf, NO_LOOK } from "./look.ts";
 import type { Game, MakerAction, Player, PlayerAction, PlaytestStore, Room } from "./ports.ts";
-import { playtestRepository } from "./repository.ts";
+import { playtestRepository, readPlaytests } from "./repository.ts";
 
 export function eligible(game: Pick<Game, "releasedAt" | "state">, now: Date, opensAt: Date | null) {
   return game.state === "live" && (opensAt === null || now < opensAt || !!game.releasedAt && game.releasedAt > now);
@@ -73,4 +73,10 @@ export function playtests({ opensAt }: { opensAt: Date | null }, store: Playtest
       return room(game);
     },
   };
+}
+
+export async function playtestsOf(viewer: Player, opensAt: Date | null, now: Date, read = readPlaytests) {
+  const rows = await read(viewer);
+  return rows.filter(({ game }) => eligible(game, now, opensAt))
+    .map(({ game, state }) => ({ id: game.id, name: game.name, slug: game.slug, invited: state === "in" }));
 }

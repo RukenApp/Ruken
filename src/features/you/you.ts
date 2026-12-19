@@ -1,1 +1,53 @@
-export {};
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { systemClock } from "../../lib/clock.ts";
+import { chipsOf, markedGames, wishlistOf, type Player } from "../actions/actions.ts";
+import { gameCards, makerGameCount } from "../games/games.ts";
+import { playedBy } from "../play/play.ts";
+import { playtestsOf } from "../playtest/playtest.ts";
+import { sentBy } from "../sends/sends.ts";
+
+export async function library(viewer: Player, opensAt: Date | null, now = new Date(systemClock.epochMs())) {
+  const [history, wishes, playtests] = await Promise.all([
+    playedBy(viewer.userId), wishlistOf(viewer), playtestsOf(viewer, opensAt, now),
+  ]);
+  const ids = [...history.map(row => row.gameId), ...wishes.map(row => row.game.id), ...playtests.map(row => row.id)];
+  const cards = await gameCards(viewer, [...new Set(ids)], true);
+  const played = history.flatMap(({ gameId, seconds, lastPlayed }) => {
+    const card = cards.get(gameId);
+    return card ? [{ ...card, seconds, lastPlayed }] : [];
+  });
+  const wishlist = wishes.map(({ game: { id, name, slug, releasedAt } }) =>
+    ({ name, slug, poster: cards.get(id)?.poster ?? null, release: releasedAt && releasedAt > now ? releasedAt : null }));
+  return { now, played, wishlist, playtests: playtests.map(({ id, ...game }) =>
+    ({ ...game, poster: cards.get(id)?.poster ?? null })) };
+}
+
+export async function home(viewer: Player, opensAt: Date | null) {
+  const [{ played, wishlist, playtests }, games] = await Promise.all([
+    library(viewer, opensAt), makerGameCount(viewer.userId),
+  ]);
+  const recent = played.filter(game => game.slug).slice(0, 6);
+  const available = new Set([...played, ...wishlist, ...playtests].flatMap(game => game.slug ? [game.slug] : []));
+  const count = available.size + played.filter(game => !game.slug).length;
+  return { recent, count, maker: games > 0 };
+}
+
+const marks = { saved: "save", liked: "like", reposts: "repost" } as const;
+export async function list(viewer: Player, tab: keyof typeof marks | "sent") {
+  const rows = tab === "sent"
+    ? await sentBy(viewer)
+    : (await markedGames(viewer, marks[tab])).map(({ game }) => ({ id: game.id, friends: 0 }));
+  const cards = await gameCards(viewer, rows.map(row => row.id));
+  return rows.flatMap(({ id, friends }) => {
+    const card = cards.get(id);
+    return card?.slug ? [{ ...card, slug: card.slug, friends }] : [];
+  });
+}
+
+export async function preferences(viewer: Player, languages: string[] = []) {
+  const labels: Record<string, string> = pickMakerWords(languages).questions.kinds;
+  return (await chipsOf(viewer)).flatMap(({ id, direction, kind, value, game, maker }) => {
+    const name = kind === "game" ? game?.name : kind === "maker" ? maker?.makerPage?.name : labels[value] ?? value;
+    return name ? [{ id, name, direction }] : [];
+  });
+}

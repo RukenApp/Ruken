@@ -6,5 +6,5 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   const viewer = locals.viewer;
   if (!viewer) return empty(401);
   if (!commandId.test(params.id)) return empty(404);
-  return respond(await undoCommand(viewer.userId, params.id));
+  return respond(await undoCommand(viewer, params.id));
 };

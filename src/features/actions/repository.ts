@@ -168,13 +168,20 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, clock: C
     case "wishlist":
       if (!canWishlist(game.releasedAt, now, on)) return 409;
       if (on) await tx.wishlist.createMany({ data: [{ ...where, addedAt: now }], skipDuplicates: true });
-      else await tx.wishlist.deleteMany({ where });
+      else {
+        const [row] = await tx.$queryRaw<{ id: string; addedAt: Date; createdAt: Date }[]>`
+          DELETE FROM "Wishlist" WHERE "userId" = ${userId} AND "gameId" = ${gameId}
+          RETURNING id, "addedAt", "createdAt"`;
+        if (row) return { result: { on }, undo: { type: "wishlist", id: row.id, gameId,
+          addedAt: row.addedAt.toISOString(), createdAt: row.createdAt.toISOString() } };
+      }
       break;
   }
   return { result: { on } };
 }
 
-export async function undoCommand(userId: string, id: string, clock = systemClock): Promise<Answer> {
+export async function undoCommand(viewer: Player, id: string, clock = systemClock): Promise<Answer> {
+  const { userId } = viewer;
   const db = prisma();
   const limit = await actionLimit(createRateLimiter(db, clock), userId);
   if (!limit.allowed) return { limited: limit.retryAfterSeconds };
@@ -186,6 +193,12 @@ export async function undoCommand(userId: string, id: string, clock = systemCloc
     if (row.undoneAt) return { result };
     const undo = row.undo;
     switch (undo.type) {
+      case "wishlist": {
+        const { gameId, id, addedAt, createdAt } = undo;
+        if (!await tx.game.count({ where: { id: gameId, ...visible(viewer) } })) return 404;
+        await tx.wishlist.createMany({ data: [{ userId, gameId, id, addedAt, createdAt }], skipDuplicates: true });
+        break;
+      }
       case "send":
         await tx.gameSend.deleteMany({ where: { fromId: userId, id: { in: undo.ids } } });
         break;

@@ -117,3 +117,13 @@ export async function yourTurn(userId: string, clock = systemClock) {
     ...row, from: friendFace({ ...from.makerPage!, adultOn: from.adultOn }, clock),
   })), removals);
 }
+
+export const readSent: import("./ports.ts").ReadSent = async viewer => {
+  const rows = await prisma().gameSend.groupBy({
+    by: ["gameId"],
+    where: { fromId: viewer.userId, game: { state: "live", ageRating: { in: visibleAges(viewer) } } },
+    _count: true,
+    orderBy: [{ _max: { sentAt: "desc" } }, { gameId: "asc" }],
+  });
+  return rows;
+};
