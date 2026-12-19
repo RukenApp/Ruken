@@ -1,0 +1,71 @@
+import { systemClock } from "../../lib/clock.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { GameError, ownGameOr404, setPlaytestAsking, visibleAges } from "../games/games.ts";
+import { newLinkToken } from "./link.ts";
+import { lookOf, NO_LOOK } from "./look.ts";
+import type { Game, MakerAction, Player, PlayerAction, PlaytestStore, Room } from "./ports.ts";
+import { playtestRepository } from "./repository.ts";
+
+export function eligible(game: Pick<Game, "releasedAt" | "state">, now: Date, opensAt: Date | null) {
+  return game.state === "live" && (opensAt === null || now < opensAt || !!game.releasedAt && game.releasedAt > now);
+}
+
+export function playtests({ opensAt }: { opensAt: Date | null }, store: PlaytestStore = playtestRepository(),
+  now = new Date(systemClock.epochMs()), token = newLinkToken) {
+  function visible(game: Game | null, viewer: Player | null): game is Game {
+    return !!game?.ageRating && visibleAges(viewer).includes(game.ageRating) && eligible(game, now, opensAt);
+  }
+
+  async function viewOf(slug: string, viewer: Player | null) {
+    const game = await store.game(slug, viewer?.userId);
+    return visible(game, viewer)
+      ? lookOf(game.playtesters[0] ?? null, { asking: game.playtestAsking, isMaker: viewer?.userId === game.makerUserId })
+      : NO_LOOK;
+  }
+
+  async function own(slug: string, userId: string) {
+    const game = await ownGameOr404({ gameForMaker: name => store.game(name) }, slug, userId);
+    if (!eligible(game, now, opensAt)) throw new GameError(pickMakerWords().questions.missing, 404);
+    return game;
+  }
+
+  async function room(game: Game): Promise<Room> {
+    const { slug, name, playtestAsking: asking } = game;
+    return { slug, name, asking, ...await store.people(game.id) };
+  }
+
+  return {
+    viewOf,
+    async playtestBadgesForViewer(gameIds: string[], viewer: Player | null, at = now) {
+      const after = opensAt && at >= opensAt ? at : null;
+      return new Set(gameIds.length ? await store.badges(gameIds, viewer, after) : []);
+    },
+    async change(slug: string, viewer: Player, action: PlayerAction) {
+      const game = await store.game(slug, viewer.userId);
+      if (!visible(game, viewer) || game.makerUserId === viewer.userId || (action === "ask" && !game.playtestAsking))
+        return null;
+      await store.change(game.id, viewer.userId, action, now);
+      return viewOf(slug, viewer);
+    },
+    async openLink(value: string, viewer: Player) {
+      const link = await store.resolve(value);
+      if (!link) return null;
+      const { game } = link;
+      if (link.active && game.makerUserId !== viewer.userId && visible(game, viewer))
+        await store.change(game.id, viewer.userId, "link", now);
+      return game.slug;
+    },
+    async pageFor(slug: string, userId: string) {
+      return room(await own(slug, userId));
+    },
+    async manage(slug: string, userId: string, action: MakerAction) {
+      const game = await own(slug, userId);
+      if ("link" in action) return { token: await store.link(game.id, action.link === "new", now, token()) };
+      if ("asking" in action) {
+        await setPlaytestAsking(game.id, action.asking);
+        game.playtestAsking = action.asking;
+      } else await store.decide(game.id, action.id, action.action, now);
+      return room(game);
+    },
+  };
+}

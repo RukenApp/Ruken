@@ -1,0 +1,171 @@
+import { expect, test, type Page } from "@playwright/test";
+import { hashPassword, makeSignature } from "better-auth/crypto";
+import { accountFixture, secret } from "../support/accounts.ts";
+import { openApp } from "../support/phone.ts";
+import { playing } from "../support/playing.ts";
+import { waitForState } from "../support/wait.ts";
+import { words } from "../../src/lib/words/en.ts";
+import { words as makerWords } from "../../src/lib/words/maker/en.ts";
+import type { PrismaClient } from "../support/generated/prisma/client.ts";
+
+const w = makerWords.playtestNotes, m = makerWords.playtest;
+const maker = "seed-maker-pixel";
+const notes = (page: Page, state: string) => waitForState(page.locator("[data-playtest]"), state);
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const dialog = (page: Page, name: string) => page.getByRole("dialog").getByRole("button", { name, exact: true });
+
+async function asUser(db: PrismaClient, page: Page, userId: string) {
+  const token = crypto.randomUUID();
+  await db.session.create({ data: { userId, token, expiresAt: new Date("2099-01-01") } });
+  const signature = await makeSignature(token, secret);
+  await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + signature),
+    url: "http://localhost:4173", httpOnly: true }]);
+  return token;
+}
+
+async function person(db: PrismaClient, phone?: string) {
+  const id = crypto.randomUUID(), name = "Test " + id.slice(0, 6);
+  await db.user.create({ data: {
+    id, name, email: id + "@test.ruken.invalid", adultOn: new Date("2000-01-01"),
+    makerPage: { create: { name, handle: "player-" + id.slice(0, 8) } },
+    ...(phone ? { phoneNumber: phone, phoneNumberVerified: true,
+      accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword("eight123") } } } : {}),
+  } });
+  return { id, name };
+}
+
+test("a player asks to playtest, the maker lets them play, and they play free as a playtester", async ({ page, browser }, info) => {
+  const { db, phone } = accountFixture(page, info, "617");
+  const studio = await browser.newPage({ viewport: page.viewportSize() });
+  const user = await person(db, phone);
+  const token = await asUser(db, studio, maker);
+  try {
+    await openApp(page, "/g/test-soon");
+    await notes(page, "can-ask");
+    await expect(page.getByRole("img", { name: words.playtest.badge, exact: true })).toBeVisible();
+    await button(page, w.ask).click();
+    await dialog(page, words.common.signIn).click();
+    await page.getByLabel(words.field.phone, { exact: true }).fill(phone);
+    await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill("eight123");
+    await dialog(page, words.gettingIn.signIn).click();
+    await notes(page, "asked");
+    await button(page, w.stop).click();
+    await page.route("**/api/playtest/*", route => route.abort(), { times: 1 });
+    await dialog(page, w.stop).click();
+    await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
+    await dialog(page, w.keep).click();
+    await expect(page.locator("[data-playtest]").getByRole("alert")).toHaveCount(0);
+    await button(page, w.stop).click();
+    await dialog(page, w.stop).click();
+    await notes(page, "can-ask");
+    await button(page, w.ask).click();
+    await notes(page, "asked");
+    await openApp(studio, "/make/test-soon/playtesters");
+    await button(studio, m.yes(user.name)).click();
+    await expect(studio.getByText(m.let(user.name))).toBeVisible();
+    await openApp(page, "/g/test-soon");
+    await notes(page, "picked");
+    await button(page, words.play.startPlaytesting).click();
+    await playing(page);
+    expect(await db.playSession.findFirst({ where: { userId: user.id, gameId: "seed-game-soon" } })).toMatchObject({ basis: "playtest" });
+    expect(await db.premiumMembership.count({ where: { userId: user.id } })).toBe(0);
+  } finally {
+    await studio.close();
+    await db.session.deleteMany({ where: { OR: [{ token }, { userId: user.id }] } });
+    await db.playtester.deleteMany({ where: { userId: user.id } });
+    await db.user.update({ where: { id: user.id }, data: { phoneNumber: null, phoneNumberVerified: false } });
+    await db.$disconnect();
+  }
+});
+
+test("the invite link makes a playtester, a new link ends the old one, and No, Stop, and Leave each show the right page", async ({ page, browser }, info) => {
+  const { db } = accountFixture(page, info, "618");
+  const studio = await browser.newPage({ viewport: page.viewportSize() });
+  const user = await person(db), other = await person(db);
+  const token = await asUser(db, studio, maker);
+  // Each browser rotates only its own link, even with all eight projects running together.
+  const publicId = Array.from(crypto.getRandomValues(new Uint8Array(10)), x => "abcdefghijklmnopqrstuvwxyz234567"[x % 32]).join("");
+  const slug = "playtest-" + publicId;
+  const { id: gameId } = await db.game.create({ data: {
+    makerUserId: maker, slug, publicId, name: "Test Jump", oneLine: "Jump to the stars.",
+    playsOn: "phone_and_computer", repoFullName: "preview-maker/game", ageRating: "age_3",
+  } });
+  const pull = await db.gamePull.create({ data: {
+    id: crypto.randomUUID(), gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: new Date(),
+  } });
+  await db.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pull.id, releasedAt: new Date("2099-01-01") } });
+  const room = "/make/" + slug + "/playtesters";
+  try {
+    await studio.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: async (text: string) => { document.body.dataset.copied = text; } },
+      });
+    });
+    await openApp(studio, room);
+    expect((await studio.request.get("/api" + room)).status()).toBe(200);
+    await waitForState(studio.locator("[data-playtesters]"), "empty");
+    await studio.route("**/api/make/*/playtesters", route => route.abort(), { times: 1 });
+    await studio.getByRole("switch").click();
+    await waitForState(studio.locator("[data-playtesters]"), "failed");
+    await expect(studio.getByRole("switch")).not.toBeChecked();
+    await studio.getByRole("switch").click();
+    await expect(studio.getByText(m.on("Test Jump"))).toBeVisible();
+    await button(studio, m.invite).click();
+    const address = studio.getByRole("dialog").locator("code");
+    const path = async () => new URL("https://" + await address.innerText()).pathname;
+    const old = await path();
+    await dialog(studio, m.copy).click();
+    await expect(studio.locator("body")).toHaveAttribute("data-copied", new URL(old, studio.url()).href);
+    await button(studio, m.rotate).click();
+    await expect(studio.getByText(m.made)).toBeVisible();
+    const current = await path();
+    expect(current).not.toBe(old);
+    await dialog(studio, words.common.done).click();
+    await openApp(page, current);
+    await expect(page).toHaveURL("/sign-in?next=" + current);
+    await asUser(db, page, user.id);
+    await openApp(page, old);
+    await notes(page, "can-ask");
+    // Navigating away from a slow ask must leave the destination alone.
+    const stalled = Promise.withResolvers<void>();
+    await page.route("**/api/playtest/*", async route => {
+      await stalled.promise;
+      await route.abort();
+    }, { times: 1 });
+    await button(page, w.ask).click();
+    await notes(page, "asking");
+    try { await openApp(page, current); }
+    finally { stalled.resolve(); }
+    await notes(page, "picked");
+    await button(page, w.leave).click();
+    await dialog(page, w.leave).click();
+    await notes(page, "left");
+    await button(page, w.ask).click();
+    await notes(page, "asked");
+    await openApp(studio, room);
+    await button(studio, m.no).click();
+    await expect(studio.getByText(m.declined(user.name))).toBeVisible();
+    await openApp(page, current);
+    await notes(page, "declined");
+    await expect(page.getByText(w.declined)).toBeVisible();
+    await asUser(db, page, other.id);
+    await openApp(page, current);
+    await notes(page, "picked");
+    await openApp(studio, room);
+    await button(studio, m.stop).click();
+    await dialog(studio, m.stop).click();
+    await expect(studio.getByText(m.stopped(other.name))).toBeVisible();
+    await openApp(page, current);
+    await notes(page, "none");
+    await expect(button(page, w.ask)).toHaveCount(0);
+  } finally {
+    await studio.close();
+    await db.session.deleteMany({ where: { OR: [{ token }, { userId: { in: [user.id, other.id] } }] } });
+    await db.playtester.deleteMany({ where: { gameId } });
+    await db.playtestLink.deleteMany({ where: { gameId } });
+    await db.playtestOldLink.deleteMany({ where: { gameId } });
+    // GamePull is append-only. Retire this private fixture in the disposable journey database.
+    await db.game.update({ where: { id: gameId }, data: { state: "thrown_away", livePullId: null, playtestAsking: false } });
+    await db.$disconnect();
+  }
+});

@@ -25,7 +25,7 @@ const URL_OWN = own.toString();
 const TABLES = [
   "User", "Account", "MakerPage", "AgeCheckAttempt", "BillingCustomer", "PremiumMembership", "MembershipStart",
   "MakerAgreement", "PageLink", "GitHubInstallation", "GitHubRepository", "StaffAssignment",
-  "GameFile", "GamePullScan", "GameReview", "GameReviewPart", "GameReport", "PageReport",
+  "GameFile", "GamePullScan", "GameReview", "GameReviewPart", "GameReport", "PageReport", "Playtester",
   "CheckoutIntent", "Game", "GamePull", "GameClip", "GameHeldClip", "GamePicture", "GameUpdate", "GameAchievement",
 ] as const;
 
@@ -224,6 +224,8 @@ describe("the preview seed, on Postgres", () => {
     expect(rows.find(row => row.id === "seed-game-soon")).toMatchObject({
       state: "live", releasedAt: new Date("2027-06-01T17:00:00Z"), playtestAsking: true, marks: [], flags: [],
     });
+    expect((await db.query(`SELECT "userId", state FROM "Playtester" WHERE "gameId"='seed-game-soon' ORDER BY "userId"`)).rows)
+      .toEqual([{ userId: "seed-member-one", state: "asked" }, { userId: "seed-member-two", state: "in" }]);
     const styled = rows.filter(row => row.look);
     expect(styled).toMatchObject([{ look: { set: 253, order: [0, 1, 2, 3], font: "plain" } }]);
     expect(uploads.get(styled[0].bannerKey)).toBeGreaterThan(0);

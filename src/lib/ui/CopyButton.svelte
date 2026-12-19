@@ -5,7 +5,7 @@
 
   const words = getWords();
 
-  let { text, copied = $bindable(false) }: { text: string; copied?: boolean } = $props();
+  let { text, label = words.copy.copy, copied = $bindable(false) }: { text: string; label?: string; copied?: boolean } = $props();
 
   async function copy(): Promise<void> {
     // Copied shows only once the words are really on the clipboard; a refused copy leaves Copy to try again.
@@ -14,7 +14,7 @@
 </script>
 
 <button type="button" class="copy" data-state={copied ? "copied" : "rest"} onclick={copy}>
-  <Icon name={copied ? "check" : "link"} size="small" />{copied ? words.copy.copied : words.copy.copy}
+  <Icon name={copied ? "check" : "link"} size="small" />{copied ? words.copy.copied : label}
 </button>
 
 <style>

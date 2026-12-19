@@ -1,0 +1,98 @@
+import { prisma } from "../../lib/server/db.ts";
+import { visibleAges } from "../games/games.ts";
+import type { PlaytestStore } from "./ports.ts";
+
+const fields = {
+  id: true, slug: true, name: true, makerUserId: true, state: true, releasedAt: true,
+  playtestAsking: true, ageRating: true,
+} as const;
+
+export function playtestRepository(): PlaytestStore {
+  const db = prisma();
+  return {
+    game(slug, userId) {
+      return db.game.findUnique({
+        where: { slug },
+        select: { ...fields, playtesters: { where: { userId: { in: userId ? [userId] : [] } },
+          select: { state: true, takenBackAt: true } } },
+      });
+    },
+    async badges(ids, viewer, after) {
+      // A relation filter keeps this a single query, even on a personalised page.
+      const rows = await db.game.findMany({
+        where: {
+          id: { in: ids }, state: "live", playtestAsking: true, ageRating: { in: visibleAges(viewer) },
+          ...(after && { releasedAt: { gt: after } }),
+          ...(viewer && { makerUserId: { not: viewer.userId },
+            playtesters: { none: { userId: viewer.userId, state: { in: ["in", "removed"] } } } }),
+        },
+        select: { id: true },
+      });
+      return rows.map(row => row.id);
+    },
+    async change(gameId, userId, action, now) {
+      const key = { gameId, userId };
+      if (action === "leave") {
+        await db.playtester.deleteMany({ where: { ...key, state: "in" } });
+      } else if (action === "withdraw") {
+        const gone = await db.playtester.deleteMany({ where: { ...key, state: "asked" } });
+        if (!gone.count) await db.playtester.updateMany({
+          where: { ...key, state: "declined", takenBackAt: null }, data: { takenBackAt: now },
+        });
+      } else if (action === "ask") {
+        const made = await db.playtester.createMany({
+          data: [{ ...key, state: "asked", via: "ask", askedAt: now }], skipDuplicates: true,
+        });
+        if (!made.count) await db.playtester.updateMany({
+          where: { ...key, state: "declined", takenBackAt: { not: null } }, data: { takenBackAt: null },
+        });
+      } else {
+        const data = { state: "in", via: "link", decidedAt: now } as const;
+        const made = await db.playtester.createMany({ data: [{ ...key, ...data }], skipDuplicates: true });
+        if (!made.count) await db.playtester.updateMany({ where: { ...key, state: "asked" }, data });
+      }
+    },
+    async people(gameId) {
+      const rows = await db.playtester.findMany({
+        where: { gameId, state: { in: ["asked", "in"] } },
+        orderBy: [{ askedAt: "desc" }, { id: "desc" }],
+        select: { id: true, state: true, askedAt: true, decidedAt: true,
+          user: { select: { makerPage: { select: { name: true, photoKey: true } } } } },
+      });
+      function people(state: "asked" | "in") {
+        return rows.filter(row => row.state === state).map(row => {
+          const page = row.user.makerPage;
+          return { id: row.id, name: page?.name ?? null, photo: page?.photoKey ? "/media/" + page.photoKey : null,
+            at: (state === "asked" ? row.askedAt! : row.decidedAt!).toISOString() };
+        });
+      }
+      return { waiting: people("asked"), playing: people("in").sort((a, b) => b.at.localeCompare(a.at)) };
+    },
+    async decide(gameId, id, action, now) {
+      await db.playtester.updateMany({
+        where: { gameId, id, state: action === "stop" ? "in" : "asked" },
+        data: action === "stop" ? { state: "removed", noticeGoneAt: now }
+          : action === "yes" ? { state: "in", decidedAt: now, noticeAt: now } : { state: "declined", decidedAt: now },
+      });
+    },
+    async link(gameId, rotate, now, token) {
+      return db.$transaction(async tx => {
+        // Serialise even the first creation, so two rotations archive both predecessors.
+        await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${gameId} FOR UPDATE`;
+        const where = { gameId };
+        const old = await tx.playtestLink.findUnique({ where });
+        if (old && !rotate) return old.token;
+        if (old) await tx.playtestOldLink.create({ data: { gameId, token: old.token, replacedAt: now } });
+        const data = { token, madeAt: now };
+        await tx.playtestLink.upsert({ where, create: { gameId, ...data }, update: data });
+        return token;
+      });
+    },
+    async resolve(token) {
+      const query = { where: { token }, select: { game: { select: fields } } };
+      const current = await db.playtestLink.findUnique(query);
+      const link = current ?? await db.playtestOldLink.findUnique(query);
+      return link && { game: { ...link.game, playtesters: [] }, active: !!current };
+    },
+  };
+}

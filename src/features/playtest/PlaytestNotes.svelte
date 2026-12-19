@@ -1,0 +1,109 @@
+<!-- Xbox Game Pass game page, game.html#soon and #asked. -->
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { rememberPress, takePress } from "../feed/feed.browser.ts";
+  import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import PlayButton from "../../lib/ui/PlayButton.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
+  import Button from "../../lib/ui/Button.svelte";
+  import Card from "../../lib/ui/Card.svelte";
+  import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import type { PlaytestLook } from "./look.ts";
+
+  let { look = $bindable(), game, soon, onplay, visit,
+    pending: initialPending = false, left: initialLeft = false, confirm: initialConfirm = false }: {
+    look: PlaytestLook; game: { slug: string; maker: string; name: string; signedIn: boolean };
+    soon: boolean; onplay?: () => void; visit?: (path: string) => void;
+    pending?: boolean; left?: boolean; confirm?: boolean;
+  } = $props();
+  const words = getWords(), w = pickMakerWords(words.locale).playtestNotes;
+  let pending = $derived(initialPending), left = $derived(initialLeft), confirm = $derived(initialConfirm);
+  const picked = $derived(look.action === "play");
+  const address = $derived("/g/" + game.slug);
+  const shown = $derived(pending ? "asking" : left ? "left" : picked ? "picked" : look.action === "ask" ? "can-ask" : look.action);
+  let language = $state(false);
+  let signin = $state(false), failed = $state(false);
+  const life = new AbortController();
+  onMount(() => {
+    const press = takePress();
+    if (game.signedIn && press?.kind === "playtest" && press.address === address && press.game === game.slug && look.action === "ask")
+      void send(false);
+    return () => life.abort();
+  });
+  function cancel() {
+    confirm = false;
+    failed = false;
+  }
+  function account(path: string) {
+    rememberPress(game.slug, "playtest", address);
+    visit?.(path + "?next=" + encodeURIComponent(address));
+  }
+  async function send(remove: boolean) {
+    if (pending) return;
+    if (!game.signedIn) { signin = true; return; }
+    pending = true;
+    failed = false;
+    const leaving = remove && picked;
+    try {
+      const response = await fetch("/api/playtest/" + game.slug + (leaving ? "?leave" : ""), {
+        method: remove ? "DELETE" : "POST", signal: AbortSignal.any([life.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+      });
+      if (!response.ok) throw new Error();
+      look = await response.json();
+      left = leaving && look.action !== "play";
+      confirm = false;
+    } catch { failed = true; }
+    finally { pending = false; }
+  }
+</script>
+
+<div class="notes" data-playtest inert={confirm || signin} data-state={shown}>
+  {#if picked || look.action === "asked" || look.action === "declined"}
+    <div class="note" class:asked={look.action === "asked"}>
+      {#if picked}
+        <b>{w.picked}</b>{soon ? w.early(game.maker) : w.free}
+        <PlayButton kind="startPlaytesting" onclick={onplay} />
+      {:else if look.action === "asked"}
+        <div><b>{w.asked}</b>{w.tell}</div>
+        <Button variant="plain" onclick={() => { failed = false; confirm = true; }}>{w.stop}</Button>
+      {:else}
+        <b>{w.declined}</b>{w.other(game.maker)}
+      {/if}
+    </div>
+  {/if}
+  {#if look.action === "ask"}
+    <Button wide variant="quiet" disabled={pending} state={pending ? "busy" : "rest"} onclick={() => send(false)}><Icon name="pad" />{w.ask}</Button>
+  {:else if picked}
+    <Button variant="plain" onclick={() => { failed = false; confirm = true; }}>{w.leave}</Button>
+  {/if}
+  {#if failed && !confirm}<p role="alert">{words.common.didntSave}</p>{/if}
+</div>
+{#if signin}
+  <SignInAskCard bind:open={signin} onsignin={() => account("/sign-in")} onmake={() => account("/sign-up")} />
+{/if}
+{#if confirm}
+  <Card onlanguage={() => language = true} bind:open={confirm} onclose={cancel} look="solid" title={picked ? w.leaving : w.question}>
+    {#if !picked || soon}<p>{picked ? w.later(game.name) : w.again(game.maker)}</p>{/if}
+    {#if failed}<p role="alert">{words.common.didntSave}</p>{/if}
+    {#snippet actions()}
+      <Button wide busyWord={words.common.saving} state={pending ? "busy" : "rest"} onclick={() => send(true)}>
+        {picked ? w.leave : w.stop}
+      </Button>
+      <Button wide variant="quiet" data-pad-first="" onclick={cancel}>{picked ? w.stay : w.keep}</Button>
+    {/snippet}
+  </Card>
+{/if}
+{#if language}<LanguagePicker solid bind:open={language} />{/if}
+<style>
+  .notes, .note { display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
+  .note :global(.play) { min-width: 0; padding-inline: var(--space-3); font-size: var(--text-xl); }
+  .notes :global(.button.quiet) { min-height: var(--target); background: var(--pg-bg); color: var(--pg-text); }
+  .asked { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .asked b { display: block; margin-bottom: var(--space-1); }
+  .asked :global(.button) { min-height: var(--target-small); padding-inline: var(--space-1); font-size: var(--text-md); color: var(--pg-accent); }
+  .note { background: var(--pg-bg); border-radius: var(--radius-field); padding: var(--space-3); color: var(--pg-soft); }
+  b { color: var(--pg-text); font-size: var(--text-lg); }
+</style>

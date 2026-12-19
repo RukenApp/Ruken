@@ -1069,3 +1069,23 @@ it.each(["reporter", "owner"])("purging the page %s deletes their report and lea
   expect(await db().pageReport.findUnique({ where: { id: report.id } })).toBeNull();
   expect(await db().pageReport.findUnique({ where: { id: kept.id } })).toEqual(kept);
 });
+
+it("purges a player's places and a removed game's roster, current link and replaced links", async () => {
+  const maker = await seedPerson(), player = await seedPerson(), other = await seedPerson();
+  const removed = await seedGame(maker.id, "taken_off"), live = await seedGame(other.id, "live");
+  const gameId = removed.id;
+  await db().playtester.createMany({ data: [
+    { gameId, userId: other.id, state: "asked", via: "ask", askedAt: new Date(START) },
+    { gameId: live.id, userId: player.id, state: "in", via: "link", decidedAt: new Date(START) },
+  ] });
+  await db().playtestLink.create({ data: { gameId, madeAt: new Date(START), token: "a".repeat(22) } });
+  await db().playtestOldLink.create({ data: { gameId, replacedAt: new Date(START), token: "b".repeat(22) } });
+  const clock = await askToBeDeleted(maker.id);
+  await askToBeDeleted(player.id);
+  clock.advance(15 * DAY_MS);
+  expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET })).toBe(2);
+  expect(await db().playtester.count({ where: { userId: player.id } })).toBe(0);
+  expect(await db().playtester.count({ where: { gameId } })).toBe(0);
+  expect(await db().playtestLink.count({ where: { gameId } })).toBe(0);
+  expect(await db().playtestOldLink.count({ where: { gameId } })).toBe(0);
+});

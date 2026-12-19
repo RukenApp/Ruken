@@ -608,6 +608,10 @@ export async function seed(db: PrismaClient, remote = false) {
     await seedGame(db, game);
     await seedPage(db, game);
   }
+  await db.playtester.createMany({ skipDuplicates: true, data: [
+    { gameId: "seed-game-soon", userId: "seed-member-one", state: "asked", via: "ask", askedAt: START },
+    { gameId: "seed-game-soon", userId: "seed-member-two", state: "in", via: "link", decidedAt: START },
+  ] });
   await seedReports(db);
   const { gameId, shape, id, key, file, metadata } = HELD_CLIP;
   await db.gameHeldClip.upsert({

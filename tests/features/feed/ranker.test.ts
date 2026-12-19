@@ -169,7 +169,7 @@ describe("the feed through a ranker", () => {
       ["k3", "a"],
     ]);
     expect(page.clips[0]).toEqual({
-      id: "id-c.up.wide",
+      id: "id-c.up.wide", gameId: "id-c",
       key: "k1",
       slug: "c",
       name: "Game c",

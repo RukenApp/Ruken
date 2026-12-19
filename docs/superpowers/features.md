@@ -145,3 +145,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - A maker's page shows games, links, and social icons in its colours: `tests/journeys/maker-page.pw.ts` › `a maker page shows the photo, game tiles, links, and social icons in its theme and counts a link tap`
 - Report this page: `tests/journeys/maker-page.pw.ts` › `a member reports a page, changes the report, and takes it back`
+
+## Playtests (slice 4)
+
+- Ask to playtest, the maker's yes, and playing free: `tests/journeys/playtest.pw.ts` › `a player asks to playtest, the maker lets them play, and they play free as a playtester`
+- The invite link, a new link, No, Stop, and Leave: `tests/journeys/playtest.pw.ts` › `the invite link makes a playtester, a new link ends the old one, and No, Stop, and Leave each show the right page`

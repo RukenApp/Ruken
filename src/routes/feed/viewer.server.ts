@@ -1,5 +1,6 @@
 import { accountsOf } from "../../features/accounts/accounts.ts";
-import { askingOf, readFeedPublic } from "../../features/feed/feed.ts";
+import { playtests } from "../../features/playtest/playtest.ts";
+import { type FeedPage, askingOf, readFeedPublic } from "../../features/feed/feed.ts";
 
 // Identity for marks and age limits is independent of permission to personalize.
 export async function feedViewer({ root, viewer, consent }: App.Locals) {
@@ -10,4 +11,12 @@ export async function feedViewer({ root, viewer, consent }: App.Locals) {
     (id) => accountsOf(root).learnerOf(id),
   );
   return [asking, userId, viewer?.ageBand ?? null] as const;
+}
+
+export async function withBadges(page: FeedPage | null, { root, viewer }: App.Locals) {
+  if (!page) return null;
+  const ids = page.clips.flatMap(clip => clip.gameId ? [clip.gameId] : []);
+  const badges = await playtests(root).playtestBadgesForViewer(ids, viewer);
+  for (const clip of page.clips) clip.playtestBadge = !!clip.gameId && badges.has(clip.gameId);
+  return page;
 }

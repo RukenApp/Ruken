@@ -1,11 +1,14 @@
 <!-- Instagram Reels maker and caption, with Game Pass Play. -->
 <script lang="ts">
+  import { getWords } from "../../lib/ui/words.ts";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Face from "../../lib/ui/Face.svelte";
   import FollowButton from "../../lib/ui/FollowButton.svelte";
   import PlayButton from "../../lib/ui/PlayButton.svelte";
   import type { FeedClip } from "./service.ts";
-  let { item, press, failed = false }: { failed?: boolean; item: Pick<FeedClip, "name" | "oneLine" | "maker">; press: (kind: string) => void } = $props();
+  const words = getWords();
+  let { item, press, failed = false }: { failed?: boolean; item: Pick<FeedClip, "name" | "oneLine" | "maker" | "playtestBadge">; press: (kind: string) => void } = $props();
 </script>
 
 <section class="info" class:failed>
@@ -17,7 +20,7 @@
       />
     </div>
   {/if}
-  <h1><Button variant="plain" onclick={() => press("game")}><span>{item.name}</span></Button></h1>
+  <h1><Button variant="plain" onclick={() => press("game")}><span>{item.name}</span>{#if item.playtestBadge}<span class="badge" role="img" aria-label={words.playtest.badge} title={words.playtest.badge}><Icon name="pad" /></span>{/if}</Button></h1>
   {#if !failed}<p>{item.oneLine}</p>{/if}
   <PlayButton activateFirst overClip onclick={() => press("play")} />
 </section>
@@ -34,7 +37,8 @@
     text-align: left; color: inherit; text-shadow: inherit; font: inherit;
   }
   h1:has(:focus-visible) { overflow: visible; }
-  h1 span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { display: inline-flex; flex: none; color: var(--pay-light); }
+  h1 span:first-child { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   h1 { font: var(--weight-text) var(--feed-title)/1.05 var(--font-display); }
   strong,
   p { font-size: var(--text-lg); }

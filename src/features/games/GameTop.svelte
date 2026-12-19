@@ -1,6 +1,8 @@
 <!-- Xbox Game Pass game header, with the Reels trailer. -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { cssTimeMs } from "../../lib/ui/css-time.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { makeFormat } from "../../lib/words/format.ts";
   import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
@@ -12,7 +14,8 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import type { GamePage } from "./page.ts";
 
-  let { game, onplay, onshare, ontag, moving, paused }: {
+  let { game, notes, badge, soon, picked, onplay, onshare, ontag, moving, paused }: {
+    notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
     game: GamePage; onplay: () => void; onshare: () => void; ontag: (tag: string) => void;
     moving: boolean; paused: boolean;
   } = $props();
@@ -51,7 +54,7 @@
   </section>
 {/if}
 <section class="heading" class:full={!game.media.length}>
-  <h1>{game.name}</h1>
+  <h1>{game.name}{#if badge} <span class="badge" role="img" aria-label={words.playtest.badge} title={words.playtest.badge}><Icon name="pad" /></span>{/if}</h1>
   <strong>{game.maker}</strong>
   <div class="tags">
     <b>{w.ages[game.age]}</b>
@@ -66,11 +69,18 @@
     <div>{w.ready}<strong>{w.seconds(seconds)}</strong></div>
   </div>
   <div class="actions">
-    <PlayButton onclick={onplay} />
+    {#if soon && game.released}
+      <strong>{pickMakerWords(words.locale).playtestNotes.soon(format.release(game.released).day)}</strong>
+    {:else if !picked}
+      <PlayButton onclick={onplay} />
+    {/if}
     <Button variant="plain" onclick={onshare}><Icon name="share" />{words.common.share}</Button>
   </div>
+  {#if notes}<div class="notes">{@render notes(onplay)}</div>{/if}
 </section>
 <style>
+  .badge { display: inline-flex; vertical-align: middle; color: var(--pg-accent); --icon: var(--space-6); }
+  .actions strong { align-self: center; }
   section { min-width: 0; display: grid; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-tile); background: var(--pg-card); }
   [data-moving] { transform-origin: top left; }
   [data-moving="yes"] { position: relative; z-index: var(--layer-dim); }
@@ -91,7 +101,7 @@
   @media (max-width: 37.5rem), (max-height: 31.25rem) {
     h1 { font-size: var(--title-md); }
     .heading { padding: var(--space-3); gap: var(--space-2); }
-    .actions { order: -1; }
+    .actions, .notes { order: -1; }
     h1, .heading > strong { order: -2; }
     .actions :global(.play) { min-height: var(--target); padding-inline: var(--space-4); }
     .numbers div { padding: var(--space-2); }
