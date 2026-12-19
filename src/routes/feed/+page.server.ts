@@ -1,3 +1,4 @@
+import { pickSendWords } from "../../lib/words/sends/index.ts";
 import { feedViewer, withBadges } from "./viewer.server.ts";
 import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
 import { feedOf } from "../../features/feed/feed.ts";
@@ -5,7 +6,7 @@ import type { PageServerLoad } from "./$types";
 
 // A response releases its request-scoped database connection. Return a fast page
 // in the HTML, otherwise render the loader and let Kit retry on its own request.
-export const load: PageServerLoad = async ({ locals, setHeaders, isDataRequest }) => {
+export const load: PageServerLoad = async ({ locals, setHeaders, isDataRequest, parent }) => {
   setHeaders({ "cache-control": "no-store" });
   const pending = feedViewer(locals)
     .then((viewer) => feedOf(locals.root).page(null, ...viewer))
@@ -21,5 +22,6 @@ export const load: PageServerLoad = async ({ locals, setHeaders, isDataRequest }
     }),
   ]);
   clearTimeout(timer);
-  return { first, fullBleed: true };
+  const unseenLabel = first?.unseen ? pickSendWords((await parent()).languages).yourTurn.unseenLabel : undefined;
+  return { first, unseenLabel, fullBleed: true };
 };

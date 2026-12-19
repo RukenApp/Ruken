@@ -202,6 +202,11 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Sends and Your turn (slice 5)
 
+- Send a game to friends: `tests/journeys/feed-send.pw.ts` › `a player sends a game to one friend and to all friends, undoes one, and sees it didn't send with no connection`
+- Share with no friends or signed out: `tests/journeys/feed-send.pw.ts` › `Share offers the link, more ways, and the QR code to a visitor and to a player with no friends`
+- Your turn, the dot, and Remove confirmed by the server: `tests/journeys/your-turn.pw.ts` › `a friend's game shows in Your turn with a dot, Remove takes it away only at the server's yes, and Undo brings it back`
+- An 18+ game sent to an under-18 friend never shows: `tests/journeys/your-turn.pw.ts` › `a game a friend's age may not see is left out of their Your turn`
+
 ## Wishlist and the game page's actions (slice 5)
 
 - Wishlist in place of Play on the feed: `tests/journeys/feed-wishlist.pw.ts` › `a game not out yet shows Wishlist on its clip with no day and cannot be played`

@@ -114,7 +114,7 @@
 {:else}
 {#if data.first}
   <div hidden={!revealed} inert={!revealed}>
-    {#key data.first}<FeedScreen bind:this={feed} data={{ first: data.first }} tab="fresh" covered={!revealed} />{/key}
+    {#key data.first}<FeedScreen bind:this={feed} data={{ first: data.first, unseenLabel: data.unseenLabel }} tab="fresh" covered={!revealed} />{/key}
   </div>
 {/if}
 {#if !revealed || !data.first}

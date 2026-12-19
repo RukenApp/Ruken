@@ -39,7 +39,13 @@ for (const story of stories) {
       const feedStory = story.title === "Clips/Feed" || /^(Tabs,|ActionRail,)/.test(story.name);
       const sizes = feedStory || modal || contained || gameNotes || story.title === "Playtests" || ["Profiles/MakerPage", "Cards/Shared cards"].includes(story.title) ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
         { name: "short sideways", width: 844, height: 320 }] : LAYOUTS;
-      for (const layout of sizes) {
+      const tablets = story.name === "FeedScreen Your turn" ? [
+        { name: "1024x520", width: 1024, height: 520 },
+        { name: "1024x640", width: 1024, height: 640 },
+        { name: "1080x660", width: 1080, height: 660 },
+        { name: "1133x590", width: 1133, height: 590 },
+      ] : [];
+      for (const layout of [...sizes, ...tablets]) {
         await page.setViewportSize(layout);
         await page.goto(storyPath(story.id));
         await settled(page);
@@ -50,6 +56,21 @@ for (const story of stories) {
             labels.filter(label => label.scrollWidth > label.clientWidth).map(label => label.textContent));
           expect(clipped, layout.name).toEqual([]);
           expect(Math.max(...widths) - Math.min(...widths), layout.name).toBeLessThan(1);
+        }
+        if (story.name === "FeedScreen Your turn" && layout.width > layout.height) {
+          await expect(page.locator(".rail button:visible")).toHaveCount(7);
+          const rail = (await page.locator(".rail").boundingBox())!;
+          const top = (await page.locator("header.top").boundingBox())!;
+          expect(rail.y, layout.name).toBeGreaterThanOrEqual(top.y + top.height);
+        }
+        if (story.name === "FeedScreen Your turn Remove failed" || story.name === "FeedScreen Your turn removed") {
+          const faces = page.locator("[data-senders]");
+          await expect(faces).toHaveAccessibleName("Sent by Rosa and Kai");
+          const toast = (await page.locator(".toast").boundingBox())!;
+          for (const part of await faces.locator(":scope > *").all()) {
+            const box = (await part.boundingBox())!;
+            expect(box.y >= toast.y + toast.height || box.x + box.width <= toast.x, layout.name).toBe(true);
+          }
         }
         if (story.name === "FeedScreen rail on" || story.name === "ActionRail, some on") {
           await expect(page.locator('[data-action="like"][aria-pressed="true"] .count')).toHaveCSS("color", "rgb(255, 255, 255)");

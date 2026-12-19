@@ -10,6 +10,7 @@
 
   type Action = "like" | "save" | "repost" | "share" | "more";
   let {
+    remove,
     on = {},
     pending = {},
     counts = {},
@@ -17,6 +18,7 @@
     sound,
     onaction,
   }: {
+    remove?: { label: string; text: string; busy: boolean; onclick: () => void };
     sound?: Snippet;
     pending?: Partial<Record<Action, "queued" | "sending" | "failed">>;
     on?: Partial<Record<Action, boolean>>;
@@ -35,6 +37,12 @@
 </script>
 
 <div class="rail over-clip" data-state={failed ? `failed-${failed}` : "rest"}>
+  {#if remove}
+    <button type="button" class="item extra" data-action="remove" aria-label={remove.label}
+      aria-busy={remove.busy} aria-disabled={remove.busy} onclick={remove.onclick}>
+      <span class="round rk-glass"><Icon name="close" /></span><span class="count">{remove.text}</span>
+    </button>
+  {/if}
   {#each items as item (item.action)}
     <button
       type="button"
@@ -61,6 +69,9 @@
   {/if}
 </div>
 <style>
+  @media (orientation: landscape) and (31.25rem < height <= 35rem) {
+    .rail:has([data-action="remove"]) { --feed-round: var(--feed-round-compact); --feed-rail-gap: var(--thin-line); }
+  }
   .rail { display: flex; flex-direction: column; gap: var(--space-3); align-items: center; }
   .item { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: 0; border: 0; background: none; color: var(--chalk); cursor: pointer; }
   .round { display: grid; place-items: center; width: var(--target); height: var(--target); border-radius: var(--radius-round); }

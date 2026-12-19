@@ -9,6 +9,9 @@ export function feedEvents(capture: FrameContext["capture"]) {
       viewed.add(id);
       capture("clip viewed", id);
     },
+    sent(count: number) {
+      capture("sent", String(count));
+    },
     followed() {
       capture("followed", "maker");
     },

@@ -1,4 +1,5 @@
 import { pageActions } from "../../../features/actions/actions.ts";
+import { pickSendWords } from "../../../lib/words/sends/index.ts";
 import { reviewsSlot } from "./reviews-slot.server.ts";
 import { talksSlot } from "./talks-slot.server.ts";
 import { systemClock } from "../../../lib/clock.ts";
@@ -9,7 +10,7 @@ import { checkResult, themeEditor } from "../../../features/games/games.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
-  const { game } = await parent();
+  const { game, languages } = await parent();
   const adult = game.state === "ready" && game.age === "age_18";
   const result = adult && locals.viewer && url.searchParams.has("checked") ? await checkResult(locals.viewer) : undefined;
   const editor = game.state === "ready" && locals.viewer && url.searchParams.get("edit") === "1"
@@ -24,5 +25,6 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
     game.state === "ready" && !editor ? reviewsSlot(params.slug, locals) : null,
     game.state === "ready" && !editor ? talksSlot(params.slug, locals) : null,
   ]);
-  return { editor, first: behind, result, look, soon, now, actions, reviews, talks, staff: !!locals.viewer?.isStaff };
+  const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
+  return { editor, first: behind, unseenLabel, result, look, soon, now, actions, reviews, talks, staff: !!locals.viewer?.isStaff };
 };

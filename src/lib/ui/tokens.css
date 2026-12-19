@@ -72,6 +72,7 @@
   --radius-drop: 28px;
   --target: 56px;
   --target-small: 48px;
+  --feed-round-compact: 44px;
   --target-big: 72px;
   --icon: 30px;
   --icon-small: 22px;
@@ -337,7 +338,7 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
   }
 }
 @media (orientation: landscape) and (max-height: 22rem) {
-  :root { --feed-top: 8px; --feed-edge: 10px; --feed-round: 44px; --feed-rail-gap: 6px; --feed-gap: 6px; }
+  :root { --feed-top: 8px; --feed-edge: 10px; --feed-round: var(--feed-round-compact); --feed-rail-gap: 6px; --feed-gap: 6px; }
 }
 @media (min-width: 68.75rem) and (min-height: 37.5rem) {
   :root {

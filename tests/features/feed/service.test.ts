@@ -529,3 +529,27 @@ it("filters upcoming games on Fresh and Followed with the feed age and encoded c
     }
   }
 });
+
+it("Your turn keeps send order, captions soon games, and only dots games Fresh could offer", async () => {
+  const { deps } = depsFor([
+    listed("adult", 1, { ageRating: "age_18" }), listed("older", 2, { ageRating: "age_16" }),
+    listed("unencoded", 2, { clips: { upright: [], wide: [] } }), listed("seen", 1),
+  ]);
+  deps.soonGames = async () => [listed("soon", 0)];
+  deps.hasUnseen = async (_, ids) => ids.includes("id-older");
+  deps.yourTurn = async () => ["adult", "older", "unencoded", "missing", "soon", "seen"].map(slug => ({
+    gameId: "id-" + slug, unseen: !["soon", "seen"].includes(slug),
+    senders: [{ name: "Friend", photoKey: "face" }, { name: "Another", photoKey: null }],
+  }));
+  const service = createFeedService(deps);
+  for (const band of ["adult", "under18", "under16"] as const) {
+    const page = await service.yourTurnPage("viewer", band);
+    expect(page.clips.map(c => c.slug)).toEqual(band === "under16" ? ["soon", "seen"] : ["older", "soon", "seen"]);
+    expect(page.clips.at(-2)).toMatchObject({ soon: true, senders: [
+      { name: "Friend", photo: "https://media.test/face" }, { name: "Another", photo: null },
+    ] });
+    expect(page.unseen).toBe(band !== "under16");
+    expect(!!(await service.followedPage("viewer", band)).page.unseen).toBe(band !== "under16");
+    expect(!!(await service.page(null, undefined, "viewer", band)).unseen).toBe(band !== "under16");
+  }
+});

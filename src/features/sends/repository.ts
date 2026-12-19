@@ -90,6 +90,20 @@ export async function markSeen(userId: string, clock = systemClock): Promise<Ans
   return { result: { seen: true } };
 }
 
+export async function hasUnseen(userId: string, gameIds: string[]) {
+  if (!gameIds.length) return false;
+  const [row] = await prisma().$queryRaw<{ unseen: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1 FROM "GameSend" s
+      JOIN "User" u ON u.id = s."fromId" AND u.status = 'active'
+      JOIN "MakerPage" p ON p."userId" = u.id AND p.listed
+      LEFT JOIN "YourTurnRemoval" r ON r."userId" = s."toId" AND r."gameId" = s."gameId"
+      WHERE s."toId" = ${userId} AND s."seenAt" IS NULL AND s."gameId" = ANY(${gameIds}::text[])
+        AND (r."removedAt" IS NULL OR s."sentAt" > r."removedAt")
+    ) AS unseen`;
+  return row!.unseen;
+}
+
 export async function yourTurn(userId: string, clock = systemClock) {
   const db = prisma();
   const rows = await db.gameSend.findMany({
