@@ -45,6 +45,7 @@ export interface Root {
 }
 
 export interface AppRoot extends Root {
+  github: { appId: string; appSlug: string; clientId: string; clientSecret: string; privateKey: string } | null;
   encoder: ClipEncoder | null;
   texter: Texter;
   mailer: Mailer;
@@ -66,6 +67,11 @@ interface DurableObjectNamespace<T> {
 }
 
 interface Env {
+  GITHUB_APP_ID?: string;
+  GITHUB_APP_SLUG?: string;
+  GITHUB_APP_CLIENT_ID?: string;
+  GITHUB_APP_CLIENT_SECRET?: string;
+  GITHUB_APP_PRIVATE_KEY?: string;
   ENCODER?: DurableObjectNamespace<ClipEncoder>;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
@@ -127,6 +133,11 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
         production, baseURL: env.BETTER_AUTH_URL || origin,
         secret: env.BETTER_AUTH_SECRET || (production ? "" : "ruken-synthetic-preview-accounts-only"),
       },
+      github: production ? {
+        appId: env.GITHUB_APP_ID ?? "", appSlug: env.GITHUB_APP_SLUG ?? "",
+        clientId: env.GITHUB_APP_CLIENT_ID ?? "", clientSecret: env.GITHUB_APP_CLIENT_SECRET ?? "",
+        privateKey: env.GITHUB_APP_PRIVATE_KEY ?? "",
+      } : null,
       texter: production ? createTwilioTexter({
         accountSid: env.TWILIO_ACCOUNT_SID ?? "", apiKey: env.TWILIO_API_KEY ?? "", apiSecret: env.TWILIO_API_SECRET ?? "",
         services: { account: env.TWILIO_ACCOUNT_SERVICE ?? "", news: env.TWILIO_NEWS_SERVICE ?? "" },
