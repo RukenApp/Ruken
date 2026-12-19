@@ -50,7 +50,7 @@ interface FriendLikes {
 }
 
 export interface FeedServiceDeps extends Pick<FeedRepository, "liveGames" | "memberBeatsByGame" | "makersOf">,
-  Partial<Pick<FeedRepository, "playDays" | "liveGameBySlug" | "markCounts">> {
+  Partial<Pick<FeedRepository, "soonGames" | "playDays" | "liveGameBySlug" | "markCounts">> {
   clock: Clock;
   timer?: Timer;
   windowDays?: () => number;
@@ -95,6 +95,9 @@ export interface ClipSource {
 export interface FeedClip {
   gameId?: string;
   playtestBadge?: boolean;
+  soon?: true;
+  earlyPlay?: "play" | "startPlaytesting" | "playtest";
+  wishlisted?: boolean;
   id: string;
   key: string;
   slug: string;
@@ -260,6 +263,14 @@ export function createFeedService(deps: FeedServiceDeps) {
     return upright.length || wide.length ? [{ ...game, clips: { upright, wide } }] : [];
   }
 
+  async function candidates(ageBand: ListAge) {
+    const [live, soon] = await Promise.all([deps.liveGames(), deps.soonGames?.() ?? []]);
+    return {
+      games: [...live, ...soon].flatMap(game => offered(game, ageBand)),
+      upcoming: new Set(soon.map(game => game.id)),
+    };
+  }
+
   async function marksFor(viewer: string | null, games: ListedGame[]) {
     if (games.length === 0) return new Map();
     if (deps.marksOf) return deps.marksOf(viewer, games);
@@ -326,7 +337,7 @@ export function createFeedService(deps: FeedServiceDeps) {
     }
 
     const nowMs = deps.clock.epochMs();
-    const games = (await deps.liveGames()).flatMap((game) => offered(game, ageBand));
+    const { games, upcoming } = await candidates(ageBand);
 
     const facts = await factsFor(games, nowMs);
     const bound = privateRanker();
@@ -419,6 +430,7 @@ export function createFeedService(deps: FeedServiceDeps) {
           viewerId,
           marks,
           friends,
+          upcoming.has(game.id),
         ),
       ),
     };
@@ -444,8 +456,8 @@ export function createFeedService(deps: FeedServiceDeps) {
     const makerIds = deps.followedMakerIds === undefined ? [] : await deps.followedMakerIds(viewerId);
     if (makerIds.length === 0) return { following: 0, page: { clips: [], next: null } };
     const order = new Map(makerIds.map((id, index) => [id, index]));
-    const games = (await deps.liveGames())
-      .flatMap((game) => offered(game, ageBand))
+    const { games: offeredGames, upcoming } = await candidates(ageBand);
+    const games = offeredGames
       .filter((game) => order.has(game.makerUserId))
       .sort(
         (a, b) =>
@@ -479,6 +491,7 @@ export function createFeedService(deps: FeedServiceDeps) {
             viewerId,
             marks,
             friends,
+            upcoming.has(game.id),
           ),
         ),
       },
@@ -514,12 +527,14 @@ export function createFeedService(deps: FeedServiceDeps) {
     viewerId: string | null,
     marks: ReadonlyMap<string, ClipMarks>,
     friends: ReadonlyMap<string, FriendLikes>,
+    soon = false,
   ): FeedClip {
     const { upright, wide, id } = selection(game, slot);
     const liked = friends.get(game.id) ?? NO_FRIENDS;
     return {
       id,
       gameId: game.id,
+      ...(soon && { soon: true as const }),
       key,
       slug: game.slug,
       name: game.name,

@@ -8,6 +8,8 @@ import {
   contentMarks, type ContentAnswers,
 } from "../../../src/features/games/games.ts";
 import { feedRepository } from "../../../src/features/feed/repository.ts";
+import { withBadges } from "../../../src/routes/feed/viewer.server.ts";
+import { createFeedService } from "../../../src/features/feed/service.ts";
 import { createSearch } from "../../../src/features/feed/search.ts";
 import { mayPlay } from "../../../src/features/play/may-play.ts";
 import { playRepository } from "../../../src/features/play/repository.ts";
@@ -36,10 +38,11 @@ beforeAll(async () => {
 }, 60000);
 afterAll(async () => { await database?.stop(); });
 
-it("shows the upcoming seed in feed, search, More and Play at its release instant", async () => {
+it("offers the upcoming seed for Wishlist before search, More and Play at its release instant", async () => {
   await request(async () => {
     const clock = new TestClock("2027-06-01T16:59:59.999Z");
     const repo = feedRepository(clock);
+    const feed = createFeedService({ ...repo, clock, media: key => key });
     const search = createSearch({ ...repo, media: key => key });
     const slug = "test-soon";
     const play = await playRepository().gameBySlug(slug);
@@ -48,6 +51,12 @@ it("shows the upcoming seed in feed, search, More and Play at its release instan
       const now = new Date(clock.epochMs());
       expect(!!await repo.liveGameBySlug(slug)).toBe(out);
       expect((await repo.liveGames()).some(g => g.slug === slug)).toBe(out);
+      expect((await repo.soonGames()).some(g => g.slug === slug)).toBe(!out);
+      const clip = (await feed.page(null)).clips.find(c => c.slug === slug);
+      expect(clip).toBeDefined();
+      expect(clip?.soon).toBe(out ? undefined : true);
+      expect(clip?.earlyPlay).toBeUndefined();
+      expect(clip).not.toHaveProperty("releasedAt");
       expect((await search.find("Solar Hop")).games.some(g => g.slug === slug)).toBe(out);
       const page = await gamePage(GAMES[0].slug, null, clock);
       if (page.state !== "ready") throw new Error("Missing page");
@@ -59,6 +68,51 @@ it("shows the upcoming seed in feed, search, More and Play at its release instan
     }
     await setPlaytestAsking("seed-game-soon", false);
     expect(await database.prisma.game.findUnique({ where: { slug } })).toMatchObject({ playtestAsking: false });
+  });
+});
+
+it("shows Wishlist unless the viewer may play early and never gives the clip a day", async () => {
+  await request(async () => {
+    const repo = feedRepository(clock);
+    const feed = createFeedService({ ...repo, clock, media: key => key });
+    const first = await feed.page(null);
+    for (const [viewer, earlyPlay] of [
+      [null, undefined], [member, undefined], [{ ...member, userId: maker }, "play"],
+      [{ ...member, isStaff: true }, "play"], [{ ...member, userId: "seed-member-two" }, "startPlaytesting"],
+    ] as const) {
+      const page = await withBadges(structuredClone(first), { root: { opensAt: null }, viewer } as App.Locals);
+      const clip = page?.clips.find(c => c.slug === "test-soon");
+      expect(clip?.soon).toBe(true);
+      expect(clip?.earlyPlay).toBe(earlyPlay);
+      if (viewer === member) expect(clip?.wishlisted).toBe(true);
+      expect(clip).not.toHaveProperty("releasedAt");
+    }
+  });
+});
+
+it("uses feed ages for upcoming games on both Fresh and Followed", async () => {
+  await request(async () => {
+    const repo = feedRepository(clock);
+    const feed = createFeedService({ ...repo, clock, media: key => key, followedMakerIds: async () => [maker] });
+    const game = { where: { slug: "test-soon" } };
+    const db = database.prisma;
+    const { ageRating, contentMarks } = await db.game.findUniqueOrThrow(game);
+    try {
+      for (const rating of ["age_16", "age_18"] as const) {
+        await db.game.update({ ...game, data: {
+          ageRating: rating, contentMarks: rating === "age_18" ? ["sex_or_nudity"] : [],
+        } });
+        for (const band of ["under16", "under18", "adult"] as const) {
+          const fresh = await feed.page(null, undefined, member.userId, band);
+          const followed = await feed.followedPage(member.userId, band);
+          for (const page of [fresh, followed.page]) {
+            expect(page.clips.some(c => c.slug === "test-soon" && c.soon)).toBe(rating === "age_16" && band !== "under16");
+          }
+        }
+      }
+    } finally {
+      await db.game.update({ ...game, data: { ageRating, contentMarks } });
+    }
   });
 });
 

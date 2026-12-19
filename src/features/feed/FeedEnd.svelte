@@ -1,4 +1,9 @@
 <!-- Instagram Reels end and signed-out tabs. -->
+<script module lang="ts">
+  type Message = { title: string; line: string };
+  export type TabWords = { empty: Message; end: Message; back: string };
+</script>
+
 <script lang="ts">
   import Button from "../../lib/ui/Button.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
@@ -7,19 +12,25 @@
   let {
     tab = "fresh",
     again,
+    tabWords, empty, back,
     signin,
     make,
-  }: { tab?: TabKey; again?: () => void; signin?: () => void; make?: () => void } = $props();
+  }: { tabWords?: TabWords; empty?: boolean; back?: () => void; tab?: TabKey; again?: () => void; signin?: () => void; make?: () => void } = $props();
   const words = getWords(),
     { end, signedOut } = words.feed;
 </script>
 
-<section data-state={tab === "fresh" ? "end" : tab === "followed" ? "followedout" : "yourturnout"}>
-  <span><Icon name={tab === "fresh" ? "check" : "you"} size="big" /></span>
+<section data-state={tabWords ? empty ? "empty" : "end" : tab === "fresh" ? "end" : tab === "followed" ? "followedout" : "yourturnout"}>
+  <span><Icon name={tab === "fresh" || (tabWords && !empty) ? "check" : "you"} size="big" /></span>
   {#if tab === "fresh"}
     <h1>{end.title}</h1>
     <p>{end.line}</p>
     <Button data-pad-first="" onclick={again}>{end.again}</Button>
+  {:else if tabWords}
+    {@const message = empty ? tabWords.empty : tabWords.end}
+    <h1>{message.title}</h1>
+    <p>{message.line}</p>
+    <Button data-pad-first="" onclick={back}>{tabWords.back}</Button>
   {:else}
     <h1>{signedOut[tab]}</h1>
     <p>{signedOut.line}</p>

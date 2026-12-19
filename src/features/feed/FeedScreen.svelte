@@ -15,12 +15,13 @@
   import TopRow from "../../lib/ui/TopRow.svelte";
   import Tabs from "../../lib/ui/Tabs.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
-  import ShareCard from "../../lib/ui/ShareCard.svelte";
+  import Toast from "../../lib/ui/Toast.svelte";
+  import { clipActions } from "./clip-actions.svelte.ts";
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import FailedState from "../../lib/ui/FailedState.svelte";
   import NoConnectionCard from "../../lib/ui/NoConnectionCard.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
-  import FeedEnd from "./FeedEnd.svelte";
+  import FeedEnd, { type TabWords } from "./FeedEnd.svelte";
   import FeedOverlay from "./FeedOverlay.svelte";
   import FeedPager from "./FeedPager.svelte";
   import SoundCue from "./SoundCue.svelte";
@@ -30,12 +31,27 @@
   import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
   import type { FeedClip, FeedPage } from "./service.ts";
 
-  let { data, tab, covered = false }: { data: FirstPage; tab: TabKey; covered?: boolean } = $props();
+  let { data, tab, covered = false }: {
+    data: FirstPage & {
+      tabWords?: TabWords;
+      following?: number;
+      signedIn?: boolean;
+    };
+    tab: TabKey;
+    covered?: boolean;
+  } = $props();
   const words = getWords(),
     w = words.feed;
   const frame = getContext<FrameContext>(FRAME);
   const tabs = TABS.map(({ key }) => ({ value: key, label: w.tabs[key] }));
-  const first = untrack(() => data.first);
+  const first = untrack(() => tab === "fresh" ? data.first : null);
+  const signedIn = $derived(data.signedIn ?? page.data.signedIn);
+  const followed = $derived(tab === "followed" && signedIn);
+  const following = $derived(followed && data.first ? append(emptyList<FeedClip>(), data.first) : null);
+  let followedIndex = $state(0);
+  $effect(() => { if (!followed) followedIndex = 0; });
+  let hidden = $state<string[]>([]);
+  let taste = $state(false);
   let list = $state.raw(first ? append(emptyList<FeedClip>(), first) : emptyList<FeedClip>());
   let machine = $state.raw(loader.create(first ? "ready" : "loading"));
   let index = $state(0),
@@ -44,18 +60,27 @@
     ask = $state(false);
   // Kit snapshots restore even an occurrence reached after many shuffled rounds.
   export function capture() {
-    if (!list.items.length) return undefined;
-    return { index: Math.min(Math.max(0, index), list.items.length - 1), items: list.items, next: list.next, end: list.end };
+    if (tab !== "fresh" || !list.items.length) return undefined;
+    const clips = items.map(clip => {
+      const { marks, maker, wishlisted } = actions.view(clip);
+      return { ...clip, marks, maker, wishlisted };
+    });
+    return { index: Math.min(index, clips.length - 1), items: clips, next: list.next, end: list.end, signedIn };
   }
   export function restore(saved?: ReturnType<typeof capture>) {
-    if (!saved?.items.length) return;
+    if (!saved?.items.length || signedIn !== saved.signedIn) return;
     list = { ...append(emptyList<FeedClip>(), { clips: saved.items, next: saved.next }), end: saved.end };
     machine = loader.create("ready");
     index = Math.min(Math.max(0, saved.index), saved.items.length - 1);
     void tick().then(() => pager?.restore(index));
   }
   let pager: FeedPager | undefined = $state();
-  const item = $derived(tab === "fresh" ? list.items[index] : undefined);
+  const events = feedEvents(frame.capture);
+  const actions = clipActions(words.locale, words.common.didntSave, events.followed);
+  const items = $derived((tab === "fresh" ? list.items : following?.items ?? []).filter(c => !hidden.includes(c.slug)));
+  const current = $derived(items[followed ? followedIndex : index]);
+  const item = $derived(current && actions.view(current));
+  const tabState = $derived(followed ? item ? "ready" : data.following ? "end" : "empty" : "signed-out");
   const offline = $derived(frame.now !== "on");
   const link = $derived(page.url.origin + "/g/" + item?.slug);
   const feedState = $derived(
@@ -64,7 +89,6 @@
         ? "ready"
         : $machine,
   );
-  const events = feedEvents(frame.capture);
   const guard = command.create();
   let opener: HTMLElement | null = null;
   let lastButton: HTMLElement | null = null;
@@ -92,10 +116,10 @@
   function openGame() {
     if (item) void goto(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
   }
-  function press(kind: string) {
+  function press(kind: string, replay = false) {
     if (kind === "studio") return void goto(resolve("/studio"));
-    if (kind === "you" && page.data.signedIn) {
-      location.assign("/settings");
+    if (kind === "you" && signedIn) {
+      void goto(resolve("/me"));
       return;
     }
     if (kind === "game") return openGame();
@@ -107,9 +131,14 @@
       return;
     }
     share = false;
-    if (kind === "play" && item) {
+    if (item && signedIn) {
+      if (kind === "more") { taste = true; return; }
+      if (kind === "like" || kind === "save" || kind === "repost" || kind === "follow" || kind === "wishlist")
+        return actions.tap(item, kind, replay);
+    }
+    if (kind === "play" && item && (!item.soon || item.earlyPlay)) {
       events.play(item.id);
-      if (page.data.signedIn) {
+      if (signedIn) {
         const box = document.querySelector("[data-current=true] video")?.getBoundingClientRect();
         const playFrom = box && { left: box.left, top: box.top, width: box.width, height: box.height };
         void goto(resolve("/play/[slug]", { slug: item.slug }), { state: { playFrom } });
@@ -119,10 +148,10 @@
     rememberPress(item?.slug ?? "", kind, page.url.pathname + page.url.search);
     if (guard.can("signedOut")) ask = guard.send("signedOut") === "askSignIn";
   }
-  function close() {
+  function close(keep = false) {
     if (guard.can("close")) guard.send("close");
-    takePress();
-    ask = share = false;
+    if (!keep) takePress();
+    ask = taste = share = false;
     if (showFocus()) opener?.focus({ preventScroll: true });
     else {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -134,9 +163,27 @@
   }
   function account(path: "/sign-in" | "/sign-up") {
     const next = destination(page.url.pathname + page.url.search);
-    close();
-    void goto(resolve(`${path}?next=${encodeURIComponent(next)}`), { shallow: true, reset: false, state: { account: true } });
+    close(true);
+    void goto(resolve(`${path}?next=${encodeURIComponent(next)}`), {
+      shallow: true, reset: false, state: { account: true, revealed: page.state.revealed },
+    });
   }
+  $effect(() => {
+    if (covered || page.shallow || ask || !item || !signedIn) return;
+    const saved = takePress();
+    if (!saved || saved.address !== page.url.pathname + page.url.search) return;
+    // Sign-in can change the order and who can see or follow the maker.
+    const refreshed = data.first;
+    if (tab === "fresh" && refreshed) {
+      const at = refreshed.clips.findIndex(clip => clip.slug === saved.game);
+      if (at >= 0) {
+        list = append(emptyList<FeedClip>(), refreshed);
+        index = at;
+        void tick().then(() => pager?.restore(at));
+      }
+    }
+    if (item?.slug === saved.game) untrack(() => press(saved.kind, true));
+  });
   const signin = () => account("/sign-in");
   const make = () => account("/sign-up");
   function choose(value: string) {
@@ -177,7 +224,7 @@
           ? document.querySelector<HTMLElement>("main [data-pad-first]")
           : buttons[(from + (key === "arrowright" ? 1 : -1) + buttons.length) % buttons.length];
       target?.focus({ preventScroll: true });
-    } else if (tab !== "fresh") return;
+    } else if (tab !== "fresh" && !followed) return;
     else if (key === "arrowdown" || key === "pagedown" || (key === " " && !focus?.closest("button"))) move(1);
     else if (key === "arrowup" || key === "pageup") move(-1);
     else if (key === "m") {
@@ -187,8 +234,9 @@
     } else if (item && key === "i") {
       if (!event.repeat) openGame();
     } else if (item && key === "enter" && !focus?.closest("button")) {
-      document.querySelector<HTMLElement>(".info .play")?.focus();
-      press("play");
+      const button = document.querySelector<HTMLElement>(".info .play");
+      button?.focus();
+      if (!event.repeat) button?.click();
     } else return;
     event.preventDefault();
   }
@@ -214,7 +262,7 @@
       ]);
       if (request !== mine) return;
       if (!result) throw new Error();
-      list = append(list, result);
+      list = append(list, { ...result, clips: result.clips.filter(clip => !hidden.includes(clip.slug)) });
       machine.send("loaded");
     } catch {
       if (request === mine) machine.send("failed");
@@ -245,13 +293,13 @@
     if ($machine === "loading" && !request)
       void load(data.first === undefined ? refresh : () => Promise.resolve(data.first));
     if ($machine !== "ready") return;
-    const count = list.items.length;
+    const count = items.length;
     if (list.end) {
       if (index === count) machine.send("end");
-    } else if (count > 0 && ((index > 0 && index >= count - 2) || index === count)) more();
+    } else if ((index > 0 && index >= count - 2) || index === count) more();
   });
   $effect(() => {
-    if (!item && tab === "fresh" && showFocus() && ($machine === "end" || offline || $machine === "moreFailed" || $machine === "failed")) {
+    if (!item && showFocus() && (followed || $machine === "end" || offline || $machine === "moreFailed" || $machine === "failed")) {
       void tick().then(() => document.querySelector<HTMLElement>(".last button")?.focus({ preventScroll: true }));
     }
   });
@@ -263,14 +311,24 @@
     }));
   }
   function changeIndex(next: number) {
-    if (!item && list.items[next] && document.activeElement?.closest(".last")) restorePlay();
-    index = next;
+    if (!item && items[next] && document.activeElement?.closest(".last")) restorePlay();
+    if (followed) followedIndex = next;
+    else index = next;
+  }
+  function hideGame(slug: string) {
+    const before = (clips: FeedClip[], at: number) => clips.slice(0, at).filter(c => c.slug === slug).length;
+    const fresh = list.items.filter(c => !hidden.includes(c.slug));
+    index -= before(fresh, index);
+    if (followed) followedIndex -= before(items, followedIndex);
+    hidden.push(slug);
+    close();
   }
   function changeFailure(bad: boolean) {
     if (bad && document.activeElement?.closest(".rail")) restorePlay();
     failed = bad;
   }
   onDestroy(() => {
+    actions.leave();
     request?.abort();
     request = undefined;
     if (typeof window !== "undefined" && item) sound.leave();
@@ -278,6 +336,7 @@
 </script>
 
 <svelte:window
+  ononline={() => { if (offline && item) frame.retry(); }}
   onclickcapture={rememberOpener}
   onkeydown={key}
   onwheel={swipe}
@@ -313,35 +372,51 @@
           onclick={() => goto(resolve("/search"))}
         />{/snippet}
     </TopRow>
-    <main>
-      {#if tab === "fresh"}
-        <FeedPager {covered} onclip={openGame} bind:this={pager} items={list.items} bind:index={() => index, changeIndex} bind:failed={() => failed, changeFailure} {playing}>
-          {#if frame.now !== "on"}<NoConnectionCard now={frame.now} onretry={() => frame.retry()} />
-          {:else if $machine === "end"}<FeedEnd {again} />
-          {:else if $machine === "failed" || $machine === "moreFailed"}<FailedState
-              onretry={$machine === "failed" ? again : more}
-            />
-          {:else}<Spinner />{/if}
-        </FeedPager>
-        {#if list.items.length}<FeedOverlay {item} {failed} {volume} {press} {move} />{/if}
+    <main data-tab={tab} data-state={tab === "fresh" ? feedState : tabState}>
+      {#if tab === "fresh" || followed}
+        {#key tab}
+          <FeedPager {covered} onclip={openGame} bind:this={pager} {items}
+            bind:index={() => followed ? followedIndex : index, changeIndex}
+            bind:failed={() => failed, changeFailure} {playing}>
+            {#if frame.now !== "on"}<NoConnectionCard now={frame.now} onretry={() => frame.retry()} />
+            {:else if followed}<FeedEnd {tab} tabWords={data.tabWords} empty={!data.following} back={() => choose("fresh")} />
+            {:else if $machine === "end"}<FeedEnd {again} />
+            {:else if $machine === "failed" || $machine === "moreFailed"}
+              <FailedState onretry={$machine === "failed" ? again : more} />
+            {:else}<Spinner />{/if}
+          </FeedPager>
+        {/key}
+        {#if items.length}<FeedOverlay {item} {failed} {volume} {press} {move} />{/if}
       {:else}
         <div class="out"><FeedEnd {tab} {signin} {make} /></div>
       {/if}
     </main>
     <MenuBar current="feed" overClip onpick={(place) => (place === "feed" ? choose("fresh") : press(place))} />
-    {#if share && item}<ShareCard
-        open
-        name={item.name}
-        {link}
-        signedIn={false}
-        onway={way}
-        onsignin={() => press("send")}
-        onclose={close}
-      />{/if}
+    {#if actions.notice}
+      {#key actions.notice}<Toast {...actions.notice} place="top" ongone={actions.dismiss} />{/key}
+    {/if}
+    {#if taste && item}
+      {#await import("./TasteCard.svelte") then card}
+        <card.default game={item} onclose={close} onhide={hideGame} />
+      {:catch}<FailedState onretry={close} />{/await}
+    {/if}
+    {#if share && item}
+      {#await import("../../lib/ui/ShareCard.svelte") then card}
+        <card.default open name={item.name} {link} signedIn={false} onway={way}
+          onsignin={() => press("send")} onclose={close} />
+      {:catch}<FailedState onretry={close} />{/await}
+    {/if}
     {#if ask}<SignInAskCard feed open onsignin={signin} onmake={make} onclose={close} />{/if}
   </div>
 </AppShell>
 <style>
+  @media (orientation: portrait) and (max-width: 37.5rem) {
+    :global(body:has([data-feed]) .toast.top) {
+      left: var(--feed-edge);
+      max-width: calc(100% - var(--feed-clear) - var(--feed-edge));
+      transform: none;
+    }
+  }
   .feed,
   .out { position: absolute; inset: 0; }
   [data-plain] { background: var(--felt); }

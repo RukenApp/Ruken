@@ -11,12 +11,14 @@
   type Action = "like" | "save" | "repost" | "share" | "more";
   let {
     on = {},
+    pending = {},
     counts = {},
     failed,
     sound,
     onaction,
   }: {
     sound?: Snippet;
+    pending?: Partial<Record<Action, "queued" | "sending" | "failed">>;
     on?: Partial<Record<Action, boolean>>;
     counts?: Partial<Record<Action, string>>;
     failed?: Action;
@@ -39,7 +41,10 @@
       class="item"
       class:more={!!sound && item.action === "more"}
       class:on={on[item.action]}
-      class:failed={failed === item.action}
+      data-action={item.action}
+      data-state={pending[item.action] ?? (on[item.action] ? "on" : "off")}
+      aria-busy={pending[item.action] === "queued" || pending[item.action] === "sending"}
+      class:failed={failed === item.action || pending[item.action] === "failed"}
       aria-pressed={item.action === "share" || item.action === "more" ? undefined : (on[item.action] ?? false)}
       aria-label={words.rail[item.action]}
       onclick={() => onaction?.(item.action)}
@@ -59,7 +64,9 @@
   .rail { display: flex; flex-direction: column; gap: var(--space-3); align-items: center; }
   .item { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: 0; border: 0; background: none; color: var(--chalk); cursor: pointer; }
   .round { display: grid; place-items: center; width: var(--target); height: var(--target); border-radius: var(--radius-round); }
-  .on { color: var(--pip); }
+  .on[data-action="like"] .round { color: var(--pip); }
+  .on[data-action="repost"] { color: var(--pay-light); }
+  .item[aria-busy="true"] .round { opacity: .65; }
   .count { background: var(--count-fill); padding: var(--thin-line) var(--space-1); border-radius: var(--radius-small); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); text-shadow: var(--glass-ink); }
   .failed .round { box-shadow: inset 0 0 0 var(--line) var(--coral); }
   @media (max-height: 31.25rem) and (orientation: landscape),

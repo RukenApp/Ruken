@@ -15,7 +15,7 @@
   }: { following?: boolean; state?: "rest" | "saving" | "failed"; overClip?: boolean; onclick?: () => void } = $props();
 </script>
 
-<button type="button" class="follow" class:rk-glass={overClip} class:on={following} aria-pressed={following} data-state={state === "rest" ? (following ? "following" : "follow") : state} onclick={() => state !== "saving" && onclick?.()}>
+<button type="button" class="follow" class:rk-glass={overClip} class:on={following} aria-pressed={following} data-following={following} data-state={state} onclick={() => state !== "saving" && onclick?.()}>
   {#if state === "saving"}<Spinner />{:else if following}<Icon name="check" size="small" />{/if}
   {state === "failed" ? words.common.tryAgain : following ? words.follow.following : words.follow.follow}
 </button>

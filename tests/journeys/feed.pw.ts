@@ -12,6 +12,12 @@ async function ready(page: Page, path = "/feed") {
   if (path.startsWith("/g/")) await button(page, "Back").click();
   await waitForState(current(page).locator(".clip"), "playing");
 }
+// The daily shuffle can now start on a Wishlist clip or an unlisted maker.
+async function releasedClip(page: Page) {
+  await page.locator('[data-slug="test-orbit-hop"]').first().evaluate(el => el.scrollIntoView({ behavior: "instant" }));
+  await expect(current(page)).toHaveAttribute("data-slug", "test-orbit-hop");
+  await waitForState(current(page).locator(".clip"), "playing");
+}
 async function step(page: Page, by: string) {
   const before = await current(page).getAttribute("data-id");
   await page.keyboard.press(by);
@@ -111,6 +117,7 @@ test("every signed-out action asks first and both account destinations return to
     if (r.status() === 404) missing.push(r.url());
   });
   await ready(page);
+  await releasedClip(page);
   for (const name of [
     "Play",
     "Follow",
@@ -203,7 +210,7 @@ test("failed clips keep Play and retry one size smaller or skip", async ({ page 
 });
 
 test("keys keep the control slot, shortcuts and desktop step buttons work", async ({ page }) => {
-  await ready(page);
+  await ready(page, "/g/test-orbit-hop");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -240,7 +247,7 @@ test("the rail serves real byte ranges and the open ranker reports health", asyn
 
 test("the gamepad chooses Play first, closes the card and moves to Studio", async ({ page }) => {
   await plugInPad(page);
-  await ready(page);
+  await ready(page, "/g/test-orbit-hop");
   await pressPad(page, PAD.a);
   await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
   await pressPad(page, PAD.b);
@@ -274,6 +281,7 @@ test("feed, account cards and search controls have no missing destination", asyn
   await ready(page, "/g/test-tide-racer");
   await button(page, "Feed").click();
   await expect(page).toHaveURL("/feed");
+  await releasedClip(page);
   await button(page, "Play").click();
   await button(page, "Sign in").click();
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fplay%2F/);
@@ -315,6 +323,7 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
     await expect(stops.nth(i)).toBeFocused();
     await ring(page, true);
   }
+  await releasedClip(page);
   await button(page, "Play").focus();
   await page.keyboard.press("ArrowRight");
   await expect(button(page, "Like")).toBeFocused();
@@ -331,11 +340,13 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await expect(page.getByRole("tablist").locator(":focus")).toHaveCount(0);
   await button(page, "Turn sound on").click();
   await ring(page, false);
-  await page.locator("[data-moving]").evaluate((el) => el.scrollTo({ top: el.clientHeight, behavior: "instant" }));
-  await expect(page.locator("[data-id]").nth(1)).toHaveAttribute("data-current", "true");
+  const orbit = await current(page).getAttribute("data-entry");
+  await expect(current(page).locator("+ [data-entry]")).toBeAttached();
+  await page.locator("[data-moving]").evaluate(el => el.scrollBy({ top: el.clientHeight, behavior: "instant" }));
+  await expect(current(page)).not.toHaveAttribute("data-entry", orbit!);
   await ring(page, false);
   await pressPad(page, PAD.up);
-  await expect(page.locator("[data-id]").first()).toHaveAttribute("data-current", "true");
+  await expect(current(page)).toHaveAttribute("data-entry", orbit!);
   await expect(button(page, "Play")).toBeFocused();
   await ring(page, true);
   await pressPad(page, PAD.right);
@@ -359,14 +370,16 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await page.route("**/api/feed?*", (route) => route.fulfill({ json: { clips: [], next: null } }));
   await page.locator("[data-moving]").evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
   await waitForState(feed(page), "end");
+  const last = await page.locator("[data-entry]").last().getAttribute("data-slug");
+  const primary = button(page, last === "test-soon" ? "Wishlist" : "Play");
   await page.keyboard.press("ArrowUp");
-  await expect(button(page, "Play")).toBeFocused();
+  await expect(primary).toBeFocused();
   await ring(page, true);
   await page.keyboard.press("ArrowRight");
   await expect(button(page, "Like")).toBeFocused();
   await current(page).locator("video").dispatchEvent("error");
   await waitForState(current(page).locator(".clip"), "failed");
-  await expect(button(page, "Play")).toBeFocused();
+  await expect(primary).toBeFocused();
   await ring(page, true);
 });
 
@@ -438,8 +451,10 @@ test("Fresh prefetches across rounds without moving or replacing earlier clips",
   const entries = page.locator("[data-entry]");
   const keys = () => entries.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-entry")));
   let before = await keys();
-  expect(before).toHaveLength(5);
-  for (let i = 1; i <= 14; i++) {
+  expect(before).toHaveLength(6);
+  await expect(entries.and(page.locator('[data-slug="test-soon"]'))).toHaveCount(1);
+  // Later pages fill whole rounds. Step into the third round to trigger the second prefetch.
+  for (let i = 1; i <= 17; i++) {
     await step(page, "ArrowDown");
     if (i === before.length - 2) await expect(entries.nth(before.length)).toBeAttached();
     await expect(entries.nth(i)).toHaveAttribute("data-current", "true");

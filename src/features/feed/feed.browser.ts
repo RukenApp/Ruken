@@ -8,3 +8,4 @@ export { default as FeedOverlay } from "./FeedOverlay.svelte";
 export { default as FeedClip } from "./FeedClip.svelte";
 export { default as SoundCue } from "./SoundCue.svelte";
 export { shareVia, rememberPress, takePress } from "./share.ts";
+export const loadTasteCard = () => import("./TasteCard.svelte");
