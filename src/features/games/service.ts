@@ -1,3 +1,5 @@
+import type { FileStore } from "../../lib/files/store.ts";
+import { recordClips } from "./clips.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
@@ -14,7 +16,7 @@ import { ownGameOr404 } from "./own-game.ts";
 import type { Changes, GamesRepository, GameStore, MakerGame, State } from "./ports.ts";
 import { firstUnanswered, type Part } from "./questions.ts";
 import { releaseAt } from "./release.ts";
-import { gamesRepository } from "./repository.ts";
+import { gamesRepository, ladderRepository } from "./repository.ts";
 
 const words = pickMakerWords("en");
 
@@ -175,6 +177,10 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
   function own<T>(slug: string, userId: string, work: (store: GameStore, game: MakerGame) => Promise<T>) {
     return repository.locked(slug, userId, async store => work(store, await ownGameOr404(store, slug, userId)));
   }
+  async function submit(slug: string, userId: string, live: boolean, files?: FileStore) {
+    if (files) await recordClips(files, (await ownGameOr404(repository, slug, userId)).id, ladderRepository(clock));
+    return own(slug, userId, (store, game) => send(store, game, clock, live));
+  }
   return {
     gameForMaker: repository.gameForMaker,
     freeSlug: (slug: string) => freeSlug(slug, repository.taken),
@@ -188,8 +194,8 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
     },
     answers: (slug: string, userId: string, input: Record<string, unknown>) =>
       own(slug, userId, (store, game) => answer(store, game, input, clock)),
-    sendForReview: (slug: string, userId: string) => own(slug, userId, (store, game) => send(store, game, clock, false)),
-    sendLiveChanges: (slug: string, userId: string) => own(slug, userId, (store, game) => send(store, game, clock, true)),
+    sendForReview: (slug: string, userId: string, files?: FileStore) => submit(slug, userId, false, files),
+    sendLiveChanges: (slug: string, userId: string, files?: FileStore) => submit(slug, userId, true, files),
     takeOff: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
       if (game.state !== "live") throw new GameError(w.live);
       return leaveLive(store, game, "taken_off", null);
@@ -271,7 +277,7 @@ export function applyDecision(id: string, decision: Decision, clock: Clock = sys
       playsOn: playsOnFromControls(changes.controls ?? game.controls), stateReason: null, toFix: [],
       ...(!game.everLive && { acceptedSeenAt: null }),
     });
-    return [];
+    return live ? store.promoteMedia(id, at) : [];
   });
 }
 

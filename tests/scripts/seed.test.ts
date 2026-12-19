@@ -12,7 +12,7 @@ import {
   checkTarget,
   listPreviewKeys,
   shouldUpload,
-  CLIPS,
+  CLIPS, HELD_CLIP,
   GAMES,
   STUDIO_GAMES,
   MAKERS,
@@ -149,8 +149,8 @@ describe("what the seed puts in", () => {
       expect(contentType).toBe(types[key.split(".").pop()!]!);
       sent.push({ bucket, key, file, bytes: statSync(file).size });
     });
-    const expected = CLIPS.map(clip => clip.key);
-    for (const clip of CLIPS) {
+    const expected = [...CLIPS, HELD_CLIP].map(clip => clip.key);
+    for (const clip of [...CLIPS, HELD_CLIP]) {
       if (clip.gameId === "seed-game-cloud") continue;
       const folder = clip.key.replace("/" + clip.shape, "/mp4/" + clip.shape).slice(0, -4);
       for (const name of ["240.mp4", "360.mp4", "poster.jpg", "facts.json"]) {

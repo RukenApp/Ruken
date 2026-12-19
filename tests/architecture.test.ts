@@ -293,3 +293,14 @@ it("the fake GitHub adapter is reachable only through the nonproduction branch",
   expect(real.address("state", true)).toStartWith("https://github.com/apps/app/installations/new?");
   await expect(real.installationOf("preview-maker/sample-game")).rejects.toMatchObject({ status: 503 });
 });
+
+it("allows only the preview encoder branch to construct the fake", async () => {
+  expect(files("src").filter(path => imports(path).some(name => name.includes("fake-encoder"))))
+    .toEqual(["src/features/games/clips.ts"]);
+  const { encoderOf } = await import("../src/features/games/clips.ts");
+  const real = { stream: async () => {} };
+  const root = { auth: { production: true }, encoder: real };
+  expect(encoderOf(root as never)).toBe(real);
+  expect(() => encoderOf({ ...root, encoder: null } as never)).toThrow();
+  expect(encoderOf({ ...root, auth: { production: false } } as never)).not.toBe(real);
+});

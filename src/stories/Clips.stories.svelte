@@ -10,6 +10,8 @@
   import Stage from "./Stage.svelte";
   import tall from "./clips/tall.mp4";
   import wide from "./clips/wide.mp4";
+  import widePoster from "./clips/ladder/wide/poster.jpg";
+  import tallPoster from "./clips/ladder/tall/poster.jpg";
 
   // Reference: Instagram Reels (clips), Linktree (a page's banner and song). Words here are sample data.
   const { Story } = defineMeta({ title: "Clips/Clips" });
@@ -25,6 +27,12 @@
 
 {#snippet still(item: { label: string }, at: number)}<Scene tone={tones[at] ?? "moss"} label={item.label} />{/snippet}
 
+<Story asChild name="ClipPlayer, wide contained in upright"><Stage>
+  <div class="upright"><ClipPlayer contained {wide} poster={widePoster} label="Moss Runner" loop /></div>
+</Stage></Story>
+<Story asChild name="ClipPlayer, upright contained in wide"><Stage>
+  <div class="wide"><ClipPlayer contained {tall} poster={tallPoster} label="Moss Runner" loop /></div>
+</Stage></Story>
 <Story asChild name="ClipPlayer, playing" tags={["pad-only"]}><Stage><ClipPlayer tall={tall} label="Moss Runner" now="playing" /></Stage></Story>
 <Story asChild name="ClipPlayer, running for real"><Stage><ClipPlayer wide={wide} label="Moss Runner" /></Stage></Story>
 <Story asChild name="ClipPlayer, loading"><Stage><ClipPlayer tall={tall} label="Moss Runner" now="loading">{#snippet still()}<Scene />{/snippet}</ClipPlayer></Stage></Story>
@@ -50,3 +58,8 @@
 </Stage></Story>
 <Story asChild name="MediaStrip, picture and video marks"><Stage column><MediaStrip {items} {still} /></Stage></Story>
 <Story asChild name="MediaViewer, keyboard and gamepad"><Stage><MediaViewer open {items} at={2} {still} /></Stage></Story>
+
+<style>
+  .upright { aspect-ratio: 9 / 16; width: min(100%, 45vh); }
+  .wide { aspect-ratio: 16 / 9; width: min(100%, 140vh); }
+</style>

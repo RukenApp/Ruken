@@ -22,6 +22,33 @@ export const words = {
     total: (size: string, limit: string) => `Your game's files add up to ${size}. The most Ruken takes is ${limit}.`,
     slash: (path: string) => `index.html asks for ${path}, with a slash at the start. Take that slash off so it reads ${path.slice(1)}. On Ruken your game sits in its own folder.`,
   },
+  media: {
+    types: "Ruken takes MP4, WebM or MOV videos.",
+    video: "That file doesn't look like a video. Save it as MP4, WebM or MOV and try again.",
+    largeVideo: (bytes: number) => `That video is ${Math.ceil(bytes / 1_000_000)} MB. Videos can be up to 30 MB. Make it shorter or smaller, then choose it again.`,
+    length: (ms: number) => {
+      const seconds = ms > 60000 ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
+      const m = Math.floor(seconds / 60), s = seconds % 60;
+      const time = [m && `${m} minute${m === 1 ? "" : "s"}`, (!m || s) && `${s} second${s === 1 ? "" : "s"}`].filter(Boolean).join(" ");
+      return `That one is ${time}. Clips are 15 to 60 seconds. ${ms > 60000 ? "Cut it shorter" : "Make it longer"}, then add it again.`;
+    },
+    clipsFull: "You can add up to 5 clips of each shape.", keepClip: "Keep at least one clip.",
+    picturesFull: "You can add up to 10 pictures.", keepPictures: "Keep at least three pictures.",
+    picture: "That file doesn't look like a picture. Save it as a JPEG or PNG and try again.",
+    largePicture: (bytes: number) => `That photo is ${Math.ceil(bytes / 1_000_000)} MB. A photo can be up to 5 MB.`,
+    smallPicture: "Choose a picture at least 640 pixels wide and tall.",
+    alt: (name: string, n: number) => `${name}, picture ${n}`,
+    title: "Give the update a title of 1 to 60 characters.", body: "Write 1 to 500 characters.",
+    first: "First", removed: "Clip removed.", undo: "Undo",
+    hint: "Lots of people watch this clip but few tap Play. Try another one.",
+    rules: "No nudity, sex or gore in clips or pictures. Blood is fine.",
+  },
+  numbers: {
+    played: "People played", newPlayers: "New players", cameBack: "Came back", time: "Time per player",
+    daily: "People played each day", wishlists: "New wishlists", retention: "Do they come back?",
+    nextDay: "Next day", week: "After a week", month: "After a month", show: "Show how many people played it",
+    few: "Fewer than 10", empty: "No numbers yet", periods: ["7 days", "28 days", "12 months", "Since it came out"],
+  },
   questions: {
     kinds: { jumping: "Jumping", cute: "Cute", short_levels: "Short levels", puzzle: "Puzzle", racing: "Racing",
       scary: "Scary", story: "Story", shooting: "Shooting", cozy: "Cozy", fighting: "Fighting", cards: "Cards",

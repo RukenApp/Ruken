@@ -8,6 +8,7 @@ import { PrismaClient } from "./generated/prisma/client.ts";
 import { createSharedClient, poolOptions, prisma } from "./db.ts";
 
 import { r2FileStore, type R2Bucket } from "../files/r2-store.ts";
+import type { ClipEncoder } from "./encoder.ts";
 import type { FileStore } from "../files/store.ts";
 
 import { createFakeTexter, createTwilioTexter, type Texter } from "./text.ts";
@@ -45,6 +46,7 @@ export interface Root {
 
 export interface AppRoot extends Root {
   github: { appId: string; appSlug: string; clientId: string; clientSecret: string; privateKey: string } | null;
+  encoder: ClipEncoder | null;
   texter: Texter;
   mailer: Mailer;
   placeOf(request: Request): Place;
@@ -59,12 +61,18 @@ export interface AppRoot extends Root {
 }
 
 /** The bindings this Worker has (wrangler.jsonc). The database and the two services' settings are used in slice 1. */
+interface DurableObjectNamespace<T> {
+  idFromName(name: string): unknown;
+  get(id: unknown): T;
+}
+
 interface Env {
   GITHUB_APP_ID?: string;
   GITHUB_APP_SLUG?: string;
   GITHUB_APP_CLIENT_ID?: string;
   GITHUB_APP_CLIENT_SECRET?: string;
   GITHUB_APP_PRIVATE_KEY?: string;
+  ENCODER?: DurableObjectNamespace<ClipEncoder>;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
   JOBS_SECRET?: string;
@@ -115,10 +123,12 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
   const env = platformEnv as Env | undefined;
   if (env?.HYPERDRIVE === undefined) throw new Error("The Worker has no HYPERDRIVE binding (wrangler.jsonc).");
   if (env.GAME_FILES === undefined) throw new Error("The Worker has no GAME_FILES binding (wrangler.jsonc).");
+  const binding = production && env.ENCODER;
   return {
     client: sharedClient,
     afterAnswer: waitUntil,
     root: {
+      encoder: binding ? { stream: key => binding.get(binding.idFromName(key)).stream(key) } : null,
       auth: {
         production, baseURL: env.BETTER_AUTH_URL || origin,
         secret: env.BETTER_AUTH_SECRET || (production ? "" : "ruken-synthetic-preview-accounts-only"),

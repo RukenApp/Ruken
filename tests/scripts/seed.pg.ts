@@ -11,7 +11,7 @@ import pg from "pg";
 import { readdirSync, readFileSync } from "node:fs";
 import { verifyPassword } from "better-auth/crypto";
 import {
-  CLIPS, FIXTURE_PASSWORD, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
+  CLIPS, HELD_CLIP, FIXTURE_PASSWORD, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
 } from "../../scripts/seed-preview.ts";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
@@ -29,7 +29,7 @@ const TABLES = [
   "User", "Account", "MakerPage", "AgeCheckAttempt", "BillingCustomer", "PremiumMembership", "MembershipStart",
   "MakerAgreement", "PageLink", "GitHubInstallation", "GitHubRepository", "StaffAssignment",
   "GameFile", "GamePullScan", "GameReview", "GameReviewPart", "GameReport", "PageReport",
-  "CheckoutIntent", "Game", "GamePull", "GameClip", "GamePicture", "GameUpdate", "GameAchievement",
+  "CheckoutIntent", "Game", "GamePull", "GameClip", "GameHeldClip", "GamePicture", "GameUpdate", "GameAchievement",
 ] as const;
 
 const admin = new pg.Client({ connectionString: server.toString() });
@@ -121,7 +121,7 @@ describe("the preview seed, on Postgres", () => {
     expect(clips.filter(c => c.ageRating === "age_18").map(c => c.gameId)).toEqual(["seed-game-night"]);
     expect(clips.filter(c => !c.encodedAt).map(c => c.gameId)).toEqual(["seed-game-cloud"]);
     for (const clip of clips) {
-      expect(clip.position).toBe(0);
+      expect(clip.position).toBe(CLIPS.find(c => c.key === clip.key)!.metadata.position);
       if (!clip.encodedAt) {
         expect(clip.ladder).toEqual([]);
         continue;
@@ -253,10 +253,17 @@ describe("the preview seed, on Postgres", () => {
         expect(picture.alt.length).toBeGreaterThan(0);
       }
       const posts = (await db.query(`SELECT "pictureKey" FROM "GameUpdate" WHERE "gameId"=$1`, [game.id])).rows;
-      expect(posts).toHaveLength(2);
+      expect(posts).toHaveLength(game.id === HELD_CLIP.gameId ? 3 : 2);
       for (const post of posts) expect(pictures.map(p => p.key)).toContain(post.pictureKey);
       expect((await db.query(`SELECT code FROM "GameAchievement" WHERE "gameId"=$1`, [game.id])).rows).toHaveLength(3);
     }
+  });
+
+  it("seeds all five upright positions and holds a wide clip and an update for review", async () => {
+    const positions = await db.query(`SELECT position FROM "GameClip" WHERE "gameId"=$1 AND shape='upright' ORDER BY position`, [HELD_CLIP.gameId]);
+    expect(positions.rows.map(row => row.position)).toEqual([0, 1, 2, 3, 4]);
+    expect((await db.query('SELECT key FROM "GameHeldClip"')).rows).toEqual([{ key: HELD_CLIP.key }]);
+    expect((await db.query('SELECT id FROM "GameUpdate" WHERE waiting')).rows).toEqual([{ id: "seed-update-waiting" }]);
   });
 
   it("preserves every row including updatedAt when it runs again", async () => {

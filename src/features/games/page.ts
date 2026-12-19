@@ -18,7 +18,7 @@ export interface GamePage {
   languages: string[];
   released: Date | null;
   bytes: number;
-  week: number | null;
+  week: number | string | null;
   signedIn: boolean;
   needsCheck: boolean;
   media: Media[];

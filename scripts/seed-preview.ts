@@ -169,7 +169,7 @@ const games = [...GAMES.map(game => ({ ...game, state: "live" as const })), ...S
 const BANNER = `pictures/${GAMES[0].publicId}/5eed00000000face.png`;
 
 // Key: clips/<publicId>/<shape>-<16 hex>.mp4, as every clip's (GameClip.key).
-const clip = (game: { id: string; publicId: string }, shape: "upright" | "wide", hex: string) => {
+const clip = (game: { id: string; publicId: string }, shape: "upright" | "wide", hex: string, position = 0) => {
   const sample = shape === "upright" ? "tall" : "wide";
   const folder = join(ROOT, "src/stories/clips/ladder", sample);
   const facts = JSON.parse(readFileSync(join(folder, "facts.json"), "utf8")) as {
@@ -179,14 +179,14 @@ const clip = (game: { id: string; publicId: string }, shape: "upright" | "wide",
   return {
     folder,
     metadata: {
-      position: 0,
+      position,
       ladder: encoded ? facts.sizes : [],
       width: encoded ? facts.width : null,
       height: encoded ? facts.height : null,
       durationMs: encoded ? facts.durationMs : null,
       encodedAt: encoded ? new Date("2026-12-01T00:00:00Z") : null,
     },
-    id: `seed-clip-${game.publicId}-${shape}`,
+    id: `seed-clip-${game.publicId}-${shape}${position ? "-" + position : ""}`,
     gameId: game.id,
     shape,
     key: `clips/${game.publicId}/${shape}-${hex}.mp4`,
@@ -194,14 +194,14 @@ const clip = (game: { id: string; publicId: string }, shape: "upright" | "wide",
   };
 };
 
-/** The first game has clips of both shapes; the others one each. */
+export const HELD_CLIP = clip(GAMES[4], "wide", "5eed00000000e006");
 export const CLIPS = [
   clip(GAMES[0], "upright", "5eed00000000a001"),
   clip(GAMES[0], "wide", "5eed00000000a002"),
   clip(GAMES[1], "upright", "5eed00000000b001"),
   clip(GAMES[2], "wide", "5eed00000000c002"),
   clip(GAMES[3], "wide", "5eed00000000d002"),
-  clip(GAMES[4], "upright", "5eed00000000e001"),
+  ...[0, 1, 2, 3, 4].map(position => clip(GAMES[4], "upright", "5eed00000000e00" + (position + 1), position)),
   clip(GAMES[5], "upright", "5eed00000000f001"),
   clip(GAMES[6], "wide", "5eed00000000a102"),
   ...STUDIO_GAMES.map(game => clip(game, "wide", "5eed00000000b002")),
@@ -212,7 +212,7 @@ export type Upload = (bucket: string, key: string, file: string, contentType: st
 /** Puts the sample clips, pictures and games into the preview bucket. A put of the same key replaces it, so a second run is the same. */
 export async function uploadSamples(upload: Upload) {
   const put = (key: string, file: string) => upload(PREVIEW_BUCKET, key, file, servedTypeFor(key).contentType);
-  for (const one of CLIPS) {
+  for (const one of [...CLIPS, HELD_CLIP]) {
     await put(one.key, join(ROOT, one.file));
     if (!one.metadata.encodedAt) continue;
     const versions = one.metadata.ladder.map(size => `${size}.mp4`);
@@ -620,6 +620,16 @@ export async function seed(db: PrismaClient, remote = false) {
     await seedPage(db, game);
   }
   await seedReports(db);
+  const { gameId, shape, id, key, file, metadata } = HELD_CLIP;
+  await db.gameHeldClip.upsert({
+    where: { id }, update: {},
+    create: { id, gameId, shape, key, contentType: "video/mp4", bytes: statSync(join(ROOT, file)).size, ...metadata },
+  });
+  await db.gameUpdate.upsert({
+    where: { id: "seed-update-waiting" }, update: {},
+    create: { id: "seed-update-waiting", gameId, title: "New flowers", body: "Try growing a sunflower.",
+      waiting: true, publishedAt: new Date("2026-12-01T00:00:00Z"), pictureKey: pictures(GAMES[4].publicId)[0]!.key },
+  });
   for (const one of CLIPS) {
     const { id, gameId, shape, key, file } = one;
     const bytes = statSync(join(ROOT, file)).size;
