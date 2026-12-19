@@ -91,14 +91,6 @@
     picked = picked.includes(id) ? picked.filter(one => one !== id) : [...picked, id];
     onpick?.();
   }
-  async function ways() {
-    view = "ways";
-    try {
-      await navigator.share?.({ title: name, url: link });
-    } catch {
-      // The app list and QR code stay available after dismissal.
-    }
-  }
   const sendWord = $derived(picked.length === 0 ? s.pickFriend : picked.length === 1 ? s.sendTo(first) : s.sendToMany(picked.length));
   const sentWord = $derived(picked.length === 1 ? s.sentTo(first) : s.sentToMany(picked.length));
   const back = () => (view = view === "qr" ? "ways" : "share");
@@ -184,7 +176,7 @@
       {#if !linkOnly}{@render sendButton()}{/if}
       <div class="two" class:out={!signedIn}>
         <CopyButton text={link} />
-        <Button variant="quiet" onclick={ways}><Icon name="more" size="small" />{s.moreWays}</Button>
+        <Button variant="quiet" onclick={() => (view = "ways")}><Icon name="more" size="small" />{s.moreWays}</Button>
       </div>
       {#if now === "sent" || now === "undoing" || undoFailed}
         <Button variant="link" state={now === "undoing" ? "busy" : "rest"} busyWord={undoing} onclick={onundo}>

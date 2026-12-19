@@ -175,7 +175,7 @@ Status rules, used the same way by every handler of this slice:
 
 ### 2.3 Share
 
-- `Share` opens `ShareCard` for everyone. Signed out, or with no friends, it offers `Copy link`, `More ways` (the device's share sheet where there is one, then Text, Email, WhatsApp, Discord, Facebook, X, Reddit), and the QR code, as Slice 2 built, with `Sign in to send it to friends`.
+- `Share` opens `ShareCard` for everyone. Signed out, or with no friends, it offers `Copy link`, `More ways` (our own panel, never the device's share sheet: Text, Email, WhatsApp, Discord, Facebook, X, Reddit), and the QR code, as Slice 2 built, with `Sign in to send it to friends`.
 - Signed in with friends, it also shows up to five faces, `All friends` with its search, and `Send to <name>` (section 4.2). Copying a link, the device's sheet, and the QR code write nothing on the server; the roadmap's "Share" command is the send.
 
 ---
