@@ -7,7 +7,8 @@
   import { page } from "$app/state";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import { loader } from "../../lib/machines/loader.ts";
-  import { command } from "../../lib/machines/command.ts";
+  import { undo } from "../actions/actions.browser.ts";
+  import { command, startCommand } from "../../lib/machines/command.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import AppShell from "../../lib/ui/AppShell.svelte";
@@ -31,9 +32,11 @@
   import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
   import type { FeedClip, FeedPage } from "./service.ts";
 
-  let { data, tab, covered = false }: {
+  let { data, tab, covered = false, preview }: {
+    preview?: { phase: "removing" | "removed" | "remove-failed"; removed: string[]; notice?: typeof actions.notice };
     data: FirstPage & {
       tabWords?: TabWords;
+      unseenLabel?: string;
       following?: number;
       signedIn?: boolean;
     };
@@ -43,13 +46,32 @@
   const words = getWords(),
     w = words.feed;
   const frame = getContext<FrameContext>(FRAME);
-  const tabs = TABS.map(({ key }) => ({ value: key, label: w.tabs[key] }));
   const first = untrack(() => tab === "fresh" ? data.first : null);
   const signedIn = $derived(data.signedIn ?? page.data.signedIn);
-  const followed = $derived(tab === "followed" && signedIn);
-  const following = $derived(followed && data.first ? append(emptyList<FeedClip>(), data.first) : null);
-  let followedIndex = $state(0);
-  $effect(() => { if (!followed) followedIndex = 0; });
+  const finite = $derived(tab !== "fresh" && signedIn);
+  const turn = $derived(tab === "your-turn" && signedIn);
+  const unseen = $derived(!!data.first?.unseen && !turn);
+  const tabs = $derived(TABS.map(({ key }) => ({
+    value: key, label: w.tabs[key], unseen: key === "your-turn" && unseen,
+    ariaLabel: key === "your-turn" && unseen ? data.unseenLabel : undefined,
+  })));
+  const received = $derived(finite && data.first ? append(emptyList<FeedClip>(), data.first) : null);
+  let tabIndex = $state(0);
+  let removed = $state<string[]>(untrack(() => preview?.removed ?? []));
+  let phase = $state<"shown" | "removing" | "removed" | "remove-failed" | "undoing">(untrack(() => preview?.phase ?? "shown"));
+  let removal: ReturnType<typeof startCommand> | undefined;
+  let notice = $state.raw<typeof actions.notice>(untrack(() => preview?.notice));
+  const busy = $derived(phase === "removing" || phase === "undoing");
+  $effect(() => {
+    if (tab === "your-turn" && signedIn && data.first?.unseen) void import("../sends/sends.browser.ts").then(api => api.markSeen()).catch(() => {});
+    return () => {
+      removal?.leave();
+      removal = notice = undefined;
+      removed = [];
+      phase = "shown";
+      tabIndex = 0;
+    };
+  });
   let hidden = $state<string[]>([]);
   let taste = $state(false);
   let list = $state.raw(first ? append(emptyList<FeedClip>(), first) : emptyList<FeedClip>());
@@ -77,10 +99,11 @@
   let pager: FeedPager | undefined = $state();
   const events = feedEvents(frame.capture);
   const actions = clipActions(words.locale, words.common.didntSave, events.followed);
-  const items = $derived((tab === "fresh" ? list.items : following?.items ?? []).filter(c => !hidden.includes(c.slug)));
-  const current = $derived(items[followed ? followedIndex : index]);
+  const items = $derived((tab === "fresh" ? list.items : received?.items ?? []).filter(c => !hidden.includes(c.slug) && (!turn || !removed.includes(c.slug))));
+  const current = $derived(items[finite ? tabIndex : index]);
   const item = $derived(current && actions.view(current));
-  const tabState = $derived(followed ? item ? "ready" : data.following ? "end" : "empty" : "signed-out");
+  const empty = $derived(turn ? !items.length : !data.following);
+  const tabState = $derived(finite ? item ? "ready" : empty ? "empty" : "end" : "signed-out");
   const offline = $derived(frame.now !== "on");
   const link = $derived(page.url.origin + "/g/" + item?.slug);
   const feedState = $derived(
@@ -116,6 +139,44 @@
   function openGame() {
     if (item) void goto(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
   }
+  function remove(slug: string, undoId?: string) {
+    if (busy) return;
+    close();
+    actions.dismiss();
+    const task = startCommand(async id => {
+      const response = undoId ? await undo(undoId)
+        : await (await import("../sends/sends.browser.ts")).removeFromYourTurn(slug, id);
+      return response.ok && (await response.json())[undoId ? "undone" : "removed"] === true;
+    });
+    removal = task;
+    task.machine.subscribe(state => {
+      if (state === "queued" || state === "sending") {
+        notice = undefined;
+        phase = undoId ? "undoing" : "removing";
+      } else if (state === "failed") {
+        phase = undoId ? "removed" : "remove-failed";
+        notice = { kind: "failed", message: undoId ? words.common.didntUndo : words.common.didntSave, onretry: task.retry };
+      } else if (state === "done") {
+        if (undoId) {
+          removed = removed.filter(game => game !== slug);
+          const at = items.findIndex(game => game.slug === slug);
+          if (at >= 0) {
+            tabIndex = at;
+            void tick().then(() => pager?.restore(at));
+            restorePlay();
+          }
+          phase = "shown";
+        } else {
+          const at = items.findIndex(game => game.slug === slug);
+          if (at >= 0 && at < tabIndex) tabIndex--;
+          removed.push(slug);
+          phase = "removed";
+          notice = { kind: "undo", message: data.tabWords!.removed!, onundo: () => remove(slug, task.pendingId!) };
+        }
+      }
+    });
+    task.tap();
+  }
   function press(kind: string, replay = false) {
     if (kind === "studio") return void goto(resolve("/studio"));
     if (kind === "you" && signedIn) {
@@ -123,15 +184,16 @@
       return;
     }
     if (kind === "game") return openGame();
-    if (!share)
+    if (!share && !taste)
       opener = document.activeElement instanceof HTMLElement && document.activeElement.closest("button")
         ? document.activeElement : lastButton;
-    if (kind === "share") {
+    if (kind === "share" || (kind === "send" && signedIn)) {
       share = true;
       return;
     }
     share = false;
     if (item && signedIn) {
+      if (turn && kind === "remove") return remove(item.slug);
       if (kind === "more") { taste = true; return; }
       if (kind === "like" || kind === "save" || kind === "repost" || kind === "follow" || kind === "wishlist")
         return actions.tap(item, kind, replay);
@@ -145,6 +207,7 @@
         return;
       }
     }
+    sendingAfterSignIn = kind === "send";
     rememberPress(item?.slug ?? "", kind, page.url.pathname + page.url.search);
     if (guard.can("signedOut")) ask = guard.send("signedOut") === "askSignIn";
   }
@@ -152,7 +215,7 @@
     if (guard.can("close")) guard.send("close");
     if (!keep) takePress();
     ask = taste = share = false;
-    if (showFocus()) opener?.focus({ preventScroll: true });
+    if (showFocus()) void tick().then(() => opener?.focus({ preventScroll: true }));
     else {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       opener?.blur();
@@ -161,8 +224,10 @@
   function way(key: string) {
     if (item) shareVia(key, w.message(item.name), link);
   }
+  let sendingAfterSignIn = false;
   function account(path: "/sign-in" | "/sign-up") {
-    const next = destination(page.url.pathname + page.url.search);
+    const address = page.url.pathname + page.url.search;
+    const next = sendingAfterSignIn ? address : destination(address);
     close(true);
     void goto(resolve(`${path}?next=${encodeURIComponent(next)}`), {
       shallow: true, reset: false, state: { account: true, revealed: page.state.revealed },
@@ -224,7 +289,7 @@
           ? document.querySelector<HTMLElement>("main [data-pad-first]")
           : buttons[(from + (key === "arrowright" ? 1 : -1) + buttons.length) % buttons.length];
       target?.focus({ preventScroll: true });
-    } else if (tab !== "fresh" && !followed) return;
+    } else if (tab !== "fresh" && !finite) return;
     else if (key === "arrowdown" || key === "pagedown" || (key === " " && !focus?.closest("button"))) move(1);
     else if (key === "arrowup" || key === "pageup") move(-1);
     else if (key === "m") {
@@ -299,7 +364,7 @@
     } else if ((index > 0 && index >= count - 2) || index === count) more();
   });
   $effect(() => {
-    if (!item && showFocus() && (followed || $machine === "end" || offline || $machine === "moreFailed" || $machine === "failed")) {
+    if (!item && showFocus() && (finite || $machine === "end" || offline || $machine === "moreFailed" || $machine === "failed")) {
       void tick().then(() => document.querySelector<HTMLElement>(".last button")?.focus({ preventScroll: true }));
     }
   });
@@ -312,14 +377,14 @@
   }
   function changeIndex(next: number) {
     if (!item && items[next] && document.activeElement?.closest(".last")) restorePlay();
-    if (followed) followedIndex = next;
+    if (finite) tabIndex = next;
     else index = next;
   }
   function hideGame(slug: string) {
     const before = (clips: FeedClip[], at: number) => clips.slice(0, at).filter(c => c.slug === slug).length;
     const fresh = list.items.filter(c => !hidden.includes(c.slug));
     index -= before(fresh, index);
-    if (followed) followedIndex -= before(items, followedIndex);
+    if (finite) tabIndex -= before(items, tabIndex);
     hidden.push(slug);
     close();
   }
@@ -373,36 +438,40 @@
         />{/snippet}
     </TopRow>
     <main data-tab={tab} data-state={tab === "fresh" ? feedState : tabState}>
-      {#if tab === "fresh" || followed}
+      {#if tab === "fresh" || finite}
+        <div data-turn={turn ? "" : undefined} data-state={turn ? phase : undefined}>
         {#key tab}
           <FeedPager {covered} onclip={openGame} bind:this={pager} {items}
-            bind:index={() => followed ? followedIndex : index, changeIndex}
+            bind:index={() => finite ? tabIndex : index, changeIndex}
             bind:failed={() => failed, changeFailure} {playing}>
             {#if frame.now !== "on"}<NoConnectionCard now={frame.now} onretry={() => frame.retry()} />
-            {:else if followed}<FeedEnd {tab} tabWords={data.tabWords} empty={!data.following} back={() => choose("fresh")} />
+            {:else if finite}<FeedEnd {tab} tabWords={data.tabWords} {empty} back={() => choose("fresh")} />
             {:else if $machine === "end"}<FeedEnd {again} />
             {:else if $machine === "failed" || $machine === "moreFailed"}
               <FailedState onretry={$machine === "failed" ? again : more} />
             {:else}<Spinner />{/if}
           </FeedPager>
         {/key}
-        {#if items.length}<FeedOverlay {item} {failed} {volume} {press} {move} />{/if}
+        {#if items.length}<FeedOverlay tabWords={data.tabWords} removing={busy} {item} {failed} {volume} {press} {move} />{/if}
+        </div>
       {:else}
         <div class="out"><FeedEnd {tab} {signin} {make} /></div>
       {/if}
     </main>
     <MenuBar current="feed" overClip onpick={(place) => (place === "feed" ? choose("fresh") : press(place))} />
-    {#if actions.notice}
+    {#if notice}
+      {#key notice}<Toast stays={!!preview} {...notice} place="top" ongone={() => notice = undefined} />{/key}
+    {:else if actions.notice}
       {#key actions.notice}<Toast {...actions.notice} place="top" ongone={actions.dismiss} />{/key}
     {/if}
     {#if taste && item}
       {#await import("./TasteCard.svelte") then card}
-        <card.default game={item} onclose={close} onhide={hideGame} />
+        <card.default removeLabel={data.tabWords?.removeLabel} onremove={() => press("remove")} game={item} onclose={close} onhide={hideGame} />
       {:catch}<FailedState onretry={close} />{/await}
     {/if}
     {#if share && item}
-      {#await import("../../lib/ui/ShareCard.svelte") then card}
-        <card.default open name={item.name} {link} signedIn={false} onway={way}
+      {#await import("../sends/sends.browser.ts") then card}
+        <card.SendCard open game={item.slug} name={item.name} {link} {signedIn} onsent={events.sent} onway={way}
           onsignin={() => press("send")} onclose={close} />
       {:catch}<FailedState onretry={close} />{/await}
     {/if}

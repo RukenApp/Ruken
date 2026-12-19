@@ -68,3 +68,11 @@
 <Story asChild name="FeedScreen TasteCard less"><FeedActionsStage view="less" /></Story>
 <Story asChild name="FeedScreen TasteCard report"><FeedActionsStage view="report" /></Story>
 <Story asChild name="FeedScreen TasteCard reported"><FeedActionsStage view="thanks" /></Story>
+<Story asChild name="FeedScreen Your turn dot"><FeedActionsStage view="dot" /></Story>
+<Story asChild name="FeedScreen Your turn"><FeedActionsStage view="turn" /></Story>
+<Story asChild name="FeedScreen Your turn empty"><FeedActionsStage view="turn-empty" /></Story>
+<Story asChild name="FeedScreen Your turn signed out"><FeedActionsStage view="turn-out" /></Story>
+<Story asChild name="FeedScreen Your turn Remove busy"><FeedActionsStage view="turn-removing" /></Story>
+<Story asChild name="FeedScreen Your turn Remove failed"><FeedActionsStage view="turn-failed" /></Story>
+<Story asChild name="FeedScreen Your turn removed"><FeedActionsStage view="turn-removed" /></Story>
+<Story asChild name="FeedScreen TasteCard Your turn"><FeedActionsStage view="turn-taste" /></Story>

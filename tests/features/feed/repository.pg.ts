@@ -190,3 +190,29 @@ it("reads each repository method in one statement and serves signed-out pages", 
     }
   });
 });
+
+it("Your turn groups the seeded senders and never lists a game Fresh cannot show", async () => {
+  await db.query(`UPDATE "GameClip" SET ladder='{360}', "encodedAt"=now()
+    WHERE "gameId" IN ('seed-game-tide', 'seed-game-night')`);
+  await request(async () => {
+    const service = feedOf({
+      files: new MemoryFileStore(), feedPublic: "", privateFeed: () => null,
+      services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {},
+    });
+    const read = () => service.yourTurnPage(user, "adult");
+    expect((await read()).clips).toMatchObject([{ gameId: "seed-game-tide", senders: [expect.anything(), expect.anything()] }]);
+    const change = (field: string) => db.query(`UPDATE "Game" SET ${field} WHERE id='seed-game-tide'`);
+    await change(`"ageRating"='age_16'`);
+    for (const band of ["adult", "under18", "under16"] as const) {
+      const page = await service.yourTurnPage(user, band);
+      expect(page.clips.length).toBe(band === "under16" ? 0 : 1);
+      expect(!!page.unseen).toBe(band !== "under16");
+      expect(!!(await service.followedPage(user, band)).page.unseen).toBe(band !== "under16");
+    }
+    for (const field of ["ageRating", "oneLine", "livePullId"]) {
+      await expect(change(`"${field}"=NULL`)).rejects.toMatchObject({ code: "23514" });
+    }
+    await change(`state='draft', "heldAnswers"=NULL, "livePullId"=NULL`);
+    expect((await read()).clips).toEqual([]);
+  });
+});

@@ -7,9 +7,14 @@
   import { shortCount } from "../../lib/words/short.ts";
   import ActionRail from "../../lib/ui/ActionRail.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
+  import Face from "../../lib/ui/Face.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
+  import type { TabWords } from "./FeedEnd.svelte";
   import ClipInfo from "./ClipInfo.svelte";
 
-  let { item, failed, volume, press, move }: {
+  let { item, failed, volume, press, move, tabWords, removing }: {
+    tabWords?: TabWords;
+    removing?: boolean;
     item?: FeedClip & { pending?: Pending };
     failed: boolean;
     volume: Snippet;
@@ -22,10 +27,21 @@
 </script>
 
 {#if item}
+  {#if item.senders && !failed}
+    <div data-senders role="img" aria-label={tabWords?.sentBy + " " + new Intl.ListFormat(words.locale).format(item.senders.map(s => s.name))}>
+      {#each item.senders as sender (sender)}
+        <Face name={sender.name} src={sender.photo ?? undefined} />
+      {/each}
+      <span><Icon name="share" size="small" /></span>
+    </div>
+  {/if}
   <div class="caption"><ClipInfo {item} {press} {failed} /></div>
   {#if !failed}
     <div class="actions">
       <ActionRail
+        remove={tabWords?.removeLabel && tabWords.remove ? {
+          label: tabWords.removeLabel, text: tabWords.remove, busy: !!removing, onclick: () => press("remove"),
+        } : undefined}
         pending={item.pending}
         on={{ like: item.marks.liked, save: item.marks.saved, repost: item.marks.reposted }}
         counts={{
@@ -45,6 +61,20 @@
   {#if item && !failed}<IconButton overClip icon="down" label={w.nextClip} onclick={() => move(1)} />{/if}
 </div>
 <style>
+  [data-senders] { position: absolute; top: 24%; left: 22%; display: flex; pointer-events: none; }
+  [data-senders] :global(.face) { width: var(--sender-size, var(--face)); height: var(--sender-size, var(--face)); box-shadow: 0 0 0 var(--ring-width) var(--chalk); }
+  [data-senders] :global(.face + .face) { margin-left: calc(-1 * var(--space-2)); }
+  [data-senders] span { box-shadow: 0 0 0 var(--line) var(--chalk); position: absolute; right: calc(-1 * var(--space-2)); bottom: calc(-1 * var(--space-1)); display: grid; place-items: center; background: var(--done); color: var(--chalk); border-radius: var(--radius-round); padding: var(--space-1); }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    [data-senders] { top: 22%; left: 26%; --sender-size: var(--face-small); }
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    [data-senders] { top: 30%; left: 24%; --sender-size: var(--space-7); }
+  }
+  :global([data-feed]:has(.toast)) [data-senders] { top: max(24%, calc(var(--toast-top) + var(--target-big) + var(--space-3))); }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    :global([data-feed]:has(.toast)) [data-senders] { top: 30%; left: var(--feed-edge); }
+  }
   .caption { position: absolute; bottom: var(--feed-bottom); left: var(--feed-edge); right: var(--feed-clear); max-width: var(--feed-info); }
   .actions { position: absolute; bottom: var(--feed-rail-bottom); right: var(--feed-rail-edge); }
   .steps { display: none; }

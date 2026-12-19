@@ -1,7 +1,7 @@
 <!-- Instagram Reels end and signed-out tabs. -->
 <script module lang="ts">
   type Message = { title: string; line: string };
-  export type TabWords = { empty: Message; end: Message; back: string };
+  export type TabWords = { empty: Message; end: Message; back: string; sentBy?: string; remove?: string; removeLabel?: string; removed?: string };
 </script>
 
 <script lang="ts">
@@ -21,7 +21,7 @@
 </script>
 
 <section data-state={tabWords ? empty ? "empty" : "end" : tab === "fresh" ? "end" : tab === "followed" ? "followedout" : "yourturnout"}>
-  <span><Icon name={tab === "fresh" || (tabWords && !empty) ? "check" : "you"} size="big" /></span>
+  <span><Icon name={tab === "fresh" || (tabWords && !empty) ? "check" : tab === "your-turn" ? "share" : "you"} size="big" /></span>
   {#if tab === "fresh"}
     <h1>{end.title}</h1>
     <p>{end.line}</p>

@@ -52,6 +52,8 @@ interface FriendLikes {
 export interface FeedServiceDeps extends Pick<FeedRepository, "liveGames" | "memberBeatsByGame" | "makersOf">,
   Partial<Pick<FeedRepository, "soonGames" | "playDays" | "liveGameBySlug" | "markCounts">> {
   clock: Clock;
+  hasUnseen?(viewerId: string, gameIds: string[]): Promise<boolean>;
+  yourTurn?(viewerId: string): Promise<{ gameId: string; unseen: boolean; senders: FriendLikes["faces"] }[]>;
   timer?: Timer;
   windowDays?: () => number;
   /** Also report an unavailable binding when resuming a private cursor (V1 resumed quietly). */
@@ -94,6 +96,7 @@ export interface ClipSource {
 
 export interface FeedClip {
   gameId?: string;
+  senders?: { name: string; photo: string | null }[];
   playtestBadge?: boolean;
   soon?: true;
   earlyPlay?: "play" | "startPlaytesting" | "playtest";
@@ -131,6 +134,7 @@ export interface FeedClip {
  * feed learns from is asked, and only once about a game.
  */
 export interface FeedPage {
+  unseen?: boolean;
   clips: FeedClip[];
   next: string | null;
   caughtUp?: string;
@@ -271,6 +275,35 @@ export function createFeedService(deps: FeedServiceDeps) {
     };
   }
 
+  // Both the dot and the tab use the full eligible catalogue, independent of the ranked page.
+  async function incoming(viewerId: string, games: ListedGame[]) {
+    const byId = new Map(games.map(game => [game.id, game]));
+    const rows = await deps.yourTurn?.(viewerId) ?? [];
+    return rows.flatMap(({ gameId, senders, unseen }) => {
+      const game = byId.get(gameId);
+      return game ? [{ game, senders, unseen }] : [];
+    });
+  }
+
+  async function yourTurnPage(viewerId: string, ageBand: ListAge = null): Promise<FeedPage> {
+    const { games, upcoming } = await candidates(ageBand);
+    const rows = await incoming(viewerId, games);
+    if (!rows.length) return { clips: [], next: null };
+    const shown = rows.map(row => row.game);
+    const ids = [...new Set(shown.map(game => game.makerUserId))];
+    const [makers, followed, marks, friends] = await Promise.all([
+      deps.makersOf(ids), deps.followedAmong?.(viewerId, ids), marksFor(viewerId, shown), friendLikesOf(viewerId, shown),
+    ]);
+    return {
+      unseen: rows.some(row => row.unseen), next: null,
+      clips: rows.map(({ game, senders }) => ({
+        ...clipOf(`sent-${game.publicId}`, 0, game, makers.get(game.makerUserId),
+          !!followed?.has(game.makerUserId), viewerId, marks, friends, upcoming.has(game.id)),
+        senders: senders.slice(0, 3).map(({ name, photoKey }) => ({ name, photo: photoKey ? deps.media(photoKey) : null })),
+      })),
+    };
+  }
+
   async function marksFor(viewer: string | null, games: ListedGame[]) {
     if (games.length === 0) return new Map();
     if (deps.marksOf) return deps.marksOf(viewer, games);
@@ -399,12 +432,13 @@ export function createFeedService(deps: FeedServiceDeps) {
     });
     const shownGames = [...new Map(shown.map(({ game }) => [game.id, game])).values()];
     const makerIds = [...new Set(shownGames.map((game) => game.makerUserId))];
-    const [makers, marks, friends] = await Promise.all([
+    const [makers, marks, friends, unseen] = await Promise.all([
       shown.length === 0
         ? new Map<string, Maker>()
         : deps.makersOf(makerIds),
       marksFor(viewerId, shownGames),
       friendLikesOf(viewerId, shownGames),
+      viewerId && after === null ? deps.hasUnseen?.(viewerId, games.map(game => game.id)) : false,
     ]);
     const followed =
       viewerId === null || deps.followedAmong === undefined || makers.size === 0
@@ -434,6 +468,7 @@ export function createFeedService(deps: FeedServiceDeps) {
         ),
       ),
     };
+    if (unseen) result.unseen = true;
     if (caughtUp !== undefined) result.caughtUp = caughtUp;
     const ask = ranked.ask;
     if (ask !== null && asking.kind === "full" && deps.asking !== undefined) {
@@ -454,9 +489,9 @@ export function createFeedService(deps: FeedServiceDeps) {
    */
   async function followedPage(viewerId: string, ageBand: ListAge = null): Promise<{ following: number; page: FeedPage }> {
     const makerIds = deps.followedMakerIds === undefined ? [] : await deps.followedMakerIds(viewerId);
-    if (makerIds.length === 0) return { following: 0, page: { clips: [], next: null } };
     const order = new Map(makerIds.map((id, index) => [id, index]));
     const { games: offeredGames, upcoming } = await candidates(ageBand);
+    const unseen = await deps.hasUnseen?.(viewerId, offeredGames.map(game => game.id));
     const games = offeredGames
       .filter((game) => order.has(game.makerUserId))
       .sort(
@@ -480,6 +515,7 @@ export function createFeedService(deps: FeedServiceDeps) {
     return {
       following: makerIds.length,
       page: {
+        ...(unseen && { unseen }),
         next: null,
         clips: games.map((game) =>
           clipOf(
@@ -595,7 +631,7 @@ export function createFeedService(deps: FeedServiceDeps) {
     return { ...first, clips: [head, ...first.clips.filter((clip) => clip.id !== head.id)] };
   }
 
-  return { page, pageForSlug, followedPage, health, clipHint };
+  return { page, pageForSlug, followedPage, yourTurnPage, health, clipHint };
 }
 
 export type FeedService = ReturnType<typeof createFeedService>;

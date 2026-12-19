@@ -13,9 +13,11 @@
   import type { FeedClip } from "./service.ts";
 
   type Row = { kind: TasteKind; label: string; direction: Direction };
-  let { game, onclose, onhide, preview }: {
+  let { game, onclose, onhide, preview, removeLabel, onremove }: {
     game: Pick<FeedClip, "slug" | "name" | "maker">;
     onclose: () => void;
+    removeLabel?: string;
+    onremove?: () => void;
     onhide: (slug: string) => void;
     preview?: Row[] | "report" | "thanks";
   } = $props();
@@ -121,6 +123,13 @@
       {:else if phase === "not-learning"}<p role="status">{w.notLearning}</p>{/if}
     </div>
     {#snippet actions()}
+      {#if removeLabel}
+        <div class="remove">
+          <Button variant="plain" wide state={phase === "saving" ? "disabled" : "rest"} onclick={onremove}>
+            <Icon name="close" />{removeLabel}
+          </Button>
+        </div>
+      {/if}
       <Button variant="plain" wide state={phase === "saving" ? "disabled" : "rest"} onclick={() => report = "rest"}>
         <Icon name="flag" />{w.report}
       </Button>
@@ -129,6 +138,10 @@
 {/if}
 
 <style>
+  .remove { display: none; }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .remove { display: block; }
+  }
   [data-taste] { display: grid; gap: var(--space-3); }
   .row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, minmax(var(--target), 24%)); align-items: center; gap: var(--space-2); }
   .row + .row { border-top: var(--thin-line) solid var(--quiet-line); padding-top: var(--space-3); }
