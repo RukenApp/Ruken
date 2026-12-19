@@ -1,0 +1,42 @@
+import type { Viewer } from "../accounts/accounts.browser.ts";
+
+export type Player = Pick<Viewer, "userId" | "ageBand">;
+export type Mark = "like" | "save" | "repost";
+export type TasteKind = "game" | "maker" | "genre" | "mood";
+export type Direction = "more" | "less" | "none";
+export interface Taste { game: string; kind: TasteKind; direction: Direction }
+export interface Target {
+  id: string;
+  makerUserId: string;
+  genres: string[];
+  moods: string[];
+  releasedAt: Date | null;
+}
+export type Change =
+  | { kind: "mark"; gameId: string; mark: Mark; on: boolean }
+  | { kind: "follow-game" | "wishlist"; gameId: string; on: boolean }
+  | { kind: "follow-maker"; makerId: string; on: boolean }
+  | { kind: "taste"; gameId: string; choice: TasteKind; direction: Direction }
+  | { kind: "learning"; on: boolean }
+  | { kind: "fresh" }
+  | { kind: "delete-chip"; chipId: string };
+
+export type Refusal = 403 | 404 | 409;
+export type Result = Record<string, boolean | number | string>;
+export type Answer = Refusal | { limited: number } | { result: Result };
+export type Undo =
+  | { type: "send"; ids: string[] }
+  | { type: "remove"; gameId: string; removedAt: string | null }
+  | { type: "fresh"; chips: Chip[]; resetAt: string | null; asked: Asked[] };
+
+type Chip = {
+  id: string; kind: TasteKind; direction: "more" | "less"; value: string;
+  makerUserId: string | null; gameId: string | null; createdAt: string;
+};
+type Asked = { id: string; gameId: string; askedAt: string; answer: "yes" | "no" | null };
+
+export interface ActionRepository {
+  game(viewer: Player, slug: string): Promise<Target | null>;
+  maker(handle: string): Promise<{ userId: string } | null>;
+  save(viewer: Player, id: string, change: Change): Promise<Answer>;
+}

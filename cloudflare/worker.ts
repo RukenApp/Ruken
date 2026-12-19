@@ -1,6 +1,6 @@
 // What Cloudflare runs in production. The SvelteKit adapter builds the app's `fetch` and no scheduled jobs, so this
 // wraps the built app, exports the encoder's class (every Durable Object class must be exported from the Worker), and
-// handles V1's two crons. A cron knocks on its jobs' addresses inside this same Worker; the hourly jobs check clips and send out decisions. A cron with no line here throws, so a trigger added to
+// handles V1's two crons. A cron knocks on its jobs' addresses inside this same Worker; the hourly jobs check clips, send out decisions and sweep receipts. A cron with no line here throws, so a trigger added to
 // wrangler.jsonc without one shows as a failed run instead of doing nothing.
 import app from "../.svelte-kit/cloudflare/_worker.js";
 
@@ -9,8 +9,8 @@ export { ClipEncoder } from "./encoder/durable-object.ts";
 const JOBS: Readonly<Record<string, readonly string[]>> = {
   // 09:17 UTC every day: the account purge (slice 3).
   "17 9 * * *": ["/jobs/purge-accounts"],
-  // Every hour on the hour: record and retry clips, then send out due decisions.
-  "0 * * * *": ["/jobs/encode-clips", "/jobs/decision-day"],
+  // Every hour on the hour: record and retry clips, send out due decisions and sweep old receipts.
+  "0 * * * *": ["/jobs/encode-clips", "/jobs/decision-day", "/jobs/sweep-commands"],
 };
 
 interface Env {

@@ -34,7 +34,7 @@ describe("cloudflare/worker.ts", () => {
     expect(request?.headers.get("authorization")).toBe("Bearer example");
   });
 
-  it.each(["0 * * * *"])("asks for clip encoding and decision day on the %s cron", async (cron) => {
+  it.each(["0 * * * *"])("asks for clip encoding, decision day and the receipt sweep on the %s cron", async (cron) => {
     appFetch.mockClear();
     await worker.default.scheduled({ cron }, { JOBS_SECRET: "example" }, {});
     expect(appFetch.mock.calls.map(([request]) => [
@@ -42,6 +42,7 @@ describe("cloudflare/worker.ts", () => {
     ])).toEqual([
       ["http://ruken.internal/jobs/encode-clips", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/decision-day", "POST", "Bearer example"],
+      ["http://ruken.internal/jobs/sweep-commands", "POST", "Bearer example"],
     ]);
   });
 
