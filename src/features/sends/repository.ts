@@ -1,0 +1,105 @@
+import { systemClock } from "../../lib/clock.ts";
+import { prisma } from "../../lib/server/db.ts";
+import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import type { SendLimits } from "../../lib/server/root.ts";
+import { actionLimit, fingerprint, receipted, type Answer, type Player } from "../actions/actions.ts";
+import { visibleAges } from "../games/games.ts";
+import { friendFace } from "./friends.ts";
+import { sendLimit } from "./limits.ts";
+import type { Friend, Send } from "./ports.ts";
+import { groupSends } from "./your-turn.ts";
+
+export async function friendsOf(userId: string, clock = systemClock) {
+  const rows = await prisma().$queryRaw<(Friend & { adultOn: Date | null })[]>`
+    SELECT p.handle, p.name, p."photoKey", u."adultOn"
+    FROM "MakerFollow" a
+    JOIN "MakerFollow" b ON b."makerId" = a."followerId" AND b."followerId" = a."makerId"
+    JOIN "User" u ON u.id = a."makerId"
+    JOIN "MakerPage" p ON p."userId" = u.id
+    WHERE a."followerId" = ${userId} AND u.id <> ${userId} AND u.status = 'active' AND p.listed
+    ORDER BY GREATEST(a."followedAt", b."followedAt") DESC, p.handle LIMIT 200`;
+  return rows.map(row => friendFace(row, clock));
+}
+
+function mutual(userId: string) {
+  return {
+    status: "active" as const, id: { not: userId },
+    followers: { some: { followerId: userId } }, follows: { some: { makerId: userId } },
+  };
+}
+
+export function friendOf(userId: string, handle: string) {
+  return prisma().makerPage.findFirst({
+    where: { handle, listed: true, user: mutual(userId) }, select: { userId: true },
+  });
+}
+
+function gameOf(tx: Prisma.TransactionClient, viewer: Player, slug: string) {
+  return tx.game.findFirst({
+    where: { slug, state: "live", livePullId: { not: null }, ageRating: { in: visibleAges(viewer) } },
+    select: { id: true },
+  });
+}
+
+export async function sendGame(viewer: Player, id: string, { game, to }: Send,
+  limits: () => Promise<SendLimits>, clock = systemClock) {
+  const { userId } = viewer;
+  return receipted({
+    userId, id, kind: "send", fingerprint: await fingerprint("send", { game, to }),
+    limit: async () => sendLimit(createRateLimiter(prisma(), clock), userId, await limits(), to.length),
+  }, async (tx, now) => {
+    const target = await gameOf(tx, viewer, game);
+    if (!target) return 404;
+    const friends = await tx.makerPage.findMany({
+      where: { handle: { in: to }, listed: true, user: mutual(userId) },
+      select: { userId: true }, orderBy: { userId: "asc" },
+    });
+    if (friends.length !== to.length) return 403;
+    const created = await tx.gameSend.createManyAndReturn({
+      data: friends.map(friend => ({ fromId: userId, toId: friend.userId, gameId: target.id, sentAt: now })),
+      skipDuplicates: true, select: { id: true },
+    });
+    return { result: { sent: friends.length }, undo: { type: "send", ids: created.map(row => row.id) } };
+  }, clock);
+}
+
+export async function removeFromYourTurn(viewer: Player, id: string, game: string, clock = systemClock) {
+  const { userId } = viewer;
+  return receipted({ userId, id, kind: "remove", fingerprint: await fingerprint("remove", { game }) }, async (tx, now) => {
+    const target = await gameOf(tx, viewer, game);
+    if (!target) return 404;
+    const gameId = target.id;
+    // Serialize even the first removal, when there is no previous cutoff to lock.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+    if (!await tx.gameSend.count({ where: { gameId, toId: userId } })) return 404;
+    const where = { userId_gameId: { userId, gameId } };
+    const previous = await tx.yourTurnRemoval.findUnique({ where });
+    await tx.yourTurnRemoval.upsert({
+      where, create: { userId, gameId, removedAt: now }, update: { removedAt: now },
+    });
+    return { result: { removed: true }, undo: { type: "remove", gameId, removedAt: previous?.removedAt.toISOString() ?? null } };
+  }, clock);
+}
+
+export async function markSeen(userId: string, clock = systemClock): Promise<Answer> {
+  const db = prisma();
+  const limit = await actionLimit(createRateLimiter(db, clock), userId);
+  if (!limit.allowed) return { limited: limit.retryAfterSeconds };
+  await db.gameSend.updateMany({ where: { toId: userId, seenAt: null }, data: { seenAt: new Date(clock.epochMs()) } });
+  return { result: { seen: true } };
+}
+
+export async function yourTurn(userId: string, clock = systemClock) {
+  const db = prisma();
+  const rows = await db.gameSend.findMany({
+    where: { toId: userId, from: { status: "active", makerPage: { listed: true } } },
+    select: { gameId: true, sentAt: true, seenAt: true, from: { select: { adultOn: true,
+      makerPage: { select: { handle: true, name: true, photoKey: true } } } } },
+    orderBy: [{ sentAt: "desc" }, { id: "desc" }],
+  });
+  const removals = await db.yourTurnRemoval.findMany({ where: { userId }, select: { gameId: true, removedAt: true } });
+  return groupSends(rows.map(({ from, ...row }) => ({
+    ...row, from: friendFace({ ...from.makerPage!, adultOn: from.adultOn }, clock),
+  })), removals);
+}

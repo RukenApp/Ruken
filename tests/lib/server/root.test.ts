@@ -47,3 +47,26 @@ it("names a production encoder by the original clip key and leaves previews unbo
     delete bindings.ENCODER;
   }
 });
+
+it("uses the bound send rules and stands in for an absent or unavailable service", async () => {
+  const { rootOf } = await import("../../../src/lib/server/root.ts");
+  const { env } = await import("cloudflare:workers");
+  const bindings = env as { PRIVATE?: unknown };
+  const limits = () => rootOf().root.sendLimits();
+  const fallback = { rules: [
+    { name: "hour", rule: { max: 60, windowMs: 3600000 } },
+    { name: "day", rule: { max: 300, windowMs: 86400000 } },
+  ] };
+  expect(await limits()).toEqual(fallback);
+  try {
+    const custom = { rules: [{ name: "test", rule: { max: 2, windowMs: 3000 } }] };
+    bindings.PRIVATE = { sendLimits: async () => custom };
+    expect(await limits()).toEqual(custom);
+    bindings.PRIVATE = { sendLimits: async () => ({ rules: [] }) };
+    expect(await limits()).toEqual(fallback);
+    bindings.PRIVATE = { sendLimits: async () => { throw new Error(); } };
+    expect(await limits()).toEqual(fallback);
+  } finally {
+    delete bindings.PRIVATE;
+  }
+});

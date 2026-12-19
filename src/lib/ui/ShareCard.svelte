@@ -1,8 +1,9 @@
-<!-- Sharing a game, a talk or a page (components.md section 3): nobody picked → one picked → several → sending →
+<!-- Instagram Reels. Sharing a game, a talk or a page (components.md section 3): nobody picked → one picked → several → sending →
      sent, with Undo, or didn't send. All friends (with a search), More ways and the QR code open in its place and
      Back returns, as cards stack. Copy link turns into Copied. With no friends yet or signed out, only the link
      and other apps are offered. -->
 <script lang="ts">
+  import { Toggle } from "bits-ui";
   import Button from "./Button.svelte";
   import Card from "./Card.svelte";
   import CopyButton from "./CopyButton.svelte";
@@ -27,6 +28,12 @@
     picked = $bindable([]),
     view = $bindable("share"),
     now = "rest",
+    pick = words.share.pick,
+    undoing = words.common.undo,
+    notice,
+    retryLoad,
+    undoFailed = false,
+    onpick,
     onsend,
     onundo,
     onway,
@@ -41,7 +48,13 @@
     signedIn?: boolean;
     picked?: string[];
     view?: View;
-    now?: "rest" | "sending" | "sent" | "failed" | "undone";
+    now?: "rest" | "loading" | "sending" | "sent" | "failed" | "undoing" | "undone";
+    pick?: string;
+    undoing?: string;
+    notice?: string;
+    retryLoad?: () => void;
+    undoFailed?: boolean;
+    onpick?: () => void;
     onsend?: (ids: string[]) => void;
     onundo?: () => void;
     onway?: (way: string) => void;
@@ -53,37 +66,67 @@
     text: "T", email: "@", whatsapp: "W", discord: "D", facebook: "f", x: "X", reddit: "R",
   };
   let looking = $state("");
-  const few = $derived(friends.slice(0, 5));
-  const found = $derived(looking.trim() === "" ? friends : friends.filter((one) => one.name.toLowerCase().includes(looking.trim().toLowerCase())));
-  const first = $derived(friends.find((one) => one.id === picked[0])?.name ?? "");
-  const linkOnly = $derived(!signedIn || friends.length === 0);
-  const shown = $derived(
-    view !== "share"
-      ? view
-      : !signedIn
-        ? "signed-out"
-        : friends.length === 0
-          ? "no-friends"
-          : now !== "rest"
-            ? now
-            : picked.length === 0
-              ? "nobody"
-              : picked.length === 1
-                ? "one"
-                : "several",
-  );
-  const toggle = (id: string) => (picked = picked.includes(id) ? picked.filter((one) => one !== id) : [...picked, id]);
+  const few = $derived.by(() => {
+    // The phone has three places. Keep the latest picks from All friends in those places.
+    const latest = picked.slice(-3);
+    const priority = (id: string) => latest.includes(id) ? 2 : picked.includes(id) ? 1 : 0;
+    return friends.toSorted((a, b) => priority(b.id) - priority(a.id)).slice(0, 5);
+  });
+  const query = $derived(looking.trim().toLowerCase());
+  const found = $derived(friends.filter(one => one.name.toLowerCase().includes(query) || one.id.includes(query)));
+  const first = $derived(friends.find(one => one.id === picked[0])?.name ?? "");
+  const linkOnly = $derived(!signedIn || friends.length === 0 || now === "loading");
+  const locked = $derived(now === "sending" || now === "sent" || now === "undoing" || undoFailed);
+  const shown = $derived.by(() => {
+    if (view === "friends") return "all";
+    if (view !== "share") return view;
+    if (!signedIn) return "signed-out";
+    if (now !== "rest") return now;
+    if (friends.length === 0) return "no-friends";
+    if (picked.length === 0) return "nobody";
+    if (picked.length === 1) return "one";
+    return picked.length === friends.length ? "all" : "several";
+  });
+  function toggle(id: string) {
+    picked = picked.includes(id) ? picked.filter(one => one !== id) : [...picked, id];
+    onpick?.();
+  }
+  async function ways() {
+    view = "ways";
+    try {
+      await navigator.share?.({ title: name, url: link });
+    } catch {
+      // The app list and QR code stay available after dismissal.
+    }
+  }
   const sendWord = $derived(picked.length === 0 ? s.pickFriend : picked.length === 1 ? s.sendTo(first) : s.sendToMany(picked.length));
   const sentWord = $derived(picked.length === 1 ? s.sentTo(first) : s.sentToMany(picked.length));
   const back = () => (view = view === "qr" ? "ways" : "share");
 </script>
 
 {#snippet sendButton()}
-  {#if now === "sent"}
-    <Button wide state="disabled"><Icon name="check" size="small" />{sentWord}</Button>
+  {#if now === "sent" || now === "undoing" || undoFailed}
+    <div class="sent" role="status"><Icon name="check" size="small" />{sentWord}</div>
   {:else}
-    <Button wide state={now === "sending" ? "busy" : now === "failed" ? "failed" : picked.length === 0 ? "disabled" : "rest"} onclick={() => onsend?.(picked)}>{sendWord}</Button>
+    <Button wide state={now === "sending" ? "busy" : now === "failed" ? "failed" : picked.length === 0 ? "disabled" : "rest"} onclick={() => { view = "share"; onsend?.(picked); }}>{sendWord}</Button>
   {/if}
+{/snippet}
+
+{#snippet choice(friend: Friend, row: boolean)}
+  {@const selected = picked.includes(friend.id)}
+  <Toggle.Root pressed={selected} onPressedChange={() => toggle(friend.id)} disabled={locked || (!selected && picked.length >= 50)}>
+    {#snippet child({ props })}
+      <button {...props} class:face={!row} class:friend={row} class:on={selected} aria-label={friend.name}>
+        {#if row}
+          <Face name={friend.name} src={friend.face} size="small" /><span class="who">{friend.name}</span>
+          {#if selected}<Icon name="check" size="small" />{/if}
+        {:else}
+          <span class="pic"><Face name={friend.name} src={friend.face} />{#if selected}<span class="badge"><Icon name="check" size="small" /></span>{/if}</span>
+          <span class="who">{friend.name}</span>
+        {/if}
+      </button>
+    {/snippet}
+  </Toggle.Root>
 {/snippet}
 
 {#if view === "friends"}
@@ -92,16 +135,11 @@
       <SearchField label={s.findFriend} placeholder={s.findFriend} bind:value={looking} search={found.length === 0 ? "nothing" : "idle"} />
       <ul class="list">
         {#each found as friend (friend.id)}
-          <li>
-            <button type="button" class="friend" class:on={picked.includes(friend.id)} aria-pressed={picked.includes(friend.id)} onclick={() => toggle(friend.id)}>
-              <Face name={friend.name} src={friend.face} size="small" /><span class="who">{friend.name}</span>
-              {#if picked.includes(friend.id)}<Icon name="check" size="small" />{/if}
-            </button>
-          </li>
+          <li>{@render choice(friend, true)}</li>
         {/each}
       </ul>
     </div>
-    {#snippet actions()}{@render sendButton()}{/snippet}
+    {#snippet actions()}{#if notice}<p role="status">{notice}</p>{/if}{@render sendButton()}{/snippet}
   </Card>
 {:else if view === "ways"}
   <Card bind:open look="card" title={s.moreWays} onback={back} {onclose}>
@@ -117,43 +155,50 @@
     <div class="qr" data-state={shown}><QRBox {link} {name} /><p>{s.qrInstruction(name)}</p></div>
   </Card>
 {:else}
-  <Card bind:open look="card" title={s.title(name)} {onclose}>
+  <Card bind:open look="card" beside={!linkOnly} title={s.title(name)} {onclose}>
     <div class="share" data-state={shown}>
-      {#if !signedIn}
+      {#if now === "loading"}
+        <p role="status">{words.common.loading}</p>
+      {:else if retryLoad}
+        <FieldError text={notice ?? words.common.didntSave} />
+        <Button wide onclick={retryLoad}>{words.common.tryAgain}</Button>
+      {:else if !signedIn}
         <p>{s.linkOnly}</p>
       {:else if friends.length === 0}
         <p>{s.noFriends}</p>
         <p>{s.linkOnly}</p>
       {:else}
-        <p>{s.pick}</p>
+        <p>{pick}</p>
         <div class="faces">
           {#each few as friend (friend.id)}
-            <button type="button" class="face" class:on={picked.includes(friend.id)} aria-pressed={picked.includes(friend.id)} disabled={now === "sending" || now === "sent"} onclick={() => toggle(friend.id)}>
-              <span class="pic"><Face name={friend.name} src={friend.face} />{#if picked.includes(friend.id)}<span class="badge"><Icon name="check" size="small" /></span>{/if}</span>
-              <span class="who">{friend.name}</span>
-            </button>
+            {@render choice(friend, false)}
           {/each}
-          <button type="button" class="face" onclick={() => (view = "friends")}><span class="pic all"><Icon name="more" /></span><span class="who">{s.allFriends}</span></button>
+          <button type="button" class="face" disabled={locked} onclick={() => (view = "friends")}><span class="pic all"><Icon name="more" /></span><span class="who">{s.allFriends}</span></button>
         </div>
       {/if}
-      {#if now === "failed"}<FieldError text={s.didntSend} />{/if}
+      {#if notice && !retryLoad}<p role="status">{notice}</p>{/if}
+      {#if now === "failed" && !retryLoad}<FieldError text={undoFailed ? words.common.didntUndo : s.didntSend} />{/if}
       {#if now === "undone"}<p class="quiet" role="status">{s.notSent}</p>{/if}
     </div>
     {#snippet actions()}
       {#if !linkOnly}{@render sendButton()}{/if}
       <div class="two" class:out={!signedIn}>
         <CopyButton text={link} />
-        <Button variant="quiet" onclick={() => (view = "ways")}><Icon name="more" size="small" />{s.moreWays}</Button>
+        <Button variant="quiet" onclick={ways}><Icon name="more" size="small" />{s.moreWays}</Button>
       </div>
-      {#if now === "sent"}<Button variant="link" onclick={onundo}>{words.common.undo}</Button>{/if}
+      {#if now === "sent" || now === "undoing" || undoFailed}
+        <Button variant="link" state={now === "undoing" ? "busy" : "rest"} busyWord={undoing} onclick={onundo}>
+          {undoFailed ? words.common.tryAgain : words.common.undo}
+        </Button>
+      {/if}
       {#if !signedIn}<Button variant="quiet" wide onclick={onsignin}>{s.signInToSend}</Button>{/if}
     {/snippet}
   </Card>
 {/if}
 
 <style>
-  .share { display: grid; gap: var(--space-3); }
-  .faces { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .share { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .faces { display: flex; gap: var(--space-2); }
   .face { display: grid; justify-items: center; gap: var(--space-1); min-width: var(--target); padding: var(--space-1); border: 0; border-radius: var(--radius-chip); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-sm) / 1.2 var(--font-text); cursor: pointer; }
   .pic { position: relative; display: grid; place-items: center; }
   .all { width: var(--target); height: var(--target); border-radius: var(--radius-field); background: var(--felt-raised); }
@@ -162,7 +207,33 @@
   .list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
   .friend { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--target); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-chip); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); text-align: left; cursor: pointer; }
   .friend.on { background: var(--felt-deep); color: var(--pay-light); }
-  .who { flex: 1; }
+  .who { flex: 1; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .faces .face:not(:last-child) { min-width: 0; flex: 1; max-width: var(--target-big); grid-template-columns: minmax(0, 1fr); }
+  .faces .face:last-child { flex: none; }
+  .faces .face:last-child .who { overflow: visible; }
+  .face.on .pic { box-shadow: 0 0 0 var(--ring-width) var(--pay-light); border-radius: var(--radius-box); }
+  [data-state="sent"] .on .pic { box-shadow: 0 0 0 var(--ring-width) var(--done); }
+  [data-state="sent"] .badge { background: var(--done); }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .faces .face:last-child { font-size: var(--feed-tab-small); }
+    .faces .face:nth-child(n+4):not(:last-child) { display: none; }
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    :global(.card.beside:has(.share .faces)) {
+      width: min(var(--page-width), 100% - var(--space-5));
+      --card-beside-actions: calc(6 * var(--target));
+    }
+    .share { gap: var(--space-2); }
+    .share p { font-size: var(--text-sm); line-height: var(--line-tight); }
+    .faces { gap: var(--space-1); }
+    .face { font-size: var(--feed-tab-small); }
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape) and (max-width: 50rem) {
+    :global(.card.beside:has(.share .faces)) { --card-beside-actions: 44%; }
+    .faces .face:nth-child(n+4):not(:last-child) { display: none; }
+    .two { grid-template-columns: 1fr; }
+  }
+  .two :global(button) { justify-content: center; padding-inline: var(--space-1); }
   .ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3) var(--space-2); }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .ways { grid-template-columns: repeat(8, minmax(0, 1fr)); }
@@ -181,6 +252,7 @@
   .qr { display: grid; place-items: center; text-align: center; gap: var(--space-2); }
   .qr p { margin: 0; }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .sent { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--target); border-radius: var(--radius-button); background: var(--done); color: var(--chalk); font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); overflow-wrap: anywhere; }
   .quiet { color: var(--sage); }
   .two.out { grid-template-columns: 1fr; }
   .out :global(.copy) { justify-content: center; min-height: var(--target); font-size: var(--text-lg); }
