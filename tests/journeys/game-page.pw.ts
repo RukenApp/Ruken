@@ -1,3 +1,4 @@
+import { selectClip } from "../support/feed-actions.ts";
 import { player } from "../support/playing.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { layoutProblems } from "../support/layout.ts";
@@ -15,6 +16,9 @@ test("tapping a clip opens the bento game page with about, facts, updates, achie
   await page.keyboard.press("ArrowDown");
   await expect(page.locator("[data-entry]").nth(1)).toHaveAttribute("data-current", "true");
   await expect(page.locator("[data-moving]")).toHaveAttribute("data-moving", "no");
+  // Keep a noninitial position for Back, with the seeded updates and achievements.
+  const first = await page.locator("[data-entry]").first().getAttribute("data-slug");
+  await selectClip(page, first === "test-orbit-hop" ? "test-mossy-maze" : "test-orbit-hop");
   const entry = await current.getAttribute("data-entry");
   const slug = await current.getAttribute("data-slug");
   await current.locator("video").click();

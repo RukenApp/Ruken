@@ -1,3 +1,4 @@
+import { selectClip } from "../support/feed-actions.ts";
 import { playing } from "../support/playing.ts";
 import { expect, test } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
@@ -29,6 +30,7 @@ test("tapping Play signed out signs in, joins for $0 through checkout, and launc
     await expect(page).toHaveURL("/feed");
     const item = page.locator("[data-current=true]");
     await waitForState(item.locator(".clip"), "playing");
+    await selectClip(page, "test-orbit-hop");
     const slug = await item.getAttribute("data-slug");
     const name = await page.locator(".info h1").innerText();
     const play = "/play/" + slug;
