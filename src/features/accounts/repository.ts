@@ -880,3 +880,8 @@ export function parentRepository(db: AccountDatabase, clock: Clock, lifetime: nu
     },
   };
 }
+
+export async function staffRolesOf(userId: string, db = prisma()) {
+  const rows = await db.staffAssignment.findMany({ where: { userId }, select: { role: true } });
+  return rows.map(row => row.role);
+}

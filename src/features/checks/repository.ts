@@ -1,0 +1,160 @@
+import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { prisma } from "../../lib/server/db.ts";
+import type { Clock } from "../../lib/clock.ts";
+import { staffRolesOf } from "../accounts/accounts.ts";
+import { applyDecision, createReports, gamesRepository, reportRepository, type Decision } from "../games/games.ts";
+import { countedMs } from "../play/play.ts";
+import { ACCEPTANCE_DAYS } from "./acceptance.ts";
+import { lapsed } from "./decision-day.ts";
+import type { DayStore, ReviewSnapshot } from "./ports.ts";
+import { GAME_STAFF_ROLES } from "./staff.ts";
+import type { Fix } from "./send-back.ts";
+
+const snapshot = {
+  id: true, state: true, pendingPullId: true, pendingSince: true, livePullId: true, changedAt: true,
+} as const;
+const effective = { OR: [{ goesOutOn: null }, { outcome: { result: "applied" as const } }] };
+const standing = {
+  ...snapshot, name: true, slug: true,
+  reviews: {
+    where: { OR: [
+      { decision: "accepted" as const, ...effective },
+      { goesOutOn: { not: null }, outcome: null },
+    ] },
+    select: { decision: true, pullId: true, decidedAt: true, goesOutOn: true, outcome: true },
+  },
+} as const satisfies Prisma.GameSelect;
+
+const clip = { shape: true, key: true, position: true, ladder: true };
+const byPosition = { position: "asc" } as const;
+const details = {
+  ...standing, publicId: true, oneLine: true, about: true, ageRating: true, contentMarks: true, pullProblem: true,
+  genres: true, moods: true, releasedAt: true, playerModes: true, controls: true, serverAreas: true, languages: true,
+  playsOffline: true, goodToKnow: true, connectHosts: true, contentAnswers: true, contentNote: true,
+  maker: { select: { name: true, _count: { select: { games: { where: { reviews: { some: {
+    ...effective, decision: "accepted",
+  } } } } } } } },
+  pictures: { select: { key: true, position: true }, orderBy: byPosition },
+  heldAgeRating: true, heldContentMarks: true, heldAnswers: true, heldBannerKey: true, bannerKey: true,
+  pulls: { orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1, select: { id: true } },
+  pendingPull: { select: { id: true, gameId: true, connectHosts: true, fileCount: true, totalBytes: true, scan: true } },
+  clips: { select: clip, orderBy: byPosition }, heldClips: { select: clip, orderBy: byPosition },
+  heldPictures: { select: { key: true, position: true }, orderBy: byPosition },
+  updates: { where: { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } },
+    { heldPictureKey: { not: null } }] }, select: { title: true, body: true, heldTitle: true, heldBody: true,
+      heldPictureKey: true, pictureKey: true, waiting: true } },
+} satisfies Prisma.GameSelect;
+
+async function taken(db: Prisma.TransactionClient, day: Date) {
+  const yeses = await db.gameReview.findMany({
+    where: { goesOutOn: day, decision: "accepted", outcome: null },
+    select: { pullId: true, decidedAt: true, game: { select: snapshot } },
+  });
+  return yeses.filter(review => !lapsed(review, review.game)).length;
+}
+
+export function checksRepository(clock: Clock, db = prisma()) {
+  const now = () => new Date(clock.epochMs());
+  function store(tx: Prisma.TransactionClient) {
+    const games = gamesRepository(db, tx);
+    return {
+      async lock(id: string) {
+        const [game] = await tx.$queryRaw<ReviewSnapshot[]>`SELECT id, state::text, "pendingPullId",
+          "pendingSince", "livePullId", "changedAt" FROM "Game" WHERE id = ${id} FOR UPDATE`;
+        return game ?? null;
+      },
+      game: (id: string) => tx.game.findUnique({ where: { id }, select: details }),
+      taken: (day: Date) => taken(tx, day),
+      owns: games.ownsPull,
+      apply: (id: string, decision: Decision) => applyDecision(id, decision, clock, games),
+      async review(data: { gameId: string; staffUserId: string; pullId: string; decision: Decision["decision"];
+        decidedAt: Date; goesOutOn: Date | null }, parts: Fix[]) {
+        await tx.gameReview.create({ data: { ...data, parts: { create: parts } } });
+      },
+      alreadySent: async (day: Date) => !!await tx.decisionDay.count({ where: { day } }),
+      due: (day: Date) => tx.gameReview.findMany({
+        where: { goesOutOn: day, outcome: null }, orderBy: { decidedAt: "asc" },
+        select: { id: true, gameId: true, decision: true, pullId: true, decidedAt: true, parts: { select: { part: true } } },
+      }),
+      async recordOutcome(reviewId: string, result: "applied" | "lapsed") {
+        await tx.decisionOutcome.create({ data: { reviewId, result } });
+      },
+      async recordDay(day: Date, seats: number) {
+        await tx.decisionDay.create({ data: { day, seats, wentOutAt: now() } });
+      },
+    } satisfies DayStore & Record<string, unknown>;
+  }
+  return {
+    roles: (userId: string) => staffRolesOf(userId, db),
+    async firstGameStaff() {
+      const row = await db.staffAssignment.findFirst({
+        where: { role: { in: [...GAME_STAFF_ROLES] } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: { userId: true },
+      });
+      return row?.userId ?? null;
+    },
+    grantFirstOwner: (phoneNumber: string | null) => db.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('first-owner', 0))`;
+      if (await tx.staffAssignment.count()) return "already_one";
+      const user = phoneNumber && await tx.user.findUnique({ where: { phoneNumber }, select: { id: true } });
+      if (!user) return "no_account";
+      await tx.staffAssignment.create({ data: { userId: user.id, role: "owner" } });
+      return "granted";
+    }),
+    async locked<T>(work: (rows: ReturnType<typeof store>) => Promise<T>) {
+      return db.$transaction(async tx => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(7340113)`;
+        return work(store(tx));
+      }, { timeout: 120_000 });
+    },
+    sentDays: () => db.decisionDay.findMany({ select: { day: true } }),
+    taken: (day: Date) => taken(db, day),
+    waiting: () => db.game.findMany({
+      where: { state: { in: ["waiting", "live"] }, pendingSince: { not: null }, pendingPullId: { not: null } },
+      orderBy: [{ pendingSince: "asc" }, { id: "asc" }],
+      select: { ...standing, maker: { select: { name: true } }, pendingPull: { select: { scan: { select: { flags: true } } } } },
+    }),
+    game: (slug: string) => db.game.findUnique({ where: { slug }, select: details }),
+    reports: () => createReports(reportRepository(clock, db), clock).forReview(),
+    async playedSeconds(gameId: string) {
+      const sessions = await db.playSession.findMany({
+        where: { gameId }, select: { startedAt: true, beats: { select: { receivedAt: true, attentive: true } } },
+      });
+      return Math.floor(sessions.reduce((sum, s) => sum + countedMs(+s.startedAt,
+        s.beats.map(b => ({ atMs: +b.receivedAt, attentive: b.attentive }))), 0) / 1000);
+    },
+    async acceptance() {
+      const since = new Date(clock.epochMs() - ACCEPTANCE_DAYS * 86400000);
+      const [row] = await db.$queryRaw<{ decided: number; accepted: number }[]>`
+        SELECT count(*)::int AS decided, (count(*) FILTER (WHERE accepted))::int AS accepted
+        FROM (
+          SELECT min(coalesce(d."wentOutAt", r."decidedAt")) AS first, bool_or(r.decision = 'accepted') AS accepted
+          FROM "GameReview" r LEFT JOIN "DecisionOutcome" o ON o."reviewId" = r.id
+          LEFT JOIN "DecisionDay" d ON d.day = r."goesOutOn"
+          WHERE (r."goesOutOn" IS NULL OR o.result = 'applied') AND r.decision <> 'taken_down'
+            AND coalesce(d."wentOutAt", r."decidedAt") <= ${now()}
+          GROUP BY r."gameId"
+        ) games WHERE first >= ${since}`;
+      return row!;
+    },
+    makerState: (makerUserId: string, slug: string) => db.game.findFirst({
+      where: { makerUserId, slug, state: { not: "thrown_away" } },
+      select: { ...snapshot, name: true, acceptedSeenAt: true, toFix: true, releasedAt: true, stateReason: true,
+        reviews: { where: effective, orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }], take: 1,
+          select: { decision: true, goesOutOn: true, parts: { select: { part: true, reason: true, note: true } } } },
+        _count: { select: { reviews: { where: { ...effective, decision: "accepted" } } } } },
+    }),
+    acceptedCount: (goesOutOn: Date) => db.gameReview.count({
+      where: { decision: "accepted", goesOutOn, outcome: { result: "applied" } },
+    }),
+    markAcceptedSeen: (userId: string, slug: string) => db.$transaction(async tx => {
+      const games = gamesRepository(db, tx);
+      await games.locked(slug, userId, async store => {
+        const game = await tx.game.findFirst({
+          where: { slug, makerUserId: userId, state: "live", acceptedSeenAt: null }, select: { id: true },
+        });
+        if (game) await store.save(game.id, { acceptedSeenAt: now() });
+      });
+    }),
+  };
+}

@@ -2,7 +2,8 @@ import { systemClock } from "../../lib/clock.ts";
 import type { PlayViewer } from "./may-play.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { playLimiter, playRepository } from "./repository.ts";
-import { recordBeat, startPlay, type PlaySettings } from "./sessions.ts";
+import { passFor } from "./passes.ts";
+import { gameAddress, recordBeat, startPlay, type PlaySettings } from "./sessions.ts";
 
 export { deviceOf, mayPlay, playBasis, type PlayBasis, type PlayGame, type PlayViewer } from "./may-play.ts";
 export { type PlaySettings, type BeatResult } from "./sessions.ts";
@@ -25,4 +26,15 @@ export function playerFor({ play }: AppRoot) {
 
 export function reportLoadFailure(viewer: Pick<PlayViewer, "userId" | "ageBand">, gameId: string) {
   return playRepository().reportBroken(viewer, gameId, new Date(systemClock.epochMs()));
+}
+
+/** Staff get a pass for the waiting pull, without starting a counted play session. */
+export async function reviewLook(play: AppRoot["play"], userId: string,
+  game: { id: string; publicId: string }, pull: { id: string; connectHosts: string[] }, now: number) {
+  const url = gameAddress({ ...play, address: name => play.gameAddressPattern.replace("{name}", name) }, game.publicId);
+  if (!url) return null;
+  const owner = { userId, gameId: game.id, pullId: pull.id };
+  const { pass } = await passFor(playRepository(), owner, game.publicId, pull.connectHosts, play.passSecret, now);
+  url.pathname = url.pathname.replace(/\/$/, "") + `/${pass}/`;
+  return url.href;
 }

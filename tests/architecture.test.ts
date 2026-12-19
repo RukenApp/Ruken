@@ -21,14 +21,15 @@ const LAYERS = [
   "src/features/games",
   "src/features/play",
   "src/features/feed",
-  "src/features/profiles",
   "src/features/gamefiles",
+  "src/features/checks",
+  "src/features/profiles",
   "src/features/playtest",
   "src/features/pages",
   "src/routes",
 ] as const;
 
-const BARRELS = ["accounts", "membership", "games", "play", "feed", "profiles", "gamefiles", "playtest"];
+const BARRELS = ["accounts", "membership", "games", "play", "feed", "profiles", "gamefiles", "checks", "playtest"];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
@@ -184,7 +185,7 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
     if (visited.has(path)) return;
     if (name === "feed") expect(path).not.toStartWith("src/features/playtest/");
     visited.add(path);
-    if (name === "feed") expect(path).not.toStartWith("src/features/profiles/");
+    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks)|lib\/words\/maker)\//);
     for (const from of imports(path)) {
       const to = target(path, from);
       expect(PRISMA.test(from) || /(^|\/)repository(\.ts)?$|^src\/lib\/server\//.test(to ?? ""), path + " -> " + from).toBe(false);

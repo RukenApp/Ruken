@@ -1,0 +1,172 @@
+import { systemClock, type Clock } from "../../lib/clock.ts";
+import type { AppRoot } from "../../lib/server/root.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { GameError, type Decision } from "../games/games.ts";
+import { reviewLook } from "../play/play.ts";
+import { acceptanceWords } from "./acceptance.ts";
+import { sendDay } from "./decision-day.ts";
+import type { Call, ReviewSnapshot } from "./ports.ts";
+import { checksRepository } from "./repository.ts";
+import { heldParts, lookAnswer, standing, type Case } from "./review.ts";
+import type { ReviewOrder } from "./review-order.ts";
+import { dayWords, decisionDaysDue, nextDecisionDay } from "./seats.ts";
+import { makerWords, noteProblem, partsProblem } from "./send-back.ts";
+import { mayCheck, mayReadReports, ownerPhone } from "./staff.ts";
+
+const words = pickMakerWords("en").checks;
+const conflict = () => new GameError(words.changed, 409);
+
+function checkSnapshot(before: ReviewSnapshot, after: ReviewSnapshot, call: Call) {
+  if (before.state !== after.state || before.pendingPullId !== after.pendingPullId ||
+      before.livePullId !== after.livePullId || before.pendingSince?.getTime() !== after.pendingSince?.getTime() ||
+      before.changedAt?.getTime() !== after.changedAt?.getTime()) throw conflict();
+  if (call.seen !== undefined || (call.do === "accept" && after.changedAt)) {
+    if (Date.parse(call.seen ?? "") !== after.changedAt?.getTime()) throw conflict();
+  }
+}
+
+function decisionFor(game: Case, call: Call): Decision {
+  const snapshot = { state: game.state, seen: game.changedAt };
+  if (call.do === "take-down") {
+    const problem = noteProblem(call.reason);
+    if (problem) throw new GameError(problem);
+    const pullId = game.livePullId ?? game.pendingPullId ?? game.pulls[0]?.id;
+    if (!pullId || !["live", "taken_off", "waiting", "sent_back"].includes(game.state)) throw conflict();
+    return { ...snapshot, pullId, decision: "taken_down", reason: call.reason.trim() };
+  }
+  if (!game.pendingSince || !game.pendingPull || game.pendingPull.gameId !== game.id ||
+      !["live", "waiting"].includes(game.state) || game.pullProblem) throw new GameError(words.noReview, 409);
+  const pullId = game.pendingPull.id;
+  if (call.do === "accept") return { ...snapshot, pullId, decision: "accepted" };
+  const problem = partsProblem(call.parts);
+  if (problem) throw new GameError(problem);
+  const parts = call.parts.map(p => p.part);
+  if (game.state === "live") {
+    const allowed = new Set(["name", "one_line", "files", ...heldParts(game)]);
+    if (parts.some(part => !allowed.has(part))) throw new GameError(words.liveParts);
+  }
+  return { ...snapshot, pullId, decision: "sent_back", parts };
+}
+
+export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock = systemClock, rows = checksRepository(clock)) {
+  const now = () => new Date(clock.epochMs());
+  async function requireStaff(userId: string | null, reports = false) {
+    if (!userId || !(reports ? mayReadReports : mayCheck)(await rows.roles(userId))) throw new GameError(words.missing, 404);
+  }
+
+  async function list(userId: string) {
+    await requireStaff(userId);
+    const waiting = (await rows.waiting()).map(game => {
+      const { kind, decided } = standing(game);
+      return { game: game.slug, name: game.name, kind, decided, since: game.pendingSince!.toISOString(),
+        maker: game.maker.name, flagged: !!game.pendingPull?.scan?.flags.length };
+    });
+    const week = nextDecisionDay(now())!;
+    return { waiting, week: { ...week, taken: await rows.taken(new Date(week.day)) } };
+  }
+
+  async function reports(userId: string) {
+    await requireStaff(userId, true);
+    return rows.reports();
+  }
+
+  async function gameForReview(userId: string, slug: string) {
+    await requireStaff(userId);
+    const game = await rows.game(slug);
+    if (!game || game.state === "thrown_away") throw new GameError(words.missing, 404);
+    return game;
+  }
+
+  async function look(userId: string, game: Case) {
+    await requireStaff(userId);
+    const pull = game.pendingPull;
+    if (!game.pendingSince || !pull || pull.gameId !== game.id) throw new GameError(words.noReview, 409);
+    const url = await reviewLook(root.play, userId, game, pull, clock.epochMs());
+    if (!url) throw new GameError(words.unavailable, 503);
+    return lookAnswer(game, url, await rows.playedSeconds(game.id), root.play.siteOrigin);
+  }
+
+  async function decide(userId: string, before: ReviewSnapshot, call: Call) {
+    await requireStaff(userId);
+    const { says, removed } = await rows.locked(async tx => {
+      if (!await tx.lock(before.id)) throw conflict();
+      const game = await tx.game(before.id);
+      if (!game) throw conflict();
+      checkSnapshot(before, game, call);
+      const decision = decisionFor(game, call);
+      const { kind, day } = standing(game);
+      if (day) throw new GameError(words.decided(game.name, dayWords(day)), 409);
+      const decidedAt = new Date(Math.max(clock.epochMs(), Number(game.changedAt)));
+      let next = kind === "game" && call.do !== "take-down" ? nextDecisionDay(decidedAt) : null;
+      while (next && await tx.alreadySent(new Date(next.day))) next = nextDecisionDay(next.at);
+      const goesOutOn = next && new Date(next.day);
+      const taken = goesOutOn ? await tx.taken(goesOutOn) : 0;
+      if (next && call.do === "accept" && taken >= next.seats) throw new GameError(words.full, 409);
+      if (call.do === "take-down" && !await tx.owns(game.id, decision.pullId)) throw conflict();
+      const removed = next ? [] : await tx.apply(game.id, decision);
+      const parts = call.do === "send-back" ? call.parts.map(p => ({ ...p, note: p.note?.trim() || null })) : [];
+      await tx.review({ gameId: game.id, staffUserId: userId, pullId: decision.pullId,
+        decision: decision.decision, decidedAt, goesOutOn }, parts);
+      const says = call.do === "take-down" ? words.down(game.name)
+        : call.do === "send-back" ? words.sentBack(game.name, next && dayWords(next.day))
+        : next ? words.accepted(game.name, dayWords(next.day), taken + 1, next.seats)
+        : words.live(game.name, kind === "update");
+      return { says, removed };
+    });
+    for (const key of removed) {
+      if (key.endsWith("/")) await root.files.deleteAll(key);
+      else await root.files.delete(key);
+    }
+    return { says };
+  }
+
+  async function review(order: ReviewOrder) {
+    const userId = await rows.firstGameStaff();
+    if (!userId) throw new GameError(words.noStaff, 409);
+    if (order.do === "list") {
+      const { waiting, week } = await list(userId);
+      return {
+        says: words.list(waiting.length) + " " + words.seats(week.taken, week.seats, dayWords(week.day)),
+        waiting: waiting.map(({ game, name, kind, decided, since }) => ({ game, name, kind, decided, since })),
+      };
+    }
+    if (order.do === "reports") {
+      const reported = await reports(userId);
+      return { says: words.reports(reported.length), reported };
+    }
+    const game = await gameForReview(userId, order.game);
+    return order.do === "look" ? look(userId, game) : decide(userId, game, order);
+  }
+
+  async function sendOutDecisionDays() {
+    const sent = new Set((await rows.sentDays()).map(row => +row.day));
+    const says: string[] = [];
+    for (const moment of decisionDaysDue(now())) {
+      if (sent.has(Date.parse(moment.day))) continue;
+      const line = await rows.locked(tx => sendDay(tx, moment));
+      if (line) says.push(line);
+    }
+    return says;
+  }
+
+  async function makerState(userId: string, slug: string) {
+    const game = await rows.makerState(userId, slug);
+    if (!game) throw new GameError(words.missing, 404);
+    const newest = game.reviews[0];
+    const accepted = game.state === "live" && !game.acceptedSeenAt && newest?.decision === "accepted" && newest.goesOutOn
+      ? await rows.acceptedCount(newest.goesOutOn) : null;
+    const pending = game.pendingSince && game.pendingPullId;
+    const first = game.state === "waiting" && !game.livePullId && !game._count.reviews;
+    const waiting = pending ? words.waiting(first ? dayWords(nextDecisionDay(now())!.day) : null) : null;
+    const fixes = !pending && newest?.decision === "sent_back" && ["live", "sent_back"].includes(game.state)
+      ? newest.parts.map(p => ({ part: p.part, reason: makerWords(p.part, p.reason, p.note, game.name), fixed: !game.toFix.includes(p.part) })) : [];
+    return { state: game.state, reason: game.stateReason, releasedAt: game.releasedAt, accepted, waiting, fixes };
+  }
+
+  return {
+    requireStaff, list, reports, gameForReview, look, decide, review, sendOutDecisionDays, makerState,
+    markAcceptedSeen: rows.markAcceptedSeen,
+    acceptance: async () => acceptanceWords(await rows.acceptance()),
+    grantFirstOwner: (phone: string) => rows.grantFirstOwner(ownerPhone(phone)),
+  };
+}
