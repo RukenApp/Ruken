@@ -8,7 +8,7 @@ const PLAY_SESSION_LIFE_MS = 24 * 60 * 60 * 1000;
 export function feedRepository(clock: Clock = systemClock): FeedRepository {
   const db = prisma();
 
-  async function games(slug: string | null): Promise<ListedGame[]> {
+  async function games(slug: string | null, soon = false): Promise<ListedGame[]> {
     const now = new Date(clock.epochMs());
     type Row = Omit<ListedGame, "clips"> & { clips: (EncodedClip & { shape: "upright" | "wide" })[] | null };
     const rows = await db.$queryRaw<Row[]>`
@@ -28,7 +28,8 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository {
            AND cardinality(c.ladder) > 0) AS clips
       FROM "Game" g JOIN "GamePull" p ON p.id = g."livePullId"
       WHERE g.state = 'live' AND g."ageRating" IS NOT NULL AND g."oneLine" IS NOT NULL
-        AND (g."releasedAt" IS NULL OR g."releasedAt" <= ${now})
+        AND CASE WHEN ${soon} THEN g."releasedAt" > ${now}
+                 ELSE (g."releasedAt" IS NULL OR g."releasedAt" <= ${now}) END
         AND (${slug}::text IS NULL OR g.slug = ${slug})
       ORDER BY g.id`;
     return rows.map(({ clips, ...game }) => {
@@ -106,8 +107,24 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository {
   }
 
   return {
+    soonGames: () => games(null, true),
     liveGames: () => games(null),
     liveGameBySlug: async (slug) => (await games(slug))[0] ?? null,
     makersOf, markCounts, memberBeatsByGame, playDays,
   };
+}
+
+// Read only the viewer's button state, in one batch for the page's unreleased games.
+export async function earlyButtons(ids: string[], userId: string) {
+  const rows = await prisma().game.findMany({
+    where: { id: { in: ids } },
+    select: {
+      id: true, makerUserId: true,
+      wishlist: { where: { userId }, select: { id: true } },
+      playtesters: { where: { userId, state: "in" }, select: { id: true } },
+    },
+  });
+  return new Map(rows.map(row => [row.id, {
+    own: row.makerUserId === userId, testing: !!row.playtesters.length, wishlisted: !!row.wishlist.length,
+  }]));
 }

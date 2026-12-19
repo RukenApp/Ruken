@@ -3,6 +3,7 @@
   import { ClipInfo } from "../features/feed/feed.browser.ts";
   import ActionRail from "../lib/ui/ActionRail.svelte";
   import IconButton from "../lib/ui/IconButton.svelte";
+  import FeedActionsStage from "./FeedActionsStage.svelte";
   import FeedStage from "./FeedStage.svelte";
   import QRBox from "../lib/ui/QRBox.svelte";
   import Tabs from "../lib/ui/Tabs.svelte";
@@ -54,3 +55,16 @@
 <Story asChild name="More ways"><FeedStage card="ways" /></Story>
 <Story asChild name="QR"><FeedStage card="qr" /></Story>
 <Story asChild name="SignInAskCard"><FeedStage card="ask" /></Story>
+<Story asChild name="FeedScreen Followed"><FeedActionsStage view="followed" /></Story>
+<Story asChild name="FeedScreen Followed empty"><FeedActionsStage view="empty" /></Story>
+<Story asChild name="FeedScreen Followed end"><FeedActionsStage view="end" /></Story>
+<Story asChild name="FeedScreen Followed signed out"><FeedActionsStage view="out" /></Story>
+<Story asChild name="FeedScreen Followed unfollowed"><FeedActionsStage view="unfollowed" /></Story>
+<Story asChild name="FeedScreen Wishlist"><FeedActionsStage view="soon" /></Story>
+<Story asChild name="FeedScreen Wishlist saved"><FeedActionsStage view="wished" /></Story>
+<Story asChild name="FeedScreen rail on"><FeedActionsStage view="tapped" /></Story>
+<Story asChild name="FeedScreen rail failed"><FeedActionsStage view="nosave" /></Story>
+<Story asChild name="FeedScreen TasteCard"><FeedActionsStage view="taste" /></Story>
+<Story asChild name="FeedScreen TasteCard less"><FeedActionsStage view="less" /></Story>
+<Story asChild name="FeedScreen TasteCard report"><FeedActionsStage view="report" /></Story>
+<Story asChild name="FeedScreen TasteCard reported"><FeedActionsStage view="thanks" /></Story>

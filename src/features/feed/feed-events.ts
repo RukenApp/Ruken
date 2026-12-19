@@ -9,6 +9,9 @@ export function feedEvents(capture: FrameContext["capture"]) {
       viewed.add(id);
       capture("clip viewed", id);
     },
+    followed() {
+      capture("followed", "maker");
+    },
     play(id: string) {
       capture("Play tapped", id);
     },

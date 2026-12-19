@@ -25,7 +25,7 @@
   <Tabs.List class="rk-tabs {overClip ? 'rk-glass' : ''}" aria-label={label} data-pad-tabs="" data-state={value} style="--count: {tabs.length}">
     {#each tabs as tab (tab.value)}
       <Tabs.Trigger value={tab.value} class="rk-tab">
-        {tab.label}{#if tab.value === value && !overClip}<Icon name="check" size="small" />{/if}
+        <span>{tab.label}</span>{#if tab.value === value && !overClip}<Icon name="check" size="small" />{/if}
       </Tabs.Trigger>
     {/each}
   </Tabs.List>
@@ -37,12 +37,12 @@
   :global(.rk-tab) { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: var(--target-small); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-small); background: none; color: var(--sage); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); cursor: pointer; white-space: nowrap; }
   @media (max-width: 37.5rem) and (orientation: portrait) { :global(.rk-tab) { padding: 0 var(--space-1); font-size: var(--text-sm); } }
   :global(.rk-tab[data-state="active"]) { background: var(--felt-deep); color: var(--pay-light); }
+  :global(.rk-tabs.rk-glass) span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :global(.rk-tabs.rk-glass) { background: var(--glass-tabs); }
   :global(.rk-tabs.rk-glass .rk-tab) {color:var(--chalk);min-height:var(--feed-tab-height);padding:0;min-width:0;font-size:var(--text-lg)}
   :global(.rk-tabs.rk-glass .rk-tab[data-state="active"]) {background:var(--tab-on);color:var(--felt-deep);text-shadow:none}
   @media (max-width:37.5rem) and (orientation:portrait) {
-    :global(.rk-tabs.rk-glass) { grid-template-columns: auto auto auto; width: auto; }
-    :global(.rk-tabs.rk-glass .rk-tab) { font-size: var(--feed-tab-small); padding: 0 var(--feed-small); }
+    :global(.rk-tabs.rk-glass .rk-tab) { font-size: var(--feed-tab-small); padding: 0 var(--space-1); }
   }
   @media (max-height: 31.25rem) and (orientation: landscape), (orientation: landscape) and (max-width: 44rem), (min-width: 37.5625rem) and (max-width: 44rem) {
     :global(.rk-tabs.rk-glass .rk-tab) {font-size:var(--text-sm)}

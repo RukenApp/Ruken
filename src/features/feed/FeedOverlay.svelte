@@ -1,6 +1,7 @@
 <!-- Instagram Reels controls, kept in place while the clip changes. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { Pending } from "./clip-actions.svelte.ts";
   import type { FeedClip } from "./service.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { shortCount } from "../../lib/words/short.ts";
@@ -9,7 +10,7 @@
   import ClipInfo from "./ClipInfo.svelte";
 
   let { item, failed, volume, press, move }: {
-    item?: Pick<FeedClip, "name" | "oneLine" | "maker" | "marks" | "playtestBadge">;
+    item?: FeedClip & { pending?: Pending };
     failed: boolean;
     volume: Snippet;
     press: (kind: string) => void;
@@ -25,6 +26,8 @@
   {#if !failed}
     <div class="actions">
       <ActionRail
+        pending={item.pending}
+        on={{ like: item.marks.liked, save: item.marks.saved, repost: item.marks.reposted }}
         counts={{
           like: short(item.marks.likes),
           save: short(item.marks.saves),

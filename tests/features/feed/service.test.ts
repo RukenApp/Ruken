@@ -512,3 +512,20 @@ it("filters both the requested clip and the rest of the page for this viewer", a
     }
   }
 });
+
+it("filters upcoming games on Fresh and Followed with the feed age and encoded clip rules", async () => {
+  const soon = [
+    listed("young", 1), listed("teen", 2, { ageRating: "age_16" }),
+    listed("adult", 3, { ageRating: "age_18" }), listed("encoding", 4, { clips: { upright: [], wide: [] } }),
+  ];
+  const { deps } = depsFor([], { follows: { visitor: soon.map(g => g.makerUserId) } });
+  const service = createFeedService({ ...deps, soonGames: async () => soon });
+  for (const band of [null, "under16", "under18", "adult"] as const) {
+    const fresh = await service.page(null, undefined, "visitor", band);
+    const followed = await service.followedPage("visitor", band);
+    for (const { clips } of [fresh, followed.page]) {
+      expect(clips.map(c => c.slug)).toEqual(band === "under16" ? ["young"] : ["young", "teen"]);
+      expect(clips.every(c => c.soon && !c.earlyPlay && !("releasedAt" in c))).toBe(true);
+    }
+  }
+});

@@ -40,6 +40,7 @@ export interface Counts {
 }
 
 export interface FeedRepository {
+  soonGames(): Promise<ListedGame[]>;
   liveGames(): Promise<ListedGame[]>;
   liveGameBySlug(slug: string): Promise<ListedGame | null>;
   makersOf(userIds: readonly string[]): Promise<Map<string, Maker>>;

@@ -66,6 +66,7 @@ it("sends one view per game and each Play tap only with Shows what people like e
   const events = feedEvents(capture);
   events.playing("unanswered");
   events.play("unanswered");
+  events.followed();
   startTelemetry({ ...off, analytics: true }, { ...config, analyticsKey: "test" }, undefined, undefined,
     async () => ({ default: client }) as never);
   events.playing("orbit");
@@ -73,15 +74,18 @@ it("sends one view per game and each Play tap only with Shows what people like e
   events.playing("orbit");
   events.play("orbit");
   events.play("orbit");
+  events.followed();
   await new Promise<void>((done) => queueMicrotask(done));
   startTelemetry(off, config);
   events.playing("off");
   events.play("off");
+  events.followed();
   await Promise.resolve();
   expect(send.mock.calls).toEqual([
     ["clip viewed", { id: "orbit" }],
     ["clip viewed", { id: "tide" }],
     ["Play tapped", { id: "orbit" }],
     ["Play tapped", { id: "orbit" }],
+    ["followed", { id: "maker" }],
   ]);
 });

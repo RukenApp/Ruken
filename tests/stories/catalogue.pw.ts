@@ -24,18 +24,36 @@ const index = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/inde
 const stories = Object.values(index.entries).filter((entry) => entry.type === "story");
 
 for (const story of stories) {
+  async function settled(page: Page) {
+    // The lazy card arrives after its background feed has already drawn a state.
+    if (story.name.startsWith("FeedScreen TasteCard")) await expect(page.getByRole("dialog")).toBeVisible();
+    await storyHasSettled(page);
+  }
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
       const modal = /Staff|GamePageScreen report|Studio|ThemeEditor|GamePageScreen custom|PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|PlaytestersRoom (invitepl|stopq)|PlaytestNotes (withdraw|leave card)|MakerPage.*(report|pmenu)/.test(story.title + story.name);
       const contained = story.name.startsWith("ClipPlayer,") && story.name.includes("contained");
       const feedBadge = story.title === "Clips/Feed" && story.name === "ClipInfo";
       const gameNotes = /^GamePageScreen (out soon can-ask|asked|picked)$/.test(story.name);
-      const sizes = modal || contained || feedBadge || gameNotes || story.title === "Playtests" || ["Profiles/MakerPage", "Cards/Shared cards"].includes(story.title) ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
+      const feed = story.title === "Clips/Feed" && /^(FeedScreen|TopRow with feed Tabs)/.test(story.name);
+      const feedStory = story.title === "Clips/Feed" || /^(Tabs,|ActionRail,)/.test(story.name);
+      const sizes = feedStory || modal || contained || gameNotes || story.title === "Playtests" || ["Profiles/MakerPage", "Cards/Shared cards"].includes(story.title) ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
         { name: "short sideways", width: 844, height: 320 }] : LAYOUTS;
       for (const layout of sizes) {
         await page.setViewportSize(layout);
         await page.goto(storyPath(story.id));
-        await storyHasSettled(page);
+        await settled(page);
+        if (feed) {
+          const widths = await page.locator(".rk-tab").evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().width));
+          expect(widths).toHaveLength(3);
+          const clipped = await page.locator(".rk-tab span").evaluateAll(labels =>
+            labels.filter(label => label.scrollWidth > label.clientWidth).map(label => label.textContent));
+          expect(clipped, layout.name).toEqual([]);
+          expect(Math.max(...widths) - Math.min(...widths), layout.name).toBeLessThan(1);
+        }
+        if (story.name === "FeedScreen rail on" || story.name === "ActionRail, some on") {
+          await expect(page.locator('[data-action="like"][aria-pressed="true"] .count')).toHaveCSS("color", "rgb(255, 255, 255)");
+        }
         expect(await problems(page), layout.name).toEqual([]);
         if (story.name.startsWith("GamePageScreen custom")) {
           const screen = page.locator('[data-themed="true"]');
@@ -215,7 +233,7 @@ for (const story of stories) {
     if (story.tags?.includes("display")) {
       test("has nothing to press, as its tag says", async ({ page }) => {
         await page.goto(storyPath(story.id));
-        await storyHasSettled(page);
+        await settled(page);
         await expect(page.locator(`#storybook-root :is(${CONTROLS})`)).toHaveCount(0);
       });
       return;
@@ -229,7 +247,7 @@ for (const story of stories) {
       await plugInPad(page);
       await page.setViewportSize(LAYOUTS[3]);
       await page.goto(storyPath(story.id));
-      await storyHasSettled(page);
+      await settled(page);
       await page.keyboard.press(tabKey(page));
       const ring = await page.evaluate(() => {
         const focused = document.activeElement;
@@ -258,7 +276,7 @@ for (const story of stories) {
       await page.setViewportSize(LAYOUTS[3]);
       for (const key of ["Enter", " "]) {
         await page.goto(storyPath(story.id));
-        await storyHasSettled(page);
+        await settled(page);
         await page.keyboard.press(tabKey(page));
         // Tabs choose as the focus moves (the arrows, as a tab list works), so Enter and Space have nothing left to
         // do there: an arrow must choose the next tab instead.
@@ -291,6 +309,8 @@ for (const story of stories) {
         await stepOffChosen(page);
         await countPresses(page);
         await page.keyboard.press(onTab ? "ArrowRight" : key === " " ? "Space" : key);
+        // FeedScreen tabs use manual activation. Arrows move focus, then Enter or Space chooses.
+        if (onTab && story.name.startsWith("FeedScreen")) await page.keyboard.press(key === " " ? "Space" : key);
         if (link && key === " ") expect(await presses(page), "Space activated a link").toBe(0);
         else expect(await presses(page), `${key === " " ? "Space" : key} pressed nothing`).toBeGreaterThan(0);
       }
@@ -299,7 +319,7 @@ for (const story of stories) {
     test("a click shows no ring", async ({ page }) => {
       await page.setViewportSize(LAYOUTS[3]);
       await page.goto(storyPath(story.id));
-      await storyHasSettled(page);
+      await settled(page);
       test.skip((await firstControl(page).count()) === 0, "nothing here takes a press: it is busy");
       await firstControl(page).click();
       expect(await ringShows(page)).toBe(false);
@@ -309,7 +329,7 @@ for (const story of stories) {
       const phone = await browser.newContext({ hasTouch: true, viewport: LAYOUTS[0] });
       const page = await phone.newPage();
       await page.goto(storyPath(story.id));
-      await storyHasSettled(page);
+      await settled(page);
       const control = firstControl(page);
       if ((await control.count()) === 0) {
         await phone.close();
