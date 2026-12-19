@@ -1,0 +1,16 @@
+export const words = {
+  title: "Talk about it", start: "Start a talk", all: (count: number) => `All ${count} talks`,
+  empty: "No talks yet", tip: "Ask a question or share a tip.",
+  sorts: { busy: "Busy now", newest: "Newest", maker: "From the maker" },
+  maker: "Maker", pinned: "Pinned", closed: "Closed by the maker",
+  closedBy: (name: string) => `${name} closed this talk. No new replies.`,
+  players: (game: string) => `People who play ${game} can reply here.`,
+  replies: (count: number) => count === 1 ? "1 reply" : `${count} replies`,
+  replying: (name: string) => `Replying to ${name}`,
+  more: (count: number, name: string) => `Show ${count} more ${count === 1 ? "reply" : "replies"} to ${name}`,
+  started: (when: string) => `started ${when}`, last: (when: string) => `last reply ${when}`,
+  signIn: "Sign in to reply", reply: "Reply", change: "Change", changed: "· changed", remove: "Delete",
+  name: "Give your talk a name", missing: "Give your talk a name first.", body: "Add more (optional)",
+  post: "Post", posting: "Posting", failed: "Couldn't post. Try again.",
+  posted: "Your talk is up", deleted: "Your talk is deleted", hidden: "Ruken took this down.",
+};
