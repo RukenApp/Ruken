@@ -1,5 +1,6 @@
 <!-- Instagram Reels maker and caption, with Game Pass Play. -->
 <script lang="ts">
+  import Button from "../../lib/ui/Button.svelte";
   import Face from "../../lib/ui/Face.svelte";
   import FollowButton from "../../lib/ui/FollowButton.svelte";
   import PlayButton from "../../lib/ui/PlayButton.svelte";
@@ -7,7 +8,7 @@
   let { item, press, failed = false }: { failed?: boolean; item: Pick<FeedClip, "name" | "oneLine" | "maker">; press: (kind: string) => void } = $props();
 </script>
 
-<section class="info">
+<section class="info" class:failed>
   {#if item.maker}
     <div>
       <Face name={item.maker.name} src={item.maker.photo ?? undefined} /><strong>{item.maker.name}</strong><FollowButton
@@ -16,7 +17,7 @@
       />
     </div>
   {/if}
-  <h1>{item.name}</h1>
+  <h1><Button variant="plain" onclick={() => press("game")}><span>{item.name}</span></Button></h1>
   {#if !failed}<p>{item.oneLine}</p>{/if}
   <PlayButton activateFirst overClip onclick={() => press("play")} />
 </section>
@@ -27,6 +28,13 @@
   h1,
   p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   p { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+  h1 :global(.button.plain) {
+    display: inline-flex; align-items: center; padding: 0;
+    min-width: var(--target-small); min-height: var(--target-small); max-width: 100%;
+    text-align: left; color: inherit; text-shadow: inherit; font: inherit;
+  }
+  h1:has(:focus-visible) { overflow: visible; }
+  h1 span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   h1 { font: var(--weight-text) var(--feed-title)/1.05 var(--font-display); }
   strong,
   p { font-size: var(--text-lg); }
@@ -37,6 +45,10 @@
     .info :global(.face) { width: var(--face-small); height: var(--face-small); }
     .info :global(.follow) { padding-inline: var(--space-3); font-size: var(--text-sm); }
     .info :global(.play) { min-height: var(--target); padding-inline: var(--space-7); margin-top: var(--space-1); font-size: var(--text-lg); }
+  }
+  @media (orientation: landscape) and (31.25rem < height <= 38rem) {
+    .info.failed { gap: var(--space-1); }
+    .info.failed :global(.play) { margin-top: 0; }
   }
   @media (orientation: landscape) and (max-height: 31.25rem) {
     p { display: none; }

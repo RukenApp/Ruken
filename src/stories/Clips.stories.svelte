@@ -48,3 +48,5 @@
 <Story asChild name="ClipPlayer, custom failure" tags={["display"]}><Stage>
   <ClipPlayer label="Moss Runner" now="failed" sound={false}>{#snippet failed()}<Scene tone="coral" label="Clip failed" />{/snippet}</ClipPlayer>
 </Stage></Story>
+<Story asChild name="MediaStrip, picture and video marks"><Stage column><MediaStrip {items} {still} /></Stage></Story>
+<Story asChild name="MediaViewer, keyboard and gamepad"><Stage><MediaViewer open {items} at={2} {still} /></Stage></Story>

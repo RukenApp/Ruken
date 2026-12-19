@@ -1,5 +1,5 @@
 import type { RequestHandler } from "@sveltejs/kit";
-import { isLadderKey, PHOTO_KEY } from "../../../features/games/games.ts";
+import { isLadderKey, PHOTO_KEY, PICTURE_KEY } from "../../../features/games/games.ts";
 import { matchesEtag, parseRange } from "../../../lib/files/byte-range.ts";
 import { servedTypeFor } from "../../../lib/files/content-types.ts";
 
@@ -9,7 +9,7 @@ function missing() {
 
 export const GET: RequestHandler = async ({ locals, params, request }) => {
   const key = params.key ?? "";
-  if (!isLadderKey(key) && !PHOTO_KEY.test(key)) return missing();
+  if (!isLadderKey(key) && !PHOTO_KEY.test(key) && !PICTURE_KEY.test(key)) return missing();
   const { files } = locals.root;
   const stored = await files.head(key);
   if (!stored) return missing();

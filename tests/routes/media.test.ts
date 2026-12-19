@@ -5,6 +5,7 @@ import { MemoryFileStore } from "../support/memory-file-store.ts";
 const folder = "clips/testorbit2/mp4/upright-5eed00000000a001/";
 const video = folder + "240.mp4";
 const photo = "photos/0123456789abcdef";
+const picture = "pictures/testorbit2/0123456789abcdef";
 const bytes = new TextEncoder().encode("0123456789");
 
 function serve(files: MemoryFileStore, key: string, headers: Record<string, string> = {}, method = "GET") {
@@ -14,6 +15,7 @@ function serve(files: MemoryFileStore, key: string, headers: Record<string, stri
 
 it("serves only public media with key-derived types and immutable headers", async () => {
   for (const [key, type] of [
+    [picture + ".jpg", "image/jpeg"], [picture + ".png", "image/png"], [picture + ".webp", "image/webp"],
     [video, "video/mp4"], [folder + "poster.jpg", "image/jpeg"],
     [photo + ".jpg", "image/jpeg"], [photo + ".png", "image/png"], [photo + ".webp", "image/webp"],
   ] as const) {
@@ -74,6 +76,9 @@ it("refuses originals, marks, traversal and unknown keys before reading, and nev
     "clips/testorbit2/upright-5eed00000000a001.mp4", folder + "failed", folder + "facts.json",
     folder + "120.mp4", folder + "../240.mp4", "../" + video, "/" + video, video + "/",
     folder + "%2e%2e/240.mp4", video.replace("/mp4/", "/hls/"),
+    picture + ".svg", picture + ".jpeg", picture + "0.jpg", picture.slice(0, -1) + "g.png",
+    picture.replace("testorbit2", "..") + ".jpg", picture.replace("2/", "0/") + ".webp",
+    picture.replace("2/", "2/../") + ".jpg", picture + ".jpg/../",
     "stills/testorbit2/poster.jpg", photo + ".svg", "other", "",
   ]) {
     await files.put(key, bytes);

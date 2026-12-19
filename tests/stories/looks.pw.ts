@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { viewportProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
+import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
 
 const entries = Object.values(
@@ -133,27 +134,51 @@ for (const size of [
   });
 }
 
-for (const size of [
-  { width: 360, height: 640 },
+async function expectGameNameTarget(page: Page, failed: boolean): Promise<void> {
+  const game = (await page.getByRole("heading").getByRole("button", { name: "Orbit" }).boundingBox())!;
+  expect(game.width).toBeGreaterThanOrEqual(48);
+  expect(game.height).toBeGreaterThanOrEqual(48);
+  const neighbors = [".follow", ".play", "header.top", "nav.menu"];
+  if (failed) neighbors.push(".failure");
+  for (const selector of neighbors) {
+    const box = (await page.locator(selector).boundingBox())!;
+    const across = Math.min(game.x + game.width, box.x + box.width) - Math.max(game.x, box.x);
+    const down = Math.min(game.y + game.height, box.y + box.height) - Math.max(game.y, box.y);
+    expect(Math.min(across, down), `game name overlaps ${selector}`).toBeLessThanOrEqual(0);
+  }
+}
+
+const feedSizes = [
+  ...Object.values(LAYOUTS).map(({ viewport }) => viewport),
   { width: 360, height: 540 },
-  { width: 768, height: 801 },
-  { width: 844, height: 390 },
   { width: 844, height: 320 },
+  { width: 640, height: 680 },
+  { width: 1024, height: 640 },
+];
+
+for (const size of feedSizes) {
+  test(`feed game name has a clear tap target at ${size.width}x${size.height}`, async ({ page }) => {
+    await open(page, "Fresh playing", size);
+    await expectGameNameTarget(page, false);
+    expect(await viewportProblems(page)).toEqual([]);
+  });
+}
+
+for (const size of [
+  ...feedSizes,
+  { width: 768, height: 801 },
   { width: 667, height: 375 },
   { width: 667, height: 300 },
-  { width: 1024, height: 640 },
   { width: 1080, height: 660 },
   { width: 1133, height: 590 },
   { width: 1024, height: 520 },
   { width: 1100, height: 600 },
-  { width: 1440, height: 900 },
   { width: 600, height: 501 },
   { width: 601, height: 640 },
-  { width: 640, height: 680 },
-  { width: 820, height: 1180 },
 ]) {
   test(`failed clip controls stay clear of the feed controls at ${size.width}x${size.height}`, async ({ page }) => {
     await open(page, "Clip failed", size);
+    await expectGameNameTarget(page, true);
     if (size.height >= 352) await expect(page.locator(".failure p")).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Next game" })).toBeVisible();

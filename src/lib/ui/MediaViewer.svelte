@@ -3,7 +3,7 @@
      media, profile work viewer, talk pictures. A native modal dialog, so the gamepad keeps the ring inside it and its
      Back closes it, as Escape does. -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { tick, type Snippet } from "svelte";
   import ClipPlayer from "./ClipPlayer.svelte";
   import IconButton from "./IconButton.svelte";
   import type { PlayerState } from "../machines/player.ts";
@@ -33,23 +33,45 @@
   let dialog: HTMLDialogElement | undefined = $state();
   const item = $derived(items[at]);
 
+  let opener: HTMLElement | null;
   $effect(() => {
     if (!dialog) return;
     if (open && !dialog.open) {
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       dialog.showModal();
       dialog.focus();
     } else if (!open && dialog.open) dialog.close();
   });
 
-  const step = (by: number) => (at = Math.min(items.length - 1, Math.max(0, at + by)));
-
+  function controls() {
+    return [...dialog?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []];
+  }
+  function step(by: number) {
+    at = Math.min(items.length - 1, Math.max(0, at + by));
+    // A video control or the last Next button can disappear during this step.
+    void tick().then(() => {
+      if (dialog?.open && !dialog.contains(document.activeElement)) dialog.focus();
+    });
+  }
   function keys(event: KeyboardEvent): void {
-    // On a button the arrows move the ring (and the gamepad, which offers its directions as arrows) between Close,
-    // Share and the sides; anywhere else they step through the pictures.
-    if ((event.target as Element).closest("button")) return;
-    if (event.key === "ArrowLeft") step(-1);
+    if (event.altKey && event.key !== "Tab" || event.metaKey || event.ctrlKey) return;
+    // The pad can move between the video buttons without unloading the video.
+    // Up and down always leave that row, returning left/right to the gallery.
+    const videoRow = !event.isTrusted && document.activeElement?.closest(".clip") &&
+      (event.key === "ArrowLeft" || event.key === "ArrowRight");
+    if (videoRow) {
+      const row = controls().filter(button => button.closest(".clip"));
+      const from = row.findIndex(button => button === document.activeElement);
+      row[(from + (event.key === "ArrowLeft" ? -1 : 1) + row.length) % row.length]?.focus({ focusVisible: true });
+    } else if (event.key === "ArrowLeft") step(-1);
     else if (event.key === "ArrowRight") step(1);
-    else return;
+    else if (event.key === "Tab" || event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const buttons = controls();
+      const from = buttons.findIndex(button => button === document.activeElement);
+      const backwards = event.shiftKey || event.key === "ArrowUp";
+      const next = from < 0 ? (backwards ? buttons.length - 1 : 0) : from + (backwards ? -1 : 1);
+      buttons[(next + buttons.length) % buttons.length]?.focus({ focusVisible: true });
+    } else return;
     event.preventDefault();
   }
 </script>
@@ -63,6 +85,7 @@
   onkeydown={keys}
   onclose={() => {
     open = false;
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
     onclose?.();
   }}
 >
@@ -92,8 +115,9 @@
   .viewer:focus, .viewer:focus-visible { outline: none; }
   .viewer { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--felt-deep); color: var(--chalk); }
   .viewer::backdrop { background: var(--felt-deep); }
-  .frame { position: absolute; inset: 0; display: grid; place-items: center; }
+  .frame { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
   .frame > :global(.clip) { height: 100%; }
+  .frame :global(video) { object-fit: contain; }
   .picture { display: block; width: 100%; height: 100%; }
   .picture :global(> *) { width: 100%; height: 100%; object-fit: contain; }
   .top { position: absolute; top: var(--space-3); right: var(--space-3); left: var(--space-3); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }

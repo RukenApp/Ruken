@@ -18,6 +18,7 @@ export type PadPress =
   | "scrollDown"
   | "help"
   | "menu"
+  | "info"
   | "erase"
   | "done";
 
@@ -35,6 +36,7 @@ export type PadMemory = Partial<Record<PadPress, { since: number; last: number }
 const A = 0;
 const B = 1;
 const X = 2;
+const Y = 3;
 const LEFT_SHOULDER = 4;
 const RIGHT_SHOULDER = 5;
 const LEFT_TRIGGER = 6;
@@ -78,6 +80,7 @@ export function heldNow(pads: readonly PadReading[]): { held: Set<PadPress>; vie
     if (pressed(pad, A)) held.add("press");
     if (pressed(pad, B)) held.add("back");
     // X deletes a letter and Menu says Done while the gamepad keyboard is up (join.html `.pk-hints`).
+    if (pressed(pad, Y)) held.add("info");
     if (pressed(pad, X)) held.add("erase");
     if (pressed(pad, MENU)) held.add("done");
     if (pressed(pad, LEFT_SHOULDER)) held.add("tabBack");

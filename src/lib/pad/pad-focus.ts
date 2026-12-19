@@ -519,6 +519,7 @@ export function startPad(options: PadOptions): () => void {
     else if (what === "scrollUp") scroll(-1);
     else if (what === "scrollDown") scroll(1);
     else if (what === "help") dispatchEvent(new CustomEvent(PAD_HELP));
+    else if (what === "info") offerKey("i");
     else if (what === "erase") dispatchEvent(new CustomEvent(PAD_ERASE));
     else if (what === "done") dispatchEvent(new CustomEvent(PAD_DONE));
     else move(what);

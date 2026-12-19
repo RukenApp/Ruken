@@ -1,0 +1,164 @@
+<!-- Xbox Game Pass bento page and solid inner pages (game.html). -->
+<script lang="ts">
+  import { getContext, tick } from "svelte";
+  import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import { FRAME, type FrameContext } from "../shell/connection.ts";
+  import { getWords } from "../../lib/ui/words.ts";
+  import GameTile from "../../lib/ui/GameTile.svelte";
+  import Tile from "../../lib/ui/Tile.svelte";
+  import TopRow from "../../lib/ui/TopRow.svelte";
+  import IconButton from "../../lib/ui/IconButton.svelte";
+  import MessagePage from "../../lib/ui/MessagePage.svelte";
+  import NoConnectionCard from "../../lib/ui/NoConnectionCard.svelte";
+  import Spinner from "../../lib/ui/Spinner.svelte";
+  import ShareCard from "../../lib/ui/ShareCard.svelte";
+  import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
+  import GameTop from "./GameTop.svelte";
+  import GrownUpGate from "./GrownUpGate.svelte";
+  import AchievementsList from "./AchievementsList.svelte";
+  import UpdatesList from "./UpdatesList.svelte";
+  import GoodToKnow from "./GoodToKnow.svelte";
+  import type { GameScreen, Gate } from "./page.ts";
+
+  let { game, inner, onback, visit, onway, result, ondismiss, origin = "" }: {
+    game: GameScreen; inner?: "updates" | "achievements"; onback?: () => void;
+    visit?: (path: string) => void; origin?: string; onway?: (key: string, message: string, link: string) => void;
+    result?: Gate; ondismiss?: () => void;
+  } = $props();
+  const words = getWords(), w = words.gamePage;
+  const frame = getContext<FrameContext | undefined>(FRAME);
+  let gate = $state<Gate>();
+  $effect(() => {
+    // Without a provider result, Play controls the gate locally.
+    if (result) gate = result;
+  });
+  let language = $state(false);
+  let share = $state(false), ask = $state(""), moving = $state(false);
+  const offline = $derived(game.state === "offline" || (frame && frame.now !== "on"));
+  const path = $derived(game.state === "ready" ? "/g/" + game.slug : "");
+  const shown = $derived(offline ? "offline" : gate ? "adult-gate" : game.state);
+  let top: GameTop | undefined = $state();
+  async function play(verified = false) {
+    if (game.state !== "ready") return;
+    if (!game.signedIn) ask = "/play/" + game.slug;
+    else if (game.needsCheck && !verified) gate = "start";
+    else {
+      if (moving) return;
+      gate = undefined;
+      moving = true;
+      await tick();
+      await top?.grow();
+      moving = false;
+      visit?.("/play/" + game.slug);
+    }
+  }
+  function close() {
+    if (gate && result) ondismiss?.();
+    gate = undefined;
+    ask = "";
+    share = false;
+    if (document.documentElement.dataset.way === "keys" || document.documentElement.dataset.pad === "on")
+      void tick().then(() => {
+        if (document.querySelector("dialog[open]")) {
+          viewerOpener?.focus({ preventScroll: true });
+          return;
+        }
+        document.querySelector<HTMLElement>("[data-game-page] .actions " + (restoreShare ? ".button" : ".play"))?.focus();
+      });
+  }
+  let restoreShare = false;
+  let viewerOpener: HTMLElement | undefined;
+  function openShare() {
+    viewerOpener = document.activeElement instanceof HTMLElement && document.activeElement.closest("dialog[open]")
+      ? document.activeElement : undefined;
+    restoreShare = share = true;
+  }
+  function back(event: KeyboardEvent) {
+    if (event.key === "Escape" && !document.querySelector("dialog[open]")) onback?.();
+  }
+</script>
+<svelte:window onkeydown={back} />
+<div class="screen rk-solid" data-game-page={shown} data-state={shown}>
+  <TopRow title={inner && game.state === "ready" ? game.name : ""} {onback} onlanguage={() => (language = true)}>
+    {#snippet buttons()}
+      <IconButton icon="search" label={words.common.search} onclick={() => visit?.("/search")} />
+    {/snippet}
+  </TopRow>
+  {#if language}<LanguagePicker bind:open={language} />{/if}
+  {#if offline}
+    <div class="center"><NoConnectionCard now={frame?.now === "on" ? "off" : frame?.now} onretry={() => frame?.retry()} /></div>
+  {:else if game.state === "missing"}
+    <MessagePage icon="search" title={w.missing} line={w.missingLine} action={w.find} onaction={() => visit?.("/search")} />
+  {:else if game.state === "gone"}
+    <MessagePage icon="flag" title={w.gone(game.name, game.removed)} line={w.taken(game.maker, game.removed)}
+      action={words.feed.back} onaction={() => visit?.("/feed")} />
+  {:else if game.state === "ready"}
+    {#if inner}
+      <main class="inner">
+        <Tile title={w[inner]} more={w.back} onmore={onback}>
+          {#if inner === "updates"}<UpdatesList {game} />{:else}<AchievementsList {game} />{/if}
+        </Tile>
+      </main>
+    {:else}
+      <main class="bento">
+        <GameTop bind:this={top} {game} {moving} paused={!!gate || share || !!ask || language} onplay={() => { restoreShare = false; void play(); }}
+          onshare={openShare}
+          ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))} />
+        <div class="column">
+          <Tile title={w.about}><p>{game.about}</p></Tile>
+          <Tile title={w.updates} more={game.updates.length ? w.allUpdates : undefined} onmore={() => visit?.(path + "/updates")}>
+            <UpdatesList {game} preview />
+          </Tile>
+        </div>
+        <div class="column">
+          <Tile title={w.facts}><GoodToKnow {game} /></Tile>
+          <Tile title={w.achievements} more={w.allAchievements} onmore={() => visit?.(path + "/achievements")}>
+            <AchievementsList {game} preview />
+          </Tile>
+        </div>
+        {#if game.more.length}
+          <div class="more"><Tile title={w.more(game.maker)}>
+            <div class="games">
+              {#each game.more as tile (tile.slug)}
+                <GameTile name={tile.name} onclick={() => visit?.("/g/" + tile.slug)}>
+                  {#snippet picture()}{#if tile.poster}<img src={tile.poster} loading="lazy" alt="" />{/if}{/snippet}
+                </GameTile>
+              {/each}
+            </div>
+          </Tile></div>
+        {/if}
+      </main>
+      {#if share}
+        <ShareCard open name={game.name} link={origin + path} signedIn={game.signedIn} onclose={close}
+          onway={key => onway?.(key, words.feed.message(game.name), origin + path)}
+          onsignin={() => { share = false; ask = path; }} />
+      {/if}
+      {#if ask}
+        <SignInAskCard open onclose={close}
+          onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(ask))}
+          onmake={() => visit?.("/sign-up?next=" + encodeURIComponent(ask))} />
+      {/if}
+      {#if gate}<GrownUpGate marks={game.marks} initial={gate} onclose={close} onplay={() => play(true)} />{/if}
+    {/if}
+  {:else}<div class="center"><Spinner /></div>{/if}
+</div>
+<style>
+  .screen { background: var(--pg-bg); color: var(--pg-text); min-height: 100dvh; overflow-wrap: anywhere; }
+  .center, .screen :global(.page) { min-height: calc(100dvh - var(--top-row-height)); }
+  .center { display: grid; place-items: center; padding: var(--edge); }
+  main { margin-inline: auto; padding: 0 var(--edge) var(--space-7); font: var(--weight-text) var(--text-md)/var(--line-text) var(--font-text); }
+  .inner { max-width: var(--reading-width); }
+  .bento, .column, .games { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+  .bento { max-width: var(--game-width); grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; }
+  .more { grid-column: 1 / -1; min-width: 0; }
+  .games { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--game-tile)), 1fr)); }
+  p { margin: 0; white-space: pre-line; }
+  @media (orientation: portrait), (max-width: 43rem) {
+    .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bento > :global(section) { grid-column: 1 / -1; }
+  }
+  @media (max-width: 37.5rem) {
+    .bento { grid-template-columns: minmax(0, 1fr); padding-inline: var(--space-3); }
+    .screen :global(.top) { gap: var(--space-1); padding-inline: var(--space-2); }
+  }
+</style>
