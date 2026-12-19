@@ -47,10 +47,13 @@
           }}
           ondone={() => {
             const next = accounts.safeNext(address.searchParams.get("next"));
-            // Keep a game page's in-memory press through sign-in. A copied address has no press.
-            if (next.startsWith("/g/")) {
+            // A same-page return keeps the in-memory press through sign-in. A copied address has no press.
+            if (next.startsWith("/g/") || (page.state.account && next === page.url.pathname + page.url.search && next.startsWith("/feed"))) {
               // eslint-disable-next-line svelte/no-navigation-without-resolve
-              void goto(next, { replace: true, invalidateAll: true });
+              void goto(next, {
+                replace: true, invalidateAll: true,
+                state: page.state.revealed ? { revealed: true } : {},
+              });
             } else location.replace(next);
           }} />
         {/await}

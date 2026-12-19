@@ -1,6 +1,6 @@
 import { accountsOf } from "../../features/accounts/accounts.ts";
 import { playtests } from "../../features/playtest/playtest.ts";
-import { type FeedPage, askingOf, readFeedPublic } from "../../features/feed/feed.ts";
+import { type FeedPage, earlyButtons, askingOf, readFeedPublic } from "../../features/feed/feed.ts";
 
 // Identity for marks and age limits is independent of permission to personalize.
 export async function feedViewer({ root, viewer, consent }: App.Locals) {
@@ -17,6 +17,15 @@ export async function withBadges(page: FeedPage | null, { root, viewer }: App.Lo
   if (!page) return null;
   const ids = page.clips.flatMap(clip => clip.gameId ? [clip.gameId] : []);
   const badges = await playtests(root).playtestBadgesForViewer(ids, viewer);
-  for (const clip of page.clips) clip.playtestBadge = !!clip.gameId && badges.has(clip.gameId);
+  const soon = page.clips.flatMap(clip => clip.soon && clip.gameId ? [clip.gameId] : []);
+  const buttons = viewer && soon.length ? await earlyButtons(soon, viewer.userId) : null;
+  for (const clip of page.clips) {
+    clip.playtestBadge = !!clip.gameId && badges.has(clip.gameId);
+    if (!clip.soon || !clip.gameId) continue;
+    const button = buttons?.get(clip.gameId);
+    if (viewer?.isStaff || button?.own) clip.earlyPlay = "play";
+    else if (button?.testing) clip.earlyPlay = "startPlaytesting";
+    else clip.wishlisted = !!button?.wishlisted;
+  }
   return page;
 }

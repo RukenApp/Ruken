@@ -6,27 +6,43 @@
   import Face from "../../lib/ui/Face.svelte";
   import FollowButton from "../../lib/ui/FollowButton.svelte";
   import PlayButton from "../../lib/ui/PlayButton.svelte";
+  import type { Pending } from "./clip-actions.svelte.ts";
   import type { FeedClip } from "./service.ts";
   const words = getWords();
-  let { item, press, failed = false }: { failed?: boolean; item: Pick<FeedClip, "name" | "oneLine" | "maker" | "playtestBadge">; press: (kind: string) => void } = $props();
+  let { item, press, failed = false }: { failed?: boolean; item: Pick<FeedClip, "name" | "oneLine" | "maker" | "playtestBadge" | "soon" | "earlyPlay" | "wishlisted"> & { friends?: FeedClip["friends"]; pending?: Pending }; press: (kind: string) => void } = $props();
+  const wish = $derived(item.soon && !item.earlyPlay);
+  const kind = $derived(wish ? item.wishlisted ? "wishlisted" : "wishlist" : item.earlyPlay ?? "play");
 </script>
 
 <section class="info" class:failed>
+  {#if item.friends?.faces.length}
+    <div class="friends">
+      {#each item.friends.faces as friend (friend)}
+        <Face name={friend.name} src={friend.photo ?? undefined} size="small" />
+      {/each}
+      <Icon name="heart" filled size="small" />
+    </div>
+  {/if}
   {#if item.maker}
     <div>
-      <Face name={item.maker.name} src={item.maker.photo ?? undefined} /><strong>{item.maker.name}</strong><FollowButton
-        overClip
-        onclick={() => press("follow")}
-      />
+      <Face name={item.maker.name} src={item.maker.photo ?? undefined} /><strong>{item.maker.name}</strong>
+      {#if !item.maker.mine && item.maker.listed}
+        <FollowButton overClip following={item.maker.following}
+          state={item.pending?.follow === "failed" ? "failed" : item.pending?.follow ? "saving" : "rest"}
+          onclick={() => press("follow")} />
+      {/if}
     </div>
   {/if}
   <h1><Button variant="plain" onclick={() => press("game")}><span>{item.name}</span>{#if item.playtestBadge}<span class="badge" role="img" aria-label={words.playtest.badge} title={words.playtest.badge}><Icon name="pad" /></span>{/if}</Button></h1>
   {#if !failed}<p>{item.oneLine}</p>{/if}
-  <PlayButton activateFirst overClip onclick={() => press("play")} />
+  <PlayButton activateFirst overClip {kind}
+    state={item.pending?.wishlist === "failed" ? "failed" : item.pending?.wishlist ? "busy" : "rest"}
+    onclick={() => press(wish ? "wishlist" : "play")} />
 </section>
 <style>
   .info { display: flex; flex-direction: column; align-items: flex-start; gap: var(--feed-gap); text-shadow: var(--glass-ink); color: var(--chalk); }
   div { display: flex; align-items: center; gap: var(--feed-gap); max-width: 100%; }
+  .friends { gap: var(--space-1); color: var(--pip); }
   strong,
   h1,
   p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }

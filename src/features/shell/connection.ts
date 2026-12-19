@@ -65,5 +65,5 @@ export interface FrameContext {
   readonly now: ConnectionState;
   back(): void;
   retry(): void;
-  capture(event: "clip viewed" | "Play tapped", id: string): void;
+  capture(event: "clip viewed" | "Play tapped" | "followed", id: string): void;
 }

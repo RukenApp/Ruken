@@ -96,10 +96,10 @@ test("signed-out You in the shared frame restores focus for keys and clears it f
   await expect(you).toHaveCSS("outline-style", "none");
 });
 
-test("signed-out You in the feed returns to Settings after sign-in", async ({ page }) => {
+test("signed-out You in the feed continues to /me after sign-in", async ({ page }) => {
   await openApp(page, "/feed");
   await page.getByRole("button", { name: words.menu.you, exact: true }).click();
   await page.getByRole("button", { name: words.common.signIn, exact: true }).click();
   await waitForState(page.locator("[data-sheet]"), "blank");
-  expect(new URL(page.url()).searchParams.get("next")).toBe("/settings");
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/me");
 });
