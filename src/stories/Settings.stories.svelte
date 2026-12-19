@@ -1,11 +1,13 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { settingsScreen, linkComputerPage, type Settings } from "../features/accounts/accounts.browser.ts";
+  import { pickMakerWords } from "../lib/words/maker/index.ts";
   import { words } from "../lib/words/en.ts";
   import AppShell from "../lib/ui/AppShell.svelte";
   const { Story } = defineMeta({ title: "Accounts/Settings" });
   const SettingsScreen = (await settingsScreen()).default;
   const LinkComputerPage = (await linkComputerPage()).default;
+  const { studio } = pickMakerWords();
   const visit = () => undefined;
   const date = new Date("2026-12-19T15:30:00Z");
   const settings: Settings = {
@@ -24,9 +26,9 @@
   const ask = { name: "Studio laptop", code: "ABCD-EFGH", seconds: 14, from: "Lisbon, Portugal", warning: null };
 </script>
 
-<Story asChild name="settings"><AppShell><SettingsScreen {visit} {settings} /></AppShell></Story>
+<Story asChild name="settings"><AppShell><SettingsScreen {visit} {settings} games={3} gamesLabel={studio.mine} /></AppShell></Story>
 <Story asChild name="settings deleting"><AppShell><SettingsScreen {visit} settings={{...settings, deleting: true}} /></AppShell></Story>
-<Story asChild name="settings kept"><AppShell><SettingsScreen {visit} {settings} kept /></AppShell></Story>
+<Story asChild name="settings kept"><AppShell><SettingsScreen {visit} {settings} gamesLabel={studio.add} kept /></AppShell></Story>
 <Story asChild name="sname"><AppShell><SettingsScreen {visit} {settings} section="name" /></AppShell></Story>
 <Story asChild name="sphone sppw"><AppShell><SettingsScreen {visit} {settings} section="phone" /></AppShell></Story>
 <Story asChild name="sphone"><AppShell><SettingsScreen {visit} {settings} section="phone" sample="phone" /></AppShell></Story>

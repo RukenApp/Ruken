@@ -11,12 +11,15 @@
     label,
     hour = $bindable(""),
     minute = $bindable(""),
+    savedMinute,
     half = $bindable(""),
     zone,
-  }: { label: string; hour?: string; minute?: string; half?: "" | "am" | "pm"; zone?: string } = $props();
+  }: { label: string; hour?: string; minute?: string; savedMinute?: string; half?: "" | "am" | "pm"; zone?: string } = $props();
 
   const hours = Array.from({ length: 12 }, (_, at) => ({ value: String(at + 1), label: String(at + 1) }));
-  const minutes = Array.from({ length: 12 }, (_, at) => ({ value: String(at * 5).padStart(2, "0"), label: String(at * 5).padStart(2, "0") }));
+  const steps = Array.from({ length: 12 }, (_, at) => String(at * 5).padStart(2, "0"));
+  const minutes = $derived((savedMinute && !steps.includes(savedMinute) ? [...steps, savedMinute].sort() : steps)
+    .map(value => ({ value, label: value })));
   const halves = [
     { value: "am", label: words.time.am },
     { value: "pm", label: words.time.pm },

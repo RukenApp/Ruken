@@ -11,3 +11,5 @@ export * from "./held.ts";
 export * from "./live-send.ts";
 export * from "./test-play.ts";
 export * from "./agreement.ts";
+export { clipLength } from "./clip-length.ts";
+export { duration } from "./page.ts";

@@ -1,0 +1,98 @@
+<!-- Xbox Game Pass library and Linktree page setup, studio.html#games -->
+<script lang="ts">
+  import { resolve } from "$app/paths";
+  import Button from "../../lib/ui/Button.svelte";
+  import FieldError from "../../lib/ui/FieldError.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
+  import StatePill from "../../lib/ui/StatePill.svelte";
+  import TextField from "../../lib/ui/TextField.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { counterOf } from "../games/games.browser.ts";
+  import type { GameRow } from "./answers.ts";
+  import "./studio.css";
+
+  let {
+    visit = (path: string) => location.assign(path), rows, handle, name, pageDone = false,
+    agreed = false, saved = false, first = false, acceptance, problem,
+  }: {
+    visit?: (path: string) => void;
+    rows: GameRow[]; handle: string | null; name: string; pageDone?: boolean;
+    agreed?: boolean; saved?: boolean; first?: boolean; acceptance?: string; problem?: string;
+  } = $props();
+  const { locale } = getWords();
+  const { studio: w } = pickMakerWords(locale);
+  const date = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "America/Chicago" });
+  const pills = { draft: "notFinished", off: "retired", refused: "retired", live: "live",
+    held: "held", waiting: "waiting", sentBack: "sentBack" } as const;
+  const add = () => visit("/make/new");
+  function resume(row: GameRow) {
+    if (row.next) return row.next;
+    if (row.mark === "draft" && !agreed) return "agreement";
+    return row.mark === "draft" ? "name" : "name?onechange";
+  }
+</script>
+
+{#if first && handle}
+  <form class="studio rk-solid" id="q-maker" method="post" data-state={problem ? "failed" : "ready"}>
+    <h1>{w.first}</h1>
+    <TextField label={w.called} name="name" value={name} hint={w.own} />
+    <div class="split">{w.address(handle)} <a href={resolve("/make/page/[room]", { room: "address" })}>{w.change}</a></div>
+    {#if problem}<FieldError text={problem} />{/if}
+    <div class="split"><a href={resolve("/make")}>{w.back}</a><Button type="submit">{w.next}</Button></div>
+  </form>
+{:else}
+  <section class="studio rk-solid" id={rows.length ? "games" : "gamesempty"} data-state={rows.length ? "ready" : "empty"}>
+    {#if saved}<p role="status">{w.saved}</p>{/if}
+    <div class="split">
+      <div class="group"><p class="hint">{acceptance ?? w.check}</p><h1>{w.games}</h1></div>
+      {#if rows.length}<Button onclick={add}>{w.add}</Button>{/if}
+    </div>
+    {#if rows.length}
+      <div class="stack">
+        {#each rows as row (row.slug)}
+          {@const word = row.update && row.mark === "sentBack" ? w.returned :
+            row.mark === "live" && row.soon ? w.soon(date.format(row.soon)) : w.state[row.mark]}
+          <a class="panel split" data-state={row.mark} href={resolve(`make/${row.slug}/${resume(row)}`)}>
+            <span class="group"><b>{row.name}</b>
+              {#if row.next}<span class="hint">{w.resume(counterOf(row.next).n)}</span>{/if}
+            </span>
+            <StatePill kind={pills[row.mark]} {word} />
+          </a>
+        {/each}
+      </div>
+    {:else}
+      <p>{w.optional}</p>
+      {#each w.steps as step, i (step)}
+        {@const done = i === 0 ? !!handle : i === 1 && pageDone}
+        <div class="panel group" data-state={done ? "done" : "open"}>
+          <div class="split"><h2>{i + 1}. {step}</h2>
+            {#if done}<span class="done"><Icon name="check" size="small" />{w.done}</span>{/if}
+          </div>
+          {#if i === 0}
+            <div class="split">
+              {#if handle}<a href={resolve("/make?maker")}>{w.address(handle)}</a>{/if}
+              <a href={resolve("/make/page/[room]", { room: "address" })}>{w.change}</a>
+            </div>
+          {:else if i === 1}
+            <a href={resolve("/make/page")}>{pageDone ? name : w.page}</a>
+          {:else}
+            <Button wide onclick={add}>{w.add}</Button>
+          {/if}
+        </div>
+      {/each}
+    {/if}
+  </section>
+{/if}
+
+<style>
+  @media (min-width: 60rem) {
+    #gamesempty { width: min(100%, var(--page-width)); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #gamesempty > :not(.panel) { grid-column: 1 / -1; }
+    #gamesempty .panel { grid-template-rows: auto 1fr; }
+    #gamesempty .panel > :last-child { align-self: end; }
+  }
+  .studio a.panel { display: flex; color: var(--chalk); text-decoration: none; font-size: var(--text-lg); }
+  .hint, .done { font: var(--weight-text) var(--text-sm) / var(--line-text) var(--font-text); }
+  .done { display: inline-flex; align-items: center; gap: var(--space-1); }
+</style>
