@@ -726,7 +726,8 @@ describe("encoded clips and direct game pages", () => {
     const { service } = serviceWith({ privateRanker: () => ranker, liveGameBySlug: async () => game });
     const page = await service.pageForSlug("b");
     expect(page?.clips.map((clip) => clip.id)).toEqual(["id-b.-.wide", "id-c.up.wide", "id-a.up.wide"]);
-    expect(page?.clips[0]?.upright).toBeNull();
+    expect(page?.clips[0]?.upright).toEqual({ ...page!.clips[0]!.wide!, contained: true });
+    expect(page?.clips[0]?.wide?.contained).toBeUndefined();
   });
 
   it("logs just the missing binding reason on a deployed page", async () => {
@@ -734,4 +735,25 @@ describe("encoded clips and direct game pages", () => {
     await service.page(null);
     expect(lines).toEqual(["feed: the private ranker is missing; the open order was used."]);
   });
+});
+
+it("rotates the open feed from First, containing the upright clip in the missing layout", async () => {
+  const game = listed("solo", 1);
+  game.clips.wide = [];
+  game.clips.upright.push({ id: "two", key: "clips/two.mp4", ladder: [360] });
+  const { service } = serviceWith({}, [game]);
+  const first = await service.page(null);
+  const next = await service.page(first.next!);
+  expect(first.clips[0]?.id).toBe("id-solo.up.-");
+  expect(next?.clips.slice(0, 2).map(c => c.id)).toEqual(["id-solo.two.-", "id-solo.up.-"]);
+  expect(next?.clips[0]?.wide).toEqual({ ...next!.clips[0]!.upright!, contained: true });
+  expect(await service.clipHint(game.id)).toBe(false);
+});
+
+it("shows the maker hint only for the ranker's few-taps note", async () => {
+  const { ranker } = stubRanker(async () => PRIVATE_PAGE);
+  for (const note of [null, "few-plays", "few-taps"] as const) {
+    ranker.notes = async () => ({ "id-a": note });
+    expect(await serviceWith({ privateRanker: () => ranker }).service.clipHint("id-a")).toBe(note === "few-taps");
+  }
 });

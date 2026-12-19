@@ -4,7 +4,11 @@ import { POST as answers } from "../../../src/routes/api/make/[game]/answers/+se
 import { POST as send } from "../../../src/routes/api/make/[game]/send/+server.ts";
 import { POST as state } from "../../../src/routes/api/make/[game]/state/+server.ts";
 
-for (const [path, handler] of Object.entries({ answers, send, state })) {
+import { POST as clips } from "../../../src/routes/api/make/[game]/clips/[shape]/+server.ts";
+import { POST as pictures } from "../../../src/routes/api/make/[game]/pictures/+server.ts";
+import { POST as updates } from "../../../src/routes/api/make/[game]/updates/+server.ts";
+
+for (const [path, handler] of Object.entries({ answers, send, state, clips, pictures, updates })) {
   describe("POST /api/make/[game]/" + path, () => {
     const url = new URL("https://ruken.test/api/make/test/" + path);
     const call = (origin: string | null, signedIn = true) => handler({

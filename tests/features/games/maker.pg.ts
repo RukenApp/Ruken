@@ -75,7 +75,16 @@ it("counts distinct members and free players in the week, excluding makers, staf
       await db.playPass.create({ data: { ...owner, id: passId, madeAt: startedAt, expiresAt: new Date(+startedAt + 60000) } });
       await db.playSession.create({ data: { ...owner, id: passId, passId, startedAt, basis, tokenHash: "a".repeat(64) } });
     }
-    expect(await gamePage(slug, null, clock)).toMatchObject({ week: 2 });
+    expect(await gamePage(slug, null, clock)).toMatchObject({ week: "Fewer than 10" });
+    const extra = Array.from({ length: 8 }, (_, n) => "test-week-" + n);
+    await db.user.createMany({ data: extra.map(id => ({ id, name: id, email: id + "@test.invalid" })) });
+    for (const [index, userId] of [...extra, extra[0]!].entries()) {
+      const id = "w" + String(index).repeat(21);
+      const owner = { gameId, pullId, userId, id };
+      await db.playPass.create({ data: { ...owner, madeAt: startedAt, expiresAt: new Date(+startedAt + 60000) } });
+      await db.playSession.create({ data: { ...owner, passId: id, startedAt, basis: "member", tokenHash: "a".repeat(64) } });
+    }
+    expect(await gamePage(slug, null, clock)).toMatchObject({ week: 10 });
   });
 });
 

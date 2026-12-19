@@ -81,7 +81,7 @@ it("keeps a handed-off game, replaces its maker and never sends secret achieveme
       where: { gameId_code: { gameId: id, code: "first" } }, data: { hidden: true },
     });
     const before = await gamePage(slug, viewer);
-    expect(before).toMatchObject({ state: "ready", maker: "Ruken", about: oneLine, week: 0 });
+    expect(before).toMatchObject({ state: "ready", maker: "Ruken", about: oneLine, week: "Fewer than 10" });
     expect(JSON.stringify(before)).not.toContain(award.title);
     await db.playerAchievement.create({ data: { userId: viewer.userId, achievementId: award.id, earnedAt: award.createdAt } });
     const after = await gamePage(slug, viewer);

@@ -34,10 +34,11 @@ describe("cloudflare/worker.ts", () => {
     expect(request?.headers.get("authorization")).toBe("Bearer example");
   });
 
-  it.each(["0 * * * *"])("runs the %s cron without knocking on any job yet", async (cron) => {
+  it.each(["0 * * * *"])("asks for clip encoding on the %s cron", async (cron) => {
     appFetch.mockClear();
     await worker.default.scheduled({ cron } as never, {} as never, {} as never);
-    expect(appFetch).not.toHaveBeenCalled();
+    expect(appFetch).toHaveBeenCalledTimes(1);
+    expect(appFetch.mock.calls[0]?.[0].url).toBe("http://ruken.internal/jobs/encode-clips");
   });
 
   it("fails a cron nobody set a line for, so a new trigger cannot quietly do nothing", async () => {

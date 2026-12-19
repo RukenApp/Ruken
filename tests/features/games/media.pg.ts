@@ -1,0 +1,257 @@
+import { afterAll, beforeAll, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { GAMES, HELD_CLIP, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
+import {
+  clipsOf, picturesOf, updatesOf, applyDecision, createGames, gamesRepository, ownGameOr404, gamePage,
+  factsKeyOf, ladderFolderOf, failedMarkOf, numbers, setShowsPlayerCount,
+} from "../../../src/features/games/games.ts";
+import { feedRepository } from "../../../src/features/feed/repository.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
+import { POST as job } from "../../../src/routes/jobs/encode-clips/+server.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+let database: TestDatabase;
+const clock = new TestClock("2027-02-20T16:00:00Z");
+const games = createGames(gamesRepository(), clock);
+const handle = databasePerRequest(() => database.prisma, () => {});
+const request = (work: () => Promise<void>) => handle({
+  event: {} as never, resolve: async () => { await work(); return new Response(); },
+});
+beforeAll(async () => {
+  database = await startTestDatabase();
+  await seed(database.prisma as unknown as PrismaClient);
+}, 60000);
+afterAll(async () => { await database?.stop(); });
+
+function upload(body: Buffer, type: string) {
+  return new Request("https://ruken.test", { method: "POST", body: new Uint8Array(body),
+    headers: { "content-length": String(body.length), "content-type": type } });
+}
+const video = readFileSync("src/stories/clips/tall.mp4");
+video.writeUInt32BE(15000, video.indexOf("mvhd") + 20);
+const picture = Buffer.from("89504e470d0a1a0a0000000d494844520000028000000300", "hex");
+const files = new MemoryFileStore();
+const tasks: (() => Promise<void>)[] = [];
+const root = { files, encoder: null, auth: { production: false, secret: "", baseURL: "" },
+  runInBackground: (task: () => Promise<void>) => tasks.push(task) };
+
+it("allocates distinct positions under contention and serves the fake ladder after the upload returns", async () => {
+  await request(async () => {
+    const { makerUserId } = GAMES[0];
+    const { slug } = await games.createGame(makerUserId, "Red Moon");
+    const owner = await ownGameOr404(games, slug, makerUserId);
+    const clips = clipsOf(root, owner, "upright", clock);
+    const add = () => clips.upload(upload(video, "video/mp4"));
+    const pair = await Promise.all([add(), add()]);
+    expect(pair.map(c => c.position).sort()).toEqual([0, 1]);
+    expect(pair[0]).toMatchObject({ ladder: [], encodedAt: null });
+    for (let i = 2; i < 5; i++) expect((await add()).position).toBe(i);
+    await expect(add()).rejects.toThrow("5 clips");
+    expect(await files.list("clips/")).toHaveLength(5);
+    const key = pair[0]!.key;
+    expect(tasks).toHaveLength(5);
+    for (const task of tasks.splice(0, 2)) await task();
+    const recorded = await clips.list();
+    for (const clip of pair) expect(recorded.find(c => c.key === clip.key)).toMatchObject({
+      ladder: [240, 360], durationMs: 15000, encodedAt: new Date(clock.epochMs()), state: "added",
+    });
+    for (const name of ["240.mp4", "360.mp4", "poster.jpg", "facts.json"]) {
+      const served = await media({ request: new Request("https://ruken.test"), locals: { root },
+        params: { key: ladderFolderOf(key) + name } } as never);
+      expect(served.status).toBe(name === "facts.json" ? 404 : 200);
+      if (name === "poster.jpg") expect(new Uint8Array(await served.arrayBuffer()).slice(0, 2)).toEqual(new Uint8Array([255, 216]));
+    }
+    const mark = readFileSync("src/stories/clips/ladder/tall/facts.json");
+    const third = recorded.find(c => c.position === 2)!;
+    expect(third.state).toBe("encoding");
+    await files.put(factsKeyOf(third.key), mark);
+    expect((await clips.list()).find(c => c.key === third.key)?.state).toBe("added");
+    const pending = (await clips.list()).find(c => c.state === "encoding")!;
+    await files.put(failedMarkOf(pending.key), new TextEncoder().encode('{"tries":3,"at":1}'));
+    expect((await clips.list()).find(c => c.key === pending.key)?.state).toBe("failed");
+    await files.put(factsKeyOf(pending.key), mark);
+    await expect(games.sendForReview(slug, makerUserId, files)).rejects.toMatchObject({ question: "line" });
+    expect((await database.prisma.gameClip.findUniqueOrThrow({ where: { key: pending.key } })).encodedAt).not.toBeNull();
+    await clips.remove(key);
+    expect(await files.head(key)).toBeNull();
+    expect(await files.list(ladderFolderOf(key))).toEqual([]);
+    expect((await add()).position).toBe(pair[0]!.position);
+    const pictures = picturesOf(files, owner, clock);
+    for (let n = 1; n <= 10; n++) expect((await pictures.upload(upload(picture, "image/png"))).alt).toBe("Red Moon, picture " + n);
+    await expect(pictures.upload(upload(picture, "image/png"))).rejects.toThrow("10 pictures");
+  });
+}, 30000);
+
+it("records both tables before retrying, skipping recent and final failures", async () => {
+  await request(async () => {
+    const db = database.prisma;
+    const files = new MemoryFileStore();
+    const current = await db.gameClip.findFirstOrThrow({ where: { gameId: GAMES[6].id } });
+    const held = await db.gameHeldClip.update({ where: { key: HELD_CLIP.key }, data: { encodedAt: null, ladder: [] } });
+    const facts = readFileSync("src/stories/clips/ladder/tall/facts.json");
+    for (const row of [current, held]) await files.put(factsKeyOf(row.key), facts);
+    const retry = [1, 2, 3].map(n => "clips/testcloud7/wide-" + String(n).repeat(16) + ".mp4");
+    for (const [i, key] of retry.entries()) {
+      await files.put(key, video);
+      await files.put(failedMarkOf(key), new TextEncoder().encode(JSON.stringify({ tries: i + 1, at: i === 1 ? Number.MAX_SAFE_INTEGER : 0 })));
+    }
+    const asked: string[] = [];
+    const encoder = { async stream(key: string) {
+      expect((await db.gameClip.findUniqueOrThrow({ where: { id: current.id } })).ladder).toEqual([240, 360]);
+      expect((await db.gameHeldClip.findUniqueOrThrow({ where: { id: held.id } })).encodedAt).not.toBeNull();
+      asked.push(key);
+    } };
+    const answer = await job({ locals: { root: { files, encoder, auth: { production: true }, jobs: { secret: "test" } } },
+      request: new Request("https://ruken.test", { method: "POST", headers: { authorization: "Bearer test" } }) } as never);
+    expect(answer.status).toBe(200);
+    expect(asked).toEqual([retry[0]!]);
+  });
+});
+
+it("hides held clips, pictures, new posts and edits until the same approval, keeping live minimums", async () => {
+  await request(async () => {
+    const { id, slug, makerUserId, pullId } = GAMES[4];
+    const owner = await ownGameOr404(games, slug, makerUserId);
+    const pictures = picturesOf(files, owner, clock);
+    const updates = updatesOf(owner, clock);
+    const page = async () => {
+      const result = await gamePage(slug, null, clock);
+      if (result.state !== "ready") throw new Error("Missing game");
+      return result;
+    };
+    const feed = () => feedRepository(clock).liveGameBySlug(slug);
+    const before = await page();
+    expect(before.updates.map(u => u.title)).not.toContain("New flowers");
+    expect((await feed())?.clips.wide).toEqual([]);
+    expect(before.media.filter(m => m.kind === "video")).toHaveLength(5);
+    await expect(pictures.remove((await pictures.list()).public[0]!.key)).rejects.toThrow("three");
+    const wide = clipsOf(root, owner, "wide", clock);
+    const added = await wide.upload(upload(video, "VIDEO/MP4; codecs=avc1"));
+    expect(added.contentType).toBe("video/mp4");
+    expect(added.position).toBe(1);
+    expect((await wide.list()).find(c => c.key === added.key)).toMatchObject({ held: true, state: "encoding" });
+    expect((await feed())?.clips.wide).toEqual([]);
+    await wide.remove(added.key);
+    const photo = await pictures.upload(upload(picture, "image/png"));
+    const post = (await updates.list()).find(u => !u.waiting)!;
+    await updates.save({ title: "New title", body: "More flowers", pictureKey: photo.key }, post.id);
+    await expect(updates.save({ title: "x".repeat(61), body: "x" })).rejects.toThrow("60");
+    await expect(updates.save({ title: "x", body: "x".repeat(501) })).rejects.toThrow("500");
+    const news = await updates.save({ title: "News", body: "Read me" });
+    expect(news.waiting).toBe(true);
+    expect((await page()).updates).toEqual(before.updates);
+    expect((await page()).media).toEqual(before.media);
+    await games.sendLiveChanges(slug, makerUserId, files);
+    const sent = await ownGameOr404(games, slug, makerUserId);
+    await applyDecision(id, { state: "live", decision: "accepted", pullId, seen: sent.changedAt }, clock);
+    expect((await feed())?.clips.wide[0]?.key).toBe(HELD_CLIP.key);
+    expect((await page()).media).toHaveLength(before.media.length + 2);
+    expect((await page()).updates.map(u => u.title)).toEqual(expect.arrayContaining(["News", "New title", "New flowers"]));
+    expect((await page()).updates.find(u => u.title === "New title")?.picture).toBe("/media/" + photo.key);
+    await updates.remove(news.id);
+    expect((await page()).updates.map(u => u.title)).not.toContain("News");
+    expect((await ownGameOr404(games, slug, makerUserId)).hasHeldMedia).toBe(false);
+    const one = await ownGameOr404(games, GAMES[2].slug, makerUserId);
+    const clips = clipsOf(root, one, "wide", clock);
+    await expect(clips.remove((await clips.list())[0]!.key)).rejects.toThrow("one clip");
+  });
+}, 30000);
+
+const waiting = STUDIO_GAMES.find(game => game.state === "waiting")!;
+
+it("lets a waiting game change media, lapses the old decision and keeps the minimums", async () => {
+  await request(async () => {
+    const { id, slug, makerUserId, pullId } = waiting;
+    const owner = await ownGameOr404(games, slug, makerUserId);
+    const pictures = picturesOf(files, owner, clock);
+    const extra = await pictures.upload(upload(picture, "image/png"));
+    expect((await pictures.list()).public).toContainEqual(extra);
+    const edited = await ownGameOr404(games, slug, makerUserId);
+    expect(Number(edited.changedAt)).toBeGreaterThan(Number(owner.changedAt));
+    await expect(applyDecision(id, { state: "waiting", decision: "accepted", pullId, seen: owner.changedAt }, clock))
+      .rejects.toMatchObject({ status: 409 });
+    await pictures.remove(extra.key);
+    await expect(pictures.remove((await pictures.list()).public[0]!.key)).rejects.toThrow("three pictures");
+    const clips = clipsOf(root, owner, "wide", clock);
+    await expect(clips.remove((await clips.list())[0]!.key)).rejects.toThrow("one clip");
+  });
+});
+
+it.each([GAMES[3], waiting])("keeps the last encoded clip when another is still encoding in $slug", async game => {
+  await request(async () => {
+    const owner = await ownGameOr404(games, game.slug, game.makerUserId);
+    const clips = clipsOf(root, owner, "wide", clock);
+    const encoded = (await clips.list())[0]!;
+    const pending = await database.prisma.gameClip.create({ data: {
+      gameId: game.id, shape: "wide", position: 1, key: `clips/${game.publicId}/wide-0123456789abcdef.mp4`,
+      contentType: "video/mp4", bytes: video.length,
+    } });
+    await expect(clips.remove(encoded.key)).rejects.toThrow("one clip");
+    await clips.remove(pending.key);
+    expect((await clips.list()).map(row => row.key)).toEqual([encoded.key]);
+  });
+});
+
+it("retains a held update's picture across text edits and gallery replacements", async () => {
+  await request(async () => {
+    const { id, slug, makerUserId, pullId } = GAMES[2];
+    const owner = await ownGameOr404(games, slug, makerUserId);
+    const pictures = picturesOf(files, owner, clock);
+    const updates = updatesOf(owner, clock);
+    const [first, second] = await updates.list();
+    const photo = await pictures.upload(upload(picture, "image/png"));
+    await updates.save({ pictureKey: photo.key }, first!.id);
+    await pictures.remove(photo.key);
+    expect(await files.head(photo.key)).not.toBeNull();
+    expect((await updates.save({ title: "A new title" }, first!.id)).heldPictureKey).toBe(photo.key);
+
+    const old = (await pictures.list()).public[2]!;
+    await updates.save({ pictureKey: old.key }, second!.id);
+    const replacement = await pictures.upload(upload(picture, "image/png"));
+    await database.prisma.gameHeldPicture.update({ where: { key: replacement.key }, data: { position: old.position } });
+    await games.sendLiveChanges(slug, makerUserId, files);
+    const sent = await ownGameOr404(games, slug, makerUserId);
+    const removed = await applyDecision(id, { state: "live", decision: "accepted", pullId, seen: sent.changedAt }, clock);
+    expect(removed).not.toContain(old.key);
+    expect((await updates.list()).find(post => post.id === second!.id)?.pictureKey).toBe(old.key);
+  });
+});
+
+it("counts eligible players, attentive time, wishlists and return days and masks small groups", async () => {
+  await request(async () => {
+    const db = database.prisma;
+    const { id: gameId, slug, makerUserId, pullId } = GAMES[0];
+    expect(await numbers(slug, makerUserId, "7d", clock)).toMatchObject({ state: "empty" });
+    const ids = Array.from({ length: 13 }, (_, i) => "test-player-" + i);
+    await db.user.createMany({ data: ids.map(id => ({ id, email: id + "@test.invalid", name: id })) });
+    const now = clock.epochMs();
+    const sessions = ids.flatMap((userId, i) => [31, 30, 24, 1].map(days => {
+      const id = (i + "-" + days).padStart(22, "0");
+      const basis = i < 10 ? i % 2 ? "member" : "free_game" : (["staff", "playtest", "own_game"] as const)[i - 10]!;
+      return { userId, gameId, pullId, id, startedAt: new Date(now - days * 86400000), basis, passId: id, tokenHash: "a".repeat(64) } as const;
+    }));
+    await db.playPass.createMany({ data: sessions.map(({ id, userId, startedAt }) => ({
+      id, userId, gameId, pullId, madeAt: startedAt, expiresAt: new Date(+startedAt + 60000),
+    })) });
+    await db.playSession.createMany({ data: sessions });
+    await db.playBeat.createMany({ data: sessions.flatMap(({ id, startedAt }) => [30, 60, 120].map(s => ({
+      sessionId: id, receivedAt: new Date(+startedAt + s * 1000), attentive: s !== 60,
+    }))) });
+    await db.wishlist.createMany({ data: ids.slice(0, 10).map(userId => ({ gameId, userId, addedAt: new Date(now - 1000) })) });
+    for (const period of ["12m", "all"] as const) expect(await numbers(slug, makerUserId, period, clock)).toMatchObject({
+      peoplePlayed: 10, newPlayers: 10, cameBack: "Fewer than 10", newWishlists: 10, timePerPlayerMs: 300000,
+      retention: { nextDay: 100, afterWeek: 100, afterMonth: 100 },
+    });
+    for (const period of ["7d", "28d"] as const) expect(await numbers(slug, makerUserId, period, clock)).toMatchObject({
+      peoplePlayed: 10, newPlayers: "Fewer than 10", cameBack: 10, timePerPlayerMs: period === "7d" ? 75000 : 150000,
+    });
+    for (const value of [true, false]) {
+      await setShowsPlayerCount(slug, makerUserId, value);
+      expect(await gamePage(slug, null, clock)).toMatchObject({ week: value ? 10 : null });
+    }
+  });
+}, 30000);
