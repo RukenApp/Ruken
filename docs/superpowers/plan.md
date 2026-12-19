@@ -10,7 +10,9 @@ Sections: 1. Roadmap by slice. 2. Queue. 3. Mockup topics. 3a. Screens the drawn
 
 ## 1. Roadmap by slice
 
-**Where we are (2026-12-18, main `4b5e427`):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is built** (every unit merged plus review fixes PR 98, workflow migration PR 97, and kit v22 PR 99; walk rerun PASS PR 91, design round PASS PR 93; owner's walk still to come). **Slice 2: Feed is built** across all eight units plus the iPad preview walk and mockup-parity fixes (spec PR 100, A PR 101, C PR 102, B PR 103, D PR 104, E PR 105, H PR 106, G PR 107, F PR 108, walk/parity PR 110), with owner iPad preview approval and independent code and visual design reviews passing; live production `reencode-clips` (`encode` and `clean-hls`) and the `RukenPrivate` workflow switchover remain gated on owner approval. **Slice 3: Accounts and play** design spec is open in [PR 111](https://github.com/RukenApp/Ruken/pull/111) (awaiting owner approval on merge and Gates 1 to 5).
+**Where we are (2026-12-19 UTC, main `626458e`):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is built** (every unit merged plus review fixes PR 98, workflow migration PR 97, and kit v22 PR 99; walk rerun PASS PR 91, design round PASS PR 93; owner's walk still to come). **Slice 2: Feed is built** across all eight units plus the iPad preview walk and mockup-parity fixes (spec PR 100, A PR 101, C PR 102, B PR 103, D PR 104, E PR 105, H PR 106, G PR 107, F PR 108, walk/parity PR 110), with owner iPad preview approval and independent code and visual design reviews passing. The production clip conversion and worker switchover still need run credentials.
+
+**Slice 3: Accounts and play is built.** The [spec](specs/2026-12-17-slice-3-accounts-and-play-design.md) and all nine units merged on `main` at `626458e`. The Slice 4 Makers spec comes next.
 
 Ticked means done and checked. Work follows this list in order, and nothing gets skipped. A step is done when: a journey test drives it the way a person would and passes on all four layouts (tablet portrait, phone portrait, phone landscape, desktop landscape) plus 360 by 640, on Chromium and on Safari's engine; and it covers the four edge cases (leaving mid-request, slow or failed network, small phone, Safari). A slice ends when all its steps are done. Where the starter prompt sets its own acceptance-criteria format, that format wins.
 
@@ -87,22 +89,25 @@ Approved 2026-12-12 13:48 UTC (owner: "yes to the components"), from its screens
 - [ ] RukenPrivate's worker type check pointed at the new repo (moved here from Setup: contract files landed in PR 101; `RukenApp/RukenPrivate` workflow switchover PR and deploy await owner approval)
 
 **Slice 3: Accounts and play**
-- [ ] As V1: the text code screen, "What should friends call you?", About you (birthday kept, country and state filled in); change name, phone and password; a deleted maker's games stay up, handed to their studio or to Ruken (owner 19:29 UTC 12-06); the game page's media marks each thumbnail as a screenshot or a video (owner, 2026-12-05 07:47 UTC)
-- [ ] Sign up and sign in with phone and password (existing accounts work); birth date at sign-up, under-13s refused
-- [ ] Only countries where both Coinflow takes payments and our texts (Twilio Verify) arrive can sign up; one list in one place; anyone else sees a plain "Ruken isn't in your country yet" with a wishlist-style "Tell me when" (owner, 2026-12-05 17:24 UTC, "for now")
-- [ ] The 18+ age check runs on Didit (owner, 2026-12-11 19:19 UTC, cheapest): a face age estimate (about $0.10) first, a full ID check (about $0.33) only when it's borderline, a free face search against banned faces; start on Didit's free plan; Twilio Verify stays for sign-in codes (owner, 19:23 UTC)
-- [ ] Cookie consent notice and gating (ported)
-- [ ] Play: clip grows into the game in a sandboxed frame from the games Worker; the R tab on the edge opens the Play card (spec section 3, 23:38 UTC to 00:20 UTC); the tab drags along either edge
-- [ ] Game page as a bento grid (spec section 3, 00:02 and 00:36 UTC): opens from the Play card and from tapping the clip in the feed; achievements tile
-- [ ] Game page data V1's database lacks (section 5): about, what's new and release date; facts (controls, players, languages); genres and moods; achievements and who has each (games start reporting them in slice 9; until then the tile shows what a game offers)
-- [ ] Loading screens: Ruken opening, and a game getting ready
-- [ ] Membership at $0 with its payment flow, as V1's /join (spec section 3, 00:10 UTC): Join, Pay through Coinflow's checkout inside our page (owner, 2026-12-05 09:05 UTC), You're a member
-- [ ] Play asks a signed-out person to sign in, then goes straight on to the game
-- [ ] Password reset by text
-- [ ] You page: account part (name, phone, password, computers, sign out)
-- [ ] /api/v1 sign-in and me, with CLI contract tests
-- [ ] Delete my account with the 14-day wait; daily purge job
-- [ ] Parent's yes by texted link for under-18s' learned feed
+
+The checks below cover the merged implementation and preview flows (spec PR 111). Previews use fake providers and `ruken-preview-games`. Production fails closed without live credentials. Gates 3–4 still cover live Didit and Coinflow accounts, secrets and the first production `ruken-games` deploy. The workflow skips that deploy without `GAMES_ROUTE`.
+
+- [x] V1 text code, "What should friends call you?" and About you with birthday, country and state (PR 118), name, phone and password changes (PR 120), and screenshot and video labels on thumbnails (owner, 2026-12-05 07:47 UTC, PR 117). A deleted maker's live games stay up under Ruken (owner, 2026-12-06 19:29 UTC, PR 115, PR 120). Slice 4 will prefer the studio when another owner remains.
+- [x] Sign up and sign in by phone and password, including existing accounts. Sign-up asks for a birth date and refuses under-13s (PR 113, PR 115, PR 118).
+- [x] One list opens sign-up only where Coinflow takes payments and Twilio Verify texts arrive. The US and Canada are open. Elsewhere, show "Ruken isn't open in your country yet" and "Tell me when" (owner, 2026-12-05 17:24 UTC, PR 115, PR 118).
+- [x] The 18+ check uses a Didit workflow for face age estimation, banned-face search and full ID fallback for borderline results. Live checks need the configured workflow and credentials (PR 115, PR 117). The owner chose the free plan first and kept Twilio Verify for sign-in codes (2026-12-11 19:19–19:23 UTC).
+- [x] The cookie notice saves choices and gates telemetry (PR 116).
+- [x] The clip grows into a sandboxed game from the games Worker. The R tab drags along either edge and opens the Play card (PR 114, PR 121).
+- [x] The bento game page opens from a feed clip or the Play card and includes an achievements tile (PR 117, PR 121).
+- [x] Game page data includes pictures, about, what's new, release date, controls, players, languages, genres, moods, achievements and who earned them. The tile shows what a game offers until games report awards in Slice 9 (PR 113, PR 117).
+- [x] Loading screens cover Ruken opening and a game getting ready (PR 116, PR 121).
+- [x] Membership at $0 takes players through Join, Pay and You're a member inside Ruken (owner, 2026-12-05 09:05 UTC). Production checkout stays closed even with credentials until Coinflow's $0 sandbox check passes (PR 113, PR 119).
+- [x] Signed-out Play resumes the chosen game after sign-in and, if needed, joining (PR 118, PR 119, PR 121).
+- [x] Reset a password by text (PR 115, PR 118).
+- [x] The You page includes name, phone, password, computers and sign-out (PR 115, PR 118, PR 120).
+- [x] `/api/v1` sign-in and me have CLI contract tests (PR 115).
+- [x] Delete my account starts a 14-day wait before the daily purge job removes personal details (PR 115, PR 120).
+- [x] A parent can allow or turn off a teen's learned feed through a texted link (PR 115, PR 116, PR 118).
 
 **Slice 4: Makers**
 - [ ] As V1: the new questions (about, genre, tags, languages, players, servers, good to know, 3 to 10 screenshots, up to 5 clips of each shape at 15 to 60 seconds, All Ages, 13+, 16+ or 18+); a new maker's three steps; the page editor one question at a time with social icons and Wada themes; Sent back, Accepted and the acceptance rate; decision day with weekly seats; a live game's rooms and changes held for review; a maker's numbers and the played-this-week switch; test videos; the CLI and `npx ruken mcp` doing everything the browser does; Report this page
@@ -207,9 +212,9 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 2: Feed, signed out (spec, ranker port, MP4 player, encoder to MP4, re-encode script, share link, offline, search, mockup parity) | 3 | slice 1 merged | built, not yet done: spec [PR 100](https://github.com/RukenApp/Ruken/pull/100), A [PR 101](https://github.com/RukenApp/Ruken/pull/101), C [PR 102](https://github.com/RukenApp/Ruken/pull/102), B [PR 103](https://github.com/RukenApp/Ruken/pull/103), D [PR 104](https://github.com/RukenApp/Ruken/pull/104), E [PR 105](https://github.com/RukenApp/Ruken/pull/105), H [PR 106](https://github.com/RukenApp/Ruken/pull/106), G [PR 107](https://github.com/RukenApp/Ruken/pull/107), F [PR 108](https://github.com/RukenApp/Ruken/pull/108), walk and mockup parity [PR 110](https://github.com/RukenApp/Ruken/pull/110) all merged (`main` `4b5e427`); production re-encode/clean-hls and RukenPrivate switchover remain |
 | Slice 2 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 2 merged | under way: independent code and rendered Chromium/WebKit mockup parity reviews passed and owner approved PR 110 preview to merge and deploy; production re-encode/clean-hls and RukenPrivate switchover remain |
 | RukenPrivate's worker type check pointed at the new repo (spec setup step) | 3 | slice 2 brings ranker.ts, public-ranker.ts, lib/clock.ts, lib/random.ts | ready for owner approval (contract files landed in [PR 101](https://github.com/RukenApp/Ruken/pull/101), `/healthz/feed` in [PR 103](https://github.com/RukenApp/Ruken/pull/103)) |
-| Slice 3: Accounts and play (with the Play card, the game page, and the $0 membership with its payment flow) | 3 | slice 2 merged | spec open in [PR 111](https://github.com/RukenApp/Ruken/pull/111) (reviewed PASS; awaits owner approval on merge and Gates 1 to 5) |
-| Slice 3 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 3 merged | waiting |
-| Slice 4: Makers (submission port, review, /api/v1 games, Make it yours, playtests, game page data) | 3 | slice 3 merged | waiting |
+| Slice 3: Accounts and play (Play card, game page and $0 membership) | 3 | slice 2 merged | [PR 111](https://github.com/RukenApp/Ruken/pull/111) and all nine units merged on `main` at `626458e` (A PR 113, C PR 114, B PR 115, D PR 116, E PR 118, G PR 119, F PR 117, I PR 120, H PR 121). Live services remain behind Gates 3–4. |
+| Slice 3 end: end-to-end walk, design round, screens page and retrospective | 1 | slice 3 merged | All nine units merged on `main` at `626458e`. [Lessons recorded](history.md#slice-3-accounts-and-play). The [standing instruction](owner-rules.md) keeps internal reviews and lets Slice 4 start without waiting for the owner's walk or Gate 5. |
+| Slice 4: Makers (submission port, review, /api/v1 games, Make it yours, playtests, game page data) | 3 | slice 3 merged | spec next |
 | Slice 4 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 4 merged | waiting |
 | Slice 5: Actions, Followed, sends, Your turn, wishlist, reviews, talks | 3 | slice 4 merged | waiting |
 | Slice 5 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 5 merged | waiting |
@@ -235,14 +240,14 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 
 Minor review findings: they work but a look, a word or a rough edge is off (`REVIEW.md`, Tags). One line each: what, where, from which pull request. Built when that file is next touched, or as one small pull request when the list grows long. They never hold a pull request.
 
+Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when views swap. PR 117 keeps focus in `MediaViewer` at either end, handles arrow keys while buttons have focus and enlarges `MediaStrip` thumbnails on narrow phones.
+
 | Finding | Where | From |
 |---|---|---|
-| MediaViewer: Back one or Next one at the last step drops the focus to the page; arrows do nothing while a button holds the focus | `src/lib/ui/MediaViewer.svelte` | PR 80 |
 | ReportCard: words typed under Something else are lost on Close, with no "Leave without saving?" | `src/lib/ui/ReportCard.svelte` | PR 80 |
-| CookiesNotice: the focus drops to the page when the notice swaps views | `src/lib/ui/CookiesNotice.svelte` | PR 80 |
 | ClipPlayer: turning the screen while paused starts the clip; a file error while paused stays paused | `src/lib/ui/ClipPlayer.svelte` | PR 80 |
 | ShareCard: a picked friend outside the first five has no face on the first view | `src/lib/ui/ShareCard.svelte` | PR 80 |
-| MediaStrip thumbs are 73x41 on a 360 phone; PersonRow "following" cuts the name short at 360 | `src/lib/ui/MediaStrip.svelte`, `PersonRow.svelte` | PR 80 |
+| PersonRow "following" cuts the name short at 360 | `src/lib/ui/PersonRow.svelte` | PR 80 |
 | Stories: shared cards' first `data-state` is the Card's; PersonRow saving and didn't save say follow; no story for GameTile Live, MessageBubble from the helper or staff, Banner with a video, BuyCard storeSheet | `src/stories/` | PR 80 |
 | MessageBox's comment says done empties the box; `live.pw.ts` has its own 15 second wait | `src/lib/ui/MessageBox.svelte`, `tests/stories/live.pw.ts` | PR 80 |
 | Review skill's Important says "breaks a criterion", REVIEW.md says "a criterion's behaviour": align the words | `.claude/skills/review/SKILL.md` | PR 81 |
