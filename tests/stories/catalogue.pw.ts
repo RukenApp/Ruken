@@ -27,13 +27,19 @@ for (const story of stories) {
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
       const modal = /PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|MakerPage.*(report|pmenu)/.test(story.title + story.name);
-      const sizes = modal || ["Profiles/MakerPage", "Cards/Shared cards"].includes(story.title) ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
+      const contained = story.name.startsWith("ClipPlayer,") && story.name.includes("contained");
+      const sizes = modal || contained || ["Profiles/MakerPage", "Cards/Shared cards"].includes(story.title) ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
         { name: "short sideways", width: 844, height: 320 }] : LAYOUTS;
       for (const layout of sizes) {
         await page.setViewportSize(layout);
         await page.goto(storyPath(story.id));
         await storyHasSettled(page);
         expect(await problems(page), layout.name).toEqual([]);
+        if (contained) {
+          await expect(page.locator("video")).toHaveCSS("object-fit", "contain");
+          await expect(page.locator(".clip img")).toHaveCSS("filter", /blur/);
+          expect(await page.locator(".clip img").getAttribute("src")).toBe(await page.locator("video").getAttribute("poster"));
+        }
         if (story.title === "Profiles/MakerPage") await checkMakerPage(page, story.name, layout);
         if (story.title === "Profiles/MakerPage" && modal) {
           const dialog = page.getByRole("dialog");

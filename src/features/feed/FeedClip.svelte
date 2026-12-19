@@ -64,6 +64,7 @@
       {now}
       wide={source.files.find((file) => file.size === size)?.url}
       poster={source.poster}
+      contained={source.contained}
       label={item.name}
       {active}
       loop

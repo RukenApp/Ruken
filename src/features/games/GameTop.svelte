@@ -61,7 +61,7 @@
   </div>
   <div class="numbers">
     <div>{w.reviews}<strong>{w.dash}</strong></div>
-    {#if game.week !== null}<div>{w.week}<strong>{format.number(game.week)}</strong></div>{/if}
+    {#if game.week !== null}<div>{w.week}<strong>{typeof game.week === "number" ? format.number(game.week) : game.week}</strong></div>{/if}
     <div>{w.out}<strong>{game.released ? format.date(game.released) : w.dash}</strong></div>
     <div>{w.ready}<strong>{w.seconds(seconds)}</strong></div>
   </div>

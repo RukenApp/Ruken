@@ -28,3 +28,22 @@ it("reads the connection address in the request that first queries the shared cl
     connect.mockRestore();
   }
 });
+
+it("names a production encoder by the original clip key and leaves previews unbound", async () => {
+  const { env } = await import("cloudflare:workers");
+  const bindings = env as { ENCODER?: unknown };
+  const streamed: string[][] = [];
+  bindings.ENCODER = {
+    idFromName: (name: string) => "object-" + name,
+    get: (id: string) => ({ async stream(key: string) { streamed.push([id, key]); } }),
+  };
+  try {
+    const { rootOf } = await import("../../../src/lib/server/root.ts");
+    expect(rootOf("https://preview.test", false).root.encoder).toBeNull();
+    const { root } = rootOf();
+    for (const key of ["a", "b", "a"]) await root.encoder!.stream(key);
+    expect(streamed).toEqual([["object-a", "a"], ["object-b", "b"], ["object-a", "a"]]);
+  } finally {
+    delete bindings.ENCODER;
+  }
+});

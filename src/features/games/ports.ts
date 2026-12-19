@@ -33,6 +33,7 @@ export interface MakerGame extends Answers, Held {
   toFix: Part[];
   everLive: boolean;
   hasHeldMedia: boolean;
+  showsPlayerCount: boolean;
   clipCount: number;
 }
 
@@ -48,6 +49,7 @@ export type Changes = Omit<ReturnType<typeof mergedAnswers>, "contentAnswers"> &
   changedAt?: Date | null;
   acceptedSeenAt?: Date | null;
   playtestAsking?: boolean;
+  showsPlayerCount?: boolean;
   toFix?: Part[];
 };
 
@@ -56,6 +58,7 @@ export interface GameStore extends AgreementStore {
   taken(candidates: string[]): Promise<string[]>;
   create(data: { name: string; slug: string; publicId: string; makerUserId: string }): Promise<{ id: string; slug: string }>;
   save(id: string, changes: Changes): Promise<void>;
+  promoteMedia(id: string, at: Date): Promise<string[]>;
   discardHeld(id: string): Promise<string[]>;
   ownsPull(id: string, pullId: string): Promise<boolean>;
 }
