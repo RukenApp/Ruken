@@ -5,6 +5,7 @@
 export const words = {
   /** The language these words are in, for dates and numbers. */
   locale: "en",
+  playtest: { badge: "Playtest" },
   gamePage: {
     title: "Game page", back: "Back to game page", tags: "Genres and moods", media: "Pictures and videos",
     about: "About", updates: "What's new", allUpdates: "All updates", empty: "No updates yet",

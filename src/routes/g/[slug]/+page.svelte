@@ -3,9 +3,11 @@
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { FeedScreen, shareVia } from "../../../features/feed/feed.browser.ts";
+  import { PlaytestNotes } from "../../../features/playtest/playtest.browser.ts";
   import { GamePageScreen } from "../../../features/games/games.browser.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
+  let look = $derived(data.look);
   let preparing = $state(false);
   const navigation = $derived(page.state);
   const revealed = $derived(!preparing && !!navigation.revealed);
@@ -55,6 +57,13 @@
 {/if}
 {#if !revealed || !data.first}
   {#key data.game.state === "ready" ? data.game.slug : data.game.state}
-    <GamePageScreen game={data.game} result={data.result} origin={page.url.origin} ondismiss={dismissResult} onback={back} {visit} onway={shareVia} />
+    <GamePageScreen game={data.game} result={data.result} origin={page.url.origin} ondismiss={dismissResult} onback={back} {visit} onway={shareVia}
+      badge={look?.badge} picked={look?.action === "play"} soon={data.soon}>
+      {#snippet notes(onplay)}
+        {#if look && data.game.state === "ready"}
+          <PlaytestNotes bind:look game={data.game} soon={data.soon} {onplay} {visit} />
+        {/if}
+      {/snippet}
+    </GamePageScreen>
   {/key}
 {/if}

@@ -93,6 +93,8 @@ export interface ClipSource {
 }
 
 export interface FeedClip {
+  gameId?: string;
+  playtestBadge?: boolean;
   id: string;
   key: string;
   slug: string;
@@ -517,6 +519,7 @@ export function createFeedService(deps: FeedServiceDeps) {
     const liked = friends.get(game.id) ?? NO_FRIENDS;
     return {
       id,
+      gameId: game.id,
       key,
       slug: game.slug,
       name: game.name,

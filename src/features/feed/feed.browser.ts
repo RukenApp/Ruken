@@ -7,4 +7,4 @@ export type { FirstPage } from "./item-list.ts";
 export { default as FeedOverlay } from "./FeedOverlay.svelte";
 export { default as FeedClip } from "./FeedClip.svelte";
 export { default as SoundCue } from "./SoundCue.svelte";
-export { shareVia } from "./share.ts";
+export { shareVia, rememberPress, takePress } from "./share.ts";

@@ -26,9 +26,11 @@ const stories = Object.values(index.entries).filter((entry) => entry.type === "s
 for (const story of stories) {
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
-      const modal = /PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|MakerPage.*(report|pmenu)/.test(story.title + story.name);
+      const modal = /PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|PlaytestersRoom (invitepl|stopq)|PlaytestNotes (withdraw|leave card)|MakerPage.*(report|pmenu)/.test(story.title + story.name);
       const contained = story.name.startsWith("ClipPlayer,") && story.name.includes("contained");
-      const sizes = modal || contained || ["Profiles/MakerPage", "Cards/Shared cards"].includes(story.title) ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
+      const feedBadge = story.title === "Clips/Feed" && story.name === "ClipInfo";
+      const gameNotes = /^GamePageScreen (out soon can-ask|asked|picked)$/.test(story.name);
+      const sizes = modal || contained || feedBadge || gameNotes || story.title === "Playtests" || ["Profiles/MakerPage", "Cards/Shared cards"].includes(story.title) ? [...LAYOUTS, { name: "short upright", width: 360, height: 540 },
         { name: "short sideways", width: 844, height: 320 }] : LAYOUTS;
       for (const layout of sizes) {
         await page.setViewportSize(layout);
@@ -39,6 +41,20 @@ for (const story of stories) {
           await expect(page.locator("video")).toHaveCSS("object-fit", "contain");
           await expect(page.locator(".clip img")).toHaveCSS("filter", /blur/);
           expect(await page.locator(".clip img").getAttribute("src")).toBe(await page.locator("video").getAttribute("poster"));
+        }
+        if (feedBadge || gameNotes) {
+          const badge = page.getByRole("img", { name: "Playtest", exact: true });
+          if (story.name.endsWith("picked")) await expect(badge).toHaveCount(0);
+          else {
+            const size = feedBadge ? 30 : 28;
+            await expect(badge.locator("svg")).toHaveCSS("width", size + "px");
+            await expect(badge.locator("svg")).toHaveCSS("height", size + "px");
+            await expect(badge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+          }
+          if (feedBadge || !story.name.endsWith("picked")) {
+            const control = feedBadge ? page.getByRole("button", { name: /Orbit/ }) : page.locator("[data-playtest] button");
+            expect(await control.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(story.name.endsWith("can-ask") ? 56 : 48);
+          }
         }
         if (story.title === "Profiles/MakerPage") await checkMakerPage(page, story.name, layout);
         if (story.title === "Profiles/MakerPage" && modal) {
@@ -349,7 +365,7 @@ async function checkCardLayout(page: Page, story: StoryEntry, layout: string) {
   }));
   for (const overlap of overlaps) expect(overlap, layout).toBeLessThanOrEqual(0);
 
-  if (story.name.startsWith("LinkComputerPage")) {
+  if (story.name.startsWith("LinkComputerPage") || story.title === "Playtests") {
     const dialog = page.getByRole("dialog");
     expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth), layout).toBe(0);
     const targets = await dialog.locator(`:is(${CONTROLS}):visible`).evaluateAll(controls =>

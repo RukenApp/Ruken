@@ -19,7 +19,7 @@
   ><Stage clip
     ><ClipInfo
       item={{
-        name: "Orbit",
+        name: "Orbit", playtestBadge: true,
         oneLine: "Hop from moon to moon.",
         maker: { name: "Pixel", handle: "pixel", listed: true, mine: false, following: false, photo: null },
       }}

@@ -9,7 +9,7 @@
   import ClipInfo from "./ClipInfo.svelte";
 
   let { item, failed, volume, press, move }: {
-    item?: Pick<FeedClip, "name" | "oneLine" | "maker" | "marks">;
+    item?: Pick<FeedClip, "name" | "oneLine" | "maker" | "marks" | "playtestBadge">;
     failed: boolean;
     volume: Snippet;
     press: (kind: string) => void;

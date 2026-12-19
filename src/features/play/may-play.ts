@@ -3,6 +3,7 @@ import { systemClock } from "../../lib/clock.ts";
 export interface PlayViewer {
   userId: string;
   isStaff: boolean;
+  isPlaytester?: boolean;
   isMember: boolean;
   ageBand: "under16" | "under18" | "adult";
   ageVerified: boolean;
@@ -22,17 +23,18 @@ export interface PlayGame {
   makerUserId: string;
 }
 
-export type PlayBasis = "own_game" | "staff" | "free_game" | "member";
+export type PlayBasis = "own_game" | "staff" | "free_game" | "playtest" | "member";
 
 // Only member plays count for pay. A member's own game, staff play and free play take precedence.
 export function playBasis({ game, viewer }: {
   game: Pick<PlayGame, "freeToPlay" | "makerUserId">;
-  viewer: Pick<PlayViewer, "userId" | "isStaff" | "isMember"> | null;
+  viewer: Pick<PlayViewer, "userId" | "isStaff" | "isMember" | "isPlaytester"> | null;
 }): PlayBasis | null {
   if (!viewer) return null;
   if (viewer.userId === game.makerUserId) return "own_game";
   if (viewer.isStaff) return "staff";
   if (game.freeToPlay) return "free_game";
+  if (viewer.isPlaytester) return "playtest";
   return viewer.isMember ? "member" : null;
 }
 
@@ -47,7 +49,7 @@ export function mayPlay(game: PlayGame | null, viewer: PlayViewer | null, now = 
   const live = game.state === "live" && game.ageRating ? game.livePullId : null;
   const pullId = own && game.testPullId !== undefined ? game.testPullId : live;
   if (!pullId) return { refused: "missing" };
-  if (game.releasedAt && game.releasedAt > now && !own && basis !== "staff") return { refused: "not-out" };
+  if (game.releasedAt && game.releasedAt > now && !own && basis !== "staff" && !viewer?.isPlaytester) return { refused: "not-out" };
   if (game.ageRating === "age_18" && viewer?.ageBand !== "adult") return { refused: "missing" };
   if (game.ageRating === "age_16" && viewer?.ageBand === "under16") return { refused: "missing" };
   if (!viewer) return { refused: "sign-in" };

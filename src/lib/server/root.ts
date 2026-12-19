@@ -47,6 +47,7 @@ export interface Root {
 export interface AppRoot extends Root {
   github: { appId: string; appSlug: string; clientId: string; clientSecret: string; privateKey: string } | null;
   encoder: ClipEncoder | null;
+  opensAt: Date | null;
   texter: Texter;
   mailer: Mailer;
   placeOf(request: Request): Place;
@@ -73,6 +74,7 @@ interface Env {
   GITHUB_APP_CLIENT_SECRET?: string;
   GITHUB_APP_PRIVATE_KEY?: string;
   ENCODER?: DurableObjectNamespace<ClipEncoder>;
+  RUKEN_OPENS_AT?: string;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
   JOBS_SECRET?: string;
@@ -124,11 +126,13 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
   if (env?.HYPERDRIVE === undefined) throw new Error("The Worker has no HYPERDRIVE binding (wrangler.jsonc).");
   if (env.GAME_FILES === undefined) throw new Error("The Worker has no GAME_FILES binding (wrangler.jsonc).");
   const binding = production && env.ENCODER;
+  const parsed = env.RUKEN_OPENS_AT ? new Date(env.RUKEN_OPENS_AT) : null;
   return {
     client: sharedClient,
     afterAnswer: waitUntil,
     root: {
       encoder: binding ? { stream: key => binding.get(binding.idFromName(key)).stream(key) } : null,
+      opensAt: parsed && !Number.isNaN(parsed.getTime()) ? parsed : null,
       auth: {
         production, baseURL: env.BETTER_AUTH_URL || origin,
         secret: env.BETTER_AUTH_SECRET || (production ? "" : "ruken-synthetic-preview-accounts-only"),

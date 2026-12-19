@@ -1,0 +1,168 @@
+import { afterAll, beforeAll, expect, it } from "bun:test";
+import { GAMES, seed } from "../../../scripts/seed-preview.ts";
+import * as api from "../../../src/routes/api/make/[game]/playtesters/+server.ts";
+import { gamePage, setPlaytestAsking } from "../../../src/features/games/games.ts";
+import { feedRepository } from "../../../src/features/feed/repository.ts";
+import { playRepository } from "../../../src/features/play/repository.ts";
+import { recordBeat, startPlay } from "../../../src/features/play/sessions.ts";
+import { playtests } from "../../../src/features/playtest/playtest.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+let database: TestDatabase;
+const handle = databasePerRequest(() => database.prisma, () => {});
+const request = (work: () => Promise<void>) => handle({
+  event: {} as never, resolve: async () => { await work(); return new Response(); },
+});
+beforeAll(async () => {
+  database = await startTestDatabase();
+  await seed(database.prisma as unknown as PrismaClient);
+}, 60000);
+afterAll(async () => { await database?.stop(); });
+
+const clock = new TestClock("2026-12-18T16:00:00Z");
+const now = new Date(clock.epochMs());
+const player = { userId: "seed-member-three", ageBand: "adult", ageVerified: true, isMember: true, isStaff: false } as const;
+const maker = "seed-maker-pixel", slug = "test-soon", gameId = "seed-game-soon";
+const where = { gameId, userId: player.userId };
+const tests = (opensAt: Date | null = null) => playtests({ opensAt }, undefined, now);
+
+async function link(rotate = false) {
+  const result = await tests().manage(slug, maker, { link: rotate ? "new" : "get" });
+  if (!("token" in result)) throw new Error();
+  return result.token;
+}
+
+it("only the owner can read or change a game, even with a valid row ID from another game", async () => {
+  await request(async () => {
+    const url = new URL("https://ruken.test/api/make/test-soon/playtesters");
+    const id = (await tests().pageFor(slug, maker)).waiting[0]!.id;
+    for (const [method, handler] of Object.entries(api)) {
+      const response = await handler({
+        url, locals: { root: { opensAt: null }, viewer: player }, params: { game: slug },
+        request: new Request(url, { method, headers: { origin: url.origin },
+          body: method === "GET" ? undefined : JSON.stringify({ asking: false, action: "yes", id }) }),
+      } as never);
+      expect(response.status).toBe(404);
+    }
+    await tests().manage(GAMES[0].slug, maker, { id, action: "yes" });
+    const room = await tests().pageFor(slug, maker);
+    expect(room.waiting[0]?.id).toBe(id);
+    expect(Object.keys(room.waiting[0]!).sort()).toEqual(["at", "id", "name", "photo"]);
+  });
+});
+
+it("each press from every state with asking off and on, including taking back a no and leaving", async () => {
+  await request(async () => {
+    const db = database.prisma;
+    const old = await link(), current = await link(true);
+    expect(await link()).toBe(current);
+    expect(current).not.toBe(old);
+    expect(current).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    const actions = ["ask", "withdraw", "yes", "no", "stop", "leave", "link", "old"] as const;
+    for (const on of [false, true]) {
+      await setPlaytestAsking(gameId, on);
+      const table = {
+        none: [on ? "asked" : "none", "none", "none", "none", "none", "none", "in", "none"],
+        asked: ["asked", "none", "in", "declined", "asked", "asked", "in", "asked"],
+        declined: ["declined", "back", "declined", "declined", "declined", "declined", "declined", "declined"],
+        back: [on ? "declined" : "back", "back", "back", "back", "back", "back", "back", "back"],
+        in: ["in", "in", "in", "in", "removed", "none", "in", "in"],
+        removed: actions.map(() => "removed"),
+      };
+      const looks = { none: on ? "ask" : "none", back: on ? "ask" : "none", in: "play",
+        removed: "none", asked: "asked", declined: "declined" } as const;
+      for (const state of Object.keys(table) as (keyof typeof table)[]) {
+        for (const [index, action] of actions.entries()) {
+          await db.playtester.deleteMany({ where });
+          const row = state === "none" ? null : await db.playtester.create({ data: {
+            ...where, via: "ask", state: state === "back" ? "declined" : state,
+            askedAt: now, takenBackAt: state === "back" ? now : null, decidedAt: state === "asked" ? null : now,
+          } });
+          if (!index) {
+            const badge = on && state !== "in" && state !== "removed";
+            expect(await tests().viewOf(slug, player)).toEqual({ action: looks[state], badge });
+            expect((await tests().playtestBadgesForViewer([gameId], player)).has(gameId)).toBe(badge);
+          }
+          if (action === "link" || action === "old")
+            expect(await tests().openLink(action === "link" ? current : old, player)).toBe(slug);
+          else if (action === "yes" || action === "no" || action === "stop")
+            await tests().manage(slug, maker, { id: row?.id ?? "missing", action });
+          else await tests().change(slug, player, action);
+          const after = await db.playtester.findFirst({ where });
+          expect(after?.takenBackAt ? "back" : after?.state ?? "none", [on, state, action].join(" ")).toBe(table[state][index]!);
+          if (table[state][index] === state) expect(after).toEqual(row);
+        }
+      }
+    }
+    await db.playtester.deleteMany({ where });
+    await tests().openLink(current, { ...player, userId: maker });
+    expect(await db.playtester.count({ where: { gameId, userId: maker } })).toBe(0);
+    expect(await db.playtester.count({ where: { userId: player.userId } })).toBe(0);
+  });
+}, 60000);
+
+it("restricts the badge, ask, link and play together and keeps rows at the opening instant", async () => {
+  await request(async () => {
+    const db = database.prisma;
+    const token = await link();
+    const game = GAMES[0];
+    await setPlaytestAsking(game.id, true);
+    for (const [ageRating, ageBand] of [["age_16", "under16"], ["age_18", "under16"], ["age_18", "under18"]] as const) {
+      const viewer = { ...player, ageBand };
+      await db.game.update({ where: { id: gameId }, data: { ageRating, playtestAsking: true,
+        contentMarks: ageRating === "age_18" ? ["sex_or_nudity"] : [] } });
+      const ids = [gameId, game.id];
+      expect(await tests().playtestBadgesForViewer(ids, viewer)).toEqual(new Set([game.id]));
+      expect((await tests().playtestBadgesForViewer(ids, null)).has(gameId)).toBe(ageRating === "age_16");
+      expect(await tests().change(slug, viewer, "ask")).toBeNull();
+      await tests().openLink(token, viewer);
+      expect(await db.playtester.count({ where })).toBe(0);
+      expect(await tests().viewOf(slug, { ...viewer, userId: "seed-member-two" })).toEqual({ badge: false, action: "none" });
+      expect(await tests(now).viewOf(slug, player)).toEqual({ badge: true, action: "ask" });
+    }
+    await tests(now).openLink(token, player);
+    expect(await tests(now).viewOf(slug, player)).toMatchObject({ action: "play" });
+    expect(await db.playtester.count({ where: { userId: player.userId } })).toBe(1);
+    await db.game.update({ where: { id: gameId }, data: { releasedAt: now } });
+    expect((await tests(new Date(+now + 1)).viewOf(slug, player)).action).toBe("play");
+    expect((await tests(now).viewOf(slug, player)).action).toBe("none");
+    expect(await tests(now).playtestBadgesForViewer([game.id, gameId], null)).toEqual(new Set());
+    expect(await tests(now).change(slug, player, "leave")).toBeNull();
+    expect(await db.playtester.count({ where })).toBe(1);
+  });
+});
+
+it("even a member's playtest session with an attentive beat earns no pay or weekly count", async () => {
+  await request(async () => {
+    const game = GAMES[0];
+    await database.prisma.game.update({ where: { id: game.id }, data: { showsPlayerCount: true } });
+    const repository = playRepository();
+    const play = await startPlay({ clock, repository, siteOrigin: "https://app.test", passSecret: "test",
+      address: host => "https://" + host + ".games.test", rateLimiter: { hit: async () => ({ allowed: true }) } },
+      { slug: game.slug, viewer: { ...player, isPlaytester: true }, clientAddress: "127.0.0.1" });
+    if ("refused" in play) throw new Error(play.refused);
+    const { id, token } = play.session;
+    expect(await database.prisma.playSession.findUnique({ where: { id } })).toMatchObject({ basis: "playtest" });
+    expect(await recordBeat(repository, clock, { sessionId: id, token, attentive: true })).toBe("recorded");
+    const feed = feedRepository(clock);
+    expect(await feed.memberBeatsByGame(new Date(+now - 1), now)).toEqual(new Map());
+    expect(await feed.playDays(new Date(+now - 1), now, [game.id])).toEqual([]);
+    expect(await gamePage(game.slug, null, clock)).toMatchObject({ week: "Fewer than 10" });
+
+    // Reach the public count threshold so an incorrectly counted playtester would show as 11.
+    const db = database.prisma;
+    const members = Array.from({ length: 10 }, (_, i) => "test-week-" + i);
+    await db.user.createMany({ data: members.map(id => ({ id, name: id, email: id + "@test.invalid" })) });
+    const passes = members.map((userId, i) => ({
+      id: String(i).repeat(22), gameId: game.id, pullId: game.pullId, userId,
+    }));
+    await db.playPass.createMany({ data: passes.map(pass => ({ ...pass, madeAt: now, expiresAt: new Date(+now + 60000) })) });
+    await db.playSession.createMany({ data: passes.map(pass => ({
+      ...pass, passId: pass.id, startedAt: now, basis: "member" as const, tokenHash: "a".repeat(64),
+    })) });
+    expect(await gamePage(game.slug, null, clock)).toMatchObject({ week: 10 });
+  });
+});

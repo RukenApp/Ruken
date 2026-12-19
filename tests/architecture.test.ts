@@ -23,11 +23,12 @@ const LAYERS = [
   "src/features/feed",
   "src/features/profiles",
   "src/features/gamefiles",
+  "src/features/playtest",
   "src/features/pages",
   "src/routes",
 ] as const;
 
-const BARRELS = ["accounts", "membership", "games", "play", "feed", "profiles", "gamefiles"];
+const BARRELS = ["accounts", "membership", "games", "play", "feed", "profiles", "gamefiles", "playtest"];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
@@ -113,7 +114,7 @@ describe("the layer rule", () => {
   });
 
   it("each library layer imports only from itself or the layers below it", () => {
-    const layerOf = (path: string) => LAYERS.findIndex((layer) => path.startsWith(layer));
+    const layerOf = (path: string) => LAYERS.findIndex((layer) => path.startsWith(layer + "/"));
     const wrong: string[] = [];
     for (const [index, layer] of LAYERS.entries())
       for (const path of files(layer))
@@ -171,11 +172,17 @@ describe("the layer rule", () => {
   });
 });
 
+it.each(["feed", "play"])("%s receives playtest state from routes only", name => {
+  for (const path of files("src/features/" + name))
+    for (const from of imports(path)) expect(target(path, from) ?? "", path).not.toStartWith("src/features/playtest/");
+});
+
 it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories or Prisma", (name) => {
   const source = new Set(files("src"));
   const visited = new Set<string>();
   function visit(path: string) {
     if (visited.has(path)) return;
+    if (name === "feed") expect(path).not.toStartWith("src/features/playtest/");
     visited.add(path);
     if (name === "feed") expect(path).not.toStartWith("src/features/profiles/");
     for (const from of imports(path)) {
