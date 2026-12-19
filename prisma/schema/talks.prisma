@@ -1,0 +1,95 @@
+/// CHECKs: Talk_title_check, Talk_body_check, Talk_counts_check, Talk_changed_check, Talk_hidden_check.
+model Talk {
+  id           String            @id @default(cuid(2))
+  gameId       String
+  userId       String
+  title        String
+  body         String?
+  pinnedAt     DateTime?         @db.Timestamptz
+  closedAt     DateTime?         @db.Timestamptz
+  replyCount   Int               @default(0)
+  likeCount    Int               @default(0)
+  lastReplyAt  DateTime?         @db.Timestamptz
+  madeAt       DateTime          @db.Timestamptz
+  changedAt    DateTime          @db.Timestamptz
+  hiddenAt     DateTime?         @db.Timestamptz
+  hiddenReason PostReportReason?
+  hiddenById   String?
+
+  game     Game         @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  user     User         @relation("TalkWriter", fields: [userId], references: [id], onDelete: Restrict)
+  hiddenBy User?        @relation("TalkModerator", fields: [hiddenById], references: [id], onDelete: SetNull)
+  replies  TalkReply[]
+  likes    TalkLike[]
+  reports  TalkReport[]
+
+  @@index([gameId, madeAt])
+  @@index([gameId, lastReplyAt])
+  @@index([userId])
+}
+
+/// CHECKs: TalkReply_words_check, TalkReply_parent_check, TalkReply_likeCount_check, TalkReply_changed_check, TalkReply_hidden_check.
+model TalkReply {
+  id           String            @id @default(cuid(2))
+  talkId       String
+  userId       String
+  parentId     String?
+  words        String
+  likeCount    Int               @default(0)
+  madeAt       DateTime          @db.Timestamptz
+  changedAt    DateTime          @db.Timestamptz
+  hiddenAt     DateTime?         @db.Timestamptz
+  hiddenReason PostReportReason?
+  hiddenById   String?
+
+  talk     Talk         @relation(fields: [talkId], references: [id], onDelete: Cascade)
+  user     User         @relation("TalkReplyWriter", fields: [userId], references: [id], onDelete: Restrict)
+  parent   TalkReply?   @relation("ReplyThread", fields: [parentId], references: [id], onDelete: Cascade)
+  hiddenBy User?        @relation("TalkReplyModerator", fields: [hiddenById], references: [id], onDelete: SetNull)
+  children TalkReply[]  @relation("ReplyThread")
+  likes    TalkLike[]
+  reports  TalkReport[]
+
+  @@index([talkId, madeAt])
+  @@index([parentId, madeAt])
+  @@index([userId])
+}
+
+/// CHECKs: TalkLike_one_check.
+model TalkLike {
+  id      String   @id @default(cuid(2))
+  userId  String
+  talkId  String?
+  replyId String?
+  likedAt DateTime @db.Timestamptz
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  talk  Talk?      @relation(fields: [talkId], references: [id], onDelete: Cascade)
+  reply TalkReply? @relation(fields: [replyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, talkId])
+  @@unique([userId, replyId])
+  @@index([talkId])
+  @@index([replyId])
+}
+
+/// CHECKs: TalkReport_one_check, TalkReport_note_check.
+model TalkReport {
+  id        String           @id @default(cuid(2))
+  userId    String
+  talkId    String?
+  replyId   String?
+  reason    PostReportReason
+  note      String?
+  madeAt    DateTime         @db.Timestamptz
+  changedAt DateTime         @db.Timestamptz
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  talk  Talk?      @relation(fields: [talkId], references: [id], onDelete: Cascade)
+  reply TalkReply? @relation(fields: [replyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, talkId])
+  @@unique([userId, replyId])
+  @@index([talkId])
+  @@index([replyId])
+}

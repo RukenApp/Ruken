@@ -20,18 +20,26 @@ const LAYERS = [
   "src/features/membership",
   "src/features/games",
   "src/features/play",
+  "src/features/actions",
+  "src/features/sends",
   "src/features/feed",
   "src/features/gamefiles",
   "src/features/checks",
   "src/features/profiles",
   "src/features/playtest",
+  "src/features/reviews",
+  "src/features/talks",
+  "src/features/you",
   "src/features/studio",
   "src/features/staff",
   "src/features/pages",
   "src/routes",
 ] as const;
 
-const BARRELS = ["accounts", "membership", "games", "play", "feed", "profiles", "gamefiles", "checks", "playtest", "studio", "staff"];
+const BARRELS = [
+  "accounts", "membership", "games", "play", "actions", "sends", "feed", "gamefiles",
+  "checks", "profiles", "playtest", "reviews", "talks", "you", "studio", "staff",
+];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
@@ -48,6 +56,10 @@ const imports = (path: string) =>
   [...readFileSync(path, "utf8").matchAll(/import\s*["']([^"']+)["']|(?:import|export)[^"']*?from\s+["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']/g)].map(
     (m) => m[1] ?? m[2] ?? m[3] ?? "",
   );
+
+const staticImports = (path: string) =>
+  [...readFileSync(path, "utf8").matchAll(/import\s*["']([^"']+)["']|(?:import|export)(?!\s*\()[^"']*?from\s+["']([^"']+)["']/g)]
+    .map(m => m[1] ?? m[2]!);
 
 /** Where an import lands, as a path from the repo root: relative imports and SvelteKit's $lib alias. */
 function target(path: string, from: string): string | undefined {
@@ -130,11 +142,11 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("only feature repositories outside shell and pages may reach Prisma or the database client", () => {
+  it("only feature repositories outside shell, pages and you may reach Prisma or the database client", () => {
     const wrong = [...files("src/routes"), ...files("src/features")].flatMap((path) =>
       imports(path)
         .filter((from) => PRISMA.test(from))
-        .filter((from) => !/^src\/features\/(?!shell\/|pages\/)[^/]+\/repository\.ts$/.test(path) ||
+        .filter((from) => !/^src\/features\/(?!shell\/|pages\/|you\/)[^/]+\/repository\.ts$/.test(path) ||
           !/(generated\/prisma|lib\/server\/db(\.ts)?$)/.test(from))
         .map((from) => `${path} -> ${from}`),
     );
@@ -200,6 +212,71 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
   if (name === "feed") expect([...visited].filter(path => path.startsWith("src/features/gamefiles/"))).toEqual([]);
 });
 
+it("keeps tap-only cards and their words out of the feed's first load", () => {
+  const source = new Set(files("src"));
+  const visited = new Set<string>();
+  const card = /^src\/(?:features\/(?:feed\/TasteCard|actions\/PostReport)|lib\/ui\/(?:ShareCard|ReportCard))\.svelte$/;
+  function visit(path: string) {
+    if (visited.has(path)) return;
+    visited.add(path);
+    expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you))\//);
+    for (const from of staticImports(path)) {
+      const to = target(path, from);
+      if (!to) continue;
+      // Unit D moves the original ShareCard import behind a tap when it adds TasteCard.
+      const existingShare = !source.has("src/features/feed/TasteCard.svelte") &&
+        path === "src/features/feed/FeedScreen.svelte" && from === "../../lib/ui/ShareCard.svelte";
+      if (!existingShare) expect(to, path).not.toMatch(card);
+      const next = [to, to + ".ts", to + "/index.ts"].find(file => source.has(file));
+      if (next) visit(next);
+    }
+  }
+  visit("src/features/feed/feed.browser.ts");
+});
+
+it("only repositories import receipted", () => {
+  for (const path of files("src")) {
+    if (path.endsWith("/repository.ts")) continue;
+    const source = readFileSync(path, "utf8");
+    expect(source, path).not.toMatch(/\bimport\s*(?:type\s+)?(?:receipted\b|(?:\w+\s*,\s*)?\{[^}]*\breceipted\b)/);
+    if (imports(path).some(from => target(path, from) === "src/features/actions/actions.ts"))
+      expect(source, path).not.toMatch(/\.\s*receipted\b|\{[^}]*\breceipted\b[^}]*\}\s*=\s*(?:await\s+)?import\(/);
+  }
+});
+
+it("only actions and accounts write User.feedPersonal and User.feedResetAt", () => {
+  for (const path of files("src")) {
+    if (/^src\/features\/(actions|accounts)\/repository\.ts$/.test(path)) continue;
+    const source = readFileSync(path, "utf8");
+    if (!/\b(feedPersonal|feedResetAt)\b/.test(source)) continue;
+    expect(source, path).not.toMatch(/(?:UPDATE|INSERT INTO)\s+"User"[^;`]*"(?:feedPersonal|feedResetAt)"/i);
+    const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest);
+    function check(node: ts.Node) {
+      if (ts.isCallExpression(node) && /\.user\.(?:update|create|upsert)/.test(node.expression.getText(file))) {
+        for (const arg of node.arguments)
+          if (ts.isObjectLiteralExpression(arg))
+            for (const field of arg.properties)
+              if (field.name && /^(data|create|update)$/.test(field.name.getText(file)))
+                expect(field.getText(file), path).not.toMatch(/\b(feedPersonal|feedResetAt)\b/);
+      }
+      ts.forEachChild(node, check);
+    }
+    check(file);
+  }
+});
+
+it("registers the two small route matchers", async () => {
+  const { params } = await import("../src/params/index.ts");
+  for (const name of ["id", "post"] as const) expect(imports(`src/params/${name}.ts`)).toEqual([]);
+  const id = "a" + "1".repeat(23);
+  expect(params.id["~standard"].validate(id)).toEqual({ value: id });
+  for (const bad of [id.slice(1), id + "0", id.toUpperCase(), "1" + id.slice(1), "seed-game-orbit"])
+    expect(params.id["~standard"].validate(bad)).toHaveProperty("issues");
+  for (const kind of ["review", "answer", "talk", "reply"])
+    expect(params.post["~standard"].validate(kind)).toEqual({ value: kind });
+  expect(params.post["~standard"].validate("other")).toHaveProperty("issues");
+});
+
 const sourceFiles = files("src", /\.(?:[cm]?[jt]sx?|svelte|html|css|json|txt)$/);
 
 it("only the request hook, locals type and settings may name the deletion wait", () => {
@@ -230,38 +307,70 @@ it("imports UI components directly, never through the folder or index", () => {
   expect(wrong).toEqual([]);
 });
 
-it("requires a strict Origin check on each browser API mutation", () => {
+it("checks address shapes before queries and requires a strict Origin check on each browser API mutation", () => {
   // sendBeacon authenticates a beat only with the play token in its body.
   const beat = "src/routes/api/play/beat/+server.ts";
   expect(readFileSync(beat, "utf8")).not.toMatch(/\b(locals|cookies)\b/);
+  const handler = /^(GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE|fallback)$/;
   const mutation = /^(POST|PUT|PATCH|DELETE|fallback)$/;
   function hasCallAwaitOrNew(node: ts.Node): boolean {
     return ts.isCallExpression(node) || ts.isAwaitExpression(node) || ts.isNewExpression(node) ||
       !!ts.forEachChild(node, hasCallAwaitOrNew);
   }
-  const strict = /^(?:!viewer\s*\|\|\s*)?request\.headers\.get\(["']origin["']\)\s*!==\s*url\.origin$/;
+  const strict = /^request\.headers\.get\(["']origin["']\)\s*!==\s*url\.origin$/;
   const forbidden = /^return new Response\(null,\s*\{\s*status:\s*403\s*}\)/;
   const uncachedForbidden = /^return new Response\(null,\s*\{\s*status:\s*403,\s*headers: noStore\s*}\)/;
-  for (const path of files("src/routes/api", /^\+server\.ts$/)) {
-    if (path === beat || /^src\/routes\/api\/(v1|auth|test-sink)\//.test(path)) continue;
+  const older = new Set([
+    "POST accounts/age-check/fake", "POST accounts/age-check/start", "POST accounts/country-waitlist",
+    "POST accounts/getting-in", "POST accounts/parent-ask", "DELETE accounts/parent-ask", "POST accounts/settings",
+    "POST make/new", "POST make/[game]/answers", "POST make/[game]/branches", "POST make/[game]/send", "POST make/[game]/state",
+    "POST make/[game]/clips/[shape]", "DELETE make/[game]/clips/[shape]", "POST make/[game]/pictures", "DELETE make/[game]/pictures",
+    "POST make/[game]/playtesters", "PATCH make/[game]/playtesters", "DELETE make/[game]/playtesters",
+    "POST make/[game]/updates", "PATCH make/[game]/updates", "DELETE make/[game]/updates",
+    "POST membership/checkout", "POST pages/[handle]/report", "DELETE pages/[handle]/report",
+    "POST play/load-failed", "POST playtest/[slug]", "DELETE playtest/[slug]",
+  ]);
+  // Existing playtest and page handlers, and staff and v1 handlers using shared dispatch.
+  const existing = new Set([
+    "api/playtest/[slug]", "api/pages/[handle]/report", "api/staff/games/[slug]", "api/staff/reports/[slug]",
+    "api/v1/games/[game]/playtesters/[handle]",
+  ]);
+  for (const path of files("src/routes", /^\+server\.ts$/)) {
+    const route = path.slice("src/routes/".length, -"/+server.ts".length);
+    const origin = route.startsWith("api/") && path !== beat && !/^api\/(v1|auth|test-sink)\//.test(route);
+    const param = !existing.has(route) && route.match(/\[(slug|handle)\]/)?.[1];
+    if (!origin && !param) continue;
     const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
     function check(method: string, body: ts.Node | undefined) {
-      if (!mutation.test(method)) return;
+      if (param && handler.test(method)) {
+        const shape = param === "slug" ? /^slugProblem\(params\.slug\)$/ : /^!validHandle\(params\.handle\)$/;
+        const statements = body && ts.isBlock(body) ? body.statements : [];
+        const index = statements.findIndex(s => ts.isIfStatement(s) && shape.test(s.expression.getText(file)) &&
+          ts.isReturnStatement(s.thenStatement) && /\b404\b/.test(s.thenStatement.getText(file)));
+        expect(index, `${path} ${method} needs a ${param} guard`).toBeGreaterThanOrEqual(0);
+        for (const statement of statements.slice(0, index))
+          expect(statement.getText(file), path).not.toMatch(/\bawait\b|\bparams\b|\b(?:slug|handle)\b/);
+      }
+      if (!origin || !mutation.test(method)) return;
       const guard = body && ts.isBlock(body) && body.statements.find(statement => {
         if (!ts.isVariableStatement(statement)) return true;
         expect(hasCallAwaitOrNew(statement), `${path} ${method} before Origin check`).toBe(false);
         return false;
       });
-      const response = path.startsWith("src/routes/api/make/[game]/look/") || path.startsWith("src/routes/api/staff/") ||
-        path === "src/routes/api/games/[slug]/report/+server.ts" ? uncachedForbidden : forbidden;
-      expect(guard && ts.isIfStatement(guard) && strict.test(guard.expression.getText(file)) &&
-        response.test(guard.thenStatement.getText(file)), `${path} ${method}`).toBe(true);
+      const legacy = older.has(`${method} ${route.slice(4)}`);
+      if (!guard || !ts.isIfStatement(guard)) throw new Error(`${path} ${method} needs an Origin guard`);
+      const condition = guard.expression.getText(file);
+      const response = guard.thenStatement.getText(file);
+      expect(route === "api/accounts/settings" && method === "POST" ? condition.replace(/^!viewer \|\| /, "") : condition, path)
+        .toMatch(strict);
+      expect(uncachedForbidden.test(response) || (legacy && forbidden.test(response)), `${path} ${method}`).toBe(true);
     }
     for (const statement of file.statements) {
       if (ts.isExportDeclaration(statement)) {
         // A re-export would put the check outside the handler being inspected.
         const clause = statement.exportClause;
-        expect(clause && ts.isNamedExports(clause) && clause.elements.every(e => !mutation.test(e.name.text)), path).toBe(true);
+        expect(clause && ts.isNamedExports(clause) && clause.elements.every(e =>
+          !(origin && mutation.test(e.name.text)) && !(param && handler.test(e.name.text))), path).toBe(true);
       }
       if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
       if (ts.isFunctionDeclaration(statement)) check(statement.name?.text ?? "", statement.body);

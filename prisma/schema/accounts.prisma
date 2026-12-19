@@ -107,6 +107,22 @@ model User {
   pageReportsReceived PageReport[] @relation("ReportedPage")
   gameMarks    GameMark[]
 
+  commandReceipts     CommandReceipt[]
+  gameFollows         GameFollow[]
+  yourTurnRemovals    YourTurnRemoval[]
+  playerReviews       PlayerReview[]    @relation("PlayerReviewWriter")
+  hiddenPlayerReviews PlayerReview[]    @relation("PlayerReviewModerator")
+  reviewVotes         ReviewVote[]
+  reviewAnswers       ReviewAnswer[]    @relation("ReviewAnswerWriter")
+  hiddenReviewAnswers ReviewAnswer[]    @relation("ReviewAnswerModerator")
+  reviewReports       ReviewReport[]
+  talks               Talk[]            @relation("TalkWriter")
+  hiddenTalks         Talk[]            @relation("TalkModerator")
+  talkReplies         TalkReply[]       @relation("TalkReplyWriter")
+  hiddenTalkReplies   TalkReply[]       @relation("TalkReplyModerator")
+  talkLikes           TalkLike[]
+  talkReports         TalkReport[]
+
   // The feed feature's tables point at a person; they are declared in feed.prisma.
   feedTastes      FeedTaste[]     @relation("FeedTasteOwner")
   feedTastesOfMe  FeedTaste[]     @relation("FeedTasteMaker")

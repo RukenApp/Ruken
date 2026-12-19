@@ -179,6 +179,11 @@ model Game {
   // The feed feature's likes, saves and reposts point at a game; they are declared in feed.prisma.
   marks GameMark[]
 
+  gameFollows      GameFollow[]
+  yourTurnRemovals YourTurnRemoval[]
+  playerReviews    PlayerReview[]
+  talks            Talk[]
+
   // The money feature's journal entries can name a game; they are declared in money.prisma.
   journalEntries JournalEntry[]
   playDays       PlayDay[]

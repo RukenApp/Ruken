@@ -185,3 +185,19 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
 - `tests/journeys/game-page.pw.ts` › `a player reports a game, changes the reason and takes back the report`
 - `tests/journeys/staff-review.pw.ts` › `a curator sees held changes and plays a waiting game without a player session`
+
+## Actions on a clip (slice 5)
+
+## Follow, Followed, and the tabs (slice 5)
+
+## Sends and Your turn (slice 5)
+
+## Wishlist and the game page's actions (slice 5)
+
+## The You page (slice 5)
+
+## Reviews (slice 5)
+
+## Talks and reports (slice 5)
+
+## The maker's side of reviews and talks (slice 5)

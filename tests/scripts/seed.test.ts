@@ -1,3 +1,4 @@
+import { match } from "../../src/params/id.ts";
 import { outsideRepo, previewFile, sampleRepo } from "../../src/features/gamefiles/fake-github.ts";
 // The preview seed's guard and its plan, without a database (spec slice 1, criterion 7, seed side). The seed writes to
 // the Neon `preview` branch only: it refuses any address that is not this machine's own unless it runs in the preview
@@ -12,7 +13,7 @@ import {
   checkTarget,
   listPreviewKeys,
   shouldUpload,
-  CLIPS, HELD_CLIP,
+  CLIPS, HELD_CLIP, TASTES, REVIEWS, TALKS, REPLIES,
   GAMES,
   STUDIO_GAMES,
   MAKERS,
@@ -85,6 +86,12 @@ describe("where the seed may write", () => {
 });
 
 describe("what the seed puts in", () => {
+  it("gives every route-addressed fixture a fixed id the router accepts", () => {
+    const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES];
+    expect(new Set(rows.map(row => row.id)).size).toBe(14);
+    for (const { id } of rows) expect(match(id), id).toBe(true);
+  });
+
   it("never updates or deletes rows through append-only Prisma delegates", () => {
     const source = readFileSync(join(ROOT, "scripts/seed-preview.ts"), "utf8");
     const delegates = [

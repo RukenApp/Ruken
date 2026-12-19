@@ -28,6 +28,13 @@ it("classifies every page and endpoint, including server-only routes", () => {
   }
 });
 
+it.each([
+  "/me/games", "/me/feed", "/g/[slug]/reviews/write", "/g/[slug]/talks/[talk=id]",
+  "/make/[game]/reviews", "/make/[game]/talks", "/staff/reports/post/[kind=post]/[id=id]",
+])("shows consent on %s", id => {
+  expect(consentRoute(id)).toBe("show");
+});
+
 it("only analytics touches optional device storage", () => {
   const sources = readdirSync("src", { recursive: true, encoding: "utf8" })
     .filter((file) => !file.includes("generated/") && /\.(?:[tj]s|svelte|html)$/.test(file));
