@@ -217,6 +217,11 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## The You page (slice 5)
 
+- Keep playing and the library: `tests/journeys/you-page.pw.ts` › `the You page shows Keep playing with hours and the library's Played, Wishlist, and Playtests tabs`
+- Saved, Liked, Reposts, and Sent: `tests/journeys/you-page.pw.ts` › `saved, liked, reposted, and sent games are listed and each empty state shows`
+- Your feed: `tests/journeys/you-page.pw.ts` › `Your feed shows what it learned, takes a chip off, turns learning off, and starts fresh with Undo`
+- Wishlist Undo restores the original row: `tests/journeys/you-page.pw.ts` › `wishlist Undo restores the original row and focus before and after release`
+
 ## Reviews (slice 5)
 
 ## Talks and reports (slice 5)
