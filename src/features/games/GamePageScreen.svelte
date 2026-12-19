@@ -60,15 +60,26 @@
       visit?.("/play/" + game.slug);
     }
   }
+  function shouldRestoreFocus() {
+    const { way, pad } = document.documentElement.dataset;
+    return way === "keys" || pad === "on";
+  }
   function close() {
     if (gate && result) ondismiss?.();
     gate = undefined;
     ask = "";
     share = false;
-    if (document.documentElement.dataset.way === "keys" || document.documentElement.dataset.pad === "on")
+    if (shouldRestoreFocus())
       void tick().then(() => {
         if (document.querySelector("dialog[open]")) {
-          viewerOpener?.focus({ preventScroll: true });
+          const opener = viewerOpener;
+          opener?.focus({ preventScroll: true });
+          // WebKit can ignore focus while the nested dialog is closing, even after tick.
+          if (opener && document.activeElement === document.body)
+            requestAnimationFrame(() => {
+              if (document.activeElement === document.body && shouldRestoreFocus() && opener.closest("dialog[open]"))
+                opener.focus({ preventScroll: true });
+            });
           return;
         }
         document.querySelector<HTMLElement>("[data-game-page] .actions " + (restoreShare ? "[data-share]" : ".play"))?.focus();

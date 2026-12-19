@@ -29,8 +29,9 @@
     soon: view === "soon" || view === "wished" ? true as const : undefined, wishlisted: view === "wished",
   });
   const clips = $derived(["empty", "end", "out", "turn-empty", "turn-out"].includes(view) ? [] :
-    // Walking the controls on a pad also steps through the pager.
-    Array.from({ length: 20 }, (_, i) => ({
+    // The pad walk presses Down at every stop, including Gamepad help and Undo.
+    // Leave room after removal so the end panel cannot take focus mid-walk.
+    Array.from({ length: 24 }, (_, i) => ({
       ...game, id: "orbit-" + i, key: "orbit-" + i, slug: "orbit-" + i,
     })));
   const preview = $derived(view === "turn-removed" ? {
