@@ -1,7 +1,7 @@
 import { makerWords, partTitle } from "../../../../features/checks/checks.ts";
-import { GameError, makerGames, liveSendOf, slugProblem } from "../../../../features/games/games.ts";
+import { GameError, v1MakerGames, liveSendOf, slugProblem } from "../../../../features/games/games.ts";
 
-type Game = Awaited<ReturnType<typeof makerGames>>[number];
+type Game = Awaited<ReturnType<typeof v1MakerGames>>[number];
 
 const states = {
   draft: "Not sent yet", waiting: "Waiting for review", live: "Live", sent_back: "Sent back",
@@ -47,7 +47,7 @@ function listWords(game: Game) {
 }
 
 export async function gameList(userId: string) {
-  return (await makerGames(userId)).map(row => ({ game: row.slug, name: row.name, words: listWords(row) }));
+  return (await v1MakerGames(userId)).map(row => ({ game: row.slug, name: row.name, words: listWords(row) }));
 }
 
 export function gameSlug(slug: string | undefined) {
@@ -56,7 +56,7 @@ export function gameSlug(slug: string | undefined) {
 }
 
 export async function readGame(slug: string | undefined, userId: string) {
-  const [game] = await makerGames(userId, gameSlug(slug));
+  const [game] = await v1MakerGames(userId, gameSlug(slug));
   if (!game) throw new GameError("We can't find that game.", 404);
   return game;
 }

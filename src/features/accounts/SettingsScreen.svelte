@@ -13,8 +13,8 @@
   import AccountFields from "./AccountFields.svelte";
   import { change, type Settings, type Section } from "./settings.ts";
 
-  let { settings, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
-    settings: Settings; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
+  let { settings, games = 0, gamesLabel, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
+    settings: Settings; games?: number; gamesLabel?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
   } = $props();
   const words = getWords();
   const w = words.settings;
@@ -57,6 +57,10 @@
       {:else if kept}<p role="status">{w.kept}</p>{/if}
       <div class="rows">
         <Row title={w.name} value={settings.name} onclick={navigate("/settings/name")} />
+        {#if !settings.deleting && gamesLabel}
+          <Row title={gamesLabel} value={games ? String(games) : undefined}
+            onclick={navigate(games ? "/make" : "/studio")} />
+        {/if}
         <Row title={w.phone} value={settings.ending && "•••• " + settings.ending} onclick={navigate("/settings/phone")} />
         <Row title={words.gettingIn.password} onclick={navigate("/settings/password")} />
         <Row title={w.devices} value={w.places(settings.count)} onclick={navigate("/settings/devices")} />

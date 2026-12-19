@@ -1,0 +1,30 @@
+import { error, fail, redirect } from "@sveltejs/kit";
+import { createChecks } from "../../features/checks/checks.ts";
+import { createGames, makerGames } from "../../features/games/games.ts";
+import { pageEditor } from "../../features/profiles/profiles.ts";
+import { gameRows } from "../../features/studio/studio.ts";
+import { maker } from "./studio.server.ts";
+import type { Actions, PageServerLoad } from "./$types";
+
+export const load: PageServerLoad = async event => {
+  const { userId, handle, name } = maker(event);
+  const [games, agreed, acceptance] = await Promise.all([
+    makerGames(userId), createGames().hasAgreed(userId), createChecks(event.locals.root).acceptance(),
+  ]);
+  const rows = gameRows(games);
+  const profile = handle && !rows.length ? await pageEditor(userId, event.locals.root.files).read() : null;
+  return { rows, handle, name: profile?.name ?? name, pageDone: !!(profile?.photoKey || profile?.oneLine),
+    agreed, acceptance, saved: event.url.searchParams.has("saved"),
+    first: !!profile && event.url.searchParams.has("maker") };
+};
+
+export const actions: Actions = {
+  default: async event => {
+    if (event.request.headers.get("origin") !== event.url.origin) error(403);
+    const { userId } = maker(event);
+    const form = await event.request.formData();
+    const issue = await pageEditor(userId, event.locals.root.files).name(String(form.get("name") ?? ""));
+    if (issue) return fail(400, issue);
+    redirect(303, "/make/new");
+  },
+};

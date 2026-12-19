@@ -93,6 +93,7 @@
     if (item) void goto(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
   }
   function press(kind: string) {
+    if (kind === "studio") return void goto(resolve("/studio"));
     if (kind === "you" && page.data.signedIn) {
       location.assign("/settings");
       return;

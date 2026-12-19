@@ -1,0 +1,26 @@
+<!-- Xbox Game Pass, studio.html#home -->
+<script lang="ts">
+  import { resolve } from "$app/paths";
+  import Button from "../../lib/ui/Button.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import "./studio.css";
+
+  let { visit = (path: string) => location.assign(path), count, name }: { visit?: (path: string) => void; count: number | null; name?: string } = $props();
+  const { studio: w } = pickMakerWords(getWords().locale);
+</script>
+
+<section id="home" class="studio rk-solid" class:newmem={count === 0} class:signedout={count === null}
+  data-state={count === null ? "signed-out" : count ? "ready" : "new"}>
+  <h1>{w.title}</h1>
+  <div class="panel stack">
+    <div class="group">
+      <h2>{w.maker}</h2>
+      <p class="hint">{count ? name + " · " + w.count(count) : w.invite}</p>
+    </div>
+    <div class="split">
+      <Button onclick={() => visit(count ? "/make/new" : "/make")}>{w.add}</Button>
+      <a href={resolve("/make")}>{w.games}</a>
+    </div>
+  </div>
+</section>

@@ -152,3 +152,12 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - Ask to playtest, the maker's yes, and playing free: `tests/journeys/playtest.pw.ts` › `a player asks to playtest, the maker lets them play, and they play free as a playtester`
 - The invite link, a new link, No, Stop, and Leave: `tests/journeys/playtest.pw.ts` › `the invite link makes a playtester, a new link ends the old one, and No, Stop, and Leave each show the right page`
+
+## Studio and adding a game (slice 4)
+
+- A new maker sees the three steps and starts a game: `tests/journeys/studio-start.pw.ts` › `a new maker opens Studio from the plus button, sees the three steps, and starts a first game`
+- The nine questions save one at a time and Finish later keeps them: `tests/journeys/studio-questions.pw.ts` › `a maker answers the nine questions with each rule refused in its own words and Finish later keeps every answer`
+- The age is worked out from what is in the game: `tests/journeys/studio-questions.pw.ts` › `the content answers set the age mark and a refused answer blocks Next`
+- Default answers and exact release times: `tests/journeys/studio-questions.pw.ts` › `Next accepts the default content answers and a saved release minute stays selected`
+- GitHub connect, the copy, and its refusals: `tests/journeys/studio-files.pw.ts` › `a maker connects GitHub, picks a project, copies the game, and sees each refusal`
+- Clips and pictures go up, are measured, and are counted: `tests/journeys/studio-clips.pw.ts` › `clips of 15 to 60 seconds and three pictures go up, a long clip is refused, and the fifth is the most`

@@ -377,7 +377,7 @@ export async function playerNumbers(gameId: string, start: Date, end: Date, incl
 }
 
 // The maker's list and single-game read use the same effective review, never a decision held for Friday.
-export function makerGames(makerUserId: string, slug?: string) {
+export function v1MakerGames(makerUserId: string, slug?: string) {
   const first = { where: { position: 0 }, select: { shape: true, bytes: true } };
   return prisma().game.findMany({
     where: { makerUserId, slug, state: { not: "thrown_away" } },
@@ -393,5 +393,31 @@ export function makerGames(makerUserId: string, slug?: string) {
         select: { decision: true, parts: { select: { part: true, reason: true, note: true } } },
       },
     },
+  });
+}
+
+export function makerGameCount(makerUserId: string) {
+  return prisma().game.count({ where: { makerUserId, state: { not: "thrown_away" } } });
+}
+
+export async function makerGames(makerUserId: string) {
+  const games = await prisma().game.findMany({
+    where: { makerUserId, state: { not: "thrown_away" } },
+    orderBy: { createdAt: "desc" },
+    select: {
+      slug: true, name: true, state: true, releasedAt: true, pendingSince: true, toFix: true,
+      oneLine: true, about: true, genres: true, moods: true, playerModes: true, playsOffline: true,
+      contentAnswers: true, repoFullName: true, madeWith: true, pullProblem: true,
+      _count: { select: { pictures: true, pulls: true, clips: { where: clip.where } } },
+    },
+  });
+  return games.map(({ _count, contentAnswers, ...game }) => {
+    const { rightAway, ...answers } = (contentAnswers ?? {}) as Prisma.JsonObject;
+    return {
+      ...game, contentAnswers: Object.keys(answers).length ? answers : null,
+      releaseAnswered: !!game.releasedAt || rightAway === true,
+      hasFiles: !!(game.repoFullName && game.madeWith && _count.pulls && !game.pullProblem),
+      encodedClips: _count.clips, pictures: _count.pictures,
+    };
   });
 }

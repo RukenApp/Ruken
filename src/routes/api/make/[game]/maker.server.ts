@@ -2,6 +2,7 @@ import { json } from "@sveltejs/kit";
 import { createGames, GameError, ownGameOr404, type MakerGame } from "../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../lib/words/maker/index.ts";
 
+export const makerHeaders = { "cache-control": "no-store" };
 const words = pickMakerWords("en");
 
 export async function bodyOf(request: Request): Promise<Record<string, unknown>> {
@@ -16,9 +17,9 @@ export async function makerRequest(slug: string, userId: string,
     const games = createGames();
     const game = await ownGameOr404(games, slug, userId);
     const result = await handle(games, game);
-    return result === undefined ? new Response(null, { status: 204 }) : json(result);
+    return result === undefined ? new Response(null, { status: 204, headers: makerHeaders }) : json(result, { headers: makerHeaders });
   } catch (error) {
     if (!(error instanceof GameError)) throw error;
-    return json({ problem: error.message, question: error.question, suggestion: error.suggestion }, { status: error.status });
+    return json({ problem: error.message, question: error.question, suggestion: error.suggestion }, { status: error.status, headers: makerHeaders });
   }
 }
