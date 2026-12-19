@@ -96,3 +96,15 @@ export function playtestRepository(withHandles = false): PlaytestStore {
     },
   };
 }
+
+export const readPlaytests: import("./ports.ts").ReadPlaytests = async viewer => {
+  const rows = await prisma().playtester.findMany({
+    where: {
+      userId: viewer.userId, game: { state: "live", ageRating: { in: visibleAges(viewer) } },
+      OR: [{ state: "asked" }, { state: "in", via: { in: ["invite", "link"] } }],
+    },
+    select: { state: true, game: { select: { id: true, slug: true, name: true, state: true, releasedAt: true } } },
+    orderBy: [{ decidedAt: "desc" }, { askedAt: "desc" }, { id: "asc" }],
+  });
+  return rows.map(({ state, game }) => ({ state: state === "in" ? "in" : "asked", game }));
+};

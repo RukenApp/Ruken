@@ -24,3 +24,4 @@ export { gamesRepository, v1MakerGames } from "./repository.ts";
 export * from "./numbers.ts";
 export { makerGameCount, makerGames } from "./repository.ts";
 export { undoRemoval } from "./undo.ts";
+export { gameCards } from "./repository.ts";

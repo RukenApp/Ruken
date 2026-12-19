@@ -43,3 +43,9 @@ export interface PlaytestStore {
   link(gameId: string, rotate: boolean, now: Date, token: string): Promise<string>;
   resolve(token: string): Promise<{ game: Game; active: boolean } | null>;
 }
+
+export type LibraryTest = {
+  state: "in" | "asked";
+  game: Pick<Game, "id" | "slug" | "name" | "releasedAt" | "state">;
+};
+export type ReadPlaytests = (viewer: Player) => Promise<LibraryTest[]>;

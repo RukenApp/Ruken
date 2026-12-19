@@ -475,3 +475,16 @@ export async function makerGames(makerUserId: string) {
     };
   });
 }
+
+export const gameCards: import("./ports.ts").ReadGameCards = async (viewer, ids, includeGone = false) => {
+  if (!ids.length) return new Map();
+  const games = await prisma().game.findMany({
+    where: { id: { in: ids }, ageRating: { in: visibleAges(viewer) }, state: includeGone ? undefined : "live",
+      livePullId: includeGone ? undefined : { not: null } },
+    select: { id: true, name: true, slug: true, state: true, livePullId: true, clips: { ...clip, take: 1 } },
+  });
+  return new Map(games.map(({ id, name, slug, state, livePullId, clips }) => [id, {
+    name, slug: state === "live" && livePullId ? slug : null,
+    poster: state === "live" && livePullId && clips[0] ? folder(clips[0].key) + "poster.jpg" : null,
+  }]));
+};

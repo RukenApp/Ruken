@@ -78,8 +78,8 @@ it("sends to all, replays without quota, and undo keeps an earlier send to the s
   const receipt = await db().commandReceipt.findFirstOrThrow({ where: { id } });
   expect(receipt.undo).toEqual({ type: "send", ids: [added.id] });
   expect(JSON.stringify(receipt)).not.toContain(teen.handle);
-  expect(await undoCommand(one.id, id)).toBe(404);
-  for (let i = 0; i < 2; i++) expect(await undoCommand(two.id, id)).toEqual({ result: { undone: true } });
+  expect(await undoCommand(adult(one.id), id)).toBe(404);
+  for (let i = 0; i < 2; i++) expect(await undoCommand(adult(two.id), id)).toEqual({ result: { undone: true } });
   expect(await db().gameSend.findMany({ where })).toEqual([first]);
 }));
 
@@ -117,7 +117,7 @@ it("remove keeps the sends, undo restores the earlier cutoff, and another sender
   await call("remove", 200, { userId, id, body });
   expect(await incoming()).toBeUndefined();
   expect(await db().gameSend.findMany({ where, orderBy: { id: "asc" } })).toEqual(sends);
-  await undoCommand(userId, id);
+  await undoCommand(adult(userId), id);
   expect((await incoming())?.senders).toHaveLength(2);
   const orbitTurn = async () => (await yourTurn(userId, clock)).find(row => row.gameId === orbit.id);
   expect(await orbitTurn()).toBeUndefined();
@@ -127,7 +127,7 @@ it("remove keeps the sends, undo restores the earlier cutoff, and another sender
   clock.advance(1000);
   await removeFromYourTurn(adult(userId), again, orbit.slug, clock);
   expect(await orbitTurn()).toBeUndefined();
-  await undoCommand(userId, again, clock);
+  await undoCommand(adult(userId), again, clock);
   expect((await orbitTurn())?.senders.map(person => person.handle)).toEqual([pixel.handle]);
 }));
 

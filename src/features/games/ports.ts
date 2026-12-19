@@ -73,3 +73,11 @@ export interface GamesRepository extends GameStore {
   locked<T>(slug: string, userId: string, action: (store: GameStore) => Promise<T>): Promise<T>;
   byId<T>(id: string, action: (store: GameStore, game: MakerGame) => Promise<T>): Promise<T>;
 }
+
+export interface LibraryCard {
+  name: string;
+  slug: string | null;
+  poster: string | null;
+}
+export type ReadGameCards = (viewer: Pick<import("../accounts/accounts.browser.ts").Viewer, "ageBand">,
+  ids: string[], includeGone?: boolean) => Promise<Map<string, LibraryCard>>;
