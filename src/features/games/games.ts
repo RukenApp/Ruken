@@ -1,4 +1,7 @@
 export * from "./ladders.ts";
+export * from "./clips.ts";
+export * from "./pictures.ts";
+export * from "./updates.ts";
 export { gamePage, checkResult } from "./repository.ts";
 export const PICTURE_KEY = /^pictures\/[a-z2-7]{10}\/[0-9a-f]{16}\.(?:jpg|png|webp)$/;
 export { visibleAges } from "./page.ts";
@@ -16,3 +19,4 @@ export * from "./service.ts";
 export * from "./own-game.ts";
 export type * from "./ports.ts";
 export { gamesRepository } from "./repository.ts";
+export * from "./numbers.ts";

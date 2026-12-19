@@ -19,6 +19,7 @@
     poster,
     label,
     framed = false,
+    contained = false,
     fixedWide = false,
     controls = false,
     active = true,
@@ -39,6 +40,7 @@
     poster?: string;
     label: string;
     framed?: boolean;
+    contained?: boolean;
     fixedWide?: boolean;
     /** Pause and Play beside Sound, for the MediaViewer. */
     controls?: boolean;
@@ -135,7 +137,8 @@
   }
 </script>
 
-<div class="clip" class:framed class:upright data-state={shown} data-muted={muted ? "yes" : "no"}>
+<div class="clip" class:framed class:upright class:contained data-state={shown} data-muted={muted ? "yes" : "no"}>
+  {#if contained && poster}<img class="backdrop" src={poster} alt="" />{/if}
   {#if still}<span class="still">{@render still()}</span>{/if}
   {#if src}
     <video
@@ -188,8 +191,9 @@
   .clip { position: relative; width: 100%; height: 100%; min-height: calc(var(--target-big) * 3); overflow: hidden; background: var(--felt-deep); color: var(--chalk); }
   .framed { height: auto; aspect-ratio: 16 / 9; min-height: 0; border-radius: var(--radius-field); }
   .framed.upright { aspect-ratio: 9 / 16; max-height: 80vh; }
-  .still, video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
-  .clip[data-state="failed"] :is(video, .still) { filter: var(--clip-dim); transform: scale(var(--clip-blur-scale)); }
+  .backdrop, .still, video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+  .contained video { object-fit: contain; }
+  .backdrop, .clip[data-state="failed"] :is(video, .still) { filter: var(--clip-dim); transform: scale(var(--clip-blur-scale)); }
   .still :global(> *) { width: 100%; height: 100%; object-fit: cover; }
   .middle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; }
   .round { width: var(--target-big); height: var(--target-big); border-radius: var(--radius-round); }

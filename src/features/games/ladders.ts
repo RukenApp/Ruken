@@ -43,7 +43,7 @@ interface Failure {
   at: number;
 }
 
-async function failureOf(files: FileStore, clipKey: string): Promise<Failure | null> {
+export async function failureOf(files: FileStore, clipKey: string): Promise<Failure | null> {
   const kept = await files.get(failedMarkOf(clipKey));
   if (kept === null) return null;
   try {
@@ -173,12 +173,15 @@ interface LadderFacts {
   sizes: number[];
 }
 
+export const ladderSizes = (width: number, height: number) =>
+  [240, 360, 480, 720, 1080].filter(size => size === 240 || size <= Math.min(width, height));
+
 function parseFacts(bytes: Uint8Array): LadderFacts {
   const raw: unknown = JSON.parse(new TextDecoder().decode(bytes));
   if (raw === null || typeof raw !== "object") throw new Error("Invalid ladder facts.");
   const facts = raw as LadderFacts;
   const { width, height, durationMs, hasAudio, sizes } = facts;
-  const expected = [240, 360, 480, 720, 1080].filter(size => size === 240 || size <= Math.min(width, height));
+  const expected = ladderSizes(width, height);
   if (![width, height, durationMs].every(n => Number.isSafeInteger(n) && n > 0) ||
       typeof hasAudio !== "boolean" || !Array.isArray(sizes) ||
       sizes.length !== expected.length || sizes.some((size, index) => size !== expected[index]))

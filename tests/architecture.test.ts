@@ -268,3 +268,14 @@ it("keeps SvelteKit's origin protection for form actions", () => {
   for (const path of configs)
     expect(readFileSync(path, "utf8"), path).not.toMatch(/\b(checkOrigin|csrf)\b["']?\s*:\s*false\b|\btrustedOrigins\b/);
 });
+
+it("allows only the preview encoder branch to construct the fake", async () => {
+  expect(files("src").filter(path => imports(path).some(name => name.includes("fake-encoder"))))
+    .toEqual(["src/features/games/clips.ts"]);
+  const { encoderOf } = await import("../src/features/games/clips.ts");
+  const real = { stream: async () => {} };
+  const root = { auth: { production: true }, encoder: real };
+  expect(encoderOf(root as never)).toBe(real);
+  expect(() => encoderOf({ ...root, encoder: null } as never)).toThrow();
+  expect(encoderOf({ ...root, auth: { production: false } } as never)).not.toBe(real);
+});

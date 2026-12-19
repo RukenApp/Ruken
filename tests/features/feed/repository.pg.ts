@@ -57,7 +57,8 @@ it("migrations match the complete Prisma schema", () => {
 
 it("rolls back and reapplies clip_ladders preserving every original clip field", async () => {
   const original = async () => (await db.query('SELECT * FROM "GameClip" ORDER BY id')).rows;
-  // Rehearse with Slice 1 rows, before any encoder has written the new columns.
+  // Rehearse with Slice 1 rows, before a second clip of a shape or any encoder writes.
+  await db.query('DELETE FROM "GameClip" WHERE position > 0');
   await db.query(`UPDATE "GameClip" SET ladder='{}', width=NULL, height=NULL, "durationMs"=NULL, "encodedAt"=NULL`);
   const before = await original();
   expect(before.length).toBeGreaterThan(0);
@@ -153,7 +154,7 @@ it("reads each repository method in one statement and serves signed-out pages", 
     expect(clip?.marks).toEqual({ ...counts, liked: false, saved: false, reposted: false });
     expect(clip?.upright?.files.map((file) => file.size)).toEqual([360, 720]);
     expect(clip?.upright?.poster).toMatch(/^\/media\/clips\/testorbit2\/mp4\/upright-[a-f0-9]{16}\/poster.jpg$/);
-    expect(clip?.wide).toBeNull();
+    expect(clip?.wide).toEqual({ ...clip!.upright!, contained: true });
     expect(await service.pageForSlug(game.slug)).toEqual(first);
     expect(await service.pageForSlug(GAMES[1].slug)).toBeNull();
     expect(await service.pageForSlug("missing")).toBeNull();

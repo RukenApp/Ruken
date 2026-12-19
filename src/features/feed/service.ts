@@ -87,6 +87,7 @@ export interface FeedServiceDeps extends Pick<FeedRepository, "liveGames" | "mem
  * in the whole feed, because the feed goes round and shows a game again.
  */
 export interface ClipSource {
+  contained?: boolean;
   poster: string;
   files: { size: number; url: string }[];
 }
@@ -266,6 +267,35 @@ export function createFeedService(deps: FeedServiceDeps) {
     return marks;
   }
 
+  async function factsFor(games: ListedGame[], nowMs: number): Promise<FeedFacts> {
+    const since = nowMs - PLAYED_DAYS * 24 * 60 * 60 * 1000;
+    const beats = await deps.memberBeatsByGame(new Date(since), new Date(nowMs));
+    return {
+      games: games.map((game) => ({
+        id: game.id,
+        slug: game.slug,
+        makerId: game.makerUserId,
+        liveSince: game.liveSince.getTime(),
+        ageRating: game.ageRating,
+        slots: Math.max(game.clips.upright.length, game.clips.wide.length),
+      })),
+      memberBeats: Object.fromEntries(beats),
+      memberBeatsSince: since,
+    };
+  }
+
+  async function clipHint(gameId: string) {
+    const bound = privateRanker();
+    if (!bound) return false;
+    const asOf = deps.clock.epochMs();
+    const games = (await deps.liveGames()).filter(game => game.id === gameId);
+    if (!games.length) return false;
+    const facts = await factsFor(games, asOf);
+    const result = await within(() => bound.notes({ asOf, facts, gameIds: [gameId] }));
+    if (typeof result !== "object" || !result.answer || typeof result.answer !== "object") return false;
+    return Reflect.get(result.answer, gameId) === "few-taps";
+  }
+
   /**
    * A page of the feed: with `after` null, the first; otherwise the page at that address, or null for an address the
    * feed did not make. An address made by a ranker that is not answering now gives a fresh first page. A game rated 18+
@@ -296,20 +326,7 @@ export function createFeedService(deps: FeedServiceDeps) {
     const nowMs = deps.clock.epochMs();
     const games = (await deps.liveGames()).flatMap((game) => offered(game, ageBand));
 
-    const since = nowMs - PLAYED_DAYS * 24 * 60 * 60 * 1000;
-    const beats = await deps.memberBeatsByGame(new Date(since), new Date(nowMs));
-    const facts: FeedFacts = {
-      games: games.map((game) => ({
-        id: game.id,
-        slug: game.slug,
-        makerId: game.makerUserId,
-        liveSince: game.liveSince.getTime(),
-        ageRating: game.ageRating,
-        slots: Math.max(game.clips.upright.length, game.clips.wide.length),
-      })),
-      memberBeats: Object.fromEntries(beats),
-      memberBeatsSince: since,
-    };
+    const facts = await factsFor(games, nowMs);
     const bound = privateRanker();
     const seed = chicagoDayOf(nowMs);
     const viewer: Viewer =
@@ -363,7 +380,9 @@ export function createFeedService(deps: FeedServiceDeps) {
     const byId = new Map(games.map((game) => [game.id, game]));
     const shown = ranked.items.flatMap((item) => {
       const game = byId.get(item.gameId);
-      return game === undefined ? [] : [{ key: item.key, slot: item.slot, game }];
+      // The open ranker's stable key starts with the round. Private pages choose their own slot.
+      const round = prefix === OPEN_PREFIX && open === openRanker ? Number(item.key.split("~", 1)[0]) : item.slot;
+      return game === undefined ? [] : [{ key: item.key, slot: round, game }];
     });
     const shownGames = [...new Map(shown.map(({ game }) => [game.id, game])).values()];
     const makerIds = [...new Set(shownGames.map((game) => game.makerUserId))];
@@ -464,11 +483,12 @@ export function createFeedService(deps: FeedServiceDeps) {
     };
   }
 
-  function source(clip: EncodedClip | undefined): ClipSource | null {
+  function source(clip: EncodedClip | undefined, contained: boolean): ClipSource | null {
     if (!clip) return null;
     const split = clip.key.lastIndexOf("/");
     const folder = clip.key.slice(0, split) + "/mp4/" + clip.key.slice(split + 1, clip.key.lastIndexOf("."));
     return {
+      ...(contained && { contained }),
       poster: deps.media(`${folder}/poster.jpg`),
       files: [...clip.ladder].sort((a, b) => a - b).map((size) => ({
         size, url: deps.media(`${folder}/${size}.mp4`),
@@ -501,8 +521,8 @@ export function createFeedService(deps: FeedServiceDeps) {
       slug: game.slug,
       name: game.name,
       oneLine: game.oneLine,
-      upright: source(upright),
-      wide: source(wide),
+      upright: source(upright ?? wide, !upright),
+      wide: source(wide ?? upright, !wide),
       maker:
         maker === undefined
           ? null
@@ -557,7 +577,7 @@ export function createFeedService(deps: FeedServiceDeps) {
     return { ...first, clips: [head, ...first.clips.filter((clip) => clip.id !== head.id)] };
   }
 
-  return { page, pageForSlug, followedPage, health };
+  return { page, pageForSlug, followedPage, health, clipHint };
 }
 
 export type FeedService = ReturnType<typeof createFeedService>;
