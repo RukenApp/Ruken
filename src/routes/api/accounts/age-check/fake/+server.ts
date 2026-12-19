@@ -9,6 +9,7 @@ export const GET: RequestHandler = ({ locals }) => {
 };
 
 export const POST: RequestHandler = async ({ locals, request, url }) => {
+  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   const { root, viewer } = locals;
   if (root.auth.production || viewer?.ageBand !== "adult") return new Response(null, { status: 404 });
   const value = (await request.formData()).get("result");

@@ -37,6 +37,13 @@ enum GamePart {
   wide_video
   age_rating
   other_websites
+  about
+  kind
+  facts
+  pictures
+  release
+  updates
+  page_look
 }
 
 /// Where a game stands. `taken_off` is the maker's own doing; `taken_down` is staff's (a later slice). `thrown_away` is
@@ -52,7 +59,7 @@ enum GameState {
   thrown_away
 }
 
-/// The two clips a game needs: one for a phone held upright and one for a wide screen.
+/// A game can have up to five clips of each shape.
 enum ClipShape {
   upright
   wide
@@ -64,7 +71,9 @@ enum ClipShape {
 /// A game is answered one question at a time, so each answer is null until the maker gives it; Game_answered_check
 /// holds every game past `draft` to having them all.
 /// CHECKs: Game_publicId_check, Game_slug_check, Game_repoFolder_check, Game_live_check, Game_marks_check,
-/// Game_answered_check, Game_held_check, Game_about_check, Game_controls_check.
+/// Game_answered_check, Game_held_check, Game_about_check, Game_controls_check, Game_serverAreas_check,
+/// Game_goodToKnow_check, Game_madeWith_check, Game_contentNote_check, Game_json_check, Game_banner_check,
+/// Game_heldAnswers_check.
 model Game {
   id            String        @id @default(cuid(2))
   publicId      String        @unique
@@ -79,6 +88,16 @@ model Game {
   languages     String[]      @default([])
   genres        String[]      @default([])
   moods         String[]      @default([])
+  serverAreas   String[]      @default([])
+  goodToKnow    String[]      @default([])
+  playsOffline  Boolean?
+  madeWith      String?
+  contentAnswers Json?
+  contentNote   String?
+  heldAnswers   Json?
+  look          Json?
+  bannerKey     String?       @unique
+  heldBannerKey String?       @unique
   playsOn       GamePlaysOn?
   state         GameState     @default(draft)
   /// Why staff took a game down, in their words (slice 4). Nothing writes it in slice 2: a game sent back says why
@@ -133,6 +152,7 @@ model Game {
   pulls       GamePull[]   @relation("GamePulls")
   clips       GameClip[]
   pictures    GamePicture[]
+  heldPictures GameHeldPicture[]
   updates     GameUpdate[]
   achievements GameAchievement[]
   /// Friends' sends of this game (sends.prisma).
@@ -189,6 +209,8 @@ model GamePull {
   game       Game         @relation("GamePulls", fields: [gameId], references: [id], onDelete: Restrict)
   liveFor    Game?        @relation("GameLivePull")
   pendingFor Game?        @relation("GamePendingPull")
+  files      GameFile[]
+  scan       GamePullScan?
   reviews    GameReview[]
 
   playPasses   PlayPass[]
@@ -197,7 +219,29 @@ model GamePull {
   @@index([gameId])
 }
 
-/// A game's clip of one shape. A new upload takes the old one's place (and gets its own address).
+model GameFile {
+  id          String @id @default(cuid(2))
+  pullId      String
+  path        String
+  bytes       Int
+  contentType String
+
+  pull GamePull @relation(fields: [pullId], references: [id], onDelete: Cascade)
+
+  @@unique([pullId, path])
+}
+
+model GamePullScan {
+  pullId        String   @id
+  outsideHosts  String[] @default([])
+  unlistedHosts String[] @default([])
+  flags         String[] @default([])
+  saidOffline   Boolean?
+  scannedAt     DateTime @db.Timestamptz
+
+  pull GamePull @relation(fields: [pullId], references: [id], onDelete: Cascade)
+}
+
 model GameClip {
   /// GameClip_position_check bounds each shape to positions 0 through 4.
   position    Int       @default(0)
@@ -219,14 +263,20 @@ model GameClip {
 
   game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
 
-  @@unique([gameId, shape])
+  @@unique([gameId, shape, position])
 }
 
 /// A live game's new video, waiting for staff's yes before players see it. Players read only `GameClip`, so a held
 /// video is never shown by a read that forgot a filter; the yes points the game's clip at this key and deletes the row.
 /// A key is made as every clip's is, so it is unguessable and the media gate serves it as it serves a waiting game's.
-/// CHECKs: GameHeldClip_key_check.
+/// CHECKs: GameHeldClip_key_check, GameHeldClip_position_check, GameHeldClip_ladder_check.
 model GameHeldClip {
+  position    Int       @default(0)
+  ladder      Int[]     @default([])
+  width       Int?
+  height      Int?
+  durationMs  Int?
+  encodedAt   DateTime? @db.Timestamptz
   id          String    @id @default(cuid(2))
   gameId      String
   shape       ClipShape
@@ -239,7 +289,7 @@ model GameHeldClip {
 
   game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
 
-  @@unique([gameId, shape])
+  @@unique([gameId, shape, position])
 }
 
 /// One installation of the Ruken GitHub App that GitHub said a person can reach: asked of GitHub as that person
@@ -281,6 +331,7 @@ model GitHubRepository {
 enum ReviewDecision {
   accepted
   sent_back
+  taken_down
 }
 
 /// The record design 5.5 asks of every staff action: who, what, when. Added and never changed (the add-only trigger is
@@ -376,6 +427,25 @@ model GamePicture {
   @@unique([gameId, position])
 }
 
+/// SQL checks position, key, byte count and dimensions.
+model GameHeldPicture {
+  id          String   @id @default(cuid(2))
+  gameId      String
+  position    Int
+  key         String   @unique
+  contentType String
+  bytes       Int
+  width       Int?
+  height      Int?
+  alt         String
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
+
+  @@unique([gameId, position])
+}
+
 /// SQL checks title and body lengths and the optional picture key.
 model GameUpdate {
   id          String   @id @default(cuid(2))
@@ -383,6 +453,10 @@ model GameUpdate {
   title       String
   body        String
   pictureKey  String?
+  waiting     Boolean  @default(false)
+  heldTitle   String?
+  heldBody    String?
+  heldPictureKey String?
   publishedAt DateTime @db.Timestamptz
   createdAt   DateTime @default(now()) @db.Timestamptz
   updatedAt   DateTime @updatedAt @db.Timestamptz

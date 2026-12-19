@@ -18,14 +18,23 @@ it("treats a short or malformed stored token hash as an unknown session", async 
   }
 });
 
+it("refuses load failure reports with missing or foreign origins", async () => {
+  const url = new URL("https://app.test/api/play/load-failed");
+  for (const origin of [undefined, "https://evil.example"]) {
+    const request = new Request(url, { method: "POST", headers: origin ? { origin } : {} });
+    expect((await POST({ request, url, locals: { viewer: { userId: "player" } } } as never)).status).toBe(403);
+  }
+});
+
 it("accepts mixed-case JSON media types with parameters for load failure reports", async () => {
   const report = spyOn(play, "reportLoadFailure").mockResolvedValue(true);
   try {
     for (const type of ["Application/JSON; charset=utf-8", "application/json ; charset=utf-8"]) {
-      const request = new Request("https://app.test/api/play/load-failed", {
-        method: "POST", headers: { "content-type": type }, body: JSON.stringify({ gameId: "game" }),
+      const url = new URL("https://app.test/api/play/load-failed");
+      const request = new Request(url, {
+        method: "POST", headers: { origin: url.origin, "content-type": type }, body: JSON.stringify({ gameId: "game" }),
       });
-      const response = await POST({ request, locals: { viewer: { userId: "player", ageBand: "under16" } } } as never);
+      const response = await POST({ request, url, locals: { viewer: { userId: "player", ageBand: "under16" } } } as never);
       expect(response.status).toBe(204);
     }
     expect(report).toHaveBeenCalledWith({ userId: "player", ageBand: "under16" }, "game");

@@ -7,7 +7,9 @@ import { join } from "node:path";
 import pg from "pg";
 import { readdirSync, readFileSync } from "node:fs";
 import { verifyPassword } from "better-auth/crypto";
-import { CLIPS, FIXTURE_PASSWORD, uploadSamples, PHOTO, GAMES, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN } from "../../scripts/seed-preview.ts";
+import {
+  CLIPS, FIXTURE_PASSWORD, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
+} from "../../scripts/seed-preview.ts";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
 if (DATABASE === undefined || DATABASE === "") throw new Error("TEST_DATABASE_URL is not set; the postgres job sets it.");
@@ -22,6 +24,8 @@ const URL_OWN = own.toString();
 // The tables the seed writes, and the test-data mark each row carries.
 const TABLES = [
   "User", "Account", "MakerPage", "AgeCheckAttempt", "BillingCustomer", "PremiumMembership", "MembershipStart",
+  "MakerAgreement", "PageLink", "GitHubInstallation", "GitHubRepository", "StaffAssignment",
+  "GameFile", "GamePullScan", "GameReview", "GameReviewPart", "GameReport", "PageReport",
   "CheckoutIntent", "Game", "GamePull", "GameClip", "GamePicture", "GameUpdate", "GameAchievement",
 ] as const;
 
@@ -40,7 +44,11 @@ const run = (command: string, args: string[]) => {
 
 const snapshot = async () => {
   const shot: Record<string, string[]> = {};
-  for (const table of TABLES) shot[table] = (await db.query(`SELECT json_build_array(xmin::text, row_to_json(t))::text AS data FROM "${table}" t ORDER BY id`)).rows.map((row) => row.data);
+  for (const table of TABLES) {
+    const key = table === "GamePullScan" ? "pullId" : "id";
+    shot[table] = (await db.query(`SELECT json_build_array(xmin::text, row_to_json(t))::text AS data
+      FROM "${table}" t ORDER BY "${key}"`)).rows.map(row => row.data);
+  }
   return shot;
 };
 
@@ -86,10 +94,10 @@ describe("the preview seed, on Postgres", () => {
     for (const game of games) {
       expect(game.name.startsWith("Test ")).toBe(true);
       expect(game.slug.startsWith("test-")).toBe(true);
-      expect(game.state).toBe("live");
+      expect(game.state).toBe(STUDIO_GAMES.find(g => g.id === game.id)?.state ?? "live");
       expect(makers.map((maker) => maker.userId)).toContain(game.makerUserId);
     }
-    expect(games.map((game) => game.id).sort()).toEqual(GAMES.map((game) => game.id).sort());
+    expect(games.map((game) => game.id).sort()).toEqual([...GAMES, ...STUDIO_GAMES].map((game) => game.id).sort());
   }, 60_000);
 
   it("gives one game clips of both shapes, each with its size", async () => {
@@ -125,16 +133,16 @@ describe("the preview seed, on Postgres", () => {
       { handle: "ruken", listed: false, photoKey: null },
       { handle: "test-moss", listed: false, photoKey: null },
       { handle: "test-pixel", listed: true, photoKey: PHOTO },
-      ...MEMBERS.map(({ handle }) => ({ handle, listed: false, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
+      ...[...MEMBERS, STAFF].map(({ handle }) => ({ handle, listed: false, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
     ]);
   });
 
-  it("provides five scrypt sign-ins, two free memberships and one passed age check", async () => {
+  it("provides six scrypt sign-ins, two free memberships and one passed age check", async () => {
     const accounts = (await db.query(`SELECT u.id, "phoneNumber", "phoneNumberVerified", "countryCode",
       "adultOn"::text, "ageVerifiedAt", "ageCheckTier", a."providerId", a."accountId", a.password, p.handle
       FROM "User" u JOIN "Account" a ON a."userId"=u.id JOIN "MakerPage" p ON p."userId"=u.id`)).rows;
-    expect(accounts).toHaveLength(5);
-    for (const [index, person] of [...MEMBERS, ...MAKERS].entries()) {
+    expect(accounts).toHaveLength(6);
+    for (const [index, person] of [...MEMBERS, ...MAKERS, STAFF].entries()) {
       const user = accounts.find(row => row.id === person.id);
       expect(user).toMatchObject({
         phoneNumber: `+1312555010${index + 1}`, phoneNumberVerified: true, countryCode: "US",
@@ -154,6 +162,69 @@ describe("the preview seed, on Postgres", () => {
       .toEqual([{ userId: "seed-member-one" }, { userId: "seed-member-three" }]);
     for (const table of ["MembershipPayment", "ParentAsk"])
       expect((await db.query(`SELECT id FROM "${table}"`)).rows).toEqual([]);
+  });
+
+  it("gives Pixel an agreement, a themed page, all link kinds and a synthetic GitHub connection", async () => {
+    expect((await db.query(`SELECT version, "themeId", "oneLine" FROM "MakerAgreement" JOIN "MakerPage" USING ("userId")
+      WHERE "userId"='seed-maker-pixel'`)).rows).toEqual([{ version: "4", themeId: 48, oneLine: "Small games for short breaks." }]);
+    expect((await db.query(`SELECT kind FROM "PageLink" l JOIN "MakerPage" p ON l."pageId"=p.id
+      WHERE p."userId"='seed-maker-pixel' AND url LIKE 'https://%' ORDER BY position`)).rows)
+      .toEqual([{ kind: "link" }, { kind: "game_elsewhere" }, { kind: "social" }]);
+    expect((await db.query(`SELECT "fullName" FROM "GitHubRepository" r JOIN "GitHubInstallation" i ON r."connectionId"=i.id
+      WHERE "userId"='seed-maker-pixel' AND "accountLogin"='preview-maker' ORDER BY 1`)).rows)
+      .toEqual([{ fullName: "preview-maker/sample-game" }, { fullName: "preview-maker/star-quest" }]);
+  });
+
+  it("sets up the draft through clips, the queue, two fixes, a curator and reports", async () => {
+    expect((await db.query(`SELECT id, state FROM "Game" WHERE state <> 'live' AND "makerUserId"='seed-maker-pixel' ORDER BY id`)).rows)
+      .toEqual([
+        { id: "seed-game-draft", state: "draft" }, { id: "seed-game-off", state: "taken_off" },
+        { id: "seed-game-sentback", state: "sent_back" }, { id: "seed-game-waiting", state: "waiting" },
+      ]);
+    expect((await db.query(`SELECT "oneLine", "repoFullName", "madeWith", about,
+      (SELECT count(*)::int FROM "GamePicture" WHERE "gameId"=g.id) AS pictures,
+      (SELECT count(*)::int FROM "GameClip" WHERE "gameId"=g.id AND "encodedAt" IS NOT NULL) AS clips
+      FROM "Game" g WHERE id='seed-game-draft'`)).rows).toEqual([{
+        oneLine: "Catch the falling stars.", repoFullName: "preview-maker/sample-game", madeWith: "custom_web",
+        about: null, pictures: 3, clips: 1,
+      }]);
+    expect((await db.query(`SELECT flags, "unlistedHosts", "saidOffline" FROM "Game" JOIN "GamePullScan" ON "pullId"="pendingPullId"
+      WHERE id='seed-game-waiting' AND "pendingSince" IS NOT NULL`)).rows)
+      .toEqual([{ flags: ["unlisted_host", "offline_mismatch"], unlistedHosts: ["outside.example"], saidOffline: true }]);
+    expect((await db.query(`SELECT "userId", role FROM "StaffAssignment"`)).rows).toEqual([{ userId: "seed-staff-one", role: "curator" }]);
+    expect((await db.query(`SELECT part FROM "GameReviewPart" p JOIN "GameReview" r ON r.id=p."reviewId" JOIN "Game" g ON g.id=r."gameId"
+      WHERE g.id='seed-game-sentback' AND r."staffUserId"='seed-staff-one' AND decision='sent_back'
+        AND cardinality("toFix")=2 AND part=ANY("toFix") ORDER BY part`)).rows).toEqual([{ part: "about" }, { part: "pictures" }]);
+    expect((await db.query(`SELECT "userId" FROM "GameReport" JOIN "Game" ON "gameId"="Game".id
+      WHERE "userId" <> "makerUserId" ORDER BY 1`)).rows).toEqual([{ userId: "seed-member-one" }, { userId: "seed-member-two" }]);
+    expect((await db.query(`SELECT "userId", "pageUserId" FROM "PageReport"`)).rows)
+      .toEqual([{ userId: "seed-member-one", pageUserId: "seed-maker-pixel" }]);
+  });
+
+  it("matches every pull to its file and scan, and keeps answers and held changes valid", async () => {
+    const uploads = new Map<string, number>();
+    await uploadSamples(async (_, key, file) => { uploads.set(key, readFileSync(file).length); });
+    const rows = (await db.query(`SELECT g.*, p.id AS pull, p."totalBytes", p."fileCount", f.path, f.bytes, f."contentType", s.flags,
+      g."contentMarks"::text[] AS marks FROM "Game" g JOIN "GamePull" p ON p."gameId"=g.id
+      JOIN "GameFile" f ON f."pullId"=p.id JOIN "GamePullScan" s ON s."pullId"=p.id`)).rows;
+    expect(rows.map(row => row.id).sort()).toEqual([...GAMES, ...STUDIO_GAMES].map(game => game.id).sort());
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        playsOn: "phone_and_computer", path: "index.html", fileCount: 1, bytes: Number(row.totalBytes),
+        contentType: "text/html; charset=utf-8", marks: row.ageRating === "age_18" ? ["sex_or_nudity"] : [],
+      });
+      expect(uploads.get(`files/${row.publicId}/${row.pull}/index.html`)).toBe(row.bytes);
+      if (row.state !== "live") continue;
+      expect(row.ageRating).toBe(row.id === "seed-game-night" ? "age_18" : "age_3");
+      expect(row).toMatchObject({
+        livePullId: row.pull, serverAreas: ["anywhere"], goodToKnow: ["one_hand"], playsOffline: true, madeWith: "custom_web", flags: [],
+      });
+      expect(Object.keys(row.contentAnswers)).toHaveLength(8);
+    }
+    const styled = rows.filter(row => row.look);
+    expect(styled).toMatchObject([{ look: { set: 253, order: [0, 1, 2, 3], font: "plain" } }]);
+    expect(uploads.get(styled[0].bannerKey)).toBeGreaterThan(0);
+    expect(rows.filter(row => row.heldAnswers)).toMatchObject([{ state: "live", heldAnswers: { about: expect.any(String) } }]);
   });
 
   it("matches every game's pictures and playable file to the uploaded objects", async () => {
@@ -190,9 +261,13 @@ describe("the preview seed, on Postgres", () => {
   it("upgrades existing accounts, games, clips and maker pages once", async () => {
     await db.query(`UPDATE "GameClip" SET ladder='{}', width=NULL, height=NULL, "durationMs"=NULL, "encodedAt"=NULL
       WHERE "gameId"='seed-game-orbit'`);
-    await db.query(`UPDATE "MakerPage" SET "photoKey"=NULL, listed=true`);
+    await db.query(`UPDATE "MakerPage" SET "photoKey"=NULL, listed=true, "themeId"=0, "oneLine"=''`);
     await db.query(`UPDATE "User" SET "phoneNumber"=NULL, "countryCode"=NULL, "adultOn"=NULL WHERE id='seed-maker-pixel'`);
-    await db.query(`UPDATE "Game" SET about=NULL, controls='{gamepad}', "releasedAt"=NULL`);
+    await db.query(`UPDATE "Game" SET about=NULL, controls='{gamepad}', "releasedAt"=NULL,
+      "serverAreas"='{}', "goodToKnow"='{}', "madeWith"=NULL, "contentAnswers"=NULL, "playsOffline"=NULL,
+      look=NULL, "bannerKey"=NULL, "heldAnswers"=NULL, "repoFullName"='ruken-test/sample-game',
+      "ageRating"=CASE WHEN "ageRating"='age_3' THEN 'age_7' ELSE "ageRating" END,
+      "contentMarks"=CASE WHEN "ageRating"='age_18' THEN '{none}'::"ContentMark"[] ELSE "contentMarks" END`);
     run("pnpm", ["seed:preview"]);
     const upgraded = await snapshot();
     for (const table of ["MakerPage", "GameClip", "User", "Game"]) {

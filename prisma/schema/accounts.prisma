@@ -103,6 +103,8 @@ model User {
   // The playtest feature's table points at a person; in playtest.prisma.
   playtests Playtester[]
   gameReports  GameReport[]
+  pageReportsMade     PageReport[] @relation("PageReporter")
+  pageReportsReceived PageReport[] @relation("ReportedPage")
   gameMarks    GameMark[]
 
   // The feed feature's tables point at a person; they are declared in feed.prisma.

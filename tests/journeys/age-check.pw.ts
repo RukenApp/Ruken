@@ -29,7 +29,7 @@ async function session(page: Page, db: pg.Client, adult: boolean) {
   return id;
 }
 
-test("18+ games return 404 to signed-out and teen viewers and run the age check once for adults", async ({ page }) => {
+test("18+ games return 404 to signed-out and teen viewers and run the age check once for adults", async ({ page, baseURL }) => {
   const db = await connect();
   const ids: string[] = [];
   async function missing() {
@@ -73,7 +73,7 @@ test("18+ games return 404 to signed-out and teen viewers and run the age check 
       expect(record.rows).toEqual([{ ageCheckTier: tier }]);
       await openApp(page, path);
       await expect(gate(page)).toHaveCount(0);
-      const again = await page.request.post("/api/accounts/age-check/start", { data: {} });
+      const again = await page.request.post("/api/accounts/age-check/start", { headers: { origin: new URL(baseURL!).origin }, data: {} });
       expect(await again.json()).toEqual({ passed: true });
       await expect(page.locator(".actions .play")).toBeVisible();
     }
@@ -83,11 +83,11 @@ test("18+ games return 404 to signed-out and teen viewers and run the age check 
   }
 });
 
-test("the waiting age check keeps keyboard focus across a poll and shows the result in place", async ({ page }) => {
+test("the waiting age check keeps keyboard focus across a poll and shows the result in place", async ({ page, baseURL }) => {
   const db = await connect();
   const id = await session(page, db, true);
   try {
-    const start = await page.request.post("/api/accounts/age-check/start", { data: { next: path } });
+    const start = await page.request.post("/api/accounts/age-check/start", { headers: { origin: new URL(baseURL!).origin }, data: { next: path } });
     await expect(start).toBeOK();
     const provider = (await start.json()).url;
     await openApp(page, path + "?checked=1");

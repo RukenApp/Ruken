@@ -203,3 +203,66 @@ it("the accounts country table is the only country list", () => {
       /\[\s*["'][A-Z]{2}["']\s*,\s*["'][A-Z]{2}["']/.test(source);
   })).toEqual([]);
 });
+
+it("imports UI components directly, never through the folder or index", () => {
+  const wrong: string[] = [];
+  for (const path of sourceFiles) {
+    for (const from of imports(path)) {
+      const to = target(path, from) ?? from;
+      if (/^\/?(?:src\/)?lib\/ui(?:\/index(?:\.[jt]s)?)?\/?$/.test(to))
+        wrong.push(`${path} -> ${from}`);
+    }
+  }
+  expect(wrong).toEqual([]);
+});
+
+it("requires a strict Origin check on each browser API mutation", () => {
+  // sendBeacon authenticates a beat only with the play token in its body.
+  const beat = "src/routes/api/play/beat/+server.ts";
+  expect(readFileSync(beat, "utf8")).not.toMatch(/\b(locals|cookies)\b/);
+  const mutation = /^(POST|PUT|PATCH|DELETE|fallback)$/;
+  function hasCallAwaitOrNew(node: ts.Node): boolean {
+    return ts.isCallExpression(node) || ts.isAwaitExpression(node) || ts.isNewExpression(node) ||
+      !!ts.forEachChild(node, hasCallAwaitOrNew);
+  }
+  const strict = /^(?:!viewer\s*\|\|\s*)?request\.headers\.get\(["']origin["']\)\s*!==\s*url\.origin$/;
+  const forbidden = /^return new Response\(null,\s*\{\s*status:\s*403\s*}\)/;
+  for (const path of files("src/routes/api", /^\+server\.ts$/)) {
+    if (path === beat || /^src\/routes\/api\/(v1|auth|test-sink)\//.test(path)) continue;
+    const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
+    function check(method: string, body: ts.Node | undefined) {
+      if (!mutation.test(method)) return;
+      const guard = body && ts.isBlock(body) && body.statements.find(statement => {
+        if (!ts.isVariableStatement(statement)) return true;
+        expect(hasCallAwaitOrNew(statement), `${path} ${method} before Origin check`).toBe(false);
+        return false;
+      });
+      expect(guard && ts.isIfStatement(guard) && strict.test(guard.expression.getText(file)) &&
+        forbidden.test(guard.thenStatement.getText(file)), `${path} ${method}`).toBe(true);
+    }
+    for (const statement of file.statements) {
+      if (ts.isExportDeclaration(statement)) {
+        // A re-export would put the check outside the handler being inspected.
+        const clause = statement.exportClause;
+        expect(clause && ts.isNamedExports(clause) && clause.elements.every(e => !mutation.test(e.name.text)), path).toBe(true);
+      }
+      if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
+      if (ts.isFunctionDeclaration(statement)) check(statement.name?.text ?? "", statement.body);
+      if (ts.isVariableStatement(statement)) {
+        for (const { name, initializer } of statement.declarationList.declarations) {
+          expect(ts.isIdentifier(name), path).toBe(true);
+          const fn = initializer && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer));
+          check(name.getText(file), fn ? initializer.body : undefined);
+        }
+      }
+    }
+  }
+});
+
+it("keeps SvelteKit's origin protection for form actions", () => {
+  // SvelteKit 3 is configured in vite.config.ts in this app.
+  const configs = readdirSync(".").filter(name => /^(vite|svelte)\.config\.[cm]?[jt]s$/.test(name));
+  expect(configs.length).toBeGreaterThan(0);
+  for (const path of configs)
+    expect(readFileSync(path, "utf8"), path).not.toMatch(/\b(checkOrigin|csrf)\b["']?\s*:\s*false\b|\btrustedOrigins\b/);
+});

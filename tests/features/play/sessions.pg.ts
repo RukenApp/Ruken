@@ -139,8 +139,9 @@ it("authenticates beacons by token and serializes simultaneous first beats", asy
 
 it("takes the reporter only from locals and updates their one broken-game report", async () => {
   await request(async () => {
-    const post = async (locals: object, gameId: string, origin = "https://app.test") => (await report({
-      locals, request: new Request("https://app.test/api/play/load-failed", {
+    const url = new URL("https://app.test/api/play/load-failed");
+    const post = async (locals: object, gameId: string, origin = url.origin) => (await report({
+      locals, url, request: new Request(url, {
         method: "POST", headers: { "content-type": "application/json", origin },
         body: JSON.stringify({ gameId, userId: MEMBERS[1].id }),
       }),
@@ -156,8 +157,12 @@ it("takes the reporter only from locals and updates their one broken-game report
     expect(await post({ viewer: { ...viewer, ageBand: "under16" } }, GAMES[1].id)).toBe(404);
     expect(await post({ viewer }, game.id)).toBe(204);
     expect(await post({ viewer }, game.id)).toBe(204);
-    expect(await db.gameReport.findMany({ select: { userId: true, gameId: true, reason: true } }))
-      .toEqual([{ userId: viewer.userId, gameId: game.id, reason: "broken" }]);
+    expect(await db.gameReport.findMany({ orderBy: { gameId: "asc" }, select: { userId: true, gameId: true, reason: true } }))
+      .toEqual([
+        { userId: MEMBERS[1].id, gameId: "seed-game-bloom", reason: "ads" },
+        { userId: viewer.userId, gameId: game.id, reason: "broken" },
+        { userId: MEMBERS[0].id, gameId: "seed-game-tide", reason: "broken" },
+      ]);
   });
 });
 
@@ -179,7 +184,11 @@ it("limits problem reports by viewer and never discloses a hidden game", async (
     const blocked = await post(game.slug, viewer);
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect(await db.gameReport.findMany({ select: { userId: true, gameId: true, reason: true, note: true } }))
-      .toEqual([{ userId: viewer.userId, gameId: game.id, reason: "scam", note: "test" }]);
+    expect(await db.gameReport.findMany({ orderBy: { gameId: "asc" }, select: { userId: true, gameId: true, reason: true, note: true } }))
+      .toEqual([
+        { userId: MEMBERS[1].id, gameId: "seed-game-bloom", reason: "ads", note: null },
+        { userId: viewer.userId, gameId: game.id, reason: "scam", note: "test" },
+        { userId: MEMBERS[0].id, gameId: "seed-game-tide", reason: "broken", note: null },
+      ]);
   });
 });

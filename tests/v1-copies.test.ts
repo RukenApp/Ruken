@@ -1,7 +1,7 @@
 // Byte-for-byte copies from V1 at fc1b05c37a8d881c2c0ed75fd501446e98122d1b.
 // cloudflare/encoder/Dockerfile pins the encoder image while ladder.ts and server.ts moved to MP4 (tested in
 // tests/cloudflare/encoder-ladder.test.ts). prisma.config.ts and prisma/ pin the database, including 31 migrations
-// already applied on Neon; later migrations get their own review. The four src/ files are the PRIVATE contract,
+// already applied on Neon; later migrations get their own review. The clock, random and ranker files are the PRIVATE contract,
 // type-checked by the private Worker at these exact paths.
 import { describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
@@ -73,10 +73,13 @@ const FROM_V1: [string, string][] = [
   ["prisma/schema/make.prisma", "c0ab7e58386dfafd608f1b28d5aa14c5744e5c3e4e784913c6ef3201d7cabd75"],
   ["prisma/schema/moderation.prisma", "b67a48d202d8072e5d88caf218e98510888ff276792e66da7f9ee900da7a7d8c"],
   ["prisma/schema/money.prisma", "73e6b11138e84973cc77e92cbf0692675eedfdb046a086a4a5b90c0f5fc7f7bb"],
-  ["prisma/schema/pages.prisma", "14c3ab09e1634a32ced99f53e9791868da7cf8b5bc867ef1a1c564b20da1b396"],
+  // Slice 4 adds social to PageLinkKind in pages.prisma. The migration diff covers it.
   ["prisma/schema/play.prisma", "6788c62cdc6cc533d488a237650ea647b6a1a1897d249148c4cf59b9783095cb"],
   ["prisma/schema/playtest.prisma", "a1edfa70943ea57b3cff9a79b963f78fa8b4c4e9d361d9b6763d12c40ffe037f"],
   ["prisma/schema/sends.prisma", "612121ac761d68b64170a42fa0b2101affee34a397fd1de03f99485d7f875607"],
+  ["src/lib/server/colours-LICENSE.txt", "4609449ccba0183743521db542c67a16e112e7f0043ee2d6ed2040c339e5dd72"],
+  ["src/lib/server/colours-source.json", "81027d1b6874bf38fba0d38fd62a12c484cd5ecb8fa0e41bf7070962b7313f09"],
+  ["src/lib/server/colours.json", "555f11c32eb8133078fd470dd7d5320533aaa8b636f12fa06a8dd3d0ee2703b4"],
   ["src/lib/clock.ts", "492fb0dd1cbb3549267de3eeb496dc549474be4a84276c8dace466c2234bfe0e"],
   ["src/lib/random.ts", "42e7fbdad7fd6e876b2728cbefe4975215dd6afd0dc2becaa5c4d6edf45bf0fd"],
   ["src/features/feed/ranker.ts", "42af623b171c2e7680bc0954d077995638b30d599ef57a695ca98bfeda905677"],
