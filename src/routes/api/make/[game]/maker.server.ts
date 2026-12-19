@@ -3,6 +3,7 @@ import { createGames, GameError, ownGameOr404, type MakerGame } from "../../../.
 import { pickMakerWords } from "../../../../lib/words/maker/index.ts";
 
 export const noStore = { "cache-control": "no-store" };
+export { noStore as makerHeaders };
 const words = pickMakerWords("en");
 
 export async function bodyOf(request: Request): Promise<Record<string, unknown>> {

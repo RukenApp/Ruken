@@ -1,0 +1,153 @@
+<!-- Xbox Game Pass, studio.html#q-name through #q-when -->
+<script lang="ts">
+  import { untrack } from "svelte";
+  import Button from "../../lib/ui/Button.svelte";
+  import IconButton from "../../lib/ui/IconButton.svelte";
+  import Chips from "../../lib/ui/Chips.svelte";
+  import ConfirmCard from "../../lib/ui/ConfirmCard.svelte";
+  import FieldError from "../../lib/ui/FieldError.svelte";
+  import ProgressBar from "../../lib/ui/ProgressBar.svelte";
+  import TextArea from "../../lib/ui/TextArea.svelte";
+  import TextField from "../../lib/ui/TextField.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { ageFrom, counterOf, QUESTIONS, questionBefore, type QuestionId } from "../games/games.browser.ts";
+  import { answerFor, answers, chips, fileAnswer, post, type Initial, type Project } from "./answers.ts";
+  import NameQuestion from "./NameQuestion.svelte";
+  import FilesQuestion from "./FilesQuestion.svelte";
+  import ClipsQuestion from "./ClipsQuestion.svelte";
+  import FactsQuestion from "./FactsQuestion.svelte";
+  import ContentQuestion from "./ContentQuestion.svelte";
+  import WhenQuestion from "./WhenQuestion.svelte";
+  import "./studio.css";
+
+  let {
+    visit = (path: string) => location.assign(path), question, initial = {}, projects = [], today = "",
+    agreed = false, onechange = false, confirm = false,
+  }: {
+    visit?: (path: string) => void;
+    question: QuestionId; initial?: Initial; projects?: Project[]; today?: string;
+    agreed?: boolean; onechange?: boolean; confirm?: boolean;
+  } = $props();
+  const { questions: q, studio: w, gameFiles } = pickMakerWords(getWords().locale);
+  const original = untrack(() => answers(initial));
+  let form = $state(answers(original));
+  const slug = original.slug;
+  const path = "/api/make/" + slug;
+  const step = $derived(counterOf(question));
+  const title = $derived(question === "whats-in" ? q.whatsIn : q[question]);
+  const refused = $derived(question === "whats-in" && ageFrom(form.contentAnswers) === "refused");
+  let problem = $state("");
+  let saving = $state(false);
+  let saved = $state(false);
+  let uploading = $state(false);
+  let checking = $state("");
+  let asking = $state(untrack(() => confirm));
+  let copied = $state(original.copied ? JSON.stringify(fileAnswer(original)) : "");
+  let copyProblem = $state(original.refusal ?? "");
+  const needsCopy = $derived(question === "files" && copied !== JSON.stringify(fileAnswer(form)));
+  const changed = $derived(JSON.stringify(form) !== JSON.stringify(original));
+  const status = $derived(saving ? "saving" : saved ? "saved" : problem ? "failed" : checking || (changed || slug ? "typing" : "blank"));
+  const later = "/make?saved";
+
+  $effect(() => {
+    $state.snapshot(form);
+    problem = "";
+  });
+
+  function back() {
+    const previous = questionBefore(question);
+    visit(!onechange && previous ? "/make/" + slug + "/" + previous : "/make");
+  }
+
+  async function save(finish = false) {
+    if (saving || saved || uploading) return;
+    const untouched = !changed;
+    if (finish && (untouched || question === "clips" || refused)) return visit(slug ? later : "/make");
+    if (refused) return;
+    problem = "";
+    copyProblem = "";
+    saving = true;
+    try {
+      const copy = needsCopy;
+      const input = answerFor(question, form);
+      const result = question === "files" && !copy ? { slug }
+        : await post<{ slug: string }>(slug ? path + "/answers" : "/api/make/new", input, w.failed);
+      if (copy) {
+        copied = JSON.stringify(input);
+        if (!finish) return;
+      }
+      saved = true;
+      const next = QUESTIONS[step.n] ?? (agreed ? null : "agreement");
+      visit(finish || onechange || !next ? later : "/make/" + result.slug + "/" + next);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : w.failed;
+      if (question === "files") {
+        copied = "";
+        copyProblem = message;
+      } else problem = message;
+    } finally {
+      saving = false;
+    }
+  }
+
+  async function discard() {
+    saving = true;
+    try {
+      if (slug) await post(path + "/state", { action: "throw-away" }, w.failed);
+      visit("/make");
+    } catch {
+      problem = w.failed;
+      saving = false;
+      asking = false;
+    }
+  }
+</script>
+
+<form inert={asking} class="studio rk-solid" class:onechange id={"q-" + question} data-question={question} data-state={status}
+  onsubmit={event => { event.preventDefault(); void save(); }}>
+  {#if onechange}
+    <IconButton icon="back" label={w.back} onclick={back} />
+  {:else}
+    <div class="split" inert={saving || uploading}>
+      <strong>{w.counter(step.n, step.of)}</strong>
+      <Button variant="plain" onclick={() => save(true)}>{w.later}</Button>
+    </div>
+    <ProgressBar value={step.n / step.of} label={w.counter(step.n, step.of)} />
+  {/if}
+  <h1>{typeof title === "string" ? title : title(form.name)}</h1>
+  <div class="stack" inert={saving}>
+    {#if question === "name"}
+      <NameQuestion bind:form {slug} bind:checking />
+    {:else if question === "line"}
+      <TextField label={w.line} bind:value={form.oneLine} hint={w.under + " " + w.letters([...form.oneLine].length, 60)} />
+    {:else if question === "files"}
+      <FilesQuestion bind:form {projects} {saving} copied={!needsCopy} problem={copyProblem} />
+    {:else if question === "clips"}
+      <ClipsQuestion {slug} bind:busy={uploading} />
+    {:else if question === "about"}
+      <TextArea label={w.about} bind:value={form.about} hint={w.onPage + " " + w.letters([...form.about].length, 280)} />
+    {:else if question === "kind"}
+      <p>{w.kinds}</p>
+      <Chips many label={q.kind} chips={chips(q.kinds)} bind:value={form.kind} />
+    {:else if question === "facts"}
+      <FactsQuestion bind:form />
+    {:else if question === "whats-in"}
+      <ContentQuestion bind:form />
+    {:else}
+      <WhenQuestion {today} bind:release={form.release} />
+    {/if}
+  </div>
+  {#if problem}<FieldError text={problem} />{/if}
+  <div class="split">
+    <Button variant="plain" state={saving || uploading ? "disabled" : "rest"} onclick={back}>{onechange ? w.cancel : w.back}</Button>
+    <Button type="submit" state={saving ? "busy" : refused || uploading ? "disabled" : "rest"} busyWord={w.saving}>
+      {needsCopy ? copyProblem ? gameFiles.retry : w.copy : onechange ? w.save : w.next}
+    </Button>
+  </div>
+  {#if form.draft && !onechange && slug}
+    <Button variant="remove" state={saving || uploading ? "disabled" : "rest"} onclick={() => asking = true}>{w.discard}</Button>
+  {/if}
+</form>
+<ConfirmCard bind:open={asking} question={w.confirm} line={w.lost} yes={w.throw} keep={w.keep}
+  danger state={saving ? "busy" : "rest"} onyes={discard} />

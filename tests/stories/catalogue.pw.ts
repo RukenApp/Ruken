@@ -26,7 +26,7 @@ const stories = Object.values(index.entries).filter((entry) => entry.type === "s
 for (const story of stories) {
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
-      const modal = /ThemeEditor|GamePageScreen custom|PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|PlaytestersRoom (invitepl|stopq)|PlaytestNotes (withdraw|leave card)|MakerPage.*(report|pmenu)/.test(story.title + story.name);
+      const modal = /Studio|ThemeEditor|GamePageScreen custom|PlayScreen|Membership\/Join|Cards\/Card|Accounts\/Settings|GettingInSheets|CookiesNotice|ConsentDialog|ParentAnswerPage|PickerList|PageEditor|PlaytestersRoom (invitepl|stopq)|PlaytestNotes (withdraw|leave card)|MakerPage.*(report|pmenu)/.test(story.title + story.name);
       const contained = story.name.startsWith("ClipPlayer,") && story.name.includes("contained");
       const feedBadge = story.title === "Clips/Feed" && story.name === "ClipInfo";
       const gameNotes = /^GamePageScreen (out soon can-ask|asked|picked)$/.test(story.name);
@@ -61,6 +61,20 @@ for (const story of stories) {
           }));
           expect(Math.min(...targets), layout.name).toBeGreaterThanOrEqual(48);
           if (story.name.endsWith("leave")) await expect(page.getByRole("dialog")).toHaveAccessibleName("Leave without saving?");
+        }
+        if (story.title.startsWith("Studio/")) {
+          const studio = page.locator(".studio");
+          await expect(studio).toHaveClass(/rk-solid/);
+          await expect(studio).toHaveCSS("background-color", "rgb(17, 47, 44)");
+          const glass = await page.locator(".studio, .studio *, dialog[open], dialog[open] *")
+            .evaluateAll(elements => elements.some(el => getComputedStyle(el).backdropFilter !== "none"));
+          expect(glass, layout.name).toBe(false);
+          const small = await page.locator(`:is(.studio, dialog[open]) :is(${CONTROLS}):visible`).evaluateAll(controls =>
+            controls.filter(el => {
+              const box = el.getBoundingClientRect();
+              return box.width < 48 || box.height < 48;
+            }).map(el => el.getAttribute("aria-label") ?? el.textContent));
+          expect(small, layout.name).toEqual([]);
         }
         if (contained) {
           await expect(page.locator("video")).toHaveCSS("object-fit", "contain");

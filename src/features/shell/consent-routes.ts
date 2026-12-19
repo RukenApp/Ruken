@@ -1,5 +1,12 @@
 // Match Kit route IDs, including dynamic segments. New page families need an explicit decision.
-const show = new Set(["/", "/[handle=at]", "/make/[game]/playtesters", "/feed", "/feed/followed", "/feed/your-turn", "/g/[slug]", "/g/[slug]/updates", "/g/[slug]/achievements", "/search", "/sign-in", "/sign-up", "/forgot-password", "/sign-out", "/join", "/join/pay", "/join/done"]);
+const show = new Set([
+  "/studio", "/make", "/make/new", "/make/[game]/playtesters", "/make/[game]/[question=question]",
+  "/make/[game]/agreement", "/legal/maker-agreement", "/", "/[handle=at]",
+  "/feed", "/feed/followed", "/feed/your-turn", "/g/[slug]",
+  "/g/[slug]/updates", "/g/[slug]/achievements", "/search", "/sign-in",
+  "/sign-up", "/forgot-password", "/sign-out", "/join",
+  "/join/pay", "/join/done",
+]);
 
 export function consentRoute(id: string): "show" | "defer" | "machine" | undefined {
   if (id === "/make/page" || id.startsWith("/make/page/")) return "show";

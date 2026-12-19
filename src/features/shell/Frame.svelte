@@ -183,9 +183,10 @@
           {/if}
         </main>
         {#if menu}
-          <MenuBar current={page.url.pathname.startsWith("/settings") ? "you" : undefined}
+          <MenuBar current={page.url.pathname.startsWith("/settings") ? "you" : /^\/(studio|make)(\/|$)/.test(page.url.pathname) ? "studio" : undefined}
             onsearch={() => goto(resolve("/search"))} onpick={(place, button) => {
-              if (place !== "you") void goto(resolve("/feed"));
+              if (place === "studio") void goto(resolve("/studio"));
+              else if (place !== "you") void goto(resolve("/feed"));
               else if (page.data.signedIn) void goto(resolve("/settings"));
               else {
                 opener = button;

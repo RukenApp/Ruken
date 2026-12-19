@@ -408,3 +408,29 @@ export async function playerNumbers(gameId: string, start: Date, end: Date, incl
     FROM people`;
   return row!;
 }
+
+export function makerGameCount(makerUserId: string) {
+  return prisma().game.count({ where: { makerUserId, state: { not: "thrown_away" } } });
+}
+
+export async function makerGames(makerUserId: string) {
+  const games = await prisma().game.findMany({
+    where: { makerUserId, state: { not: "thrown_away" } },
+    orderBy: { createdAt: "desc" },
+    select: {
+      slug: true, name: true, state: true, releasedAt: true, pendingSince: true, toFix: true,
+      oneLine: true, about: true, genres: true, moods: true, playerModes: true, playsOffline: true,
+      contentAnswers: true, repoFullName: true, madeWith: true, pullProblem: true,
+      _count: { select: { pictures: true, pulls: true, clips: { where: clip.where } } },
+    },
+  });
+  return games.map(({ _count, contentAnswers, ...game }) => {
+    const { rightAway, ...answers } = (contentAnswers ?? {}) as Prisma.JsonObject;
+    return {
+      ...game, contentAnswers: Object.keys(answers).length ? answers : null,
+      releaseAnswered: !!game.releasedAt || rightAway === true,
+      hasFiles: !!(game.repoFullName && game.madeWith && _count.pulls && !game.pullProblem),
+      encodedClips: _count.clips, pictures: _count.pictures,
+    };
+  });
+}
