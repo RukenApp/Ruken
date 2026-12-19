@@ -41,11 +41,13 @@ function header(bytes: Uint8Array) {
   }
 }
 
-export function pictureInfo(bytes: Uint8Array) {
+export function pictureInfo(bytes: Uint8Array, banner = false) {
   if (bytes.length > PICTURE_MAX_BYTES) throw new GameError(w.largePicture(bytes.length), 413);
   const info = header(bytes);
   if (!info || Math.max(info.width, info.height) > 0x7fffffff) throw new GameError(w.picture);
-  if (Math.min(info.width, info.height) < 640) throw new GameError(w.smallPicture);
+  if (banner) {
+    if (info.width < 1200 || info.height < 400) throw new GameError(pickMakerWords("en").look.size);
+  } else if (Math.min(info.width, info.height) < 640) throw new GameError(w.smallPicture);
   return info;
 }
 

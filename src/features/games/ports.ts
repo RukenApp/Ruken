@@ -6,6 +6,7 @@ import type { Answers, Part } from "./questions.ts";
 
 export type State = "draft" | "waiting" | "live" | "sent_back" | "taken_off" | "taken_down" | "thrown_away";
 export interface MakerGame extends Answers, Held {
+  bannerKey?: string | null;
   id: string;
   slug: string;
   publicId: string;
@@ -40,6 +41,7 @@ export interface MakerGame extends Answers, Held {
 
 export type Changes = Omit<ReturnType<typeof mergedAnswers>, "contentAnswers"> & Partial<Held> & {
   contentAnswers?: (ContentAnswers & { rightAway?: true }) | { rightAway: true } | null;
+  look?: import("./game-theme.ts").Look;
   slug?: string;
   state?: State;
   stateReason?: string | null;

@@ -29,7 +29,7 @@ it("filters the feed behind a shared game for under-16 viewers even without anal
     const game = await gamePage(slug, viewer);
     async function behind(ageBand: "under16" | "under18") {
       const { first } = await load({
-        params: { slug }, parent: async () => ({ game }),
+        url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game }),
         locals: { viewer: { ...viewer, ageBand }, consent: { analytics: false }, root: { privateFeed: () => null } },
       } as never) as { first: FeedPage };
       return first.clips.map(clip => clip.slug);

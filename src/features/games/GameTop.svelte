@@ -88,7 +88,7 @@
   img { width: 100%; display: block; }
   .heading { align-content: start; grid-template-columns: minmax(0, 1fr); }
   .full { grid-column: 1 / -1; }
-  h1 { font: var(--weight-text) var(--title-lg)/1.05 var(--pg-font); margin: 0; }
+  h1 { font: var(--pg-title-weight) var(--title-lg)/1.05 var(--pg-font); margin: 0; }
   .tags, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
   .tags b, .tags :global(.rk-chip), .actions :global(.button) { background: var(--pg-bg); }
   .tags b { padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); }

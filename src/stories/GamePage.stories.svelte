@@ -1,9 +1,10 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { GamePageScreen, GrownUpGate, type GamePage } from "../features/games/games.browser.ts";
+  import { previewLook, type EditorState, loadThemeEditor, GamePageScreen, GrownUpGate, type GamePage } from "../features/games/games.browser.ts";
   import { PlaytestNotes } from "../features/playtest/playtest.browser.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
+  import banner from "./orbit-banner.svg";
   import shot from "../../tests/support/sample-game/0.jpg";
 
   const { Story } = defineMeta({ title: "Games/Game page" });
@@ -23,6 +24,9 @@
     ],
     more: [{ name: "Moss Runner", slug: "moss-runner", poster }],
   };
+  import sets from "./game-sets.json";
+  const look = { set: 263, order: [0, 1, 2, 3], font: "young" as const };
+  const custom = { ...game, media: game.media.slice(1), look: previewLook(look, sets), banner };
   const soonGame = { ...game, signedIn: true, released: new Date("2027-03-12T18:00Z") };
 </script>
 {#snippet playtest(action: "ask" | "asked" | "play")}
@@ -46,3 +50,22 @@
 <Story asChild name="GrownUpGate passed"><GrownUpGate initial="passed" marks={["gore"]} /></Story>
 <Story asChild name="GrownUpGate failed"><GrownUpGate initial="failed" marks={["gore"]} /></Story>
 <Story asChild name="GrownUpGate didn't load"><GrownUpGate initial="unavailable" marks={["gore"]} /></Story>
+
+<Story asChild name="GamePageScreen custom"><GamePageScreen game={custom} onback={() => {}} /></Story>
+{#snippet edit(initial: EditorState, rejected = false)}
+  {#await loadThemeEditor() then ThemeEditor}
+    <ThemeEditor {initial} game={custom} editor={{ sets, look, held: initial === "held", rejected }} onclose={() => {}} />
+  {/await}
+{/snippet}
+<Story asChild name="ThemeEditor rest">{@render edit("rest")}</Story>
+<Story asChild name="ThemeEditor colours">{@render edit("colours")}</Story>
+<Story asChild name="ThemeEditor swap">{@render edit("swap")}</Story>
+<Story asChild name="ThemeEditor font">{@render edit("font")}</Story>
+<Story asChild name="ThemeEditor banner">{@render edit("banner")}</Story>
+<Story asChild name="ThemeEditor adding">{@render edit("adding")}</Story>
+<Story asChild name="ThemeEditor saving">{@render edit("saving")}</Story>
+<Story asChild name="ThemeEditor saved">{@render edit("saved")}</Story>
+<Story asChild name="ThemeEditor held">{@render edit("held")}</Story>
+<Story asChild name="ThemeEditor failed">{@render edit("failed")}</Story>
+<Story asChild name="ThemeEditor leave">{@render edit("leave")}</Story>
+<Story asChild name="ThemeEditor rejected">{@render edit("banner", true)}</Story>
