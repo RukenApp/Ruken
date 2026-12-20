@@ -3,7 +3,7 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
-import { fingerprint, receipted, type Player, type Refusal, type Result } from "../actions/actions.ts";
+import { fingerprint, receipted, recordOutcomes, type Player, type Refusal, type Result } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
@@ -115,7 +115,15 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
     if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId }, data });
     else await tx.playerReview.update({ where: { id: reviewId }, data });
   }
-  await tx.reviewReport.deleteMany({ where: { reviewId, onAnswer: hidden && !onAnswer ? undefined : onAnswer } });
+  const where = { reviewId, onAnswer: hidden && !onAnswer ? undefined : onAnswer };
+  const reports = await tx.reviewReport.findMany({ where, select: { userId: true, onAnswer: true } });
+  const primary = new Set(reports.filter(r => r.onAnswer === onAnswer).map(r => r.userId));
+  await recordOutcomes(tx, [...primary], onAnswer ? "answer" : "review", hidden ? "taken_down" : "left_up", now, post.userId);
+  if (hidden && !onAnswer) {
+    const others = reports.filter(r => r.onAnswer && !primary.has(r.userId));
+    await recordOutcomes(tx, others.map(r => r.userId), "answer", "taken_down", now, answer?.userId);
+  }
+  await tx.reviewReport.deleteMany({ where });
   return { result: { hidden } };
 }
 

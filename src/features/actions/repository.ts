@@ -1,6 +1,6 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
-import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import type { Prisma, ReportOutcomeKind, ReportOutcomeResult } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult } from "../../lib/server/rate-limit.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
 import { visibleAges } from "../games/games.ts";
@@ -225,8 +225,21 @@ export async function undoCommand(viewer: Player, id: string, clock = systemCloc
   });
 }
 
+export async function recordOutcomes(tx: Tx, reporterIds: readonly string[], kind: ReportOutcomeKind,
+  outcome: ReportOutcomeResult, at: Date, excludeUserId?: string): Promise<void> {
+  const ids = new Set(reporterIds);
+  if (excludeUserId) ids.delete(excludeUserId);
+  if (!ids.size) return;
+  const active = await tx.user.findMany({ where: { id: { in: [...ids] }, status: "active" }, select: { id: true } });
+  if (active.length) await tx.reportOutcome.createMany({
+    data: active.map(({ id: userId }) => ({ userId, kind, outcome, decidedAt: at })),
+  });
+}
+
 export async function sweepCommands(clock = systemClock) {
-  const before = new Date(clock.epochMs() - 24 * 60 * 60_000);
+  const now = clock.epochMs();
+  await prisma().reportOutcome.deleteMany({ where: { decidedAt: { lt: new Date(now - 90 * 86_400_000) } } });
+  const before = new Date(now - 86_400_000);
   let removed = 0;
   for (;;) {
     const count = await prisma().$executeRaw`

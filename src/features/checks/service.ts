@@ -123,18 +123,19 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
       if (!await tx.lock(before.id)) throw conflict();
       const game = await tx.game(before.id);
       if (!game) throw conflict();
+      const decidedAt = new Date(Math.max(clock.epochMs(), Number(game.changedAt)));
       if (reports) {
         const current = await tx.reportCase(reports.slug, game.id);
         if (!current || current.id !== game.id || await reportVersion(current) !== reports.version) throw conflict();
         // The game row blocks new references. Lock existing reports before closing just the set staff read.
-        if (await tx.closeReports(game.id) !== current.reports.length) throw conflict();
+        const outcome = call.do === "leave-up" ? "left_up" : "taken_down";
+        if (await tx.closeReports(game.id, outcome, decidedAt, game.makerUserId) !== current.reports.length) throw conflict();
       }
       if (call.do === "leave-up") return { says: staff.keep(game.name), removed: [] };
       checkSnapshot(before, game, call);
       const decision = decisionFor(game, call);
       const { kind, day } = standing(game);
       if (day) throw new GameError(words.decided(game.name, dayWords(day)), 409);
-      const decidedAt = new Date(Math.max(clock.epochMs(), Number(game.changedAt)));
       let next = kind === "game" && call.do !== "take-down" ? nextDecisionDay(decidedAt) : null;
       while (next && await tx.alreadySent(new Date(next.day))) next = nextDecisionDay(next.at);
       const goesOutOn = next && new Date(next.day);
