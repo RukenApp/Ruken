@@ -13,6 +13,9 @@
 </script>
 
 <Story asChild name="join"><JoinPage {onback} {next} {clips} /></Story>
+<Story asChild name="join joining"><JoinPage {onback} {next} {clips} sample="joining" /></Story>
+<Story asChild name="join failed"><JoinPage {onback} {next} {clips} sample="failed" /></Story>
+<Story asChild name="join offline"><JoinPage {onback} {next} {clips} sample="offline" /></Story>
 <Story asChild name="join signed-out"><JoinPage {onback} {next} {clips} signedOut /></Story>
 <Story asChild name="join sign in first"><JoinPage {onback} {next} {clips} signedOut asking /></Story>
 <Story asChild name="join member"><JoinPage {onback} {next} {clips} member {game} /></Story>

@@ -1,4 +1,5 @@
-// SQL restricts providers to stripe, coinflow and fake. Customer, membership, checkout
+// SQL restricts providers to stripe, coinflow and fake. PremiumMembership, CheckoutIntent
+// and MembershipStart also allow beta. Customer, membership, checkout
 // and start rows require a Stripe id or a provider id. Stripe payment facts stay append-only.
 
 enum PremiumPlan {

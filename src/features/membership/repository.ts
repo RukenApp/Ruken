@@ -5,7 +5,7 @@ import type { PaymentProvider } from "./payment.ts";
 
 interface Completed {
   userId: string;
-  provider: PaymentProvider["kind"];
+  provider: PaymentProvider["kind"] | "beta";
   providerSessionId: string;
   providerSubscriptionId: string;
   returnTo: string;

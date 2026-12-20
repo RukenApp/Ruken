@@ -14,14 +14,29 @@ export function providerOf(root: Pick<AppRoot, "auth" | "payments">): PaymentPro
   return root.auth.production ? new CoinflowAdapter(root.payments) : new FakeCoinflowAdapter();
 }
 
-export function membershipOf(root: Pick<AppRoot, "auth" | "payments">, rows = membershipRepository(), clock = systemClock) {
-  const provider = providerOf(root);
+export function membershipOf(root: Pick<AppRoot, "auth" | "payments">, rows = membershipRepository(), clock = systemClock, makeId = () => crypto.randomUUID()) {
   return {
+    async joinBeta(userId: string, body: unknown) {
+      if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+      const { idempotencyKey, next } = body as Record<string, unknown>;
+      if (idempotencyKey !== undefined && (typeof idempotencyKey !== "string" || !/^[\w-]{1,128}$/.test(idempotencyKey))) return null;
+      if (next !== undefined && next !== null && typeof next !== "string") return null;
+
+      const key = idempotencyKey ?? makeId();
+      const destination = await rows.complete({
+        userId, provider: "beta", providerSessionId: "beta:" + userId + ":" + key,
+        providerSubscriptionId: "beta:sub:" + userId + ":" + key,
+        returnTo: safeNext(typeof next === "string" ? next : null),
+      }, new Date(clock.epochMs()));
+      if (!destination) return { ok: false, reason: "unavailable" } as const;
+      return { ok: true, location: "/join/done?next=" + encodeURIComponent(destination) } as const;
+    },
     async checkout(userId: string, body: unknown) {
       if (!body || typeof body !== "object") return null;
       const { method, paymentToken, next, idempotencyKey, prepare } = body as Record<string, unknown>;
       if (typeof idempotencyKey !== "string" || !/^[\w-]{1,128}$/.test(idempotencyKey) ||
           (paymentToken !== undefined && typeof paymentToken !== "string")) return null;
+      const provider = providerOf(root);
       if (provider.kind !== "fake") return { ok: false, reason: "unavailable" } as const;
       const { sessionId } = await provider.createCheckout({ userId, idempotencyKey, plan: "monthly", amountCents: 0 });
       if (prepare === true) return { ok: true, sessionId } as const;
@@ -36,7 +51,7 @@ export function membershipOf(root: Pick<AppRoot, "auth" | "payments">, rows = me
       return { ok: true, location: "/join/done?next=" + encodeURIComponent(destination) } as const;
     },
     async webhook(request: Request) {
-      const event = await provider.verifyWebhook(request);
+      const event = await providerOf(root).verifyWebhook(request);
       if (!event.ok) return false;
       await rows.receive(event.deliveryId, event.payload, new Date(clock.epochMs()));
       return true;

@@ -17,7 +17,7 @@ A visitor can create an account or sign in, choose optional cookies, join Ruken 
 - **Play and the games Worker:** tapping Play grows the clip into a sandboxed iframe served from a separate origin by `cloudflare/games/worker.ts` under signed play passes; a draggable see-through `R` tab on either edge opens the `PlayCard` (`Keep playing`, `Back to game page`, `Start over`, `Report a problem`, sound, full screen); signed-out Play asks to sign in, non-member Play opens `/join`, and both go straight on to the game.
 - **Bento game page:** opens from the `PlayCard`, from tapping a clip in `/feed` (the tap Slice 2 reserved), and over `/g/<slug>` with the shared clip at the top of the feed behind it; shows about, what's new, release date (CST), facts (controls, players, languages, size), genres and moods, a scrolling media gallery marking each thumbnail as a picture or a video (with the `GamePicture` table deferred from Slice 2), an achievements tile showing what a game offers until Slice 9, and the deleted-maker handoff.
 - **Loading screens:** `OpeningScreen` (Ruken opening) and `GameLoadingCard` (a game getting ready, with retry and `"Tell the maker about it"` on a second failure).
-- **Membership at `$0` (`/join`):** Join → Pay (Coinflow's checkout inside Ruken's page, with a deterministic fake adapter for local and preview) → You're in (`Play <Game>`).
+- **Membership at `$0` (`/join`)** Join free → You’re in → Play the game, without a payment method.
 - **Settings, sign out, and account deletion:** `/settings/*` (name and `@handle`, phone change with password + code + old-number notice, password change, where you're signed in and CLI computers, language, cookies, sign out, Delete my account with the 14-day wait and the daily purge cron in `cloudflare/worker.ts`).
 - **`/api/v1` CLI endpoints:** `POST /api/v1/sign-in/start`, `POST /api/v1/sign-in/finish`, `GET /api/v1/me`, `DELETE /api/v1/me/key`, and the `/me/link` approval page, keeping V1's `packages/ruken` CLI contract and tests.
 - **Parent's yes and learned-feed wiring:** a texted link at `/parent/[token]` for under-18s' learned feed, wired into Slice 2's `feed-public.ts` (`askingOf` / `learnerOf`).
@@ -57,7 +57,7 @@ Standing directive (`owner-rules.md`, 2026-12-17 05:42 UTC): when the owner does
   1. Password minimum is **8** (`"At least 8 characters"`, 2026-12-05 00:08 UTC), down from V1's 10; longer V1 passwords keep working.
   2. Sign-in cookies are **always on** (2026-12-11 22:55 UTC): V1 ignored the session cookie until the cookie yes; V2 reads it at once, and the notice, Settings, and `/cookies` all offer the same two optional switches.
   3. A deleted maker's live games **stay up**, handed to their studio or to Ruken (2026-12-06 19:29 UTC), where V1's purge took every game off.
-  4. Membership checkout is **Coinflow inside Ruken's page at `$0` during the public beta** (2026-12-05 00:10 and 09:05 UTC), replacing V1's Stripe redirect; Play for a signed-in non-member opens `/join` and then goes straight on to the game (2026-12-06 15:18 UTC).
+  4. Membership checkout was originally planned with Coinflow (superseded by decision 6 on 2026-12-20) (2026-12-05 00:10 and 09:05 UTC), replacing V1's Stripe redirect; Play for a signed-in non-member opens `/join` and then goes straight on to the game (2026-12-06 15:18 UTC).
   5. Member addresses carry `@` (`ruken.io/@name`, 2026-12-12 06:59 UTC) and allow dots, widening V1's hyphen-only handle check.
   6. The country allowlist becomes the one Coinflow ∩ Twilio Verify table with `"Tell me when"` (2026-12-05 17:25 UTC), where V1 had `US` and `CA`.
   7. The 18+ age check runs on **Didit** (2026-12-11 15:13–15:25 and 19:19–19:23 UTC): one real check before the first 18+ game. This replaces the self-answer `"I'm 18 or over"` button drawn on `game.html#adult`, which was approved earlier the same day.
@@ -283,13 +283,12 @@ Matches `docs/mockups/player/join.html` (approved 2026-12-06 18:14 UTC, signed o
 
 - **`/join` (pick a plan, `#join`):** a solid `AppShell` with `TopRow` (Back, Ruken, Language, Sign in when signed out, Gamepad help).
   - `GameWall`: three real clips behind the heading, and no made-up count of games (owner, 2026-12-05 09:12 UTC).
-  - `PlanPicker`: **Monthly, `$0` now** (free during the public beta, `$9.99` a month at launch, nothing ever charged without a yes: owner 2026-12-11 20:44 and 23:14 UTC), with **Quarterly** and **Yearly** shown as `"Later, when paid plans start"` (owner, 2026-12-05 09:12 and 09:17 UTC).
+  - `PlanPicker`: **Monthly, `$0` now** (free during the public beta, `$9.99` a month at launch, no charge unless you add a payment method: owner 2026-12-11 20:44 and 23:14 UTC), with **Quarterly** and **Yearly** shown as `"Later, when paid plans start"` (owner, 2026-12-05 09:12 and 09:17 UTC).
   - `WhatYouGet`: play any game, no ads, phone, tablet and computer. Then `"By joining you agree to the Terms and Privacy."`
-  - `Continue` first and `Not now` after it; `Not now` goes back to the game's page, or the feed (V1's `backFromPaywall`, adapted: a `next` of `/play/<slug>` or `/g/<slug>` answers `/g/<slug>`, anything else `"/feed"`).
-  - Signed out, `Continue` opens `SignInAskCard` (`#join.signedout.signin`) and signing in comes straight back. A member sees `#join.member`. A signed-in non-member goes on to `/join/pay?next=<dest>`.
-- **`/join/pay` (pay, `#pay`):** `MembershipSummary` (the plan, `$0`, `"Nothing is charged today"`); Coinflow's checkout inside Ruken's page (owner, 2026-12-05 09:05 UTC) with Apple Pay, Google Pay, **`Pay with crypto`** (no subtitle, owner 09:25 UTC; opens `CryptoCard`: a wallet on this device, or scan a code), and the card form. The main button is `"Join free"`, usable once every field is filled.
-  - The shared Payment machine drives it: `#pay.loading`, `.loadfail`, `#pay`, `.bad`, `.filled`, `.typing`, `.paying` (nothing can be tapped; the request carries an id made on the device), `.failed` (Try again or Use another card), `.offbuy`, and the crypto states (`.crypto`, `.cloading`, `.cloadfail`, `.cwait`, `.scan`, `.cfail`).
-  - `POST /api/membership/checkout` with that id makes, in one transaction, the `CheckoutIntent` (`completed`, with `returnTo`), the `PremiumMembership` (`state: active`, `plan: monthly`, `isBetaFree: true`, `provider`), and the `MembershipStart`, then answers `/join/done?next=<dest>`. A repeat of the same id changes nothing.
+  - `Join free` opens `SignInAskCard` when signed out. Signing in returns here. Members see `#join.member`. `Not now` goes back to the game page or feed.
+  - For signed-in non-members, `Join free` posts a retry key and destination directly to `/api/membership/checkout`. The server saves a completed `CheckoutIntent`, active monthly `PremiumMembership` with `isBetaFree: true`, and one `MembershipStart` together with `provider = "beta"`. A retry returns the original safe destination. No billing customer or payment method is needed.
+  - While joining, both actions are disabled. A failure or lost connection shows an explanation above `Try again`, which reuses the key.
+- **`/join/pay`** always redirects with 303 to `/join?next=<safe destination>`, including previews.
 - **`/join/done` (You're in, `#done`):** one main button, `"Play <Game>"` when `next` names that game's page or play address (V1's `gameSlugOfNext`, adapted from V1's `/g/<game>/play` to `/play/<slug>` and `/g/<slug>`), else `"Go to the feed"` (`"/feed"`).
 - **Where the two helpers live:** `gameSlugOfNext` and `backFromPaywall` are pure functions over the `next` string in `src/features/membership/next.ts`, exported from the membership barrel. They name the two address shapes themselves and import nothing from `play` or `games`, which sit above `membership` in the layers (section 8). The `/join` routes call them, read the game's name through the games barrel, and hand it to the page.
 - **Who is a member:** V1's `premiumAccess` (`access.ts`) with one addition: a row with `isBetaFree` is a member while its `state` is `active`, whatever `currentPeriodEnd` says, because nothing renews a `$0` period. When paid plans start, every member taps to keep their membership (owner card, 2026-12-11 23:14 UTC); that step is a later slice's.
@@ -317,8 +316,7 @@ export interface PaymentProvider {
 }
 ```
 
-- **`CoinflowAdapter` (`coinflow.ts`):** talks to Coinflow with the settings root passes (`COINFLOW_API_KEY`, `COINFLOW_MERCHANT_ID`, `COINFLOW_ENV`), shows Coinflow's own checkout frame inside `/join/pay`, and checks webhook signatures at `POST /webhooks/coinflow`, keeping each delivery once in `WebhookInbox`. Its calls are written from Coinflow's current documentation against a sandbox the owner opens (Gate 3). Whether Coinflow can take a payment method with nothing charged is confirmed there before the live adapter is switched on (section 13, decision 6). No test calls Coinflow.
-- **`FakeCoinflowAdapter` (`fake-coinflow.ts`):** used only outside production (in production missing Coinflow secrets leave Pay on `#pay.loadfail`). It drives `CardForm` and the wallet and crypto buttons in the page with fixed outcomes (a well-formed made-up card number or a wallet tap succeeds; one fixed card ending is declined; the crypto card's cancel is `wallet_cancelled`), so journeys reach every `join.html` state at $0.
+The paid path is dormant. Keep `PayPage`, `CoinflowAdapter`, `FakeCoinflowAdapter`, checkout and webhook handling for paid launch. Neither adapter runs during beta joins. The public Coinflow webhook returns 404 even for signed requests. Pay states remain in Storybook.
 
 ---
 
@@ -492,7 +490,7 @@ Every screen, form, card, and moving part writes its state; no journey sleeps or
 - `OpeningScreen`: `opening | failed`.
 - Getting-in cards: the Form and Code machines' states, one per drawn hash (`blank`, `typing`, `sending`, `wrong`, `locked`, `taken`, `too-young`, `country-closed`, `told`, `noconn`, `checking`, `old`, `many`, `resent`).
 - `GamePageScreen`: `loading | ready | gone | missing | adult-gate | offline` (`data-moving` on the growing clip).
-- Join and Pay: `pick | signed-out | member | loading | loadfail | blank | bad | filled | paying | failed | offbuy | crypto | done`.
+- Join and Done: `pick | signed-out | member | joining | failed | offline | done`.
 - `PlayScreen`: `getting-ready | playing | paused | failed | failed-again | told-maker` (`EdgeTab`: `data-edge`, `data-dragging`).
 - Settings cards: `rest | saving | saved | failed | code | deleting`.
 
@@ -510,7 +508,7 @@ Each is proven by automated tests unless it says "the owner":
 6. **The games Worker and play:** the gate serves files only under a valid pass, refuses an old or wrong-game pass and `service-worker: script` with 403, sends the exact headers of section 2.1, and reads and sets no cookie; the frame has V1's exact `sandbox` and `allow` on a different origin from the app; `PlayPass`, `PlaySession`, and `PlayBeat` rows are written as V1 wrote them.
 7. **Play and the loading screens:** the clip grows into the game (not under reduced motion); the tab drags along an edge and snaps to a side; a tap or the gamepad's Menu button opens the `PlayCard` with `Keep playing`, `Back to game page`, `Start over`, and `Report a problem` (one `GameReport` row), sound, and full screen; losing the connection keeps the game; `OpeningScreen` and `GameLoadingCard` cover loading, a failure, and a second failure with `"Tell the maker about it"`.
 8. **The game page:** it opens from the `PlayCard`, from a clip in `/feed` (and the game's name by keyboard and the gamepad's top button), and over `/g/<slug>` with the shared clip behind it; it shows about, what's new, the release date in CST, the facts, genres and moods, the gallery with every thumbnail marked picture or video, the fixed `MediaViewer`, the achievements tile (`"New"` under about 50 players), more from the maker, and `Ruken` for a handed-over game.
-9. **Membership at `$0`:** a signed-in non-member's Play lands on `/join` → `/join/pay` (card, Apple Pay, Google Pay, crypto against the fake; Quarterly and Yearly greyed) → `/join/done` → `"Play <Game>"` opens the game; a repeated checkout id makes no second membership; a beta-free member is still a member past `currentPeriodEnd`.
+9. **Membership at `$0`** Play takes a non-member to Join free, then Done and the game. Retries create one start. Active beta access continues past `currentPeriodEnd`.
 10. **Settings and deletion:** name and `@handle`; phone change (password, code to the new number, a text to the old); password change (other sessions and computers gone); sessions and computers listed, renamed, and removed; language and cookies; Delete my account (the 14-day wait; the kept session is `viewer = null` on every route and reaches only `/settings` through `pendingDeletion`; every other session and every computer key gone; `Keep my account` or a sign-in keeping it with Welcome back; a signed-out visitor and a run-out wait both redirected to sign in; staff refused) and the daily `POST /jobs/purge-accounts` leaving a tombstone, handing live games to `ruken-custodian`, and removing the rest as V1 did, with the removed games' `GamePicture` rows and `pictures/<publicId>/` files gone too.
 11. **The `/api/v1` contract:** the real `packages/ruken` CLI runs `sign-in` (approved on `/me/link`), `whoami`, and `sign-out` against the app with every V1 assertion passing.
 12. **Parent's yes and the learned feed:** a teen asks → the texted `/parent/[token]` → Yes (the feed may learn when `FEED_PUBLIC` allows), No, or the link opened again and `"Change to no"` (the yes revoked and `FeedTaste`, `GoodPickAsked`, and `feedResetAt` reset).
@@ -599,7 +597,7 @@ Under **The game page and the 18+ check (slice 3)**:
 - 18+ games stay hidden from signed-out and under-18 viewers and ask an adult once: `tests/journeys/age-check.pw.ts` › `18+ games return 404 to signed-out and teen viewers and run the age check once for adults`
 
 Under **Membership and play (slice 3)**:
-- Signed-out Play asks to sign in, a non-member joins for $0, and the game opens: `tests/journeys/join-and-play.pw.ts` › `tapping Play signed out signs in, joins for $0 through checkout, and launches the game`
+- Signed-out Play asks to sign in, a non-member joins for $0, and the game opens: `tests/journeys/join-and-play.pw.ts` › `tapping Play signed out signs in, joins for $0 without a payment method, and launches the game`
 - A game plays in a cross-origin sandboxed frame with the R tab, the Play card, Start over, and Report a problem: `tests/journeys/play.pw.ts` › `a game loads in a cross-origin sandboxed iframe with draggable R tab, Play card, restart, and problem report`
 - The loading screens recover from slow, failed, and offline states: `tests/journeys/play-edges.pw.ts` › `game loading handles failure, retry, Tell the maker, and offline play without losing the game`
 
@@ -625,7 +623,7 @@ The 16 items under "Slice 3: Accounts and play" (`plan.md` lines 90–105), in o
 | The bento game page, opened from the Play card and the feed clip; achievements tile | 3.1, 3.2 | 8 |
 | Game page data V1's database lacks | 7.1 (migration 2), 7.2 | 8, 13 |
 | Loading screens | 2.3 | 7 |
-| Membership at $0 through Coinflow inside our page | 4 | 9 |
+| Membership at $0 without a payment method | 4 | 9 |
 | Play asks a signed-out person to sign in, then goes on | 1.2 (7), 2.2 | 2, 9 |
 | Password reset by text | 1.2 (6) | 1 |
 | You page: the account part (name, phone, password, computers, sign out) | 5.1 | 10 |
@@ -644,7 +642,7 @@ None blocks the buildable work. Each has a recommended choice that is taken if t
 3. **18+ games in the feed and search for adults.** Recommended: unchanged from Slice 2 (no 18+ game in either, for anyone); an adult reaches one by its link. Showing them to signed-in adults is a later, separate change.
 4. **Settings before the profile page, and Delete's two flows.** (a) Recommended: You opens `/settings` on a solid page, with a Your feed row for under-18s, until Slice 7 puts the profile page behind it. (b) V1 signs the person out everywhere on Delete; the newer mockup keeps them on Settings with `Keep my account`. Recommended: the mockup's flow as written in section 5.2 (`requestDeletion` keeps the one session, which is never a `viewer` and reaches only `/settings` through `pendingDeletion`). If the owner picks V1's flow, `requestDeletion` is called with no session to keep and `pendingDeletion` is never set.
 5. **The open countries.** Recommended: start with `US` and `CA`; the owner confirms the wider list read from Coinflow's and Twilio Verify's coverage pages before it is switched on.
-6. **Coinflow at `$0`.** The drawn Pay step takes a payment method while charging nothing. Whether Coinflow supports that, and its cost, is checked in a sandbox the owner opens (Gate 3). Recommended: until that check is done, Pay on production stays on its drawn didn't-load state (`#pay.loadfail`), so nobody joins or plays there yet, while previews run the whole flow on the fake. The owner's other choice is `$0` joining with no payment method taken.
+6. **Public beta joining (owner, 2026-12-20).** Join for $0 without a payment method in production and previews. Coinflow is deferred until paid launch.
 7. **Sound and pause for games without the Ruken kit.** A page cannot mute or pause another origin's frame. Recommended: Sound shows only once a game has said `ruken:ready`; the kit and its guides are Slice 4.
 8. **Motion library.** The owner asked for anime.js micro-animations (2026-12-05 00:05 UTC) and the component library spec lists it, but it is not installed and Slices 1 and 2 shipped on CSS with the tokens' named moves. Recommended: the same here; installing anime.js is one more yes under Gate 1.
 9. **Controls for later slices, now that people can sign in.** Slice 2 answered them with the sign-in card. Recommended: a signed-in person's tap on a later-slice control (Like, Save, Repost, Follow, Wishlist, feed Settings) is left out or shows one short "coming soon" toast, with words the owner approves; the loading screen's inbox promise is left off until Slice 5.
