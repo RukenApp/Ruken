@@ -297,8 +297,10 @@
           {/if}
           {#if sheet === "signin"}
             <Button variant="link" onclick={() => turn("signup")}>{w.make}</Button>
-            {#if reason !== "locked"}<Button variant="link" onclick={() => turn("forgot")}>{w.title.forgot}</Button>{/if}
-            <a class="about" href={resolve("/about")}>{words.settings.about}</a>
+            {#if reason !== "locked"}
+              <Button variant="link" onclick={() => turn("forgot")}>{w.title.forgot}</Button>
+              <a class="about" href={resolve("/about")}>{words.settings.about}</a>
+            {/if}
           {:else if sheet === "signup"}
             <p>{w.terms} <a href={resolve("/terms")} target="_blank" rel="noopener">{w.termsLink}</a> {w.and} <a href={resolve("/privacy")} target="_blank" rel="noopener">{w.privacy}</a>.</p>
             {#if reason !== "taken"}<Button variant="link" onclick={() => turn("signin")}>{w.swap}</Button>{/if}
