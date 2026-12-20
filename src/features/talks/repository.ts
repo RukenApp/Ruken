@@ -3,7 +3,7 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
-import { actionLimit, fingerprint, receipted, type Player, type Refusal, type Result } from "../actions/actions.ts";
+import { actionLimit, fingerprint, receipted, recordOutcomes, type Player, type Refusal, type Result } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
@@ -163,7 +163,17 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
       } else await tx.talk.update({ where: { id: talkId }, data });
     }
     const descendants = replyId ? { parentId: replyId } : { talkId };
-    await tx.talkReport.deleteMany({ where: down ? { OR: [change.post, { reply: descendants }] } : change.post });
+    const where = down ? { OR: [change.post, { reply: descendants }] } : change.post;
+    const reports = await tx.talkReport.findMany({ where, select: {
+      userId: true, talkId: true, replyId: true, reply: { select: { userId: true } },
+    } });
+    const primary = new Set(reports.filter(r => replyId ? r.replyId === replyId : r.talkId === talkId).map(r => r.userId));
+    await recordOutcomes(tx, [...primary], replyId ? "reply" : "talk", down ? "taken_down" : "left_up", now, target.userId);
+    if (down) {
+      const others = reports.filter(r => r.replyId && !primary.has(r.userId) && r.userId !== r.reply?.userId);
+      await recordOutcomes(tx, others.map(r => r.userId), "reply", "taken_down", now);
+    }
+    await tx.talkReport.deleteMany({ where });
     return { result: { hidden: down } };
   }
   if (!own) return 403;

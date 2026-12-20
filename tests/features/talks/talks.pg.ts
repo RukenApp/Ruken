@@ -102,7 +102,9 @@ it("serializes likes and replies, flattens grandchildren and recounts through a 
   expect(await thread(null, talkId)).toMatchObject({ replyCount: 0, lastReplyAt: null });
   await countsInView(db());
   expect(await deletePost(repo, two, key(), { replyId })).toHaveProperty("result");
-  expect(await db().talkReply.count({ where: { talkId } })).toBe(0);
+  // Deleting this branch must leave the unrelated pending-deletion member's reply intact.
+  expect(await db().talkReply.findMany({ where: { talkId }, select: { id: true } }))
+    .toEqual([{ id: "seedreplyleaving00000000" }]);
   await countsInView(db());
 }), 30000);
 

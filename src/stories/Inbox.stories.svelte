@@ -22,6 +22,11 @@
     row("follower", 3300, { name: "Leo", href: "/@leo" }),
   ];
   const inbox = { rows, asOf: at(0), seenAt: at(1440), next: "next" };
+  const flat = { name: null, game: null, slug: null, targetId: null };
+  const outcomes = [
+    row("report_outcome", 5, { ...flat, extra: { kind: "talk", outcome: "taken_down" } }),
+    row("report_outcome", 1500, { ...flat, extra: { kind: "review", outcome: "left_up" } }),
+  ];
   const long = [
     row("talk_reply", 10, { name: "Fern".repeat(15), extra: { title: "How do I get across the water?", quote: "Jump!".repeat(28) } }),
     row("follower", 20, { name: "Leo", href: "/@leo" }),
@@ -47,6 +52,7 @@
 <Story asChild name="InboxScreen Show more loading">{@render frame({ state: "ready", inbox, more: "loading" })}</Story>
 <Story asChild name="InboxScreen Show more failed">{@render frame({ state: "ready", inbox, more: "failed" })}</Story>
 <Story asChild name="InboxScreen pad">{@render frame({ state: "ready", inbox }, true)}</Story>
+<Story asChild name="InboxRow report outcomes">{@render frame({ state: "ready", inbox: { ...inbox, rows: outcomes, next: null } })}</Story>
 <Story asChild name="InboxRow long names, quotes, flat and linked followers">{@render frame({ state: "ready", inbox: { ...inbox, rows: long, next: null } })}</Story>
 
 {#snippet preferences(state: "ready" | "saving" | "failed" | "pad")}

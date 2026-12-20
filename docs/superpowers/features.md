@@ -290,6 +290,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Inbox and notices (slice 5b)
 
+- report outcome: `tests/journeys/inbox/report-outcome.pw.ts` › `a reporter hears what was decided`
 - what pings you: `tests/journeys/inbox/alerts.pw.ts` › `a switch decides what lights the bell`
 - `tests/journeys/inbox/bell.pw.ts` › `the bell shows a dot until the inbox is opened`
 - `tests/journeys/inbox/bell.pw.ts` › `the feed's bell opens the inbox`

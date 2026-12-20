@@ -49,3 +49,16 @@ it("shows both playtest paths and both parent decisions", () => {
       title: "Your parent said " + answer, href: "/me/feed",
     });
 });
+
+it("shows only the report result and accepts its cursor", () => {
+  const cursor = { at: sample.at, key: "report_outcome:case-1" };
+  expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
+  const words = pickInboxWords();
+  for (const kind of ["game", "review", "answer", "talk", "reply", "help_answer"] as const) {
+    for (const outcome of ["left_up", "taken_down"] as const) {
+      expect(view({ kind: "report_outcome", extra: { kind, outcome } })).toMatchObject({
+        title: words.report, line: words.outcomes[kind][outcome], href: null, icon: "flag",
+      });
+    }
+  }
+});

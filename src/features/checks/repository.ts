@@ -3,6 +3,7 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Clock } from "../../lib/clock.ts";
 import { staffRolesOf } from "../accounts/accounts.ts";
 import { applyDecision, createReports, gamesRepository, reportRepository, type Decision } from "../games/games.ts";
+import { recordOutcomes } from "../actions/actions.ts";
 import { countedMs } from "../play/play.ts";
 import { ACCEPTANCE_DAYS } from "./acceptance.ts";
 import { lapsed } from "./decision-day.ts";
@@ -28,7 +29,7 @@ const standing = {
 const clip = { shape: true, key: true, position: true, ladder: true };
 const byPosition = { position: "asc" } as const;
 const details = {
-  ...standing, publicId: true, oneLine: true, about: true, ageRating: true, contentMarks: true, pullProblem: true,
+  ...standing, makerUserId: true, publicId: true, oneLine: true, about: true, ageRating: true, contentMarks: true, pullProblem: true,
   genres: true, moods: true, releasedAt: true, playerModes: true, controls: true, serverAreas: true, languages: true,
   playsOffline: true, goodToKnow: true, connectHosts: true, contentAnswers: true, contentNote: true,
   maker: { select: { name: true, _count: { select: { games: { where: { reviews: { some: {
@@ -77,7 +78,9 @@ export function checksRepository(clock: Clock, db = prisma()) {
         await tx.$queryRaw`SELECT id FROM "GameReport" WHERE "gameId" = ${id} FOR UPDATE`;
         return reportCase(tx, slug);
       },
-      async closeReports(gameId: string) {
+      async closeReports(gameId: string, outcome: "left_up" | "taken_down", at: Date, makerUserId?: string) {
+        const reporters = await tx.gameReport.findMany({ where: { gameId }, select: { userId: true } });
+        await recordOutcomes(tx, reporters.map(r => r.userId), "game", outcome, at, makerUserId);
         return (await tx.gameReport.deleteMany({ where: { gameId } })).count;
       },
       game: (id: string) => tx.game.findUnique({ where: { id }, select: details }),

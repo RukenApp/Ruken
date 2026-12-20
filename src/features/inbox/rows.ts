@@ -3,7 +3,7 @@ import type { IconName } from "../../lib/ui/icons.ts";
 
 export type InboxFilter = "everything" | "answers" | "games";
 const kinds = ["talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
-  "playtest", "wishlist_out", "game_update", "parent_answer"] as const;
+  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome"] as const;
 export type NoticeKind = typeof kinds[number];
 
 export interface InboxRow {
@@ -18,6 +18,8 @@ export interface InboxRow {
   targetId: string | null;
   n: number;
   extra: {
+    kind?: keyof InboxWordsShape["outcomes"];
+    outcome?: "left_up" | "taken_down";
     title?: string;
     quote?: string;
     stars?: number;
@@ -76,6 +78,7 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, ago: (ms
     case "playtest": return item(w.playtest(game), extra.via === "ask" ? w.accepted(name) : w.invited(name), base, "pad");
     case "wishlist_out": return item(w.out(game), w.wished, base, "games");
     case "game_update": return item(w.update(game), extra.title, base + "/updates", "games");
+    case "report_outcome": return item(w.report, w.outcomes[extra.kind!][extra.outcome!], null, "flag");
     case "parent_answer": return extra.answer === "yes"
       ? item(w.parentAgreed, w.learns, "/me/feed", "check")
       : item(w.parentDeclined, w.same, "/me/feed", "bell");

@@ -252,3 +252,20 @@ it("pages ties once, caps the bell, and clamps repeated and out-of-order marks",
   expect((await inboxPage(reader, old)).rows).toHaveLength(0);
   expect(await inboxNew(reader, old)).toBe(0);
 }), 30_000);
+
+it("always counts private report results through the exact 90-day boundary", () => inside(async () => {
+  const db = database.prisma;
+  const userId = "reporter", reporter = { ...viewer, userId };
+  await db.user.create({ data: { id: userId, name: "Reporter", email: "reporter@example.test",
+    inboxState: { create: { changedAt: now, pingAnswers: false, pingPlaytests: false, pingWishlist: false,
+      pingUpdates: false, pingLikes: false } } } });
+  const cutoff = +now - 90 * 86_400_000;
+  await db.reportOutcome.createMany({ data: [cutoff - 1, cutoff].map(at => ({
+    userId, kind: "talk" as const, outcome: "taken_down" as const, decidedAt: new Date(at),
+  })) });
+  const { rows } = await inboxPage(reporter, options);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ kind: "report_outcome", at: new Date(cutoff).toISOString(), href: null,
+    name: null, photoKey: null, targetId: null, game: null, slug: null, extra: { kind: "talk", outcome: "taken_down" } });
+  expect(await inboxNew(reporter, options)).toBe(1);
+}));
