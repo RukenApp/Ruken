@@ -3,6 +3,7 @@
 // and CLOUDFLARE_API_TOKEN. Outside the Preview job pin PREVIEW_DATABASE_HOST and pass --preview.
 // Default plan: $TMPDIR/ruken-reencode-plan.json. Show the private plan first. Obtain separate --production --owner-approved=... for each mutation.
 import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -265,15 +266,24 @@ export function dockerEncoder() {
 
 function ffprobeJson(bytes: Buffer) {
   const args = ["-v", "error", "-show_entries",
-    "stream=codec_type,start_pts,start_time,sample_rate:format=start_time", "-of", "json", "pipe:0"];
-  localFfprobe ??= spawnSync("ffprobe", ["-version"], { stdio: "ignore" }).status === 0;
-  if (localFfprobe) {
-    return JSON.parse(execFileSync("ffprobe", args, { input: bytes, encoding: "utf8", stdio: "pipe" }));
+    "stream=codec_type,start_pts,start_time,sample_rate:format=start_time", "-of", "json"];
+  // ffprobe can exit after reading fast-start metadata, breaking a large stdin write.
+  const dir = mkdtempSync(join(tmpdir(), "ruken-probe-"));
+  try {
+    const file = join(dir, "clip.mp4");
+    writeFileSync(file, bytes, { mode: 0o600 });
+    localFfprobe ??= spawnSync("ffprobe", ["-version"], { stdio: "ignore" }).status === 0;
+    if (localFfprobe) {
+      return JSON.parse(execFileSync("ffprobe", [...args, file], { encoding: "utf8", stdio: "pipe" }));
+    }
+    const image = buildEncoderImage();
+    return JSON.parse(execFileSync("docker",
+      ["run", "--rm", "--mount", `type=bind,"source=${realpathSync(dir).replaceAll('"', '""')}",target=/probe,readonly`,
+        "--platform", "linux/amd64", image, "ffprobe", ...args, "/probe/clip.mp4"],
+      { encoding: "utf8", stdio: "pipe" }));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-  const image = buildEncoderImage();
-  return JSON.parse(execFileSync("docker",
-    ["run", "--rm", "-i", "--platform", "linux/amd64", image, "ffprobe", ...args],
-    { input: bytes, encoding: "utf8", stdio: "pipe" }));
 }
 
 export function checkStarts(result: {
