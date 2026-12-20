@@ -153,6 +153,32 @@ test("Sign in from Report survives a late game route lookup", async ({ page }) =
 
 test("All reviews survives a late game route lookup", async ({ page }) => {
   await leaveDirectGame(page, "All reviews");
+
+  // A cached dynamic import still resolves asynchronously. Exporting then lets
+  // match finish but holds the shallow goto until the next page is loading.
+  const path = "/g/test-orbit-hop";
+  await page.route(path + "/__route.js", route => route.fulfill({
+    contentType: "text/javascript",
+    body: `
+      import * as game from "./__route.js?original";
+      let imports = 0;
+      export function then(resolve) {
+        if (++imports !== 2) return resolve(game);
+        document.documentElement.dataset.pendingGame = "yes";
+        window.addEventListener("release-game", () => resolve(game), { once: true });
+      }
+    `,
+  }));
+  await openApp(page, path);
+  await expect(page.locator("html")).toHaveAttribute("data-pending-game", "yes");
+  const target = path + "/talks/new";
+  await page.route(target + "/__data.json*", async route => {
+    await page.evaluate(() => window.dispatchEvent(new Event("release-game")));
+    await route.continue();
+  });
+  await button(page, "Start a talk").press("Enter");
+  await waitForState(page.locator("[data-talk-form]"), "blank");
+  await expect(page).toHaveURL(target);
 });
 
 test("browser Back from a direct game link reveals its clip", async ({ page }) => {
