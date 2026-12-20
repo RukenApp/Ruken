@@ -232,7 +232,15 @@ export const words = {
     declined: "Not this time", other: (maker: string) => `${maker} picked other playtesters. You can play when it comes out.`,
     soon: (day: string) => `Comes out ${day}`,
   },
+  social: {
+    reviews: "Reviews", reviewsHint: "Answer your players", noReviews: "No reviews yet.",
+    talks: "Talks", talksHint: "Join the conversation", noTalks: "No talks yet.",
+    answer: "Answer", change: "Change my answer", label: "Your answer", send: "Post answer", save: "Save changes",
+    cancel: "Cancel", report: "Report", takenDown: "Ruken took this down.", maker: "Maker",
+    pin: "Pin it", unpin: "Unpin", close: "Close it", reopen: "Open it again", more: "Show more",
+  },
   playtest: {
+    friends: "Your friends", inviteFriend: "Invite", invited: "Invited", friendsOnly: "You can only invite friends.",
     title: "Playtesters", line: "Playtesters play free, before everyone else.", someone: "Someone",
     switch: "Let players ask to playtest",
     on: (game: string) => `On. Players see a Playtest badge on ${game} and can ask.`,

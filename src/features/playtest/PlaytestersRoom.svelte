@@ -1,6 +1,8 @@
 <!-- Xbox Game Pass studio room, studio.html#testers, #invitepl and #stopq. -->
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
+  import { startCommand } from "../../lib/machines/command.ts";
+  import { send } from "../actions/actions.browser.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
@@ -13,9 +15,11 @@
   import Toast from "../../lib/ui/Toast.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
-  import type { MakerAction, Person, Room } from "./ports.ts";
+  import type { InviteFriend, MakerAction, Person, Room } from "./ports.ts";
 
-  let { initial, origin = "https://ruken.io", onback, inviteToken = "", stop }: {
+  let { initial, origin = "https://ruken.io", onback, friends = [], onchanged, inviteFailed = false, inviteToken = "", stop }: {
+    friends?: InviteFriend[];
+    onchanged?: () => void; inviteFailed?: boolean;
     initial: Room; origin?: string; onback?: () => void; inviteToken?: string; stop?: Person;
   } = $props();
   const words = getWords(), w = pickMakerWords(words.locale).playtest;
@@ -26,10 +30,44 @@
   let stopping = $derived(stop);
   let inviting = $derived(!!inviteToken);
   let language = $state(false), made = $state(false), message = $state("");
-  let saving = $state<MakerAction>(), failed = $state(false);
+  let saving = $state<MakerAction>(), failed = $state(untrack(() => inviteFailed));
+  let sending = $state(""), added = $state<string[]>([]);
   const empty = $derived(!room.playing.length && !room.waiting.length);
   const life = new AbortController();
-  onDestroy(() => life.abort());
+  let pending: { handle: string; command: ReturnType<typeof startCommand> } | undefined;
+  onDestroy(() => {
+    life.abort();
+    pending?.command.leave();
+  });
+
+  function inviteFriend(handle: string) {
+    if (sending || saving) return;
+    sending = handle;
+    failed = false;
+    if (pending?.handle === handle && pending.command.machine.state === "failed") {
+      pending.command.retry();
+      return;
+    }
+    pending?.command.leave();
+    const command = startCommand(async id => (await send("/api/make/" + room.slug + "/playtesters/invite",
+      { method: "POST", id, body: { to: handle } })).ok);
+    pending = { handle, command };
+    command.machine.subscribe(state => {
+      if (state !== "done" && state !== "failed") return;
+      sending = "";
+      failed = state === "failed";
+      if (!failed) {
+        added.push(handle);
+        if (!inviting) onchanged?.();
+      }
+    });
+    command.tap();
+  }
+
+  function closeInvite() {
+    inviting = failed = false;
+    if (added.length) onchanged?.();
+  }
 
   async function save(action: MakerAction, toast = "") {
     if (saving) { checked = room.asking; return; }
@@ -52,6 +90,7 @@
         room = result;
         stopping = undefined;
         message = toast;
+        if ("action" in action && action.action !== "no" && friends.length) onchanged?.();
       }
     } catch { checked = room.asking; failed = true; }
     finally { saving = undefined; }
@@ -63,7 +102,7 @@
     <Icon name="plus" />{w.invite}
   </Button>
 {/snippet}
-<div class="room rk-solid" data-playtesters data-state={saving ? "saving" : failed ? "failed" : empty ? "empty" : "ready"}>
+<div class="room rk-solid" data-playtesters data-state={sending ? "sending" : saving ? "saving" : failed ? "failed" : empty ? "empty" : "ready"}>
   <div inert={inviting || !!stopping || language}>
     <TopRow title={room.name} {onback} onlanguage={() => language = true} />
     <main>
@@ -111,7 +150,7 @@
   {#if language}<LanguagePicker bind:open={language} />{/if}
   {#if inviting}
     {@const address = "ruken.io/p/" + token}
-    <Card bind:open={inviting} look="solid" onlanguage={() => language = true} title={w.invite} onclose={() => failed = false}>
+    <Card bind:open={inviting} look="solid" onlanguage={() => language = true} title={w.invite} onclose={closeInvite}>
       <div class="link">
         <code>{address}</code>
         {#key token}<CopyButton label={w.copy} text={origin + "/p/" + token} />{/key}
@@ -121,7 +160,22 @@
         <Button variant="link" state={saving ? "busy" : "rest"} onclick={() => save({ link: "new" })}>{w.rotate}</Button>
       {/if}
       {#if failed}<p role="alert">{words.common.didntSave}</p>{/if}
-      {#snippet actions()}<Button wide onclick={() => { inviting = false; failed = false; }}>{words.common.done}</Button>{/snippet}
+      {#if friends.length}
+        <h2>{w.friends}</h2>
+        {#each friends as friend (friend.handle)}
+          <div class="person">
+            <Face name={friend.name} src={friend.photoKey ? "/media/" + friend.photoKey : undefined} />
+            <div class="who"><b>{friend.name}</b><p>@{friend.handle}</p></div>
+            {#if friend.invited || added.includes(friend.handle)}
+              <span role="status">{w.invited}</span>
+            {:else}
+              <Button variant="quiet" state={sending === friend.handle ? "busy" : sending || saving ? "disabled" : "rest"}
+                onclick={() => inviteFriend(friend.handle)}>{w.inviteFriend}</Button>
+            {/if}
+          </div>
+        {/each}
+      {/if}
+      {#snippet actions()}<Button wide onclick={closeInvite}>{words.common.done}</Button>{/snippet}
     </Card>
   {/if}
   {#if stopping}

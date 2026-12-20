@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
+import { POST } from "../../../src/routes/api/make/[game]/playtesters/invite/+server.ts";
 import * as api from "../../../src/routes/api/make/[game]/playtesters/+server.ts";
 import { gamePage, setPlaytestAsking } from "../../../src/features/games/games.ts";
 import { feedRepository } from "../../../src/features/feed/repository.ts";
 import { playRepository } from "../../../src/features/play/repository.ts";
 import { recordBeat, startPlay } from "../../../src/features/play/sessions.ts";
-import { playtests } from "../../../src/features/playtest/playtest.ts";
+import { playtests, playtestsOf } from "../../../src/features/playtest/playtest.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -164,5 +165,57 @@ it("even a member's playtest session with an attentive beat earns no pay or week
       ...pass, passId: pass.id, startedAt: now, basis: "member" as const, tokenHash: "a".repeat(64),
     })) });
     expect(await gamePage(game.slug, null, clock)).toMatchObject({ week: 10 });
+  });
+});
+
+it("only mutual friends can be invited and an existing pass keeps its source and date", async () => {
+  await request(async () => {
+    const db = database.prisma;
+    const handle = "test-player-three";
+    const service = tests();
+    const url = new URL("https://ruken.test/api/make/test-soon/playtesters/invite");
+    async function invite(to: string, key = crypto.randomUUID(), userId = maker) {
+      const headers = { origin: url.origin, "content-type": "application/json", "Idempotency-Key": key };
+      const request = new Request(url, { method: "POST", headers, body: JSON.stringify({ to }) });
+      const locals = { viewer: { userId }, root: { opensAt: null } };
+      const response = await POST({ url, request, locals, params: { game: slug } } as never);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      return response;
+    }
+    expect((await invite(handle, crypto.randomUUID(), player.userId)).status).toBe(404);
+    for (const name of [handle, "test-pixel", "unknown-player"])
+      expect((await invite(name)).status).toBe(403);
+    await db.makerFollow.createMany({ data: [
+      { followerId: maker, makerId: player.userId, followedAt: now },
+      { followerId: player.userId, makerId: maker, followedAt: now },
+    ] });
+    await db.game.update({ where: { id: gameId }, data: { ageRating: "age_18", contentMarks: ["sex_or_nudity"] } });
+    const row = () => db.playtester.findFirstOrThrow({ where });
+    for (const state of [null, "asked", "declined", "removed"] as const) {
+      await db.playtester.deleteMany({ where });
+      if (state) await db.playtester.create({ data: { ...where, via: "ask", state, askedAt: now } });
+      const response = await invite(handle);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ invited: true });
+      expect(await row()).toMatchObject({ state: "in", via: "invite", decidedAt: expect.any(Date) });
+    }
+    expect((await playtestsOf(player, null, now)).some(game => game.slug === slug)).toBe(true);
+    expect((await playtestsOf({ ...player, ageBand: "under18" }, null, now)).some(game => game.slug === slug)).toBe(false);
+    expect((await service.inviteRoom(slug, maker)).friends.find(friend => friend.handle === handle))
+      .toEqual({ handle, name: "Test Player Three", photoKey: null, invited: true });
+    await db.playtester.updateMany({ where, data: { via: "link", decidedAt: new Date(+now - 1000) } });
+    const before = await row();
+    const key = crypto.randomUUID();
+    expect((await invite(handle, key)).status).toBe(200);
+    expect(await row()).toEqual(before);
+    await db.rateLimit.update({ where: { key: "api:actions:" + maker }, data: { count: 300 } });
+    const limited = await invite(handle);
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+    const replay = await invite(handle, key);
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual({ invited: true });
+    expect((await invite("unknown-player", key)).status).toBe(409);
+    expect(await row()).toEqual(before);
   });
 });

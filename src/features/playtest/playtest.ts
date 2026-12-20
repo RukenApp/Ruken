@@ -1,3 +1,5 @@
-export { playtestsOf, playtests, computerPlaytests, eligible } from "./service.ts";
+export { playtestsOf, playtests, computerPlaytests } from "./service.ts";
+export { eligible } from "./eligible.ts";
+export { inviteFriend } from "./repository.ts";
 export { linkPath } from "./link.ts";
-export type { MakerAction, Room } from "./ports.ts";
+export type { InviteFriend, MakerAction, Room } from "./ports.ts";

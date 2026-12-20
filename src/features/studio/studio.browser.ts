@@ -11,3 +11,5 @@ export { default as GamePageRoom } from "./GamePageRoom.svelte";
 export { default as UpdatePost } from "./UpdatePost.svelte";
 export { default as ClipsRoom } from "./ClipsRoom.svelte";
 export { default as NumbersRoom } from "./NumbersRoom.svelte";
+export { default as ReviewsRoom } from "./ReviewsRoom.svelte";
+export { default as TalksRoom } from "./TalksRoom.svelte";

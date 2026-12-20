@@ -1,10 +1,13 @@
 import type { Viewer } from "../accounts/accounts.browser.ts";
+import type { Friend } from "../sends/sends.browser.ts";
 import type { LookRow } from "./look.ts";
 
 export type Player = Pick<Viewer, "userId" | "ageBand">;
 export type PlayerAction = "ask" | "leave" | "withdraw";
 export type Decision = "yes" | "no" | "stop";
 export type MakerAction = { asking: boolean } | { link: "get" | "new" } | { action: Decision; id: string };
+
+export type InviteFriend = Friend & { invited: boolean };
 
 export interface Person {
   handle?: string | null;
@@ -38,7 +41,7 @@ export interface PlaytestStore {
   game(slug: string, userId?: string): Promise<Game | null>;
   badges(ids: string[], viewer: Player | null, after: Date | null): Promise<string[]>;
   change(gameId: string, userId: string, action: PlayerAction | "link", now: Date): Promise<void>;
-  people(gameId: string): Promise<Pick<Room, "waiting" | "playing">>;
+  people(gameId: string, handles?: boolean): Promise<Pick<Room, "waiting" | "playing">>;
   decide(gameId: string, id: string, action: Decision, now: Date): Promise<void>;
   link(gameId: string, rotate: boolean, now: Date, token: string): Promise<string>;
   resolve(token: string): Promise<{ game: Game; active: boolean } | null>;
