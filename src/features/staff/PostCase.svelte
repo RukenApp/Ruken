@@ -1,0 +1,112 @@
+<!-- Xbox Game Pass tiles and the solid staff.html report decision card. -->
+<script lang="ts">
+  import Button from "../../lib/ui/Button.svelte";
+  import Card from "../../lib/ui/Card.svelte";
+  import ChoiceList from "../../lib/ui/ChoiceList.svelte";
+  import Tile from "../../lib/ui/Tile.svelte";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickStaffWords } from "../../lib/words/staff/index.ts";
+  import { send } from "../actions/actions.browser.ts";
+  import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import StaffPage from "./StaffPage.svelte";
+  import { visit, type ReportedPost } from "./views.ts";
+
+  type Phase = "ready" | "deciding" | "decided" | "conflict" | "failed";
+  type Action = "take-down" | "leave-up";
+  let { view, initial = "ready", confirmDown = false, onback }: { view: ReportedPost; initial?: Phase; confirmDown?: boolean; onback?: () => void } = $props();
+  const { locale } = getWords();
+  const w = pickStaffWords(locale);
+  const time = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: "UTC" });
+  const choices = Object.entries(w.reasons).map(([value, title]) => ({ value, title }));
+  // svelte-ignore state_referenced_locally
+  let phase = $state<Phase>(initial);
+  // svelte-ignore state_referenced_locally
+  let taking = $state(confirmDown), language = $state(false), reason = $state(""), hidden = $state(false);
+  let active = $state<Action | undefined>();
+  const busy = $derived(phase === "deciding");
+  let pending: { body: string; key: string } | undefined;
+
+  function openTakeDown() {
+    if (phase === "failed") phase = "ready";
+    taking = true;
+  }
+
+  function closeTakeDown() {
+    taking = false;
+    if (phase === "failed") phase = "ready";
+  }
+
+  async function decide(action: Action) {
+    if (busy) return;
+    const payload = { action, reason: action === "take-down" ? reason : null, version: view.version };
+    const body = JSON.stringify(payload);
+    if (pending?.body !== body) pending = { body, key: crypto.randomUUID() };
+    active = action;
+    phase = "deciding";
+    try {
+      const response = await send("/api/staff/posts/" + view.kind + "/" + view.id,
+        { method: "POST", id: pending.key, body: payload },
+        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      if (response.ok) hidden = (await response.json()).hidden;
+      phase = response.ok ? "decided" : response.status === 409 ? "conflict" : "failed";
+      if (phase !== "failed") taking = false;
+    } catch {
+      phase = "failed";
+    } finally {
+      active = undefined;
+    }
+  }
+</script>
+
+<StaffPage {onback} title={w.reports} back="/staff/reports" {phase} blocked={taking}>
+  <h1>{w.kind[view.kind]} · {view.game.name}</h1>
+  <Tile title={w.by(view.writer)}>
+    {#if view.stars}<b>{w.stars(view.stars)}</b>{/if}
+    {#if view.title}<b>{view.title}</b>{/if}
+    {#if view.words}<p>{view.words}</p>{/if}
+  </Tile>
+  <Tile title={w.count(view.reports.length)}>
+    {#each view.reports as report, i (i)}
+      <article>
+        <b>{w.reasons[report.reason]}</b>
+        {#if report.note}<p>{report.note}</p>{/if}
+        <small><time datetime={report.at}>{time.format(new Date(report.at))}</time></small>
+      </article>
+    {/each}
+  </Tile>
+  {#snippet side()}
+    <div inert={taking}>
+      <Tile title={w.call}>
+        {#if phase === "decided" || phase === "conflict"}
+          <p role="status">{phase === "conflict" ? w.conflict : hidden ? w.removed : w.left}</p>
+          <Button wide onclick={() => visit("/staff/reports")}>{w.reports}</Button>
+        {:else}
+          {#if !taking && phase === "failed"}<p role="alert">{w.failed}</p>{/if}
+          <Button wide state={busy && active !== "take-down" ? "busy" : busy ? "disabled" : "rest"} onclick={() => decide("leave-up")}>{w.leave}</Button>
+          <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={openTakeDown}>{w.down}</Button>
+        {/if}
+      </Tile>
+    </div>
+    {#if taking}
+      <Card open look="solid" title={w.down} onlanguage={() => language = true} onclose={closeTakeDown}>
+        <div class="post-reasons">
+          <p>{w.reason}</p>
+          <ChoiceList label={w.reason} {choices} bind:value={reason} />
+        </div>
+        {#snippet actions()}
+          {#if phase === "failed"}<p role="alert">{w.failed}</p>{/if}
+          <Button wide variant="danger" state={busy && active === "take-down" ? "busy" : !reason || busy ? "disabled" : "rest"}
+            onclick={() => decide("take-down")}>{w.down}</Button>
+        {/snippet}
+      </Card>
+    {/if}
+    {#if language}<LanguagePicker bind:open={language} />{/if}
+  {/snippet}
+</StaffPage>
+
+<style>
+  article { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--felt); border-radius: var(--radius-field); }
+  .post-reasons { display: grid; gap: var(--space-2); }
+  :global(.staff .card:has(.post-reasons) .body) { min-height: 0; overflow: auto; padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
+</style>

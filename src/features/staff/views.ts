@@ -18,6 +18,7 @@ export interface Review {
 }
 export type Report = { reason: string; note: string | null; changedAt: Date };
 export interface Reports {
+  reviews: PostRow[]; talks: PostRow[];
   games: { game: string; name: string; count: number }[];
   pages: { handle: string; name: string; reports: Report[] }[];
 }
@@ -35,3 +36,12 @@ export function waited(since: string, now: number, locale: string) {
 export function visit(path: string) {
   location.assign(path);
 }
+
+export type PostKind = "review" | "answer" | "talk" | "reply";
+export type PostRow = {
+  kind: PostKind; id: string; words: string | null; stars?: number | null; game: { name: string }; count: number;
+};
+export type ReportedPost = Omit<PostRow, "count"> & {
+  writer: string; version: string; title?: string;
+  reports: { reason: "not_for_kids" | "hateful" | "scam" | "private_info" | "other"; note: string | null; at: string }[];
+};
