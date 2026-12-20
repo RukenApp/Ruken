@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
 import { holdsYes } from "../../../src/features/accounts/repository.ts";
 import { followedMakerIds, gameActions, wishlistOf } from "../../../src/features/actions/actions.ts";
-import { gamePage } from "../../../src/features/games/games.ts";
+import { gamePage, gamesRepository, updatesOf, ownGameOr404, createGames } from "../../../src/features/games/games.ts";
 import { alerts, setAlert, decodeCursor, inboxNew, inboxPage, markSeen, type NoticeKind } from "../../../src/features/inbox/inbox.ts";
 import { playtestsOf } from "../../../src/features/playtest/playtest.ts";
 import { reviewsOf } from "../../../src/features/reviews/reviews.ts";
@@ -268,4 +268,52 @@ it("always counts private report results through the exact 90-day boundary", () 
   expect(rows[0]).toMatchObject({ kind: "report_outcome", at: new Date(cutoff).toISOString(), href: null,
     name: null, photoKey: null, targetId: null, game: null, slug: null, extra: { kind: "talk", outcome: "taken_down" } });
   expect(await inboxNew(reporter, options)).toBe(1);
+}));
+
+it("tells followers once, only after publication and only while the game is visible", () => inside(async () => {
+  const db = database.prisma;
+  const followerId = "studio-fan";
+  await db.user.create({ data: { id: followerId, name: "Fan", email: "fan@example.test" } });
+  const follow = await db.makerFollow.create({ data: { followerId, makerId: maker, followedAt: earlier } });
+  const where = { id: GAMES[3].id };
+  const game = await db.game.update({ where, data: { state: "draft", ageRating: "age_3", contentMarks: [] } });
+  const editClock = new TestClock(now.toISOString());
+  const posts = updatesOf(await ownGameOr404(createGames(), game.slug, maker), editClock);
+  const ids = async (userId = followerId) => (await inboxPage({ ...viewer, userId }, options, "games")).rows
+    .filter(row => row.slug === game.slug && row.kind === "game_update").map(row => row.targetId);
+  const draft = await posts.save({ title: "Draft", body: "Soon", tellFollowers: true });
+  expect(draft.waiting).toBe(false);
+  expect(await ids()).toEqual([]);
+  await db.game.update({ where, data: { state: "live" } });
+  expect(await ids()).toEqual([draft.id]);
+  await db.makerFollow.update({ where: { id: follow.id }, data: { followedAt: now } });
+  expect(await ids()).toEqual([]);
+  await db.makerFollow.update({ where: { id: follow.id }, data: { followedAt: earlier } });
+  await posts.remove(draft.id);
+  expect(await db.updateTell.findUnique({ where: { updateId: draft.id } })).toBeNull();
+  const quiet = await posts.save({ title: "Quiet", body: "Here" });
+  expect(quiet.tellFollowers).toBe(false);
+  const post = await posts.save({ title: "News", body: "Read", tellFollowers: true });
+  expect(post.waiting).toBe(true);
+  expect(await ids()).toEqual([]);
+  await gamesRepository().locked(game.slug, maker, store => store.promoteMedia(game.id, now));
+  expect(await ids()).toEqual([post.id]);
+  editClock.advance(1000);
+  await expect(posts.save({ tellFollowers: "yes" }, post.id)).rejects.toThrow("Choose Yes or No.");
+  const muted = await posts.save({ tellFollowers: false }, post.id);
+  expect(muted).toMatchObject({
+    tellFollowers: false, waiting: false, heldTitle: null, heldBody: null, heldPictureKey: null, publishedAt: now,
+  });
+  expect((await ownGameOr404(createGames(), game.slug, maker)).hasHeldMedia).toBe(false);
+  expect(await ids()).toEqual([]);
+  const edited = await posts.save({ title: "Held", tellFollowers: true }, post.id);
+  expect(edited).toMatchObject({ title: "News", heldTitle: "Held", publishedAt: now });
+  expect((await posts.save({ body: "Second" }, post.id)).tellFollowers).toBe(true);
+  expect(await ids()).toEqual([post.id]);
+  await db.game.update({ where, data: { ageRating: "age_18", contentMarks: ["sex_or_nudity"] } });
+  expect(await ids()).toEqual([]);
+  await db.game.update({ where, data: { ageRating: "age_3", contentMarks: [] } });
+  await db.gameFollow.createMany({ data: [maker, followerId].map(userId => ({ userId, gameId: game.id, followedAt: earlier })) });
+  expect(await ids(maker)).toEqual([]);
+  expect((await ids()).sort()).toEqual([post.id, quiet.id].sort());
 }));

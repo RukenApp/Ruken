@@ -78,7 +78,7 @@
   },
   {
     "id": "post",
-    "browser": "Add post",
+    "browser": "Add post and optionally tell my followers",
     "command": "post",
     "mcp": "add_post",
     "endpoint": "POST /api/v1/games/<game>/updates",
@@ -89,7 +89,7 @@
   },
   {
     "id": "post-change",
-    "browser": "Change post",
+    "browser": "Change post and optionally tell my followers",
     "command": "post change",
     "mcp": "change_post",
     "endpoint": "PATCH /api/v1/games/<game>/updates/<id>",

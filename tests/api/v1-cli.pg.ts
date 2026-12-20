@@ -307,6 +307,17 @@ preview-maker/unfinished (main branch: main)
     .toBe(saved + "Who it is for: 3+\n");
   expect(await state()).toMatchObject({ note: "Peaceful", content, players: ["alone"], offline: true,
     plays: ["gamepad", "touch"], madeWith: "godot", kind: ["racing"], releaseAnswered: true });
+  const postsUrl = origin + "/api/v1/games/moon-run/updates";
+  const savePost = (tellFollowers: unknown, id?: string) => dispatch(jsonRequest(postsUrl + (id ? "/" + id : ""),
+    id ? "PATCH" : "POST", { title: "News", body: "Welcome", tellFollowers }, "Bearer " + key));
+  expect((await savePost("false")).status).toBe(400);
+  const added = await (await savePost(true)).json();
+  expect(added.tellFollowers).toBe(true);
+  const listed = await dispatch(new Request(postsUrl, { headers: { authorization: "Bearer " + key } }));
+  expect((await listed.json()).updates).toContainEqual(added);
+  expect((await savePost(0, added.id)).status).toBe(400);
+  expect(await (await savePost(false, added.id)).json()).toMatchObject({ tellFollowers: false });
+  expect(await cli("post delete moon-run " + added.id)).toContain("Removed");
   const postId = (await cli("post moon-run News Welcome")).split(" ")[2]!.split(".")[0];
   expect(await cli("post change moon-run " + postId + " News Updated")).toContain("Saved post");
   expect(await cli("post moon-run")).toContain("Updated");

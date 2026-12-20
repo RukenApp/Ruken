@@ -65,10 +65,17 @@ async function post(args, ctx) {
     if (!updates.length) ctx.out(words.empty);
     for (const item of updates) ctx.out(`${item.id} · ${item.title}\n${item.body}`);
   } else {
-    const [title, body, flag, picture] = args;
-    if (!title || !body || action === "delete" || !(args.length === 2 || (args.length === 4 && flag === "--picture")))
-      throw new Told(words.post);
-    const json = { title, body, pictureKey: picture === "none" ? null : picture };
+    const [title, body, ...flags] = args;
+    if (!title || !body || action === "delete") throw new Told(words.post);
+    let picture, tellFollowers;
+    while (flags.length) {
+      const flag = flags.shift();
+      if (flag === "--picture" && picture === undefined && flags.length) picture = flags.shift();
+      else if (flag === "--tell-followers" && tellFollowers === undefined)
+        tellFollowers = flags[0] === "off" || flags[0] === "on" ? flags.shift() === "on" : true;
+      else throw new Told(words.post);
+    }
+    const json = { title, body, pictureKey: picture === "none" ? null : picture, tellFollowers };
     const saved = await askOrTell(ctx, id ? "PATCH" : "POST", path, { json });
     ctx.out(words.saved(saved.id));
   }

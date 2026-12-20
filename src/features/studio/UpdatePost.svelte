@@ -2,6 +2,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { untrack } from "svelte";
+  import Switch from "../../lib/ui/Switch.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
@@ -14,10 +15,11 @@
   import type { Game, Update } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, post, pictures }: { game: Game; post: Update | null; pictures: { key: string; src: string }[] } = $props();
+  let { game, post, pictures, studio }: { studio: string; game: Game; post: Update | null; pictures: { key: string; src: string }[] } = $props();
   const { rooms: r, studio: w, media } = pickMakerWords(getWords().locale);
   const initial = untrack(() => post);
   let title = $state(initial?.title ?? ""), body = $state(initial?.body ?? "");
+  let tellFollowers = $state(initial?.tellFollowers ?? false);
   let pictureKey = $state(initial?.pictureKey ?? null);
   let problem = $state(""), saving = $state(false), asking = $state(false);
   const base = $derived("/make/" + game.slug + "/page");
@@ -30,7 +32,7 @@
     }
     saving = true;
     try {
-      await request("/api/make/" + game.slug + "/updates", { id: post?.id, title, body, pictureKey }, w.failed,
+      await request("/api/make/" + game.slug + "/updates", { id: post?.id, title, body, pictureKey, tellFollowers }, w.failed,
         undefined, remove ? "DELETE" : post ? "PATCH" : "POST");
       location.assign(base);
     } catch (e) {
@@ -58,6 +60,9 @@
       {/each}
     </div>
     {#if pictureKey}<Button variant="plain" onclick={() => pictureKey = null}>{w.remove}</Button>{/if}
+  </div>
+  <div class="panel">
+    <Switch title={r.tellFollowers} line={r.tellFollowersHint(studio)} bind:checked={tellFollowers} />
   </div>
   {#if problem}<FieldError text={problem} />{/if}
   <Button type="submit" state={saving ? "busy" : "rest"}>{w.save}</Button>

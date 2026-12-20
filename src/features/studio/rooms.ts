@@ -12,7 +12,7 @@ export interface Summary {
   contentAnswers?: unknown; contentNote: string; releasedAt: Date | null; clips: number; pictures: number; missing: QuestionId | null;
 }
 export type Fix = { part: Part; reason: string; fixed: boolean };
-export type Update = { id: string; title: string; body: string; pictureKey: string | null; waiting: boolean };
+export type Update = { id: string; title: string; body: string; pictureKey: string | null; tellFollowers: boolean; waiting: boolean };
 
 export function release(at: Date, language: string) {
   const format = makeFormat({ language, timeZone: "America/Chicago" });

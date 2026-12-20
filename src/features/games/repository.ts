@@ -313,9 +313,14 @@ export function ladderRepository(clock: Clock = systemClock, db = prisma()) {
 
 type Shape = "upright" | "wide";
 type Upload = { key: string; bytes: number; contentType: string; position: number };
-type Post = { title: string; body: string; pictureKey: string | null };
+type Post = { tellFollowers: boolean; title: string; body: string; pictureKey: string | null };
 
 function mediaStore(db: Prisma.TransactionClient, gameId: string) {
+  async function saveTell(updateId: string, on: boolean, askedAt: Date) {
+    if (on) await db.updateTell.upsert({ where: { updateId }, create: { updateId, askedAt }, update: { askedAt } });
+    else await db.updateTell.deleteMany({ where: { updateId } });
+  }
+
   return {
     async clips(shape: Shape) {
       const query = { where: { gameId, shape }, orderBy: { position: "asc" as const } };
@@ -344,11 +349,23 @@ function mediaStore(db: Prisma.TransactionClient, gameId: string) {
       else await db.gamePicture.delete({ where });
       return !await db.gameUpdate.count({ where: { gameId, OR: [{ pictureKey: key }, { heldPictureKey: key }] } });
     },
-    updates: () => db.gameUpdate.findMany({ where: { gameId }, orderBy: { publishedAt: "desc" } }),
-    createPost: (post: Post, waiting: boolean, publishedAt: Date) =>
-      db.gameUpdate.create({ data: { ...post, gameId, waiting, publishedAt } }),
-    editPost: (id: string, post: Post, held: boolean) => db.gameUpdate.update({ where: { gameId, id },
-      data: held ? { heldTitle: post.title, heldBody: post.body, heldPictureKey: post.pictureKey } : post }),
+    async updates() {
+      const rows = await db.gameUpdate.findMany({ where: { gameId }, orderBy: { publishedAt: "desc" },
+        include: { tell: { select: { updateId: true } } } });
+      return rows.map(({ tell, ...post }) => ({ ...post, tellFollowers: !!tell }));
+    },
+    saveTell,
+    async createPost({ tellFollowers, ...post }: Post, waiting: boolean, publishedAt: Date) {
+      const row = await db.gameUpdate.create({ data: { ...post, gameId, waiting, publishedAt } });
+      await saveTell(row.id, tellFollowers, publishedAt);
+      return { ...row, tellFollowers };
+    },
+    async editPost(id: string, { tellFollowers, ...post }: Post, held: boolean, now: Date) {
+      const row = await db.gameUpdate.update({ where: { gameId, id },
+        data: held ? { heldTitle: post.title, heldBody: post.body, heldPictureKey: post.pictureKey } : post });
+      await saveTell(id, tellFollowers, now);
+      return { ...row, tellFollowers };
+    },
     async deletePost(id: string) {
       if (!(await db.gameUpdate.deleteMany({ where: { gameId, id } })).count) throw new GameError(words.questions.missing, 404);
     },

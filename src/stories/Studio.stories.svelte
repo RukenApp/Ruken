@@ -26,7 +26,7 @@
     age: "age_12" as const, contentNote: "A few mild rude words", releasedAt: new Date("2027-01-30T18:00:00Z"),
     repoFullName: projects[0]!.fullName, languages: ["en", "es"], serverAreas: [], goodToKnow: [], clips: 3, pictures: 3, hosts: "", copied: true, missing: null };
   const post = { id: "wind", title: "The windy cliffs", body: "A new level high on the cliffs, with wind that pushes you around. Hold on to your hat!",
-    pictureKey: null, waiting: true };
+    pictureKey: null, tellFollowers: true, waiting: true };
 </script>
 
 <Story asChild name="StudioHome signed out"><StudioHome {visit} count={null} /></Story>
@@ -61,7 +61,8 @@
 <Story asChild name="golive"><AcceptedScreen {game} count={8} sample /></Story>
 <Story asChild name="live"><GameHome {game} /></Story>
 <Story asChild name="r-page"><GamePageRoom game={{ ...game, parts: ["about"] }} {answers} posts={[post]} /></Story>
-<Story asChild name="r-post"><UpdatePost {game} {post} pictures={[{ key: "moss", src: wide }, { key: "hill", src: upright }]} /></Story>
+<Story asChild name="r-post"><UpdatePost {game} studio={maker.name} post={null} pictures={[]} /></Story>
+<Story asChild name="r-post telling followers"><UpdatePost {game} studio={maker.name} {post} pictures={[{ key: "moss", src: wide }, { key: "hill", src: upright }]} /></Story>
 <Story asChild name="clips"><ClipsRoom {game} hint sample={{ upright, wide, pictures: wide }} /></Story>
 <Story asChild name="r-numbers"><NumbersRoom {game} figures={{
   state: "ready", period: "7d", showsPlayerCount: true, peoplePlayed: 1240, newPlayers: 812, cameBack: 428,

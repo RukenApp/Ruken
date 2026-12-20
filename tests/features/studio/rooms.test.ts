@@ -14,7 +14,7 @@ it("opens the editor for every review part and keeps the route back to Check", (
 
 it("shows the maker's edited words and a removed picture while the original stays published", () => {
   const old = { id: "pond", title: "Old", body: "First", pictureKey: "old.jpg", waiting: false };
-  const edited = { ...old, heldTitle: "New", heldBody: "Second", heldPictureKey: null };
-  expect(updateForMaker(edited)).toEqual({ id: old.id, title: "New", body: "Second", pictureKey: null, waiting: true });
+  const edited = { ...old, tellFollowers: true, heldTitle: "New", heldBody: "Second", heldPictureKey: null };
+  expect(updateForMaker(edited)).toEqual({ id: old.id, title: "New", body: "Second", pictureKey: null, tellFollowers: true, waiting: true });
   expect(edited.pictureKey).toBe("old.jpg");
 });

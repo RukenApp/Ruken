@@ -55,6 +55,7 @@ sending with `set moon-run address new-address`. For online play choose
   The original `video moon-run wide movie.mp4` replaces the first wide clip.
 - Read updates with `post moon-run`. Write one with `post moon-run "Title" "Body"`.
   Use `post change moon-run ID "Title" "Body"` or `post delete moon-run ID`.
+  Add `--tell-followers` to include maker followers. Use `--tell-followers off` to turn it off when editing.
   Add `--picture KEY` with a key from the picture list, or `--picture none`.
 - Run `look moon-run` for colour sets. Try `look set moon-run 0 old` or
   `look banner moon-run banner.png`. Replace the filename with `remove` to clear it.

@@ -164,7 +164,7 @@ for (const story of stories) {
               return box.width < 48 || box.height < 48;
             }).map(el => el.getAttribute("aria-label") ?? el.textContent));
           expect(small, layout.name).toEqual([]);
-          if (["check", "autocheck", "sentback", "golive", "live", "r-page", "r-post", "clips", "r-numbers", "takeoffp", "throwq"].includes(story.name)) {
+          if (["check", "autocheck", "sentback", "golive", "live", "r-page", "r-post", "r-post telling followers", "clips", "r-numbers", "takeoffp", "throwq"].includes(story.name)) {
             const colours = await page.locator(":is(.studio, dialog[open]) *:visible").evaluateAll(elements => {
               const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map(n => Number(n).toString(16).padStart(2, "0")).join("");
               return elements.flatMap(el => {

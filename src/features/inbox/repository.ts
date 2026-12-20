@@ -41,6 +41,13 @@ function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
       UNION
       SELECT r.id FROM "TalkReply" p JOIN "TalkReply" r ON r."parentId" = p.id WHERE p."userId" = ${me}
         AND r."madeAt" BETWEEN ${since} AND ${now}
+    ), followed_updates AS (
+      SELECT a.id FROM "GameFollow" f JOIN "GameUpdate" a ON a."gameId" = f."gameId"
+      WHERE f."userId" = ${me} AND NOT a.waiting AND a."publishedAt" <= ${now} AND a."publishedAt" > f."followedAt"
+      UNION
+      SELECT a.id FROM "MakerFollow" f JOIN "Game" g ON g."makerUserId" = f."makerId"
+      JOIN "GameUpdate" a ON a."gameId" = g.id JOIN "UpdateTell" t ON t."updateId" = a.id
+      WHERE f."followerId" = ${me} AND NOT a.waiting AND a."publishedAt" <= ${now} AND a."publishedAt" > f."followedAt"
     ), liked AS (
       SELECT t.id, t.id AS topic, false AS reply, l."userId", l."likedAt"
       FROM "Talk" t JOIN "TalkLike" l ON l."talkId" = t.id WHERE t."userId" = ${me}
@@ -81,8 +88,7 @@ function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
       WHERE w."userId" = ${me} AND g."releasedAt" > w."addedAt" AND g."releasedAt" <= ${now}
       UNION ALL
       SELECT 'game_update', a.id, a."publishedAt", g."makerUserId", g.id, a.id, jsonb_build_object('title', a.title), 1
-      FROM "GameFollow" f JOIN "GameUpdate" a ON a."gameId" = f."gameId" JOIN "Game" g ON g.id = f."gameId"
-      WHERE f."userId" = ${me} AND NOT a.waiting AND a."publishedAt" <= ${now} AND a."publishedAt" > f."followedAt"
+      FROM followed_updates f JOIN "GameUpdate" a ON a.id = f.id JOIN "Game" g ON g.id = a."gameId"
       UNION ALL
       SELECT 'report_outcome', id, "decidedAt", NULL, NULL, NULL, jsonb_build_object('kind', kind, 'outcome', outcome), 1
       FROM "ReportOutcome" WHERE "userId" = ${me}

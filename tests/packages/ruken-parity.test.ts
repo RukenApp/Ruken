@@ -43,8 +43,51 @@ it("offers exactly the parity tools over stdio", () => {
   const reply = execFileSync("node", ["packages/ruken/bin.js", "mcp"], {
     input: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n', encoding: "utf8",
   });
-  const tools = JSON.parse(reply).result.tools.map((tool: { name: string }) => tool.name);
+  const specs = JSON.parse(reply).result.tools;
+  for (const name of ["add_post", "change_post"]) {
+    const { inputSchema } = specs.find((tool: { name: string }) => tool.name === name);
+    expect(inputSchema.properties.tellFollowers).toEqual({ type: "boolean" });
+    expect(inputSchema.required).not.toContain("tellFollowers");
+  }
+  const tools = specs.map((tool: { name: string }) => tool.name);
   expect(tools.sort()).toEqual([...new Set(rows.map(row => row.mcp).filter(Boolean))].sort());
   for (const command of ["agree", "throw-away", "page take-down"])
     expect(rows.find(row => row.command === command)?.mcp).toBeNull();
+});
+
+it("forwards the optional follower switch from post and post change over CLI and MCP", async () => {
+  const requests: object[] = [];
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    requests.push({ method: request.method, path: new URL(request.url).pathname, body: await request.json() });
+    return Response.json({ id: "news" });
+  } });
+  async function run(command: string, input = "") {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", ...command.split(" ")], {
+      env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: "test-key" },
+      stdin: new TextEncoder().encode(input), stdout: "pipe", stderr: "pipe",
+    });
+    const output = await new Response(child.stdout).text();
+    expect(await child.exited, await new Response(child.stderr).text()).toBe(0);
+    return output;
+  }
+  const path = "/api/v1/games/pond/updates";
+  const words = { title: "News", body: "Jump" };
+  try {
+    for (const edit of [false, true]) {
+      const command = edit ? "post change pond news" : "post pond";
+      const endpoint = edit ? { method: "PATCH", path: path + "/news" } : { method: "POST", path };
+      await run(command + " News Jump --tell-followers --picture none");
+      expect(requests.shift()).toEqual({ ...endpoint, body: { ...words, tellFollowers: true, pictureKey: null } });
+      await run(command + " News Jump --tell-followers off");
+      expect(requests.shift()).toEqual({ ...endpoint, body: { ...words, tellFollowers: false } });
+      const name = edit ? "change_post" : "add_post";
+      for (const tellFollowers of [true, false, undefined, "yes"]) {
+        const args = { game: "pond", ...words, ...(edit && { id: "news" }), tellFollowers };
+        const output = await run("mcp", JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: args } }) + "\n");
+        expect(JSON.parse(output).result.isError).toBe(tellFollowers === "yes");
+        if (tellFollowers === "yes") expect(requests).toHaveLength(0);
+        else expect(requests.shift()).toStrictEqual({ ...endpoint, body: tellFollowers === undefined ? words : { ...words, tellFollowers } });
+      }
+    }
+  } finally { server.stop(true); }
 });
