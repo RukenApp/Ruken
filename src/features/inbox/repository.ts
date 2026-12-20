@@ -90,6 +90,13 @@ function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
       SELECT 'game_update', a.id, a."publishedAt", g."makerUserId", g.id, a.id, jsonb_build_object('title', a.title), 1
       FROM followed_updates f JOIN "GameUpdate" a ON a.id = f.id JOIN "Game" g ON g.id = a."gameId"
       UNION ALL
+      SELECT 'talk_shared', s.id, s."sentAt", s."fromId", t."gameId", t.id,
+        jsonb_build_object('title', t.title), 1
+      FROM "TalkSend" s JOIN topics t ON t.id = s."talkId"
+      JOIN "MakerFollow" a ON a."followerId" = ${me} AND a."makerId" = s."fromId"
+      JOIN "MakerFollow" b ON b."followerId" = s."fromId" AND b."makerId" = ${me}
+      WHERE s."toId" = ${me}
+      UNION ALL
       SELECT 'report_outcome', id, "decidedAt", NULL, NULL, NULL, jsonb_build_object('kind', kind, 'outcome', outcome), 1
       FROM "ReportOutcome" WHERE "userId" = ${me}
       UNION ALL
@@ -144,7 +151,7 @@ export async function inboxNew(viewer: Player, { opensAt, clock = systemClock }:
         WHEN kind = 'playtest' THEN playtests
         WHEN kind = 'wishlist_out' THEN wishlist
         WHEN kind = 'game_update' THEN updates
-        WHEN kind IN ('parent_answer', 'report_outcome') THEN true
+        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared') THEN true
         ELSE likes END LIMIT 100
     ) pinging`);
   return Math.min(99, row!.n);

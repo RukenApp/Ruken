@@ -290,6 +290,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Inbox and notices (slice 5b)
 
+- talk shared: `tests/journeys/inbox/talk-shared.pw.ts` › `a talk sent to a friend lands in their inbox`
 - tell my followers: `tests/journeys/inbox/tell-followers.pw.ts` › `an update reaches the maker's followers when asked`
 - report outcome: `tests/journeys/inbox/report-outcome.pw.ts` › `a reporter hears what was decided`
 - what pings you: `tests/journeys/inbox/alerts.pw.ts` › `a switch decides what lights the bell`

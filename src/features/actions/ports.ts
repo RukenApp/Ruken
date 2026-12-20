@@ -26,6 +26,7 @@ export type Result = Record<string, boolean | number | string>;
 export type Answer = Refusal | { limited: number } | { result: Result };
 export type Undo =
   | { type: "wishlist"; id: string; gameId: string; addedAt: string; createdAt: string }
+  | { type: "talk_send"; ids: string[] }
   | { type: "send"; ids: string[] }
   | { type: "remove"; gameId: string; removedAt: string | null }
   | { type: "fresh"; chips: Chip[]; resetAt: string | null; asked: Asked[] };

@@ -2,7 +2,7 @@ import type { InboxWordsShape } from "../../lib/words/inbox/index.ts";
 import type { IconName } from "../../lib/ui/icons.ts";
 
 export type InboxFilter = "everything" | "answers" | "games";
-const kinds = ["talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
+const kinds = ["talk_shared", "talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
   "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome"] as const;
 export type NoticeKind = typeof kinds[number];
 
@@ -70,6 +70,7 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, ago: (ms
       photo: row.photoKey ? "/media/" + row.photoKey : undefined };
   }
   switch (row.kind) {
+    case "talk_shared": return item(w.shared(name), w.talk(game, extra.title!), talk);
     case "talk_reply": return item(w.talkReply(name), w.talk(game, extra.title!), talk, undefined, extra.quote);
     case "review_answer": return item(w.reviewAnswer(name), w.review(game, extra.stars!), base + "/reviews", undefined, extra.quote);
     case "review_liked": return item(w.likedReview(name, n), game, base + "/reviews", "heart");

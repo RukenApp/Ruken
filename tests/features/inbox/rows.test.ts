@@ -62,3 +62,12 @@ it("shows only the report result and accepts its cursor", () => {
     }
   }
 });
+
+it("links a shared talk to the thread and accepts its cursor", () => {
+  const cursor = { key: "talk_shared:send_1", at: sample.at };
+  expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
+  expect(view({ kind: "talk_shared", extra: { title: "The jump" }, photoKey: "leo.jpg" })).toMatchObject({
+    title: "Leo sent you a talk", line: 'Moss Runner · "The jump"', href: "/g/moss/talks/jump",
+    name: "Leo", photo: "/media/leo.jpg", icon: undefined,
+  });
+});

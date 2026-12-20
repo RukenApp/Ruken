@@ -26,6 +26,7 @@
   ];
   const pick = pickSendWords().pick;
   const people = friends.map(({ id, name }) => ({ handle: id, name, photoKey: null }));
+  const talkShare = { name: "How do I get across the water?", talk: "jump", link: "https://ruken.io/g/moss-runner/talks/jump", signedIn: true, onway: () => {} };
   const gameShare = { name: "Moss Runner", game: "moss-runner", signedIn: true, onway: () => {} };
   const link = "https://ruken.io/@pixelfern/moss-runner";
   const languages = [
@@ -77,6 +78,8 @@
 <Story asChild name="SendCard, failed"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, picked: ["ava"], now: "failed" }} /></Stage></Story>
 <Story asChild name="SendCard, undoing"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, picked: ["ava"], now: "undoing" }} /></Stage></Story>
 <Story asChild name="SendCard, undone"><Stage><SendCard {...gameShare} {link} initial={{ friends: people, picked: ["ava"], now: "undone" }} /></Stage></Story>
+<Story asChild name="SendCard, talk friends"><Stage><SendCard {...talkShare} initial={{ friends: people, view: "friends" }} /></Stage></Story>
+<Story asChild name="SendCard, talk sent"><Stage><SendCard {...talkShare} initial={{ friends: people, picked: ["ava"], now: "sent" }} /></Stage></Story>
 <Story asChild name="SendCard, live"><Stage><SendCard {...gameShare} {link} /></Stage></Story>
 
 <Story asChild name="ReportCard, nothing picked"><Stage><ReportCard open title="Report this game" what={game} /></Stage></Story>

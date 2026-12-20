@@ -67,3 +67,15 @@ it("refuses invalid requests before opening any database connection", async () =
   }
   for (const handle of ["wrong handle", "bad\0name", "A"]) await call("send", 404, { body: { game, to: [...to, handle] } });
 });
+
+it("rejects invalid talk send requests before reading the talk", async () => {
+  const body = { to };
+  for (const origin of ["", "https://elsewhere.test"]) await call("talkSend", 403, { origin, body });
+  await call("talkSend", 401, { userId: "", body });
+  await call("talkSend", 415, { type: "text/plain", body });
+  await call("talkSend", 413, { body: "é".repeat(4097) });
+  for (const id of ["", "bad", "AAAABBBB-CCCC-DDDD-EEEE-000000000000"]) await call("talkSend", 400, { id, body });
+  for (const invalid of ["{", [], {}, { to, game }, { to: [] }, { to: [null] }, { to: ["bad handle"] },
+    { to: [...to, ...to] }, { to: Array.from({ length: 51 }, (_, i) => "pal-" + i) }])
+    await call("talkSend", 400, { body: invalid });
+});

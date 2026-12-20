@@ -42,6 +42,36 @@ function gameOf(tx: Prisma.TransactionClient, viewer: Player, slug: string) {
   });
 }
 
+function recipients(tx: Prisma.TransactionClient, userId: string, to: string[]) {
+  return tx.makerPage.findMany({
+    where: { handle: { in: to }, listed: true, user: mutual(userId) },
+    select: { userId: true }, orderBy: { userId: "asc" },
+  });
+}
+
+export async function sendTalk(viewer: Player, id: string, talkId: string, to: string[],
+  limits: () => Promise<SendLimits>, clock = systemClock) {
+  const { userId } = viewer;
+  return receipted({
+    userId, id, kind: "talk-send", fingerprint: await fingerprint("talk-send", { talk: talkId, to }),
+    limit: async () => sendLimit(createRateLimiter(prisma(), clock), userId, await limits(), to.length),
+  }, async (tx, now) => {
+    const talk = await tx.talk.findFirst({
+      where: { id: talkId, hiddenAt: null, user: { status: "active" },
+        game: { state: "live", livePullId: { not: null }, ageRating: { in: visibleAges(viewer) } } },
+      select: { id: true },
+    });
+    if (!talk) return 404;
+    const friends = await recipients(tx, userId, to);
+    if (friends.length !== to.length) return 403;
+    const created = await tx.talkSend.createManyAndReturn({
+      data: friends.map(friend => ({ fromId: userId, toId: friend.userId, talkId, sentAt: now })),
+      skipDuplicates: true, select: { id: true },
+    });
+    return { result: { sent: friends.length }, undo: { type: "talk_send", ids: created.map(row => row.id) } };
+  }, clock);
+}
+
 export async function sendGame(viewer: Player, id: string, { game, to }: Send,
   limits: () => Promise<SendLimits>, clock = systemClock) {
   const { userId } = viewer;
@@ -51,10 +81,7 @@ export async function sendGame(viewer: Player, id: string, { game, to }: Send,
   }, async (tx, now) => {
     const target = await gameOf(tx, viewer, game);
     if (!target) return 404;
-    const friends = await tx.makerPage.findMany({
-      where: { handle: { in: to }, listed: true, user: mutual(userId) },
-      select: { userId: true }, orderBy: { userId: "asc" },
-    });
+    const friends = await recipients(tx, userId, to);
     if (friends.length !== to.length) return 403;
     const created = await tx.gameSend.createManyAndReturn({
       data: friends.map(friend => ({ fromId: userId, toId: friend.userId, gameId: target.id, sentAt: now })),
