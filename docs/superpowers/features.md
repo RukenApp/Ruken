@@ -266,6 +266,10 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## One address (slice 6)
 
+- `tests/journeys/site/address.pw.ts` › `an old address from V1 lands on its new page`
+- `tests/journeys/site/address.pw.ts` › `a maker's old address without the @ opens their page`
+- `tests/journeys/site/address.pw.ts` › `robots and the sitemap answer, and a preview is kept out of search`
+
 ## The landing (slice 6)
 
 - `tests/journeys/landing.pw.ts` › `a stranger reads what Ruken is, in order, and goes to the feed`

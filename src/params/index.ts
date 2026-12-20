@@ -2,6 +2,7 @@ import { defineParams } from "@sveltejs/kit/params";
 import { match as article } from "./article.ts";
 import { match as topic } from "./topic.ts";
 import { match } from "./at.ts";
+import { match as bare } from "./bare.ts";
 import { match as id } from "./id.ts";
 import { match as post } from "./post.ts";
 import { match as question } from "./question.ts";
@@ -10,6 +11,7 @@ export const params = defineParams({
   article: value => article(value) ? value : undefined,
   topic: value => topic(value) ? value : undefined,
   at: value => match(value) ? value : undefined,
+  bare: value => bare(value) ? value : undefined,
   id: value => id(value) ? value : undefined,
   post: value => post(value) ? value : undefined,
   question: value => question(value) ? value : undefined,
