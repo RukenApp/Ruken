@@ -48,9 +48,8 @@ export const words = {
     membership: {
       title: "Membership",
       bullets: [
-        "Free while Ruken is in public beta.",
+        "Free while Ruken is in public beta. You don't give a card or payment method to join.",
         common.join.price,
-        "Coinflow takes payments.",
       ],
     },
     games: {
@@ -107,7 +106,7 @@ export const words = {
         "You can watch the feed without an account.",
         "To make an account, we need your phone number, a password and your date of birth.",
         `We don't keep your birthday. We keep only the day you turn ${ADULT_AGE}.`,
-        "Coinflow takes your card. We never see your card number.",
+        "Membership is free during the public beta. We don't take a card or payment method.",
         "We count how long members play each game, so we can pay the people who made it.",
         "Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.",
         `You can delete your account at any time. ${DELETION_WAIT_DAYS} days later, your details are gone.`,
@@ -153,8 +152,8 @@ export const words = {
     membership: {
       title: "Your membership",
       bullets: [
-        "Coinflow takes your payment. Your card goes to Coinflow, not to us. We give Coinflow your account id, plan and amount to pay.",
-        "We keep your plan, whether it's running, when it renews or ends, and Coinflow's customer and subscription ids.",
+        "Joining is free during the public beta. We don't take a card or payment method, and nothing is sent to a payment company.",
+        "We keep your plan, whether your membership is running, and when you joined. Before paid plans start, we'll update this page and ask you to add a payment method before any charge.",
       ],
     },
     play: {
@@ -230,7 +229,6 @@ export const words = {
       bullets: [
         "Cloudflare runs the website, keeps game files, clips and photos. Its network sees your internet address to bring you each page.",
         "Neon keeps our database.",
-        "Coinflow takes payments.",
         "Didit checks ages.",
         "Twilio sends our texts and checks phone numbers.",
         "Resend sends our few emails.",
@@ -276,7 +274,7 @@ export const words = {
         `After ${DELETION_WAIT_DAYS} days, we remove your phone number, email, name and age, your page, photo and links, your GitHub connection and your list of games. Your games come off Ruken, with their files and clips.`,
         "Some records stay, with no phone number or email on them: payments, play time, which agreement a maker agreed to, and that texts went out. We need them to keep our money records right.",
         "If you made games, each game's name and line, the GitHub repository it came from, and staff notes about it stay too. A repository's name often holds your GitHub name.",
-        "Coinflow and Twilio keep their own records under their own rules.",
+        "Twilio keeps its own records under its own rules.",
       ],
     },
     changes: {

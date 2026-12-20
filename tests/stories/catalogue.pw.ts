@@ -49,17 +49,7 @@ for (const story of stories) {
         await page.setViewportSize(layout);
         await page.goto(storyPath(story.id));
         await settled(page);
-        if (story.name === "HelpCard failed") {
-          const alert = page.getByRole("alert");
-          await expect(alert).toBeInViewport({ ratio: 1 });
-          const line = (await alert.boundingBox())!;
-          const retry = (await page.getByRole("button", { name: "Try again" }).boundingBox())!;
-          expect(line.y + line.height).toBeLessThanOrEqual(retry.y);
-          expect(await alert.evaluate(el => {
-            const { left, right, top, bottom } = el.getBoundingClientRect();
-            return [left + 1, right - 1].every(x => [top + 1, bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))));
-          })).toBe(true);
-        }
+        if (story.name === "HelpCard failed") await checkRetryAlert(page);
         if (story.name === "GamePageScreen get help") {
           const help = (await page.getByRole("button", { name: "Get help from Pixel Fern" }).boundingBox())!;
           const report = (await page.getByRole("button", { name: "Report this game" }).boundingBox())!;
@@ -260,6 +250,14 @@ for (const story of stories) {
           if (layout.width === 360) expect(box!.y + box!.height).toBe(layout.height);
         }
         if (story.title === "Membership/Join") {
+          if (["join", "join signed-out", "join joining", "join failed", "join offline"].includes(story.name)) {
+            await expect(page.getByRole("main")).not.toContainText(/How you pay|\bcard\b/i);
+          }
+          if (story.name === "join failed" || story.name === "join offline") await checkRetryAlert(page);
+          if (story.name === "join joining") {
+            await expect(page.getByRole("button", { name: /Joining/ })).toHaveAttribute("aria-busy", "true");
+            await expect(page.getByRole("button", { name: "Not now" })).toBeDisabled();
+          }
           if (story.name === "join" || story.name === "join signed-out") {
             const privacy = page.getByRole("link", { name: "Privacy", exact: true });
             expect(await privacy.evaluate(el => el.getBoundingClientRect().height), layout.name).toBeGreaterThanOrEqual(48);
@@ -586,4 +584,16 @@ async function checkRing(page: Page, container: string) {
   });
   expect(clearance.ring).toBeGreaterThan(0);
   expect(clearance.space).toBeGreaterThanOrEqual(clearance.ring);
+}
+
+async function checkRetryAlert(page: Page) {
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  const line = (await alert.boundingBox())!;
+  const retry = (await page.getByRole("button", { name: "Try again" }).boundingBox())!;
+  expect(line.y + line.height).toBeLessThanOrEqual(retry.y);
+  expect(await alert.evaluate(el => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    return [left + 1, right - 1].every(x => [top + 1, bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))));
+  })).toBe(true);
 }

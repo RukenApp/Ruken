@@ -196,6 +196,8 @@ test("Cookies remembers a saved choice after client navigation", async ({ page }
 });
 
 async function checkDraft(page: Page, copy: typeof legal.terms | typeof legal.privacy, date: Date) {
+  await expect(page.locator("body")).not.toContainText(/Coinflow/i);
+  await expect(page.locator("article")).toContainText(/public beta\. We don't take a card or payment method|public beta\. You don't give a card or payment method/);
   await waitForState(page.locator(".long-read"), "ready");
   const article = page.getByRole("article");
   await expect(article.getByText(site.longRead.changed(makeFormat({ language: legal.locale }).date(date)))).toBeVisible();

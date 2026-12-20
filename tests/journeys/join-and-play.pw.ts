@@ -1,3 +1,4 @@
+import { checkAxe } from "./inbox/check-page.ts";
 import { selectClip } from "../support/feed-actions.ts";
 import { playing } from "../support/playing.ts";
 import { expect, test } from "@playwright/test";
@@ -7,7 +8,7 @@ import { accountFixture } from "../support/accounts.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("tapping Play signed out signs in, joins for $0 through checkout, and launches the game", async ({ page, baseURL }, info) => {
+test("tapping Play signed out signs in, joins for $0 without a payment method, and launches the game", async ({ page, baseURL }, info) => {
   const { db, phone, button, state, cleanup } = accountFixture(page, info, "603");
   const id = crypto.randomUUID();
   const password = "eight123";
@@ -23,7 +24,7 @@ test("tapping Play signed out signs in, joins for $0 through checkout, and launc
     expect((await page.request.post(endpoint, { headers: { origin: baseURL! } })).status()).toBe(401);
     await openApp(page, "/join");
     await waitForState(screen, "signed-out");
-    await press(w.continue);
+    await press(w.free);
     await expect(page.getByRole("dialog").getByText(w.return)).toBeVisible();
     await page.keyboard.press("Escape");
     await press(w.notNow);
@@ -47,46 +48,52 @@ test("tapping Play signed out signs in, joins for $0 through checkout, and launc
     await expect(screen.getByRole("radio", { name: /Quarterly/ })).toBeDisabled();
     await expect(screen.getByRole("radio", { name: /Yearly/ })).toBeDisabled();
     expect((await page.request.post(endpoint, { headers: { origin: "https://example.invalid" } })).status()).toBe(403);
-    await press(w.continue);
-    await waitForState(screen, "blank");
-    await expect(page).toHaveURL("/join/pay" + query);
-    await expect(screen.getByRole("button", { name: w.free })).toBeDisabled();
-    await press(words.cardForm.crypto);
-    await waitForState(screen, "crypto");
-    await button(w.here).click();
-    await waitForState(screen, "cwait");
-    await button(w.stop).click();
-    await waitForState(screen, "cfail");
-    await page.keyboard.press("Escape");
-    await waitForState(screen, "blank");
-    const fields = words.cardForm;
-    const fill = (label: string, value: string) => screen.getByLabel(label, { exact: true }).fill(value);
-    await fill(fields.number, "4000000000000002");
-    await fill(fields.expires, "08/29");
-    await fill(fields.code, "737");
-    await fill(fields.name, "Dana");
-    await waitForState(screen, "filled");
-    await press(w.free);
-    await waitForState(screen, "failed");
-    expect(await db.premiumMembership.count({ where: { userId: id } })).toBe(0);
-    await fill(fields.number, "4242424242424242");
-    await waitForState(screen, "filled");
+    expect((await page.request.post("/webhooks/coinflow", { data: { deliveryId: "test" } })).status()).toBe(404);
+    await openApp(page, "/join/pay" + query);
+    await expect(page).toHaveURL("/join" + query);
+    await waitForState(screen, "pick");
+    await expect(screen).not.toContainText(/How you pay|\bcard\b/i);
+    await expect(screen.locator('input[autocomplete^="cc-"]')).toHaveCount(0);
+    await checkAxe(page);
+
+    const attempts: unknown[] = [];
+    for (const phase of ["offline", "failed"] as const) {
+      await page.route(endpoint, route => {
+        attempts.push(route.request().postDataJSON());
+        return phase === "offline" ? route.abort() : route.fulfill({ status: 503 });
+      }, { times: 1 });
+      await press(phase === "offline" ? w.free : words.common.tryAgain);
+      await waitForState(screen, phase);
+      await expect(screen.getByRole("alert")).toHaveText(phase === "offline" ? w.joinOffline : w.joinFailed);
+      await expect(screen.getByRole("button", { name: words.common.tryAgain })).toBeFocused();
+      const where = { userId: id };
+      expect(await db.checkoutIntent.count({ where })).toBe(0);
+      expect(await db.membershipStart.count({ where })).toBe(0);
+      expect(await db.premiumMembership.count({ where })).toBe(0);
+      expect(await db.billingCustomer.count({ where })).toBe(0);
+    }
     const submission = page.waitForRequest(request => request.url().endsWith(endpoint));
-    await press(w.free);
+    await press(words.common.tryAgain);
     await waitForState(screen, "done");
+    await checkAxe(page);
     await expect(page).toHaveURL("/join/done" + query);
     await expect(screen.getByRole("link", { name: w.play(name) })).toHaveAttribute("href", play);
     const data = (await submission).postDataJSON();
-    expect(data).toEqual({ idempotencyKey: expect.any(String), method: "card", next: play, paymentToken: "fake-card" });
+    expect(data).toEqual({ idempotencyKey: expect.any(String), next: play });
+    expect(attempts).toEqual([data, data]);
+    expect(await db.billingCustomer.count({ where: { userId: id } })).toBe(0);
     expect((await page.request.post(endpoint, { headers: { origin: baseURL! }, data })).status()).toBe(200);
     expect(await db.membershipStart.count({ where: { userId: id } })).toBe(1);
     expect(await db.premiumMembership.findUnique({ where: { userId: id } })).toMatchObject({
-      state: "active", plan: "monthly", isBetaFree: true, provider: "fake",
+      state: "active", plan: "monthly", isBetaFree: true, provider: "beta",
     });
     await screen.getByRole("link", { name: w.play(name) }).click();
     await expect(page).toHaveURL(play);
     await playing(page);
     await openApp(page, "/join" + query);
+    await waitForState(screen, "member");
+    await openApp(page, "/join/pay" + query);
+    await expect(page).toHaveURL("/join" + query);
     await waitForState(screen, "member");
     await openApp(page, "/join/done?next=%2Fg%2Ftest-night");
     await waitForState(screen, "done");

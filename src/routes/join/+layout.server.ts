@@ -1,15 +1,15 @@
 import { redirect } from "@sveltejs/kit";
 import { safeNext } from "../../features/accounts/accounts.ts";
 import { feedOf } from "../../features/feed/feed.ts";
-import { gameSlugOfNext, providerOf } from "../../features/membership/membership.ts";
+import { gameSlugOfNext } from "../../features/membership/membership.ts";
 import type { LayoutServerLoad } from "./$types";
 
-export const load: LayoutServerLoad = async ({ url, locals, setHeaders }) => {
+export const load: LayoutServerLoad = async ({ url, route, locals, setHeaders }) => {
   setHeaders({ "cache-control": "private, no-store" });
   const { viewer, root } = locals;
   const next = safeNext(url.searchParams.get("next"));
   const member = !!viewer?.isMember;
-  if ((url.pathname === "/join/done" && !member) || (url.pathname === "/join/pay" && (!viewer || member)))
+  if ((url.pathname === "/join/done" && !member) || route.id === "/join/pay")
     redirect(303, "/join?next=" + encodeURIComponent(next));
 
   const feed = feedOf(root);
@@ -24,6 +24,6 @@ export const load: LayoutServerLoad = async ({ url, locals, setHeaders }) => {
   }).slice(0, 3);
   return {
     fullBleed: true, menu: false, next, clips, member, signedOut: !viewer,
-    available: providerOf(root).kind === "fake", game: game ? { name: game.name, slug: game.slug } : null,
+    game: game ? { name: game.name, slug: game.slug } : null,
   };
 };

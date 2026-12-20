@@ -1,6 +1,8 @@
 <!-- Xbox Game Pass plan selection. -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import FieldError from "../../lib/ui/FieldError.svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import Button from "../../lib/ui/Button.svelte";
@@ -14,11 +16,48 @@
   import PlanPicker from "./PlanPicker.svelte";
   import WhatYouGet from "./WhatYouGet.svelte";
 
-  let { next, clips, onback, signedOut = false, member = false, game = null, asking = false }: {
+  let { next, clips, onback, signedOut = false, member = false, game = null, asking = false, sample }: {
     next: string; onback: () => void; clips: WallClip[]; signedOut?: boolean; member?: boolean; game?: Game; asking?: boolean;
+    sample?: "joining" | "failed" | "offline";
   } = $props();
   const { join: w, gettingIn: legal, settings } = getWords();
   let ask = $state(untrack(() => asking));
+
+  let phase = $state<"pick" | "joining" | "failed" | "offline">(untrack(() => sample ?? "pick"));
+  let actions = $state<HTMLDivElement>();
+  let key: string;
+  const controller = new AbortController();
+  onMount(() => {
+    key = crypto.randomUUID();
+    return () => controller.abort();
+  });
+
+  async function join() {
+    if (signedOut) {
+      ask = true;
+      return;
+    }
+    if (phase === "joining") return;
+    phase = "joining";
+    try {
+      const response = await fetch("/api/membership/checkout", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ idempotencyKey: key, next }),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+      });
+      if (controller.signal.aborted) return;
+      if (response.status === 401) return location.replace("/join?next=" + encodeURIComponent(next));
+      const result = response.ok ? await response.json().catch(() => null) : null;
+      if (controller.signal.aborted) return;
+      if (result?.ok === true && typeof result.location === "string") return location.replace(result.location);
+      phase = "failed";
+    } catch {
+      if (controller.signal.aborted) return;
+      phase = "offline";
+    }
+    await tick();
+    actions?.querySelector("button")?.focus();
+  }
 
   function account(path: "/sign-in" | "/sign-up") {
     ask = false;
@@ -28,7 +67,7 @@
 </script>
 
 <JoinFrame {onback} busy={ask} {signedOut} onsignin={() => ask = true}>
-  <main data-join data-state={member ? "member" : signedOut ? "signed-out" : "pick"}>
+  <main data-join data-state={member ? "member" : signedOut ? "signed-out" : phase}>
     <div class="intro">
       <GameWall {clips} />
       <strong>{w.membership}</strong>
@@ -40,9 +79,13 @@
     {:else}
       <Tile title={w.pick}>
         <PlanPicker />
-        <div class="actions">
-          <Button data-pad-first="" onclick={() => signedOut ? ask = true : location.assign("/join/pay?next=" + encodeURIComponent(next))}>{w.continue}</Button>
-          <Button variant="quiet" onclick={onback}>{w.notNow}</Button>
+        <div class="actions" bind:this={actions}>
+          {#if phase === "failed" || phase === "offline"}
+            <FieldError text={phase === "offline" ? w.joinOffline : w.joinFailed} />
+          {/if}
+          <Button data-pad-first="" onclick={join} busyWord={w.joining}
+            state={phase === "joining" ? "busy" : phase === "failed" || phase === "offline" ? "failed" : "rest"}>{w.free}</Button>
+          <Button variant="quiet" state={phase === "joining" ? "disabled" : "rest"} onclick={onback}>{w.notNow}</Button>
         </div>
         <div class="legal"><Note>{legal.terms} <a href={resolve("/terms")} target="_blank" rel="noopener">{legal.termsLink}</a> {legal.and} <a href={resolve("/privacy")} target="_blank" rel="noopener">{legal.privacy}</a>.</Note></div>
       </Tile>
@@ -60,6 +103,7 @@
   strong { color: var(--pay-light); text-transform: uppercase; font-size: var(--text-xs); }
   p { color: var(--sage); font-size: var(--text-lg); }
   .actions { display: grid; grid-template-columns: 1fr auto; gap: var(--space-3); }
+  .actions :global(p) { grid-column: 1 / -1; }
   .actions :global(.quiet) { background: var(--felt); }
   .legal { text-align: center; }
   .legal :global(.link), a { font-size: inherit; font-weight: var(--weight-strong); padding-inline: 0; }
