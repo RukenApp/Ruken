@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { player } from "../support/feed-actions.ts";
-import { openApp, tabKey } from "../support/phone.ts";
+import { openApp, pageRoot, tabKey } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
 test("a friend's game shows in Your turn with a dot, Remove takes it away only at the server's yes, and Undo brings it back", async ({ page }, info) => {
@@ -64,9 +64,11 @@ test("a friend's game shows in Your turn with a dot, Remove takes it away only a
     await waitForState(status, "shown");
     await expect(current).toHaveAttribute("data-slug", "test-orbit-hop");
     await page.reload();
+    await waitForState(pageRoot(page), "ready");
     await expect(current).toHaveAttribute("data-slug", "test-orbit-hop");
     await page.keyboard.press("PageDown");
     await waitForState(page.locator('[data-tab="your-turn"]'), "end");
+    await expect(page.locator("[data-moving]")).toHaveAttribute("data-moving", "no");
     await expect(page.getByText("That's all your friends sent")).toBeVisible();
     await page.getByText("Back to Fresh").click();
     await expect(tab).not.toHaveAttribute("data-new");

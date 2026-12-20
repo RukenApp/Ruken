@@ -93,13 +93,16 @@ interface StandIn {
 }
 
 /** Press for one reading, then let the page see the release. Held presses use the unit test's simulated frames. */
-export async function pressPad(page: Page, button: number): Promise<void> {
-  await page.evaluate(async (button) => {
+export async function pressPad(page: Page, button: number, from?: string): Promise<void> {
+  await page.evaluate(async ({ button, from }) => {
+    // Start the walk's move in the same browser task as focus. Between separate calls the
+    // previous feed slide can settle and move focus back to Play before the pad is read.
+    if (from !== undefined) document.querySelector<HTMLElement>(`[data-tab-stop="${from}"]`)?.focus();
     const pad = (window as unknown as { standInPad: StandIn }).standInPad;
     pad.tap(button);
     while (!pad.up(button)) await pad.frames(1);
     await pad.frames(2);
-  }, button);
+  }, { button, from });
 }
 
 /**
@@ -172,10 +175,7 @@ export async function padReachesEverything(page: Page): Promise<void> {
   while (waiting.length > 0) {
     const from = waiting.shift() ?? "";
     for (const way of [PAD.up, PAD.down, PAD.left, PAD.right]) {
-      await page.evaluate((id) => {
-        document.querySelector<HTMLElement>(`[data-tab-stop="${id}"]`)?.focus();
-      }, from);
-      await pressPad(page, way);
+      await pressPad(page, way, from);
       expect(page.url(), "a move of the pad changed the page").toBe(url);
       const landed = await stopHere();
       if (landed !== null && !reached.has(landed)) {
