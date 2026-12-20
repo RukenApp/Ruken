@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { InboxScreen, type NoticeRow } from "../features/inbox/inbox.browser.ts";
+  import { AlertsPage, InboxScreen, type NoticeRow } from "../features/inbox/inbox.browser.ts";
   import AppShell from "../lib/ui/AppShell.svelte";
   import MenuBar from "../lib/ui/MenuBar.svelte";
   const { Story } = defineMeta({ title: "Inbox" });
@@ -49,7 +49,23 @@
 <Story asChild name="InboxScreen pad">{@render frame({ state: "ready", inbox }, true)}</Story>
 <Story asChild name="InboxRow long names, quotes, flat and linked followers">{@render frame({ state: "ready", inbox: { ...inbox, rows: long, next: null } })}</Story>
 
+{#snippet preferences(state: "ready" | "saving" | "failed" | "pad")}
+  <AppShell>
+    <main class:pad={state === "pad"}>
+      <AlertsPage alerts={{ answers: state === "ready" || state === "pad", playtests: true, wishlist: true, updates: false, likes: false }}
+        initial={state === "saving" || state === "failed" ? { answers: state } : {}} />
+    </main>
+    <MenuBar current="inbox" />
+  </AppShell>
+{/snippet}
+
+<Story asChild name="AlertsPage ready">{@render preferences("ready")}</Story>
+<Story asChild name="AlertsPage saving">{@render preferences("saving")}</Story>
+<Story asChild name="AlertsPage failed">{@render preferences("failed")}</Story>
+<Story asChild name="AlertsPage pad">{@render preferences("pad")}</Story>
+
 <style>
+  .pad :global([data-alert=answers] button) { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); }
   main { --menu-clear: calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap)); padding-inline: var(--edge); height: calc(100dvh - var(--menu-clear)); overflow: auto; }
   .pad :global(.tile:first-of-type li:first-child a) { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); }
   @media (max-height: 31.25rem) and (orientation: landscape) { main { --menu-clear: var(--space-1); } }
