@@ -25,6 +25,12 @@
   const words = getWords(), w = pickMakerWords(words.locale).playtest;
   const day = new Intl.DateTimeFormat(words.locale, { timeZone: "America/Chicago", month: "long", day: "numeric" });
   let room = $derived(initial);
+  // The room is keyed by its load data. Reloading after a decision would dismiss its toast.
+  const friendIds = $derived(new Map([...initial.waiting, ...initial.playing].map(person => [person.handle, person.id])));
+  function invited(friend: InviteFriend) {
+    const id = friendIds.get(friend.handle);
+    return added.includes(friend.handle) || (id ? room.playing.some(person => person.id === id) : friend.invited);
+  }
   let checked = $derived(room.asking);
   let token = $derived(inviteToken);
   let stopping = $derived(stop);
@@ -90,7 +96,6 @@
         room = result;
         stopping = undefined;
         message = toast;
-        if ("action" in action && action.action !== "no" && friends.length) onchanged?.();
       }
     } catch { checked = room.asking; failed = true; }
     finally { saving = undefined; }
@@ -166,7 +171,7 @@
           <div class="person">
             <Face name={friend.name} src={friend.photoKey ? "/media/" + friend.photoKey : undefined} />
             <div class="who"><b>{friend.name}</b><p>@{friend.handle}</p></div>
-            {#if friend.invited || added.includes(friend.handle)}
+            {#if invited(friend)}
               <span role="status">{w.invited}</span>
             {:else}
               <Button variant="quiet" state={sending === friend.handle ? "busy" : sending || saving ? "disabled" : "rest"}

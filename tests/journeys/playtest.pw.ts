@@ -96,6 +96,11 @@ test("the invite link makes a playtester, a new link ends the old one, and No, S
   await db.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pull.id, releasedAt: new Date("2099-01-01") } });
   const room = "/make/" + slug + "/playtesters";
   try {
+    await db.makerPage.update({ where: { userId: other.id }, data: { listed: true } });
+    await db.makerFollow.createMany({ data: [
+      { followerId: maker, makerId: other.id, followedAt: new Date() },
+      { followerId: other.id, makerId: maker, followedAt: new Date() },
+    ] });
     await studio.addInitScript(() => {
       Object.defineProperty(navigator, "clipboard", {
         value: { writeText: async (text: string) => { document.body.dataset.copied = text; } },
@@ -155,12 +160,16 @@ test("the invite link makes a playtester, a new link ends the old one, and No, S
     await button(studio, m.stop).click();
     await dialog(studio, m.stop).click();
     await expect(studio.getByText(m.stopped(other.name))).toBeVisible();
+    await button(studio, m.invite).click();
+    const friend = studio.getByRole("dialog").locator(".person").filter({ hasText: other.name });
+    await expect(friend.getByRole("button", { name: m.inviteFriend, exact: true })).toBeVisible();
     await openApp(page, current);
     await notes(page, "none");
     await expect(button(page, w.ask)).toHaveCount(0);
   } finally {
     await studio.close();
     await db.session.deleteMany({ where: { OR: [{ token }, { userId: { in: [user.id, other.id] } }] } });
+    await db.makerFollow.deleteMany({ where: { OR: [{ makerId: other.id }, { followerId: other.id }] } });
     await db.playtester.deleteMany({ where: { gameId } });
     await db.playtestLink.deleteMany({ where: { gameId } });
     await db.playtestOldLink.deleteMany({ where: { gameId } });

@@ -4,7 +4,6 @@ import { gzipSync } from "node:zlib";
 import { waitForState } from "../../support/wait.ts";
 
 test("the phone feed stays under 150 KiB and starts within 2.5 seconds on 4G", async ({ page, context }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
   const cdp = await context.newCDPSession(page);
   await cdp.send("Network.enable");
   await cdp.send("Network.emulateNetworkConditions", {
@@ -32,8 +31,7 @@ test("the phone feed stays under 150 KiB and starts within 2.5 seconds on 4G", a
   expect(ms).toBeLessThan(2500);
 });
 
-test("a vertical finger swipe advances one clip and a sideways swipe opens Followed", async ({ page, context }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
+test("on a phone, a vertical finger swipe advances one clip and a sideways swipe opens Followed", async ({ page, context }) => {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
   await presetConsent(page);

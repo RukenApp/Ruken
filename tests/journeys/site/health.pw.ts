@@ -3,6 +3,9 @@
 import { expect, test } from "@playwright/test";
 import { WAIT_BUDGET_MS } from "../../../src/lib/machines/budget.ts";
 
+// Leave room for the Worker to return the failure after its own database budget expires.
+test.use({ actionTimeout: WAIT_BUDGET_MS * 2 });
+
 test("/health says ok when the database answers", async ({ request }) => {
   const answer = await request.get("http://localhost:4173/health");
   expect(answer.status()).toBe(200);

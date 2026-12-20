@@ -62,7 +62,9 @@ export function playtests({ opensAt }: { opensAt: Date | null }, store: Playtest
       const [people, friends] = await Promise.all([store.people(game.id, true), friendsOf(userId)]);
       const playing = new Set(people.playing.map(person => person.handle));
       // Only mutual friends' handles belong in the browser.
-      for (const person of [...people.waiting, ...people.playing]) delete person.handle;
+      const mutual = new Set(friends.map(friend => friend.handle));
+      for (const person of [...people.waiting, ...people.playing])
+        if (!person.handle || !mutual.has(person.handle)) delete person.handle;
       return {
         room: { slug, name: game.name, asking: game.playtestAsking, ...people },
         friends: friends.map(friend => ({ ...friend, invited: playing.has(friend.handle) })),

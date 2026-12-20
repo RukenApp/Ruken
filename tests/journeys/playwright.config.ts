@@ -1,6 +1,6 @@
 // The journeys (spec slice 1, criteria 4, 6 and 12): a person's paths through the built app, served by `wrangler dev`,
 // the Workers runtime the real site runs in, over a real Postgres (TEST_DATABASE_URL). Chromium runs on Linux and
-// WebKit on a Mac runner, each at the four layouts; the site's own addresses (/health) run once, in "chromium site".
+// WebKit on a Mac runner, each at the four layouts; only phone tests using Chromium's DevTools protocol run separately.
 // One wait budget for the suite, set here. `pnpm journeys --project='chromium*'` runs one engine.
 import { defineConfig, devices } from "@playwright/test";
 import { fileURLToPath } from "node:url";
@@ -98,15 +98,14 @@ export default defineConfig({
     ...engines.flatMap(({ engine, device, launchOptions }) =>
       Object.entries(LAYOUTS).map(([layout, size]) => ({
         name: `${engine} ${layout}`,
-        testIgnore: "site/**",
+        testIgnore: "site/*-budget.pw.ts",
         use: { ...device, ...size, launchOptions },
       })),
     ),
     {
       name: "chromium site",
-      testMatch: "site/**/*.pw.ts",
-      // An address may take the whole budget to say the database failed, so a request here may wait twice as long.
-      use: { launchOptions: chromium, actionTimeout: WAIT_BUDGET_MS * 2 },
+      testMatch: "site/*-budget.pw.ts",
+      use: { ...devices["Desktop Chrome"], ...LAYOUTS.phone, launchOptions: chromium },
     },
   ],
 });
