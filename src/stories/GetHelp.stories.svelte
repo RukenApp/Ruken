@@ -1,0 +1,50 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/sveltekit";
+  import { HelpCard, HelpThread, type Thread } from "../features/gethelp/gethelp.browser.ts";
+  import picture from "../../tests/support/sample-game/0.jpg";
+  import AppShell from "../lib/ui/AppShell.svelte";
+  import MenuBar from "../lib/ui/MenuBar.svelte";
+  const { Story } = defineMeta({ title: "GetHelp" });
+  const maker = "Pixel Fern", slug = "moss-runner";
+  const draft = "It worked on my phone but not on my computer.";
+  const question = { id: "1", madeAt: new Date("2026-12-18T12:00Z"), fromMaker: false,
+    words: "My save is missing after the update.", hidden: false };
+  function example(state: Thread["state"], hidden = false): Thread {
+    const answer = { id: "2", madeAt: new Date("2026-12-18T12:30Z"), fromMaker: true, hidden,
+      words: hidden ? null : "Sorry! It's fixed now. Start the game again and it'll be there." };
+    return { id: "example", maker, game: { name: "Moss Runner", slug, picture }, topic: "save", state,
+      waiting: state === "waiting", messages: state === "answered" || state === "fixed" ? [question, answer] : [question] };
+  }
+</script>
+
+{#snippet card(initial: import("svelte").ComponentProps<typeof HelpCard>["initial"])}
+  <AppShell><HelpCard {maker} {slug} {initial} /></AppShell>
+{/snippet}
+{#snippet thread(data: Thread, initial?: "loading" | "failed" | "writing" | "sending")}
+  <AppShell>
+    <main><HelpThread now={Date.parse("2026-12-18T13:00Z")} thread={data} {initial} draft={initial ? draft : ""} /></main>
+    <MenuBar current="inbox" />
+  </AppShell>
+{/snippet}
+
+<Story asChild name="HelpCard topic">{@render card({})}</Story>
+<Story asChild name="HelpCard words">{@render card({ topic: "save" })}</Story>
+<Story asChild name="HelpCard ready">{@render card({ topic: "save", words: draft })}</Story>
+<Story asChild name="HelpCard sending">{@render card({ topic: "save", words: draft, phase: "sending" })}</Story>
+<Story asChild name="HelpCard failed">{@render card({ topic: "save", words: draft, phase: "failed" })}</Story>
+<Story asChild name="HelpCard sent">{@render card({ phase: "sent" })}</Story>
+<Story asChild name="HelpThread loading">{@render thread(example("sent"), "loading")}</Story>
+<Story asChild name="HelpThread failed">{@render thread(example("sent"), "failed")}</Story>
+<Story asChild name="HelpThread sent">{@render thread(example("sent"))}</Story>
+<Story asChild name="HelpThread waiting">{@render thread(example("waiting"))}</Story>
+<Story asChild name="HelpThread answered">{@render thread(example("answered"))}</Story>
+<Story asChild name="HelpThread writing">{@render thread(example("answered"), "writing")}</Story>
+<Story asChild name="HelpThread sending">{@render thread(example("answered"), "sending")}</Story>
+<Story asChild name="HelpThread fixed">{@render thread(example("fixed"))}</Story>
+<Story asChild name="HelpThread taken down">{@render thread(example("answered", true))}</Story>
+
+<style>
+  main { --menu-clear: calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap)); padding-inline: var(--edge); height: calc(100dvh - var(--menu-clear)); overflow: auto; }
+  @media (max-height: 31.25rem) and (orientation: landscape) { main { --menu-clear: var(--space-1); } }
+  @media (min-width: 68.75rem) and (min-height: 37.5rem) { main { --menu-clear: var(--space-1); padding-left: calc(var(--rail-width) + 2 * var(--space-5) + var(--edge)); } }
+</style>

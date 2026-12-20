@@ -1,3 +1,4 @@
+import { openThreadId } from "../../../features/gethelp/gethelp.ts";
 import { pageActions } from "../../../features/actions/actions.ts";
 import { pickSendWords } from "../../../lib/words/sends/index.ts";
 import { reviewsSlot } from "./reviews-slot.server.ts";
@@ -26,5 +27,6 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
     game.state === "ready" && !editor ? talksSlot(params.slug, locals) : null,
   ]);
   const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
-  return { editor, first: behind, unseenLabel, result, look, soon, now, actions, reviews, talks, staff: !!locals.viewer?.isStaff };
+  const openHelpThreadId = locals.viewer && actions && !actions.own ? await openThreadId(locals.viewer, params.slug) : null;
+  return { openHelpThreadId, editor, first: behind, unseenLabel, result, look, soon, now, actions, reviews, talks, staff: !!locals.viewer?.isStaff };
 };

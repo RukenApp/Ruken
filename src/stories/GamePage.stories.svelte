@@ -3,6 +3,8 @@
   import { previewLook, type EditorState, loadThemeEditor, GamePageScreen, GrownUpGate, type GamePage } from "../features/games/games.browser.ts";
   import { PlaytestNotes } from "../features/playtest/playtest.browser.ts";
   import { loadPostReport } from "../features/actions/actions.browser.ts";
+  import Button from "../lib/ui/Button.svelte";
+  import { pickGamePageWords } from "../lib/words/gamepage/index.ts";
   import Toast from "../lib/ui/Toast.svelte";
   import PageColours from "../lib/ui/PageColours.svelte";
   import { words as copy } from "../lib/words/actions/en.ts";
@@ -45,6 +47,11 @@
 <Story asChild name="GamePageScreen asked">{@render playtest("asked")}</Story>
 <Story asChild name="GamePageScreen picked">{@render playtest("play")}</Story>
 <Story asChild name="GamePageScreen ready"><GamePageScreen {game} onback={() => {}} /></Story>
+<Story asChild name="GamePageScreen get help">
+  <GamePageScreen game={{ ...game, signedIn: true }} onback={() => {}}>
+    {#snippet help()}<Button variant="quiet">{pickGamePageWords("en").help(game.maker)}</Button>{/snippet}
+  </GamePageScreen>
+</Story>
 <Story asChild name="GamePageScreen updates"><GamePageScreen {game} inner="updates" onback={() => {}} /></Story>
 <Story asChild name="GamePageScreen achievements"><GamePageScreen {game} inner="achievements" onback={() => {}} /></Story>
 <Story asChild name="GamePageScreen gone"><GamePageScreen onback={() => {}} game={{ state: "gone", name: game.name, maker: game.maker, removed: false }} /></Story>

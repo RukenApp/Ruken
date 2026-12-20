@@ -23,8 +23,8 @@
   import type { GameScreen, Gate } from "./page.ts";
 
   let { game, initialReport, editing = false, notes, badge, soon, picked, inner, onback, visit, result, ondismiss,
-    sendCard, reviews, talks, feedback, onshare, asking, ...controls }: GameControls & {
-    sendCard?: Snippet<[() => void, () => void]>; reviews?: Snippet; talks?: Snippet; feedback?: Snippet; asking?: boolean;
+    sendCard, help, reviews, talks, feedback, onshare, asking, ...controls }: GameControls & {
+    help?: Snippet; sendCard?: Snippet<[() => void, () => void]>; reviews?: Snippet; talks?: Snippet; feedback?: Snippet; asking?: boolean;
     initialReport?: ReportPreview; editing?: boolean; notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
     game: GameScreen; inner?: "updates" | "achievements"; onback?: () => void;
     visit?: (path: string) => void;
@@ -138,7 +138,7 @@
           </Tile>
         </div>
         <div class="column">
-          <Tile title={w.facts} more={reportWords.title} onmore={() => reporting = true}><GoodToKnow {game} /></Tile>
+          <Tile title={w.facts} more={reportWords.title} onmore={() => reporting = true} actions={help}><GoodToKnow {game} /></Tile>
           {@render talks?.()}
           <Tile title={w.achievements} more={w.allAchievements} onmore={() => visit?.(path + "/achievements")}>
             <AchievementsList {game} preview />

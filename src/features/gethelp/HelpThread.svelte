@@ -1,0 +1,153 @@
+<!-- Xbox Game Pass private conversation, inbox.html#s-help -->
+<script lang="ts">
+  import { untrack, tick } from "svelte";
+  import { resolve } from "$app/paths";
+  import Face from "../../lib/ui/Face.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
+  import { pickTalkWords } from "../../lib/words/talks/index.ts";
+  import Button from "../../lib/ui/Button.svelte";
+  import IconButton from "../../lib/ui/IconButton.svelte";
+  import TextArea from "../../lib/ui/TextArea.svelte";
+  import Skeleton from "../../lib/ui/Skeleton.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
+  import { readWords, type Thread } from "./rules.ts";
+  import { destination, send } from "./request.ts";
+
+  let { thread, now, initial, draft = $bindable(""), onback, onthread, onrefresh, onreport }: {
+    thread: Thread | null; now: number; initial?: "loading" | "failed" | "writing" | "sending"; draft?: string;
+    onback?: () => void; onthread?: (id: string) => void; onrefresh?: () => Promise<void>;
+    onreport?: (messageId: string) => void;
+  } = $props();
+  const copy = getWords(), w = pickGetHelpWords(copy.locale), t = w.thread;
+  const { ago } = pickTalkWords(copy.locale);
+  const start = untrack(() => initial);
+  let writing = $state(start === "writing" || start === "sending");
+  let busy = $state(start === "sending"), failure = $state("");
+  let footer = $state<HTMLElement>();
+  let previous: { body: string; key: ReturnType<typeof crypto.randomUUID> } | undefined;
+  const shown = $derived(!thread ? busy ? "loading" : "failed" : initial === "loading" || initial === "failed" ? initial :
+    busy ? "sending" : writing ? "writing" : thread.state);
+  const maker = $derived(thread?.maker ?? "");
+  async function retry() {
+    busy = true;
+    try { await onrefresh?.(); }
+    finally { busy = false; }
+  }
+  const words = $derived(readWords(draft));
+  function focusAction() {
+    void tick().then(() => footer?.querySelector("button")?.focus());
+  }
+  function compose(open: boolean) {
+    failure = "";
+    writing = open;
+    if (!open) focusAction();
+  }
+  async function submit(change?: "fixed" | "open") {
+    if (!thread || (!change && !words)) return;
+    busy = true;
+    failure = "";
+    const body = change ? { state: change } : { words };
+    const encoded = JSON.stringify(body);
+    if (previous?.body !== encoded) previous = { body: encoded, key: crypto.randomUUID() };
+    try {
+      const response = await send("help/" + thread.id + (change ? "/state" : "/messages"), body, previous.key);
+      if (response.status === 409) {
+        previous = undefined;
+        if (change === "open") return onthread?.(await destination(response));
+      }
+      if (!response.ok) {
+        failure = response.status === 429 ? copy.gettingIn.many : change ? w.failed : t.failed;
+        return;
+      }
+      await onrefresh?.();
+      previous = undefined;
+      draft = "";
+      compose(change === "open");
+    } catch { failure = change ? w.failed : t.failed; }
+    finally { busy = false; }
+  }
+</script>
+
+<section data-help-thread data-state={shown}>
+  <header>
+    <IconButton icon="back" label={copy.common.back} data-pad-back="" onclick={onback} />
+    <h1>{t.title}</h1>
+  </header>
+  <div class="body">
+    {#if thread}<p>{t.hint(maker)}</p>{/if}
+    {#if shown === "loading"}<Skeleton />
+    {:else if shown === "failed"}
+      <h2>{t.loadFailed}</h2><Button onclick={retry}>{w.retry}</Button>
+    {:else if thread}
+      <a class="game" href={resolve("/g/[slug]", { slug: thread.game.slug })}>
+        {#if thread.game.picture}<img src={thread.game.picture} alt="" />{/if}
+        <div><strong>{thread.game.name}</strong><span>{w.topics[thread.topic]}</span></div>
+        <Icon name="next" size="small" />
+      </a>
+      {#each thread.messages as message (message.id)}
+        <article class:mine={!message.fromMaker}>
+          {#if message.fromMaker && thread.photo}<Face src={thread.photo} name="" size="small" />{/if}
+          <small>{message.fromMaker ? maker : copy.chat.you} · <time datetime={message.madeAt.toISOString()}>{ago(now - message.madeAt.getTime())}</time></small>
+          <p>{message.hidden ? t.hidden : message.words}</p>
+          {#if message.fromMaker && !message.hidden && onreport}
+            <Button variant="link" onclick={() => onreport?.(message.id)}>{t.report}</Button>
+          {/if}
+        </article>
+      {/each}
+      {#if writing}
+        <div class="box">
+          <header>
+            <h2>{thread.state === "answered" ? t.replyTo(maker) : t.addTo}</h2>
+            <IconButton icon="close" label={copy.common.close} data-pad-back="" onclick={() => !busy && compose(false)} />
+          </header>
+          <TextArea label={t.write} bind:value={draft} focusNow disabled={busy}
+            error={draft.trim() && !words ? copy.field.count([...draft.trim()].length, 1000) : undefined} />
+        </div>
+      {:else if thread.state !== "answered"}
+        <p role="status">{t[thread.state](maker)}</p>
+      {/if}
+      {#if failure}<p role="alert">{failure}</p>{/if}
+      <footer bind:this={footer}>
+        {#if writing}
+          <Button state={busy ? "busy" : !words ? "disabled" : "rest"} busyWord={w.sending}
+            onclick={() => submit()}>{failure ? w.retry : w.send(maker)}</Button>
+        {:else if thread.state === "fixed"}
+          <Button state={busy ? "busy" : "rest"} onclick={() => submit("open")}>{t.reopen}</Button>
+        {:else if thread.state === "answered"}
+          <Button state={busy ? "busy" : "rest"} onclick={() => submit("fixed")}>{t.fix}</Button>
+          <Button variant="quiet" onclick={() => !busy && compose(true)}>{t.reply}</Button>
+        {:else}
+          <Button variant="quiet" onclick={() => compose(true)}>{t.add}</Button>
+        {/if}
+      </footer>
+      {#if !writing && thread.waiting}
+        <a class="help" href={resolve("/help")}>{t.waitingHint}</a>
+      {/if}
+    {/if}
+  </div>
+</section>
+
+<style>
+  section { max-width: var(--talk-width); margin: auto; display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: calc(100dvh - var(--menu-clear)); overflow-wrap: anywhere; }
+  header, footer { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-3); }
+  footer { flex-wrap: wrap; }
+  h1, h2, p { margin: 0; }
+  h1 { font: var(--weight-text) var(--title-lg) / var(--line-tight) var(--font-display); }
+  h2 { flex: 1; font-size: var(--title-sm); }
+  .body { overflow: auto; padding: var(--space-3) var(--space-2) var(--space-6); display: grid; gap: var(--space-4); scroll-padding: var(--space-3); }
+  article, .game, .box { padding: var(--space-4); border-radius: var(--radius-card); background: var(--felt-raised); }
+  article { margin-right: var(--space-6); }
+  .mine { margin: 0 0 0 var(--space-6); background: var(--felt); border: var(--line) solid var(--quiet-line); }
+  article p { white-space: pre-wrap; margin-top: var(--space-2); }
+  small, .body > p, .game span { color: var(--sage); }
+  .body [role=alert] { color: var(--wrong); }
+  .game { display: flex; align-items: center; color: var(--chalk); text-decoration: none; gap: var(--space-3); }
+  .game div { display: grid; flex: 1; gap: var(--space-1); }
+  .game img { width: var(--target); aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-field); }
+  article :global(.face) { vertical-align: middle; margin-right: var(--space-2); }
+  .help { display: flex; align-items: center; color: var(--pay-light); min-height: var(--target); }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    section > header { padding-left: calc(4 * var(--target) + 5 * var(--space-1) + var(--space-3)); }
+  }
+</style>
