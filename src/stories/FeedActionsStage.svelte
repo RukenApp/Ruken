@@ -9,7 +9,7 @@
   import wide from "./clips/wide.mp4";
   import tall from "./clips/tall.mp4";
 
-  let { view }: { view: "turn" | "turn-empty" | "turn-out" | "turn-taste" | "turn-removed" | "turn-removing" | "turn-failed" | "dot" | "followed" | "empty" | "end" | "out" | "unfollowed" | "soon" | "wished" | "tapped" |
+  let { view }: { view: "inbox" | "turn" | "turn-empty" | "turn-out" | "turn-taste" | "turn-removed" | "turn-removing" | "turn-failed" | "dot" | "followed" | "empty" | "end" | "out" | "unfollowed" | "soon" | "wished" | "tapped" |
     "nosave" | "taste" | "less" | "report" | "thanks" } = $props();
   const noop = () => {};
   setContext<FrameContext>(FRAME, { now: "on", back: noop, retry: noop, capture: noop });
@@ -44,6 +44,7 @@
 
 <div inert={modal}>
 <FeedScreen {preview} tab={turn ? "your-turn" : followed ? "followed" : "fresh"} data={{
+  inboxNew: view === "inbox" ? 3 : 0,
   signedIn: view !== "out" && view !== "turn-out", following: view === "empty" ? 0 : 1,
   unseenLabel: tabWords.unseenLabel, first: { clips, next: null, unseen: view === "dot" }, tabWords: turn ? tabWords : w.followed,
 }} />

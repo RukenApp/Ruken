@@ -192,7 +192,7 @@
           {/if}
         </main>
         {#if menu}
-          <MenuBar {current}
+          <MenuBar {current} inboxNew={page.data.inboxNew ?? 0}
             onsearch={() => goto(resolve("/search"))} onpick={(place, button) => {
               if (place === "studio") void goto(resolve("/studio"));
               else if (place === "inbox") void goto(resolve("/inbox"));

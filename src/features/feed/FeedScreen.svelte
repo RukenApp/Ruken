@@ -39,6 +39,7 @@
       unseenLabel?: string;
       following?: number;
       signedIn?: boolean;
+      inboxNew?: number;
     };
     tab: TabKey;
     covered?: boolean;
@@ -179,6 +180,10 @@
   }
   function press(kind: string, replay = false) {
     if (kind === "studio") return void goto(resolve("/studio"));
+    if (kind === "inbox" && signedIn) {
+      void goto(resolve("/inbox"));
+      return;
+    }
     if (kind === "you" && signedIn) {
       void goto(resolve("/me"));
       return;
@@ -458,7 +463,7 @@
         <div class="out"><FeedEnd {tab} {signin} {make} /></div>
       {/if}
     </main>
-    <MenuBar current="feed" overClip onpick={(place) => (place === "feed" ? choose("fresh") : press(place))} />
+    <MenuBar current="feed" overClip inboxNew={data.inboxNew ?? page.data.inboxNew ?? 0} onpick={(place) => (place === "feed" ? choose("fresh") : press(place))} />
     {#if notice}
       {#key notice}<Toast stays={!!preview} {...notice} place="top" ongone={() => notice = undefined} />{/key}
     {:else if actions.notice}

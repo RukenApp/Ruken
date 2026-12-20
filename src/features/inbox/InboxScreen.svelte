@@ -1,6 +1,6 @@
 <!-- Xbox Game Pass activity list, inside the shared frame. -->
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
@@ -31,9 +31,13 @@
   let screen: HTMLElement;
   let pending = $state<InboxFilter>();
   let busy = $derived(!!pending || view === "loading");
-  let rows = $derived(inbox?.rows ?? []);
-  let next = $derived(inbox?.next);
-  let status = $derived<More>(inbox ? more : "idle");
+  // Refreshing the menu count can replace the inbox object without loading a new page.
+  const pageKey = $derived(inbox
+    ? `${filter}\0${inbox.asOf}\0${inbox.seenAt}\0${inbox.next ?? ""}\0${inbox.rows.length}\0${inbox.rows[0]?.key ?? ""}`
+    : "");
+  let rows = $derived.by(() => { void pageKey; return untrack(() => inbox?.rows ?? []); });
+  let next = $derived.by(() => { void pageKey; return untrack(() => inbox?.next); });
+  let status = $derived<More>(pageKey ? more : "idle");
   let groups = $derived(inbox ? [true, false].map(fresh => ({
     fresh, title: fresh ? w.new : w.earlier,
     items: rows.filter(row => (row.at > inbox!.seenAt) === fresh),
@@ -49,7 +53,7 @@
   }
 
   $effect(() => {
-    void inbox;
+    void pageKey;
     return cancelAppend;
   });
 
@@ -76,7 +80,7 @@
 
   async function append() {
     if (!next || status === "loading") return;
-    const initial = inbox;
+    const initial = pageKey;
     const controller = new AbortController();
     request = controller;
     const { signal } = controller;
@@ -85,7 +89,7 @@
       const response = await fetch("/api/inbox?" + new URLSearchParams({ filter, cursor: next }), { signal });
       if (!response.ok) throw new Error();
       const page: InboxPage = await response.json();
-      if (signal.aborted || initial !== inbox) return;
+      if (signal.aborted || initial !== pageKey) return;
       if (busy) {
         status = "idle";
         return;
@@ -99,7 +103,7 @@
       const first = screen?.querySelectorAll("li")[start];
       (first?.querySelector("a") ?? first)?.focus();
     } catch (error) {
-      if (signal.aborted || initial !== inbox) return;
+      if (signal.aborted || initial !== pageKey) return;
       status = error instanceof Error && error.name === "AbortError" ? "idle" : "failed";
     } finally {
       if (request === controller) request = undefined;
