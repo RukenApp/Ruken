@@ -10,6 +10,8 @@
   }
 </script>
 <script lang="ts">
+  import { page } from "$app/state";
+  import { pickReviewWords } from "../../lib/words/reviews/index.ts";
   import { onMount, type Snippet } from "svelte";
   import { cssTimeMs } from "../../lib/ui/css-time.ts";
   import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
@@ -35,6 +37,7 @@
     moving: boolean; paused: boolean;
   } = $props();
   const words = getWords(), w = words.gamePage;
+  const mean = $derived((page.data.reviews as { score: { mean: number | null } } | null)?.score.mean);
   const copy = pickGamePageWords(words.locale);
   const format = makeFormat({ language: words.locale, timeZone: "America/Chicago" });
   let local = $state(false);
@@ -111,7 +114,7 @@
     {/if}
   </div>
   <div class="numbers">
-    <div>{w.reviews}<strong>{w.dash}</strong></div>
+    <div>{w.reviews}<strong>{mean == null ? pickReviewWords(words.locale).fresh : mean.toFixed(1)}</strong></div>
     {#if game.week !== null}<div>{w.week}<strong>{typeof game.week === "number" ? format.number(game.week) : game.week}</strong></div>{/if}
     <div>{w.out}<strong>{game.released ? format.date(game.released) : w.dash}</strong></div>
     <div>{w.ready}<strong>{w.seconds(seconds)}</strong></div>
