@@ -21,7 +21,7 @@
 <style>
   .skeleton { display: grid; gap: var(--space-3); width: 100%; }
   .skeleton.tile { grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
-  .row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target-big); }
+  .skeleton > .row { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target-big); }
   .pic { flex: none; width: var(--face); height: var(--face); border-radius: var(--radius-box); background: var(--wash); }
   .lines { display: grid; flex: 1; gap: var(--space-2); }
   .lines span { display: block; height: var(--space-3); border-radius: var(--radius-chip); background: var(--wash); }

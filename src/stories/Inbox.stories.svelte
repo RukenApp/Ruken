@@ -1,0 +1,57 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/sveltekit";
+  import { InboxScreen, type NoticeRow } from "../features/inbox/inbox.browser.ts";
+  import AppShell from "../lib/ui/AppShell.svelte";
+  import MenuBar from "../lib/ui/MenuBar.svelte";
+  const { Story } = defineMeta({ title: "Inbox" });
+  const at = (minutes: number) => new Date(Date.UTC(2026, 11, 20, 12, -minutes)).toISOString();
+  function row(kind: NoticeRow["kind"], minutes: number, data: Partial<NoticeRow> = {}): NoticeRow {
+    return { kind, key: kind + minutes, at: at(minutes), name: "Pixel Fern", photoKey: null,
+      href: null, game: "Moss Runner", slug: "moss-runner", targetId: "moss", n: 1, extra: {}, ...data };
+  }
+  const rows = [
+    row("parent_answer", 0, { extra: { answer: "yes" } }),
+    row("talk_reply", 5, { name: "Leo", extra: { title: "Is the last boss fair?", quote: "Try the left wall jump, it skips the second phase." } }),
+    row("review_answer", 60, { extra: { stars: 4, quote: "Thanks! The fix for the frog bug is in version 1.4." } }),
+    row("playtest", 120, { game: "Frog Inn", extra: { via: "ask" } }),
+    row("wishlist_out", 1440, { game: "Night Lap" }),
+    row("review_liked", 1500, { n: 12 }),
+    row("talk_liked", 1800, { extra: { title: "Is the last boss fair?", reply: true } }),
+    row("game_update", 2880, { extra: { title: "Version 1.4: frog bug fixed, new hat" } }),
+    row("follower", 3000, { name: "Sam" }),
+    row("follower", 3300, { name: "Leo", href: "/@leo" }),
+  ];
+  const inbox = { rows, asOf: at(0), seenAt: at(1440), next: "next" };
+  const long = [
+    row("talk_reply", 10, { name: "Fern".repeat(15), extra: { title: "How do I get across the water?", quote: "Jump!".repeat(28) } }),
+    row("follower", 20, { name: "Leo", href: "/@leo" }),
+    row("follower", 30, { name: "Sam" }),
+  ];
+</script>
+
+{#snippet frame(props: import("svelte").ComponentProps<typeof InboxScreen>, pad = false)}
+  <AppShell>
+    <main class:pad><InboxScreen {...props} /></main>
+    <MenuBar current="inbox" />
+  </AppShell>
+{/snippet}
+
+<Story asChild name="InboxScreen ready">{@render frame({ state: "ready", inbox })}</Story>
+<Story asChild name="InboxScreen seen">{@render frame({ state: "ready", inbox: { ...inbox, seenAt: at(0) } })}</Story>
+<Story asChild name="InboxScreen loading">{@render frame({ state: "loading" })}</Story>
+<Story asChild name="InboxScreen empty">{@render frame({ state: "empty" })}</Story>
+<Story asChild name="InboxScreen nomatch Answers">{@render frame({ state: "nomatch", filter: "answers" })}</Story>
+<Story asChild name="InboxScreen nomatch Games">{@render frame({ state: "nomatch", filter: "games" })}</Story>
+<Story asChild name="InboxScreen failed">{@render frame({ state: "failed" })}</Story>
+<Story asChild name="InboxScreen signedout">{@render frame({ state: "signedout" })}</Story>
+<Story asChild name="InboxScreen Show more loading">{@render frame({ state: "ready", inbox, more: "loading" })}</Story>
+<Story asChild name="InboxScreen Show more failed">{@render frame({ state: "ready", inbox, more: "failed" })}</Story>
+<Story asChild name="InboxScreen pad">{@render frame({ state: "ready", inbox }, true)}</Story>
+<Story asChild name="InboxRow long names, quotes, flat and linked followers">{@render frame({ state: "ready", inbox: { ...inbox, rows: long, next: null } })}</Story>
+
+<style>
+  main { --menu-clear: calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap)); padding-inline: var(--edge); height: calc(100dvh - var(--menu-clear)); overflow: auto; }
+  .pad :global(.tile:first-of-type li:first-child a) { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); }
+  @media (max-height: 31.25rem) and (orientation: landscape) { main { --menu-clear: var(--space-1); } }
+  @media (min-width: 68.75rem) and (min-height: 37.5rem) { main { --menu-clear: var(--space-1); padding-left: calc(var(--rail-width) + 2 * var(--space-5) + var(--edge)); } }
+</style>

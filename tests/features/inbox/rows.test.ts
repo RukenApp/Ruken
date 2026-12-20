@@ -1,5 +1,7 @@
 import { expect, it } from "bun:test";
-import { decodeCursor, encodeCursor } from "../../../src/features/inbox/rows.ts";
+import { pickInboxWords } from "../../../src/lib/words/inbox/index.ts";
+import { pickTalkWords } from "../../../src/lib/words/talks/index.ts";
+import { decodeCursor, encodeCursor, notice, type InboxRow } from "../../../src/features/inbox/rows.ts";
 
 it("round trips only canonical dates, keys and base64url", () => {
   const at = "2026-12-20T12:00:00.000Z", key = "talk_reply:seed-a_1";
@@ -9,4 +11,41 @@ it("round trips only canonical dates, keys and base64url", () => {
     ...["", "unknown:id", "talk_reply:", "talk_reply:a:b", "talk_reply: a"].map(key => encodeCursor({ at, key })),
     ...["today", at.replace("12-20", "02-30"), at.replace("Z", "")].map(at => encodeCursor({ at, key }))])
     expect(decodeCursor(bad)).toBeNull();
+});
+
+const sample: InboxRow = {
+  at: "2026-12-20T11:55:00.000Z", key: "follower:actor", kind: "follower", name: "Leo",
+  photoKey: null, href: null, game: "Moss Runner", slug: "moss", targetId: "jump", n: 1, extra: {},
+};
+function view(row: Partial<InboxRow>) {
+  return notice({ ...sample, ...row }, "2026-12-20T12:00:00.000Z", pickInboxWords(), pickTalkWords().ago);
+}
+
+it("uses the server's follower destination and the read time", () => {
+  expect(view({})).toMatchObject({ href: null, title: "Leo started following you", time: "5 minutes ago" });
+  expect(view({}).line).toBeUndefined();
+  expect(view({ href: "/@leo" })).toMatchObject({ href: "/@leo", line: "ruken.io/@leo" });
+});
+
+it("distinguishes answers, talks and reviews and formats grouped likes", () => {
+  expect(view({ kind: "talk_liked", extra: { title: "The jump" } })).toMatchObject({
+    title: "Leo liked your talk", line: 'Moss Runner · "The jump"', href: "/g/moss/talks/jump",
+  });
+  expect(view({ kind: "talk_liked", n: 2, name: null, extra: { title: "The jump", reply: true } }).title)
+    .toBe("2 people liked your answer");
+  expect(view({ kind: "review_liked", n: 12, name: null })).toMatchObject({
+    title: "12 people liked your review", line: "Moss Runner", href: "/g/moss/reviews",
+  });
+  expect(view({ kind: "review_answer", extra: { stars: 4, quote: "Thanks!" } })).toMatchObject({
+    line: "Moss Runner · your 4-star review", quote: "Thanks!", href: "/g/moss/reviews",
+  });
+});
+
+it("shows both playtest paths and both parent decisions", () => {
+  expect(view({ kind: "playtest", extra: { via: "invite" } }).line).toBe("Leo invited you.");
+  expect(view({ kind: "playtest", extra: { via: "ask" } }).line).toBe("Leo said yes.");
+  for (const answer of ["yes", "no"] as const)
+    expect(view({ kind: "parent_answer", extra: { answer } })).toMatchObject({
+      title: "Your parent said " + answer, href: "/me/feed",
+    });
 });

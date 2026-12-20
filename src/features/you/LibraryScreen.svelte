@@ -125,12 +125,16 @@
           <Button variant="link" state={save.state === "ready" ? "rest" : "busy"} onclick={() => restore(lastRemoved!)}>{ui.common.undo}</Button>
         </div>
       {/if}
+      {#if !load && wishes.some(game => game.release && game.release > now)}
+        <footer>{w.wishlistNews}</footer>
+      {/if}
     {/if}
   </section>
 </Card>
 <LanguagePicker solid bind:open={language} />
 
 <style>
+  footer { padding-bottom: var(--space-3); color: var(--sage); text-align: center; font-size: var(--text-sm); }
   section { display: grid; gap: var(--space-3); }
   .game { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-box); background: var(--felt-raised); }
   img, .gone { width: var(--target); aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-small); }

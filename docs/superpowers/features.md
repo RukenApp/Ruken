@@ -287,3 +287,16 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/landing.pw.ts` › `a new visitor is tracked by nothing until they choose`
 - `tests/journeys/site/landing-budget.pw.ts` › `the phone landing stays under 150 KiB and shows its hero within 2.5 seconds on 4G`
 - `tests/journeys/frame.pw.ts` › `the frame opens Fresh with the top row, tabs and menu`
+
+## Inbox and notices (slice 5b)
+
+- `tests/journeys/inbox/inbox-keys.pw.ts` › `the inbox works with keys alone`
+- `tests/journeys/inbox/inbox-keys.pw.ts` › `the inbox works with a gamepad`
+- `tests/journeys/inbox/inbox-states.pw.ts` › `an empty inbox says so`
+- `tests/journeys/inbox/inbox-states.pw.ts` › `a failed inbox offers Try again`
+- `tests/journeys/inbox/inbox-states.pw.ts` › `a visitor is asked to sign in`
+- `tests/journeys/inbox/inbox.pw.ts` › `a member sees what happened, new first`
+- `tests/journeys/inbox/inbox.pw.ts` › `Answers and Games show only their rows`
+- `tests/journeys/inbox/inbox.pw.ts` › `Show more adds the next rows`
+- `tests/journeys/inbox/wishlist-out.pw.ts` › `a wishlisted game that comes out lands in the inbox`
+- `tests/journeys/you/library.pw.ts` › `the wishlist says where the news will come`

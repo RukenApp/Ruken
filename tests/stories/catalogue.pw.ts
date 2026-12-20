@@ -49,6 +49,21 @@ for (const story of stories) {
         await page.setViewportSize(layout);
         await page.goto(storyPath(story.id));
         await settled(page);
+        if (story.name === "InboxScreen loading" || story.name === "Skeleton, rows") {
+          const rows = await page.locator(".skeleton > .row").evaluateAll(nodes => nodes.map(row => {
+            const { top, bottom, left, right } = row.getBoundingClientRect();
+            const bars = [...row.querySelectorAll(".lines span")].map(bar => bar.getBoundingClientRect().width);
+            return { top, bottom, left, right, bars };
+          }));
+          expect(rows.length).toBeGreaterThan(1);
+          for (const [i, row] of rows.entries()) {
+            if (i) expect(row.top).toBeGreaterThanOrEqual(rows[i - 1]!.bottom);
+            expect(row.left).toBeGreaterThanOrEqual(0);
+            expect(row.right).toBeLessThanOrEqual(layout.width);
+            expect(row.bars).toHaveLength(2);
+            expect(Math.min(...row.bars)).toBeGreaterThan(0);
+          }
+        }
         if (feed) {
           const widths = await page.locator(".rk-tab").evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().width));
           expect(widths).toHaveLength(3);
