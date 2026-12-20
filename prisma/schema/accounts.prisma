@@ -137,6 +137,14 @@ model User {
   // The money feature's pool shares and statements name a maker; they are declared in money.prisma.
   poolShares PoolShare[]
   statements Statement[]
+  inboxState         InboxState?
+  reportOutcomes     ReportOutcome[]
+  sentTalks          TalkSend[]      @relation("TalkSendFrom")
+  receivedTalks      TalkSend[]      @relation("TalkSendTo")
+  helpThreads        HelpThread[]
+  helpMessages       HelpMessage[]   @relation("HelpWriter")
+  hiddenHelpMessages HelpMessage[]   @relation("HelpModerator")
+  helpReports        HelpReport[]
 }
 
 model Session {

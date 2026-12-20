@@ -13,7 +13,7 @@ import {
   checkTarget,
   listPreviewKeys,
   shouldUpload,
-  CLIPS, HELD_CLIP, TASTES, REVIEWS, TALKS, REPLIES,
+  CLIPS, HELD_CLIP, TASTES, REVIEWS, TALKS, REPLIES, HELP_THREADS, HELP_MESSAGES,
   GAMES,
   STUDIO_GAMES,
   MAKERS,
@@ -87,8 +87,8 @@ describe("where the seed may write", () => {
 
 describe("what the seed puts in", () => {
   it("gives every route-addressed fixture a fixed id the router accepts", () => {
-    const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES];
-    expect(new Set(rows.map(row => row.id)).size).toBe(14);
+    const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES];
+    expect(new Set(rows.map(row => row.id)).size).toBe(31);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 
@@ -107,12 +107,14 @@ describe("what the seed puts in", () => {
     expect(MAKERS.length).toBeGreaterThanOrEqual(2);
     expect(MEMBERS.length).toBeGreaterThanOrEqual(3);
     for (const person of [...MAKERS, ...MEMBERS, STAFF]) {
+      expect(person.handle).not.toBe("inbox");
       expect(person.email.endsWith(`@${TEST_EMAIL_DOMAIN}`)).toBe(true);
       expect(person.name.startsWith("Test ")).toBe(true);
       expect(person.id.startsWith("seed-")).toBe(true);
     }
     for (const game of [...GAMES, ...STUDIO_GAMES]) {
       expect(game.name.startsWith("Test ")).toBe(true);
+      expect(game.slug).not.toBe("inbox");
       expect(game.slug.startsWith("test-")).toBe(true);
       expect(game.publicId.startsWith("test")).toBe(true);
     }

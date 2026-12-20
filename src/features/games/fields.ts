@@ -7,7 +7,7 @@ const words = pickMakerWords("en");
 export { languages, serverAreas };
 const w = words.questions;
 export const SLUG_MAX = 40;
-export const RESERVED_GAME_SLUGS = new Set(["new", "github", "page"]);
+export const RESERVED_GAME_SLUGS = new Set(["new", "github", "page", "inbox"]);
 export const MADE_WITH = ["custom_web", "godot", "unity", "unreal", "gamemaker", "bevy", "other"];
 
 export class GameError extends Error {

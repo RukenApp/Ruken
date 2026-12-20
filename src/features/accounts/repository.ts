@@ -654,6 +654,14 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
       select: { email: true, phoneNumber: true },
     });
     const posts = await lockPostsOf(tx, userId);
+    await tx.helpReport.deleteMany({ where: { userId } });
+    await tx.helpMessage.deleteMany({ where: { userId } });
+    // Purge keeps a user tombstone, so ON DELETE SET NULL won't run.
+    await tx.helpMessage.updateMany({ where: { hiddenById: userId }, data: { hiddenById: null } });
+    await tx.helpThread.deleteMany({ where: { userId } });
+    await tx.talkSend.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });
+    await tx.reportOutcome.deleteMany({ where: { userId } });
+    await tx.inboxState.deleteMany({ where: { userId } });
     await tx.commandReceipt.deleteMany({ where: { userId } });
     await tx.gameFollow.deleteMany({ where: { userId } });
     await tx.yourTurnRemoval.deleteMany({ where: { userId } });
@@ -692,6 +700,7 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     // A teen's asks for a parent's yes, and any yes, are theirs.
     await tx.parentAsk.deleteMany({ where: { teenUserId: userId } });
     // Other players' marks, tastes and playtests stay on live games.
+    await tx.helpThread.deleteMany({ where: { game: removed } });
     await tx.gameMark.deleteMany({ where: { OR: [{ userId }, { game: removed }] } });
     // Whom the person follows, and who follows them: both sides of a follow name the account.
     await tx.makerFollow.deleteMany({ where: { OR: [{ followerId: userId }, { makerId: userId }] } });

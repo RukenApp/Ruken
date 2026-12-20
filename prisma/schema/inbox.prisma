@@ -1,0 +1,131 @@
+enum ReportOutcomeKind {
+  game
+  review
+  answer
+  talk
+  reply
+  help_answer
+}
+
+enum ReportOutcomeResult {
+  left_up
+  taken_down
+}
+
+enum HelpTopic {
+  wont_start
+  bought
+  save
+  other
+}
+
+enum HelpState {
+  open
+  fixed
+}
+
+enum HelpReportReason {
+  hateful
+  scam
+  spam
+  other
+}
+
+model InboxState {
+  userId        String   @id
+  seenAt        DateTime @default(dbgenerated("'1970-01-01 00:00:00+00'::timestamp with time zone")) @db.Timestamptz
+  studioSeenAt  DateTime @default(dbgenerated("'1970-01-01 00:00:00+00'::timestamp with time zone")) @db.Timestamptz
+  pingAnswers   Boolean  @default(true)
+  pingPlaytests Boolean  @default(true)
+  pingWishlist  Boolean  @default(true)
+  pingUpdates   Boolean  @default(false)
+  pingLikes     Boolean  @default(false)
+  changedAt     DateTime @db.Timestamptz
+  user          User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model ReportOutcome {
+  id        String              @id @default(cuid(2))
+  userId    String
+  kind      ReportOutcomeKind
+  outcome   ReportOutcomeResult
+  decidedAt DateTime            @db.Timestamptz
+  user      User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, decidedAt])
+  @@index([decidedAt])
+}
+
+model UpdateTell {
+  updateId String     @id
+  askedAt  DateTime   @db.Timestamptz
+  update   GameUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
+}
+
+/// CHECK: TalkSend_people_check.
+model TalkSend {
+  id     String   @id @default(cuid(2))
+  fromId String
+  toId   String
+  talkId String
+  sentAt DateTime @db.Timestamptz
+  from   User     @relation("TalkSendFrom", fields: [fromId], references: [id], onDelete: Restrict)
+  to     User     @relation("TalkSendTo", fields: [toId], references: [id], onDelete: Restrict)
+  talk   Talk     @relation(fields: [talkId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId, talkId])
+  @@index([toId, sentAt])
+}
+
+/// Partial unique index on (userId, gameId) for open threads in SQL.
+model HelpThread {
+  id       String        @id @default(cuid(2))
+  gameId   String
+  userId   String
+  topic    HelpTopic
+  state    HelpState
+  madeAt   DateTime      @db.Timestamptz
+  lastAt   DateTime      @db.Timestamptz
+  fixedAt  DateTime?     @db.Timestamptz
+  game     Game          @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  user     User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  messages HelpMessage[]
+
+  @@index([gameId, lastAt])
+  @@index([userId, lastAt])
+}
+
+/// CHECKs: HelpMessage_words_check, HelpMessage_hidden_check.
+model HelpMessage {
+  id           String            @id @default(cuid(2))
+  threadId     String
+  userId       String
+  fromMaker    Boolean
+  words        String
+  madeAt       DateTime          @db.Timestamptz
+  hiddenAt     DateTime?         @db.Timestamptz
+  hiddenReason HelpReportReason?
+  hiddenById   String?
+  thread       HelpThread        @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user         User              @relation("HelpWriter", fields: [userId], references: [id], onDelete: Restrict)
+  hiddenBy     User?             @relation("HelpModerator", fields: [hiddenById], references: [id], onDelete: SetNull)
+  reports      HelpReport[]
+
+  @@index([threadId, madeAt])
+}
+
+/// CHECK: HelpReport_note_check.
+model HelpReport {
+  id        String           @id @default(cuid(2))
+  userId    String
+  messageId String
+  reason    HelpReportReason
+  note      String?
+  madeAt    DateTime         @db.Timestamptz
+  changedAt DateTime         @db.Timestamptz
+  user      User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  message   HelpMessage      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, messageId])
+  @@index([messageId])
+}

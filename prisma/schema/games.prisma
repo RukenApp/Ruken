@@ -191,6 +191,7 @@ model Game {
   // The money feature's pool shares and statement lines can name a game; they are declared in money.prisma.
   poolShares     PoolShare[]
   statementLines StatementLine[]
+  helpThreads    HelpThread[]
 
   @@index([makerUserId])
 }
@@ -467,6 +468,7 @@ model GameUpdate {
   updatedAt   DateTime @updatedAt @db.Timestamptz
 
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  tell UpdateTell?
 
   @@index([gameId, publishedAt])
 }
