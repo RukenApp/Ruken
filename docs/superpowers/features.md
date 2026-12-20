@@ -241,3 +241,5 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Staff decide on a reported post: `tests/journeys/staff-posts.pw.ts` › `a reported review and reply show in the staff reports with no reporter named and Take it down hides them`
 
 ## The maker's side of reviews and talks (slice 5)
+
+- Studio reviews, talks and playtest invitations: `tests/journeys/studio-social.pw.ts` › `a maker answers and edits, pins and reopens a talk, replies as Maker and invites a friend`

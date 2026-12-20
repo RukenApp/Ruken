@@ -1,16 +1,13 @@
 import { systemClock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, ownGameOr404, setPlaytestAsking, visibleAges } from "../games/games.ts";
+import { friendsOf } from "../sends/sends.ts";
+import { eligible } from "./eligible.ts";
 import { newLinkToken } from "./link.ts";
 import { lookOf, NO_LOOK } from "./look.ts";
 import type { Game, MakerAction, Player, PlayerAction, PlaytestStore, Room } from "./ports.ts";
 import { playtestRepository, readPlaytests } from "./repository.ts";
 
-export function eligible(game: Pick<Game, "releasedAt" | "state">, now: Date, opensAt: Date | null) {
-  return game.state === "live" && (opensAt === null || now < opensAt || !!game.releasedAt && game.releasedAt > now);
-}
-
-// Only the computer API addresses playtesters by handle. Keep the browser room unchanged.
 export function computerPlaytests(root: { opensAt: Date | null }) {
   return playtests(root, playtestRepository(true));
 }
@@ -59,6 +56,17 @@ export function playtests({ opensAt }: { opensAt: Date | null }, store: Playtest
       if (link.active && game.makerUserId !== viewer.userId && visible(game, viewer))
         await store.change(game.id, viewer.userId, "link", now);
       return game.slug;
+    },
+    async inviteRoom(slug: string, userId: string) {
+      const game = await own(slug, userId);
+      const [people, friends] = await Promise.all([store.people(game.id, true), friendsOf(userId)]);
+      const playing = new Set(people.playing.map(person => person.handle));
+      // Only mutual friends' handles belong in the browser.
+      for (const person of [...people.waiting, ...people.playing]) delete person.handle;
+      return {
+        room: { slug, name: game.name, asking: game.playtestAsking, ...people },
+        friends: friends.map(friend => ({ ...friend, invited: playing.has(friend.handle) })),
+      };
     },
     async pageFor(slug: string, userId: string) {
       return room(await own(slug, userId));

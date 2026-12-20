@@ -18,7 +18,7 @@
   let discard = $state(untrack(() => confirm === "throw-away"));
   let put = $state(false);
   const { locale } = getWords();
-  const { rooms: r, studio: w } = pickMakerWords(locale);
+  const { rooms: r, studio: w, social } = pickMakerWords(locale);
   const base = $derived("/make/" + game.slug);
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
@@ -26,6 +26,10 @@
     ["edit", r.page, r.pageHint, base + "/page"],
     ["image", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
     ["bars", r.numbers, r.visits, base + "/numbers"],
+    ...game.state === "live" ? [
+      ["star", social.reviews, social.reviewsHint, base + "/reviews"],
+      ["chat", social.talks, social.talksHint, base + "/talks"],
+    ] as const : [],
     ["pad", r.testers, r.invite, base + "/playtesters"],
   ] as const);
 </script>

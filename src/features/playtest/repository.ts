@@ -1,4 +1,9 @@
+import { systemClock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
+import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { actionLimit, fingerprint, receipted } from "../actions/actions.ts";
+import { friendOf } from "../sends/sends.ts";
+import { eligible } from "./eligible.ts";
 import { visibleAges } from "../games/games.ts";
 import type { PlaytestStore } from "./ports.ts";
 
@@ -6,6 +11,30 @@ const fields = {
   id: true, slug: true, name: true, makerUserId: true, state: true, releasedAt: true,
   playtestAsking: true, ageRating: true,
 } as const;
+
+export async function inviteFriend(userId: string, id: string, slug: string, to: string, opensAt: Date | null,
+  clock = systemClock) {
+  const kind = "playtest-invite";
+  let friend: { userId: string } | null = null;
+  return receipted({
+    userId, id, kind, fingerprint: await fingerprint(kind, { slug, to }),
+    // Finish request-connection reads before the receipt transaction takes the connection.
+    limit: async () => {
+      const check = await actionLimit(createRateLimiter(prisma(), clock), userId);
+      if (check.allowed) friend = await friendOf(userId, to);
+      return check;
+    },
+  }, async (tx, now) => {
+    const game = await tx.game.findUnique({ where: { slug }, select: fields });
+    if (!game || game.makerUserId !== userId || !eligible(game, now, opensAt)) return 404;
+    if (!friend) return 403;
+    const key = { gameId: game.id, userId: friend.userId };
+    const data = { state: "in", via: "invite", decidedAt: now } as const;
+    const made = await tx.playtester.createMany({ data: [{ ...key, ...data }], skipDuplicates: true });
+    if (!made.count) await tx.playtester.updateMany({ where: { ...key, state: { not: "in" } }, data });
+    return { result: { invited: true } };
+  }, clock);
+}
 
 export function playtestRepository(withHandles = false): PlaytestStore {
   const db = prisma();
@@ -47,22 +76,24 @@ export function playtestRepository(withHandles = false): PlaytestStore {
           where: { ...key, state: "declined", takenBackAt: { not: null } }, data: { takenBackAt: null },
         });
       } else {
-        const data = { state: "in", via: "link", decidedAt: now } as const;
+        const data = { state: "in", via: action, decidedAt: now } as const;
         const made = await db.playtester.createMany({ data: [{ ...key, ...data }], skipDuplicates: true });
-        if (!made.count) await db.playtester.updateMany({ where: { ...key, state: "asked" }, data });
+        if (!made.count) await db.playtester.updateMany({
+          where: { ...key, state: "asked" }, data,
+        });
       }
     },
-    async people(gameId) {
+    async people(gameId, handles = withHandles) {
       const rows = await db.playtester.findMany({
         where: { gameId, state: { in: ["asked", "in"] } },
         orderBy: [{ askedAt: "desc" }, { id: "desc" }],
         select: { id: true, state: true, askedAt: true, decidedAt: true,
-          user: { select: { makerPage: { select: { name: true, handle: withHandles, photoKey: true } } } } },
+          user: { select: { makerPage: { select: { name: true, handle: handles, photoKey: true } } } } },
       });
       function people(state: "asked" | "in") {
         return rows.filter(row => row.state === state).map(row => {
           const page = row.user.makerPage;
-          return { id: row.id, ...(withHandles && { handle: page?.handle ?? null }), name: page?.name ?? null, photo: page?.photoKey ? "/media/" + page.photoKey : null,
+          return { id: row.id, ...(handles && { handle: page?.handle ?? null }), name: page?.name ?? null, photo: page?.photoKey ? "/media/" + page.photoKey : null,
             at: (state === "asked" ? row.askedAt! : row.decidedAt!).toISOString() };
         });
       }

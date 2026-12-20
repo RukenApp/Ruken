@@ -5,9 +5,9 @@ import { createGames, GameError, ownGameOr404 } from "../../features/games/games
 // A failed form action runs the page load again on the same request. Kit accepts each header once.
 const marked = new WeakSet<Request>();
 
-export function maker(event: RequestEvent) {
+export function maker(event: RequestEvent, cacheControl = "no-store") {
   if (!marked.has(event.request)) {
-    event.setHeaders({ "cache-control": "no-store" });
+    event.setHeaders({ "cache-control": cacheControl });
     marked.add(event.request);
   }
   const { locals, url } = event;
@@ -15,8 +15,8 @@ export function maker(event: RequestEvent) {
   return locals.viewer;
 }
 
-export async function owned(event: RequestEvent, slug: string) {
-  const { userId } = maker(event);
+export async function owned(event: RequestEvent, slug: string, cacheControl?: string) {
+  const { userId } = maker(event, cacheControl);
   const games = createGames();
   try {
     return { games, userId, game: await ownGameOr404(games, slug, userId) };

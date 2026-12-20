@@ -7,6 +7,10 @@
   const empty: Room = { slug: game.slug, name: game.name, asking: false, waiting: [], playing: [] };
   const ava = { name: "Ava", id: "a", photo: null, at: "2026-11-26T12:00Z" };
   const ready = { ...empty, asking: true, waiting: [{ ...ava, name: "Sam", id: "b" }, { ...ava, name: "Jo", id: "c" }], playing: [ava] };
+  const friends = [
+    { handle: "sam", name: "Sam", photoKey: null, invited: false },
+    { handle: "ava", name: "Ava", photoKey: null, invited: true },
+  ];
   const ask = { badge: true, action: "ask" } as const;
   const asked = { badge: true, action: "asked" } as const;
   const picked = { badge: false, action: "play" } as const;
@@ -23,5 +27,6 @@
 <Story asChild name="PlaytestNotes leave card"><Stage column><PlaytestNotes {game} soon confirm look={picked} /></Stage></Story>
 <Story asChild name="PlaytestersRoom empty"><PlaytestersRoom initial={empty} onback={() => {}} /></Story>
 <Story asChild name="PlaytestersRoom ready"><PlaytestersRoom initial={ready} onback={() => {}} /></Story>
-<Story asChild name="PlaytestersRoom invitepl"><PlaytestersRoom initial={ready} inviteToken={"a".repeat(22)} /></Story>
+<Story asChild name="PlaytestersRoom invitepl"><PlaytestersRoom initial={ready} {friends} inviteToken={"a".repeat(22)} /></Story>
 <Story asChild name="PlaytestersRoom stopq"><PlaytestersRoom initial={ready} stop={ava} /></Story>
+<Story asChild name="PlaytestersRoom invitepl failed"><PlaytestersRoom initial={ready} {friends} inviteToken={"a".repeat(22)} inviteFailed /></Story>

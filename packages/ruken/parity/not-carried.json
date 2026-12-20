@@ -6,5 +6,9 @@
   {
     "action": "api/make/[game]/state#undo",
     "why": "The short undo timer belongs to the browser removal notice."
+  },
+  {
+    "action": "api/make/[game]/playtesters/invite#POST",
+    "why": "A friend is picked by face and name from the maker's own friends, and the command line already invites with the link (ruken playtesters invite)."
   }
 ]

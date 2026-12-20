@@ -2,7 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import upright from "./clips/ladder/tall/poster.jpg";
   import wide from "./clips/ladder/wide/poster.jpg";
-  import { CheckList, MachineReport, FixList, AcceptedScreen, GameHome, GamePageRoom, UpdatePost, ClipsRoom, NumbersRoom,
+  import { CheckList, MachineReport, FixList, AcceptedScreen, GameHome, ReviewsRoom, TalksRoom, GamePageRoom, UpdatePost, ClipsRoom, NumbersRoom,
     MakerDeal, QuestionScreen, StudioHome, YourGames } from "../features/studio/studio.browser.ts";
 
   const { Story } = defineMeta({ title: "Studio/Adding a game" });
@@ -12,6 +12,16 @@
     kind: ["jumping", "cute"], playerModes: ["alone"], controls: ["gamepad", "touch"], playsOffline: true };
   const projects = [{ fullName: "pixelfern/moss-runner", defaultBranch: "main" }];
   const game = { ...initial, poster: wide, state: "live", everLive: true, sent: false, soon: null, parts: [], other: false };
+  const room = { slug: game.slug, name: game.name };
+  const date = new Date("2026-12-17T12:00Z");
+  const socialPost = { id: "abc", name: "Sam", madeAt: date, changedAt: date, hidden: false, mine: false };
+  const review = { ...socialPost, stars: 4, words: "I love the windy cliffs. Could you add an easy mode?", photo: null,
+    yes: 0, no: 0, voted: null, showsPlayed: true, playedSeconds: 900, fromPlaytest: false, tellAFriend: true };
+  const answer = { ...socialPost, name: maker.name, words: "Thanks Sam! An easy mode is coming soon." };
+  const answered = { ...review, answer };
+  const fresh = { ...review, answer: null };
+  const talk = { ...socialPost, title: "Ideas for level 7", body: null, replyCount: 12, lastReplyAt: date, likeCount: 3,
+    liked: false, writer: { name: "Ava", maker: false }, pinnedAt: null, closedAt: null };
   const answers = { ...initial, about: "Run through the mossy hills and collect every coin. Each level hides a frog who needs your help.",
     age: "age_12" as const, contentNote: "A few mild rude words", releasedAt: new Date("2027-01-30T18:00:00Z"),
     repoFullName: projects[0]!.fullName, languages: ["en", "es"], serverAreas: [], goodToKnow: [], clips: 3, pictures: 3, hosts: "", copied: true, missing: null };
@@ -61,3 +71,14 @@
 }} /></Story>
 <Story asChild name="takeoffp"><GameHome {game} confirm="take-off" /></Story>
 <Story asChild name="throwq"><GameHome game={{ ...game, state: "taken_off" }} confirm="throw-away" /></Story>
+<Story asChild name="ReviewsRoom ready"><ReviewsRoom {...room} reviews={[fresh]} /></Story>
+<Story asChild name="ReviewsRoom empty"><ReviewsRoom {...room} reviews={[]} /></Story>
+<Story asChild name="ReviewsRoom answering"><ReviewsRoom {...room} reviews={[fresh]} initial={fresh} /></Story>
+<Story asChild name="ReviewsRoom changing"><ReviewsRoom {...room} reviews={[answered]} initial={answered} /></Story>
+<Story asChild name="ReviewsRoom failed"><ReviewsRoom {...room} reviews={[fresh]} initial={fresh} failed /></Story>
+<Story asChild name="ReviewsRoom taken down"><ReviewsRoom {...room} reviews={[{ ...review, answer: { ...answer, hidden: true } }]} /></Story>
+<Story asChild name="TalksRoom ready"><TalksRoom {...room} talks={[talk]} /></Story>
+<Story asChild name="TalksRoom empty"><TalksRoom {...room} talks={[]} /></Story>
+<Story asChild name="TalksRoom pinned"><TalksRoom {...room} talks={[{ ...talk, pinnedAt: date }]} /></Story>
+<Story asChild name="TalksRoom closed"><TalksRoom {...room} talks={[{ ...talk, closedAt: date }]} /></Story>
+<Story asChild name="TalksRoom failed"><TalksRoom {...room} talks={[talk]} failed={talk.id} /></Story>
