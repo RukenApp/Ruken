@@ -1,4 +1,5 @@
 export const words = {
+  help: "Help answers", answer: "Reported answer", before: "Earlier messages", player: "Player", maker: "Maker", notes: "Notes",
   reviews: "Reviews", talks: "Talks", reports: "Reports", call: "Your call",
   kind: { review: "Review", answer: "Maker’s answer", talk: "Talk", reply: "Reply" },
   stars: (n: number) => n === 1 ? "1 star" : `${n} stars`,

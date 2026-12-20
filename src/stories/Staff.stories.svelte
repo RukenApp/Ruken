@@ -50,6 +50,7 @@
 <Story asChild name="CaseScreen send back"><CaseScreen onback={() => {}} {view} initial="send-back" /></Story>
 <Story asChild name="CaseScreen take down"><CaseScreen onback={() => {}} {view} initial="take-down" /></Story>
 <Story asChild name="ReportsList ready"><ReportsList onback={() => {}} view={{
+  help: [{ id: "answer", words: "Send me your password.", game: "Moss Runner", count: 1 }],
   reviews: [review, answer], talks: [talk, reply],
   games: [{ game: reported.slug, name: reported.name, count: 2 }, { game: "rain-cats", name: "Rain Cats", count: 1 }],
   pages: [{ name: "Fast Frog", handle: "fastfrog", reports: [{ reason: "copied", note: "That's my logo.", changedAt: new Date("2026-12-16T15:00Z") }] }],

@@ -52,7 +52,8 @@
     <small>{a.details(thread.game.name, w.topics[thread.topic], ago(now - thread.madeAt.getTime()))}</small>
     {#each thread.messages as message (message.id)}
       <div><b>{message.fromMaker ? thread.studio : player}</b>
-        <p>{message.hidden ? w.thread.hidden : message.words}</p></div>
+        {#if message.hidden}<p><strong>{w.thread.hidden}</strong></p>{/if}
+        <p>{message.words}</p></div>
     {/each}
     {#if phase === "sent"}<div><b>{thread.studio}</b><p>{draft.trim()}</p></div>{/if}
   </article>

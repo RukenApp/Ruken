@@ -1,5 +1,6 @@
 <!-- Xbox Game Pass private conversation, inbox.html#s-help -->
 <script lang="ts">
+  import HelpReport from "./HelpReport.svelte";
   import { untrack, tick } from "svelte";
   import { resolve } from "$app/paths";
   import Face from "../../lib/ui/Face.svelte";
@@ -14,14 +15,26 @@
   import { readWords, type Thread } from "./rules.ts";
   import { destination, send } from "./request.ts";
 
-  let { thread, now, initial, draft = $bindable(""), onback, onthread, onrefresh, onreport }: {
-    thread: Thread | null; now: number; initial?: "loading" | "failed" | "writing" | "sending"; draft?: string;
+  let { thread, now, initial, draft = $bindable(""), onback, onthread, onrefresh }: {
+    thread: Thread | null; now: number; initial?: "loading" | "failed" | "writing" | "sending" | "report" | "reported" | "report-failed"; draft?: string;
     onback?: () => void; onthread?: (id: string) => void; onrefresh?: () => Promise<void>;
-    onreport?: (messageId: string) => void;
   } = $props();
   const copy = getWords(), w = pickGetHelpWords(copy.locale), t = w.thread;
   const { ago } = pickTalkWords(copy.locale);
   const start = untrack(() => initial);
+  let target = $state(untrack(() => start?.startsWith("report") ? thread?.messages.find(m => m.fromMaker && !m.hidden)?.id : undefined));
+  let reported = $state(start === "reported");
+  let trigger: HTMLElement | undefined;
+  function openReport(event: MouseEvent, id: string) {
+    trigger = event.currentTarget as HTMLElement;
+    reported = false;
+    target = id;
+  }
+  function closeReport() {
+    target = undefined;
+    reported = false;
+    void tick().then(() => trigger?.focus());
+  }
   let writing = $state(start === "writing" || start === "sending");
   let busy = $state(start === "sending"), failure = $state("");
   let footer = $state<HTMLElement>();
@@ -69,12 +82,12 @@
   }
 </script>
 
-<section data-help-thread data-state={shown}>
-  <header>
+<section data-help-thread data-state={target ? reported ? "reported" : "report" : shown}>
+  <header inert={!!target}>
     <IconButton icon="back" label={copy.common.back} data-pad-back="" onclick={onback} />
     <h1>{t.title}</h1>
   </header>
-  <div class="body">
+  <div class="body" inert={!!target}>
     {#if thread}<p>{t.hint(maker)}</p>{/if}
     {#if shown === "loading"}<Skeleton />
     {:else if shown === "failed"}
@@ -90,8 +103,8 @@
           {#if message.fromMaker && thread.photo}<Face src={thread.photo} name="" size="small" />{/if}
           <small>{message.fromMaker ? maker : copy.chat.you} · <time datetime={message.madeAt.toISOString()}>{ago(now - message.madeAt.getTime())}</time></small>
           <p>{message.hidden ? t.hidden : message.words}</p>
-          {#if message.fromMaker && !message.hidden && onreport}
-            <Button variant="link" onclick={() => onreport?.(message.id)}>{t.report}</Button>
+          {#if message.fromMaker && !message.hidden}
+            <Button variant="link" onclick={event => openReport(event, message.id)}>{t.report}</Button>
           {/if}
         </article>
       {/each}
@@ -126,6 +139,9 @@
       {/if}
     {/if}
   </div>
+  {#if target}
+    <HelpReport messageId={target} {reported} failed={start === "report-failed"} onclose={closeReport} onsent={() => reported = true} />
+  {/if}
 </section>
 
 <style>

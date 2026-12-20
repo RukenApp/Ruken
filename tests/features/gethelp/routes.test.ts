@@ -2,6 +2,8 @@ import { expect, it, mock } from "bun:test";
 import { databasePerRequest, type PrismaClient } from "../../../src/lib/server/db.ts";
 
 mock.module("../../../src/lib/server/generated/prisma/client.ts", () => import("../../support/generated/prisma/client.ts"));
+const { POST: report } = await import("../../../src/routes/api/help/messages/[message=id]/report/+server.ts");
+const { POST: decide } = await import("../../../src/routes/api/staff/help/[message=id]/+server.ts");
 const { POST: ask } = await import("../../../src/routes/api/games/[slug]/help/+server.ts");
 const { POST: write } = await import("../../../src/routes/api/help/[thread=id]/messages/+server.ts");
 const { PUT: change } = await import("../../../src/routes/api/help/[thread=id]/state/+server.ts");
@@ -23,13 +25,16 @@ const message = { words: "More" };
 const fix = { state: "fixed" };
 
 function fixture() {
-  const options = { visible: true, own: false, existing: false, fixed: false, streak: 0, limited: "" };
+  const options = { staff: false, hidden: false, fromMaker: true, asker: "one", visible: true, own: false, existing: false, fixed: false, streak: 0, limited: "" };
   const receipts = new Map<string, { kind: string; fingerprint: string; result?: unknown }>();
   let pending = "";
   const row = { id: thread, user: { name: "Ava" }, topic: "save", messages: [{ fromMaker: false, words: "Lost" }],
     game: { slug: "pond", name: "Pond", maker: { name: "Person", makerPage: { name: "Studio" } } } };
   const db = {
-    user: { findUniqueOrThrow: () => row.game.maker },
+    staffAssignment: { findMany: () => options.staff ? [{ role: "moderator" }] : [] },
+    helpReport: { upsert() {}, findMany: () => [{ userId: "player" }], deleteMany() {} },
+    reportOutcome: { createMany() {} },
+    user: { findMany: () => [{ id: "player" }], findUniqueOrThrow: () => row.game.maker },
     computerKey: { findUnique: () => ({ userId: "one", user: { status: "active" }, lastUsedAt: new Date() }) },
     game: { findFirst: () => options.visible ? { id: "game", helpThreads: [{ ...row, state: "open" }], makerUserId: options.own ? "one" : "maker" } : null },
     commandReceipt: {
@@ -42,7 +47,7 @@ function fixture() {
       return 1;
     },
     $queryRaw(query: TemplateStringsArray, uuid: string, key: string, by: number, lastRequest: bigint) {
-      if (Array.isArray(query) && query[0]?.includes("RateLimit")) return [{ count: options.limited === key ? 200 : 1, lastRequest }];
+      if (Array.isArray(query) && query[0]?.includes("RateLimit")) return [{ count: options.limited === key ? 500 : 1, lastRequest }];
       if (Array.isArray(query) && query[0]?.includes("INSERT")) return options.existing ? [] : [{ id: thread }];
       return [];
     },
@@ -56,18 +61,22 @@ function fixture() {
       update() {},
     },
     helpMessage: {
+      update() {},
+      findFirst: ({ where }: { where: { fromMaker: boolean; hiddenAt: null; thread?: { userId: string } } }) =>
+        where.fromMaker === options.fromMaker && where.hiddenAt === null && !options.hidden &&
+          (!where.thread || (options.visible && where.thread.userId === options.asker)) ? { id: thread } : null,
       create: () => ({ id: "message" }),
       findMany: () => Array.from({ length: options.streak }, () => ({ fromMaker: false })),
     },
   };
   const handle = databasePerRequest(() => db as unknown as PrismaClient, () => {});
-  async function call(handler: typeof ask | typeof write | typeof change, status: number, input: object | string,
+  async function call(handler: typeof report | typeof decide | typeof ask | typeof write | typeof change, status: number, input: object | string,
     { key = String(crypto.randomUUID()), signedIn = true, from = origin, type = "application/json", slug = "test-orbit-hop" } = {}) {
     const url = new URL("/", origin);
     const request = new Request(url, { method: handler === change ? "PUT" : "POST",
       body: typeof input === "string" ? input : JSON.stringify(input),
       headers: { "content-type": type, origin: from, "Idempotency-Key": key } });
-    const event = { url, request, params: { slug, thread }, locals: { viewer: signedIn ? { userId: "one", ageBand: "adult" } : null } } as never;
+    const event = { url, request, params: { slug, thread, message: thread }, locals: { viewer: signedIn ? { userId: "one", ageBand: "adult" } : null } } as never;
     const response = await handle({ event, resolve: async () => handler(event) });
     expect(response.status).toBe(status);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -217,4 +226,48 @@ it("guards Studio inbox reads, validates filters and returns the retry delay", a
   await read(200);
   options.limited = "api:inbox:read:one";
   await read(429);
+});
+
+it("keeps help reports and staff decisions private, strict and replayable", async () => {
+  const { call, options, receipts } = fixture();
+  const down = { decision: "take_down", reason: "spam" }, leave = { decision: "leave" };
+  const input = { reason: "scam", note: "  Hello  " };
+  await call(decide, 404, "{}");
+  options.staff = true;
+  for (const [handler, body, kind, result, bucket] of [
+    [report, input, "help-report", { reported: true }, "api:report:hour:one"],
+    [decide, down, "help-decide", { hidden: true }, "api:actions:one"],
+  ] as const) {
+    for (const from of ["", "https://other.test"]) await call(handler, 403, body, { from, signedIn: false });
+    await call(handler, handler === report ? 401 : 404, body, { signedIn: false });
+    await call(handler, 415, body, { type: "text/plain" });
+    await call(handler, 413, " ".repeat(8193));
+    await call(handler, 400, body, { key: "bad" });
+    for (const invalid of ["{", "[]", {}, { ...body, extra: true }, { ...body, reason: "bad" }])
+      await call(handler, 400, invalid);
+    options.hidden = true;
+    await call(handler, 404, body);
+    options.hidden = false;
+    options.fromMaker = false;
+    await call(handler, 404, body);
+    options.fromMaker = true;
+    const key = crypto.randomUUID();
+    expect(await call(handler, 200, body, { key })).toEqual(result);
+    expect(receipts.get(key)).toMatchObject({ kind, result });
+    options.limited = bucket;
+    expect(await call(handler, 200, body, { key })).toEqual(result);
+    expect(await call(handler, 409, { ...body, reason: "other" }, { key })).toBeNull();
+    await call(handler, 429, body);
+    options.limited = "";
+  }
+  for (const note of [false, {}, "\0", "😀".repeat(501)]) await call(report, 400, { ...input, note });
+  await call(report, 200, { ...input, note: "😀".repeat(500) });
+  for (const invalid of [{ decision: "take_down" }, { decision: "remove" }, { ...leave, reason: null }, { ...leave, reason: "spam" }])
+    await call(decide, 400, invalid);
+  expect(await call(decide, 200, leave)).toEqual({ hidden: false });
+  options.asker = "other";
+  await call(report, 404, input);
+  options.asker = "one";
+  options.visible = false;
+  await call(report, 404, input);
 });

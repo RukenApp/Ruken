@@ -20,7 +20,7 @@ test("the first-visit cookie notice saves choices, preserves focus across What a
   await expect(notice).toBeVisible();
   await expect(switches).toHaveCount(2);
   for (const control of await switches.all()) await expect(control).not.toBeChecked();
-  await button(words.language.button).click();
+  await button(words.language.button + " " + words.language.name).click();
   await page.getByRole("button", { name: words.language.name, exact: true }).click();
   expect((await context.cookies()).find((cookie) => cookie.name === "rk_lang")?.value).toBe(words.locale);
   await switches.last().click();

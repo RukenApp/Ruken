@@ -14,7 +14,8 @@
   }: { current?: boolean; onCard?: boolean; overClip?: boolean; onclick?: (event: MouseEvent) => void } = $props();
 </script>
 
-<button class="lang" class:current class:card={onCard} class:rk-glass={overClip} type="button" aria-label={words.language.button} data-state={onCard ? "on-card" : "page"} {onclick}>
+<button class="lang" class:current class:card={onCard} class:rk-glass={overClip} type="button"
+  aria-label={current ? words.language.button + " " + words.language.name : words.language.button} data-state={onCard ? "on-card" : "page"} {onclick}>
   <Icon name="globe" size="small" /><span class="word" aria-hidden="true">{current ? words.language.name : words.language.button}</span>
 </button>
 

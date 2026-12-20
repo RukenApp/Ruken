@@ -55,7 +55,16 @@
   function clearOfActions(control: Element): void {
     const row = dialog?.querySelector(":scope .actions");
     if (!dialog || !row || row.contains(control) || !body?.contains(control)) return;
-    const by = control.getBoundingClientRect().bottom - row.getBoundingClientRect().top;
+    const box = control.getBoundingClientRect();
+    const actionsTop = row.getBoundingClientRect().top;
+    if (body.scrollHeight > body.clientHeight && /auto|scroll/.test(getComputedStyle(body).overflowY)) {
+      const view = body.getBoundingClientRect();
+      const limit = Math.min(view.bottom, actionsTop);
+      if (box.bottom + 8 > limit) body.scrollBy({ top: box.bottom + 8 - limit, behavior: "instant" });
+      else if (box.top - 8 < view.top) body.scrollBy({ top: box.top - 8 - view.top, behavior: "instant" });
+      return;
+    }
+    const by = box.bottom - actionsTop;
     if (by > 0) dialog.scrollBy({ top: by + 8, behavior: "instant" });
   }
 
