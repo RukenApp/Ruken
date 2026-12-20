@@ -2,7 +2,7 @@ import { selectClip } from "../support/feed-actions.ts";
 import { player } from "../support/playing.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { layoutProblems } from "../support/layout.ts";
-import { openApp, pageRoot, tabKey } from "../support/phone.ts";
+import { openApp, pageRoot, presetConsent, tabKey } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
 
@@ -45,6 +45,7 @@ test("tapping a clip opens the bento game page with about, facts, updates, achie
   await waitForState(game(page), "ready");
   await page.reload();
   await waitForState(pageRoot(page), "ready");
+  await waitForState(game(page), "ready");
   await pageHasSettled(page, "[data-game-page]");
   await button(page, "All updates").click();
   await expect(page.getByText("Ready to play", { exact: true })).toBeVisible();
@@ -107,6 +108,63 @@ test("sign-in keeps the interrupted Play or Share destination", async ({ page })
   await button(page, "Sign in to send it to friends").click();
   await button(page, "Make an account").click();
   await expect(page).toHaveURL("/sign-up?next=%2Fg%2Ftest-orbit-hop");
+});
+
+async function holdGameLookup(page: Page) {
+  const path = "/g/test-orbit-hop";
+  const lookup = path + "/__route.js";
+  const release = Promise.withResolvers<void>();
+  const requested = page.waitForRequest(lookup);
+  await page.route(lookup, async route => {
+    await release.promise;
+    await route.continue();
+  });
+  await presetConsent(page);
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await waitForState(pageRoot(page), "ready");
+  await requested;
+  return { path, lookup, release: release.resolve };
+}
+
+async function leaveDirectGame(page: Page, destination: "Sign in" | "All reviews") {
+  const { path, lookup, release } = await holdGameLookup(page);
+  const target = destination === "Sign in" ? "/sign-in?next=" + encodeURIComponent(path) : path + "/reviews";
+  try {
+    if (destination === "Sign in") {
+      await button(page, "Report this game").click();
+      await waitForState(page.locator("[data-game-report]"), "signedOut");
+      await button(page, "Sign in").click();
+    } else {
+      await page.getByRole("button", { name: /^All (?:\d+ )?reviews$/ }).click();
+    }
+    await expect(page).toHaveURL(target);
+  } finally {
+    release();
+  }
+  // Join the pending route import before checking where its continuations left us.
+  await page.evaluate(async url => { await import(url); }, lookup);
+  await pageHasSettled(page, "[data-page]");
+  await expect(page).toHaveURL(target);
+}
+
+test("Sign in from Report survives a late game route lookup", async ({ page }) => {
+  await leaveDirectGame(page, "Sign in");
+});
+
+test("All reviews survives a late game route lookup", async ({ page }) => {
+  await leaveDirectGame(page, "All reviews");
+});
+
+test("browser Back from a direct game link reveals its clip", async ({ page }) => {
+  const { release } = await holdGameLookup(page);
+  const entries = await page.evaluate(() => history.length);
+  release();
+  await expect.poll(() => page.evaluate(() => history.length)).toBe(entries + 1);
+  await page.goBack();
+  const current = page.locator("[data-current=true]");
+  await waitForState(current.locator(".clip"), "playing");
+  await expect(current).toHaveAttribute("data-slug", "test-orbit-hop");
+  await expect(page).toHaveURL("/g/test-orbit-hop");
 });
 
 test("a player reports a game, changes the reason and takes back the report", async ({ page }) => {

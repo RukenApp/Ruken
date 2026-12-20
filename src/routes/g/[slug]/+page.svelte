@@ -1,6 +1,7 @@
 <script lang="ts">
   import { afterNavigate, beforeNavigate, goto, invalidateAll } from "$app/navigation";
-  import { resolve } from "$app/paths";
+  import { onDestroy } from "svelte";
+  import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
   import { FeedScreen, shareVia } from "../../../features/feed/feed.browser.ts";
   import { PlaytestNotes } from "../../../features/playtest/playtest.browser.ts";
@@ -56,13 +57,18 @@
     return () => clearTimeout(timer);
   });
   let editor = $state<{ confirmLeave(): boolean }>();
+  let preparing = $state<Promise<boolean>>();
+  function cancelPreparation() {
+    preparing = undefined;
+  }
+  onDestroy(cancelPreparation);
   beforeNavigate(event => {
     if (editor?.confirmLeave()) event.cancel();
+    else if (!event.shallow || event.to?.url.pathname !== page.url.pathname) cancelPreparation();
   });
   function closeEditor() {
     void goto(resolve("/g/[slug]", { slug: page.params.slug! }), { replace: true, invalidateAll: true });
   }
-  let preparing = $state<Promise<void>>();
   const navigation = $derived(page.state);
   const revealed = $derived(!preparing && !!navigation.revealed);
   let feed: FeedScreen | undefined = $state();
@@ -82,7 +88,7 @@
   }
   async function back() {
     // Even a shallow goto can wait for the server to resolve the shared address.
-    if (preparing) await preparing;
+    if (preparing && !(await preparing)) return;
     if (navigation.fromClip || navigation.shared) history.back();
     else void goto(resolve("/feed"));
   }
@@ -90,9 +96,19 @@
   afterNavigate(({ shallow }) => {
     if (shallow) return;
     if (!data.first || navigation.fromClip || navigation.shared || navigation.revealed) return;
-    preparing = goto(resolve("/g/[slug]", { slug: page.params.slug! }), { shallow: true, replace: true, state: { revealed: true } })
-      .then(() => goto(resolve("/g/[slug]", { slug: page.params.slug! }), { shallow: true, state: { shared: true } }))
-      .finally(() => { preparing = undefined; });
+    const path = resolve("/g/[slug]", { slug: page.params.slug! });
+    // Resolve without touching history. Even the first shallow goto could otherwise
+    // claim navigation after a link or visit has already taken us elsewhere.
+    const pending: Promise<boolean> = match(path).then(async () => {
+      if (preparing !== pending) return false;
+      await goto(path, { shallow: true, replace: true, state: { revealed: true } });
+      if (preparing !== pending) return false;
+      await goto(path, { shallow: true, state: { shared: true } });
+      return preparing === pending;
+    }).finally(() => {
+      if (preparing === pending) preparing = undefined;
+    });
+    preparing = pending;
   });
   $effect(() => {
     if (!data.result) return;
