@@ -1,3 +1,4 @@
+import { SESSION_SECONDS } from "../../lib/account-rules.ts";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { phoneNumber } from "better-auth/plugins";
@@ -39,7 +40,6 @@ export const PUBLIC_ROUTE_HEADER = "x-ruken-public-route";
  */
 export const PUBLIC_AUTH_PATHS: readonly string[] = ["/ok", "/get-session", "/sign-out"];
 
-const THIRTY_DAYS_SECONDS = 60 * 60 * 24 * 30;
 const ONE_DAY_SECONDS = 60 * 60 * 24;
 const TEN_MINUTES_SECONDS = 10 * 60;
 const PASSWORD_LENGTHS = { min: 8, max: 128 };
@@ -195,7 +195,7 @@ export function createAuth(options: AuthOptions) {
     },
 
     session: {
-      expiresIn: THIRTY_DAYS_SECONDS,
+      expiresIn: SESSION_SECONDS,
       updateAge: ONE_DAY_SECONDS,
       // No cookie cache: every request checks the Session row, so signing out or revoking a
       // session takes effect at once.

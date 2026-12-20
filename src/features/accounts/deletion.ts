@@ -1,3 +1,4 @@
+import { DELETION_WAIT_DAYS } from "../../lib/account-rules.ts";
 import type { Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { AccountDatabase } from "./repository.ts";
@@ -13,7 +14,7 @@ import {
 // 14 days the daily job (`purgeDueAccounts`) removes the person's details and leaves a tombstone.
 
 /** How long a person has to change their mind. */
-export const DELETION_WAIT_DAYS = 14;
+export { DELETION_WAIT_DAYS } from "../../lib/account-rules.ts";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What deletion needs: a database and the time. */

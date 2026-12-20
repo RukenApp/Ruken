@@ -30,9 +30,9 @@
 </div>
 
 <style>
-  :global(.rk-switch-row) { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--target-big); padding: var(--space-2) 0; border: 0; background: none; color: var(--chalk); text-align: left; cursor: pointer; font: inherit; }
+  :global(.rk-switch-row) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--target-big); padding: var(--space-2) 0; border: 0; background: none; color: var(--chalk); text-align: left; cursor: pointer; font: inherit; }
   :global(.rk-switch-row[data-disabled]) { cursor: progress; }
-  .words { flex: 1; display: grid; gap: var(--space-1); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
+  .words { flex: 1 1 7rem; display: grid; gap: var(--space-1); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
   small { font-weight: var(--weight-text); color: var(--sage); }
   .bad { color: var(--wrong); }
   .track { position: relative; flex: none; width: var(--target); height: calc(var(--target) * 0.58); border-radius: var(--radius-button); background: var(--switch-off); }

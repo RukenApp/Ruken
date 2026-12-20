@@ -3,6 +3,8 @@
      chips jump to each part; on a computer they sit in a column beside the text, elsewhere in a row above it. A part
      can hold more than words (the Cookies page's switches) through `more`. -->
 <script lang="ts">
+  import { resolve } from "$app/paths";
+  import type { PathnameWithSearchOrHash } from "$app/types";
   import { tick, type Snippet } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
@@ -16,6 +18,7 @@
   let {
     title,
     changed,
+    intro,
     short,
     parts,
     more,
@@ -25,6 +28,7 @@
     title: string;
     /** The day the page last changed, already written the person's way. */
     changed: string;
+    intro?: string;
     short: readonly string[];
     parts: readonly Part[];
     draft?: string;
@@ -34,7 +38,7 @@
   } = $props();
 
   const SHORT = "short";
-  const chips = $derived([{ value: SHORT, label: words.longRead.shortVersion }, ...parts.map((part) => ({ value: part.id, label: part.title }))]);
+  const chips = $derived([{ value: SHORT, label: words.longRead.shortVersion }, ...parts.filter(part => part.inContents !== false).map((part) => ({ value: part.id, label: part.title }))]);
   let picked = $state<string[]>([SHORT]);
   // On a phone the chips fold shut behind "On this page", so the title comes first (site.html, phone).
   let open = $state(false);
@@ -73,10 +77,23 @@
         {#each short as line (line)}<li><Icon name="check" /><span>{line}</span></li>{/each}
       </ul>
     </section>
+    {#if intro}<p>{intro}</p>{/if}
     {#each parts as part (part.id)}
       <section class="part" aria-labelledby="{part.id}-title">
         <h2 id={part.id} tabindex="-1"><span id="{part.id}-title">{part.title}</span></h2>
         {#if part.text}<p>{part.text}</p>{/if}
+        {#if part.bullets}
+          <ul class="bullets">{#each part.bullets as line (line)}<li>{line}</li>{/each}</ul>
+        {/if}
+        {#if part.after}<p>{part.after}</p>{/if}
+        {#if part.items}
+          <dl>
+            {#each part.items as item (item.name)}
+              <div><dt>{item.name}</dt><dd>{item.purpose} {item.duration}</dd></div>
+            {/each}
+          </dl>
+        {/if}
+        {#each part.links ?? [] as link (link.href)}<a href={resolve(link.href as PathnameWithSearchOrHash)}>{link.label}</a>{/each}
         {#if more}{@render more(part.id)}{/if}
       </section>
     {/each}
@@ -85,11 +102,16 @@
 {@render footer?.()}
 
 <style>
-  .long-read { display: grid; gap: var(--space-5); width: min(var(--reading-width), 100%); margin: 0 auto; padding: var(--space-3) 0 var(--space-7); }
+  .bullets { padding-inline-start: var(--space-5); list-style: disc; }
+  .bullets li { display: list-item; }
+  dl { margin: 0; display: grid; gap: var(--space-3); }
+  dt { overflow-wrap: anywhere; font-weight: var(--weight-strong); }
+  a { display: flex; align-items: center; min-height: var(--target); color: var(--pay-light); }
+  .long-read { overflow-wrap: break-word; grid-template-columns: minmax(0, 1fr); display: grid; gap: var(--space-5); width: min(var(--reading-width), 100%); margin: 0 auto; padding: var(--space-3) 0 var(--space-7); }
   .jump { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-card); background: var(--felt-raised); }
   .jump-title { padding-inline: var(--space-3); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); color: var(--sage); }
   .jump :global(.rk-chips) { flex-direction: column; gap: var(--space-1); }
-  .jump :global(.rk-chip) { justify-content: flex-start; min-height: var(--target-small); padding: 0 var(--space-3); background: none; text-align: left; }
+  .jump :global(.rk-chip) { justify-content: flex-start; min-height: var(--target); padding: 0 var(--space-3); background: none; text-align: left; white-space: normal; }
   .jump :global(.rk-chip[data-state="on"]) { background: var(--felt); color: var(--pay-light); }
   .fold { display: none; }
   .fold :global(.button) { justify-content: space-between; }
@@ -113,15 +135,23 @@
   li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); }
   li > :global(.icon) { color: var(--pay-light); }
   .part { display: grid; gap: var(--space-3); margin-top: var(--space-2); }
-  p { margin: 0; font: var(--weight-text) var(--text-md) / 1.6 var(--font-text); color: var(--chalk); }
+  @media (max-width: 15rem) {
+    h1 { font-size: var(--title-md); }
+    h2 { font-size: var(--text-lg); }
+    .fold :global(.button) { padding-inline: var(--space-1); }
+    .draft { flex-direction: column; align-items: start; padding: var(--space-3); }
+    .short { padding: var(--space-3); }
+    .short li { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  }
+  p, dd { margin: 0; font: var(--weight-text) var(--text-md) / 1.6 var(--font-text); color: var(--chalk); }
   /* Wider than a phone held upright: the chips stand in a column beside the text and stay in view while it scrolls;
      on a phone on its side the column is narrower and scrolls away with the page. */
   @media (min-width: 37.5625rem) {
     .long-read { grid-template-columns: 16.25rem minmax(0, 1fr); gap: var(--space-6); align-items: start; }
-    .jump { position: sticky; top: calc(var(--top-row-height) + var(--space-3)); }
+    .jump { max-height: calc(100dvh - var(--top-row-height) - var(--space-6)); overflow-y: auto; position: sticky; top: calc(var(--top-row-height) + var(--space-3)); }
   }
   @media (min-width: 37.5625rem) and (max-height: 31.25rem) and (orientation: landscape) {
     .long-read { grid-template-columns: 13.75rem minmax(0, 1fr); gap: var(--space-5); }
-    .jump { position: static; }
+    .jump { max-height: none; position: static; }
   }
 </style>

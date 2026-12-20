@@ -22,7 +22,6 @@
   import { validHandle } from "./handle.ts";
 
   const formId = $props.id();
-  let terms = $state(false);
   const words = getWords();
   const w = words.gettingIn;
   type Sheet = keyof typeof w.title;
@@ -237,11 +236,7 @@
     sheet === "name" ? !name.trim() || !handle : sheet === "about" && !!selected.subdivisionKind && !subdivision);
 </script>
 
-{#if terms}
-  <Card open look="solid" title={w.termsLink} onlanguage={() => (language = true)} onclose={() => (terms = false)} onback={() => (terms = false)}>
-    {#each w.termsParts as part (part.title)}<strong>{part.title}</strong><p>{part.line}</p>{/each}
-  </Card>
-{:else if picker}
+{#if picker}
   <Card open look="solid" title={labels[picker.part]} onlanguage={() => (language = true)} onclose={() => (picker = null)} onback={() => (picker = null)}>
     <div data-sheet={sheet} data-state={picker.part === "country" ? (sheet === "about" ? "pickc" : "ccpick") : picker.part === "year" ? "yrpick" : "pick"}>
       <PickerList pageSize={12} label={labels[picker.part]} choices={picker.choices} onpick={choose} />
@@ -304,7 +299,7 @@
             <Button variant="link" onclick={() => turn("signup")}>{w.make}</Button>
             {#if reason !== "locked"}<Button variant="link" onclick={() => turn("forgot")}>{w.title.forgot}</Button>{/if}
           {:else if sheet === "signup"}
-            <p>{w.terms} <Button variant="link" onclick={() => (terms = true)}>{w.termsLink}</Button> {w.and} <a href={resolve("/privacy")} target="_blank" rel="noopener">{w.privacy}</a>.</p>
+            <p>{w.terms} <a href={resolve("/terms")} target="_blank" rel="noopener">{w.termsLink}</a> {w.and} <a href={resolve("/privacy")} target="_blank" rel="noopener">{w.privacy}</a>.</p>
             {#if reason !== "taken"}<Button variant="link" onclick={() => turn("signin")}>{w.swap}</Button>{/if}
           {:else if sheet === "forgot"}<Button variant="link" onclick={() => turn("signin")}>{w.back}</Button>
           {:else if sheet === "parent"}<Button variant="quiet" onclick={ondone}>{w.skip}</Button>

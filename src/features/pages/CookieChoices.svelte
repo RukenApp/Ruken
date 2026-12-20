@@ -95,8 +95,11 @@
 <style>
   .choices { display: grid; padding: var(--space-1) var(--space-5); border-radius: var(--radius-card); background: var(--felt-raised); }
   .choices > :global(* + *) { border-top: var(--line) solid var(--quiet-line); }
-  .always { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target-big); padding: var(--space-2) 0; }
-  .words { flex: 1; display: grid; gap: var(--space-1); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
+  .always { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: var(--target-big); padding: var(--space-2) 0; }
+  .words { flex: 1 1 7rem; display: grid; gap: var(--space-1); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
   small { font-weight: var(--weight-text); color: var(--sage); }
   .on { flex: none; font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); color: var(--sage); }
+  @media (max-width: 15rem) {
+    .choices { padding-inline: var(--space-3); }
+  }
 </style>

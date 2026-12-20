@@ -4,7 +4,6 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import Button from "../../lib/ui/Button.svelte";
-  import Card from "../../lib/ui/Card.svelte";
   import Note from "../../lib/ui/Note.svelte";
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
@@ -20,7 +19,6 @@
   } = $props();
   const { join: w, gettingIn: legal } = getWords();
   let ask = $state(untrack(() => asking));
-  let terms = $state(false);
 
   function account(path: "/sign-in" | "/sign-up") {
     ask = false;
@@ -29,7 +27,7 @@
   }
 </script>
 
-<JoinFrame {onback} busy={ask || terms} {signedOut} onsignin={() => ask = true}>
+<JoinFrame {onback} busy={ask} {signedOut} onsignin={() => ask = true}>
   <main data-join data-state={member ? "member" : signedOut ? "signed-out" : "pick"}>
     <div class="intro">
       <GameWall {clips} />
@@ -46,7 +44,7 @@
           <Button data-pad-first="" onclick={() => signedOut ? ask = true : location.assign("/join/pay?next=" + encodeURIComponent(next))}>{w.continue}</Button>
           <Button variant="quiet" onclick={onback}>{w.notNow}</Button>
         </div>
-        <div class="legal"><Note>{legal.terms} <Button variant="link" onclick={() => terms = true}>{legal.termsLink}</Button> {legal.and} <a href={resolve("/privacy")} target="_blank" rel="noopener">{legal.privacy}</a>.</Note></div>
+        <div class="legal"><Note>{legal.terms} <a href={resolve("/terms")} target="_blank" rel="noopener">{legal.termsLink}</a> {legal.and} <a href={resolve("/privacy")} target="_blank" rel="noopener">{legal.privacy}</a>.</Note></div>
       </Tile>
       <WhatYouGet />
     {/if}
@@ -54,11 +52,7 @@
 </JoinFrame>
 
 <SignInAskCard bind:open={ask} line={w.return} onsignin={() => account("/sign-in")} onmake={() => account("/sign-up")} />
-{#if terms}
-  <Card open look="solid" title={legal.termsLink} onclose={() => terms = false}>
-    {#each legal.termsParts as part (part.title)}<strong>{part.title}</strong><p>{part.line}</p>{/each}
-  </Card>
-{/if}
+
 
 <style>
   .intro { display: grid; gap: var(--space-3); }

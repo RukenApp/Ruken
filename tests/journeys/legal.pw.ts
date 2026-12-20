@@ -2,11 +2,15 @@
 // opens with its short version and its parts, the chips jump to a part, and the Cookies page's two switches save the
 // consent record: save, read back, change and take back. Every layout.
 import { expect, test, type Page } from "@playwright/test";
+import { cookieList } from "../../src/features/pages/legal/cookies.ts";
+import { LAWYER_READ } from "../../src/features/pages/legal/signed.ts";
+import { TERMS_CHANGED, PRIVACY_CHANGED } from "../../src/features/pages/changed.ts";
+import { makeFormat } from "../../src/lib/words/format.ts";
 import { words as legal } from "../../src/lib/words/legal/en.ts";
 import { words as site } from "../../src/lib/words/site/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { layoutProblems } from "../support/layout.ts";
-import { openApp, pageRoot } from "../support/phone.ts";
+import { openApp, pageRoot, tabKey } from "../support/phone.ts";
 import { catchPostHog } from "../support/stand-ins.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -189,4 +193,86 @@ test("Cookies remembers a saved choice after client navigation", async ({ page }
   await expect(page).toHaveURL(/\/feed$/);
   await page.goBack();
   await expect(breaks(page)).toBeChecked();
+});
+
+async function checkDraft(page: Page, copy: typeof legal.terms | typeof legal.privacy, date: Date) {
+  await waitForState(page.locator(".long-read"), "ready");
+  const article = page.getByRole("article");
+  await expect(article.getByText(site.longRead.changed(makeFormat({ language: legal.locale }).date(date)))).toBeVisible();
+  await expect(article.getByText(copy.draft)).toHaveCount(LAWYER_READ ? 0 : 1);
+  for (const line of copy.short) await expect(article.locator("#short").getByText(line)).toBeVisible();
+  await expect(page.locator("footer")).toBeVisible();
+  await noMenu(page);
+}
+
+async function inventory(page: Page) {
+  const items = cookieList(legal);
+  await expect(page.locator("article dt")).toHaveText(items.map(item => item.name));
+  await expect(page.locator("article dd")).toHaveText(items.map(item => item.purpose + " " + item.duration));
+}
+
+test("terms open for anyone, say they are a draft, and lead to the maker agreement and to privacy", async ({ page }) => {
+  await openApp(page, "/terms", "unset");
+  await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "open");
+  await openApp(page, "/terms");
+  await checkDraft(page, legal.terms, TERMS_CHANGED);
+  for (const path of ["/legal/maker-agreement", "/privacy", "/help/how-the-feed-works"])
+    await expect(page.locator('article a[href="' + path + '"]')).toBeVisible();
+  await expect(page.locator("#membership").locator("..")).toContainText(words.join.price);
+  await expect(page.locator("article")).not.toContainText("Cancel");
+});
+
+test("privacy opens for anyone, says it is a draft, and leads to the terms", async ({ page }) => {
+  await openApp(page, "/privacy", "unset");
+  await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "closed");
+  await checkDraft(page, legal.privacy, PRIVACY_CHANGED);
+  await inventory(page);
+  await expect(page.locator('article a[href="/terms"]')).toBeVisible();
+});
+
+test("sign-up links to the terms and to privacy, and the keyboard alone reaches them", async ({ page }) => {
+  for (const path of ["/sign-up", "/join"]) {
+    await openApp(page, path);
+    for (const target of ["/terms", "/privacy"]) {
+      const link = page.locator('a[href="' + target + '"][target="_blank"]');
+      await expect(link).toHaveAttribute("rel", "noopener");
+      for (let i = 0; i < 32 && !(await link.evaluate(el => el === document.activeElement)); i++)
+        await page.keyboard.press(tabKey(page));
+      await expect(link).toBeFocused();
+    }
+  }
+});
+
+test("the Privacy page names what marks, follows, sends, reviews and talks keep", async ({ page }) => {
+  await openApp(page, "/privacy");
+  const article = page.getByRole("article");
+  for (const phrase of ["Like, Save or Repost", "More or less like this", "Makers and games you follow",
+    "follow you back", "who sent which game to whom", "we never tell the sender", "stars and words",
+    "talks and replies with your name", "reports made on yours", "We keep the id for a day.",
+    "playtest", "GitHub", "report a maker's page"]) await expect(article).toContainText(phrase);
+});
+
+test("the Cookies page lists every cookie and keeps a changed switch", async ({ page }) => {
+  await openApp(page, "/terms", "unset");
+  const notice = page.locator(".notice");
+  await waitForState(notice, "choices");
+  await notice.getByRole("button", { name: words.cookies.keep }).click();
+  await notice.getByRole("button", { name: words.cookies.whole }).click();
+  await expect(page).toHaveURL(/\/cookies$/);
+  await inventory(page);
+  await flip(page, breaks(page));
+  await openApp(page, "/cookies", "preserve");
+  await expect(breaks(page)).toBeChecked();
+  await expect(likes(page)).not.toBeChecked();
+});
+
+test("a long read is readable at twice the size on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  for (const path of ["/terms", "/privacy", "/cookies"]) {
+    await openApp(page, path);
+    await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+    await expect(page.locator("html")).toHaveCSS("font-size", "32px");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    expect(await page.locator("article").evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  }
 });
