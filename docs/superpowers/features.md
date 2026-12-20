@@ -250,4 +250,12 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Help (slice 6)
 
+- `tests/journeys/help.pw.ts` › `Help lists its topics and a typed word narrows the answers`
+- `tests/journeys/help.pw.ts` › `a word with no answer says so and leads back to the topics`
+- `tests/journeys/help.pw.ts` › `every guide is listed on the help page and opens`
+- `tests/journeys/help.pw.ts` › `the guide needs no account, and its how-tos come back to it`
+- `tests/journeys/help.pw.ts` › `How the feed works opens at its old address and says what Ruken never does`
+- `tests/journeys/help.pw.ts` › `an answer that does not exist shows the way back to Help`
+- `tests/journeys/help.pw.ts` › `every link on Help goes somewhere`
+
 ## One address (slice 6)
