@@ -4,6 +4,9 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { createChecks, GAME_PARTS, type Fix } from "../checks/checks.ts";
 import { GameError, slugProblem } from "../games/games.ts";
 import { reportedPages } from "../profiles/profiles.ts";
+import { reportedReviews, reviewCase } from "../reviews/reviews.ts";
+import { reportedTalks, postCase } from "../talks/talks.ts";
+import type { ReportedPost } from "./views.ts";
 import { caseView, revision } from "./case.ts";
 
 const words = pickMakerWords("en").checks;
@@ -34,7 +37,24 @@ export async function queue({ checks, userId }: Access) {
 
 export async function reportList({ checks, userId }: Access) {
   const games = (await checks.reports(userId)).map(({ game, name, count }) => ({ game, name, count }));
-  return { games, pages: await reportedPages() };
+  const [pages, reviews, talks] = await Promise.all([reportedPages(), reportedReviews(userId), reportedTalks(userId)]);
+  if (!reviews || !talks) throw new GameError(words.missing, 404);
+  return { games, pages, reviews, talks };
+}
+
+export async function reportedPost(userId: string, kind: string, id: string): Promise<ReportedPost> {
+  if (kind === "review" || kind === "answer") {
+    const row = await reviewCase(userId, kind, id);
+    if (row) return row;
+  } else if (kind === "talk" || kind === "reply") {
+    const row = await postCase(userId, kind === "talk" ? { talkId: id } : { replyId: id });
+    if (row) return {
+      kind, id, version: row.version, writer: row.user.name,
+      ...("title" in row ? { title: row.title, words: row.body, game: row.game } : { words: row.words, game: row.talk.game }),
+      reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })),
+    };
+  }
+  throw new GameError(words.missing, 404);
 }
 
 export async function review({ checks, userId, slug }: Access) {
