@@ -1,7 +1,7 @@
 import { isPublicHost, PUBLIC_ORIGIN } from "../../features/shell/host.ts";
 import type { RequestHandler } from "./$types";
 
-const privatePaths = ["/api/", "/jobs/", "/webhooks/", "/settings", "/me", "/make", "/studio", "/staff", "/join", "/play/"];
+const privatePaths = ["/api/", "/jobs/", "/webhooks/", "/settings", "/me", "/inbox", "/make", "/studio", "/staff", "/join", "/play/"];
 
 export const GET: RequestHandler = ({ url }) => {
   const rules = isPublicHost(url.hostname)

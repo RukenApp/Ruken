@@ -77,6 +77,9 @@
   // no menu over them (site.html #privacy, #cookiep).
   const topRow = $derived(page.data.topRow !== false);
   const menu = $derived(page.data.menu !== false);
+  const current = $derived(/^\/inbox(\/|$)/.test(page.url.pathname) ? "inbox"
+    : /^\/(me|settings)(\/|$)/.test(page.url.pathname) ? "you"
+    : /^\/(studio|make)(\/|$)/.test(page.url.pathname) ? "studio" : undefined);
   // The gamepad help card, opened by the pad's middle button or Gamepad help in the top row (owner 2026-12-06 00:28
   // UTC), labels what the pad does on every page; the back triggers move along the menu bar only where there is one.
   const padJobs = $derived(
@@ -181,7 +184,7 @@
     {#if fullBleed}{@render children()}{:else}
       <AppShell look="solid">
         {#if topRow}<TopRow {title} onlanguage={() => (language = true)} onback={title === undefined ? undefined : back} />{/if}
-        <main class="main">
+        <main class="main" class:inbox={page.route.id === "/inbox" && now === "on"}>
           {#if now === "on"}
             {@render children()}
           {:else}
@@ -189,9 +192,10 @@
           {/if}
         </main>
         {#if menu}
-          <MenuBar current={/^\/(me|settings)(\/|$)/.test(page.url.pathname) ? "you" : /^\/(studio|make)(\/|$)/.test(page.url.pathname) ? "studio" : undefined}
+          <MenuBar {current}
             onsearch={() => goto(resolve("/search"))} onpick={(place, button) => {
               if (place === "studio") void goto(resolve("/studio"));
+              else if (place === "inbox") void goto(resolve("/inbox"));
               else if (place !== "you") void goto(resolve("/feed"));
               else if (page.data.signedIn) void goto(resolve("/me"));
               else {
@@ -217,6 +221,7 @@
   /* The menu sits at the bottom when upright, so the page keeps clear of it. */
   .page { --menu-clear: calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap)); }
   .main { padding: 0 var(--edge) var(--menu-clear); }
+  .main.inbox { height: calc(100dvh - var(--menu-clear)); padding-bottom: 0; overflow: auto; }
   /* With no connection the frame fills the screen exactly: the top row takes what it needs and the card centres in the
      rest, scrolling inside itself if it ever needs more, so the page never runs past the screen. */
   .page:not(.bleed)[data-state="offline"] :global(.shell > .front) { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
