@@ -70,6 +70,13 @@ Prepare before check 12. Record exactly one live route in `wrangler.jsonc` under
 
 With separate approval, attach a throwaway Custom Domain to another Worker. Deploy `ruken-preview` listing it, inspect ownership, deploy without it, inspect again and remove the temporary hostname. Record whether deploy takes a listed hostname or releases an omitted one. Assume neither behavior during the switch. If omission releases it, revert the record on rollback before any further deploy.
 
+**Rehearsal result (2026-12-20, `wrangler 4.173.1`, `CI=true`, throwaway hostname `rehearsal-cutover.ruken.io` on temp Workers, cleaned up):**
+- Deploying **with** a listed `custom_domain` route silently **takes over** ownership from another Worker (exit `0`, no `409`, no prompt).
+- Deploying **without** `routes` **leaves** an already-attached Custom Domain in place (it does not release it).
+- `"workers_dev": true` alongside `routes` keeps `workers.dev` enabled and answering.
+
+Implications: deploying `ruken` with `ruken.io` listed in `env.production.routes` takes it from `ruken-offline` in one step; removing the route from `wrangler.jsonc` does **not** release `ruken.io` on rollback (see Going back below).
+
 ## Smoke checks
 
 Use bare origins. Each GET runs without credentials, cookies or redirect following. Require one PASS per check and exit zero. CI runs the same checks on the local build.
@@ -100,7 +107,7 @@ node packages/ruken/bin.js sign-out
 
 Keep the freeze during recovery. After **each** lever run `bun scripts/smoke.ts "$WORKERS_ORIGIN"` if offline (also repeat the apex 503 check), or the two-host command above if live.
 
-1. **Unknown visitor failure, default in the first hour.** Reverse step 2 to target `ruken-offline`. Reset both address secrets to the workers.dev origin and walk the app there. Immediately revert any merged record before other deploys can reclaim the hostname. Verify Back soon after the revert deploy. Moving the hostname leaves migrations, secrets, R2 bucket contents and vendor settings unchanged.
+1. **Unknown visitor failure, default in the first hour.** Reverse step 2 to reattach `ruken.io` to `ruken-offline` explicitly (`PUT /accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains` with `"override_existing_origin": true`, or a `ruken-offline` deploy with the route). Removing the route from `wrangler.jsonc` does **not** release `ruken.io` (confirmed in the 2026-12-20 rehearsal). Reset both address secrets to the workers.dev origin and walk the app there. Immediately revert any merged record before any further `ruken` deploy — a deploy listing `ruken.io` silently reclaims it from `ruken-offline`. Verify Back soon after the revert deploy. Moving the hostname leaves migrations, secrets, R2 bucket contents and vendor settings unchanged.
 2. **One bad version.** Confirm compatibility and use check 10's retained good version with `gh workflow run deploy.yml -f rollback="${GOOD_VERSION:?}"`. All current hosts serve that version. This leaves hostnames, bindings, migrations, secrets, R2 bucket contents and vendor settings unchanged. Check [Cloudflare limits](rollback.md) first.
 3. **Bad writes.** Follow [Neon point-in-time restore](rollback.md) within the measured window. Get explicit owner approval for this exact UTC instant because later writes are lost from the active branch. This rewinds database state including schema at that instant. It does not reverse migration files, secrets, R2 bucket contents or vendor settings. Reconcile schema and code before reopening.
 
