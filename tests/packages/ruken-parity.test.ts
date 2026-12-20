@@ -49,6 +49,9 @@ it("offers exactly the parity tools over stdio", () => {
     expect(inputSchema.properties.tellFollowers).toEqual({ type: "boolean" });
     expect(inputSchema.required).not.toContain("tellFollowers");
   }
+  const answer = specs.find((tool: { name: string }) => tool.name === "answer_help");
+  expect(answer.inputSchema.required).toEqual(["game", "thread", "words"]);
+  for (const key of answer.inputSchema.required) expect(answer.inputSchema.properties[key]).toEqual({ type: "string" });
   const tools = specs.map((tool: { name: string }) => tool.name);
   expect(tools.sort()).toEqual([...new Set(rows.map(row => row.mcp).filter(Boolean))].sort());
   for (const command of ["agree", "throw-away", "page take-down"])
@@ -61,15 +64,7 @@ it("forwards the optional follower switch from post and post change over CLI and
     requests.push({ method: request.method, path: new URL(request.url).pathname, body: await request.json() });
     return Response.json({ id: "news" });
   } });
-  async function run(command: string, input = "") {
-    const child = Bun.spawn(["node", "packages/ruken/bin.js", ...command.split(" ")], {
-      env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: "test-key" },
-      stdin: new TextEncoder().encode(input), stdout: "pipe", stderr: "pipe",
-    });
-    const output = await new Response(child.stdout).text();
-    expect(await child.exited, await new Response(child.stderr).text()).toBe(0);
-    return output;
-  }
+  const run = (command: string, input = "") => cli(server.port!, command, input);
   const path = "/api/v1/games/pond/updates";
   const words = { title: "News", body: "Jump" };
   try {
@@ -88,6 +83,47 @@ it("forwards the optional follower switch from post and post change over CLI and
         if (tellFollowers === "yes") expect(requests).toHaveLength(0);
         else expect(requests.shift()).toStrictEqual({ ...endpoint, body: tellFollowers === undefined ? words : { ...words, tellFollowers } });
       }
+    }
+  } finally { server.stop(true); }
+});
+
+async function cli(port: number, command: string, input = "") {
+  const child = Bun.spawn(["node", "packages/ruken/bin.js", ...command.split(" ")], {
+    env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + port, RUKEN_KEY: "test-key" },
+    stdin: new TextEncoder().encode(input), stdout: "pipe", stderr: "pipe",
+  });
+  const output = await new Response(child.stdout).text();
+  expect(await child.exited, await new Response(child.stderr).text()).toBe(0);
+  return output;
+}
+
+it("lists, reads and answers private questions through the CLI and MCP", async () => {
+  const requests: object[] = [];
+  const base = "/api/v1/games/pond/help";
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    const path = new URL(request.url).pathname;
+    const body = request.method === "POST" ? await request.json() : null;
+    requests.push({ path, body, method: request.method, keyed: request.headers.has("Idempotency-Key") });
+    const row = { id: "abc", player: "\u001b[31mAva", quote: "Lost", state: "open", topic: "save", studio: "Moon",
+      messages: [{ fromMaker: true, words: "Hello" }] };
+    return body ? Response.json({ message: "def" }, { status: 201 }) : Response.json(path === base ? { threads: [row] } : row);
+  } });
+  try {
+    for (const [command, name, args, suffix, text] of [
+      ["inbox pond", "list_help", {}, "", "Ava"],
+      ["inbox read pond abc", "read_help", { thread: "abc" }, "/abc", "Moon"],
+      ["inbox answer pond abc --words Hello", "answer_help", { thread: "abc", words: "Hello" }, "/abc/messages", "Answer sent."],
+    ] as const) {
+      const params = { name, arguments: { game: "pond", ...args } };
+      const output = await cli(server.port!, command);
+      const reply = JSON.parse(await cli(server.port!, "mcp", JSON.stringify({ id: 1, method: "tools/call", params }) + "\n")).result;
+      expect(reply.isError).toBe(false);
+      expect(output).toContain(text);
+      expect(output).not.toContain("\u001b");
+      expect(reply.content[0].text).toBe(output.trim());
+      const keyed = name === "answer_help";
+      const expected = { path: base + suffix, keyed, body: keyed ? { words: "Hello" } : null, method: keyed ? "POST" : "GET" };
+      expect(requests.splice(0)).toEqual([expected, expected]);
     }
   } finally { server.stop(true); }
 });

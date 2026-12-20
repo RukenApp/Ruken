@@ -13,3 +13,4 @@ export { default as ClipsRoom } from "./ClipsRoom.svelte";
 export { default as NumbersRoom } from "./NumbersRoom.svelte";
 export { default as ReviewsRoom } from "./ReviewsRoom.svelte";
 export { default as TalksRoom } from "./TalksRoom.svelte";
+export { default as StudioInbox } from "./StudioInbox.svelte";

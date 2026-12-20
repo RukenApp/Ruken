@@ -1,0 +1,35 @@
+[
+  {
+    "id": "help",
+    "browser": "List help questions",
+    "command": "inbox",
+    "mcp": "list_help",
+    "endpoint": "GET /api/v1/games/[game]/help",
+    "actions": [
+      "api/make/[game]/help#GET"
+    ],
+    "built": true
+  },
+  {
+    "id": "help-read",
+    "browser": "Read a help question",
+    "command": "inbox read",
+    "mcp": "read_help",
+    "endpoint": "GET /api/v1/games/[game]/help/[thread]",
+    "actions": [
+      "api/make/[game]/help/[thread=id]#GET"
+    ],
+    "built": true
+  },
+  {
+    "id": "help-answer",
+    "browser": "Answer a help question",
+    "command": "inbox answer",
+    "mcp": "answer_help",
+    "endpoint": "POST /api/v1/games/[game]/help/[thread]/messages",
+    "actions": [
+      "api/make/[game]/help/[thread=id]/messages#POST"
+    ],
+    "built": true
+  }
+]

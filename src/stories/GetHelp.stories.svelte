@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { HelpCard, HelpThread, type Thread } from "../features/gethelp/gethelp.browser.ts";
+  import { HelpAnswer, HelpCard, HelpThread, type Thread } from "../features/gethelp/gethelp.browser.ts";
   import picture from "../../tests/support/sample-game/0.jpg";
   import AppShell from "../lib/ui/AppShell.svelte";
   import MenuBar from "../lib/ui/MenuBar.svelte";
@@ -45,6 +45,22 @@
 
 <style>
   main { --menu-clear: calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap)); padding-inline: var(--edge); height: calc(100dvh - var(--menu-clear)); overflow: auto; }
-  @media (max-height: 31.25rem) and (orientation: landscape) { main { --menu-clear: var(--space-1); } }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    main { --menu-clear: var(--space-1); }
+    main.reply { padding-top: var(--top-row-height); }
+  }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) { main { --menu-clear: var(--space-1); padding-left: calc(var(--rail-width) + 2 * var(--space-5) + var(--edge)); } }
 </style>
+
+{#snippet reply(initial: "ready" | "sending" | "failed" | "sent" | "closed")}
+  <AppShell><main class="reply">
+    <HelpAnswer thread={{ ...example(initial === "closed" ? "fixed" : "sent"), player: "Ava", studio: maker,
+      madeAt: question.madeAt, state: initial === "closed" ? "fixed" : "open" }}
+      now={Date.parse("2026-12-18T13:00Z")} {initial} draft={initial === "ready" ? "" : "Try starting the game again."} />
+  </main><MenuBar current="studio" /></AppShell>
+{/snippet}
+<Story asChild name="HelpAnswer ready">{@render reply("ready")}</Story>
+<Story asChild name="HelpAnswer sending">{@render reply("sending")}</Story>
+<Story asChild name="HelpAnswer failed">{@render reply("failed")}</Story>
+<Story asChild name="HelpAnswer sent">{@render reply("sent")}</Story>
+<Story asChild name="HelpAnswer closed">{@render reply("closed")}</Story>

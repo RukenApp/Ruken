@@ -1,5 +1,9 @@
 import { command, type Answer, type Result } from "../actions/actions.ts";
-export { ask, openThreadId, threadForAsker, write, setState } from "./repository.ts";
+import { makerGame, forGame, threadForMaker, answer } from "./repository.ts";
+import { readWords } from "./rules.ts";
+export { studioQuery, readCursor, studioCursor } from "./rules.ts";
+export { forGame, threadForMaker, answer };
+export { forMaker, studioInboxCount, ask, openThreadId, threadForAsker, write, setState } from "./repository.ts";
 export { readWords, offered } from "./rules.ts";
 
 export const noStore = { "cache-control": "private, no-store" };
@@ -25,4 +29,18 @@ function project(result: Result) {
     return Response.json({ thread: result.threadId }, { status: result.existing ? 409 : 201, headers: noStore });
   if ("messageId" in result) return Response.json({ message: result.messageId }, { status: 201, headers: noStore });
   return Response.json({ fixed: result.fixed }, { headers: noStore });
+}
+
+export async function makerHelp(userId: string, slug: string, thread?: string, request?: Request) {
+  const game = await makerGame(userId, slug);
+  if (!game) return empty(404);
+  const gameId = game.id;
+  if (!thread) {
+    const threads = await forGame(userId, gameId);
+    return threads ? Response.json({ threads }, { headers: noStore }) : empty(404);
+  }
+  if (request) return helpCommand(request, fields => Object.keys(fields).length === 1 ? readWords(fields.words) : null,
+    (id, words) => answer(userId, id, thread, words, { gameId }));
+  const row = await threadForMaker(userId, thread, { gameId });
+  return row ? Response.json(row, { headers: noStore }) : empty(404);
 }

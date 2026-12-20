@@ -6,13 +6,14 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import "./studio.css";
 
-  let { visit = (path: string) => location.assign(path), count, name }: { visit?: (path: string) => void; count: number | null; name?: string } = $props();
-  const { studio: w } = pickMakerWords(getWords().locale);
+  let { visit = (path: string) => location.assign(path), count, name, inboxCount = 0 }: { inboxCount?: number; visit?: (path: string) => void; count: number | null; name?: string } = $props();
+  const { studio: w, inbox } = pickMakerWords(getWords().locale);
 </script>
 
 <section id="home" class="studio rk-solid" class:newmem={count === 0} class:signedout={count === null}
   data-state={count === null ? "signed-out" : count ? "ready" : "new"}>
   <h1>{w.title}</h1>
+  {#if inboxCount > 0}<a href={resolve("/make/inbox")}>{inbox.count(inboxCount)}</a>{/if}
   <div class="panel stack">
     <div class="group">
       <h2>{w.maker}</h2>

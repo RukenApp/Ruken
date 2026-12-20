@@ -290,6 +290,9 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Inbox and notices (slice 5b)
 
+- `tests/journeys/studio/studio-inbox.pw.ts` › `a maker finds what needs them`
+- `tests/journeys/inbox/get-help.pw.ts` › `the maker answers and the player is told`
+
 - `tests/journeys/inbox/get-help.pw.ts` › `a player asks a maker for help`
 - `tests/journeys/inbox/help-thread.pw.ts` › `a player writes back, says it is fixed, and reopens`
 - `tests/journeys/inbox/help-thread.pw.ts` › `after two days the player can add more and nothing leads nowhere`

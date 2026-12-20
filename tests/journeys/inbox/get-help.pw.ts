@@ -1,3 +1,4 @@
+import { question } from "../studio/help.ts";
 import { expect, test } from "@playwright/test";
 import { openApp } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
@@ -64,4 +65,36 @@ test("a player asks a maker for help", async ({ page }, info) => {
     await db.helpThread.deleteMany({ where: { userId } });
     await finish();
   }
+});
+
+test("the maker answers and the player is told", async ({ page, browser }, info) => {
+  const reader = await browser.newPage({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() });
+  const { thread, player, finish } = await question(page, info, reader);
+  try {
+    await openApp(page, "/make/inbox/help/" + thread.id);
+    const answer = page.locator("[data-help-answer]");
+    await waitForState(answer, "ready");
+    const keys: string[] = [];
+    await page.route("**/api/make/*/help/*/messages", async route => {
+      keys.push(route.request().headers()["idempotency-key"]!);
+      if (keys.length === 1) {
+        expect((await route.fetch()).status()).toBe(201);
+        return route.abort();
+      }
+      return route.continue();
+    });
+    await answer.getByRole("textbox").fill("Restart the game.");
+    await answer.getByText("Send to Dana").click();
+    await waitForState(answer, "failed");
+    await expect(answer.getByRole("alert")).toBeInViewport({ ratio: 1 });
+    await expect(answer.getByRole("textbox")).toHaveValue("Restart the game.");
+    await answer.getByRole("button", { name: "Try again" }).click();
+    await waitForState(answer, "sent");
+    expect(keys).toEqual([keys[0], keys[0]]);
+    await expect(answer.getByRole("status")).toHaveText("It's in Dana's inbox.");
+    await player!.open();
+    await player!.screen.getByText("Moon Studio answered your question").click();
+    await waitForState(reader.locator("[data-help-thread]"), "answered");
+    await expect(reader.getByText("Restart the game.")).toHaveCount(1);
+  } finally { await reader.close(); await finish(); }
 });

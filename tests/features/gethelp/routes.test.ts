@@ -5,6 +5,17 @@ mock.module("../../../src/lib/server/generated/prisma/client.ts", () => import("
 const { POST: ask } = await import("../../../src/routes/api/games/[slug]/help/+server.ts");
 const { POST: write } = await import("../../../src/routes/api/help/[thread=id]/messages/+server.ts");
 const { PUT: change } = await import("../../../src/routes/api/help/[thread=id]/state/+server.ts");
+const { GET: studio } = await import("../../../src/routes/api/inbox/studio/+server.ts");
+const browser = [
+  (await import("../../../src/routes/api/make/[game]/help/+server.ts")).GET,
+  (await import("../../../src/routes/api/make/[game]/help/[thread=id]/+server.ts")).GET,
+  (await import("../../../src/routes/api/make/[game]/help/[thread=id]/messages/+server.ts")).POST,
+] as const;
+const token = [
+  (await import("../../../src/routes/api/v1/games/[game]/help/+server.ts")).GET,
+  (await import("../../../src/routes/api/v1/games/[game]/help/[thread]/+server.ts")).GET,
+  (await import("../../../src/routes/api/v1/games/[game]/help/[thread]/messages/+server.ts")).POST,
+] as const;
 const origin = "https://example.test";
 const thread = "a".repeat(24);
 const question = { topic: "save", words: "Help" };
@@ -15,8 +26,12 @@ function fixture() {
   const options = { visible: true, own: false, existing: false, fixed: false, streak: 0, limited: "" };
   const receipts = new Map<string, { kind: string; fingerprint: string; result?: unknown }>();
   let pending = "";
+  const row = { id: thread, user: { name: "Ava" }, topic: "save", messages: [{ fromMaker: false, words: "Lost" }],
+    game: { slug: "pond", name: "Pond", maker: { name: "Person", makerPage: { name: "Studio" } } } };
   const db = {
-    game: { findFirst: () => options.visible ? { id: "game", makerUserId: options.own ? "one" : "maker" } : null },
+    user: { findUniqueOrThrow: () => row.game.maker },
+    computerKey: { findUnique: () => ({ userId: "one", user: { status: "active" }, lastUsedAt: new Date() }) },
+    game: { findFirst: () => options.visible ? { id: "game", helpThreads: [{ ...row, state: "open" }], makerUserId: options.own ? "one" : "maker" } : null },
     commandReceipt: {
       findUnique: ({ where }: { where: { userId_id: { id: string } } }) => receipts.get(where.userId_id.id),
       update({ data }: { data: { result: unknown } }) { receipts.get(pending)!.result = data.result; },
@@ -27,8 +42,8 @@ function fixture() {
       return 1;
     },
     $queryRaw(query: TemplateStringsArray, uuid: string, key: string, by: number, lastRequest: bigint) {
-      if (query[0]?.includes("RateLimit")) return [{ count: options.limited === key ? 100 : 1, lastRequest }];
-      if (query[0]?.includes("INSERT")) return options.existing ? [] : [{ id: thread }];
+      if (Array.isArray(query) && query[0]?.includes("RateLimit")) return [{ count: options.limited === key ? 200 : 1, lastRequest }];
+      if (Array.isArray(query) && query[0]?.includes("INSERT")) return options.existing ? [] : [{ id: thread }];
       return [];
     },
     async $transaction(run: (tx: unknown) => Promise<unknown>) {
@@ -37,7 +52,7 @@ function fixture() {
     helpThread: {
       findFirstOrThrow: () => ({ id: thread }),
       findFirst: ({ where }: { where: { state?: string } }) => where.state ? options.existing ? { id: thread } : null :
-        options.visible ? { state: options.fixed ? "fixed" : "open", gameId: "game" } : null,
+        options.visible ? { ...row, state: options.fixed ? "fixed" : "open", gameId: "game" } : null,
       update() {},
     },
     helpMessage: {
@@ -61,7 +76,7 @@ function fixture() {
     if (status >= 400 && status !== 409) expect(body).toBe("");
     return body ? JSON.parse(body) : null;
   }
-  return { call, options };
+  return { call, options, handle, receipts };
 }
 
 it("guards all three commands and rejects malformed or inaccessible targets", async () => {
@@ -132,4 +147,74 @@ it("limits by member, game and consecutive messages with Retry-After", async () 
   await call(change, 429, fix);
   options.streak = 5;
   await call(write, 429, message);
+});
+
+it("lists, reads and answers alike through the maker and token endpoints", async () => {
+  for (const handlers of [browser, token]) {
+    const { handle, options, receipts } = fixture();
+    const key = crypto.randomUUID();
+    async function run(index: 0 | 1 | 2, status: number, {
+      from = index === 2 ? origin : "", target = thread, id = key, signedIn = true, input = message,
+    } = {}) {
+      const url = new URL("/", origin);
+      const request = new Request(url, { method: index === 2 ? "POST" : "GET",
+        body: index === 2 ? JSON.stringify(input) : undefined, headers: { ...(from && { origin: from }), "content-type": "application/json",
+          authorization: "Bearer rk_" + "a".repeat(52), "Idempotency-Key": id } });
+      const event = { request, url, params: { game: "pond", thread: index ? target : undefined },
+        locals: { viewer: signedIn ? { userId: "one" } : null, root: { auth: {} } } } as never;
+      const response = await handle({ event, resolve: async () => handlers[index](event) });
+      expect(response.status).toBe(status);
+      if (handlers === browser || status < 300) expect(response.headers.get("cache-control")).toBe("private, no-store");
+      if (status === 429) expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
+      if (handlers === token && status >= 400) {
+        expect(response.headers.get("content-type")).toContain("application/json");
+        expect(await response.json()).toEqual({ problem: expect.stringMatching(/\S/) });
+        return;
+      }
+      const body = await response.text();
+      if (status >= 400) expect(body).toBe("");
+      return body ? JSON.parse(body) : null;
+    }
+    if (handlers === browser) {
+      for (const i of [0, 1, 2] as const) {
+        await run(i, 403, { from: "https://elsewhere.test" });
+        await run(i, 401, { signedIn: false });
+      }
+      await run(2, 403, { from: "" });
+    }
+    await run(1, 404, { target: "!" });
+    await run(2, 400, { input: { words: " " } });
+    expect(await run(0, 200)).toMatchObject({ threads: [{ id: thread, player: "Ava", quote: "Lost" }] });
+    expect(await run(1, 200)).toMatchObject({ id: thread, player: "Ava", studio: "Studio" });
+    expect(await run(2, 201)).toEqual({ message: "message" });
+    expect(receipts.get(key)).toMatchObject({ kind: "help-answer", result: { messageId: "message" } });
+    await run(2, 409, { input: { words: "Changed" } });
+    options.fixed = true;
+    await run(2, 409, { id: crypto.randomUUID() });
+    options.fixed = false;
+    options.limited = "api:help:answer:one";
+    expect(await run(2, 201)).toEqual({ message: "message" });
+    await run(2, 429, { id: crypto.randomUUID() });
+    options.visible = false;
+    for (const i of [0, 1, 2] as const) await run(i, 404);
+  }
+});
+
+it("guards Studio inbox reads, validates filters and returns the retry delay", async () => {
+  const { handle, options } = fixture();
+  async function read(status: number, query = "", signedIn = true) {
+    const url = new URL("/api/inbox/studio" + query, origin);
+    const event = { url, request: new Request(url), locals: { viewer: signedIn ? { userId: "one" } : null } } as never;
+    const response = await handle({ event, resolve: async () => studio(event) });
+    expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    if (status === 429) expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
+    if (status === 200) expect(await response.json()).toMatchObject({ studio: "Studio", rows: [] });
+  }
+  await read(401, "", false);
+  await read(400, "?show=bad");
+  await read(400, "?before=bad");
+  await read(200);
+  options.limited = "api:inbox:read:one";
+  await read(429);
 });

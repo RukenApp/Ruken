@@ -1,0 +1,89 @@
+<!-- Xbox Game Pass activity list, studio.html#s-inbox -->
+<script lang="ts">
+  import { resolve } from "$app/paths";
+  import Button from "../../lib/ui/Button.svelte";
+  import Chips from "../../lib/ui/Chips.svelte";
+  import Face from "../../lib/ui/Face.svelte";
+  import Row from "../../lib/ui/Row.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickTalkWords } from "../../lib/words/talks/index.ts";
+  import type { Show, StudioPage } from "../gethelp/gethelp.browser.ts";
+  import "./studio.css";
+
+  let { inbox, show, onfilter, onretry }: {
+    inbox: StudioPage | null; show: Show; onfilter?: (show: string) => void; onretry?: () => void;
+  } = $props();
+  const { locale } = getWords(), { inbox: w } = pickMakerWords(locale), { ago } = pickTalkWords(locale);
+  const chips = Object.entries(w.filters).map(([value, label]) => ({ value, label }));
+  let rows = $derived(inbox?.rows ?? []), next = $derived(inbox?.next);
+  let loading = $state(false), failed = $state(false);
+  let request: AbortController | undefined;
+  $effect(() => {
+    void inbox;
+    loading = failed = false;
+    return () => request?.abort();
+  });
+  async function more() {
+    if (!next || loading) return;
+    request = new AbortController();
+    const { signal } = request;
+    loading = true;
+    failed = false;
+    try {
+      const response = await fetch("/api/inbox/studio?" + new URLSearchParams({ show, before: next }), { signal });
+      if (!response.ok) throw new Error();
+      const page: StudioPage = await response.json();
+      if (signal.aborted) return;
+      const seen = new Set(rows.map(row => row.id));
+      rows = [...rows, ...page.rows.filter(row => !seen.has(row.id))];
+      next = page.next;
+    } catch { if (!signal.aborted) failed = true; }
+    finally { if (!signal.aborted) loading = false; }
+  }
+</script>
+
+<section class="studio social rk-solid" data-studio-inbox
+  data-state={!inbox || failed ? "failed" : rows.length ? "ready" : show === "everything" ? "empty" : "nomatch"}>
+  <div class="group">
+    <h1>{w.title}</h1>
+    {#if inbox}<p class="hint">{w.hint(inbox.studio)}</p>{/if}
+  </div>
+  <Chips {chips} value={[show]} label={w.title} onpick={onfilter} />
+  {#if inbox}
+    {#if rows.length}
+      <div class="panel group">
+        {#each rows as row (row.id)}
+          {@const needs = row.quote !== null}
+          {@const time = ago(Date.parse(inbox.asOf) - Date.parse(row.at))}
+          <a href={resolve("/make/inbox/help/[id=id]", { id: row.id })}>
+            <Row title={needs ? w.needs(row.player, row.game) : w.fixed(row.player)}
+              line={w.line(row.quote === null ? row.game : w.quote(row.quote), time)} value={needs ? w.answer : undefined} fresh={needs}>
+              {#snippet picture()}<Face name={row.player} size="small" />{/snippet}
+            </Row>
+          </a>
+        {/each}
+      </div>
+    {:else}
+      <div class="panel group"><h2>{w.empty}</h2><p class="hint">{show === "everything" ? w.emptyHint : w.nomatch}</p></div>
+    {/if}
+  {/if}
+  {#if failed || !inbox}<p class="issue" role="alert">{w.failed}</p>{/if}
+  {#if !inbox || next}
+    <Button variant="quiet" state={loading ? "busy" : "rest"} busyWord={w.loading}
+      onclick={inbox ? more : onretry}>{failed || !inbox ? w.retry : w.more}</Button>
+  {/if}
+</section>
+
+<style>
+  section { max-height: calc(100dvh - var(--top-row-height) - var(--menu-clear)); overflow: auto; scroll-padding: var(--space-3); }
+  .studio a { text-decoration: none; }
+  .studio a :global(.row) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); }
+  .studio a :global(.words) { grid-template-columns: minmax(0, 1fr); }
+  .studio a :global(.value) { color: var(--pay-light); font-weight: var(--weight-strong); }
+  @media (max-width: 37.5rem) {
+    .studio a :global(.row) { grid-template-columns: auto minmax(0, 1fr); }
+    .studio a :global(.value) { grid-column: 2; }
+    .studio :global(.rk-chip) { padding-inline: var(--space-2); font-size: var(--text-sm); }
+  }
+</style>

@@ -1,0 +1,20 @@
+import { makerHelp } from "../../../../features/gethelp/gethelp.ts";
+import { problem } from "../api.server.ts";
+
+const messages: Record<number, string> = {
+  400: "Check your answer and try again.",
+  404: "We can't find that game or question.",
+  409: "Read the question again before sending a new answer.",
+  413: "That answer is too long.",
+  415: "Send your answer as JSON.",
+  429: "Please wait and try again.",
+};
+
+export async function apiHelp(...args: Parameters<typeof makerHelp>) {
+  const response = await makerHelp(...args);
+  if (response.ok) return response;
+  const answer = problem(response.status, messages[response.status] ?? "We couldn't help with that question. Try again.");
+  const retry = response.headers.get("retry-after");
+  if (retry) answer.headers.set("retry-after", retry);
+  return answer;
+}

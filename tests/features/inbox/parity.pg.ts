@@ -1,3 +1,4 @@
+import { threadForAsker } from "../../../src/features/gethelp/gethelp.ts";
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
 import { holdsYes } from "../../../src/features/accounts/repository.ts";
@@ -372,4 +373,43 @@ it("shows shared talks only to current friends who can read them, even with aler
   await check(false);
   await undo(id);
   expect(await db.talkSend.findMany({ where: { talkId } })).toEqual([other]);
+}));
+
+it("shows only the newest visible help answer, with the thread's studio and audience", () => inside(async () => {
+  const db = database.prisma, userId = "help-reader";
+  const reader = { ...viewer, userId };
+  await db.user.create({ data: { id: userId, name: "Ava", email: "help-reader@example.test" } });
+  const where = { id: gameId };
+  await db.game.update({ where, data: { state: "live", ageRating: "age_3", contentMarks: [] } });
+  await db.makerPage.update({ where: { userId: maker }, data: { name: "Studio", listed: false } });
+  const { id } = await db.helpThread.create({ data: { userId, gameId, madeAt: earlier, lastAt: now, topic: "save", state: "open" } });
+  const base = { userId: maker, threadId: id, fromMaker: true };
+  const first = await db.helpMessage.create({ data: { ...base, words: "First", madeAt: earlier } });
+  const last = await db.helpMessage.create({ data: { ...base, words: "Last", madeAt: now } });
+  async function check(quote?: string, ping = !!quote) {
+    const { rows } = await inboxPage(reader, options, "answers");
+    expect(rows).toHaveLength(quote ? 1 : 0);
+    expect(await inboxNew(reader, options)).toBe(Number(ping));
+    const thread = await threadForAsker(reader, id, clock);
+    expect(thread?.messages.filter(m => !m.hidden).at(-1)?.words).toBe(quote);
+    if (quote) expect(rows[0]).toMatchObject({ kind: "help_answer", targetId: id, name: thread?.maker, photoKey: null, extra: { quote } });
+  }
+  await check("Last");
+  await setAlert(reader, crypto.randomUUID(), "answers", false, clock);
+  await check("Last", false);
+  await setAlert(reader, crypto.randomUUID(), "answers", true, clock);
+  await db.game.update({ where, data: { state: "draft" } });
+  await check();
+  await db.game.update({ where, data: { state: "live", ageRating: "age_18", contentMarks: ["sex_or_nudity"] } });
+  await check();
+  expect((await inboxPage({ ...reader, ageBand: "adult" }, options)).rows).toHaveLength(1);
+  await db.game.update({ where, data: { ageRating: "age_3", contentMarks: [] } });
+  await db.user.update({ where: { id: maker }, data: { status: "pending_deletion" } });
+  expect((await inboxPage(reader, options)).rows).toEqual([]);
+  expect(await inboxNew(reader, options)).toBe(0);
+  await db.user.update({ where: { id: maker }, data: { status: "active" } });
+  await db.helpMessage.update({ where: { id: last.id }, data: hidden });
+  await check("First");
+  await db.helpMessage.update({ where: { id: first.id }, data: hidden });
+  await check();
 }));

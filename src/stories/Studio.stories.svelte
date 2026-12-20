@@ -3,7 +3,7 @@
   import upright from "./clips/ladder/tall/poster.jpg";
   import wide from "./clips/ladder/wide/poster.jpg";
   import { CheckList, MachineReport, FixList, AcceptedScreen, GameHome, ReviewsRoom, TalksRoom, GamePageRoom, UpdatePost, ClipsRoom, NumbersRoom,
-    MakerDeal, QuestionScreen, StudioHome, YourGames } from "../features/studio/studio.browser.ts";
+    MakerDeal, QuestionScreen, StudioInbox, StudioHome, YourGames } from "../features/studio/studio.browser.ts";
 
   const { Story } = defineMeta({ title: "Studio/Adding a game" });
   const visit = () => undefined;
@@ -14,6 +14,10 @@
   const game = { ...initial, poster: wide, state: "live", everLive: true, sent: false, soon: null, parts: [], other: false };
   const room = { slug: game.slug, name: game.name };
   const date = new Date("2026-12-17T12:00Z");
+  const inbox = { studio: maker.name, asOf: date.toISOString(), next: null, rows: [
+    { id: "a", player: "Ava", game: game.name, at: "2026-12-17T11:00Z", quote: "My save is missing after the update." },
+    { id: "b", player: "Sam", game: "Frog Inn", at: "2026-12-17T10:00Z", quote: null },
+  ] };
   const socialPost = { id: "abc", name: "Sam", madeAt: date, changedAt: date, hidden: false, mine: false };
   const review = { ...socialPost, stars: 4, words: "I love the windy cliffs. Could you add an easy mode?", photo: null,
     yes: 0, no: 0, voted: null, showsPlayed: true, playedSeconds: 900, fromPlaytest: false, tellAFriend: true };
@@ -83,3 +87,9 @@
 <Story asChild name="TalksRoom pinned"><TalksRoom {...room} talks={[{ ...talk, pinnedAt: date }]} /></Story>
 <Story asChild name="TalksRoom closed"><TalksRoom {...room} talks={[{ ...talk, closedAt: date }]} /></Story>
 <Story asChild name="TalksRoom failed"><TalksRoom {...room} talks={[talk]} failed={talk.id} /></Story>
+
+<Story asChild name="StudioHome inbox"><StudioHome {visit} count={3} inboxCount={2} name={maker.name} /></Story>
+<Story asChild name="StudioInbox ready"><StudioInbox {inbox} show="everything" /></Story>
+<Story asChild name="StudioInbox empty"><StudioInbox inbox={{ ...inbox, rows: [] }} show="everything" /></Story>
+<Story asChild name="StudioInbox nomatch"><StudioInbox inbox={{ ...inbox, rows: [] }} show="needs" /></Story>
+<Story asChild name="StudioInbox failed"><StudioInbox inbox={null} show="everything" /></Story>

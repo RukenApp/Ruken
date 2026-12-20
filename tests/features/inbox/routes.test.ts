@@ -25,9 +25,11 @@ async function call(method: "GET" | "POST", status: number, input = "", signedIn
       expect(args[1]).toBe(method === "GET" ? "api:inbox:read:one" : "api:inbox:seen:one");
       return [{ count, lastRequest: args[3] }];
     },
-    $executeRaw(query: TemplateStringsArray, user: string, date: Date) {
+    $executeRaw(query: { text: string; values: [string, Date] }) {
       writes++;
-      expect(query[0]).toContain('INSERT INTO "InboxState"');
+      const [user, date] = query.values;
+      expect(query.text).toContain('INSERT INTO "InboxState"');
+      expect(query.text).toContain(JSON.parse(input).studio ? '"studioSeenAt"' : '"seenAt"');
       expect(user).toBe("one");
       expect(date.toISOString()).toBe(asOf);
     },
@@ -112,4 +114,10 @@ it("guards alert commands, replays only the same choice and returns private resp
   receipt = undefined;
   await put(429, valid, crypto.randomUUID());
   expect(writes).toBe(1);
+});
+
+it("accepts only an explicit true Studio flag", async () => {
+  await call("POST", 204, JSON.stringify({ asOf, studio: true }));
+  for (const studio of [false, null, 1, "true"]) await call("POST", 400, JSON.stringify({ asOf, studio }));
+  await call("POST", 400, JSON.stringify({ asOf, studio: true, more: true }));
 });
