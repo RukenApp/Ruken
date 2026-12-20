@@ -5,7 +5,6 @@ One line per journey: what a person does, and the test that proves it, written `
 
 ## The frame (slice 1)
 
-- Opening the app shows the frame: `tests/journeys/frame.pw.ts` › `the frame redirects to Fresh with the top row, tabs and menu`
 - Back stays inside the app: `tests/journeys/frame.pw.ts` › `Back from an external entry stays in Ruken in any language`
 - The frame fits every layout, including sign-in on a landscape tablet: `tests/journeys/frame.pw.ts` › `nothing spills past the screen and no two controls overlap`
 - Keys reach every control, with the ring only for keys: `tests/journeys/frame.pw.ts` › `Tab reaches every control and the ring shows only for keyboard focus`
@@ -266,3 +265,17 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/help.pw.ts` › `every link on Help goes somewhere`
 
 ## One address (slice 6)
+
+## The landing (slice 6)
+
+- `tests/journeys/landing.pw.ts` › `a stranger reads what Ruken is, in order, and goes to the feed`
+- `tests/journeys/landing.pw.ts` › `a signed-in person opening ruken.io lands on the feed, and About shows them the way back`
+- `tests/journeys/landing.pw.ts` › `a maker goes from the landing to the help for makers`
+- `tests/journeys/landing.pw.ts` › `the landing's foot leads to the terms and the privacy pages, with no underline`
+- `tests/journeys/landing.pw.ts` › `the landing links to Ruken's code on GitHub`
+- `tests/journeys/landing.pw.ts` › `the wall shows games a stranger may see, and the page stands with none`
+- `tests/journeys/landing.pw.ts` › `the blue button is on the first screen at every size`
+- `tests/journeys/landing.pw.ts` › `every link on the landing and its foot goes somewhere`
+- `tests/journeys/landing.pw.ts` › `a new visitor is tracked by nothing until they choose`
+- `tests/journeys/site/landing-budget.pw.ts` › `the phone landing stays under 150 KiB and shows its hero within 2.5 seconds on 4G`
+- `tests/journeys/frame.pw.ts` › `the frame opens Fresh with the top row, tabs and menu`

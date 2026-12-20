@@ -298,6 +298,7 @@
           {#if sheet === "signin"}
             <Button variant="link" onclick={() => turn("signup")}>{w.make}</Button>
             {#if reason !== "locked"}<Button variant="link" onclick={() => turn("forgot")}>{w.title.forgot}</Button>{/if}
+            <a class="about" href={resolve("/about")}>{words.settings.about}</a>
           {:else if sheet === "signup"}
             <p>{w.terms} <a href={resolve("/terms")} target="_blank" rel="noopener">{w.termsLink}</a> {w.and} <a href={resolve("/privacy")} target="_blank" rel="noopener">{w.privacy}</a>.</p>
             {#if reason !== "taken"}<Button variant="link" onclick={() => turn("signin")}>{w.swap}</Button>{/if}
@@ -327,6 +328,7 @@
   .buttons p, .fields p { color: var(--sage); margin: 0; font-size: var(--text-sm); line-height: var(--line-text); }
   .buttons p { text-align: center; }
   .buttons p :global(.button) { display: inline; padding: 0; font-size: inherit; min-height: 0; text-decoration: underline; }
+  .about { display: grid; place-items: center; min-height: var(--target-small); grid-column: 1 / -1; }
   a, strong { color: var(--chalk); }
   .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
   :global(dialog.card:has([data-sheet]) .actions) { position: static; }

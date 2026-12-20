@@ -7,6 +7,7 @@
   import { pickSiteWords } from "../../lib/words/site/index.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
 
+  let { helpHome = false }: { helpHome?: boolean } = $props();
   const foot = pickSiteWords(getWords().locale).foot;
   let language = $state(false);
 </script>
@@ -17,14 +18,17 @@
     <b>{foot.players}</b>
     <a href={resolve("/feed")}>{foot.play}</a>
     <a href={resolve("/join")}>{foot.join}</a>
+    {#if helpHome}<span aria-current="page">{foot.help}</span>{:else}<a href={resolve("/help")}>{foot.help}</a>{/if}
   </nav>
   <nav aria-label={foot.makers}>
     <b>{foot.makers}</b>
     <a href={resolve("/make")}>{foot.add}</a>
+    <a href={resolve("/help/topic/[topic=topic]", { topic: "making" })}>{foot.makerHelp}</a>
     <a href={resolve("/legal/maker-agreement")}>{foot.agreement}</a>
   </nav>
   <nav aria-label={foot.smallPrint}>
     <b>{foot.smallPrint}</b>
+    <a href={resolve("/terms")}>{foot.terms}</a>
     <a href={resolve("/privacy")}>{foot.privacy}</a>
     <a href={resolve("/cookies")}>{foot.cookies}</a>
   </nav>
@@ -43,7 +47,7 @@
   }
   nav { display: grid; gap: var(--line); }
   b { font-weight: var(--weight-strong); margin-bottom: var(--space-1); }
-  a { display: flex; align-items: center; min-height: var(--target-small); color: var(--sage); text-decoration: none; }
+  a, span { display: flex; align-items: center; min-height: var(--target-small); color: var(--sage); text-decoration: none; }
   a:hover, a:focus-visible { color: var(--chalk); }
   small { grid-column: 1 / -1; color: var(--sage); font-size: var(--text-sm); }
   @media (max-width: 56.25rem) {
@@ -51,6 +55,7 @@
     footer :global(.wordmark) { grid-column: 1 / -1; }
   }
   @media (max-width: 37.5rem) {
-    footer { grid-template-columns: 1fr; }
+    footer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    nav:last-of-type, footer :global(.lang) { grid-column: 1 / -1; }
   }
 </style>

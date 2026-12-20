@@ -9,7 +9,7 @@ import { PAD, padReachesEverything, plugInPad, pressPad } from "../support/pad.t
 import { openApp, pageRoot, tabKey } from "../support/phone.ts";
 import { pageHasSettled } from "../support/wait.ts";
 
-test("the frame redirects to Fresh with the top row, tabs and menu", async ({ page }) => {
+test("the frame opens Fresh with the top row, tabs and menu", async ({ page }) => {
   await openApp(page);
   await expect(page.getByRole("banner")).toBeVisible();
   await expect(page).toHaveURL(/\/feed$/);
@@ -49,7 +49,7 @@ test("Tab reaches every control and the ring shows only for keyboard focus", asy
     expect(focused.ring, `the ring shows on "${focused.name}"`).toBe(true);
     reached.push(focused.name);
   }
-  const shown = await page.locator("dialog[open] :is(button, input, a[href]):enabled:visible").evaluateAll((all) =>
+  const shown = await page.locator("dialog[open] :is(button:enabled, input:enabled, a[href]):visible").evaluateAll((all) =>
     all.map((el) => el.id || el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName),
   );
   expect(reached.sort()).toEqual(shown.sort());
@@ -168,5 +168,5 @@ test("Back from an external entry stays in Ruken in any language", async ({ page
   await openApp(page, "/privacy");
   await page.locator("[data-pad-back]").evaluate((el) => el.setAttribute("aria-label", "Volver"));
   await pressPad(page, PAD.b);
-  await expect(page).toHaveURL(/\/feed$/);
+  await expect(page).toHaveURL(/\/$/);
 });

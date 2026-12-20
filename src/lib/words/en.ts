@@ -63,6 +63,7 @@ export const words = {
     back:"Back to the feed"
   },
   settings: {
+    help: "Help", about: "What is Ruken?", terms: "Terms",
     name: "Name and address", display: "Name", savedName: "Name and address changed",
     page: (handle: string) => `Your page is now ruken.io/@${handle}.`,
     invalid: "Type a name.", badaddr: "Use 3 to 30 lowercase letters, numbers and dots.",

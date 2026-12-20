@@ -18,5 +18,5 @@
   <meta property="og:description" content={description} />
   <meta property="og:type" content="website" />
   <meta property="og:url" content={canonical} />
-  {#if image}<meta property="og:image" content={image} />{/if}
+  {#if image}<meta property="og:image" content={image.startsWith("/") ? "https://ruken.io" + image : image} />{/if}
 </svelte:head>
