@@ -199,6 +199,9 @@ export async function undoCommand(viewer: Player, id: string, clock = systemCloc
         await tx.wishlist.createMany({ data: [{ userId, gameId, id, addedAt, createdAt }], skipDuplicates: true });
         break;
       }
+      case "talk_send":
+        await tx.talkSend.deleteMany({ where: { fromId: userId, id: { in: undo.ids } } });
+        break;
       case "send":
         await tx.gameSend.deleteMany({ where: { fromId: userId, id: { in: undo.ids } } });
         break;

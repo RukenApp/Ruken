@@ -6,8 +6,7 @@
   import LoadMore from "../../lib/ui/LoadMore.svelte";
   import Reply from "../../lib/ui/Reply.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
-  import ShareCard from "../../lib/ui/ShareCard.svelte";
-  import { getWords, setWords } from "../../lib/ui/words.ts";
+  import { getWords } from "../../lib/ui/words.ts";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import { loadPostReport } from "../actions/actions.browser.ts";
   import { shareVia } from "../feed/feed.browser.ts";
@@ -20,8 +19,6 @@
     phase?: "loading" | "failed"; posted?: boolean;
   } = $props();
   const words = getWords(), w = pickTalkWords(words.locale);
-  // No friend list or friend prompt when sharing a talk.
-  setWords({ ...words, share: { ...words.share, noFriends: "" } });
   let rows = $derived(replies);
   const view = $derived(phase ?? (!talk ? "gone" : talk.closedAt ? "closed" : rows.replies.length ? "ready" : "no-replies"));
   let expanded = $state<Record<string, boolean>>({});
@@ -136,8 +133,12 @@
           {onsignin} oncancel={() => draft = {}} onsaved={() => { draft = {}; onrefresh(); }} />
       {/key}
     {/if}
-    {#if sharing}<ShareCard open name={post.title} {link} onclose={() => sharing = false}
-      onway={key => shareVia(key, post.title, link)} />{/if}
+    {#if sharing}
+      {#await import("../sends/sends.browser.ts") then { SendCard }}
+        <SendCard talk={post.id} name={post.title} {link} signedIn={access !== "signed-out"} {onsignin}
+          onclose={() => sharing = false} onway={key => shareVia(key, post.title, link)} />
+      {:catch}<Toast message={w.actionFailed} ongone={() => sharing = false} />{/await}
+    {/if}
     {#if report}
       {#await loadPostReport() then PostReport}
         <PostReport {...report} {onlanguage} onclose={() => report = undefined} />

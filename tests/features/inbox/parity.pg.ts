@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
 import { holdsYes } from "../../../src/features/accounts/repository.ts";
-import { followedMakerIds, gameActions, wishlistOf } from "../../../src/features/actions/actions.ts";
+import { sendTalk, yourTurn } from "../../../src/features/sends/sends.ts";
+import { rules } from "../sends/handlers.ts";
+import { undoCommand, followedMakerIds, gameActions, wishlistOf } from "../../../src/features/actions/actions.ts";
 import { gamePage, gamesRepository, updatesOf, ownGameOr404, createGames } from "../../../src/features/games/games.ts";
 import { alerts, setAlert, decodeCursor, inboxNew, inboxPage, markSeen, type NoticeKind } from "../../../src/features/inbox/inbox.ts";
 import { playtestsOf } from "../../../src/features/playtest/playtest.ts";
@@ -316,4 +318,58 @@ it("tells followers once, only after publication and only while the game is visi
   await db.gameFollow.createMany({ data: [maker, followerId].map(userId => ({ userId, gameId: game.id, followedAt: earlier })) });
   expect(await ids(maker)).toEqual([]);
   expect((await ids()).sort()).toEqual([post.id, quiet.id].sort());
+}));
+
+it("shows shared talks only to current friends who can read them, even with alerts off", () => inside(async () => {
+  const db = database.prisma;
+  const teen = { userId: "young-friend", ageBand: "under16" as const };
+  const sender = { userId: actor, ageBand: "adult" as const };
+  const toId = teen.userId;
+  await db.user.create({ data: { id: toId, name: "Lee", email: "lee@example.test",
+    makerPage: { create: { name: "Lee", handle: toId, listed: true } },
+    inboxState: { create: { changedAt: earlier, pingAnswers: false, pingPlaytests: false, pingWishlist: false,
+      pingUpdates: false, pingLikes: false } } } });
+  const follow = { followerId: toId, makerId: actor, followedAt: new Date(0) };
+  await db.makerFollow.createMany({ data: [follow, { followerId: actor, makerId: toId, followedAt: new Date(0) }] });
+  const { id: talkId } = await db.talk.create({ data: { userId: maker, gameId, title: "Shortcut", ...posted } });
+  const game = { id: gameId };
+  await db.game.update({ where: game, data: { state: "live", ageRating: "age_18", contentMarks: ["sex_or_nudity"] } });
+  const send = async (id: string) =>
+    expect(await sendTalk(sender, id, talkId, [toId], rules, clock)).toEqual({ result: { sent: 1 } });
+  async function check(visible: boolean) {
+    const { rows } = await inboxPage(teen, options);
+    expect(rows.map(row => row.kind)).toEqual(visible ? ["talk_shared"] : []);
+    if (visible) expect(rows[0]).toMatchObject({ targetId: talkId, slug, extra: { title: "Shortcut" } });
+    expect(await inboxNew(teen, options)).toBe(Number(visible));
+    expect(await yourTurn(toId, clock)).toEqual([]);
+  }
+  const id = crypto.randomUUID();
+  await send(id);
+  await check(false);
+  await db.game.update({ where: game, data: { ageRating: "age_3", contentMarks: [] } });
+  await check(true);
+  await db.user.update({ where: { id: actor }, data: { status: "pending_deletion" } });
+  await check(false);
+  await db.user.update({ where: { id: actor }, data: { status: "active" } });
+  await db.talk.update({ where: { id: talkId }, data: hidden });
+  await check(false);
+  await db.talk.update({ where: { id: talkId }, data: shown });
+  await db.game.update({ where: game, data: { state: "draft" } });
+  await check(false);
+  await db.game.update({ where: game, data: { state: "live" } });
+  await db.makerFollow.deleteMany({ where: follow });
+  await check(false);
+  await db.makerFollow.create({ data: follow });
+  await check(true);
+
+  const duplicate = crypto.randomUUID();
+  await send(duplicate);
+  const undo = async (key: string) => expect(await undoCommand(sender, key, clock)).toEqual({ result: { undone: true } });
+  await undo(duplicate);
+  await check(true);
+  const other = await db.talkSend.create({ data: { talkId, fromId: maker, toId, sentAt: now } });
+  await undo(id);
+  await check(false);
+  await undo(id);
+  expect(await db.talkSend.findMany({ where: { talkId } })).toEqual([other]);
 }));

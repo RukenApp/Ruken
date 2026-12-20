@@ -163,3 +163,27 @@ it("shows only the newest 200 and charges simultaneous 50-friend commands as two
   expect(await db().gameSend.count({ where: { fromId: moss.id } })).toBe(50);
   expect(await db().commandReceipt.count({ where: { userId: moss.id } })).toBe(1);
 }));
+
+it("checks talk visibility, refuses the whole list, replays and shares the game send limit", () => inside(async () => {
+  const body = { to: [one.handle] }, id = key();
+  const now = new Date();
+  const { id: talk } = await db().talk.create({ data: { gameId: orbit.id, userId: two.id,
+    title: "Shortcut", madeAt: now, changedAt: now, hiddenAt: now, hiddenReason: "other" } });
+  await call("talkSend", 404, { talk: "missing", body });
+  await call("talkSend", 404, { talk, body });
+  await db().talk.update({ where: { id: talk }, data: { hiddenAt: null, hiddenReason: null, gameId: "seed-game-night" } });
+  await call("talkSend", 404, { talk, ageBand: "under16", body });
+  const receipts = await db().commandReceipt.count();
+  for (const invalid of [two.handle, pixel.handle, "unknown-pal"])
+    await call("talkSend", 403, { talk, body: { to: [one.handle, invalid] } });
+  expect(await db().talkSend.count({ where: { talkId: talk } })).toBe(0);
+  expect(await db().commandReceipt.count()).toBe(receipts);
+  const sendLimits = async () => ({ rules: [{ name: "shared", rule: { max: 1, windowMs: 3600000 } }] });
+  for (let i = 0; i < 2; i++)
+    expect(await (await call("talkSend", 200, { talk, id, body, sendLimits })).json()).toEqual({ sent: 1 });
+  await call("talkSend", 409, { talk, id, body: { to: [teen.handle] } });
+  await call("talkSend", 409, { id, body });
+  await call("talkSend", 429, { talk, body, sendLimits });
+  await call("send", 429, { body: { game, ...body }, sendLimits });
+  expect(await db().talkSend.count({ where: { talkId: talk } })).toBe(1);
+}));

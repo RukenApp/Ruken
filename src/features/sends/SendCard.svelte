@@ -12,10 +12,9 @@
   type Phase = "rest" | "loading" | "sending" | "sent" | "failed" | "undoing" | "undone";
 
   let {
-    open = $bindable(true), game, name, link, signedIn, onsignin, onclose, onway, onsent, initial,
+    open = $bindable(true), game, talk, name, link, signedIn, onsignin, onclose, onway, onsent, initial,
   }: {
     open?: boolean;
-    game: string;
     name: string;
     link: string;
     signedIn: boolean;
@@ -24,7 +23,7 @@
     onway: (key: string) => void;
     onsent?: (count: number) => void;
     initial?: { friends: Friend[]; picked?: string[]; now?: Phase; view?: "share" | "friends" | "ways" | "qr" };
-  } = $props();
+  } & ({ game: string; talk?: never } | { talk: string; game?: never }) = $props();
 
   const words = pickSendWords(getWords().locale);
   const start = untrack(() => initial);
@@ -78,9 +77,11 @@
       command.retry();
       return;
     }
-    const body = { game, to: [...picked] };
+    const to = [...picked];
+    const path = talk === undefined ? "/api/sends" : `/api/talks/${talk}/sends`;
+    const body = talk === undefined ? { game, to } : { to };
     const task = startCommand(async id => {
-      const response = await (undoId ? undo(undoId) : send("/api/sends", { method: "POST", id, body }));
+      const response = await (undoId ? undo(undoId) : send(path, { method: "POST", id, body }));
       if (!response.ok) return false;
       const result = await response.json();
       return undoId ? result.undone === true : result.sent === body.to.length;
@@ -107,7 +108,7 @@
 </script>
 
 <ShareCard bind:open {name} {link} {signedIn} {onway} {onsignin} {onclose} bind:picked {now} {undoFailed}
-  view={start?.view} pick={words.pick} undoing={words.undoing}
+  view={start?.view} pick={talk === undefined ? words.pick : undefined} undoing={words.undoing}
   friends={friends.map(({ name, handle, photoKey }) => ({ name, id: handle, face: photoKey ? "/media/" + photoKey : undefined }))}
   notice={loadFailed ? words.loadingFailed : queued ? words.queued : picked.length >= 50 ? words.full : undefined}
   retryLoad={loadFailed ? load : undefined}
