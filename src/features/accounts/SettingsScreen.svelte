@@ -66,6 +66,9 @@
         <Row title={w.devices} value={w.places(settings.count)} onclick={navigate("/settings/devices")} />
         {#if settings.teen}<Row title={w.feed} onclick={navigate("/settings/feed")} />{/if}
         <Row title={words.languageCard.title} value={words.language.name} onclick={navigate("/settings/language")} />
+        <Row title={w.help} onclick={navigate("/help")} />
+        <Row title={w.about} onclick={navigate("/about")} />
+        <Row title={w.terms} onclick={navigate("/terms")} />
         <Row title={words.cookies.title} value={w.cookies(Number(errors) + Number(analytics))} onclick={navigate("/settings/cookies")} />
         <Row title={words.gettingIn.privacy} onclick={navigate("/privacy")} />
       </div>

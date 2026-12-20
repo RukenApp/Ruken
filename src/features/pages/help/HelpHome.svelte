@@ -12,6 +12,7 @@
   import { search } from "./search.ts";
   import "./help.css";
 
+  const about = getWords().settings.about;
   const w = pickHelpWords(getWords().locale);
   const icons = { "signing-in": "phone", playing: "play", buying: "bag", making: "code" } as const;
   let { initialQuery = "" }: { initialQuery?: string } = $props();
@@ -33,6 +34,7 @@
     </div>
     <h2>{w.often}</h2>
     <AnswerLinks ids={featured} />
+    <a href={resolve("/about")}>{about}</a>
   {:else if resultState === "some"}
     <AnswerLinks ids={results} preview />
   {:else}
@@ -40,7 +42,7 @@
     <Button onclick={() => { query = ""; field.querySelector("input")?.focus(); }}>{w.reset}</Button>
   {/if}
 </div>
-<SiteFoot />
+<SiteFoot helpHome />
 
 <style>
   .help .topics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }

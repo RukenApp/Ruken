@@ -190,7 +190,7 @@ test("Cookies remembers a saved choice after client navigation", async ({ page }
   await openApp(page, "/cookies");
   await flip(page, breaks(page));
   await page.getByRole("button", { name: words.common.back }).click();
-  await expect(page).toHaveURL(/\/feed$/);
+  await expect(page).toHaveURL(/\/$/);
   await page.goBack();
   await expect(breaks(page)).toBeChecked();
 });

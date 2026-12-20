@@ -17,7 +17,7 @@
   let { next, clips, onback, signedOut = false, member = false, game = null, asking = false }: {
     next: string; onback: () => void; clips: WallClip[]; signedOut?: boolean; member?: boolean; game?: Game; asking?: boolean;
   } = $props();
-  const { join: w, gettingIn: legal } = getWords();
+  const { join: w, gettingIn: legal, settings } = getWords();
   let ask = $state(untrack(() => asking));
 
   function account(path: "/sign-in" | "/sign-up") {
@@ -48,6 +48,7 @@
       </Tile>
       <WhatYouGet />
     {/if}
+    <div class="legal"><a href={resolve("/about")}>{settings.about}</a></div>
   </main>
 </JoinFrame>
 

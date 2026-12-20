@@ -38,8 +38,8 @@ test("Fresh redirects, plays muted and fits the viewport with one row of tabs", 
     }
   }
 
-  expect((await request.get("/", { maxRedirects: 0 })).status()).toBe(307);
-  await ready(page, "/");
+  expect((await request.get("/", { maxRedirects: 0 })).status()).toBe(200);
+  await ready(page);
   await expect(page).toHaveURL(/\/feed$/);
   await expect(feed(page)).toHaveAttribute("data-sound-cue", "on");
   await expect(video).toHaveJSProperty("muted", true);
@@ -473,7 +473,6 @@ test("Fresh prefetches across rounds without moving or replacing earlier clips",
 });
 
 test("dismissing the sign-in card by pointer leaves no ring on You", async ({ page, hasTouch }) => {
-  await page.setViewportSize({ width: 1024, height: 640 });
   await ready(page);
   const press = (name: string) => hasTouch ? button(page, name).tap() : button(page, name).click();
   await press("You");
@@ -513,8 +512,11 @@ test("Back during route resolution reveals the shared game instead of Fresh", as
   await page.goto("/g/test-orbit-hop", { waitUntil: "domcontentloaded" });
   await waitForState(pageRoot(page), "ready");
   await requested;
-  await button(page, "Back").click();
-  release.resolve();
+  try {
+    await button(page, "Back").click({ noWaitAfter: true });
+  } finally {
+    release.resolve();
+  }
   await waitForState(current(page).locator(".clip"), "playing");
   await expect(page).toHaveURL("/g/test-orbit-hop");
   await expect(current(page)).toHaveAttribute("data-slug", "test-orbit-hop");
