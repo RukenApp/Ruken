@@ -14,17 +14,19 @@
   import SiteFoot from "../features/pages/SiteFoot.svelte";
   import { PRIVACY_CHANGED } from "../features/pages/changed.ts";
   import { makeFormat } from "../lib/words/format.ts";
-  import { words as legal } from "../lib/words/legal/en.ts";
+  import { pickLegalWords } from "../lib/words/legal/index.ts";
+  import { privacyParts } from "../features/pages/long-read.ts";
   import { words as site } from "../lib/words/site/en.ts";
   import Stage from "./Stage.svelte";
 
   // Reference: Game Pass (one message, one action). Words here are sample data a page would pass.
   const { Story } = defineMeta({ title: "Pages/Pages" });
+  const legal = pickLegalWords("en");
   const { privacy } = legal;
   const reading = {
     title: privacy.title, short: privacy.short,
     changed: makeFormat({ language: legal.locale }).date(PRIVACY_CHANGED),
-    parts: (["keep", "age", "share", "texts", "choices", "delete"] as const).map(id => ({ id, ...privacy[id] })),
+    parts: privacyParts(legal),
   };
   const teen = { kind: "open", name: "Dana", age: 16, answeredAt: null } as const;
   const answer = async (choice: "yes" | "no" | "off") =>

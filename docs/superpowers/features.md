@@ -254,6 +254,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/legal.pw.ts` › `privacy opens for anyone, says it is a draft, and leads to the terms`
 - `tests/journeys/legal.pw.ts` › `sign-up links to the terms and to privacy, and the keyboard alone reaches them`
 - `tests/journeys/legal.pw.ts` › `the Privacy page names what marks, follows, sends, reviews and talks keep`
+- `tests/journeys/legal.pw.ts` › `Privacy explains inbox activity, maker questions and report decisions`
 - `tests/journeys/legal.pw.ts` › `the Cookies page lists every cookie and keeps a changed switch`
 - `tests/journeys/legal.pw.ts` › `a long read is readable at twice the size on a phone`
 
@@ -292,7 +293,6 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 - `tests/journeys/studio/studio-inbox.pw.ts` › `a maker finds what needs them`
 - `tests/journeys/inbox/get-help.pw.ts` › `the maker answers and the player is told`
-
 - `tests/journeys/inbox/get-help.pw.ts` › `a player asks a maker for help`
 - `tests/journeys/inbox/help-thread.pw.ts` › `a player writes back, says it is fixed, and reopens`
 - `tests/journeys/inbox/help-thread.pw.ts` › `after two days the player can add more and nothing leads nowhere`

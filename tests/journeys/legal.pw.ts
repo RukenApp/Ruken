@@ -252,6 +252,16 @@ test("the Privacy page names what marks, follows, sends, reviews and talks keep"
     "playtest", "GitHub", "report a maker's page"]) await expect(article).toContainText(phrase);
 });
 
+test("Privacy explains inbox activity, maker questions and report decisions", async ({ page }) => {
+  await openApp(page, "/privacy");
+  const article = page.getByRole("article");
+  for (const line of [
+    "Your inbox. We work out your inbox from things already on Ruken: answers to you, likes, follows, and games you follow or wishlisted. We keep when you last looked and which kinds you asked us to flag.",
+    "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if an answer is reported. We delete it when you delete your account.",
+    "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
+  ]) await expect(article).toContainText(line);
+});
+
 test("the Cookies page lists every cookie and keeps a changed switch", async ({ page }) => {
   await openApp(page, "/terms", "unset");
   const notice = page.locator(".notice");
