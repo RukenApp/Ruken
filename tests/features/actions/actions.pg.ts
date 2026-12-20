@@ -182,7 +182,7 @@ it("requires an active parent's yes before a teen can learn or save taste", () =
   await call("learning", 409, options);
   await call("taste", 409, options);
   const ask = await db().parentAsk.create({ data: { teenUserId: teen, askedAt: new Date(0), answeredAt: new Date(1),
-    answer: "yes", phoneHash: "a".repeat(64), tokenHash: "b".repeat(64) } });
+    answer: "yes", phoneHash: "a".repeat(64), tokenHash: "e".repeat(64) } });
   await call("learning", 200, options);
   await call("taste", 200, options);
   await db().parentAsk.update({ where: { id: ask.id }, data: { revokedAt: new Date(2) } });
