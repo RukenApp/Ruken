@@ -68,6 +68,7 @@
 <Story asChild name="FeedScreen TasteCard less"><FeedActionsStage view="less" /></Story>
 <Story asChild name="FeedScreen TasteCard report"><FeedActionsStage view="report" /></Story>
 <Story asChild name="FeedScreen TasteCard reported"><FeedActionsStage view="thanks" /></Story>
+<Story asChild name="FeedScreen Inbox dot"><FeedActionsStage view="inbox" /></Story>
 <Story asChild name="FeedScreen Your turn dot"><FeedActionsStage view="dot" /></Story>
 <Story asChild name="FeedScreen Your turn"><FeedActionsStage view="turn" /></Story>
 <Story asChild name="FeedScreen Your turn empty"><FeedActionsStage view="turn-empty" /></Story>

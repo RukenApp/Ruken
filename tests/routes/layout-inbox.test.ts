@@ -1,0 +1,40 @@
+import { expect, mock, spyOn, test } from "bun:test";
+
+mock.module("$app/env", () => ({ version: "test" }));
+mock.module("../../src/lib/server/generated/prisma/client.ts", () => import("../support/generated/prisma/client.ts"));
+const inbox = await import("../../src/features/inbox/inbox.ts");
+const { load } = await import("../../src/routes/+layout.server.ts");
+
+const member = { userId: "private-member", ageBand: "adult" };
+const opensAt = new Date("2026-12-20");
+
+async function layout(viewer: typeof member | null) {
+  const depends = mock(() => {});
+  const url = new URL("https://example.test/feed");
+  const root = { opensAt, placeOf: () => ({}), services: { sentryDsn: "", posthogKey: "" } };
+  const data = await load({
+    depends, url, request: new Request(url), locals: { viewer, root }, cookies: { get: () => undefined },
+  } as never);
+  expect(depends).toHaveBeenCalledWith("inbox:new");
+  return data;
+}
+
+test("a visitor gets no dot without an inbox query", async () => {
+  using count = spyOn(inbox, "inboxNew").mockResolvedValue(3);
+  expect(await layout(null)).toMatchObject({ inboxNew: 0 });
+  expect(count).not.toHaveBeenCalled();
+});
+
+test("the bell counts notices for this viewer at the configured opening", async () => {
+  using count = spyOn(inbox, "inboxNew").mockResolvedValue(3);
+  expect(await layout(member)).toMatchObject({ inboxNew: 3 });
+  expect(count).toHaveBeenCalledWith(member, { opensAt });
+});
+
+test("a failed count leaves the feed available and logs only the error name", async () => {
+  using log = spyOn(console, "error").mockImplementation(() => {});
+  using count = spyOn(inbox, "inboxNew").mockRejectedValue(new TypeError("private-member query failed"));
+  expect(await layout(member)).toMatchObject({ signedIn: true, inboxNew: 0 });
+  expect(count).toHaveBeenCalledTimes(1);
+  expect(log.mock.calls).toEqual([["inbox:new", "TypeError"]]);
+});

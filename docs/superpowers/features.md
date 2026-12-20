@@ -290,6 +290,9 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Inbox and notices (slice 5b)
 
+- `tests/journeys/inbox/bell.pw.ts` › `the bell shows a dot until the inbox is opened`
+- `tests/journeys/inbox/bell.pw.ts` › `the feed's bell opens the inbox`
+- `tests/journeys/inbox/inbox-private.pw.ts` › `a younger member never sees an 18+ game in the inbox or the bell`
 - `tests/journeys/inbox/inbox-keys.pw.ts` › `the inbox works with keys alone`
 - `tests/journeys/inbox/inbox-keys.pw.ts` › `the inbox works with a gamepad`
 - `tests/journeys/inbox/inbox-states.pw.ts` › `an empty inbox says so`
