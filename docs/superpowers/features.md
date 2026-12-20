@@ -272,6 +272,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/site/address.pw.ts` › `an old address from V1 lands on its new page`
 - `tests/journeys/site/address.pw.ts` › `a maker's old address without the @ opens their page`
 - `tests/journeys/site/address.pw.ts` › `robots and the sitemap answer, and a preview is kept out of search`
+- `tests/journeys/site/smoke.pw.ts` › `the cutover smoke checks pass on the local build`
 
 ## The landing (slice 6)
 
