@@ -1,0 +1,42 @@
+import type { RequestHandler } from "./$types";
+import { empty, inboxLimit, isoDate, markSeen, noStore } from "../../../../features/inbox/inbox.ts";
+
+async function readMoment(request: Request) {
+  const max = 256;
+  if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json" ||
+    Number(request.headers.get("content-length")) > max) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const bytes = new Uint8Array(max);
+  let size = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (size + value.length > max) {
+        void reader.cancel().catch(() => {});
+        return null;
+      }
+      bytes.set(value, size);
+      size += value.length;
+    }
+    const body: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size)));
+    return body && typeof body === "object" && "asOf" in body && Object.keys(body).length === 1 && isoDate(body.asOf)
+      ? new Date(body.asOf) : null;
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+export const POST: RequestHandler = async ({ request, url, locals }) => {
+  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+  if (!locals.viewer) return empty(401);
+  const limit = await inboxLimit(locals.viewer.userId, "seen");
+  if (!limit.allowed) return empty(429, limit.retryAfterSeconds);
+  const asOf = await readMoment(request);
+  if (!asOf) return empty(400);
+  await markSeen(locals.viewer, asOf);
+  return empty(204);
+};
