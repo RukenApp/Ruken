@@ -97,16 +97,26 @@
     if (shallow) return;
     if (!data.first || navigation.fromClip || navigation.shared || navigation.revealed) return;
     const path = resolve("/g/[slug]", { slug: page.params.slug! });
-    // Resolve without touching history. Even the first shallow goto could otherwise
-    // claim navigation after a link or visit has already taken us elsewhere.
-    const pending: Promise<boolean> = match(path).then(async () => {
+    // Kit skips beforeNavigate during an active navigation. It reads state after
+    // resolving the route, just before a shallow goto can take over navigation.
+    function prepare(state: typeof page.state, replace = false) {
+      return goto(path, {
+        shallow: true, replace,
+        get state() {
+          if (preparing !== pending) throw new Error("Game navigation cancelled");
+          return state;
+        },
+      });
+    }
+    const pending: Promise<boolean> = match(path).then(async matched => {
+      if (!matched || preparing !== pending) return;
+      await prepare({ revealed: true }, true);
+      if (preparing === pending) await prepare({ shared: true });
+    }).catch(() => false).then(() => {
+      // Back can still use Fresh after a failed lookup, unless we left the game.
       if (preparing !== pending) return false;
-      await goto(path, { shallow: true, replace: true, state: { revealed: true } });
-      if (preparing !== pending) return false;
-      await goto(path, { shallow: true, state: { shared: true } });
-      return preparing === pending;
-    }).finally(() => {
-      if (preparing === pending) preparing = undefined;
+      preparing = undefined;
+      return true;
     });
     preparing = pending;
   });
