@@ -49,6 +49,15 @@ import * as photo from "../../src/routes/api/v1/page/photo/+server.ts";
 import * as links from "../../src/routes/api/v1/page/links/+server.ts";
 import * as link from "../../src/routes/api/v1/page/links/[id]/+server.ts";
 
+import { GET as reviews } from "../../src/routes/api/v1/games/[game]/reviews/+server.ts";
+import { PUT as answerReview } from "../../src/routes/api/v1/games/[game]/reviews/[review]/answer/+server.ts";
+import { PUT as reportReview } from "../../src/routes/api/v1/games/[game]/reviews/[review]/report/+server.ts";
+import { GET as talks } from "../../src/routes/api/v1/games/[game]/talks/+server.ts";
+import { POST as startTalk } from "../../src/routes/api/v1/games/[game]/talks/+server.ts";
+import { PUT as pinTalk } from "../../src/routes/api/v1/games/[game]/talks/[talk]/pin/+server.ts";
+import { PUT as closeTalk } from "../../src/routes/api/v1/games/[game]/talks/[talk]/closed/+server.ts";
+import { PUT as reportTalk } from "../../src/routes/api/v1/games/[game]/talks/[talk]/report/+server.ts";
+
 const tasks: (() => Promise<void>)[] = [];
 let db: TestDatabase;
 let userId: string;
@@ -102,6 +111,14 @@ const routes = Object.entries({
   "POST /api/v1/page/links": links.POST,
   "PATCH /api/v1/page/links/:id": link.PATCH,
   "DELETE /api/v1/page/links/:id": link.DELETE,
+  "GET /api/v1/games/:game/reviews": reviews,
+  "PUT /api/v1/games/:game/reviews/:review/answer": answerReview,
+  "PUT /api/v1/games/:game/reviews/:review/report": reportReview,
+  "GET /api/v1/games/:game/talks": talks,
+  "POST /api/v1/games/:game/talks": startTalk,
+  "PUT /api/v1/games/:game/talks/:talk/pin": pinTalk,
+  "PUT /api/v1/games/:game/talks/:talk/closed": closeTalk,
+  "PUT /api/v1/games/:game/talks/:talk/report": reportTalk,
   "POST /jobs/review": review,
   "GET /api/v1/games/:game/files": files.GET,
   "GET /api/v1/me": me, "DELETE /api/v1/me/key": signOut,
@@ -648,6 +665,7 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
       return new Response();
     } });
     expect(await call("show_game", { game })).toContain("Live");
+    await socialCommands(game, key, env, call);
     expect(await call("set_banner", { game, file: photo })).toContain("check");
     expect(await call("set_banner", { game, file: "remove" })).toContain("Saved");
     await call("set_answer", { game, question: "about", value: "A new race." });
@@ -678,6 +696,7 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
   await dispatch(jsonRequest(apiUrl + "games", "POST", { name: "River Boat" }, authorization));
   const base = "games/river-boat/";
   for (const [method, path] of [
+    ["GET", "games/boat%00/reviews"], ["PUT", base + "reviews/bad/answer"], ["PUT", base + "talks/bad/report"],
     ["GET", "games/boat%00"], ["DELETE", base + "playtesters/person%00"], ["GET", base + "clips/wide%00"],
     ["DELETE", base + "clips/upright/5"], ["DELETE", base + "pictures/0%00"], ["DELETE", base + "pictures/01"],
     ["DELETE", base + "updates/bad%00"], ["PATCH", "page/links/invalid"], ["DELETE", "page/links/link%00"],
@@ -706,4 +725,117 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
   const other = await computer(await createUser(db.prisma));
   for (const route of ["page", base + "pictures", base + "files", base + "numbers", base + "look", base + "playtesters"])
     expect((await dispatch(new Request(apiUrl + route, { headers: { authorization: other } }))).status).toBe(404);
+});
+
+async function socialCommands(game: string, key: string, env: NodeJS.ProcessEnv,
+  call: (name: string, args: object, error?: boolean) => Promise<string>) {
+  const { id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug: game } });
+  const data = { gameId, userId: await createUser(db.prisma), madeAt: new Date(), changedAt: new Date() };
+  const { id: review } = await db.prisma.playerReview.create({ data: { ...data, stars: 4, playedSeconds: 905, words: "Good race" } });
+  const { id: talk } = await db.prisma.talk.create({ data: { ...data, title: "Shortcuts", body: key } });
+  async function cli(...args: string[]) {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", ...args], { env, stdout: "pipe", stderr: "pipe" });
+    const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    expect(out + err).not.toContain(key);
+    expect(code, err).toBe(0);
+    return out;
+  }
+  expect(await cli("reviews", game)).toContain(review);
+  expect(await cli("reviews", "answer", game, review, "Thank", "you")).toContain("saved");
+  expect(await cli("reviews", "report", game, review, "other", "--note", "Look here")).toContain("reported");
+  expect(await cli("talks", game)).toContain("[redacted]");
+  expect(await cli("talks", "start", game, "Tips", "--body", "Go left")).toContain("started");
+  expect(await cli("talks", "pin", game, talk)).toContain("Pinned");
+  expect(await cli("talks", "close", game, talk, "on")).toContain("Closed");
+  expect(await cli("talks", "report", game, talk, "scam")).toContain("reported");
+  expect(await call("list_reviews", { game })).toContain("Thank you");
+  await call("answer_review", { game, review, words: "Thanks again" });
+  await call("report_review", { game, review, reason: "other" });
+  const list = await call("list_talks", { game });
+  expect(list).toContain("Go left");
+  expect(list).toContain("[redacted]");
+  await call("start_talk", { game, title: "More tips" });
+  await call("pin_talk", { game, talk, on: false });
+  await call("close_talk", { game, talk, on: false });
+  await call("report_talk", { game, talk, reason: "other", note: "Private note" });
+  await call("unknown_tool", { game }, true);
+  await call("pin_talk", { game, talk, on: "off" }, true);
+  await call("list_reviews", { game, extra: key }, true);
+  await call("answer_review", { game, review }, true);
+  expect(await db.prisma.talk.findUnique({ where: { id: talk } })).toMatchObject({ closedAt: null, pinnedAt: null });
+}
+
+it("scopes social reads and reports, checks age, and replays commands before counting limits", async () => {
+  const makerUserId = await createUser(db.prisma), author = await createUser(db.prisma);
+  const authorization = await computer(makerUserId);
+  const base = apiUrl + "games/social-one/";
+  for (const path of ["reviews?cursor=bad", "talks?sort=no", "talks?offset=-1", "talks?offset=1.5"]) {
+    expect((await dispatch(new Request(base + path))).status).toBe(400);
+  }
+  async function fixture(slug: string, publicId: string) {
+    const { id: gameId } = await db.prisma.game.create({ data: {
+      makerUserId, slug, publicId, name: slug, ageRating: "age_3",
+    } });
+    const pull = await db.prisma.gamePull.create({ data: { id: slug, gameId, commitSha: "a".repeat(40), fileCount: 1,
+      totalBytes: 1, pulledAt: new Date(), connectHosts: [] } });
+    await db.prisma.game.update({ where: { id: gameId }, data: {
+      state: "live", livePullId: pull.id, oneLine: "Play a game.", repoFullName: "games/test", playsOn: "computer_only",
+    } });
+    const data = { gameId, userId: author, madeAt: new Date(), changedAt: new Date() };
+    const review = await db.prisma.playerReview.create({ data: { ...data, stars: 4, playedSeconds: 910 } });
+    const talk = await db.prisma.talk.create({ data: { ...data, title: "Hello" } });
+    return { review: review.id, talk: talk.id, gameId };
+  }
+  // A malformed command must fail even before authentication.
+  const malformed = jsonRequest(base + "talks", "POST", { title: "Hello" });
+  malformed.headers.set("Idempotency-Key", "bad");
+  expect((await dispatch(malformed)).status).toBe(400);
+  const first = await fixture("social-one", "socialonea"), second = await fixture("social-two", "socialtwob");
+  for (const [token, status] of [["", 401], ["Bearer rk_" + "a".repeat(52), 401], [await computer(author), 404]] as const) {
+    const response = await dispatch(new Request(base + "talks", { headers: { authorization: token } }));
+    expect(response.status).toBe(status);
+  }
+  const read = (path: string) => dispatch(new Request(base + path, { headers: { authorization } }));
+  async function write(path: string, data: object, status: number, id: string = crypto.randomUUID()) {
+    const request = jsonRequest(base + path, path === "talks" ? "POST" : "PUT", data, authorization);
+    if (id) request.headers.set("Idempotency-Key", id);
+    const response = await dispatch(request);
+    expect(response.status).toBe(status);
+    if (status === 429) expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
+    const body = await response.json();
+    if (status !== 200) expect(body.problem).toBeString();
+    return body;
+  }
+  const report = { reason: "other", note: "Private note" };
+  await write(`reviews/${second.review}/report`, report, 404);
+  await write(`talks/${second.talk}/report`, report, 404);
+  await write(`reviews/${second.review}/answer`, { words: "Hello" }, 404);
+  await write(`talks/${second.talk}/pin`, { on: true }, 404);
+  await write(`reviews/${first.review}/report`, report, 200);
+  await write(`talks/${first.talk}/report`, report, 200);
+  expect(await db.prisma.reviewReport.count({ where: { reviewId: first.review, note: report.note } })).toBe(1);
+  expect(await db.prisma.talkReport.count({ where: { talkId: first.talk, note: report.note } })).toBe(1);
+  await write(`reviews/${first.review}/answer`, { words: "" }, 400);
+  await write(`talks/${first.talk}/closed`, { on: "yes" }, 400);
+  await write(`talks/${first.talk}/report`, { reason: "unknown" }, 400);
+  await write("talks", { title: " ", body: "Missing title" }, 400);
+  for (const path of ["reviews", "talks?sort=newest&offset=0"]) {
+    const response = await read(path);
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    for (const privateField of [makerUserId, "reporter", "userId", report.note]) expect(text).not.toContain(privateField);
+  }
+  const topic = { title: "Hello" }, id = crypto.randomUUID();
+  for (const invalid of ["", "bad"]) await write("talks", topic, 400, invalid);
+  const own = await write("talks", topic, 200, id);
+  await write(`talks/${own.id}/report`, report, 403);
+  await write("talks", { title: "Changed" }, 409, id);
+  for (let n = 0; n < 4; n++) await write("talks", topic, 200);
+  await write("talks", topic, 429);
+  expect(await write("talks", topic, 200, id)).toEqual(own);
+  await db.prisma.game.update({ where: { id: first.gameId }, data: { ageRating: "age_16" } });
+  expect((await read("talks")).status).toBe(404);
+  expect((await read("reviews")).status).toBe(404);
+  await db.prisma.user.update({ where: { id: makerUserId }, data: { adultOn: new Date(0) } });
+  expect((await read("talks")).status).toBe(200);
 });

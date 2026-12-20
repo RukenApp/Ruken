@@ -67,7 +67,9 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
   if (change.kind === "moderate-review" && !await staff(tx, userId)) return 404;
   await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${reviewId} FOR UPDATE`;
   const review = await tx.playerReview.findFirst({
-    where: { id: reviewId, ...up, game: change.kind === "moderate-review" ? live : visible(viewer) },
+    where: { id: reviewId, ...up,
+      ...(change.kind === "report-review" && change.gameId && { gameId: change.gameId }),
+      game: change.kind === "moderate-review" ? live : visible(viewer) },
     select: { userId: true, changedAt: true, game: { select: { slug: true, makerUserId: true } },
       answer: { select: { userId: true, changedAt: true, hiddenAt: true, user: { select: { status: true } } } } },
   });

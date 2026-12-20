@@ -101,6 +101,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
       changedAt: true, hiddenAt: true } });
   if (!talk || talk.hiddenAt && (replyId || change.kind !== "delete" || talk.userId !== userId)) return 404;
   const maker = talk.game.makerUserId === userId;
+  if (change.kind === "report" && change.gameId && change.gameId !== talk.gameId) return 404;
   if (change.kind === "pin" || change.kind === "closed") {
     if (!maker || talk.gameId !== change.gameId) return 404;
     const field = change.kind === "pin" ? "pinnedAt" : "closedAt";

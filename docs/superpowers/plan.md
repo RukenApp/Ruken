@@ -10,11 +10,13 @@ Sections: 1. Roadmap by slice. 2. Queue. 3. Mockup topics. 3a. Screens the drawn
 
 ## 1. Roadmap by slice
 
-**Where we are (2026-12-19 UTC, main `fc5d672`):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is built** (every unit merged plus review fixes PR 98, workflow migration PR 97, and kit v22 PR 99; walk rerun PASS PR 91, design round PASS PR 93; owner's walk still to come). **Slice 2: Feed is built** across all eight units plus the iPad preview walk and mockup-parity fixes (spec PR 100, A PR 101, C PR 102, B PR 103, D PR 104, E PR 105, H PR 106, G PR 107, F PR 108, walk/parity PR 110), with owner iPad preview approval and independent code and visual design reviews passing. The production clip conversion and worker switchover still need run credentials.
+**Where we are (2026-12-19 UTC, main `fda26d2`):** the mockups are done (all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC); the component and architecture map is merged (PR 72); the component library is approved (2026-12-12 13:48 UTC: B1 PR 78, B2 PR 79, B3 PR 80; rules wrap-up PR 84). **Slice 1: Base is built** (every unit merged plus review fixes PR 98, workflow migration PR 97, and kit v22 PR 99; walk rerun PASS PR 91, design round PASS PR 93; owner's walk still to come). **Slice 2: Feed is built** across all eight units plus the iPad preview walk and mockup-parity fixes (spec PR 100, A PR 101, C PR 102, B PR 103, D PR 104, E PR 105, H PR 106, G PR 107, F PR 108, walk/parity PR 110), with owner iPad preview approval and independent code and visual design reviews passing. The production clip conversion and worker switchover still need run credentials.
 
 **Slice 3: Accounts and play is built.** The [spec](specs/2026-12-17-slice-3-accounts-and-play-design.md) and all nine units merged on `main` at `626458e`.
 
-**Slice 4 Makers is implemented.** The [makers spec](specs/2026-12-19-slice-4-makers-design.md) covers units A through N. The CLI and local MCP server use the maker API. Publishing the package still needs owner approval.
+**Slice 4 Makers is merged (A–N).** The [makers spec](specs/2026-12-19-slice-4-makers-design.md) covers units A through N. The CLI and local MCP server use the maker API. Publishing the package still needs owner approval.
+
+**Slice 5 Actions and social.** PRs #143–#159 merged the [spec](specs/2026-12-19-slice-5-actions-and-social-design.md) and Units A–K. Unit L completes the slice with reviews and talks in the maker API, CLI and MCP server. Inbox and notices follow in Slice 5b before the domain switch.
 
 Ticked means done and checked. Work follows this list in order, and nothing gets skipped. A step is done when: a journey test drives it the way a person would and passes on all four layouts (tablet portrait, phone portrait, phone landscape, desktop landscape) plus 360 by 640, on Chromium and on Safari's engine; and it covers the four edge cases (leaving mid-request, slow or failed network, small phone, Safari). A slice ends when all its steps are done. Where the starter prompt sets its own acceptance-criteria format, that format wins.
 
@@ -124,15 +126,15 @@ The checks below cover the merged implementation and preview flows (spec PR 111)
 - [x] Playtests, as V1 (spec section 3, 00:10 UTC): Ask to playtest, the maker's Playtesters page with invite link, Let them play and Stop; playtesters play free until Ruken opens
 
 **Slice 5: Actions, Followed, sends, Your turn**
-- [ ] As V1: follow a game; Your games (Continue, recently played, hours, what you own, your wishlist); Your feed (`/me/feed`); Report on reviews, replies and talks
-- [ ] Game page data V1's database lacks (section 5): player reviews (a new name, since V1's `GameReview` is the staff review); talks with replies; reports on reviews and replies
-- [ ] Commands with ids: Like, Save, Repost, Share, More or less like this
-- [ ] Follow a maker; Followed tab
-- [ ] Send a game to a friend; Your turn tab, with Remove confirmed by the server
-- [ ] Sideways swipe between tabs; equal-size top bar items
-- [ ] You page: saved, liked and sent games
-- [ ] Wishlist, as V1: a game not out yet shows Wishlist in place of Play on the feed and its game page; its release date shows on the game page only
-- [ ] Reviews: write one, the glance in the Play card, the full list with star bars, sorting and Helpful votes on the game page (what a review holds and who may write one is still the owner's to pick)
+- [x] As V1: follow a game; Your games (Continue, recently played, hours, what you own, your wishlist); Your feed (`/me/feed`); Report on reviews, replies and talks
+- [x] Game page data V1's database lacks (section 5): player reviews (a new name, since V1's `GameReview` is the staff review); talks with replies; reports on reviews and replies
+- [x] Commands with ids: Like, Save, Repost, Share, More or less like this
+- [x] Follow a maker; Followed tab
+- [x] Send a game to a friend; Your turn tab, with Remove confirmed by the server
+- [x] Sideways swipe between tabs; equal-size top bar items
+- [x] You page: saved, liked and sent games
+- [x] Wishlist, as V1: a game not out yet shows Wishlist in place of Play on the feed and its game page; its release date shows on the game page only
+- [x] Reviews: write one, the glance in the Play card, the full list with star bars, sorting and Helpful votes on the game page
 
 **Slice 6: ruken.io switch** (was Launch; the public launch is slice 12)
 - [ ] As V1: the About page for players and makers, and How the feed works
@@ -216,11 +218,12 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | RukenPrivate's worker type check pointed at the new repo (spec setup step) | 3 | slice 2 brings ranker.ts, public-ranker.ts, lib/clock.ts, lib/random.ts | ready for owner approval (contract files landed in [PR 101](https://github.com/RukenApp/Ruken/pull/101), `/healthz/feed` in [PR 103](https://github.com/RukenApp/Ruken/pull/103)) |
 | Slice 3: Accounts and play (Play card, game page and $0 membership) | 3 | slice 2 merged | [PR 111](https://github.com/RukenApp/Ruken/pull/111) and all nine units merged on `main` at `626458e` (A PR 113, C PR 114, B PR 115, D PR 116, E PR 118, G PR 119, F PR 117, I PR 120, H PR 121). Live services remain behind Gates 3–4. |
 | Slice 3 end: end-to-end walk, design round, screens page and retrospective | 1 | slice 3 merged | All nine units merged on `main` at `626458e`. [Lessons recorded](history.md#slice-3-accounts-and-play). The [standing instruction](owner-rules.md) keeps internal reviews and lets Slice 4 start without waiting for the owner's walk or Gate 5. |
-| Slice 4: Makers (submission port, review, /api/v1 games, Make it yours, playtests, game page data) | 3 | slice 3 merged | A–M merged, N implemented locally |
+| Slice 4: Makers (submission port, review, /api/v1 games, Make it yours, playtests, game page data) | 3 | slice 3 merged | A–N merged |
 | Slice 4 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 4 merged | waiting |
-| Slice 5: Actions, Followed, sends, Your turn, wishlist, reviews, talks | 3 | slice 4 merged | waiting |
+| Slice 5: Actions, Followed, sends, Your turn, wishlist, reviews, talks | 3 | slice 4 merged | A–K merged (PRs #143–#159), Unit L completes Slice 5 |
 | Slice 5 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 5 merged | waiting |
-| Slice 6: ruken.io switch (legal pages, ruken.io switch, RukenApp archived) | 3 | slice 5 merged and 20 green runs on main | waiting |
+| Slice 5b: Inbox and notices | 3 | slice 5 merged | Inbox, menu bell, What pings you, `Tell my followers`, talks shared with friends, wishlist out-now notices and inbox footer, `Get help from <maker>` in the Studio inbox |
+| Slice 6: ruken.io switch (legal pages, ruken.io switch, RukenApp archived) | 3 | slice 5b merged and 20 green runs on main | waiting |
 | Slice 6 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 6 merged | waiting |
 | Mockups of every V1 feature, one page per topic (14 topics, section 3); each topic is done before its slice starts; the screens still to draw are in section 3a | 1 | nothing; runs beside the build | done: all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC |
 | Slice 7: People (player pages, friends' activity, block, mute, restrict, settings) | 3 | slice 6 merged; Social, and You, library and settings mockups approved | waiting |
@@ -291,6 +294,16 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | `More ways` card title wraps to 2 lines next to `LanguageButton` at `360px` width | `src/lib/ui/Card.svelte` | PR 110 design review |
 | Minor Unit G `SearchPage` surface styling vs `#search` mockup (field fill/outline, Blank/Failed icon discs, Failed Try again fill, Follow/card styling on maker rows) | `src/features/feed/SearchPage.svelte` | PR 107, PR 110 design review |
 | `Card, done` scrolls by `2px` (`294/292`) at `844x320` | `src/lib/ui/Card.svelte` | PR 110 design review |
+| Show `w.undoFailed` instead of `w.failed` when wishlist Undo fails | `LibraryScreen.svelte` | PR 154 |
+| Check `opener.isConnected &&` before `opener.closest("dialog[open]")` | `GamePageScreen.svelte` | PR 153 |
+| Keep phone portrait sort chips in one sideways-scrolling row with a fade mask instead of wrapping to two rows | `TalkList.svelte` | PR 158 |
+| Replace the `:global(.staff .card:has(...) .body)` scrolling rule with a `Card.svelte` prop | `PostCase.svelte`, `YourCall.svelte` | PR 155 |
+| Quiet buttons inside `<div inert><Tile>` share the tile’s `--felt-raised` background | `StaffPage.svelte` | PR 155 |
+| Add the mockup intro and an empty state with Share or Start a talk as the main action | `SocialRoom.svelte` | PR 159 |
+| Show the invite failure beside the friend whose invite failed | `PlaytestersRoom.svelte` | PR 159 |
+| Add missing state stories and limit wrapper height for standalone `glance *` stories | `Studio.stories.svelte`, `Playtests.stories.svelte`, `Reviews.stories.svelte` | PR 157, PR 159 |
+| Check the automated textarea and button overlap warning at 360x640, 360x540 and 844x320 and fix any overlap | `PostReport.svelte` | Slice 5 design reviews |
+| Move dialog Tab wrap into Card and fix gamepad scrolling that skips fixed-position elements | `Card.svelte`, `pad-focus.ts` | Slice 5 reviews |
 
 ## 3. Mockup topics
 
@@ -615,7 +628,7 @@ Owner, 2026-12-05 16:58 UTC: everything in the Maker studio works from `npx ruke
 | Playtesters | `playtesters`, `playtesters on`, `playtesters invite`, `playtesters remove` | 4 |
 | Numbers | `numbers` | 4 |
 | Reviews: read, answer, report | `reviews`, `reviews answer`, `reviews report` | 5 |
-| Talks: read, start, pin, hide a reply, mark a report fine | `talks`, `talks start`, `talks pin`, `talks hide`, `talks fine` | 5 |
+| Talks: read, start, pin, close, reopen and report | `talks`, `talks start`, `talks pin`, `talks close`, `talks report` | 5 |
 | Verified tick: what's still needed, ask for it | `verify`, `verify ask maker`, `verify ask business` | 7 |
 | Achievements, and the code a game sends | `achievements`, `achievements add` | 3, 9 |
 | Store extras, with the "you get" share shown beside each price | `extras`, `extras add`, `extras take-off` | 9 |
