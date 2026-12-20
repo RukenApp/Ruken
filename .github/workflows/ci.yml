@@ -213,10 +213,14 @@ jobs:
           retention-days: 7
 
   journeys-webkit:
-    name: journeys (webkit)
+    name: journeys (webkit ${{ matrix.piece }}/4)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        piece: [1, 2, 3, 4]
     env:
       TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
@@ -245,16 +249,18 @@ jobs:
           "$bin/pg_isready" -h localhost
           "$bin/psql" -h localhost -d postgres -c "CREATE ROLE postgres WITH LOGIN SUPERUSER PASSWORD 'postgres'"
       - name: Run the journeys
+        env:
+          PIECE: ${{ matrix.piece }}
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile
           pnpm exec playwright install webkit
-          pnpm journeys --project='webkit*' --trace off
+          pnpm journeys --project='webkit*' --shard="$PIECE/4" --trace off
       - name: Keep the failure pictures
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: journeys-webkit
+          name: journeys-webkit-${{ matrix.piece }}
           path: test-results/
           retention-days: 7
 
