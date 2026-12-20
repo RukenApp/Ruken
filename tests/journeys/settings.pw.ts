@@ -21,6 +21,7 @@ test("Settings updates name, handle, phone with old-number notice, password, lan
     await db.user.update({ where: { id }, data: { adultOn: new Date(Date.now() + 365 * 86400000) } });
     await openApp(page, "/feed");
     await page.getByRole("button", { name: words.menu.you, exact: true }).click();
+    await page.locator('[data-you="home"]').getByRole("button", { name: words.feed.settings }).click();
     await row(w.name).click();
     await field(w.display).first().fill("River");
     await field(a.address).fill(handle);

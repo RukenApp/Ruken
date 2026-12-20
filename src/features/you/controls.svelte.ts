@@ -1,0 +1,32 @@
+import { onDestroy } from "svelte";
+import { startCommand } from "../../lib/machines/command.ts";
+import { getWords } from "../../lib/ui/words.ts";
+import { pickYouWords } from "../../lib/words/you/index.ts";
+
+export const visit = (path: string) => location.assign(path);
+export const words = () => pickYouWords(getWords().locale);
+
+export function saves() {
+  let current: ReturnType<typeof startCommand> | undefined;
+  let state = $state<"ready" | "failed" | "saving" | "starting-fresh" | "undoing">("ready");
+  onDestroy(() => current?.leave());
+  return {
+    get state() { return state; },
+    retry() { current?.retry(); },
+    run(send: (id: string) => Promise<Response>, accepted: (id: string) => void,
+      pending: "saving" | "starting-fresh" | "undoing" = "saving") {
+      if (state !== "ready" && state !== "failed") return;
+      current?.leave();
+      const command = startCommand(async id => (await send(id)).ok);
+      current = command;
+      command.machine.subscribe(next => {
+        if (next === "done") {
+          state = "ready";
+          accepted(command.pendingId!);
+        } else if (next === "sending" || next === "queued") state = pending;
+        else if (next === "failed") state = next;
+      });
+      command.tap();
+    },
+  };
+}
