@@ -1,0 +1,13 @@
+/* Linktree reading pages, site.html #help, #htopic and #ans. */
+.help { display:grid; gap:var(--space-4); width:min(100%, 42rem); margin:auto; padding-block:var(--space-4) var(--space-7); overflow-wrap:anywhere; font:var(--weight-text) var(--text-lg)/var(--line-text) var(--font-text); }
+.help > * { min-width:0; margin:0; }
+.help h1, .help h2 { font:var(--weight-text) var(--title-lg)/var(--line-tight) var(--font-display); }
+.help h2 { margin-top:var(--space-3); font-size:var(--title-sm); }
+.help h3 { margin:0; font:var(--weight-strong) var(--text-lg)/var(--line-tight) var(--font-text); }
+.help a, .help summary { display:flex; align-items:center; gap:var(--space-2); min-height:var(--target-small); color:var(--pay-light); text-decoration:none; cursor:pointer; }
+.help .rows { background:var(--felt-raised); border-radius:var(--radius-small); padding-inline:var(--space-3); }
+.help .rows a { color:var(--chalk); }
+.help .row { border:0; }
+.help .rows a + a { border-top:var(--thin-line) solid var(--wash); }
+.help .action { justify-content:center; min-height:var(--target); border-radius:var(--radius-button); background:var(--pay); color:var(--chalk); padding:var(--space-3); font-weight:var(--weight-strong); }
+@media(max-width:37.5rem) { .help h1 { font-size:var(--title-md); } }

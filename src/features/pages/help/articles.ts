@@ -1,0 +1,24 @@
+export const topics = ["signing-in", "playing", "buying", "making"] as const;
+export type Topic = typeof topics[number];
+
+export const byTopic = {
+  "signing-in": ["acode", "aforgot", "atries", "anewnum"],
+  playing: ["astart", "apad", "how-the-feed-works"],
+  buying: ["what-does-ruken-cost"],
+  making: ["get-your-game-on-ruken", "github", "record-screen", "mblack", "msent", "why-we-check-games", "how-the-feed-works"],
+} as const;
+export const articles = [...new Set(Object.values(byTopic).flat())];
+export type Article = typeof articles[number];
+export const featured: Article[] = ["acode", "astart", "get-your-game-on-ruken", "github", "record-screen"];
+export const changed: Partial<Record<Article, string>> = { "how-the-feed-works": "2026-12-19T12:00:00Z" };
+
+export function topicOf(article: Article, from: string | null): Topic {
+  if (article === "how-the-feed-works" && from === "/help/topic/making") return "making";
+  return topics.find(topic => byTopic[topic].some(id => id === article))!;
+}
+
+export function answerLink(article: Article, from?: Topic | "get-your-game-on-ruken") {
+  const path = "/help/" + article;
+  if (!from) return path;
+  return path + "?from=/help/" + (from === "get-your-game-on-ruken" ? from : "topic/" + from);
+}

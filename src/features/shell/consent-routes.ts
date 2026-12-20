@@ -1,6 +1,6 @@
 // Match Kit route IDs, including dynamic segments. New page families need an explicit decision.
 const show = new Set([
-  "/about", "/terms", "/help", "/help/topic/[topic=topic]", "/help/[article=article]", "/[bare=bare]",
+  "/about", "/terms", "/help", "/help/[...missing]", "/help/topic/[topic=topic]", "/help/[article=article]", "/[bare=bare]",
   "/staff", "/staff/games", "/staff/games/[slug]", "/staff/reports", "/staff/reports/[slug]",
   "/staff/reports/post/[kind=post]/[id=id]", "/make/[game]/reviews", "/make/[game]/talks",
   "/studio", "/make", "/make/new", "/make/[game]/playtesters", "/make/[game]/[question=question]",

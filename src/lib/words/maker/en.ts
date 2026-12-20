@@ -1,3 +1,6 @@
+const decisions = "We tell everyone on Fridays at noon New York time.";
+const videoSize = "Videos can be up to 30 MB.";
+
 export const words = {
   locale: "en",
   gameReport: {
@@ -78,6 +81,7 @@ export const words = {
     waiting: "Waiting for a check", mediaFailed: "It didn't send. Check your Wi-Fi or data, then try again.",
   },
   rooms: {
+    whyCheck: "Why we check games",
     check: "Check it, then send", last: "Last step", try: "Try it first", play: "Play it", report: "See the report",
     machine: "Our machine checked it", found: "Our machine found a website you didn't list.",
     send: "Send for a check", again: "Send it again", edit: "Change an answer", change: "Send changes for a check",
@@ -107,10 +111,11 @@ export const words = {
     minutes: (n: number) => n + " min", comparison: "Change from the previous period",
   },
   checks: {
+    decisions,
     personal: "A person checks every game.",
     rate: (percent: number) => `${percent}% of games get in.`,
     waiting: (day: string | null) => day === null ? "We're looking at it. Come back here to see when it's live."
-      : `We tell everyone on Fridays at noon New York time. The next one is ${day}.`,
+      : `${decisions} The next one is ${day}.`,
     other: "Something else",
     name: (name: string) => `Name: ${name}`,
     parts: {
@@ -195,9 +200,10 @@ export const words = {
     slash: (path: string) => `index.html asks for ${path}, with a slash at the start. Take that slash off so it reads ${path.slice(1)}. On Ruken your game sits in its own folder.`,
   },
   media: {
+    videoSize,
     types: "Ruken takes MP4, WebM or MOV videos.",
     video: "That file doesn't look like a video. Save it as MP4, WebM or MOV and try again.",
-    largeVideo: (bytes: number) => `That video is ${Math.ceil(bytes / 1_000_000)} MB. Videos can be up to 30 MB. Make it shorter or smaller, then choose it again.`,
+    largeVideo: (bytes: number) => `That video is ${Math.ceil(bytes / 1_000_000)} MB. ${videoSize} Make it shorter or smaller, then choose it again.`,
     length: (ms: number) => {
       const seconds = ms > 60000 ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
       const m = Math.floor(seconds / 60), s = seconds % 60;

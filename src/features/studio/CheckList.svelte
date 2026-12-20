@@ -25,7 +25,7 @@
   <nav class="split"><a href={resolve("/make")}><Icon name="back" />{w.games}</a><a href={resolve("/make?saved")}>{w.later}</a></nav>
   <div class="columns">
     <div class="stack">
-      <div class="group"><strong class="hint">{r.last}</strong><h1>{game.sent ? w.waiting : r.check}</h1><p>{acceptance}</p></div>
+      <div class="group"><strong class="hint">{r.last}</strong><h1>{game.sent ? w.waiting : r.check}</h1><p>{acceptance}</p><a href={resolve("/help/[article=article]", { article: "why-we-check-games" })}>{r.whyCheck}</a></div>
       {#if answers.copied}
         <div class="panel split"><h2>{r.try}</h2><a data-sveltekit-preload-data="off" href={resolve(base + "/play")}><Icon name="play" />{r.play}</a></div>
       {/if}
