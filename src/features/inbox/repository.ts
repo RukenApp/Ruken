@@ -1,0 +1,150 @@
+import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
+import { prisma } from "../../lib/server/db.ts";
+import { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import type { Player } from "../actions/actions.ts";
+import { visibleAges } from "../games/games.ts";
+import { encodeCursor, type Cursor, type InboxFilter, type InboxRow } from "./rows.ts";
+
+type Options = { opensAt: Date | null; clock?: Clock };
+const { sql } = Prisma;
+
+export function inboxLimit(userId: string, action: "read" | "seen", clock = systemClock) {
+  return createRateLimiter(prisma(), clock).hit(`api:inbox:${action}:${userId}`,
+    { max: action === "read" ? 120 : 30, windowMs: 60_000 });
+}
+
+function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
+  const now = new Date(clock.epochMs());
+  const since = new Date(now.getTime() - 90 * 86_400_000);
+  const me = viewer.userId;
+  // Keep candidate ids viewer-scoped. UNION deduplicates replies reaching us by both paths.
+  const body = sql`
+    WITH settings AS (
+      SELECT coalesce(s."seenAt", 'epoch') AS "seenAt", coalesce(s."pingAnswers", true) AS answers,
+        coalesce(s."pingLikes", false) AS likes, coalesce(s."pingUpdates", false) AS updates,
+        coalesce(s."pingPlaytests", true) AS playtests, coalesce(s."pingWishlist", true) AS wishlist
+      FROM "User" u LEFT JOIN "InboxState" s ON s."userId" = u.id
+      WHERE u.id = ${me} AND u.status = 'active'
+    ), topics AS NOT MATERIALIZED (
+      SELECT t.* FROM "Talk" t JOIN "User" u ON u.id = t."userId" AND u.status = 'active'
+      WHERE t."hiddenAt" IS NULL
+    ), replies AS NOT MATERIALIZED (
+      SELECT r.* FROM "TalkReply" r
+      LEFT JOIN "TalkReply" p ON p.id = r."parentId" AND p."talkId" = r."talkId"
+      LEFT JOIN "User" author ON author.id = p."userId"
+      WHERE r."hiddenAt" IS NULL AND (r."parentId" IS NULL OR
+        (p."hiddenAt" IS NULL AND author.status = 'active'))
+    ), addressed AS (
+      SELECT r.id FROM "Talk" t JOIN "TalkReply" r ON r."talkId" = t.id WHERE t."userId" = ${me}
+      UNION
+      SELECT r.id FROM "TalkReply" p JOIN "TalkReply" r ON r."parentId" = p.id WHERE p."userId" = ${me}
+    ), liked AS (
+      SELECT t.id, t.id AS topic, false AS reply, l."userId", l."likedAt"
+      FROM "Talk" t JOIN "TalkLike" l ON l."talkId" = t.id WHERE t."userId" = ${me}
+      UNION ALL
+      SELECT r.id, r."talkId", true, l."userId", l."likedAt"
+      FROM replies r JOIN "TalkLike" l ON l."replyId" = r.id WHERE r."userId" = ${me}
+    ), sources(kind, id, at, actor, game, target, extra, n) AS (
+      SELECT 'talk_reply', r.id, r."madeAt", r."userId", t."gameId", t.id,
+        jsonb_build_object('title', t.title, 'quote', left(r.words, 140)), 1
+      FROM addressed a JOIN replies r ON r.id = a.id JOIN topics t ON t.id = r."talkId"
+      UNION ALL
+      SELECT 'review_answer', r.id, a."madeAt", a."userId", r."gameId", r.id,
+        jsonb_build_object('stars', r.stars, 'quote', left(a.words, 140)), 1
+      FROM "PlayerReview" r JOIN "ReviewAnswer" a ON a."reviewId" = r.id
+      WHERE r."userId" = ${me} AND r."hiddenAt" IS NULL AND a."hiddenAt" IS NULL
+      UNION ALL
+      SELECT 'review_liked', r.id, max(v."votedAt"), min(u.id), r."gameId", r.id, '{}', count(*)::int
+      FROM "PlayerReview" r JOIN "ReviewVote" v ON v."reviewId" = r.id
+      JOIN "User" u ON u.id = v."userId" AND u.status = 'active' AND u.id <> ${me}
+      WHERE r."userId" = ${me} AND r."hiddenAt" IS NULL AND v.helpful GROUP BY r.id
+      UNION ALL
+      SELECT 'talk_liked', l.id, max(l."likedAt"), min(u.id), t."gameId", t.id,
+        jsonb_build_object('title', t.title, 'reply', l.reply), count(*)::int
+      FROM liked l JOIN topics t ON t.id = l.topic
+      JOIN "User" u ON u.id = l."userId" AND u.status = 'active' AND u.id <> ${me}
+      GROUP BY l.id, l.reply, t.id, t.title, t."gameId"
+      UNION ALL
+      SELECT 'follower', id, "followedAt", "followerId", NULL, NULL, '{}', 1
+      FROM "MakerFollow" WHERE "makerId" = ${me}
+      UNION ALL
+      SELECT 'playtest', p.id, p."decidedAt", g."makerUserId", g.id, NULL, jsonb_build_object('via', p.via), 1
+      FROM "Playtester" p JOIN "Game" g ON g.id = p."gameId"
+      WHERE p."userId" = ${me} AND p.state = 'in' AND p.via IN ('ask', 'invite')
+        AND (${opensAt === null || now < opensAt} OR g."releasedAt" > ${now})
+      UNION ALL
+      SELECT 'wishlist_out', w.id, g."releasedAt", NULL, g.id, NULL, '{}', 1
+      FROM "Wishlist" w JOIN "Game" g ON g.id = w."gameId"
+      WHERE w."userId" = ${me} AND g."releasedAt" > w."addedAt" AND g."releasedAt" <= ${now}
+      UNION ALL
+      SELECT 'game_update', a.id, a."publishedAt", g."makerUserId", g.id, a.id, jsonb_build_object('title', a.title), 1
+      FROM "GameFollow" f JOIN "GameUpdate" a ON a."gameId" = f."gameId" JOIN "Game" g ON g.id = f."gameId"
+      WHERE f."userId" = ${me} AND NOT a.waiting AND a."publishedAt" <= ${now} AND a."publishedAt" > f."followedAt"
+      UNION ALL
+      (SELECT 'parent_answer', id, "answeredAt", NULL, NULL, NULL, jsonb_build_object('answer', answer), 1
+       FROM "ParentAsk" WHERE "teenUserId" = ${me} AND "answeredAt" IS NOT NULL AND "revokedAt" IS NULL
+       ORDER BY "answeredAt" DESC, id DESC LIMIT 1)
+    ), notices AS (
+      SELECT kind || ':' || s.id AS key, kind, date_trunc('milliseconds', at) AS at,
+        s.actor, u.name AS member, g."makerUserId" AS maker, g.name AS game, g.slug,
+        u."adultOn", target AS "targetId", extra, n
+      FROM sources s LEFT JOIN "User" u ON u.id = s.actor
+      LEFT JOIN "Game" g ON g.id = s.game
+      WHERE at BETWEEN ${since} AND ${now}
+        AND (s.actor IS NULL OR (u.status = 'active' AND u.id <> ${me}))
+        AND (s.game IS NULL OR (g.state = 'live' AND g."ageRating" IN (${Prisma.join(visibleAges(viewer))})
+          AND (kind IN ('playtest','wishlist_out','game_update') OR g."livePullId" IS NOT NULL)))
+    )`;
+  return { body, now };
+}
+
+const answers = sql`kind IN ('talk_reply','review_answer','help_answer')`;
+const games = sql`kind IN ('playtest','wishlist_out','game_update')`;
+
+export async function inboxPage(viewer: Player, { opensAt, clock = systemClock }: Options,
+  filter: InboxFilter = "everything", cursor: Cursor | null = null) {
+  const { body, now } = noticeRows(viewer, { opensAt, clock });
+  const where = filter === "answers" ? answers : filter === "games" ? games : sql`true`;
+  const before = cursor ? sql`AND (at, key) < (${new Date(cursor.at)}, ${cursor.key})` : Prisma.empty;
+  type RecordRow = Omit<InboxRow, "at"> & { at: Date | null; seenAt: Date };
+  const records = await prisma().$queryRaw<RecordRow[]>(sql`${body}
+    SELECT "seenAt", key, kind, at, game, slug, "targetId", extra, n,
+      CASE WHEN n = 1 THEN CASE WHEN actor = maker THEN coalesce(p.name, member) ELSE member END END AS name,
+      CASE WHEN n = 1 AND "adultOn" <= ${chicagoDayOf(now.getTime())}::date THEN p."photoKey" END AS "photoKey",
+      CASE WHEN kind = 'follower' THEN '/@' || p.handle END AS href
+    FROM settings LEFT JOIN (
+      SELECT * FROM notices WHERE ${where} ${before} ORDER BY at DESC, key DESC LIMIT 21
+    ) page ON true
+    LEFT JOIN "MakerPage" p ON p."userId" = actor AND p.listed AND actor <> 'ruken-custodian'
+    ORDER BY at DESC, key DESC`);
+  const rows = records.slice(0, 20).flatMap(({ key, at, kind, name, photoKey, href, game, slug, targetId, n, extra }) =>
+    at ? [{ key, at: at.toISOString(), kind, name, photoKey, href, game, slug, targetId, n, extra }] : []);
+  return { rows, next: records.length > 20 ? encodeCursor(rows[19]!) : null,
+    asOf: now.toISOString(), seenAt: (records[0]?.seenAt ?? new Date(0)).toISOString() };
+}
+
+export async function inboxNew(viewer: Player, { opensAt, clock = systemClock }: Options) {
+  const { body } = noticeRows(viewer, { opensAt, clock });
+  const [row] = await prisma().$queryRaw<{ n: number }[]>(sql`${body}
+    SELECT count(*)::int AS n FROM (
+      SELECT 1 FROM notices CROSS JOIN settings WHERE at > "seenAt" AND CASE
+        WHEN ${answers} THEN answers
+        WHEN kind = 'playtest' THEN playtests
+        WHEN kind = 'wishlist_out' THEN wishlist
+        WHEN kind = 'game_update' THEN updates
+        WHEN kind = 'parent_answer' THEN true
+        ELSE likes END LIMIT 100
+    ) pinging`);
+  return Math.min(99, row!.n);
+}
+
+export async function markSeen(viewer: Player, asOf: Date, clock = systemClock) {
+  const now = new Date(clock.epochMs());
+  await prisma().$executeRaw`
+    INSERT INTO "InboxState" ("userId", "seenAt", "changedAt")
+    VALUES (${viewer.userId}, greatest('epoch'::timestamptz, least(${asOf}::timestamptz, ${now}::timestamptz)), ${now})
+    ON CONFLICT ("userId") DO UPDATE SET
+      "seenAt" = greatest("InboxState"."seenAt", excluded."seenAt"), "changedAt" = excluded."changedAt"
+    WHERE "InboxState"."seenAt" < excluded."seenAt"`;
+}
