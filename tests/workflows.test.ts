@@ -18,7 +18,7 @@ type Job = {
   steps: Step[];
   container?: { image: string };
   services?: Record<string, { image: string }>;
-  strategy?: { matrix: Record<string, unknown> };
+  strategy?: { "fail-fast"?: boolean; matrix: Record<string, unknown> };
   environment?: string | { name: string; url?: string };
   permissions?: Record<string, string>;
   if?: string;
@@ -135,9 +135,12 @@ describe("ci.yml: the app's jobs", () => {
 
   test("WebKit runs on a Mac runner, all its layouts", () => {
     const job = jobOf(ci, "journeys-webkit");
-    expect(job.name).toBe("journeys (webkit)");
+    expect(job.name).toBe("journeys (webkit ${{ matrix.piece }}/4)");
+    expect(job.strategy?.matrix.piece).toEqual([1, 2, 3, 4]);
+    expect(job.strategy?.["fail-fast"]).toBe(false);
     expect(job["runs-on"]).toMatch(/^macos-/);
-    expect(step(job, "Run the journeys").run).toContain(`pnpm journeys --project='webkit*'`);
+    expect(step(job, "Run the journeys").run).toContain(`pnpm journeys --project='webkit*' --shard="$PIECE/4"`);
+    expect(step(job, "Keep the failure pictures").with?.name).toBe("journeys-webkit-${{ matrix.piece }}");
   });
 
   test("every app job has a Postgres 16 to talk to", () => {
