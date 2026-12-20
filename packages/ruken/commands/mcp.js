@@ -1,3 +1,4 @@
+import inbox from "../parity/inbox.json" with { type: "json" };
 import talks from "../parity/talks.json" with { type: "json" };
 import reviews from "../parity/reviews.json" with { type: "json" };
 import { createInterface } from "node:readline";
@@ -18,6 +19,7 @@ import numbers from "../parity/numbers.json" with { type: "json" };
 /** @typedef {{name?:string, arguments?:Record<string,unknown>}} Params */
 /** @type {Record<string, string>} */
 const inputs = {
+  inbox: "game", "inbox read": "game thread", "inbox answer": "game thread --words",
   reviews: "game", "reviews answer": "game review words", "reviews report": "game review reason --note",
   talks: "game", "talks start": "game title --body", "talks pin": "game talk on?",
   "talks close": "game talk on?", "talks report": "game talk reason --note",
@@ -45,7 +47,7 @@ const personal = new Map([
 function tool(row) {
   const fields = (inputs[row.command] ?? "").split(" ").filter(Boolean).map(token => ({
     key: token.replace(/^--|\?$/g, ""), flag: token.startsWith("--"),
-    optional: token.startsWith("--") || token.endsWith("?"),
+    optional: (token.startsWith("--") && token !== "--words") || token.endsWith("?"),
   }));
   const properties = Object.fromEntries(fields.map(({ key }) => [key, {
     type: ["new", "on", "tellFollowers"].includes(key) ? "boolean" : ["position", "set"].includes(key) ? "integer"
@@ -56,7 +58,7 @@ function tool(row) {
   return { command: row.command, fields, spec: { name: row.mcp, description: row.browser, inputSchema } };
 }
 
-const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...talks, ...reviews]
+const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...inbox, ...talks, ...reviews]
   .filter(row => row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
 
 /** @param {string} text */

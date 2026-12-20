@@ -21,8 +21,9 @@ async function readMoment(request: Request) {
       size += value.length;
     }
     const body: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size)));
-    return body && typeof body === "object" && "asOf" in body && Object.keys(body).length === 1 && isoDate(body.asOf)
-      ? new Date(body.asOf) : null;
+    if (!body || typeof body !== "object" || !("asOf" in body) || !isoDate(body.asOf)) return null;
+    const studio = "studio" in body && body.studio === true;
+    return Object.keys(body).length === (studio ? 2 : 1) ? { at: new Date(body.asOf), studio } : null;
   } catch {
     return null;
   } finally {
@@ -37,6 +38,6 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   if (!limit.allowed) return empty(429, limit.retryAfterSeconds);
   const asOf = await readMoment(request);
   if (!asOf) return empty(400);
-  await markSeen(locals.viewer, asOf);
+  await markSeen(locals.viewer, asOf.at, undefined, asOf.studio);
   return empty(204);
 };

@@ -71,3 +71,9 @@ it("links a shared talk to the thread and accepts its cursor", () => {
     name: "Leo", photo: "/media/leo.jpg", icon: undefined,
   });
 });
+
+it("links a studio answer to the private question", () => {
+  expect(view({ kind: "help_answer", extra: { quote: "Try again" } })).toMatchObject({
+    title: "Leo answered your question", line: "Moss Runner", quote: "Try again", href: "/inbox/help/jump",
+  });
+});

@@ -3,6 +3,17 @@ const videoSize = "Videos can be up to 30 MB.";
 
 export const words = {
   locale: "en",
+  inbox: {
+    title: "Studio inbox", hint: (studio: string) => `News for ${studio}. Your whole team sees it.`,
+    count: (n: number) => `${n} new in your Studio inbox`,
+    filters: { everything: "Everything", needs: "Needs you", news: "News" },
+    quote: (text: string) => `“${text}”`,
+    needs: (player: string, game: string) => `${player} needs help with ${game}`,
+    fixed: (player: string) => `${player} said that fixed it`, line: (text: string, time: string) => `${text} · ${time}`,
+    answer: "Answer", empty: "Nothing new", emptyHint: "Checks, reports, reviews and team news show up here.",
+    nomatch: "Try Everything to see the rest of your Studio inbox.", failed: "Your Studio inbox didn't load.",
+    more: "Show more", loading: "Loading", retry: "Try again",
+  },
   gameReport: {
     title: "Report this game", signedOut: "Sign in to report a game.", own: "You can't report your own game.",
     limited: "You've sent too many reports. Try again later.", failed: "We couldn't get your report. Try again.",

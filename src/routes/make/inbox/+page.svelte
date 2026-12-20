@@ -1,0 +1,21 @@
+<script lang="ts">
+  import { SvelteSet } from "svelte/reactivity";
+  import { goto, invalidate } from "$app/navigation";
+  import { resolve } from "$app/paths";
+  import { StudioInbox } from "../../../features/studio/studio.browser.ts";
+  import { afterVisiblePaint, markInboxSeen } from "../../../features/inbox/inbox.browser.ts";
+  import type { PageProps } from "./$types";
+  let { data }: PageProps = $props();
+  const marked = new SvelteSet<string>();
+  $effect(() => {
+    const at = data.inbox?.asOf;
+    if (at && !marked.has(at)) return afterVisiblePaint(() => {
+      marked.add(at);
+      void markInboxSeen(at, true);
+    });
+  });
+</script>
+
+<svelte:head><title>{data.title}</title><meta name="robots" content="noindex" /></svelte:head>
+<StudioInbox inbox={data.inbox} show={data.show} onretry={() => invalidate("studio:inbox")}
+  onfilter={show => goto(resolve(`/make/inbox?show=${show}`))} />

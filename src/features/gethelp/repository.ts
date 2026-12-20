@@ -1,11 +1,11 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
-import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { fingerprint, receipted, type Player, type Answer, type Result } from "../actions/actions.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
 import { visibleAges } from "../games/games.ts";
-import { fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
+import { studioCursor, type Show, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
 
 type Tx = Prisma.TransactionClient;
 const hour = 3600_000;
@@ -132,5 +132,112 @@ export async function setState(viewer: Player, id: string, threadId: string, sta
     if (thread.state !== state)
       await tx.helpThread.update({ where: { id: threadId }, data: { state, fixedAt: fixed ? now : null } });
     return { result: { fixed } };
+  }, clock);
+}
+
+const { sql } = Prisma;
+function studioRows(userId: string, now: Date) {
+  const since = new Date(now.getTime() - 30 * 24 * hour);
+  return sql`
+    SELECT t.id, coalesce(p.name, u.name) AS player, g.name AS game, t.state = 'open' AS needs,
+      date_trunc('milliseconds', coalesce(t."fixedAt", t."lastAt")) AS at,
+      CASE WHEN t.state = 'open' THEN left(m.words, 140) END AS quote
+    FROM "HelpThread" t JOIN "Game" g ON g.id = t."gameId"
+    JOIN "User" u ON u.id = t."userId" AND u.status = 'active'
+    LEFT JOIN "MakerPage" p ON p."userId" = u.id AND p.listed
+    LEFT JOIN LATERAL (
+      SELECT "fromMaker", words FROM "HelpMessage" WHERE "threadId" = t.id
+      ORDER BY "madeAt" DESC, id DESC LIMIT 1
+    ) m ON true
+    WHERE g."makerUserId" = ${userId} AND (
+      (t.state = 'open' AND NOT m."fromMaker") OR
+      (t.state = 'fixed' AND t."fixedAt" BETWEEN ${since} AND ${now}))`;
+}
+
+export async function studioInboxCount(userId: string, clock = systemClock) {
+  const [count] = await prisma().$queryRaw<{ n: number }[]>(sql`
+    SELECT count(*)::int AS n FROM (${studioRows(userId, new Date(clock.epochMs()))}) r
+    LEFT JOIN "InboxState" s ON s."userId" = ${userId}
+    WHERE needs OR at > coalesce(s."studioSeenAt", 'epoch')`);
+  return count!.n;
+}
+
+type ListOptions = { show?: Show; cursor?: Pick<StudioRow, "at" | "id"> | null; clock?: Clock };
+export async function forMaker(userId: string, { show = "everything", cursor, clock = systemClock }: ListOptions = {}): Promise<StudioPage> {
+  const now = new Date(clock.epochMs());
+  const before = cursor ? sql`AND (at, id) < (${new Date(cursor.at)}, ${cursor.id})` : Prisma.empty;
+  type Row = Omit<StudioRow, "at"> & { at: Date };
+  const [maker, records] = await Promise.all([
+    prisma().user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, makerPage: { select: { name: true } } } }),
+    prisma().$queryRaw<Row[]>(sql`
+      SELECT id, at, player, game, quote FROM (${studioRows(userId, now)}) r
+      WHERE (${show === "everything"} OR needs = ${show === "needs"}) ${before}
+      ORDER BY at DESC, id DESC LIMIT 21`),
+  ]);
+  const rows = records.slice(0, 20).map(row => ({ ...row, at: row.at.toISOString() }));
+  return { rows, next: records.length > 20 ? studioCursor(rows[19]!) : null,
+    asOf: now.toISOString(), studio: maker.makerPage?.name ?? maker.name };
+}
+
+const summary = {
+  id: true, topic: true, state: true, madeAt: true, lastAt: true, fixedAt: true,
+  user: { select: { name: true, makerPage: { select: { name: true, listed: true } } } },
+} as const;
+function shownName(user: { name: string; makerPage: { name: string; listed: boolean } | null }) {
+  return user.makerPage?.listed ? user.makerPage.name : user.name;
+}
+
+const latest = [{ madeAt: "desc" }, { id: "desc" }] satisfies Prisma.HelpMessageOrderByWithRelationInput[];
+const makerScope = (userId: string, gameId?: string) => ({
+  gameId, game: { makerUserId: userId }, user: { status: "active" as const },
+});
+
+export async function makerGame(userId: string, slug: string) {
+  return prisma().game.findFirst({ where: { slug, makerUserId: userId }, select: { id: true } });
+}
+
+export async function forGame(userId: string, gameId: string) {
+  const game = await prisma().game.findFirst({
+    where: { id: gameId, makerUserId: userId },
+    select: { helpThreads: { where: { user: { status: "active" } }, orderBy: [{ lastAt: "desc" }, { id: "desc" }],
+      select: { ...summary, messages: { orderBy: latest, take: 1, select: { fromMaker: true, words: true, hiddenAt: true } } } } },
+  });
+  return game?.helpThreads.map(({ user, messages: [last], ...thread }) => ({
+    ...thread, player: shownName(user), needsAnswer: thread.state === "open" && last?.fromMaker === false,
+    quote: last && !last.hiddenAt ? [...last.words].slice(0, 140).join("") : null,
+  })) ?? null;
+}
+
+type MakerOptions = { gameId?: string; clock?: Clock };
+export async function threadForMaker(userId: string, id: string, { gameId }: MakerOptions = {}) {
+  const row = await prisma().helpThread.findFirst({
+    where: { id, ...makerScope(userId, gameId) },
+    select: { ...summary, game: { select: { name: true, slug: true,
+      maker: { select: { name: true, makerPage: { select: { name: true } } } } } },
+      messages: { orderBy: [{ madeAt: "asc" }, { id: "asc" }],
+        select: { id: true, madeAt: true, fromMaker: true, words: true, hiddenAt: true, hiddenReason: true } } },
+  });
+  if (!row) return null;
+  const { user, game: { maker, ...game }, messages, ...thread } = row;
+  return { ...thread, game, topic: offered(thread.topic) ?? "other" as const,
+    studio: maker.makerPage?.name ?? maker.name, player: shownName(user),
+    needsAnswer: thread.state === "open" && messages.at(-1)?.fromMaker === false,
+    messages: messages.map(({ hiddenAt, words, ...message }) =>
+      ({ ...message, hidden: hiddenAt !== null, words: hiddenAt ? null : words })) };
+}
+
+export async function answer(userId: string, id: string, threadId: string, words: string,
+  { gameId, clock = systemClock }: MakerOptions = {}): Promise<Answer> {
+  const kind = "help-answer";
+  return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, { gameId: gameId ?? null, threadId, words }),
+    limit: () => createRateLimiter(prisma(), clock).hit("api:help:answer:" + userId, { max: 60, windowMs: hour }) },
+  async (tx, now) => {
+    await tx.$queryRaw`SELECT id FROM "HelpThread" WHERE id = ${threadId} FOR UPDATE`;
+    const thread = await tx.helpThread.findFirst({ where: { id: threadId, ...makerScope(userId, gameId) }, select: { state: true } });
+    if (!thread) return 404;
+    if (thread.state === "fixed") return 409;
+    const message = await tx.helpMessage.create({ data: { threadId, userId, fromMaker: true, words, madeAt: now } });
+    await tx.helpThread.update({ where: { id: threadId }, data: { lastAt: now } });
+    return { result: { messageId: message.id } };
   }, clock);
 }

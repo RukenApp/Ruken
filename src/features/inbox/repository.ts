@@ -59,6 +59,12 @@ function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
         jsonb_build_object('title', t.title, 'quote', left(r.words, 140)), 1
       FROM addressed a JOIN replies r ON r.id = a.id JOIN topics t ON t.id = r."talkId"
       UNION ALL
+      (SELECT DISTINCT ON (t.id) 'help_answer', t.id, m."madeAt", g."makerUserId", t."gameId", t.id,
+        jsonb_build_object('quote', left(m.words, 140)), 1
+      FROM "HelpThread" t JOIN "HelpMessage" m ON m."threadId" = t.id JOIN "Game" g ON g.id = t."gameId"
+      WHERE t."userId" = ${me} AND m."fromMaker" AND m."hiddenAt" IS NULL
+      ORDER BY t.id, m."madeAt" DESC, m.id DESC)
+      UNION ALL
       SELECT 'review_answer', r.id, a."madeAt", a."userId", r."gameId", r.id,
         jsonb_build_object('stars', r.stars, 'quote', left(a.words, 140)), 1
       FROM "PlayerReview" r JOIN "ReviewAnswer" a ON a."reviewId" = r.id
@@ -129,12 +135,12 @@ export async function inboxPage(viewer: Player, { opensAt, clock = systemClock }
   const records = await prisma().$queryRaw<RecordRow[]>(sql`${body}
     SELECT "seenAt", key, kind, at, game, slug, "targetId", extra, n,
       CASE WHEN n = 1 THEN CASE WHEN actor = maker THEN coalesce(p.name, member) ELSE member END END AS name,
-      CASE WHEN n = 1 AND "adultOn" <= ${chicagoDayOf(now.getTime())}::date THEN p."photoKey" END AS "photoKey",
+      CASE WHEN n = 1 AND p.listed AND "adultOn" <= ${chicagoDayOf(now.getTime())}::date THEN p."photoKey" END AS "photoKey",
       CASE WHEN kind = 'follower' THEN '/@' || p.handle END AS href
     FROM settings LEFT JOIN (
       SELECT * FROM notices WHERE ${where} ${before} ORDER BY at DESC, key DESC LIMIT 21
     ) page ON true
-    LEFT JOIN "MakerPage" p ON p."userId" = actor AND p.listed AND actor <> 'ruken-custodian'
+    LEFT JOIN "MakerPage" p ON p."userId" = actor AND (p.listed OR kind = 'help_answer') AND actor <> 'ruken-custodian'
     ORDER BY at DESC, key DESC`);
   const rows = records.slice(0, 20).flatMap(({ key, at, kind, name, photoKey, href, game, slug, targetId, n, extra }) =>
     at ? [{ key, at: at.toISOString(), kind, name, photoKey, href, game, slug, targetId, n, extra }] : []);
@@ -157,14 +163,15 @@ export async function inboxNew(viewer: Player, { opensAt, clock = systemClock }:
   return Math.min(99, row!.n);
 }
 
-export async function markSeen(viewer: Player, asOf: Date, clock = systemClock) {
+export async function markSeen(viewer: Player, asOf: Date, clock = systemClock, studio = false) {
+  const column = studio ? sql`"studioSeenAt"` : sql`"seenAt"`;
   const now = new Date(clock.epochMs());
-  await prisma().$executeRaw`
-    INSERT INTO "InboxState" ("userId", "seenAt", "changedAt")
+  await prisma().$executeRaw(sql`
+    INSERT INTO "InboxState" ("userId", ${column}, "changedAt")
     VALUES (${viewer.userId}, greatest('epoch'::timestamptz, least(${asOf}::timestamptz, ${now}::timestamptz)), ${now})
     ON CONFLICT ("userId") DO UPDATE SET
-      "seenAt" = greatest("InboxState"."seenAt", excluded."seenAt"), "changedAt" = excluded."changedAt"
-    WHERE "InboxState"."seenAt" < excluded."seenAt"`;
+      ${column} = greatest("InboxState".${column}, excluded.${column}), "changedAt" = excluded."changedAt"
+    WHERE "InboxState".${column} < excluded.${column}`);
 }
 
 export const ALERT_KINDS = ["answers", "playtests", "wishlist", "updates", "likes"] as const;

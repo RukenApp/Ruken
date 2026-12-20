@@ -30,3 +30,27 @@ export interface Thread {
   waiting: boolean;
   messages: (Message & { id: string; hidden: boolean; words: string | null })[];
 }
+
+export type Show = "everything" | "needs" | "news";
+export type StudioRow = { id: string; at: string; player: string; game: string; quote: string | null };
+export type StudioPage = { rows: StudioRow[]; next: string | null; asOf: string; studio: string };
+export function studioCursor({ at, id }: Pick<StudioRow, "at" | "id">) {
+  return btoa(at + "|" + id).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+export function readCursor(value: string) {
+  if (value.length > 200 || !/^[\w-]+$/.test(value)) return null;
+  try {
+    const [at, id] = atob(value.replaceAll("-", "+").replaceAll("_", "/")).split("|");
+    if (!at || !id || !/^[a-z][a-z0-9]{23}$/.test(id) || !/^[0-9]{4}-/.test(at) ||
+      at.startsWith("0000") || new Date(at).toISOString() !== at || studioCursor({ at, id }) !== value) return null;
+    return { at, id };
+  } catch { return null; }
+}
+
+export function studioQuery(params: URLSearchParams) {
+  const show = params.get("show") ?? "everything";
+  const cursor = readCursor(params.get("before") ?? "");
+  if ((show !== "everything" && show !== "news" && show !== "needs") || (params.has("before") && !cursor)) return null;
+  return { show: show as Show, cursor };
+}

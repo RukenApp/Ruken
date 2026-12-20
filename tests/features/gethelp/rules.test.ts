@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { fiveInRow, offered, readWords, threadState } from "../../../src/features/gethelp/rules.ts";
+import { readCursor, studioCursor, studioQuery, fiveInRow, offered, readWords, threadState } from "../../../src/features/gethelp/rules.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
 it("offers only the three player topics and measures trimmed code points", () => {
@@ -31,4 +31,14 @@ it("only counts the trailing run since the last answer", () => {
   expect(fiveInRow([...four, member])).toBe(true);
   expect(fiveInRow([...four, answer, ...four])).toBe(false);
   expect(fiveInRow([answer, ...four, ...four])).toBe(true);
+});
+
+it("requires canonical Studio cursor dates, ids and filters", () => {
+  const row = { at: "2026-12-20T12:00:00.000Z", id: "a".repeat(24) };
+  const value = studioCursor(row);
+  expect(readCursor(value)).toEqual(row);
+  expect(studioQuery(new URLSearchParams({ show: "needs", before: value }))).toEqual({ show: "needs", cursor: row });
+  expect(studioQuery(new URLSearchParams("show=other"))).toBeNull();
+  for (const bad of ["", "!", "a".repeat(201), value + "=", studioCursor({ ...row, id: "bad" }),
+    studioCursor({ ...row, at: row.at.replace("12-20", "02-30") })]) expect(readCursor(bad)).toBeNull();
 });

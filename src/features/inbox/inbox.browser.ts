@@ -25,10 +25,10 @@ export function afterVisiblePaint(mark: () => void) {
   };
 }
 
-export async function markInboxSeen(asOf: string) {
+export async function markInboxSeen(asOf: string, studio = false) {
   try {
     const response = await fetch("/api/inbox/seen", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ asOf }),
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(studio ? { asOf, studio } : { asOf }),
     });
     return response.status === 204;
   } catch {

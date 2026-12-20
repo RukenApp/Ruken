@@ -1,3 +1,5 @@
+import { answer, forGame, forMaker, studioInboxCount, threadForMaker } from "../../../src/features/gethelp/gethelp.ts";
+import { markSeen } from "../../../src/features/inbox/inbox.ts";
 import { expect, it } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { ask, openThreadId, setState, threadForAsker, write } from "../../../src/features/gethelp/gethelp.ts";
@@ -75,6 +77,71 @@ it("serializes competing asks and reopens, hides moderated answers and gates eve
       await db.game.update({ where: { id: gameId }, data: { ageRating: "age_3", contentMarks: [], state: "taken_off" } });
       await denied(viewer);
       expect(await create()).toBe(404);
+      return new Response();
+    } });
+  } finally { await database.stop(); }
+}, 60_000);
+
+it("scopes maker reads and receipts and counts needs independently of Studio news", async () => {
+  const database = await startTestDatabase();
+  const db = database.prisma, clock = new TestClock("2026-12-20T12:00Z");
+  const handle = databasePerRequest(() => db, () => {});
+  const { makerUserId: owner, slug, id: gameId } = GAMES[0];
+  const player = { userId: "private-asker", ageBand: "adult" as const };
+  const maker = { ...player, userId: owner };
+  const key = () => crypto.randomUUID();
+  try {
+    await seed(db as unknown as PrismaClient);
+    await db.helpThread.deleteMany({ where: { game: { makerUserId: owner } } });
+    await db.user.create({ data: { id: player.userId, name: "Private", email: "ava@example.test",
+      makerPage: { create: { name: "Ava", listed: true, handle: "ava" } } } });
+    await handle({ event: {} as never, resolve: async () => {
+      await ask(player, key(), slug, "save", "Lost it", clock);
+      const id = (await openThreadId(player, slug))!;
+      expect((await forMaker(owner, { clock, show: "needs" })).rows).toMatchObject([{ id, player: "Ava", quote: "Lost it" }]);
+      expect(await studioInboxCount(owner, clock)).toBe(1);
+      expect(await threadForMaker(player.userId, id)).toBeNull();
+      expect(await threadForMaker(owner, id, { gameId: "wrong" })).toBeNull();
+      expect(await forGame(player.userId, gameId)).toBeNull();
+      expect(await answer(player.userId, key(), id, "Hello", { clock })).toBe(404);
+      expect(await answer(owner, key(), id, "Hello", { clock, gameId: "wrong" })).toBe(404);
+      const read = await threadForMaker(owner, id);
+      expect(read).toMatchObject({ player: "Ava", needsAnswer: true });
+      expect(JSON.stringify([read, await forGame(owner, gameId)])).not.toMatch(/userId|private-asker|email|phone|ageBand|reported/i);
+      await markSeen(maker, new Date(clock.epochMs()), clock, true);
+      expect(await studioInboxCount(owner, clock)).toBe(1);
+      clock.advance({ hours: 1 });
+      const receipt = key(), send = () => answer(owner, receipt, id, "Try again", { clock, gameId });
+      const result = await send();
+      expect(await send()).toEqual(result);
+      const messages = await db.helpMessage.findMany({ where: { threadId: id, fromMaker: true } });
+      expect(messages).toHaveLength(1);
+      const messageId = messages[0]!.id;
+      const saved = await db.commandReceipt.findFirstOrThrow({ where: { id: receipt } });
+      expect(saved.kind).toBe("help-answer");
+      expect(saved.result).toEqual({ messageId });
+      expect(result).toEqual({ result: { messageId } });
+      expect(await studioInboxCount(owner, clock)).toBe(0);
+      await setState(player, key(), id, "fixed", clock);
+      expect(await answer(owner, key(), id, "Hello", { clock })).toBe(409);
+      expect((await forMaker(owner, { clock, show: "news" })).rows).toMatchObject([{ id, quote: null }]);
+      expect(await studioInboxCount(owner, clock)).toBe(1);
+      const at = new Date(clock.epochMs());
+      await markSeen(maker, at, clock, true);
+      await markSeen(maker, new Date(0), clock, true);
+      expect(await db.inboxState.findUnique({ where: { userId: owner } })).toMatchObject({ seenAt: new Date(0), studioSeenAt: at });
+      expect(await studioInboxCount(owner, clock)).toBe(0);
+      clock.advance({ hours: 31 * 24 });
+      expect((await forMaker(owner, { clock })).rows).toEqual([]);
+      await setState(player, key(), id, "open", clock);
+      await write(player, key(), id, "Still lost", clock);
+      expect(await studioInboxCount(owner, clock)).toBe(1);
+      await db.user.update({ where: { id: player.userId }, data: { status: "pending_deletion" } });
+      expect(await studioInboxCount(owner, clock)).toBe(0);
+      expect((await forMaker(owner, { clock })).rows).toEqual([]);
+      expect(await forGame(owner, gameId)).toEqual([]);
+      expect(await threadForMaker(owner, id)).toBeNull();
+      expect(await answer(owner, key(), id, "Hello", { clock })).toBe(404);
       return new Response();
     } });
   } finally { await database.stop(); }

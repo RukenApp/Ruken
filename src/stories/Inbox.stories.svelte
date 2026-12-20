@@ -12,6 +12,7 @@
   const rows = [
     row("parent_answer", 0, { extra: { answer: "yes" } }),
     row("talk_reply", 5, { name: "Leo", extra: { title: "Is the last boss fair?", quote: "Try the left wall jump, it skips the second phase." } }),
+    row("help_answer", 10, { extra: { quote: "Your save is back. Start the game again." } }),
     row("talk_shared", 15, { name: "Ava", extra: { title: "How do I get across the water?" } }),
     row("review_answer", 60, { extra: { stars: 4, quote: "Thanks! The fix for the frog bug is in version 1.4." } }),
     row("playtest", 120, { game: "Frog Inn", extra: { via: "ask" } }),
