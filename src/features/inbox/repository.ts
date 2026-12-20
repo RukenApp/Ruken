@@ -2,14 +2,14 @@ import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import type { Player } from "../actions/actions.ts";
+import { fingerprint, receipted, type Player } from "../actions/actions.ts";
 import { visibleAges } from "../games/games.ts";
 import { encodeCursor, type Cursor, type InboxFilter, type InboxRow } from "./rows.ts";
 
 type Options = { opensAt: Date | null; clock?: Clock };
 const { sql } = Prisma;
 
-export function inboxLimit(userId: string, action: "read" | "seen", clock = systemClock) {
+export function inboxLimit(userId: string, action: "read" | "seen" | "alerts", clock = systemClock) {
   return createRateLimiter(prisma(), clock).hit(`api:inbox:${action}:${userId}`,
     { max: action === "read" ? 120 : 30, windowMs: 60_000 });
 }
@@ -37,8 +37,10 @@ function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
         (p."hiddenAt" IS NULL AND author.status = 'active'))
     ), addressed AS (
       SELECT r.id FROM "Talk" t JOIN "TalkReply" r ON r."talkId" = t.id WHERE t."userId" = ${me}
+        AND r."madeAt" BETWEEN ${since} AND ${now}
       UNION
       SELECT r.id FROM "TalkReply" p JOIN "TalkReply" r ON r."parentId" = p.id WHERE p."userId" = ${me}
+        AND r."madeAt" BETWEEN ${since} AND ${now}
     ), liked AS (
       SELECT t.id, t.id AS topic, false AS reply, l."userId", l."likedAt"
       FROM "Talk" t JOIN "TalkLike" l ON l."talkId" = t.id WHERE t."userId" = ${me}
@@ -147,4 +149,31 @@ export async function markSeen(viewer: Player, asOf: Date, clock = systemClock) 
     ON CONFLICT ("userId") DO UPDATE SET
       "seenAt" = greatest("InboxState"."seenAt", excluded."seenAt"), "changedAt" = excluded."changedAt"
     WHERE "InboxState"."seenAt" < excluded."seenAt"`;
+}
+
+export const ALERT_KINDS = ["answers", "playtests", "wishlist", "updates", "likes"] as const;
+export type AlertKind = typeof ALERT_KINDS[number];
+export type AlertChoices = Record<AlertKind, boolean>;
+const columns = {
+  answers: "pingAnswers", playtests: "pingPlaytests", wishlist: "pingWishlist", updates: "pingUpdates", likes: "pingLikes",
+} as const;
+
+export async function alerts({ userId }: Player): Promise<AlertChoices> {
+  const state = await prisma().inboxState.findUnique({ where: { userId } });
+  return {
+    answers: state?.pingAnswers ?? true, playtests: state?.pingPlaytests ?? true, wishlist: state?.pingWishlist ?? true,
+    updates: state?.pingUpdates ?? false, likes: state?.pingLikes ?? false,
+  };
+}
+
+export async function setAlert({ userId }: Player, id: string, kind: AlertKind, on: boolean, clock = systemClock) {
+  return receipted({
+    userId, id, kind: "alert", fingerprint: await fingerprint("alert", { kind, on }),
+    limit: () => inboxLimit(userId, "alerts", clock),
+  }, async (tx, changedAt) => {
+    // Database defaults supply the other choices on the first write.
+    const update = { [columns[kind]]: on, changedAt };
+    await tx.inboxState.upsert({ where: { userId }, create: { userId, ...update }, update });
+    return { result: { on } };
+  }, clock);
 }

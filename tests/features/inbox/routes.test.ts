@@ -58,3 +58,58 @@ it("guards the origin before auth and limits even streamed seen bodies", async (
   await call("POST", 204, body, true, origin, 30);
   await call("POST", 429, body, true, origin, 31);
 });
+
+const { PUT } = await import("../../../src/routes/api/inbox/alerts/+server.ts");
+
+it("guards alert commands, replays only the same choice and returns private responses", async () => {
+  const url = new URL("/api/inbox/alerts", origin);
+  const key = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
+  let receipt: { kind: string; fingerprint: string; result?: unknown } | undefined;
+  let writes = 0, hits = 0;
+  const db = {
+    commandReceipt: {
+      findUnique: () => receipt,
+      update({ data }: { data: { result: unknown } }) { receipt!.result = data.result; },
+    },
+    $queryRaw(_: unknown, uuid: string, limit: string, by: number, lastRequest: bigint) {
+      expect(limit).toBe("api:inbox:alerts:one");
+      return [{ count: 29 + ++hits, lastRequest }];
+    },
+    $transaction: (run: (tx: unknown) => Promise<unknown>) => run(db),
+    $executeRaw(_: unknown, user: string, id: string, kind: string, fingerprint: string) {
+      expect(hits).toBe(1);
+      expect([user, id, kind]).toEqual(["one", key, "alert"]);
+      receipt = { kind, fingerprint };
+      return 1;
+    },
+    inboxState: { upsert() { writes++; } },
+  };
+  const handle = databasePerRequest(() => db as unknown as PrismaClient, () => {});
+  const valid = JSON.stringify({ kind: "likes", on: true });
+  async function put(status: number, body = valid, id = key, signedIn = true, from = origin, type = "application/json") {
+    const request = new Request(url, { method: "PUT", body, headers: { origin: from, "content-type": type, "Idempotency-Key": id } });
+    const event = { url, request, locals: { viewer: signedIn ? { userId: "one" } : null } } as never;
+    const response = await handle({ event, resolve: async () => PUT(event) });
+    expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    if (status === 200) expect(await response.json()).toEqual({ on: true });
+    else expect(await response.text()).toBe("");
+    if (status === 429) expect(response.headers.get("retry-after")).toBe("60");
+  }
+  await put(403, "", "", false, "https://other.test");
+  await put(401, "", "", false);
+  await put(415, valid, key, true, origin, "text/plain");
+  await put(413, valid + " ".repeat(8192));
+  for (const body of ["{", "[]", "{}", '{"kind":"other","on":true}', '{"kind":"likes","on":1}', '{"kind":"likes","on":true,"x":0}'])
+    await put(400, body);
+  for (const id of ["", "bad", key.toUpperCase()]) await put(400, valid, id);
+  await put(200);
+  expect(receipt?.result).toEqual({ on: true });
+  await put(200);
+  await put(409, '{"kind":"updates","on":true}');
+  await put(409, '{"kind":"likes","on":false}');
+  expect(writes).toBe(1);
+  receipt = undefined;
+  await put(429, valid, crypto.randomUUID());
+  expect(writes).toBe(1);
+});

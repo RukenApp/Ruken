@@ -3,7 +3,7 @@ import { GAMES, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
 import { holdsYes } from "../../../src/features/accounts/repository.ts";
 import { followedMakerIds, gameActions, wishlistOf } from "../../../src/features/actions/actions.ts";
 import { gamePage } from "../../../src/features/games/games.ts";
-import { decodeCursor, inboxNew, inboxPage, markSeen, type NoticeKind } from "../../../src/features/inbox/inbox.ts";
+import { alerts, setAlert, decodeCursor, inboxNew, inboxPage, markSeen, type NoticeKind } from "../../../src/features/inbox/inbox.ts";
 import { playtestsOf } from "../../../src/features/playtest/playtest.ts";
 import { reviewsOf } from "../../../src/features/reviews/reviews.ts";
 import { repliesOf, thread } from "../../../src/features/talks/talks.ts";
@@ -67,13 +67,24 @@ it("checks each source against its reader and removes inaccessible rows from bot
   expect((await inboxPage(viewer, options, "answers")).rows).toHaveLength(2);
   expect((await inboxPage(viewer, options, "games")).rows).toHaveLength(3);
   expect(await db.inboxState.findUnique({ where: { userId } })).toBeNull();
-  await db.inboxState.create({ data: { userId, changedAt: now,
-    pingAnswers: false, pingPlaytests: false, pingWishlist: false, pingLikes: false, pingUpdates: false,
-  } });
-  expect(await inboxNew(viewer, options)).toBe(1);
-  await db.inboxState.update({ where: { userId }, data: {
-    pingAnswers: true, pingPlaytests: true, pingWishlist: true, pingLikes: true, pingUpdates: true,
-  } });
+  const defaults = { answers: true, playtests: true, wishlist: true, likes: false, updates: false };
+  expect(await alerts(viewer)).toEqual(defaults);
+  const id = crypto.randomUUID();
+  expect(await setAlert(viewer, id, "answers", false, clock)).toEqual({ result: { on: false } });
+  expect(await alerts(viewer)).toEqual({ ...defaults, answers: false });
+  expect((await db.commandReceipt.findUniqueOrThrow({ where: { userId_id: { userId, id } } })).result).toEqual({ on: false });
+  expect(await setAlert(viewer, id, "likes", false, clock)).toBe(409);
+  expect(await setAlert(viewer, id, "answers", true, clock)).toBe(409);
+  for (const [kind, on, count] of [
+    ["playtests", false, 2], ["wishlist", false, 1], ["answers", true, 3], ["likes", true, 6],
+    ["updates", true, 7], ["wishlist", true, 8], ["playtests", true, 9],
+  ] as const) {
+    expect(await setAlert(viewer, crypto.randomUUID(), kind, on, clock)).toEqual({ result: { on } });
+    expect(await inboxNew(viewer, options)).toBe(count);
+    expect((await inboxPage(viewer, options)).rows.map(row => row.kind).sort()).toEqual([...all].sort());
+  }
+  expect(await setAlert(viewer, id, "answers", false, clock)).toEqual({ result: { on: false } });
+  expect(await alerts(viewer)).toEqual({ ...defaults, likes: true, updates: true });
   const rows = await check();
   expect(rows.find(row => row.kind === "talk_reply")?.extra.quote).toBe("x".repeat(140));
   expect(rows.find(row => row.kind === "follower")?.href).toBe("/@" + MEMBERS[1].handle);
