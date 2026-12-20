@@ -322,3 +322,21 @@ it("removes immediately, restores only the owner's original media, then expires 
     expect(await storage.files.list("undo/")).toEqual([]);
   });
 });
+
+it("saves the browser's follower choice on POST and PATCH and rejects non-booleans", async () => request(async () => {
+  const { POST, PATCH } = await import("../../../src/routes/api/make/[game]/updates/+server.ts");
+  const { makerUserId: userId } = GAMES[0];
+  const { slug: game } = await games.createGame(userId, "Singing frogs");
+  const url = new URL("https://ruken.test/api/make/" + game + "/updates");
+  const save = (method: "POST" | "PATCH", tellFollowers: unknown, id?: string) => (method === "POST" ? POST : PATCH)({
+    request: new Request(url, { method, headers: { origin: url.origin },
+      body: JSON.stringify({ title: "News", body: "Hello", tellFollowers, id }) }),
+    url, params: { game }, locals: { viewer: { userId } },
+  } as never);
+  expect((await save("POST", "true")).status).toBe(400);
+  const post = await (await save("POST", true)).json();
+  expect(post.tellFollowers).toBe(true);
+  expect((await save("PATCH", null, post.id)).status).toBe(400);
+  expect(await (await save("PATCH", undefined, post.id)).json()).toMatchObject({ tellFollowers: true });
+  expect(await (await save("PATCH", false, post.id)).json()).toMatchObject({ tellFollowers: false });
+}));

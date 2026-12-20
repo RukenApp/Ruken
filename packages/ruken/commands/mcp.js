@@ -28,7 +28,7 @@ const inputs = {
   github: "", repos: "", branches: "repo",
   clips: "game shape", "clips add": "game shape file", "clips remove": "game shape position",
   pictures: "game", "pictures add": "game file", "pictures remove": "game position",
-  "post list": "game", post: "game title body --picture", "post change": "game id title body --picture", "post delete": "game id",
+  "post list": "game", post: "game title body --picture --tellFollowers", "post change": "game id title body --picture --tellFollowers", "post delete": "game id",
   look: "game", "look set": "game set font order?", "look banner": "game file",
   numbers: "game days?", playtesters: "game", "playtesters on": "game", "playtesters off": "game",
   "playtesters invite": "game --new", "playtesters yes": "game handle", "playtesters no": "game handle",
@@ -48,7 +48,7 @@ function tool(row) {
     optional: token.startsWith("--") || token.endsWith("?"),
   }));
   const properties = Object.fromEntries(fields.map(({ key }) => [key, {
-    type: ["new", "on"].includes(key) ? "boolean" : ["position", "set"].includes(key) ? "integer"
+    type: ["new", "on", "tellFollowers"].includes(key) ? "boolean" : ["position", "set"].includes(key) ? "integer"
       : key === "value" ? ["string", "boolean", "integer", "object", "array"] : "string",
   }]));
   const required = fields.filter(field => !field.optional).map(field => field.key);
@@ -85,6 +85,10 @@ async function call(main, ctx, params) {
     const type = item.spec.inputSchema.properties[key]?.type;
     const actual = Number.isInteger(value) ? "integer" : typeof value;
     if (value == null || !(Array.isArray(type) ? type.includes(actual) : type === actual)) return answer(words.invalid, true);
+    if (key === "tellFollowers") {
+      argv.push("--tell-followers", value ? "on" : "off");
+      continue;
+    }
     if (flag && value !== false) argv.push("--" + key);
     if (key === "new") continue;
     if (key === "on") argv.push(value ? "on" : "off");

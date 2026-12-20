@@ -44,7 +44,7 @@ export function summary(game: MakerGame) {
 }
 
 export function updateForMaker(post: { id: string; title: string; body: string; pictureKey: string | null;
-  heldTitle: string | null; heldBody: string | null; heldPictureKey: string | null; waiting: boolean }) {
-  return { id: post.id, title: post.heldTitle ?? post.title, body: post.heldBody ?? post.body,
+  heldTitle: string | null; heldBody: string | null; heldPictureKey: string | null; tellFollowers: boolean; waiting: boolean }) {
+  return { id: post.id, tellFollowers: post.tellFollowers, title: post.heldTitle ?? post.title, body: post.heldBody ?? post.body,
     pictureKey: post.heldTitle ? post.heldPictureKey : post.pictureKey, waiting: post.waiting || !!post.heldTitle };
 }

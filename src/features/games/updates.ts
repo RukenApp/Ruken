@@ -26,10 +26,19 @@ export function updatesOf(owner: MakerGame, clock: Clock = systemClock) {
           if (![...rows.public, ...rows.held].some(p => p.key === pictureKey))
             throw new GameError(words.media.picture);
         }
-        const post = { title, body, pictureKey };
+        if (input.tellFollowers !== undefined && typeof input.tellFollowers !== "boolean")
+          throw new GameError(words.questions.offline);
+        const post = { title, body, pictureKey, tellFollowers: input.tellFollowers ?? old?.tellFollowers ?? false };
+        const now = new Date(clock.epochMs());
         const live = game.state === "live";
-        return old ? store.editPost(old.id, post, live && !old.waiting)
-          : store.createPost(post, live, new Date(clock.epochMs()));
+        if (!old) return store.createPost(post, live, now);
+        const held = live && !old.waiting;
+        if (held && old.heldTitle === null && old.heldBody === null && old.heldPictureKey === null &&
+          title === old.title && body === old.body && pictureKey === old.pictureKey) {
+          await store.saveTell(old.id, post.tellFollowers, now);
+          return { ...old, tellFollowers: post.tellFollowers };
+        }
+        return store.editPost(old.id, post, held, now);
       });
     },
     remove: (id: string) => repo.edit(owner, "updates", clock, store => store.deletePost(id)),

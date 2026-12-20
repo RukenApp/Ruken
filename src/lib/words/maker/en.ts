@@ -105,6 +105,8 @@ export const words = {
     removed: "Picture removed.", expired: "That spot isn't available any more.", none: "None", sites: "Uses other websites",
     room: (name: string) => "Everything players read about " + name + ". Changes show once we've checked them.",
     news: "What's new", empty: "No updates yet. Post one when you add something new, and players see it on your game page.",
+    tellFollowers: "Tell my followers",
+    tellFollowersHint: (studio: string) => `It goes to the inbox of people who follow ${studio}.`,
     post: "Post an update", title: "Title", changePost: "Change this update", picture: "Add a picture", onPage: "On the page",
     delete: "Delete this update", deleteHelp: "It comes off the page at once.", body: "Tell players what changed. Keep it short.",
     rotating: "The feed takes turns with your clips. Use upright clips for phones and wide clips for computers.",
