@@ -5,4 +5,4 @@
 - Not reproduced: no WebKit in the cloud container.
 - Likely cause (not proven): the check measured while the card was still rising (`rise` in Card.svelte), the only part of a still story that moves; `storyHasSettled` waited for the state and fonts, not for that.
 - Fix: `storyHasSettled` (tests/stories/support/story.ts) now also waits for every animation that ends, then two frames. No rerun was used.
-- Close this file once WebKit has passed the whole catalogue on two pushes in a row after the fix; reopen with the new evidence if it fails again.
+- Closed 2026-12-19. All six WebKit catalogue shards passed on the first attempt on consecutive pushes to `main`, [50568041313](https://github.com/RukenApp/Ruken/actions/runs/50568041313) and [50569001088](https://github.com/RukenApp/Ruken/actions/runs/50569001088). Reopen if the failure returns.

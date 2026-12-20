@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { layoutProblems } from "../support/layout.ts";
 import { openApp, pageRoot, tabKey } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
-import { waitForState } from "../support/wait.ts";
+import { pageHasSettled, waitForState } from "../support/wait.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const game = (page: Page) => page.locator("[data-game-page]");
@@ -45,7 +45,7 @@ test("tapping a clip opens the bento game page with about, facts, updates, achie
   await waitForState(game(page), "ready");
   await page.reload();
   await waitForState(pageRoot(page), "ready");
-  await waitForState(game(page), "ready");
+  await pageHasSettled(page, "[data-game-page]");
   await button(page, "All updates").click();
   await expect(page.getByText("Ready to play", { exact: true })).toBeVisible();
   await button(page, "Back to game page").click();

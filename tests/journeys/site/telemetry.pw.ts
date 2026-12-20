@@ -14,11 +14,13 @@ async function consent(context: BrowserContext, value: string): Promise<void> {
 
 /** Throws an error in the page outside any handler, as a broken screen would. */
 async function breakThePage(page: Page, marker: string): Promise<void> {
+  const thrown = page.waitForEvent("pageerror", (error) => error.message.includes(marker));
   await page.evaluate((message) => {
     requestAnimationFrame(() => {
       throw new Error(message);
     });
   }, marker);
+  await thrown;
 }
 
 /** What the page stored beyond the consent record itself. */
