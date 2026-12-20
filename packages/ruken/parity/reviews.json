@@ -3,29 +3,29 @@
     "id": "reviews",
     "browser": "read reviews",
     "command": "reviews",
-    "mcp": null,
+    "mcp": "list_reviews",
     "endpoint": "GET /api/v1/games/[game]/reviews",
     "actions": [],
-    "built": false
+    "built": true
   },
   {
     "id": "reviews-answer",
     "browser": "answer a review",
     "command": "reviews answer",
-    "mcp": null,
+    "mcp": "answer_review",
     "endpoint": "PUT /api/v1/games/[game]/reviews/[review]/answer",
     "actions": [
       "api/make/[game]/reviews/[review=id]/answer#PUT"
     ],
-    "built": false
+    "built": true
   },
   {
     "id": "reviews-report",
     "browser": "report a review",
     "command": "reviews report",
-    "mcp": null,
+    "mcp": "report_review",
     "endpoint": "PUT /api/v1/games/[game]/reviews/[review]/report",
     "actions": [],
-    "built": false
+    "built": true
   }
 ]

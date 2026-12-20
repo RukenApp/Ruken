@@ -1,3 +1,4 @@
+import { match } from "../../../params/id.ts";
 import type { RequestEvent } from "@sveltejs/kit";
 import { accountsOf, COMPUTER_WORDS, validHandle } from "../../../features/accounts/accounts.ts";
 import { GameError, slugProblem, uploadBytes, checkedLength } from "../../../features/games/games.ts";
@@ -25,12 +26,14 @@ export function api<Event extends RequestEvent>(handler: (event: Event) => Promi
     let response: Response;
     try {
       // Reject malformed path parameters before even looking up a computer key.
-      const { game, shape, n, part, handle, id } = event.params;
+      const { game, shape, n, part, handle, id, review, talk } = event.params;
       if ((game !== undefined && slugProblem(game)) ||
           (shape !== undefined && shape !== "upright" && shape !== "wide") ||
           (part !== undefined && !["age", "upright", "wide"].includes(part)) ||
           (n !== undefined && !(shape ? /^[0-4]$/ : /^[0-9]$/).test(n)) ||
           (handle !== undefined && !validHandle(handle)) ||
+          (review !== undefined && !match(review)) ||
+          (talk !== undefined && !match(talk)) ||
           (id !== undefined && !itemId.test(id)))
         throw new GameError("We can't find that game.", 404);
       response = await handler(event);
@@ -67,7 +70,11 @@ export async function maker(event: RequestEvent) {
   const service = accountsOf(event.locals.root);
   const caller = await service.readKey(event.request.headers.get("authorization"));
   if (!caller) throw new Answered(problem(401, COMPUTER_WORDS.signInAgain));
-  if (!await service.allowed(caller.userId)) throw new Answered(problem(429, "Wait a minute and try again."));
+  if (!await service.allowed(caller.userId)) {
+    const response = problem(429, "Wait a minute and try again.");
+    response.headers.set("retry-after", "60");
+    throw new Answered(response);
+  }
   // Commands with no input still send an empty JSON object. Bound those bodies too.
   const { request, url } = event;
   if (request.body && (request.method === "DELETE" || url.pathname === "/api/v1/agreement" ||

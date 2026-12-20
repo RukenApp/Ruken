@@ -11,7 +11,7 @@ const FROM_V1: [string, string][] = [
   ["packages/ruken/bin.js", "c59ba697c6c309899c11bc68b6093e7f3b37125e2a9cef79d7d942f8d110e1e1"],
   ["packages/ruken/commands/account.js", "f2a2e9626db54970c328b7242af62a7f38eff990873de5546e196cff0ea924a0"],
   ["packages/ruken/commands/github.js", "05b39f73afe837755a5e426b0421f9c9e32c7c29a14009c55dd65ee1b5bb4737"],
-  ["packages/ruken/lib/ask.js", "73c1f78415cfc7cbde1e4994cd20c53d39dcecc52a71bbe616e05ba13afb9799"],
+  // Slice 5 Unit L adds Idempotency-Key to ask.js (§8.6, Slice 4 §8.3).
   ["packages/ruken/lib/say.js", "77aabb41b088637a6af57779ff8926782de80f9025d0b395ef8799fd3b757499"],
   ["packages/ruken/lib/settings.js", "868388dbb904c032d58f71f8be9104ca2eb0d647ac73b8c61bdd6422e9d2402c"],
   ["packages/ruken/lib/told.js", "2bacdc8d48f13c1ffe8b02da0946178994dbea15c22751c0ce48b14854f9c820"],

@@ -6,7 +6,7 @@ import { systemClock } from "../../lib/clock.ts";
 import type { AppRoot as Root } from "../../lib/server/root.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
-import { database, repository } from "./repository.ts";
+import { birthdayOf, database, repository } from "./repository.ts";
 import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts } from "./deletion.ts";
 import { createAuth, sessionInfo, CLIENT_IP_HEADER } from "./auth.ts";
 import { cookiePolicy } from "./cookies.ts";
@@ -15,7 +15,7 @@ import { DiditAgeVerifier } from "./didit.ts";
 import { FakeAgeVerifier } from "./fake-age-check.ts";
 import { COUNTRIES } from "./countries.ts";
 import { typedNumber, hashNumber } from "./phone.ts";
-import { ageCheck, isAdultOn, type BirthDate } from "./age.ts";
+import { ageBand, ageCheck, isAdultOn, type BirthDate } from "./age.ts";
 import { keepPending, takePending } from "./pending-sign-up.ts";
 import { makeAccount, removeHalfMadeAccount } from "./sign-up-account.ts";
 import * as computers from "./computer-keys.ts";
@@ -177,6 +177,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     answerSignIn: (input: Parameters<typeof computers.answerSignIn>[1]) => computers.answerSignIn(deps, input),
     finishSignIn: (input: Parameters<typeof computers.finishSignIn>[1]) => computers.finishSignIn(deps, input),
     readKey: (header: string | null) => computers.readKey(deps, header),
+    ageBandOf: async (id: string) => ageBand((await birthdayOf(db, id))?.adultOn ?? null, clock),
     whoIs: rows.whoIs,
     uploadAllowed: async (id: string) => (await limiter.hit(`api:v1-upload:${id}`, { max: 30, windowMs: 3600000 })).allowed,
     allowed: async (id: string) => (await limiter.hit(`api:v1:${id}`, { max: 120, windowMs: 60000 })).allowed,

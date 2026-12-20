@@ -1,3 +1,5 @@
+import talks from "../parity/talks.json" with { type: "json" };
+import reviews from "../parity/reviews.json" with { type: "json" };
 import { createInterface } from "node:readline";
 import { readKey } from "../lib/settings.js";
 import { mcp as words } from "../words/mcp.js";
@@ -16,6 +18,9 @@ import numbers from "../parity/numbers.json" with { type: "json" };
 /** @typedef {{name?:string, arguments?:Record<string,unknown>}} Params */
 /** @type {Record<string, string>} */
 const inputs = {
+  reviews: "game", "reviews answer": "game review words", "reviews report": "game review reason --note",
+  talks: "game", "talks start": "game title --body", "talks pin": "game talk on?",
+  "talks close": "game talk on?", "talks report": "game talk reason --note",
   whoami: "", games: "", new: "name", game: "game", set: "game question value --note --marks",
   files: "game repo --branch --folder", "files list": "game", video: "game shape file",
   "keep-old": "game part", send: "game", update: "game", "player-count": "game on",
@@ -51,7 +56,7 @@ function tool(row) {
   return { command: row.command, fields, spec: { name: row.mcp, description: row.browser, inputSchema } };
 }
 
-const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers]
+const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...talks, ...reviews]
   .filter(row => row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
 
 /** @param {string} text */

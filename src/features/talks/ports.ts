@@ -15,7 +15,7 @@ export type Change =
   | { kind: "edit-reply"; replyId: string; words: string }
   | { kind: "delete"; post: Post }
   | { kind: "like"; post: Post; on: boolean }
-  | { kind: "report"; post: Post; report: Report | null }
+  | { kind: "report"; gameId?: string; post: Post; report: Report | null }
   | { kind: "pin" | "closed"; gameId: string; talkId: string; on: boolean }
   | { kind: "moderate"; post: Post; decision: Decision };
 

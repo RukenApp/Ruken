@@ -33,11 +33,7 @@ it("covers every maker endpoint, form action and game state action", async () =>
   }
   expect(actions.length).toBeGreaterThan(30);
   expect(actions.filter(action => !covered.has(action))).toEqual([]);
-  const pending = new Set([
-    "reviews", "reviews-answer", "reviews-report", "talks", "talks-start", "talks-pin", "talks-close", "talks-report",
-  ]);
   for (const row of rows) {
-    if (row.built === false && pending.delete(row.id)) continue;
     expect(row.built).toBe(true);
     expect(COMMANDS.some(command => command.name === row.command.split(" ")[0]), row.command).toBe(true);
   }

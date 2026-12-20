@@ -9,7 +9,7 @@ export type PostKind = "review" | "answer";
 export type ReviewChange =
   | { kind: "review"; gameId: string; input: ReviewInput | null }
   | { kind: "helpful"; reviewId: string; vote: NonNullable<ReturnType<typeof readVote>>["vote"] }
-  | { kind: "report-review"; reviewId: string; post: PostKind; report: ReturnType<typeof readPostReport> }
+  | { kind: "report-review"; gameId?: string; reviewId: string; post: PostKind; report: ReturnType<typeof readPostReport> }
   | { kind: "answer"; reviewId: string; game: string; words: string }
   | { kind: "moderate-review"; reviewId: string; post: PostKind; decision: NonNullable<ReturnType<typeof readDecision>> };
 

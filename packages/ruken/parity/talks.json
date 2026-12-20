@@ -3,49 +3,49 @@
     "id": "talks",
     "browser": "read talks",
     "command": "talks",
-    "mcp": null,
+    "mcp": "list_talks",
     "endpoint": "GET /api/v1/games/[game]/talks",
     "actions": [],
-    "built": false
+    "built": true
   },
   {
     "id": "talks-start",
     "browser": "start a talk",
     "command": "talks start",
-    "mcp": null,
+    "mcp": "start_talk",
     "endpoint": "POST /api/v1/games/[game]/talks",
     "actions": [],
-    "built": false
+    "built": true
   },
   {
     "id": "talks-pin",
     "browser": "pin or unpin a talk",
     "command": "talks pin",
-    "mcp": null,
+    "mcp": "pin_talk",
     "endpoint": "PUT /api/v1/games/[game]/talks/[talk]/pin",
     "actions": [
       "api/make/[game]/talks/[talk=id]/pin#PUT"
     ],
-    "built": false
+    "built": true
   },
   {
     "id": "talks-close",
     "browser": "close or reopen a talk",
     "command": "talks close",
-    "mcp": null,
+    "mcp": "close_talk",
     "endpoint": "PUT /api/v1/games/[game]/talks/[talk]/closed",
     "actions": [
       "api/make/[game]/talks/[talk=id]/closed#PUT"
     ],
-    "built": false
+    "built": true
   },
   {
     "id": "talks-report",
     "browser": "report a talk",
     "command": "talks report",
-    "mcp": null,
+    "mcp": "report_talk",
     "endpoint": "PUT /api/v1/games/[game]/talks/[talk]/report",
     "actions": [],
-    "built": false
+    "built": true
   }
 ]
