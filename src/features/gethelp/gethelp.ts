@@ -1,1 +1,28 @@
-export {};
+import { command, type Answer, type Result } from "../actions/actions.ts";
+export { ask, openThreadId, threadForAsker, write, setState } from "./repository.ts";
+export { readWords, offered } from "./rules.ts";
+
+export const noStore = { "cache-control": "private, no-store" };
+export const empty = (status: number) => new Response(null, { status, headers: noStore });
+
+// Keep the shared streaming parser and error responses. Only project successful receipts onto the wire.
+export async function helpCommand<T>(request: Request, parse: (fields: Record<string, unknown>) => T | null,
+  run: (id: string, input: T) => Promise<Answer>) {
+  let success: Response | undefined;
+  const response = await command(request, parse, async (id, input) => {
+    const answer = await run(id, input);
+    if (typeof answer === "number" || "limited" in answer) return answer;
+    success = project(answer.result);
+    return { result: {} };
+  });
+  if (success) return success;
+  response.headers.set("cache-control", noStore["cache-control"]);
+  return response;
+}
+
+function project(result: Result) {
+  if ("threadId" in result)
+    return Response.json({ thread: result.threadId }, { status: result.existing ? 409 : 201, headers: noStore });
+  if ("messageId" in result) return Response.json({ message: result.messageId }, { status: 201, headers: noStore });
+  return Response.json({ fixed: result.fixed }, { headers: noStore });
+}

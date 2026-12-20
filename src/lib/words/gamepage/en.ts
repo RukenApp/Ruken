@@ -1,4 +1,5 @@
 export const words = {
+  help: (maker: string) => `Get help from ${maker}`,
   bell: (game: string) => `Get updates about ${game}`,
   unreposted: "Repost taken off",
   comesOut: (date: string, time: string) => `Comes out ${date}, ${time}`,

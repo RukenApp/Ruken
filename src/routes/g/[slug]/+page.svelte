@@ -7,6 +7,7 @@
   import { PlaytestNotes } from "../../../features/playtest/playtest.browser.ts";
   import { GamePageScreen, loadThemeEditor } from "../../../features/games/games.browser.ts";
   import { followGame, followMaker, mark, wishlist } from "../../../features/actions/actions.browser.ts";
+  import SignInAskCard from "../../../lib/ui/SignInAskCard.svelte";
   import Card from "../../../lib/ui/Card.svelte";
   import Button from "../../../lib/ui/Button.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
@@ -35,7 +36,22 @@
       (id, on) => wishlist(slug, id, on), copy.removed, copy.wishlist(name));
     const repost = commands.toggle("repost", actions.reposted,
       (id, on) => mark(slug, "repost", id, on), pickGamePageWords(words.locale).unreposted);
-    return { commands, follow, bell, wish, repost };
+    const loadHelp = () => import("../../../features/gethelp/gethelp.browser.ts");
+    let card = $state<ReturnType<typeof loadHelp>>();
+    let signing = $state(false);
+    let opened = $state<string>();
+    function help() {
+      if (!signedIn) { signing = true; return; }
+      const thread = opened ?? data.openHelpThreadId;
+      if (thread) visit("/inbox/help/" + thread);
+      else card = loadHelp();
+    }
+    return {
+      commands, follow, bell, wish, repost, help,
+      get signing() { return signing; }, dismiss: () => signing = false,
+      get card() { return card; }, close: () => card = undefined,
+      sent: (id: string) => opened = id,
+    };
   });
   const loadSend = () => import("../../../features/sends/sends.browser.ts");
   let sharing = $state<ReturnType<typeof loadSend>>();
@@ -146,13 +162,34 @@
 {#if !revealed || !data.first}
   {#key data.game.state === "ready" ? data.game.slug : data.game.state}
     <GamePageScreen game={data.game} result={data.result} ondismiss={dismissResult} onback={back} {visit}
-      {now} own={data.actions?.own} handle={data.actions?.handle} staff={data.staff} asking={actions?.commands.asking}
+      {now} own={data.actions?.own} handle={data.actions?.handle} staff={data.staff} asking={actions?.commands.asking || !!actions?.card || actions?.signing}
       following={actions?.follow?.on} followState={actions?.follow?.phase} onfollow={actions?.follow?.tap}
       updates={actions?.bell?.on} updatesState={actions?.bell?.phase} onupdates={actions?.bell?.tap}
       wishlisted={actions?.wish.on} wishlistState={actions?.wish.phase} onwishlist={actions?.wish.tap}
       reposted={actions?.repost.on} repostState={actions?.repost.phase} onrepost={actions?.repost.tap}
       onshare={() => sharing = loadSend()}
       badge={look?.badge} picked={look?.action === "play"} soon={data.soon}>
+      {#snippet help()}
+        {#if data.game.state === "ready" && actions && !data.actions?.own}
+          {@const game = data.game}
+          {@const controls = actions}
+          <Button variant="quiet" onclick={controls.help}>{pickGamePageWords(words.locale).help(game.maker)}</Button>
+          {#if controls.signing}
+            {@const next = "?next=" + encodeURIComponent("/g/" + game.slug)}
+            <SignInAskCard open onclose={controls.dismiss} onsignin={() => visit("/sign-in" + next)}
+              onmake={() => visit("/sign-up" + next)} />
+          {:else if controls.card}
+            {#await controls.card then { HelpCard }}
+              <HelpCard maker={game.maker} slug={game.slug} onclose={controls.close} onsent={controls.sent}
+                onthread={id => visit("/inbox/help/" + id)} />
+            {:catch}
+              <Card open look="solid" title={words.list.didntLoad} onclose={controls.close}>
+                <Button onclick={controls.help}>{words.common.tryAgain}</Button>
+              </Card>
+            {/await}
+          {/if}
+        {/if}
+      {/snippet}
       {#snippet feedback()}{#if actions}<PageFeedback commands={actions.commands} />{/if}{/snippet}
       {#snippet reviews()}<ReviewsSlot />{/snippet}
       {#snippet talks()}<TalksSlot />{/snippet}

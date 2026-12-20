@@ -49,6 +49,24 @@ for (const story of stories) {
         await page.setViewportSize(layout);
         await page.goto(storyPath(story.id));
         await settled(page);
+        if (story.name === "HelpCard failed") {
+          const alert = page.getByRole("alert");
+          await expect(alert).toBeInViewport({ ratio: 1 });
+          const line = (await alert.boundingBox())!;
+          const retry = (await page.getByRole("button", { name: "Try again" }).boundingBox())!;
+          expect(line.y + line.height).toBeLessThanOrEqual(retry.y);
+          expect(await alert.evaluate(el => {
+            const { left, right, top, bottom } = el.getBoundingClientRect();
+            return [left + 1, right - 1].every(x => [top + 1, bottom - 1].every(y => el.contains(document.elementFromPoint(x, y))));
+          })).toBe(true);
+        }
+        if (story.name === "GamePageScreen get help") {
+          const help = (await page.getByRole("button", { name: "Get help from Pixel Fern" }).boundingBox())!;
+          const report = (await page.getByRole("button", { name: "Report this game" }).boundingBox())!;
+          expect(help.width).toBeCloseTo(report.width, 0);
+          if (layout.width === 360) expect(help.x).toBe(report.x);
+          else expect(help.y).toBe(report.y);
+        }
         if (story.name === "InboxScreen loading" || story.name === "Skeleton, rows") {
           const rows = await page.locator(".skeleton > .row").evaluateAll(nodes => nodes.map(row => {
             const { top, bottom, left, right } = row.getBoundingClientRect();
