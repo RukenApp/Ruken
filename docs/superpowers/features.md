@@ -248,6 +248,13 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Terms, Privacy and Cookies (slice 6)
 
+- `tests/journeys/legal.pw.ts` › `terms open for anyone, say they are a draft, and lead to the maker agreement and to privacy`
+- `tests/journeys/legal.pw.ts` › `privacy opens for anyone, says it is a draft, and leads to the terms`
+- `tests/journeys/legal.pw.ts` › `sign-up links to the terms and to privacy, and the keyboard alone reaches them`
+- `tests/journeys/legal.pw.ts` › `the Privacy page names what marks, follows, sends, reviews and talks keep`
+- `tests/journeys/legal.pw.ts` › `the Cookies page lists every cookie and keeps a changed switch`
+- `tests/journeys/legal.pw.ts` › `a long read is readable at twice the size on a phone`
+
 ## Help (slice 6)
 
 ## One address (slice 6)

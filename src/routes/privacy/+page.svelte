@@ -1,17 +1,21 @@
-<!-- Privacy (spec slice 1, criterion 11; site.html #privacy): the short version, then each part, naming Sentry and
-     PostHog among who we share with. -->
+<!-- Linktree reading page, site.html #privacy. -->
 <script lang="ts">
   import LongRead from "../../features/pages/LongRead.svelte";
+  import PageHead from "../../features/pages/PageHead.svelte";
+  import SiteFoot from "../../features/pages/SiteFoot.svelte";
+  import { privacyParts } from "../../features/pages/long-read.ts";
   import { PRIVACY_CHANGED } from "../../features/pages/changed.ts";
   import { pickLegalWords } from "../../lib/words/legal/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { makeFormat } from "../../lib/words/format.ts";
+  import { LAWYER_READ } from "../../features/pages/legal/signed.ts";
 
-  const words = getWords();
-  const privacy = pickLegalWords(words.locale).privacy;
-  const parts = (["keep", "age", "share", "texts", "choices", "delete"] as const).map((id) => ({ id, ...privacy[id] }));
+  const words = pickLegalWords(getWords().locale);
+  const copy = words.privacy;
+  const changed = makeFormat({ language: words.locale }).date(PRIVACY_CHANGED);
 </script>
 
-<svelte:head><title>{privacy.title}</title></svelte:head>
-
-<LongRead title={privacy.title} changed={makeFormat({ language: words.locale }).date(PRIVACY_CHANGED)} short={privacy.short} {parts} />
+<PageHead title={copy.title} description={copy.short[0]} path="/privacy" />
+<LongRead title={copy.title} {changed} short={copy.short} parts={privacyParts(words)} draft={LAWYER_READ ? undefined : copy.draft}>
+  {#snippet footer()}<SiteFoot />{/snippet}
+</LongRead>

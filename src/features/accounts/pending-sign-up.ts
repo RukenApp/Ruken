@@ -1,3 +1,4 @@
+import { PENDING_MS } from "../../lib/account-rules.ts";
 import { createHmac } from "node:crypto";
 import type { Clock } from "../../lib/clock.ts";
 import { type AccountDatabase, storePending, findPending, dropPending } from "./repository.ts";
@@ -15,7 +16,7 @@ import { hashNumber } from "./phone.ts";
 // Both keys are keyed hashes under the server's secret, so a copy of the table shows no number and no browser value,
 // and nothing readable is kept for a number that never finishes. Rows last ten minutes, as the code does.
 
-export const PENDING_MS = 10 * 60 * 1000;
+export { PENDING_MS } from "../../lib/account-rules.ts";
 
 export interface PendingDeps {
   db: AccountDatabase;

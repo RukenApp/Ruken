@@ -1,20 +1,20 @@
 import { expect, it } from "bun:test";
 import { isSignedForLegal } from "../../../src/features/pages/legal/signed.ts";
-import { COOKIES_CHANGED, PRIVACY_CHANGED } from "../../../src/features/pages/changed.ts";
+import { COOKIES_CHANGED, PRIVACY_CHANGED, TERMS_CHANGED } from "../../../src/features/pages/changed.ts";
 
-const dates = [PRIVACY_CHANGED, COOKIES_CHANGED];
+const dates = [TERMS_CHANGED, PRIVACY_CHANGED, COOKIES_CHANGED];
 
 it("accepts approval earlier on the same UTC day, but requires a new yes after a later edit", () => {
-  const approval = "2026-12-11T09:00:00Z";
+  const approval = "2026-12-19T09:00:00Z";
   expect(isSignedForLegal(approval, dates)).toBe(true);
-  expect(isSignedForLegal(approval, [new Date("2026-12-12T12:00:00Z"), ...dates])).toBe(false);
-  expect(isSignedForLegal("2026-12-10T23:30:00-02:00", dates)).toBe(true);
-  expect(isSignedForLegal("2026-12-11T01:00:00+02:00", dates)).toBe(false);
+  expect(isSignedForLegal(approval, [new Date("2026-12-20T12:00:00Z"), ...dates])).toBe(false);
+  expect(isSignedForLegal("2026-12-18T23:30:00-02:00", dates)).toBe(true);
+  expect(isSignedForLegal("2026-12-19T01:00:00+02:00", dates)).toBe(false);
 });
 
 it("fails closed without valid dates and an approval", () => {
   expect(isSignedForLegal(null, dates)).toBe(false);
   expect(isSignedForLegal("unknown", dates)).toBe(false);
-  expect(isSignedForLegal("2026-12-11T09:00:00Z", [])).toBe(false);
-  expect(isSignedForLegal("2026-12-11T09:00:00Z", [new Date(NaN)])).toBe(false);
+  expect(isSignedForLegal("2026-12-19T09:00:00Z", [])).toBe(false);
+  expect(isSignedForLegal("2026-12-19T09:00:00Z", [new Date(NaN)])).toBe(false);
 });

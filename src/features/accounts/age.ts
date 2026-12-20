@@ -1,3 +1,4 @@
+import { MIN_AGE, ADULT_AGE } from "../../lib/account-rules.ts";
 import { Temporal } from "@js-temporal/polyfill";
 import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
 
@@ -52,8 +53,8 @@ export function ageCheck(date: BirthDate, clock: Clock): AgeCheck {
   }
   const today = todayInChicago(clock);
   if (Temporal.PlainDate.compare(birth, today) > 0) return { kind: "invalid" };
-  if (Temporal.PlainDate.compare(today, birthdayAt(birth, 13)) < 0) return { kind: "under13" };
-  const adultOn = birthdayAt(birth, 18);
+  if (Temporal.PlainDate.compare(today, birthdayAt(birth, MIN_AGE)) < 0) return { kind: "under13" };
+  const adultOn = birthdayAt(birth, ADULT_AGE);
   return {
     kind: Temporal.PlainDate.compare(today, adultOn) < 0 ? "minor" : "adult",
     adultOn: adultOn.toString(),

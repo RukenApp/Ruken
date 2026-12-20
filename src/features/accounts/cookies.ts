@@ -49,4 +49,4 @@ export function copyAuthCookies(
 export const WELCOME_BACK_COOKIE = "rk_welcome_back";
 
 /** Five minutes: long enough to survive the redirect after sign-in, short enough that it cannot show up days later. */
-export const WELCOME_BACK_MAX_AGE_SECONDS = 5 * 60;
+export { WELCOME_BACK_MAX_AGE_SECONDS } from "../../lib/account-rules.ts";

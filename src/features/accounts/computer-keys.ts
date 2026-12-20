@@ -1,3 +1,4 @@
+import { CODE_LIFETIME_MS, KEY_UNUSED_DAYS } from "../../lib/account-rules.ts";
 import { pickWords } from "../../lib/words/index.ts";
 import { createHash, randomBytes } from "node:crypto";
 import type { Clock } from "../../lib/clock.ts";
@@ -15,9 +16,9 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 /** A code works for ten minutes, and for one Yes. */
-export const CODE_LIFETIME_MS = 10 * MINUTE_MS;
+export { CODE_LIFETIME_MS } from "../../lib/account-rules.ts";
 /** A key not used for 90 days stops working. */
-export const KEY_UNUSED_DAYS = 90;
+export { KEY_UNUSED_DAYS } from "../../lib/account-rules.ts";
 /** The most computers one maker can have. */
 export const MAX_COMPUTERS = 20;
 /** The name a computer gives itself is cut to this. */

@@ -1,37 +1,295 @@
+import { ADULT_AGE, MIN_AGE, CODE_LIFETIME_MS, DELETION_WAIT_DAYS, KEY_UNUSED_DAYS, PENDING_MS, SESSION_SECONDS, WELCOME_BACK_MAX_AGE_SECONDS } from "../../account-rules.ts";
+import { words as common } from "../en.ts";
+
+const sessionDays = SESSION_SECONDS / 86400;
+const pendingMinutes = PENDING_MS / 60000;
+
 export const words = {
   locale: "en",
+  terms: {
+    title: "Terms",
+    draft: "This is a draft. A lawyer has not checked it yet. It says how Ruken works today, and it will change before Ruken's public launch.",
+    intro: "These are the rules for using Ruken. By making an account, you agree to them.",
+    short: [
+        "One account per person. Sign in with your phone number and a password. Keep your code to yourself: Ruken never asks for it.",
+        "Games run in your browser. Your saves stay with your account. A game can be taken down; if it is, your saves are kept.",
+        "Extras and season passes are yours to keep, even if the maker takes them out of the store. They can't be refunded.",
+        `Free while Ruken is in public beta. ${common.join.price}`,
+        "Reviews, talks, clips and your page are yours. You let Ruken show them on Ruken. We take down what breaks the rules.",
+        "Makers own their games and agree to the maker deal in Studio. Every game is played by a person before it goes out.",
+        "Tell us with Report a problem. We can pause an account that breaks the rules, and we tell you why.",
+      ],
+    what: {
+      title: "What Ruken is",
+      bullets: [
+        "Ruken is a place to find and play games in your browser.",
+        "Watching is free. Anyone can watch the feed without an account.",
+        "Playing needs a membership. Some games are free for everyone, and they say so.",
+        "Makers put their games on Ruken. Each maker has a page with their games and links.",
+      ],
+    },
+    who: {
+      title: "Who can join",
+      bullets: [
+        `You must be ${MIN_AGE} or older to make an account.`,
+        "Sign-up is open to phone numbers in the United States and Canada.",
+        "One person, one account. Use a phone number that's yours.",
+        `If you're under ${ADULT_AGE}, you don't see games made for adults.`,
+        `Before your first ${ADULT_AGE}+ game, Didit checks your age.`,
+      ],
+    },
+    account: {
+      title: "Your account",
+      bullets: [
+        "Keep your password to yourself. What happens on your account is up to you.",
+        "You can change your password, or delete your account, at any time from You.",
+      ],
+    },
+    membership: {
+      title: "Membership",
+      bullets: [
+        "Free while Ruken is in public beta.",
+        common.join.price,
+        "Coinflow takes payments.",
+      ],
+    },
+    games: {
+      title: "Games on Ruken",
+      bullets: [
+        "Makers make the games, not Ruken. A person at Ruken checks each game before it goes on Ruken.",
+        "Games made for adults are shown only to adults.",
+        "A game plays apart from Ruken. It never gets your sign-in or your account.",
+        "A maker can take their game off Ruken at any time, so a game you like may go away.",
+      ],
+    },
+    rules: {
+      title: "What no game may have",
+      after: "A person at Ruken checks for these before a game goes on Ruken. A game that breaks them comes off.",
+      bullets: [
+        "No pornography.",
+        "No gambling.",
+        "No ads. A game can't show ads of any kind.",
+      ],
+    },
+    fair: {
+      title: "Play fair",
+      bullets: [
+        "Don't try to play games without paying, or help others do it.",
+        "Don't try to break into Ruken, or into anyone's account.",
+        "Don't use Ruken to break the law or to hurt anyone.",
+        "Don't put anything on Ruken that you don't have the right to share.",
+      ],
+    },
+    post: {
+      title: "What you post",
+      text: "A review, an answer, a talk, or a reply is yours. Ruken may take down one that breaks these terms. A maker can answer or report it and cannot hide it.",
+    },
+    makers: {
+      title: "If you make games",
+      text: "Before you send your first game, you agree to the maker agreement. It says what you let Ruken do with your game and how makers are paid. Where this page and the agreement differ, the agreement wins.",
+    },
+    lawyer: {
+      title: "Waiting for a lawyer",
+      text: "These parts aren't written yet: refunds, what Ruken answers for if something goes wrong, which law applies, and how a disagreement is settled. They'll be here before Ruken's public launch.",
+    },
+    changes: {
+      title: "Changes",
+      text: "When Ruken changes how it works, this page changes too, and so does the date at the top.",
+    },
+    feedLink: "How the feed works",
+    makerLink: "Read the maker agreement",
+    privacyLink: "Read what we keep about you",
+  },
   privacy: {
     title: "Privacy",
+    draft: "This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.",
     short: [
-      "We keep what Ruken needs to work: your phone number, your name, what you play.",
-      "We never sell what we know about you.",
-      "Age and ID checks are done by Didit. Ruken never sees your ID.",
-      "Delete your account any time in Settings.",
-    ],
+        "You can watch the feed without an account.",
+        "To make an account, we need your phone number, a password and your date of birth.",
+        `We don't keep your birthday. We keep only the day you turn ${ADULT_AGE}.`,
+        "Coinflow takes your card. We never see your card number.",
+        "We count how long members play each game, so we can pay the people who made it.",
+        "Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.",
+        `You can delete your account at any time. ${DELETION_WAIT_DAYS} days later, your details are gone.`,
+      ],
     keep: {
       title: "What we keep",
-      text: "Your phone number, your name and member address, your birthday, what you play and for how long, what you buy, and what you post.",
+      bullets: [
+        "Your phone number. It's how you sign in. We text you codes and notes about your account.",
+        "Your password. We keep it scrambled, so nobody at Ruken can read it.",
+        "Your name. The name you give when you join. People who follow you, your friends and anyone who sees your games see it.",
+        "Your address. We make one from your name, so friends can find you and send you games.",
+        `Your age. We ask for your date of birth to check you're ${MIN_AGE} or older. We keep only the day you turn ${ADULT_AGE}, so we know if you're under ${ADULT_AGE}. If you're under ${MIN_AGE}, we keep nothing you typed.`,
+        `While you sign up. Until you type the code we texted, we keep your number, your scrambled password and the day you turn ${ADULT_AGE}, for up to ${pendingMinutes} minutes.`,
+        `Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts ${sessionDays} days after you last used Ruken, or until you sign out.`,
+        `Your computers. If you let a computer use your Ruken (npx ruken sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after ${KEY_UNUSED_DAYS} days unused, or when you remove it. Changing or resetting your password removes every computer.`,
+        `While a computer asks to sign in. We keep the city and country it asked from, to show you before you say Yes. The code works for ${CODE_LIFETIME_MS / 60000} minutes, and old codes are cleared out as new ones come in.`,
+      ],
+    },
+    safe: {
+      title: "Keeping your account safe",
+      bullets: [
+        "We count tries from each internet address for a short time, to slow down people who guess passwords.",
+        "If someone types the wrong password for a number too many times, we pause sign-in for that number for an hour. We keep the number scrambled for this.",
+        "When you reset your password, we ask Twilio, the company that sends our texts, if your number has changed owners since you last proved it was yours.",
+      ],
     },
     age: {
       title: "Age checks",
-      text: "Before your first 18+ game, Didit checks your age. It looks at your face, and asks for an ID only if it can't tell. Didit tells us yes or no, nothing else.",
-    },
-    share: {
-      title: "Who we share with",
-      text: "Coinflow takes payments, and the App Store and Google Play take them in the phone apps. Twilio sends our texts. Didit checks ages. Sentry tells us what breaks, and PostHog what people use. Each gets only what it needs.",
+      text: `Before your first ${ADULT_AGE}+ game, Didit checks your age with your face, and asks for an ID only if it can't tell. We keep the answer and the day you turn ${ADULT_AGE}, never the picture or ID. For a younger player's feed, Twilio texts a parent to ask for their yes.`,
     },
     texts: {
       title: "Texts",
-      text: "We text your sign-in codes, and only the other texts you pick in Settings, Texts we send. Reply STOP to any text.",
+      bullets: [
+        "Twilio sends our texts. We only text codes, notes about your account, and a teen's ask to their parent.",
+        "Reply STOP to stop texts, or HELP for help. Message and data rates may apply.",
+        "We keep a note that a text went out and when. That note doesn't hold your number.",
+        "Sign-up is open to phone numbers in the United States and Canada.",
+      ],
+    },
+    membership: {
+      title: "Your membership",
+      bullets: [
+        "Coinflow takes your payment. Your card goes to Coinflow, not to us. We give Coinflow your account id, plan and amount to pay.",
+        "We keep your plan, whether it's running, when it renews or ends, and Coinflow's customer and subscription ids.",
+      ],
+    },
+    play: {
+      title: "What you play",
+      beat: (seconds: number) => `While you play, your browser tells us every ${seconds} seconds if you're still playing: the tab is showing, the game is on screen, and the game has your keys and taps.`,
+      bullets: [
+        "Each time you press Play, we keep which game, when, and your account if you're signed in.",
+        "This is how we measure play time. Members' play time decides how their money is shared between makers, and which games come first in the feed.",
+        "Games run on their own address, apart from Ruken, and never see your sign-in. A game can talk to other websites its maker named, and those websites see your internet address, as any website does.",
+      ],
+    },
+    feed: {
+      title: "Your feed",
+      bullets: [
+        `If you're ${ADULT_AGE} or older, or a parent said yes, and signed in, you can tell your feed what you want more of and less of: from a game in the feed, from Your feed in your account, or by answering "Good pick?". We keep what you chose, and when.`,
+        "You see all of it on Your feed, and you can take any of it off. Start over forgets all of it. Turning off Learn from what I do keeps nothing new, and turning it back on starts fresh.",
+        `If you're under ${ADULT_AGE}, your feed doesn't learn from what you do until a parent says yes.`,
+        "To ask, you type your first name and a parent's phone number, and we text your parent a link. We keep a scrambled copy of their number, never the number itself, and we don't keep your name. We keep their answer and when they gave it. A yes holds until your parent turns it off.",
+        "It's gone when you delete your account.",
+      ],
+    },
+    clip: {
+      title: "What you do on a clip",
+      bullets: [
+        "Games you like, save or repost. When you press Like, Save or Repost on a game, we keep which game, which one you pressed, and when. Everyone sees how many people like a game. Your friends (people you follow who follow you back) also see your name and picture on the games you like; nobody else sees who. It's gone when you press it again, or when you delete your account.",
+        "More or less like this. We keep which game, what you chose and when, to change your feed.",
+        "Games you report. If you report a game, we keep which game, what you said was wrong, any words you wrote, and when. Only Ruken's staff read it. The game's maker never sees who reported it. It's gone when you take it back, or when you delete your account.",
+        "When you tap, your device sends a short id with it so a tap sent twice counts once. We keep the id for a day.",
+      ],
+    },
+    friends: {
+      title: "Following, friends, and sends",
+      bullets: [
+        "Makers and games you follow. We keep who and what you follow and when. Nobody else sees it. It's gone when you unfollow, or when you or the maker delete your account.",
+        "Friends are people you follow who follow you back.",
+        "Games friends send you. When a friend sends you a game, we keep who sent which game to whom, when, and when you first saw it. When you remove a game from Your turn, we never tell the sender. All of it goes when either of you deletes your account.",
+      ],
+    },
+    wish: {
+      title: "Games you want",
+      text: "Before Ruken opens, you can add games to a list. We keep your list.",
+    },
+    reviews: {
+      title: "Reviews and talks",
+      bullets: [
+        "We show your stars and words, your answers, talks and replies with your name.",
+        "We keep reports you make on a review, an answer, a talk or a reply, and reports made on yours. Staff see what was reported, why and when.",
+      ],
+    },
+    testing: {
+      title: "Playtesting",
+      text: "Before Ruken opens, you can ask to playtest a game, and a maker can invite you or send you a link. We keep who asked or was invited to playtest which game, how (an ask, an invite or the link), the maker's answer, and when. A maker's invite links are kept too, old ones included, so an old link still opens the game. All of it is kept until your account, or the maker's, is deleted.",
+    },
+    makers: {
+      title: "If you make games",
+      bullets: [
+        "Your page: its address, your name, one line about you, your photo, your links and your colours. Your page is public.",
+        "We count visits to your page and taps on your links. We keep the counts, not who.",
+        "Your games: the files we copy from your GitHub, your clips, and your answers about each game. Staff notes about each game are kept too.",
+        "Your GitHub: which of your GitHub accounts and repositories you let Ruken read. We read the game files you pick from them.",
+        "The maker agreement: which version you agreed to, and when.",
+        "If you report a maker's page, we keep which page, your reason, any words you wrote, and when. Only staff read the report.",
+      ],
+    },
+    cookies: {
+      title: "Cookies and your browser",
+      text: "Ruken has no cookies for ads, and none that follow you to other websites. You can change your choices any time on the cookies page.",
+    },
+    share: {
+      title: "Who we share with",
+      text: "These companies handle some of your details for us, including Sentry and PostHog only when you choose them.",
+      after: "We don't sell what we know about you, and we don't share it for ads.",
+      bullets: [
+        "Cloudflare runs the website, keeps game files, clips and photos. Its network sees your internet address to bring you each page.",
+        "Neon keeps our database.",
+        "Coinflow takes payments.",
+        "Didit checks ages.",
+        "Twilio sends our texts and checks phone numbers.",
+        "Resend sends our few emails.",
+        "GitHub, for makers only, lets Ruken read the repositories they pick.",
+        "Sentry helps us find errors.",
+        "PostHog counts visits in the EU.",
+      ],
+    },
+    errors: {
+      title: "Errors and counting",
+      text: "Sentry gets error reports only with Finds what breaks on. PostHog counts visits in the EU only with Shows what people like on. Neither starts before you choose. You can use all of Ruken with both off.",
+    },
+    logs: {
+      title: "Logs",
+      text: "Cloudflare's network sees your internet address to bring you the page. What we keep about an account is what this page lists above.",
+    },
+    long: {
+      title: "How long we keep it",
+      text: "While you have an account, we keep what this page lists.",
     },
     choices: {
       title: "Your choices",
-      text: "Pick your cookies on the Cookies page, and what friends see in Settings. You can ask us for a copy of what we keep.",
+      bullets: [
+        "Delete your account: go to You, then \"Delete my account\".",
+        "Change your password: go to You, then \"Change password\".",
+        "Remove a computer: go to You, then \"Your computers\", then \"Remove\".",
+        "Stop texts: reply STOP.",
+      ],
+    },
+    under: {
+      title: `Under ${ADULT_AGE}`,
+      bullets: [
+        `Ruken is for people ${MIN_AGE} and up. If you're under ${MIN_AGE}, you can't make an account.`,
+        `If you're under ${ADULT_AGE}, or we don't know your age, you don't see games made for adults.`,
+        "We keep the same details about you as about anyone else, and your asks for a parent's yes, and nothing more.",
+        "When you join, we ask you to use a nickname, not your full name.",
+      ],
     },
     delete: {
       title: "Deleting your account",
-      text: "Delete your account in Settings. What we keep goes away, except what the law says we must keep for a while, like payments.",
+      bullets: [
+        `When you delete your account, your membership ends at once. You're signed out everywhere, and every computer you let in is removed. You have ${DELETION_WAIT_DAYS} days to change your mind: just sign in again.`,
+        `After ${DELETION_WAIT_DAYS} days, we remove your phone number, email, name and age, your page, photo and links, your GitHub connection and your list of games. Your games come off Ruken, with their files and clips.`,
+        "Some records stay, with no phone number or email on them: payments, play time, which agreement a maker agreed to, and that texts went out. We need them to keep our money records right.",
+        "If you made games, each game's name and line, the GitHub repository it came from, and staff notes about it stay too. A repository's name often holds your GitHub name.",
+        "Coinflow and Twilio keep their own records under their own rules.",
+      ],
     },
+    changes: {
+      title: "Changes",
+      text: "When Ruken changes what it keeps, this page changes too, and so does the date at the top.",
+    },
+    termsLink: "Read the terms",
+    cookiesLink: "Cookies",
+    feedLink: "How the feed works",
+  },
+  storage: {
+    consent: { purpose: "Remembers the day and your two choices.", duration: "One year." },
+    language: { purpose: "Remembers the language you picked.", duration: "One year." },
+    session: { purpose: "Keeps you signed in.", duration: `Up to ${sessionDays} days after you last used Ruken, or until you sign out.` },
+    signup: { purpose: "Keeps your sign-up going while you type the code we texted.", duration: `${pendingMinutes} minutes.` },
+    welcome: { purpose: 'Says "Welcome back" once, after you undo deleting your account.', duration: `${WELCOME_BACK_MAX_AGE_SECONDS / 60} minutes.` },
   },
   cookiePage: {
     title: "Cookies",
@@ -41,16 +299,16 @@ export const words = {
       "No ads, so no ad cookies.",
     ],
     choices: { title: "Your choices" },
-    working: { title: "Keeps Ruken working", line: "Signing in, your language, your games' saves, and who sent you.", always: "Always on" },
+    working: { title: "Keeps Ruken working", line: "Signing in, your language and your cookie choices.", always: "Always on" },
     breaks: { title: "Finds what breaks", line: "Tells us when a screen fails, so we can fix it." },
     likes: { title: "Shows what people like", line: "Which screens people use, never who you are." },
     use: {
       title: "The cookies we use",
-      text: "Ruken's own, to keep you signed in. Sentry's, to find what breaks. PostHog's, to see what people use. Both keep their data in Europe.",
+      text: "Ruken uses these cookies to keep things working. You choose whether Sentry finds what breaks and PostHog counts visits in the EU.",
     },
     long: {
       title: "How long they last",
-      text: "Signing in lasts until you sign out. The others last a year, or until you turn them off here.",
+      text: "Turning a switch off stops that tool at once and removes what it kept in your browser.",
     },
     saved: "Saved",
   },

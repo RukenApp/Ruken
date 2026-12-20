@@ -1,7 +1,48 @@
+import type { LegalWordsShape } from "../../lib/words/legal/shape.ts";
+import { cookieList } from "./legal/cookies.ts";
+import { BEAT_EVERY_MS } from "../play/play.browser.ts";
+
 // One part of a page to read (src/features/pages/LongRead.svelte).
 export interface Part {
   /** The part's address on the page, which its chip jumps to. */
   id: string;
   title: string;
+  inContents?: boolean;
   text?: string;
+  bullets?: readonly string[];
+  after?: string;
+  links?: readonly { href: string; label: string }[];
+  items?: readonly { name: string; purpose: string; duration: string }[];
+}
+
+export function termsSections({ terms }: LegalWordsShape): Part[] {
+  return (["what", "who", "account", "membership", "games", "rules", "fair", "post", "makers", "lawyer", "changes"] as const)
+    .map(id => ({ id, ...terms[id], inContents: !["what", "rules", "fair", "changes"].includes(id), ...(id === "changes" && { links: [
+      { href: "/help/how-the-feed-works", label: terms.feedLink },
+      { href: "/legal/maker-agreement", label: terms.makerLink },
+      { href: "/privacy", label: terms.privacyLink },
+    ] }) }));
+}
+
+export function privacyParts(words: LegalWordsShape): Part[] {
+  const { privacy } = words;
+  return (["keep", "safe", "age", "texts", "membership", "play", "feed", "clip", "friends", "wish", "reviews",
+    "testing", "makers", "cookies", "share", "errors", "logs", "long", "choices", "under", "delete", "changes"] as const)
+    .map((id): Part => {
+      const part = { id, ...privacy[id], inContents: ["keep", "age", "share", "texts", "choices", "delete"].includes(id) };
+      if (id === "play") {
+        const [start, ...rest] = privacy.play.bullets;
+        return { ...part, bullets: [start, privacy.play.beat(BEAT_EVERY_MS / 1000), ...rest],
+          links: [{ href: "/help/how-the-feed-works", label: privacy.feedLink }] };
+      }
+      if (id === "cookies") return { ...part, items: cookieList(words), links: [{ href: "/cookies", label: privacy.cookiesLink }] };
+      if (id === "changes") return { ...part, links: [{ href: "/terms", label: privacy.termsLink }] };
+      return part;
+    });
+}
+
+export function cookieParts(words: LegalWordsShape): Part[] {
+  return (["choices", "use", "long"] as const).map(id => ({
+    id, ...words.cookiePage[id], ...(id === "use" && { items: cookieList(words) }),
+  }));
 }
