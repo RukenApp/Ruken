@@ -5,8 +5,10 @@
      started, then ready, or offline. -->
 <script lang="ts">
   import { onMount, setContext, tick, type Snippet } from "svelte";
+  import { safeFromPath } from "./back.ts";
   import { afterNavigate, goto } from "$app/navigation";
   import { resolve } from "$app/paths";
+  import type { PathnameWithSearchOrHash } from "$app/types";
   import { page } from "$app/state";
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import AppShell from "../../lib/ui/AppShell.svelte";
@@ -118,7 +120,11 @@
   });
   function back(): void {
     if (depth > 0) history.back();
-    else void goto(resolve("/feed"));
+    else {
+      const from = safeFromPath(page.url.searchParams.get("from"));
+      const backTo = safeFromPath(page.data.backTo as string | undefined);
+      void goto(resolve((from ?? backTo ?? "/feed") as PathnameWithSearchOrHash));
+    }
   }
 
   async function saved(choices: Choices) {

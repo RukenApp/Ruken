@@ -9,10 +9,23 @@
   import ErrorPage from "../features/pages/ErrorPage.svelte";
   import MessagePage from "../lib/ui/MessagePage.svelte";
   import NoConnectionCard from "../lib/ui/NoConnectionCard.svelte";
+  import LongRead from "../features/pages/LongRead.svelte";
+  import PageHead from "../features/pages/PageHead.svelte";
+  import SiteFoot from "../features/pages/SiteFoot.svelte";
+  import { PRIVACY_CHANGED } from "../features/pages/changed.ts";
+  import { makeFormat } from "../lib/words/format.ts";
+  import { words as legal } from "../lib/words/legal/en.ts";
+  import { words as site } from "../lib/words/site/en.ts";
   import Stage from "./Stage.svelte";
 
   // Reference: Game Pass (one message, one action). Words here are sample data a page would pass.
   const { Story } = defineMeta({ title: "Pages/Pages" });
+  const { privacy } = legal;
+  const reading = {
+    title: privacy.title, short: privacy.short,
+    changed: makeFormat({ language: legal.locale }).date(PRIVACY_CHANGED),
+    parts: (["keep", "age", "share", "texts", "choices", "delete"] as const).map(id => ({ id, ...privacy[id] })),
+  };
   const teen = { kind: "open", name: "Dana", age: 16, answeredAt: null } as const;
   const answer = async (choice: "yes" | "no" | "off") =>
     choice === "yes" ? { kind: choice, held: true } as const : { kind: choice };
@@ -54,3 +67,14 @@
 <Story asChild name="ParentAnswerPage, yes"><ParentAnswerPage details={teen} done={{ kind: "yes", held: true }} {answer} /></Story>
 <Story asChild name="ParentAnswerPage, no"><ParentAnswerPage details={teen} done={{ kind: "no" }} {answer} /></Story>
 <Story asChild name="ParentAnswerPage, gone"><ParentAnswerPage details={{ kind: "ended" }} {answer} /></Story>
+
+<Story asChild name="SiteFoot"><Stage><SiteFoot /></Stage></Story>
+<Story asChild name="LongRead, Privacy"><Stage><LongRead {...reading} /></Stage></Story>
+<Story asChild name="LongRead, draft">
+  <PageHead title={privacy.title} description={privacy.short[0]} path="/privacy" />
+  <Stage>
+    <LongRead {...reading} draft={site.draft}>
+      {#snippet footer()}<SiteFoot />{/snippet}
+    </LongRead>
+  </Stage>
+</Story>

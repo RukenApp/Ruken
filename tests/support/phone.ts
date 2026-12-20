@@ -28,7 +28,7 @@ export async function presetConsent(page: Page, consent: "saved" | "unset" | "v1
 }
 
 /** Opens an address of the app and waits until the page says it is ready. */
-export async function openApp(page: Page, path = "/", consent: "saved" | "unset" | "v1" | "preserve" = "saved"): Promise<void> {
+export async function openApp(page: Page, path = "/feed", consent: "saved" | "unset" | "v1" | "preserve" = "saved"): Promise<void> {
   if (consent !== "preserve") await presetConsent(page, consent);
   await page.goto(path);
   await waitForState(pageRoot(page), "ready");

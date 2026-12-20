@@ -7,10 +7,11 @@
   import Button from "../../lib/ui/Button.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
+  import { pickSiteWords } from "../../lib/words/site/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import type { Part } from "./long-read.ts";
 
-  const words = getWords();
+  const words = pickSiteWords(getWords().locale);
 
   let {
     title,
@@ -18,12 +19,16 @@
     short,
     parts,
     more,
+    draft,
+    footer,
   }: {
     title: string;
     /** The day the page last changed, already written the person's way. */
     changed: string;
     short: readonly string[];
     parts: readonly Part[];
+    draft?: string;
+    footer?: Snippet;
     /** What a part holds beyond its words, by the part's id. */
     more?: Snippet<[string]>;
   } = $props();
@@ -48,7 +53,7 @@
   }
 </script>
 
-<div class="long-read">
+<div class="long-read" data-state="ready">
   <nav class="jump" class:open aria-label={words.longRead.onThisPage} data-state={open ? "open" : "shut"}>
     <b class="jump-title">{words.longRead.onThisPage}</b>
     <span class="fold">
@@ -61,6 +66,7 @@
   <article class="doc">
     <h1>{title}</h1>
     <span class="changed">{words.longRead.changed(changed)}</span>
+    {#if draft}<p class="draft"><Icon name="info" /><span>{draft}</span></p>{/if}
     <section class="short" id={SHORT} tabindex="-1" aria-labelledby="short-title">
       <h2 id="short-title">{words.longRead.shortVersion}</h2>
       <ul>
@@ -76,6 +82,7 @@
     {/each}
   </article>
 </div>
+{@render footer?.()}
 
 <style>
   .long-read { display: grid; gap: var(--space-5); width: min(var(--reading-width), 100%); margin: 0 auto; padding: var(--space-3) 0 var(--space-7); }
@@ -99,6 +106,7 @@
   h2 { margin: 0; font: var(--weight-text) var(--title-sm) / var(--line-tight) var(--font-display); scroll-margin-top: calc(var(--top-row-height) + var(--space-3)); }
   h2:focus, .short:focus { outline: none; box-shadow: none; }
   .changed { font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); color: var(--sage); }
+  .draft { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-card); background: var(--wash); color: var(--pay-light); }
   .short { display: grid; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-card); background: var(--felt-raised); scroll-margin-top: calc(var(--top-row-height) + var(--space-3)); }
   .short h2 { font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); }
   ul { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }

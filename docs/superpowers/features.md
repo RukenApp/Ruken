@@ -243,3 +243,11 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ## The maker's side of reviews and talks (slice 5)
 
 - Studio reviews, talks and playtest invitations: `tests/journeys/studio-social.pw.ts` › `a maker answers and edits, pins and reopens a talk, replies as Maker and invites a friend`
+
+## The landing (slice 6)
+
+## Terms, Privacy and Cookies (slice 6)
+
+## Help (slice 6)
+
+## One address (slice 6)

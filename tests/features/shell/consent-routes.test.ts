@@ -23,12 +23,21 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(routes.has("/feed")).toBe(true);
   for (const id of routes) {
     const expected = /^\/(privacy$|cookies$|parent\/|play\/)/.test(id) ? "defer"
-      : /^\/(api\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|media\/|errors-check$)/.test(id) ? "machine" : "show";
+      : /^\/(api\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|media\/|errors-check$|robots\.txt$|sitemap\.xml$)/.test(id) ? "machine" : "show";
     expect(consentRoute(id), id).toBe(expected);
   }
 });
 
+it.each(["/robots.txt", "/sitemap.xml"])("serves %s to crawlers without consent UI", id => {
+  expect(consentRoute(id)).toBe("machine");
+});
+
+it.each(["/privacy", "/cookies"])("lets people read %s before choosing", id => {
+  expect(consentRoute(id)).toBe("defer");
+});
+
 it.each([
+  "/about", "/terms", "/help", "/help/topic/[topic=topic]", "/help/[article=article]", "/[bare=bare]",
   "/me/games", "/me/feed", "/g/[slug]/reviews/write", "/g/[slug]/talks/[talk=id]",
   "/make/[game]/reviews", "/make/[game]/talks", "/staff/reports/post/[kind=post]/[id=id]",
 ])("shows consent on %s", id => {

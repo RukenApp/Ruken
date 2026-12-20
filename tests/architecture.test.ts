@@ -199,7 +199,7 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
     if (visited.has(path)) return;
     if (name === "feed") expect(path).not.toStartWith("src/features/playtest/");
     visited.add(path);
-    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff)|lib\/words\/(maker|staff))\//);
+    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff|pages)|lib\/words\/(maker|staff|site|legal|help))\//);
     for (const from of imports(path)) {
       const to = target(path, from);
       expect(PRISMA.test(from) || /(^|\/)repository(\.ts)?$|^src\/lib\/server\//.test(to ?? ""), path + " -> " + from).toBe(false);
@@ -219,7 +219,7 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
   function visit(path: string) {
     if (visited.has(path)) return;
     visited.add(path);
-    expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you))\//);
+    expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you|pages)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you|site|legal|help))\//);
     for (const from of staticImports(path)) {
       const to = target(path, from);
       if (!to) continue;
@@ -393,11 +393,63 @@ it("keeps SvelteKit's origin protection for form actions", () => {
     expect(readFileSync(path, "utf8"), path).not.toMatch(/\b(checkOrigin|csrf)\b["']?\s*:\s*false\b|\btrustedOrigins\b/);
 });
 
-it("only the GitHub adapters name GitHub addresses in application code", () => {
-  expect(sourceFiles.filter(path => !path.endsWith("-LICENSE.txt") &&
-    path !== "src/features/profiles/social.ts" && // Recognizes social links without making GitHub requests.
-    !/^src\/features\/gamefiles\/github[^/]*\.ts$/.test(path) &&
-    /\bgithub\.com\b/i.test(readFileSync(path, "utf8")))).toEqual([]);
+it("keeps reading-page words inside pages, routes and their stories", () => {
+  for (const path of sourceFiles) {
+    if (/^src\/(features\/pages|routes|stories)\//.test(path)) continue;
+    for (const from of imports(path)) {
+      const to = target(path, from);
+      if (to && /^src\/lib\/words\/(site|legal|help)(\/|$)/.test(to))
+        expect(path, path + " -> " + from).toStartWith(to.split("/").slice(0, 4).join("/") + "/");
+    }
+  }
+});
+
+it("keeps address, help and wall decisions independent of network, clock and database", () => {
+  const source = new Set(files("src"));
+  const seen = new Set<string>();
+  function visit(path: string): void {
+    if (seen.has(path)) return;
+    seen.add(path);
+    expect(path).not.toMatch(/\/server\/|\/(clock|repository)\.ts$|generated\/prisma/);
+    expect(readFileSync(path, "utf8"), path).not.toMatch(/\b(fetch|XMLHttpRequest|WebSocket|Date\.now|performance\.now|setTimeout|setInterval)\s*\(|new Date\(\s*\)/);
+    for (const from of imports(path)) {
+      const to = target(path, from);
+      const next = [to, to + ".ts", to + "/index.ts"].find(file => file && source.has(file));
+      expect(next, path + " -> " + from).toBeDefined();
+      if (next) visit(next);
+    }
+  }
+  for (const path of source)
+    if (/^src\/features\/(shell\/(host|old-addresses|back)|pages\/(help\/(articles|search)|landing\/wall))\.ts$/.test(path)) visit(path);
+});
+
+it("keeps every matcher free of dependencies on the feed's first load", () => {
+  const matchers = files("src/params");
+  for (const path of matchers) {
+    if (path === "src/params/index.ts") {
+      for (const from of imports(path)) {
+        if (from === "@sveltejs/kit/params") continue;
+        expect(from).toMatch(/^\.\/(?!index\.ts$)[\w-]+\.ts$/);
+        expect(matchers).toContain(target(path, from)!);
+      }
+    } else if (path === "src/params/question.ts") {
+      expect(imports(path)).toEqual(["../features/games/games.browser.ts"]);
+      expect(readFileSync(path, "utf8")).toContain('import type { QuestionId } from "../features/games/games.browser.ts"');
+    } else expect(imports(path), path).toEqual([]);
+  }
+});
+
+it("allows only static public GitHub links in site and help words", () => {
+  for (const path of sourceFiles) {
+    if (path.endsWith("-LICENSE.txt") || path === "src/features/profiles/social.ts" ||
+      /^src\/features\/gamefiles\/github[^/]*\.ts$/.test(path)) continue;
+    let source = readFileSync(path, "utf8");
+    if (/^src\/lib\/words\/(site|help)\//.test(path)) {
+      expect(source, path).not.toMatch(/api\.github\.com|\bfetch\b/i);
+      source = source.replace(/(["'])https:\/\/github\.com\/[\w./#?-]*\1/g, "");
+    }
+    expect(source, path).not.toMatch(/\bgithub\.com\b/i);
+  }
 });
 
 it("the fake GitHub adapter is reachable only through the nonproduction branch", async () => {

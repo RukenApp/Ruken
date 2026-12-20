@@ -4,6 +4,7 @@
   import CookieChoices from "../../features/pages/CookieChoices.svelte";
   import LongRead from "../../features/pages/LongRead.svelte";
   import { COOKIES_CHANGED } from "../../features/pages/changed.ts";
+  import { pickLegalWords } from "../../lib/words/legal/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { makeFormat } from "../../lib/words/format.ts";
   import type { PageData } from "./$types";
@@ -11,7 +12,7 @@
   let { data }: { data: PageData } = $props();
 
   const words = getWords();
-  const cookies = words.cookiePage;
+  const cookies = pickLegalWords(words.locale).cookiePage;
   const parts = (["choices", "use", "long"] as const).map((id) => ({ id, ...cookies[id] }));
 </script>
 

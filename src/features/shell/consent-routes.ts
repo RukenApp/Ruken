@@ -1,5 +1,6 @@
 // Match Kit route IDs, including dynamic segments. New page families need an explicit decision.
 const show = new Set([
+  "/about", "/terms", "/help", "/help/topic/[topic=topic]", "/help/[article=article]", "/[bare=bare]",
   "/staff", "/staff/games", "/staff/games/[slug]", "/staff/reports", "/staff/reports/[slug]",
   "/staff/reports/post/[kind=post]/[id=id]", "/make/[game]/reviews", "/make/[game]/talks",
   "/studio", "/make", "/make/new", "/make/[game]/playtesters", "/make/[game]/[question=question]",
@@ -16,6 +17,7 @@ export function consentRoute(id: string): "show" | "defer" | "machine" | undefin
   if (id === "/make/page" || id.startsWith("/make/page/")) return "show";
   if (show.has(id) || id.startsWith("/me/") || id.startsWith("/g/[slug]/") || id === "/settings" || id.startsWith("/settings/")) return "show";
   if (id === "/cookies" || id === "/privacy" || id === "/play/[slug]" || id.startsWith("/parent/")) return "defer";
+  if (id === "/robots.txt" || id === "/sitemap.xml") return "machine";
   if (id === "/make/github" || id === "/make/github/callback") return "machine";
   if (id === "/out/[link]" || id === "/p/[token]" || id === "/errors-check" || /^\/(health|(?:api|jobs|webhooks|media)\/)/.test(id)) return "machine";
   return undefined;
