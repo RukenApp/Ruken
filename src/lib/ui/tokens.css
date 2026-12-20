@@ -24,6 +24,7 @@
   --lilac: #b984af;
   --done: #1f6b4f;
   --coral: #e88a7d;
+  --coral-light: #ffb4a8;
   --dim: rgb(0 0 0 / 0.55);
   --quiet-line: rgb(255 255 255 / 0.35);
   --wash: rgb(255 255 255 / 0.1);
@@ -138,6 +139,7 @@
   --toast-top: 86px;
   --toast-bottom: 112px;
   --top-row-height: 80px;
+  --talk-width: 760px;
   --reading-width: 64.25rem;
   --menu-item: 64px;
   --menu-item-wide: 88px;

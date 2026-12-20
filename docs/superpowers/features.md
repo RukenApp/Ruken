@@ -233,5 +233,11 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Talks and reports (slice 5)
 
+- Start a talk and reply: `tests/journeys/talks.pw.ts` › `a player starts a talk, replies, replies to a reply, likes one, and deletes their own`
+- Thread privacy: `tests/journeys/talks.pw.ts` › `missing and taken-down talks give non-writers the same uncached 404`
+- Pinned and closed talks: `tests/journeys/talks.pw.ts` › `a pinned talk leads the list and a closed talk takes no new reply`
+- Report a reply and a talk: `tests/journeys/talks.pw.ts` › `a player reports a reply and a talk with the reasons for a post`
+- Leave during a slow request: `tests/journeys/talks.pw.ts` › `leaving during a slow like keeps the next page clear`
 - Staff decide on a reported post: `tests/journeys/staff-posts.pw.ts` › `a reported review and reply show in the staff reports with no reporter named and Take it down hides them`
+
 ## The maker's side of reviews and talks (slice 5)
