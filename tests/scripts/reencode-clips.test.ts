@@ -1,7 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { afterEach, expect, it } from "bun:test";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ffmpegArgs } from "../../cloudflare/encoder/ladder.ts";
@@ -181,6 +181,28 @@ it("counts missing and corrupt originals and continues to the next clip", async 
   expect(updates).toEqual([]);
   expect(await files.head(factsKeyOf(held.key))).not.toBeNull();
 });
+
+it("verifies a large fast-start MP4 and removes temporary probe files", async () => {
+  const { rows, args, connect, db, files } = setup();
+  rows.pop();
+  const prefix = ladderFolderOf(first.key);
+  const free = Buffer.alloc(8 + 262_144);
+  free.writeUInt32BE(free.length);
+  free.write("free", 4);
+  const large = Buffer.concat([readFileSync(join(first.folder, "240.mp4")), free]);
+  expect(large.length).toBeGreaterThan(262_144);
+  await files.put(prefix + "240.mp4", large);
+  for (const name of ["360.mp4", "poster.jpg", "facts.json"]) {
+    await files.put(prefix + name, readFileSync(join(first.folder, name)));
+  }
+  await recordLadder(db, files, first.key);
+
+  const probeDirs = () => readdirSync(tmpdir()).filter(name => name.startsWith("ruken-probe-"));
+  const before = new Set(probeDirs());
+  const summary = await run(["verify", ...args], local, { files, connect });
+  expect(summary).toMatchObject({ verified: 1, failed: 0 });
+  expect(probeDirs().filter(name => !before.has(name))).toEqual([]);
+}, 60000);
 
 it("keeps HLS on invalid facts, a wrong length, a non-faststart file or an incorrect range", async () => {
   const { rows, args, connect, db } = setup();
