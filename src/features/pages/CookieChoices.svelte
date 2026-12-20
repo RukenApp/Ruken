@@ -7,13 +7,14 @@
   import { page } from "$app/state";
   import Switch from "../../lib/ui/Switch.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
+  import { pickLegalWords } from "../../lib/words/legal/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { startCommand, type CommandState } from "../../lib/machines/command.ts";
   import { consentCookie, consentValue, readConsent, type Choices } from "../shell/consent.ts";
   import { getServices } from "../shell/services.ts";
   import { startTelemetry, type Telemetry } from "../shell/telemetry.ts";
 
-  const words = getWords();
+  const words = pickLegalWords(getWords().locale);
   const tell = getServices();
 
   let { start }: { start: Choices } = $props();

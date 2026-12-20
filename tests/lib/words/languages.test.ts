@@ -10,6 +10,9 @@ import type { Component } from "svelte";
 import { createServer } from "vite";
 import { words as en } from "../../../src/lib/words/en.ts";
 import { languagesFrom, pickWords, type WordsShape } from "../../../src/lib/words/index.ts";
+import { pickHelpWords } from "../../../src/lib/words/help/index.ts";
+import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";
+import { pickSiteWords } from "../../../src/lib/words/site/index.ts";
 import { pickMakerWords } from "../../../src/lib/words/maker/index.ts";
 
 const FOLDER = join(import.meta.dir, "../../../src/lib/words");
@@ -94,6 +97,14 @@ describe("pickWords", () => {
     const found = languagesFrom({ "./en.ts": en, "./zz.ts": zz, "./pt-BR.ts": zz, "./format.ts": en, "./shape.ts": en });
     expect([...found.keys()]).toEqual(["en", "zz", "pt-BR"]);
   });
+});
+
+it("loads reading words separately and falls back to English", () => {
+  for (const key of ["privacy", "cookiePage", "longRead"]) expect(en).not.toHaveProperty(key);
+  expect(pickLegalWords("zz").privacy.title).toBe("Privacy");
+  expect(pickLegalWords().cookiePage.title).toBe("Cookies");
+  expect(pickSiteWords("zz").longRead.shortVersion).toBe("The short version");
+  expect(pickHelpWords("zz").locale).toBe("en");
 });
 
 it("picks English maker words by default and keeps them out of the shared words", () => {

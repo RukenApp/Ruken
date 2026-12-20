@@ -2,6 +2,8 @@
 // opens with its short version and its parts, the chips jump to a part, and the Cookies page's two switches save the
 // consent record: save, read back, change and take back. Every layout.
 import { expect, test, type Page } from "@playwright/test";
+import { words as legal } from "../../src/lib/words/legal/en.ts";
+import { words as site } from "../../src/lib/words/site/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { layoutProblems } from "../support/layout.ts";
 import { openApp, pageRoot } from "../support/phone.ts";
@@ -10,15 +12,15 @@ import { waitForState } from "../support/wait.ts";
 
 const consentNow = async (page: Page) =>
   (await page.context().cookies()).find((cookie) => cookie.name === "rk_consent")?.value;
-const breaks = (page: Page) => page.getByRole("switch", { name: new RegExp(words.cookiePage.breaks.title) });
-const likes = (page: Page) => page.getByRole("switch", { name: new RegExp(words.cookiePage.likes.title) });
-const choices = (page: Page) => page.getByRole("group", { name: words.cookiePage.choices.title });
+const breaks = (page: Page) => page.getByRole("switch", { name: new RegExp(legal.cookiePage.breaks.title) });
+const likes = (page: Page) => page.getByRole("switch", { name: new RegExp(legal.cookiePage.likes.title) });
+const choices = (page: Page) => page.getByRole("group", { name: legal.cookiePage.choices.title });
 
 /** Presses a switch and waits for its save to finish and say Saved. */
 async function flip(page: Page, which: ReturnType<typeof breaks>): Promise<void> {
   await which.click();
   await waitForState(choices(page), "done");
-  await expect(page.getByRole("status").getByText(words.cookiePage.saved)).toBeVisible();
+  await expect(page.getByRole("status").getByText(legal.cookiePage.saved)).toBeVisible();
 }
 
 /** PostHog's own cookies and stored keys (ph_<key>_posthog and the like) left in the browser. */
@@ -35,32 +37,32 @@ async function noMenu(page: Page): Promise<void> {
 
 test("the Privacy page opens with its short version and names Sentry and PostHog", async ({ page }) => {
   await openApp(page, "/privacy");
-  await expect(page.getByRole("heading", { level: 1, name: words.privacy.title })).toBeVisible();
-  await expect(page.getByRole("banner").getByText(words.privacy.title)).toBeVisible();
-  await expect(page.getByRole("heading", { name: words.longRead.shortVersion })).toBeVisible();
-  for (const line of words.privacy.short) await expect(page.getByText(line)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: legal.privacy.title })).toBeVisible();
+  await expect(page.getByRole("banner").getByText(legal.privacy.title)).toBeVisible();
+  await expect(page.getByRole("heading", { name: site.longRead.shortVersion })).toBeVisible();
+  for (const line of legal.privacy.short) await expect(page.getByText(line)).toBeVisible();
   await noMenu(page);
-  await expect(page.getByText(words.privacy.share.text)).toContainText("Sentry");
-  await expect(page.getByText(words.privacy.share.text)).toContainText("PostHog");
+  await expect(page.getByText(legal.privacy.share.text)).toContainText("Sentry");
+  await expect(page.getByText(legal.privacy.share.text)).toContainText("PostHog");
   expect(await layoutProblems(page)).toEqual([]);
 });
 
 test("a chip on a reading page jumps to its part", async ({ page }) => {
   await openApp(page, "/privacy");
-  const jump = page.getByRole("navigation", { name: words.longRead.onThisPage });
+  const jump = page.getByRole("navigation", { name: site.longRead.onThisPage });
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await expect(page.locator("#short")).not.toBeFocused();
   // On a phone held upright the chips fold shut behind "On this page" until it is pressed.
-  const fold = jump.getByRole("button", { name: words.longRead.onThisPage });
+  const fold = jump.getByRole("button", { name: site.longRead.onThisPage });
   if (await fold.isVisible()) {
     await fold.click();
     await waitForState(jump, "open");
   }
-  const first = jump.getByRole("radio", { name: words.longRead.shortVersion });
+  const first = jump.getByRole("radio", { name: site.longRead.shortVersion });
   await expect(first).toBeChecked();
-  const chip = jump.getByRole("radio", { name: words.privacy.delete.title });
+  const chip = jump.getByRole("radio", { name: legal.privacy.delete.title });
   await chip.click();
-  const heading = page.getByRole("heading", { name: words.privacy.delete.title });
+  const heading = page.getByRole("heading", { name: legal.privacy.delete.title });
   await expect(heading).toBeInViewport();
   await expect(heading).toBeFocused();
   expect(await page.locator("header").evaluate((el) => el.getBoundingClientRect().top)).toBe(0);
@@ -77,12 +79,12 @@ test("a chip on a reading page jumps to its part", async ({ page }) => {
 test("a chip lands its part's heading whole on the screen, below the top row", async ({ page }) => {
   // On a phone the chips fold away as one is picked; the page must not move after the jump (WebKit keeps no anchor).
   for (const [path, part] of [
-    ["/privacy", words.privacy.share.title],
-    ["/cookies", words.cookiePage.choices.title],
+    ["/privacy", legal.privacy.share.title],
+    ["/cookies", legal.cookiePage.choices.title],
   ] as const) {
     await openApp(page, path);
-    const jump = page.getByRole("navigation", { name: words.longRead.onThisPage });
-    const fold = jump.getByRole("button", { name: words.longRead.onThisPage });
+    const jump = page.getByRole("navigation", { name: site.longRead.onThisPage });
+    const fold = jump.getByRole("button", { name: site.longRead.onThisPage });
     if (await fold.isVisible()) {
       await fold.click();
       await waitForState(jump, "open");
@@ -122,9 +124,9 @@ test("the Cookies page saves a choice, reads it back, changes it and takes it ba
   await catchPostHog(page.context());
   await openApp(page, "/cookies", "unset");
   await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "closed");
-  await expect(page.getByRole("heading", { level: 1, name: words.cookiePage.title })).toBeVisible();
-  await expect(page.getByText(words.cookiePage.use.text)).toContainText("Sentry");
-  await expect(page.getByText(words.cookiePage.working.always)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: legal.cookiePage.title })).toBeVisible();
+  await expect(page.getByText(legal.cookiePage.use.text)).toContainText("Sentry");
+  await expect(page.getByText(legal.cookiePage.working.always)).toBeVisible();
   await expect(breaks(page)).not.toBeChecked();
   await expect(likes(page)).not.toBeChecked();
   expect(await consentNow(page)).toBeUndefined();
@@ -133,7 +135,7 @@ test("the Cookies page saves a choice, reads it back, changes it and takes it ba
 
   // Save: "Finds what breaks" on. Saved shows at the bottom of the screen, not over the words (#cookiep.saved).
   await flip(page, breaks(page));
-  const saved = await page.getByRole("status").filter({ hasText: words.cookiePage.saved }).boundingBox();
+  const saved = await page.getByRole("status").filter({ hasText: legal.cookiePage.saved }).boundingBox();
   const screen = page.viewportSize();
   expect(saved && screen && saved.y >= screen.height * 0.75 && saved.y + saved.height <= screen.height).toBe(true);
   if (saved && screen && screen.height < 500 && screen.width > 600) {

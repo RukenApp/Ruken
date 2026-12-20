@@ -3,11 +3,12 @@
 <script lang="ts">
   import LongRead from "../../features/pages/LongRead.svelte";
   import { PRIVACY_CHANGED } from "../../features/pages/changed.ts";
+  import { pickLegalWords } from "../../lib/words/legal/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { makeFormat } from "../../lib/words/format.ts";
 
   const words = getWords();
-  const privacy = words.privacy;
+  const privacy = pickLegalWords(words.locale).privacy;
   const parts = (["keep", "age", "share", "texts", "choices", "delete"] as const).map((id) => ({ id, ...privacy[id] }));
 </script>
 
