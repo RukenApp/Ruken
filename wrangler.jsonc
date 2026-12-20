@@ -10,8 +10,7 @@
   // Node's async_hooks (each request's database connection) and the Node modules Prisma's `pg` driver needs.
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "binding": "ASSETS", "directory": ".svelte-kit/cloudflare" },
-  // The Worker answers on its free workers.dev address only, so the deploy's health check and the uptime check have an
-  // address. ruken.io stays on ruken-offline until slice 6: no routes and no custom domain here, ever (a test).
+  // env.production serves ruken.io via Custom Domain. Keep workers_dev true for deploy health checks.
   "workers_dev": true,
   "preview_urls": false,
   // Cloudflare's Workers Logs keep request details beside what a Worker writes; Ruken keeps nothing about a visitor
@@ -30,6 +29,8 @@
   // bindings down to an environment, so each one above is repeated here.
   "env": {
     "production": {
+      "workers_dev": true,
+      "routes": [{ "pattern": "ruken.io", "custom_domain": true }],
       "name": "ruken",
       "main": "cloudflare/worker.ts",
       "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "eb64483c638e4f5eab2ce9dd1b7ea081" }],
