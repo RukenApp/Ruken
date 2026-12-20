@@ -22,6 +22,7 @@ model Talk {
   replies  TalkReply[]
   likes    TalkLike[]
   reports  TalkReport[]
+  sends    TalkSend[]
 
   @@index([gameId, madeAt])
   @@index([gameId, lastReplyAt])

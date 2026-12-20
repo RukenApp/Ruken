@@ -29,6 +29,7 @@ const URL_OWN = own.toString();
 const TABLES = [
   "PlayPass", "PlaySession", "PlayBeat", "MakerFollow", "GameMark", "FeedTaste", "Wishlist", "GameSend",
   "GameFollow", "YourTurnRemoval", "PlayerReview", "ReviewVote", "ReviewAnswer", "ReviewReport",
+  "InboxState", "ReportOutcome", "UpdateTell", "TalkSend", "HelpThread", "HelpMessage", "HelpReport", "ParentAsk",
   "Talk", "TalkReply", "TalkLike", "TalkReport",
   "User", "Account", "MakerPage", "AgeCheckAttempt", "BillingCustomer", "PremiumMembership", "MembershipStart",
   "MakerAgreement", "PageLink", "GitHubInstallation", "GitHubRepository", "StaffAssignment",
@@ -52,6 +53,7 @@ const run = (command: string, args: string[]) => {
 const snapshot = async (client = db) => {
   const shot: Record<string, string[]> = {};
   const keys: Partial<Record<typeof TABLES[number], string[]>> = {
+    InboxState: ["userId"], UpdateTell: ["updateId"],
     GamePullScan: ["pullId"], YourTurnRemoval: ["userId", "gameId"],
     ReviewVote: ["reviewId", "userId"], ReviewAnswer: ["reviewId"], PlayBeat: ["sessionId", "receivedAt", "id"],
   };
@@ -171,8 +173,9 @@ describe("the preview seed, on Postgres", () => {
       JOIN "CheckoutIntent" c ON c.id=s."checkoutIntentId" AND c.state='completed'
       WHERE m."isBetaFree" AND m.provider='fake' AND m.state='active' AND m.plan='monthly' ORDER BY 1`)).rows)
       .toEqual([{ userId: "seed-member-one" }, { userId: "seed-member-three" }]);
-    for (const table of ["MembershipPayment", "ParentAsk"])
-      expect((await db.query(`SELECT id FROM "${table}"`)).rows).toEqual([]);
+    expect((await db.query('SELECT id FROM "MembershipPayment"')).rows).toEqual([]);
+    expect((await db.query('SELECT "teenUserId", answer FROM "ParentAsk"')).rows)
+      .toEqual([{ teenUserId: "seed-member-one", answer: "yes" }]);
   });
 
   it("gives Pixel an agreement, a themed page, all link kinds and a synthetic GitHub connection", async () => {
@@ -296,6 +299,23 @@ describe("the preview seed, on Postgres", () => {
     expect((await db.query(`SELECT "gameId" FROM "Playtester" p JOIN "Game" g ON g.id=p."gameId"
       WHERE p."userId"='seed-member-one' AND p.via='invite' AND p.state='in' AND g.state='live'
         AND g."playtestAsking" AND g.id <> 'seed-game-soon'`)).rows).toHaveLength(1);
+  });
+
+  it("seeds both inbox groups, a second page, grouped votes and the help cases", async () => {
+    const counts = (await db.query(`SELECT
+      (SELECT count(*)::int FROM "ReportOutcome" WHERE "userId"='seed-member-two') AS outcomes,
+      (SELECT count(*)::int FROM "ReviewVote" WHERE helpful GROUP BY "reviewId" ORDER BY count(*) DESC LIMIT 1) AS votes,
+      (SELECT count(*)::int FROM "HelpMessage" WHERE "hiddenAt" IS NOT NULL) AS hidden,
+      (SELECT count(*)::int FROM "HelpReport") AS reports,
+      (SELECT count(*)::int FROM "HelpThread" WHERE state='fixed') AS fixed,
+      (SELECT count(*)::int FROM "HelpThread" WHERE state='open') AS open,
+      (SELECT count(*)::int FROM "TalkReply" r JOIN "User" u ON u.id=r."userId" WHERE u.status='pending_deletion') AS leaving,
+      (SELECT count(*)::int FROM "UpdateTell") AS tells,
+      "seenAt" < (SELECT max("sentAt") FROM "TalkSend") AS newer,
+      "seenAt" > (SELECT min("madeAt") FROM "ReviewAnswer") AS earlier
+      FROM "InboxState" WHERE "userId"='seed-member-one'`)).rows;
+    expect(counts).toEqual([{ outcomes: 21, votes: 12, hidden: 1, reports: 1, fixed: 1, open: 5, leaving: 1,
+      tells: 1, newer: true, earlier: true }]);
   });
 
   it("preserves every row including updatedAt when it runs again", async () => {

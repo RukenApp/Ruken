@@ -738,9 +738,13 @@ const firstReply = "seedreplyorbitfirst00000";
 export const REPLIES = [
   { id: firstReply, talkId: thread, userId: two, words: "Jump from the highest planet.", likeCount: 1, ...posted(26) },
   { id: "seedreplyorbitsecond0000", talkId: thread, parentId: firstReply, userId: one, words: "That worked!", ...posted(27) },
+  { id: "seedreplyleaving00000000", talkId: thread, userId: "seed-leaving", words: "Old tip.", ...posted(32) },
 ] as const;
 
 async function seedTalks(db: PrismaClient) {
+  await db.user.createMany({ skipDuplicates: true, data: [
+    { id: "seed-leaving", name: "Test Leaving", email: "leaving@" + TEST_EMAIL_DOMAIN, status: "pending_deletion" },
+  ] });
   for (const create of TALKS) await db.talk.upsert({ where: { id: create.id }, update: {}, create });
   for (const create of REPLIES) await db.talkReply.upsert({ where: { id: create.id }, update: {}, create });
   const talk = { userId: two, talkId: thread };
@@ -755,6 +759,82 @@ async function seedTalks(db: PrismaClient) {
   await db.talkReport.upsert({
     where: { userId_replyId: report }, update: {}, create: { ...report, id: "seed-report-reply", reason: "other", ...posted(31) },
   });
+}
+
+const inboxId = (kind: string, index: number) => ("seed" + kind + index).padEnd(24, "x");
+// Evaluate the six cases at midnight UTC on Dec 20, alongside the existing December fixtures.
+const inboxTime = (minutes: number) => new Date(Date.UTC(2026, 11, 20, 0, minutes));
+const questions = [
+  [orbit, pixel, "How do I jump?", null],
+  [garden, moss, "Where is my save?", null],
+  [tide, pixel, "How do I steer?", "Use the arrow keys."],
+  [orbit, pixel, "How do I pause?", "Press Escape."],
+  [drift, pixel, "Where are the controls?", "Buy my guide first."],
+  ["seed-game-bloom", pixel, "How do I water the flowers?", "Send your password."],
+] as const;
+export const HELP_THREADS = questions.map(([gameId, , , answer], i) => {
+  const waiting = i === 1, fixed = i === 3;
+  // The older Orbit question was fixed before the new one opened.
+  const madeAt = inboxTime(waiting ? -3 * 1440 : fixed ? -120 : -60 + i);
+  return {
+    id: inboxId("thread", i), gameId, userId: one, topic: waiting ? "save" as const : "other" as const,
+    state: fixed ? "fixed" as const : "open" as const, fixedAt: fixed ? inboxTime(-80) : null,
+    madeAt, lastAt: answer ? inboxTime(fixed ? -90 : -20 + i) : madeAt,
+  };
+});
+export const HELP_MESSAGES = questions.flatMap(([, maker, words, answer], i) => {
+  const { id: threadId, madeAt, lastAt } = HELP_THREADS[i]!;
+  return [
+    { id: inboxId("question", i), threadId, userId: one, fromMaker: false, words, madeAt },
+    ...(answer ? [{ id: inboxId("answer", i), threadId, userId: maker, fromMaker: true, words: answer, madeAt: lastAt,
+      ...i === 5 ? { hiddenAt: inboxTime(-10), hiddenReason: "scam" as const, hiddenById: STAFF.id } : {} }] : []),
+  ];
+});
+
+async function seedInbox(db: PrismaClient) {
+  const voters = Array.from({ length: 12 }, (_, i) => "seed-voter-" + i);
+  await db.user.createMany({ skipDuplicates: true, data: voters.map(id => ({
+    id, name: "Test " + id, email: id + "@" + TEST_EMAIL_DOMAIN,
+  })) });
+  // The first voter has no page. Pixel already follows One with a listed page.
+  await db.makerFollow.createMany({ skipDuplicates: true, data: [
+    { id: inboxId("follow", 0), followerId: voters[0]!, makerId: one, followedAt: moment(32) },
+  ] });
+  const reviewId = REVIEWS[3].id;
+  await db.reviewVote.createMany({ skipDuplicates: true, data: voters.map((userId, i) => ({
+    reviewId, userId, helpful: true, votedAt: moment(33 + i),
+  })) });
+  const yesCount = await db.reviewVote.count({ where: { reviewId, helpful: true } });
+  await db.playerReview.updateMany({ where: { id: reviewId, NOT: { yesCount } }, data: { yesCount } });
+  await db.wishlist.createMany({ skipDuplicates: true, data: [
+    { id: inboxId("wishlist", 0), gameId: tide, userId: one, addedAt: new Date("2026-11-30") },
+  ] });
+  await db.parentAsk.createMany({ skipDuplicates: true, data: [
+    { id: inboxId("parent", 0), teenUserId: one, phoneHash: "a".repeat(64), tokenHash: "b".repeat(64),
+      askedAt: moment(45), answeredAt: moment(46), answer: "yes" },
+  ] });
+  await db.gameFollow.createMany({ skipDuplicates: true, data: [
+    { id: inboxId("follow", 1), gameId: night, userId: three, followedAt: moment(47) },
+  ] });
+  await db.updateTell.createMany({ skipDuplicates: true, data: [
+    { updateId: "seed-update-testorbit2-1", askedAt: POSTS[1]!.publishedAt },
+  ] });
+  await db.talkSend.createMany({ skipDuplicates: true, data: [
+    { id: inboxId("send", 0), fromId: two, toId: one, talkId: TALKS[0].id, sentAt: moment(48) },
+  ] });
+  await db.inboxState.createMany({ skipDuplicates: true, data: [
+    { userId: one, seenAt: moment(28), changedAt: moment(28) },
+  ] });
+  await db.reportOutcome.createMany({ skipDuplicates: true, data: Array.from({ length: 22 }, (_, i) => ({
+    id: inboxId("outcome", i), userId: i ? two : one, kind: i ? "talk" : "help_answer",
+    outcome: i ? "left_up" : "taken_down", decidedAt: inboxTime(-10 - i),
+  })) });
+  await db.helpThread.createMany({ skipDuplicates: true, data: HELP_THREADS });
+  await db.helpMessage.createMany({ skipDuplicates: true, data: HELP_MESSAGES });
+  await db.helpReport.createMany({ skipDuplicates: true, data: [
+    { id: inboxId("report", 0), userId: one, messageId: inboxId("answer", 4), reason: "spam",
+      madeAt: inboxTime(-11), changedAt: inboxTime(-11) },
+  ] });
 }
 
 /** Refuse before writing anything. Never print an address or phone number. */
@@ -784,6 +864,7 @@ export async function seed(db: PrismaClient, remote = false) {
   await seedActions(db);
   await seedReviews(db);
   await seedTalks(db);
+  await seedInbox(db);
   const { gameId, shape, id, key, file, metadata } = HELD_CLIP;
   await db.gameHeldClip.upsert({
     where: { id }, update: {},

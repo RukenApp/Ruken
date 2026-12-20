@@ -29,6 +29,8 @@ const LAYERS = [
   "src/features/playtest",
   "src/features/reviews",
   "src/features/talks",
+  "src/features/gethelp",
+  "src/features/inbox",
   "src/features/you",
   "src/features/studio",
   "src/features/staff",
@@ -38,7 +40,7 @@ const LAYERS = [
 
 const BARRELS = [
   "accounts", "membership", "games", "play", "actions", "sends", "feed", "gamefiles",
-  "checks", "profiles", "playtest", "reviews", "talks", "you", "studio", "staff",
+  "checks", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "staff",
 ];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
@@ -199,7 +201,7 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
     if (visited.has(path)) return;
     if (name === "feed") expect(path).not.toStartWith("src/features/playtest/");
     visited.add(path);
-    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff|pages)|lib\/words\/(maker|staff|site|legal|help))\//);
+    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff|pages|inbox|gethelp)|lib\/words\/(maker|staff|site|legal|help|inbox|gethelp))\//);
     for (const from of imports(path)) {
       const to = target(path, from);
       expect(PRISMA.test(from) || /(^|\/)repository(\.ts)?$|^src\/lib\/server\//.test(to ?? ""), path + " -> " + from).toBe(false);
@@ -219,28 +221,31 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
   function visit(path: string) {
     if (visited.has(path)) return;
     visited.add(path);
-    expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you|pages)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you|site|legal|help))\//);
+    expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you|pages|inbox|gethelp)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp))\//);
     for (const from of staticImports(path)) {
       const to = target(path, from);
       if (!to) continue;
       // Unit D moves the original ShareCard import behind a tap when it adds TasteCard.
       const existingShare = !source.has("src/features/feed/TasteCard.svelte") &&
         path === "src/features/feed/FeedScreen.svelte" && from === "../../lib/ui/ShareCard.svelte";
+      expect(to, path).not.toMatch(/\/(?:InboxScreen|InboxRow|AlertsPage|HelpCard|HelpThread)\.svelte$/);
       if (!existingShare) expect(to, path).not.toMatch(card);
       const next = [to, to + ".ts", to + "/index.ts"].find(file => source.has(file));
       if (next) visit(next);
     }
   }
   visit("src/features/feed/feed.browser.ts");
+  visit("src/routes/feed/+layout.svelte");
+  visit("src/routes/feed/+page.svelte");
 });
 
-it("only repositories import receipted", () => {
+it("only repositories import receipted or recordOutcomes", () => {
   for (const path of files("src")) {
     if (path.endsWith("/repository.ts")) continue;
     const source = readFileSync(path, "utf8");
-    expect(source, path).not.toMatch(/\bimport\s*(?:type\s+)?(?:receipted\b|(?:\w+\s*,\s*)?\{[^}]*\breceipted\b)/);
+    expect(source, path).not.toMatch(/\bimport\s*(?:type\s+)?(?:(?:receipted|recordOutcomes)\b|(?:\w+\s*,\s*)?\{[^}]*\b(?:receipted|recordOutcomes)\b)/);
     if (imports(path).some(from => target(path, from) === "src/features/actions/actions.ts"))
-      expect(source, path).not.toMatch(/\.\s*receipted\b|\{[^}]*\breceipted\b[^}]*\}\s*=\s*(?:await\s+)?import\(/);
+      expect(source, path).not.toMatch(/\.\s*(?:receipted|recordOutcomes)\b|\{[^}]*\b(?:receipted|recordOutcomes)\b[^}]*\}\s*=\s*(?:await\s+)?import\(/);
   }
 });
 
@@ -330,6 +335,7 @@ it("checks address shapes before queries and requires a strict Origin check on e
     "POST membership/checkout", "POST pages/[handle]/report", "DELETE pages/[handle]/report",
     "POST play/load-failed", "POST playtest/[slug]", "DELETE playtest/[slug]",
   ]);
+  expect(older.size).toBe(28);
   // Existing playtest and page handlers, and staff and v1 handlers using shared dispatch.
   const existing = new Set([
     "api/playtest/[slug]", "api/pages/[handle]/report", "api/staff/games/[slug]", "api/staff/reports/[slug]",
@@ -477,4 +483,30 @@ it("allows only the preview encoder branch to construct the fake", async () => {
   expect(encoderOf(root as never)).toBe(real);
   expect(() => encoderOf({ ...root, encoder: null } as never)).toThrow();
   expect(encoderOf({ ...root, auth: { production: false } } as never)).not.toBe(real);
+});
+
+it("the shell and menu get the bell count as data", () => {
+  for (const path of [...files("src/features/shell"), "src/lib/ui/MenuBar.svelte"])
+    for (const from of imports(path))
+      expect(target(path, from) ?? from, path).not.toMatch(/(^|\/)features\/inbox(\/|$)/);
+});
+
+it("keeps the notice query private and inbox writes on InboxState", () => {
+  const repository = "src/features/inbox/repository.ts";
+  for (const path of sourceFiles) {
+    const source = readFileSync(path, "utf8");
+    if (path !== repository) {
+      expect(source, path).not.toMatch(/\bnoticeRows\b/);
+      continue;
+    }
+    for (const match of source.matchAll(/\b(\w+)\s*\.\s*(?:create|update|upsert|delete)(?:Many)?(?:AndReturn)?\s*\(/g))
+      expect(match[1], match[0]).toBe("inboxState");
+    for (const match of source.matchAll(/\b(?:INSERT\s+INTO|UPDATE(?!\s+SET\b)|DELETE\s+FROM)\s+(?:ONLY\s+)?(?:["\w]+\.)?"?(\w+)/gi))
+      expect(match[1], match[0]).toBe("InboxState");
+  }
+});
+
+it("keeps escalation out until Slice 11", () => {
+  for (const path of sourceFiles)
+    expect(readFileSync(path, "utf8"), path).not.toMatch(/Ask Ruken|Pass it to Ruken/);
 });

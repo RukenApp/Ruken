@@ -37,6 +37,7 @@ it.each(["/privacy", "/cookies"])("lets people read %s before choosing", id => {
 });
 
 it.each([
+  "/inbox", "/inbox/alerts", "/inbox/help/[id=id]", "/make/inbox", "/make/inbox/help/[id=id]", "/staff/reports/help/[id=id]",
   "/about", "/terms", "/help", "/help/topic/[topic=topic]", "/help/[article=article]", "/[bare=bare]",
   "/me/games", "/me/feed", "/g/[slug]/reviews/write", "/g/[slug]/talks/[talk=id]",
   "/make/[game]/reviews", "/make/[game]/talks", "/staff/reports/post/[kind=post]/[id=id]",
@@ -49,4 +50,14 @@ it("only analytics touches optional device storage", () => {
     .filter((file) => !file.includes("generated/") && /\.(?:[tj]s|svelte|html)$/.test(file));
   expect(sources.filter((file) => /\b(localStorage|sessionStorage|indexedDB|caches)\b/.test(readFileSync("src/" + file, "utf8"))))
     .toEqual(["features/shell/analytics.ts"]);
+});
+
+it.each([
+  "/api/inbox", "/api/inbox/seen", "/api/inbox/alerts", "/api/talks/[talk=id]/sends", "/api/games/[slug]/help",
+  "/api/help/[thread=id]/messages", "/api/help/[thread=id]/state", "/api/help/messages/[message=id]/report",
+  "/api/make/[game]/help", "/api/make/[game]/help/[thread=id]", "/api/make/[game]/help/[thread=id]/messages",
+  "/api/v1/games/[game]/help", "/api/v1/games/[game]/help/[thread]", "/api/v1/games/[game]/help/[thread]/messages",
+  "/api/staff/help/[message=id]",
+])("treats %s as a machine request", id => {
+  expect(consentRoute(id)).toBe("machine");
 });
