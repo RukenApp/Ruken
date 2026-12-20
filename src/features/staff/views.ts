@@ -18,6 +18,7 @@ export interface Review {
 }
 export type Report = { reason: string; note: string | null; changedAt: Date };
 export interface Reports {
+  help: { id: string; words: string; game: string; count: number }[];
   reviews: PostRow[]; talks: PostRow[];
   games: { game: string; name: string; count: number }[];
   pages: { handle: string; name: string; reports: Report[] }[];

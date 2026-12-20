@@ -1,3 +1,4 @@
+import { reported } from "../gethelp/gethelp.ts";
 import { error, json, type RequestEvent } from "@sveltejs/kit";
 import { systemClock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
@@ -37,9 +38,9 @@ export async function queue({ checks, userId }: Access) {
 
 export async function reportList({ checks, userId }: Access) {
   const games = (await checks.reports(userId)).map(({ game, name, count }) => ({ game, name, count }));
-  const [pages, reviews, talks] = await Promise.all([reportedPages(), reportedReviews(userId), reportedTalks(userId)]);
-  if (!reviews || !talks) throw new GameError(words.missing, 404);
-  return { games, pages, reviews, talks };
+  const [pages, reviews, talks, help] = await Promise.all([reportedPages(), reportedReviews(userId), reportedTalks(userId), reported(userId)]);
+  if (!reviews || !talks || !help) throw new GameError(words.missing, 404);
+  return { games, pages, reviews, talks, help };
 }
 
 export async function reportedPost(userId: string, kind: string, id: string): Promise<ReportedPost> {

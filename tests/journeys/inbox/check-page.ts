@@ -3,6 +3,10 @@ import { layoutProblems } from "../../support/layout.ts";
 
 export async function checkPage(page: Page) {
   expect(await layoutProblems(page)).toEqual([]);
+  await checkAxe(page);
+}
+
+export async function checkAxe(page: Page) {
   // Run the local axe bundle when supplied, without loading third-party scripts from the network.
   if (process.env.AXE_PATH) {
     await page.addScriptTag({ path: process.env.AXE_PATH });

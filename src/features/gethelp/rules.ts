@@ -54,3 +54,33 @@ export function studioQuery(params: URLSearchParams) {
   if ((show !== "everything" && show !== "news" && show !== "needs") || (params.has("before") && !cursor)) return null;
   return { show: show as Show, cursor };
 }
+
+export const reasons = ["hateful", "scam", "spam", "other"] as const;
+export type HelpReportReason = typeof reasons[number];
+const reasonOf = (input: unknown) => reasons.find(reason => reason === input);
+
+export function readReport(fields: Record<string, unknown>) {
+  const reason = reasonOf(fields.reason);
+  if (!reason || Object.keys(fields).some(k => k !== "reason" && k !== "note")) return null;
+  const raw = fields.note ?? "";
+  if (typeof raw !== "string" || raw.includes("\0")) return null;
+  const note = raw.trim() || null;
+  return note && [...note].length > 500 ? null : { reason, note };
+}
+
+export function readDecision(fields: Record<string, unknown>) {
+  const { decision } = fields;
+  if (decision === "leave" && Object.keys(fields).length === 1) return { decision, reason: undefined } as const;
+  const reason = reasonOf(fields.reason);
+  return decision === "take_down" && reason && Object.keys(fields).length === 2 ? { decision, reason } as const : null;
+}
+
+export interface AnswerCase {
+  id: string;
+  game: { name: string; slug: string };
+  studio: string;
+  answer: { words: string; madeAt: Date };
+  before: Thread["messages"];
+  reasons: Record<HelpReportReason, number>;
+  notes: string[];
+}

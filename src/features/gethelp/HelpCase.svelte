@@ -1,0 +1,102 @@
+<!-- Xbox Game Pass tiles and the staff.html decision card -->
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { resolve } from "$app/paths";
+  import Button from "../../lib/ui/Button.svelte";
+  import Card from "../../lib/ui/Card.svelte";
+  import ChoiceList from "../../lib/ui/ChoiceList.svelte";
+  import Tile from "../../lib/ui/Tile.svelte";
+  import TopRow from "../../lib/ui/TopRow.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickStaffWords } from "../../lib/words/staff/index.ts";
+  import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
+  import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import { reasons, type AnswerCase } from "./rules.ts";
+  import { retryableSend } from "./request.ts";
+
+  type Phase = "ready" | "confirming" | "deciding" | "decided" | "failed";
+  let { view, initial = "ready", onback }: { view: AnswerCase; initial?: Phase; onback?: () => void } = $props();
+  const { locale } = getWords(), w = pickStaffWords(locale), help = pickGetHelpWords(locale);
+  const choices = reasons.map(value => ({ value, title: help.report.reasons[value] }));
+  const post = retryableSend();
+  const start = untrack(() => initial);
+  let phase = $state<Phase>(start), taking = $state(start === "confirming" || start === "failed");
+  let language = $state(false), hidden = $state(start === "decided"), reason = $state(start === "failed" ? "scam" : "");
+  const busy = $derived(phase === "deciding");
+  async function decide() {
+    if (busy || (taking && !reason)) return;
+    phase = "deciding";
+    try {
+      const response = await post("staff/help/" + view.id, taking ? { decision: "take_down", reason } : { decision: "leave" });
+      hidden = (await response.json()).hidden;
+      phase = "decided";
+      taking = false;
+    } catch { phase = "failed"; }
+  }
+</script>
+
+<div class="staff rk-solid" data-plain data-state={phase} data-help-case>
+  <div inert={taking}>
+    <TopRow title={w.reports} {onback} onlanguage={() => language = true} />
+    <main>
+      <div>
+        <h1>{w.answer} · {view.game.name}</h1>
+        <Tile title={w.by(view.studio)}><p>{view.answer.words}</p></Tile>
+        <Tile title={w.before}>
+          {#each view.before as message (message.id)}
+            <article><b>{message.fromMaker ? w.maker : w.player}</b>
+              {#if message.hidden}<strong>{help.thread.hidden}</strong>{/if}
+              <p>{message.words}</p></article>
+          {/each}
+        </Tile>
+        <Tile title={w.reports}>
+          {#each reasons as key (key)}
+            <p>{help.report.reasons[key]} · {w.count(view.reasons[key])}</p>
+          {/each}
+        </Tile>
+        {#if view.notes.length}
+          <Tile title={w.notes}>{#each view.notes as note, i (i)}<p>{note}</p>{/each}</Tile>
+        {/if}
+      </div>
+      <aside>
+        <Tile title={w.call}>
+          {#if phase === "decided"}
+            <p role="status">{hidden ? w.removed : w.left}</p>
+            <a href={resolve("/staff/reports")}>{w.reports}</a>
+          {:else}
+            {#if !taking && phase === "failed"}<p role="alert">{w.failed}</p>{/if}
+            <Button wide state={busy ? "busy" : "rest"} onclick={decide}>{w.leave}</Button>
+            <Button wide variant="quiet" state={busy ? "disabled" : "rest"}
+              onclick={() => { taking = true; phase = "confirming"; }}>{w.down}</Button>
+          {/if}
+        </Tile>
+      </aside>
+    </main>
+  </div>
+  {#if taking}
+    <Card open look="solid" title={w.down} onlanguage={() => language = true}
+      onclose={() => { taking = false; if (!busy) phase = "ready"; }}>
+      <div class="help-reasons" inert={busy}><p>{w.reason}</p><ChoiceList label={w.reason} {choices} bind:value={reason} /></div>
+      {#snippet actions()}
+        {#if phase === "failed"}<p role="alert">{w.failed}</p>{/if}
+        <Button wide variant="danger" state={busy ? "busy" : !reason ? "disabled" : "rest"} onclick={decide}>{w.down}</Button>
+      {/snippet}
+    </Card>
+  {/if}
+  {#if language}<LanguagePicker bind:open={language} />{/if}
+</div>
+
+<style>
+  .staff { min-height: 100dvh; background: var(--felt); color: var(--chalk); overflow-wrap: anywhere; }
+  main, main > div, .help-reasons { display: grid; gap: var(--space-4); min-width: 0; align-items: start; }
+  main { max-width: var(--game-width); margin: auto; padding: var(--space-3) var(--edge) var(--space-7); }
+  p, h1 { margin: 0; white-space: pre-wrap; }
+  h1 { font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
+  a { color: var(--pay-light); display: flex; align-items: center; min-height: var(--target); }
+  [role=alert] { color: var(--wrong); }
+  :global(.card .body:has(.help-reasons)) { min-height: 0; overflow: auto; scroll-padding-block: var(--space-2); padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
+  @media (min-width: 48rem) {
+    main { grid-template-columns: minmax(0, 5fr) minmax(18rem, 3fr); }
+    aside { position: sticky; top: calc(var(--top-row-height) + var(--space-3)); }
+  }
+</style>

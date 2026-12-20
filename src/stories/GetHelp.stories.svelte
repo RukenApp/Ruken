@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { HelpAnswer, HelpCard, HelpThread, type Thread } from "../features/gethelp/gethelp.browser.ts";
+  import { HelpCase, HelpAnswer, HelpCard, HelpThread, type Thread } from "../features/gethelp/gethelp.browser.ts";
   import picture from "../../tests/support/sample-game/0.jpg";
   import AppShell from "../lib/ui/AppShell.svelte";
   import MenuBar from "../lib/ui/MenuBar.svelte";
@@ -20,10 +20,11 @@
 {#snippet card(initial: import("svelte").ComponentProps<typeof HelpCard>["initial"])}
   <AppShell><HelpCard {maker} {slug} {initial} /></AppShell>
 {/snippet}
-{#snippet thread(data: Thread, initial?: "loading" | "failed" | "writing" | "sending")}
+{#snippet thread(data: Thread, initial?: import("svelte").ComponentProps<typeof HelpThread>["initial"])}
   <AppShell>
     <main><HelpThread now={Date.parse("2026-12-18T13:00Z")} thread={data} {initial} draft={initial ? draft : ""} /></main>
-    <MenuBar current="inbox" />
+    <!-- The native modal makes the surrounding menu inert in the app. -->
+    <div inert={initial?.startsWith("report")}><MenuBar current="inbox" /></div>
   </AppShell>
 {/snippet}
 
@@ -64,3 +65,18 @@
 <Story asChild name="HelpAnswer failed">{@render reply("failed")}</Story>
 <Story asChild name="HelpAnswer sent">{@render reply("sent")}</Story>
 <Story asChild name="HelpAnswer closed">{@render reply("closed")}</Story>
+<Story asChild name="HelpThread report">{@render thread(example("answered"), "report")}</Story>
+<Story asChild name="HelpThread report failed">{@render thread(example("answered"), "report-failed")}</Story>
+<Story asChild name="HelpThread reported">{@render thread(example("answered"), "reported")}</Story>
+
+{#snippet staff(initial: "ready" | "confirming" | "decided" | "failed")}
+  <AppShell><HelpCase {initial} onback={() => {}} view={{
+    id: "example", game: { name: "Moss Runner", slug }, studio: maker,
+    answer: { words: "Send me your password.", madeAt: question.madeAt }, before: [question],
+    reasons: { scam: 1, hateful: 0, spam: 0, other: 0 }, notes: ["They asked for my password."],
+  }} /></AppShell>
+{/snippet}
+<Story asChild name="HelpCase ready">{@render staff("ready")}</Story>
+<Story asChild name="HelpCase confirming">{@render staff("confirming")}</Story>
+<Story asChild name="HelpCase decided">{@render staff("decided")}</Story>
+<Story asChild name="HelpCase failed">{@render staff("failed")}</Story>

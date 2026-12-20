@@ -2,10 +2,11 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import { fingerprint, receipted, type Player, type Answer, type Result } from "../actions/actions.ts";
-import { isAdultOn } from "../accounts/accounts.ts";
-import { visibleAges } from "../games/games.ts";
-import { studioCursor, type Show, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
+import { actionLimit, recordOutcomes, fingerprint, receipted, type Player, type Answer, type Result } from "../actions/actions.ts";
+import { staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
+import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
+import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
+import { mayReadReports } from "../checks/checks.ts";
 
 type Tx = Prisma.TransactionClient;
 const hour = 3600_000;
@@ -223,7 +224,7 @@ export async function threadForMaker(userId: string, id: string, { gameId }: Mak
     studio: maker.makerPage?.name ?? maker.name, player: shownName(user),
     needsAnswer: thread.state === "open" && messages.at(-1)?.fromMaker === false,
     messages: messages.map(({ hiddenAt, words, ...message }) =>
-      ({ ...message, hidden: hiddenAt !== null, words: hiddenAt ? null : words })) };
+      ({ ...message, hidden: hiddenAt !== null, words: hiddenAt && !message.fromMaker ? null : words })) };
 }
 
 export async function answer(userId: string, id: string, threadId: string, words: string,
@@ -239,5 +240,92 @@ export async function answer(userId: string, id: string, threadId: string, words
     const message = await tx.helpMessage.create({ data: { threadId, userId, fromMaker: true, words, madeAt: now } });
     await tx.helpThread.update({ where: { id: threadId }, data: { lastAt: now } });
     return { result: { messageId: message.id } };
+  }, clock);
+}
+
+// Reports and decisions serialize on the answer, including the first report when no report row exists.
+async function lockAnswer(tx: Tx, messageId: string) {
+  await tx.$queryRaw`SELECT id FROM "HelpMessage" WHERE id = ${messageId} FOR UPDATE`;
+}
+
+export async function report(viewer: Player, id: string, messageId: string, reason: unknown, note: unknown,
+  clock = systemClock): Promise<Answer | 400> {
+  const input = readReport({ reason, note });
+  if (!input) return 400;
+  const { userId } = viewer, kind = "help-report";
+  async function limit() {
+    const limiter = createRateLimiter(prisma(), clock);
+    for (const { name, rule } of REPORT_LIMITS.rules) {
+      const hit = await limiter.hit(`api:report:${name}:${userId}`, rule);
+      if (!hit.allowed) return hit;
+    }
+    return { allowed: true } as const;
+  }
+  return receipted({ userId, id, kind, limit, fingerprint: await fingerprint(kind, { messageId, ...input }) },
+    async (tx, now) => {
+      await lockAnswer(tx, messageId);
+      const target = await tx.helpMessage.findFirst({ where: { id: messageId, fromMaker: true, hiddenAt: null,
+        thread: { userId, game: visible(viewer) } }, select: { id: true } });
+      if (!target) return 404;
+      const update = { ...input, changedAt: now };
+      await tx.helpReport.upsert({ where: { userId_messageId: { userId, messageId } }, update,
+        create: { userId, messageId, madeAt: now, ...update } });
+      return { result: { reported: true } };
+    }, clock);
+}
+
+const active = { user: { status: "active" as const } };
+const pending = { fromMaker: true, hiddenAt: null, reports: { some: active } };
+
+export async function reported(userId: string) {
+  if (!mayReadReports(await staffRolesOf(userId))) return null;
+  const rows = await prisma().helpMessage.findMany({ where: pending, orderBy: latest,
+    select: { id: true, words: true, thread: { select: { game: { select: { name: true } } } },
+      _count: { select: { reports: { where: active } } } } });
+  return rows.map(({ id, words, thread, _count }) =>
+    ({ id, words: [...words].slice(0, 140).join(""), game: thread.game.name, count: _count.reports }));
+}
+
+export async function caseForStaff(userId: string, id: string): Promise<AnswerCase | null> {
+  if (!mayReadReports(await staffRolesOf(userId))) return null;
+  const row = await prisma().helpMessage.findFirst({ where: { id, ...pending },
+    select: { words: true, madeAt: true, threadId: true,
+      thread: { select: { game: { select: { name: true, slug: true,
+        maker: { select: { name: true, makerPage: { select: { name: true } } } } } } } },
+      reports: { where: active, select: { reason: true, note: true } } } });
+  if (!row?.reports.length) return null;
+  const { words, madeAt, threadId, reports, thread: { game: { maker, ...game } } } = row;
+  const messages = await prisma().helpMessage.findMany({ where: { threadId,
+    OR: [{ madeAt: { lt: madeAt } }, { madeAt, id: { lt: id } }] },
+    orderBy: [{ madeAt: "asc" }, { id: "asc" }],
+    select: { id: true, fromMaker: true, words: true, madeAt: true, hiddenAt: true } });
+  const reasons = { hateful: 0, scam: 0, spam: 0, other: 0 };
+  const notes: string[] = [];
+  for (const report of reports) {
+    reasons[report.reason]++;
+    if (report.note) notes.push(report.note);
+  }
+  return { id, game, studio: maker.makerPage?.name ?? maker.name, answer: { words, madeAt }, reasons, notes,
+    before: messages.map(({ hiddenAt, ...message }) => ({ ...message, hidden: hiddenAt !== null })) };
+}
+
+export async function decide(userId: string, id: string, messageId: string, decision: unknown, reason?: unknown,
+  clock = systemClock): Promise<Answer | 400> {
+  if (!mayReadReports(await staffRolesOf(userId))) return 404;
+  const input = readDecision(reason === undefined ? { decision } : { decision, reason });
+  if (!input) return 400;
+  const kind = "help-decide";
+  return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, { messageId, decision: input.decision, reason: input.reason ?? null }),
+    limit: () => actionLimit(createRateLimiter(prisma(), clock), userId) }, async (tx, now) => {
+    await lockAnswer(tx, messageId);
+    const target = await tx.helpMessage.findFirst({ where: { id: messageId, ...pending }, select: { id: true } });
+    if (!target) return 404;
+    const down = input.decision === "take_down";
+    if (down) await tx.helpMessage.update({ where: { id: messageId },
+      data: { hiddenAt: now, hiddenReason: input.reason, hiddenById: userId } });
+    const reporters = await tx.helpReport.findMany({ where: { messageId }, select: { userId: true } });
+    await recordOutcomes(tx, reporters.map(r => r.userId), "help_answer", down ? "taken_down" : "left_up", now);
+    await tx.helpReport.deleteMany({ where: { messageId } });
+    return { result: { hidden: down } };
   }, clock);
 }

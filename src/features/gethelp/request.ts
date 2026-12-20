@@ -8,3 +8,15 @@ export async function destination(response: Response): Promise<string> {
   if (typeof thread !== "string" || !/^[a-z][a-z0-9]{23}$/.test(thread)) throw new Error();
   return thread;
 }
+
+export function retryableSend() {
+  let previous: { body: string; key: ReturnType<typeof crypto.randomUUID> } | undefined;
+  return async (path: string, payload: object) => {
+    const body = JSON.stringify([path, payload]);
+    if (previous?.body !== body) previous = { body, key: crypto.randomUUID() };
+    const response = await send(path, payload, previous.key);
+    if (response.ok || response.status === 409) previous = undefined;
+    if (!response.ok) throw new Error();
+    return response;
+  };
+}
