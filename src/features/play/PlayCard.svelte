@@ -1,9 +1,9 @@
 <!-- Xbox Game Pass pause menu, with the report and restart steps in the same modal. -->
 <script module lang="ts">
-  export type Panel = "open" | "restart" | "problem" | "problem.unsafe" | "problemsent" | "problemsent.unsafe";
+  export type Panel = "reviews" | "open" | "restart" | "problem" | "problem.unsafe" | "problemsent" | "problemsent.unsafe";
 </script>
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { getContext, type Snippet, onMount, untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Face from "../../lib/ui/Face.svelte";
   import HintRow from "../../lib/ui/HintRow.svelte";
@@ -21,6 +21,7 @@
     onback: () => void; onrestart: () => void; initial?: Panel; sample?: "busy" | "failed" | "picked";
   } = $props();
   const words = getWords(), w = words.playCard, r = words.report;
+  const reviews = getContext<{ line: () => string; body: Snippet<[() => void, () => void]> }>("play-reviews");
   const unsafeChoices = [r.reasons[1], r.reasons[2], r.reasons[3], r.reasons[4], r.other];
   const reasons = ["other", "hateful", "scam", "copied", "other"];
   let dialog: HTMLDialogElement;
@@ -31,7 +32,7 @@
   const unsafe = $derived(panel.endsWith(".unsafe"));
   const choices = $derived(unsafe ? unsafeChoices : w.broken);
   const sent = $derived(panel.startsWith("problemsent"));
-  const title = $derived(panel === "open" ? w.paused : panel === "restart" ? w.confirm : sent ? r.thanks : w.problem);
+  const title = $derived(panel === "reviews" ? words.gamePage.reviews : panel === "open" ? w.paused : panel === "restart" ? w.confirm : sent ? r.thanks : w.problem);
   let request: AbortController | undefined;
   onMount(() => {
     dialog.showModal();
@@ -55,7 +56,8 @@
     }
   }
   function back() {
-    if (panel === "problem.unsafe") show("problem");
+    if (panel === "reviews") show("open");
+    else if (panel === "problem.unsafe") show("problem");
     else if (panel === "problem") show("open");
     else onkeep();
   }
@@ -79,7 +81,9 @@
 <dialog bind:this={dialog} class="rk-solid" data-play-card="" data-state={panel} data-side={side}
   class:small={sent || panel === "restart"} aria-label={title} onkeydown={wrapTab}
   oncancel={event => { event.preventDefault(); back(); }}>
-  {#if panel === "open"}
+  {#if panel === "reviews" && reviews}
+    {@render reviews.body(back, onkeep)}
+  {:else if panel === "open"}
     <header><strong>{w.paused}</strong><h2>{game.name}</h2></header>
     <div class="body controls">
       <div class="maker"><Face name={game.maker} size="small" />{game.maker}</div>
@@ -92,6 +96,9 @@
             <Button variant="quiet" aria-pressed={full} onclick={onfull}><Icon name={full ? "unfull" : "full"} size="small" />{w.full}</Button>
           {/if}
         </div>
+      {/if}
+      {#if reviews}
+        <Button variant="quiet" state={offline ? "disabled" : "rest"} onclick={() => show("reviews")}><Icon name="star" filled />{reviews.line()}</Button>
       {/if}
       <Button variant="quiet" state={offline ? "disabled" : "rest"} onclick={onback}><Icon name="back" size="small" />{w.back}</Button>
     </div>

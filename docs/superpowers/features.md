@@ -224,6 +224,13 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Reviews (slice 5)
 
+- Write, change, and delete a review: `tests/journeys/reviews.pw.ts` › `a player who played 15 minutes writes a review with stars, changes it, and deletes it at once`
+- The 15-minute wait: `tests/journeys/reviews.pw.ts` › `a player with nine minutes sees how long is left and cannot write a review`
+- The score, the bars, the sorts, and Helpful: `tests/journeys/reviews.pw.ts` › `the game page shows the score with star bars, sorts all reviews four ways, and counts a Helpful vote once`
+- The glance in the Play card: `tests/journeys/reviews.pw.ts` › `the Play card shows a glance of reviews with Keep playing and opens all reviews`
+- Report a review and an answer: `tests/journeys/reviews.pw.ts` › `a player reports a review and its maker answer separately`
+- Leave while sorting: `tests/journeys/reviews.pw.ts` › `leaving a slow review sort keeps the late response off the game page`
+
 ## Talks and reports (slice 5)
 
 - Staff decide on a reported post: `tests/journeys/staff-posts.pw.ts` › `a reported review and reply show in the staff reports with no reporter named and Take it down hides them`

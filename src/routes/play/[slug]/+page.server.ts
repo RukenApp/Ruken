@@ -1,3 +1,4 @@
+import { reviewsOf } from "../../../features/reviews/reviews.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { checkResult, gamePage } from "../../../features/games/games.ts";
 import { playtests } from "../../../features/playtest/playtest.ts";
@@ -13,7 +14,10 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders, ge
   const play = await playerFor(root).startPlay({
     slug, viewer: viewer && { ...viewer, isPlaytester }, clientAddress: getClientAddress(),
   });
-  if (!("refused" in play)) return { ...screen, play };
+  if (!("refused" in play)) {
+    const result = await reviewsOf(viewer, slug, { sort: "helpful", cursor: null }).catch(() => null);
+    return { ...screen, play, score: result?.score };
+  }
   switch (play.refused) {
     case "sign-in":
     case "join":

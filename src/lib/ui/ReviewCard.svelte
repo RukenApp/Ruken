@@ -20,6 +20,7 @@
     voted,
     answer,
     own = false,
+    compact, hidden, helpfulState, onanswer, maker,
     onhelpful,
     onreport,
     onchange,
@@ -36,6 +37,7 @@
     voted?: "yes" | "no";
     answer?: { who: string; face?: string; text: string; when: string };
     own?: boolean;
+    compact?: boolean; hidden?: string; helpfulState?: string; onanswer?: () => void; maker?: string;
     onhelpful?: (vote: "yes" | "no") => void;
     onreport?: () => void;
     onchange?: () => void;
@@ -45,15 +47,16 @@
 
 <article class="review" data-state={own ? "own" : answer ? "answered" : "rest"}>
   <header class="top">
-    <Face src={face} {name} size="small" />
+    {#if face}<Face src={face} {name} size="small" />{/if}
     <b>{own ? words.review.yours : name}</b>
     <Stars value={stars} />
   </header>
   <p class="when">{when}</p>
   <p class="words">{text}</p>
-  <div class="foot">
+  {#if hidden}<strong>{hidden}</strong>{/if}
+  {#if !compact}<div class="foot" data-state={helpfulState}>
     {#if own}
-      <button type="button" class="chip" onclick={onchange}><Icon name="edit" size="small" />{words.review.change}</button>
+      {#if !hidden}<button type="button" class="chip" onclick={onchange}><Icon name="edit" size="small" />{words.review.change}</button>{/if}
       <button type="button" class="chip" onclick={ondelete}><Icon name="bin" size="small" />{words.review.delete}</button>
     {:else}
       <span class="ask">{words.review.helpful}</span>
@@ -61,12 +64,13 @@
       <button type="button" class="chip" class:on={voted === "no"} aria-pressed={voted === "no"} onclick={() => onhelpful?.("no")}>{words.review.no}{#if no}<span>· {no}</span>{/if}</button>
       <button type="button" class="report" onclick={onreport}><Icon name="flag" size="small" />{words.review.report}</button>
     {/if}
-  </div>
+  </div>{/if}
   {#if answer}
     <div class="answer">
-      <header class="top"><Face src={answer.face} name={answer.who} size="small" /><b>{words.review.answer(answer.who)}</b></header>
+      <header class="top">{#if answer.face}<Face src={answer.face} name={answer.who} size="small" />{/if}<b>{answer.who}</b>{#if maker}<span class="maker">{maker}</span>{/if}</header>
       <p class="when">{answer.when}</p>
       <p class="words">{answer.text}</p>
+      {#if onanswer && !compact}<button type="button" class="report" onclick={onanswer}><Icon name="flag" size="small" />{words.review.report}</button>{/if}
     </div>
   {/if}
 </article>
@@ -81,7 +85,10 @@
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
   .ask { color: var(--sage); font-size: var(--text-sm); }
   .chip, .report { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-field); background: var(--felt); color: var(--chalk); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); cursor: pointer; }
+  .chip { min-width: var(--target-small); justify-content: center; }
   .chip.on { background: var(--chalk); color: var(--felt-deep); }
   .report { margin-left: auto; background: none; color: var(--sage); }
+  .maker { padding: 0 var(--space-2); border-radius: var(--radius-chip); background: var(--pay); color: var(--chalk); font-size: var(--text-xs); }
+  :global([data-themed="true"]) .maker { background: var(--pg-main); color: var(--pg-card); }
   .answer { display: grid; gap: var(--space-2); margin-top: var(--space-1); padding: var(--space-3); border-radius: var(--radius-field); background: var(--felt); }
 </style>

@@ -14,6 +14,7 @@ declare global {
     interface PageState {
       account?: boolean;
       fromClip?: boolean;
+      fromPlay?: boolean;
       playFrom?: PlayFrom;
       shared?: boolean;
       revealed?: boolean;
