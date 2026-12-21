@@ -347,15 +347,20 @@ describe("deploy.yml", () => {
   for (const [jobName, label] of [["deploy", "deploy"], ["rollback", "rollback"]] as const) {
     describe(`${label}: /health waits for the version to be live`, () => {
       const healthStep = step(jobOf(deploy, jobName), "Check /health");
-      const check = (statusLine: string, healthy = true) => {
+      const endpoints = ["https://ruken.example.workers.dev/health", "https://ruken.io/health"];
+      const check = (statusLine: string, failing = "") => {
         const dir = scratch();
         const bin = fakeBin(dir, {
           wrangler: `echo "${statusLine}"`,
-          curl: healthy ? `echo '{"ok":true,"db":"ok"}'` : `echo '{"ok":false,"db":"failed"}'`,
+          curl: `echo "\${!#}" >> calls
+            if [[ "\${!#}" == "$FAILING" ]]; then echo '{"ok":true,"db":"failed"}'
+            else echo '{"ok":true,"db":"ok"}'; fi`,
           sleep: "true",
         });
         const env = { URL: "https://ruken.example.workers.dev", VERSION: "0f2c6a1e-1111-4222-8333-944445555666", WAIT_SECONDS: "0", WRANGLER: "wrangler" };
-        return runStep(healthStep.run!, dir, env, bin);
+        writeFileSync(join(dir, "calls"), "");
+        const result = runStep(healthStep.run!, dir, { ...env, FAILING: failing }, bin);
+        return { ...result, calls: readFileSync(join(dir, "calls"), "utf8").trim() };
       };
       test("names the wrangler command and the Cloudflare keys it needs", () => {
         expect(healthStep.env!.WRANGLER).toMatch(/wrangler/);
@@ -366,13 +371,22 @@ describe("deploy.yml", () => {
         const r = check("(100%) 99999999-1111-4222-8333-944445555666");
         expect(r.code).not.toBe(0);
         expect(r.stdout).toContain("100%");
+        expect(r.calls).toBe("");
       });
-      test("this version at 100% and /health ok: passes", () => {
-        expect(check("(100%) 0f2c6a1e-1111-4222-8333-944445555666").code).toBe(0);
+      const live = "(100%) 0f2c6a1e-1111-4222-8333-944445555666";
+      test("passes when both addresses are healthy", () => {
+        const r = check(live);
+        expect(r.code).toBe(0);
+        expect(r.calls.split("\n").sort()).toEqual([...endpoints].sort());
       });
-      test("this version at 100% but /health not ok: fails", () => {
-        expect(check("(100%) 0f2c6a1e-1111-4222-8333-944445555666", false).code).not.toBe(0);
-      });
+      for (const failing of endpoints) {
+        test(`fails when only ${failing} is unhealthy`, () => {
+          const r = check(live, failing);
+          expect(r.code).toBe(1);
+          expect(r.stdout).toContain(failing);
+          expect(r.stdout).toContain('{"ok":true,"db":"failed"}');
+        });
+      }
     });
   }
 
@@ -435,13 +449,16 @@ describe("uptime.yml", () => {
       'if [[ "$*" == *"state=open"* ]]; then echo "$OPEN"; fi',
     ].join("\n");
     const curl = opts.up ? `echo '{"ok":true,"db":"ok"}'` : `echo '{"ok":false,"db":"failed"}'`;
-    const env = { OWNER: healthStep.env!.OWNER ?? "", CALLS: join(dir, "calls"), OPEN: opts.open, URL: "https://ruken.example.workers.dev", GITHUB_REPOSITORY: "o/r", TRIES: "1", PAUSE: "0" };
+    const env = { OWNER: healthStep.env!.OWNER ?? "", CALLS: join(dir, "calls"), OPEN: opts.open, HEALTH_URL: healthStep.env!.HEALTH_URL ?? "", GITHUB_REPOSITORY: "o/r", TRIES: "1", PAUSE: "0" };
     writeFileSync(env.CALLS, "");
-    const r = runStep(health, dir, env, fakeBin(dir, { gh, curl, sleep: "true" }));
+    const r = runStep(health, dir, env, fakeBin(dir, { gh, curl: `echo "\${!#}" >> "$CALLS"\n${curl}`, sleep: "true" }));
+    expect(r.code).toBe(0);
+    expect(readFileSync(env.CALLS, "utf8").split("\n")).toContain("https://ruken.io/health");
     return { ...r, calls: readFileSync(env.CALLS, "utf8") };
   };
   test("down with no open issue: opens one, assigned to the owner", () => {
     const r = run({ up: false, open: "" });
+    expect(r.calls).toContain("The uptime check called https://ruken.io/health");
     expect(r.calls).toMatch(/gh api .*issues .*assignees\[\]=mcthaydt/);
   });
   test("still down with an issue open: no second issue", () => {
@@ -467,8 +484,9 @@ describe("uptime.yml", () => {
     expect(r.code).toBe(0);
     expect(r.outputs.url ?? "").toBe("");
     expect(r.stdout).toContain("nothing to check");
+    expect(healthStep.if).toBe("steps.deployed.outputs.url != ''");
   });
-  test("a successful deploy: checks its address", () => {
+  test("a successful deploy enables the public health check", () => {
     const dir = scratch();
     const r = runStep(first, dir, { GITHUB_REPOSITORY: "o/r" }, fakeBin(dir, { gh: "echo 'https://ruken.example.workers.dev'" }));
     expect(r.outputs.url).toBe("https://ruken.example.workers.dev");
@@ -477,8 +495,15 @@ describe("uptime.yml", () => {
 
 describe("every workflow", () => {
   const files = readdirSync(WORKFLOWS).filter((f) => f.endsWith(".yml"));
-  test("names no ruken.io address (it stays on ruken-offline until slice 6)", () => {
-    for (const f of files) expect(readFileSync(join(WORKFLOWS, f), "utf8")).not.toContain("ruken.io");
+  test("only deploy and uptime may name the public health endpoint", () => {
+    const health = "https://ruken.io/health";
+    for (const f of files) {
+      const text = readFileSync(join(WORKFLOWS, f), "utf8");
+      if (f === "deploy.yml" || f === "uptime.yml") {
+        expect(text).toContain(health);
+        expect(text.replaceAll(health, "")).not.toContain("ruken.io");
+      } else expect(text).not.toContain("ruken.io");
+    }
     for (const f of readdirSync(join(ROOT, "cloudflare/preview"))) {
       if (f.endsWith(".jsonc") || f.endsWith(".js")) expect(readFileSync(join(ROOT, "cloudflare/preview", f), "utf8")).not.toContain("ruken.io");
     }

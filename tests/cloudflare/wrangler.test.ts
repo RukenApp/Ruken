@@ -1,6 +1,6 @@
-// The ruken Worker's settings (spec slice 1, Boundaries and criterion 1): the bindings it may have, the live encoder
-// kept exactly as V1 left it, V1's crons, its workers.dev address with logs off, and never a route or a domain, so
-// nothing here can touch ruken.io.
+// Slice 6 §9.3 keeps the Custom Domain in production only. Both configurations retain workers.dev,
+// V1's crons and the existing binding boundaries.
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "bun:test";
 import { readJsonc } from "../support/jsonc.ts";
 
@@ -25,15 +25,27 @@ describe("wrangler.jsonc", () => {
     expect(config.name).toBe("ruken");
     expect(production.name).toBe("ruken");
     expect(config.workers_dev).toBe(true);
+    expect(production.workers_dev).toBe(true);
     expect(config.observability).toEqual({ enabled: false });
   });
 
-  it("has no route and no custom domain anywhere", () => {
-    const text = JSON.stringify(config);
-    expect(text).not.toContain('"route"');
-    expect(text).not.toContain('"routes"');
-    expect(text).not.toContain("custom_domain");
-    expect(text).not.toContain("ruken.io");
+  it("serves the live domain only through production.routes", () => {
+    expect(config.route).toBeUndefined();
+    expect(config.routes).toBeUndefined();
+    expect(production.route).toBeUndefined();
+    expect(production.routes).toEqual([{ pattern: "ruken.io", custom_domain: true }]);
+    const rest = structuredClone(config);
+    delete rest.env.production.routes;
+    expect(JSON.stringify(rest)).not.toMatch(/"routes?"|custom_domain|ruken\.io/);
+  });
+
+  it("keeps routes and the live domain out of preview configs and scripts", () => {
+    for (const file of readdirSync("cloudflare/preview")) {
+      if (!/\.(jsonc|js)$/.test(file)) continue;
+      const path = `cloudflare/preview/${file}`;
+      const text = file.endsWith(".jsonc") ? JSON.stringify(readJsonc(path)) : readFileSync(path, "utf8");
+      expect(text).not.toMatch(/\broutes?\b|custom_domain|ruken\.io/);
+    }
   });
 
   it("keeps V1's crons", () => {

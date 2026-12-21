@@ -74,7 +74,8 @@ contract compatible with `RukenApp/RukenPrivate`.
 - PR CI runs fast checks only. PR text edits rerun `commit-authors` independently. A push to `main` runs
   fast checks, Postgres and Chromium/WebKit Storybook and journey tests once. Investigate failures immediately.
   Green `CI` on `main` automatically
-  triggers `deploy.yml` to deploy `ruken` to `workers.dev`. Keep `ruken.io` on `ruken-offline` until slice 6.
+  triggers `deploy.yml` to deploy `ruken` to `workers.dev`. `ruken.io` is served by `ruken` via Custom Domain.
+  Roll back to `ruken-offline` per [cutover.md](docs/superpowers/cutover.md) if needed.
   Before merging, confirm with the owner whether to allow or skip the production deploy.
 - Roll back code manually with `gh workflow run deploy.yml -f rollback=<version id>`. For data, follow the
   [Neon point-in-time restore procedure](docs/superpowers/rollback.md).

@@ -12,9 +12,9 @@ it("accepts approval earlier on the same UTC day, but requires a new yes after a
   expect(isSignedForLegal("2026-12-20T01:00:00+02:00", dates)).toBe(false);
 });
 
-it("keeps the revised Privacy page unsigned pending owner review", () => {
-  expect(OWNER_READ).toBeNull();
-  expect(isSignedForLegal(OWNER_READ, dates)).toBe(false);
+it("requires owner approval covering the latest legal edits", () => {
+  expect(OWNER_READ).not.toBeNull();
+  expect(isSignedForLegal(OWNER_READ, dates)).toBe(true);
 });
 
 it("fails closed without valid dates and an approval", () => {

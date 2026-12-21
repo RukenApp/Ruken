@@ -1,6 +1,6 @@
 # Deploys the `ruken` Worker after CI is green on main (slice 1, spec criterion 8; owner 2026-12-04 22:08 UTC: deploy
-# after green with a preview per pull request), ported from V1's deploy.yml at fc1b05c. It answers on its workers.dev
-# address only (the real site stays on `ruken-offline` until slice 6). The separate games Worker is enabled
+# after green with a preview per pull request), ported from V1's deploy.yml at fc1b05c. Check both the workers.dev
+# address and the live domain. The separate games Worker is enabled
 # only once the owner configures the GAMES_ROUTE secret.
 #
 # Why a separate workflow and not a job in ci.yml: ci.yml has no secrets and forks run it. `workflow_run` always runs
@@ -218,29 +218,47 @@ jobs:
           WAIT_SECONDS: 120
         run: |
           # First the version must be at 100% (as V1's live check), so an ok from the version before never counts;
-          # then /health must say ok. Both inside one wait budget; a wrong answer at its end still fails.
+          # then both addresses must pass /health in the same attempt within the shared wait budget.
           set -uo pipefail
           deadline=$((SECONDS + WAIT_SECONDS))
           live=false
-          body=""
           while :; do
             if [ "$live" != "true" ]; then
               status=$($WRANGLER deployments status --name ruken 2>&1) || status=""
-              if grep -E '100%' <<< "$status" | grep -qF "$VERSION"; then live=true; echo "Version $VERSION is at 100%."; fi
+              if awk -v v="$VERSION" '/100%/ && index($0, v) { found=1 } END { exit !found }' <<< "$status"; then live=true; echo "Version $VERSION is at 100%."; fi
             fi
             if [ "$live" = "true" ]; then
-              body=$(curl -s --max-time 10 "$URL/health") || body=""
-              if jq -e '.ok == true and .db == "ok"' <<< "$body" > /dev/null 2>&1; then
-                echo "Version $VERSION is live and /health says $body."; exit 0
+              failures=()
+              for endpoint in "$URL/health" "https://ruken.io/health"; do
+                # A zero budget means one attempt. Otherwise cap each request at the time left.
+                remaining=$((deadline - SECONDS))
+                timeout=10
+                if (( WAIT_SECONDS > 0 && remaining < timeout )); then timeout=$remaining; fi
+                if (( timeout <= 0 )); then
+                  failures+=("$endpoint last answer: none (deadline reached)")
+                  continue
+                fi
+                body=$(curl -s --max-time "$timeout" "$endpoint") || body=""
+                if (( WAIT_SECONDS > 0 && SECONDS > deadline )); then
+                  failures+=("$endpoint last answer: ${body:-none} (deadline reached)")
+                elif ! jq -e '.ok == true and .db == "ok"' <<< "$body" > /dev/null 2>&1; then
+                  failures+=("$endpoint last answer: ${body:-none}")
+                fi
+              done
+              if [ "${#failures[@]}" -eq 0 ]; then
+                echo "Version $VERSION is live and both health checks passed."; exit 0
               fi
             fi
-            [ "$SECONDS" -ge "$deadline" ] && break
+            remaining=$((deadline - SECONDS))
+            (( remaining <= 5 )) && break
             sleep 5
           done
           if [ "$live" != "true" ]; then
             echo "::error::Version $VERSION was not at 100% within ${WAIT_SECONDS}s; wrangler says: $(head -c 300 <<< "${status:-nothing}")"
           else
-            echo "::error::Version $VERSION is at 100% but /health did not answer ok within ${WAIT_SECONDS}s; last answer: ${body:-none}."
+            for failure in "${failures[@]}"; do
+              echo "::error::Version $VERSION failed health checks within ${WAIT_SECONDS}s. $failure."
+            done
           fi
           exit 1
 
@@ -308,28 +326,47 @@ jobs:
           WAIT_SECONDS: 120
         run: |
           # First the version must be at 100% (as V1's live check), so an ok from the version before never counts;
-          # then /health must say ok. Both inside one wait budget; a wrong answer at its end still fails.
+          # then both addresses must pass /health in the same attempt within the shared wait budget.
           set -uo pipefail
           deadline=$((SECONDS + WAIT_SECONDS))
           live=false
-          body=""
           while :; do
             if [ "$live" != "true" ]; then
               status=$($WRANGLER deployments status --name ruken 2>&1) || status=""
-              if grep -E '100%' <<< "$status" | grep -qF "$VERSION"; then live=true; echo "Version $VERSION is at 100%."; fi
+              if awk -v v="$VERSION" '/100%/ && index($0, v) { found=1 } END { exit !found }' <<< "$status"; then live=true; echo "Version $VERSION is at 100%."; fi
             fi
             if [ "$live" = "true" ]; then
-              body=$(curl -s --max-time 10 "$URL/health") || body=""
-              if jq -e '.ok == true and .db == "ok"' <<< "$body" > /dev/null 2>&1; then
-                echo "Rolled back to $VERSION and /health says $body."; exit 0
+              failures=()
+              for endpoint in "$URL/health" "https://ruken.io/health"; do
+                # A zero budget means one attempt. Otherwise cap each request at the time left.
+                remaining=$((deadline - SECONDS))
+                timeout=10
+                if (( WAIT_SECONDS > 0 && remaining < timeout )); then timeout=$remaining; fi
+                if (( timeout <= 0 )); then
+                  failures+=("$endpoint last answer: none (deadline reached)")
+                  continue
+                fi
+                body=$(curl -s --max-time "$timeout" "$endpoint") || body=""
+                if (( WAIT_SECONDS > 0 && SECONDS > deadline )); then
+                  failures+=("$endpoint last answer: ${body:-none} (deadline reached)")
+                elif ! jq -e '.ok == true and .db == "ok"' <<< "$body" > /dev/null 2>&1; then
+                  failures+=("$endpoint last answer: ${body:-none}")
+                fi
+              done
+              if [ "${#failures[@]}" -eq 0 ]; then
+                echo "Version $VERSION is live and both health checks passed."; exit 0
               fi
             fi
-            [ "$SECONDS" -ge "$deadline" ] && break
+            remaining=$((deadline - SECONDS))
+            (( remaining <= 5 )) && break
             sleep 5
           done
           if [ "$live" != "true" ]; then
             echo "::error::Version $VERSION was not at 100% within ${WAIT_SECONDS}s; wrangler says: $(head -c 300 <<< "${status:-nothing}")"
           else
-            echo "::error::Version $VERSION is at 100% but /health did not answer ok within ${WAIT_SECONDS}s; last answer: ${body:-none}. If the database changed since that version, Neon's point-in-time restore is the data rollback (docs/superpowers/rollback.md)."
+            for failure in "${failures[@]}"; do
+              echo "::error::Version $VERSION failed health checks within ${WAIT_SECONDS}s. $failure."
+            done
+            echo "If the database changed since that version, Neon's point-in-time restore is the data rollback (docs/superpowers/rollback.md)."
           fi
           exit 1

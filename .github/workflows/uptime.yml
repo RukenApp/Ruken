@@ -1,5 +1,5 @@
-# The uptime check (release, Uptime and rollback; spec criterion 8). Every 10 minutes it calls /health on the address of
-# the last successful deploy (the `production` GitHub deployment that deploy.yml makes) and keeps one issue per outage,
+# The uptime check (release, Uptime and rollback; spec criterion 8). Every 10 minutes it calls /health on the public
+# site after the first successful production deployment and keeps one issue per outage,
 # labelled `outage` and assigned to the owner, so GitHub emails them. When /health answers ok again it comments on the
 # issue and closes it. It does nothing until the first deploy has succeeded, so no outage issue opens before there is
 # an app. It reads no secret.
@@ -44,7 +44,7 @@ jobs:
           if [ -z "$url" ]; then
             echo "No successful deploy yet: nothing to check."
           else
-            echo "Checking $url/health."
+            echo "Found a successful production deployment."
             echo "url=$url" >> "$GITHUB_OUTPUT"
           fi
 
@@ -52,7 +52,7 @@ jobs:
         if: steps.deployed.outputs.url != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          URL: ${{ steps.deployed.outputs.url }}
+          HEALTH_URL: https://ruken.io/health
           OWNER: mcthaydt
           # An outage is three wrong answers in a row, 30 seconds apart, so one dropped request opens no issue.
           TRIES: 3
@@ -61,7 +61,7 @@ jobs:
           set -uo pipefail
           up=false
           for i in $(seq "$TRIES"); do
-            body=$(curl -s --max-time 10 "$URL/health") || body=""
+            body=$(curl -s --max-time 10 "$HEALTH_URL") || body=""
             if jq -e '.ok == true and .db == "ok"' <<< "$body" > /dev/null 2>&1; then up=true; break; fi
             [ "$i" -lt "$TRIES" ] && sleep "$PAUSE"
           done
@@ -84,6 +84,6 @@ jobs:
           gh api -X POST "repos/$GITHUB_REPOSITORY/labels" -f name=outage -f color=d73a4a \
             -f description="Ruken is down (opened and closed by the uptime check)" --silent 2> /dev/null || true
           gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="Ruken is down ($now)" \
-            -f body="The uptime check called $URL/health at $now and got: ${body:-no answer}. This issue closes by itself when it says ok again." \
+            -f body="The uptime check called $HEALTH_URL at $now and got: ${body:-no answer}. This issue closes by itself when it says ok again." \
             -f "labels[]=outage" -f "assignees[]=$OWNER" --silent
           echo "Opened an outage issue."
