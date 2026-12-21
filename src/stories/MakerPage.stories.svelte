@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { MakerPageScreen, type MakerPage } from "../features/profiles/profiles.browser.ts";
+  import { MakerPageScreen, type MakerPage, type PersonTab, type PersonList } from "../features/profiles/profiles.browser.ts";
   import Toast from "../lib/ui/Toast.svelte";
   import { words as copy } from "../lib/words/actions/en.ts";
   import PageColours from "../lib/ui/PageColours.svelte";
@@ -16,31 +16,54 @@
     social: [{ id: "tube", title: "YouTube", site: "youtube" as const }, { id: "chat", title: "Discord", site: "discord" as const }],
   };
   const profile: MakerPage = {
+    relation: "none", privacy: "open", counts: { followers: 210, following: 83, reviews: 2 }, noindex: false,
     state: "ready", name: "Pixel Fern", handle: "pixelfern", own: false, signedIn: true, look: null, details,
     games: [{ name: "Orbit Hop", slug: "orbit-hop", poster }, { name: "Mossy Maze", slug: "mossy-maze", poster: shot }],
   };
+  const member: MakerPage = { ...profile, games: [], noindex: true, name: "Fern", handle: "fern",
+    details: { ...details, links: [], social: [] } };
+  const empty = async () => ({ items: [], next: null });
+  const ready = async (tab: PersonTab) => ({
+    items: profile.games.map(game => tab === "reposts" ? game : { ...game, review: { stars: 5, text: "Great for a short break." } }),
+    next: null,
+  });
+  const failed = async () => { throw new Error(); };
+  const loading = () => new Promise<PersonList>(() => {});
 </script>
-<Story asChild name="links top"><PageColours look={null}><MakerPageScreen {profile} /></PageColours></Story>
-<Story asChild name="games top"><MakerPageScreen profile={{ ...profile, details: { ...details, links: [], social: [] } }} /></Story>
-<Story asChild name="PageColours Wada"><PageColours {look}><MakerPageScreen profile={{ ...profile, look }} /></PageColours></Story>
-<Story asChild name="own page"><MakerPageScreen profile={{ ...profile, own: true }} /></Story>
-<Story asChild name="pmenu open"><MakerPageScreen {profile} initial="menu" /></Story>
-<Story asChild name="report rest"><MakerPageScreen {profile} initial="report" phase="rest" /></Story>
-<Story asChild name="report filled"><MakerPageScreen {profile} initial="report" phase="rest" existing={{ reason: "other", note: "Their links go to a fake shop." }} /></Story>
-<Story asChild name="report saved"><MakerPageScreen {profile} initial="report" phase="thanks" /></Story>
-<Story asChild name="report failed"><MakerPageScreen {profile} initial="report" phase="failed" existing={{ reason: "scam", note: null }} /></Story>
-<Story asChild name="under 18"><MakerPageScreen profile={{ ...profile, details: null }} /></Story>
-<Story asChild name="one game"><MakerPageScreen profile={{ ...profile, details: null, games: profile.games.slice(0, 1) }} /></Story>
-<Story asChild name="pgone missing"><MakerPageScreen profile={{ state: "gone" }} /></Story>
-<Story asChild name="Maker follow"><MakerPageScreen {profile} /></Story>
+<Story asChild name="links top"><PageColours look={null}><MakerPageScreen read={empty} {profile} /></PageColours></Story>
+<Story asChild name="games top"><MakerPageScreen read={empty} profile={{ ...profile, details: { ...details, links: [], social: [] } }} /></Story>
+<Story asChild name="PageColours Wada"><PageColours {look}><MakerPageScreen read={empty} profile={{ ...profile, look }} /></PageColours></Story>
+<Story asChild name="own page"><MakerPageScreen read={empty} profile={{ ...profile, own: true, relation: "self" }} /></Story>
+<Story asChild name="pmenu open"><MakerPageScreen read={empty} {profile} initial="menu" /></Story>
+<Story asChild name="report rest"><MakerPageScreen read={empty} {profile} initial="report" phase="rest" /></Story>
+<Story asChild name="report filled"><MakerPageScreen read={empty} {profile} initial="report" phase="rest" existing={{ reason: "other", note: "Their links go to a fake shop." }} /></Story>
+<Story asChild name="report saved"><MakerPageScreen read={empty} {profile} initial="report" phase="thanks" /></Story>
+<Story asChild name="report failed"><MakerPageScreen read={empty} {profile} initial="report" phase="failed" existing={{ reason: "scam", note: null }} /></Story>
+<Story asChild name="under 18"><MakerPageScreen read={empty} profile={{ ...profile, privacy: "friends", details: null }} /></Story>
+<Story asChild name="one game"><MakerPageScreen read={empty} profile={{ ...profile, privacy: "friends", details: null, games: profile.games.slice(0, 1) }} /></Story>
+<Story asChild name="pgone missing"><MakerPageScreen read={empty} profile={{ state: "gone" }} /></Story>
+<Story asChild name="Maker follow"><MakerPageScreen read={empty} {profile} /></Story>
 <Story asChild name="Maker follow failed">
-  <MakerPageScreen {profile}>
+  <MakerPageScreen read={empty} {profile}>
     {#snippet feedback()}<Toast stays kind="failed" message={copy.failed} />{/snippet}
   </MakerPageScreen>
 </Story>
 <Story asChild name="Maker follow undo">
-  <MakerPageScreen {profile}>
+  <MakerPageScreen read={empty} {profile}>
     {#snippet feedback()}<Toast stays kind="undo" message={copy.unfollowed("Pixel Fern Studio")} />{/snippet}
   </MakerPageScreen>
 </Story>
-<Story asChild name="Maker following Wada"><PageColours {look}><MakerPageScreen profile={{ ...profile, look }} following /></PageColours></Story>
+<Story asChild name="Maker following Wada"><PageColours {look}><MakerPageScreen read={empty} profile={{ ...profile, look }} following /></PageColours></Story>
+<Story asChild name="player open"><MakerPageScreen profile={member} read={ready} /></Story>
+<Story asChild name="player friends only"><MakerPageScreen profile={{ ...member, details: null, privacy: "friends" }} /></Story>
+<Story asChild name="player hidden"><MakerPageScreen profile={{ ...member, own: true, relation: "self", privacy: "hidden" }} read={ready} /></Story>
+<Story asChild name="player loading" tags={["display"]}><MakerPageScreen profile={{ state: "loading" }} /></Story>
+<Story asChild name="player failed"><MakerPageScreen profile={{ state: "failed" }} /></Story>
+<Story asChild name="player reposts ready"><MakerPageScreen profile={member} tab="reposts" read={ready} /></Story>
+<Story asChild name="player reposts empty"><MakerPageScreen profile={member} tab="reposts" read={empty} /></Story>
+<Story asChild name="player reposts failed"><MakerPageScreen profile={member} tab="reposts" read={failed} /></Story>
+<Story asChild name="player reposts loading"><MakerPageScreen profile={member} tab="reposts" read={loading} /></Story>
+<Story asChild name="player reviews ready"><MakerPageScreen profile={member} tab="reviews" read={ready} /></Story>
+<Story asChild name="player reviews empty"><MakerPageScreen profile={member} tab="reviews" read={empty} /></Story>
+<Story asChild name="player reviews failed"><MakerPageScreen profile={member} tab="reviews" read={failed} /></Story>
+<Story asChild name="player reviews loading"><MakerPageScreen profile={member} tab="reviews" read={loading} /></Story>

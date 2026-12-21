@@ -5,7 +5,15 @@ import type { SocialSite } from "./social.ts";
 
 export type Visitor = Pick<Viewer, "userId" | "ageBand"> | null;
 
+export type PersonTab = "reposts" | "reviews";
+export type PersonItem = { slug: string; name: string; poster: string | null; review?: { stars: number; text: string } };
+export type PersonList = { items: PersonItem[]; next: number | null };
+
 export interface MakerPage {
+  relation: "self" | "none" | "friend";
+  privacy: "open" | "friends" | "hidden";
+  counts: { followers: number; following: number; reviews: number };
+  noindex: boolean;
   state: "ready";
   name: string;
   handle: string;
@@ -21,7 +29,7 @@ export interface MakerPage {
   } | null;
 }
 
-export type MakerScreen = MakerPage | { state: "loading" } | { state: "gone" };
+export type MakerScreen = MakerPage | { state: "loading" } | { state: "gone" } | { state: "failed" };
 export type PageReason = "sexual" | "hateful" | "copied" | "scam" | "other";
 export interface PageReport { reason: PageReason; note: string | null }
 

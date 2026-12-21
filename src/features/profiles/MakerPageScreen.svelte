@@ -13,22 +13,28 @@
   import IconButton from "../../lib/ui/IconButton.svelte";
   import MessagePage from "../../lib/ui/MessagePage.svelte";
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
-  import Spinner from "../../lib/ui/Spinner.svelte";
+  import Skeleton from "../../lib/ui/Skeleton.svelte";
+  import Tile from "../../lib/ui/Tile.svelte";
+  import FailedState from "../../lib/ui/FailedState.svelte";
+  import PersonTabs from "./PersonTabs.svelte";
+  import { pickPeopleWords } from "../../lib/words/people/index.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import icons from "./library/social-icons.json";
   import PageReportCard from "./PageReport.svelte";
-  import type { MakerScreen, PageReport } from "./ports.ts";
+  import type { MakerScreen, PageReport, PersonTab, PersonList } from "./ports.ts";
 
   type Sheet = "menu" | "ask" | "report" | null;
-  let { profile, languages, onhome, initial = null, phase, existing, following, followState, onfollow, feedback }: {
+  let { profile, languages, onhome, onretry, initial = null, phase, existing, following, followState, onfollow, feedback, tab, read }: {
+    tab?: PersonTab; read?: (tab: PersonTab, offset: number) => Promise<PersonList>;
     following?: boolean; followState?: "rest" | "saving"; onfollow?: () => void; feedback?: Snippet;
-    languages?: readonly string[]; profile: MakerScreen; onhome?: () => void; initial?: Sheet;
+    languages?: readonly string[]; profile: MakerScreen; onhome?: () => void; onretry?: () => void; initial?: Sheet;
     phase?: "rest" | "thanks" | "failed"; existing?: PageReport;
   } = $props();
   const frame = getContext<FrameContext | undefined>(FRAME);
   const words = getWords();
   const copy = $derived(pickProfileWords(languages ?? words.locale));
+  const people = $derived(pickPeopleWords(languages ?? words.locale));
   const m = $derived(copy.makerPage);
   // svelte-ignore state_referenced_locally
   let sheet = $state<Sheet>(initial);
@@ -50,13 +56,20 @@
   }
 </script>
 
-<div data-maker-page data-state={profile.state}>
+<svelte:head>
+  {#if profile.state === "ready" && profile.noindex}<meta name="robots" content="noindex" />{/if}
+</svelte:head>
+
+<div data-maker-page data-state={profile.state} data-relation={profile.state === "ready" ? profile.relation : undefined}
+  data-privacy={profile.state === "ready" ? profile.privacy : undefined}>
   {#if profile.state === "gone"}
     <div class="pgone">
       <MessagePage icon="search" title={m.gone} line={m.moved} action={m.back} onaction={onhome} />
     </div>
   {:else if profile.state === "loading"}
-    <Spinner />
+    <Skeleton shape="tile" />
+  {:else if profile.state === "failed"}
+    <FailedState title={people.page.failed} line="" {onretry} />
   {:else}
     {@const { details, signedIn, handle } = profile}
     <main class="maker rk-solid" data-themed={!!profile.look} inert={!!sheet}>
@@ -71,10 +84,24 @@
           {/if}
         </div>
       </header>
+      {#if profile.privacy === "hidden"}
+        <Tile title={people.page.private}>
+          {#snippet actions()}
+            <form method="post" action={resolve("/make/page")}>
+              <Button type="submit">{people.page.publish}</Button>
+            </form>
+          {/snippet}
+        </Tile>
+      {/if}
       <div class="identity">
         {#if details}<Face size="big" src={details.photo ?? undefined} name={profile.name} />{/if}
         <h1>{profile.name}</h1>
         <span>@{profile.handle}</span>
+        <div class="counts">
+          <span><b>{profile.counts.followers}</b> {people.follows.followers}</span>
+          <span><b>{profile.counts.following}</b> {people.follows.following}</span>
+          <span><b>{profile.counts.reviews}</b> {people.page.reviews}</span>
+        </div>
         {#if details?.oneLine}<p>{details.oneLine}</p>{/if}
       </div>
       {#if !profile.own}
@@ -108,6 +135,11 @@
             </GameTile>
           {/each}
         </section>
+      {/if}
+      {#if profile.privacy === "friends"}
+        <p>{people.page.friends}</p>
+      {:else}
+        <PersonTabs {handle} name={profile.name} copy={people.page} initial={tab} {read} />
       {/if}
     </main>
     {#if sheet === "menu"}
@@ -146,6 +178,8 @@
     --coral: var(--pg-text); --toast-edge: var(--pg-text);
   }
   [data-themed="true"] :global(.button.main) { color: var(--pg-card); }
+  .counts { display: flex; gap: var(--space-4); flex-wrap: wrap; justify-content: center; text-transform: lowercase; }
+  .counts b { display: block; color: var(--pg-text); font-size: var(--text-lg); }
   .identity { display: grid; justify-items: center; text-align: center; gap: var(--space-2); max-width: var(--card-width-tablet); }
   h1 { margin: 0; font: var(--pg-title-weight) var(--title-lg) / var(--line-tight) var(--pg-font); }
   .identity span, small { color: var(--pg-soft); font-size: var(--text-sm); }
