@@ -331,6 +331,11 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ### C. Saving a block, mute or restriction
 
+- `PUT /api/people/[handle]/[kind=limit]` saves one switch per person. Repeating the same command returns its saved answer. A member can hold 1,000 of each kind and remove a limit after a page goes down.
+- Blocking clears the blocker's mute and restriction, both follows and both directions of game and talk shares. Undo changes only the switch.
+- `GET /api/people/limits` lists 20 people at a time, newest first. Pictures stay hidden for under-18s, unlisted pages and leaving accounts.
+- [Route checks](../../tests/features/people/routes.test.ts) and [Postgres coverage](../../tests/features/people/limits.pg.ts) cover privacy, replay, rate limits, pagination, concurrent writes, rollback and undo.
+
 ### D. Filtering what people see
 
 ### E. Members’ pages

@@ -1,3 +1,4 @@
+import type { LimitKind } from "../people/people.browser.ts";
 import type { Viewer } from "../accounts/accounts.browser.ts";
 
 export type Player = Pick<Viewer, "userId" | "ageBand">;
@@ -13,6 +14,7 @@ export interface Target {
   releasedAt: Date | null;
 }
 export type Change =
+  | ({ kind: "person-limit"; limit: LimitKind; on: boolean } & ({ otherId: string } | { handle: string }))
   | { kind: "mark"; gameId: string; mark: Mark; on: boolean }
   | { kind: "follow-game" | "wishlist"; gameId: string; on: boolean }
   | { kind: "follow-maker"; makerId: string; on: boolean }
@@ -25,6 +27,7 @@ export type Refusal = 403 | 404 | 409;
 export type Result = Record<string, boolean | number | string>;
 export type Answer = Refusal | { limited: number } | { result: Result };
 export type Undo =
+  | { type: "person_limit"; otherId: string; limit: LimitKind; on: boolean }
   | { type: "wishlist"; id: string; gameId: string; addedAt: string; createdAt: string }
   | { type: "talk_send"; ids: string[] }
   | { type: "send"; ids: string[] }
