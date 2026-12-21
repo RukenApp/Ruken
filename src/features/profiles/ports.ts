@@ -57,3 +57,8 @@ export interface EditorPage {
   views: number;
   links: (LinkInput & { id: string; hidden: boolean })[];
 }
+
+export type FollowTab = "followers" | "following";
+export type FollowCursor = { followedAt: Date; otherId: string };
+export type FollowPerson = { handle: string; name: string; photo: string | null; following: boolean | null };
+export type FollowPage = { people: FollowPerson[]; next: string | null };

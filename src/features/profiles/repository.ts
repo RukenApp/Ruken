@@ -1,14 +1,14 @@
 import { actionLimit, fingerprint, receipted } from "../actions/actions.ts";
 import { activityWindows } from "./activity.ts";
-import { friendsSee, relationTo, setFriendsSee, type FriendsSee } from "../people/people.ts";
+import { apartSql, friendsSee, relationTo, setFriendsSee, type FriendsSee } from "../people/people.ts";
 import { createHmac } from "node:crypto";
-import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
 import { MAX_LINKS, moveLink, type LinkInput } from "./links.ts";
-import type { ActivityLine, PageReport, PersonTab, Visitor } from "./ports.ts";
+import type { ActivityLine, FollowCursor, FollowTab, PageReport, PersonTab, Visitor } from "./ports.ts";
 import type { Section } from "./sections.ts";
 
 // Prisma list fields collapse SQL NULL into []. Keep the standing order distinct from hiding everything.
@@ -22,9 +22,9 @@ export const MAX_ITEM_OFFSET = 2000;
 const memberReads = { max: 120, windowMs: 60_000 };
 const guestReads = { max: 30, windowMs: 60_000 };
 
-export function itemLimit(viewer: Visitor, getClientAddress: () => string, secret: string) {
+export function itemLimit(viewer: Visitor, getClientAddress: () => string, secret: string, read: "items" | "follows" = "items") {
   const key = viewer ? "user:" + viewer.userId : "address:" + createHmac("sha256", secret).update(getClientAddress()).digest("hex");
-  return profileRepository().limiter.hit("api:pages:items:" + key, viewer ? memberReads : guestReads);
+  return profileRepository().limiter.hit("api:pages:" + read + ":" + key, viewer ? memberReads : guestReads);
 }
 
 const published = { listed: true, user: { status: "active" as const }, userId: { not: "ruken-custodian" } };
@@ -119,6 +119,27 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
         if (award) lines.push({ kind: "earned", title: award.achievement.title, ...tile(award.achievement.game) });
       }
       return lines;
+    },
+    async follows(userId: string, viewer: Visitor, tab: FollowTab, q: string, after: FollowCursor | null) {
+      const maker = Prisma.sql`f."makerId"`, follower = Prisma.sql`f."followerId"`;
+      const [owner, other] = tab === "followers" ? [maker, follower] : [follower, maker];
+      const following = viewer ? Prisma.sql`EXISTS (SELECT 1 FROM "MakerFollow" mine
+        WHERE mine."followerId" = ${viewer.userId} AND mine."makerId" = ${other})` : Prisma.sql`NULL::boolean`;
+      const cursor = after ? Prisma.sql`AND (f."followedAt", ${other}) < (${after.followedAt}, ${after.otherId})` : Prisma.empty;
+      const prefix = q ? Prisma.sql`AND (starts_with(lower(p.handle), ${q}) OR
+        starts_with(lower(regexp_replace(regexp_replace(normalize(p.name, NFD), '[\u0300-\u036f]', '', 'g'), '[[:space:]]+', ' ', 'g')), ${q}))` : Prisma.empty;
+      // Probe both unique keys per edge. Plain joins can scan all accounts or pages for a popular list.
+      return db.$queryRaw<(FollowCursor & { handle: string; name: string; photoKey: string | null;
+        adultOn: Date | null; following: boolean | null })[]>(Prisma.sql`
+        SELECT f."followedAt", ${other} AS "otherId", p.handle, p.name, p."photoKey", u."adultOn", ${following} AS following
+        FROM "MakerFollow" f JOIN LATERAL (
+          SELECT id, "adultOn" FROM "User" WHERE id = ${other} AND status = 'active' LIMIT 1
+        ) u ON true JOIN LATERAL (
+          SELECT handle, name, "photoKey" FROM "MakerPage" WHERE "userId" = u.id AND listed LIMIT 1
+        ) p ON true
+        WHERE ${owner} = ${userId} AND u.id <> 'ruken-custodian'
+          AND ${apartSql(viewer?.userId ?? null, other, true)} ${cursor} ${prefix}
+        ORDER BY f."followedAt" DESC, ${other} DESC LIMIT 21`);
     },
     async items(userId: string, viewer: Visitor, tab: PersonTab, skip: number) {
       const size = 20;

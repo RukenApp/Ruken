@@ -70,11 +70,12 @@ export function restrictedSql(ownerColumn: Prisma.Sql, writerColumn: Prisma.Sql)
       AND restriction.kind = 'restrict') IS TRUE)`;
 }
 
-export function apartSql(viewerId: string | null, column: Prisma.Sql) {
+export function apartSql(viewerId: string | null, column: Prisma.Sql, hideMuted = false) {
   return viewerId === null ? Prisma.sql`TRUE` : Prisma.sql`NOT EXISTS (
-    SELECT 1 FROM "PersonLimit" pl WHERE pl.kind = 'block' AND
+    SELECT 1 FROM "PersonLimit" pl WHERE ${hideMuted ? Prisma.sql`(pl.kind = 'mute' AND pl."userId" = ${viewerId} AND pl."otherId" = ${column}) OR` : Prisma.empty}
+      (pl.kind = 'block' AND
       ((pl."userId" = ${viewerId} AND pl."otherId" = ${column})
-      OR (pl."otherId" = ${viewerId} AND pl."userId" = ${column}))
+      OR (pl."otherId" = ${viewerId} AND pl."userId" = ${column})))
   )`;
 }
 
