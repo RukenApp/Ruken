@@ -35,7 +35,7 @@ async function person(db: PrismaClient, phone?: string) {
 }
 
 test("a player asks to playtest, the maker lets them play, and they play free as a playtester", async ({ page, browser }, info) => {
-  const { db, phone } = accountFixture(page, info, "617");
+  const { db, phone } = accountFixture(page, info, "621");
   const studio = await browser.newPage({ viewport: page.viewportSize() });
   const user = await person(db, phone);
   const token = await asUser(db, studio, maker);

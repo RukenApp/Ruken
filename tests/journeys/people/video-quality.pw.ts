@@ -6,7 +6,7 @@ import { waitForState } from "../../support/wait.ts";
 import { checkAxe } from "../inbox/check-page.ts";
 
 test("the choice is kept on this device", async ({ page }, info) => {
-  const { finish } = await settingsFixture(page, info, "741");
+  const { finish } = await settingsFixture(page, info, "761");
   try {
     await openApp(page, "/settings");
     const row = page.getByRole("button", { name: /Video quality/ });
@@ -37,7 +37,7 @@ test("the choice is kept on this device", async ({ page }, info) => {
 });
 
 test("Save data plays the small size", async ({ page }, info) => {
-  const { finish } = await settingsFixture(page, info, "742");
+  const { finish } = await settingsFixture(page, info, "762");
   try {
     await openApp(page, "/settings/video");
     await page.getByRole("radio", { name: /^Save data/ }).click();
@@ -70,7 +70,7 @@ test("Save data plays the small size", async ({ page }, info) => {
 });
 
 test("the pad can pick Save data for a visit with storage disabled", async ({ page }, info) => {
-  const { finish } = await settingsFixture(page, info, "743");
+  const { finish } = await settingsFixture(page, info, "763");
   try {
     await plugInPad(page);
     await page.addInitScript(() => {

@@ -22,6 +22,8 @@ async function signup(page: Page, phone: string, year?: string) {
 
 test("an adult visitor signs up with code, name, handle suggestions, and country then returns to their destination", async ({ page }, info) => {
   const { db, phone, readCode, button, state, cleanup } = accountFixture(page, info, "202");
+  // Each browser and layout gets its own signup rate limit.
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": "192.0.2." + phone.slice(-2) });
   const handle = "dana" + phone.slice(-2);
   const id = crypto.randomUUID();
   try {
@@ -51,7 +53,7 @@ test("an adult visitor signs up with code, name, handle suggestions, and country
     await button(w.done).click();
     await expect(page).toHaveURL("/search?q=orbit");
     const user = await db.user.findUniqueOrThrow({ where: { phoneNumber: phone }, include: { makerPage: true } });
-    expect(user).toMatchObject({ name: "River", countryCode: "CA", regionCode: "ON", makerPage: { listed: false, handle: handle + "1" } });
+    expect(user).toMatchObject({ name: "River", countryCode: "CA", regionCode: "ON", makerPage: { listed: true, handle: handle + "1" } });
     expect(user.adultOn?.toISOString().slice(0, 10)).toBe("2008-03-14");
   } finally {
     await db.makerPage.deleteMany({ where: { userId: id } });

@@ -1,9 +1,10 @@
-// The test kit's one rule (spec slice 1, criterion 12): browser tests wait on `data-state` within the one wait budget,
+// The test kit's wait rule (spec slice 1, criterion 12): browser tests wait on `data-state` within the one wait budget,
 // so no journey or story sleeps on a clock or sets a timeout of its own. Only the wait helpers and the Playwright
 // configs name the budget.
 import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 
 const OWN_TIMEOUT = /waitForTimeout|\bsetTimeout\s*\(|\btimeout\s*:/;
 const ALLOWED = new Set(["tests/support/when-up.ts", "tests/support/clock.ts", "tests/support/wait.ts", "tests/journeys/playwright.config.ts"]);
@@ -16,7 +17,44 @@ function files(dir: string): string[] {
   });
 }
 
+const fixtures = new Set(["settingsFixture", "player", "accountFixture", "studio", "member", "maker"]);
+
+function areaCollisions(sources: Record<string, string>) {
+  const owners = new Map<string, Set<string>>();
+  for (const [path, source] of Object.entries(sources)) {
+    function collect(node: ts.Node) {
+      if (ts.isStringLiteralLike(node) && /^\d{3}$/.test(node.text)) {
+        if (!owners.has(node.text)) owners.set(node.text, new Set());
+        owners.get(node.text)?.add(path);
+      }
+      ts.forEachChild(node, collect);
+    }
+    function visit(node: ts.Node) {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && fixtures.has(node.expression.text)) {
+        const area = node.arguments[2];
+        if (area) collect(area);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(ts.createSourceFile(path, source, ts.ScriptTarget.Latest));
+  }
+  return [...owners].filter(([, paths]) => paths.size > 1).map(([area, paths]) => `${area}: ${[...paths].join(", ")}`);
+}
+
 describe("the test kit", () => {
+  it("detects cross-file collisions in both branches of a wrapper call", () => {
+    expect(areaCollisions({
+      "helper.ts": `member(page, info,
+        teen ? "708" : "709");`,
+      "example.pw.ts": 'studio(page, info, "708"); player(page, info, "709");',
+    })).toEqual(["708: helper.ts, example.pw.ts", "709: helper.ts, example.pw.ts"]);
+  });
+
+  it("keeps phone area codes unique across journey files", () => {
+    const sources = files("tests/journeys").map(path => [path, readFileSync(path, "utf8")]);
+    expect(areaCollisions(Object.fromEntries(sources))).toEqual([]);
+  });
+
   it("no journey, story or helper sleeps or sets its own timeout", () => {
     const wrong = [...files("tests/journeys"), ...files("tests/stories"), ...files("tests/support")]
       .filter((path) => !ALLOWED.has(path))
