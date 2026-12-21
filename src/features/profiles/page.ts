@@ -8,7 +8,7 @@ import { isPhotoKey } from "./photo.ts";
 import { socialSiteOf } from "./social.ts";
 import { pageLook } from "./themes.ts";
 import { profileRepository } from "./repository.ts";
-import type { MakerPage, PersonTab, Visitor } from "./ports.ts";
+import type { FollowCursor, FollowPage, FollowTab, MakerPage, PersonTab, Visitor } from "./ports.ts";
 
 type Audience = NonNullable<Awaited<ReturnType<ReturnType<typeof profileRepository>["audience"]>>>;
 
@@ -75,4 +75,39 @@ export async function outgoing(id: string, viewer: Visitor, clock: Clock = syste
   if (!url) return null;
   if (viewer?.userId !== link.page.userId && !(await rows.tap(id, link.url)).count) return null;
   return url;
+}
+
+function encode({ followedAt, otherId }: FollowCursor) {
+  return btoa(followedAt.toISOString() + "/" + otherId).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+export function followCursor(cursor: string) {
+  if (!/^[a-zA-Z0-9_-]{1,256}$/.test(cursor)) return null;
+  try {
+    const [date, otherId] = atob(cursor.replaceAll("-", "+").replaceAll("_", "/")).split("/");
+    if (!date || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(date) || date.startsWith("0000")) return null;
+    if (!otherId || !/^[a-zA-Z0-9_-]+$/.test(otherId)) return null;
+    const row = { followedAt: new Date(date), otherId };
+    return encode(row) === cursor ? row : null;
+  } catch {
+    return null;
+  }
+}
+
+// Same folding as feed search, without depending on the feed.
+export function plainWords(text: string) {
+  return text.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+export async function followsPage(handle: string, viewer: Visitor, tab: FollowTab, q = "", after: FollowCursor | null = null,
+  clock: Clock = systemClock, rows = profileRepository(clock)): Promise<FollowPage | null> {
+  const page = await rows.audience(handle, viewer);
+  if (!page || page.user.status !== "active" || access(page, viewer, clock).privacy === "friends") return null;
+  const limits = await rows.relationTo(viewer?.userId ?? null, page.userId);
+  if (limits.blocked || limits.blockedMe) return null;
+  const list = await rows.follows(page.userId, viewer, tab, plainWords(q), after);
+  const people = list.slice(0, 20).map(({ name, handle, photoKey, adultOn, following }) => ({
+    name, handle, following, photo: photoKey && isPhotoKey(photoKey) && isAdultOn(adultOn, clock) ? "/media/" + photoKey : null,
+  }));
+  return { people, next: list.length > 20 ? encode(list[19]!) : null };
 }

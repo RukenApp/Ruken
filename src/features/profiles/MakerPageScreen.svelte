@@ -20,16 +20,18 @@
   import Skeleton from "../../lib/ui/Skeleton.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import FailedState from "../../lib/ui/FailedState.svelte";
+  import FollowsCard from "./FollowsCard.svelte";
   import PersonTabs from "./PersonTabs.svelte";
   import { pickPeopleWords } from "../../lib/words/people/index.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import icons from "./library/social-icons.json";
   import PageReportCard from "./PageReport.svelte";
-  import type { MakerScreen, PageReport, PersonTab, PersonList } from "./ports.ts";
+  import type { FollowTab, MakerScreen, PageReport, PersonTab, PersonList } from "./ports.ts";
 
   type Sheet = "menu" | "ask" | "report" | null;
-  let { profile, languages, onhome, onretry, initial = null, menuState, phase, existing, following, followState, onfollow, feedback, tab, read }: {
+  let { profile, initialList = null, viewerHandle = null, languages, onhome, onretry, initial = null, menuState, phase, existing, following, followState, onfollow, feedback, tab, read }: {
+    initialList?: FollowTab | null; viewerHandle?: string | null;
     tab?: PersonTab; read?: (tab: PersonTab, offset: number) => Promise<PersonList>;
     following?: boolean; followState?: "rest" | "saving"; onfollow?: () => void; feedback?: Snippet;
     languages?: readonly string[]; profile: MakerScreen; onhome?: () => void; onretry?: () => void; initial?: Sheet;
@@ -43,6 +45,15 @@
   const m = $derived(copy.makerPage);
   // svelte-ignore state_referenced_locally
   let sheet = $state<Sheet>(initial);
+  // svelte-ignore state_referenced_locally
+  let list = $state(initialList);
+  let counts = $state<HTMLDivElement>();
+  async function closeList() {
+    const opener = counts?.querySelector<HTMLButtonElement>(`[data-list="${list}"]`);
+    list = null;
+    await tick();
+    if (document.documentElement.dataset.way !== "pointer") opener?.focus();
+  }
   let language = $state(false);
   let actions = $state<HTMLElement>();
   // The pad otherwise skips fixed feedback on its way down to Follow.
@@ -101,7 +112,7 @@
     {@const { details, signedIn, handle } = profile}
     {@const blocked = profile.relation === "blocked"}
     {@const muted = profile.relation === "muted"}
-    <main class="maker rk-solid" data-themed={!!profile.look} inert={!!sheet}>
+    <main class="maker rk-solid" data-themed={!!profile.look} inert={!!sheet || !!list}>
       <header>
         <IconButton icon="back" label={words.common.back} onclick={() => frame?.back()} />
         <div bind:this={actions}>
@@ -127,9 +138,16 @@
         {#if details}<Face size="big" src={details.photo ?? undefined} name={profile.name} />{/if}
         <h1>{profile.name}</h1>
         <span>@{profile.handle}</span>
-        <div class="counts">
-          <span><b>{profile.counts.followers}</b> {people.follows.followers}</span>
-          <span><b>{profile.counts.following}</b> {people.follows.following}</span>
+        <div class="counts" bind:this={counts}>
+          {#each ["followers", "following"] as const as kind (kind)}
+            {#if blocked || profile.privacy === "friends"}
+              <span><b>{profile.counts[kind]}</b> {people.follows[kind]}</span>
+            {:else}
+              <button type="button" data-list={kind} aria-haspopup="dialog" onclick={() => list = kind}>
+                <b>{profile.counts[kind]}</b> {people.follows[kind]}
+              </button>
+            {/if}
+          {/each}
           <span><b>{profile.counts.reviews}</b> {people.page.reviews}</span>
         </div>
         {#if details?.oneLine}<p>{details.oneLine}</p>{/if}
@@ -195,7 +213,10 @@
         </Button>
       {/if}
     </main>
-    {#if sheet === "menu"}
+    {#if list && !blocked && profile.privacy !== "friends"}
+      <FollowsCard {handle} name={profile.name} counts={profile.counts} initial={list} {viewerHandle}
+        onclose={closeList} onlanguage={() => language = true} />
+    {:else if sheet === "menu"}
       {#key attempt}
         {#await PersonMenu() then Menu}
           <Menu name={profile.name} {handle} maker={profile.kinds.includes("maker")} {muted} {blocked}
@@ -234,13 +255,14 @@
     --coral: var(--pg-text); --toast-edge: var(--pg-text);
   }
   [data-themed="true"] :global(.button.main) { color: var(--pg-card); }
-  .counts { display: flex; gap: var(--space-4); flex-wrap: wrap; justify-content: center; text-transform: lowercase; }
+  .counts { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; justify-content: center; text-transform: lowercase; }
+  .counts button { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-transform: inherit; cursor: pointer; min-height: var(--target); }
   .counts b { display: block; color: var(--pg-text); font-size: var(--text-lg); }
   .banner { width: min(100%, var(--reading-width)); aspect-ratio: 3; object-fit: cover; border-radius: var(--radius-box); }
   .banner + .identity { margin-top: calc(-1 * var(--face) - var(--space-5)); position: relative; }
   .identity { display: grid; justify-items: center; text-align: center; gap: var(--space-2); max-width: var(--card-width-tablet); }
   h1 { margin: 0; font: var(--pg-title-weight) var(--title-lg) / var(--line-tight) var(--pg-font); }
-  .identity span, small { color: var(--pg-soft); font-size: var(--text-sm); }
+  .identity span, .counts button, small { color: var(--pg-soft); font-size: var(--text-sm); }
   p { margin: var(--space-1) 0 0; font-size: var(--text-lg); }
   a { display: grid; place-content: center; color: inherit; text-decoration: none; min-height: var(--target); text-align: center; border-radius: var(--radius-button); }
   .edit { padding-inline: var(--space-5); background: var(--pg-main); color: var(--pg-text); font-weight: var(--weight-strong); }

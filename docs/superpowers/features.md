@@ -377,6 +377,9 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ### J. Followers and following
 
+- `tests/journeys/people/follows.pw.ts` › `anyone opens followers and following`
+- `tests/journeys/people/follows.pw.ts` › `the list searches and shows more`
+
 ### K. Finding members
 
 ### M. Keyboard and gamepad

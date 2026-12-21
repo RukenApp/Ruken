@@ -8,8 +8,9 @@ import { gamePage } from "../../../src/features/games/games.ts";
 import { ask, threadForAsker } from "../../../src/features/gethelp/gethelp.ts";
 import { inboxNew, inboxPage } from "../../../src/features/inbox/inbox.ts";
 import { setLimit } from "../../../src/features/people/people.ts";
-import { makerPage } from "../../../src/features/profiles/profiles.ts";
+import { followsPage, makerPage } from "../../../src/features/profiles/profiles.ts";
 import { load } from "../../../src/routes/[handle=at]/+page.server.ts";
+import { GET as follows } from "../../../src/routes/api/pages/[handle]/follows/+server.ts";
 import { GET as items } from "../../../src/routes/api/pages/[handle]/items/+server.ts";
 import { GET, POST, DELETE } from "../../../src/routes/api/pages/[handle]/report/+server.ts";
 import { GET as out } from "../../../src/routes/out/[link]/+server.ts";
@@ -27,7 +28,7 @@ import { rules } from "../sends/handlers.ts";
 const reads = ["profiles", "activity", "follows", "search-members", "search-games", "search-makers", "fresh", "followed",
   "game", "library", "play", "faces", "turn", "dot", "friends", "send-game", "send-talk", "follow", "reviews", "answers",
   "talks", "thread", "replies", "helpful", "like", "reply", "inbox", "unread", "ask", "open", "studio", "staff", "counts"];
-const PENDING = ["follows", "search-members"];
+const PENDING = ["search-members"];
 let database: TestDatabase;
 const handle = databasePerRequest(() => database.prisma, () => {});
 const clock = new TestClock("2026-12-20T12:00:00Z");
@@ -101,6 +102,10 @@ for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind,
         expect(actual, userId + " " + read).toBe(expected);
         tested.add(read);
         covered.add(read);
+      }
+      for (const tab of ["followers", "following"] as const) {
+        const list = await followsPage(userId, viewer, tab, "", null, clock);
+        check("follows", !!list?.people.some(row => row.handle === other.userId), see && !(kind === "leaving" && me === b));
       }
       const hidden = leaving || (block && (kind === "block" ? me === b : me === a));
       const profile = await makerPage(other.userId, viewer, clock);
@@ -219,11 +224,11 @@ async function checkRoutes(me: Person, other: Person, hidden: boolean, apart: bo
   const before = await taps();
   for (const [route, method, status] of [
     [load, "GET", hidden ? 404 : 200], [out, "GET", apart || young ? 404 : 303],
-    [items, "GET", apart ? 404 : 200], [GET, "GET", hidden ? 404 : 200],
+    [items, "GET", apart ? 404 : 200], [follows, "GET", apart ? 404 : 200], [GET, "GET", hidden ? 404 : 200],
     [POST, "POST", hidden ? 404 : 204], [DELETE, "DELETE", hidden ? 404 : 204],
   ] as const) {
     async function read(id: string) {
-      const url = new URL("https://example.test/?tab=reviews");
+      const url = new URL("https://example.test/?tab=" + (route === follows ? "followers" : "reviews"));
       const request = new Request(url, { method, headers: { origin: url.origin, "content-type": "application/json" },
         body: method === "POST" ? JSON.stringify({ reason: "scam", note: null }) : undefined });
       const headers = new Headers();

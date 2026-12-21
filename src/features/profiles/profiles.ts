@@ -1,4 +1,4 @@
-export { makerPage, personItems, outgoing } from "./page.ts";
+export { followsPage, followCursor, makerPage, personItems, outgoing } from "./page.ts";
 export { pageEditor } from "./editor.ts";
 export { saveFriendsSee, reportedPages, itemLimit, MAX_ITEM_OFFSET } from "./repository.ts";
 export { pageReports, readPageReport } from "./page-reports.ts";
