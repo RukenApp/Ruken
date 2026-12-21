@@ -23,6 +23,13 @@ Cloudflare can reach only the 100 newest versions and cannot restore versions de
 
 It does not undo migrations, secrets, R2 bucket contents or vendor settings. Check schema compatibility before rolling back. Fix forward or plan an approved data restore if necessary. After any lever (hostname, version or data), run `bun scripts/smoke.ts "$ACTIVE_ORIGIN"` against the app's current address. Follow [Going back](cutover.md#going-back) for hostname recovery and both-host checks.
 
+### Custom Domain recovery (Slice 6 §15.7)
+
+Removing `routes` from `wrangler.jsonc` does **not** release `ruken.io`. Keep merges frozen and follow [Going back](cutover.md#going-back). Both steps are required.
+
+1. Explicitly reattach `ruken.io` to `ruken-offline` with `PUT /accounts/{account_id}/workers/domains` and `"override_existing_origin": true`, or deploy `ruken-offline` with the Custom Domain route.
+2. Revert the `ruken.io` route in `wrangler.jsonc` **before any subsequent `ruken` deploy**. Otherwise the next deploy silently reclaims the domain. Verify the apex still serves Back soon (503) after the revert deploy.
+
 ### Historical preview measurement (2026-12-12)
 
 Done on `ruken-preview` (never production) from a cloud session with the scoped Cloudflare token, wrangler 4.173.1, timed with `date`:

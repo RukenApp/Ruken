@@ -121,8 +121,53 @@ gh pr list -R RukenApp/RukenAppV1 --state open --json number --jq '[.[].number] 
 gh pr view 513 -R RukenApp/RukenAppV1 --json state --jq .state # MERGED
 ```
 
-Unit I records that #513 merged before archive on roadmap line 142. Leave the archive and all PRs untouched.
+Leave the archive and all PRs untouched.
 
 ## What happened
 
-Unit I will record UTC times, sanitized evidence links, the outcome of both smoke runs, manual and CLI checks, V1 confirmation and any recovery here.
+All times are UTC. The pre-flight began on 2026-12-20. The switch and repeat checks took place on 2026-12-21.
+
+### Pre-flight
+
+1. Slices 5 and 5b had merged.
+2. The owner waived the 20-run CI count. Five consecutive `main` pushes through Unit H passed on attempt 1.
+3. Units A–G had merged and `workers.dev` was green.
+4. The owner approved Gate 6 legal wording at `2026-12-20T22:39:06Z`. Lawyer review remained outstanding (`LAWYER_READ = false`, §15.1). The beta launched without a contact address (§15.2) and with $0 membership requiring no payment method (§15.3).
+5. Read-only verification passed for 4/4 production MP4s. Nobody ran `clean-hls --delete`. PR #188 (`a55a35e`) fixed ffprobe EPIPE.
+6. RukenPrivate#33 (`4a5b629`) merged at `2026-12-20T19:22Z`. The feed health check reported the private ranker with partial health.
+7. `TEXT_ALLOWLIST` was deleted at `2026-12-20T22:41:20Z`. Didit secrets were set at `2026-12-20T23:02:24Z`. The beta skipped Coinflow.
+8. Sentry consent was verified. PostHog EU passed with the second switch on and a `clip viewed` event. The owner waived live Didit verification until the first real 18+ check.
+9. The `ruken.io` Custom Domain pointed to `ruken-offline` version `03395843-0415-4653-95e7-ad6b55c9e341`. There were zero zone routes. `www` redirected to the apex with 301.
+10. The offline version above and both pre-switch versions below were recorded.
+11. The owner kept Neon PITR at six hours (21600 seconds). The pre-switch snapshot was at `2026-12-21T00:07:42Z`.
+12. Unit H PR #189 was open, reviewed, green and unmerged.
+13. The merge freeze covered the switch, record deploy and repeat smoke run.
+
+The §15.7 throwaway-hostname rehearsal completed on 2026-12-20 with Wrangler 4.173.1 and `CI=true`.
+
+### Pre-switch fix
+
+PR #190 (`9274db3`) kept Fresh scrolling past `caughtUp`. On `main`, [CI 50704899847](https://github.com/RukenApp/Ruken/actions/runs/50704899847) passed 26/26. After [deploy.yml 50709454441](https://github.com/RukenApp/Ruken/actions/runs/50709454441), `workers.dev` smoke passed 34/34.
+
+| Worker | Before switch | After Unit H deploy |
+|---|---|---|
+| `ruken` | `165adce2-a3fa-4ed8-bb3f-58ba249566a4` | `655e07e5-f840-4775-87dc-3f79871cb783` |
+| `ruken-games` | `90f7b0ee-f216-44ca-becf-ef732a141314` | `6db0ba51-91c1-4ba9-adb2-b822484ead76` |
+
+### Switch and Unit H record
+
+1. From `01:48:55Z` to `01:49:15Z`, setting `SITE_ORIGIN` to `https://ruken.io` produced `ruken` version `42280da2-513b-4eea-9a43-f715f8eac2c2` and `ruken-games` version `32999a97-8b24-41a5-b2eb-99a387e0de41`. On that same `ruken` version, `BETTER_AUTH_URL` already matched `https://ruken.io` and stayed unchanged. On `workers.dev`, `/` and `/feed` returned 308 to the matching paths on `https://ruken.io` and `/health` returned 200. The apex still returned 503.
+2. `PUT /workers/domains` with `override_existing_origin: true` moved the `ruken.io` Custom Domain from `ruken-offline` to `ruken`.
+3. At `01:58:44Z`, two-host `smoke.ts` **passed 37/37**. `www` returned 301 to `https://ruken.io/`. `/healthz/feed` reported ranker `private` and health `partial`. `robots.txt` allowed `/` and listed `https://ruken.io/sitemap.xml`. `/join/pay` returned 303 to `/join`.
+
+Unit H PR #189 (`77a24ca`) merged as `e98274e`. On `main`, [CI 50711111509](https://github.com/RukenApp/Ruken/actions/runs/50711111509) passed 26/26 and [deploy.yml 50715856324](https://github.com/RukenApp/Ruken/actions/runs/50715856324) passed `/health` on both hosts. At `02:42:46Z`, repeat two-host `smoke.ts` **passed 37/37** and the merge freeze lifted. The earlier [uptime.yml 50708521890](https://github.com/RukenApp/Ruken/actions/runs/50708521890) run at `01:35:51Z` was green.
+
+### Post-switch checks
+
+- Didit’s webhook moved to `https://ruken.io/webhooks/didit` and RukenPrivate’s health URL moved to `https://ruken.io/healthz/feed`.
+- Floor Fifty loaded cleanly in the Play frame. CLI `sign-in`, `games` and `sign-out` passed at the default `https://ruken.io`. The npm publish of `packages/ruken` waits for the roadmap release (§15.8).
+- The live walk exposed a returning V1 session bug with the `HttpOnly` cookie `rk_consent`. PR #191 merged the fix as `2fab79d`. At closeout, the live infinite scroll retest in a returning Safari session awaited that deploy.
+- PR #192 (`d09fed0`) updated the official RKN PNG icons and the title “Ruken - The Everyday Console”.
+- `RukenApp/RukenAppV1` was archived with #508, #512, #514, #515, #516 and #517 open. #513 merged before archive.
+
+No recovery levers were needed.

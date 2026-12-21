@@ -16,7 +16,7 @@ Sections: 1. Roadmap by slice. 2. Queue. 3. Mockup topics. 3a. Screens the drawn
 
 **Slice 4 Makers is merged (A–N).** The [makers spec](specs/2026-12-19-slice-4-makers-design.md) covers units A through N. The CLI and local MCP server use the maker API. Publishing the package still needs owner approval.
 
-**Slice 5 Actions and social.** The [spec](specs/2026-12-19-slice-5-actions-and-social-design.md) and Units A–L merged in PRs #139, #140, #142–#159. Slice 5b Units A–L and Slice 6 Units A–G are merged. Slice 6 Units H–I are held for the live cutover sitting.
+**Slice 5 Actions and social.** The [spec](specs/2026-12-19-slice-5-actions-and-social-design.md) and Units A–L merged in PRs #139, #140, #142–#160. Slice 5b Units A–L merged. Slice 6 Units A–I are complete. See the [cutover record](cutover.md#what-happened).
 
 Ticked means done and checked. Work follows this list in order, and nothing gets skipped. A step is done when: a journey test drives it the way a person would and passes on all four layouts (tablet portrait, phone portrait, phone landscape, desktop landscape) plus 360 by 640, on Chromium and on Safari's engine; and it covers the four edge cases (leaving mid-request, slow or failed network, small phone, Safari). A slice ends when all its steps are done. Where the starter prompt sets its own acceptance-criteria format, that format wins.
 
@@ -137,11 +137,11 @@ The checks below cover the merged implementation and preview flows (spec PR 111)
 - [x] Reviews: write one, the glance in the Play card, the full list with star bars, sorting and Helpful votes on the game page
 
 **Slice 6: ruken.io switch** (was Launch; the public launch is slice 12)
-- [ ] As V1: the About page for players and makers, and How the feed works
-- [ ] About, Terms, Privacy, Cookies and Help ported in glass
-- [ ] Every journey passes on all four layouts, Chromium and Safari, with no flakes
-- [ ] ruken.io switches to the new app; the CLI works again
-- [ ] RukenApp archived (its open PRs #508 and #512 to #517 are left unmerged; archiving freezes them)
+- [x] As V1: the About page for players and makers, and How the feed works
+- [x] About, Terms, Privacy, Cookies and Help ported in glass
+- [x] Every journey passes on all four layouts, Chromium and Safari, with no flakes
+- [x] ruken.io switches to the new app; the CLI works again
+- [x] RukenAppV1 archived with #508, #512 and #514–#517 open. #513 merged before archive.
 
 **Slice 7: People** (V1 apps spec, Player pages and Friends)
 - [ ] A player's own page like a maker's (photo, banner, links, sections they arrange); under-18 pages friends only
@@ -220,10 +220,10 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 3 end: end-to-end walk, design round, screens page and retrospective | 1 | slice 3 merged | All nine units merged on `main` at `626458e`. [Lessons recorded](history.md#slice-3-accounts-and-play). The [standing instruction](owner-rules.md) keeps internal reviews and lets Slice 4 start without waiting for the owner's walk or Gate 5. |
 | Slice 4: Makers (submission port, review, /api/v1 games, Make it yours, playtests, game page data) | 3 | slice 3 merged | A–N merged |
 | Slice 4 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 4 merged | waiting |
-| Slice 5: Actions, Followed, sends, Your turn, wishlist, reviews, talks | 3 | slice 4 merged | A–L merged (PRs #139, #140, #142–#159) |
+| Slice 5: Actions, Followed, sends, Your turn, wishlist, reviews, talks | 3 | slice 4 merged | A–L merged (PRs #139, #140, #142–#160) |
 | Slice 5 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 5 merged | waiting |
 | Slice 5b: Inbox and notices | 3 | slice 5 merged | Merged. The [spec](specs/2026-12-20-slice-5b-inbox-and-notices-design.md) landed in #170 and Units A–K in #171, #173–#174, #176–#179, #181–#184. Unit L closes the slice with Privacy, seed verification and the feature map. Shipped Inbox, menu bell, What pings you, `Tell my followers`, talks shared with friends, wishlist out-now notices and inbox footer, `Get help from <maker>` in the Studio inbox |
-| Slice 6: ruken.io switch (legal pages, ruken.io switch, RukenApp archived) | 3 | Slice 5b merged and 20 consecutive green CI runs on `main` | Units A–G merged (#161–#169). Units H–I await the owner’s live cutover sitting and the green run streak. |
+| Slice 6: ruken.io switch (legal pages, ruken.io switch, RukenApp archived) | 3 | Slice 5b merged, owner waived the 20-run CI count | Units A–I complete. A–G #162–#169, H #189, pre-switch fix #190, post-switch fixes #191–#192 and [Unit I closeout](cutover.md#what-happened). |
 | Slice 6 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 6 merged | waiting |
 | Mockups of every V1 feature, one page per topic (14 topics, section 3); each topic is done before its slice starts; the screens still to draw are in section 3a | 1 | nothing; runs beside the build | done: all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC |
 | Slice 7: People (player pages, friends' activity, block, mute, restrict, settings) | 3 | slice 6 merged; Social, and You, library and settings mockups approved | waiting |
@@ -310,6 +310,7 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | Assert `cache-control` on the signed-in 307 redirect | `tests/journeys/landing.pw.ts:37-40` | Slice 6 |
 | Exclude protocol-relative images with `!image.startsWith("//")` | `src/features/pages/PageHead.svelte:21` | Slice 6 |
 | Check for a double view count on bare links | `src/routes/[bare=bare]/+page.server.ts:8` | Slice 6 |
+| Require `back.day !== null` alongside `back.errors === shown.errors && back.analytics === shown.analytics` to detect blocked cookies even when turning off the last switch | `src/features/pages/CookieChoices.svelte:38` | Neon review of #191 |
 | Check the JSON body for `--also /health` | `scripts/smoke.ts:92` | Slice 6 |
 | Check the nonbreaking hyphen (U+2011) in Wi‑Fi | `src/lib/words/gethelp/en.ts:8` | Slice 5b |
 | Have `destination()` return `"/inbox"` after sign-in from the feed bell | `src/features/feed/share.ts:22` | Slice 5b |

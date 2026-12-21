@@ -391,3 +391,7 @@ Every instruction the owner gives, one dated line each, written in the turn it i
 - 2026-12-20 UTC (Slice 6 §15.7). Run the throwaway-hostname rehearsal before the switch.
 - 2026-12-20 UTC (Check 11). Keep Neon PITR at six hours (21600 seconds).
 - 2026-12-20 UTC (Slice 6 §15.8). Publishing `packages/ruken` to npm is approved in principle. Get separate owner approval at publish time. Verify with `node packages/ruken/bin.js` after the switch.
+- 2026-12-20/21 UTC. Fresh uses pure infinite scroll. Ignore `caughtUp` when deciding whether to load more and show no caught-up banner.
+- 2026-12-21 UTC. Use the official RKN PNG logo for `icon.png`, `icon-32.png`, `apple-touch-icon.png` and the icons in `site.webmanifest`. Set both `<title>` and `og:title` to “Ruken - The Everyday Console”. Keep the in-app wordmark and landing hero headline unchanged.
+- 2026-12-21 UTC. Keep UI translations in Section 6 after public launch. Defer the `packages/ruken` npm publish to the roadmap release (§15.8).
+- 2026-12-21T02:17:42Z (overnight standing instruction). “go with recs until I wake up tomorrow Slice 12 — Public launch is our next stopping point” Proceed autonomously through Slices 7–11 with recommended defaults, independent Neon code reviews and Opus design reviews for UI. With `ruken.io` live, keep database migrations additive and rehearse them first. Spend $0. Make no live vendor account, fee, secret or irreversible changes. Stop at Slice 12 — Public launch.
