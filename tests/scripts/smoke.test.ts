@@ -111,8 +111,11 @@ test("rejects indexing on previews and noindex on the public landing", async () 
 test("runbooks keep credentials, account and zone IDs and personal contacts out", () => {
   for (const name of ["cutover", "rollback"]) {
     const doc = readFileSync("docs/superpowers/" + name + ".md", "utf8");
+    const withoutEvidenceIds = doc
+      .replaceAll(/https:\/\/github\.com\/RukenApp\/Ruken\/actions\/runs\/\d+/g, "")
+      .replaceAll(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "");
     expect(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(doc)).toBe(false);
-    expect(/(?:\+?\d[ ().-]*){10,15}/.test(doc)).toBe(false);
+    expect(/(?:\+?\d[ ().-]*){10,15}/.test(withoutEvidenceIds)).toBe(false);
     expect(/\b[a-f0-9]{32}\b|\b\w{40,}\b|Bearer\s+[\w.-]+|(?:TOKEN|SECRET|PASSWORD|API_KEY|ACCOUNT_ID|ZONE_ID)\s*=\s*["']?[\w-]+/i.test(doc)).toBe(false);
   }
 });
