@@ -1,10 +1,13 @@
 import { expect, it } from "bun:test";
-import { createClipRate, nextSmallerSize, pickSize } from "../../../src/features/feed/pick-size.ts";
+import { createClipRate, nextSmallerSize, pickSize } from "../../../src/lib/files/pick-size.ts";
 
 const sizes = [240, 360, 480, 720, 1080];
 const base = { sizes, boxShortPx: 820, pixelRatio: 2, kbps: 10000, saveData: false };
 it.each([
   [base, 1080],
+  [{ ...base, best: true, kbps: 0 }, 1080],
+  [{ ...base, best: true, boxShortPx: 200, kbps: null }, 480],
+  [{ ...base, best: true, sizes: [240, 1080, 1440], kbps: null }, 1080],
   [{ ...base, boxShortPx: 360, pixelRatio: 3 }, 720],
   [{ ...base, boxShortPx: 241, pixelRatio: 1 }, 360],
   [{ ...base, boxShortPx: 100 }, 240],

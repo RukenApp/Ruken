@@ -6,7 +6,8 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import type { FeedClip, ClipSource } from "./service.ts";
-  import { pickSize, clipRate, nextSmallerSize } from "./pick-size.ts";
+  import { pickSize, clipRate, nextSmallerSize } from "../../lib/files/pick-size.ts";
+  import { qualityInput } from "../../lib/files/video-quality.ts";
   import { sound } from "./sound.ts";
   let {
     item,
@@ -39,15 +40,16 @@
   const sizes = $derived(source?.files.map((file) => file.size) ?? []);
   onMount(() => {
     source = (matchMedia("(orientation: portrait)").matches ? item.upright : item.wide) ?? item.wide ?? item.upright!;
-    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; downlink?: number } };
-    saveData = connection?.saveData ?? false;
+    const { connection } = navigator as Navigator & { connection?: { downlink?: number } };
+    const quality = qualityInput();
+    saveData = quality.saveData;
     size = pickSize({
       sizes,
       boxShortPx: Math.min(innerWidth, innerHeight),
       pixelRatio: devicePixelRatio,
       kbps: clipRate.read() ??
         (typeof connection?.downlink === "number" && connection.downlink > 0 ? connection.downlink * 1000 : null),
-      saveData,
+      ...quality,
     });
   });
   function retry() {

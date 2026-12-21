@@ -10,6 +10,8 @@
   }
 </script>
 <script lang="ts">
+  import { pickSize, clipRate } from "../../lib/files/pick-size.ts";
+  import { qualityInput } from "../../lib/files/video-quality.ts";
   import { page } from "$app/state";
   import { pickReviewWords } from "../../lib/words/reviews/index.ts";
   import { onMount, type Snippet } from "svelte";
@@ -76,7 +78,21 @@
     await animation.finished;
   }
   const showPlay = $derived(!picked && (!soon || own || staff));
-  const trailer = $derived(game.media.find(item => item.kind === "video"));
+  // Keep the server address through hydration. Choose once for each player.
+  function itemsFor(short: number) {
+    if (!local || !short) return game.media;
+    const quality = qualityInput();
+    const { connection } = navigator as Navigator & { connection?: { downlink?: number } };
+    const kbps = clipRate.read() ?? (connection?.downlink ? connection.downlink * 1000 : null);
+    return game.media.map(item => {
+      if (item.kind !== "video" || !item.folder || !item.ladder?.length) return item;
+      const size = pickSize({ sizes: item.ladder, boxShortPx: short, pixelRatio: devicePixelRatio, kbps, ...quality });
+      return { ...item, src: item.folder + size + ".mp4" };
+    });
+  }
+  const inline = $derived(itemsFor(local && box ? Math.min(box.clientWidth, box.clientHeight) : 0));
+  const full = $derived(itemsFor(viewing ? Math.min(innerWidth, innerHeight) : 0));
+  const trailer = $derived(inline.find(item => item.kind === "video"));
   // Estimate transfer at 10 Mbit/s until Play has measured this connection.
   const seconds = $derived(Math.max(1, Math.ceil(game.bytes / 1250000)));
 </script>
@@ -91,7 +107,7 @@
     <MediaStrip items={game.media} picked={at} onpick={(i) => { at = i; viewing = true; }}>
       {#snippet still(item, i)}<img src={game.media[i]?.poster} alt={item.label} />{/snippet}
     </MediaStrip>
-    <MediaViewer items={game.media} bind:open={viewing} bind:at {onshare}>
+    <MediaViewer items={full} bind:open={viewing} bind:at {onshare}>
       {#snippet still(item)}<img src={item.poster} alt={item.label} />{/snippet}
     </MediaViewer>
   </section>

@@ -9,7 +9,7 @@ test("old links stay on the same host and keep their query only on GET and HEAD"
     ["/followed", "/feed/followed"], ["/your-turn", "/feed/your-turn"], ["/g/test-orbit/play", "/play/test-orbit"],
     ["/make/test-game/take-off", "/make/test-game"], ["/make/test-game/throw-away", "/make/test-game"],
     ["/me/computers", "/settings/devices"], ["/me/name", "/settings/name"], ["/me/password", "/settings/password"],
-    ["/me/delete", "/settings/delete"], ["/settings/feed/parent", "/settings/feed"], ["/settings/video", "/settings"],
+    ["/me/delete", "/settings/delete"], ["/settings/feed/parent", "/settings/feed"],
     ["/goodbye", "/"], ["/healthz", "/health"],
   ] as const) {
     const query = "?next=//elsewhere&x=%2F&x=a+b";
@@ -17,6 +17,11 @@ test("old links stay on the same host and keep their query only on GET and HEAD"
     for (const method of ["GET", "HEAD"]) expect(oldAddress(url, method)).toBe(to + query);
     expect(oldAddress(url, "POST")).toBeUndefined();
   }
+});
+
+test("the video setting opens at its original address", () => {
+  const url = new URL("https://ruken.io/settings/video");
+  for (const method of ["GET", "HEAD"]) expect(oldAddress(url, method)).toBeUndefined();
 });
 
 test("copies only a single game slug", () => {

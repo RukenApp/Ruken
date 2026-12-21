@@ -45,11 +45,12 @@ it.each([
   expect(consentRoute(id)).toBe("show");
 });
 
-it("only analytics touches optional device storage", () => {
+it("only analytics and the video setting touch device storage", () => {
   const sources = readdirSync("src", { recursive: true, encoding: "utf8" })
     .filter((file) => !file.includes("generated/") && /\.(?:[tj]s|svelte|html)$/.test(file));
-  expect(sources.filter((file) => /\b(localStorage|sessionStorage|indexedDB|caches)\b/.test(readFileSync("src/" + file, "utf8"))))
-    .toEqual(["features/shell/analytics.ts"]);
+  expect(sources.sort().filter((file) => /\b(localStorage|sessionStorage|indexedDB|caches)\b/.test(readFileSync("src/" + file, "utf8"))))
+    // Video quality is an explicit device preference, like language, independent of analytics consent.
+    .toEqual(["features/shell/analytics.ts", "lib/files/video-quality.ts"]);
 });
 
 it.each([

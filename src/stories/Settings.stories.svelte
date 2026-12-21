@@ -1,12 +1,15 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { settingsScreen, linkComputerPage, type Settings } from "../features/accounts/accounts.browser.ts";
+  import { VideoQuality } from "../features/you/you.browser.ts";
+  import { pickPeopleWords } from "../lib/words/people/index.ts";
   import { pickMakerWords } from "../lib/words/maker/index.ts";
   import { words } from "../lib/words/en.ts";
   import AppShell from "../lib/ui/AppShell.svelte";
   const { Story } = defineMeta({ title: "Accounts/Settings" });
   const SettingsScreen = (await settingsScreen()).default;
   const LinkComputerPage = (await linkComputerPage()).default;
+  const { video } = pickPeopleWords();
   const { studio } = pickMakerWords();
   const visit = () => undefined;
   const date = new Date("2026-12-19T15:30:00Z");
@@ -26,7 +29,7 @@
   const ask = { name: "Studio laptop", code: "ABCD-EFGH", seconds: 14, from: "Lisbon, Portugal", warning: null };
 </script>
 
-<Story asChild name="settings"><AppShell><SettingsScreen {visit} {settings} games={3} gamesLabel={studio.mine} /></AppShell></Story>
+<Story asChild name="settings"><AppShell><SettingsScreen {visit} {settings} games={3} gamesLabel={studio.mine} videoLabel={video.title} videoValue={video.auto} /></AppShell></Story>
 <Story asChild name="settings deleting"><AppShell><SettingsScreen {visit} settings={{...settings, deleting: true}} /></AppShell></Story>
 <Story asChild name="settings kept"><AppShell><SettingsScreen {visit} {settings} gamesLabel={studio.add} kept /></AppShell></Story>
 <Story asChild name="sname"><AppShell><SettingsScreen {visit} {settings} section="name" /></AppShell></Story>
@@ -50,3 +53,6 @@
 <Story asChild name="LinkComputerPage refused"><AppShell><LinkComputerPage {ask} result="no" /></AppShell></Story>
 <Story asChild name="LinkComputerPage wrong"><AppShell><LinkComputerPage ask={null} result="wrong" /></AppShell></Story>
 <Story asChild name="LinkComputerPage too many computers"><AppShell><LinkComputerPage {ask} result="too_many_computers" /></AppShell></Story>
+<Story asChild name="svid"><AppShell><VideoQuality sample="auto" onback={visit} onclose={visit} /></AppShell></Story>
+<Story asChild name="svid vsave"><AppShell><VideoQuality sample="save" onback={visit} onclose={visit} /></AppShell></Story>
+<Story asChild name="svid vbest"><AppShell><VideoQuality sample="best" onback={visit} onclose={visit} /></AppShell></Story>

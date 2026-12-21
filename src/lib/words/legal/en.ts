@@ -288,6 +288,7 @@ export const words = {
   storage: {
     consent: { purpose: "Remembers the day and your two choices.", duration: "One year." },
     language: { purpose: "Remembers the language you picked.", duration: "One year." },
+    video: { purpose: "Video quality. We keep your choice on this device so clips play the way you picked.", duration: "Until you clear it." },
     session: { purpose: "Keeps you signed in.", duration: `Up to ${sessionDays} days after you last used Ruken, or until you sign out.` },
     signup: { purpose: "Keeps your sign-up going while you type the code we texted.", duration: `${pendingMinutes} minutes.` },
     welcome: { purpose: 'Says "Welcome back" once, after you undo deleting your account.', duration: `${WELCOME_BACK_MAX_AGE_SECONDS / 60} minutes.` },
