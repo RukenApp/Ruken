@@ -12,7 +12,9 @@ export type PersonList = { items: PersonItem[]; next: number | null };
 
 export interface MakerPage {
   sections: Section[];
-  relation: "self" | "none" | "friend";
+  relation: "self" | "none" | "friend" | "blocked" | "muted";
+  kinds: ("member" | "maker")[];
+  restricted: boolean;
   privacy: "open" | "friends" | "hidden";
   counts: { followers: number; following: number; reviews: number };
   noindex: boolean;

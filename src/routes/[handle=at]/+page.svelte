@@ -19,7 +19,7 @@
 </script>
 
 <svelte:head><title>{data.profile.name} @{data.profile.handle}</title></svelte:head>
-{#key data.profile}
+{#key data.profile.handle}
   <PageColours look={data.profile.look}>
     <MakerPageScreen profile={data.profile} languages={data.languages} following={actions.follow.on}
       followState={actions.follow.phase} onfollow={actions.follow.tap}>

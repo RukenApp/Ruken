@@ -5,7 +5,10 @@
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import Button from "../../lib/ui/Button.svelte";
+  import { invalidateAll } from "$app/navigation";
   import Card from "../../lib/ui/Card.svelte";
+  import Toast from "../../lib/ui/Toast.svelte";
+  import { PersonMenu, type Change } from "../people/people.browser.ts";
   import Face from "../../lib/ui/Face.svelte";
   import FollowButton from "../../lib/ui/FollowButton.svelte";
   import GameTile from "../../lib/ui/GameTile.svelte";
@@ -25,10 +28,11 @@
   import type { MakerScreen, PageReport, PersonTab, PersonList } from "./ports.ts";
 
   type Sheet = "menu" | "ask" | "report" | null;
-  let { profile, languages, onhome, onretry, initial = null, phase, existing, following, followState, onfollow, feedback, tab, read }: {
+  let { profile, languages, onhome, onretry, initial = null, menuState, phase, existing, following, followState, onfollow, feedback, tab, read }: {
     tab?: PersonTab; read?: (tab: PersonTab, offset: number) => Promise<PersonList>;
     following?: boolean; followState?: "rest" | "saving"; onfollow?: () => void; feedback?: Snippet;
     languages?: readonly string[]; profile: MakerScreen; onhome?: () => void; onretry?: () => void; initial?: Sheet;
+    menuState?: "block" | "restrict" | "saving" | "failed";
     phase?: "rest" | "thanks" | "failed"; existing?: PageReport;
   } = $props();
   const frame = getContext<FrameContext | undefined>(FRAME);
@@ -49,7 +53,29 @@
       action.focus({ focusVisible: true });
     }
   }
+  let attempt = $state(0);
+  let immediate = $state<Change>();
+  let notice = $state<{ message: string; undo: Change }>();
+  function apply(change: Change) {
+    notice = undefined;
+    immediate = change;
+    sheet = "menu";
+  }
+  async function saved({ kind, on }: Change) {
+    if (profile.state !== "ready") return;
+    const { name, kinds } = profile;
+    const maker = kinds.includes("maker");
+    const { toast, menu } = people;
+    const message = kind === "mute"
+      ? on ? toast.muted(name) + " " + (maker ? menu.makerMute : menu.memberMute) : maker ? toast.makerUnmuted : toast.unmuted
+      : kind === "restrict" ? on ? toast.restricted(name) : toast.unrestricted(name)
+      : on ? toast.blocked(name) : toast.unblocked(name);
+    await invalidateAll();
+    notice = kind === "block" && on ? undefined : { message, undo: { kind, on: !on } };
+    await close();
+  }
   async function close() {
+    immediate = undefined;
     sheet = null;
     await tick();
     if (document.documentElement.dataset.way !== "pointer") actions?.querySelector("button")?.focus();
@@ -72,6 +98,8 @@
     <FailedState title={people.page.failed} line="" {onretry} />
   {:else}
     {@const { details, signedIn, handle } = profile}
+    {@const blocked = profile.relation === "blocked"}
+    {@const muted = profile.relation === "muted"}
     <main class="maker rk-solid" data-themed={!!profile.look} inert={!!sheet}>
       <header>
         <IconButton icon="back" label={words.common.back} onclick={() => frame?.back()} />
@@ -80,7 +108,7 @@
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The editor is mounted by Unit G. -->
             <a class="edit" href="/make/page">{m.edit}</a>
           {:else}
-            <IconButton icon="more" label={m.more} onkeydown={reachFeedback} aria-haspopup="dialog" onclick={() => sheet = "menu"} />
+            <IconButton icon="more" label={m.more} onkeydown={reachFeedback} aria-haspopup="dialog" onclick={() => { notice = undefined; sheet = signedIn ? "menu" : "ask"; }} />
           {/if}
         </div>
       </header>
@@ -105,58 +133,77 @@
         </div>
         {#if details?.oneLine}<p>{details.oneLine}</p>{/if}
       </div>
-      {#if !profile.own}
-        <FollowButton {following} state={followState} onclick={onfollow} />
+      {#if notice}
+        <Toast kind="undo" message={notice.message} onundo={() => notice && apply(notice.undo)} ongone={() => notice = undefined} />
       {/if}
-      {@render feedback?.()}
-      {#if profile.privacy === "friends"}<p>{people.page.friends}</p>{/if}
-      {#each profile.sections as section, index (section)}
-        {#if section === "links"}
-          {#if details?.links.length}
-            <nav class="links" aria-label={m.links}>
-              {#each details.links as link (link.id)}
-                <a href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload>
-                  <b>{link.title}</b>
-                  {#if link.gameOn}<small>{m.gameOn(link.gameOn)}</small>{/if}
-                </a>
-              {/each}
-            </nav>
-          {/if}
-          {#if details?.social.length}
-            <nav class="social" aria-label={m.elsewhere}>
-              {#each details.social as link (link.id)}
-                <a href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload aria-label={link.title}>
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d={icons[link.site]} /></svg>
-                </a>
-              {/each}
-            </nav>
-          {/if}
-        {:else if section === "games" && profile.games.length}
-          <section aria-label={m.games} class="games">
-            {#each profile.games as game (game.slug)}
-              <GameTile shape="tall" name={game.name} href={resolve("/g/[slug]", { slug: game.slug })}>
-                {#snippet picture()}{#if game.poster}<img src={game.poster} alt="" loading="lazy" />{/if}{/snippet}
-              </GameTile>
-            {/each}
-          </section>
-        {:else if profile.privacy !== "friends" && (section === "reposts" || section === "reviews")}
-          {@const previous = profile.sections[index - 1]}
-          {@const next = profile.sections[index + 1]}
-          {#if previous !== "reposts" && previous !== "reviews"}
-            <PersonTabs {handle} name={profile.name} copy={people.page} initial={tab} {read}
-              tabs={next === "reposts" || next === "reviews" ? [section, next] : [section]} />
-          {/if}
+      {#if blocked}
+        <Button onclick={() => apply({ kind: "block", on: false })}>{people.menu.unblock}</Button>
+      {:else}
+        {#if muted}
+          <Button onclick={() => apply({ kind: "mute", on: false })}>{people.menu.unmute}</Button>
         {/if}
-      {/each}
+        {#if !profile.own}
+          <FollowButton {following} state={followState} onclick={onfollow} />
+        {/if}
+        {@render feedback?.()}
+        {#if profile.privacy === "friends"}<p>{people.page.friends}</p>{/if}
+        {#each profile.sections as section, index (section)}
+          {#if section === "links"}
+            {#if details?.links.length}
+              <nav class="links" aria-label={m.links}>
+                {#each details.links as link (link.id)}
+                  <a href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload>
+                    <b>{link.title}</b>
+                    {#if link.gameOn}<small>{m.gameOn(link.gameOn)}</small>{/if}
+                  </a>
+                {/each}
+              </nav>
+            {/if}
+            {#if details?.social.length}
+              <nav class="social" aria-label={m.elsewhere}>
+                {#each details.social as link (link.id)}
+                  <a href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload aria-label={link.title}>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d={icons[link.site]} /></svg>
+                  </a>
+                {/each}
+              </nav>
+            {/if}
+          {:else if section === "games" && profile.games.length}
+            <section aria-label={m.games} class="games">
+              {#each profile.games as game (game.slug)}
+                <GameTile shape="tall" name={game.name} href={resolve("/g/[slug]", { slug: game.slug })}>
+                  {#snippet picture()}{#if game.poster}<img src={game.poster} alt="" loading="lazy" />{/if}{/snippet}
+                </GameTile>
+              {/each}
+            </section>
+          {:else if profile.privacy !== "friends" && (section === "reposts" || section === "reviews")}
+            {@const previous = profile.sections[index - 1]}
+            {@const next = profile.sections[index + 1]}
+            {#if previous !== "reposts" && previous !== "reviews"}
+              <PersonTabs {handle} name={profile.name} copy={people.page} initial={tab} {read}
+                tabs={next === "reposts" || next === "reviews" ? [section, next] : [section]} />
+            {/if}
+          {/if}
+        {/each}
+      {/if}
+      {#if !profile.own}
+        <Button variant="plain" onclick={() => sheet = signedIn ? "report" : "ask"}>
+          <Icon name="flag" />{people.menu.report}
+        </Button>
+      {/if}
     </main>
     {#if sheet === "menu"}
-      <Card open title={profile.name} look="solid" onclose={close} onlanguage={() => language = true}>
-        <div id="pmenu" data-state="open">
-          <Button variant="plain" wide onclick={() => sheet = signedIn ? "report" : "ask"}>
-            <Icon name="flag" />{copy.pageReport.title}
-          </Button>
-        </div>
-      </Card>
+      {#key attempt}
+        {#await PersonMenu() then Menu}
+          <Menu name={profile.name} {handle} maker={profile.kinds.includes("maker")} {muted} {blocked}
+            restricted={profile.restricted} languages={languages ?? words.locale} {immediate} initial={menuState} onsaved={saved}
+            onclose={close} onlanguage={() => language = true} onreport={() => sheet = "report"} />
+        {:catch}
+          <Card open title={profile.name} look="solid" onclose={close}>
+            <FailedState title={people.menu.failed} line="" onretry={() => attempt++} />
+          </Card>
+        {/await}
+      {/key}
     {:else if sheet === "report"}
       <PageReportCard {profile} {languages} initial={phase} {existing} onclose={close} onlanguage={() => language = true} />
     {:else if sheet === "ask"}
@@ -172,7 +219,6 @@
   header { width: min(100%, var(--reading-width)); display: flex; align-items: center; justify-content: space-between; }
   header :global(button.round:not(.rk-glass)), .links a { background: var(--pg-card); color: var(--pg-text); }
   [data-themed="true"] :global(:focus-visible) { outline-color: var(--pg-text); }
-  #pmenu :global(.plain) { justify-content: flex-start; }
   .maker :global(.toast) { top: var(--toast-top); bottom: auto; }
   @media (orientation: landscape) and (min-width: 43rem) {
     .maker :global(.toast) { left: auto; right: var(--edge); transform: none; max-width: 50%; }

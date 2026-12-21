@@ -3,6 +3,7 @@
   import { MakerPageScreen, type MakerPage, type PersonTab, type PersonList } from "../features/profiles/profiles.browser.ts";
   import Toast from "../lib/ui/Toast.svelte";
   import { words as copy } from "../lib/words/actions/en.ts";
+  import { words as people } from "../lib/words/people/en.ts";
   import PageColours from "../lib/ui/PageColours.svelte";
   import look from "./wada-2.json";
   import photo from "./clips/ladder/maker-photo.jpg";
@@ -16,12 +17,14 @@
     social: [{ id: "tube", title: "YouTube", site: "youtube" as const }, { id: "chat", title: "Discord", site: "discord" as const }],
   };
   const profile: MakerPage = {
+    kinds: ["member", "maker"], restricted: false,
     sections: ["links", "activity", "reposts", "reviews", "games"],
     relation: "none", privacy: "open", counts: { followers: 210, following: 83, reviews: 2 }, noindex: false,
     state: "ready", name: "Pixel Fern", handle: "pixelfern", own: false, signedIn: true, look: null, details,
     games: [{ name: "Orbit Hop", slug: "orbit-hop", poster }, { name: "Mossy Maze", slug: "mossy-maze", poster: shot }],
   };
-  const member: MakerPage = { ...profile, games: [], noindex: true, name: "Fern", handle: "fern",
+  const longName = "PixelFernTheGreatGameMaker2026";
+  const member: MakerPage = { ...profile, kinds: ["member"], games: [], noindex: true, name: "Fern", handle: "fern",
     details: { ...details, links: [], social: [] } };
   const empty = async () => ({ items: [], next: null });
   const ready = async (tab: PersonTab) => ({
@@ -69,3 +72,20 @@
 <Story asChild name="player reviews failed"><MakerPageScreen profile={member} tab="reviews" read={failed} /></Story>
 <Story asChild name="player reviews loading"><MakerPageScreen profile={member} tab="reviews" read={loading} /></Story>
 <Story asChild name="banner and custom order"><MakerPageScreen read={ready} profile={{ ...profile, details: { ...details, banner: shot }, sections: ["games", "reviews", "reposts", "links"] }} /></Story>
+<Story asChild name="person member menu"><MakerPageScreen profile={member} read={empty} initial="menu" /></Story>
+<Story asChild name="person restrict"><MakerPageScreen profile={member} read={empty} initial="menu" menuState="restrict" /></Story>
+<Story asChild name="person block"><MakerPageScreen profile={member} read={empty} initial="menu" menuState="block" /></Story>
+<Story asChild name="person maker block"><MakerPageScreen {profile} read={empty} initial="menu" menuState="block" /></Story>
+<Story asChild name="person block long">
+  <MakerPageScreen profile={{ ...profile, name: longName }} read={empty} initial="menu" menuState="block" />
+</Story>
+<Story asChild name="person toast">
+  <MakerPageScreen profile={{ ...profile, name: longName, relation: "muted" }} read={empty}>
+    {#snippet feedback()}<Toast stays kind="undo" message={people.toast.muted(longName) + " " + people.menu.makerMute} />{/snippet}
+  </MakerPageScreen>
+</Story>
+<Story asChild name="person saving"><MakerPageScreen {profile} read={empty} initial="menu" menuState="saving" /></Story>
+<Story asChild name="person failed"><MakerPageScreen {profile} read={empty} initial="menu" menuState="failed" /></Story>
+<Story asChild name="person muted"><MakerPageScreen profile={{ ...member, relation: "muted" }} read={ready} /></Story>
+<Story asChild name="person blocked"><MakerPageScreen profile={{ ...member, relation: "blocked", details: null, sections: [] }} /></Story>
+<Story asChild name="report mute too"><MakerPageScreen profile={member} read={empty} initial="report" phase="rest" /></Story>

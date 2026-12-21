@@ -17,6 +17,7 @@ export async function pageReports(userId: string, handle: string, rows = profile
   if (!target) return 404;
   const pageUserId = target.userId;
   if (pageUserId === userId) return 403;
+  if ((await rows.relationTo(userId, pageUserId)).blockedMe) return 404;
   return {
     mine: () => rows.mine(userId, pageUserId),
     withdraw: () => rows.withdraw(userId, pageUserId),

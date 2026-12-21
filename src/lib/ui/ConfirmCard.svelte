@@ -3,11 +3,13 @@
 <script lang="ts">
   import Button from "./Button.svelte";
   import Card from "./Card.svelte";
+  import FieldError from "./FieldError.svelte";
 
   let {
     open = $bindable(false),
     question,
     line,
+    busyWord, error,
     yes,
     keep,
     danger = false,
@@ -18,6 +20,7 @@
     open?: boolean;
     question: string;
     line?: string;
+    busyWord?: string; error?: string;
     yes: string;
     keep: string;
     danger?: boolean;
@@ -27,10 +30,15 @@
   } = $props();
 </script>
 
-<Card bind:open title={question} look="confirm" {onclose}>
+<Card bind:open title={question} look="confirm" busy={state === "busy"} {onclose}>
   {#if line}<p>{line}</p>{/if}
   {#snippet actions()}
-    <Button wide variant={danger ? "danger" : "main"} {state} onclick={onyes}>{yes}</Button>
-    <Button wide variant="quiet" data-pad-first="" onclick={() => (open = false)}>{keep}</Button>
+    {#if error}<div class="error"><FieldError text={error} /></div>{/if}
+    <Button wide variant={danger ? "danger" : "main"} {state} {busyWord} onclick={onyes}>{yes}</Button>
+    <Button wide variant="quiet" state={state === "busy" ? "disabled" : "rest"} data-pad-first="" onclick={() => (open = false)}>{keep}</Button>
   {/snippet}
 </Card>
+
+<style>
+  .error { text-align: center; }
+</style>

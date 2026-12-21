@@ -1,3 +1,4 @@
+import { relationTo } from "../people/people.ts";
 import { createHmac } from "node:crypto";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { prisma } from "../../lib/server/db.ts";
@@ -24,12 +25,12 @@ export function itemLimit(viewer: Visitor, getClientAddress: () => string, secre
   return profileRepository().limiter.hit("api:pages:items:" + key, viewer ? memberReads : guestReads);
 }
 
-const published = { listed: true, userId: { not: "ruken-custodian" } };
+const published = { listed: true, user: { status: "active" as const }, userId: { not: "ruken-custodian" } };
 const orderBy = [{ position: "asc" }, { id: "asc" }] as const;
 const owner = { select: { adultOn: true } } as const;
 
 function readable(viewer: Visitor) {
-  return viewer ? { userId: published.userId, OR: [{ listed: true }, { userId: viewer.userId }] } : published;
+  return viewer ? { userId: published.userId, OR: [{ ...published }, { userId: viewer.userId }] } : published;
 }
 
 function audience(viewer: Visitor) {
@@ -58,6 +59,7 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
     ageRating: { in: visibleAges(viewer) },
   });
   return {
+    relationTo,
     audience: (handle: string, viewer: Visitor) => db.makerPage.findFirst({
       where: { handle, ...readable(viewer) },
       select: { userId: true, listed: true, user: { select: audience(viewer) } },

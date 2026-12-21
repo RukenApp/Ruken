@@ -356,6 +356,14 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ### G. Block, mute, restrict and report
 
+- `tests/journeys/people/mute.pw.ts` › `muting hides their posts and can be undone`
+- `tests/journeys/people/restrict.pw.ts` › `a restricted reply shows only to its writer`
+- `tests/journeys/people/block.pw.ts` › `blocking hides each from the other`
+- `tests/journeys/people/block.pw.ts` › `a blocked visitor finds nothing there`
+- `tests/journeys/people/report.pw.ts` › `a member reports a page and mutes them too`
+- `tests/journeys/people/people-keys.pw.ts` › `block works with keys alone`
+- `tests/journeys/people/people-keys.pw.ts` › `block works with a gamepad`
+
 ### H. The People list
 
 ### I. What friends see
