@@ -200,6 +200,7 @@ export const words = {
     hint: "Type the name of a game, a maker or a member.",
     games: "Games",
     makers: "Makers",
+    members: "Members",
     nothingLine: "Check the spelling, or try a shorter word.",
     failed: "Search isn't working",
     failedLine: "Check your Wi-Fi or data, then try again.",

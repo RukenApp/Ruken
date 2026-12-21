@@ -1,6 +1,6 @@
 import { canList, type ListAge } from "./list-age.ts";
 import { ladderFolderOf } from "../games/games.ts";
-import type { FeedRepository, Maker } from "./ports.ts";
+import type { FeedRepository, Found, Maker } from "./ports.ts";
 
 // Search, from the feed's top bar: the games on the feed and the makers who made them, found by what a person types.
 // A mute hides the maker row but leaves the game searchable. Apply both rules before ranking and truncation.
@@ -12,27 +12,16 @@ export const SEARCH_LONGEST = 80;
 
 type SearchDeps = Pick<FeedRepository, "liveGames" | "makersOf"> & {
   discovery?: (viewerId: string | null, ids: string[]) => Promise<{ allowed: Set<string>; muted: ReadonlySet<string> }>;
+  members(viewerId: string, wanted: string, address: string, omit: string[], muted: string[]): Promise<Candidate[] | null>;
   media(key: string): string;
 };
 
-export interface FoundGame {
-  slug: string;
-  name: string;
-  oneLine: string;
-  /** Who made it, when they have a page. */
-  maker: string | null;
-  still: string;
-}
+export type { Found } from "./ports.ts";
 
-export interface FoundMaker {
-  handle: string;
-  name: string;
-  photo: string | null;
-}
+export type Candidate = Pick<Maker, "handle" | "name" | "photoKey"> & { adult: boolean; following: boolean };
 
-export interface Found {
-  games: FoundGame[];
-  makers: FoundMaker[];
+export function escapeLike(text: string) {
+  return text.replace(/[\\%_]/g, value => "\\" + value);
 }
 
 /**
@@ -78,8 +67,10 @@ function inOrder<T extends { name: string; slug: string } | { name: string; hand
 export function createSearch(deps: SearchDeps) {
   /** The games and makers that match `query`. An empty search finds nothing. */
   async function find(query: string, ageBand: ListAge = null, viewerId: string | null = null): Promise<Found> {
-    const wanted = plainWords(query.slice(0, SEARCH_LONGEST));
-    if (wanted === "") return { games: [], makers: [] };
+    const bounded = query.slice(0, SEARCH_LONGEST);
+    const wanted = plainWords(bounded);
+    const result: Found = { games: [], makers: [], members: [], memberState: "none" };
+    if (!wanted) return result;
 
     const live = await deps.liveGames();
     const scope = await deps.discovery?.(viewerId, [...new Set(live.map(g => g.makerUserId))]);
@@ -135,7 +126,27 @@ export function createSearch(deps: SearchDeps) {
       ];
     });
 
-    return { games: inOrder(foundGames), makers: inOrder(foundMakers) };
+    result.games = inOrder(foundGames);
+    result.makers = inOrder(foundMakers);
+    const term = wanted.replace(/^@/, "");
+    if ([...wanted].length < 2) return result;
+    if (!viewerId) return { ...result, memberState: "signed-out" };
+
+    // An accent-folded prefix can find an adult, but it is not a child's whole address.
+    const address = bounded.trim().toLowerCase().replace(/^@/, "");
+    const omit = result.makers.map(maker => maker.handle);
+    const rows = await deps.members(viewerId, term, address, omit, [...(scope?.muted ?? [])]);
+    if (!rows) return { ...result, memberState: "limited" };
+    result.members = inOrder(rows.flatMap(({ handle, name, photoKey, adult, following }) => {
+      if (omit.includes(handle)) return [];
+      const exact = address === handle;
+      if (!adult && !exact) return [];
+      const rank = exact ? -1 : best([matchRank(plainWords(name), wanted), matchRank(handle, term)]);
+      if (rank === null || rank > 1) return [];
+      return [{ rank, item: { handle, name, following, photo: adult && photoKey ? deps.media(photoKey) : null } }];
+    }));
+    if (result.members.length) result.memberState = "ready";
+    return result;
   }
 
   return { find };

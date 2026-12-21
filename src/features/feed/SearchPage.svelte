@@ -14,11 +14,14 @@
   import { getWords } from "../../lib/ui/words.ts";
   import type { Found } from "./ports.ts";
 
-  let { query, found, longest, looking = false, onback, onsearch, onaccount }: {
+  let { query, found, longest, looking = false, signIn, follows, onperson, onback, onsearch, onaccount }: {
     query: string;
     found: Found | null;
     longest: number;
     looking?: boolean;
+    signIn?: string;
+    follows?: Map<string, { on: boolean; phase: "rest" | "saving"; tap(): void }>;
+    onperson?: (handle: string) => void;
     onback?: () => void;
     onsearch?: (query: string) => Promise<void>;
     onaccount?: (path: "/sign-in" | "/sign-up") => void;
@@ -39,7 +42,7 @@
   let inflight = 0;
   const wanted = $derived(typed.trim());
   const now = $derived(!wanted ? "blank" : pending || looking ? "looking" :
-    failed || query !== wanted || !found ? "failed" : found.games.length || found.makers.length ? "results" : "nothing");
+    failed || query !== wanted || !found ? "failed" : found.games.length || found.makers.length || found.members.length ? "results" : "nothing");
 
   $effect(() => {
     const incoming = query;
@@ -97,7 +100,10 @@
     {:else if now === "failed"}
       <FailedState title={copy.failed} line={copy.failedLine} onretry={() => request(typed, true)} />
     {:else if now === "nothing"}
-      <EmptyState icon="search" title={words.field.nothingFound} line={copy.nothingLine} />
+      <div data-members={found?.memberState}>
+        <EmptyState icon="search" title={words.field.nothingFound} line={copy.nothingLine} />
+        {#if found?.memberState === "signed-out"}<p>{signIn}</p>{/if}
+      </div>
     {:else if found}
       <div class="groups">
         {#if found.games.length}
@@ -112,15 +118,30 @@
             </div>
           </div>
         {/if}
-        {#if found.makers.length}
-          <div>
-            <h2>{copy.makers}</h2>
-            {#each found.makers as maker (maker.handle)}
-              <PersonRow plain name={maker.name} address={"@" + maker.handle} face={maker.photo ?? undefined}
-                following={false} onfollow={() => { rememberPress(maker.handle, "follow", location.pathname + location.search); ask = true; }} />
-            {/each}
+        <div class="people">
+          {#if found.makers.length}
+            <div>
+              <h2>{copy.makers}</h2>
+              {#each found.makers as maker (maker.handle)}
+                <PersonRow plain name={maker.name} address={"@" + maker.handle} face={maker.photo ?? undefined}
+                  following={false} onfollow={() => { rememberPress(maker.handle, "follow", location.pathname + location.search); ask = true; }} />
+              {/each}
+            </div>
+          {/if}
+          <div data-members={found.memberState}>
+            {#if found.memberState === "signed-out"}
+              <p>{signIn}</p>
+            {:else if found.members.length}
+              <h2>{copy.members}</h2>
+              {#each found.members as member (member.handle)}
+                {@const follow = follows?.get(member.handle)}
+                <PersonRow name={member.name} address={"@" + member.handle} face={member.photo ?? undefined}
+                  initial onclick={() => onperson?.(member.handle)} following={follow?.on ?? member.following}
+                  state={follow?.phase} onfollow={follow?.tap} />
+              {/each}
+            {/if}
           </div>
-        {/if}
+        </div>
       </div>
     {/if}
   </div>
@@ -133,6 +154,13 @@
   form { flex: 1; min-width: 0; }
   .body { overflow-y: auto; padding: var(--space-3); flex: 1; }
   .body:not(:has(.groups)), .looking { display: grid; place-items: center; gap: var(--space-3); }
+  .people { container-type: inline-size; display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+  /* Keep Follow and Following on the same line of their own in narrow result columns. */
+  @container (max-width: 21rem) {
+    .people :global(.who) { flex-basis: 100%; }
+  }
+  .people:not(:has(h2, p)), .people > div:empty { display: none; }
+  p { color: var(--sage); text-align: center; }
   .groups, .games { display: grid; gap: var(--space-4); align-items: start; }
   .groups { grid-template-columns: minmax(0, 1fr); }
   .groups > div { min-width: 0; }
@@ -141,7 +169,7 @@
     .games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .groups:has(> div + div) { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+    .groups:has(> div + .people h2, > div + .people p) { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   }
   h2 { color: var(--sage); margin: 0 0 var(--space-3); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
 </style>
