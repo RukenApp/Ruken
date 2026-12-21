@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { invalidateAll } from "$app/navigation";
+  import { pickPeopleWords } from "../../lib/words/people/index.ts";
+  import { changeLimit } from "../people/people.browser.ts";
+  import { afterReport } from "./report-send.ts";
   import { onDestroy, onMount } from "svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import Button from "../../lib/ui/Button.svelte";
@@ -17,6 +21,11 @@
 
   const words = getWords();
   const r = $derived(pickProfileWords(languages ?? words.locale).pageReport);
+  const menu = $derived(pickPeopleWords(languages ?? words.locale).menu);
+  const hide = $derived(profile.relation === "blocked" ? undefined : {
+    title: menu.muteToo(profile.name), line: profile.kinds.includes("maker") ? menu.makerMute : menu.memberMute,
+  });
+  let hidden = $state(false);
   const labels = $derived({ ...r.reasons, other: words.report.other });
   const codes = $derived(Object.keys(labels) as PageReason[]);
   // svelte-ignore state_referenced_locally
@@ -33,6 +42,7 @@
 
   async function request(method: "GET" | "POST" | "DELETE") {
     phase = method === "GET" ? "loading" : "sending";
+    const mute = hidden;
     const reason = codes.find(code => labels[code] === picked);
     try {
       const response = await fetch(`/api/pages/${profile.handle}/report`, {
@@ -44,7 +54,11 @@
       if (method === "GET") {
         report = await response.json();
         phase = "rest";
-      } else if (method === "POST") phase = "thanks";
+      } else if (method === "POST") {
+        hidden = await afterReport(response, mute, () => changeLimit(profile.handle, { kind: "mute", on: true }, crypto.randomUUID()));
+        phase = "thanks";
+        if (hidden) void invalidateAll();
+      }
       else onclose();
     } catch {
       if (!controller.signal.aborted) phase = method === "GET" ? "unavailable" : method === "DELETE" ? "withdraw-failed" : "failed";
@@ -63,7 +77,7 @@
   {:else}
     <ReportCard bind:open solid title={r.title} reasons={Object.values(r.reasons)} bind:picked bind:other
       now={phase} {onclose} {onlanguage} onsend={() => request("POST")}
-      {edit}>
+      {edit} {hide} bind:hidden gone={menu.mutedToo(profile.name)}>
       {#snippet what()}<b>{profile.name}</b><span>@{profile.handle}</span>{/snippet}
     </ReportCard>
   {/if}

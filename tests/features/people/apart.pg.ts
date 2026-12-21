@@ -8,6 +8,12 @@ import { gamePage } from "../../../src/features/games/games.ts";
 import { ask, threadForAsker } from "../../../src/features/gethelp/gethelp.ts";
 import { inboxNew, inboxPage } from "../../../src/features/inbox/inbox.ts";
 import { setLimit } from "../../../src/features/people/people.ts";
+import { makerPage } from "../../../src/features/profiles/profiles.ts";
+import { load } from "../../../src/routes/[handle=at]/+page.server.ts";
+import { GET as items } from "../../../src/routes/api/pages/[handle]/items/+server.ts";
+import { GET, POST, DELETE } from "../../../src/routes/api/pages/[handle]/report/+server.ts";
+import { GET as out } from "../../../src/routes/out/[link]/+server.ts";
+import { isHttpError } from "@sveltejs/kit";
 import { mayPlay } from "../../../src/features/play/play.ts";
 import { makerReviews, reviewRepository, reviewsOf } from "../../../src/features/reviews/reviews.ts";
 import { friendsOf, hasUnseen, sendGame, sendTalk, yourTurn } from "../../../src/features/sends/sends.ts";
@@ -21,7 +27,7 @@ import { rules } from "../sends/handlers.ts";
 const reads = ["profiles", "activity", "follows", "search-members", "search-games", "search-makers", "fresh", "followed",
   "game", "library", "play", "faces", "turn", "dot", "friends", "send-game", "send-talk", "follow", "reviews", "answers",
   "talks", "thread", "replies", "helpful", "like", "reply", "inbox", "unread", "ask", "open", "studio", "staff", "counts"];
-const PENDING = ["profiles", "activity", "follows", "search-members"];
+const PENDING = ["activity", "follows", "search-members"];
 let database: TestDatabase;
 const handle = databasePerRequest(() => database.prisma, () => {});
 const clock = new TestClock("2026-12-20T12:00:00Z");
@@ -40,7 +46,8 @@ async function person(userId: string, index: 0 | 1, young: boolean) {
   const viewer = { userId, name: userId, handle: userId, sessionId: key(), isMember: true, isStaff: false,
     ageVerified: !young, ageBand: young ? "under18" as const : "adult" as const };
   await db.user.create({ data: { id: userId, name: userId, email: userId + "@example.test", adultOn: young ? null : now,
-    makerPage: { create: { handle: userId, name: userId, listed: true } } } });
+    makerPage: { create: { handle: userId, name: userId, listed: true,
+      links: { create: { id: userId, kind: "link", title: userId, position: 0, url: "https://example.test/" } } } } } });
   const live = await db.game.update({ where: { id: game.id }, data: {
     makerUserId: userId, ageRating: "age_3", releasedAt: now, freeToPlay: true,
   } });
@@ -93,6 +100,15 @@ for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind,
         tested.add(read);
         covered.add(read);
       }
+      const hidden = leaving || (block && (kind === "block" ? me === b : me === a));
+      const profile = await makerPage(other.userId, viewer, clock);
+      check("profiles", !!profile, !hidden);
+      if (profile) {
+        expect(profile.relation).toBe(block ? "blocked" : kind === "mute" && me === a ? "muted" : "friend");
+        expect(profile.restricted).toBe(kind === "restrict" && me === a);
+        if (block) expect(profile).toMatchObject({ sections: [], games: [], details: null });
+      }
+      await checkRoutes(me, other, hidden, apart, kind === "young" && other === b);
       const deps = { ...feedRepository(clock), clock, followedMakerIds, log: () => {}, media: (key: string) => key };
       const feed = createFeedService(deps), target = other.game;
       const found = await createSearch(deps).find(other.userId, viewer.ageBand, userId);
@@ -193,3 +209,42 @@ for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind,
 it("covers every §2.2 read or assigns it to the remaining People units", () => {
   expect([...covered, ...PENDING].sort()).toEqual([...reads].sort());
 });
+
+async function checkRoutes(me: Person, other: Person, hidden: boolean, apart: boolean, young: boolean) {
+  const db = database.prisma;
+  const taps = async () => (await db.pageLink.findUniqueOrThrow({ where: { id: other.userId } })).taps;
+  const before = await taps();
+  for (const [route, method, status] of [
+    [load, "GET", hidden ? 404 : 200], [out, "GET", apart || young ? 404 : 303],
+    [items, "GET", apart ? 404 : 200], [GET, "GET", hidden ? 404 : 200],
+    [POST, "POST", hidden ? 404 : 204], [DELETE, "DELETE", hidden ? 404 : 204],
+  ] as const) {
+    async function read(id: string) {
+      const url = new URL("https://example.test/?tab=reviews");
+      const request = new Request(url, { method, headers: { origin: url.origin, "content-type": "application/json" },
+        body: method === "POST" ? JSON.stringify({ reason: "scam", note: null }) : undefined });
+      const headers = new Headers();
+      const event = { request, url, params: { handle: route === load ? "@" + id : id, link: id },
+        locals: { viewer: me.viewer, root: { auth: { secret: "test" } } },
+        parent: async () => ({ languages: [] }), setHeaders: (values: Record<string, string>) => {
+          for (const [key, value] of Object.entries(values)) headers.set(key, value);
+        } } as never;
+      try {
+        const result = await route(event);
+        return result instanceof Response ? result : Response.json(result, { headers });
+      } catch (error) {
+        if (!isHttpError(error)) throw error;
+        return Response.json(error.body, { status: error.status, headers });
+      }
+    }
+    const actual = await read(other.userId);
+    expect(actual.status).toBe(status);
+    if (status === 404) {
+      const missing = await read("nobody-here");
+      expect(missing.status).toBe(404);
+      expect([...actual.headers]).toEqual([...missing.headers]);
+      expect(await actual.bytes()).toEqual(await missing.bytes());
+    }
+  }
+  expect(await taps()).toBe(before + (apart || young ? 0 : 1));
+}

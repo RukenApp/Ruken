@@ -25,6 +25,8 @@ export async function personItems(handle: string, viewer: Visitor, tab: PersonTa
   clock: Clock = systemClock, rows = profileRepository(clock)) {
   const page = await rows.audience(handle, viewer);
   if (!page || access(page, viewer, clock).privacy === "friends") return null;
+  const limits = await rows.relationTo(viewer?.userId ?? null, page.userId);
+  if (limits.blocked || limits.blockedMe) return null;
   return rows.items(page.userId, viewer, tab, offset);
 }
 
@@ -32,9 +34,16 @@ export async function makerPage(handle: string, viewer: Visitor, clock: Clock = 
   rows = profileRepository(clock), languages: readonly string[] = []): Promise<MakerPage | null> {
   const page = await rows.page(handle, viewer);
   if (!page) return null;
-  const { own, adult, relation, privacy } = access(page, viewer, clock);
+  const { blockedMe, blocked, muted, restricted } = await rows.relationTo(viewer?.userId ?? null, page.userId);
+  if (blockedMe) return null;
+  const { own, adult, relation: base, privacy } = access(page, viewer, clock);
   const { followers, follows, games: live, playerReviews } = page.user._count;
   const counts = { followers, following: follows, reviews: playerReviews };
+  const relation = blocked ? "blocked" : muted ? "muted" : base;
+  const top: MakerPage = { state: "ready", own, relation, privacy, counts, noindex: !live, signedIn: !!viewer,
+    handle, name: page.name, look: pageLook(page.themeId), kinds: live ? ["member", "maker"] : ["member"],
+    restricted, sections: [], details: null, games: [] };
+  if (blocked) return top;
   const extra = await rows.extras(page.id);
   const sections = sectionOrder(extra.sections, !!live);
   const games = sections.includes("games") ? await rows.tiles(page.userId, viewer) : [];
@@ -51,12 +60,14 @@ export async function makerPage(handle: string, viewer: Visitor, clock: Clock = 
       if (site) details.social.push({ id, title, site });
     } else details.links.push({ id, title, gameOn: kind === "game_elsewhere" ? siteNameOf(url, sites) : null });
   }
-  return { state: "ready", sections, own, relation, privacy, counts, noindex: !live, signedIn: !!viewer, handle, name: page.name, details, games, look: pageLook(page.themeId) };
+  return { ...top, sections, details, games };
 }
 
 export async function outgoing(id: string, viewer: Visitor, clock: Clock = systemClock, rows = profileRepository(clock)) {
   const link = await rows.link(id, viewer);
   if (!link || (viewer?.userId !== link.page.userId && !isAdultOn(link.page.user.adultOn, clock))) return null;
+  const limits = await rows.relationTo(viewer?.userId ?? null, link.page.userId);
+  if (limits.blockedMe || limits.blocked) return null;
   const url = cleanLinkUrl(link.url);
   if (!url) return null;
   if (viewer?.userId !== link.page.userId && !(await rows.tap(id, link.url)).count) return null;

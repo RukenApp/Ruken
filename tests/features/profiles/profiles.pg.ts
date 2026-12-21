@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { afterAll, beforeAll, expect, it as test } from "bun:test";
 import { repository } from "../../../src/features/accounts/repository.ts";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { makerPage, personItems, outgoing, pageEditor, pageReports, type Visitor } from "../../../src/features/profiles/profiles.ts";
@@ -7,6 +7,15 @@ import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+
+function it(title: string, body: () => Promise<void>) {
+  test(title, async () => {
+    const run = databasePerRequest(() => database.prisma, () => {});
+    await run({ event: {} as never, resolve: async () => { await body(); return new Response(); } });
+  });
+}
 
 let database: TestDatabase;
 const clock = new TestClock("2026-12-20T12:00:00Z");

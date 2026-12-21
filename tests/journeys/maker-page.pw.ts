@@ -29,7 +29,7 @@ test("a maker page shows the photo, game tiles, links, and social icons in its t
   const more = screen.getByRole("button", { name: "More" });
   await expect(more).toBeFocused();
   await page.keyboard.press("Enter");
-  await waitForState(page.locator("#pmenu"), "open");
+  await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
   await pressPad(page, PAD.b);
   await expect(more).toBeFocused();
   for (const method of ["GET", "POST", "DELETE"])
@@ -84,8 +84,8 @@ test("a member reports a page, changes the report, and takes it back", async ({ 
   const sheet = page.locator("[data-report]");
   const open = async () => {
     await button("More").click();
-    await waitForState(page.locator("#pmenu"), "open");
-    await button("Report this page").click();
+    await waitForState(page.locator("#pmenu"), "rest");
+    await page.getByRole("dialog").getByRole("button", { name: "Report this page" }).click();
   };
   try {
     await openApp(page, "/@test-pixel");

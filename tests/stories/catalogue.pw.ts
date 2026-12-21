@@ -27,6 +27,16 @@ for (const story of stories) {
   async function settled(page: Page) {
     // The lazy card arrives after its background feed has already drawn a state.
     if (story.name.startsWith("FeedScreen TasteCard")) await expect(page.getByRole("dialog")).toBeVisible();
+    if (story.title === "Profiles/MakerPage") {
+      const states = new Map([
+        ["pmenu open", "rest"], ["person member menu", "rest"], ["person restrict", "asking"],
+        ["person block", "asking"], ["person maker block", "asking"], ["person block long", "asking"], ["person saving", "saving"], ["person failed", "failed"],
+      ]);
+      const state = states.get(story.name);
+      if (state) await expect(page.locator("#pmenu")).toHaveAttribute("data-state", state);
+      if (story.name === "person muted" || story.name === "person blocked")
+        await expect(page.locator("[data-maker-page]")).toHaveAttribute("data-relation", story.name.split(" ")[1]!);
+    }
     await storyHasSettled(page);
   }
   test.describe(`${story.title} / ${story.name}`, () => {
@@ -206,7 +216,21 @@ for (const story of stories) {
             expect(await control.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(story.name.endsWith("can-ask") ? 56 : 48);
           }
         }
-        if (story.title === "Profiles/MakerPage") await checkMakerPage(page, story.name, layout);
+        if (story.title === "Profiles/MakerPage") {
+          await checkMakerPage(page, story.name, layout);
+          const dialog = page.getByRole("dialog");
+          if (story.name === "person failed") await expect(dialog.getByRole("alert")).toBeInViewport({ ratio: 1 });
+          if (story.name === "person block long")
+            expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth), layout.name).toBe(0);
+          if (story.name === "person saving") {
+            await expect(dialog.getByRole("button", { name: "Close" })).toBeDisabled();
+            await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+            await page.keyboard.press("Escape");
+            await page.mouse.click(1, 1);
+            await expect(dialog).toBeVisible();
+          }
+          if (story.name === "person toast") await expect(page.locator(".toast")).toBeInViewport({ ratio: 1 });
+        }
         if (story.title === "Profiles/MakerPage" && modal) {
           const dialog = page.getByRole("dialog");
           await expect(dialog).toHaveClass(/rk-solid/);
@@ -485,7 +509,7 @@ async function checkMakerPage(page: Page, name: string, layout: { name: string; 
     await page.keyboard.press(tabKey(page));
     await expect(buttons.last()).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.locator("#pmenu")).toHaveAttribute("data-state", "open");
+    await expect(page.locator("#pmenu")).toHaveAttribute("data-state", "rest");
     await page.keyboard.press(tabKey(page));
     const focused = page.locator("dialog :focus");
     await expect(focused).toHaveCSS("outline-width", "3px");

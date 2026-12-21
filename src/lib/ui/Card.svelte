@@ -25,6 +25,7 @@
     open = $bindable(false),
     title,
     look = "card",
+    busy = false,
     holdsWords = false,
     asking = false,
     beside = false,
@@ -37,6 +38,7 @@
     open?: boolean;
     title: string;
     look?: Look;
+    busy?: boolean;
     holdsWords?: boolean;
     /** For the catalogue: opens already asking Leave without saving?, as a close with typed words does. */
     asking?: boolean;
@@ -88,6 +90,7 @@
   }
 
   function askToClose(): void {
+    if (busy) return;
     if (now === "asking") return;
     if (holdsWords) go("closeWithWords");
     else shut();
@@ -196,7 +199,7 @@
         {#if look === "solid"}<LanguageButton current onclick={onlanguage} />{/if}
         {#if look !== "done" && look !== "confirm"}<h2 class="title">{title}</h2>{:else}<span class="title"></span>{/if}
         {#if look !== "solid"}<LanguageButton onCard onclick={onlanguage} />{/if}
-        <IconButton icon="close" label={words.common.close} onclick={askToClose} />
+        <IconButton icon="close" disabled={busy} label={words.common.close} onclick={askToClose} />
       </div>
       <div class="body" bind:this={body} class:middle={look === "done" || look === "confirm"}>
         {#if look === "done"}<span class="big"><Icon name="check" size="big" /></span>{/if}
@@ -219,11 +222,11 @@
   .card::before { content: ""; align-self: center; flex: none; width: var(--grab-width); height: var(--grab-height); border-radius: var(--grab-height); background: var(--grab); }
   .glass { background: var(--glass-heavy); }
   .top { display: flex; flex: none; align-items: center; gap: var(--space-2); min-height: var(--target); }
-  .title { flex: 1; min-width: 0; margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
+  .title { overflow-wrap: anywhere; flex: 1; min-width: 0; margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
   .body { display: flex; flex-direction: column; gap: var(--space-3); }
   .body :global(p) { margin: 0; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); color: var(--sage); }
   .middle { align-items: center; text-align: center; }
-  .middle h2 { margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
+  .middle h2 { max-width: 100%; overflow-wrap: anywhere; margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
   .big { display: grid; place-items: center; width: var(--done-mark); height: var(--done-mark); border-radius: var(--radius-round); background: var(--felt-raised); color: var(--pay-light); }
   .big :global(.icon) { width: var(--done-icon); height: var(--done-icon); }
   .actions { position: sticky; bottom: calc(var(--space-6) * -1); display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0 var(--space-6); margin-bottom: calc(var(--space-6) * -1); }

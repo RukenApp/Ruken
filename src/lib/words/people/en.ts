@@ -9,6 +9,7 @@ export const words = {
     mute: "Mute", unmute: "Unmute", restrict: "Restrict", unrestrict: "Unrestrict", block: "Block", unblock: "Unblock",
     memberMute: "Hide their reposts and reviews. They aren't told.",
     makerMute: "Hide their clips from your feed. Games you own still play.",
+    unrestrictLine: "Their replies to you show to everyone again.",
     restrictLine, memberBlock: "They can't see your page or find you.",
     makerBlock: "Hides their games and stops following. Games you own still play.",
     muteToo: (name: string) => "Mute " + name + " too",
