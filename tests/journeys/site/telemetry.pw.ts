@@ -9,7 +9,7 @@ import { catchPostHog, sentrySeen, toSentry } from "../../support/stand-ins.ts";
 const BASE = "http://localhost:4173";
 
 async function consent(context: BrowserContext, value: string): Promise<void> {
-  await context.addCookies([{ name: "rk_consent", value, url: BASE }]);
+  await context.addCookies([{ name: "rk_consent", value, url: BASE, httpOnly: value.startsWith("v1.") }]);
 }
 
 /** Throws an error in the page outside any handler, as a broken screen would. */
