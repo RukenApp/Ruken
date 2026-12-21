@@ -34,7 +34,7 @@ export const words = {
     blocked: (name: string) => name + " blocked.", unblocked: (name: string) => name + " unblocked",
   },
   list: {
-    title: "People", blocked: "Blocked", muted: "Muted", restricted: "Restricted",
+    title: "People", unmuted: (name: string) => name + " unmuted", blocked: "Blocked", muted: "Muted", restricted: "Restricted",
     count: (n: number) => n === 0 ? "Nobody" : n === 1 ? "1 person" : n + " people",
     empty: "Nobody here", hint: "People you block, mute or restrict show here.",
     failed: "This list didn't load", connection, retry, more: "Show more", loading: "Loading",

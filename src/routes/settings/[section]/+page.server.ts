@@ -2,7 +2,8 @@ import { error, redirect } from "@sveltejs/kit";
 import { accountsOf, sections } from "../../../features/accounts/accounts.ts";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, params, request }) => {
+export const load: PageServerLoad = async ({ locals, params, request, setHeaders }) => {
+  setHeaders({ "cache-control": "private, no-store" });
   const section = sections.find(part => part === params.section);
   if (!section) error(404);
   const { viewer, root, consent } = locals;

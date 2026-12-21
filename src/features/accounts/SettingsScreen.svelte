@@ -1,6 +1,6 @@
 <!-- Linktree Settings on a solid Xbox Game Pass shell. -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
@@ -13,9 +13,13 @@
   import AccountFields from "./AccountFields.svelte";
   import { change, type Settings, type Section } from "./settings.ts";
 
-  let { settings, games = 0, gamesLabel, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
-    settings: Settings; games?: number; gamesLabel?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
+  let { settings, games = 0, gamesLabel, fromPeople = false, peopleLabel, peopleValue, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
+    settings: Settings; games?: number; gamesLabel?: string; fromPeople?: boolean; peopleLabel?: string; peopleValue?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
   } = $props();
+  let peopleRow = $state<HTMLDivElement>();
+  $effect(() => {
+    if (fromPeople && peopleRow) void tick().then(() => peopleRow?.querySelector("button")?.focus());
+  });
   const words = getWords();
   const w = words.settings;
   const date = $derived(new Intl.DateTimeFormat(words.locale, { day: "numeric", month: "long", timeZone: "America/Chicago" }).format(settings.date));
@@ -65,6 +69,9 @@
         <Row title={words.gettingIn.password} onclick={navigate("/settings/password")} />
         <Row title={w.devices} value={w.places(settings.count)} onclick={navigate("/settings/devices")} />
         {#if settings.teen}<Row title={w.feed} onclick={navigate("/settings/feed")} />{/if}
+        {#if peopleLabel}
+          <div bind:this={peopleRow}><Row title={peopleLabel} value={peopleValue} onclick={navigate("/settings/people")} /></div>
+        {/if}
         {#if videoLabel}<Row title={videoLabel} value={videoValue} onclick={navigate("/settings/video")} />{/if}
         <Row title={words.languageCard.title} value={words.language.name} onclick={navigate("/settings/language")} />
         <Row title={w.help} onclick={navigate("/help")} />
@@ -112,7 +119,7 @@
       </div>
     {/snippet}
   </Card>
-{:else if section !== "language" && section !== "devices" && section !== "video"}
+{:else if section !== "language" && section !== "devices" && section !== "video" && section !== "people"}
   <AccountFields {settings} {section} {sample} {onback} {onclose} {onlanguage} />
 {/if}
 <LanguagePicker solid bind:open={language} onclose={() => { if (section === "language") onback(); }} />
@@ -122,7 +129,7 @@
   .list { display: grid; gap: var(--space-3); }
   .rows, .banner { background: var(--felt-raised); border-radius: var(--radius-box); }
   .rows :global(.row) { border-radius: var(--radius-none); }
-  .rows :global(.row:first-child) { border-top: 0; }
+  .rows > :global(.row:first-child) { border-top: 0; }
   .banner { padding: var(--space-3); color: var(--sage); }
   .banner strong { display: block; color: var(--coral); font-size: var(--text-lg); }
   .details, .pair { display: grid; gap: var(--space-2); }

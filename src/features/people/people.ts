@@ -1,3 +1,3 @@
 export type { Apart, FriendsSee, LimitKind, Relation } from "./ports.ts";
-export { apartOf, apartSql, restrictedSql, limitsOf, listLimit, notApart, relationTo, setLimit } from "./repository.ts";
+export { apartOf, apartSql, restrictedSql, peopleCount, limitsOf, listLimit, notApart, relationTo, setLimit } from "./repository.ts";
 export { readLimit } from "./rules.ts";

@@ -106,6 +106,14 @@ export async function apartOf(viewerId: string | null): Promise<Apart> {
   return sets;
 }
 
+// A person can be both muted and restricted. Count their page once.
+export async function peopleCount(userId: string) {
+  const [row] = await prisma().$queryRaw<{ total: number }[]>`
+    SELECT count(DISTINCT l."otherId")::int AS total FROM "PersonLimit" l
+    JOIN "MakerPage" p ON p."userId" = l."otherId" WHERE l."userId" = ${userId}`;
+  return row!.total;
+}
+
 const listRule = { max: 120, windowMs: 60_000 };
 export function listLimit(userId: string, clock = systemClock) {
   return createRateLimiter(prisma(), clock).hit("api:people:list:" + userId, listRule);

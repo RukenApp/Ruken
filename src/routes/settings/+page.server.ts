@@ -1,15 +1,17 @@
+import { peopleCount } from "../../features/people/people.ts";
 import { makerGameCount } from "../../features/games/games.ts";
 import { redirect } from "@sveltejs/kit";
 import { accountsOf } from "../../features/accounts/accounts.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 const signIn = "/sign-in?next=/settings";
-export const load: PageServerLoad = async ({ locals, request, url }) => {
+export const load: PageServerLoad = async ({ locals, request, url, setHeaders }) => {
+  setHeaders({ "cache-control": "private, no-store" });
   const { viewer, pendingDeletion, root, consent } = locals;
   const id = viewer?.userId ?? pendingDeletion?.userId;
   if (!id) redirect(303, signIn);
   const settings = await accountsOf(root).settings(id, consent, root.placeOf(request).country, viewer ? undefined : pendingDeletion?.purgeAfter);
-  return { settings, games: viewer ? await makerGameCount(id) : 0, kept: !!viewer && url.searchParams.has("kept") };
+  return { settings, people: viewer ? await peopleCount(id) : 0, games: viewer ? await makerGameCount(id) : 0, kept: !!viewer && url.searchParams.has("kept") };
 };
 
 export const actions: Actions = {

@@ -366,6 +366,10 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ### H. The People list
 
+- `tests/journeys/people/people-list.pw.ts` › `the People list undoes each kind`
+- `tests/journeys/people/people-list.pw.ts` › `an empty list says so`
+- `tests/journeys/people/people-list.pw.ts` › `a failed list offers Try again`
+
 ### I. What friends see
 
 ### J. Followers and following
