@@ -144,12 +144,14 @@ The checks below cover the merged implementation and preview flows (spec PR 111)
 - [x] RukenAppV1 archived with #508, #512 and #514–#517 open. #513 merged before archive.
 
 **Slice 7: People** (V1 apps spec, Player pages and Friends)
-- [ ] A player's own page like a maker's (photo, banner, links, sections they arrange); under-18 pages friends only
-- [ ] What friends are playing, played and earned, each switchable
-- [ ] Block, mute and restrict, and the People list; Report on every person and page (reports on people are section 5 data)
-- [ ] Settings: People, Video quality (V1 video quality spec)
-- [ ] Search finds members too, not only games and makers (player pages exist since the profile page, owner 2026-12-06 18:21 UTC)
-- [ ] Block, mute, restrict and Report from a member's page (the page's menu today has Report only)
+- [x] A player's own page like a maker's (photo, banner, links, sections they arrange); under-18 pages friends only
+- [x] What friends are playing, played and earned, each switchable
+- [x] Block, mute and restrict, and the People list; Report on every person and page (reports on people are section 5 data)
+- [x] Settings: People, Video quality (V1 video quality spec)
+- [x] Search finds members too, not only games and makers (player pages exist since the profile page, owner 2026-12-06 18:21 UTC)
+- [x] Block, mute, restrict and Report from a member's page
+
+PRs #194–#212 and Unit M close Slice 7. At handoff, `main` was green and the live checks for https://ruken.io confirmed the 308 redirect, HSTS, RKN branding and expiry of V1's `rk_consent`. Gate 3 deferred verified ticks, automatic picture, banner and link checks, video banners and the Spotify song. Before Slice 12, Gate 6 needs the owner to read the new Cookies and Privacy lines, then approve one PR to bump both dates in `changed.ts` and update `OWNER_READ` in `signed.ts`.
 
 **Slice 8: Staff** (V1 main design 5.5, roadmap slice 4, AI review)
 - [ ] Admin portal: staff sign-in with an authenticator app, staff roles, one superadmin (the owner; owner, 2026-12-12 04:47 UTC) with Leads who run the team day to day, every staff action recorded. It is the only place the owner signs in for daily work, and every job can be handed to hired staff (owner, 04:44 UTC): an Owner room (only-you items, who does what, away mode, every outside service and its spend), a new hire's first week (practice on past cases, then a second person checks), and How we do it pages kept up by the AI
@@ -226,9 +228,9 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 6: ruken.io switch (legal pages, ruken.io switch, RukenApp archived) | 3 | Slice 5b merged, owner waived the 20-run CI count | Units A–I complete. A–G #162–#169, H #189, pre-switch fix #190, post-switch fixes #191–#192 and [Unit I closeout](cutover.md#what-happened). |
 | Slice 6 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 6 merged | waiting |
 | Mockups of every V1 feature, one page per topic (14 topics, section 3); each topic is done before its slice starts; the screens still to draw are in section 3a | 1 | nothing; runs beside the build | done: all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC |
-| Slice 7: People (player pages, friends' activity, block, mute, restrict, settings) | 3 | slice 6 merged; Social, and You, library and settings mockups approved | waiting |
+| Slice 7: People (player pages, friends' activity, block, mute, restrict, settings) | 3 | slice 6 merged; Social, and You, library and settings mockups approved | merged (#194–#212 and Unit M) |
 | Slice 7 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 7 merged | waiting |
-| Slice 8: Staff (admin portal, authenticator sign-in, AI review and appeals, reports queue, image and link checks) | 3 | slice 7 merged; Staff mockups approved | waiting |
+| Slice 8: Staff (admin portal, authenticator sign-in, AI review and appeals, reports queue, image and link checks) | 3 | slice 7 merged; Staff mockups approved | spec merged in #203, implementation waiting |
 | Slice 8 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 8 merged | waiting |
 | Slice 9: Store (DLC and subscriptions on the game page, buy card, Extras while playing, Ruken hooks and achievements, cancel, membership refunds only) | 3 | slice 8 merged; Store mockups approved | waiting |
 | Slice 9 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 9 merged | waiting |
@@ -252,7 +254,6 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | ReportCard: words typed under Something else are lost on Close, with no "Leave without saving?" | `src/lib/ui/ReportCard.svelte` | PR 80 |
 | ClipPlayer: turning the screen while paused starts the clip; a file error while paused stays paused | `src/lib/ui/ClipPlayer.svelte` | PR 80 |
 | ShareCard: a picked friend outside the first five has no face on the first view | `src/lib/ui/ShareCard.svelte` | PR 80 |
-| PersonRow "following" cuts the name short at 360 | `src/lib/ui/PersonRow.svelte` | PR 80 |
 | Stories: shared cards' first `data-state` is the Card's; PersonRow saving and didn't save say follow; no story for GameTile Live, MessageBubble from the helper or staff, Banner with a video, BuyCard storeSheet | `src/stories/` | PR 80 |
 | MessageBox's comment says done empties the box; `live.pw.ts` has its own 15 second wait | `src/lib/ui/MessageBox.svelte`, `tests/stories/live.pw.ts` | PR 80 |
 | Review skill's Important says "breaks a criterion", REVIEW.md says "a criterion's behaviour": align the words | `.claude/skills/review/SKILL.md` | PR 81 |
@@ -323,6 +324,20 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | Check footer stacking for long maker names at 844×390 | `src/lib/ui/Tile.svelte:47` | Slice 5b |
 | Replace synthetic captures with real catalogue games before public launch | `src/features/pages/landing/art/{feed,game,play,maker-page,pad}.jpg` | Gate 6 |
 | Get owner sign-off on the linked 3×2 hero wall | `src/features/pages/landing/LandingHero.svelte:56-57` | Gate 6 |
+| Reserve room for the tick at 360px | `ChoiceList` | Slice 7 B |
+| Narrow the axe scan on `/feed` to the relevant controls | `video-quality.pw.ts` | Slice 7 B |
+| Test readable `getItem` with a throwing `setItem` | Video quality storage tests | Slice 7 B |
+| Scope `countedReplies` to the page with `AND t.id = ANY(${page}::text[])` | `src/features/talks/repository.ts:46` | Slice 7 D |
+| Revisit `.pload`, `.pfail`, the review row, tab widths, count links and the 1440px layout. Add a story with one failed tab | Member page and stories | Slice 7 E, Opus review |
+| Dim the picker and crop frame during `banner-busy`. Cap the banner height on short landscape screens | Banner editor | Slice 7 F |
+| Lock direct menu saves with `busy` | `PersonMenu.svelte:62` | Slice 7 G |
+| Make body scrolling obvious on a sideways phone in `person-failed` | Person menu | Slice 7 G |
+| Reconcile the spec and mockup for the blocked page’s ⋯ and heading, mute toast wording and `ReportCard` footer toggle | Person menu and report | Slice 7 G |
+| Check the sliver of header above sticky `.rk-tabs` after scrolling on a sideways phone | People list | Slice 7 H |
+| Compare the `Switch` row tile styling with `#sfriends` | What friends see | Slice 7 I |
+| Keep the shared `Card` header in view when scrolling at 360×640 and 844×390 | `FollowsCard` review | Slice 7 J |
+| Remove the checkmark beside Try again after a failed Follow | `PersonRow` | Pre-existing, Slice 7 J |
+| Investigate cold starts exceeding Bun's default 5s timeout. Passes with `--timeout 30000` | `tests/lib/words/languages.test.ts` | Pre-existing, Slice 7 |
 
 ## 3. Mockup topics
 
@@ -366,7 +381,7 @@ Checked 2026-12-06 21:13 UTC by following every button and link on every page in
 | Creator studio, Sent for a check; one fan clip | (inbox) | The creator's inbox notices: a fan clip passed, was sent back, or was hidden because the maker turned fan clips off | 14 | 10a |
 | Studio, Preview | Try it | A try mode for team and playtesters: the game runs without saving, with a "This is a try" bar | 7 | 4 |
 | Studio, Team and AI helpers | Turn it on (two-step sign-in) | Turning on two-step sign-in for an Owner | 4 | 4 |
-| Studio, Verified tick | Add it (studio: legal name and number, address, company email and its code) | The three forms for the studio tick | 7 | 7 |
+| Studio, Verified tick | Add it (studio: legal name and number, address, company email and its code) | The three forms for the studio tick | 7 | Deferred at Gate 3 |
 | Studio, Files | Short guide (was "2-minute guide") | The short guide to sending a game | 7 | 4 |
 | Studio, Files and Versions | Add a version | As many versions as the maker likes (owner 19:05 UTC 12-11; the Uncensored version is the example drawn); grown-ups-only versions show only to age-checked grown-ups (owner 15:26 UTC 12-11); the version card on the game page is drawn (`game.html#ruken.editions`) | 7 | 4 |
 | Studio, a live game | (inbox) | The release-day line in the Studio inbox ("Moss Runner is out") | 7 | 4 |
@@ -457,8 +472,8 @@ V1 was read from `RukenApp/RukenAppV1` at `main` (archived): its last roadmap (`
 |---|---|---|
 | You page: saved, liked, reposted and sent games; account; My games (V2 22:04) | 3, 5 | Drawn: you `#one` `#split` |
 | Your games (library): Continue, recently played, hours in each game, DLC and passes you own, your wishlist (apps spec) | 5 | Drawn: you `#one #played #wishlist #bought` |
-| A player's own page, like a maker's: photo, banner, links, sections they arrange (apps spec); others see only a member's reposts and reviews (owner's card, 2026-12-06 18:22 UTC) | 7 | Drawn: profile `#player`. V1's "under-18 pages friends only" is overruled: teens show in follower lists like everyone (owner's card, 2026-12-06 19:00 UTC) |
-| Settings: notifications (each off until turned on), People (blocked, muted, restricted), Video quality (apps spec; video quality) | 7 | Drawn: profile `#player.mine.snote` `.speople` `.svid` (in-app alerts: inbox `#pings`) |
+| A player's own page with picture, banner, links and sections | 7 | Shipped. Under-18 pages are friends only beyond name, address, counts and Follow. Even friends see no picture, banner or links. |
+| Settings | 7 | People and Video quality shipped. In-app alerts shipped in Slice 5b. Slice 11 covers Texts we send. |
 | Language: Ruken picks from your phone or browser, and you can change it in Settings (owner, 2026-12-05 17:24 UTC); the button is also on the cookie notice and sign-in (owner, 19:30 UTC) | 3 | Drawn: you `#language`, sheets `#lang` |
 | Inbox: replies to your reviews and talks, makers' answers, playtest yes, wishlist games out, game news, reports looked at, new followers; a bell in the menu; What pings you (owner, 2026-12-05 17:31 UTC; Your turn stays games friends sent) | 5b | Shipped in Slice 5b. Texts, push and Ask Ruken follow in Slice 11 |
 | Studio inbox: checks, reports, team changes waiting for an OK, help answers, reviews, sales (owner, 2026-12-05 17:22 UTC) | 5b | Maker help shipped in Slice 5b. Reviews have their own Studio room. Checks and decisions belong to Slices 4 and 8, sales and pay to Slices 9 and 10, and team rows to the team slice |
@@ -504,11 +519,11 @@ V1 was read from `RukenApp/RukenAppV1` at `main` (archived): its last roadmap (`
 | Follow a maker (maker credit and follow) and follow a game (apps spec) | 5 | Part: maker Follow; following a game needs drawing |
 | Friends are two people who follow each other (games sent to you D2) | 5 | No screen of its own |
 | Send a game to friends from Share; Your turn (games sent to you) | 5 | Part: share panel; the friend picker needs drawing |
-| What friends are playing, played and earned, each switchable (apps spec, Friends) | 7 | Drawn: profile `#player.friend`, switches `#player.mine.sfriends` |
-| Block, mute, restrict, and the People list (apps spec, Friends) | 7 | Drawn: profile ⋯ `#player.pmenu` (`.muteon` `.restrq` `.blockq` `.blocked`), People `#player.mine.speople` |
-| Followers and following lists, open to anyone; teens show in them like everyone (owner's cards, 2026-12-06 18:45 and 19:00 UTC) | 7 | Drawn: profile `#fol` `#folg` |
-| Search finds members | 7 | Drawn: feed `#search.srmem` |
-| Report on every page, review, reply, talk and person (apps spec; V2 07:42) | 4, 5, 7 | Part: drawn on game (`#thread.report` `.reported`), feed and maker page; people still to draw |
+| What friends are playing, played and earned, each switchable (apps spec, Friends) | 7 | Shipped: profile `#player.friend`, switches `#player.mine.sfriends` |
+| Block, mute, restrict, and the People list (apps spec, Friends) | 7 | Shipped: profile ⋯ `#player.pmenu` (`.muteon` `.restrq` `.blockq` `.blocked`), People `#player.mine.speople` |
+| Followers and following lists, open to anyone on public adult pages and friends only on teen pages. Teens appear without pictures (owner's cards, 2026-12-06 18:45 and 19:00 UTC) | 7 | Shipped: profile `#fol` `#folg` |
+| Search finds members | 7 | Shipped for signed-in members. Finding a teen requires their whole address (`#search.srmem`). |
+| Report on every page, review, reply, talk and person (apps spec; V2 07:42) | 4, 5, 7 | Shipped. Any person’s page can be reported, with an optional mute after sending. |
 
 ### Topic 9: Store: membership, DLC and season passes
 
@@ -624,7 +639,7 @@ Checked again 2026-12-05 against the Maker studio mockup (`docs/mockups/player/s
 | Studios: a studio owns games and the page; people belong to several, each as Owner, Can edit or Can see numbers; invites; shown or hidden on the page | 4 | V1 ties games and `MakerPage` to one user (owner's cards, 16:53-16:55 UTC) |
 | A Can edit change waiting for an Owner's OK, with who changed what | 4 | Before the Ruken check (owner's card, 16:55 UTC) |
 | Leaving a studio: hand over to an Owner, or give the games to Ruken, or take them off | 4 | Owner, 16:55 UTC |
-| Verified ticks: maker or business, the request, what was checked, when given or taken away | 7 | Free, never bought (owner, 16:54 UTC); business needs a legal name, number and a company email. Owner 2026-12-11 14:13 UTC: only a few get one, a little less strict than old Twitter; a studio also gives its real business address (no PO box). Drawn rules: 3 months on Ruken, 5,000 players, no broken rules in 6 months, page picture and line, photo ID (maker), two-step sign-in, a link back; a person looks at every ask. The photo ID goes through Didit, so Ruken never sees it (owner, 2026-12-11 20:16 UTC). Checks run on Didit (owner, 2026-12-11 19:23 UTC): when a studio applies, a company registry check (about $2-3) and proof of address (about $0.20); a maker payout ID check only if Coinflow doesn't run its own |
+| Verified ticks: maker or business, the request, what was checked, when given or taken away | Deferred at Gate 3 | Free, never bought (owner, 16:54 UTC); business needs a legal name, number and a company email. Owner 2026-12-11 14:13 UTC: only a few get one, a little less strict than old Twitter; a studio also gives its real business address (no PO box). Drawn rules: 3 months on Ruken, 5,000 players, no broken rules in 6 months, page picture and line, photo ID (maker), two-step sign-in, a link back; a person looks at every ask. The photo ID goes through Didit, so Ruken never sees it (owner, 2026-12-11 20:16 UTC). Checks run on Didit (owner, 2026-12-11 19:23 UTC): when a studio applies, a company registry check (about $2-3) and proof of address (about $0.20); a maker payout ID check only if Coinflow doesn't run its own |
 | Age worked out from answers: fighting, scary, rude words, drinking or drugs, nudity or sex, gambling, crude jokes, paid surprise boxes, and a free note; lined up with the IARC questionnaire areas; players also see "Players can talk" and "Extras for sale" (owner, 2026-12-11 19:09 UTC) | 4 | Replaces picking the age (owner's card, 16:53 UTC); V1's `ContentMark` has 3 values |
 
 Already in V1's database: drafts and where the maker stopped, the agreement (`MakerAgreement`), age rating and content marks (blood and gore, sex or nudity, drugs), other websites (`connectHosts`), the "show how many played" switch, new versions (`GamePull`), taken off and thrown away (`GameState`), wishlists, play time by day, the maker name and address (`MakerPage`).
@@ -648,7 +663,7 @@ Owner, 2026-12-05 16:58 UTC: everything in the Maker studio works from `npx ruke
 | Numbers | `numbers` | 4 |
 | Reviews: read, answer, report | `reviews`, `reviews answer`, `reviews report` | 5 |
 | Talks: read, start, pin, close, reopen and report | `talks`, `talks start`, `talks pin`, `talks close`, `talks report` | 5 |
-| Verified tick: what's still needed, ask for it | `verify`, `verify ask maker`, `verify ask business` | 7 |
+| Verified tick: what's still needed, ask for it | `verify`, `verify ask maker`, `verify ask business` | Deferred at Gate 3 |
 | Achievements, and the code a game sends | `achievements`, `achievements add` | 3, 9 |
 | Store extras, with the "you get" share shown beside each price | `extras`, `extras add`, `extras take-off` | 9 |
 | A game's Fan clips and Playing now switches | `set fan-clips on`/`off`, `set playing-now on`/`off` | 10a |

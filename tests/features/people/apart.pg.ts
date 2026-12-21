@@ -28,7 +28,6 @@ import { rules } from "../sends/handlers.ts";
 const reads = ["profiles", "activity", "follows", "search-members", "search-games", "search-makers", "fresh", "followed",
   "game", "library", "play", "faces", "turn", "dot", "friends", "send-game", "send-talk", "follow", "reviews", "answers",
   "talks", "thread", "replies", "helpful", "like", "reply", "inbox", "unread", "ask", "open", "studio", "staff", "counts"];
-const PENDING: string[] = [];
 let database: TestDatabase;
 const handle = databasePerRequest(() => database.prisma, () => {});
 const clock = new TestClock("2026-12-20T12:00:00Z");
@@ -186,7 +185,7 @@ for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind,
       }
       await db.helpThread.update({ where: { id: me.help }, data: { state: "fixed" } });
       check("ask", result(await ask(viewer, key(), target.slug, "other", "Help", clock), apart ? 404 : null));
-      expect([...tested, ...PENDING].sort()).toEqual([...reads].sort());
+      expect([...tested].sort()).toEqual([...reads].sort());
     }
     if (kind === "restrict") {
       // Neither starter nor parent alone covers both ways a reply can be addressed.
@@ -219,8 +218,8 @@ for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind,
   },
 }), 30000);
 
-it("covers every §2.2 read or assigns it to the remaining People units", () => {
-  expect([...covered, ...PENDING].sort()).toEqual([...reads].sort());
+it("covers every §2.2 read", () => {
+  expect([...covered].sort()).toEqual([...reads].sort());
 });
 
 async function checkRoutes(me: Person, other: Person, hidden: boolean, apart: boolean, young: boolean) {

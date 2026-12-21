@@ -544,7 +544,6 @@ it("only the people repository accesses limits and friend settings outside accou
 
 it("classifies every repository and tracks adoption of the people rule", () => {
   const showing = ["actions", "feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks"];
-  const NOT_YET: string[] = [];
   const exceptions = {
     accounts: "Own account and purge",
     checks: "Staff and Studio views are unfiltered",
@@ -558,7 +557,6 @@ it("classifies every repository and tracks adoption of the people rule", () => {
   expect(files("src/features", /^repository\.ts$/).sort()).toEqual(
     [...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + "/repository.ts").sort(),
   );
-  for (const name of NOT_YET) expect(showing).toContain(name);
   for (const name of showing) {
     const path = "src/features/" + name + "/repository.ts";
     const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
@@ -568,7 +566,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
       (node.importClause.name || (node.importClause.namedBindings &&
         (ts.isNamespaceImport(node.importClause.namedBindings) ||
           node.importClause.namedBindings.elements.some(binding => !binding.isTypeOnly)))));
-    expect(usesRule, path).toBe(!NOT_YET.includes(name));
+    expect(usesRule, path).toBe(true);
   }
 });
 

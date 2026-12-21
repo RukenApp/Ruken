@@ -1,10 +1,34 @@
 # A person's page (member, maker, creator, studio)
 
-Part of the [component and architecture map](README.md). Mockup: `profile.html` (379 states in the gallery). One shared design for every kind of account; only the sections differ (owner, 2026-12-06 18:14 UTC). It replaced the old You page and Maker page, and the account settings live behind its gear (owner, 2026-12-06 18:30 and 18:32 UTC). Slices: `people` (roadmap slice 7), `accounts` and `membership` for the Settings rows (slice 3), `store` for What you own (slice 9), `creators` (slice 10a). Address: `/@<name>` as drawn here (the owner's pick, 2026-12-12 06:59 UTC); Settings at `/settings/<row>`.
+Part of the [component and architecture map](README.md). The [People spec](../specs/2026-12-21-slice-7-people-design.md) defines the shipped scope. The Linktree-style page in `profile.html` also draws future account types and tools.
 
-A mix of a link page, a portfolio and a social page. The top is a layout the owner of the page picks. Under it sit tabs. Everything else (settings, lists, editing) opens as cards over the page.
+## Shipped through Slice 7
 
-## Components
+| Where | What works |
+|---|---|
+| `/@<name>` | A listed member page shows a name, address, counts and Follow. Only the owner can see an unlisted page and put it up. `PersonTabs` loads Reposts and Reviews independently. Makers also show games. |
+| `/make/page/banner` and `/make/page/sections` | The `banner` room crops a still picture to 3:1 using `CropBox`. The `sections` room reorders and hides sections. The browser, CLI and MCP share these choices. |
+| Counts | `FollowsCard` opens Followers and Following with search, Follow and Show more. Counts are totals even when the list hides rows. |
+| Page menu | `PersonMenu` offers mute, restrict, block and report. `PageReport` keeps the reporter private and can mute the person after the report succeeds. |
+| `/settings/people` | `PeopleList` lists blocked, muted and restricted people and lets you undo each choice. |
+| `/settings/friends` | `FriendsSee` controls Playing now, Played this week and Just earned. Each starts on. `FriendActivity` shows eligible games to mutual friends and lets the owner see their own lines. |
+| `/settings/video` | `VideoQuality` offers Auto, Save data and Best. The choice stays on this device in `rk_video_quality`. |
+
+Under 18, only friends see beyond the name, address, counts and Follow. Even friends cannot see the picture, banner or links. Only friends can open a teen's follower and following lists. Other lists can include teens without pictures. Search finds members only for signed-in people and requires a teen's whole address.
+
+The **apart rule** applies a block in either direction. The blocker sees the top and Unblock. The other account gets the missing-page response, including on outgoing links and reports. Public adult pages remain visible signed out. Blocking removes both follows and shared games and talks. Unblocking restores none of them. Muting hides posts while leaving the page available. Restricting hides friend activity from that person and limits their replies to the writer, staff and the game's maker in Studio. Nobody gets a notice.
+
+## Deferred work
+
+- Slice 8 covers automatic picture, banner and link checks. Slice 9 covers membership and purchases. Slice 10a covers creator views, fan clips, streams and the live badge.
+- The profile merge would move private library and account features from `/me` onto the shared page. Maker layouts, contact, work and page numbers await maker work. Studio team pages and People grids await team work.
+- Verified ticks, video banners and the Spotify song remain deferred. The QR share card is outside Slice 7.
+
+## Mockup reference
+
+The remaining tables and diagrams describe the full design in `profile.html`, including proposals. Use the shipped table above to check what is available today.
+
+## Components in the mockup
 
 Shared: AppShell, TopRow, MenuBar, LanguageButton, Card, Dim, Toast (with Undo), Button, FollowButton, IconButton, Tabs, Chips, Switch, ChoiceList, TextField, SearchField, PhoneField, CodeField, PasswordField, CountryPicker, Face, Stars, ReviewCard, GameTile, PersonRow, Skeleton, Spinner, FailedState, EmptyState, MessagePage, ShowMore, ClipPlayer, MediaViewer, ShareCard (as "Share this page" with the QR code), ReportCard, SignInAskCard, LanguageCard, VerifiedInfoCard, GamepadHelpCard, GamepadKeyboard, HintRow, FocusRing.
 
@@ -35,7 +59,7 @@ Only here:
 | **YourFeedCard** | "Learn from what I watch", More of, Less of, Start my feed fresh; a teen needs a parent's yes | `#feedme` |
 | **PersonMenu** | the three dots on someone else's page: Mute, Restrict, Block, Report this page | `#pmenu` |
 
-## What shows for whom
+## What the mockup shows for each account
 
 | Section | Member | Maker | Creator | Studio |
 |---|---|---|---|---|
@@ -47,7 +71,7 @@ Only here:
 | Page numbers | no | yes | no | yes |
 | On your own page | Edit page, Layout, Settings, Keep playing, Saved, Liked, Game library, What you own, Your feed | the same | the same | Edit the studio's page, Page numbers |
 
-## State machines
+## State machines in the mockup
 
 ### The page
 
@@ -142,14 +166,14 @@ stateDiagram-v2
 
 ### Followers and following
 
-One card with two tabs and a search box: Loader with ShowMore (`#fol`, `#folg`, `.lload`, `.lfail`, `.lmore`, `.lmorefail`, `.lnone`), search (`.fq`, `.fnomatch`), Follow and Unfollow in the row. Teens show like everyone else (owner, 2026-12-06 19:00 UTC).
+One card with two tabs and a search box: Loader with ShowMore (`#fol`, `#folg`, `.lload`, `.lfail`, `.lmore`, `.lmorefail`, `.lnone`), search (`.fq`, `.fnomatch`), Follow and Unfollow in the row. Teens appear without pictures (owner, 2026-12-06 19:00 UTC).
 
-## Page flow
+## Page flow in the mockup
 
 - In: a maker's name anywhere, a face in a list, search, a shared link or QR code, the "You" place on the menu bar (your own page), "Part of <studio>".
 - Out: a game tile to its game page; Play from Keep playing and the Game library; a link out to the web; Contact to email or a website; "How to ask for a tick" to Studio (`studio.html#verify`); Change card and Join to `join.html`; Help, About, Terms, Privacy and the texts sample to `site.html`; a stream or fan clip to the feed; Sign in and Make an account to the sign-in cards.
 
-## What it needs from the server
+## Server needs for the full mockup
 
 `profiles`: the page in one read (kind or kinds, layout, banner, song and its part, links, counts, tick, open to work, is it mine, what I am to them), each tab's list, save the page, save the layout, the page numbers. `people`: follow, lists with search, mute, restrict, block and their lists. `account`: name and address (is it free), phone change, password, where I'm signed in, language, cookies, texts, what friends see, video quality, sign out, delete and keep. `membership`: what I have, cancel, money back, restore. `library`: played, wishlist, playtests, what I own. `feed`: what my feed learned, take one off, start fresh, the teen's ask to a parent. `media`: picture, banner and work uploads with their check. `songs`: search Spotify, a song's preview. `moderation`: report a page.
 

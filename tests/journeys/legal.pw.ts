@@ -254,6 +254,24 @@ test("the Privacy page names what marks, follows, sends, reviews and talks keep"
     "playtest", "GitHub", "report a maker's page"]) await expect(article).toContainText(phrase);
 });
 
+test("Privacy explains member pages, friend activity and limits", async ({ page }) => {
+  await openApp(page, "/privacy");
+  const article = page.getByRole("article");
+  for (const phrase of [
+    "any picture, banner and links you add, and the order of your sections",
+    "Others see just your name, address, counts and Follow",
+    "Nobody else, even a friend, sees your picture, banner or links",
+    "only by your whole address",
+    "what you're playing now, what you played this week and what you just earned",
+    "All three switches start on",
+    "People list in Settings",
+    "Unblocking brings none of them back",
+    "Signed-out visitors can still see public adult pages",
+    "mute the person once the report goes through",
+    "We clear blocks, mutes and restrictions in both directions",
+  ]) await expect(article.getByText(phrase)).toBeVisible();
+});
+
 test("Privacy explains inbox activity, maker questions and report decisions", async ({ page }) => {
   await openApp(page, "/privacy");
   const article = page.getByRole("article");
