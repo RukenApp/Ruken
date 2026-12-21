@@ -1,13 +1,19 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
+  import { PeopleList } from "../../../features/people/people.browser.ts";
   import { VideoQuality } from "../../../features/you/you.browser.ts";
   import { settingsScreen } from "../../../features/accounts/accounts.browser.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
 </script>
 
-{#if data.section === "video"}
+{#if data.section === "people"}
+  {#await PeopleList() then List}
+    <List onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
+      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} />
+  {/await}
+{:else if data.section === "video"}
   <VideoQuality onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))} />
 {:else}
   {#await settingsScreen() then screen}

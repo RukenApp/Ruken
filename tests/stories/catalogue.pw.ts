@@ -37,6 +37,23 @@ for (const story of stories) {
       if (story.name === "person muted" || story.name === "person blocked")
         await expect(page.locator("[data-maker-page]")).toHaveAttribute("data-relation", story.name.split(" ")[1]!);
     }
+    if (story.title === "People/PeopleList") {
+      const panel = page.locator("#speople");
+      await expect(panel).toHaveAttribute("data-state", story.name === "busy" ? "ready" : story.name.split(" ")[0]!);
+      if (story.name === "busy") {
+        await expect(panel.locator(".entry button[aria-busy=true]")).toHaveAttribute("data-state", "busy");
+        expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+      }
+      if (story.name.startsWith("ready")) {
+        expect(await panel.evaluate(node => node.querySelector(".rk-tabs")!.clientWidth === node.querySelector(".rows")!.clientWidth)).toBe(true);
+        await expect(panel.getByRole("tab", { selected: true })).toHaveText(story.name.split(" ")[1]!, { ignoreCase: true });
+        await expect(panel.locator("img")).toHaveCount(0);
+        await expect(panel.locator(".initial").first()).toHaveText(story.name === "ready muted" ? "N" : "D");
+        expect(await panel.locator(".words > *").evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth))).toBe(true);
+      }
+    }
+    if (story.title === "Accounts/Settings" && story.name === "settings")
+      await expect(page.getByRole("button", { name: /People/ })).toContainText("4 people");
     await storyHasSettled(page);
   }
   test.describe(`${story.title} / ${story.name}`, () => {

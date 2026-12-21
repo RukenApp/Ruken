@@ -176,3 +176,20 @@ it("bounds each set independently and reads restrictions in the incoming directi
   expect([sets.apart.size, sets.muted.size, sets.restrictedBy.size]).toEqual([5000, 5000, 5000]);
   expect((await apartOf("bulk-1")).restrictedBy.size).toBe(0);
 }), 30000);
+
+it("continues past a removed cursor row and ends on the older page", () => inside(async () => {
+  const user = "cursor-viewer";
+  const ids = Array.from({ length: 21 }, (_, i) => "cursor-" + String(i).padStart(2, "0"));
+  await db().user.createMany({ data: [user, ...ids].map(id => ({ id, name: id, email: id + "@example.test" })) });
+  await db().makerPage.createMany({ data: ids.map(id => ({ userId: id, handle: id, name: id })) });
+  await db().personLimit.createMany({ data: ids.map(otherId => ({
+    userId: user, otherId, kind: "restrict" as const, madeAt: otherId === ids[0] ? new Date(0) : now,
+  })) });
+  const query = "kind=restrict";
+  const first = await (await call(200, { user, query, from: null })).json() as { next: string; people: { handle: string }[] };
+  expect(first.people.map(person => person.handle)).toEqual(ids.slice(1).reverse());
+  await db().personLimit.deleteMany({ where: { userId: user, otherId: ids[1]! } });
+  const last = await call(200, { user, query: query + "&cursor=" + first.next, from: null });
+  expect(await last.json()).toEqual({ people: [{ name: ids[0], handle: ids[0], photo: null }], next: null });
+  await call(400, { user, query: query + "&cursor=" + first.next + "%3D" });
+}));
