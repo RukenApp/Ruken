@@ -119,3 +119,4 @@
 <Story asChild name="Form, locked"><Stage column><FormDemo start="locked" name="Sam" words="I make frog games." /></Stage></Story>
 <Story asChild name="Card, with fields"><Stage><CardFieldsDemo /></Stage></Story>
 <Story asChild name="Card, typing with the gamepad" tags={["pad-only"]}><Stage pad><CardFieldsDemo typing /></Stage></Story>
+<Story asChild name="CropBox wide"><Stage column><CropBox wide src={picture} /></Stage></Story>

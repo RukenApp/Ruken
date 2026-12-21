@@ -6,6 +6,14 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
 import { MAX_LINKS, moveLink, type LinkInput } from "./links.ts";
 import type { PageReport, PersonTab, Visitor } from "./ports.ts";
+import type { Section } from "./sections.ts";
+
+// Prisma list fields collapse SQL NULL into []. Keep the standing order distinct from hiding everything.
+async function extras(db: Prisma.TransactionClient, pageId: string) {
+  const [row] = await db.$queryRaw<{ bannerKey: string | null; sections: Section[] | null }[]>`
+    SELECT "bannerKey", sections::text[] AS sections FROM "PageExtra" WHERE "pageId" = ${pageId}`;
+  return row ?? { bannerKey: null, sections: null };
+}
 
 export const MAX_ITEM_OFFSET = 2000;
 const memberReads = { max: 120, windowMs: 60_000 };
@@ -54,6 +62,7 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
       where: { handle, ...readable(viewer) },
       select: { userId: true, listed: true, user: { select: audience(viewer) } },
     }),
+    extras: (id: string) => extras(db, id),
     page: (handle: string, viewer: Visitor) => db.makerPage.findFirst({
       where: { handle, ...readable(viewer) },
       select: { id: true, listed: true, userId: true, name: true, oneLine: true, photoKey: true, themeId: true,
@@ -122,7 +131,25 @@ export async function reportedPages(db = prisma()) {
 
 export function editorRepository(userId: string, db = prisma()) {
   return {
-    read: () => db.makerPage.findUniqueOrThrow({ where: { userId }, include: { links: { orderBy: [...orderBy] } } }),
+    async read() {
+      const { user, ...page } = await db.makerPage.findUniqueOrThrow({ where: { userId }, include: {
+        links: { orderBy: [...orderBy] }, user: { select: { _count: { select: { games: { where: { state: "live" } } } } } },
+      } });
+      return { ...page, maker: user._count.games > 0, ...await extras(db, page.id) };
+    },
+    banner: (key: string | null) => db.$transaction(async tx => {
+      const [page] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+      if (!page) throw new Error("Missing page");
+      const old = await extras(tx, page.id);
+      await tx.$executeRaw`INSERT INTO "PageExtra" ("pageId", "bannerKey", "changedAt")
+        VALUES (${page.id}, ${key}, NOW()) ON CONFLICT ("pageId")
+        DO UPDATE SET "bannerKey" = EXCLUDED."bannerKey", "changedAt" = NOW()`;
+      return old.bannerKey;
+    }),
+    sections: (sections: Section[]) => db.$executeRaw`
+      INSERT INTO "PageExtra" ("pageId", sections, "changedAt")
+      SELECT id, ${sections}::"PageSectionKind"[], NOW() FROM "MakerPage" WHERE "userId" = ${userId}
+      ON CONFLICT ("pageId") DO UPDATE SET sections = EXCLUDED.sections, "changedAt" = NOW()`,
     free: async (handle: string) => !await db.makerPage.count({ where: { handle, userId: { not: userId } } }),
     async update(data: { name?: string; handle?: string; themeId?: number; oneLine?: string; listed?: boolean }, handle?: string) {
       try {

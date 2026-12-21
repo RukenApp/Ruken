@@ -351,6 +351,9 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ### F. Banners and sections
 
+- `tests/journeys/people/editor.pw.ts` › `a member adds a banner`
+- `tests/journeys/people/editor.pw.ts` › `a member arranges and hides sections`
+
 ### G. Block, mute, restrict and report
 
 ### H. The People list

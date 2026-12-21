@@ -11,11 +11,12 @@
 
   const { Story } = defineMeta({ title: "Profiles/MakerPage" });
   const details = {
-    photo, oneLine: "Small games for short breaks.",
+    banner: null, photo, oneLine: "Small games for short breaks.",
     links: [{ id: "web", title: "My website", gameOn: null }, { id: "steam", title: "Star Quest", gameOn: "Steam" }],
     social: [{ id: "tube", title: "YouTube", site: "youtube" as const }, { id: "chat", title: "Discord", site: "discord" as const }],
   };
   const profile: MakerPage = {
+    sections: ["links", "activity", "reposts", "reviews", "games"],
     relation: "none", privacy: "open", counts: { followers: 210, following: 83, reviews: 2 }, noindex: false,
     state: "ready", name: "Pixel Fern", handle: "pixelfern", own: false, signedIn: true, look: null, details,
     games: [{ name: "Orbit Hop", slug: "orbit-hop", poster }, { name: "Mossy Maze", slug: "mossy-maze", poster: shot }],
@@ -67,3 +68,4 @@
 <Story asChild name="player reviews empty"><MakerPageScreen profile={member} tab="reviews" read={empty} /></Story>
 <Story asChild name="player reviews failed"><MakerPageScreen profile={member} tab="reviews" read={failed} /></Story>
 <Story asChild name="player reviews loading"><MakerPageScreen profile={member} tab="reviews" read={loading} /></Story>
+<Story asChild name="banner and custom order"><MakerPageScreen read={ready} profile={{ ...profile, details: { ...details, banner: shot }, sections: ["games", "reviews", "reposts", "links"] }} /></Story>

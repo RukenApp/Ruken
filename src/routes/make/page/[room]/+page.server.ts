@@ -1,10 +1,10 @@
-import { error } from "@sveltejs/kit";
+import { error, fail } from "@sveltejs/kit";
 import { offeredThemes, PHOTO_MAX_BYTES } from "../../../../features/profiles/profiles.ts";
 import { finish, submission } from "../editor.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 function roomOf(room: string) {
-  if (room === "address" || room === "name" || room === "about" || room === "photo" || room === "colours") return room;
+  if (room === "sections" || room === "banner" || room === "address" || room === "name" || room === "about" || room === "photo" || room === "colours") return room;
   error(404);
 }
 
@@ -18,6 +18,11 @@ export const actions: Actions = {
   default: async event => {
     const { edit, form, text, words } = await submission(event);
     switch (roomOf(event.params.room)) {
+      case "sections": {
+        const result = await edit.section(text("id"), text("action"));
+        return result ? fail(400, result) : { saved: true };
+      }
+      case "banner": return error(405);
       case "address": return finish(await edit.handle(text("value").trim().toLowerCase()));
       case "name": return finish(await edit.name(text("value")));
       case "about": return finish(await edit.oneLine(text("value")));

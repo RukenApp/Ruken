@@ -17,6 +17,8 @@
     { id: "name", icon: "you", line: profile.name },
     { id: "about", icon: "edit", line: profile.oneLine },
     { id: "photo", icon: "photo" },
+    { id: "banner", icon: "image" },
+    { id: "sections", icon: "edit" },
     { id: "colours", icon: "image", line: profile.themeId ? w.theme(profile.themeId) : w.original },
     { id: "links", icon: "link", line: String(profile.links.length) },
   ] as const);

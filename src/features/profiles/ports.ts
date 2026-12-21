@@ -1,3 +1,4 @@
+import type { Section } from "./sections.ts";
 import type { PageLook } from "../../lib/ui/PageColours.svelte";
 import type { Viewer } from "../accounts/accounts.browser.ts";
 import type { LinkInput } from "./links.ts";
@@ -10,6 +11,7 @@ export type PersonItem = { slug: string; name: string; poster: string | null; re
 export type PersonList = { items: PersonItem[]; next: number | null };
 
 export interface MakerPage {
+  sections: Section[];
   relation: "self" | "none" | "friend";
   privacy: "open" | "friends" | "hidden";
   counts: { followers: number; following: number; reviews: number };
@@ -22,6 +24,7 @@ export interface MakerPage {
   look: PageLook | null;
   games: { slug: string; name: string; poster: string | null }[];
   details: {
+    banner: string | null;
     photo: string | null;
     oneLine: string;
     links: { id: string; title: string; gameOn: string | null }[];
@@ -33,9 +36,12 @@ export type MakerScreen = MakerPage | { state: "loading" } | { state: "gone" } |
 export type PageReason = "sexual" | "hateful" | "copied" | "scam" | "other";
 export interface PageReport { reason: PageReason; note: string | null }
 
-export type EditorRoom = "address" | "name" | "about" | "photo" | "colours" | "take-down";
+export type EditorRoom = "banner" | "sections" | "address" | "name" | "about" | "photo" | "colours" | "take-down";
 export type EditorProblem = { problem: string; suggestions?: string[] };
 export interface EditorPage {
+  maker: boolean;
+  sections: Section[];
+  banner: string | null;
   name: string;
   handle: string;
   oneLine: string;

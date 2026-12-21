@@ -153,6 +153,8 @@ it("returns only the permitted page and tab fields for each visitor, including a
   const me = { userId, ageBand: "under18" } as const;
   const friend = { ...visitor, userId: "seed-member-one" };
   const photoKey = "photos/1234567890abcdef.jpg";
+  const bannerKey = "pages/banners/abcdef0123456789.png";
+  await editorRepository(userId, db).banner(bannerKey);
   await db.makerPage.update({ where: { userId }, data: { photoKey, oneLine: "Private bio",
     links: { create: { id: "private-link", title: "Private site", url: "https://example.test/", kind: "link", position: 0 } } } });
   const views = async () => (await db.makerPage.findUniqueOrThrow({ where: { userId } })).views;
@@ -168,11 +170,11 @@ it("returns only the permitted page and tab fields for each visitor, including a
       expect(page).toMatchObject({ handle: address, name: "Test Player Five", noindex: true,
         relation: viewer === me ? "self" : viewer === friend ? "friend" : "none", privacy: tabs ? "open" : "friends",
         counts: { followers: 1, following: 1, reviews: 1 } });
-      if (full) expect(page?.details).toMatchObject({ photo: "/media/" + photoKey, oneLine: "Private bio",
+      if (full) expect(page?.details).toMatchObject({ banner: "/media/" + bannerKey, photo: "/media/" + photoKey, oneLine: "Private bio",
         links: [{ id: "private-link", title: "Private site", gameOn: null }] });
       else {
         expect(page?.details).toBeNull();
-        expect(JSON.stringify(page)).not.toMatch(/Private bio|private-link|Private site|1234567890abcdef/);
+        expect(JSON.stringify(page)).not.toMatch(/Private bio|private-link|Private site|1234567890abcdef|abcdef0123456789/);
       }
       expect(await outgoing("private-link", viewer, clock, rows())).toBe(full ? "https://example.test/" : null);
       for (const tab of ["reposts", "reviews"] as const) {
@@ -216,4 +218,37 @@ it("leaves inactive accounts out of both follow counts", async () => {
   } finally {
     await db.user.update({ where: { id }, data: { status: "active" } });
   }
+});
+
+it("serializes banner swaps and preserves both standing and all-hidden orders", async () => {
+  const id = "seed-member-two";
+  const files = new MemoryFileStore();
+  const store = editorRepository(id, database.prisma);
+  const edit = pageEditor(id, files, store);
+  const upload = { bytes: new Uint8Array([255, 216, 255]), contentType: "image/jpeg" };
+  expect(await edit.banner({ ...upload, contentType: "image/png" })).toBeTruthy();
+  expect(files.keys()).toEqual([]);
+  await edit.banner(upload);
+  await Promise.all([edit.banner(upload), edit.banner(upload)]);
+  const current = await store.read();
+  expect(current.bannerKey).toMatch(/^pages\/banners\/[0-9a-f]{16}\.jpg$/);
+  expect(files.keys()).toEqual([current.bannerKey!]);
+  expect(current.sections).toBeNull();
+  expect((await edit.read()).sections).toEqual(["links", "activity", "reposts", "reviews"]);
+  await edit.banner(null);
+  expect(files.keys()).toEqual([]);
+  expect((await store.read()).sections).toBeNull();
+  expect(await edit.sections(["links", "links"])).toBeTruthy();
+  expect((await store.read()).sections).toBeNull();
+  expect(await edit.section("reviews", "up")).toBeNull();
+  expect((await store.read()).sections).toEqual(["links", "activity", "reviews", "reposts"]);
+  for (const id of ["links", "reposts", "reviews", "activity"]) expect(await edit.section(id, "hide")).toBeNull();
+  expect((await store.read()).sections).toEqual([]);
+  expect(await edit.section("links", "show")).toBeNull();
+  expect((await store.read()).sections).toEqual(["links"]);
+  expect(await edit.sections([])).toBeNull();
+  await edit.banner(upload);
+  await edit.banner(null);
+  expect((await store.read()).sections).toEqual([]);
+  expect((await makerPage(current.handle, null, clock, rows()))?.sections).toEqual([]);
 });

@@ -45,6 +45,7 @@ import * as invite from "../../src/routes/api/v1/games/[game]/playtesters/link/+
 import * as tester from "../../src/routes/api/v1/games/[game]/playtesters/[handle]/+server.ts";
 import * as page from "../../src/routes/api/v1/page/+server.ts";
 import * as colours from "../../src/routes/api/v1/page/colours/+server.ts";
+import * as pageBanner from "../../src/routes/api/v1/page/banner/+server.ts";
 import * as photo from "../../src/routes/api/v1/page/photo/+server.ts";
 import * as links from "../../src/routes/api/v1/page/links/+server.ts";
 import * as link from "../../src/routes/api/v1/page/links/[id]/+server.ts";
@@ -105,6 +106,8 @@ const routes = Object.entries({
   "PATCH /api/v1/page": page.PATCH,
   "DELETE /api/v1/page": page.DELETE,
   "GET /api/v1/page/colours": colours.GET,
+  "PUT /api/v1/page/banner": pageBanner.PUT,
+  "DELETE /api/v1/page/banner": pageBanner.DELETE,
   "PUT /api/v1/page/photo": photo.PUT,
   "DELETE /api/v1/page/photo": photo.DELETE,
   "GET /api/v1/page/links": links.GET,
@@ -382,6 +385,10 @@ It is waiting for review.
   expect(await cli("page colours")).toContain("#");
   expect(await cli("page photo " + picture)).toContain("Photo: added");
   expect(await cli("page photo remove")).toContain("Photo: none");
+  expect(await cli("page banner " + picture)).toContain("Banner: added");
+  expect(await cli("page banner off")).toContain("Banner: none");
+  expect(await cli("page set --sections reviews,links")).toContain("Sections: reviews, links");
+  expect(await cli("page set --sections none")).toContain("Sections: none");
   expect(await cli("page put-back")).toContain("listed");
   expect(await cli("page take-down", "player.one")).toContain("off Ruken");
   const linkId = (await cli("links add Home https://example.org")).split(" ")[0]!;
@@ -677,6 +684,11 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
     } });
     expect(await call("show_game", { game })).toContain("Live");
     await socialCommands(game, key, env, call);
+    await db.prisma.makerPage.create({ data: { userId: owner, handle: "sun-maker", name: "Sun Maker" } });
+    expect(await call("set_banner", { file: photo })).toContain("Banner: added");
+    expect(await call("set_banner", { file: "off" })).toContain("Banner: none");
+    expect(await call("set_page", { sections: ["reviews", "links"] })).toContain("Sections: reviews, links");
+    expect(await call("set_page", { sections: [] })).toContain("Sections: none");
     expect(await call("set_banner", { game, file: photo })).toContain("check");
     expect(await call("set_banner", { game, file: "remove" })).toContain("Saved");
     await call("set_answer", { game, question: "about", value: "A new race." });
@@ -717,7 +729,7 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
   }
   for (const [method, path, limit] of [
     ["POST", base + "clips/wide", 30_000_000], ["POST", base + "pictures", 5_000_000],
-    ["PUT", base + "look/banner", 5_000_000], ["PUT", "page/photo", 5_000_000],
+    ["PUT", base + "look/banner", 5_000_000], ["PUT", "page/photo", 5_000_000], ["PUT", "page/banner", 5_000_000],
     ["PATCH", base.slice(0, -1), 20_000], ["POST", "page/links", 20_000],
   ] as const) {
     for (const length of [null, "-2", String(limit + 1)]) {

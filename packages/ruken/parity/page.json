@@ -41,6 +41,19 @@
     "built": true
   },
   {
+    "id": "page-banner",
+    "browser": "Set your page banner with a file or off. Include game to change a game banner instead.",
+    "command": "page banner",
+    "mcp": "set_banner",
+    "endpoint": "PUT /api/v1/page/banner, DELETE /api/v1/page/banner",
+    "actions": [
+      "make/page/[room]#default",
+      "api/make/page/banner#PUT",
+      "api/make/page/banner#DELETE"
+    ],
+    "built": true
+  },
+  {
     "id": "page-take-down",
     "browser": "Take page down",
     "command": "page take-down",

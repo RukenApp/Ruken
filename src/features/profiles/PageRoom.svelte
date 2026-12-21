@@ -9,12 +9,18 @@
   import TextField from "../../lib/ui/TextField.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
-  import { cropPhoto } from "./crop.ts";
+  import { invalidateAll } from "$app/navigation";
+  import { resolve } from "$app/paths";
+  import FilePicker from "../../lib/ui/FilePicker.svelte";
+  import Switch from "../../lib/ui/Switch.svelte";
+  import { sectionOrder } from "./sections.ts";
+  import { cropBanner, cropPhoto } from "./crop.ts";
   import EditorForm from "./EditorForm.svelte";
   import { PHOTO_MAX_BYTES, photoProblem } from "./photo.ts";
   import type { EditorPage, EditorProblem, EditorRoom } from "./ports.ts";
 
-  let { profile, room, themes = [], initial }: {
+  let { profile, room, themes = [], shown, initial }: {
+    shown?: "busy" | "saved";
     profile: EditorPage; room: EditorRoom; themes?: { id: number; look: PageLook | null }[]; initial?: EditorProblem;
   } = $props();
   const { pageEditor: w, makerPage: errors } = pickProfileWords(getWords().locale);
@@ -27,7 +33,7 @@
 
   let picker = $state<HTMLInputElement>();
   let preview = $state<string>();
-  const photo = $derived(preview ?? profile.photo);
+  const photo = $derived(preview ?? (room === "banner" ? profile.banner : profile.photo));
   let size = $state(1), x = $state(0), y = $state(0);
   let picking = $state(false);
   let refused = $state(false);
@@ -38,10 +44,10 @@
   });
 
   async function pick(file?: File) {
-    if (!picker || !file || picking) return;
+    if (!file || picking) return;
     picking = true;
     refused = true;
-    picker.value = "";
+    if (picker) picker.value = "";
     let src: string | undefined;
     try {
       const problem = file.size > PHOTO_MAX_BYTES ? errors.photoLarge((file.size / 1_000_000).toFixed(1))
@@ -69,7 +75,35 @@
     }
   }
 
-  async function prepare(form: FormData): Promise<"send" | "stop"> {
+  const order = $derived([...profile.sections, ...sectionOrder(null, profile.maker).filter(id => !profile.sections.includes(id))]);
+  let trigger = $state<HTMLInputElement>();
+  function show(id: string, on: boolean) {
+    if (!trigger) return;
+    trigger.name = on ? "show" : "hide";
+    trigger.value = id;
+    trigger.click();
+  }
+
+  async function upload(button: HTMLElement | null, signal: AbortSignal) {
+    const remove = button?.dataset.remove !== undefined;
+    const body = remove ? undefined : await cropBanner(photo!, size, x, y);
+    const response = await fetch(resolve("/api/make/page/banner"), { method: remove ? "DELETE" : "PUT", body, signal });
+    if (!response.ok) return { problem: response.status === 400 ? await response.text() : w.failed };
+    await invalidateAll();
+    if (preview) URL.revokeObjectURL(preview);
+    preview = undefined;
+    size = 1;
+    x = y = 0;
+    refused = false;
+    return null;
+  }
+
+  async function prepare(form: FormData, button: HTMLElement | null): Promise<"send" | "stop"> {
+    if (room === "sections") {
+      if (!(button instanceof HTMLButtonElement || button instanceof HTMLInputElement)) return "stop";
+      form.set("action", button.name);
+      form.set("id", button.value);
+    }
     if (room === "photo") {
       if (!photo || picking || refused) return "stop";
       form.set("photo", await cropPhoto(photo, size, x, y), "photo.png");
@@ -78,11 +112,33 @@
   }
 </script>
 
-<EditorForm title={w.questions[room]} back="/make/page" bind:issue {prepare}
-  disabled={room === "photo" && (!photo || picking || refused)}
-  action={room === "take-down" ? w.takeDown : w.save}>
+<EditorForm title={w.questions[room]} back="/make/page" bind:issue {prepare} {shown} upload={room === "banner" ? upload : undefined}
+  disabled={(room === "photo" || room === "banner") && (!photo || picking || refused)}
+  action={room === "sections" ? undefined : room === "banner" ? w.use : room === "take-down" ? w.takeDown : w.save}>
   {#snippet children(saving)}
-    {#if room === "photo"}
+    {#if room === "sections"}
+      <input type="submit" hidden bind:this={trigger} />
+      {#each order as id, index (id)}
+        {@const visible = profile.sections.includes(id)}
+        <section class="section" aria-label={w.sections[id]} data-section={id} inert={saving}>
+          {#key issue}
+            <Switch title={w.sections[id]} checked={visible} onchange={on => show(id, on)} />
+          {/key}
+          <Button type="submit" variant="quiet" name="up" value={id} disabled={!visible || !index}>{w.up}</Button>
+          <Button type="submit" variant="quiet" name="down" value={id} disabled={!visible || index >= profile.sections.length - 1}>{w.down}</Button>
+        </section>
+      {/each}
+    {:else if room === "banner"}
+      <div inert={saving || picking}>
+        <FilePicker accept="image/jpeg,image/png,image/webp" onpick={pick} />
+      </div>
+      {#if photo}
+        <div inert={saving}><CropBox wide src={photo} bind:size bind:x bind:y /></div>
+      {/if}
+      {#if profile.banner}
+        <Button type="submit" variant="remove" data-remove="true" disabled={saving || picking}>{w.takeOff}</Button>
+      {/if}
+    {:else if room === "photo"}
       {#if photo}
         <div inert={saving}><CropBox src={photo} bind:size bind:x bind:y /></div>
       {/if}
@@ -127,6 +183,7 @@
 </EditorForm>
 
 <style>
+  .section { display: grid; align-items: center; grid-template-columns: 1fr auto auto; gap: var(--space-2); }
   .themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .themes :global(.button) { padding: var(--space-1); border-radius: var(--radius-field); }
   .themes :global([aria-pressed="false"]) { background: var(--felt-raised); }

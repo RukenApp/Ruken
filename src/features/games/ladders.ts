@@ -1,6 +1,7 @@
 import type { FileStore } from "../../lib/files/store.ts";
 import { tarEntries } from "../../lib/files/tar.ts";
 
+export const BANNER_KEY = /^pages\/banners\/[0-9a-f]{16}\.(?:jpg|png|webp)$/;
 export const PHOTO_KEY = /^photos\/[0-9a-f]{16}\.(?:jpg|png|webp)$/;
 export const isClipKey = (key: string) =>
   /^clips\/[a-z2-7]{10}\/(?:upright|wide)-[0-9a-f]{16}\.(?:mp4|webm|mov)$/.test(key);

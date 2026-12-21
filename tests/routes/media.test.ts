@@ -124,3 +124,14 @@ it("refuses originals, marks, traversal and unknown keys before reading, and nev
   expect(missing.status).toBe(404);
   expect(missing.headers.get("cache-control")).toBe("no-store");
 });
+
+it("serves only an exact banner key, even when near misses exist in the bucket", async () => {
+  const files = new MemoryFileStore();
+  for (const [suffix, status] of [["0123456789abcdef.webp", 200], ["0123456789abcde.webp", 404], ["0123456789abcdef.svg", 404]] as const) {
+    const key = "pages/banners/" + suffix;
+    await files.put(key, bytes);
+    const response = await serve(files, key);
+    expect(response.status).toBe(status);
+    if (status === 200) expect(response.headers.get("cache-control")).toContain("public");
+  }
+});

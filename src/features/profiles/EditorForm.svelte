@@ -11,15 +11,17 @@
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
   import type { EditorProblem } from "./ports.ts";
 
-  let { title, back, children, action, disabled, issue = $bindable(), prepare }: {
+  let { title, back, children, action, disabled, issue = $bindable(), prepare, upload, shown }: {
     title: string; back?: "/make/page" | "/make/page/links" | { link: string }; children: Snippet<[boolean]>; action?: string; disabled?: boolean;
     issue?: EditorProblem;
+    shown?: "busy" | "saved";
+    upload?: (button: HTMLElement | null, signal: AbortSignal) => Promise<EditorProblem | null>;
     prepare?: (form: FormData, button: HTMLElement | null) => Promise<"send" | "stop">;
   } = $props();
   const words = pickProfileWords(getWords().locale).pageEditor;
   let pending = $state<AbortController>();
   let saved = $state(false);
-  const phase = $derived(pending ? "saving" : issue?.suggestions ? "taken" : issue ? "failed" : saved ? "saved" : "rest");
+  const phase = $derived(shown ?? (pending ? upload ? "busy" : "saving" : issue?.suggestions ? "taken" : issue ? "failed" : saved ? "saved" : "rest"));
   onDestroy(() => pending?.abort());
   $effect(() => {
     const current = pending;
@@ -38,11 +40,21 @@
     saved = false;
     issue = undefined;
     try {
+      if (upload) {
+        const problem = await upload(submitter, controller.signal);
+        if (!controller.signal.aborted) {
+          issue = problem ?? undefined;
+          saved = !problem;
+          pending = undefined;
+        }
+        return cancel();
+      }
       if (await prepare?.(formData, submitter) === "stop" || controller.signal.aborted) {
         pending = undefined;
         return cancel();
       }
     } catch {
+      if (controller.signal.aborted) return cancel();
       issue = { problem: words.failed };
       pending = undefined;
       return cancel();
@@ -67,10 +79,11 @@
   {/if}
   <h1>{title}</h1>
   <form method="post" enctype="multipart/form-data" use:enhance={submit} data-state={phase}>
-    {@render children(!!pending)}
+    {@render children(!!pending || shown === "busy")}
     {#if issue}<FieldError text={issue.problem} />{/if}
+    {#if upload && phase === "saved"}<strong role="status">{words.saved}</strong>{/if}
     {#if action}
-      <Button type="submit" wide state={pending ? "busy" : disabled ? "disabled" : "rest"} busyWord={words.saving}>{action}</Button>
+      <Button type="submit" wide state={pending || shown === "busy" ? "busy" : disabled ? "disabled" : "rest"} busyWord={words.saving}>{action}</Button>
     {/if}
   </form>
 </section>

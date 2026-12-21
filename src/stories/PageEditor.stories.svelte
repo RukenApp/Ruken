@@ -7,6 +7,7 @@
 
   const { Story } = defineMeta({ title: "Profiles/PageEditor" });
   const profile: EditorPage = {
+    maker: true, sections: ["links", "activity", "reposts", "reviews", "games"], banner: photo,
     handle: "pixelfern", name: "Pixel Fern", oneLine: "Small games for short breaks.", themeId: 2, photo, views: 127, listed: true,
     links: [
       { id: "web", title: "My website", url: "https://example.org/", kind: "link", hidden: false },
@@ -30,3 +31,9 @@
 <Story asChild name="add link where"><LinkRooms link={profile.links[0]} where /></Story>
 <Story asChild name="unknown icon"><LinkRooms link={{ ...profile.links[2]!, url: "https://example.org/" }} where initial={{ problem: makerPage.unknown }} /></Story>
 <Story asChild name="take down confirmation"><PageRoom {profile} room="take-down" /></Story>
+<Story asChild name="banner rest"><PageRoom profile={{ ...profile, banner: null }} room="banner" /></Story>
+<Story asChild name="banner crop"><PageRoom {profile} room="banner" /></Story>
+<Story asChild name="banner busy"><PageRoom {profile} room="banner" shown="busy" /></Story>
+<Story asChild name="banner failed"><PageRoom {profile} room="banner" initial={{ problem: makerPage.photoBad }} /></Story>
+<Story asChild name="banner saved"><PageRoom {profile} room="banner" shown="saved" /></Story>
+<Story asChild name="sections"><PageRoom {profile} room="sections" /></Story>

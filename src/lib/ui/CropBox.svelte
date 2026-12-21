@@ -9,11 +9,11 @@
   const words = getWords();
 
   let {
-    src,
+    src, wide = false,
     size = $bindable(1),
     x = $bindable(0),
     y = $bindable(0),
-  }: { src: string; size?: number; x?: number; y?: number } = $props();
+  }: { src: string; wide?: boolean; size?: number; x?: number; y?: number } = $props();
 
   const STEP = 0.25;
   const MOST = 3;
@@ -52,7 +52,7 @@
 <div class="crop" data-state={moving ? "moving" : size > 1 ? "bigger" : "rest"}>
   <button
     type="button"
-    class="frame"
+    class="frame" class:wide
     aria-label="{words.crop.label}. {words.crop.move}"
     aria-pressed={moving}
     data-pad-scope={moving ? "" : undefined}
@@ -71,7 +71,7 @@
       if (from === undefined) return;
       const across = event.currentTarget.clientWidth || 1;
       const nx = from.x + ((event.clientX - from.px) / across) * 100;
-      const ny = from.y + ((event.clientY - from.py) / across) * 100;
+      const ny = from.y + ((event.clientY - from.py) / (event.currentTarget.clientHeight || 1)) * 100;
       if (Math.abs(nx - from.x) + Math.abs(ny - from.y) > 1) dragged = true;
       x = keep(nx);
       y = keep(ny);
@@ -91,6 +91,7 @@
   .crop { display: grid; justify-items: center; gap: var(--space-4); width: 100%; }
   .frame[aria-pressed="true"] { box-shadow: 0 0 0 var(--ring-width) var(--pay-light); cursor: move; }
   .frame { width: var(--crop-size); aspect-ratio: 1; padding: 0; border: 0; overflow: hidden; border-radius: var(--radius-round); corner-shape: var(--corner-round); background: var(--felt-deep); box-shadow: 0 0 0 var(--ring-width) var(--chalk); touch-action: none; cursor: grab; }
+  .frame.wide { width: 100%; aspect-ratio: 3; border-radius: var(--radius-box); }
   img { display: block; width: 100%; height: 100%; object-fit: cover; transform-origin: center; user-select: none; }
   .row { display: flex; gap: var(--space-3); }
 </style>
