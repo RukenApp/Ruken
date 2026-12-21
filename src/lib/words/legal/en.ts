@@ -123,8 +123,10 @@ export const words = {
         `Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts ${sessionDays} days after you last used Ruken, or until you sign out.`,
         `Your computers. If you let a computer use your Ruken (npx ruken sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after ${KEY_UNUSED_DAYS} days unused, or when you remove it. Changing or resetting your password removes every computer.`,
         `While a computer asks to sign in. We keep the city and country it asked from, to show you before you say Yes. The code works for ${CODE_LIFETIME_MS / 60000} minutes, and old codes are cleared out as new ones come in.`,
+        "Your member page. We keep your name and member address, one line about you, any picture, banner and links you add, and the order of your sections. If you put your page up, anyone can see your name and address. The counts are plain totals.",
         "Your inbox. We work out your inbox from things already on Ruken: answers to you, likes, follows, and games you follow or wishlisted. We keep when you last looked and which kinds you asked us to flag.",
         "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if an answer is reported. We delete it when you delete your account.",
+        "You can report anyone's page. We keep which page, your reason, any words you wrote and when. Only staff read the report. You can choose to mute the person once the report goes through.",
         "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
       ],
     },
@@ -178,7 +180,7 @@ export const words = {
     clip: {
       title: "What you do on a clip",
       bullets: [
-        "Games you like, save or repost. When you press Like, Save or Repost on a game, we keep which game, which one you pressed, and when. Everyone sees how many people like a game. Your friends (people you follow who follow you back) also see your name and picture on the games you like; nobody else sees who. It's gone when you press it again, or when you delete your account.",
+        "Games you like, save or repost. When you press Like, Save or Repost on a game, we keep which game, which one you pressed, and when. Everyone sees how many people like a game. Your friends (people you follow who follow you back) also see your name on the games you like, and your picture if you are an adult; nobody else sees who. It's gone when you press it again, or when you delete your account.",
         "More or less like this. We keep which game, what you chose and when, to change your feed.",
         "Games you report. If you report a game, we keep which game, what you said was wrong, any words you wrote, and when. Only Ruken's staff read it. The game's maker never sees who reported it. It's gone when you take it back, or when you delete your account.",
         "When you tap, your device sends a short id with it so a tap sent twice counts once. We keep the id for a day.",
@@ -187,8 +189,11 @@ export const words = {
     friends: {
       title: "Following, friends, and sends",
       bullets: [
-        "Makers and games you follow. We keep who and what you follow and when. Nobody else sees it. It's gone when you unfollow, or when you or the maker delete your account.",
+        `Makers and games you follow. We keep who and what you follow and when. On a public adult page, anyone can open the lists of followers and people followed. If you are under ${ADULT_AGE}, only friends can open yours. Only you can see which games you follow. We remove the follow when you unfollow, or when you or the maker delete your account.`,
         "Friends are people you follow who follow you back.",
+        "What friends see. Only friends can see what you're playing now, what you played this week and what you just earned. All three switches start on. You can turn each one off in Settings.",
+        "People you block, mute or restrict. We keep your choices in the People list in Settings. We never tell the other person. Muting hides their posts from you. Restricting hides your activity from them. Only they can see their replies to your reviews and talks, apart from staff and the game's maker in Studio.",
+        "Blocking hides your page from their account, stops you following each other and clears the games and talks you shared with each other. Unblocking brings none of them back. A block only applies to a signed-in account. Signed-out visitors can still see public adult pages.",
         "Games friends send you. When a friend sends you a game, we keep who sent which game to whom, when, and when you first saw it. When you remove a game from Your turn, we never tell the sender. All of it goes when either of you deletes your account.",
       ],
     },
@@ -210,7 +215,7 @@ export const words = {
     makers: {
       title: "If you make games",
       bullets: [
-        "Your page: its address, your name, one line about you, your photo, your links and your colours. Your page is public.",
+        "Your page: its address, your name, one line about you, your photo, your links and your colours. The same age limits apply as on a member page.",
         "We count visits to your page and taps on your links. We keep the counts, not who.",
         "Your games: the files we copy from your GitHub, your clips, and your answers about each game. Staff notes about each game are kept too.",
         "Your GitHub: which of your GitHub accounts and repositories you let Ruken read. We read the game files you pick from them.",
@@ -264,6 +269,7 @@ export const words = {
         `Ruken is for people ${MIN_AGE} and up. If you're under ${MIN_AGE}, you can't make an account.`,
         `If you're under ${ADULT_AGE}, or we don't know your age, you don't see games made for adults.`,
         "We keep the same details about you as about anyone else, and your asks for a parent's yes, and nothing more.",
+        `If you're under ${ADULT_AGE}, your page is for friends only. Others see just your name, address, counts and Follow. Nobody else, even a friend, sees your picture, banner or links. Only signed-in members can find you in Search, and only by your whole address.`,
         "When you join, we ask you to use a nickname, not your full name.",
       ],
     },
@@ -272,6 +278,7 @@ export const words = {
       bullets: [
         `When you delete your account, your membership ends at once. You're signed out everywhere, and every computer you let in is removed. You have ${DELETION_WAIT_DAYS} days to change your mind: just sign in again.`,
         `After ${DELETION_WAIT_DAYS} days, we remove your phone number, email, name and age, your page, photo and links, your GitHub connection and your list of games. Your games come off Ruken, with their files and clips.`,
+        "At the same time, we remove your banner, section choices and What friends see switches. We clear blocks, mutes and restrictions in both directions.",
         "Some records stay, with no phone number or email on them: payments, play time, which agreement a maker agreed to, and that texts went out. We need them to keep our money records right.",
         "If you made games, each game's name and line, the GitHub repository it came from, and staff notes about it stay too. A repository's name often holds your GitHub name.",
         "Twilio keeps its own records under its own rules.",

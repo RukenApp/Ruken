@@ -323,6 +323,8 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ### A. Foundations
 
+- The migrations add person limits, friend settings and page extras. The preview seed exercises them twice in `tests/scripts/seed.pg.ts`. Account deletion clears limits in both directions.
+
 ### B. Video quality
 
 - A gamepad works without storage: `tests/journeys/people/video-quality.pw.ts` › `the pad can pick Save data for a visit with storage disabled`
@@ -337,6 +339,8 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - [Route checks](../../tests/features/people/routes.test.ts) and [Postgres coverage](../../tests/features/people/limits.pg.ts) cover privacy, replay, rate limits, pagination, concurrent writes, rollback and undo.
 
 ### D. Filtering what people see
+
+- `tests/features/people/apart.pg.ts` checks both directions of every listed read for blocks, mutes, restrictions, leaving accounts and under-18s. The architecture test requires every repository showing people to import the shared rule.
 
 ### E. Members’ pages
 
@@ -385,4 +389,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/people/search-members.pw.ts` › `search finds members for a signed-in member`
 - `tests/journeys/people/search-members.pw.ts` › `an under-18 is found only by their address`
 
-### M. Keyboard and gamepad
+### M. Privacy and closeout
+
+- `tests/journeys/legal.pw.ts` › `Privacy explains member pages, friend activity and limits`
+- Keyboard and gamepad journeys are listed with the controls they exercise in B, G and I. Gate 6 still needs the owner's reading of Cookies and Privacy before the dates change.
