@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { ListedGame } from "../../../src/features/feed/ports.ts";
 import {
   createSearch,
+  escapeLike,
   matchRank,
   plainWords,
   SEARCH_LONGEST,
@@ -35,6 +36,7 @@ const MAKERS = new Map([
 function searchOver(games: ListedGame[]) {
   const asked: string[][] = [];
   const search = createSearch({
+    members: async () => [],
     liveGames: () => Promise.resolve(games),
     makersOf: (ids) => {
       asked.push([...ids]);
@@ -128,7 +130,7 @@ describe("search", () => {
   it("excludes a game and its maker when the only clip is unencoded", async () => {
     const clips = { upright: [{ id: "raw", key: "clips/raw.mp4", ladder: [] }], wide: [] };
     const { search } = searchOver([game("raw", "Night Sky", { clips })]);
-    expect(await search.find("night")).toEqual({ games: [], makers: [] });
+    expect(await search.find("night")).toEqual({ games: [], makers: [], members: [], memberState: "signed-out" });
   });
 
   it.each(["age_18", "eighteen"])("excludes a game rated %s and its maker", async (ageRating) => {
@@ -143,7 +145,7 @@ describe("search", () => {
 
   it("finds nothing for an empty search, and asks the database nothing", async () => {
     const { search, asked } = searchOver([game("a", "A")]);
-    expect(await search.find("   ")).toEqual({ games: [], makers: [] });
+    expect(await search.find("   ")).toEqual({ games: [], makers: [], members: [], memberState: "none" });
     expect(asked).toEqual([]);
   });
 
@@ -175,6 +177,7 @@ it("a matching line beats a matching maker even when the maker starts with the q
 it("limits listed maker rows and breaks equal names by handle regardless of database order", async () => {
   const ids = Array.from({ length: SEARCH_MAX + 2 }, (_, i) => String(i).padStart(2, "0"));
   const search = createSearch({
+    members: async () => [],
     liveGames: async () => ids.map((id) => game(id, "Game", { makerUserId: id })),
     makersOf: async (keys) => new Map([...keys].reverse().map((handle) => [
       handle, { handle, name: "Studio", listed: true, photoKey: null },
@@ -194,4 +197,54 @@ it("hides age-restricted games and their makers before matching", async () => {
     expect((await search.find("night", band)).makers).toHaveLength(band === "under16" ? 0 : 1);
     expect((await search.find("sunny", band)).makers).toEqual([]);
   }
+});
+
+describe("member discovery", () => {
+  const member = { name: "Night Sky", handle: "sky", photoKey: "sky.jpg", following: true, adult: true };
+  function setup(rows: typeof member[] | null) {
+    let reads = 0;
+    const search = createSearch({
+      liveGames: async () => [game("night", "Night")],
+      makersOf: async () => new Map([["maker-a", MAKERS.get("maker-a")!]]),
+      members: async () => { reads++; return rows; },
+      media: key => "/" + key,
+    });
+    return { search, reads: () => reads };
+  }
+
+  it("orders starts before word starts, skips substrings and makers and caps the group", async () => {
+    const { search } = setup([member, { ...member, name: "A Night", handle: "late" },
+      { ...member, name: "At Midnight", handle: "late-night" }, { ...member, handle: "night-owl" },
+      ...Array.from({ length: 22 }, (_, i) => ({ ...member, name: "Z Night", handle: "z" + i }))]);
+    const { members } = await search.find("night", null, "me");
+    expect(members).toHaveLength(20);
+    expect(members.slice(0, 2).map(row => row.handle)).toEqual(["sky", "late"]);
+    expect(members.slice(2).every(row => row.name === "Z Night")).toBe(true);
+  });
+
+  it("only a whole address finds a young person, always without a photo", async () => {
+    const { search } = setup([{ ...member, adult: false }]);
+    for (const q of ["night", "Night Sky", "sk", "@sk", "skÿ", "@@sky"])
+      expect((await search.find(q, null, "me")).members).toEqual([]);
+    for (const q of ["sky", "@Sky", "sky".padEnd(SEARCH_LONGEST) + "ignored"])
+      expect((await search.find(q, null, "me")).members).toEqual([
+        { handle: "sky", name: "Night Sky", photo: null, following: true },
+      ]);
+  });
+
+  it("skips short and guest reads and retains public matches when limited", async () => {
+    const { search, reads } = setup(null);
+    expect((await search.find(" é ", null, "me")).memberState).toBe("none");
+    const guest = await search.find("night");
+    expect(guest.memberState).toBe("signed-out");
+    expect(guest.games).toHaveLength(1);
+    expect(guest.makers).toHaveLength(1);
+    expect(reads()).toBe(0);
+    expect(await search.find("night", null, "me")).toEqual({ ...guest, memberState: "limited" });
+    expect(reads()).toBe(1);
+  });
+
+  it("escapes literal LIKE wildcards and the escape itself", () => {
+    expect(escapeLike("a%_\\")).toBe("a\\%\\_\\\\");
+  });
 });

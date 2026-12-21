@@ -1,5 +1,8 @@
-import { apartOf, notApart } from "../people/people.ts";
-import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
+import { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { escapeLike, type Candidate } from "./search.ts";
+import { apartSql, apartOf, notApart } from "../people/people.ts";
+import { chicagoDayOf, CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Counts, EncodedClip, FeedRepository, ListedGame, Maker, PlayDayRow } from "./ports.ts";
 
@@ -14,7 +17,12 @@ async function discovery(viewerId: string | null, ids: string[]) {
   return { allowed: new Set(rows.map(row => row.id)), muted };
 }
 
-export function feedRepository(clock: Clock = systemClock): FeedRepository & { discovery: typeof discovery } {
+const memberRule = { max: 30, windowMs: 60_000 };
+
+export function feedRepository(clock: Clock = systemClock): FeedRepository & {
+  discovery: typeof discovery;
+  members: (viewerId: string, wanted: string, address: string, omit: string[], muted: string[]) => Promise<Candidate[] | null>;
+} {
   const db = prisma();
 
   async function games(slug: string | null, soon = false): Promise<ListedGame[]> {
@@ -118,6 +126,23 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository & { d
   }
 
   return {
+    async members(viewerId, wanted, address, omit, muted) {
+      const limit = await createRateLimiter(db, clock).hit("api:search:members:" + viewerId, memberRule);
+      if (!limit.allowed) return null;
+      const prefix = escapeLike(wanted) + "%";
+      const adult = Prisma.sql`COALESCE(u."adultOn" <= ${chicagoDayOf(clock.epochMs())}::date, false)`;
+      return db.$queryRaw<Candidate[]>(Prisma.sql`
+        SELECT p.handle, p.name, ${adult} AS adult,
+          CASE WHEN ${adult} THEN p."photoKey" END AS "photoKey",
+          EXISTS (SELECT FROM "MakerFollow" f WHERE f."makerId" = u.id AND f."followerId" = ${viewerId}) AS following
+        FROM "MakerPage" p JOIN "User" u ON u.id = p."userId"
+        WHERE p.listed AND u.status = 'active' AND u.id NOT IN (${viewerId}, 'ruken-custodian')
+          AND ${apartSql(viewerId, Prisma.sql`u.id`)}
+          AND u.id <> ALL(${muted}::text[]) AND p.handle <> ALL(${omit}::text[])
+          AND (p.handle = ${address} OR (${adult} AND
+            (p.handle LIKE ${prefix} OR lower(p.name) LIKE ${prefix} OR lower(p.name) LIKE ${"% " + prefix})))
+        ORDER BY (p.handle = ${address}) DESC, p.handle LIMIT 200`);
+    },
     discovery, soonGames: () => games(null, true),
     liveGames: () => games(null),
     liveGameBySlug: async (slug) => (await games(slug))[0] ?? null,

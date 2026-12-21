@@ -68,6 +68,17 @@ for (const story of stories) {
     if (story.name === "player friend" || story.name === "player friend long")
       await expect(page.getByRole("region", { name: "What friends see" }).getByRole("link")).toHaveCount(3);
     await storyHasSettled(page);
+    if (story.id.startsWith("feed-searchpage--members-")) {
+      const state = story.id.slice("feed-searchpage--members-".length);
+      const group = page.locator("[data-members]");
+      await expect(group).toHaveAttribute("data-members", state);
+      await expect(group.locator("[data-following]")).toHaveCount(state === "ready" ? 2 : 0);
+      if (state === "ready") {
+        await expect(group.getByText("M", { exact: true })).toBeVisible();
+        await expect(group.locator("img")).toHaveCount(1);
+      }
+      if (state === "signed-out") await expect(group).toContainText("Sign in to find people.");
+    }
   }
   test.describe(`${story.title} / ${story.name}`, () => {
     test("fits every layout, with nothing spilling or overlapping", async ({ page }) => {
@@ -93,6 +104,20 @@ for (const story of stories) {
           await expect(page.locator(".fields p").first()).toHaveCSS("font-size", "15.68px");
         if (story.id === "cards-shared-cards--share-card-nobody-picked" && layout.name.includes("sideways"))
           await expect(page.locator(".share p").first()).toHaveCSS("font-size", "15.68px");
+        if (story.id === "feed-searchpage--members-ready" || story.name.startsWith("PersonRow,")) {
+          const labels = page.locator(".person .words > *");
+          await expect(labels).toHaveCount(story.id === "feed-searchpage--members-ready" ? 6 : 2);
+          const clipped = await labels.evaluateAll(nodes => nodes.filter(node =>
+            node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight
+          ).map(node => node.textContent));
+          expect(clipped, layout.name).toEqual([]);
+          if (story.id === "feed-searchpage--members-ready") {
+            const stacked = await page.locator(".person").evaluateAll(rows => rows.map(row =>
+              row.querySelector(".follow")!.getBoundingClientRect().top >= row.querySelector(".who")!.getBoundingClientRect().bottom));
+            const narrow = layout.width === 360 || layout.width === 844;
+            expect(stacked, layout.name).toEqual([narrow, narrow, narrow]);
+          }
+        }
         if (story.name === "HelpCard failed") await checkRetryAlert(page);
         if (story.name === "GamePageScreen get help") {
           const help = (await page.getByRole("button", { name: "Get help from Pixel Fern" }).boundingBox())!;

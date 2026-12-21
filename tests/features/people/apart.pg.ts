@@ -28,7 +28,7 @@ import { rules } from "../sends/handlers.ts";
 const reads = ["profiles", "activity", "follows", "search-members", "search-games", "search-makers", "fresh", "followed",
   "game", "library", "play", "faces", "turn", "dot", "friends", "send-game", "send-talk", "follow", "reviews", "answers",
   "talks", "thread", "replies", "helpful", "like", "reply", "inbox", "unread", "ask", "open", "studio", "staff", "counts"];
-const PENDING = ["search-members"];
+const PENDING: string[] = [];
 let database: TestDatabase;
 const handle = databasePerRequest(() => database.prisma, () => {});
 const clock = new TestClock("2026-12-20T12:00:00Z");
@@ -120,6 +120,11 @@ for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind,
       const deps = { ...feedRepository(clock), clock, followedMakerIds, log: () => {}, media: (key: string) => key };
       const feed = createFeedService(deps), target = other.game;
       const found = await createSearch(deps).find(other.userId, viewer.ageBand, userId);
+      expect(found.members).toEqual([]);
+      // Without the live game the same page is eligible for Members instead.
+      const people = createSearch({ ...deps, liveGames: async () => [] });
+      const matches = await people.find("@" + other.userId, viewer.ageBand, userId);
+      check("search-members", matches.members.some(m => m.handle === other.userId), see);
       check("search-makers", found.makers.some(m => m.handle === other.userId), see);
       check("search-games", found.games.some(g => g.slug === target.slug), !apart);
       check("fresh", (await feed.page(null, undefined, userId)).clips.some(c => c.slug === target.slug), see);

@@ -382,4 +382,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ### K. Finding members
 
+- `tests/journeys/people/search-members.pw.ts` › `search finds members for a signed-in member`
+- `tests/journeys/people/search-members.pw.ts` › `an under-18 is found only by their address`
+
 ### M. Keyboard and gamepad
