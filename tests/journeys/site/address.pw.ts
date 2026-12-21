@@ -44,11 +44,28 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
     .toEqual(paths.map(path => "https://ruken.io" + path));
   await openApp(page, "/about");
   expect((await page.request.get("/about")).headers()["x-robots-tag"]).toBe("noindex");
-  for (const rel of ["icon", "manifest"]) {
-    const href = await page.locator('link[rel="' + rel + '"]').getAttribute("href");
-    const asset = await page.request.get(href!);
+
+  const assets = [
+    ["icon", "/icon-32.png", "32x32"],
+    ["icon", "/icon.png", "460x460"],
+    ["apple-touch-icon", "/apple-touch-icon.png", "180x180"],
+    ["manifest", "/site.webmanifest", null],
+  ] as const;
+  await expect(page.locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')).toHaveCount(assets.length);
+  for (const [rel, href, sizes] of assets) {
+    const link = page.locator(sizes ? `link[rel="${rel}"][sizes="${sizes}"]` : `link[rel="${rel}"]`);
+    await expect(link).toHaveJSProperty("href", new URL(href, page.url()).href);
+    const asset = await page.request.get(href);
     expect(asset.status()).toBe(200);
-    if (rel === "icon") expect(await asset.text()).toContain("<svg");
-    else expect(await asset.json()).toEqual({ name: "Ruken", icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }] });
+    if (rel === "manifest") {
+      expect(await asset.json()).toEqual({
+        name: "Ruken - The Everyday Console",
+        short_name: "Ruken",
+        icons: [{ src: "/icon.png", sizes: "460x460", type: "image/png" }],
+      });
+    } else {
+      expect(asset.headers()["content-type"]).toBe("image/png");
+      expect((await asset.body()).subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    }
   }
 });

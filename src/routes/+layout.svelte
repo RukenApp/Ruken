@@ -23,7 +23,7 @@
   let welcomed = $state(false);
 </script>
 
-<svelte:head><title>{words.wordmark.name}</title></svelte:head>
+<svelte:head><title>{words.wordmark.title}</title></svelte:head>
 
 <Frame signingIn={!!entry}>
   {@render children()}
