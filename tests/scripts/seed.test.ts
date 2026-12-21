@@ -88,7 +88,7 @@ describe("where the seed may write", () => {
 describe("what the seed puts in", () => {
   it("gives every route-addressed fixture a fixed id the router accepts", () => {
     const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES];
-    expect(new Set(rows.map(row => row.id)).size).toBe(34);
+    expect(new Set(rows.map(row => row.id)).size).toBe(35);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 

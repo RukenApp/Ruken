@@ -12,7 +12,9 @@ const db = new pg.Client({ connectionString });
 const migrations = "prisma/migrations";
 const sql = (folder: string) => readFileSync(`${migrations}/${folder}/migration.sql`, "utf8");
 
-const forward = sql("20261221090300_beta_membership_provider");
+const beta = "20261221090300_beta_membership_provider";
+const folders = readdirSync(migrations).filter(folder => /^\d/.test(folder)).sort();
+const forward = sql(beta);
 const back = readFileSync("tests/scripts/rollback/beta_membership_provider.sql", "utf8");
 const inserts = {
   BillingCustomer: `INSERT INTO "BillingCustomer" (id,"userId",provider,"providerCustomerId") VALUES ($1,$1,$1,$1)`,
@@ -45,8 +47,8 @@ beforeAll(async () => {
   await admin.connect();
   await admin.query(`CREATE DATABASE "${name}"`);
   await db.connect();
-  for (const folder of readdirSync(migrations).sort())
-    if (/^\d/.test(folder) && folder <= "20261221090200_slice5b_help") await db.query(sql(folder));
+  for (const folder of folders)
+    if (folder < beta) await db.query(sql(folder));
   for (const provider of ["stripe", "coinflow", "fake", "beta", "other"]) {
     await db.query(`INSERT INTO "User" (id,name,email,"updatedAt") VALUES ($1,$1,$1 || '@test.ruken.invalid',now())`, [provider]);
     if (provider !== "beta" && provider !== "other")
@@ -69,6 +71,7 @@ it("preserves every original row and constraint through forward, back and forwar
   expect(await fingerprint()).toEqual(before);
   await db.query(forward);
   expect(await fingerprint()).toEqual(migrated);
+  for (const folder of folders) if (folder > beta) await db.query(sql(folder));
   execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
     env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: connectionString, DIRECT_DATABASE_URL: connectionString },
   });

@@ -294,15 +294,15 @@ describe("the preview seed, on Postgres", () => {
     expect(played).toEqual([
       ["seed-maker-moss", "seed-game-orbit", "member", 20],
       ["seed-member-five", "seed-game-moss", "member", 20],
-      ["seed-member-one", "seed-game-drift", "member", 20],
       ["seed-member-one", "seed-game-moss", "member", 20],
-      ["seed-member-one", "seed-game-night", "member", 20],
       ["seed-member-one", "seed-game-orbit", "member", 120],
-      ["seed-member-one", "seed-game-tide", "member", 10],
       ["seed-member-three", "seed-game-orbit", "member", 9],
+      ["seed-member-two", "seed-game-bloom", "member", 20],
       ["seed-member-two", "seed-game-moss", "member", 20],
+      ["seed-member-two", "seed-game-night", "member", 20],
       ["seed-member-two", "seed-game-orbit", "member", 20],
       ["seed-member-two", "seed-game-soon", "playtest", 30],
+      ["seed-member-two", "seed-game-tide", "member", 10],
     ]);
     expect((await db.query(`SELECT "gameId" FROM "Playtester" p JOIN "Game" g ON g.id=p."gameId"
       WHERE p."userId"='seed-member-one' AND p.via='invite' AND p.state='in' AND g.state='live'
@@ -317,6 +317,10 @@ describe("the preview seed, on Postgres", () => {
       { userId: "seed-member-one", otherId: "seed-maker-pixel", kind: "mute" },
       { userId: "seed-member-one", otherId: "seed-member-three", kind: "restrict" },
     ]);
+    expect((await db.query(`SELECT t."replyCount", r."madeAt" = t."lastReplyAt" AS latest
+      FROM "Talk" t JOIN "TalkReply" r ON r."talkId"=t.id
+      JOIN "PersonLimit" l ON l."userId"=t."userId" AND l."otherId"=r."userId"
+      WHERE l.kind='restrict'`)).rows).toEqual([{ replyCount: 1, latest: true }]);
     expect((await db.query(`SELECT * FROM "MakerFollow" WHERE "makerId"='seed-member-two'`)).rows).toHaveLength(25);
     expect((await db.query(`SELECT hidden FROM "PlayerAchievement" p JOIN "GameAchievement" g
       ON g.id=p."achievementId" ORDER BY p."earnedAt"`)).rows).toEqual([{ hidden: false }, { hidden: true }]);
