@@ -92,6 +92,8 @@ it("shows Wishlist unless the viewer may play early and never gives the clip a d
 
 it("uses feed ages for upcoming games on both Fresh and Followed", async () => {
   await request(async () => {
+    // In the preview seed, seed-member-one mutes seed-maker-pixel.
+    const viewerId = "seed-member-two";
     const repo = feedRepository(clock);
     const feed = createFeedService({ ...repo, clock, media: key => key, followedMakerIds: async () => [maker] });
     const game = { where: { slug: "test-soon" } };
@@ -103,8 +105,8 @@ it("uses feed ages for upcoming games on both Fresh and Followed", async () => {
           ageRating: rating, contentMarks: rating === "age_18" ? ["sex_or_nudity"] : [],
         } });
         for (const band of ["under16", "under18", "adult"] as const) {
-          const fresh = await feed.page(null, undefined, member.userId, band);
-          const followed = await feed.followedPage(member.userId, band);
+          const fresh = await feed.page(null, undefined, viewerId, band);
+          const followed = await feed.followedPage(viewerId, band);
           for (const page of [fresh, followed.page]) {
             expect(page.clips.some(c => c.slug === "test-soon" && c.soon)).toBe(rating === "age_16" && band !== "under16");
           }
