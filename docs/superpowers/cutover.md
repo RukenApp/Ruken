@@ -147,7 +147,7 @@ The §15.7 throwaway-hostname rehearsal completed on 2026-12-20 with Wrangler 4.
 
 ### Pre-switch fix
 
-PR #190 (`9274db3`) kept Fresh scrolling past `caughtUp`. On `main`, [CI 50704899847](https://github.com/RukenApp/Ruken/actions/runs/50704899847) passed 26/26. After [deploy.yml 50709454441](https://github.com/RukenApp/Ruken/actions/runs/50709454441), `workers.dev` smoke passed 34/34.
+PR #190 (`9274db3`) kept Fresh scrolling past `caughtUp`. On `main`, [CI](https://github.com/RukenApp/Ruken/actions/runs/50704899847) passed 26/26. After [deploy.yml](https://github.com/RukenApp/Ruken/actions/runs/50709454441), `workers.dev` smoke passed 34/34.
 
 | Worker | Before switch | After Unit H deploy |
 |---|---|---|
@@ -160,7 +160,7 @@ PR #190 (`9274db3`) kept Fresh scrolling past `caughtUp`. On `main`, [CI 5070489
 2. `PUT /workers/domains` with `override_existing_origin: true` moved the `ruken.io` Custom Domain from `ruken-offline` to `ruken`.
 3. At `01:58:44Z`, two-host `smoke.ts` **passed 37/37**. `www` returned 301 to `https://ruken.io/`. `/healthz/feed` reported ranker `private` and health `partial`. `robots.txt` allowed `/` and listed `https://ruken.io/sitemap.xml`. `/join/pay` returned 303 to `/join`.
 
-Unit H PR #189 (`77a24ca`) merged as `e98274e`. On `main`, [CI 50711111509](https://github.com/RukenApp/Ruken/actions/runs/50711111509) passed 26/26 and [deploy.yml 50715856324](https://github.com/RukenApp/Ruken/actions/runs/50715856324) passed `/health` on both hosts. At `02:42:46Z`, repeat two-host `smoke.ts` **passed 37/37** and the merge freeze lifted. The earlier [uptime.yml 50708521890](https://github.com/RukenApp/Ruken/actions/runs/50708521890) run at `01:35:51Z` was green.
+Unit H PR #189 (`77a24ca`) merged as `e98274e`. On `main`, [CI](https://github.com/RukenApp/Ruken/actions/runs/50711111509) passed 26/26 and [deploy.yml](https://github.com/RukenApp/Ruken/actions/runs/50715856324) passed `/health` on both hosts. At `02:42:46Z`, repeat two-host `smoke.ts` **passed 37/37** and the merge freeze lifted. The earlier [uptime.yml](https://github.com/RukenApp/Ruken/actions/runs/50708521890) run at `01:35:51Z` was green.
 
 ### Post-switch checks
 
