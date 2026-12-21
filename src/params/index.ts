@@ -5,6 +5,7 @@ import { match } from "./at.ts";
 import { match as bare } from "./bare.ts";
 import { match as id } from "./id.ts";
 import { match as post } from "./post.ts";
+import { match as limit } from "./limit.ts";
 import { match as question } from "./question.ts";
 
 export const params = defineParams({
@@ -14,5 +15,6 @@ export const params = defineParams({
   bare: value => bare(value) ? value : undefined,
   id: value => id(value) ? value : undefined,
   post: value => post(value) ? value : undefined,
+  limit: value => limit(value) ? value : undefined,
   question: value => question(value) ? value : undefined,
 });

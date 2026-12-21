@@ -1,5 +1,6 @@
 export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "inbox",
+  "people",
   "parent",
   "admin",
   "make",

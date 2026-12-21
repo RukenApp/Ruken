@@ -1,0 +1,45 @@
+enum PersonLimitKind {
+  block
+  mute
+  restrict
+}
+
+/// PersonLimit_self_check prevents limiting yourself.
+model PersonLimit {
+  userId  String
+  otherId String
+  kind    PersonLimitKind
+  madeAt  DateTime        @db.Timestamptz
+  user    User            @relation("LimitOwner", fields: [userId], references: [id], onDelete: Restrict)
+  other   User            @relation("LimitOther", fields: [otherId], references: [id], onDelete: Restrict)
+
+  @@id([userId, otherId, kind])
+  @@index([otherId, kind])
+  @@index([userId, kind, madeAt])
+}
+
+model FriendSettings {
+  userId      String   @id
+  showPlaying Boolean  @default(true)
+  showPlayed  Boolean  @default(true)
+  showEarned  Boolean  @default(true)
+  changedAt   DateTime @db.Timestamptz
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+enum PageSectionKind {
+  links
+  activity
+  reposts
+  reviews
+  games
+}
+
+/// SQL NULL means standing order. An empty list hides every section.
+model PageExtra {
+  pageId    String            @id
+  bannerKey String?           @unique
+  sections  PageSectionKind[]
+  changedAt DateTime          @db.Timestamptz
+  page      MakerPage         @relation(fields: [pageId], references: [id], onDelete: Cascade)
+}

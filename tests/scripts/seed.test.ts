@@ -88,7 +88,7 @@ describe("where the seed may write", () => {
 describe("what the seed puts in", () => {
   it("gives every route-addressed fixture a fixed id the router accepts", () => {
     const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES];
-    expect(new Set(rows.map(row => row.id)).size).toBe(31);
+    expect(new Set(rows.map(row => row.id)).size).toBe(34);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 
@@ -102,10 +102,10 @@ describe("what the seed puts in", () => {
     expect(source.match(mutation) ?? []).toEqual([]);
   });
 
-  it("at least 3 games, 2 makers and 3 accounts, each marked as test data", () => {
+  it("at least 3 games, 2 makers and 5 members, each marked as test data", () => {
     expect(GAMES.length).toBeGreaterThanOrEqual(3);
     expect(MAKERS.length).toBeGreaterThanOrEqual(2);
-    expect(MEMBERS.length).toBeGreaterThanOrEqual(3);
+    expect(MEMBERS).toHaveLength(5);
     for (const person of [...MAKERS, ...MEMBERS, STAFF]) {
       expect(person.handle).not.toBe("inbox");
       expect(person.email.endsWith(`@${TEST_EMAIL_DOMAIN}`)).toBe(true);
@@ -178,7 +178,7 @@ describe("what the seed puts in", () => {
         expect(sent.find(item => item.key === key)?.file).toBe(join(ROOT, `tests/support/sample-game/${i}.jpg`));
       }
     }
-    expected.push("pictures/testorbit2/5eed00000000face.png");
+    expected.push("pages/banners/5eed00000000face.png", "pictures/testorbit2/5eed00000000face.png");
     expect(PHOTO).toMatch(/^photos\/[0-9a-f]{16}\.jpg$/);
     expect(sent.map(one => one.key).sort()).toEqual([...expected, PHOTO].sort());
     expect(new Set(sent.map((one) => one.bucket))).toEqual(new Set(["ruken-preview-games"]));

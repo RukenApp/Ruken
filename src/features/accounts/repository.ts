@@ -614,7 +614,7 @@ function removedGames(makerUserId: string) {
 }
 
 export async function accountFiles(prisma: AccountDatabase, userId: string) {
-  const page = await prisma.makerPage.findUnique({ where: { userId }, select: { photoKey: true } });
+  const page = await prisma.makerPage.findUnique({ where: { userId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
   const games = await prisma.game.findMany({ where: removedGames(userId), select: { publicId: true } });
   const live = await prisma.game.findMany({
     where: { makerUserId: userId, state: "live" },
@@ -637,7 +637,7 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
       ...g.pictures.map(p => p.key), ...g.updates.map(u => u.pictureKey)]));
     return held.filter(key => !used.has(key));
   }
-  return { photoKey: page?.photoKey, games, orphanedKeys };
+  return { photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, games, orphanedKeys };
 }
 
 export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string) {
@@ -702,7 +702,9 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     // Other players' marks, tastes and playtests stay on live games.
     await tx.helpThread.deleteMany({ where: { game: removed } });
     await tx.gameMark.deleteMany({ where: { OR: [{ userId }, { game: removed }] } });
-    // Whom the person follows, and who follows them: both sides of a follow name the account.
+    // Both directions of limits and follows name the account.
+    await tx.personLimit.deleteMany({ where: { OR: [{ userId }, { otherId: userId }] } });
+    await tx.friendSettings.deleteMany({ where: { userId } });
     await tx.makerFollow.deleteMany({ where: { OR: [{ followerId: userId }, { makerId: userId }] } });
     // The games the person sent and was sent: every row names the account.
     await tx.gameSend.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });

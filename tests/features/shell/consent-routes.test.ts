@@ -61,3 +61,12 @@ it.each([
 ])("treats %s as a machine request", id => {
   expect(consentRoute(id)).toBe("machine");
 });
+
+it.each(["/settings/people", "/settings/friends", "/settings/video", "/make/page/banner", "/make/page/sections"])(
+  "shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"),
+);
+
+it.each(["/api/people/[handle]/[kind=limit]", "/api/people/limits", "/api/people/friends-see",
+  "/api/pages/[handle]/follows", "/api/make/page/banner", "/api/v1/page/banner"])(
+  "keeps the consent UI out of %s", id => expect(consentRoute(id)).toBe("machine"),
+);

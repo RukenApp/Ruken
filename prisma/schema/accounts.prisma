@@ -22,6 +22,9 @@ enum StaffRole {
 }
 
 model User {
+  limitsGiven PersonLimit[] @relation("LimitOwner")
+  limitsReceived PersonLimit[] @relation("LimitOther")
+  friendSettings FriendSettings?
   id            String     @id @default(cuid(2))
   name          String
   email         String     @unique
