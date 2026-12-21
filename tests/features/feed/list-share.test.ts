@@ -27,14 +27,14 @@ test("adjacent games are skipped across pages unless only one is available", () 
   expect(last.end).toBe(true);
 });
 
-test("Fresh stops after three consecutive empty pages or a caught-up marker", () => {
+test("Fresh stops after three consecutive empty pages or a null cursor", () => {
   const repeat = { clips: [clip(0, "a")], next: "x" };
   const first = append(emptyList(), repeat);
   const twice = append(append(first, repeat), repeat);
   expect(twice.end).toBe(false);
   expect(append(twice, repeat).end).toBe(true);
   expect(append(twice, { clips: [clip(1, "b")], next: "y" }).empty).toBe(0);
-  expect(append(first, { ...repeat, caughtUp: "x" }).end).toBe(true);
+  expect(append(first, { clips: [clip(1, "a")], next: null }).end).toBe(true);
   expect(emptyList().items).toEqual([]);
 });
 
@@ -49,18 +49,26 @@ test("share targets encode the game and consume a pending press once", () => {
   expect(takePress()).toBeNull();
 });
 
-test("a caught-up marker stops the page even when its item is a repeat", () => {
-  const a = { id: "a", key: "first" };
-  const b = { id: "b", key: "next" };
-  const first = append(emptyList<typeof a>(), { clips: [a], next: "x" });
-  const last = append(first, {
-    clips: [b, { ...a, key: "boundary" }, { id: "c", key: "past" }],
-    next: "y",
-    caughtUp: "boundary",
-  });
-  expect(last.items).toEqual([{ ...a, entryKey: "a" }, { ...b, entryKey: "b" }]);
+test("Fresh keeps the marked clip and later games across rounds", () => {
+  const first = append(emptyList(), { clips: [clip(0, "a")], next: "x" });
+  const page = { clips: [clip(0, "b"), clip(1, "a"), clip(1, "b")], caughtUp: "1~a" };
+  const more = append(first, { ...page, next: "y" });
+  expect(more.items.map((item) => item.entryKey)).toEqual(["a", "b", "a#2", "b#2"]);
+  expect(more.end).toBe(false);
+  const last = append(first, { ...page, next: null });
+  expect(last.items).toEqual(more.items);
   expect(last.end).toBe(true);
   expect(append(last, { clips: [], next: null })).toBe(last);
+});
+
+test("Fresh loops a single game past the caught-up marker", () => {
+  const list = append(emptyList(), {
+    clips: [clip(0, "a"), clip(1, "a"), clip(2, "a")],
+    caughtUp: "1~a",
+    next: "3",
+  });
+  expect(list.items.map((item) => item.entryKey)).toEqual(["a", "a#2", "a#3"]);
+  expect(list.end).toBe(false);
 });
 
 test("account links continue Play once and discard presses from another page", () => {

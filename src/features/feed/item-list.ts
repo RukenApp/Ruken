@@ -25,7 +25,6 @@ export function append<T extends { id: string; key?: string }>(
   const firstId = lastId ?? page.clips[0]?.id;
   const hasOtherId = counts.size > 1 || page.clips.some((item) => item.id !== firstId);
   for (const item of page.clips) {
-    if (page.caughtUp !== undefined && item.key === page.caughtUp) break;
     if (item.key !== undefined) {
       if (seenKeys.has(item.key)) continue;
       seenKeys.add(item.key);
@@ -43,7 +42,7 @@ export function append<T extends { id: string; key?: string }>(
     items: list.items.concat(added),
     next: page.next,
     empty,
-    end: page.next === null || page.caughtUp !== undefined || empty >= 3,
+    end: page.next === null || empty >= 3,
     seenKeys,
     counts,
   };

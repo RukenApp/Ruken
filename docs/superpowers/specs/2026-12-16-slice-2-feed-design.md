@@ -258,7 +258,7 @@ In this slice `asking` is always the crowd and `viewerId` is null. `feed-public.
 - A feed item's `id` is `<gameId>.<uprightClipId or "-">.<wideClipId or "-">`: the game's own id plus its clips' ids, never a position, a round or the ranker's key (REVIEW.md). The first appearance uses `id` as its `entryKey`. Later appearances add an occurrence suffix such as `#2`. Append only and preserve earlier entries and their order.
 - Signed-out Fresh continues through shuffled rounds. Drop exact replays of a ranker `key` (`<round>~<slug>` in the open order). Skip adjacent identical clips when another is available. A single game can repeat across rounds.
 - Once the viewer moves, prefetch within the final two loaded clips. Keep the current clip ready and leave scroll position alone while fetching. At the end of the loaded list, show the first new clip or offer retry on failure.
-- Show FeedEnd only for `next: null`, a `caughtUp` boundary or three consecutive pages that add nothing. Watch them again clears the list and reloads the first page with `invalidateAll()`.
+- Show FeedEnd only for `next: null` or three consecutive pages that add nothing (`caughtUp` does not stop Fresh; per 2026-12-20 owner decision, Fresh loops infinitely with no caught-up banner). Watch them again clears the list and reloads the first page with `invalidateAll()`.
 - `/g/<slug>`: that game's item first (slot 0), then the first page with that `id` dropped.
 
 ### `GET /api/feed?after=<cursor>`
