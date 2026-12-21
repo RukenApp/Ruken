@@ -8,7 +8,7 @@ export const words = {
   },
   draft: "This is a draft. A lawyer has not checked it yet.",
   landing: {
-    title: "Ruken — Quick, fun games. Play anywhere.",
+    title: "Ruken - The Everyday Console",
     skip: "Ruken — Skip to Start playing", signIn: "Sign in", back: "Back to the feed",
     headline: "Quick, fun games.", anywhere: "Play anywhere.",
     intro: "Ruken is a feed of short game clips. Tap Play and you're in, right here in your browser.",

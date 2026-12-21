@@ -18,7 +18,7 @@ test("the frame opens Fresh with the top row, tabs and menu", async ({ page }) =
   const menu = page.getByRole("navigation", { name: words.menu.label });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("button", { name: words.menu.feed })).toHaveAttribute("aria-current", "page");
-  await expect(page).toHaveTitle(words.wordmark.name);
+  await expect(page).toHaveTitle(words.wordmark.title);
 });
 
 test("nothing spills past the screen and no two controls overlap", async ({ page }) => {

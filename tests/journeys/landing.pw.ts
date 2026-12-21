@@ -19,6 +19,8 @@ test("a stranger reads what Ruken is, in order, and goes to the feed", async ({ 
     expect(response.status()).toBe(200);
     expect(response.headers()["cache-control"]).toBe("private, no-store");
     await landing(page, path);
+    await expect(page).toHaveTitle(w.title);
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", w.title);
     await expect(page.locator("header a.corner")).toHaveAttribute("href", "/sign-in");
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https:\/\/ruken\.io\//);
   }

@@ -205,7 +205,7 @@ export const words = {
     failedLine: "Check your Wi-Fi or data, then try again.",
   },
   language: { button: "Language", name: "English" },
-  wordmark: { name: "Ruken" },
+  wordmark: { name: "Ruken", title: "Ruken - The Everyday Console" },
   menu: {
     label: "Main",
     feed: "Feed",
