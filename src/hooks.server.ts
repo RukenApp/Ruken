@@ -9,6 +9,7 @@ import { version } from "$app/env";
 import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/accounts.ts";
 import { premiumAccess } from "./features/membership/membership.ts";
 import { systemClock } from "./lib/clock.ts";
+import { consentRoute } from "./features/shell/consent-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
 import { isPublicHost, publicAddress } from "./features/shell/host.ts";
@@ -27,7 +28,23 @@ const identify: Handle = async ({ event, resolve }) => {
   const studio = /^\/(api\/)?make(?:\/|$)/.test(url.pathname);
   if (studio && !["GET", "HEAD", "OPTIONS"].includes(request.method) && request.headers.get("origin") !== url.origin)
     return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
-  locals.consent = readConsent(cookies.get(CONSENT_COOKIE));
+  const rawConsent = cookies.get(CONSENT_COOKIE);
+  locals.consent = readConsent(rawConsent);
+  // V1 set rk_consent with HttpOnly, so browser document.cookie writes are silently rejected
+  // until the server expires the stale cookie on a page response.
+  if (
+    rawConsent !== undefined &&
+    locals.consent.day === null &&
+    !url.pathname.startsWith("/api/") &&
+    consentRoute(event.route.id ?? "") !== "machine"
+  ) {
+    cookies.delete(CONSENT_COOKIE, {
+      path: "/",
+      httpOnly: false,
+      sameSite: "lax",
+      secure: url.protocol === "https:",
+    });
+  }
   locals.viewer = null;
   locals.pendingDeletion = null;
   if (!url.pathname.startsWith("/api/v1/") && cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName)) {
