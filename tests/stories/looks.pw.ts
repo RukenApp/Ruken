@@ -315,3 +315,50 @@ test("Accounts/Settings gives the link location only once and shows the command 
   await expect(dialog.getByRole("alert")).toContainText("You're in Texas, US.");
   await expect(dialog).not.toContainText("`");
 });
+
+async function checkCardPress(page: Page, input: "mouse" | "touch") {
+  await open(page, "settings", input === "touch" ? LAYOUTS.phone.viewport : LAYOUTS.computer.viewport);
+  const rows = page.locator("dialog[open] button.row");
+  const cookies = rows.filter({ hasText: "Cookies" });
+  const privacy = rows.filter({ hasText: "Privacy" });
+  const actions = (await page.locator("dialog[open] .actions").boundingBox())!;
+  // Leave just the top of the row exposed. Moving it on focus would put the release over another row.
+  await cookies.evaluate((row, top) => {
+    row.closest("dialog")!.scrollBy({ top: row.getBoundingClientRect().top - top + 20, behavior: "instant" });
+    row.addEventListener("click", () => row.dataset.clicked = "yes", { once: true });
+  }, actions.y);
+  const box = (await cookies.boundingBox())!;
+  expect(box.y).toBeLessThan(actions.y - 4);
+  expect(box.y + box.height).toBeGreaterThan(actions.y);
+  const x = box.x + box.width / 2;
+  const y = actions.y - 4;
+  if (input === "touch") {
+    await page.touchscreen.tap(x, y);
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    expect((await cookies.boundingBox())!.y).toBe(box.y);
+    await page.mouse.up();
+  }
+  await expect(cookies).toHaveAttribute("data-clicked", "yes");
+  expect((await cookies.boundingBox())!.y).toBe(box.y);
+
+  // WebKit does not focus a button on mouse press.
+  await cookies.focus();
+  await page.keyboard.press(tabKey(page));
+  await expect(privacy).toBeFocused();
+  const focused = (await privacy.boundingBox())!;
+  expect(focused.y + focused.height).toBeLessThanOrEqual(actions.y);
+}
+
+test("Card keeps a pressed row still and scrolls the next keyboard focus above its actions", async ({ page }) => {
+  await checkCardPress(page, "mouse");
+});
+
+test.describe("Card on a touch phone", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("Card keeps a tapped row still and scrolls the next keyboard focus above its actions", async ({ page }) => {
+    await checkCardPress(page, "touch");
+  });
+});

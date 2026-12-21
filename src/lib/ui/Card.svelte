@@ -52,6 +52,18 @@
     actions?: Snippet;
   } = $props();
 
+  // Moving a row between pointer down and up can cost it the click.
+  let pointing = false;
+
+  // A touch tap can send a compatibility mousedown after pointerup, just before focus moves.
+  function startPress(event: MouseEvent): void {
+    if (event.button === 0) pointing = true;
+  }
+
+  function endPress(): void {
+    pointing = false;
+  }
+
   // A control that takes the focus under the button row, which stays stuck to the card's foot, scrolls up clear of it:
   // the person sees the ring, and the gamepad's next move starts from where they see it.
   function clearOfActions(control: Element): void {
@@ -81,6 +93,7 @@
   };
 
   function shut(): void {
+    endPress();
     go("close");
     go("leave");
     if (dialog?.open) dialog.close();
@@ -151,6 +164,15 @@
   });
 </script>
 
+<svelte:window
+  onpointerup={endPress}
+  onmouseup={endPress}
+  onpointercancel={endPress}
+  onkeydown={endPress}
+  onblur={endPress}
+  oncontextmenu={endPress}
+/>
+
 <dialog
   bind:this={dialog}
   tabindex="-1"
@@ -160,10 +182,12 @@
   class:typing
   class:beside
   style:--keyboard-up={typing ? `${keysUp / 16}rem` : undefined}
+  onpointerdown={startPress}
+  onmousedown={startPress}
   onfocusin={(event) => {
     typingInside = (event.target as Element).matches("input, textarea");
     if (typingInside) typedField = event.target as Element;
-    clearOfActions(event.target as Element);
+    if (!pointing) clearOfActions(event.target as Element);
   }}
   onfocusout={() => (typingInside = false)}
   aria-label={now === "asking" ? words.card.leaveTitle : title}
