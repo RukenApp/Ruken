@@ -5,7 +5,7 @@ import { waitForState } from "../../support/wait.ts";
 import { member } from "./member.ts";
 
 test("the bell shows a dot until the inbox is opened", async ({ page }, info) => {
-  const { talk, screen, finish } = await member(page, info, "839");
+  const { talk, screen, finish } = await member(page, info, "768");
   try {
     await talk(2);
     const bell = page.getByRole("button", { name: "Inbox, 2 new", exact: true });

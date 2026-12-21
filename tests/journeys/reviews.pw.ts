@@ -11,7 +11,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 
 async function played(page: Page, info: TestInfo, minutes: number) {
   const member = await player(page);
-  const { db } = accountFixture(page, info, "683");
+  const { db } = accountFixture(page, info, "685");
   try {
     const cookie = (await page.context().cookies()).find(c => c.name === "rk_session")!;
     const token = decodeURIComponent(cookie.value).split(".")[0]!;
@@ -58,7 +58,7 @@ test("a player who played 15 minutes writes a review with stars, changes it, and
     await button(page, "Save changes").click();
     await expect(mine).toContainText(reviewText);
     await expect(mine).toContainText("changed");
-    const { db } = accountFixture(page, info, "683");
+    const { db } = accountFixture(page, info, "685");
     try {
       await db.playerReview.update({
         where: { gameId_userId: { gameId: "seed-game-tide", userId: member.userId } },

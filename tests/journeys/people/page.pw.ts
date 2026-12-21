@@ -22,7 +22,7 @@ test("a member's page shows their reposts and reviews", async ({ page }) => {
 });
 
 test("only you see your page until you put it up", async ({ page, request }, info) => {
-  const { db, id, finish } = await player(page, info, "741");
+  const { db, id, finish } = await player(page, info, "764");
   const handle = "fern-" + id.slice(0, 8);
   const path = "/@" + handle;
   try {

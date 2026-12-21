@@ -26,7 +26,7 @@ async function maker(page: Page, info: TestInfo, area: string) {
 
 test("a maker changes the address, name, one line, photo, colours, and links one question at a time", async ({ page }, info) => {
   await plugInPad(page);
-  const { db, profile, editor, handle, finish, button, link, field, state, save } = await maker(page, info, "681");
+  const { db, profile, editor, handle, finish, button, link, field, state, save } = await maker(page, info, "766");
   const address = handle + "-new";
   const links = home + "/links";
   const read = () => db.makerPage.findUniqueOrThrow({ where: { id: profile.id } });
@@ -168,7 +168,7 @@ test("a maker takes the page down so others get the missing page and puts it bac
   const origin = info.project.use.baseURL!;
   const path = home + "/take-down";
   const guest = await browser.newPage({ baseURL: origin });
-  const { db, profile, handle, finish, button, link, field, state } = await maker(page, info, "682");
+  const { db, profile, handle, finish, button, link, field, state } = await maker(page, info, "767");
   try {
     await openApp(guest, path);
     expect(new URL(guest.url()).searchParams.get("next")).toBe(path);

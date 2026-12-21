@@ -3,7 +3,7 @@ import { openApp } from "../../support/phone.ts";
 import { member } from "./member.ts";
 
 test("a younger member never sees an 18+ game in the inbox or the bell", async ({ page }, info) => {
-  const { db, userId, talk, screen, open, finish } = await member(page, info, "841");
+  const { db, userId, talk, screen, open, finish } = await member(page, info, "769");
   try {
     const id = await talk();
     await db.talk.update({ where: { id }, data: { gameId: "seed-game-night" } });
