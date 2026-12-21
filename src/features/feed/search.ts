@@ -3,8 +3,7 @@ import { ladderFolderOf } from "../games/games.ts";
 import type { FeedRepository, Maker } from "./ports.ts";
 
 // Search, from the feed's top bar: the games on the feed and the makers who made them, found by what a person types.
-// It looks only at what the feed may show (live games, none rated 18+), so a game the feed leaves out cannot be found
-// here either. There are few enough live games to read them all and match here, which keeps it to one plain rule.
+// A mute hides the maker row but leaves the game searchable. Apply both rules before ranking and truncation.
 
 /** The most of each kind one search shows. */
 export const SEARCH_MAX = 20;
@@ -12,6 +11,8 @@ export const SEARCH_MAX = 20;
 export const SEARCH_LONGEST = 80;
 
 type SearchDeps = Pick<FeedRepository, "liveGames" | "makersOf"> & {
+  searchViewer?: () => Promise<string | null>;
+  discovery?: (viewerId: string | null, ids: string[]) => Promise<{ allowed: Set<string>; muted: ReadonlySet<string> }>;
   media(key: string): string;
 };
 
@@ -77,11 +78,15 @@ function inOrder<T extends { name: string; slug: string } | { name: string; hand
 
 export function createSearch(deps: SearchDeps) {
   /** The games and makers that match `query`. An empty search finds nothing. */
-  async function find(query: string, ageBand: ListAge = null): Promise<Found> {
+  async function find(query: string, ageBand: ListAge = null, viewerId?: string | null): Promise<Found> {
     const wanted = plainWords(query.slice(0, SEARCH_LONGEST));
     if (wanted === "") return { games: [], makers: [] };
 
-    const games = (await deps.liveGames()).flatMap((game) => {
+    const live = await deps.liveGames();
+    const reader = viewerId === undefined ? await deps.searchViewer?.() ?? null : viewerId;
+    const scope = await deps.discovery?.(reader, [...new Set(live.map(g => g.makerUserId))]);
+    const games = live.flatMap((game) => {
+      if (scope && !scope.allowed.has(game.makerUserId)) return [];
       if (!canList(game.ageRating, ageBand)) return [];
       const clip = [...game.clips.upright, ...game.clips.wide].find((item) => item.ladder.length > 0);
       return clip ? [{ ...game, clip }] : [];
@@ -113,8 +118,8 @@ export function createSearch(deps: SearchDeps) {
 
     // An unlisted maker's address is the missing page, so they are no maker row and their address finds nothing; their
     // games still show, found by the maker's name too.
-    const foundMakers = [...makers.values()].flatMap((maker) => {
-      if (!maker.listed) return [];
+    const foundMakers = [...makers].flatMap(([id, maker]) => {
+      if (scope?.muted.has(id) || !maker.listed) return [];
       const rank = best([
         matchRank(plainWords(maker.name), wanted),
         matchRank(plainWords(maker.handle), wanted.replace(/^@/, "")),

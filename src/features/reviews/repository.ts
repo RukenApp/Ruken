@@ -1,6 +1,7 @@
+import { apartOf, apartSql, notApart, relationTo } from "../people/people.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
-import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
 import { fingerprint, receipted, recordOutcomes, type Player, type Refusal, type Result } from "../actions/actions.ts";
@@ -32,8 +33,16 @@ export function reviewRepository(clock = systemClock): ReviewRepository {
         : kind === "review" ? () => limiter.hit(`api:review:${userId}`, { max: 10, windowMs: 3_600_000 }) : undefined;
       // The Worker's request owns one connection. Read beats before opening the receipt transaction.
       const played = change.kind === "review" && change.input ? await playedSecondsOf(userId, change.gameId) : null;
+      const muted = kind === "review" || kind === "moderate-review" ? [] : [...(await apartOf(userId)).muted];
+      let canReport = true;
+      if (change.kind === "report-review" && change.post === "answer") {
+        const row = await prisma().playerReview.findUnique({ where: { id: change.reviewId },
+          select: { userId: true, answer: { select: { userId: true } } } });
+        canReport = !!row?.answer && await answerVisibility(userId)(row.userId, row.answer.userId);
+      }
       return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, fields), limit }, async (tx, now) => {
-        if (change.kind !== "review") return onPost(tx, viewer, change, now);
+        if (!canReport) return 404;
+        if (change.kind !== "review") return onPost(tx, viewer, change, now, muted);
         const { gameId, input } = change;
         const game = await tx.game.findFirst({ where: { id: gameId, ...visible(viewer) }, select: { makerUserId: true } });
         if (!game) return 404;
@@ -62,12 +71,13 @@ function revision(now: Date, prior: { changedAt: Date } | null) {
   return prior && prior.changedAt >= now ? new Date(prior.changedAt.getTime() + 1) : now;
 }
 
-async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { kind: "review" }>, now: Date): Promise<Effect> {
+async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { kind: "review" }>, now: Date, muted: string[]): Promise<Effect> {
   const { userId } = viewer, { reviewId } = change;
   if (change.kind === "moderate-review" && !await staff(tx, userId)) return 404;
   await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${reviewId} FOR UPDATE`;
   const review = await tx.playerReview.findFirst({
     where: { id: reviewId, ...up,
+      ...(change.kind !== "moderate-review" && { user: { ...active.user, ...notApart(userId), id: { notIn: muted } } }),
       ...(change.kind === "report-review" && change.gameId && { gameId: change.gameId }),
       game: change.kind === "moderate-review" ? live : visible(viewer) },
     select: { userId: true, changedAt: true, game: { select: { slug: true, makerUserId: true } },
@@ -135,7 +145,31 @@ async function staff(tx: Tx, userId: string) {
 const author = { select: { name: true, adultOn: true, makerPage: { select: { photoKey: true, listed: true } } } } as const;
 const dates = { madeAt: true, changedAt: true } as const;
 
-export async function reviewsOf(viewer: Player | null, slug: string, page: ReviewPage, clock = systemClock) {
+// A maker may have answered every card. Read their incoming restrictions once.
+function answerVisibility(viewer: string | null) {
+  const makers = new Map<string, Promise<ReadonlySet<string> | null>>();
+  async function restrictions(maker: string) {
+    const relation = await relationTo(viewer, maker);
+    if (relation.blocked || relation.blockedMe || relation.muted) return null;
+    return (await apartOf(maker)).restrictedBy;
+  }
+  return async (writer: string, maker: string) => {
+    if (viewer === maker) return true;
+    if (!makers.has(maker)) makers.set(maker, restrictions(maker));
+    const owners = await makers.get(maker);
+    if (!owners || owners.has(writer)) return false;
+    // A full incoming set may have been truncated.
+    return owners.size < 5000 || !(await relationTo(writer, maker)).restricted;
+  };
+}
+
+export function reviewsOf(viewer: Player | null, slug: string, page: ReviewPage, clock = systemClock) {
+  return reviewPage(viewer, slug, page, clock, false);
+}
+
+async function reviewPage(viewer: Player | null, slug: string, page: ReviewPage, clock: typeof systemClock, studio: boolean) {
+  const reader = studio ? null : viewer?.userId ?? null;
+  const { muted } = await apartOf(reader);
   return prisma().$transaction(async tx => {
     const game = await tx.game.findFirst({ where: { slug, ...visible(viewer) }, select: { id: true } });
     if (!game) return null;
@@ -144,17 +178,18 @@ export async function reviewsOf(viewer: Player | null, slug: string, page: Revie
       where: { gameId, ...up }, _count: true });
     const { sort, cursor } = page;
     // Resolve a cursor only within this game's visible, sorted set.
-    const ids = await tx.$queryRaw<{ id: string }[]>`
+    const ids = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       WITH ranked AS (
         SELECT r.id, row_number() OVER (ORDER BY
           CASE WHEN ${sort} = 'helpful' THEN r."yesCount" - r."noCount" END DESC,
           CASE WHEN ${sort} = 'lowest' THEN r.stars END, r."madeAt" DESC, r.id) AS position
         FROM "PlayerReview" r JOIN "User" u ON u.id = r."userId"
         WHERE r."gameId" = ${gameId} AND r."hiddenAt" IS NULL AND u.status = 'active'
+          AND ${apartSql(reader, Prisma.sql`u.id`)} AND u.id <> ALL(${[...muted]}::text[])
           AND (${sort} <> 'playtest' OR r."fromPlaytest")
       )
       SELECT id FROM ranked WHERE ${cursor}::text IS NULL OR position > (SELECT position FROM ranked WHERE id = ${cursor})
-      ORDER BY position LIMIT 11`;
+      ORDER BY position LIMIT 11`);
     const selected = ids.slice(0, 10).map(row => row.id);
     const rows = await tx.playerReview.findMany({ where: { gameId, ...active, OR: [
       { id: { in: selected }, hiddenAt: null }, ...(viewer ? [{ userId: viewer.userId }] : []),
@@ -164,26 +199,32 @@ export async function reviewsOf(viewer: Player | null, slug: string, page: Revie
       votes: { where: { userId: viewer?.userId ?? "", ...active }, select: { helpful: true } },
       answer: { select: { userId: true, words: true, ...dates, hiddenAt: true, user: { select: { status: true, name: true } } } },
     } });
-    const cards = rows.map(({ user, userId, hiddenAt, votes, answer, playedSeconds, yesCount, noCount, ...row }) => {
+    return { rows, selected, groups, ids };
+  }, { isolationLevel: "RepeatableRead" }).then(async snapshot => {
+    if (!snapshot) return null;
+    const { rows, selected, groups, ids } = snapshot;
+    const shown = answerVisibility(reader);
+    const cards = await Promise.all(rows.map(async ({ user, userId, hiddenAt, votes, answer, playedSeconds, yesCount, noCount, ...row }) => {
       const mine = viewer?.userId === userId;
       return { ...row, mine, hidden: Boolean(hiddenAt), name: user.name,
         photo: user.makerPage?.listed && isAdultOn(user.adultOn, clock) ? user.makerPage.photoKey : null,
         playedSeconds: row.showsPlayed || mine ? playedSeconds : null,
         yes: yesCount, no: noCount, voted: votes[0] ? votes[0].helpful ? "yes" : "no" : null,
-        answer: answer && answer.user.status === "active" && (!answer.hiddenAt || viewer?.userId === answer.userId) ? {
+        answer: answer && answer.user.status === "active" && (!answer.hiddenAt || viewer?.userId === answer.userId) &&
+          (studio || await shown(userId, answer.userId)) ? {
           hidden: Boolean(answer.hiddenAt),
           name: answer.user.name, words: answer.words, madeAt: answer.madeAt, changedAt: answer.changedAt,
         } : null };
-    });
+    }));
     return { score: reviewScore(groups), mine: cards.find(card => card.mine) ?? null,
       reviews: selected.map(id => cards.find(card => card.id === id)!), cursor: ids.length > 10 ? selected[9] : null };
-  }, { isolationLevel: "RepeatableRead" });
+  });
 }
 
 export async function makerReviews(viewer: Player, game: string, cursor: string | null = null, clock = systemClock) {
   const row = await prisma().game.findFirst({ where: { slug: game, makerUserId: viewer.userId, ...visible(viewer) },
     select: { slug: true } });
-  return row ? reviewsOf(viewer, row.slug, { sort: "newest", cursor }, clock) : null;
+  return row ? reviewPage(viewer, row.slug, { sort: "newest", cursor }, clock, true) : null;
 }
 
 const snippet = (words: string) => [...words].slice(0, 100).join("");

@@ -1,3 +1,4 @@
+import { setLimit } from "../../../src/features/people/people.ts";
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, MAKERS, MEMBERS, STAFF, seed } from "../../../scripts/seed-preview.ts";
 import { beginDeletion, cancelDeletion } from "../../../src/features/accounts/repository.ts";
@@ -31,6 +32,10 @@ const input = { words: "Test reply", under: null };
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(db() as unknown as PrismaClient);
+  // These moderation and ownership scenarios require mutually visible posts.
+  const now = new Date(clock.epochMs());
+  await db().$transaction(tx => setLimit(tx, { userId: MEMBERS[0].id, otherId: MAKERS[0].id, kind: "mute", on: false, now }));
+  await db().$transaction(tx => setLimit(tx, { userId: one.userId, otherId: teen.userId, kind: "restrict", on: false, now }));
 }, 60000);
 afterAll(async () => { await database?.stop(); });
 

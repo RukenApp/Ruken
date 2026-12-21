@@ -22,6 +22,11 @@ async function call(method: "GET" | "POST", status: number, input = "", signedIn
         expect(query.text).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/);
         return [];
       }
+      if (query[0]?.includes("SELECT 'apart'")) {
+        expect(args[0]).toBe("one");
+        reads++;
+        return [];
+      }
       expect(args[1]).toBe(method === "GET" ? "api:inbox:read:one" : "api:inbox:seen:one");
       return [{ count, lastRequest: args[3] }];
     },
@@ -40,7 +45,7 @@ async function call(method: "GET" | "POST", status: number, input = "", signedIn
   expect(response.status).toBe(status);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(writes).toBe(status === 204 ? 1 : 0);
-  expect(reads).toBe(status === 200 ? 1 : 0);
+  expect(reads).toBe(status === 200 ? 3 : 0);
   if (status === 200) expect(await response.json()).toMatchObject({ next: null, rows: [], seenAt: new Date(0).toISOString() });
 }
 

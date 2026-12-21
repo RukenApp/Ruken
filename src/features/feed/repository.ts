@@ -1,11 +1,24 @@
+import { apartOf, notApart } from "../people/people.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
-import type { Counts, EncodedClip, FeedRepository, ListedGame, PlayDayRow } from "./ports.ts";
+import type { Counts, EncodedClip, FeedRepository, ListedGame, Maker, PlayDayRow } from "./ports.ts";
 
 // V1 play/time.ts: only sessions started at most one day before the window can still send beats.
 const PLAY_SESSION_LIFE_MS = 24 * 60 * 60 * 1000;
 
-export function feedRepository(clock: Clock = systemClock): FeedRepository {
+async function discovery(viewerId: string | null, ids: string[]) {
+  const { muted } = await apartOf(viewerId);
+  const rows = await prisma().user.findMany({
+    where: { id: { in: ids }, status: "active", ...notApart(viewerId) }, select: { id: true },
+  });
+  return { allowed: new Set(rows.map(row => row.id)), muted };
+}
+
+async function searchViewer() {
+  return import.meta.env?.SSR ? (await import("$app/server")).getRequestEvent().locals.viewer?.userId ?? null : null;
+}
+
+export function feedRepository(clock: Clock = systemClock): FeedRepository & { discovery: typeof discovery; searchViewer: typeof searchViewer } {
   const db = prisma();
 
   async function games(slug: string | null, soon = false): Promise<ListedGame[]> {
@@ -40,10 +53,12 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository {
   }
 
   async function makersOf(userIds: readonly string[]) {
-    const rows = await db.makerPage.findMany({
-      where: { userId: { in: [...userIds] } },
-      select: { userId: true, handle: true, name: true, photoKey: true, listed: true },
-    });
+    const rows = await db.$queryRaw<(Maker & { userId: string })[]>`
+      SELECT p."userId", p.handle, p.name, p.listed,
+        CASE WHEN u."adultOn" <= (${new Date(clock.epochMs())}::timestamptz AT TIME ZONE ${CALENDAR_ZONE})::date
+          THEN p."photoKey" END AS "photoKey"
+      FROM "MakerPage" p JOIN "User" u ON u.id = p."userId"
+      WHERE p."userId" = ANY(${[...userIds]}::text[])`;
     return new Map(rows.map(({ userId, ...maker }) => [userId, maker]));
   }
 
@@ -107,7 +122,7 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository {
   }
 
   return {
-    soonGames: () => games(null, true),
+    searchViewer, discovery, soonGames: () => games(null, true),
     liveGames: () => games(null),
     liveGameBySlug: async (slug) => (await games(slug))[0] ?? null,
     makersOf, markCounts, memberBeatsByGame, playDays,

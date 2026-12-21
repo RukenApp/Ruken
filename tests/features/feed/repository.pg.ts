@@ -1,3 +1,4 @@
+import { setLimit } from "../../../src/features/people/people.ts";
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -199,6 +200,9 @@ it("Your turn groups the seeded senders and never lists a game Fresh cannot show
       files: new MemoryFileStore(), feedPublic: "", privateFeed: () => null,
       services: { sentryDsn: "", posthogKey: "" }, askDatabase: async () => {},
     });
+    await client.$transaction(tx => setLimit(tx as never, {
+      userId: user, otherId: game.makerUserId, kind: "mute", on: false, now: new Date(),
+    }));
     const read = () => service.yourTurnPage(user, "adult");
     expect((await read()).clips).toMatchObject([{ gameId: "seed-game-tide", senders: [expect.anything(), expect.anything()] }]);
     const change = (field: string) => db.query(`UPDATE "Game" SET ${field} WHERE id='seed-game-tide'`);

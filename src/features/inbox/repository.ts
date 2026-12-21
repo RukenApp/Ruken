@@ -1,3 +1,5 @@
+import { apartOf, apartSql } from "../people/people.ts";
+import { hiddenReplies } from "../talks/talks.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
@@ -14,12 +16,14 @@ export function inboxLimit(userId: string, action: "read" | "seen" | "alerts", c
     { max: action === "read" ? 120 : 30, windowMs: 60_000 });
 }
 
-function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
+async function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
   const now = new Date(clock.epochMs());
   const since = new Date(now.getTime() - 90 * 86_400_000);
   const me = viewer.userId;
+  const { muted } = await apartOf(me);
+  const allowed = (id: Prisma.Sql) => sql`${apartSql(me, id)} AND ${id} <> ALL(${[...muted]}::text[])`;
   // Keep candidate ids viewer-scoped. UNION deduplicates replies reaching us by both paths.
-  const body = sql`
+  const candidates = sql`
     WITH settings AS (
       SELECT coalesce(s."seenAt", 'epoch') AS "seenAt", coalesce(s."pingAnswers", true) AS answers,
         coalesce(s."pingLikes", false) AS likes, coalesce(s."pingUpdates", false) AS updates,
@@ -28,20 +32,31 @@ function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
       WHERE u.id = ${me} AND u.status = 'active'
     ), topics AS NOT MATERIALIZED (
       SELECT t.* FROM "Talk" t JOIN "User" u ON u.id = t."userId" AND u.status = 'active'
-      WHERE t."hiddenAt" IS NULL
+      WHERE t."hiddenAt" IS NULL AND ${allowed(sql`t."userId"`)}
     ), replies AS NOT MATERIALIZED (
       SELECT r.* FROM "TalkReply" r
       LEFT JOIN "TalkReply" p ON p.id = r."parentId" AND p."talkId" = r."talkId"
       LEFT JOIN "User" author ON author.id = p."userId"
       WHERE r."hiddenAt" IS NULL AND (r."parentId" IS NULL OR
-        (p."hiddenAt" IS NULL AND author.status = 'active'))
+        (p."hiddenAt" IS NULL AND author.status = 'active' AND ${allowed(sql`author.id`)}))
     ), addressed AS (
       SELECT r.id FROM "Talk" t JOIN "TalkReply" r ON r."talkId" = t.id WHERE t."userId" = ${me}
         AND r."madeAt" BETWEEN ${since} AND ${now}
       UNION
       SELECT r.id FROM "TalkReply" p JOIN "TalkReply" r ON r."parentId" = p.id WHERE p."userId" = ${me}
         AND r."madeAt" BETWEEN ${since} AND ${now}
-    ), followed_updates AS (
+    )`;
+  const recipients = await prisma().$queryRaw<{ id: string; writer: string; starter: string; parent: string | null }[]>(sql`
+    ${candidates}
+    SELECT r.id, r."userId" AS writer, t."userId" AS starter, p."userId" AS parent
+    FROM addressed a JOIN replies r ON r.id = a.id JOIN topics t ON t.id = r."talkId"
+    LEFT JOIN "TalkReply" p ON p.id = r."parentId"
+    UNION ALL
+    SELECT r.id, a."userId", r."userId", NULL FROM "PlayerReview" r JOIN "ReviewAnswer" a ON a."reviewId" = r.id
+    WHERE r."userId" = ${me} AND a."madeAt" BETWEEN ${since} AND ${now}`);
+  const hidden = await hiddenReplies(me, recipients);
+  const shown = recipients.filter(row => !hidden.has(row.id)).map(row => row.id);
+  const body = sql`${candidates}, followed_updates AS (
       SELECT a.id FROM "GameFollow" f JOIN "GameUpdate" a ON a."gameId" = f."gameId"
       WHERE f."userId" = ${me} AND NOT a.waiting AND a."publishedAt" <= ${now} AND a."publishedAt" > f."followedAt"
       UNION
@@ -58,6 +73,7 @@ function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
       SELECT 'talk_reply', r.id, r."madeAt", r."userId", t."gameId", t.id,
         jsonb_build_object('title', t.title, 'quote', left(r.words, 140)), 1
       FROM addressed a JOIN replies r ON r.id = a.id JOIN topics t ON t.id = r."talkId"
+      WHERE r.id = ANY(${shown}::text[])
       UNION ALL
       (SELECT DISTINCT ON (t.id) 'help_answer', t.id, m."madeAt", g."makerUserId", t."gameId", t.id,
         jsonb_build_object('quote', left(m.words, 140)), 1
@@ -68,17 +84,17 @@ function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
       SELECT 'review_answer', r.id, a."madeAt", a."userId", r."gameId", r.id,
         jsonb_build_object('stars', r.stars, 'quote', left(a.words, 140)), 1
       FROM "PlayerReview" r JOIN "ReviewAnswer" a ON a."reviewId" = r.id
-      WHERE r."userId" = ${me} AND r."hiddenAt" IS NULL AND a."hiddenAt" IS NULL
+      WHERE r."userId" = ${me} AND r."hiddenAt" IS NULL AND a."hiddenAt" IS NULL AND r.id = ANY(${shown}::text[])
       UNION ALL
       SELECT 'review_liked', r.id, max(v."votedAt"), min(u.id), r."gameId", r.id, '{}', count(*)::int
       FROM "PlayerReview" r JOIN "ReviewVote" v ON v."reviewId" = r.id
-      JOIN "User" u ON u.id = v."userId" AND u.status = 'active' AND u.id <> ${me}
+      JOIN "User" u ON u.id = v."userId" AND u.status = 'active' AND u.id <> ${me} AND ${allowed(sql`u.id`)}
       WHERE r."userId" = ${me} AND r."hiddenAt" IS NULL AND v.helpful GROUP BY r.id
       UNION ALL
       SELECT 'talk_liked', l.id, max(l."likedAt"), min(u.id), t."gameId", t.id,
         jsonb_build_object('title', t.title, 'reply', l.reply), count(*)::int
       FROM liked l JOIN topics t ON t.id = l.topic
-      JOIN "User" u ON u.id = l."userId" AND u.status = 'active' AND u.id <> ${me}
+      JOIN "User" u ON u.id = l."userId" AND u.status = 'active' AND u.id <> ${me} AND ${allowed(sql`u.id`)}
       GROUP BY l.id, l.reply, t.id, t.title, t."gameId"
       UNION ALL
       SELECT 'follower', id, "followedAt", "followerId", NULL, NULL, '{}', 1
@@ -116,7 +132,7 @@ function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
       FROM sources s LEFT JOIN "User" u ON u.id = s.actor
       LEFT JOIN "Game" g ON g.id = s.game
       WHERE at BETWEEN ${since} AND ${now}
-        AND (s.actor IS NULL OR (u.status = 'active' AND u.id <> ${me}))
+        AND (s.actor IS NULL OR (u.status = 'active' AND u.id <> ${me} AND ${allowed(sql`u.id`)}))
         AND (s.game IS NULL OR (g.state = 'live' AND g."ageRating" IN (${Prisma.join(visibleAges(viewer))})
           AND (kind IN ('playtest','wishlist_out','game_update') OR g."livePullId" IS NOT NULL)))
     )`;
@@ -128,7 +144,7 @@ const games = sql`kind IN ('playtest','wishlist_out','game_update')`;
 
 export async function inboxPage(viewer: Player, { opensAt, clock = systemClock }: Options,
   filter: InboxFilter = "everything", cursor: Cursor | null = null) {
-  const { body, now } = noticeRows(viewer, { opensAt, clock });
+  const { body, now } = await noticeRows(viewer, { opensAt, clock });
   const where = filter === "answers" ? answers : filter === "games" ? games : sql`true`;
   const before = cursor ? sql`AND (at, key) < (${new Date(cursor.at)}, ${cursor.key})` : Prisma.empty;
   type RecordRow = Omit<InboxRow, "at"> & { at: Date | null; seenAt: Date };
@@ -149,7 +165,7 @@ export async function inboxPage(viewer: Player, { opensAt, clock = systemClock }
 }
 
 export async function inboxNew(viewer: Player, { opensAt, clock = systemClock }: Options) {
-  const { body } = noticeRows(viewer, { opensAt, clock });
+  const { body } = await noticeRows(viewer, { opensAt, clock });
   const [row] = await prisma().$queryRaw<{ n: number }[]>(sql`${body}
     SELECT count(*)::int AS n FROM (
       SELECT 1 FROM notices CROSS JOIN settings WHERE at > "seenAt" AND CASE

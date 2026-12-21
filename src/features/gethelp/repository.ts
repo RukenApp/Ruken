@@ -1,3 +1,4 @@
+import { notApart } from "../people/people.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
@@ -31,7 +32,7 @@ async function lockMember(tx: Tx, userId: string) {
 export async function ask(viewer: Player, id: string, slug: string, topic: OfferedTopic, words: string,
   clock = systemClock): Promise<Answer> {
   const { userId } = viewer;
-  const query = { where: { slug, ...visible(viewer) }, select: { id: true, makerUserId: true } };
+  const query = { where: { slug, ...visible(viewer), maker: { status: "active" as const, ...notApart(userId) } }, select: { id: true, makerUserId: true } };
   const game = await prisma().game.findFirst(query);
   if (!game) return 404;
   if (game.makerUserId === userId) return 403;

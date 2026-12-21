@@ -1,4 +1,4 @@
-import { setLimit } from "../people/people.ts";
+import { apartOf, notApart, setLimit } from "../people/people.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma, ReportOutcomeKind, ReportOutcomeResult } from "../../lib/server/generated/prisma/client.ts";
@@ -124,7 +124,8 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, clock: C
   if (change.kind === "follow-maker") {
     const { makerId, on } = change;
     if (makerId === userId) return 403;
-    if (!await tx.makerPage.count({ where: { userId: makerId, listed: true, user: { status: "active" } } })) return 404;
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id IN (${userId}, ${makerId}) ORDER BY id FOR NO KEY UPDATE`;
+    if (!await tx.makerPage.count({ where: { userId: makerId, listed: true, user: { status: "active", ...notApart(userId) } } })) return 404;
     const where = { followerId: userId, makerId };
     if (on) await tx.makerFollow.createMany({ data: [{ ...where, followedAt: now }], skipDuplicates: true });
     else await tx.makerFollow.deleteMany({ where });
@@ -308,8 +309,8 @@ export async function friendLikesOf(viewerId: string | null, gameIds: readonly s
   if (!viewerId || !gameIds.length) return likes;
   const rows = await prisma().gameMark.findMany({
     where: { kind: "like", gameId: { in: [...gameIds] }, user: {
-      status: "active", makerPage: { listed: true },
-      followers: { some: { followerId: viewerId } }, follows: { some: { makerId: viewerId } },
+      status: "active", ...notApart(viewerId), id: { notIn: [...(await apartOf(viewerId)).muted] },
+      makerPage: { listed: true }, followers: { some: { followerId: viewerId } }, follows: { some: { makerId: viewerId } },
     } },
     select: { gameId: true, user: { select: { adultOn: true, makerPage: { select: { name: true, photoKey: true } } } } },
     orderBy: [{ madeAt: "desc" }, { id: "desc" }],

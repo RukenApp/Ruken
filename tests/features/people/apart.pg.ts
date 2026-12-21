@@ -1,0 +1,178 @@
+import { afterAll, beforeAll, expect, it } from "bun:test";
+import { GAMES, STAFF, seed } from "../../../scripts/seed-preview.ts";
+import { actionRepository, followedMakerIds, friendLikesOf, markedGames } from "../../../src/features/actions/actions.ts";
+import { feedRepository } from "../../../src/features/feed/repository.ts";
+import { createFeedService } from "../../../src/features/feed/service.ts";
+import { createSearch } from "../../../src/features/feed/search.ts";
+import { gamePage } from "../../../src/features/games/games.ts";
+import { ask, threadForAsker } from "../../../src/features/gethelp/gethelp.ts";
+import { inboxNew, inboxPage } from "../../../src/features/inbox/inbox.ts";
+import { setLimit } from "../../../src/features/people/people.ts";
+import { mayPlay } from "../../../src/features/play/play.ts";
+import { makerReviews, reviewRepository, reviewsOf } from "../../../src/features/reviews/reviews.ts";
+import { friendsOf, hasUnseen, sendGame, sendTalk, yourTurn } from "../../../src/features/sends/sends.ts";
+import { postCase, repliesOf, talkRepository, talksOf, thread } from "../../../src/features/talks/talks.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+import { rules } from "../sends/handlers.ts";
+
+const reads = ["profiles", "activity", "follows", "search-members", "search-games", "search-makers", "fresh", "followed",
+  "game", "library", "play", "faces", "turn", "dot", "friends", "send-game", "send-talk", "follow", "reviews", "answers",
+  "talks", "thread", "replies", "helpful", "like", "reply", "inbox", "unread", "ask", "open", "studio", "staff", "counts"];
+const PENDING = ["profiles", "activity", "follows", "search-members"];
+let database: TestDatabase;
+const handle = databasePerRequest(() => database.prisma, () => {});
+const clock = new TestClock("2026-12-20T12:00:00Z");
+const now = new Date(clock.epochMs()), dates = { madeAt: now, changedAt: now };
+const options = { opensAt: null, clock };
+const key = () => crypto.randomUUID();
+const page = { sort: "newest", cursor: null } as const;
+beforeAll(async () => {
+  database = await startTestDatabase();
+  await seed(database.prisma as unknown as PrismaClient);
+}, 60000);
+afterAll(async () => { await database?.stop(); });
+
+async function person(userId: string, index: 0 | 1, young: boolean) {
+  const db = database.prisma, game = GAMES[index], other = GAMES[index ? 0 : 1];
+  const viewer = { userId, name: userId, handle: userId, sessionId: key(), isMember: true, isStaff: false,
+    ageVerified: !young, ageBand: young ? "under18" as const : "adult" as const };
+  await db.user.create({ data: { id: userId, name: userId, email: userId + "@example.test", adultOn: young ? null : now,
+    makerPage: { create: { handle: userId, name: userId, listed: true } } } });
+  const live = await db.game.update({ where: { id: game.id }, data: {
+    makerUserId: userId, ageRating: "age_3", releasedAt: now, freeToPlay: true,
+  } });
+  const data = { userId, gameId: other.id, ...dates };
+  const talk = await db.talk.create({ data: { ...data, title: userId } });
+  const review = await db.playerReview.create({ data: { ...data, stars: 4, playedSeconds: 900 } });
+  await db.gameMark.createMany({ data: [
+    { userId, gameId: other.id, kind: "save", madeAt: now }, { userId, gameId: game.id, kind: "like", madeAt: now },
+  ] });
+  const help = await db.helpThread.create({ data: { userId, gameId: other.id, topic: "other", madeAt: now, lastAt: now, state: "open" } });
+  return { viewer, userId, game: live, talkId: talk.id, reviewId: review.id, help: help.id };
+}
+type Person = Awaited<ReturnType<typeof person>>;
+
+async function connect(a: Person, b: Person) {
+  const db = database.prisma;
+  await db.makerFollow.create({ data: { followerId: a.userId, makerId: b.userId, followedAt: now } });
+  await db.gameSend.create({ data: { fromId: a.userId, toId: b.userId, gameId: a.game.id, sentAt: now } });
+  await db.talkSend.create({ data: { fromId: a.userId, toId: b.userId, talkId: a.talkId, sentAt: now } });
+  const reply = await db.talkReply.create({ data: { talkId: b.talkId, userId: a.userId, words: a.userId, ...dates } });
+  await db.talkReport.create({ data: { replyId: reply.id, userId: b.userId, reason: "other", ...dates } });
+  await db.reviewAnswer.create({ data: { reviewId: b.reviewId, userId: a.userId, words: a.userId, ...dates } });
+  return reply.id;
+}
+
+const covered = new Set<string>();
+const cases = ["none", "block", "reverse", "mute", "restrict", "leaving", "young"] as const;
+for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind, async () => handle({
+  event: {} as never, resolve: async () => {
+    const db = database.prisma;
+    const a = await person("reader" + i, 0, false), b = await person("writer" + i, 1, kind === "young");
+    const block = kind === "block" || kind === "reverse";
+    if (block || kind === "mute" || kind === "restrict") {
+      const [owner, target] = kind === "reverse" ? [b, a] : [a, b];
+      await db.$transaction(tx => setLimit(tx, { userId: owner.userId, otherId: target.userId,
+        kind: block ? "block" : kind === "mute" ? "mute" : "restrict", on: true, now }));
+    }
+    // Keep stale edges even for blocks to exercise the reads independently of block cleanup.
+    const ab = await connect(a, b), ba = await connect(b, a);
+    if (kind === "leaving") await db.user.update({ where: { id: b.userId }, data: { status: "pending_deletion" } });
+    for (const [me, other, replyId] of [[a, b, ba], [b, a, ab]] as const) {
+      const { userId, viewer, game, talkId } = me;
+      const leaving = kind === "leaving" && other === b, apart = block || leaving;
+      const see = !apart && !(me === a && kind === "mute");
+      const reply = see && !(me === a && kind === "restrict");
+      const tested = new Set<string>();
+      function check(read: string, actual: boolean, expected = true) {
+        expect(actual, userId + " " + read).toBe(expected);
+        tested.add(read);
+        covered.add(read);
+      }
+      const deps = { ...feedRepository(clock), clock, followedMakerIds, log: () => {}, media: (key: string) => key };
+      const feed = createFeedService(deps), target = other.game;
+      const found = await createSearch(deps).find(other.userId, viewer.ageBand, userId);
+      check("search-makers", found.makers.some(m => m.handle === other.userId), see);
+      check("search-games", found.games.some(g => g.slug === target.slug), !apart);
+      check("fresh", (await feed.page(null, undefined, userId)).clips.some(c => c.slug === target.slug), see);
+      check("followed", (await feed.followedPage(userId)).page.clips.some(c => c.slug === target.slug), see);
+      check("game", (await gamePage(target.slug, viewer, clock)).state === "ready");
+      check("library", (await markedGames(viewer, "save")).some(r => r.game.id === target.id));
+      check("play", "basis" in mayPlay(target, viewer, now));
+      check("faces", (await friendLikesOf(userId, [target.id], clock)).has(target.id), see);
+      check("turn", (await yourTurn(userId, clock)).some(r => r.gameId === target.id), see);
+      check("dot", await hasUnseen(userId, [target.id]), see);
+      check("friends", (await friendsOf(userId)).some(f => f.handle === other.userId), !apart);
+      const inactive = kind === "leaving" && me === b;
+      const notices = (await inboxPage(viewer, options)).rows;
+      check("inbox", notices.some(n => n.kind === "talk_shared"), see && !inactive);
+      check("inbox", notices.some(n => n.kind === "review_answer"), reply && !inactive);
+      check("unread", await inboxNew(viewer, options) === (inactive ? 0 : Number(see) + 2 * Number(reply)));
+      const reviews = await reviewsOf(viewer, game.slug, page, clock);
+      check("reviews", !!reviews?.reviews.some(r => r.id === other.reviewId), see);
+      check("answers", !!(await reviewsOf(viewer, target.slug, page, clock))?.mine?.answer, reply && !inactive);
+      check("counts", reviews?.score.count === (await reviewsOf(null, game.slug, page, clock))?.score.count);
+      check("studio", !!(await makerReviews(viewer, game.slug, null, clock))?.reviews.some(r => r.id === other.reviewId), !leaving);
+      check("staff", !!await postCase(STAFF.id, { replyId }), !leaving && !inactive);
+      check("talks", !!(await talksOf(viewer, game.slug, "newest"))?.talks.find(t => t.id === other.talkId), see);
+      check("thread", !!await thread(viewer, other.talkId), see);
+      check("replies", !!(await repliesOf(viewer, talkId))?.replies.some(r => r.id === replyId), reply && !inactive);
+      check("open", !!await threadForAsker(viewer, me.help, clock));
+      if (inactive) continue; // A leaving viewer cannot authenticate a command.
+      const to = [other.userId];
+      const result = (value: unknown, code: number | null) => code ? value === code : typeof value === "object" && !!value && "result" in value;
+      check("follow", result(await actionRepository(clock).save(viewer, key(), { kind: "follow-maker", makerId: other.userId, on: true }), apart ? 404 : null));
+      check("send-game", result(await sendGame(viewer, key(), { game: game.slug, to }, rules, clock), apart ? 403 : null));
+      check("send-talk", result(await sendTalk(viewer, key(), talkId, to, rules, clock), apart ? 403 : null));
+      check("helpful", result(await reviewRepository(clock).save(viewer, key(), { kind: "helpful", reviewId: other.reviewId, vote: "yes" }), see ? null : 404));
+      const talks = talkRepository(clock);
+      check("like", result(await talks.save(viewer, key(), { kind: "like", post: { replyId }, on: true }), reply ? null : 404));
+      check("reply", result(await talks.save(viewer, key(), { kind: "reply", talkId: other.talkId, under: null, words: "new" }), see ? null : 404));
+      if (see) {
+        const own = await repliesOf(viewer, other.talkId);
+        expect(own?.replies.some(r => r.words === "new" && r.mine)).toBe(true);
+        if (kind === "restrict" && me === b) {
+          expect((await repliesOf(null, other.talkId))?.replies).toEqual([]);
+          expect((await thread(other.viewer, other.talkId))?.replyCount).toBe(0);
+          expect((await reviewsOf(null, game.slug, page))?.reviews.find(r => r.id === other.reviewId)?.answer).toBeNull();
+        }
+        await db.talkReply.deleteMany({ where: { talkId: other.talkId, words: "new" } });
+      }
+      await db.helpThread.update({ where: { id: me.help }, data: { state: "fixed" } });
+      check("ask", result(await ask(viewer, key(), target.slug, "other", "Help", clock), apart ? 404 : null));
+      expect([...tested, ...PENDING].sort()).toEqual([...reads].sort());
+    }
+    if (kind === "restrict") {
+      // Neither starter nor parent alone covers both ways a reply can be addressed.
+      const { id: talkId } = await db.talk.create({ data: { gameId: b.game.id, userId: STAFF.id, title: "Third", ...dates } });
+      const { id: under } = await db.talkReply.create({ data: { talkId, userId: a.userId, words: "Parent", ...dates } });
+      const repo = talkRepository(clock);
+      expect(await repo.save(b.viewer, key(), { kind: "reply", talkId, under, words: "Child" })).toHaveProperty("result");
+      const own = (await repliesOf(b.viewer, talkId, 0, under))!.replies;
+      expect(own).toMatchObject([{ words: "Child", mine: true }]);
+      for (const reader of [a.viewer, null]) {
+        expect((await repliesOf(reader, talkId))?.replies[0]?.children).toEqual([]);
+        expect((await repliesOf(reader, talkId, 0, under))?.replies).toEqual([]);
+        expect((await thread(reader, talkId))?.replyCount).toBe(1);
+        expect((await talksOf(reader, b.game.slug, "busy"))?.talks.find(t => t.id === talkId)?.replyCount).toBe(1);
+      }
+      const replyId = own[0]!.id;
+      expect(await repo.save(a.viewer, key(), { kind: "like", post: { replyId }, on: true })).toBe(404);
+      expect(await repo.save(a.viewer, key(), { kind: "reply", talkId, under: replyId, words: "No" })).toBe(404);
+      expect((await inboxPage(a.viewer, options)).rows.some(r => r.targetId === talkId)).toBe(false);
+      expect(await reviewRepository(clock).save(b.viewer, key(), {
+        kind: "answer", reviewId: a.reviewId, game: b.game.slug, words: "Private",
+      })).toHaveProperty("result");
+      expect((await reviewsOf(b.viewer, b.game.slug, page))?.reviews.find(r => r.id === a.reviewId)?.answer?.words).toBe("Private");
+      expect((await reviewsOf(a.viewer, b.game.slug, page))?.mine?.answer).toBeNull();
+    }
+    return new Response();
+  },
+}), 30000);
+
+it("covers every §2.2 read or assigns it to the remaining People units", () => {
+  expect([...covered, ...PENDING].sort()).toEqual([...reads].sort());
+});
