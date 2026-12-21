@@ -140,7 +140,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
       try {
         await db.$transaction([
           db.user.update({ where: { id: userId, status: "active" }, data: { name } }),
-          db.makerPage.upsert({ where: { userId }, update: { handle, name }, create: { userId, name, handle, listed: false } }),
+          db.makerPage.upsert({ where: { userId }, update: { handle, name }, create: { userId, name, handle, listed: true } }),
         ]);
         return { status: "saved" } as const;
       } catch (error) {

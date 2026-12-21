@@ -340,6 +340,15 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ### E. Members’ pages
 
+- a member's page: `tests/journeys/people/page.pw.ts` › `a member's page shows their reposts and reviews`
+- your own page before it is up: `tests/journeys/people/page.pw.ts` › `only you see your page until you put it up`
+- under 18: `tests/journeys/people/page-teen.pw.ts` › `a stranger sees only the name of an under-18 member`
+- `tests/journeys/people/page-teen.pw.ts` › `a friend sees more`
+- page states: `tests/journeys/people/page-states.pw.ts` › `a page that didn't load offers Try again`
+- `tests/journeys/people/page-states.pw.ts` › `a page that is gone says so`
+- a tab can recover: `tests/journeys/people/page-states.pw.ts` › `a failed tab leaves the other list and the page usable`
+- `tests/journeys/people/page-states.pw.ts` › `a failed Show more keeps the first games and retries the same page`
+
 ### F. Banners and sections
 
 ### G. Block, mute, restrict and report

@@ -1,6 +1,6 @@
-export { makerPage, outgoing } from "./page.ts";
+export { makerPage, personItems, outgoing } from "./page.ts";
 export { pageEditor } from "./editor.ts";
-export { reportedPages } from "./repository.ts";
+export { reportedPages, itemLimit, MAX_ITEM_OFFSET } from "./repository.ts";
 export { pageReports, readPageReport } from "./page-reports.ts";
 export { RESERVED_HANDLES } from "./handle.ts";
 export { THEMES, offeredThemes, pageLook, offeredTheme } from "./themes.ts";

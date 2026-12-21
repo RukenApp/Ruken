@@ -1,40 +1,93 @@
+import { createHmac } from "node:crypto";
+import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
 import { MAX_LINKS, moveLink, type LinkInput } from "./links.ts";
-import type { PageReport, Visitor } from "./ports.ts";
+import type { PageReport, PersonTab, Visitor } from "./ports.ts";
+
+export const MAX_ITEM_OFFSET = 2000;
+const memberReads = { max: 120, windowMs: 60_000 };
+const guestReads = { max: 30, windowMs: 60_000 };
+
+export function itemLimit(viewer: Visitor, getClientAddress: () => string, secret: string) {
+  const key = viewer ? "user:" + viewer.userId : "address:" + createHmac("sha256", secret).update(getClientAddress()).digest("hex");
+  return profileRepository().limiter.hit("api:pages:items:" + key, viewer ? memberReads : guestReads);
+}
 
 const published = { listed: true, userId: { not: "ruken-custodian" } };
 const orderBy = [{ position: "asc" }, { id: "asc" }] as const;
 const owner = { select: { adultOn: true } } as const;
 
-export function profileRepository(clock: Clock = systemClock, db = prisma()) {
+function readable(viewer: Visitor) {
+  return viewer ? { userId: published.userId, OR: [{ listed: true }, { userId: viewer.userId }] } : published;
+}
+
+function audience(viewer: Visitor) {
   return {
-    page: (handle: string) => db.makerPage.findFirst({
-      where: { handle, ...published },
-      select: { id: true, userId: true, user: owner, name: true, oneLine: true, photoKey: true, themeId: true,
+    adultOn: true, status: true,
+    followers: { where: { followerId: viewer?.userId ?? "" }, select: { id: true } },
+    follows: { where: { makerId: viewer?.userId ?? "" }, select: { id: true } },
+  } as const;
+}
+
+const tileSelect = {
+  name: true, slug: true,
+  clips: { where: { encodedAt: { not: null }, ladder: { isEmpty: false } },
+    orderBy: [{ shape: "asc" }, { position: "asc" }], take: 1, select: { key: true } },
+  pictures: { orderBy: { position: "asc" }, take: 1, select: { key: true } },
+} satisfies Prisma.GameSelect;
+
+function tile({ name, slug, clips, pictures }: Prisma.GameGetPayload<{ select: typeof tileSelect }>) {
+  return { name, slug, poster: clips[0] ? "/media/" + ladderFolderOf(clips[0].key) + "poster.jpg"
+    : pictures[0] ? "/media/" + pictures[0].key : null };
+}
+
+export function profileRepository(clock: Clock = systemClock, db = prisma()) {
+  const visible = (viewer: Visitor) => ({
+    state: "live" as const, OR: [{ releasedAt: null }, { releasedAt: { lte: new Date(clock.epochMs()) } }],
+    ageRating: { in: visibleAges(viewer) },
+  });
+  return {
+    audience: (handle: string, viewer: Visitor) => db.makerPage.findFirst({
+      where: { handle, ...readable(viewer) },
+      select: { userId: true, listed: true, user: { select: audience(viewer) } },
+    }),
+    page: (handle: string, viewer: Visitor) => db.makerPage.findFirst({
+      where: { handle, ...readable(viewer) },
+      select: { id: true, listed: true, userId: true, name: true, oneLine: true, photoKey: true, themeId: true,
+        user: { select: { ...audience(viewer),
+          _count: { select: {
+            followers: { where: { follower: { status: "active" } } },
+            follows: { where: { maker: { status: "active" } } },
+            games: { where: { state: "live" } },
+            playerReviews: { where: { hiddenAt: null, game: visible(viewer) } } } },
+        } },
         links: { where: { hidden: false }, orderBy: [...orderBy], select: { id: true, kind: true, url: true, title: true } } },
     }),
     visit: (id: string) => db.makerPage.updateMany({ where: { id, ...published }, data: { views: { increment: 1 } } }),
     async tiles(makerUserId: string, viewer: Visitor) {
-      const now = new Date(clock.epochMs());
       const games = await db.game.findMany({
-        where: { makerUserId, state: "live", OR: [{ releasedAt: null }, { releasedAt: { lte: now } }],
-          ageRating: { in: visibleAges(viewer) } },
-        orderBy: [{ releasedAt: "desc" }, { slug: "asc" }],
-        select: { name: true, slug: true,
-          clips: { where: { encodedAt: { not: null }, ladder: { isEmpty: false } },
-            orderBy: [{ shape: "asc" }, { position: "asc" }], take: 1, select: { key: true } },
-          pictures: { orderBy: { position: "asc" }, take: 1, select: { key: true } } },
+        where: { makerUserId, ...visible(viewer) },
+        orderBy: [{ releasedAt: "desc" }, { slug: "asc" }], select: tileSelect,
       });
-      return games.map(({ name, slug, clips, pictures }) => ({
-        name, slug, poster: clips[0] ? "/media/" + ladderFolderOf(clips[0].key) + "poster.jpg"
-          : pictures[0] ? "/media/" + pictures[0].key : null,
-      }));
+      return games.map(tile);
     },
-    link: (id: string) => db.pageLink.findUnique({
-      where: { id, hidden: false, page: published },
+    async items(userId: string, viewer: Visitor, tab: PersonTab, skip: number) {
+      const size = 20;
+      const where = { userId, game: visible(viewer) };
+      const range = { skip, take: size + 1, orderBy: [{ madeAt: "desc" as const }, { id: "desc" as const }] };
+      const game = { select: tileSelect };
+      const items = tab === "reposts"
+        ? (await db.gameMark.findMany({ ...range, where: { ...where, kind: "repost" }, select: { game } }))
+          .map(row => tile(row.game))
+        : (await db.playerReview.findMany({ ...range, where: { ...where, hiddenAt: null }, select: { game, stars: true, words: true } }))
+          .map(row => ({ ...tile(row.game), review: { stars: row.stars, text: row.words ?? "" } }));
+      return { items: items.slice(0, size), next: items.length > size && skip + size <= MAX_ITEM_OFFSET ? skip + size : null };
+    },
+    link: (id: string, viewer: Visitor) => db.pageLink.findUnique({
+      where: { id, hidden: false, page: readable(viewer) },
       select: { url: true, page: { select: { userId: true, user: owner } } },
     }),
     tap: (id: string, url: string) => db.pageLink.updateMany({

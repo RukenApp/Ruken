@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
+import { repository } from "../../../src/features/accounts/repository.ts";
 import { seed } from "../../../scripts/seed-preview.ts";
-import { makerPage, outgoing, pageEditor, pageReports, type Visitor } from "../../../src/features/profiles/profiles.ts";
+import { makerPage, personItems, outgoing, pageEditor, pageReports, type Visitor } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository, profileRepository } from "../../../src/features/profiles/repository.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -28,6 +29,7 @@ beforeAll(async () => {
 afterAll(async () => { await database?.stop(); });
 
 it("filters live tiles by release and the visitor's age, including on your own page", async () => {
+  expect((await read(null))?.noindex).toBe(false);
   for (const ageBand of [null, "under16", "under18", "adult"] as const) {
     const page = await read(ageBand ? { ...visitor, ageBand } : null);
     const slugs = page!.games.map(game => game.slug);
@@ -127,4 +129,91 @@ it("edits only your page, serializes the last link slot and restores the same pa
   await editor.putBack();
   expect(await outgoing(first, null, clock, rows())).toBe("https://example.org/");
   expect((await makerPage("new.moss", null, clock, rows()))?.details?.links).toHaveLength(30);
+});
+
+it("lists a new name once and keeps an existing page down when renamed", async () => {
+  const db = database.prisma;
+  const account = await db.user.create({ data: { name: "New", email: "new-page@example.test" } });
+  const accounts = repository(db, clock);
+  await accounts.saveName(account.id, "Fern", "new-fern");
+  expect(await makerPage("new-fern", null, clock, rows())).toMatchObject({ noindex: true, privacy: "friends" });
+  await accounts.saveName("seed-member-four", "Four", "four-again");
+  const me = { ...visitor, userId: "seed-member-four" };
+  expect(await makerPage("four-again", me, clock, rows())).toMatchObject({ relation: "self", privacy: "hidden" });
+  for (const viewer of [visitor, null]) {
+    expect(await makerPage("four-again", viewer, clock, rows())).toBeNull();
+    expect(await personItems("four-again", viewer, "reviews", 0, clock, rows())).toBeNull();
+  }
+  expect((await db.makerPage.findUniqueOrThrow({ where: { userId: me.userId } })).views).toBe(0);
+});
+
+it("returns only the permitted page and tab fields for each visitor, including an unknown birthday", async () => {
+  const db = database.prisma;
+  const userId = "seed-member-five", address = "test-player-five";
+  const me = { userId, ageBand: "under18" } as const;
+  const friend = { ...visitor, userId: "seed-member-one" };
+  const photoKey = "photos/1234567890abcdef.jpg";
+  await db.makerPage.update({ where: { userId }, data: { photoKey, oneLine: "Private bio",
+    links: { create: { id: "private-link", title: "Private site", url: "https://example.test/", kind: "link", position: 0 } } } });
+  const views = async () => (await db.makerPage.findUniqueOrThrow({ where: { userId } })).views;
+  for (const adultOn of [new Date("2030-01-01"), null, new Date("2000-01-01")]) {
+    await db.user.update({ where: { id: userId }, data: { adultOn } });
+    const adult = adultOn?.getUTCFullYear() === 2000;
+    for (const viewer of [me, friend, visitor, null]) {
+      const full = adult || viewer === me;
+      const tabs = full || viewer === friend;
+      const before = await views();
+      const page = await makerPage(address, viewer, clock, rows());
+      expect(await views()).toBe(before + Number(tabs && viewer !== me));
+      expect(page).toMatchObject({ handle: address, name: "Test Player Five", noindex: true,
+        relation: viewer === me ? "self" : viewer === friend ? "friend" : "none", privacy: tabs ? "open" : "friends",
+        counts: { followers: 1, following: 1, reviews: 1 } });
+      if (full) expect(page?.details).toMatchObject({ photo: "/media/" + photoKey, oneLine: "Private bio",
+        links: [{ id: "private-link", title: "Private site", gameOn: null }] });
+      else {
+        expect(page?.details).toBeNull();
+        expect(JSON.stringify(page)).not.toMatch(/Private bio|private-link|Private site|1234567890abcdef/);
+      }
+      expect(await outgoing("private-link", viewer, clock, rows())).toBe(full ? "https://example.test/" : null);
+      for (const tab of ["reposts", "reviews"] as const) {
+        const body = await personItems(address, viewer, tab, 0, clock, rows());
+        if (tabs) expect(body?.items).toHaveLength(1);
+        else expect(body).toBeNull();
+      }
+    }
+  }
+});
+
+it("filters both tab bodies and the review count by release, state and viewer age", async () => {
+  const db = database.prisma;
+  const userId = "seed-member-one", address = "test-player-one";
+  const madeAt = new Date(clock.epochMs());
+  for (const slug of ["test-night", "test-tide-racer", "test-bloom", "test-orbit-hop"]) {
+    const { id: gameId } = await db.game.findUniqueOrThrow({ where: { slug } });
+    await db.gameMark.createMany({ data: [{ userId, gameId, kind: "repost", madeAt }], skipDuplicates: true });
+    await db.playerReview.createMany({ data: [{ userId, gameId, stars: 4, madeAt, changedAt: madeAt, playedSeconds: 900 }], skipDuplicates: true });
+  }
+  for (const viewer of [null, visitor, { ...visitor, ageBand: "under18" as const }]) {
+    for (const tab of ["reposts", "reviews"] as const) {
+      const list = await personItems(address, viewer, tab, 0, clock, rows());
+      const slugs = list!.items.map(item => item.slug);
+      expect(slugs).toContain("test-orbit-hop");
+      expect(slugs.includes("test-night")).toBe(viewer === visitor);
+      expect(slugs).not.toContain("test-bloom");
+      expect(slugs).not.toContain("test-tide-racer");
+      if (tab === "reviews") expect((await makerPage(address, viewer, clock, rows()))?.counts.reviews).toBe(slugs.length);
+    }
+  }
+});
+
+it("leaves inactive accounts out of both follow counts", async () => {
+  const db = database.prisma;
+  const id = "seed-member-one";
+  await db.user.update({ where: { id }, data: { status: "pending_deletion" } });
+  try {
+    const page = await makerPage("test-player-five", null, clock, rows());
+    expect(page?.counts).toMatchObject({ followers: 0, following: 0 });
+  } finally {
+    await db.user.update({ where: { id }, data: { status: "active" } });
+  }
 });
