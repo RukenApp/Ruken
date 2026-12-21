@@ -1,3 +1,4 @@
+import { setLimit } from "../people/people.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma, ReportOutcomeKind, ReportOutcomeResult } from "../../lib/server/generated/prisma/client.ts";
@@ -69,6 +70,22 @@ function visible(viewer: Player) {
 
 const target = { id: true, makerUserId: true, releasedAt: true, genres: true, moods: true } as const;
 
+const limitRules = [
+  { name: "hour", max: 60, windowMs: 3_600_000 },
+  { name: "day", max: 200, windowMs: 86_400_000 },
+];
+
+async function limitChange(userId: string, clock: Clock) {
+  const limiter = createRateLimiter(prisma(), clock);
+  const action = await actionLimit(limiter, userId);
+  if (!action.allowed) return action;
+  for (const rule of limitRules) {
+    const result = await limiter.hit(`api:people:limit:${rule.name}:${userId}`, rule);
+    if (!result.allowed) return result;
+  }
+  return action;
+}
+
 export function actionRepository(clock = systemClock): ActionRepository {
   return {
     game: (viewer, slug) => prisma().game.findFirst({ where: { slug, ...visible(viewer) }, select: target }),
@@ -77,7 +94,8 @@ export function actionRepository(clock = systemClock): ActionRepository {
     }),
     async save(viewer, id, change) {
       const { kind, ...fields } = change;
-      const input = { userId: viewer.userId, id, kind, fingerprint: await fingerprint(kind, fields) };
+      const input = { userId: viewer.userId, id, kind, fingerprint: await fingerprint(kind, fields),
+        limit: kind === "person-limit" ? () => limitChange(viewer.userId, clock) : undefined };
       return receipted(input, (tx, now) => apply(tx, viewer, change, now, clock), clock);
     },
   };
@@ -96,6 +114,13 @@ async function lockFeed(tx: Tx, userId: string, clock: Clock) {
 
 async function apply(tx: Tx, viewer: Player, change: Change, now: Date, clock: Clock): Promise<Effect> {
   const { userId } = viewer;
+  if (change.kind === "person-limit") {
+    const { limit, on } = change;
+    const saved = await setLimit(tx, { ...change, userId, kind: limit, now });
+    if (typeof saved === "number") return saved;
+    if (!saved.changed) return { result: { on } };
+    return { result: { on }, undo: { type: "person_limit", otherId: saved.otherId, limit, on: !on } };
+  }
   if (change.kind === "follow-maker") {
     const { makerId, on } = change;
     if (makerId === userId) return 403;
@@ -193,6 +218,12 @@ export async function undoCommand(viewer: Player, id: string, clock = systemCloc
     if (row.undoneAt) return { result };
     const undo = row.undo;
     switch (undo.type) {
+      case "person_limit": {
+        const saved = await setLimit(tx, { userId, otherId: undo.otherId, kind: undo.limit, on: undo.on,
+          now: new Date(clock.epochMs()) });
+        if (typeof saved === "number") return saved;
+        break;
+      }
       case "wishlist": {
         const { gameId, id, addedAt, createdAt } = undo;
         if (!await tx.game.count({ where: { id: gameId, ...visible(viewer) } })) return 404;

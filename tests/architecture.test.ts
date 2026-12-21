@@ -544,7 +544,7 @@ it("only the people repository accesses limits and friend settings outside accou
 
 it("classifies every repository and tracks adoption of the people rule", () => {
   const showing = ["actions", "feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks"];
-  const NOT_YET = ["actions", "feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks"];
+  const NOT_YET = ["feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks"];
   const exceptions = {
     accounts: "Own account and purge",
     checks: "Staff and Studio views are unfiltered",
@@ -563,8 +563,11 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     const path = "src/features/" + name + "/repository.ts";
     const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
     const usesRule = file.statements.some(node => ts.isImportDeclaration(node) &&
-      !node.importClause?.isTypeOnly && ts.isStringLiteral(node.moduleSpecifier) &&
-      target(path, node.moduleSpecifier.text) === "src/features/people/people.ts");
+      node.importClause && !node.importClause.isTypeOnly && ts.isStringLiteral(node.moduleSpecifier) &&
+      target(path, node.moduleSpecifier.text) === "src/features/people/people.ts" &&
+      (node.importClause.name || (node.importClause.namedBindings &&
+        (ts.isNamespaceImport(node.importClause.namedBindings) ||
+          node.importClause.namedBindings.elements.some(binding => !binding.isTypeOnly)))));
     expect(usesRule, path).toBe(!NOT_YET.includes(name));
   }
 });
