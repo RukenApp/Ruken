@@ -6,6 +6,7 @@ export const GET = onPage(async () => null);
 export const PATCH = onPage(async ({ event, edit }) => {
   const body = await readJson(event.request);
   if (!body || Object.keys(body).length !== 1) return problem(400, "Change one thing at a time.");
+  if ("sections" in body) return edit.sections(body.sections);
   if (typeof body.handle === "string") return edit.handle(body.handle.trim().toLowerCase());
   if (typeof body.name === "string") return edit.name(body.name);
   if (typeof body.oneLine === "string") return edit.oneLine(body.oneLine);

@@ -8,8 +8,8 @@ type Editor = ReturnType<typeof pageEditor>;
 type PageCall = { event: RequestEvent; caller: Awaited<ReturnType<typeof maker>>; edit: Editor };
 
 async function view(edit: Editor) {
-  const { handle, name, oneLine, themeId, listed, views, photoKey, links } = await edit.read();
-  return { handle, name, oneLine, themeId, listed, views,
+  const { banner, sections, handle, name, oneLine, themeId, listed, views, photoKey, links } = await edit.read();
+  return { banner, sections, handle, name, oneLine, themeId, listed, views,
     photo: photoKey && isPhotoKey(photoKey) ? "/media/" + photoKey : null,
     links: links.map(({ id, title, url, kind, hidden }) => ({ id, title, url, kind, hidden })) };
 }

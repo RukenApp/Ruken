@@ -15,8 +15,8 @@
   import type { PeopleWordsShape } from "../../lib/words/people/index.ts";
   import type { PersonItem, PersonTab, PersonList } from "./ports.ts";
 
-  let { handle, name, copy, initial = "reposts", read = request }: {
-    handle: string; name: string; copy: PeopleWordsShape["page"]; initial?: PersonTab;
+  let { handle, name, copy, tabs, initial, read = request }: {
+    tabs: PersonTab[]; handle: string; name: string; copy: PeopleWordsShape["page"]; initial?: PersonTab;
     read?: (tab: PersonTab, offset: number) => Promise<PersonList>;
   } = $props();
 
@@ -51,16 +51,15 @@
 
   const lists = { reposts: list("reposts"), reviews: list("reviews") };
   // svelte-ignore state_referenced_locally
-  let value = $state<string>(initial);
+  let value = $state<string>(initial && tabs.includes(initial) ? initial : tabs[0]!);
   onMount(() => {
-    void lists.reposts.load();
-    void lists.reviews.load();
+    for (const tab of tabs) void lists[tab].load();
   });
 </script>
 
 <section class="person">
-  <Tabs manual label={name} bind:value tabs={[{ value: "reposts", label: copy.reposts }, { value: "reviews", label: copy.reviews }]} />
-  {#each ["reposts", "reviews"] as tab (tab)}
+  <Tabs manual label={name} bind:value tabs={tabs.map(value => ({ value, label: copy[value] }))} />
+  {#each tabs as tab (tab)}
     {@const list = tab === "reposts" ? lists.reposts : lists.reviews}
     <div hidden={value !== tab} data-person-tab={tab}
       data-state={list.now === "loadingMore" ? "more" : list.now === "moreFailed" ? "more-failed" : list.now}>

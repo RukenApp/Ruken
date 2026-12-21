@@ -9,7 +9,14 @@ const path = "/api/v1/page";
 async function profile([action, ...args], ctx) {
   let page;
   if (!action) page = await askOrTell(ctx, "GET", path);
-  else if (action === "set" && args.length >= 2) {
+  else if (action === "banner" && args.length === 1) {
+    page = args[0] === "off" ? await askOrTell(ctx, "DELETE", path + "/banner")
+      : await upload(ctx, "PUT", path + "/banner", args[0]);
+  } else if (action === "set" && args[0] === "--sections" && args.length >= 2) {
+    const value = args.slice(1).join(",");
+    const sections = !value || value === "none" ? [] : value.split(",").map(name => name.trim());
+    page = await askOrTell(ctx, "PATCH", path, { json: { sections } });
+  } else if (action === "set" && args.length >= 2) {
     const field = args.shift() ?? "";
     /** @type {Record<string, string>} */
     const names = { address: "handle", name: "name", about: "oneLine", colours: "themeId" };

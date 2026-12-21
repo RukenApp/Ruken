@@ -93,6 +93,7 @@
           {/snippet}
         </Tile>
       {/if}
+      {#if details?.banner}<img class="banner" src={details.banner} alt="" />{/if}
       <div class="identity">
         {#if details}<Face size="big" src={details.photo ?? undefined} name={profile.name} />{/if}
         <h1>{profile.name}</h1>
@@ -108,39 +109,45 @@
         <FollowButton {following} state={followState} onclick={onfollow} />
       {/if}
       {@render feedback?.()}
-      {#if details?.links.length}
-        <nav class="links" aria-label={m.links}>
-          {#each details.links as link (link.id)}
-            <a href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload>
-              <b>{link.title}</b>
-              {#if link.gameOn}<small>{m.gameOn(link.gameOn)}</small>{/if}
-            </a>
-          {/each}
-        </nav>
-      {/if}
-      {#if details?.social.length}
-        <nav class="social" aria-label={m.elsewhere}>
-          {#each details.social as link (link.id)}
-            <a href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload aria-label={link.title}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d={icons[link.site]} /></svg>
-            </a>
-          {/each}
-        </nav>
-      {/if}
-      {#if profile.games.length}
-        <section aria-label={m.games} class="games">
-          {#each profile.games as game (game.slug)}
-            <GameTile shape="tall" name={game.name} href={resolve("/g/[slug]", { slug: game.slug })}>
-              {#snippet picture()}{#if game.poster}<img src={game.poster} alt="" loading="lazy" />{/if}{/snippet}
-            </GameTile>
-          {/each}
-        </section>
-      {/if}
-      {#if profile.privacy === "friends"}
-        <p>{people.page.friends}</p>
-      {:else}
-        <PersonTabs {handle} name={profile.name} copy={people.page} initial={tab} {read} />
-      {/if}
+      {#if profile.privacy === "friends"}<p>{people.page.friends}</p>{/if}
+      {#each profile.sections as section, index (section)}
+        {#if section === "links"}
+          {#if details?.links.length}
+            <nav class="links" aria-label={m.links}>
+              {#each details.links as link (link.id)}
+                <a href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload>
+                  <b>{link.title}</b>
+                  {#if link.gameOn}<small>{m.gameOn(link.gameOn)}</small>{/if}
+                </a>
+              {/each}
+            </nav>
+          {/if}
+          {#if details?.social.length}
+            <nav class="social" aria-label={m.elsewhere}>
+              {#each details.social as link (link.id)}
+                <a href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload aria-label={link.title}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d={icons[link.site]} /></svg>
+                </a>
+              {/each}
+            </nav>
+          {/if}
+        {:else if section === "games" && profile.games.length}
+          <section aria-label={m.games} class="games">
+            {#each profile.games as game (game.slug)}
+              <GameTile shape="tall" name={game.name} href={resolve("/g/[slug]", { slug: game.slug })}>
+                {#snippet picture()}{#if game.poster}<img src={game.poster} alt="" loading="lazy" />{/if}{/snippet}
+              </GameTile>
+            {/each}
+          </section>
+        {:else if profile.privacy !== "friends" && (section === "reposts" || section === "reviews")}
+          {@const previous = profile.sections[index - 1]}
+          {@const next = profile.sections[index + 1]}
+          {#if previous !== "reposts" && previous !== "reviews"}
+            <PersonTabs {handle} name={profile.name} copy={people.page} initial={tab} {read}
+              tabs={next === "reposts" || next === "reviews" ? [section, next] : [section]} />
+          {/if}
+        {/if}
+      {/each}
     </main>
     {#if sheet === "menu"}
       <Card open title={profile.name} look="solid" onclose={close} onlanguage={() => language = true}>
@@ -180,6 +187,8 @@
   [data-themed="true"] :global(.button.main) { color: var(--pg-card); }
   .counts { display: flex; gap: var(--space-4); flex-wrap: wrap; justify-content: center; text-transform: lowercase; }
   .counts b { display: block; color: var(--pg-text); font-size: var(--text-lg); }
+  .banner { width: min(100%, var(--reading-width)); aspect-ratio: 3; object-fit: cover; border-radius: var(--radius-box); }
+  .banner + .identity { margin-top: calc(-1 * var(--face) - var(--space-5)); position: relative; }
   .identity { display: grid; justify-items: center; text-align: center; gap: var(--space-2); max-width: var(--card-width-tablet); }
   h1 { margin: 0; font: var(--pg-title-weight) var(--title-lg) / var(--line-tight) var(--pg-font); }
   .identity span, small { color: var(--pg-soft); font-size: var(--text-sm); }

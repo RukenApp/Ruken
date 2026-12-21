@@ -1,6 +1,8 @@
 import type { FileStore } from "../../lib/files/store.ts";
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { validHandle, suggestHandles } from "../accounts/accounts.ts";
+import { bannerKeyFor, bannerUrl } from "./banner.ts";
+import { sectionOrder, validSections } from "./sections.ts";
 import { RESERVED_HANDLES } from "./handle.ts";
 import { readLink, type LinkInput } from "./links.ts";
 import { isPhotoContentType, isPhotoKey, photoKeyFor, photoProblem } from "./photo.ts";
@@ -14,8 +16,52 @@ export function pageEditor(userId: string, files: FileStore, rows = editorReposi
   const words = pickProfileWords(languages).makerPage;
   const free = async (handle: string) => !RESERVED_HANDLES.has(handle) && await rows.free(handle);
   const missing = { problem: words.missing };
+  async function picture(kind: "photo" | "banner", upload: { bytes: Uint8Array; contentType: string } | null,
+    random = () => crypto.randomUUID().replaceAll("-", "").slice(-16)): Promise<Result> {
+    let key = null;
+    if (upload) {
+      const problem = photoProblem(upload, words);
+      if (problem || !isPhotoContentType(upload.contentType)) return { problem: problem ?? words.photoType };
+      key = (kind === "banner" ? bannerKeyFor : photoKeyFor)(random(), upload.contentType);
+      if (kind === "photo" && !isPhotoKey(key)) throw new Error("Invalid photo key");
+      await files.put(key, upload.bytes);
+    }
+    const old = await rows[kind](key).catch(async error => {
+      if (key) await files.delete(key);
+      throw error;
+    });
+    if (old && old !== key && (kind === "banner" ? bannerUrl(old) : isPhotoKey(old))) await files.delete(old);
+    return null;
+  }
   return {
-    read: rows.read,
+    async read() {
+      const page = await rows.read();
+      return { ...page, banner: bannerUrl(page.bannerKey), sections: sectionOrder(page.sections, page.maker) };
+    },
+    async section(id: string, action: string): Promise<Result> {
+      const page = await rows.read();
+      const section = sectionOrder(null, page.maker).find(item => item === id);
+      if (!section) return { problem: words.sections };
+      const next = sectionOrder(page.sections, page.maker);
+      const index = next.indexOf(section);
+      if (action === "show") {
+        if (index < 0) next.push(section);
+      } else if (action === "hide") {
+        if (index >= 0) next.splice(index, 1);
+      } else if (action === "up" || action === "down") {
+        const to = index + (action === "up" ? -1 : 1);
+        if (index < 0 || !next[to]) return { problem: words.sections };
+        next.splice(index, 1);
+        next.splice(to, 0, section);
+      } else return { problem: words.sections };
+      await rows.sections(next);
+      return null;
+    },
+    async sections(value: unknown): Promise<Result> {
+      if (!validSections(value)) return { problem: words.sections };
+      await rows.sections(value);
+      return null;
+    },
     async handle(handle: string): Promise<Result> {
       if (!validHandle(handle)) return { problem: words.address };
       if (!RESERVED_HANDLES.has(handle) && await rows.update({ handle })) return null;
@@ -38,23 +84,8 @@ export function pageEditor(userId: string, files: FileStore, rows = editorReposi
       await rows.update({ themeId });
       return null;
     },
-    async photo(upload: { bytes: Uint8Array; contentType: string } | null,
-      random = () => crypto.randomUUID().replaceAll("-", "").slice(-16)): Promise<Result> {
-      let key = null;
-      if (upload) {
-        const problem = photoProblem(upload, words);
-        if (problem || !isPhotoContentType(upload.contentType)) return { problem: problem ?? words.photoType };
-        key = photoKeyFor(random(), upload.contentType);
-        if (!isPhotoKey(key)) throw new Error("Invalid photo key");
-        await files.put(key, upload.bytes);
-      }
-      const old = await rows.photo(key).catch(async error => {
-        if (key) await files.delete(key);
-        throw error;
-      });
-      if (old && old !== key && isPhotoKey(old)) await files.delete(old);
-      return null;
-    },
+    photo: picture.bind(null, "photo"),
+    banner: picture.bind(null, "banner"),
     async link(input: LinkInput, id?: string): Promise<Result> {
       const link = readLink(input, words);
       if ("problem" in link) return link;

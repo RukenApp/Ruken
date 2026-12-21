@@ -34,7 +34,7 @@ const inputs = {
   look: "game", "look set": "game set font order?", "look banner": "game file",
   numbers: "game days?", playtesters: "game", "playtesters on": "game", "playtesters off": "game",
   "playtesters invite": "game --new", "playtesters yes": "game handle", "playtesters no": "game handle",
-  "playtesters remove": "game handle", page: "", "page set": "field value", "page photo": "file",
+  "playtesters remove": "game handle", page: "", "page banner": "game? file", "page set": "field? value? --sections", "page photo": "file",
   "page colours": "", "page put-back": "", links: "", "links add": "title url kind?", "links set": "id title url kind?",
   "links hide": "id", "links show": "id", "links up": "id", "links down": "id", "links remove": "id",
 };
@@ -53,13 +53,20 @@ function tool(row) {
     type: ["new", "on", "tellFollowers"].includes(key) ? "boolean" : ["position", "set"].includes(key) ? "integer"
       : key === "value" ? ["string", "boolean", "integer", "object", "array"] : "string",
   }]));
+  if (row.command === "page set") Object.assign(properties, {
+    sections: { type: "array", uniqueItems: true, maxItems: 5,
+      items: { type: "string", enum: ["links", "activity", "reposts", "reviews", "games"] } },
+  });
   const required = fields.filter(field => !field.optional).map(field => field.key);
   const inputSchema = { type: "object", properties, required, additionalProperties: false };
+  if (row.command === "page set") Object.assign(inputSchema, { oneOf: [
+    { required: ["field", "value"] }, { required: ["sections"] },
+  ] });
   return { command: row.command, fields, spec: { name: row.mcp, description: row.browser, inputSchema } };
 }
 
 const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...inbox, ...talks, ...reviews]
-  .filter(row => row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
+  .filter(row => row.command !== "look banner" && row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
 
 /** @param {string} text */
 function answer(text, isError = false) {
@@ -74,7 +81,13 @@ async function call(main, ctx, params) {
   const args = params.arguments ?? {};
   if (typeof args !== "object" || Array.isArray(args) ||
       Object.keys(args).some(key => !Object.hasOwn(item.spec.inputSchema.properties, key))) return answer(words.invalid, true);
-  const argv = item.command === "post" ? ["post", "add"] : item.command.split(" ");
+  if (name === "set_page" && args.sections === undefined && (args.field === undefined || args.value === undefined))
+    return answer(words.invalid, true);
+  if (name === "set_page" && args.sections !== undefined &&
+      (Object.keys(args).length !== 1 || !Array.isArray(args.sections) ||
+        args.sections.some(id => typeof id !== "string" || !/^(links|activity|reposts|reviews|games)$/.test(id))))
+    return answer(words.invalid, true);
+  const argv = name === "set_banner" && args.game !== undefined ? ["look", "banner"] : item.command === "post" ? ["post", "add"] : item.command.split(" ");
   for (const { key, optional, flag } of item.fields) {
     const value = args[key];
     if (optional && value === undefined) continue;
@@ -85,7 +98,7 @@ async function call(main, ctx, params) {
     if (key === "game" && (typeof value !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value)))
       return answer(words.invalid, true);
     const type = item.spec.inputSchema.properties[key]?.type;
-    const actual = Number.isInteger(value) ? "integer" : typeof value;
+    const actual = key === "sections" && Array.isArray(value) ? "array" : Number.isInteger(value) ? "integer" : typeof value;
     if (value == null || !(Array.isArray(type) ? type.includes(actual) : type === actual)) return answer(words.invalid, true);
     if (key === "tellFollowers") {
       argv.push("--tell-followers", value ? "on" : "off");
