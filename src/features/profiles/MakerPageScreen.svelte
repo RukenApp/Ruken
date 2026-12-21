@@ -1,5 +1,6 @@
 <!-- Linktree, profile.html#maker. The identity and links stay together above the games. -->
 <script lang="ts">
+  import FriendActivity from "./FriendActivity.svelte";
   import { getContext, tick, type Snippet } from "svelte";
   import { resolve } from "$app/paths";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
@@ -168,6 +169,8 @@
                 {/each}
               </nav>
             {/if}
+          {:else if section === "activity" && profile.activity?.length}
+            <FriendActivity lines={profile.activity} copy={people.activity} />
           {:else if section === "games" && profile.games.length}
             <section aria-label={m.games} class="games">
               {#each profile.games as game (game.slug)}

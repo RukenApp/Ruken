@@ -1,4 +1,6 @@
-import { relationTo } from "../people/people.ts";
+import { actionLimit, fingerprint, receipted } from "../actions/actions.ts";
+import { activityWindows } from "./activity.ts";
+import { friendsSee, relationTo, setFriendsSee, type FriendsSee } from "../people/people.ts";
 import { createHmac } from "node:crypto";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { prisma } from "../../lib/server/db.ts";
@@ -6,7 +8,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
 import { MAX_LINKS, moveLink, type LinkInput } from "./links.ts";
-import type { PageReport, PersonTab, Visitor } from "./ports.ts";
+import type { ActivityLine, PageReport, PersonTab, Visitor } from "./ports.ts";
 import type { Section } from "./sections.ts";
 
 // Prisma list fields collapse SQL NULL into []. Keep the standing order distinct from hiding everything.
@@ -84,6 +86,39 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
         orderBy: [{ releasedAt: "desc" }, { slug: "asc" }], select: tileSelect,
       });
       return games.map(tile);
+    },
+    async activity(userId: string, viewer: NonNullable<Visitor>) {
+      if (userId !== viewer.userId && (await relationTo(userId, viewer.userId)).restricted) return [];
+      const show = await friendsSee(userId);
+      const lines: ActivityLine[] = [];
+      const { recent, week } = activityWindows(clock);
+      const where = { userId, game: visible(viewer) };
+      const game = { select: tileSelect };
+      const current = show.playing && await db.playSession.findFirst({
+        where: { ...where, beats: { some: { receivedAt: recent } } },
+        orderBy: [{ startedAt: "desc" }, { id: "desc" }], select: { game, gameId: true },
+      });
+      if (current) lines.push({ kind: "playing", ...tile(current.game) });
+      if (show.played) {
+        const sessions = await db.playSession.groupBy({
+          by: ["gameId"], where: { ...where, startedAt: week, gameId: current ? { not: current.gameId } : undefined },
+          orderBy: [{ _max: { startedAt: "desc" } }, { gameId: "asc" }], take: 3,
+        });
+        const games = await db.game.findMany({ where: { ...visible(viewer), id: { in: sessions.map(s => s.gameId) } },
+          select: { ...tileSelect, id: true } });
+        for (const session of sessions) {
+          const played = games.find(g => g.id === session.gameId);
+          if (played) lines.push({ kind: "played", ...tile(played) });
+        }
+      }
+      if (show.earned) {
+        const award = await db.playerAchievement.findFirst({
+          where: { userId, earnedAt: week, achievement: { hidden: false, retired: false, game: visible(viewer) } },
+          orderBy: [{ earnedAt: "desc" }, { id: "desc" }], select: { achievement: { select: { game, title: true } } },
+        });
+        if (award) lines.push({ kind: "earned", title: award.achievement.title, ...tile(award.achievement.game) });
+      }
+      return lines;
     },
     async items(userId: string, viewer: Visitor, tab: PersonTab, skip: number) {
       const size = 20;
@@ -194,4 +229,15 @@ export function editorRepository(userId: string, db = prisma()) {
       return true;
     }),
   };
+}
+
+export async function saveFriendsSee(userId: string, id: string, change: { key: keyof FriendsSee; on: boolean }, clock = systemClock) {
+  const kind = "friends-see";
+  const limit = async () => {
+    const limiter = createRateLimiter(prisma(), clock);
+    const action = await actionLimit(limiter, userId);
+    return action.allowed ? limiter.hit("api:people:see:" + userId, { max: 30, windowMs: 60_000 }) : action;
+  };
+  return receipted({ userId, id, kind, limit, fingerprint: await fingerprint(kind, change) },
+    (tx, now) => setFriendsSee(tx, userId, change.key, change.on, now), clock);
 }

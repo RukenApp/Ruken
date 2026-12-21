@@ -27,7 +27,7 @@ import { rules } from "../sends/handlers.ts";
 const reads = ["profiles", "activity", "follows", "search-members", "search-games", "search-makers", "fresh", "followed",
   "game", "library", "play", "faces", "turn", "dot", "friends", "send-game", "send-talk", "follow", "reviews", "answers",
   "talks", "thread", "replies", "helpful", "like", "reply", "inbox", "unread", "ask", "open", "studio", "staff", "counts"];
-const PENDING = ["activity", "follows", "search-members"];
+const PENDING = ["follows", "search-members"];
 let database: TestDatabase;
 const handle = databasePerRequest(() => database.prisma, () => {});
 const clock = new TestClock("2026-12-20T12:00:00Z");
@@ -52,6 +52,8 @@ async function person(userId: string, index: 0 | 1, young: boolean) {
     makerUserId: userId, ageRating: "age_3", releasedAt: now, freeToPlay: true,
   } });
   const data = { userId, gameId: other.id, ...dates };
+  await db.playerAchievement.create({ data: { userId, earnedAt: now,
+    achievementId: "seed-achievement-" + game.publicId + "-first" } });
   const talk = await db.talk.create({ data: { ...data, title: userId } });
   const review = await db.playerReview.create({ data: { ...data, stars: 4, playedSeconds: 900 } });
   await db.gameMark.createMany({ data: [
@@ -103,6 +105,7 @@ for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind,
       const hidden = leaving || (block && (kind === "block" ? me === b : me === a));
       const profile = await makerPage(other.userId, viewer, clock);
       check("profiles", !!profile, !hidden);
+      check("activity", !!profile?.activity?.length, see && !(other === a && kind === "restrict"));
       if (profile) {
         expect(profile.relation).toBe(block ? "blocked" : kind === "mute" && me === a ? "muted" : "friend");
         expect(profile.restricted).toBe(kind === "restrict" && me === a);

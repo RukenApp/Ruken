@@ -52,8 +52,21 @@ for (const story of stories) {
         expect(await panel.locator(".words > *").evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth))).toBe(true);
       }
     }
-    if (story.title === "Accounts/Settings" && story.name === "settings")
+    if (story.title === "Accounts/Settings" && story.name === "settings") {
       await expect(page.getByRole("button", { name: /People/ })).toContainText("4 people");
+      await expect(page.getByRole("button", { name: "What friends see" })).toHaveCount(1);
+    }
+    if (story.id === "accounts-settings--sfriends-failed") {
+      const alert = page.locator('[role="alert"][data-state="wrong"]');
+      await expect(alert).toHaveCSS("color", "rgb(255, 170, 155)");
+      await expect(alert).toHaveCSS("font-weight", "600");
+    }
+    if (story.name.startsWith("sfriends ")) {
+      await expect(page.locator("[data-friends-see]")).toHaveAttribute("data-state", story.name.split(" ")[1]!);
+      await expect(page.getByRole("switch")).toHaveCount(3);
+    }
+    if (story.name === "player friend" || story.name === "player friend long")
+      await expect(page.getByRole("region", { name: "What friends see" }).getByRole("link")).toHaveCount(3);
     await storyHasSettled(page);
   }
   test.describe(`${story.title} / ${story.name}`, () => {
@@ -76,6 +89,10 @@ for (const story of stories) {
         await page.setViewportSize(layout);
         await page.goto(storyPath(story.id));
         await settled(page);
+        if (story.id === "accounts-gettinginsheets--parent-blank")
+          await expect(page.locator(".fields p").first()).toHaveCSS("font-size", "15.68px");
+        if (story.id === "cards-shared-cards--share-card-nobody-picked" && layout.name.includes("sideways"))
+          await expect(page.locator(".share p").first()).toHaveCSS("font-size", "15.68px");
         if (story.name === "HelpCard failed") await checkRetryAlert(page);
         if (story.name === "GamePageScreen get help") {
           const help = (await page.getByRole("button", { name: "Get help from Pixel Fern" }).boundingBox())!;

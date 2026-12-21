@@ -372,6 +372,9 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ### I. What friends see
 
+- `tests/journeys/people/friends-see.pw.ts` › `a friend sees what you are playing and each switch hides its line`
+- The same journey checks the keyboard, gamepad and a failed save that puts the switch back.
+
 ### J. Followers and following
 
 ### K. Finding members

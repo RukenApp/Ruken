@@ -26,6 +26,14 @@
   const longName = "PixelFernTheGreatGameMaker2026";
   const member: MakerPage = { ...profile, kinds: ["member"], games: [], noindex: true, name: "Fern", handle: "fern",
     details: { ...details, links: [], social: [] } };
+  function friend(long: boolean): MakerPage {
+    const name = long ? "MossRunner".repeat(6) : "Moss Runner";
+    return { ...member, relation: "friend", activity: [
+      { kind: "playing", name, slug: "moss-runner", poster: shot },
+      { kind: "played", name: "Neon Drift", slug: "neon-drift", poster },
+      { kind: "earned", name: "Tiny Tavern", title: long ? longName.repeat(3) : "Last call", slug: "tiny-tavern", poster: shot },
+    ] };
+  }
   const empty = async () => ({ items: [], next: null });
   const ready = async (tab: PersonTab) => ({
     items: profile.games.map(game => tab === "reposts" ? game : { ...game, review: { stars: 5, text: "Great for a short break." } }),
@@ -89,3 +97,5 @@
 <Story asChild name="person muted"><MakerPageScreen profile={{ ...member, relation: "muted" }} read={ready} /></Story>
 <Story asChild name="person blocked"><MakerPageScreen profile={{ ...member, relation: "blocked", details: null, sections: [] }} /></Story>
 <Story asChild name="report mute too"><MakerPageScreen profile={member} read={empty} initial="report" phase="rest" /></Story>
+<Story asChild name="player friend"><MakerPageScreen profile={friend(false)} following read={ready} /></Story>
+<Story asChild name="player friend long"><MakerPageScreen profile={friend(true)} following read={ready} /></Story>

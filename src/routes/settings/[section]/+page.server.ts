@@ -1,3 +1,4 @@
+import { friendsSee } from "../../../features/people/people.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { accountsOf, sections } from "../../../features/accounts/accounts.ts";
 import type { PageServerLoad } from "./$types";
@@ -11,6 +12,7 @@ export const load: PageServerLoad = async ({ locals, params, request, setHeaders
   if (section === "feed" && viewer.ageBand === "adult") redirect(303, "/settings");
   const service = accountsOf(root);
   const settings = await service.settings(viewer.userId, consent, root.placeOf(request).country);
+  if (section === "friends") settings.friends = await friendsSee(viewer.userId);
   if (section === "devices") settings.devices = {
     sessions: await service.sessions(viewer), computers: await service.computersOf(viewer.userId),
   };

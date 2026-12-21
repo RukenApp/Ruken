@@ -224,7 +224,7 @@
   .top { display: flex; flex: none; align-items: center; gap: var(--space-2); min-height: var(--target); }
   .title { overflow-wrap: anywhere; flex: 1; min-width: 0; margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
   .body { display: flex; flex-direction: column; gap: var(--space-3); }
-  .body :global(p) { margin: 0; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); color: var(--sage); }
+  .body :global(p:where(:not([data-state="wrong"]))) { margin: 0; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); color: var(--sage); }
   .middle { align-items: center; text-align: center; }
   .middle h2 { max-width: 100%; overflow-wrap: anywhere; margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
   .big { display: grid; place-items: center; width: var(--done-mark); height: var(--done-mark); border-radius: var(--radius-round); background: var(--felt-raised); color: var(--pay-light); }

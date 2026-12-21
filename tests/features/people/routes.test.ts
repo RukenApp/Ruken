@@ -21,3 +21,15 @@ it("allows absent origin on reads and refuses a mismatched one before authentica
 it("needs no database for a visitor", async () => {
   expect(await apartOf(null)).toEqual({ apart: new Set(), muted: new Set(), restrictedBy: new Set() });
 });
+
+it("checks origin, viewer, type, byte cap, one exact switch and lowercase UUID before saving", async () => {
+  const settings = true, body = '{"played":false}';
+  for (const from of [null, "https://other.test"]) await call(403, { settings, from, user: null });
+  await call(401, { settings, user: null, type: "text/plain" });
+  await call(415, { settings, type: "text/plain", length: "9000" });
+  await call(413, { settings, length: "8193" });
+  await call(413, { settings, body: "é".repeat(4097) });
+  for (const bad of ["null", "[]", "{", "{}", '{"playing":0}', '{"earned":"true"}', '{"played":true,"earned":true}', '{"on":true}'])
+    await call(400, { settings, body: bad });
+  for (const id of [null, "bad", "AAAAAAAA-aaaa-aaaa-aaaa-aaaaaaaaaaaa"]) await call(400, { settings, body, id });
+});

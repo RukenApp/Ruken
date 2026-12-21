@@ -1,6 +1,6 @@
 import type { Choices } from "../shell/consent.ts";
 
-export const sections = ["name", "phone", "password", "devices", "cookies", "language", "delete", "feed", "video", "people"] as const;
+export const sections = ["name", "phone", "password", "devices", "cookies", "language", "delete", "feed", "video", "people", "friends"] as const;
 export type Section = typeof sections[number];
 export type Device = "phone" | "tablet" | "computer";
 export interface Devices {
@@ -21,6 +21,8 @@ export interface Settings {
   consent: Choices;
   country: string | null;
   devices?: Devices;
+  people?: number;
+  friends?: Record<"playing" | "played" | "earned", boolean>;
 }
 export interface ComputerAsk {
   code: string;

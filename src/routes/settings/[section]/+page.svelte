@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { PeopleList } from "../../../features/people/people.browser.ts";
+  import { FriendsSee, PeopleList } from "../../../features/people/people.browser.ts";
   import { VideoQuality } from "../../../features/you/you.browser.ts";
   import { settingsScreen } from "../../../features/accounts/accounts.browser.ts";
   import type { PageProps } from "./$types";
@@ -12,6 +12,14 @@
   {#await PeopleList() then List}
     <List onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
       onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} />
+  {/await}
+{:else if data.section === "friends" && data.settings.friends}
+  {@const values = data.settings.friends}
+  {#await FriendsSee() then Friends}
+    {#key values}
+      <Friends {values} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} />
+    {/key}
   {/await}
 {:else if data.section === "video"}
   <VideoQuality onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))} />
