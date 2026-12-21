@@ -318,3 +318,29 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/inbox/inbox.pw.ts` › `Show more adds the next rows`
 - `tests/journeys/inbox/wishlist-out.pw.ts` › `a wishlisted game that comes out lands in the inbox`
 - `tests/journeys/you/library.pw.ts` › `the wishlist says where the news will come`
+
+## People (slice 7)
+
+### A. Foundations
+
+### B. Video quality
+
+### C. Saving a block, mute or restriction
+
+### D. Filtering what people see
+
+### E. Members’ pages
+
+### F. Banners and sections
+
+### G. Block, mute, restrict and report
+
+### H. The People list
+
+### I. What friends see
+
+### J. Followers and following
+
+### K. Finding members
+
+### M. Keyboard and gamepad

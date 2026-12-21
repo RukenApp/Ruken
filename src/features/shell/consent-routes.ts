@@ -15,8 +15,8 @@ const show = new Set([
 
 export function consentRoute(id: string): "show" | "defer" | "machine" | undefined {
   if (id === "/inbox" || id.startsWith("/inbox/") || id === "/make/inbox" || id.startsWith("/make/inbox/")) return "show";
-  if (id === "/make/page" || id.startsWith("/make/page/")) return "show";
-  if (show.has(id) || id.startsWith("/me/") || id.startsWith("/g/[slug]/") || id === "/settings" || id.startsWith("/settings/")) return "show";
+  if (id === "/make/page" || id.startsWith("/make/page/") || id === "/settings" || id.startsWith("/settings/")) return "show";
+  if (show.has(id) || id.startsWith("/me/") || id.startsWith("/g/[slug]/")) return "show";
   if (id === "/cookies" || id === "/privacy" || id === "/play/[slug]" || id.startsWith("/parent/")) return "defer";
   if (id === "/robots.txt" || id === "/sitemap.xml") return "machine";
   if (id === "/make/github" || id === "/make/github/callback") return "machine";

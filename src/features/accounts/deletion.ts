@@ -96,12 +96,10 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
 /** Finishes one person's deletion. Answers false when another run claimed it first. */
 async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean> {
   const { prisma, files } = deps;
-  // A photo is served to anyone who has its address, so it goes before the page that points at it. It goes first
-  // and not after: if the bucket fails, the account is not yet marked done and tomorrow's run tries again, where a
-  // photo left behind once the page is gone would have nothing pointing at it to be found by. A missing file is
-  // not an error, so a run that comes back to an account an earlier run half finished is fine.
-  const { photoKey, games, orphanedKeys } = await accountFiles(prisma, userId);
+  // Delete both files while the page still holds their keys. A retry can safely delete a missing file.
+  const { photoKey, bannerKey, games, orphanedKeys } = await accountFiles(prisma, userId);
   if (photoKey) await files.delete(photoKey);
+  if (bannerKey) await files.delete(bannerKey);
   for (const { publicId } of games) {
     await files.deleteAll(`files/${publicId}/`);
     for (const mark of await files.list(`clips/${publicId}/hls/`)) {

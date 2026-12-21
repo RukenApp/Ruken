@@ -18,6 +18,7 @@ const LAYERS = [
   "src/features/shell",
   "src/features/accounts",
   "src/features/membership",
+  "src/features/people",
   "src/features/games",
   "src/features/play",
   "src/features/actions",
@@ -39,7 +40,7 @@ const LAYERS = [
 ] as const;
 
 const BARRELS = [
-  "accounts", "membership", "games", "play", "actions", "sends", "feed", "gamefiles",
+  "accounts", "membership", "people", "games", "play", "actions", "sends", "feed", "gamefiles",
   "checks", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "staff",
 ];
 
@@ -194,11 +195,14 @@ it.each(["feed", "play"])("%s receives playtest state from routes only", name =>
     for (const from of imports(path)) expect(target(path, from) ?? "", path).not.toStartWith("src/features/playtest/");
 });
 
+const outsideFeed = /^src\/(?:features\/(?:people\/.*\.svelte$|you\/)|lib\/words\/people\/)/;
+
 it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories or Prisma", (name) => {
   const source = new Set(files("src"));
   const visited = new Set<string>();
   function visit(path: string) {
     if (visited.has(path)) return;
+    if (name === "feed") expect(path).not.toMatch(outsideFeed);
     if (name === "feed") expect(path).not.toStartWith("src/features/playtest/");
     visited.add(path);
     if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff|pages|inbox|gethelp)|lib\/words\/(maker|staff|site|legal|help|inbox|gethelp))\//);
@@ -222,6 +226,7 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
     if (visited.has(path)) return;
     visited.add(path);
     expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you|pages|inbox|gethelp)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp))\//);
+    expect(path).not.toMatch(outsideFeed);
     for (const from of staticImports(path)) {
       const to = target(path, from);
       if (!to) continue;
@@ -270,15 +275,19 @@ it("only actions and accounts write User.feedPersonal and User.feedResetAt", () 
   }
 });
 
-it("keeps the id and post matchers independent of feature imports during server routing", async () => {
+it("keeps the id, post and limit matchers independent of feature imports during server routing", async () => {
   const { params } = await import("../src/params/index.ts");
-  for (const name of ["id", "post"] as const) expect(imports(`src/params/${name}.ts`)).toEqual([]);
+  for (const name of ["id", "post", "limit"] as const) expect(imports(`src/params/${name}.ts`)).toEqual([]);
   const id = "a" + "1".repeat(23);
   expect(params.id["~standard"].validate(id)).toEqual({ value: id });
   for (const bad of [id.slice(1), id + "0", id.toUpperCase(), "1" + id.slice(1), "seed-game-orbit"])
     expect(params.id["~standard"].validate(bad)).toHaveProperty("issues");
   for (const kind of ["review", "answer", "talk", "reply"])
     expect(params.post["~standard"].validate(kind)).toEqual({ value: kind });
+  for (const kind of ["block", "mute", "restrict"])
+    expect(params.limit["~standard"].validate(kind)).toEqual({ value: kind });
+  for (const bad of ["Block", "blocks", "unmute", ""])
+    expect(params.limit["~standard"].validate(bad)).toHaveProperty("issues");
   expect(params.post["~standard"].validate("other")).toHaveProperty("issues");
 });
 
@@ -509,4 +518,63 @@ it("keeps the notice query private and inbox writes on InboxState", () => {
 it("keeps escalation out until Slice 11", () => {
   for (const path of sourceFiles)
     expect(readFileSync(path, "utf8"), path).not.toMatch(/Ask Ruken|Pass it to Ruken/);
+});
+
+it("keeps people below games with only accounts and library dependencies", () => {
+  expect(BARRELS).toContain("people");
+  const index = LAYERS.indexOf("src/features/people");
+  expect(LAYERS[index - 1]).toBe("src/features/membership");
+  expect(LAYERS[index + 1]).toBe("src/features/games");
+  for (const path of files("src/features/people")) for (const from of imports(path)) {
+    const to = target(path, from);
+    if (to) expect(to, path).toMatch(/^src\/(?:lib|features\/(?:accounts|people))\//);
+  }
+});
+
+it("only the people repository accesses limits and friend settings outside account purge", () => {
+  for (const path of sourceFiles) {
+    if (path === "src/features/people/repository.ts") continue;
+    let source = readFileSync(path, "utf8");
+    if (path === "src/features/accounts/repository.ts")
+      source = source.replace(/^export function finishDeletion\([\s\S]*?^}/m, purge =>
+        purge.replace(/\btx\.(personLimit|friendSettings)\.deleteMany\s*\(/g, ""));
+    expect(source.match(/\b(?:[Pp]ersonLimit|[Ff]riendSettings)\b/g), path).toBeNull();
+  }
+});
+
+it("classifies every repository and tracks adoption of the people rule", () => {
+  const showing = ["actions", "feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks"];
+  const NOT_YET = ["actions", "feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks"];
+  const exceptions = {
+    accounts: "Own account and purge",
+    checks: "Staff and Studio views are unfiltered",
+    gamefiles: "Game files only",
+    games: "Maker credits remain visible",
+    membership: "Own membership",
+    people: "Owns the rule",
+    play: "Own sessions",
+    playtest: "Studio view of the maker's own playtesters",
+  };
+  expect(files("src/features", /^repository\.ts$/).sort()).toEqual(
+    [...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + "/repository.ts").sort(),
+  );
+  for (const name of NOT_YET) expect(showing).toContain(name);
+  for (const name of showing) {
+    const path = "src/features/" + name + "/repository.ts";
+    const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
+    const usesRule = file.statements.some(node => ts.isImportDeclaration(node) &&
+      !node.importClause?.isTypeOnly && ts.isStringLiteral(node.moduleSpecifier) &&
+      target(path, node.moduleSpecifier.text) === "src/features/people/people.ts");
+    expect(usesRule, path).toBe(!NOT_YET.includes(name));
+  }
+});
+
+it("keeps the video choice on device and the reverse block private", () => {
+  for (const path of sourceFiles) {
+    const source = readFileSync(path, "utf8");
+    if (path !== "src/lib/files/video-quality.ts" && path !== "src/features/pages/legal/cookies.ts")
+      expect(source.includes("rk_video_quality"), path).toBe(false);
+    if (path.startsWith("src/routes/") || path.endsWith(".svelte"))
+      expect(source.includes("blockedMe"), path).toBe(false);
+  }
 });

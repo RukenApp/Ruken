@@ -14,6 +14,7 @@ enum PageLinkKind {
 /// A maker's page, at `/<handle>`. One per account, made when the maker first saves it.
 /// CHECKs: MakerPage_handle_check, MakerPage_name_check, MakerPage_oneLine_check, MakerPage_counts_check.
 model MakerPage {
+  extra PageExtra?
   id        String   @id @default(cuid(2))
   userId    String   @unique
   /// The page's address: lower-case letters and digits in runs joined by single hyphens, 3 to 30 characters.

@@ -64,21 +64,24 @@ export function checkTarget(env: Env): Target {
 
 // Public test input, shared by the journeys and the synthetic sign-ins.
 export const FIXTURE_PASSWORD = TEST_EMAIL_DOMAIN;
+export const PAGE_BANNER = "pages/banners/5eed00000000face.png";
 export const PHOTO = "photos/5eed000000000001.jpg";
 export const MAKERS = [
-  { id: "seed-maker-pixel", name: "Test Maker Pixel", email: `maker-pixel@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550104", handle: "test-pixel", listed: true, photoKey: PHOTO },
-  { id: "seed-maker-moss", name: "Test Maker Moss", email: `maker-moss@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550105", handle: "test-moss", listed: false, photoKey: null },
+  { id: "seed-maker-pixel", name: "Test Maker Pixel", email: `maker-pixel@${TEST_EMAIL_DOMAIN}`, adultOn: "2000-01-01", phoneNumber: "+13125550104", handle: "test-pixel", listed: true, photoKey: PHOTO },
+  { id: "seed-maker-moss", name: "Test Maker Moss", email: `maker-moss@${TEST_EMAIL_DOMAIN}`, adultOn: "2000-01-01", phoneNumber: "+13125550105", handle: "test-moss", listed: false, photoKey: null },
 ] as const;
 
 export const MEMBERS = [
-  { id: "seed-member-one", name: "Test Player One", email: `player-one@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550101", handle: "test-player-one", listed: true, photoKey: null },
-  { id: "seed-member-two", name: "Test Player Two", email: `player-two@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550102", handle: "test-player-two", listed: true, photoKey: null },
-  { id: "seed-member-three", name: "Test Player Three", email: `player-three@${TEST_EMAIL_DOMAIN}`, phoneNumber: "+13125550103", handle: "test-player-three", listed: true, photoKey: null },
+  { id: "seed-member-one", name: "Test Player One", email: `player-one@${TEST_EMAIL_DOMAIN}`, adultOn: "2000-01-01", phoneNumber: "+13125550101", handle: "test-player-one", listed: true, photoKey: null },
+  { id: "seed-member-two", name: "Test Player Two", email: `player-two@${TEST_EMAIL_DOMAIN}`, adultOn: "2000-01-01", phoneNumber: "+13125550102", handle: "test-player-two", listed: true, photoKey: null },
+  { id: "seed-member-three", name: "Test Player Three", email: `player-three@${TEST_EMAIL_DOMAIN}`, adultOn: "2029-12-01", phoneNumber: "+13125550103", handle: "test-player-three", listed: true, photoKey: null },
+  { id: "seed-member-four", name: "Test Player Four", email: `player-four@${TEST_EMAIL_DOMAIN}`, adultOn: "2000-01-01", phoneNumber: "+13125550107", handle: "test-player-four", listed: false, photoKey: null },
+  { id: "seed-member-five", name: "Test Player Five", email: `player-five@${TEST_EMAIL_DOMAIN}`, adultOn: "2027-12-01", phoneNumber: "+13125550108", handle: "test-player-five", listed: true, photoKey: null },
 ] as const;
 
 export const STAFF = {
   id: "seed-staff-one", name: "Test Staff One", email: `staff-one@${TEST_EMAIL_DOMAIN}`,
-  phoneNumber: "+13125550106", handle: "test-staff-one", listed: false, photoKey: null,
+  adultOn: "2000-01-01", phoneNumber: "+13125550106", handle: "test-staff-one", listed: false, photoKey: null,
 } as const;
 
 // publicId: ten base32 characters (Game_publicId_check). commitSha: forty hex characters (GamePull_commitSha_check).
@@ -221,6 +224,7 @@ export async function uploadSamples(upload: Upload) {
     }
   }
   await put(PHOTO, join(ROOT, "src/stories/clips/ladder/maker-photo.jpg"));
+  await put(PAGE_BANNER, join(ROOT, "docs/mockups/player/img/landing/friends-playing.png"));
   await put(BANNER, join(ROOT, "docs/mockups/player/img/landing/friends-playing.png"));
   for (const game of games) {
     for (const shot of pictures(game.publicId)) await put(shot.key, shot.file);
@@ -264,7 +268,7 @@ export class RealAccountsFound extends Error {}
 const TEST_DOMAINS = [`@${TEST_EMAIL_DOMAIN}`, "@preview.ruken.invalid", "@deleted.invalid"];
 const CUSTODIAN = {
   id: "ruken-custodian", name: "Ruken", email: `custodian@${TEST_EMAIL_DOMAIN}`,
-  phoneNumber: null, handle: "ruken", listed: false, photoKey: null,
+  adultOn: "2000-01-01", phoneNumber: null, handle: "ruken", listed: false, photoKey: null,
 };
 const START = new Date("2026-12-01T12:00:00Z");
 
@@ -308,7 +312,7 @@ async function seedAccounts(db: PrismaClient) {
       phoneNumber: person.phoneNumber,
       phoneNumberVerified: login,
       phoneConfirmedAt: login ? START : null,
-      adultOn: id === "seed-member-three" ? new Date("2029-12-01") : new Date("2000-01-01"),
+      adultOn: new Date(person.adultOn),
       ageVerifiedAt: verified ? START : null,
       ageCheckTier: verified ? "face" : null,
     };
@@ -603,19 +607,22 @@ async function seedReports(db: PrismaClient) {
 }
 
 const one = MEMBERS[0].id, two = MEMBERS[1].id, three = MEMBERS[2].id;
+const four = MEMBERS[3].id, five = MEMBERS[4].id;
 const pixel = MAKERS[0].id, moss = MAKERS[1].id;
 const orbit = "seed-game-orbit", garden = "seed-game-moss", soon = "seed-game-soon";
 const tide = "seed-game-tide", drift = "seed-game-drift", night = "seed-game-night";
 const moment = (minutes: number) => new Date(Date.UTC(2026, 11, 4, 12, minutes));
 const posted = (minutes: number) => ({ madeAt: moment(minutes), changedAt: moment(minutes) });
 
-async function seedPlays(db: PrismaClient) {
+async function seedPlays(db: PrismaClient, now: number) {
   const plays = [
     [one, orbit, 120], [one, garden, 20], [two, orbit, 20], [two, garden, 20],
     [two, soon, 30], [moss, orbit, 20], [three, orbit, 9],
+    [one, tide, 10, 0], [one, night, 20, 1], [one, drift, 20, 2], [five, garden, 20, 3],
   ] as const;
-  const sessions = plays.map(([userId, gameId, minutes], i) => {
-    const startedAt = new Date(Date.UTC(2026, 11, 3, i * 3));
+  const sessions = plays.map(([userId, gameId, minutes, daysAgo], i) => {
+    const startedAt = daysAgo === undefined ? new Date(Date.UTC(2026, 11, 3, i * 3))
+      : new Date(now - daysAgo * 86400000 - minutes * 60000);
     const expiresAt = new Date(startedAt.getTime() + 3 * 3_600_000);
     const pullId = games.find(game => game.id === gameId)!.pullId;
     const key = userId.split("-").at(-1) + "-" + gameId.slice("seed-game-".length);
@@ -651,6 +658,7 @@ async function seedActions(db: PrismaClient) {
   });
   for (const [followerId, makerId] of [
     [one, pixel], [pixel, one], [one, two], [two, one], [two, three], [three, two], [moss, pixel],
+    [one, five], [five, one], [three, one],
   ] as const) {
     const key = { followerId, makerId };
     await db.makerFollow.upsert({
@@ -704,6 +712,8 @@ export const REVIEWS = [
   { id: "seedreviewmosstwo0000000", gameId: garden, userId: two, stars: 3, playedSeconds: 1200, ...posted(14),
     hiddenAt: moment(20), hiddenReason: "other", hiddenById: STAFF.id },
   { id: "seedreviewsoontwo0000000", gameId: soon, userId: two, stars: 5, playedSeconds: 1800, fromPlaytest: true, ...posted(15) },
+  { id: "seedreviewnightone000000", gameId: night, userId: one, stars: 4, playedSeconds: 1200, ...posted(16) },
+  { id: "seedreviewmossfive000000", gameId: garden, userId: five, stars: 5, playedSeconds: 1200, ...posted(17) },
 ] as const;
 
 async function seedReviews(db: PrismaClient) {
@@ -730,7 +740,7 @@ export const TALKS = [
   { id: "seedtalkorbitpinned00000", gameId: orbit, userId: pixel, title: "Welcome to Orbit Hop", pinnedAt: moment(22), ...posted(21) },
   { id: "seedtalkorbitclosed00000", gameId: orbit, userId: two, title: "First week scores", closedAt: moment(24), ...posted(23) },
   { id: "seedtalkorbitjumps000000", gameId: orbit, userId: one, title: "How do you reach the moon?", ...posted(25),
-    likeCount: 1, replyCount: 2, lastReplyAt: moment(27) },
+    likeCount: 1, replyCount: 3, lastReplyAt: moment(31) },
   { id: "seedtalkmossmaze00000000", gameId: garden, userId: two, title: "Which path is fastest?", ...posted(28) },
 ] as const;
 const thread = TALKS[2].id;
@@ -738,6 +748,7 @@ const firstReply = "seedreplyorbitfirst00000";
 export const REPLIES = [
   { id: firstReply, talkId: thread, userId: two, words: "Jump from the highest planet.", likeCount: 1, ...posted(26) },
   { id: "seedreplyorbitsecond0000", talkId: thread, parentId: firstReply, userId: one, words: "That worked!", ...posted(27) },
+  { id: "seedreplyrestricted00000", talkId: thread, userId: three, words: "Try the blue planet.", ...posted(31) },
   { id: "seedreplyleaving00000000", talkId: thread, userId: "seed-leaving", words: "Old tip.", ...posted(32) },
 ] as const;
 
@@ -747,6 +758,11 @@ async function seedTalks(db: PrismaClient) {
   ] });
   for (const create of TALKS) await db.talk.upsert({ where: { id: create.id }, update: {}, create });
   for (const create of REPLIES) await db.talkReply.upsert({ where: { id: create.id }, update: {}, create });
+  // Upgrade an existing preview that predates the restricted reply.
+  await db.talk.updateMany({
+    where: { id: thread, replyCount: 2, lastReplyAt: moment(27) },
+    data: { replyCount: 3, lastReplyAt: moment(31) },
+  });
   const talk = { userId: two, talkId: thread };
   const reply = { userId: one, replyId: firstReply };
   await db.talkLike.upsert({
@@ -838,6 +854,43 @@ async function seedInbox(db: PrismaClient) {
 }
 
 /** Refuse before writing anything. Never print an address or phone number. */
+async function seedPeople(db: PrismaClient, now: number) {
+  const changedAt = moment(40);
+  await db.personLimit.createMany({ skipDuplicates: true, data: [
+    { userId: one, otherId: four, kind: "block", madeAt: changedAt },
+    { userId: one, otherId: pixel, kind: "mute", madeAt: changedAt },
+    { userId: one, otherId: three, kind: "restrict", madeAt: changedAt },
+  ] });
+  await db.friendSettings.createMany({ skipDuplicates: true, data: [{ userId: two, showEarned: false, changedAt }] });
+  await db.pageExtra.createMany({ skipDuplicates: true, data: [{
+    pageId: "seed-page-" + MEMBERS[0].handle, bannerKey: PAGE_BANNER,
+    sections: ["activity", "reposts", "reviews", "games"], changedAt,
+  }] });
+  await db.gameMark.createMany({ skipDuplicates: true, data: [
+    { id: "seed-five-repost", userId: five, gameId: garden, kind: "repost", madeAt: changedAt },
+  ] });
+  const award = "seed-achievement-" + GAMES[0].publicId;
+  await db.gameAchievement.updateMany({ where: { id: award + "-five", hidden: false }, data: { hidden: true } });
+  await db.playerAchievement.createMany({ skipDuplicates: true, data: [
+    { userId: one, achievementId: award + "-first", earnedAt: new Date(now - 60000) },
+    { userId: one, achievementId: award + "-five", earnedAt: new Date(now) },
+  ] });
+  // One and Three already follow Two.
+  const followers = Array.from({ length: 23 }, (_, i) => ({
+    id: "seed-fan-" + i, name: "Test Fan " + i, email: "fan-" + i + "@" + TEST_EMAIL_DOMAIN,
+  }));
+  await db.user.createMany({ skipDuplicates: true, data: followers });
+  await db.makerPage.createMany({ skipDuplicates: true, data: followers.map(({ id, name }) => ({
+    id: "page-" + id, userId: id, name, handle: id, listed: true,
+  })) });
+  await db.personLimit.createMany({ skipDuplicates: true, data: [
+    { userId: followers[0]!.id, otherId: one, kind: "block", madeAt: changedAt },
+  ] });
+  await db.makerFollow.createMany({ skipDuplicates: true, data: followers.map(({ id }) => ({
+    id: "follow-" + id, followerId: id, makerId: two, followedAt: changedAt,
+  })) });
+}
+
 export async function seed(db: PrismaClient, remote = false) {
   const real = await db.user.count({
     where: { NOT: { OR: TEST_DOMAINS.map(endsWith => ({ email: { endsWith } })) } },
@@ -860,11 +913,13 @@ export async function seed(db: PrismaClient, remote = false) {
     { gameId: "seed-game-soon", userId: "seed-member-two", state: "in", via: "link", decidedAt: START },
   ] });
   await seedReports(db);
-  await seedPlays(db);
+  const now = systemClock.epochMs();
+  await seedPlays(db, now);
   await seedActions(db);
   await seedReviews(db);
   await seedTalks(db);
   await seedInbox(db);
+  await seedPeople(db, now);
   const { gameId, shape, id, key, file, metadata } = HELD_CLIP;
   await db.gameHeldClip.upsert({
     where: { id }, update: {},

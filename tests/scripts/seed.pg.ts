@@ -27,6 +27,7 @@ const URL_OWN = own.toString();
 
 // The tables the seed writes, and the test-data mark each row carries.
 const TABLES = [
+  "PersonLimit", "FriendSettings", "PageExtra", "PlayerAchievement",
   "PlayPass", "PlaySession", "PlayBeat", "MakerFollow", "GameMark", "FeedTaste", "Wishlist", "GameSend",
   "GameFollow", "YourTurnRemoval", "PlayerReview", "ReviewVote", "ReviewAnswer", "ReviewReport",
   "InboxState", "ReportOutcome", "UpdateTell", "TalkSend", "HelpThread", "HelpMessage", "HelpReport", "ParentAsk",
@@ -53,6 +54,7 @@ const run = (command: string, args: string[]) => {
 const snapshot = async (client = db) => {
   const shot: Record<string, string[]> = {};
   const keys: Partial<Record<typeof TABLES[number], string[]>> = {
+    PersonLimit: ["userId", "otherId", "kind"], FriendSettings: ["userId"], PageExtra: ["pageId"],
     InboxState: ["userId"], UpdateTell: ["updateId"],
     GamePullScan: ["pullId"], YourTurnRemoval: ["userId", "gameId"],
     ReviewVote: ["reviewId", "userId"], ReviewAnswer: ["reviewId"], PlayBeat: ["sessionId", "receivedAt", "id"],
@@ -144,22 +146,24 @@ describe("the preview seed, on Postgres", () => {
     }
     expect((await db.query(`SELECT handle, listed, "photoKey" FROM "MakerPage" ORDER BY handle`)).rows).toEqual([
       { handle: "ruken", listed: false, photoKey: null },
+      ...Array.from({ length: 23 }, (_, i) => ({ handle: "seed-fan-" + i, listed: true, photoKey: null }))
+        .sort((a, b) => a.handle.localeCompare(b.handle)),
       { handle: "test-moss", listed: false, photoKey: null },
       { handle: "test-pixel", listed: true, photoKey: PHOTO },
-      ...[...MEMBERS, STAFF].map(({ handle }) => ({ handle, listed: handle !== STAFF.handle, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
+      ...[...MEMBERS, STAFF].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
     ]);
   });
 
-  it("provides six scrypt sign-ins, two free memberships and one passed age check", async () => {
+  it("provides eight scrypt sign-ins, two free memberships and one passed age check", async () => {
     const accounts = (await db.query(`SELECT u.id, "phoneNumber", "phoneNumberVerified", "countryCode",
       "adultOn"::text, "ageVerifiedAt", "ageCheckTier", a."providerId", a."accountId", a.password, p.handle
       FROM "User" u JOIN "Account" a ON a."userId"=u.id JOIN "MakerPage" p ON p."userId"=u.id`)).rows;
-    expect(accounts).toHaveLength(6);
-    for (const [index, person] of [...MEMBERS, ...MAKERS, STAFF].entries()) {
+    expect(accounts).toHaveLength(8);
+    for (const [index, person] of [...MEMBERS.slice(0, 3), ...MAKERS, STAFF, ...MEMBERS.slice(3)].entries()) {
       const user = accounts.find(row => row.id === person.id);
       expect(user).toMatchObject({
         phoneNumber: `+1312555010${index + 1}`, phoneNumberVerified: true, countryCode: "US",
-        adultOn: index === 2 ? "2029-12-01" : "2000-01-01", handle: person.handle,
+        adultOn: person.adultOn, handle: person.handle,
         ageCheckTier: index === 0 ? "face" : null, providerId: "credential", accountId: person.id,
       });
       expect(Boolean(user.ageVerifiedAt)).toBe(index === 0);
@@ -279,7 +283,7 @@ describe("the preview seed, on Postgres", () => {
     expect((await db.query('SELECT id FROM "GameUpdate" WHERE waiting')).rows).toEqual([{ id: "seed-update-waiting" }]);
   });
 
-  it("counts the seven plays from attentive beats and has a separate open invitation", async () => {
+  it("counts the eleven plays from attentive beats and has a separate open invitation", async () => {
     const sessions = (await db.query('SELECT * FROM "PlaySession" ORDER BY "userId", "gameId"')).rows;
     const played = [];
     for (const session of sessions) {
@@ -289,8 +293,12 @@ describe("the preview seed, on Postgres", () => {
     }
     expect(played).toEqual([
       ["seed-maker-moss", "seed-game-orbit", "member", 20],
+      ["seed-member-five", "seed-game-moss", "member", 20],
+      ["seed-member-one", "seed-game-drift", "member", 20],
       ["seed-member-one", "seed-game-moss", "member", 20],
+      ["seed-member-one", "seed-game-night", "member", 20],
       ["seed-member-one", "seed-game-orbit", "member", 120],
+      ["seed-member-one", "seed-game-tide", "member", 10],
       ["seed-member-three", "seed-game-orbit", "member", 9],
       ["seed-member-two", "seed-game-moss", "member", 20],
       ["seed-member-two", "seed-game-orbit", "member", 20],
@@ -299,6 +307,23 @@ describe("the preview seed, on Postgres", () => {
     expect((await db.query(`SELECT "gameId" FROM "Playtester" p JOIN "Game" g ON g.id=p."gameId"
       WHERE p."userId"='seed-member-one' AND p.via='invite' AND p.state='in' AND g.state='live'
         AND g."playtestAsking" AND g.id <> 'seed-game-soon'`)).rows).toHaveLength(1);
+  });
+
+  it("seeds both directions of limits, a second page of followers and filtered activity", async () => {
+    const limits = await db.query(`SELECT "userId", "otherId", kind FROM "PersonLimit" ORDER BY "userId", kind`);
+    expect(limits.rows).toEqual([
+      { userId: "seed-fan-0", otherId: "seed-member-one", kind: "block" },
+      { userId: "seed-member-one", otherId: "seed-member-four", kind: "block" },
+      { userId: "seed-member-one", otherId: "seed-maker-pixel", kind: "mute" },
+      { userId: "seed-member-one", otherId: "seed-member-three", kind: "restrict" },
+    ]);
+    expect((await db.query(`SELECT * FROM "MakerFollow" WHERE "makerId"='seed-member-two'`)).rows).toHaveLength(25);
+    expect((await db.query(`SELECT hidden FROM "PlayerAchievement" p JOIN "GameAchievement" g
+      ON g.id=p."achievementId" ORDER BY p."earnedAt"`)).rows).toEqual([{ hidden: false }, { hidden: true }]);
+    expect((await db.query(`SELECT "showPlaying", "showPlayed", "showEarned" FROM "FriendSettings"
+      WHERE "userId"='seed-member-two'`)).rows).toEqual([{ showPlaying: true, showPlayed: true, showEarned: false }]);
+    expect((await db.query(`SELECT "bannerKey", cardinality(sections) AS shown FROM "PageExtra"`)).rows)
+      .toEqual([{ bannerKey: "pages/banners/5eed00000000face.png", shown: 4 }]);
   });
 
   it("seeds both inbox groups, a second page, grouped votes and the help cases", async () => {
