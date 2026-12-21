@@ -92,7 +92,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
       count(DISTINCT "userId") FILTER (WHERE "startedAt" >= ${since} AND "startedAt" <= ${now} AND basis IN ('member', 'free_game'))::int AS week
     FROM "PlaySession" WHERE "gameId" = ${game.id}`;
   const media: Media[] = game.clips.map(({ key, ladder, durationMs }) => ({
-    kind: "video", label: name, poster: folder(key) + "poster.jpg", length: duration(durationMs ?? 0),
+    kind: "video", folder: folder(key), ladder, label: name, poster: folder(key) + "poster.jpg", length: duration(durationMs ?? 0),
     src: folder(key) + String(ladder.find(size => size >= 720) ?? ladder.at(-1)) + ".mp4",
   }));
   for (const { alt, key } of game.pictures)

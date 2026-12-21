@@ -4,7 +4,7 @@
   import type { ListedItem } from "./item-list.ts";
   import type { FeedClip as Item } from "./service.ts";
   import FeedClip from "./FeedClip.svelte";
-  import { clipRate } from "./pick-size.ts";
+  import { clipRate } from "../../lib/files/pick-size.ts";
   import { sound } from "./sound.ts";
   let {
     items,

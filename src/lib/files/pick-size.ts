@@ -5,6 +5,7 @@ interface SizeInput {
   boxShortPx: number;
   pixelRatio: number;
   saveData: boolean;
+  best?: boolean;
   kbps: number | null;
 }
 
@@ -14,11 +15,11 @@ function smallest(sizes: readonly number[]) {
 }
 
 /** Call once per player. Later measurements apply to future clips only. */
-export function pickSize({ sizes, boxShortPx, pixelRatio, saveData, kbps }: SizeInput): number {
+export function pickSize({ sizes, boxShortPx, pixelRatio, saveData, best, kbps }: SizeInput): number {
   const floor = smallest(sizes);
   const target = boxShortPx * Math.min(pixelRatio, 2);
   const need = sizes.find((size) => size >= target) ?? sizes.at(-1)!;
-  const ceiling = saveData ? 240 : kbps === null ? 480 :
+  const ceiling = saveData ? 240 : best ? 1080 : kbps === null ? 480 :
     VERSIONS.findLast((v) => v.videoKbps + v.audioKbps <= 0.7 * kbps)?.short ?? floor;
   return sizes.findLast((size) => size <= Math.min(need, ceiling)) ?? floor;
 }

@@ -6,6 +6,7 @@ export function cookieList({ storage }: LegalWordsShape) {
   return [
     { name: CONSENT_COOKIE, ...storage.consent },
     { name: "rk_lang", ...storage.language },
+    { name: "rk_video_quality", ...storage.video },
     { name: "rk_session", ...storage.session },
     { name: "rk_signup_browser", ...storage.signup },
     { name: "rk_welcome_back", ...storage.welcome },

@@ -13,8 +13,8 @@
   import AccountFields from "./AccountFields.svelte";
   import { change, type Settings, type Section } from "./settings.ts";
 
-  let { settings, games = 0, gamesLabel, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
-    settings: Settings; games?: number; gamesLabel?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
+  let { settings, games = 0, gamesLabel, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
+    settings: Settings; games?: number; gamesLabel?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
   } = $props();
   const words = getWords();
   const w = words.settings;
@@ -65,6 +65,7 @@
         <Row title={words.gettingIn.password} onclick={navigate("/settings/password")} />
         <Row title={w.devices} value={w.places(settings.count)} onclick={navigate("/settings/devices")} />
         {#if settings.teen}<Row title={w.feed} onclick={navigate("/settings/feed")} />{/if}
+        {#if videoLabel}<Row title={videoLabel} value={videoValue} onclick={navigate("/settings/video")} />{/if}
         <Row title={words.languageCard.title} value={words.language.name} onclick={navigate("/settings/language")} />
         <Row title={w.help} onclick={navigate("/help")} />
         <Row title={w.about} onclick={navigate("/about")} />
@@ -111,7 +112,7 @@
       </div>
     {/snippet}
   </Card>
-{:else if section !== "language" && section !== "devices"}
+{:else if section !== "language" && section !== "devices" && section !== "video"}
   <AccountFields {settings} {section} {sample} {onback} {onclose} {onlanguage} />
 {/if}
 <LanguagePicker solid bind:open={language} onclose={() => { if (section === "language") onback(); }} />

@@ -6,7 +6,6 @@ const moved = new Map([
   ["/me/password", "/settings/password"],
   ["/me/delete", "/settings/delete"],
   ["/settings/feed/parent", "/settings/feed"],
-  ["/settings/video", "/settings"],
   ["/goodbye", "/"],
   ["/healthz", "/health"],
 ]);

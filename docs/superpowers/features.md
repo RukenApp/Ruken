@@ -325,6 +325,10 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ### B. Video quality
 
+- A gamepad works without storage: `tests/journeys/people/video-quality.pw.ts` › `the pad can pick Save data for a visit with storage disabled`
+- Settings keeps Auto, Save data or Best on this device: `tests/journeys/people/video-quality.pw.ts` › `the choice is kept on this device`
+- Feed and game clips use the chosen size, including the full-screen viewer: `tests/journeys/people/video-quality.pw.ts` › `Save data plays the small size`
+
 ### C. Saving a block, mute or restriction
 
 ### D. Filtering what people see
