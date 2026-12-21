@@ -8,6 +8,13 @@ export function isPublicHost(hostname: string) {
   return hostname === PUBLIC_HOST;
 }
 
+export function httpsAddress(url: URL): string | undefined {
+  if (!isPublicHost(url.hostname) || url.protocol !== "http:" || url.port) return;
+  const copy = new URL(url);
+  copy.protocol = "https:";
+  if (copy.origin === PUBLIC_ORIGIN) return copy.href;
+}
+
 export function publicAddress(url: URL, method: string, routeId: string | null, siteOrigin: string) {
   if (method !== "GET" && method !== "HEAD") return;
   if (!url.hostname.endsWith(".workers.dev") || environmentOf(url.hostname) !== "production") return;
