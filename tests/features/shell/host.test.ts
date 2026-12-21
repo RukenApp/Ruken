@@ -1,5 +1,6 @@
-import { expect, test } from "bun:test";
-import { isPublicHost, publicAddress } from "../../../src/features/shell/host.ts";
+import { expect, mock, test } from "bun:test";
+import "../../support/worker.ts";
+import { httpsAddress, isPublicHost, publicAddress } from "../../../src/features/shell/host.ts";
 import { GET as robots } from "../../../src/routes/robots.txt/+server.ts";
 
 const worker = "https://ruken.example.workers.dev";
@@ -41,4 +42,35 @@ test("only the public host allows crawling and names the public sitemap", async 
     "Disallow: /settings", "Disallow: /me", "Disallow: /inbox", "Disallow: /make", "Disallow: /studio", "Disallow: /staff",
     "Disallow: /join", "Disallow: /play/", "Sitemap: https://ruken.io/sitemap.xml", "",
   ].join("\n"));
+});
+
+test("upgrades public HTTP without changing the path, query or original URL", () => {
+  for (const path of ["/", "/feed?a=%2F&b=1+2&a=3", "//evil.com", "/%2F%2Fevil.com"]) {
+    const url = new URL("http://ruken.io" + path);
+    expect(httpsAddress(url)).toBe(site + path);
+    expect(url.protocol).toBe("http:");
+  }
+});
+
+test("leaves HTTPS, other hosts and non-default HTTP ports alone", () => {
+  expect(httpsAddress(new URL(site))).toBeUndefined();
+  for (const host of ["localhost", "127.0.0.1", "ruken.internal", "www.ruken.io", "ruken.example.workers.dev",
+    "ruken.io:8080", "ruken.io:443"]) {
+    expect(httpsAddress(new URL("http://" + host))).toBeUndefined();
+  }
+});
+
+test("redirects before reading cookies and sends HSTS only on public HTTPS", async () => {
+  mock.module("$app/env", () => ({ version: "test" }));
+  mock.module("../../../src/lib/server/generated/prisma/client.ts", () => import("../../support/generated/prisma/client.ts"));
+  const { handle } = await import("../../../src/hooks.server.ts");
+  const visit = (url: string) => handle({ event: { url: new URL(url), request: new Request(url) } } as never);
+  const redirect = await visit("http://ruken.io/feed?a=1");
+  expect(redirect.status).toBe(308);
+  expect(redirect.headers.get("location")).toBe(site + "/feed?a=1");
+  expect(redirect.headers.has("set-cookie")).toBeFalse();
+  expect(redirect.headers.has("strict-transport-security")).toBeFalse();
+  expect((await visit("http://ruken.io/followed")).headers.get("location")).toBe(site + "/followed");
+  expect((await visit(site + "/followed")).headers.get("strict-transport-security")).toBe("max-age=31536000");
+  expect((await visit(worker + "/followed")).headers.has("strict-transport-security")).toBeFalse();
 });
