@@ -124,8 +124,8 @@
           {#key issue}
             <Switch title={w.sections[id]} checked={visible} onchange={on => show(id, on)} />
           {/key}
-          <Button type="submit" variant="quiet" name="up" value={id} disabled={!visible || !index}>{w.up}</Button>
-          <Button type="submit" variant="quiet" name="down" value={id} disabled={!visible || index >= profile.sections.length - 1}>{w.down}</Button>
+          <Button type="submit" variant="quiet" name="up" value={id} state={!visible || !index ? "disabled" : "rest"}>{w.up}</Button>
+          <Button type="submit" variant="quiet" name="down" value={id} state={!visible || index >= profile.sections.length - 1 ? "disabled" : "rest"}>{w.down}</Button>
         </section>
       {/each}
     {:else if room === "banner"}
@@ -136,7 +136,7 @@
         <div inert={saving}><CropBox wide src={photo} bind:size bind:x bind:y /></div>
       {/if}
       {#if profile.banner}
-        <Button type="submit" variant="remove" data-remove="true" disabled={saving || picking}>{w.takeOff}</Button>
+        <Button type="submit" variant="remove" data-remove="true" state={saving || picking ? "disabled" : "rest"}>{w.takeOff}</Button>
       {/if}
     {:else if room === "photo"}
       {#if photo}

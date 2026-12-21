@@ -37,3 +37,4 @@
 <Story asChild name="banner failed"><PageRoom {profile} room="banner" initial={{ problem: makerPage.photoBad }} /></Story>
 <Story asChild name="banner saved"><PageRoom {profile} room="banner" shown="saved" /></Story>
 <Story asChild name="sections"><PageRoom {profile} room="sections" /></Story>
+<Story asChild name="sections hidden"><PageRoom profile={{ ...profile, sections: ["links", "reviews", "games"] }} room="sections" /></Story>

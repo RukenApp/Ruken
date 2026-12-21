@@ -81,6 +81,8 @@ async function call(main, ctx, params) {
   const args = params.arguments ?? {};
   if (typeof args !== "object" || Array.isArray(args) ||
       Object.keys(args).some(key => !Object.hasOwn(item.spec.inputSchema.properties, key))) return answer(words.invalid, true);
+  if (name === "set_page" && args.sections === undefined && (args.field === undefined || args.value === undefined))
+    return answer(words.invalid, true);
   if (name === "set_page" && args.sections !== undefined &&
       (Object.keys(args).length !== 1 || !Array.isArray(args.sections) ||
         args.sections.some(id => typeof id !== "string" || !/^(links|activity|reposts|reviews|games)$/.test(id))))

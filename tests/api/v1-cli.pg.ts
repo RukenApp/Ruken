@@ -687,6 +687,8 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
     await db.prisma.makerPage.create({ data: { userId: owner, handle: "sun-maker", name: "Sun Maker" } });
     expect(await call("set_banner", { file: photo })).toContain("Banner: added");
     expect(await call("set_banner", { file: "off" })).toContain("Banner: none");
+    for (const args of [{}, { field: "name" }, { value: "Sun" }])
+      expect(await call("set_page", args, true)).toContain("Check the tool's arguments.");
     expect(await call("set_page", { sections: ["reviews", "links"] })).toContain("Sections: reviews, links");
     expect(await call("set_page", { sections: [] })).toContain("Sections: none");
     expect(await call("set_banner", { game, file: photo })).toContain("check");

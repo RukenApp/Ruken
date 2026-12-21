@@ -82,8 +82,8 @@
     <img {src} alt="" draggable="false" style="transform: translate({x}%, {y}%) scale({size})" />
   </button>
   <div class="row">
-    <Button variant="quiet" disabled={size <= 1} onclick={() => (size = Math.max(1, size - STEP))}>{words.crop.smaller}</Button>
-    <Button variant="quiet" disabled={size >= MOST} onclick={() => (size = Math.min(MOST, size + STEP))}>{words.crop.bigger}</Button>
+    <Button variant="quiet" state={size <= 1 ? "disabled" : "rest"} onclick={() => (size = Math.max(1, size - STEP))}>{words.crop.smaller}</Button>
+    <Button variant="quiet" state={size >= MOST ? "disabled" : "rest"} onclick={() => (size = Math.min(MOST, size + STEP))}>{words.crop.bigger}</Button>
   </div>
 </div>
 
