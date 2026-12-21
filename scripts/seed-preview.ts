@@ -618,7 +618,7 @@ async function seedPlays(db: PrismaClient, now: number) {
   const plays = [
     [one, orbit, 120], [one, garden, 20], [two, orbit, 20], [two, garden, 20],
     [two, soon, 30], [moss, orbit, 20], [three, orbit, 9],
-    [one, tide, 10, 0], [one, night, 20, 1], [one, drift, 20, 2], [five, garden, 20, 3],
+    [two, tide, 10, 0], [two, night, 20, 1], [two, "seed-game-bloom", 20, 2], [five, garden, 20],
   ] as const;
   const sessions = plays.map(([userId, gameId, minutes, daysAgo], i) => {
     const startedAt = daysAgo === undefined ? new Date(Date.UTC(2026, 11, 3, i * 3))
@@ -712,7 +712,7 @@ export const REVIEWS = [
   { id: "seedreviewmosstwo0000000", gameId: garden, userId: two, stars: 3, playedSeconds: 1200, ...posted(14),
     hiddenAt: moment(20), hiddenReason: "other", hiddenById: STAFF.id },
   { id: "seedreviewsoontwo0000000", gameId: soon, userId: two, stars: 5, playedSeconds: 1800, fromPlaytest: true, ...posted(15) },
-  { id: "seedreviewnightone000000", gameId: night, userId: one, stars: 4, playedSeconds: 1200, ...posted(16) },
+  { id: "seedreviewnighttwo000000", gameId: night, userId: two, stars: 4, playedSeconds: 1200, ...posted(16) },
   { id: "seedreviewmossfive000000", gameId: garden, userId: five, stars: 5, playedSeconds: 1200, ...posted(17) },
 ] as const;
 
@@ -740,15 +740,17 @@ export const TALKS = [
   { id: "seedtalkorbitpinned00000", gameId: orbit, userId: pixel, title: "Welcome to Orbit Hop", pinnedAt: moment(22), ...posted(21) },
   { id: "seedtalkorbitclosed00000", gameId: orbit, userId: two, title: "First week scores", closedAt: moment(24), ...posted(23) },
   { id: "seedtalkorbitjumps000000", gameId: orbit, userId: one, title: "How do you reach the moon?", ...posted(25),
-    likeCount: 1, replyCount: 3, lastReplyAt: moment(31) },
+    likeCount: 1, replyCount: 2, lastReplyAt: moment(27) },
   { id: "seedtalkmossmaze00000000", gameId: garden, userId: two, title: "Which path is fastest?", ...posted(28) },
+  { id: "seedtalkorbitroute000000", gameId: orbit, userId: one, title: "Which planet should I try first?", ...posted(30),
+    replyCount: 1, lastReplyAt: moment(31) },
 ] as const;
 const thread = TALKS[2].id;
 const firstReply = "seedreplyorbitfirst00000";
 export const REPLIES = [
   { id: firstReply, talkId: thread, userId: two, words: "Jump from the highest planet.", likeCount: 1, ...posted(26) },
   { id: "seedreplyorbitsecond0000", talkId: thread, parentId: firstReply, userId: one, words: "That worked!", ...posted(27) },
-  { id: "seedreplyrestricted00000", talkId: thread, userId: three, words: "Try the blue planet.", ...posted(31) },
+  { id: "seedreplyorbitroute00000", talkId: TALKS[4].id, userId: three, words: "Try the blue planet.", ...posted(31) },
   { id: "seedreplyleaving00000000", talkId: thread, userId: "seed-leaving", words: "Old tip.", ...posted(32) },
 ] as const;
 
@@ -758,11 +760,6 @@ async function seedTalks(db: PrismaClient) {
   ] });
   for (const create of TALKS) await db.talk.upsert({ where: { id: create.id }, update: {}, create });
   for (const create of REPLIES) await db.talkReply.upsert({ where: { id: create.id }, update: {}, create });
-  // Upgrade an existing preview that predates the restricted reply.
-  await db.talk.updateMany({
-    where: { id: thread, replyCount: 2, lastReplyAt: moment(27) },
-    data: { replyCount: 3, lastReplyAt: moment(31) },
-  });
   const talk = { userId: two, talkId: thread };
   const reply = { userId: one, replyId: firstReply };
   await db.talkLike.upsert({
