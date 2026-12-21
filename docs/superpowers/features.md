@@ -71,6 +71,7 @@ One line per journey: what a person does, and the test that proves it, written `
 ## The feed (slice 2)
 
 - `tests/journeys/feed-edges.pw.ts` › `repeated pages never reorder the list and Watch them again resets it`
+- `tests/journeys/feed-edges.pw.ts` › `Fresh keeps playing and prefetching past a caught-up marker`
 - `tests/journeys/feed-edges.pw.ts` › `prefetch leaves a swipe between clips in place`
 - `tests/journeys/feed-edges.pw.ts` › `going offline keeps clips and retry plays the first new clip`
 - `tests/journeys/feed-edges.pw.ts` › `leaving during pagination returns to a ready feed`

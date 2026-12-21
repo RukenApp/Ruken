@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { FeedPage } from "../../src/features/feed/service.ts";
 import { openApp, presetConsent } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -32,6 +33,28 @@ test("repeated pages never reorder the list and Watch them again resets it", asy
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
   expect(await ids(page)).toEqual(before);
   await expect(page.locator("[data-id]").first()).toHaveAttribute("data-current", "true");
+});
+test("Fresh keeps playing and prefetching past a caught-up marker", async ({ page }) => {
+  await openApp(page, "/feed");
+  await waitForState(feed(page), "ready");
+  const before = await ids(page);
+  const end = page.getByRole("heading", { name: "That's all for now" });
+  let expected = before;
+  await page.route("**/api/feed?*", async (route) => {
+    const response = await route.fetch();
+    const data: FeedPage = await response.json();
+    expect(data.next).not.toBeNull();
+    expect(data.clips.length).toBeGreaterThan(2);
+    expected = before.concat(data.clips.map((clip) => clip.id));
+    await route.fulfill({ response, json: { ...data, caughtUp: data.clips[1]!.key } });
+  }, { times: 1 });
+  await last(page);
+  await continued(page, before);
+  expect(await ids(page)).toEqual(expected);
+  await expect(end).toHaveCount(0);
+  await last(page);
+  await continued(page, expected);
+  await expect(end).toHaveCount(0);
 });
 test("prefetch leaves a swipe between clips in place", async ({ page }) => {
   await openApp(page, "/feed");
