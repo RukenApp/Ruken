@@ -1,6 +1,7 @@
+import { apartOf, apartSql, notApart } from "../people/people.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
-import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { SendLimits } from "../../lib/server/root.ts";
 import { actionLimit, fingerprint, receipted, type Answer, type Player } from "../actions/actions.ts";
@@ -11,20 +12,21 @@ import type { Friend, Send } from "./ports.ts";
 import { groupSends } from "./your-turn.ts";
 
 export async function friendsOf(userId: string, clock = systemClock) {
-  const rows = await prisma().$queryRaw<(Friend & { adultOn: Date | null })[]>`
+  const rows = await prisma().$queryRaw<(Friend & { adultOn: Date | null })[]>(Prisma.sql`
     SELECT p.handle, p.name, p."photoKey", u."adultOn"
     FROM "MakerFollow" a
     JOIN "MakerFollow" b ON b."makerId" = a."followerId" AND b."followerId" = a."makerId"
     JOIN "User" u ON u.id = a."makerId"
     JOIN "MakerPage" p ON p."userId" = u.id
     WHERE a."followerId" = ${userId} AND u.id <> ${userId} AND u.status = 'active' AND p.listed
-    ORDER BY GREATEST(a."followedAt", b."followedAt") DESC, p.handle LIMIT 200`;
+      AND ${apartSql(userId, Prisma.sql`u.id`)}
+    ORDER BY GREATEST(a."followedAt", b."followedAt") DESC, p.handle LIMIT 200`);
   return rows.map(row => friendFace(row, clock));
 }
 
 function mutual(userId: string) {
   return {
-    status: "active" as const, id: { not: userId },
+    ...notApart(userId), status: "active" as const, id: { not: userId },
     followers: { some: { followerId: userId } }, follows: { some: { makerId: userId } },
   };
 }
@@ -42,7 +44,11 @@ function gameOf(tx: Prisma.TransactionClient, viewer: Player, slug: string) {
   });
 }
 
-function recipients(tx: Prisma.TransactionClient, userId: string, to: string[]) {
+async function recipients(tx: Prisma.TransactionClient, userId: string, to: string[]) {
+  // Serialize with a block by either endpoint, then recheck mutual follows.
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId}
+    OR id IN (SELECT "userId" FROM "MakerPage" WHERE handle = ANY(${to}::text[]))
+    ORDER BY id FOR NO KEY UPDATE`;
   return tx.makerPage.findMany({
     where: { handle: { in: to }, listed: true, user: mutual(userId) },
     select: { userId: true }, orderBy: { userId: "asc" },
@@ -52,12 +58,13 @@ function recipients(tx: Prisma.TransactionClient, userId: string, to: string[]) 
 export async function sendTalk(viewer: Player, id: string, talkId: string, to: string[],
   limits: () => Promise<SendLimits>, clock = systemClock) {
   const { userId } = viewer;
+  const { muted } = await apartOf(userId);
   return receipted({
     userId, id, kind: "talk-send", fingerprint: await fingerprint("talk-send", { talk: talkId, to }),
     limit: async () => sendLimit(createRateLimiter(prisma(), clock), userId, await limits(), to.length),
   }, async (tx, now) => {
     const talk = await tx.talk.findFirst({
-      where: { id: talkId, hiddenAt: null, user: { status: "active" },
+      where: { id: talkId, hiddenAt: null, user: { status: "active", ...notApart(userId), id: { notIn: [...muted] } },
         game: { state: "live", livePullId: { not: null }, ageRating: { in: visibleAges(viewer) } } },
       select: { id: true },
     });
@@ -119,22 +126,25 @@ export async function markSeen(userId: string, clock = systemClock): Promise<Ans
 
 export async function hasUnseen(userId: string, gameIds: string[]) {
   if (!gameIds.length) return false;
-  const [row] = await prisma().$queryRaw<{ unseen: boolean }[]>`
+  const { muted } = await apartOf(userId);
+  const [row] = await prisma().$queryRaw<{ unseen: boolean }[]>(Prisma.sql`
     SELECT EXISTS (
       SELECT 1 FROM "GameSend" s
       JOIN "User" u ON u.id = s."fromId" AND u.status = 'active'
       JOIN "MakerPage" p ON p."userId" = u.id AND p.listed
       LEFT JOIN "YourTurnRemoval" r ON r."userId" = s."toId" AND r."gameId" = s."gameId"
       WHERE s."toId" = ${userId} AND s."seenAt" IS NULL AND s."gameId" = ANY(${gameIds}::text[])
+        AND ${apartSql(userId, Prisma.sql`u.id`)} AND u.id <> ALL(${[...muted]}::text[])
         AND (r."removedAt" IS NULL OR s."sentAt" > r."removedAt")
-    ) AS unseen`;
+    ) AS unseen`);
   return row!.unseen;
 }
 
 export async function yourTurn(userId: string, clock = systemClock) {
   const db = prisma();
   const rows = await db.gameSend.findMany({
-    where: { toId: userId, from: { status: "active", makerPage: { listed: true } } },
+    where: { toId: userId, from: { status: "active", ...notApart(userId),
+      id: { notIn: [...(await apartOf(userId)).muted] }, makerPage: { listed: true } } },
     select: { gameId: true, sentAt: true, seenAt: true, from: { select: { adultOn: true,
       makerPage: { select: { handle: true, name: true, photoKey: true } } } } },
     orderBy: [{ sentAt: "desc" }, { id: "desc" }],

@@ -1,6 +1,7 @@
+import { apartOf, apartSql, notApart, restrictedSql } from "../people/people.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
-import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
 import { actionLimit, fingerprint, receipted, recordOutcomes, type Player, type Refusal, type Result } from "../actions/actions.ts";
@@ -22,6 +23,41 @@ function live(viewer: Reader) {
 }
 
 const gameFields = { id: true, makerUserId: true, slug: true, name: true } as const;
+
+async function audience(viewer: Reader) {
+  const id = viewer?.userId ?? null;
+  const { muted } = await apartOf(id);
+  return { ...active, ...notApart(id), id: { notIn: [...muted] } };
+}
+
+const { sql } = Prisma;
+
+// In both the thread and inbox queries t is the topic, r the reply and p its optional parent.
+export function visibleReplySql(reader: string | null) {
+  const starter = sql`t."userId"`, writer = sql`r."userId"`, parent = sql`p."userId"`;
+  return sql`((r."userId" IS NOT DISTINCT FROM ${reader}::text OR (
+    NOT ${restrictedSql(starter, writer)} AND NOT ${restrictedSql(parent, writer)}))
+    AND (p."userId" IS NOT DISTINCT FROM ${reader}::text OR NOT ${restrictedSql(starter, parent)}))`;
+}
+
+function countedReplies(reader: string | null, page?: string[]) {
+  return sql`FROM "TalkReply" r JOIN "User" w ON w.id = r."userId"
+    LEFT JOIN "TalkReply" p ON p.id = r."parentId" LEFT JOIN "User" a ON a.id = p."userId"
+    ${page ? sql`JOIN "Talk" t ON t.id = r."talkId" WHERE r."talkId" = ANY(${page}::text[])` : sql`WHERE r."talkId" = t.id`}
+      AND w.status = 'active' AND r."hiddenAt" IS NULL
+      AND (r."parentId" IS NULL OR (p."hiddenAt" IS NULL AND a.status = 'active'))
+      AND ${visibleReplySql(reader)}`;
+}
+
+async function replyScope(db: Tx, viewer: Reader, user: Prisma.UserWhereInput, talkId: string, target: string) {
+  const hidden = await db.$queryRaw<{ id: string }[]>(sql`
+    SELECT r.id FROM "TalkReply" r JOIN "Talk" t ON t.id = r."talkId"
+    LEFT JOIN "TalkReply" p ON p.id = r."parentId"
+    WHERE t.id = ${talkId} AND r.id = ${target}
+      AND NOT ${visibleReplySql(viewer?.userId ?? null)}`);
+  const id = { notIn: hidden.map(row => row.id) };
+  return { user, id, OR: [{ parentId: null }, { parent: { user, hiddenAt: null } }] };
+}
 
 async function limit(change: Change, userId: string, clock: Clock) {
   const limiter = createRateLimiter(prisma(), clock);
@@ -55,6 +91,8 @@ export function talkRepository(clock = systemClock, nextId?: () => string): Talk
       const { userId } = viewer;
       if (change.kind === "moderate" && !mayReadReports(await staffRolesOf(userId))) return 404;
       let played: Awaited<ReturnType<typeof playedGame>> = null;
+      const bypass = change.kind === "moderate" || change.kind === "pin" || change.kind === "closed";
+      const user = bypass ? active : await audience(viewer);
       const kind = "talk-" + change.kind;
       return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, change),
         limit: async () => {
@@ -62,7 +100,7 @@ export function talkRepository(clock = systemClock, nextId?: () => string): Talk
           if (result.allowed) played = await playedGame(viewer, change);
           return result;
         } },
-      (tx, now) => apply(tx, viewer, change, now, played, nextId), clock);
+      (tx, now) => apply(tx, viewer, change, now, played, user, nextId), clock);
     },
   };
 }
@@ -73,7 +111,7 @@ async function recount(tx: Tx, talkId: string) {
 }
 
 async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: Awaited<ReturnType<typeof playedGame>>,
-  nextId?: () => string): Promise<Refusal | { result: Result }> {
+  user: Prisma.UserWhereInput, nextId?: () => string): Promise<Refusal | { result: Result }> {
   const { userId } = viewer;
   const dates = { madeAt: now, changedAt: now };
   const writer = await tx.$queryRaw<{ id: string }[]>`
@@ -96,7 +134,8 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
   if (!talkId) return 404;
   await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${talkId} FOR UPDATE`;
   const talk = await tx.talk.findFirst({
-    where: { id: talkId, user: active, ...(change.kind !== "moderate" && { game: live(viewer) }) },
+    where: { id: talkId, user: active, OR: [{ user },
+      ...(change.kind === "report" ? [{ game: { makerUserId: userId } }] : [])], ...(change.kind !== "moderate" && { game: live(viewer) }) },
     select: { userId: true, gameId: true, game: { select: gameFields }, closedAt: true, pinnedAt: true,
       changedAt: true, hiddenAt: true } });
   if (!talk || talk.hiddenAt && (replyId || change.kind !== "delete" || talk.userId !== userId)) return 404;
@@ -108,13 +147,16 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     await tx.talk.update({ where: { id: talkId }, data: { [field]: change.on ? talk[field] ?? now : null } });
     return { result: { on: change.on } };
   }
+  const aimedAt = change.kind === "reply" ? change.under : replyId;
+  const scope = aimedAt && change.kind !== "moderate" && !(maker && change.kind === "report")
+    ? await replyScope(tx, viewer, user, talkId, aimedAt) : parentInView;
   if (change.kind === "reply") {
-    if (talk.closedAt) return 409;
-    if (!mayPost(maker, played?.gameId === talk.gameId ? played.seconds : 0)) return 403;
     const parent = change.under && await tx.talkReply.findFirst({
-      where: { id: change.under, talkId, ...replyInView }, select: { id: true, parentId: true },
+      where: { id: change.under, talkId, ...replyInView, AND: scope }, select: { id: true, parentId: true },
     });
     if (change.under && !parent) return 404;
+    if (talk.closedAt) return 409;
+    if (!mayPost(maker, played?.gameId === talk.gameId ? played.seconds : 0)) return 403;
     const parentId = parent ? parent.parentId ?? parent.id : null;
     const result = await tx.talkReply.create({ data: { id: nextId?.(), talkId, userId, parentId, words: change.words, ...dates },
       select: { id: true } });
@@ -125,7 +167,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
   let target: Pick<typeof talk, "userId" | "changedAt" | "hiddenAt"> = talk;
   if (replyId) {
     await tx.$queryRaw`SELECT id FROM "TalkReply" WHERE id = ${replyId} FOR UPDATE`;
-    const reply = await tx.talkReply.findFirst({ where: { id: replyId, talkId, user: active, ...parentInView },
+    const reply = await tx.talkReply.findFirst({ where: { id: replyId, talkId, user: active, AND: scope },
       select: { userId: true, changedAt: true, hiddenAt: true } });
     if (!reply || reply.hiddenAt && (change.kind !== "delete" || reply.userId !== userId)) return 404;
     target = reply;
@@ -213,26 +255,58 @@ function next(offset: number, length: number) {
   return length > pageSize ? btoa(String(offset + pageSize)) : null;
 }
 
-export async function talksOf(viewer: Reader, slug: string, sort: Sort, offset = 0, clock = systemClock) {
+export function makerTalks(viewer: Reader, slug: string, sort: Sort, offset = 0, clock = systemClock) {
+  return talkPage(viewer, slug, sort, offset, clock, true);
+}
+
+export function talksOf(viewer: Reader, slug: string, sort: Sort, offset = 0, clock = systemClock) {
+  return talkPage(viewer, slug, sort, offset, clock, false);
+}
+
+async function talkPage(viewer: Reader, slug: string, sort: Sort, offset: number, clock: Clock, studio: boolean) {
   const db = prisma();
   const game = await db.game.findFirst({ where: { slug, ...live(viewer) }, select: gameFields });
   if (!game) return null;
   const makerId = game.makerUserId;
+  if (studio && viewer?.userId !== makerId) return null;
+  const reader = studio ? null : viewer?.userId ?? null;
+  const { muted } = await apartOf(reader);
+  // Busy needs only the newest eligible timestamp per topic, using the (talkId, madeAt) index.
+  const last = studio || sort !== "busy" ? sql`t."lastReplyAt"` : sql`(
+    SELECT r."madeAt" ${countedReplies(reader)} ORDER BY r."madeAt" DESC LIMIT 1
+  )`;
   const where = { gameId: game.id, ...visible, ...(sort === "maker" && { userId: makerId }) };
   const total = await db.talk.count({ where });
   // Busy orders by the start time when there are no replies. Prisma cannot order by COALESCE.
-  const ids = await db.$queryRaw<{ id: string }[]>`
+  const ids = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
     SELECT t.id FROM "Talk" t JOIN "User" u ON u.id = t."userId"
     WHERE t."gameId" = ${game.id} AND t."hiddenAt" IS NULL AND u.status = 'active'
+      AND ${apartSql(reader, Prisma.sql`u.id`)} AND u.id <> ALL(${[...muted]}::text[])
       AND (${sort !== "maker"} OR t."userId" = ${makerId})
     ORDER BY CASE WHEN ${sort === "busy"} THEN t."pinnedAt" END DESC NULLS LAST,
-      CASE WHEN ${sort === "busy"} THEN COALESCE(t."lastReplyAt", t."madeAt") ELSE t."madeAt" END DESC,
-      t.id DESC LIMIT ${pageSize + 1} OFFSET ${offset}`;
+      CASE WHEN ${sort === "busy"} THEN COALESCE(${last}, t."madeAt") ELSE t."madeAt" END DESC,
+      t.id DESC LIMIT ${pageSize + 1} OFFSET ${offset}`);
   const rows = await db.talk.findMany({ where: { ...where, id: { in: ids.slice(0, pageSize).map(r => r.id) } },
     select: { ...fields(viewer), ...topic } });
+  if (!studio) await adjustCounts(rows, reader);
   const order = ids.map(r => r.id);
   rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   return { total, talks: rows.map(row => show(row, viewer, makerId, clock)), next: next(offset, ids.length) };
+}
+
+// Restricted replies leave neither a number nor a timestamp behind. Ordinary
+// blocks and mutes never affect stored aggregates.
+async function adjustCounts(rows: { id: string; replyCount: number; lastReplyAt: Date | null }[], reader: string | null) {
+  if (!rows.length) return;
+  const counts = await prisma().$queryRaw<typeof rows>(sql`
+    SELECT r."talkId" AS id, count(*)::int AS "replyCount", max(r."madeAt") AS "lastReplyAt"
+    ${countedReplies(reader, rows.map(row => row.id))} GROUP BY r."talkId"`);
+  const byId = new Map(counts.map(row => [row.id, row]));
+  for (const row of rows) {
+    const result = byId.get(row.id);
+    row.replyCount = result?.replyCount ?? 0;
+    row.lastReplyAt = result?.lastReplyAt ?? null;
+  }
 }
 
 function readable(viewer: Reader) {
@@ -240,9 +314,10 @@ function readable(viewer: Reader) {
 }
 
 export async function thread(viewer: Reader, id: string, clock = systemClock) {
-  const row = await prisma().talk.findFirst({ where: { id, ...readable(viewer), game: live(viewer) },
+  const row = await prisma().talk.findFirst({ where: { id, ...readable(viewer), user: await audience(viewer), game: live(viewer) },
     select: { ...fields(viewer), ...topic, game: { select: gameFields } } });
   if (!row) return null;
+  await adjustCounts([row], viewer?.userId ?? null);
   const { game, ...post } = row;
   return { game: { slug: game.slug, name: game.name }, ...show(post, viewer, game.makerUserId, clock),
     ...(post.hiddenAt && { replyCount: 0, lastReplyAt: null }) };
@@ -250,16 +325,36 @@ export async function thread(viewer: Reader, id: string, clock = systemClock) {
 
 export async function repliesOf(viewer: Reader, talkId: string, offset = 0, under: string | null = null, clock = systemClock) {
   const db = prisma();
-  const talk = await db.talk.findFirst({ where: { id: talkId, ...visible, game: live(viewer) },
+  const user = await audience(viewer);
+  const talk = await db.talk.findFirst({ where: { id: talkId, ...visible, user, game: live(viewer) },
     select: { game: { select: gameFields } } });
   if (!talk) return null;
-  if (under && !await db.talkReply.count({ where: { talkId, id: under, parentId: null, ...visible } })) return null;
+  if (under) {
+    const scope = await replyScope(db, viewer, user, talkId, under);
+    if (!await db.talkReply.count({ where: { talkId, id: under, parentId: null, ...visible, AND: scope } })) return null;
+  }
+  // Bound the root page and each child preview separately, after filtering.
+  const reader = viewer?.userId ?? null;
+  const eligible = sql`SELECT r.id FROM "TalkReply" r JOIN "Talk" t ON t.id = r."talkId"
+    JOIN "User" w ON w.id = r."userId" LEFT JOIN "TalkReply" p ON p.id = r."parentId"
+    WHERE r."talkId" = ${talkId} AND w.status = 'active' AND (r."hiddenAt" IS NULL OR w.id = ${reader})
+      AND (r."parentId" IS NULL OR p."hiddenAt" IS NULL)
+      AND ${apartSql(reader, sql`w.id`)} AND w.id <> ALL(${user.id.notIn}::text[])
+      AND ${visibleReplySql(reader)}`;
+  const order = sql`ORDER BY r."madeAt", r.id LIMIT ${pageSize + 1}`;
+  const ids = await db.$queryRaw<{ root: string; child: string | null }[]>(sql`
+    SELECT roots.id AS root, children.id AS child
+    FROM (${eligible} AND ${under ? sql`r."parentId" = ${under}` : sql`r."parentId" IS NULL`}
+      ${order} OFFSET ${offset}) roots
+    LEFT JOIN LATERAL (${eligible} AND r."parentId" = roots.id ${order}) children ON true`);
+  const roots = [...new Set(ids.map(row => row.root))];
+  const children = ids.flatMap(row => row.child ? [row.child] : []);
   const select = { ...fields(viewer), words: true, parentId: true } as const;
   const orderBy = [{ madeAt: "asc" }, { id: "asc" }] satisfies Prisma.TalkReplyOrderByWithRelationInput[];
   const rows = await db.talkReply.findMany({
-    where: { talkId, parentId: under, ...readable(viewer), AND: [parentInView, { talk: visible }] },
-    orderBy, skip: offset, take: pageSize + 1,
-    select: { ...select, children: { where: { talkId, ...readable(viewer), parent: visible }, orderBy, select, take: pageSize + 1 } },
+    where: { talkId, parentId: under, ...readable(viewer), id: { in: roots }, talk: visible },
+    orderBy, take: pageSize + 1,
+    select: { ...select, children: { where: { talkId, ...readable(viewer), id: { in: children }, parent: visible }, orderBy, select, take: pageSize + 1 } },
   });
   const maker = talk.game.makerUserId;
   return { next: next(offset, rows.length), replies: rows.slice(0, pageSize).map(({ children, ...row }) => ({

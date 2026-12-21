@@ -6,7 +6,7 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
   const query = (url.searchParams.get("q") ?? "").slice(0, SEARCH_LONGEST).trim();
   const longest = SEARCH_LONGEST;
   try {
-    return { query, longest, found: query ? await searchFeed(query, locals.viewer?.ageBand ?? null) : null };
+    return { query, longest, found: query ? await searchFeed(query, locals.viewer?.ageBand ?? null, locals.viewer?.userId ?? null) : null };
   } catch {
     // A nonempty query with no answer is retryable. Never serialize database errors.
     return { query, longest, found: null };

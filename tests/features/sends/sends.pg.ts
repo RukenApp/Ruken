@@ -1,3 +1,4 @@
+import { setLimit } from "../../../src/features/people/people.ts";
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, MAKERS, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
 import { undoCommand } from "../../../src/features/actions/actions.ts";
@@ -107,6 +108,7 @@ it("limits the entire batch before its effect and refuses seen and remove with r
 it("remove keeps the sends, undo restores the earlier cutoff, and another sender brings it back", () => inside(async () => {
   const userId = one.id;
   const id = key();
+  await db().$transaction(tx => setLimit(tx, { userId, otherId: pixel.id, kind: "mute", on: false, now: new Date(clock.epochMs()) }));
   const body = { game: tide.slug };
   const where = { gameId: tide.id, toId: userId };
   const sends = await db().gameSend.findMany({ where, orderBy: { id: "asc" } });

@@ -1,3 +1,4 @@
+import { setLimit } from "../../../src/features/people/people.ts";
 import { threadForAsker } from "../../../src/features/gethelp/gethelp.ts";
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
@@ -88,6 +89,17 @@ it("checks each source against its reader and removes inaccessible rows from bot
   }
   expect(await setAlert(viewer, id, "answers", false, clock)).toEqual({ result: { on: false } });
   expect(await alerts(viewer)).toEqual({ ...defaults, likes: true, updates: true });
+  for (const kind of ["mute", "restrict", "block"] as const) {
+    for (const otherId of [actor, maker]) {
+      const limit = (on: boolean) => db.$transaction(tx => setLimit(tx, { userId, otherId, kind, on, now }));
+      await limit(true);
+      if (otherId === actor) await check(kind === "restrict" ? ["talk_reply"] : ["talk_reply", "review_liked", "talk_liked", "follower"]);
+      else await check(kind === "restrict" ? ["review_answer"] : ["review_answer", "playtest", "game_update"]);
+      await limit(false);
+      if (kind === "block" && otherId === actor)
+        await db.makerFollow.create({ data: { makerId: userId, followerId: actor, followedAt: now } });
+    }
+  }
   const rows = await check();
   expect(rows.find(row => row.kind === "talk_reply")?.extra.quote).toBe("x".repeat(140));
   expect(rows.find(row => row.kind === "follower")?.href).toBe("/@" + MEMBERS[1].handle);

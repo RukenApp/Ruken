@@ -544,7 +544,7 @@ it("only the people repository accesses limits and friend settings outside accou
 
 it("classifies every repository and tracks adoption of the people rule", () => {
   const showing = ["actions", "feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks"];
-  const NOT_YET = ["feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks"];
+  const NOT_YET = ["profiles"];
   const exceptions = {
     accounts: "Own account and purge",
     checks: "Staff and Studio views are unfiltered",
