@@ -1,11 +1,11 @@
-import { readSort, readTopic, startTalk, talkRepository, talksOf } from "../../../../../../features/talks/talks.ts";
+import { readSort, readTopic, startTalk, talkRepository, makerTalks } from "../../../../../../features/talks/talks.ts";
 import { problem } from "../../../api.server.ts";
 import { onGame } from "../../game-call.server.ts";
 import { changePost, missing, player } from "../../social.server.ts";
 
 export const GET = onGame(async call => {
   const query = call.event.url.searchParams;
-  const page = await talksOf(await player(call), call.game.slug, readSort(query)!, Number(query.get("offset")));
+  const page = await makerTalks(await player(call), call.game.slug, readSort(query)!, Number(query.get("offset")));
   return page ? Response.json(page) : missing();
 }, ({ url }) => {
   const offset = url.searchParams.get("offset") ?? "0";

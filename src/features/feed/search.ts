@@ -11,7 +11,6 @@ export const SEARCH_MAX = 20;
 export const SEARCH_LONGEST = 80;
 
 type SearchDeps = Pick<FeedRepository, "liveGames" | "makersOf"> & {
-  searchViewer?: () => Promise<string | null>;
   discovery?: (viewerId: string | null, ids: string[]) => Promise<{ allowed: Set<string>; muted: ReadonlySet<string> }>;
   media(key: string): string;
 };
@@ -78,13 +77,12 @@ function inOrder<T extends { name: string; slug: string } | { name: string; hand
 
 export function createSearch(deps: SearchDeps) {
   /** The games and makers that match `query`. An empty search finds nothing. */
-  async function find(query: string, ageBand: ListAge = null, viewerId?: string | null): Promise<Found> {
+  async function find(query: string, ageBand: ListAge = null, viewerId: string | null = null): Promise<Found> {
     const wanted = plainWords(query.slice(0, SEARCH_LONGEST));
     if (wanted === "") return { games: [], makers: [] };
 
     const live = await deps.liveGames();
-    const reader = viewerId === undefined ? await deps.searchViewer?.() ?? null : viewerId;
-    const scope = await deps.discovery?.(reader, [...new Set(live.map(g => g.makerUserId))]);
+    const scope = await deps.discovery?.(viewerId, [...new Set(live.map(g => g.makerUserId))]);
     const games = live.flatMap((game) => {
       if (scope && !scope.allowed.has(game.makerUserId)) return [];
       if (!canList(game.ageRating, ageBand)) return [];

@@ -45,7 +45,7 @@ async function call(method: "GET" | "POST", status: number, input = "", signedIn
   expect(response.status).toBe(status);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(writes).toBe(status === 204 ? 1 : 0);
-  expect(reads).toBe(status === 200 ? 3 : 0);
+  expect(reads).toBe(status === 200 ? 2 : 0);
   if (status === 200) expect(await response.json()).toMatchObject({ next: null, rows: [], seenAt: new Date(0).toISOString() });
 }
 

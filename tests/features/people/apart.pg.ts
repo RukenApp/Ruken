@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
-import { GAMES, STAFF, seed } from "../../../scripts/seed-preview.ts";
+import { GAMES, MEMBERS, STAFF, seed } from "../../../scripts/seed-preview.ts";
 import { actionRepository, followedMakerIds, friendLikesOf, markedGames } from "../../../src/features/actions/actions.ts";
 import { feedRepository } from "../../../src/features/feed/repository.ts";
 import { createFeedService } from "../../../src/features/feed/service.ts";
@@ -11,7 +11,7 @@ import { setLimit } from "../../../src/features/people/people.ts";
 import { mayPlay } from "../../../src/features/play/play.ts";
 import { makerReviews, reviewRepository, reviewsOf } from "../../../src/features/reviews/reviews.ts";
 import { friendsOf, hasUnseen, sendGame, sendTalk, yourTurn } from "../../../src/features/sends/sends.ts";
-import { postCase, repliesOf, talkRepository, talksOf, thread } from "../../../src/features/talks/talks.ts";
+import { makerTalks, postCase, repliesOf, talkRepository, talksOf, thread } from "../../../src/features/talks/talks.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -72,6 +72,7 @@ for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind,
   event: {} as never, resolve: async () => {
     const db = database.prisma;
     const a = await person("reader" + i, 0, false), b = await person("writer" + i, 1, kind === "young");
+    const c = { viewer: { ...a.viewer, userId: MEMBERS[1].id } };
     const block = kind === "block" || kind === "reverse";
     if (block || kind === "mute" || kind === "restrict") {
       const [owner, target] = kind === "reverse" ? [b, a] : [a, b];
@@ -116,6 +117,17 @@ for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind,
       check("answers", !!(await reviewsOf(viewer, target.slug, page, clock))?.mine?.answer, reply && !inactive);
       check("counts", reviews?.score.count === (await reviewsOf(null, game.slug, page, clock))?.score.count);
       check("studio", !!(await makerReviews(viewer, game.slug, null, clock))?.reviews.some(r => r.id === other.reviewId), !leaving);
+      const studio = await makerTalks(viewer, game.slug, "newest", 0, clock);
+      check("studio", !!studio?.talks.some(t => t.id === other.talkId), !leaving);
+      if (apart && !leaving || me === a && kind === "mute") {
+        const report = { reason: "other", note: null } as const;
+        expect(await reviewRepository(clock).save(viewer, key(), {
+          kind: "report-review", post: "review", reviewId: other.reviewId, report,
+        })).toHaveProperty("result");
+        expect(await talkRepository(clock).save(viewer, key(), {
+          kind: "report", post: { talkId: other.talkId }, report,
+        })).toHaveProperty("result");
+      }
       check("staff", !!await postCase(STAFF.id, { replyId }), !leaving && !inactive);
       check("talks", !!(await talksOf(viewer, game.slug, "newest"))?.talks.find(t => t.id === other.talkId), see);
       check("thread", !!await thread(viewer, other.talkId), see);
@@ -135,9 +147,11 @@ for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind,
         const own = await repliesOf(viewer, other.talkId);
         expect(own?.replies.some(r => r.words === "new" && r.mine)).toBe(true);
         if (kind === "restrict" && me === b) {
-          expect((await repliesOf(null, other.talkId))?.replies).toEqual([]);
+          for (const reader of [null, c.viewer]) {
+            expect((await repliesOf(reader, other.talkId))?.replies).toEqual([]);
+            expect((await reviewsOf(reader, game.slug, page))?.reviews.find(r => r.id === other.reviewId)?.answer).toBeNull();
+          }
           expect((await thread(other.viewer, other.talkId))?.replyCount).toBe(0);
-          expect((await reviewsOf(null, game.slug, page))?.reviews.find(r => r.id === other.reviewId)?.answer).toBeNull();
         }
         await db.talkReply.deleteMany({ where: { talkId: other.talkId, words: "new" } });
       }
@@ -153,12 +167,15 @@ for (const [i, kind] of cases.entries()) it("§2.2 in both directions: " + kind,
       expect(await repo.save(b.viewer, key(), { kind: "reply", talkId, under, words: "Child" })).toHaveProperty("result");
       const own = (await repliesOf(b.viewer, talkId, 0, under))!.replies;
       expect(own).toMatchObject([{ words: "Child", mine: true }]);
-      for (const reader of [a.viewer, null]) {
+      for (const reader of [a.viewer, null, c.viewer]) {
         expect((await repliesOf(reader, talkId))?.replies[0]?.children).toEqual([]);
         expect((await repliesOf(reader, talkId, 0, under))?.replies).toEqual([]);
         expect((await thread(reader, talkId))?.replyCount).toBe(1);
         expect((await talksOf(reader, b.game.slug, "busy"))?.talks.find(t => t.id === talkId)?.replyCount).toBe(1);
       }
+      await db.game.update({ where: { id: b.game.id }, data: { makerUserId: c.viewer.userId } });
+      expect((await makerTalks(c.viewer, b.game.slug, "busy"))?.talks.find(t => t.id === talkId)?.replyCount).toBe(2);
+      await db.game.update({ where: { id: b.game.id }, data: { makerUserId: b.userId } });
       const replyId = own[0]!.id;
       expect(await repo.save(a.viewer, key(), { kind: "like", post: { replyId }, on: true })).toBe(404);
       expect(await repo.save(a.viewer, key(), { kind: "reply", talkId, under: replyId, words: "No" })).toBe(404);

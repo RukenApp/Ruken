@@ -37,8 +37,8 @@ export function reviewRepository(clock = systemClock): ReviewRepository {
       let canReport = true;
       if (change.kind === "report-review" && change.post === "answer") {
         const row = await prisma().playerReview.findUnique({ where: { id: change.reviewId },
-          select: { userId: true, answer: { select: { userId: true } } } });
-        canReport = !!row?.answer && await answerVisibility(userId)(row.userId, row.answer.userId);
+          select: { userId: true, game: { select: { makerUserId: true } }, answer: { select: { userId: true } } } });
+        canReport = !!row?.answer && (row.game.makerUserId === userId || await answerVisibility(userId)(row.userId, row.answer.userId));
       }
       return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, fields), limit }, async (tx, now) => {
         if (!canReport) return 404;
@@ -77,7 +77,10 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
   await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${reviewId} FOR UPDATE`;
   const review = await tx.playerReview.findFirst({
     where: { id: reviewId, ...up,
-      ...(change.kind !== "moderate-review" && { user: { ...active.user, ...notApart(userId), id: { notIn: muted } } }),
+      ...(change.kind !== "moderate-review" && { OR: [
+        { user: { ...notApart(userId), id: { notIn: muted } } },
+        ...(change.kind === "report-review" ? [{ game: { makerUserId: userId } }] : []),
+      ] }),
       ...(change.kind === "report-review" && change.gameId && { gameId: change.gameId }),
       game: change.kind === "moderate-review" ? live : visible(viewer) },
     select: { userId: true, changedAt: true, game: { select: { slug: true, makerUserId: true } },

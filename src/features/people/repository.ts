@@ -63,6 +63,13 @@ export function notApart(viewerId: string | null): Prisma.UserWhereInput {
   };
 }
 
+export function restrictedSql(ownerColumn: Prisma.Sql, writerColumn: Prisma.Sql) {
+  // A scalar primary-key probe keeps PostgreSQL from hashing all restrictions for an OR branch.
+  return Prisma.sql`((SELECT true FROM "PersonLimit" restriction
+    WHERE restriction."userId" = ${ownerColumn} AND restriction."otherId" = ${writerColumn}
+      AND restriction.kind = 'restrict') IS TRUE)`;
+}
+
 export function apartSql(viewerId: string | null, column: Prisma.Sql) {
   return viewerId === null ? Prisma.sql`TRUE` : Prisma.sql`NOT EXISTS (
     SELECT 1 FROM "PersonLimit" pl WHERE pl.kind = 'block' AND

@@ -14,11 +14,7 @@ async function discovery(viewerId: string | null, ids: string[]) {
   return { allowed: new Set(rows.map(row => row.id)), muted };
 }
 
-async function searchViewer() {
-  return import.meta.env?.SSR ? (await import("$app/server")).getRequestEvent().locals.viewer?.userId ?? null : null;
-}
-
-export function feedRepository(clock: Clock = systemClock): FeedRepository & { discovery: typeof discovery; searchViewer: typeof searchViewer } {
+export function feedRepository(clock: Clock = systemClock): FeedRepository & { discovery: typeof discovery } {
   const db = prisma();
 
   async function games(slug: string | null, soon = false): Promise<ListedGame[]> {
@@ -122,7 +118,7 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository & { d
   }
 
   return {
-    searchViewer, discovery, soonGames: () => games(null, true),
+    discovery, soonGames: () => games(null, true),
     liveGames: () => games(null),
     liveGameBySlug: async (slug) => (await games(slug))[0] ?? null,
     makersOf, markCounts, memberBeatsByGame, playDays,
