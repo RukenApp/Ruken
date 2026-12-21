@@ -45,7 +45,10 @@ export async function makerPage(handle: string, viewer: Visitor, clock: Clock = 
     restricted, sections: [], details: null, games: [] };
   if (blocked) return top;
   const extra = await rows.extras(page.id);
-  const sections = sectionOrder(extra.sections, !!live);
+  const order = sectionOrder(extra.sections, !!live);
+  const activity = viewer && (own || relation === "friend") && order.includes("activity")
+    ? await rows.activity(page.userId, viewer) : [];
+  const sections = activity.length ? order : order.filter(section => section !== "activity");
   const games = sections.includes("games") ? await rows.tiles(page.userId, viewer) : [];
   if (!own && privacy === "open" && !(await rows.visit(page.id)).count) return null;
   const details: MakerPage["details"] = own || adult ? {
@@ -60,7 +63,7 @@ export async function makerPage(handle: string, viewer: Visitor, clock: Clock = 
       if (site) details.social.push({ id, title, site });
     } else details.links.push({ id, title, gameOn: kind === "game_elsewhere" ? siteNameOf(url, sites) : null });
   }
-  return { ...top, sections, details, games };
+  return { ...top, sections, details, games, ...activity.length ? { activity } : {} };
 }
 
 export async function outgoing(id: string, viewer: Visitor, clock: Clock = systemClock, rows = profileRepository(clock)) {

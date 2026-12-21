@@ -10,7 +10,11 @@ export type PersonTab = "reposts" | "reviews";
 export type PersonItem = { slug: string; name: string; poster: string | null; review?: { stars: number; text: string } };
 export type PersonList = { items: PersonItem[]; next: number | null };
 
+export type ActivityLine = Pick<PersonItem, "slug" | "name" | "poster"> &
+  ({ kind: "playing" | "played" } | { kind: "earned"; title: string });
+
 export interface MakerPage {
+  activity?: ActivityLine[];
   sections: Section[];
   relation: "self" | "none" | "friend" | "blocked" | "muted";
   kinds: ("member" | "maker")[];

@@ -1,7 +1,8 @@
 import type { Component } from "svelte";
 import type { Change } from "./change.ts";
 
-export type { FriendsSee, LimitKind } from "./ports.ts";
+export type FriendsSee = import("./ports.ts").FriendsSee;
+export type { LimitKind } from "./ports.ts";
 export { changeLimit, type Change } from "./change.ts";
 
 export interface MenuProps {
@@ -23,3 +24,9 @@ export type ListProps = {
   };
 };
 export const PeopleList = import.meta.glob<Component<ListProps>>("./PeopleList.svelte", { import: "default" })["./PeopleList.svelte"]!;
+
+export interface FriendsProps {
+  values: FriendsSee; onback: () => void; onclose: () => void; onlanguage: () => void;
+  initial?: "rest" | "saving" | "failed";
+}
+export const FriendsSee = import.meta.glob<Component<FriendsProps>>("./FriendsSee.svelte", { import: "default" })["./FriendsSee.svelte"]!;

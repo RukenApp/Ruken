@@ -16,6 +16,7 @@
     // Keep a storage-disabled visit alive between the choice, Settings and playback.
     if (path === "/settings/video") void goto(resolve("/settings/[section]", { section: "video" }));
     else if (path === "/settings/people") void goto(resolve("/settings/[section]", { section: "people" }));
+    else if (path === "/settings/friends") void goto(resolve("/settings/[section]", { section: "friends" }));
     else if (path === "/feed") void goto(resolve("/feed"));
     else location.assign(path);
   }
@@ -24,6 +25,7 @@
 {#await settingsScreen() then screen}
   {#key data.settings}
     <screen.default settings={data.settings} games={data.games} gamesLabel={data.games ? studio.mine : studio.add}
-      {visit} {fromPeople} peopleLabel={list.title} peopleValue={list.count(data.people)} videoLabel={video.title} videoValue={video[pickedVideoQuality()]} kept={data.kept} />
+      {visit} {fromPeople} peopleLabel={list.title} peopleValue={list.count(data.settings.people ?? 0)}
+      friendsLabel={pickPeopleWords(data.languages).friendsSee.title} videoLabel={video.title} videoValue={video[pickedVideoQuality()]} kept={data.kept} />
   {/key}
 {/await}

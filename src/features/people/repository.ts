@@ -155,3 +155,16 @@ export async function limitsOf(userId: string, kind: LimitKind, cursor: string |
   });
   return { people, next: rows.length > 20 ? encode(rows[19]!) : null };
 }
+
+export async function friendsSee(userId: string) {
+  const row = await prisma().friendSettings.findUnique({ where: { userId } });
+  return { playing: row?.showPlaying ?? true, played: row?.showPlayed ?? true, earned: row?.showEarned ?? true };
+}
+
+const columns = { playing: "showPlaying", played: "showPlayed", earned: "showEarned" } as const;
+
+export async function setFriendsSee(tx: Prisma.TransactionClient, userId: string, key: keyof typeof columns, on: boolean, now: Date) {
+  const update = { [columns[key]]: on, changedAt: now };
+  await tx.friendSettings.upsert({ where: { userId }, create: { userId, ...update }, update });
+  return { result: { on } };
+}
