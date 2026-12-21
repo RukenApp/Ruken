@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { words as people } from "../../src/lib/words/people/en.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
@@ -17,6 +18,10 @@ for (const story of stories) {
       const panel = root.locator('[data-person-tab="' + part + '"]');
       await waitForState(panel, state!);
       await expect(panel).toBeVisible();
+    } else if (part === "friend") {
+      await expect(root).toHaveAttribute("data-relation", "friend");
+      await expect(root).toHaveAttribute("data-privacy", "open");
+      await expect(root.getByRole("region", { name: people.activity.title, exact: true })).toBeVisible();
     } else if (part === "failed" || part === "loading") await waitForState(root, part);
     else await expect(root).toHaveAttribute("data-privacy", part!);
 
