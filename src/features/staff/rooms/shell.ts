@@ -42,16 +42,17 @@ export async function staffLoad<T>(event: Event, power: Power, read: (access: Ac
 export type PressRun = (access: Access, fields: Record<string, unknown>, event: PressEvent) => Promise<Response>;
 
 /**
- * Runs a staff press: a live staff session, then the power, then a JSON body of at most 8,192 bytes. The handler checks the
- * Origin before it calls this. `run` holds the version, the limit and the one transaction.
+ * Runs a staff press: a live staff session, then the power, then a JSON body of at most 8,192 bytes, or `maxBytes` for a
+ * form that can hold more. The handler checks the Origin before it calls this. `run` holds the version, the limit and the
+ * one transaction.
  */
-export async function staffPress(event: PressEvent, power: Power, run: PressRun): Promise<Response> {
+export async function staffPress(event: PressEvent, power: Power, run: PressRun, maxBytes?: number): Promise<Response> {
   const { staff, viewer } = event.locals;
   const answer = async () => {
     if (!staff) return empty(viewer && await isStaffAccount(viewer.userId) ? 401 : 404);
     try {
       const here = access(event, power);
-      const fields = await fieldsOf(event.request);
+      const fields = await fieldsOf(event.request, maxBytes);
       return fields instanceof Response ? fields : await run(here, fields, event);
     } catch (cause) {
       if (!(cause instanceof GameError)) throw cause;
