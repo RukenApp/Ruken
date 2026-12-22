@@ -1,5 +1,6 @@
 import type { BrowserContext } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
+import { rolesOf } from "../../src/features/staff/jobs.ts";
 import { seal } from "../../src/features/staff/seal.ts";
 import { staffSealKey } from "../../src/lib/server/keys.ts";
 import { secret } from "./accounts.ts";
@@ -9,10 +10,11 @@ type Job = "owner" | "lead" | "checker" | "help" | "money" | "read_only";
 /** The secret in every code app the journeys make. `codeAt` says what it shows. */
 export const codeAppSecret = new TextEncoder().encode("ruken-preview-secret");
 
-/** Puts an account on staff, with its code app set up unless a journey is about setting it up. */
+/** Puts an account on staff with the roles its job holds, and its code app set up unless a journey is about setting it up. */
 export async function putOnStaff(db: PrismaClient, userId: string, job: Job, app = true) {
   const at = new Date();
   await db.staffMember.createMany({ data: { userId, job, addedAt: at, addedById: userId, aloneAt: at }, skipDuplicates: true });
+  await db.staffAssignment.createMany({ data: rolesOf(job).map(role => ({ userId, role })), skipDuplicates: true });
   if (app) await db.staffCodeApp.createMany({ data: {
     userId, ...await seal(staffSealKey(secret), userId, codeAppSecret), confirmedAt: at, madeAt: at,
   }, skipDuplicates: true });

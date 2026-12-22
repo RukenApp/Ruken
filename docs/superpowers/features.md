@@ -416,6 +416,8 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### C. The shell and jobs
 
+- Each job's powers are one table, `src/features/staff/jobs.ts`, held cell by cell by `tests/features/staff/jobs.test.ts`. `tests/features/staff/powers.pg.ts` opens every staff address as every job. No journey changes.
+
 ### D. The record
 
 ### E. Reports on pages and people
