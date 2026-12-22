@@ -1,8 +1,8 @@
 import type { PressRow } from "./row.ts";
 
 /**
- * Unit D. The presses that were here before Slice 8. They write no line until Unit D, so tests/architecture.test.ts
- * lists them in NOT_YET.
+ * Unit D. The presses that were here before Slice 8. They write no line until Unit D, so tests/staff-rules.test.ts lists
+ * them in NOT_YET.
  */
 export const presses: PressRow[] = [
   { press: "POST /api/staff/games/[slug]", lines: {
