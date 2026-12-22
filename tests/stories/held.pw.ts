@@ -231,6 +231,23 @@ for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { 
       expect(spills).toBe(false);
     });
 
+for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { width: 844, height: 390 }, PHONE])
+  for (const by of ["pad", "keys"])
+    test(`the ${by} goes down every reason in sight at ${size.width}x${size.height}`, async ({ page }) => {
+      await plugInPad(page);
+      await open(page, "Held keep many out", size);
+      const why = page.getByRole("dialog"), reasons = why.getByRole("radio"), last = await reasons.count() - 1;
+      await reasons.first().focus();
+      for (let i = 0; i <= last; i++) {
+        if (i && by === "pad") await pressPad(page, PAD.down);
+        else if (i) await page.keyboard.press("ArrowDown");
+        await expect(reasons.nth(i)).toBeFocused();
+        await expect(reasons.nth(i)).toBeInViewport({ ratio: 1 });
+      }
+      await pressPad(page, PAD.a);
+      await expect(reasons.nth(last)).toBeChecked();
+    });
+
 test("every card that can be decided says what to do about a child being harmed", async ({ page }) => {
   for (const [name, says] of [["Held ready", "Tell the owner now."], ["Held keep out owner", "It must be kept and reported."]] as const) {
     await open(page, name);
