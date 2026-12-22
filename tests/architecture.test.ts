@@ -614,6 +614,9 @@ describe("every staff page and press checks a power", () => {
     'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });',
     "if (!validHandle(params.handle)) return new Response(null, { status: 404, headers: noStore });",
   ];
+  /** The one more the layout has: the door, which it goes round as well, gets the frame and nothing in it. */
+  const AT_THE_DOOR = "if (event.route.id === STAFF_SIGN_IN) return { ...frame, shell: null };";
+  const LAYOUT = "src/routes/staff/+layout.server.ts";
 
   /** What runs in here as it is read: each call, and each wait. A function written here runs only when something calls it. */
   function runs(node: ts.Node): ts.Node[] {
@@ -661,7 +664,8 @@ describe("every staff page and press checks a power", () => {
       if (value.parameters.some(one => runs(one).length)) throw late;
 
       const body: readonly ts.Node[] = ts.isBlock(value.body) ? value.body.statements : [value.body];
-      const first = body.find(node => !REFUSALS.includes(node.getText(file)) && !(ts.isVariableStatement(node) && !runs(node).length));
+      const door = path === LAYOUT && fromBarrel(path, file, "STAFF_SIGN_IN") ? [AT_THE_DOOR] : [];
+      const first = body.find(node => ![...REFUSALS, ...door].includes(node.getText(file)) && !(ts.isVariableStatement(node) && !runs(node).length));
       const asked = first && runs(first).find((node): node is ts.CallExpression => ts.isCallExpression(node) && node.expression.getText(file) === guard);
       if (!first || !asked) throw late;
 
@@ -717,6 +721,7 @@ describe("every staff page and press checks a power", () => {
       [api, press(`${origin} return ${pressed};`), "look_up"],
       [api, press(`${origin} ${handle} return ${pressed};`), "look_up"],
       [api, 'export const GET = async event => Response.json(await staffLoad(event, "look_up", read));', "look_up"],
+      ["staff/+layout.server.ts", `import { STAFF_SIGN_IN } from "../../features/staff/staff.ts"; ${read(`${AT_THE_DOOR} return ${ask};`)}`, "every_job"],
       ["(rooms)/staff/desk/+server.ts", `export async function GET(event) { return ${ask}; }`, "every_job"],
     ] as const) expect(Object.values(powersOf("src/routes/" + path, barrel(path) + source)), source).toEqual([power]);
 
@@ -742,6 +747,9 @@ describe("every staff page and press checks a power", () => {
       [load, read(`for (const one of event.all) await ${ask}; return { view: 1 };`)],
       [load, read(`const later = () => ${ask}; return { later };`)],
       [api, press(`${origin} if (params.id) return ${pressed}; return save();`)],
+      ["staff/+layout.server.ts", read(`${AT_THE_DOOR} return ${ask};`)],
+      ["staff/+layout.server.ts", `import { STAFF_SIGN_IN } from "../../features/staff/staff.ts"; ${read(`if (event.route.id !== STAFF_SIGN_IN) return { ...frame, shell: null }; return ${ask};`)}`],
+      [load, `import { STAFF_SIGN_IN } from "../../../features/staff/staff.ts"; ${read(`${AT_THE_DOOR} return ${ask};`)}`],
       // Its refusal goes nowhere.
       [load, read(`try { await ${ask}; } catch {} return { view: 1 };`)],
       [load, read(`try { return await ${ask}; } catch { return { view: 1 }; }`)],

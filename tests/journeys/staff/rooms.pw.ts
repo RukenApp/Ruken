@@ -41,7 +41,7 @@ test("each job sees only its rooms", async ({ page }, info) => {
       await expect(page).toHaveURL("/staff/desk");
       const desk = page.locator('[data-staff-room="desk"]');
       await waitForState(desk, open.length ? "ready" : "empty");
-      await expect(desk).toContainText(said);
+      await expect(desk).toContainText(open.length ? said + " · " : said);
       if (!open.length) await expect(desk).toContainText("Your rooms aren't ready.");
       await expect(desk.getByRole("heading", { name: "Desk", level: 1 })).toHaveCount(1);
       expect(await desk.getByRole("link").allInnerTexts()).toEqual(open);

@@ -16,7 +16,7 @@
 
 <StaffPage title={w.rooms.desk} room="desk" phase={rooms.length ? "ready" : "empty"}>
   <h2>{view.name}</h2>
-  <p>{job}{#if rooms.length} · {w.jobs[view.job].line}{/if}</p>
+  <p>{rooms.length ? `${job} · ${w.jobs[view.job].line}` : job}</p>
   {#if rooms.length}
     <Tile title={w.shell.rooms}>
       <div>{#each rooms as { id, href } (id)}<Row title={w.rooms[id]} {href} />{/each}</div>

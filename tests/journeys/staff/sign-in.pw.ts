@@ -148,7 +148,7 @@ test("set-up opened somewhere else shows a new picture and says so", async ({ pa
     await press("Type a code instead");
     await numbers.fill(await shown(await typedKey(page)));
     await press("Done");
-    await expect(page).toHaveURL("/staff/games");
+    await expect(page).toHaveURL("/staff/desk");
     expect(await lines()).toEqual(["sign_in.set_up"]);
   } finally {
     await other.close();

@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, it } from "bun:test";
 import { readdirSync } from "node:fs";
 import { GAMES, HELP_MESSAGES, REVIEWS, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.ts";
-import { may, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
+import { roomAddress, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
+import { shellOf } from "../../../src/features/staff/staff.ts";
 import { accessRows } from "../../../src/features/staff/repository.ts";
 import { codeAt } from "../../../src/features/staff/totp.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -142,11 +143,13 @@ it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], [
     const staff = (await rows.session(door.token, { userId: id, sessionId }, true))!;
     expect(staff.job).toBe(job);
 
-    const rooms = (Object.keys(ROOMS) as Room[]).filter(room => ADDRESSES["/staff/" + room.replaceAll("_", "-")]);
-    expect(rooms).toContain("games");
-    for (const room of rooms) {
-      const { status } = await visit("/staff/" + room.replaceAll("_", "-"), { id, job: staff.job, ticks: staff.ticks });
-      expect(status, room).toBe(may(staff.job, staff.ticks, ROOMS[room]) ? 200 : 404);
+    // What the room list shows them, against every room that has a page.
+    const pages = Object.keys(ADDRESSES), listed = shellOf(pages)({ staff, viewer: { name: id } } as never).rooms.map(({ href }) => href);
+    const rooms = (Object.keys(ROOMS) as Room[]).map(roomAddress).filter(address => pages.includes(address));
+    expect(rooms).toContain("/staff/games");
+    for (const address of rooms) {
+      const { status } = await visit(address, { id, job: staff.job, ticks: staff.ticks });
+      expect(status, address).toBe(listed.includes(address) ? 200 : 404);
     }
   });
 
