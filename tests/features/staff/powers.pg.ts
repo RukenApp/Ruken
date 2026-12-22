@@ -52,6 +52,8 @@ beforeAll(async () => {
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
   const at = new Date();
+  // There is one Owner at a time, and here it is someone these tests set up.
+  await db.staffMember.updateMany({ where: { job: "owner" }, data: { endedAt: at } });
   for (const { id, job, ticks } of people) await db.user.create({ data: { id, name: id, email: id + "@example.test",
     staffAssignments: { create: rolesOf(job, ticks).map(role => ({ role })) } } });
   const by = { userId: "job-help", madeAt: at, changedAt: at, reason };
