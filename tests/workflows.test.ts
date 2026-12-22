@@ -85,7 +85,7 @@ function fakeBin(dir: string, commands: Record<string, string>) {
   return bin;
 }
 
-const heavy = ["postgres", "stories", "stories-webkit", "journeys", "journeys-webkit"];
+const heavy = ["postgres", "stories", "journeys"];
 const prTypes = ["opened", "synchronize", "reopened"];
 
 describe("ci.yml: fast PR checks and full main builds", () => {
@@ -112,42 +112,33 @@ describe("ci.yml: fast PR checks and full main builds", () => {
     }
   });
 
-  test("both Storybook browsers run six shards, with WebKit on macOS", () => {
-    for (const name of ["stories", "stories-webkit"]) {
+  test("the stories and the journeys each run both browsers in 6 pieces on Linux", () => {
+    for (const name of ["stories", "journeys"]) {
       const job = jobOf(ci, name);
-      expect(job.strategy?.matrix.piece).toEqual([1, 2, 3, 4, 5, 6]);
-      const browser = name === "stories" ? "chromium" : "webkit";
-      expect(job.steps.map((s) => s.run).join(" ")).toContain(`--project=${browser} --shard="$PIECE/6"`);
+      expect(job.name).toBe(`${name} (\${{ matrix.engine }} \${{ matrix.piece }}/6)`);
+      expect(job["runs-on"]).toBe("ubuntu-latest");
+      expect(job.strategy).toEqual({
+        "fail-fast": false, matrix: { engine: ["chromium", "webkit"], piece: [1, 2, 3, 4, 5, 6] },
+      });
+      expect(step(job, "Keep the failure pictures").with?.name).toBe(`${name}-\${{ matrix.engine }}-\${{ matrix.piece }}`);
     }
-    expect(jobOf(ci, "stories-webkit")["runs-on"]).toBe("macos-latest");
+    expect(step(jobOf(ci, "stories"), "Build the catalogue and test this piece").run)
+      .toContain('--project="$ENGINE" --shard="$PIECE/6"');
+    expect(step(jobOf(ci, "journeys"), "Run the journeys").run)
+      .toContain('pnpm journeys --project="$ENGINE*" --shard="$PIECE/6"');
   });
 });
 
 describe("ci.yml: the app's jobs", () => {
-  test("journeys run Chromium in 6 pieces inside the Playwright image pinned by digest, the same as the stories", () => {
-    const job = jobOf(ci, "journeys");
-    expect(job.name).toBe("journeys (chromium ${{ matrix.piece }}/6)");
-    expect(job.strategy?.matrix.piece).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(job.container?.image).toMatch(/^mcr\.microsoft\.com\/playwright@sha256:[0-9a-f]{64}/);
-    expect(job.container?.image).toBe(jobOf(ci, "stories").container!.image);
-    expect(step(job, "Run the journeys").run).toContain(`pnpm journeys --project='chromium*' --shard="$PIECE/6"`);
-  });
-
-  test("WebKit runs on a Mac runner, all its layouts", () => {
-    const job = jobOf(ci, "journeys-webkit");
-    expect(job.name).toBe("journeys (webkit ${{ matrix.piece }}/4)");
-    expect(job.strategy?.matrix.piece).toEqual([1, 2, 3, 4]);
-    expect(job.strategy?.["fail-fast"]).toBe(false);
-    expect(job["runs-on"]).toMatch(/^macos-/);
-    expect(step(job, "Run the journeys").run).toContain(`pnpm journeys --project='webkit*' --shard="$PIECE/4"`);
-    expect(step(job, "Keep the failure pictures").with?.name).toBe("journeys-webkit-${{ matrix.piece }}");
+  test("journeys run inside the Playwright image pinned by digest, the same as the stories", () => {
+    const image = jobOf(ci, "journeys").container?.image;
+    expect(image).toMatch(/^mcr\.microsoft\.com\/playwright@sha256:[0-9a-f]{64}/);
+    expect(image).toBe(jobOf(ci, "stories").container!.image);
   });
 
   test("every app job has a Postgres 16 to talk to", () => {
     expect(jobOf(ci, "postgres").services?.postgres?.image).toBe("postgres:16");
     expect(jobOf(ci, "journeys").services?.postgres?.image).toBe("postgres:16");
-    // A Mac runner has no service containers, so its Postgres 16 is installed and started by a step.
-    expect(step(jobOf(ci, "journeys-webkit"), "Start Postgres 16").run).toContain("postgresql@16");
     expect(step(jobOf(ci, "postgres"), "Run the database tests").run).toContain("pnpm test:pg");
   });
 

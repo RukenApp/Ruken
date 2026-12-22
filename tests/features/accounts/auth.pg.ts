@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import {
   createAuth,
   PUBLIC_ROUTE_HEADER,
@@ -704,6 +704,20 @@ describe("account sign-in pause", () => {
 
     expect(second.status).toBe(first.status);
     expect(await second.json()).toEqual(await first.json());
+  });
+
+  it("checks one password, and makes no hash, for a number with an account and one without", async () => {
+    const known = await accountWithPassword();
+    for (const number of [known, nextNumber()]) {
+      // The site builds its auth again for each request, so nothing made for an earlier one is there to use.
+      const fresh = createAuth({ prisma: db(), secret: SECRET, production: true, baseURL: ORIGIN, mailer: capture, texter,
+        cookies, clock: pauseClock, log: () => {}, runInBackground });
+      const { password } = await fresh.$context;
+      const hash = spyOn(password, "hash"), verify = spyOn(password, "verify");
+      const answer = await post("/sign-in/phone-number", { phoneNumber: number, password: "wrong horse" }, { auth: fresh });
+      expect(answer.status).toBe(401);
+      expect([verify.mock.calls.length, hash.mock.calls.length]).toEqual([1, 0]);
+    }
   });
 
   it("lets the right password in again when the hour is over", async () => {

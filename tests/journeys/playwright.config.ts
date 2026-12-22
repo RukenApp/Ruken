@@ -1,6 +1,6 @@
 // The journeys (spec slice 1, criteria 4, 6 and 12): a person's paths through the built app, served by `wrangler dev`,
-// the Workers runtime the real site runs in, over a real Postgres (TEST_DATABASE_URL). Chromium runs on Linux and
-// WebKit on a Mac runner, each at the four layouts; only phone tests using Chromium's DevTools protocol run separately.
+// the Workers runtime the real site runs in, over a real Postgres (TEST_DATABASE_URL). CI runs Chromium and
+// WebKit on Linux, each at the four layouts; only phone tests using Chromium's DevTools protocol run separately.
 // One wait budget for the suite, set here. `pnpm journeys --project='chromium*'` runs one engine.
 import { defineConfig, devices } from "@playwright/test";
 import { fileURLToPath } from "node:url";
