@@ -13,6 +13,8 @@
   // Down on the last choice and Up on the first leave the list, so keys and the gamepad (which offers its directions
   // as arrows) go on to what comes after it, such as a card's Send button. Bits would keep them inside.
   function leave(event: KeyboardEvent): void {
+    // The rows go one way. Bits would take the gamepad's Left and Right along them too, and never reach a button beside.
+    if (!event.isTrusted && (event.key === "ArrowLeft" || event.key === "ArrowRight")) return event.stopPropagation();
     const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role=radio]")];
     const at = items.indexOf(event.target as HTMLElement);
     const next = event.key === "ArrowDown" ? at + 1 : event.key === "ArrowUp" ? at - 1 : undefined;
@@ -25,6 +27,8 @@
       event.preventDefault();
       // After a tap or a click the browser would draw no ring, and A would pick a row nobody can see.
       items[next].focus({ focusVisible: true });
+      // Chromium leaves a row that already shows in part where it is.
+      items[next].scrollIntoView({ block: "nearest" });
     }
   }
 </script>
