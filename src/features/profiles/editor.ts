@@ -20,29 +20,31 @@ export function pageEditor(userId: string, files: FileStore, checkers: Checkers,
   async function picture(kind: "photo" | "banner", upload: { bytes: Uint8Array; contentType: string } | null,
     random = () => crypto.randomUUID().replaceAll("-", "").slice(-16)): Promise<Result> {
     if (!upload) {
-      const { old, retired } = await rows.clearPicture(kind);
-      await discard(kind, old, retired);
+      await discard(kind, await rows.clearPicture(kind));
       return null;
     }
     const problem = photoProblem(upload, words);
     if (problem || !isPhotoContentType(upload.contentType)) return { problem: problem ?? words.photoType };
     const key = (kind === "banner" ? bannerKeyFor : photoKeyFor)(random(), upload.contentType);
     if (kind === "photo" && !isPhotoKey(key)) throw new Error("Invalid photo key");
-    await files.put(key, upload.bytes);
-    const { id, retired } = await rows.addPicture(kind, key).catch(async error => {
-      await files.delete(key);
+    // The row first: a file no row names is served to anyone, so a request that dies here must leave a row, not a file.
+    const id = await rows.addPicture(kind, key);
+    try {
+      await files.put(key, upload.bytes);
+    } catch (error) {
+      await rows.dropPicture(id);
+      await discard(kind, [{ key, id }]);
       throw error;
-    });
+    }
     const found = await askCheck(() => checkers.pictures.check({ ...upload, kind }));
-    await discard(kind, await rows.settle(id, kind, checkers.pictures.name, found), retired);
+    const { lost, unused } = await rows.settle(id, kind, checkers.pictures.name, found);
+    await discard(kind, lost ? [...unused, { key, id }] : unused);
     return null;
   }
   /** Runs after the commit, so a file that is still on the page is never deleted. */
-  async function discard(kind: "photo" | "banner", old: string | null, retired: { id: string; key: string }[]) {
-    if (old && (kind === "banner" ? bannerUrl(old) : isPhotoKey(old))) await files.delete(old);
-    if (!retired.length) return;
-    for (const { key } of retired) await files.delete(key);
-    await rows.forget(retired.map(row => row.id));
+  async function discard(kind: "photo" | "banner", unused: { key: string; id?: string }[]) {
+    for (const { key } of unused) if (kind === "banner" ? bannerUrl(key) : isPhotoKey(key)) await files.delete(key);
+    await rows.forget(unused);
   }
   return {
     async read() {

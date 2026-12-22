@@ -13,7 +13,8 @@ export const load: PageServerLoad = async event => {
   ]);
   const rows = gameRows(games);
   const profile = handle && !rows.length ? await pageEditor(userId, event.locals.root.files, event.locals.root).read() : null;
-  return { rows, handle, name: profile?.name ?? name, pageDone: !!(profile?.photoKey || profile?.oneLine),
+  // Their own photo counts while it waits for its check. One we couldn't use does not.
+  return { rows, handle, name: profile?.name ?? name, pageDone: !!(profile?.own.photo || profile?.oneLine),
     agreed, acceptance, saved: event.url.searchParams.has("saved"),
     first: !!profile && event.url.searchParams.has("maker") };
 };

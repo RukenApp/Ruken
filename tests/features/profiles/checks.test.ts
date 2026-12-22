@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { askCheck, CHECK_BUDGET_MS, heldBack, ownPictures, refusalReason, REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
+import { askCheck, CHECK_BUDGET_MS, heldBack, ownPictures, refusalReason, REFUSAL_REASONS, SAW_MAX } from "../../../src/features/profiles/checks.ts";
 import { words } from "../../../src/lib/words/profiles/en.ts";
 import { words as staff } from "../../../src/lib/words/staff/en.ts";
 import type { Finding } from "../../../src/lib/server/picture-check.ts";
@@ -30,9 +30,20 @@ it("passes on a real answer and reads a throw or a wrong shape as unsure", async
   expect(await askCheck(async () => fine)).toEqual(fine);
   expect(await askCheck(async () => { throw new Error("down"); })).toEqual(noAnswer as Finding);
   expect(await askCheck(() => { throw new Error("down at once"); })).toEqual(noAnswer as Finding);
-  for (const wrong of [null, {}, { ...fine, verdict: "yes" }, { ...fine, sure: 101 }, { ...fine, sure: 0.5 }, { ...fine, costMicros: -1 }]) {
+  for (const wrong of [null, {}, { ...fine, verdict: "yes" }, { ...fine, sure: 101 }, { ...fine, sure: 0.5 }, { ...fine, costMicros: -1 },
+    { ...fine, saw: undefined }, { ...fine, saw: null }, { ...fine, saw: 7 }, { ...fine, saw: { words: "a" } }]) {
     expect(await askCheck(async () => wrong as Finding)).toEqual(noAnswer as Finding);
   }
+});
+
+it("keeps what a check saw as Postgres can: no NUL, no half character, and at most 8,000", async () => {
+  const saw = async (text: string) => (await askCheck(async () => ({ verdict: "no", sure: 1, saw: text, costMicros: 0 }))).saw;
+  expect(SAW_MAX).toBe(8_000);
+  expect(await saw("a\0b\0")).toBe("ab");
+  expect(await saw("a\ud83d")).toBe("a\ufffd");
+  expect(await saw("a".repeat(8_001))).toBe("a".repeat(8_000));
+  // Postgres counts one, JavaScript two.
+  expect(await saw("😀".repeat(8_001))).toBe("😀".repeat(8_000));
 });
 
 it("stops waiting at 5 seconds, ignores the late answer and leaves no timer behind", async () => {
