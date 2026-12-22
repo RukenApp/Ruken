@@ -123,7 +123,7 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
     return { result: { reported: !!change.report } };
   }
   const { decision, by } = change;
-  const press = decided(by, ownOf(post.userId, await reportsBy(tx, by.actorId, reviewId, onAnswer), by.actorId));
+  const press = await decided(tx, by, ownOf(post.userId, await reportsBy(tx, by.actorId, reviewId, onAnswer), by.actorId, review.game.makerUserId));
   if (!press) return 404;
   if (post.changedAt.toISOString() !== decision.version) return 409;
   if (!await tx.reviewReport.count({ where: { reviewId, onAnswer, ...active } })) return 404;
@@ -268,15 +268,15 @@ export async function reviewCase(userId: string, kind: PostKind, id: string) {
   const row = await prisma().playerReview.findFirst({
     where: { id, ...up, ...(onAnswer ? { answer: up } : {}), game: live },
     select: { words: true, stars: true, changedAt: true, userId: true, user: { select: { name: true } },
-      game: { select: { slug: true, name: true } },
+      game: { select: { slug: true, name: true, makerUserId: true } },
       answer: { select: { words: true, changedAt: true, userId: true, user: { select: { name: true } } } },
       reports: { where: { onAnswer, ...active }, select: { reason: true, note: true, changedAt: true }, orderBy: { changedAt: "asc" } },
     },
   });
   if (!row?.reports.length) return null;
-  const post = onAnswer ? row.answer! : row;
-  return { id, kind, game: row.game, words: post.words, stars: onAnswer ? null : row.stars,
+  const post = onAnswer ? row.answer! : row, { makerUserId, ...game } = row.game;
+  return { id, kind, game, words: post.words, stars: onAnswer ? null : row.stars,
     writer: post.user.name, version: post.changedAt.toISOString(),
-    own: ownOf(post.userId, await reportsBy(prisma(), userId, id, onAnswer), userId),
+    own: ownOf(post.userId, await reportsBy(prisma(), userId, id, onAnswer), userId, makerUserId),
     reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })) };
 }

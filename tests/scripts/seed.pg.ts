@@ -10,10 +10,16 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import pg from "pg";
 import { readdirSync, readFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import { verifyPassword } from "better-auth/crypto";
 import {
-  CLIPS, HELD_CLIP, FIXTURE_PASSWORD, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
+  CLIPS, HELD_CLIP, FIXTURE_PASSWORD, CODE_APP_SECRET, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF,
+  STAFF_PEOPLE, MOD_PEOPLE, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
 } from "../../scripts/seed-preview.ts";
+import { open } from "../../src/features/staff/seal.ts";
+import { createFakeDecisions } from "../../src/lib/server/ai-decisions.ts";
+import { bannedPhoneKey, staffSealKey } from "../../src/lib/server/keys.ts";
+import { Temporal } from "@js-temporal/polyfill";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
 if (DATABASE === undefined || DATABASE === "") throw new Error("TEST_DATABASE_URL is not set; the postgres job sets it.");
@@ -36,7 +42,27 @@ const TABLES = [
   "MakerAgreement", "PageLink", "GitHubInstallation", "GitHubRepository", "StaffAssignment",
   "GameFile", "GamePullScan", "GameReview", "GameReviewPart", "GameReport", "PageReport", "Playtester",
   "CheckoutIntent", "Game", "GamePull", "GameClip", "GameHeldClip", "GamePicture", "GameUpdate", "GameAchievement",
+  "StaffMember", "StaffTick", "StaffCodeApp", "StaffRecord", "AiCall", "AiSpotCheck", "AiBudget", "AccountStrike",
+  "AccountHold", "BannedPhone", "PageTakedown", "MediaCheck", "HeldPost", "Appeal", "ModerationNotice", "StaffAsk", "StaffSwitch", "StaffNote",
+  "StaffLookOver", "StaffPractice", "StaffHowTo", "StaffHowToSuggestion",
 ] as const;
+
+// The runs below hand the seed no BETTER_AUTH_SECRET, so it uses the one every preview falls back to in root.ts.
+const PREVIEW_SECRET = "ruken-synthetic-preview-accounts-only";
+
+const at = (time: string) => ({ now: () => Temporal.Instant.from(time), epochMs: () => Date.parse(time) });
+/** A database of its own, for a test that changes what the seed wrote. */
+const inOwn = async (work: (prisma: PrismaClient, client: pg.Client) => Promise<void>) => {
+  const own = await startTestDatabase();
+  const client = new pg.Client({ connectionString: own.url });
+  try {
+    await client.connect();
+    await work(own.prisma as unknown as PrismaClient, client);
+  } finally {
+    await client.end();
+    await own.stop();
+  }
+};
 
 const admin = new pg.Client({ connectionString: server.toString() });
 const db = new pg.Client({ connectionString: URL_OWN });
@@ -58,6 +84,8 @@ const snapshot = async (client = db) => {
     InboxState: ["userId"], UpdateTell: ["updateId"],
     GamePullScan: ["pullId"], YourTurnRemoval: ["userId", "gameId"],
     ReviewVote: ["reviewId", "userId"], ReviewAnswer: ["reviewId"], PlayBeat: ["sessionId", "receivedAt", "id"],
+    StaffMember: ["userId"], StaffTick: ["userId", "room"], StaffCodeApp: ["userId"], AiSpotCheck: ["aiCallId"],
+    AiBudget: ["month"], BannedPhone: ["phoneHash"], StaffSwitch: ["name"], StaffLookOver: ["recordId"], StaffPractice: ["userId", "caseRef"],
   };
   for (const table of TABLES) {
     const key = (keys[table] ?? ["id"]).map(column => `"${column}"`).join(", ");
@@ -148,9 +176,10 @@ describe("the preview seed, on Postgres", () => {
       { handle: "ruken", listed: false, photoKey: null },
       ...Array.from({ length: 23 }, (_, i) => ({ handle: "seed-fan-" + i, listed: true, photoKey: null }))
         .sort((a, b) => a.handle.localeCompare(b.handle)),
+      ...MOD_PEOPLE.map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
       { handle: "test-moss", listed: false, photoKey: null },
       { handle: "test-pixel", listed: true, photoKey: PHOTO },
-      ...[...MEMBERS, STAFF].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
+      ...[...MEMBERS, STAFF, ...STAFF_PEOPLE].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
     ]);
   });
 
@@ -158,11 +187,14 @@ describe("the preview seed, on Postgres", () => {
     const accounts = (await db.query(`SELECT u.id, "phoneNumber", "phoneNumberVerified", "countryCode",
       "adultOn"::text, "ageVerifiedAt", "ageCheckTier", a."providerId", a."accountId", a.password, p.handle
       FROM "User" u JOIN "Account" a ON a."userId"=u.id JOIN "MakerPage" p ON p."userId"=u.id`)).rows;
-    expect(accounts).toHaveLength(8);
-    for (const [index, person] of [...MEMBERS.slice(0, 3), ...MAKERS, STAFF, ...MEMBERS.slice(3)].entries()) {
+    const eight = [...MEMBERS.slice(0, 3), ...MAKERS, STAFF, ...MEMBERS.slice(3)];
+    const added = [...STAFF_PEOPLE, ...MOD_PEOPLE];
+    expect(eight).toHaveLength(8);
+    expect(accounts).toHaveLength(eight.length + added.length);
+    for (const [index, person] of [...eight, ...added].entries()) {
       const user = accounts.find(row => row.id === person.id);
       expect(user).toMatchObject({
-        phoneNumber: `+1312555010${index + 1}`, phoneNumberVerified: true, countryCode: "US",
+        phoneNumber: `+1312555${String(101 + index).padStart(4, "0")}`, phoneNumberVerified: true, countryCode: "US",
         adultOn: person.adultOn, handle: person.handle,
         ageCheckTier: index === 0 ? "face" : null, providerId: "credential", accountId: person.id,
       });
@@ -180,7 +212,7 @@ describe("the preview seed, on Postgres", () => {
     expect((await db.query('SELECT id FROM "MembershipPayment"')).rows).toEqual([]);
     expect((await db.query('SELECT "teenUserId", answer FROM "ParentAsk"')).rows)
       .toEqual([{ teenUserId: "seed-member-one", answer: "yes" }]);
-  });
+  }, 60_000);
 
   it("gives Pixel an agreement, a themed page, all link kinds and a synthetic GitHub connection", async () => {
     expect((await db.query(`SELECT version, "themeId", "oneLine" FROM "MakerAgreement" JOIN "MakerPage" USING ("userId")
@@ -209,14 +241,24 @@ describe("the preview seed, on Postgres", () => {
     expect((await db.query(`SELECT flags, "unlistedHosts", "saidOffline" FROM "Game" JOIN "GamePullScan" ON "pullId"="pendingPullId"
       WHERE id='seed-game-waiting' AND "pendingSince" IS NOT NULL`)).rows)
       .toEqual([{ flags: ["unlisted_host", "offline_mismatch"], unlistedHosts: ["outside.example"], saidOffline: true }]);
-    expect((await db.query(`SELECT "userId", role FROM "StaffAssignment"`)).rows).toEqual([{ userId: "seed-staff-one", role: "curator" }]);
+    expect((await db.query(`SELECT "userId", role FROM "StaffAssignment" ORDER BY "userId", role::text`)).rows).toEqual([
+      { userId: "seed-staff-fresh", role: "curator" }, { userId: "seed-staff-help", role: "support" },
+      { userId: "seed-staff-lead", role: "head_curator" }, { userId: "seed-staff-lead", role: "moderator" },
+      { userId: "seed-staff-money", role: "finance" }, { userId: "seed-staff-new", role: "curator" },
+      { userId: "seed-staff-one", role: "curator" }, { userId: "seed-staff-owner", role: "owner" },
+      { userId: "seed-staff-reader", role: "support" },
+    ]);
     expect((await db.query(`SELECT part FROM "GameReviewPart" p JOIN "GameReview" r ON r.id=p."reviewId" JOIN "Game" g ON g.id=r."gameId"
       WHERE g.id='seed-game-sentback' AND r."staffUserId"='seed-staff-one' AND decision='sent_back'
         AND cardinality("toFix")=2 AND part=ANY("toFix") ORDER BY part`)).rows).toEqual([{ part: "about" }, { part: "pictures" }]);
     expect((await db.query(`SELECT "userId" FROM "GameReport" JOIN "Game" ON "gameId"="Game".id
       WHERE "userId" <> "makerUserId" ORDER BY 1`)).rows).toEqual([{ userId: "seed-member-one" }, { userId: "seed-member-two" }]);
-    expect((await db.query(`SELECT "userId", "pageUserId" FROM "PageReport"`)).rows)
-      .toEqual([{ userId: "seed-member-one", pageUserId: "seed-maker-pixel" }]);
+    expect((await db.query(`SELECT "userId", "pageUserId" FROM "PageReport" ORDER BY "userId"`)).rows).toEqual([
+      { userId: "seed-member-one", pageUserId: "seed-maker-pixel" },
+      { userId: "seed-mod-reporter-one", pageUserId: "seed-mod-reported" },
+      { userId: "seed-mod-reporter-three", pageUserId: "seed-mod-reported" },
+      { userId: "seed-mod-reporter-two", pageUserId: "seed-mod-reported" },
+    ]);
   });
 
   it("matches every pull to its file and scan, and keeps answers and held changes valid", async () => {
@@ -343,8 +385,124 @@ describe("the preview seed, on Postgres", () => {
       "seenAt" < (SELECT max("sentAt") FROM "TalkSend") AS newer,
       "seenAt" > (SELECT min("madeAt") FROM "ReviewAnswer") AS earlier
       FROM "InboxState" WHERE "userId"='seed-member-one'`)).rows;
-    expect(counts).toEqual([{ outcomes: 21, votes: 12, hidden: 1, reports: 1, fixed: 1, open: 5, leaving: 1,
+    expect(counts).toEqual([{ outcomes: 21, votes: 12, hidden: 1, reports: 2, fixed: 1, open: 6, leaving: 1,
       tells: 1, newer: true, earlier: true }]);
+  });
+
+  it("gives each job one account, with only the new Checker's calls looked over", async () => {
+    expect((await db.query(`SELECT "userId", job, "aloneAt" IS NOT NULL AS alone, "endedAt" IS NOT NULL AS ended
+      FROM "StaffMember" ORDER BY "userId"`)).rows).toEqual([
+      { userId: "seed-staff-fresh", job: "checker", alone: true, ended: false },
+      { userId: "seed-staff-help", job: "help", alone: true, ended: false },
+      { userId: "seed-staff-lead", job: "lead", alone: true, ended: false },
+      { userId: "seed-staff-left", job: "checker", alone: true, ended: true },
+      { userId: "seed-staff-money", job: "money", alone: true, ended: false },
+      { userId: "seed-staff-new", job: "checker", alone: false, ended: false },
+      { userId: "seed-staff-one", job: "checker", alone: true, ended: false },
+      { userId: "seed-staff-owner", job: "owner", alone: true, ended: false },
+      { userId: "seed-staff-reader", job: "read_only", alone: true, ended: false },
+    ]);
+    expect((await db.query(`SELECT "userId", room FROM "StaffTick"`)).rows).toEqual([{ userId: "seed-staff-help", room: "record" }]);
+    expect((await db.query(`SELECT l."recordId" IS NOT NULL AS looked FROM "StaffRecord" r
+      LEFT JOIN "StaffLookOver" l ON l."recordId"=r.id WHERE r."actorId"='seed-staff-new' ORDER BY r.at`)).rows)
+      .toEqual([{ looked: true }, { looked: false }]);
+    expect((await db.query(`SELECT DISTINCT "userId" FROM "StaffPractice"`)).rows).toEqual([{ userId: "seed-staff-new" }]);
+  });
+
+  it("seals one known code-app secret to each account that has set up, and bans one number by its hash", async () => {
+    const apps = (await db.query(`SELECT "userId", sealed, iv, "confirmedAt" IS NOT NULL AS confirmed
+      FROM "StaffCodeApp" ORDER BY "userId"`)).rows;
+    expect(apps.map(app => app.userId)).toEqual(["seed-staff-help", "seed-staff-lead", "seed-staff-money", "seed-staff-new",
+      "seed-staff-one", "seed-staff-owner", "seed-staff-reader"]);
+    for (const { userId, sealed, iv, confirmed } of apps) {
+      expect(confirmed).toBe(true);
+      expect(await open(staffSealKey(PREVIEW_SECRET), userId, { sealed: new Uint8Array(sealed), iv: new Uint8Array(iv) }))
+        .toEqual(CODE_APP_SECRET);
+    }
+    const { phoneNumber } = MOD_PEOPLE.find(person => person.id === "seed-mod-gone")!;
+    expect((await db.query(`SELECT "phoneHash" FROM "BannedPhone"`)).rows)
+      .toEqual([{ phoneHash: createHmac("sha256", bannedPhoneKey(PREVIEW_SECRET)).update(phoneNumber).digest("hex") }]);
+  });
+
+  it("seeds something to decide in each moderation queue, and each decision already made", async () => {
+    expect((await db.query(`SELECT "userId", kind, until - "fromAt" = interval '7 days' AS week,
+      (SELECT count(*)::int FROM "AccountStrike" s WHERE s."userId"=h."userId") AS strikes,
+      "strikeId" = (SELECT id FROM "AccountStrike" s WHERE s."userId"=h."userId" ORDER BY "givenAt" DESC LIMIT 1) AS latest
+      FROM "AccountHold" h WHERE "liftedAt" IS NULL AND (until IS NULL OR until > now()) ORDER BY "userId"`)).rows).toEqual([
+      { userId: "seed-mod-gone", kind: "for_good", week: null, strikes: 0, latest: null },
+      { userId: "seed-mod-held", kind: "days", week: true, strikes: 2, latest: true },
+    ]);
+    expect((await db.query(`SELECT "pageUserId", p.listed FROM "PageTakedown" t JOIN "MakerPage" p ON p."userId"=t."pageUserId"
+      WHERE "liftedAt" IS NULL`)).rows).toEqual([{ pageUserId: "seed-mod-down", listed: false }]);
+    expect((await db.query(`SELECT "userId", kind, studio FROM "ModerationNotice" ORDER BY "userId"`)).rows).toEqual([
+      { userId: "seed-mod-down", kind: "page_taken_down", studio: false },
+      { userId: "seed-mod-reporter-one", kind: "page_report_taken_down", studio: false },
+    ]);
+    expect((await db.query(`SELECT kind, state FROM "MediaCheck" WHERE "ownerId"='seed-mod-media' ORDER BY kind, state`)).rows).toEqual([
+      { kind: "photo", state: "held" }, { kind: "photo", state: "refused" }, { kind: "banner", state: "held" },
+      { kind: "link", state: "shown" }, { kind: "link", state: "held" },
+    ]);
+    expect((await db.query(`SELECT count(*)::int AS links FROM "MediaCheck" m JOIN "PageLink" l ON l.id=m.key
+      WHERE m.kind='link'`)).rows).toEqual([{ links: 2 }]);
+    expect((await db.query(`SELECT r."hiddenAt" IS NOT NULL AS hidden, r."hiddenById", h.id IS NOT NULL AS held, c.verdict, c.sure
+      FROM "PlayerReview" r JOIN "AiCall" c ON c."subjectId"=r.id
+      LEFT JOIN "HeldPost" h ON h."postId"=r.id AND h."aiCallId"=c.id AND h."decidedAt" IS NULL
+      WHERE r."gameId"='seed-mod-game' ORDER BY c.sure DESC`)).rows).toEqual([
+      { hidden: true, hiddenById: null, held: true, verdict: "no", sure: 97 },
+      { hidden: false, hiddenById: null, held: false, verdict: "unsure", sure: 40 },
+    ]);
+    for (const { words, verdict, sure } of (await db.query(`SELECT words, verdict, sure FROM "AiCall" c
+      JOIN (SELECT id, words FROM "PlayerReview" UNION SELECT id, words FROM "HelpMessage") post ON post.id=c."subjectId"`)).rows)
+      expect(await createFakeDecisions().decide({ purpose: "post", rule: "", text: words })).toMatchObject({ verdict, sure });
+    expect((await db.query(`SELECT r."userId" AS writer, p."userId" AS reporter FROM "ReviewReport" p
+      JOIN "PlayerReview" r ON r.id=p."reviewId" WHERE r."gameId"='seed-mod-game'`)).rows)
+      .toEqual([{ writer: "seed-mod-writer", reporter: "seed-mod-reporter-one" }]);
+    expect((await db.query(`SELECT a."userId", a."subjectKind", a.decision, t.id IS NOT NULL OR s.id IS NOT NULL AS known FROM "Appeal" a
+      LEFT JOIN "PageTakedown" t ON t.id=a."subjectId" AND t."pageUserId"=a."userId"
+      LEFT JOIN "AccountStrike" s ON s.id=a."subjectId" AND s."userId"=a."userId" ORDER BY 1`)).rows).toEqual([
+      { userId: "seed-mod-down", subjectKind: "page", decision: null, known: true },
+      { userId: "seed-mod-strike", subjectKind: "strike", decision: "kept", known: true },
+    ]);
+    expect((await db.query(`SELECT r."userId" AS reporter, m."userId" AS writer, m."fromMaker" FROM "HelpReport" r
+      JOIN "HelpMessage" m ON m.id=r."messageId" JOIN "HelpThread" t ON t.id=m."threadId" WHERE t."gameId"='seed-mod-game'`)).rows)
+      .toEqual([{ reporter: "seed-mod-maker", writer: "seed-mod-writer", fromMaker: false }]);
+  });
+
+  it("seeds a line of each kind, four spot checks to do, a month's limit and no switch off", async () => {
+    expect((await db.query(`SELECT DISTINCT actor::text FROM "StaffRecord" ORDER BY 1`)).rows)
+      .toEqual([{ actor: "ai" }, { actor: "person" }, { actor: "system" }]);
+    expect((await db.query(`SELECT count(*)::int AS lines FROM "StaffRecord" WHERE action IN ('sign_in', 'account.details')`)).rows)
+      .toEqual([{ lines: 2 }]);
+    // The answer was given when the seed ran, so its week is the one before that moment's.
+    expect((await db.query(`SELECT count(*)::int AS calls, count(s."aiCallId")::int AS checked,
+      count(DISTINCT date_trunc('week', c.at AT TIME ZONE 'America/Chicago'))::int AS weeks,
+      bool_and(s.week = date_trunc('week', c.at AT TIME ZONE 'America/Chicago')::date) AS same,
+      bool_and(s.week = date_trunc('week', s.at AT TIME ZONE 'America/Chicago')::date - 7) AS last
+      FROM "AiCall" c LEFT JOIN "AiSpotCheck" s ON s."aiCallId"=c.id WHERE c.port='decisions'`)).rows)
+      .toEqual([{ calls: 5, checked: 1, weeks: 1, same: true, last: true }]);
+    expect((await db.query(`SELECT r."madeAt" < p."madeAt" AND p."madeAt" < c.at AS "inOrder",
+      r."hiddenAt" = c.at AND h."hiddenAt" = c.at AS "hiddenThen" FROM "HeldPost" h JOIN "AiCall" c ON c.id=h."aiCallId"
+      JOIN "PlayerReview" r ON r.id=h."postId" JOIN "ReviewReport" p ON p."reviewId"=r.id`)).rows)
+      .toEqual([{ inOrder: true, hiddenThen: true }]);
+    expect((await db.query(`SELECT "changedById", "spentMicros"::int AS spent, "limitMicros" > 0 AS open FROM "AiBudget"
+      WHERE month = date_trunc('month', now() AT TIME ZONE 'America/Chicago')::date`)).rows)
+      .toEqual([{ changedById: "seed-staff-owner", spent: 0, open: true }]);
+    expect((await db.query(`SELECT name, off FROM "StaffSwitch"`)).rows).toEqual([{ name: "ai_game_check", off: false }]);
+    expect((await db.query(`SELECT kind, "subjectId" FROM "StaffAsk" WHERE answer IS NULL`)).rows)
+      .toEqual([{ kind: "ban", subjectId: "seed-mod-held" }]);
+    expect((await db.query(`SELECT s.state, c.port FROM "StaffHowToSuggestion" s JOIN "StaffHowTo" p ON p.id=s."pageId"
+      JOIN "AiCall" c ON c.id=s."aiCallId"`)).rows).toEqual([{ state: "open", port: "writer" }]);
+  });
+
+  it("hangs no staff or moderation row off anyone seeded before Slice 8", async () => {
+    const before = [...MEMBERS, ...MAKERS, STAFF].map(person => person.id);
+    const slice8 = TABLES.slice(TABLES.indexOf("StaffMember"));
+    for (const table of slice8) {
+      const named = first[table]!.filter(row => before.some(id => row.includes(id)));
+      expect(named, table).toHaveLength(table === "StaffMember" || table === "StaffCodeApp" ? 1 : 0);
+    }
+    for (const id of [...GAMES.slice(0, -1), ...STUDIO_GAMES].map(game => game.id))
+      for (const table of slice8) expect(first[table]!.some(row => row.includes(id)), table).toBe(false);
   });
 
   it("preserves every row including updatedAt when it runs again", async () => {
@@ -385,7 +543,8 @@ describe("the preview seed, on Postgres", () => {
   it("upgrades existing accounts, games, clips and maker pages once", async () => {
     await db.query(`UPDATE "GameClip" SET ladder='{}', width=NULL, height=NULL, "durationMs"=NULL, "encodedAt"=NULL
       WHERE "gameId"='seed-game-orbit'`);
-    await db.query(`UPDATE "MakerPage" SET "photoKey"=NULL, listed=true, "themeId"=0, "oneLine"=''`);
+    await db.query(`UPDATE "MakerPage" SET "photoKey"=NULL, listed=true, "themeId"=0, "oneLine"=''
+      WHERE "userId" <> ALL($1)`, [[...STAFF_PEOPLE, ...MOD_PEOPLE].map(person => person.id)]);
     await db.query(`UPDATE "User" SET "phoneNumber"=NULL, "countryCode"=NULL, "adultOn"=NULL WHERE id='seed-maker-pixel'`);
     await db.query(`UPDATE "Game" SET about=NULL, controls='{gamepad}', "releasedAt"=NULL,
       "serverAreas"='{}', "goodToKnow"='{}', "madeWith"=NULL, "contentAnswers"=NULL, "playsOffline"=NULL,
@@ -405,6 +564,138 @@ describe("the preview seed, on Postgres", () => {
     run("pnpm", ["seed:preview"]);
     expect(await snapshot()).toEqual(upgraded);
   }, 60_000);
+
+  it("takes a seeded number off a preview visitor, after the checks, and off nobody else", () => inOwn(async (prisma, client) => {
+    const add = (id: string, email: string, phoneNumber: string) => prisma.user.create({ data: {
+      id, name: id, email, phoneNumber, phoneNumberVerified: true, phoneConfirmedAt: new Date("2026-12-20T12:00:00Z"),
+    } });
+    await add("new-number", "a@preview.ruken.invalid", "+13125550123");
+    await add("old-number", "b@preview.ruken.invalid", "+13125550101");
+    await add("other-number", "c@preview.ruken.invalid", "+13125550190");
+    await add("other-domain", `d@${TEST_EMAIL_DOMAIN}`, "+13125550191");
+    await add("real", "dana@example.com", "+13125550192");
+    const people = async () => (await client.query(`SELECT * FROM "User" WHERE id NOT LIKE 'seed-%' AND id NOT IN ('real', 'ruken-custodian')
+      ORDER BY id`)).rows;
+    const before = await people();
+    await expect(seed(prisma)).rejects.toThrow("not marked as test data");
+    expect(await people()).toEqual(before);
+
+    await prisma.user.delete({ where: { id: "real" } });
+    await seed(prisma);
+    const freed = { phoneNumber: null, phoneNumberVerified: false, phoneConfirmedAt: null, updatedAt: expect.any(Date) };
+    expect(await people()).toEqual(before.map(row => row.id === "new-number" || row.id === "old-number" ? { ...row, ...freed } : row));
+    const numbers = await prisma.user.findMany({ where: { phoneNumber: { in: ["+13125550101", "+13125550123"] } }, orderBy: { id: "asc" } });
+    expect(numbers.map(user => user.id)).toEqual(["seed-member-one", "seed-mod-held"]);
+    expect(await prisma.staffMember.count()).toBe(STAFF_PEOPLE.length + 1);
+  }), 120_000);
+
+  it("undoes no decision staff made since the last run", () => inOwn(async (prisma, client) => {
+    await seed(prisma);
+    const again = async () => {
+      const decided = await snapshot(client);
+      await seed(prisma);
+      expect(await snapshot(client)).toEqual(decided);
+    };
+    const changed = async (sql: string) => { expect((await client.query(sql)).rowCount, sql).toBeGreaterThan(0); };
+
+    // Left up: the reports go, and only the record says why.
+    await changed(`DELETE FROM "PageReport" WHERE "pageUserId"='seed-mod-reported'`);
+    // Lifted: the page is up again.
+    await changed(`UPDATE "PageTakedown" SET "liftedAt"=now(), "liftedById"='seed-staff-owner' WHERE "pageUserId"='seed-mod-down'`);
+    await changed(`UPDATE "MakerPage" SET listed=true WHERE "userId"='seed-mod-down'`);
+    // The team: two people taken off, one put back, a job changed, a tick taken away and a code app reset.
+    await changed(`UPDATE "StaffMember" SET "endedAt"=now() WHERE "userId" IN ('seed-staff-one', 'seed-staff-new')`);
+    await changed(`DELETE FROM "StaffAssignment" WHERE "userId" IN ('seed-staff-one', 'seed-staff-new', 'seed-staff-reader')`);
+    await changed(`UPDATE "StaffMember" SET "endedAt"=NULL, "endedWhy"=NULL WHERE "userId"='seed-staff-left'`);
+    await changed(`UPDATE "StaffMember" SET job='money' WHERE "userId"='seed-staff-reader'`);
+    await changed(`DELETE FROM "StaffTick"`);
+    await changed(`DELETE FROM "StaffCodeApp" WHERE "userId" IN ('seed-staff-one', 'seed-staff-lead')`);
+    // Held things: a post put back, a picture let in, a link kept out, and the reports on two posts closed.
+    await changed(`UPDATE "PlayerReview" SET "hiddenAt"=NULL, "hiddenReason"=NULL WHERE "gameId"='seed-mod-game' AND "hiddenAt" IS NOT NULL`);
+    await changed(`UPDATE "HeldPost" SET decision='put_back', "decidedAt"=now(), "decidedById"='seed-staff-lead'`);
+    await changed(`DELETE FROM "ReviewReport" WHERE "userId"='seed-mod-reporter-one'`);
+    await changed(`DELETE FROM "HelpReport" WHERE "userId"='seed-mod-maker'`);
+    await changed(`UPDATE "MakerPage" SET "photoKey"=(SELECT key FROM "MediaCheck" WHERE kind='photo' AND state='held')
+      WHERE "userId"='seed-mod-media'`);
+    await changed(`UPDATE "MediaCheck" SET state='shown' WHERE kind='photo' AND state='held'`);
+    await changed(`DELETE FROM "PageLink" WHERE id=(SELECT key FROM "MediaCheck" WHERE kind='link' AND state='held')`);
+    await changed(`UPDATE "MediaCheck" SET state='refused' WHERE kind='link' AND state='held'`);
+    // Standing: everyone let back in, an ask answered, an appeal decided, and the notices swept.
+    await changed(`UPDATE "AccountHold" SET "liftedAt"=now(), "liftedById"='seed-staff-owner'`);
+    await changed(`UPDATE "AccountStrike" SET "liftedAt"=now(), "liftedById"='seed-staff-owner'`);
+    await changed(`DELETE FROM "BannedPhone"`);
+    await changed(`DELETE FROM "ModerationNotice"`);
+    await changed(`UPDATE "StaffAsk" SET answer='no', "answeredById"='seed-staff-owner', "answeredAt"=now()`);
+    await changed(`UPDATE "Appeal" SET decision='changed', "decidedById"='seed-staff-owner', "decidedAt"=now() WHERE decision IS NULL`);
+    // The desk: a switch off, a new limit, a suggestion taken and its page rewritten.
+    await changed(`UPDATE "StaffSwitch" SET off=true, why='It broke.'`);
+    await changed(`UPDATE "AiBudget" SET "limitMicros"=1, "spentMicros"=1`);
+    await changed(`UPDATE "StaffHowToSuggestion" SET state='taken'`);
+    await changed(`UPDATE "StaffHowTo" SET body='Ask the Lead.', slug='held-things' WHERE slug='held'`);
+    await changed(`UPDATE "Game" SET state='taken_down', "livePullId"=NULL WHERE id='seed-mod-game'`);
+    await again();
+
+    // Taken down: the page is off the lists and its reports are closed.
+    await prisma.pageReport.create({ data: { userId: "seed-mod-reporter-one", pageUserId: "seed-mod-reported", reason: "scam",
+      madeAt: new Date(), changedAt: new Date() } });
+    await again();
+    await changed(`INSERT INTO "PageTakedown" (id, "pageUserId", reason, "byId", at) VALUES ('taken', 'seed-mod-reported', 'scam', 'seed-staff-lead', now())`);
+    await changed(`UPDATE "MakerPage" SET listed=false WHERE "userId"='seed-mod-reported'`);
+    await changed(`DELETE FROM "PageReport" WHERE "pageUserId"='seed-mod-reported'`);
+    await again();
+  }), 180_000);
+
+  it("renews the spot checks and the 7 days in a later week, once, and nothing else", () => inOwn(async (prisma, client) => {
+    await seed(prisma, false, at("2026-12-22T18:00:00Z"));
+    const start = await snapshot(client);
+    // The same week again, and then two weeks and a new month later.
+    await seed(prisma, false, at("2026-12-27T18:00:00Z"));
+    expect(await snapshot(client)).toEqual(start);
+    await seed(prisma, false, at("2027-01-05T18:00:00Z"));
+    const later = await snapshot(client);
+    for (const table of TABLES.filter(table => !["AiCall", "AiSpotCheck", "AccountHold"].includes(table)))
+      expect(later[table], table).toEqual(start[table]!);
+    for (const table of ["AiCall", "AiSpotCheck"]) expect(later[table]).toEqual(expect.arrayContaining(start[table]!));
+    const calls = (await client.query(`SELECT c.id, c.at, s.week::text, s.agreed FROM "AiCall" c LEFT JOIN "AiSpotCheck" s ON s."aiCallId"=c.id
+      WHERE c.at > '2026-12-23' ORDER BY c.id`)).rows;
+    expect(calls).toEqual([0, 1, 2, 3, 4].map(i => ({
+      id: `seedmodcall20261228n${i}xxx`, at: new Date("2026-12-30T18:00:00Z"),
+      week: i === 4 ? "2026-12-28" : null, agreed: i === 4 ? true : null,
+    })));
+    expect(later.AiCall).toHaveLength(11);
+    const hold = async () => (await client.query(`SELECT "fromAt", until FROM "AccountHold" WHERE kind='days'`)).rows;
+    expect(await hold()).toEqual([{ fromAt: new Date("2027-01-05T18:00:00Z"), until: new Date("2027-01-12T18:00:00Z") }]);
+    await seed(prisma, false, at("2027-01-06T18:00:00Z"));
+    expect(await snapshot(client)).toEqual(later);
+
+    // Over again, but the person is gone for good now; and later the 7 days were lifted by a person.
+    await client.query(`INSERT INTO "AccountHold" (id, "userId", kind, reason, "fromAt", "madeById")
+      VALUES ('gone', 'seed-mod-held', 'for_good', 'harassment', '2027-01-07', 'seed-staff-owner')`);
+    const held = await hold();
+    await seed(prisma, false, at("2027-01-13T18:00:00Z"));
+    expect(await hold()).toEqual(held);
+    await client.query(`DELETE FROM "AccountHold" WHERE id='gone'`);
+    // Nor when the strike behind them was lifted, or the person has joined staff.
+    const strike = `UPDATE "AccountStrike" SET "liftedAt"=$1, "liftedById"=$2 WHERE id=(SELECT "strikeId" FROM "AccountHold" WHERE kind='days')`;
+    await client.query(strike, ["2027-01-08", "seed-staff-owner"]);
+    await seed(prisma, false, at("2027-01-13T18:00:00Z"));
+    expect(await hold()).toEqual(held);
+    await client.query(strike, [null, null]);
+    await prisma.staffAssignment.create({ data: { id: "joined", userId: "seed-mod-held", role: "support" } });
+    await seed(prisma, false, at("2027-01-13T18:00:00Z"));
+    expect(await hold()).toEqual(held);
+    await client.query(`DELETE FROM "StaffAssignment" WHERE id='joined'`);
+    await client.query(`UPDATE "AccountHold" SET "liftedAt"='2027-01-08', "liftedById"='seed-staff-owner' WHERE kind='days'`);
+    await seed(prisma, false, at("2027-01-14T18:00:00Z"));
+    expect(await hold()).toEqual(held);
+  }), 180_000);
+
+  it("dates each thing after what it follows from", async () => {
+    expect((await db.query(`SELECT bool_and(p.at > r.at) AS after FROM "StaffPractice" p JOIN "StaffRecord" r ON r.id=p."caseRef"`)).rows)
+      .toEqual([{ after: true }]);
+    expect((await db.query(`SELECT bool_and(s."givenAt" > m."addedAt") AS after FROM "AccountStrike" s
+      JOIN "StaffMember" m ON m."userId"=s."givenById"`)).rows).toEqual([{ after: true }]);
+  });
 
   it("tombstones only preview accounts older than seven days and is idempotent", async () => {
     await db.query(`INSERT INTO "User" (id, name, email, "phoneNumber", "createdAt", "updatedAt") VALUES

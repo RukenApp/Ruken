@@ -1,6 +1,5 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
-import { ownOf } from "../../actions/actions.ts";
 import { GAME_PARTS, NOTE_LETTERS, type Fix } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
 import { caseView, revision } from "../case.ts";
@@ -18,7 +17,9 @@ export async function review(access: Access) {
   const { checks, userId, slug } = access;
   const game = await checks.gameForReview(userId, slug);
   if (!["live", "waiting", "taken_off", "sent_back"].includes(game.state)) throw new GameError(words.missing, 404);
-  return { ...caseView(game, await checks.files(userId, game)), own: ownFor(access, ownOf(game.makerUserId, [], userId)) };
+  const view = caseView(game, await checks.files(userId, game)), own = await ownFor(access, await checks.ownCase(userId, game));
+  // Someone who reported the game may still let it in or send it back, but not take it down.
+  return own === "reported" && view.waiting ? { ...view, own: null, canRemove: false } : { ...view, own };
 }
 
 function fixes(parts: unknown) {

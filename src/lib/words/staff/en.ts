@@ -11,7 +11,7 @@ const back = "Go back";
 
 export const words = {
   help: "Help answers", answer: "Reported answer", before: "Earlier messages", player: "Player", maker: "Maker", notes: "Notes",
-  reviews: "Reviews", talks: "Talks", reports: "Reports", call: "Your call",
+  reviews: "Reviews", talks: "Talks", reports: "Reports", call: "Your call", notCall: "Not your call",
   kind: { review: "Review", answer: "Maker’s answer", talk: "Talk", reply: "Reply" },
   stars: (n: number) => n === 1 ? "1 star" : `${n} stars`,
   by: (name: string) => `By ${name}`,
@@ -23,7 +23,9 @@ export const words = {
   },
   left: "Left up. The reports are closed.", removed: "Taken down. The reports are closed.",
   // Nobody decides a case of their own, unless nobody else on staff can.
-  own: { yours: "This is yours, so someone else decides.", reported: "You reported this, so someone else decides." },
+  own: { yours: "This is yours, so someone else decides.", reported: "You reported this, or something under it, so someone else decides.",
+    on_your_game: "This is on your game, so someone else decides.",
+    part_yours: "Something under this is yours, so someone else decides." },
   conflict: "This post changed. Open it again to read the latest version.",
   failed: "We couldn’t confirm your decision. Try again.",
 
@@ -31,7 +33,7 @@ export const words = {
   shell: {
     title: "Ruken staff", rooms: "Rooms", close: "Close", back, you: "You",
     address: (handle: string) => `ruken.io/@${handle}`,
-    signOut: "Sign out", signedIn: (job: string) => `${job} · signed in with your code app`,
+    signOut: "Sign out", signingOut: "Signing out", signedIn: (job: string) => `${job} · signed in with your code app`,
     signOutLine: "You sign out of the staff pages. You stay signed in to Ruken.",
     loading: "Loading", more: "Show older", moreFailed: "More didn't load",
     loadFailed: "This didn't load", connection, retry,
@@ -80,9 +82,12 @@ export const words = {
       line: "Get a code app on your phone (like Google Authenticator), scan this picture, then type the 6 numbers it shows.",
       picture: "A picture to scan with your code app", cant: "On this phone, or can't scan it?", type: "Type a code instead",
       typed: "In your code app, add a new code and pick the choice to type a key. Put this in, then type the 6 numbers it shows.",
-      copy: "Copy the key", showPicture: "Show the picture", again: "Type your password again. Then scan the new picture.",
+      copy: "Copy the key", showPicture: "Show the picture", again: "Type your password again to set up your code app. You'll get a new picture to scan.",
       wrong: "Those numbers didn't work. Check you scanned this picture, then type the newest 6 numbers.",
+      wrongTyped: "Those numbers didn't work. Check you put in this key, then type the newest 6 numbers.",
       changed: "Set-up was opened somewhere else. Scan this new picture. Wasn't you? Change your password.",
+      changedTyped: "Set-up was opened somewhere else. Put in this new key. Wasn't you? Change your password.",
+      password: "Change your password",
     },
     wrongPassword: "That phone number and password don't open staff sign-in. Check them both, then try again.",
     wrong: "Those numbers didn't work. They change every 30 seconds, so type the new ones.",

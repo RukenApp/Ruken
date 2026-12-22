@@ -12,7 +12,7 @@ import { tasteRows, valueOf } from "./taste.ts";
 import { canWishlist } from "./wishlist.ts";
 import type { ActionRepository, Answer, Change, Mark, Player, Refusal, Result, Undo } from "./ports.ts";
 
-type Tx = Prisma.TransactionClient;
+export type Tx = Prisma.TransactionClient;
 type Effect = Refusal | { result: Result; undo?: Undo };
 interface Receipt {
   userId: string;

@@ -9,9 +9,9 @@ export type Made = {
 /**
  * How to make one line of the manifest. tests/features/staff/presses.pg.ts makes it, and checks what is written when it
  * works, when it is refused and when its line cannot be kept. Each unit keeps its own in `<unit>.drives.ts`.
- * `whose` says who wrote or made what the press is about, and who reported it. `own` names which of the two there is, so the
- * press is made on the presser's own case too, which someone else has to decide.
+ * `whose` says who wrote or made what the press is about, who reported it, and who made the game a post is on. `own` names which
+ * of them there is, so the press is made on the presser's own case too, which someone else has to decide.
  * `again` marks a press that is a new one each time it is sent, and `alone` one whose line is all it writes.
  */
-export type Whose = { writer?: string; reporter?: string };
+export type Whose = { writer?: string; reporter?: string; maker?: string };
 export type Drive = { press: string; action: string; own?: (keyof Whose)[]; again?: true; alone?: true; make: (db: Db, whose: Whose) => Promise<Made> };

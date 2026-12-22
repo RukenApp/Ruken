@@ -5,15 +5,17 @@ import { GameError } from "../../games/games.ts";
 import { empty, type Decider, type Own } from "../../actions/actions.ts";
 import { may } from "../jobs.ts";
 import { DID, fileOf, LONGEST_SEARCH, MOST_SAVED, type RecordView, type RoomLine } from "../record-lines.ts";
-import { gamesOf, keepSaved, searchLimit, subjectCalled } from "../repository.ts";
+import { aloneWith, gamesOf, keepSaved, searchLimit, subjectCalled } from "../repository.ts";
 import { noStore, type Access, type PressRun } from "./shell.ts";
 
 /** Who pressed, for the line. */
 const byline = ({ staff }: Pick<Access, "staff">): Press => ({ actorId: staff.userId, job: staff.job, doneAlone: false });
 /** The same for a decision. The feature that decides marks it done alone when the case was the person's own. */
-export const pressOf = (access: Pick<Access, "staff">): Decider => ({ ...byline(access), solo: access.staff.solo });
+export const pressOf = (access: Pick<Access, "staff" | "power">): Decider =>
+  ({ ...byline(access), alone: tx => aloneWith(access.power, access.staff.userId, tx) });
 /** Why a page has no buttons for this person, or null when they may decide. The press asks again. */
-export const ownFor = ({ staff }: Pick<Access, "staff">, own: Own): Own => staff.solo ? null : own;
+export const ownFor = async ({ staff, power }: Pick<Access, "staff" | "power">, own: Own): Promise<Own> =>
+  own && await aloneWith(power, staff.userId) ? null : own;
 
 /** The answer to one press too many, or null while there is room. For the presses that carry no key, which would count them. */
 export async function tooMany({ checks, userId }: Pick<Access, "checks" | "userId">) {

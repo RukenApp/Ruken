@@ -1,5 +1,7 @@
 # Rollback, written down
 
+The Owner lost the phone with their staff code app: follow [Owner lost their phone](owner-lost-phone.md).
+
 How to put Ruken back the way it was: the code (the `ruken` Worker) and the data (the Neon database). Spec slice 1, criterion 14. A rollback is by hand, never automatic: the deploy may already have run a migration, so code and data are judged together before either is put back.
 
 ## Code: the Worker

@@ -12,15 +12,19 @@ import { tmpdir } from "node:os";
 import { outsideRepo, previewConnection, previewFile, sampleRepo } from "../src/features/gamefiles/fake-github.ts";
 import { scanFiles } from "../src/features/gamefiles/scan.ts";
 import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { isDeepStrictEqual } from "node:util";
+import { Temporal } from "@js-temporal/polyfill";
 import type { Prisma, PrismaClient } from "../tests/support/generated/prisma/client.ts";
 import { ladderFolderOf } from "../src/features/games/ladders.ts";
-import { systemClock } from "../src/lib/clock.ts";
+import { CALENDAR_ZONE, chicagoDayOf, systemClock, type Clock } from "../src/lib/clock.ts";
+import { bannedPhoneKey, staffSealKey } from "../src/lib/server/keys.ts";
 import { isMadeUpNumber } from "../src/lib/server/text.ts";
+import { seal } from "../src/features/staff/seal.ts";
 import { purgePreviewAccounts } from "../src/features/accounts/accounts.ts";
 import { r2FileStore, type R2Bucket } from "../src/lib/files/r2-store.ts";
 import { servedTypeFor } from "../src/lib/files/content-types.ts";
@@ -64,6 +68,10 @@ export function checkTarget(env: Env): Target {
 
 // Public test input, shared by the journeys and the synthetic sign-ins.
 export const FIXTURE_PASSWORD = TEST_EMAIL_DOMAIN;
+/** Every seeded code app's secret: 20 bytes, for `codeAt` in staff/totp.ts to work out the six numbers. */
+export const CODE_APP_SECRET = new TextEncoder().encode("ruken-preview-secret");
+/** The secret a preview signs with: root.ts falls back to the same one outside production. */
+const authSecret = () => process.env.BETTER_AUTH_SECRET || "ruken-synthetic-preview-accounts-only";
 export const PAGE_BANNER = "pages/banners/5eed00000000face.png";
 export const PHOTO = "photos/5eed000000000001.jpg";
 export const MAKERS = [
@@ -83,6 +91,33 @@ export const STAFF = {
   id: "seed-staff-one", name: "Test Staff One", email: `staff-one@${TEST_EMAIL_DOMAIN}`,
   adultOn: "2000-01-01", phoneNumber: "+13125550106", handle: "test-staff-one", listed: false, photoKey: null,
 } as const;
+
+// Slice 8's own people (spec 9.4). Nobody above gains a row, but for what lets seed-staff-one keep working as staff.
+const newPerson = (code: string, number: number, listed = false) => ({
+  id: `seed-${code}`, email: `${code}@${TEST_EMAIL_DOMAIN}`, handle: `test-${code}`, listed, photoKey: null,
+  name: "Test " + code.split("-").map(word => word[0]!.toUpperCase() + word.slice(1)).join(" "),
+  adultOn: "2000-01-01", phoneNumber: `+1312555${String(number).padStart(4, "0")}`,
+});
+
+export const STAFF_PEOPLE = ([
+  { code: "staff-owner", job: "owner", roles: ["owner"] },
+  { code: "staff-lead", job: "lead", roles: ["head_curator", "moderator"] },
+  { code: "staff-new", job: "checker", roles: ["curator"] },
+  { code: "staff-help", job: "help", roles: ["support"] },
+  { code: "staff-money", job: "money", roles: ["finance"] },
+  { code: "staff-reader", job: "read_only", roles: ["support"] },
+  { code: "staff-fresh", job: "checker", roles: ["curator"] },
+  { code: "staff-left", job: "checker", roles: [] },
+] as const).map(({ code, job, roles }, i) => ({ ...newPerson(code, 109 + i), job, roles }));
+
+const PUBLIC_PAGES = new Set(["mod-reported", "mod-media"]);
+export const MOD_PEOPLE = [
+  "mod-reported", "mod-reporter-one", "mod-reporter-two", "mod-reporter-three", "mod-down", "mod-strike", "mod-held",
+  "mod-gone", "mod-media", "mod-writer", "mod-maker",
+].map((code, i) => newPerson(code, 117 + i, PUBLIC_PAGES.has(code)));
+
+/** Staff may act on these, so the seed writes their account and page once and leaves them as they are after. */
+const WRITTEN_ONCE = new Set<string>([...STAFF_PEOPLE, ...MOD_PEOPLE].map(person => person.id));
 
 // publicId: ten base32 characters (Game_publicId_check). commitSha: forty hex characters (GamePull_commitSha_check).
 export const GAMES = [
@@ -155,6 +190,17 @@ export const GAMES = [
     makerUserId: "seed-maker-pixel",
     pullId: "seed-pull-cloud",
     commitSha: "0000000000000000000000000000000000000007",
+  },
+  // It has no clip, so it is live for its reported posts and stays out of the feed and search.
+  {
+    id: "seed-mod-game",
+    publicId: "testmodgm7",
+    slug: "test-mod-game",
+    name: "Test Mod Game",
+    oneLine: "Stack the boxes to the sky.",
+    makerUserId: "seed-mod-maker",
+    pullId: "seed-pull-mod",
+    commitSha: "0000000000000000000000000000000000000008",
   },
 ] as const;
 
@@ -265,7 +311,8 @@ const wranglerUpload: Upload = async (bucket, key, file, contentType) => {
 
 export class RealAccountsFound extends Error {}
 
-const TEST_DOMAINS = [`@${TEST_EMAIL_DOMAIN}`, "@preview.ruken.invalid", "@deleted.invalid"];
+const VISITORS = "@preview.ruken.invalid";
+const TEST_DOMAINS = [`@${TEST_EMAIL_DOMAIN}`, VISITORS, "@deleted.invalid"];
 const CUSTODIAN = {
   id: "ruken-custodian", name: "Ruken", email: `custodian@${TEST_EMAIL_DOMAIN}`,
   adultOn: "2000-01-01", phoneNumber: null, handle: "ruken", listed: false, photoKey: null,
@@ -301,9 +348,18 @@ async function seedMembership(db: PrismaClient, userId: string) {
   });
 }
 
+/** A preview's visitor may have signed up with a number the seed needs. They keep the account and lose the number. */
+async function freeNumbers(db: PrismaClient) {
+  const numbers = [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE].map(person => person.phoneNumber);
+  await db.user.updateMany({
+    where: { phoneNumber: { in: numbers }, email: { endsWith: VISITORS } },
+    data: { phoneNumber: null, phoneNumberVerified: false, phoneConfirmedAt: null },
+  });
+}
+
 async function seedAccounts(db: PrismaClient) {
   const { hashPassword } = await import("better-auth/crypto");
-  for (const person of [...MEMBERS, ...MAKERS, STAFF, CUSTODIAN]) {
+  for (const person of [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, CUSTODIAN]) {
     const { id, name, email, handle, listed, photoKey } = person;
     const login = person.phoneNumber !== null;
     const verified = id === "seed-member-one";
@@ -324,7 +380,8 @@ async function seedAccounts(db: PrismaClient) {
       },
     });
     if (existingEmail !== email) continue;
-    if (!isDeepStrictEqual(current, data)) await db.user.update({ where: { id }, data });
+    const once = WRITTEN_ONCE.has(id);
+    if (!once && !isDeepStrictEqual(current, data)) await db.user.update({ where: { id }, data });
     const pixel = id === MAKERS[0].id;
     const details = pixel ? { oneLine: "Small games for short breaks.", themeId: 2 } : {};
     const page = await db.makerPage.upsert({
@@ -333,18 +390,15 @@ async function seedAccounts(db: PrismaClient) {
       create: { id: `seed-page-${handle}`, userId: id, handle, name, listed, photoKey, ...details },
       update: {},
     });
-    if (page.listed !== listed || page.photoKey !== photoKey ||
-        (pixel && (page.themeId !== details.themeId || page.oneLine !== details.oneLine)))
+    if (!once && (page.listed !== listed || page.photoKey !== photoKey ||
+        (pixel && (page.themeId !== details.themeId || page.oneLine !== details.oneLine))))
       await db.makerPage.update({ where: { userId: id }, data: { listed, photoKey, ...details } });
     if (pixel) await seedMaker(db, id, page.id);
-    if (id === STAFF.id) await db.staffAssignment.upsert({
-      where: { userId_role: { userId: id, role: "curator" } }, update: {},
-      create: { id: "seed-curator", userId: id, role: "curator" },
-    });
     if (!login) continue;
     const credentialId = `seed-credential-${id}`;
     if (!await db.account.findUnique({ where: { id: credentialId } })) {
-      await db.account.create({
+      await db.account.createMany({
+        skipDuplicates: true,
         data: {
           id: credentialId, userId: id, accountId: id, providerId: "credential",
           password: await hashPassword(FIXTURE_PASSWORD),
@@ -460,7 +514,7 @@ export async function listPreviewKeys(
 
 // Reach the preview bucket only from the preview job, never from a local seed.
 // Open local Wrangler state lazily. Most stale accounts have no files at all.
-async function cleanPreview(db: PrismaClient, remote: boolean) {
+async function cleanPreview(db: PrismaClient, remote: boolean, clock: Clock) {
   let local: Awaited<ReturnType<typeof getLocal>> | undefined;
   async function getLocal() {
     const { getPlatformProxy } = await import("wrangler");
@@ -496,7 +550,7 @@ async function cleanPreview(db: PrismaClient, remote: boolean) {
     await purgePreviewAccounts({
       // Both clients use the same schema, with different generated runtimes.
       prisma: db as unknown as import("../src/lib/server/db.ts").PrismaClient,
-      clock: systemClock, secret: process.env.BETTER_AUTH_SECRET || "ruken-synthetic-preview-accounts-only",
+      clock, secret: authSecret(),
       files: {
         list,
         async delete(key) {
@@ -532,6 +586,8 @@ async function seedGame(db: PrismaClient, game: typeof games[number]) {
   const current = await db.game.upsert({
     where: { id }, update: {}, create: { id, publicId, slug, name, makerUserId },
   });
+  // Staff took this one down, or sent it back. The game stays as they left it.
+  if (id === modGame && current.state !== "draft" && current.state !== state) return;
   const repoFullName = repoFor(game);
   const file = previewFile(repoFullName);
   const bytes = file.bytes.length;
@@ -888,7 +944,274 @@ async function seedPeople(db: PrismaClient, now: number) {
   })) });
 }
 
-export async function seed(db: PrismaClient, remote = false) {
+const modId = (kind: string, index = 0) => ("seedmod" + kind + index).padEnd(24, "x");
+const DAY = 86_400_000;
+const lead = "seed-staff-lead", owner = "seed-staff-owner", newChecker = "seed-staff-new", helper = "seed-staff-help";
+const down = "seed-mod-down", struck = "seed-mod-strike", suspended = "seed-mod-held", media = "seed-mod-media";
+const writer = "seed-mod-writer", modMaker = "seed-mod-maker", reporter = "seed-mod-reporter-one";
+const modGame = "seed-mod-game";
+
+/**
+ * The staff rows that decide who may do what, all in one transaction with a person's StaffMember row and only when
+ * that row is new. So a job, a role, a tick or a code app that staff changed or took away stays that way.
+ */
+async function seedStaff(db: PrismaClient) {
+  const one = { ...STAFF, job: "checker" as const, roles: ["curator"] as const };
+  for (const { id: userId, email, job, roles } of [one, ...STAFF_PEOPLE]) {
+    // Someone who left and was purged has no StaffMember row, and gets none back.
+    if (!await db.user.count({ where: { id: userId, email } })) continue;
+    const ended = userId === "seed-staff-left";
+    const sealed = ended || userId === "seed-staff-fresh" ? null : await seal(staffSealKey(authSecret()), userId, CODE_APP_SECRET);
+    await db.$transaction(async tx => {
+      const { count } = await tx.staffMember.createMany({ skipDuplicates: true, data: [{
+        userId, job, addedAt: START, addedById: owner, aloneAt: userId === newChecker ? null : START,
+        ...(ended ? { endedAt: new Date("2026-12-08T12:00:00Z"), endedWhy: "Their time here ended." } : {}),
+      }] });
+      if (!count) return;
+      await tx.staffAssignment.createMany({ skipDuplicates: true, data: roles.map(role => ({
+        id: userId === STAFF.id ? "seed-curator" : `${userId}-${role}`, userId, role,
+      })) });
+      if (sealed) await tx.staffCodeApp.createMany({ skipDuplicates: true,
+        data: [{ userId, ...sealed, confirmedAt: START, madeAt: START }] });
+      if (userId === helper) await tx.staffTick.createMany({ skipDuplicates: true,
+        data: [{ userId, room: "record", givenById: owner, givenAt: START }] });
+    });
+  }
+}
+
+const HIDDEN_REVIEW = modId("review", 0), UNSURE_REVIEW = modId("review", 1), PLAYER_MESSAGE = modId("message");
+const TAKEDOWN = modId("takedown"), HELD_LINK = modId("link", 0), SHOWN_LINK = modId("link", 1);
+const HIDE_CALL = modId("call", 0), SUGGESTION_CALL = modId("call", 5);
+
+/** The Slice 8 rows a person opens by address: posts, asks, held things, record lines and AI calls. */
+export const MOD_ADDRESSED = [
+  HIDDEN_REVIEW, UNSURE_REVIEW, PLAYER_MESSAGE, modId("thread"), HELD_LINK, SHOWN_LINK, modId("ask"),
+  ...[0, 1].map(i => modId("appeal", i)), ...[0, 1, 2, 3, 4].map(i => modId("media", i)), modId("heldpost"),
+  ...[0, 1, 2, 3, 4, 5].map(i => modId("call", i)), ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => modId("record", i)),
+].map(id => ({ id }));
+
+/**
+ * The last full Chicago week, which the spot checks come from: its Monday, and noon on its Wednesday
+ * for the AI calls. Noon is far from both ends of the week and from any clock change.
+ */
+export function lastWeek(now: number) {
+  const today = Temporal.PlainDate.from(chicagoDayOf(now));
+  const monday = today.subtract({ days: today.dayOfWeek + 6 });
+  const noon = monday.add({ days: 2 }).toZonedDateTime({ timeZone: CALENDAR_ZONE, plainTime: "12:00" });
+  return { week: new Date(monday.toString()), calledAt: new Date(noon.epochMilliseconds) };
+}
+
+/** Posts, pages and people waiting for a staff decision, and some already decided. */
+async function seedModeration(db: Prisma.TransactionClient, now: number) {
+  const at = new Date(now);
+  const ago = (days: number) => new Date(now - days * DAY);
+  // A post is made, then reported, then the AI is asked, and the hide is at the moment of its call.
+  const { calledAt } = lastWeek(now);
+  const posted = new Date(calledAt.getTime() - 2 * DAY), reportedAt = new Date(calledAt.getTime() - DAY);
+  const reported = { madeAt: reportedAt, changedAt: reportedAt };
+
+  await db.pageReport.createMany({ skipDuplicates: true, data: (["scam", "copied", "other"] as const).map((reason, i) => ({
+    id: modId("pagereport", i), userId: MOD_PEOPLE[i + 1]!.id, pageUserId: "seed-mod-reported", reason, ...reported,
+    note: reason === "scam" ? "It asks for passwords. [maybe bad]" : null,
+  })) });
+  await db.pageTakedown.createMany({ skipDuplicates: true, data: [
+    { id: TAKEDOWN, pageUserId: down, reason: "copied", byId: lead, at: ago(2) },
+  ] });
+  await db.moderationNotice.createMany({ skipDuplicates: true, data: [
+    { id: modId("notice", 0), userId: down, kind: "page_taken_down", reason: "copied", at: ago(2) },
+    { id: modId("notice", 1), userId: reporter, kind: "page_report_taken_down", at: ago(2) },
+  ] });
+
+  // A strike fades 12 months after it is given.
+  const strike = (index: number, userId: string, reason: "scam" | "harassment", days: number) => {
+    const givenAt = ago(days), fadesAt = new Date(givenAt);
+    fadesAt.setUTCFullYear(fadesAt.getUTCFullYear() + 1);
+    return { id: modId("strike", index), userId, reason, givenById: lead, givenAt, fadesAt };
+  };
+  await db.accountStrike.createMany({ skipDuplicates: true, data: [
+    strike(0, struck, "scam", 5), strike(1, suspended, "harassment", 10), strike(2, suspended, "harassment", 0),
+  ] });
+  await db.accountHold.createMany({ skipDuplicates: true, data: [
+    { id: modId("hold", 0), userId: suspended, kind: "days", reason: "harassment", fromAt: at, until: ago(-7),
+      strikeId: modId("strike", 2), madeById: lead },
+    { id: modId("hold", 1), userId: "seed-mod-gone", kind: "for_good", reason: "fraud", fromAt: ago(3), madeById: owner },
+  ] });
+  const { phoneNumber } = MOD_PEOPLE.find(person => person.id === "seed-mod-gone")!;
+  await db.bannedPhone.createMany({ skipDuplicates: true, data: [
+    { phoneHash: createHmac("sha256", bannedPhoneKey(authSecret())).update(phoneNumber).digest("hex"), at: ago(3) },
+  ] });
+
+  const pageId = "seed-page-" + MOD_PEOPLE.find(person => person.id === media)!.handle;
+  await db.pageLink.createMany({ skipDuplicates: true, data: [
+    { id: HELD_LINK, pageId, kind: "link", title: "My other page", url: "https://unsafe-site.example/", position: 0 },
+    { id: SHOWN_LINK, pageId, kind: "link", title: "My website", url: "https://media.example/", position: 1 },
+  ] });
+  const check = { ownerId: media, at: ago(1) };
+  await db.mediaCheck.createMany({ skipDuplicates: true, data: [
+    { ...check, id: modId("media", 0), kind: "photo", key: "photos/5eed0000000000a1.jpg", state: "held", why: "The check wasn't sure." },
+    { ...check, id: modId("media", 1), kind: "banner", key: "pages/banners/5eed0000000000a2.png", state: "held", why: "The check wasn't sure." },
+    { ...check, id: modId("media", 2), kind: "photo", key: "photos/5eed0000000000a3.jpg", state: "refused",
+      why: "It shows an ad.", decidedAt: at, decidedById: lead },
+    { ...check, id: modId("media", 3), kind: "link", key: HELD_LINK, state: "held", why: "The check said no." },
+    { ...check, id: modId("media", 4), kind: "link", key: SHOWN_LINK, state: "shown" },
+  ] });
+
+  // The words in square brackets are what the fake decides from (ai-decisions.ts).
+  // One person has one review of a game, so the second review is another account's.
+  const review = { gameId: modGame, playedSeconds: 1200, madeAt: posted, changedAt: posted };
+  await db.playerReview.createMany({ skipDuplicates: true, data: [
+    { ...review, id: HIDDEN_REVIEW, userId: writer, stars: 1, words: "Send me your password for free coins. [clearly bad]",
+      hiddenAt: calledAt, hiddenReason: "scam" },
+    { ...review, id: UNSURE_REVIEW, userId: media, stars: 2, words: "This maker copies every game. [hard to say]" },
+  ] });
+  // The unsure review has no report: it would join the one queue whose length reviews.pg.ts holds.
+  await db.reviewReport.createMany({ skipDuplicates: true, data: [
+    { id: modId("reviewreport"), userId: reporter, reviewId: HIDDEN_REVIEW, reason: "scam", ...reported },
+  ] });
+  await db.heldPost.createMany({ skipDuplicates: true, data: [
+    { id: modId("heldpost"), kind: "review", postId: HIDDEN_REVIEW, aiCallId: HIDE_CALL, hiddenAt: calledAt },
+  ] });
+
+  await db.helpThread.createMany({ skipDuplicates: true, data: [
+    { id: modId("thread"), gameId: modGame, userId: writer, topic: "other", state: "open", madeAt: posted, lastAt: posted },
+  ] });
+  await db.helpMessage.createMany({ skipDuplicates: true, data: [
+    { id: PLAYER_MESSAGE, threadId: modId("thread"), userId: writer, fromMaker: false, words: "Your game is trash. Quit. [maybe bad]", madeAt: posted },
+  ] });
+  await db.helpReport.createMany({ skipDuplicates: true, data: [
+    { id: modId("helpreport"), userId: modMaker, messageId: PLAYER_MESSAGE, reason: "hateful", ...reported },
+  ] });
+
+  await db.appeal.createMany({ skipDuplicates: true, data: [
+    { id: modId("appeal", 0), userId: down, subjectKind: "page", subjectId: TAKEDOWN, words: "I drew everything on my page.",
+      askedAt: ago(1), firstCallById: lead },
+    { id: modId("appeal", 1), userId: struck, subjectKind: "strike", subjectId: modId("strike", 0), words: "It was a joke.",
+      askedAt: ago(4), firstCallById: lead, decision: "kept", decidedById: owner, decidedAt: ago(3), why: "The link asked for a password." },
+  ] });
+}
+
+const HOW_TO = [
+  { room: "to_check", title: "To check", body: "Play the game first. Let it in, or send it back and say what to fix." },
+  { room: "reports", title: "Reports", body: "Look at the page or post yourself. Leave it up or take it down, and say why." },
+  { room: "held", title: "Held", body: "Tap a picture to see it. Let it show, or keep it out with a reason." },
+  { room: "safety", title: "Safety", body: "First a warning, then 7 days off, then 30. Gone for good needs a second person." },
+  { room: "set_up", title: "Set up", body: "One press turns a thing off. Say why, so the team knows." },
+];
+
+/** What the team wrote down: the record, the AI's calls and this month's limit, notes, asks and the handbook. */
+async function seedDesk(db: Prisma.TransactionClient, now: number) {
+  const at = new Date(now);
+  const ago = (days: number) => new Date(now - days * DAY);
+  const { calledAt } = lastWeek(now);
+  await db.aiCall.createMany({ skipDuplicates: true, data: [
+    { id: SUGGESTION_CALL, at, port: "writer", adapter: "fake", purpose: "how_to" },
+  ] });
+  // The newest limit carries over, so a month of its own is needed only when there is none.
+  if (!await db.aiBudget.count()) await db.aiBudget.createMany({ skipDuplicates: true, data: [
+    { month: new Date(chicagoDayOf(now).slice(0, 7) + "-01"), limitMicros: 5_000_000n, changedById: owner, changedAt: at },
+  ] });
+
+  const person = (actorId: string, job: "owner" | "lead" | "checker" | "help") => ({ actor: "person" as const, actorId, job });
+  await db.staffRecord.createMany({ skipDuplicates: true, data: [
+    { id: modId("record", 0), at: ago(2), ...person(lead, "lead"), action: "report.page.take_down", room: "reports",
+      subjectKind: "page", subjectId: down, why: "It copies another page." },
+    { id: modId("record", 1), at: ago(5), ...person(lead, "lead"), action: "account.strike", room: "safety",
+      subjectKind: "account", subjectId: struck, why: "The link asked for a password." },
+    { id: modId("record", 2), at: ago(1), ...person(helper, "help"), action: "account.details", room: "find",
+      subjectKind: "account", subjectId: writer, why: "They asked for help signing in." },
+    { id: modId("record", 3), at: ago(1), ...person(owner, "owner"), action: "sign_in", room: "sign_in" },
+    { id: modId("record", 4), at: calledAt, actor: "ai", action: "ai.decide", room: "reports",
+      subjectKind: "review", subjectId: HIDDEN_REVIEW, aiCallId: HIDE_CALL },
+    { id: modId("record", 5), at: calledAt, actor: "system", action: "post.hide", room: "held",
+      subjectKind: "review", subjectId: HIDDEN_REVIEW, aiCallId: HIDE_CALL },
+    // The new Checker's two calls: the first is looked over below, the second waits.
+    { id: modId("record", 6), at: ago(2), ...person(newChecker, "checker"), action: "report.page.leave_up", room: "reports",
+      subjectKind: "page", subjectId: modMaker, why: "It breaks no rule." },
+    { id: modId("record", 7), at: ago(1), ...person(newChecker, "checker"), action: "report.game.leave_up", room: "reports",
+      subjectKind: "game", subjectId: modGame, why: "It plays fine." },
+  ] });
+  await db.staffLookOver.createMany({ skipDuplicates: true, data: [
+    { recordId: modId("record", 6), byId: lead, agreed: true, at: ago(1) },
+  ] });
+  await db.staffPractice.createMany({ skipDuplicates: true, data: [
+    { userId: newChecker, caseRef: modId("record", 0), call: "take_down", teamCall: "take_down", at: ago(1) },
+    { userId: newChecker, caseRef: modId("record", 1), call: "skip", teamCall: "strike", at: ago(1) },
+  ] });
+
+  await db.staffNote.createMany({ skipDuplicates: true, data: [
+    { id: modId("note", 0), subjectKind: "account", subjectId: suspended, words: "Second warning about the same thing.", byId: lead, at },
+    { id: modId("note", 1), subjectKind: "account", subjectId: struck, words: "They asked how strikes work.", byId: helper, at: ago(3) },
+  ] });
+  await db.staffAsk.createMany({ skipDuplicates: true, data: [
+    { id: modId("ask"), kind: "ban", subjectKind: "account", subjectId: suspended, why: "They keep doing it.", askedById: lead, askedAt: at },
+  ] });
+  // On again after it was off. No switch is seeded off.
+  await db.staffSwitch.createMany({ skipDuplicates: true, data: [
+    { name: "ai_game_check", off: false, why: "It works again.", byId: owner, at: ago(1) },
+  ] });
+  await db.staffHowTo.createMany({ skipDuplicates: true, data: HOW_TO.map((page, i) => ({
+    ...page, id: modId("howto", i), slug: page.room.replaceAll("_", "-"), changedById: owner, changedAt: START,
+  })) });
+  await db.staffHowToSuggestion.createMany({ skipDuplicates: true, data: [
+    { id: modId("suggestion"), pageId: modId("howto", 2), state: "open", aiCallId: SUGGESTION_CALL, at,
+      body: "Test suggestion: say who to ask when you are not sure." },
+  ] });
+}
+
+/**
+ * The five AI calls the spot checks offer, one of them answered. They count for one week only and a call cannot be
+ * changed, so a run in a later week adds five more under ids that hold that week's Monday.
+ */
+async function seedCalls(db: Prisma.TransactionClient, now: number) {
+  const { week, calledAt } = lastWeek(now);
+  const seeded = { id: { startsWith: "seedmodcall" }, port: "decisions" } as const;
+  if (await db.aiCall.count({ where: { ...seeded, at: calledAt } })) return;
+  const kind = await db.aiCall.count({ where: seeded }) ? `call${week.toISOString().slice(0, 10).replaceAll("-", "")}n` : "call";
+  const call = { at: calledAt, port: "decisions", adapter: "fake" } as const;
+  await db.aiCall.createMany({ skipDuplicates: true, data: [
+    { ...call, id: modId(kind, 0), purpose: "post", subjectKind: "review", subjectId: HIDDEN_REVIEW, verdict: "no", sure: 97 },
+    { ...call, id: modId(kind, 1), purpose: "post", subjectKind: "review", subjectId: UNSURE_REVIEW, verdict: "unsure", sure: 40 },
+    { ...call, id: modId(kind, 2), purpose: "report", subjectKind: "page", subjectId: "seed-mod-reported", verdict: "no", sure: 75 },
+    { ...call, id: modId(kind, 3), purpose: "report", subjectKind: "message", subjectId: PLAYER_MESSAGE, verdict: "no", sure: 75 },
+    { ...call, id: modId(kind, 4), purpose: "game", subjectKind: "game", subjectId: modGame, verdict: "fine", sure: 97 },
+  ] });
+  await db.aiSpotCheck.createMany({ skipDuplicates: true, data: [
+    { aiCallId: modId(kind, 4), week, checkedById: lead, agreed: true, at: new Date(now) },
+  ] });
+}
+
+/** Starts the seeded 7 days again once they are over, unless someone lifted them or their strike, another hold is on, or the person is on staff now. */
+async function renewHold(db: Prisma.TransactionClient, now: number) {
+  const at = new Date(now), id = modId("hold", 0);
+  const held = await db.accountHold.count({ where: {
+    userId: suspended, id: { not: id }, liftedAt: null, OR: [{ until: null }, { until: { gt: at } }],
+  } });
+  if (!held) await db.accountHold.updateMany({
+    where: {
+      id, liftedAt: null, until: { lte: at }, strike: { liftedAt: null },
+      user: { staffMember: null, staffAssignments: { none: {} } },
+    },
+    data: { fromAt: at, until: new Date(now + 7 * DAY) },
+  });
+}
+
+/**
+ * The cases are written once, in one transaction. A decision often deletes rows (a page's reports, a banned number, a
+ * link), so a row that is missing later was decided on and must not come back. The first record line says they are in:
+ * nothing can delete it. New rows for a preview that has the cases need a step of their own here.
+ */
+async function seedCases(db: PrismaClient, now: number) {
+  await db.$transaction(async tx => {
+    if (!await tx.staffRecord.count({ where: { id: modId("record", 0) } })) {
+      await seedModeration(tx, now);
+      await seedDesk(tx, now);
+    }
+    await seedCalls(tx, now);
+    await renewHold(tx, now);
+  }, { timeout: 60_000, maxWait: 10_000 });
+}
+
+export async function seed(db: PrismaClient, remote = false, clock: Clock = systemClock) {
   const real = await db.user.count({
     where: { NOT: { OR: TEST_DOMAINS.map(endsWith => ({ email: { endsWith } })) } },
   });
@@ -899,7 +1222,8 @@ export async function seed(db: PrismaClient, remote = false) {
   if (phones.some(({ phoneNumber }) => phoneNumber === null || !isMadeUpNumber(phoneNumber))) {
     throw new RealAccountsFound("This database holds a phone number not marked as test data.");
   }
-  await cleanPreview(db, remote);
+  await cleanPreview(db, remote, clock);
+  await freeNumbers(db);
   await seedAccounts(db);
   for (const game of games) {
     await seedGame(db, game);
@@ -910,13 +1234,15 @@ export async function seed(db: PrismaClient, remote = false) {
     { gameId: "seed-game-soon", userId: "seed-member-two", state: "in", via: "link", decidedAt: START },
   ] });
   await seedReports(db);
-  const now = systemClock.epochMs();
+  const now = clock.epochMs();
   await seedPlays(db, now);
   await seedActions(db);
   await seedReviews(db);
   await seedTalks(db);
   await seedInbox(db);
   await seedPeople(db, now);
+  await seedStaff(db);
+  await seedCases(db, now);
   const { gameId, shape, id, key, file, metadata } = HELD_CLIP;
   await db.gameHeldClip.upsert({
     where: { id }, update: {},
@@ -973,7 +1299,7 @@ async function main() {
   } else if (!target.local) {
     console.log(`::warning::No CLOUDFLARE_API_TOKEN: the sample rows are written, but no file was put in ${PREVIEW_BUCKET}.`);
   }
-  console.log(`Seeded ${games.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers, ${MEMBERS.length} members and one curator.`);
+  console.log(`Seeded ${games.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers, ${MEMBERS.length} members, ${STAFF_PEOPLE.length + 1} staff and ${MOD_PEOPLE.length} moderation accounts.`);
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) await main();
