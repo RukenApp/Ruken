@@ -234,7 +234,7 @@ export const words = {
   },
   // Strikes and suspensions. The reason keys are the database's StrikeReason.
   standing: {
-    give: "Give a strike", giving: (name: string) => `Give ${name} a strike?`, giveLine: "They see your reason. The strike fades after 12 months.",
+    give: "Give a strike", giving: (name: string) => `Give ${name} a strike?`, giveLine: "The strike fades after 12 months.",
     reason: "Why?", note: "Say more for staff (you don't have to)",
     reasons: {
       hateful: "Mean or hateful", sexual: "Sexual content", scam: "A scam or stealing info", copied: "Copied from someone else",
@@ -249,14 +249,14 @@ export const words = {
     },
     count: (n: number) => n === 0 ? "No strikes" : n === 1 ? "1 strike" : `${n} strikes`,
     strike: (reason: string, date: string) => `${reason} · ${date}`, fades: (date: string) => `Fades ${date}`, faded: "Faded", lifted: "Lifted",
-    warned: "They got a warning. We told them why.", off: (until: string) => `They're off until ${until}. We told them why.`,
+    warned: "They got a warning. It's in the record.", off: (until: string) => `They're off until ${until}. It's in the record.`,
     asked: "We asked for a second yes. Nothing changes until then.",
     suspend: "Suspend", suspending: (name: string) => `Suspend ${name}?`, howLong: "How long?",
     days: (n: number) => n === 1 ? "1 day" : `${n} days`,
     suspendLine: "They can't use their account or a linked computer until it ends. What they made stays where it is. They see your reason.",
-    suspended: (until: string) => `Suspended until ${until}`, wasSuspended: (reason: string, date: string) => `Suspended · ${reason} · ${date}`, already: "They're already suspended.",
-    lift: "Lift it", lifting: "Lift this suspension?", liftLine: "They can use their account again right away. Any strike stays.",
-    liftWhy: "Say why, for staff. We tell them it's lifted. " + inRecord, keep: "Keep it", liftDone: "Lifted. We told them.",
+    suspended: (until: string) => `Suspended until ${until}`, wasSuspended: (reason: string, date: string) => `Suspended · ${reason} · ${date}`, holdNote: (reason: string, note: string) => `Suspended. ${reason}: ${note}`, already: "They're already suspended.",
+    lift: (n: number) => n > 1 ? "Lift them all" : "Lift it", lifting: (n: number) => n > 1 ? `Lift ${n} suspensions?` : "Lift this suspension?", liftLine: "They can use their account again right away. Any strike stays.",
+    liftWhy: "Say why, for staff. " + inRecord, keep: "Keep it", liftDone: "Lifted. They can use their account again.",
     leadsOnly: "Only a Lead or the owner can lift a suspension.",
     last: "They have 3 strikes. A 4th closes the account, and we can't do that here yet.",
     leaving: "They asked to delete their account, so there's nothing to do here.",

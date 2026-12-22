@@ -62,7 +62,9 @@
     {:else}<p>{w.noReports}</p>{/if}
   </Tile>
   <Tile title={w.strikes}>
-    {#if hold}<Row icon="lock" title={hold.until ? s.suspended(dayOf(hold.until, locale)) : s.isGone} line={s.reasons[hold.reason]} />{/if}
+    {#each standing.holds.filter(({ state }) => state === "now") as { id, reason, until } (id)}
+      <Row icon="lock" title={until ? s.suspended(dayOf(until, locale)) : s.isGone} line={s.reasons[reason]} />
+    {/each}
     <p>{s.count(counted)}</p>
     {#if standing.strikes.length || standing.holds.length}
       <div>

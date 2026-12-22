@@ -963,7 +963,7 @@ it("refuses a suspended maker's key on every address, and takes the same key aga
   const write = async () => (await dispatch(jsonRequest(url + "page", "PATCH", { oneLine: "After" }, authorization))).status;
   expect(await read()).toBe(200);
   const press = { actorId: "lead", job: "lead", doneAlone: false } as const, rows = standing(db.prisma), hold = crypto.randomUUID();
-  expect(await rows.hold(id, press, { id: hold, reason: "scam", days: 7 })).toMatchObject({ until: expect.any(Date) });
+  expect(await rows.hold(id, press, { id: hold, reason: "scam", days: 7, note: null })).toMatchObject({ until: expect.any(Date) });
 
   const open = new Set(["POST /api/v1/sign-in/start", "POST /api/v1/sign-in/finish"]);
   const kept = routes.filter(({ method, pattern }) => pattern.pathname.startsWith("/api/v1/") && !open.has(method + " " + pattern.pathname));
@@ -981,7 +981,7 @@ it("refuses a suspended maker's key on every address, and takes the same key aga
   expect(await write()).toBe(401);
   expect(await db.prisma.makerPage.findUniqueOrThrow({ where: { userId: id } })).toMatchObject({ oneLine: "Before" });
 
-  expect(await rows.lift(id, press, { hold })).toEqual({ until: null });
+  expect(await rows.lift(id, press, { holds: [hold] })).toEqual({ until: null });
   expect([await read(), await write()]).toEqual([200, 200]);
   expect(await db.prisma.makerPage.findUniqueOrThrow({ where: { userId: id } })).toMatchObject({ oneLine: "After" });
 }, 30_000);

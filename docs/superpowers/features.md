@@ -430,7 +430,9 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - A suspended account is shut out at every door: `tests/features/staff/gate.pg.ts` for the site, the staff rooms and their sessions, `tests/features/accounts/computer-keys.pg.ts` for linked computers, and `tests/api/v1-cli.pg.ts` for every CLI address.
 - `tests/journeys/staff/standing.pw.ts` › `a second strike pauses the account`
 - `tests/journeys/staff/standing.pw.ts` › `a paused member sees only the paused page`
+- `tests/journeys/staff/standing.pw.ts` › `a page open since before the pause goes to the paused page when it is saved`
 - `tests/journeys/staff/standing.pw.ts` › `a hold is lifted`
+- A game open since before the pause stops counting play: `tests/features/play/sessions.pg.ts`.
 
 ### G. Look up and the account page
 

@@ -15,8 +15,10 @@ export interface Standing {
   onStaff: boolean;
   strikes: StrikeRow[];
   holds: HoldRow[];
-  /** The suspension that is running, and the one a lift ends. */
+  /** The running suspension that ends last. A lift ends every one whose state is `now`, and names them all. */
   hold: HoldRow | null;
 }
 /** What a press on it answers. `until` is when the person can come back, or null when nothing stops them. */
 export interface Decided { until: string | null; standing: Standing }
+/** A press that was refused because of how the account stands now. */
+export interface Refused { says: string; standing: Standing }

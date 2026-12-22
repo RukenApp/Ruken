@@ -8,6 +8,8 @@
   const hold: HoldRow = { id: "h1", reason: "harassment", at: "2026-12-16T10:00Z", until: "2026-12-23T10:00Z", state: "now" };
   const second: Standing = { ...none, next: "seven", strikes: [strike] };
   const held: Standing = { ...none, next: "thirty", strikes: [{ ...strike, id: "k2", reason: "harassment", note: null, at: hold.at, fades: "2027-12-16T10:00Z" }, strike], holds: [hold], hold };
+  /** Two at once: a strike's, given while a longer one ran. */
+  const twice: Standing = { ...held, holds: [hold, { ...hold, id: "h0", reason: "scam", at: "2026-12-14T10:00Z", until: "2027-01-13T10:00Z" }], hold: { ...hold, id: "h0", reason: "scam", at: "2026-12-14T10:00Z", until: "2027-01-13T10:00Z" } };
   const past: Standing = { ...none, next: "forGood", strikes: [...held.strikes, { ...strike, id: "k3", reason: "copied" }, { ...strike, id: "k4", state: "faded", at: "2025-11-02T10:00Z" },
     { ...strike, id: "k5", reason: "other", note: null, state: "lifted" }], holds: [{ ...hold, state: "lifted" }, { ...hold, id: "h2", state: "ended", until: "2026-11-09T10:00Z" }] };
   const closed: Standing = { ...none, holds: [{ ...hold, until: null, reason: "fraud" }], hold: { ...hold, until: null, reason: "fraud" } };
@@ -53,6 +55,7 @@
 <Story asChild name="StaffNote done"><AccountPage onback={() => {}} {view} note={{ phase: "done" }} /></Story>
 <Story asChild name="AccountPage suspended"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held }} /></Story>
 <Story asChild name="AccountPage suspended, checker"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held, lifts: false }} /></Story>
+<Story asChild name="AccountPage suspended twice"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: twice }} /></Story>
 <Story asChild name="AccountPage three strikes"><AccountPage onback={() => {}} view={{ ...view, standing: past }} /></Story>
 <Story asChild name="AccountPage on staff"><AccountPage onback={() => {}} view={{ ...view, state: "staff", standing: { ...none, onStaff: true } }} /></Story>
 <Story asChild name="AccountCall strike asking"><AccountPage onback={() => {}} {view} call={{ phase: "asking", call: "strike" }} /></Story>
@@ -62,8 +65,9 @@
 <Story asChild name="AccountCall strike no reason"><AccountPage onback={() => {}} {view} call={{ phase: "failed", call: "strike", says: "Pick a reason first." }} /></Story>
 <Story asChild name="AccountCall hold asking"><AccountPage onback={() => {}} {view} call={{ phase: "asking", call: "hold" }} /></Story>
 <Story asChild name="AccountCall lift asking"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held }} call={{ phase: "asking", call: "lift" }} /></Story>
+<Story asChild name="AccountCall lift two"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: twice }} call={{ phase: "asking", call: "lift" }} /></Story>
 <Story asChild name="AccountCall lift no why"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held }} call={{ phase: "failed", call: "lift", says: "Say why first." }} /></Story>
-<Story asChild name="AccountCall done"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held }} call={{ phase: "done", call: "strike", says: "They're off until December 23, 2026. We told them why." }} /></Story>
+<Story asChild name="AccountCall done"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held }} call={{ phase: "done", call: "strike", says: "They're off until December 23, 2026. It's in the record." }} /></Story>
 <Story asChild name="StaffError gone"><StaffError status={404} account onback={() => {}} /></Story>
 <Story asChild name="StaffError gone, no Look up"><StaffError status={404} account finds={false} onback={() => {}} /></Story>
 <Story asChild name="StaffError limited"><StaffError status={429} account onback={() => {}} /></Story>

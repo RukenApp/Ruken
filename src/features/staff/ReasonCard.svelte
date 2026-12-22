@@ -15,15 +15,11 @@
   } = $props();
   const stop = $props.id();
   let reason = $state(""), language = $state(false);
-  /** The list would take the gamepad's left and right as up and down, and the button can stand beside it. */
-  function across(event: KeyboardEvent): void {
-    if (!event.isTrusted && /Left|Right/.test(event.key)) event.stopPropagation();
-  }
 </script>
 
 <Card open scrolls beside={!!reasons} look="solid" {title} {onclose} onlanguage={() => language = true}>
   {#each lines as line (line)}<p>{line}</p>{/each}
-  {#if reasons}<div class="reasons" role="presentation" onkeydowncapture={across}><ChoiceList label={title} choices={reasons} bind:value={reason} /></div>{/if}
+  {#if reasons}<div class="reasons"><ChoiceList label={title} choices={reasons} bind:value={reason} /></div>{/if}
   {#snippet actions()}
     {#if warning}<p id={stop}>{warning}</p>{/if}
     <Button wide aria-describedby={warning && stop} variant={reasons ? "danger" : "main"} state={reasons && !reason ? "disabled" : "rest"} onclick={() => onpick(reason)}>{go}</Button>

@@ -77,7 +77,7 @@ test("a second strike pauses the account", async ({ page }, info) => {
     await waitForState(call(page), "failed");
     await page.keyboard.press("Enter");
     await waitForState(call(page), "done");
-    await expect(page.getByText("They got a warning. We told them why.")).toBeVisible();
+    await expect(page.getByText("They got a warning. It's in the record.")).toBeVisible();
     await expect(call(page).getByRole("button", { name: "Give a strike" })).toBeFocused();
     await expect(strikes(page)).toContainText("1 strike");
     expect(await db.accountStrike.count({ where: { userId: member } })).toBe(1);
@@ -162,6 +162,34 @@ test("a paused member sees only the paused page", async ({ page }, info) => {
   }
 });
 
+test("a page open since before the pause goes to the paused page when it is saved", async ({ page }, info) => {
+  const { db, id, finish } = await settingsFixture(page, info, "207"), editor = page.locator("[data-editor]");
+  const pause = () => db.accountHold.create({ data: { id: crypto.randomUUID(), userId: id, kind: "days", reason: "copied", fromAt: new Date(), until: new Date(Date.now() + 7 * DAY), madeById: id } });
+  try {
+    await db.makerPage.upsert({ where: { userId: id }, update: {}, create: { userId: id, name: "Fern", handle: "fern-" + id.slice(0, 8) } });
+    await openApp(page, "/make/page/about");
+    await waitForState(editor, "rest");
+    await editor.getByRole("textbox").fill("Not while paused.");
+    await pause();
+    await editor.getByRole("button", { name: "Save" }).click();
+    await expect(page).toHaveURL("/held");
+    expect(await db.makerPage.count({ where: { userId: id, oneLine: "Not while paused." } })).toBe(0);
+
+    // A banner is sent another way, and ends up at the same place.
+    await db.accountHold.deleteMany({ where: { userId: id } });
+    await openApp(page, "/make/page/banner");
+    await waitForState(editor, "rest");
+    await editor.locator('input[type="file"]').setInputFiles("tests/support/sample-game/0.jpg");
+    await expect(editor.locator(".crop")).toBeVisible();
+    await pause();
+    await editor.getByRole("button", { name: "Use this" }).click();
+    await expect(page).toHaveURL("/held");
+  } finally {
+    await forget(db, id);
+    await finish();
+  }
+});
+
 test("a hold is lifted", async ({ page }, info) => {
   const { db, member, theirs, finish } = await decider(page, info, "860", "lead");
   try {
@@ -202,7 +230,7 @@ test("a hold is lifted", async ({ page }, info) => {
     await lifting.getByRole("textbox").fill("It was somebody else.");
     await lift.click();
     await waitForState(call(page), "done");
-    await expect(page.getByText("Lifted. We told them.")).toBeVisible();
+    await expect(page.getByText("Lifted. They can use their account again.")).toBeVisible();
     await expect(call(page).getByRole("button", { name: "Give a strike" })).toBeFocused();
     await expect(call(page).getByRole("button", { name: "Suspend" })).toBeVisible();
     await expect(strikes(page)).toContainText("Lifted");

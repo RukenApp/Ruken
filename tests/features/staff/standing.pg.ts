@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { standing } from "../../../src/features/accounts/accounts.ts";
-import type { AccountView, Decided } from "../../../src/features/staff/staff.browser.ts";
+import type { AccountView, Decided, Refused } from "../../../src/features/staff/staff.browser.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -25,7 +25,7 @@ const person = async (more: object = {}) => {
 };
 const strike = (over: object = {}) => ({ do: "strike", reason: "scam", note: "", step: "warning", ...over });
 const hold = (over: object = {}) => ({ do: "hold", reason: "scam", note: "", days: 7, ...over });
-const lift = (hold: string, over: object = {}) => ({ do: "lift", hold, why: "It was a mix-up.", ...over });
+const lift = (holds: string | string[], over: object = {}) => ({ do: "lift", holds: [holds].flat(), why: "It was a mix-up.", ...over });
 
 const event = (id: string, job: Job, ticks: string[], request?: Request) => ({ request, url: new URL(origin), params: { id }, locals: {
   root: { auth: { baseURL: origin, secret: "test", production: false } }, viewer: { userId: staffer, name: "Kai" },
@@ -38,7 +38,7 @@ async function press(id: string, body: object, { job = "lead" as Job, ticks = []
   const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => POST(event(id, job, ticks, request)) });
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   const raw = await response.text();
-  return { status: response.status, raw, said: (raw ? JSON.parse(raw) : null) as Decided & { says?: string } };
+  return { status: response.status, raw, said: (raw ? JSON.parse(raw) : null) as Decided & Partial<Refused> };
 }
 async function open(id: string, job: Job = "lead") {
   const { load } = await import("../../../src/routes/staff/accounts/[id=id]/+page.server.ts");
@@ -114,9 +114,12 @@ it("lifts every suspension that runs, leaves the strike, and says why in the rec
   const id = await person();
   await press(id, strike());
   await press(id, strike({ step: "seven" }));
-  const { said } = await press(id, strike({ step: "thirty" })), running = said.standing.hold!.id;
-  const older = said.standing.holds.find(({ id }) => id !== running)!.id;
-  expect((await press(id, lift(older))).said.says).toBe("Someone changed this while you had it open. Open it again to see the latest.");
+  const { said } = await press(id, strike({ step: "thirty" })), running = said.standing.holds.map(({ id }) => id);
+  expect([running.length, running[0]]).toEqual([2, said.standing.hold!.id]);
+  for (const some of [running[0]!, running[1]!, [...running, "another"], [running[0]!, running[0]!]]) {
+    const { status, said: refused } = await press(id, lift(some));
+    expect([status, refused.says, refused.standing]).toEqual([409, "Someone changed this while you had it open. Open it again to see the latest.", said.standing]);
+  }
   const { status, said: lifted } = await press(id, lift(running), { job: "owner" });
   expect([status, lifted.until, lifted.standing.hold, lifted.standing.holds.map(({ state }) => state), lifted.standing.next]).toEqual([200, null, null, ["lifted", "lifted"], "forGood"]);
   const after = await kept(id);
@@ -128,6 +131,39 @@ it("lifts every suspension that runs, leaves the strike, and says why in the rec
   expect(await kept(id)).toEqual(after);
   await db.accountHold.updateMany({ where: { userId: id }, data: { liftedById: "another" } });
   expect((await press(id, lift(running))).status).toBe(409);
+});
+
+it("never lifts a suspension the person who pressed had not seen", async () => {
+  const id = await person();
+  await press(id, strike());
+  await press(id, hold({ days: 30 }));
+  // A Lead opens it with one suspension. A Checker's second strike then adds a shorter one, so the longest is still the Lead's.
+  const seen = (await open(id)).standing, struck = await press(id, strike({ step: "seven", reason: "hateful" }), { job: "checker" }), before = await kept(id);
+  expect([seen.holds.length, struck.said.standing.hold]).toEqual([1, seen.hold]);
+  const stale = await press(id, lift(seen.holds.map(({ id }) => id)));
+  expect([stale.status, stale.said.standing.holds.map(({ reason, state }) => [reason, state])]).toEqual([409, [["hateful", "now"], ["scam", "now"]]]);
+  expect(await kept(id)).toEqual(before);
+  // The answer names both, so the next press is about both.
+  expect((await press(id, lift(stale.said.standing.holds.map(({ id }) => id)))).said.standing.hold).toBeNull();
+  // One that was given after a lift is not covered by the same press sent again.
+  await press(id, hold({ days: 1 }));
+  expect((await press(id, lift(stale.said.standing.holds.map(({ id }) => id)))).status).toBe(409);
+});
+
+it("keeps what was said about a suspension with the staff notes, where a Checker reads it", async () => {
+  const id = await person(), key = crypto.randomUUID(), body = hold({ note: "Rang from (312) 555-0142 about it." });
+  for (let twice = 0; twice < 2; twice++) expect((await press(id, body, { key })).status).toBe(200);
+  expect((await open(id, "checker")).notes.map(({ words, by }) => [words, by])).toEqual([["Suspended. A scam or stealing info: Rang from ••• about it.", "Kai"]]);
+  const quiet = await person();
+  await press(quiet, hold());
+  expect((await open(quiet, "checker")).notes).toEqual([]);
+});
+
+it("answers a strike from an old screen with the step it would be now", async () => {
+  const id = await person();
+  await press(id, strike());
+  const { status, said } = await press(id, strike());
+  expect([status, said.standing.next, said.standing.strikes.length]).toEqual([409, "seven", 1]);
 });
 
 it("answers 404 to a lift by anyone but a Lead or the Owner, and to every press without the power, with no line", async () => {
@@ -176,7 +212,7 @@ it("takes only what the three cards send", async () => {
   const id = await person();
   for (const body of [{}, { do: "ban" }, strike({ reason: "fraud" }), strike({ reason: "nope" }), strike({ step: "eight" }), strike({ note: 1 }), strike({ note: "a\0b" }),
     strike({ note: "x".repeat(301) }), strike({ more: 1 }), strike({ days: 7 }), hold({ days: 2 }), hold({ days: "7" }), hold({ reason: "toString" }), hold({ step: "seven" }),
-    lift("any", { why: " " }), lift("any", { why: "x".repeat(501) }), lift("not an id"), lift("any", { reason: "scam" })])
+    lift("any", { why: " " }), lift("any", { why: "x".repeat(501) }), lift("not an id"), lift([]), lift(["any", "not an id"]), lift("any", { holds: "any" }), lift("any", { holds: [1] }), lift(Array(21).fill("any")), lift("any", { reason: "scam" })])
     expect((await press(id, body)).status, JSON.stringify(body)).toBe(400);
   expect((await press(id, strike(), { key: "again" })).status).toBe(400);
   expect((await press(id, strike(), { from: "https://elsewhere.test" })).status).toBe(403);

@@ -16,7 +16,7 @@
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import type { AccountView } from "./rooms/find.browser.ts";
-  import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Decided, type Standing } from "./rooms/safety.browser.ts";
+  import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Decided, type Refused, type Standing } from "./rooms/safety.browser.ts";
   import { dayOf } from "./views.ts";
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done";
@@ -35,12 +35,12 @@
   let tile: HTMLElement, needed = $state<HTMLElement>();
   $effect.pre(() => { asking = phase === "asking" || phase === "saving" || phase === "failed"; });
 
-  const saving = $derived(phase === "saving"), hold = $derived(standing.hold);
+  const saving = $derived(phase === "saving"), hold = $derived(standing.hold), running = $derived(standing.holds.filter(({ state }) => state === "now"));
   /** Why nobody can decide here, or nothing when someone can. */
   const shut = $derived(view.own ? view.solo ? a.ownSolo : a.ownCall : !view.strikes ? a.notYours
     : standing.onStaff ? a.onStaff + ". " + a.onStaffLine : view.state === "leaving" ? w.leaving : hold && !hold.until ? w.isGone : null);
-  const titles = $derived({ strike: w.giving(view.name), hold: w.suspending(view.name), lift: w.lifting });
-  const does = { strike: w.give, hold: w.suspend, lift: w.lift };
+  const titles = $derived({ strike: w.giving(view.name), hold: w.suspending(view.name), lift: w.lifting(running.length) });
+  const does = $derived({ strike: w.give, hold: w.suspend, lift: w.lift(running.length) });
   const reasons = $derived((call === "strike" ? STEP_REASONS : STRIKE_REASONS).map(value => ({ value, title: w.reasons[value] })));
 
   function open(next: Call) {
@@ -68,7 +68,7 @@
       return;
     }
     const order = call === "strike" ? { do: call, reason, note: typed, step: standing.next }
-      : call === "hold" ? { do: call, reason, note: typed, days: Number(days) } : { do: call, hold: hold?.id, why: typed };
+      : call === "hold" ? { do: call, reason, note: typed, days: Number(days) } : { do: call, holds: running.map(({ id }) => id), why: typed };
     const body = JSON.stringify(order);
     if (pending?.body !== body) pending = { body, key: crypto.randomUUID() };
     phase = "saving";
@@ -83,7 +83,9 @@
         close();
         phase = "done";
       } else {
-        says = response.status === 429 ? words.shell.limited : response.status === 409 ? (await response.json() as { says: string }).says : words.shell.nogo;
+        says = response.status === 429 ? words.shell.limited : words.shell.nogo;
+        // The card then shows how the account stands now, so the next press is about that.
+        if (response.status === 409) ({ says, standing } = await response.json() as Refused);
         phase = "failed";
       }
     } catch {
@@ -99,7 +101,7 @@
     {:else}
       {#if hold?.until}
         <p>{w.suspended(dayOf(hold.until, locale))}</p>
-        {#if view.lifts}<Button wide variant="quiet" data-call="lift" onclick={() => open("lift")}>{w.lift}</Button>
+        {#if view.lifts}<Button wide variant="quiet" data-call="lift" onclick={() => open("lift")}>{does.lift}</Button>
         {:else}<p class="hint">{w.leadsOnly}</p>{/if}
       {/if}
       {#if standing.next === "forGood"}<p class="hint">{w.last}</p>
@@ -127,8 +129,10 @@
       {:else if call === "hold"}
         <p>{w.suspendLine}</p>
         <section><h3>{w.howLong}</h3><ChoiceList label={w.howLong} choices={SUSPEND_DAYS.map(n => ({ value: String(n), title: w.days(n) }))} bind:value={days} /></section>
-      {:else if hold?.until}
-        <p>{w.strike(w.reasons[hold.reason], dayOf(hold.at, locale))}<br />{w.suspended(dayOf(hold.until, locale))}</p>
+      {:else}
+        {#each running as { id, reason, at, until } (id)}
+          {#if until}<p>{w.strike(w.reasons[reason], dayOf(at, locale))}<br />{w.suspended(dayOf(until, locale))}</p>{/if}
+        {/each}
         <p>{w.liftLine}</p>
       {/if}
       {#if call !== "lift"}<section bind:this={needed}><h3>{w.reason}</h3><ChoiceList label={w.reason} choices={reasons} bind:value={reason} /></section>{/if}
@@ -139,7 +143,7 @@
       <p class="hint">{call === "lift" ? w.liftWhy : words.shell.inRecord}</p>
       <!-- A reason picked after "Pick a reason first" answers it. -->
       {#if phase === "failed" && !(reason && says === words.shell.noReason)}<FieldError text={says} />{/if}
-      <Button wide variant={call === "lift" ? "main" : "danger"} state={saving ? "busy" : "rest"} busyWord={words.shell.saving} onclick={press}>{does[call]}</Button>
+      <Button wide variant={call === "lift" ? "main" : "danger"} state={saving ? "busy" : call === "lift" && !running.length ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={press}>{does[call]}</Button>
     {/snippet}
   </Card>
 {/if}

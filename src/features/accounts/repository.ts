@@ -27,8 +27,9 @@ export async function hasMoney(db: AccountDatabase, userId: string) {
 
 /** The suspensions running at `now`: not lifted, and for good or with an end still to come. */
 export const heldAt = (now: Date) => ({ liftedAt: null, OR: [{ until: null }, { until: { gt: now } }] }) satisfies Prisma.AccountHoldWhereInput;
-/** Two can run at once. The one that ends last is the one that counts, and Postgres puts one with no end first. */
-const longestHold = (now: Date) => ({ where: heldAt(now), orderBy: { until: "desc" }, take: 1 }) satisfies Prisma.User$holdsArgs;
+/** Two can run at once. The first is the one that ends last, which is the one that counts: Postgres puts no end first. */
+const running = (now: Date) => ({ where: heldAt(now), orderBy: { until: "desc" } }) satisfies Prisma.User$holdsArgs;
+const longestHold = (now: Date) => ({ ...running(now), take: 1 }) satisfies Prisma.User$holdsArgs;
 
 export function repository(db: AccountDatabase, clock: Clock) {
   return {
@@ -546,15 +547,15 @@ async function lockStanding(tx: StandingTx, userId: string, now: Date) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
   const user = await tx.user.findUnique({ where: { id: userId }, select: {
     status: true, staffMember: { select: { endedAt: true } }, staffAssignments: { take: 1, select: { id: true } },
-    holds: { ...longestHold(now), select: { id: true, kind: true, until: true } },
+    holds: { ...running(now), select: { id: true, kind: true, until: true } },
   } });
-  const hold = user?.holds[0] ?? null;
+  const holds = user?.holds ?? [], hold = holds[0] ?? null;
   const refusal = !user || user.status === "deleted" ? "missing" as const
     : user.status !== "active" ? "leaving" as const
     // A role with no `StaffMember` row is someone who has not set up yet.
     : user.staffMember && !user.staffMember.endedAt || user.staffAssignments.length ? "staff" as const
     : hold?.kind === "for_good" ? "gone" as const : null;
-  return { refusal, hold };
+  return { refusal, hold, holds };
 }
 
 /** What staff decide about an account. Each press is one transaction with its record line and what the person is told. */
@@ -580,7 +581,7 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
       return {
         next: nextStep(strikes, at), onStaff: onStaff > 0, holds: states,
         strikes: strikes.map(({ liftedAt, ...strike }) => ({ ...strike, state: strikeState({ ...strike, liftedAt }, at) })),
-        /** The one a lift names, as `longestHold` picks it. */
+        /** The one that ends last, as `longestHold` picks it. */
         hold: states.filter(({ state }) => state === "now").reduce<(typeof states)[number] | null>((last, one) => last && ends(last) >= ends(one) ? last : one, null),
       };
     },
@@ -609,10 +610,13 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
         return { until: until && hold?.until && hold.until > until ? hold.until : until };
       }),
 
-    /** Suspends an account for some days, with no strike. `id` is the press's own key. */
-    hold: (userId: string, press: Press, input: { id: string; reason: StrikeReason; days: number }): Promise<Decided> =>
+    /**
+     * Suspends an account for some days, with no strike. `id` is the press's own key. A suspension has nowhere of its own
+     * for what staff said about it, so `note` is kept with the account's staff notes.
+     */
+    hold: (userId: string, press: Press, input: { id: string; reason: StrikeReason; days: number; note: string | null }): Promise<Decided> =>
       db.$transaction(async tx => {
-        const at = now(), { id, reason, days } = input, until = daysAfter(at, days);
+        const at = now(), { id, reason, days, note } = input, until = daysAfter(at, days);
         const { refusal, hold } = await lockStanding(tx, userId, at);
         const sent = await tx.accountHold.findUnique({ where: { id }, select: { userId: true, reason: true, madeById: true, fromAt: true, until: true } });
         if (sent) return sent.userId === userId && sent.reason === reason && sent.madeById === press.actorId
@@ -620,20 +624,24 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
         if (refusal) return refusal;
         if (hold) return "held";
         await tx.accountHold.create({ data: { id, userId, kind: "days", reason, fromAt: at, until, madeById: press.actorId } });
+        if (note) await tx.staffNote.create({ data: { subjectKind: "account", subjectId: userId, words: note, byId: press.actorId, at } });
         await tell(tx, { userId, kind: "hold", reason, at });
         await appendRecord(tx, { ...line(userId, press, at), action: "account.hold", detail: { reason, days } });
         return { until };
       }),
 
-    /** Ends every suspension that is running, so the person is back at once. `hold` is the one that was on the screen. */
-    lift: (userId: string, press: Press, input: { hold: string }): Promise<Decided> =>
+    /**
+     * Ends every suspension that is running, so the person is back at once. `holds` are the ones that were on the screen,
+     * and one that was not there is never lifted unseen.
+     */
+    lift: (userId: string, press: Press, input: { holds: readonly string[] }): Promise<Decided> =>
       db.$transaction(async tx => {
-        const at = now(), { refusal, hold } = await lockStanding(tx, userId, at);
+        const at = now(), { refusal, holds } = await lockStanding(tx, userId, at), seen = new Set(input.holds);
         const lifted = { liftedAt: at, liftedById: press.actorId };
         // The same press sent twice finds what it already did.
-        if (!hold && await tx.accountHold.count({ where: { id: input.hold, userId, liftedById: press.actorId } })) return { until: null };
+        if (!holds.length && await tx.accountHold.count({ where: { id: { in: [...seen] }, userId, liftedById: press.actorId } }) === seen.size) return { until: null };
         if (refusal) return refusal;
-        if (hold?.id !== input.hold) return "changed";
+        if (holds.length !== seen.size || !holds.every(({ id }) => seen.has(id))) return "changed";
         await tx.accountHold.updateMany({ where: { userId, ...heldAt(at) }, data: lifted });
         await tell(tx, { userId, kind: "hold_lifted", at });
         await appendRecord(tx, { ...line(userId, press, at), action: "account.lift" });
