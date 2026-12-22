@@ -22,7 +22,7 @@ Order of authority where sources differ: the newest dated line in `owner-rules.m
 - **A maker decides** whether fan clips and streams of their game show, and whether the pulse does. Turning clips off hides them; turning them on brings them back.
 - **Creator pay.** A studio can give 5, 10, 15 or 20 percent of what its games make. Each game's part goes to creators by the new, paying players each one brought. Everyone who shares the studio's money must agree.
 - **`What you earned`** shows each month, where it came from, and when it's paid. It uses the same bank or wallet, the same $25 and the same payday as makers.
-- **The pulse**: `312 playing` beside a game's name, off until its maker turns it on.
+- **The pulse**: `310 playing` beside a game's name, off until its maker turns it on, and never shown under 10.
 - **Ruken** has a room for fan clips to check, reports on clips and streams, and two switches that turn uploads or streams off for everyone.
 
 Not here: a real Twitch or Kick account, a real AI check, real pay (Gate 3); texts and pushes about any of it (Slice 11); the page with all fan clips of one game, which nobody has drawn.
@@ -48,7 +48,7 @@ Standing directives, newest first:
 |---|---|---|
 | **Buildable and testable now** (local, CI, PR previews) | Every unit of section 12, with every outside company behind a port and its `off` or `fake` adapter, and every gate of section 2 open outside production | Starts when Slice 10 has merged, then proceeds under the overnight directive. Each unit merges on Neon's code review; each UI unit also on Opus's design review at real device sizes |
 | **Gate 1: dependency** | **None is needed.** The upload is the browser's own, the player is Twitch's own page in a frame, and signing in to Twitch or Kick is two plain requests | A unit that finds it needs a package stops and asks |
-| **Gate 2: workflows and the Cloudflare account** | No workflow file, binding, `wrangler.jsonc` line, new cron or secret. One job path joins the hourly cron line that already runs, and the encoder and the file store are the ones in use | A unit that finds it needs one stops and asks |
+| **Gate 2: workflows and the Cloudflare account** | No workflow file, binding, `wrangler.jsonc` line, new cron or secret. One job path joins the hourly cron line that already runs. The file store is the one in use, and so is the encoder: its Durable Object class gets one more method and one more named object, which needs no new binding and no new migration tag (section 3.3) | A unit that finds it needs one stops and asks |
 | **Gate 3: vendor accounts, secrets, spend. MONEY** | **Not called, not configured:** a Twitch app, a Kick app, their keys and terms, Twitch's or Kick's player in our page, an AI that checks clips, a child-safety matching service, and every real payout. Opening uploads also costs money for encoding and storage (section 3.8) | One owner card for each: "fan clips", "Twitch", "Kick", "creator pay", listed in section 15. The way to build without them is the fakes |
 | **Gate 4: production data** | Three create-only migrations reach the live database by the existing deploy. No backfill, no change to an existing table | Covered by the automatic deploy rule and the overnight directive. A rollback file run against tables that hold rows is the owner's |
 | **Gate 5: screens no approved mockup draws** | A creator's inbox rows; the one-look check of a new channel; the staff's locked clips; `Not here` when the phone is too narrow for Twitch's player; the line before Twitch's player loads; a creator's held money; the terminal's words | Built from library blocks against the nearest approved picture. Each merges on Opus's design review. Listed in section 15 |
@@ -59,20 +59,23 @@ This spec PR changes one file. It does not edit `plan.md`, `owner-rules.md`, `cu
 
 ## Facts read for this spec (2026-12-22 UTC, read only)
 
-**This repository, at the base of this branch.** Slice 8 is part merged. Slices 9 and 10 are plans (Slice 10's as of `4111851`), so everything named from them is a name in a spec, not code.
+**This repository, at `main` `95d0461`.** Slice 8 is part merged. Slices 9 and 10 are plans, so everything named from them is a name in a spec, not code.
 
 - **Clips today.** `src/features/games/clips.ts` holds `CLIP_MAX_BYTES = 30_000_000`, reads the whole body into the Worker's memory, checks the first bytes for MP4, MOV or WebM, and wants 15 to 60 seconds. `encodeClips()` asks the encoder container for the sizes; `ladders.ts` holds the key shapes (`clips/<public id>/<shape>-<16 hex>`), `LADDERS_PER_RUN = 30` and three tries. The original is kept beside its sizes for good.
-- **The encoder** is `cloudflare/encoder/`, a container on a Durable Object, at most three at once. It writes the sizes, `poster.jpg` and `facts.json` with the length, width and height it measured itself. Outside production `fake-encoder.ts` answers.
+- **The encoder** is `cloudflare/encoder/`, a container on a Durable Object, at most three at once. Each clip has an object of its own, and `stream()` answers at once and works later, so **asking for six clips starts six**. It writes the sizes, `poster.jpg` and `facts.json` with the length, width and height it measured itself. Outside production `fake-encoder.ts` answers, and keeps the bytes it was sent as each size, with whatever a phone wrote into them.
 - **If the original is missing, `makeLadder()` answers "gone" and empties the folder.** So an original can't be deleted without changing that rule for fan clips.
 - **`src/routes/media/[...key]/+server.ts`** answers a clip's sizes as `public, max-age=31536000, immutable`, with no question asked. Pictures go through `pictureAccess()`, which can answer public, private or `404`.
 - **The feed.** `createFeedService(deps)` in `src/features/feed/service.ts` takes ranked items and builds a page. The private ranker's contract is not ours to change. `FeedScreen.svelte` draws `FeedOverlay` and `ClipInfo`, and already loads `TasteCard` and `SendCard` only when they are needed. Marks are kept by game (`GameMark`), not by clip.
-- **Playing.** `startPlay()` in `src/features/play/sessions.ts` makes a `PlaySession` with its basis. A page that is open says so every 30 seconds in `PlayBeat`, with `attentive` false when the person looked away. Nothing records where a player came from.
-- **Age.** `ageBand()` calls someone whose age is unknown `under16`. `docs/superpowers/map/profile.md` line 17: for someone under 18, only friends see more than the name, address, counts and Follow.
+- **Playing.** `startPlay()` in `src/features/play/sessions.ts` makes a `PlaySession` with its basis. A page that is open says so every 30 seconds in `PlayBeat`, with `attentive` false when the person looked away. The first such message comes 30 seconds after the start. **Nobody plays signed out, free games included.** Nothing records where a player came from, and two places lose it: `src/routes/play/[slug]/+page.server.ts` sends someone to sign in or join with the page's path and not its query, and `destination()` in `src/features/feed/share.ts` does the same for a Play pressed while signed out.
+- **Age.** `ageBand()` calls someone whose age is unknown `under16`. `docs/superpowers/map/profile.md` line 17: for someone under 18, only friends see more than the name, address, counts and Follow. The live Privacy page says the same: "Others see just your name, address, counts and Follow."
 - **Staff.** Slice 8 builds the To check queue with one finding, an answer and a look again, and says its queue "is what it will use" for fan clips. `Appeal.subjectKind` and `StaffSwitch.name` are free text, so both take new words with no migration. `ModerationNotice.kind` is a closed list, so creators need a notice table of their own.
 - **Child-harm material.** Slice 8 writes: "A child safety report is always a person's and is the owner's today." There is no law desk, no matching service, and no rule for what is kept or who may look. **That is an open owner and legal decision**, and section 3.6 lists what waits for it.
+- **Previews are open.** Their addresses are public, and so are the test accounts' sign-ins, in `scripts/seed-preview.ts`.
+- **Search engines.** Only pages on other hosts than the public one get `x-robots-tag: noindex`. `/sitemap.xml` and `/help` are made from one list of articles, and the terminal's commands, its help and its MCP tools are files in the npm package, which can't know a gate.
+- **Small numbers.** The Studio's Numbers shows `Fewer than 10` for a week under 10 people. The Privacy page says "Only friends can see what you're playing now".
 - **There is no Content-Security-Policy on the app.** Only the games gate sends one (`src/features/play/gate.ts`). So a frame from another company needs no policy change today, and if a policy is ever added it must name that company.
 - **Cookies.** The live page says: "Ruken has no cookies for ads, and none that follow you to other websites." `src/features/shell/consent.ts` asks about errors and visits only.
-- **What `/feed` loads first**, on the branch that sets the new limit (`t3/feed-first-load`, measured from its build with a script that adds up the page's static scripts): 64 files, 125,250 bytes compressed. The limit there is 128,000. **About 2,750 bytes are free.**
+- **What `/feed` loads first**, by the test on the branch that sets the new limit (`t3/feed-first-load`, still changing): the limit is 128,000 bytes compressed, the comment beside it says "never raise it", and it counts every script that comes until half a second passes with no more, so one that comes late counts too. **About 1,490 bytes are free**, as this plan's reviewer measured. `FeedScreen.svelte` asks for a second page only once the person has moved on from the first clip and is two from the end, which that test never does. The first page has every live game once, up to 50 clips.
 
 ### What the vendors' public pages say
 
@@ -86,12 +89,15 @@ Read on 2026-12-22. No account was made and nothing about Ruken was sent.
 | The player must be at least 400 by 300 pixels. Playing by itself needs that size and the player on the screen; "The exception is mobile devices, on which video cannot be played without user interaction" | [dev.twitch.tv/docs/embed/video-and-clips](https://dev.twitch.tv/docs/embed/video-and-clips/) |
 | A site must "obtain authorization from the applicable Twitch end users before using their channels' content to market or promote a commercial product or service"; must not "modify, replace, interfere with, limit, block, cover, or obscure" the player; must not "target children under 13"; must keep a clear path to the source | [Twitch Developer Services Agreement](https://legal.twitch.com/en/legal/developer-agreement/), Schedule 1 |
 | No player "in exchange for any compensation … from a content provider on a site … the content provider does not own" | the same |
-| Copies of Twitch's data kept at most 24 hours, deleted when the person takes back their yes, never sold or passed on | the same |
+| Copies of Twitch's data kept "for only a twenty-four hour time period without further sharing it with third parties"; deleted when the person takes back their yes (section VI, F) | the same |
+| Nobody under 13. From 13 until someone is an adult, only while a parent or guardian supervises and agrees | [Twitch Terms of Service](https://legal.twitch.com/en/legal/terms-of-service/), section 2 |
 
 **Twitch, knowing who is live**
 
 | What | Where |
 |---|---|
+| `is_mature` on a stream "is deprecated and returns only false" | [Get Streams](https://dev.twitch.tv/docs/api/reference/streams) |
+| A channel's `content_classification_labels`, such as `MatureGame`, `Gambling` and `DrugsIntoxication`, for up to 100 channels in one request | [Get Channel Information](https://dev.twitch.tv/docs/api/reference/channels), [the labels](https://dev.twitch.tv/docs/api/reference/ccls) |
 | 800 points a minute for one app | [dev.twitch.tv/docs/api/guide](https://dev.twitch.tv/docs/api/guide/) |
 | It can call us when a stream starts, ends or changes. That needs an address of ours open to the web; it is free for people who said yes to our app | [manage-subscriptions](https://dev.twitch.tv/docs/eventsub/manage-subscriptions/) |
 | An app that keeps someone's sign-in token must check it every hour | [validate-tokens](https://dev.twitch.tv/docs/authentication/validate-tokens/) |
@@ -102,9 +108,11 @@ Read on 2026-12-22. No account was made and nothing about Ruken was sent.
 |---|---|
 | Its player is a page, `player.kick.com/<name>`, with `autoplay` and `muted`. No least size is given | [help.kick.com](https://help.kick.com/en/articles/8010826-how-to-embed-your-kick-livestream) |
 | The same rules about covering, permission, pay and 24 hours, **and not on a site that "target children under 16"** | [Kick developer terms](https://dev.kick.com/terms-of-service), Schedule 1 |
-| Sign-in with proof of the request; up to 100 people asked about at once, with title, category, a mark for grown-up streams and how many watch; signed calls to us when a stream starts, ends or changes. No published limit on how often | [docs.kick.com](https://docs.kick.com) |
+| Who is live, for "a maximum of 100 user IDs" in one request, with the title, the category, `has_mature_content` and how many watch | [docs.kick.com/apis/livestreams](https://docs.kick.com/apis/livestreams), `GET /public/v1/users/livestreams` |
+| Sign-in with proof of the request; signed calls to us when a stream starts, ends or changes. No published limit on how often | [docs.kick.com](https://docs.kick.com) |
+| Nobody under 13. Under 18 only "with the supervision of a parent or legal guardian and their consent" | [Kick Terms of Service](https://kick.com/terms-of-service) |
 
-**Both** want 13 or older, and a parent's yes under 18. When asked with a plain request, `player.twitch.tv` set two cookies that last about 13 months, and `player.kick.com` set two of Cloudflare's, all allowed inside other sites' pages. How Twitch marks a stream for grown-ups, and what it sends when someone takes back their yes, was not confirmed; Gate 3 does.
+**What both players set was seen, and no page we found says it.** A plain request to `player.twitch.tv` on 2026-12-22 set `unique_id` and `unique_id_durable`, which last about 13 months, and `server_session_id`; one to `player.kick.com` set Cloudflare's `__cf_bm` and `_cfuvid`. All are allowed inside other sites' pages. **Not confirmed:** what either sends when someone takes back their yes. Gate 3 finds out.
 
 **Cloudflare.** One request can carry at most 100 MB on the plan in use, and a Worker has 128 MB of memory ([limits](https://developers.cloudflare.com/workers/platform/limits/)). Storage is $0.015 for a GB each month, and $0.0185 from 2027 ([R2](https://developers.cloudflare.com/r2/pricing/)); sending files out is free. Containers cost $0.00002 a second for a processor and $0.0000025 for a GB of memory ([containers](https://developers.cloudflare.com/containers/pricing/)).
 
@@ -123,7 +131,7 @@ Read on 2026-12-22. No account was made and nothing about Ruken was sent.
 
 - `src/features/creators/` **(new)** holds posts, their files, checks, marks, reports, channels, streams, who brought a player, and the pulse. It knows nothing of money.
 - `src/features/money/` gains the creator pool: two files of its own and one step inside the final month. It reads what `creators` wrote, as it reads `store` and `membership`.
-- `games` keeps the encoder and the file rules. `play` doesn't change: the play route tells `creators` that someone arrived.
+- `games` keeps the encoder and the file rules. `play` doesn't change: the play route tells `creators` that someone arrived, and keeps the post's id in the address when it sends them to sign in or join.
 - The feed asks `creators` for posts through a function handed to it. The private ranker is not told, and its contract doesn't change.
 - Creator studio screens are in `src/features/studio/creator/`, staff screens in `src/features/staff/`.
 - `src/lib/words/en.ts` gains two short words, for the pulse. Everything else is in areas of its own.
@@ -140,25 +148,26 @@ Read on 2026-12-22. No account was made and nothing about Ruken was sent.
 | `/studio/creator/earned`, `/studio/creator/earned/[month=month]`, and `…/file` | What you earned; one month; the same as CSV | K2 |
 | `/studio/money/creators`; `…/creators/[ask=id]` | The creator pool; one ask about it, with Yes and No | K1 |
 | `/c/[post=id]` | One post, on the feed's screen. What Share copies | E1 |
-| `/staff/to-check/fan-clips`, `…/[post=id]`; `/staff/to-check/channels` | Clips to check; one clip; new channels to look at | C3; H1 |
+| `/staff/to-check/fan-clips`, `…/[post=id]`; `/staff/to-check/channels` | Clips to check; one clip; new channels to look at | C3; H4 |
 | `/staff/reports/clip/[post=id]` | One reported clip or stream | E3 |
+| `/studio/creator/streams/fake/[page]` | Outside production only: the fake's sign-in, channel and player pages | H1; H3 |
 
 | Command | Body | Unit |
 |---|---|---|
 | `POST /api/creators/posts` | `{ game, bytes, type, says, mine: true }`; answers the new post's id | D2 |
 | `PUT /api/creators/posts/[post=id]/file` | the clip itself | D2 |
-| `PUT /api/creators/posts/[post=id]`; `DELETE` | `{ says }` while a draft, `{ send: true }`, or `{ lookAgain: "…" }`; delete | D2; D1 |
+| `PUT /api/creators/posts/[post=id]`; `DELETE` | `{ lookAgain: "…" }`, `{ says }` while a draft, or `{ send: true }`; delete | D1 (`lookAgain`, delete), then D2 |
 | `PUT /api/creators/posts/[post=id]/mark` | `{ kind: "like" \| "save" \| "repost", on }` | E2 |
 | `POST /api/creators/watched` | `{ posts }`, up to 10 ids | E2 |
 | `POST /api/creators/posts/[post=id]/report` | `{ reason, note? }` | E3 |
 | `POST /api/creators/streams`; `DELETE /api/creators/streams/[place]` | `{ place }`, answers where to go; unlink | H1 |
 | `POST /api/creators/on-air` | `{ session, token }`, from the play page | H2 |
 | `GET /api/creators/stream/[post=id]` | is it still live, and how many watch | H3 |
-| `PUT /api/make/[game]/creators` | `{ fanClips?, pulse? }` | G1 (`pulse`), F1 (`fanClips`) |
+| `PUT /api/make/[game]/playing-now`; `PUT /api/make/[game]/fan-clips` | `{ on }` each. Two addresses, so each has one gate and neither has to read its body to know which | G1; F1 |
 | `POST /api/money/creators`; `PUT /api/money/creators/[ask=id]` | `{ percent, clips }`; `{ answer: "yes" \| "no" \| "take_back" }` | K1 |
 | `POST /api/money/creators/questions` | `{ month, line, says }` | K2 |
 | `PUT /api/staff/creators/posts/[post=id]` | `{ pass: true }`, `{ sendBack: reason }`, `{ lock: true }`, `{ takeDown: reason }`, `{ putBack: true }` | C3, E3 |
-| `PUT /api/staff/creators/channels/[channel=id]` | `{ pass }` or `{ refuse: reason }` | H1 |
+| `PUT /api/staff/creators/channels/[channel=id]` | `{ pass }` or `{ refuse: reason }` | H4 |
 
 `[place]` is a new matcher for `twitch` and `kick`. `[month=month]` is Slice 10's. Every other uses `src/params/id.ts`.
 
@@ -174,24 +183,36 @@ One file, `src/features/creators/gates.ts`, holds five plain values. In producti
 |---|---|---|
 | `uploads` | Posting, checking, showing, marking, sharing and reporting fan clips, everywhere: the screen, the API and the terminal | Everything in section 3.6, the Privacy line, the rules for posting, and the owner's yes to the cost |
 | `streams` | Linking a channel, going on air, and every stream shown | A Twitch app under Ruken's own name, its Privacy line, a lawyer's look at the terms |
-| `playerHere` | Twitch's player inside our page. While shut, `Watch here` is `Watch on Twitch` | The Cookies and Privacy lines about Twitch's player |
+| `playerHere` | Twitch's player inside our page. While shut, `Watch here` is `Watch on Twitch` | The Cookies and Privacy lines about Twitch's player, and a look at the real player in each layout |
 | `brings` | Keeping which post brought a new player | The Privacy line about it |
-| `pool` | The creator pool, creators' statements and `What you earned` | `brings`, its Privacy line, and the maker agreement's words about it |
+| `pool` | The creator pool, creators' statements and `What you earned` | `brings`, its Privacy line, the maker agreement's words about it, and **the owner's answer to Slice 10's first question** (who gets the money of members who played nothing), because decision 1 can't hold without it |
 
 | Address or command | Open when |
 |---|---|
-| `/studio/creator`, `/c/…`, `mark`, `watched`, `report`, a game's `fanClips`, `/staff/reports/clip/…` | `uploads` or `streams` is, for posts of the kind that is open |
-| `/studio/creator/post`, `/studio/creator/clip/…`, `/api/creators/posts` and `…/file`, `/staff/to-check/fan-clips…` | `uploads` |
-| `/studio/creator/streams…`, `/api/creators/{streams,on-air,stream}`, `/staff/to-check/channels` | `streams` |
-| `/studio/creator/earned…`, `/studio/money/creators…`, `/api/money/creators…` | `pool` |
+| `/studio/creator`; `/c/…`; `/api/creators/watched`, and `mark` and `report` on a post; `PUT /api/make/[game]/fan-clips`; `/staff/reports/clip/…`; `PUT /api/staff/creators/posts/…` | `uploads` or `streams` is. With one open, a post of the other kind is `404` |
+| `/studio/creator/post`, `/studio/creator/clip/…`; `/api/creators/posts` and the rest under it; `/staff/to-check/fan-clips…`; the `fan_clips` switch; `/media/fan/…`; `/api/v1/fan-clips…` | `uploads` |
+| `/studio/creator/streams…`; `/api/creators/streams…`, `/api/creators/on-air`, `/api/creators/stream/…`; `/staff/to-check/channels`; `PUT /api/staff/creators/channels/…`; the `live_streams` switch; `/api/v1/streams…` | `streams` |
+| `/studio/creator/earned…` and its file; `/studio/money/creators…`; `/api/money/creators…`, its questions among them; `/api/v1/money/creators` | `pool` |
+| `PUT /api/make/[game]/playing-now` and the terminal's `set playing-now` | always |
+| `/studio/creator/streams/fake/…` | never in production |
+| What this slice adds to pages that exist: `/feed`, `/g/…`, `/@…`, `/me`, `/inbox`, `/make/inbox`, `/make/<game>`, `/studio/money`, `/@…/money`, `/staff` with its nav and counts, Held money, Payday and the questions room | the page answers as before and leaves the part out while its gate is shut |
+| `/help/…`, `/sitemap.xml`, the terminal's other commands and their MCP twins | nothing of this slice is there until the PR that opens the gate brings it |
 
-- **No page links to a `404`.** The same `gate()` that answers an address decides whether anything points at it: the Creator tile, the buttons and rows of the Creator studio, the Creator pool card on Money, the split page's first line, inbox rows, the staff's nav, counts and two switches, and the terminal's help. `What you earned` links to `How you're paid` only while the payouts port is on, because that page is a `404` otherwise. A test walks every link on every page, with each gate shut in turn, and with the provider `off`.
+- **One table in `gates.ts` holds the rows above by route**, and rule 7 of section 10 walks every route file. One that reaches `creators` or the creator pool and isn't in the table fails.
+- **No page links to a `404`.** The same `gate()` that answers an address decides whether anything points at it: the Creator tile, the buttons and rows of the Creator studio, the Creator pool card on Money, the split page's first line, inbox rows, the staff's nav, counts and two switches. `What you earned` links to `How you're paid` only while the payouts port is on, because that page is a `404` otherwise. A test walks every link on every page, with each gate shut in turn, and with the provider `off`.
 - **A link ships with the page it opens**, so no unit points at one that hasn't merged.
 - **Kick's player has no gate**, because no code loads it. Linking Kick is behind `streams` and a Kick app of its own.
-- **Shut means shut on the server.** Every address and command above answers `404` before it reads a body, asks a query or takes a limit, and no job touches a row.
+- **Shut means shut on the server.** Every address and command above answers `404` before it reads a body, asks a query or takes a limit, and no job touches a row. The one exception: with one of `uploads` and `streams` open, an address both use reads the post's kind first.
 - **Opening order.** `streams` and `uploads` don't need each other. `brings` can open before `pool`, but then it keeps something nothing uses, so it shouldn't. `pool` never opens before `brings`.
-- **In a preview** only an account whose email is on the test domain may upload (`TEST_EMAIL_DOMAIN`), because a preview's address is public and its clips would be seen by nobody at Ruken.
+- **Outside production, only the repository's own sample clips can be sent**: `tests/support/maker-clip.mp4`, 16 seconds, and the two of 3 seconds in `src/stories/clips/`, known by size and SHA-256 in `samples.ts`. A preview's address and its test sign-ins are public, and its encoder keeps a file as it came, so any other rule would let anyone put anything there. Another file is refused before it is stored: `Only Ruken's sample clips can be sent here.` (proposed, never seen in production). A test works the numbers out again from the files, and reads that they hold no place or time.
 - **The pulse has no gate.** It keeps one new thing, a maker's switch, and shows a number that names nobody (section 6).
+- **What a gate's own PR brings**, so nothing in public speaks of a shut door:
+
+| The PR that opens | Its value, the approved words and the two dates, and |
+|---|---|
+| `uploads` | the help answer `How do I post a fan clip?`, which puts it in the sitemap; `ruken fan-clips`, `fan-clips post`, `fan-clips delete`, `set fan-clips`, and their MCP twins |
+| `streams` | `ruken streams`, `streams unlink`, `set fan-clips` if it isn't there yet, and their twins |
+| `pool` | `ruken money creators` and its twin |
 
 ## 3. Fan clips
 
@@ -237,10 +258,11 @@ stateDiagram-v2
   taken_down --> deleted
 ```
 
-- **Hidden isn't a state.** A shown clip is hidden while its game has fan clips off, its game is down or off, its creator is on hold or closing their account, or a report that it could harm a child waits for a person. It is worked out when asked, so it comes back by itself when the reason goes.
-- **One function, `canSee(viewer, post)`, answers for every place**: the feed, the game page, a profile, `/c/`, marks, reports, the API and the file itself. It takes the state, what hides it, the viewer's age against the game's, blocks and mutes both ways with the creator and with the maker, and whether the creator is under 18.
+- **Hidden isn't a state.** A shown clip is hidden while its game has fan clips off, its game is down or off, its creator is on hold or closing their account, the maker and the creator have blocked each other, the game's age is now above the creator's, or a report that it could harm a child waits for a person. It is worked out when asked, so it comes back by itself when the reason goes. The rules for posting in 3.1 therefore hold for what is already up: a block or a new age rating that comes after the clip hides it, as one before it would have refused it.
+- **A stream has four states**: `live`, `ended`, `taken_down` and `locked`. It goes from `live` to `ended`; from either to `taken_down` or `locked`; from `taken_down` to `ended` when it is put back, or to `locked`. Taking it down or locking it ends it too, so the channel has no open stream left. One taken down never goes live again: going live anew makes a new post, once its channel is passed again.
+- **One function, `canSee(viewer, post)`, answers for every place**, for clips and streams alike: the feed, the game page, a profile, `/c/`, marks, reports, the API and the file itself. It takes the state, what hides it, the viewer's age against the game's, blocks and mutes both ways with the creator and with the maker, and whether the creator is under 18.
 - **`locked` has no way out in this slice.** Nobody opens it, no job deletes it, and the creator can't either. It waits for the owner's rule (section 3.6).
-- **`failed` says whose fault it was.** `too-short`, `too-long` and `unreadable` come from the encoder's own measurement. Three tries that ended without one are `ours`: the creator reads `We couldn't get this clip ready. Try again.` (proposed), and it doesn't count towards their five a day.
+- **`failed` says whose fault it was.** `too-short`, `too-long` and `unreadable` come from the encoder's own measurement. Three tries that ended without one are `ours`: the creator reads `We couldn't get this clip ready. Try again.` (proposed), and the first one in a day doesn't count towards their five. Later ones do, so a file that breaks the encoder can't be sent for ever.
 
 ### 3.3 The upload
 
@@ -252,8 +274,12 @@ stateDiagram-v2
 - **At most 95 MB**, checked against the size the browser declares and again as the bytes pass through. The mockup says 1 GB: Cloudflare takes 100 MB at most in one request, and today's 30 MB would refuse most minutes filmed on a phone.
 - **The file goes straight to storage**, never whole into memory: `putStream()` to `fan/<post id>/original`, of a type read from its first bytes. A half-sent file is deleted by the sweep.
 - **The encoder's own measurement decides the length**, not the browser's. Under 15 or over 60 seconds is `failed`, with half a second of grace at the top.
-- **The original is deleted once the sizes are recorded.** It holds where and when it was filmed, which phones write into every video, and it is about half of what a clip would cost to keep. The sizes carry none of that; a test reads the encoder's output for it. `makeLadder()` learns that for `fan/` a missing original with recorded sizes is done, not gone.
-- **Makers' clips go first.** The hourly run asks for theirs, then for fan clips, one at a time and at most 6 an hour, so a flood of fan clips never holds up a game going out. That is 144 a day, over the daily limit of 100.
+- **The original is deleted once the sizes are recorded.** It holds where and when it was filmed, which phones write into every video, and it is about half of what a clip would cost to keep. The sizes carry none of that; a test reads the encoder's output for it. What is lost with it, for a clip that turns out to harm a child, is on the owner's card (section 15). `makeLadder()` learns that for `fan/` a missing original with recorded sizes is done, not gone.
+- **Fan clips are made one at a time, on a line of their own.** Today every clip has a Durable Object of its own, so six asked for at once would start together and fill all three containers. `ClipEncoder` gets one more method, `line(keys)`, used on one object with a fixed name, `fan-clips`:
+  - It keeps the keys in its own storage in the order they came, and drops one it already has. Its alarm takes the first, makes its sizes in its one container, takes it off the list, and sets the next alarm. So two are never made at once, whoever asks, and makers' clips always have the other two containers. A maker's clip that finds none free waits as it does today.
+  - A try is written down before the container starts. A clip that fails goes to the end of the list, and after three tries it is given up as `failed`, so one bad file can't hold up the rest. When no container is free, the line looks again after 5 minutes and counts no try.
+  - Sending a clip puts it on the line. The hourly `/jobs/encode-clips` puts on whatever still waits, and writes down what is done, as it does for makers.
+  - It is the class, the binding and the migration tag that are there now, so `wrangler.jsonc` doesn't change. At about 5 minutes each, the line makes the 100 a day in under 9 hours.
 - **What the browser sends is hostile until measured.** The container opens it with no secret, no network but the Worker, and a time limit, as it does for makers.
 
 ### 3.4 The check
@@ -262,9 +288,9 @@ Nobody but the creator and staff sees a clip before this.
 
 - **Three findings**, as drawn: Music, Right game, OK for kids. Each is `clear`, `not sure` or `not clear`.
 - **In production no AI runs**, because the port `ClipJudge` is `off`, so **a person looks at every clip**. The fake answers from words in the clip's text, so previews and tests reach every state.
-- **When an AI is on, it passes a clip alone only if all of this holds**: all three findings are clear, it isn't the creator's first clip, the creator is 18 or older, and it isn't a look again. Everything else is a person's. The owner's card names the first clip, the unsure ones and the looks again; **under-18 creators are added here** (decision 6).
+- **When an AI is on, it passes a clip alone only if all of this holds**: all three findings are clear, a person has passed a clip of this creator's before and none was taken down in the last 90 days, the creator is 18 or older, and it isn't a look again. Everything else is a person's. The owner's card names the first clip, the unsure ones and the looks again; **under-18 creators are added here** (decision 6).
 - **The AI only passes or asks.** It never sends a clip back and never locks one.
-- **The staff's room** (`#fanclips`) is Slice 8's To check with one more kind. The clip is blurred and silent until pressed. Under it are the game, the words, the findings, and whether it's a first clip. `Put it in the feed`, or `Send it back` with a reason: `Music we can't use`, `It isn't this game`, `It's someone else's video`, `It isn't OK for kids`, `It's too blurry`, and one more, `It shows who you are` (proposed), for a clip by someone under 18 with a face, a name, a school or a voice saying them.
+- **The staff's room** (`#fanclips`) is Slice 8's To check with one more kind. The clip is blurred and silent until pressed. Under it are the game, the words, the findings, whether it's a first clip, and how many of this person's clips were sent back or taken down before, since the same file can be posted again as a new clip. `Put it in the feed`, or `Send it back` with a reason: `Music we can't use`, `It isn't this game`, `It's someone else's video`, `It isn't OK for kids`, `It's too blurry`, and one more, `It shows who you are` (proposed), for a clip by someone under 18 with a face, a name, a school or a voice saying them.
 - **A third press, `This could harm a child`**, locks it at once. It asks `Sure?` first, because nothing in this slice undoes it. No reason is asked, and nothing is told to the creator but that it can't be shown (section 3.6).
 - **Nobody checks their own clip**, by Slice 8's rule. An owner who is truly alone may, and the record says `done alone`.
 - **An older answer never wins.** An answer names the state it saw. If the clip moved meanwhile, it gets `409`.
@@ -280,9 +306,14 @@ Nobody but the creator and staff sees a clip before this.
 | Being made at once, for one person | 1 | the encoder is shared |
 | Waiting for a check, for one person | 3 | the room stays readable |
 | New drafts, for one person | 3 an hour, 5 a day | |
+| New stream posts, for one channel | 20 a day | going back and forth between two games makes a new post each time |
 | Kept, for one person | 100 | about 7 GB, or $0.13 a month |
-| New clips a day, for all of Ruken | 100 | about $1.10 of encoding |
+| New clips a day, for all of Ruken | 100, of which at most 50 from people who never had one passed | about $1.10 of encoding |
 | Reports by one person | Slice 8's own limit | |
+
+**Twenty accounts could use up the 100 a day, so half of it is kept.** At most 50 a day come from people who have never had a clip passed. New accounts can fill that half, and with 3 waiting each it takes 17 of them while the checks are behind; no number of them can take the half kept for people whose clips have passed. A draft with no file after an hour stops counting, so the day can't be used up with nothing. One press turns uploads off. What is left: on such a day, new people wait until tomorrow.
+
+A day is Chicago's, as in Slice 10. A deleted clip still counts, so deleting and posting again gives nobody more. The 3 waiting and the 3 an hour hold across midnight.
 
 Each is counted by the server inside the transaction that makes the row, after two advisory locks taken in this order: one for the person, one for the day. So two tabs can't both be the fifth. Over one, the screen says which: `You've posted 5 clips today. Try again tomorrow.` (proposed). Over the shared one: `Lots of clips came in today. Try again tomorrow.` (proposed).
 
@@ -296,9 +327,9 @@ Each is counted by the server inside the transaction that makes the row, after t
 4. **Deleting or purging a clip that has been locked.** The code refuses today, on purpose: neither keeping for ever nor deleting is ours to choose.
 5. **Streams by anyone under 18.** A live stream can't be checked before others see it.
 
-**What the owner's decision has to say**, so the last unit before opening can build it: who is told, and in what time; who at Ruken may look, and whether they must; what is kept, where, and for how long; what the creator is told; whether other clips by that person are locked too; what staff who saw it are offered; and which matching service looks at each upload before a person does.
+**What the owner's decision has to say**, so the last unit before opening can build it: who is told, and in what time; who at Ruken may look, and whether they must; what is kept, where, and for how long; what the creator is told; whether other clips by that person are locked too; what staff who saw it are offered; **whether the time and place a phone wrote into the original are kept for such a clip**, since today they are deleted once the sizes are made, often before anyone has looked; and which matching service looks at each upload before a person does.
 
-**What is built now, so nothing is lost meanwhile**: the `locked` state; the press for it in the check and on a report; the clip hidden everywhere in that same moment, its file `404` for everyone, staff included; and one line in the record with the id, who and when, and no picture. The owner sees how many are locked.
+**What is built now, so nothing is lost meanwhile**: the `locked` state; the press for it in the check and on a report; the clip hidden everywhere in that same moment, its file `404` for everyone, staff included (a copy a browser already has can last its five minutes); and one line in the record with the id, who and when, and no picture. The owner sees how many are locked.
 
 ### 3.7 Music, and other people's videos
 
@@ -316,21 +347,21 @@ Each is counted by the server inside the transaction that makes the row, after t
 | Keeping: the sizes of a 60-second clip are about 71 MB | $0.0013 a month | $3.90 a month for each month of clips |
 | Sending it to viewers | $0 | $0 |
 
-Estimates, from Cloudflare's prices above and the sizes `ladders.ts` makes; Unit B2 measures a real one. In local and previews it is $0, because the encoder is a fake. **Opening `uploads` is new spend**, so it is on the owner's card.
+Estimates, from Cloudflare's prices above and the sizes `ladders.ts` makes; Unit B3 measures a real one. In local and previews it is $0, because the encoder is a fake. **Opening `uploads` is new spend**, so it is on the owner's card.
 
 ### 3.9 Deleting
 
 - **The creator deletes a clip at once**, with no question and no Undo, as the owner ruled. The row stays with no words and no file, so a report, a mark or a paid line still points at something. The files go right after the row commits; the sweep finishes any that a crash left.
-- **A clip under an open report can be deleted too**, and the case closes by itself, except one whose report says it could harm a child. That one is locked instead, and the creator sees it gone.
+- **A clip under an open report can be deleted too**, and the case closes by itself, except one whose report says it could harm a child. That one is locked instead, and the creator sees it gone. **Closing the account does the same**: the purge first locks every clip and stream with such a report that nobody has answered, and only then deletes (section 8.2). `locked` has no way out here, so a harmless clip that somebody reported wrongly is then kept after its creator deleted it. What happens to those is on the owner's card.
 - **Taking a clip down** needs one person with `reports`. It can be put back.
 
 ### 3.10 Reports
 
 - **Anyone signed in can report** a clip or a stream, once each, and change what they said. The reasons are the report card's own, with `It's someone else's` among them. A stream's report also links to the place's own way to report, since only they can end it.
 - **They go to Slice 8's reports queue**, as one case for each post (`#report1.clip`): the post, each reason and note with no reporter named, and how many came from accounts made today or from one address, as drawn. Then `Leave it up`, `Take it down` with a reason, or `This could harm a child`. Strikes are Slice 8's.
-- **The count never acts.** Nine accounts from one address are a sign about the reporters. The one exception is invariant 5's: a report that it could harm a child (a reason of its own, proposed words `It could harm a child`) hides the post until a person has answered, once. Someone can misuse that to hide one clip for a while, or to end a live stream. That is the safer mistake.
+- **The count never acts.** Nine accounts from one address are a sign about the reporters. The one exception is invariant 5's: a report that it could harm a child (a reason of its own, proposed words `It could harm a child`) hides the post until a person has answered, once. Someone can misuse that to hide one clip for a while, or to end a live stream. That is the safer mistake, once. Each stream is a new post, so "once for each post" would let one person end every stream somebody makes. **So a person whose last such report was answered `Leave it up` hides nothing with the next**: it goes to the top of the queue instead. Someone with many accounts can still do it once with each; the case shows how often this creator's posts were hidden that way before.
 - **An AI that hides a clearly bad clip until a person looks**, which the owner's card allows, isn't built. It comes with the real AI, behind the "fan clips" card.
-- A stream taken down ends its post, and its channel goes back to `waiting` for a person's look.
+- **A stream can be taken down or locked like a clip**, live or over. It leaves the feed, the game page, the profile, `/c/` and people's saved lists, and its players don't count (section 7.4). Its channel goes back to `waiting` for a person's look, so nothing new of that creator shows until then.
 - Reporters read `Thanks` and nothing about the outcome, as for games.
 
 ## 4. Streams
@@ -342,22 +373,22 @@ The creator presses Link Twitch, says yes on Twitch's own site, and comes back (
 - **The words before they go** say what they agree to (proposed): `We show your live stream on Ruken, beside the game you're playing, with your name and how many are watching.` That is the permission Twitch's and Kick's terms ask a site to have.
 - **Each trip out has a one-use row** with a random state, a proof (PKCE), the person's session and ten minutes to live. Coming back with another person's session, twice, or late fails and links nothing.
 - **One channel, one member.** `That Twitch is linked to another member.` One of each place for each member.
-- **A person at Ruken looks at a new channel once** before its streams show: its name, its picture there, and whether it is what it says. A live stream can't be checked before others see it, so the channel is (decision 11, Gate 5). A changed name is looked at again. Nobody at Ruken looks at their own.
-- **Unlink** asks first, as drawn, then ends any stream and deletes the row.
+- **A person at Ruken looks at a new channel once** before its streams show: its name, its picture there, and whether it is what it says. A live stream can't be checked before others see it, so the channel is (decision 11, Gate 5). A changed name, which each answer about who is live carries, is looked at again. Nobody at Ruken looks at their own. **Unlinking doesn't wipe the slate**: the room says when this person had a channel refused or a stream taken down before, from the record, which outlives the channel's row.
+- **Unlink** asks first, as drawn, then ends any stream and deletes the row. While a stream of that channel is locked, or has an unanswered report that it could harm a child, the row is kept out of sight instead, because it is all that says whose stream it was. That channel can't be linked again meanwhile, by anyone.
 - **A yes taken back on Twitch's side** must delete what we hold. How we hear of it is part of Gate 3: either their call to us, which needs an open address, or asking about each channel once a day.
 
 ### 4.2 How Ruken knows a stream is of a Ruken game
 
 **The creator is playing it, on Ruken, at that moment.** That is the answer to `plan.md` line 692's first question. Twitch and Kick have no category for most Ruken games, a title can say anything, and Ruken already knows who is playing what.
 
-1. The play page of someone with a passed channel calls `POST /api/creators/on-air` when it opens and every two minutes, with its session id and that session's token. Nobody else's page makes the call.
+1. The play page of someone with a passed channel calls `POST /api/creators/on-air` once its first "still here" message is answered, about 30 seconds after the start, and then every two minutes, with its session id and that session's token. Nobody else's page makes the call.
 2. The server checks the token, that the session is theirs, that its last beat was attentive, and that the game takes streams.
-3. It asks the place's port whether that channel is live. At most once a minute for each person, whatever their tabs do.
+3. It asks the place's port whether that channel is live. At most once a minute for each channel, whatever their tabs do: one update of the channel's `askedAt`, which only one call can win.
 4. **Live**: it makes or refreshes one `LiveStream` post, for this person, this channel, this start time and this game. **Not live**: it ends an open one.
 5. **A stream counts as live while it was seen in the last 5 minutes.** So closing the game, closing the laptop or stopping the stream each end it within 5 minutes, and no job has to notice.
 
 - **Changing game** ends the post for the old game and makes one for the new.
-- **A stream marked for grown-ups** on Twitch or Kick isn't shown, whatever the game.
+- **A stream marked for grown-ups** on Twitch or Kick isn't shown, whatever the game. On Twitch that is any of the channel's `content_classification_labels`, until the owner says which are fine, and never `is_mature`, which always says no. On Kick it is `has_mature_content`.
 - **`Live on Twitch, but not on Ruken`** shows in the Creator studio with the reason, as drawn: `You're not playing a Ruken game that allows streams`.
 - **The place is down**: nothing changes, and the stream fades after 5 minutes.
 - **On a console or an app outside Ruken** we can't see them play, so it doesn't show. The Creator studio says so (proposed): `Play the game on Ruken while you stream, and your stream shows up here.`
@@ -373,19 +404,21 @@ export interface Streams {
   who(code: string, verifier: string): Promise<{ id: string; name: string } | "said-no" | "stale" | "down">;
   /** One answer for each id asked. `gone`: the place no longer has this channel. */
   live(ids: readonly string[]): Promise<ReadonlyMap<string, Live | "not-live" | "gone"> | "down">;
+  /** The channel's own page, and the player for a frame on `host`. No frame: the place's player isn't used. */
+  pages(name: string, host: string): { channel: URL; frame: URL | null };
 }
-export type Live = { startedAt: Date; title: string; watching: number | null; grownUps: "yes" | "no" | "unknown" };
+export type Live = { name: string; startedAt: Date; title: string; watching: number | null; grownUps: "yes" | "no" | "unknown" };
 ```
 
 **No answer has two meanings.** An id the place leaves out is `gone` or `not-live`, and the adapter must find out which. `gone` ends the stream and puts the channel back to `waiting`; `not-live` ends the stream only; `down` changes nothing. `unknown` for grown-ups is treated as `yes`, so it isn't shown. `ClipJudge` is the same: `not sure` is about the clip, `down` is about the service, and both go to a person.
 
-`streamsOf(root, place)` hands out `off` in production and the fake elsewhere. The fake's sign-in is one page of ours that is `404` in production; a channel's name says what it does: live, ended, for grown-ups, or down.
+`streamsOf(root, place)` hands out `off` in production and the fake elsewhere. The fake's sign-in is one page of ours that is `404` in production; a channel's name says what it does: live, ended, for grown-ups, or down. **Its player and its channel page are ours too**, so no preview, test or story ever loads anything of Twitch's or Kick's. What Twitch's real player does in each layout is looked at once, by hand, before `playerHere` opens.
 
 ### 4.4 In the feed, and Watch here
 
 - **In the feed** (`#fresh.live`): the game's own clip, the creator's face and name, `LIVE`, `1.2k watching`, Like, Save, Repost and Share, `Play`, and `Watch here`. Nothing from Twitch loads.
 - **`Watch here`** opens the viewer (`.live.watch`). Before Twitch's player loads for the first time in a visit it says (proposed): `Twitch plays this, and may keep cookies on your device.` with `Watch here` and `Open on Twitch`. That page isn't loaded, and none of its cookies are set, until they press. **`playerHere` shuts all of this**; then the button is `Watch on Twitch`.
-- **The player** is `https://player.twitch.tv/?channel=<name>&parent=<our host>&muted=true&autoplay=true` in a frame with `allow="autoplay; fullscreen"`. It is never covered and never smaller than 400 by 300. While it is open, toasts, the consent question and the pad's hints sit below it, not over it. It starts without sound where the browser lets it start; elsewhere Twitch shows its own play button.
+- **The player** is the address the port gives, in a frame. The fake gives our own page. Twitch's adapter, when it comes, gives `https://player.twitch.tv/?channel=<name>&parent=<our host>&muted=true&autoplay=true`, and Kick's gives none. The frame has `allow="autoplay; fullscreen"`. It is never covered and never smaller than 400 by 300. While it is open, toasts, the consent question and the pad's hints sit below it, not over it. It starts without sound where the browser lets it start; elsewhere Twitch shows its own play button.
 - **Under 400 wide** there is no player: `Watch on Twitch`, and `Turn your phone sideways to watch here.` (proposed). Turned, it appears.
 - **Around it**: Back to the feed, the creator, Follow, the game by its maker, Play, `Open on Twitch`, and `Report this stream`.
 - **The viewer asks Ruken every minute** whether it's still live. Ended: `Rosa's stream ended`, `Thanks for watching. Moss Runner is one tap away.`, and Play. Won't load: `This stream won't play`, with Try again.
@@ -394,7 +427,7 @@ export type Live = { startedAt: Date; title: string; watching: number | null; gr
 
 ### 4.5 What we keep of a stream
 
-The title and how many watch are the place's data. They are cleared within an hour of the stream's end, by the hourly sweep, and after 24 hours at most, and never sent to an AI, a maker's numbers or pay. What stays is ours: this person was live, from when to when, in this game, on this place.
+The title and how many watch are the place's data. They are cleared within an hour of the stream's end, by the hourly sweep, and after 24 hours at most, and never sent to an AI, a maker's numbers or pay. A stream taken down or locked keeps to the same 24 hours, as the terms say; whether the law wants more for one that is locked is on the owner's card. What stays is ours: this person was live, from when to when, in this game, on this place.
 
 ### 4.6 Under 18
 
@@ -408,10 +441,11 @@ Twitch and Kick let 13 to 17 stream with a parent. Ruken's rule is that nobody s
 
 ### 5.1 In the feed
 
-- **For you.** The ranker's page comes first and unchanged. Then, after every fifth clip, at most one post goes in, from a game on that same page and not the one beside it. A live stream before a fan clip; each creator once a page; none among the first four.
+- **For you.** The ranker's page comes first and unchanged. **The first page of a visit has no post at all.** On each page after it, after every fifth clip, at most one post goes in, from a game on that same page and not the one beside it. A live stream before a fan clip; each creator once a page; and a post already shown in this visit is dropped by the screen, or a small set of posts would come round on every page.
 - **Which one** is picked by the page's own seed, so Back and a second load show the same. The ranker, its cursor and its contract don't change: the post is added after, and its key is `c.<post>~<the clip before it>`, which no other item can have.
+- **What that costs**: the first page has every live game once, up to 50 clips, so with 50 games someone meets their first fan clip after 50. It keeps the first load small and lets every game go first. If it turns out to be too late, posts can be asked for at the person's first move instead, which is one more address (decision 13).
 - **Followed** also shows posts by people you follow, from the last 30 days, at most 20, newest first.
-- **`/c/<post>`** opens the feed with that post first. A post you can't see is `404`, the same page whatever the reason.
+- **`/c/<post>`** opens the feed with that post first. A post you can't see is `404`, the same page whatever the reason. **Every answer under `/c/` carries `x-robots-tag: noindex`**, whoever the creator is, and none is in the sitemap. Its link preview shows the game and `A fan clip on Ruken` (proposed), and never the creator's name or picture.
 - **Marks.** Like, Save and Repost on a post are its own, in `CreatorMark`, and not the game's. Follow follows the creator. Saved, Liked and Reposts on your page list posts beside games. A post that is hidden leaves those lists and comes back with it.
 - **More** has the drawn rows: `Report this clip`, `Not interested`, and `Stop showing Rosa's clips` or `streams`, which is the mute that exists.
 - **`Watched 2,310 times`** is a count for each day with no names. The posts' module sends one call when a post has played for 3 seconds, and the count buys nothing, so faking it is worth nothing. The mockup says `2,310 people watched it`; people would mean keeping who watched what (decision 14).
@@ -423,8 +457,8 @@ Twitch and Kick let 13 to 17 stream with a parent. Ruken's rule is that nobody s
 | Loaded first, for everyone: the pulse, a hook for posts, `from` on Play, marks by post | +396 bytes | +77 bytes |
 | Loaded only when a page holds a post: `CreatorInfo`, the viewer, the calls | 3,070 bytes | 466 bytes |
 
-- **The rule: at most 700 bytes more on the first load** for this whole slice, against the 128,000 limit. Unit G1 may use 200 of them and E2 the rest. `feed-budget.pw.ts` holds the total, and each PR prints the difference.
-- The posts' module is asked for as soon as a page with one is on its way, and that page waits for it. If it doesn't come, the page shows without its posts.
+- **The rule: at most 700 bytes more on the first load** for this whole slice, of the about 1,490 that are free under the 128,000 limit, which never goes up. Unit G1 may use 200 of them and E2 the rest. That leaves about 790 for everything after. If less than 700 is free when G1 starts, the slice's share is what is free less 200, and E2 moves more into the posts' module. `feed-budget.pw.ts` holds the total, and each PR prints the difference.
+- **How the posts' module stays out of the first load.** The test counts late scripts too, so waiting isn't enough: nothing may ask for it. The first page has no post, and only the answer to a later page can name one. That page is asked for once the person has moved on and is two clips from the end. The module is then loaded by `import()` in that answer's handler, and the page waits for it. It isn't preloaded, and it isn't in the list `src/lib/ui/ahead.ts` fetches early. If it doesn't come, the page shows without its posts. A test opens `/feed` with posts waiting, plays the first clip, and fails if any script of `creators` was asked for. `/c/` and Followed may start with a post and load it at once; they aren't the page the limit measures.
 - Twitch's player is never part of the feed's own weight.
 
 ### 5.2 On a game's page
@@ -442,14 +476,16 @@ Twitch and Kick let 13 to 17 stream with a parent. Ruken's rule is that nobody s
 
 `#live`'s `In the feed` card, on `/make/<game>`: **`Fan clips and streams`**, one switch for both, as drawn. Off asks once (`#fanq`), then hides at once every clip and stream of that game; `Off. The 12 clips are hidden and streams don't show. Turn it on and they show again.` Clips in the check stay there and pass into hiding. Creators are told once a day at most, in one row for each game. **`Playing now`** is the second switch, off at first.
 
-Any maker of a game can press either. The last press wins, and each is a line in the game's history.
+Any maker of a game can press either. The last press wins, and `GameCreators` keeps who pressed last and when.
 
 ## 6. Playing now
 
-- **The number**: different people with an attentive beat in the last 3 minutes in this game. Signed-out players of a free game count by their session. Staff, the game's own maker and testers don't.
-- **Off until the maker turns it on.** Then it shows beside the game's name in the feed, on a clip, a fan clip or a stream: a small mark and `312 playing`, read as `312 people playing now`.
-- **It hides under 5.** The mockup hides it when nobody plays. One, two or three would tell a friend that one certain person is playing (decision 16). The maker's own card always shows them the true number.
-- **One query for each page**, over the games on it that have it on, through the indexes that exist: sessions of the last 24 hours for each game, then their newest beat. The answer is kept 60 seconds in the Worker's memory. Unit G1 times it on a full table; past 20 milliseconds it is asked for after the page instead.
+- **The number**: different people with an attentive beat in the 3 minutes before the last five-minute mark on the clock (12:00, 12:05 and so on), in this game. Everyone who plays is signed in. Staff, the game's own maker and testers don't count.
+- **It is rounded down**: to ten, and from 1,000 to a hundred. So 312 people show as `310 playing`, read as `About 310 people playing now` (proposed).
+- **Off until the maker turns it on.** Then it shows beside the game's name in the feed, on a clip, a fan clip or a stream: a small mark and the number.
+- **It hides under 10, for everyone.** The mockup hides it when nobody plays. A small number tells on people: a game with one regular would say when that person is playing, and the Privacy page says "Only friends can see what you're playing now". **The maker's own card says `Fewer than 10` there**, in the Studio's own words for it, and the same rounded number above.
+- **Watching it can't follow one person.** Beats are only ever added, so the count at a mark is the same whoever asks, from whichever server and however often: there is no fresher number to compare with. It moves at most once in 5 minutes, by whole tens. When it does cross from 9 to 10 and back, it says that somebody came or went among ten people and not who. What is left is in the risks.
+- **One query for each page**, over the games on it that have it on, through the indexes that exist: sessions of the last 24 hours for each game, then their newest beat before the mark. The answer is kept in the Worker's memory until the next mark. Unit G1 times it on a full table; past 20 milliseconds it is asked for after the page instead.
 - It counts for nothing: not in the ranker, not in pay, not in the maker's numbers.
 - **It stores nothing about people**, so it opens in production when it merges.
 
@@ -460,7 +496,7 @@ Any maker of a game can press either. The last press wins, and each is a line in
 - **How much**: Off, 5%, 10%, 15% or 20% "of what your games make". **Between clips and streams**: 70 and 30, half and half, or 30 and 70. These are the drawn choices, and the database allows no others.
 - **It comes off the top, before shares**, so everyone who shares the studio's money gets a little less. So everyone must agree, by Slice 10's rules for a change of shares: everyone in the split now, and everyone in one that is agreed and hasn't started. Asking is the asker's own yes. A maker with no split decides alone. Money (`/studio/money`) opens for everyone an open question names, and the question is its first row. Someone who doesn't share yet sees the question and no amount.
 - **It starts on the 1st of the next month**, by the server's clock in Chicago. Turning it off is the same kind of change: `Off from 1 January. Creators keep what they earned until then.` A month that has begun never changes. If a studio agrees twice in one month, the last one counts.
-- **One question about money at a time for a studio.** While new shares are being asked, the pool can't be, and the other way round, because each asks people to agree to a sum the other would change. Both take one lock for the studio before they look.
+- **One question about money at a time for a studio.** While new shares are being asked, the pool can't be, and the other way round, because each asks people to agree to a sum the other would change. Both take one lock for the studio before they look. **What is agreed and hasn't started shows on the other's question**, so nobody says yes to a sum they can't see: a question about shares says `From 1 January, 10% goes to the creator pool first.` (proposed), and one about the pool names the shares that start then.
 - **Everyone can see it.** The split page's drawn first line, `First, 10% goes to the creator pool, for creators whose fan clips and streams bring players. What's left is shared:`, shows when there is a pool. It is a percent, never an amount.
 - A studio's games are one deal, not a choice for each game, as drawn. **The money is still shared game by game.**
 
@@ -468,9 +504,9 @@ Any maker of a game can press either. The last press wins, and each is a line in
 
 The owner's rule is real players who tapped Play and then played 15 minutes. The mockup adds that they were new to that game. In full:
 
-1. **They tapped Play on a post.** The Play button carries the post's id to the play page. The server takes it only if this person can see that post now, and it is of this game.
-2. **They are signed in as a member, and had never opened that game before.** Not the creator, not a maker of the game, not staff.
-3. **They played it for 15 minutes on days that count**: the `PlayDay` seconds of Slice 10, on days covered by a payment of theirs. So only paying members count, the same ones whose play moves the makers' pool. Someone on the free beta counts from the first day they paid for, if that is within 30 days of the tap. The 15 minutes have to come within those 30 days too.
+1. **They tapped Play on a post.** The Play button carries the post's id to the play page, `/play/<game>?from=<post>`. The server takes it only if this person can see that post now, and it is of this game. **The id lives through signing in, joining and the age check**: most people a clip brings aren't members yet. The play page puts its whole address in `next`, and the feed's own Play does so when someone is signed out. Nothing is written until the game opens for them.
+2. **They are signed in as a member, and had never opened that game before**: no session of theirs in it is older than the one just started. A row that was swept away uncounted doesn't make them new again, because sessions are kept. Not the creator, not a maker of the game, not staff.
+3. **They played it for 15 minutes on days that count**: the `PlayDay` seconds of Slice 10, on days covered by a payment of theirs. So only paying members count, the same ones whose play moves the makers' pool. Someone on the free beta counts from the first day they paid for, if that is within 30 days of the tap. The 15 minutes have to come within those 30 days too. **A payment that stands given back covers no days**, so someone who took their money back and pays again counts by the new payment, if they play 15 minutes on its days.
 
 - **One player counts once for a game, ever**, for one creator: the post they came from first. The database holds that.
 - **Their month is the later of two: the one they reach 15 minutes in, and the one whose pool their payment went into.** They are nearly always the same. The second is later when a payment waited for its fee, or was for longer than a month.
@@ -482,12 +518,12 @@ The owner's rule is real players who tapped Play and then played 15 minutes. The
 
 One pure function, `shareCreators()`, for one month and all studios:
 
-1. **What a game made** is its lines on the studio's statement: the makers' part of extras after fees and Ruken's 30%, its part of the makers' pool, and lost or reversed disputes on its extras. Not fans, not fixes, which belong to no game.
-2. **The game's part for creators** is that times the percent, rounded down. A game that made nothing, or less, gives nothing. If the studio's month as a whole, with every other line in it, is smaller than the sum of these, they are cut in proportion to it, and to nothing when it is zero or below. So creators are never paid from money the studio doesn't have.
+1. **What a game made** is its lines on the studio's statement: the makers' part of extras after fees and Ruken's 30%, its part of the makers' pool, and lost or reversed disputes on its extras. Not fans, not fixes, which belong to no game, and not what came back from creators, or the same cents would be shared again.
+2. **The game's part for creators** is that times the percent, rounded down. A game that made nothing, or less, gives nothing. If the studio's month as a whole, with every other line in it, is smaller than the sum of these, they are cut in proportion to it, each rounded down, and to nothing when it is zero or below; the cents that leaves stay with the studio. So creators are never paid from money the studio doesn't have.
 3. **Clips' side** is the drawn percent of that, rounded down; streams' side is the rest. A side that brought nobody gives its part to the other. If neither did, all of it stays with the studio.
 4. **Each side is shared equally by the players it counts**, so a creator's part goes by how many they brought.
-5. **No player brings more than their own payment put into the makers' pool**, over all games together. At $9.99 that is $4.70. If their parts add up to more, each is made smaller by the same proportion, and what is left over stays with the studio. Section 7.5 says why.
-6. **One rounding.** Each creator's parts of one side are added up in billionths of a cent and rounded down; the cents left go to the largest remainders, and a tie goes to the lower creator id. When step 5 cut nobody on a side, what is shared is the side's cents, to the last one. When it did, it is the sum of the parts, rounded down.
+5. **No payment brings creators more than it put into the makers' pool, ever**: over all games and all months together. At $9.99 that is $4.70. For each payment the function is handed what `PlayerCounted` already holds against it, in every month, and what is left is the most its player can bring now. If their parts add up to more, each is made smaller by the same proportion, and what is over stays with the studio. Section 7.5 says why.
+6. **Two roundings, and neither loses a cent.** Each creator's parts of one side are added up in billionths of a cent and rounded down; the cents left go to the largest remainders, and a tie goes to the lower creator id. When step 5 cut nobody on a side, what is shared is the side's cents, to the last one. When it did, it is the sum of the parts, rounded down. Then each creator's cents on a side are shared among their own players there in the same way, ties to the lower player id. `PlayerCounted` keeps those, so its rows add up to what the creator got. The limit of step 5 is kept before rounding, so a payment can go over it by less than a cent for each game, and what it went over counts as used.
 
 The same inputs always give the same answer, and it adds up: creators' cents plus what stays is what the game made.
 
@@ -507,15 +543,17 @@ The same inputs always give the same answer, and it adds up: creators' cents plu
 
 And where the limit acts: a game makes $2,000.00 and one player was brought. 10% is $200.00. The creator gets $4.70 and $195.30 stays with the studio.
 
+And over two months: someone pays $9.99 on 20 December, plays that game for 15 minutes on 25 December and another on 5 January, each brought by a clip. Both days are covered by the one payment. December gives its creator $4.70. January gives the other nothing, because the payment has nothing left, and that player is counted there at zero.
+
 The mockup's own month comes out as drawn: $64.40, 26 players by clips and 12 by streams, and `rosaplays` with 11 by clips gets $19.07.
 
 ### 7.4 In the month's final, and what it posts
 
 `makeFinal()` (Slice 10, section 3.5) gains one step, between sharing the pool and writing statements, inside the same transaction and under the same lock:
 
-1. Read every player whose month (7.2) is this one or an earlier one and who isn't counted yet, with their post, its state, and the payment that covers the day they reached 15 minutes. **Left out for good**: one whose creator shared that studio's money in the player's month; one whose month had no pool at that studio; one who reached 15 minutes after the creator's or the maker's last day. **Left out for now**: a payment given back; a post that is taken down, sent back or locked; a studio with no pool this month.
-2. Run `shareCreators()`. Write one `PlayerCounted` row for each player, with its cents. Its key is the game and the player, so a second one can't exist.
-3. Read this month's `CreatorLine` rows about refunds and disputes (7.5). The daily job wrote them under the ledger's lock, one for each `MoneyBack` and game, and posted nothing.
+1. Read every player whose month (7.2) is this one or an earlier one and who isn't counted yet, with their post, its state, and the payment that covers the day they reached 15 minutes. **Left out for good**: one whose creator shared that studio's money in the player's month; one whose month had no pool at that studio; one who reached 15 minutes after the creator's or the maker's last day. **Left out for now**: a payment given back; a clip or a stream that is taken down, sent back or locked, or that waits for a person's answer to a report that it could harm a child; a studio with no pool this month.
+2. Add up what `PlayerCounted` holds against each payment, over every month. Run `shareCreators()` with what is left of each. Write one `PlayerCounted` row for each player, with its cents. Its key is the game and the player, so a second one can't exist.
+3. Read this month's `CreatorLine` rows about refunds and disputes (7.5). The daily job wrote them under the ledger's lock, one for each `MoneyBack` and player counted by it, and posted nothing. A line whose creator or maker has gone by now isn't posted: nobody who has left is charged, and nobody is charged for them.
 4. For each studio with a part to give or a line of step 3, one entry, `creators:<month>:<studio>`, of the kind `release`: Dr `studios:<month>`, Cr each creator's `maker:<id>:payable`, with this month's lines taken off. An amount below zero turns its line round.
 5. Write each creator's `CreatorStatement` for the month, which the database then refuses to change.
 6. The studio's own statement gets one line, `creators`, below zero, as drawn: `Creator pool · 10% of what your games made ($644.00)`. Opening it shows each game. When something came back it gets `creators-back`. Then what is left is shared by percents as before.
@@ -540,13 +578,16 @@ Slice 10's checks stay as they are and still hold: `studios:<month>` ends at zer
 | **A lost dispute before final, reversed after it** | the player counts at the next final, if their row is still kept | nothing |
 | **A refund after it** | what that player brought comes off the creator's next statement, one line for each player, and goes back to the studio it came from. If the creator then owes, it comes off later pay; nobody is asked to send money | a `CreatorLine`, posted with the open month's final |
 | **Either one, when the creator or the maker is gone** | nothing is taken back: nobody who has left is charged, and nobody is charged for them | nothing |
+| **They take their money back after they were counted, and pay again later** | not counted again: once for a game is once. Someone who took it back before they were counted can still count by the new payment | nothing |
+| **Any of these before, during or after a hold** | the same end whatever came first: see `settlePlayer()` below | |
 | **A lost dispute on a membership** | the same as a refund. If it is reversed, the opposite line, as often as it turns, and only when a line took something back before | the same |
 | **A lost dispute on an extra** | nothing is taken from creators. That game made less in the open month, so its part for creators is smaller there, never below zero. Reversed: larger | Slice 10's lines |
 | **A clip taken down or sent back before final** | its players don't count then. If it is put back within the 90 days their rows are kept, they count at the next final | nothing |
+| **A report that it could harm a child is waiting at final** | its players wait for the answer, and count at a final after `Leave it up`, within the same 90 days | nothing |
 | **A clip taken down after final** | the pay stays. If the play or the clip was fraud, a person can hold it | nothing, or a hold |
-| **A clip locked** | as taken down | the same |
+| **A clip locked**; **a stream taken down or locked** | as a clip taken down | the same |
 | **The creator deletes the clip, or the maker turns clips off** | players already brought still count: the maker got them. No new ones | nothing |
-| **A stream's creator unlinks, or its channel is refused later** | unlinked: as deleted. Refused: as taken down | nothing |
+| **A stream's creator unlinks, or its channel is refused later** | unlinked: as deleted. Refused: its streams are taken down, and count as such | nothing |
 | **A creator on hold (7 or 30 days)** | posts hidden, so nobody new comes. What they are owed waits, as a maker's does | nothing |
 | **A creator banned for good** | the same with no end. No rule takes the money; two people can call a part fake | nothing, or a hold |
 | **A creator who leaves** | posts hidden at once. Players who reached 15 minutes by their last day still count at final. They are paid first, then deleted, by Slice 10's `mayGo()` and its 80 days | their last pay |
@@ -561,20 +602,46 @@ Slice 10's checks stay as they are and still hold: `studios:<month>` ends at zer
 | **A payment still waiting for its fee** | its player waits with it, and is not lost | nothing |
 | **A month's final is undone half way** | no row of this slice is left | all or nothing |
 
+**One function works out what should stand, so the order can't matter.** `settlePlayer()` reads three facts about one counted player: the cents they were counted at; whether their payment stands given back now; and how much of them ended in a hold called fake, and how much of that went to the studio. What lines should have taken from the creator is then:
+
+- **given back**: their cents, less what a hold already sent to the studio;
+- **not given back**: what holds found fake, less what those sent to the studio. That is nothing, but where a payment was given back, the hold was fake, and the card company then turned round: the play was still fake.
+
+It writes the difference from the lines there are, `player_back` or `player_again`, and nothing when there is none, so running it twice changes nothing. The daily job calls it for each payment that turned, and the end of a hold calls it for each of its players in the same transaction.
+
+| $4.70 counted in December's final on 10 January | The creator ends with | The studio gets back |
+|---|---|---|
+| Refund on the 11th, hold on the 12th, fake on the 20th | $0 | $4.70, once |
+| Hold, refund, fake; or hold, fake, refund | $0 | $4.70, once |
+| Any of these, and the payment then stands again after all | $0 | $4.70: it was fake |
+| Refund, hold, let go | $0 | $4.70, by the refund |
+
 **Accounts made to farm it.** The danger is new here: with a small number of players brought, one player could be worth a great deal. In the example of 7.3, one friend with a $9.99 account would have brought $200. So:
 
-- **The limit in 7.3, step 5, makes it a loss.** An account puts $4.70 in and can bring creators at most $4.70, over every game it opens, once for each game. Even if the same people also own one of the games it plays, that is $9.40 back for $9.99, beside the one hole Slice 10 already names (its decision 3).
-- **A refund takes it back**, as with Bring a fan. What is left is someone who is paid, then has the money refunded, then walks away with what they owe: at most $4.70 for each paying account, once a year by a refund or by a card dispute that ends the membership, and nothing below $25. Slice 10 has the same hole for makers, at the same size.
+- **The limit in 7.3, step 5.** An account puts $4.70 in and can bring creators at most $4.70, over every game it opens and every month its payment covers.
+- **That alone is not enough while the other hole is open.** The same account can also play its own maker's games, and Slice 10's first open question is how much that earns: today a member who played nothing has their money shared by everyone's hours. The two together, for one $9.99 account in a month with 1,000 members:
+
+| What it plays, 3 hours a day in each | V1's way, as built: one in ten played nothing | One in four | Slice 10's proposed way: the same two |
+|---|---|---|---|
+| One game of its own | $9.36 + $4.70 = **$14.06** | $18.65 + $4.70 = **$23.35** | $5.22 + $4.70 = **$9.92**; $6.27 + $4.70 = **$10.97** |
+| Five | $27.10 + $4.70 = **$31.80** | $71.29 + $4.70 = **$75.99** | the same as one |
+| Eight, which fills the day | $39.55 + $4.70 = **$44.25** | $107.75 + $4.70 = **$112.45** | the same as one |
+
+- **So `pool` stays shut until the owner has answered that question** (section 2). With the proposed way an account loses money while fewer than 11 in 100 members played nothing. If the most one player can bring were half of what they put in, $2.35, that would be 38 in 100. Both are on the card, together.
+- **Their pay waits until the player can't take the money back.** A member may take back the payment for the days they are in, once in 12 months (Slice 9). Six accounts that pay on 12 December could be counted on 10 January and refunded on the 11th, and leave a creator $28.20 to walk away with. So Payday's list (Slice 10, section 7.3) takes two sums off what a creator is owed: what still stands in it of a player whose paid days aren't over (not what is held or already taken off), and any line written and not posted yet. It first writes the lines that are missing. The $25 is asked after that. Someone who paid after the 10th or so is therefore paid for one payday later, and `What you earned` says so (proposed): `$4.70 of this comes on 15 February, when that player's month is over.`
+- **Why the pay waits and not the counting.** Counting a player only at a later final would break two promises: a studio that turned its pool off meanwhile did agree to pay for that player's month, and there would be no month left to pay it from; and the player would be paid by another month's percent. So the sum is made as before, and nothing of Slice 10's month changes.
+- **What is left**: a card company can take a payment back long after its days are over, and so can a refund that Ruken's staff allow later. The line still comes off, but a creator who was paid and left doesn't pay it. That is at most $4.70 for each account, it takes six to reach $25, and each needs a card company that sides with it. Slice 10 has the same hole for makers, at the same size.
 - **Who counts** already leaves out free accounts, people who know the game, and the creator.
 - **`Look at these first`** on Payday gets one more plain query: a creator whose counted players are, for more than half, accounts under 30 days old, or who had three or more players refunded.
 - **A person can hold it**, next.
 
 ### 7.6 Held money
 
-- **Holding, letting go and calling it fake use Slice 10's rows, rooms and presses**: one person holds, two decide, a fresh code, only what is still owed, and no press or command while `moneyOn(root)` says no. The hold is a `MoneyHold` with one `MoneyHoldPart`, the creator's. A row beside it, `CreatorHold`, says it is about a creator, and `CreatorHoldPlayer` which players. If less than their sum is still owed, each player's part of the hold is smaller in proportion.
+- **Holding, letting go and calling it fake use Slice 10's rows, rooms and presses**: one person holds, two decide, a fresh code, only what is still owed, and no press or command while `moneyOn(root)` says no. The hold is a `MoneyHold` with one `MoneyHoldPart`, the creator's. A row beside it, `CreatorHold`, says it is about a creator, and `CreatorHoldPlayer` which players. If less than their sum is still owed, each player's part of the hold is smaller in proportion: rounded down, the cents left to the largest remainders, ties to the lower player id. `CreatorHoldPlayer` keeps each part, so they add up to the hold. A player's part is never more than their cents less what an earlier hold found fake, and a player in an open hold can't go into another.
 - **It is one creator's pay from one studio in one month**, or from the players they tick there. The room shows how many players, how old their accounts are, and when each came. It is worked out from `PlayerCounted`, which has the cents.
 - **Fake goes back to the studio it came from**, in the open month: Dr `held:<hold>`, Cr `studios:<open month>`, with a `CreatorLine` that only the studio's statement shows, in `creators-back`. The creator's money left what they're owed when it was held, so it isn't taken twice. The owner's card says "it goes back to the makers' pool next month"; that was about makers' own pool money. A creator's pay came out of one maker's part, so giving it to all makers would make that maker pay for the fraud (section 15). If the maker is gone, it does go to the pool.
-- **A player is never taken back twice.** One whose payment was given back while their part was held already came off the creator's pay (7.5). So calling a hold fake first gives that player's cents back to the creator, in the same entry, and sends only the rest to the studio. After a hold was fake, a refund of one of its players, or a dispute on them reversed, moves only what the hold didn't reach, which is usually nothing. So a creator never gets paid again for play that was fake.
+- **A player is never taken back twice, whichever came first.** When a hold ends as fake, the part of any of its players whose payment stands given back at that moment goes back to the creator, in the same entry, and only the rest goes to the studio. It doesn't matter whether the money was given back before the hold, during it, or before the refund's line was posted: that line takes the player off, once. After it, a refund or a dispute that turns moves only what `settlePlayer()` says, which is usually nothing. So a creator never gets paid again for play that was fake. If the creator is gone, all of it goes to the studio, because no line took anything back.
+- **A hold on a creator's pay and one on the studio it came from.** While the studio's month is held, the creator's hold for that month can't be ended: the room says to answer the studio's first. If the studio's was fake, the creator's fake part goes to the makers' pool and not to that studio. One found later is held from the month the money went back to.
 - **A hold on a studio's month** (Slice 10) reaches only what the studio kept. When it is worked out from ticked accounts, their part of a game's money is made smaller by what that game gave to creators, read from that month's final statement and not worked out again, or sharers would lose money they never had. It never touches creators.
 - **The creator reads why**, and can ask about the line.
 
@@ -600,7 +667,9 @@ As Slice 10's: `Ask` beside a line, 90 days, one answer, the same staff room. A 
 | Two staff answering one clip; an answer and a delete | an update that names the state it saw; the second gets `409` |
 | A pass and `This could harm a child` | the same; if the pass was first, the lock moves it from `shown` |
 | The encoder finishing and a delete | the encoder's write needs `making`; on a deleted post it writes nothing and the sweep takes the files |
-| Two hourly runs encoding one clip | the marks `ladders.ts` keeps today, and one fan clip at a time |
+| Two hourly runs, or a send and a run, putting one clip on the line | the line keeps a key once, and one object works through it (section 3.3) |
+| A report that a clip could harm a child, and its deletion or its creator's purge | the post's row is locked first by each. A report that is there when the delete looks locks the clip; one that comes after it finds nothing |
+| Two tabs asking whether a channel is live | one update of `askedAt`, which one wins |
 | Two people linking one channel | a unique key on the place and its id |
 | Two play pages of one person on air | one open stream for each channel, by a partial unique index |
 | One player tapping Play on two posts | one row for a game and a player; the first stays |
@@ -608,6 +677,9 @@ As Slice 10's: `Ask` beside a line, 90 days, one answer, the same staff room. A 
 | The last two yeses; a yes and a take-back; midnight between them | the ask's row; the month is read after the lock, from the database's clock |
 | Two final presses, or final and a late refund | Slice 10's ledger lock. A refund that gets it first leaves the player out; one after makes a line in the open month |
 | Final and a clip taken down | final reads the post's state inside its transaction. A take-down that commits first counts; one after changes nothing that was paid |
+| Two finals, and one payment that covers play in both months | the ledger's lock: the second reads what the first counted, so the payment's limit holds over both |
+| A refund and a hold, in either order; a hold's end and the daily job | the ledger's lock, and `settlePlayer()`, which reads what stands and not what happened first |
+| The payday list and a refund on a payment's last day | the list writes missing lines first, in its own transaction |
 | Final and a purge of the creator | the ledger's lock: `closeMoney()` takes it, then asks `mayGo()` again |
 | A hold and a payout | Slice 10's: the ledger's lock, and only what is still owed |
 
@@ -621,10 +693,11 @@ As Slice 10's: `Ask` beside a line, 90 days, one answer, the same staff room. A 
 ### 8.2 Leaving
 
 - **On asking to delete the account**, every post is hidden in that moment, because `canSee()` reads the account's state. Coming back within the 14 days brings them back.
-- **`mayGo()` gets one more reason to wait**: a player this creator brought had reached 15 minutes by the last day, in a month that isn't final. With the gate `pool` shut, or no such row, it asks nothing new and answers as before.
+- **`mayGo()` gets one more reason to wait**: a player this creator brought had reached 15 minutes by the last day, in a month that isn't final. With the gate `pool` shut, or no such row, it asks nothing new and answers as before. **Pay that waits for a player's month to end makes them wait a payday longer**: 62 days at the most, and 93 if a payday is missed, which is past Slice 10's 80. So someone who is leaving is paid all of it on the last payday before their 80th day, whatever still waits.
 - **`closeMoney()` also** takes back an open `PoolAsk` that names them and deletes the text of their questions.
+- **The purge first locks** every clip and stream of theirs with an unanswered report that it could harm a child, before any file or row goes. Their posts have been hidden since they asked, at least 14 days, so no new report can come in between. The case stays open for a person's answer.
 - **The purge then** deletes their clips' files and rows' words, marks, reports they made, notices, channels, streams' titles, and rows of players who haven't counted, on both sides. What was counted stays with ids and no name.
-- **A locked clip is not deleted**, and its row and file outlive the account until the owner's rule says otherwise. The Privacy line must say so (section 15).
+- **A locked clip or stream is not deleted**, and its row, its file and the row of its channel outlive the account until the owner's rule says otherwise. The Privacy line must say so (section 15).
 - **The files go before the account does**, as today's purge has it, and only after `mayGo()` said yes.
 
 ## 9. Database migrations, rollback, purge and the preview seed
@@ -637,7 +710,7 @@ Three folders, after `20261226090200_slice10_money_out`, in Units A, A2 and A3. 
 
 | Table | Columns | Rules in SQL |
 |---|---|---|
-| `CreatorPost` | `id`, `kind` (`clip`, `stream`), `creatorUserId`, `gameId`, `state` (3.2, and `live`, `ended` for a stream), `why?`, `createdAt`, `sentAt?`, `shownAt?`, `endedAt?`, `lockedAt?` | forward-only on the moves of 3.2 and `live` to `ended`; CHECK a state fits its kind; index `(gameId, state, shownAt)`, `(creatorUserId, createdAt)`, `(state, sentAt)`. The database refuses every move out of `locked` |
+| `CreatorPost` | `id`, `kind` (`clip`, `stream`), `creatorUserId`, `gameId`, `state` (3.2, and `live`, `ended` for a stream), `why?`, `createdAt`, `sentAt?`, `shownAt?`, `endedAt?`, `lockedAt?` | forward-only on the moves of 3.2, a stream's own among them; CHECK a state fits its kind (a stream is `live`, `ended`, `taken_down` or `locked`); index `(gameId, state, shownAt)`, `(creatorUserId, createdAt)`, `(state, sentAt)`. The database refuses every move out of `locked` |
 | `FanClip` | `postId`, `says?`, `failed?` (`too_short`, `too_long`, `unreadable`, `ours`), `mine`, `type`, `bytes`, `width?`, `height?`, `durationMs?`, `sizes?`, `encodedAt?`, `tries` | primary key `postId`; CHECK `says` to 100 letters; CHECK `bytes` 1 to 95,000,000; CHECK `durationMs` 15,000 to 60,500; CHECK `mine` true once a type is set |
 | `CreatorCheck` | `id`, `postId`, `by` (`ai`, `person`), `staffId?`, `findings` JSON, `answer` (`pass`, `ask`, `send_back`, `lock`, `take_down`, `put_back`), `why?`, `doneAlone`, `at` | append-only; index `(postId, at)` |
 | `CreatorMark` | `userId`, `postId`, `kind` (`like`, `save`, `repost`), `at` | primary key `(userId, postId, kind)`; index `(postId, kind)`, `(userId, kind, at)` |
@@ -650,9 +723,9 @@ Three folders, after `20261226090200_slice10_money_out`, in Units A, A2 and A3. 
 
 | Table | Columns | Rules in SQL |
 |---|---|---|
-| `CreatorChannel` | `id`, `userId`, `place` (`twitch`, `kick`), `placeUserId`, `name`, `check` (`waiting`, `passed`, `refused`), `checkedById?`, `why?`, `linkedAt` | unique `(userId, place)`, unique `(place, placeUserId)` |
+| `CreatorChannel` | `id`, `userId`, `place` (`twitch`, `kick`), `placeUserId`, `name`, `check` (`waiting`, `passed`, `refused`), `checkedById?`, `why?`, `linkedAt`, `askedAt?`, `unlinkedAt?` | unique `(place, placeUserId)`; partial unique `(userId, place)` where not unlinked. `unlinkedAt` is set only on a row that must stay (4.1) |
 | `ChannelAsk` | `id`, `userId`, `sessionId`, `place`, `stateHash`, `verifier`, `until`, `usedAt?` | unique `stateHash`; index `until` |
-| `LiveStream` | `postId`, `channelId?`, `place`, `startedAt`, `seenAt`, `askedAt`, `title?`, `watching?`, `endedAt?` | primary key `postId`; partial unique `channelId` where not ended; index `seenAt` where not ended |
+| `LiveStream` | `postId`, `channelId?`, `place`, `startedAt`, `seenAt`, `title?`, `watching?`, `endedAt?` | primary key `postId`; partial unique `channelId` where not ended; index `seenAt` where not ended |
 | `PlayerBrought` | `gameId`, `playerUserId`, `postId`, `at` | primary key `(gameId, playerUserId)`; index `postId`, `at` |
 
 **`20261229090200_slice10a_creator_money`**
@@ -663,10 +736,10 @@ Three folders, after `20261226090200_slice10_money_out`, in Units A, A2 and A3. 
 | `PoolAnswer` | `askId`, `userId`, `answer?` (`yes`, `no`), `answeredAt?` | primary key `(askId, userId)` |
 | `PoolVersion` | `id`, `studioUserId`, `fromPeriod`, `percent`, `clips`, `askId`, `at` | append-only; unique `askId`; the same CHECKs; index `(studioUserId, fromPeriod)` |
 | `PlayerCounted` | `gameId`, `playerUserId`, `creatorUserId`, `studioUserId`, `postId`, `kind`, `moneyInId`, `period`, `cents`, `at` | append-only; **primary key `(gameId, playerUserId)`**; CHECK `cents` 0 or more; index `moneyInId`, `(creatorUserId, period)`, `(studioUserId, period)` |
-| `CreatorLine` | `id`, `creatorUserId`, `studioUserId`, `gameId`, `period`, `kind` (`player_back`, `player_again`, `fake`), `refId`, `cents`, `at` | append-only; unique `(kind, refId, gameId)`; CHECK `cents > 0`, the kind says which way; index `(creatorUserId, period)`, `(studioUserId, period)` |
+| `CreatorLine` | `id`, `creatorUserId`, `studioUserId`, `gameId`, `playerUserId`, `period`, `kind` (`player_back`, `player_again`, `fake`), `refId` (a `MoneyBack` or a hold), `cents`, `at` | append-only; unique `(kind, refId, gameId, playerUserId)`; points at a `PlayerCounted` row; CHECK `cents > 0`, the kind says which way; index `(gameId, playerUserId)`, `(creatorUserId, period)`, `(studioUserId, period)`. No page or file shows `playerUserId` |
 | `CreatorStatement` | `id`, `creatorUserId`, `period`, `document` JSON, `totalsHash`, `at` | append-only; unique `(creatorUserId, period)` |
 | `CreatorHold` | `holdId`, `creatorUserId` | append-only; primary key `holdId`, a `MoneyHold` |
-| `CreatorHoldPlayer` | `holdId`, `gameId`, `playerUserId` | append-only; primary key all three; points at a `PlayerCounted` row; index `(gameId, playerUserId)` |
+| `CreatorHoldPlayer` | `holdId`, `gameId`, `playerUserId`, `cents` | append-only; primary key the first three; CHECK `cents` 0 or more; points at a `PlayerCounted` row; index `(gameId, playerUserId)` |
 | `CreatorQuestion` | `id`, `statementId`, `lineKey`, `userId`, `says`, `askedAt`, `answer?`, `answeredById?`, `answeredAt?` | Slice 10's CHECKs; index `(userId, askedAt)`; partial index where unanswered |
 
 - Twenty-one tables, and a new enum for each list of words. **No existing enum gains a value**, so creators have notices of their own.
@@ -683,8 +756,8 @@ Three folders, after `20261226090200_slice10_money_out`, in Units A, A2 and A3. 
 1. Every migration up to `20261226090200_slice10_money_out`, with rows in `User`, `Game`, `PlaySession`, `PlayDay`, `MoneyIn`, `MoneyBack`, `ShareAsk`, `SplitVersion`, `Statement`, `MoneyHold` and the journal.
 2. The three new files. Every earlier table's columns, constraints, triggers and rows are unchanged.
 3. The statement reader passes each file: creates only, each on a table the same file makes.
-4. Each CHECK, unique key and partial index refuses what it should: 101 letters, a clip of 95,000,001 bytes, a stream in `waiting`, a pool of 12 percent, a second open ask, a second player for a game, a channel linked twice, a second open stream on one channel.
-5. `UPDATE`, `DELETE` and `TRUNCATE` refused on each append-only table; each move 3.2 doesn't draw refused, every one out of `locked` among them.
+4. Each CHECK, unique key and partial index refuses what it should: 101 letters, a clip of 95,000,001 bytes, a stream in `waiting`, a pool of 12 percent, a second open ask, a second player for a game, a channel linked twice, a second open stream on one channel, one player's line written twice for one refund.
+5. `UPDATE`, `DELETE` and `TRUNCATE` refused on each append-only table; each move 3.2 doesn't draw refused, for a clip and for a stream, every one out of `locked` among them.
 6. The Worker of the last merged Slice 10 commit still runs its own queries: a play, a final month, a share change, a purge.
 7. Each rollback refuses with a row in each of its tables in turn, and drops nothing.
 8. Empty, the three rollbacks leave the schema equal to step 1; the migrations then run again.
@@ -696,13 +769,13 @@ Three folders, after `20261226090200_slice10_money_out`, in Units A, A2 and A3. 
 
 | Rows | While the account lives | When the person is purged |
 |---|---|---|
-| `CreatorPost`, `FanClip` | a draft not sent: 24 hours. A deleted clip: the row without words | files deleted, words cleared, state `deleted`; a locked one stays, file and all |
+| `CreatorPost`, `FanClip` | a draft not sent: 24 hours. A deleted clip: the row without words | one with an unanswered report that it could harm a child is locked first; a locked one stays, file and all; every other: files deleted, words cleared, a clip's state `deleted`, a stream's `ended` |
 | `CreatorCheck`, `Appeal` | kept, as Slice 8 keeps its own | kept with ids; an appeal's words cleared |
 | `CreatorMark` | until undone | theirs deleted |
 | `CreatorReport` | kept | theirs deleted unless it is open; then its note goes and it stays until the case ends |
 | `CreatorNotice` | 90 days | deleted |
-| `CreatorChannel`, `ChannelAsk` | until unlinked; ten minutes | deleted |
-| `LiveStream` | title and count: until it ends, 24 hours at most | the row stays with times only, and no channel |
+| `CreatorChannel`, `ChannelAsk` | until unlinked, or for as long as a stream of it is locked or has such a report; ten minutes | deleted, but for a locked stream's channel |
+| `LiveStream` | title and count: until it ends, 24 hours at most | the row stays with times only, and no channel unless it is locked |
 | `PlayerBrought` | 90 days, and longer only while a month it could count in isn't final | deleted, for the player and for the creator |
 | `PoolAsk`, `PoolAnswer` | kept: who agreed | an open one is taken back; an answered one stays |
 | `PlayerCounted`, `CreatorLine`, `CreatorStatement`, `PoolVersion`, `CreatorHold`, `CreatorHoldPlayer` | kept: they are the books | stay, with ids and no name |
@@ -727,13 +800,14 @@ src/lib/ui/PlayingNow.svelte                    new: the mark. Not in creators, 
 src/features/creators/                          new
   creators.ts            the server barrel
   creators.browser.ts    the feed's lazy module, and nothing else
-  gates.ts               the five gates of section 2
+  gates.ts               the five gates of section 2, and the table of routes behind them
   ports.ts               Streams, and ClipJudge: the three findings, or down
   adapters.ts            streamsOf, clipJudgeOf, and off
   fake-streams.ts, fake-clip-judge.ts
   states.ts              the moves of 3.2, canSee, what hides a post: pure
   limits.ts              the numbers of 3.5: pure
   files.ts               keys under fan/, the upload, deleting
+  samples.ts             the repository's three sample clips by size and SHA-256: all that is taken outside production
   posts.ts, checks.ts, marks.ts, reports.ts, notices.ts, channels.ts, on-air.ts, brought.ts, pulse.ts, sweep.ts
   feed-posts.ts          which post goes where on a page: pure
   CreatorInfo.svelte, StreamViewer.svelte, FanTile.svelte
@@ -741,7 +815,8 @@ src/features/creators/                          new
     posts.ts, checks.ts, marks.ts, reports.ts, notices.ts, channels.ts, on-air.ts, brought.ts, pulse.ts, settings.ts, leaving.ts
 src/features/money/creators.ts                  new: shareCreators, creatorStatementOf: pure
 src/features/money/creator-pool.ts              new: asking, answering
-src/features/money/store/creators.ts            new: the final step, the lines, the reads
+src/features/money/store/creators.ts            new: the final step, the reads
+src/features/money/store/creator-lines.ts       new: settlePlayer, what waits on the payday list
 src/features/money/store/creator-pool.ts        new
 src/features/studio/creator/                    new
   CreatorHome, ClipPage, PostSteps, StreamsPage, EarnedPage, EarnedMonth, GameCard (.svelte)
@@ -749,9 +824,10 @@ src/features/studio/money/CreatorPool.svelte, PoolAskPage.svelte     new
 src/features/staff/creators/                    new
   FanClips, FanClipCase, ClipReport, NewChannels (.svelte)
 src/lib/words/creators/, src/lib/words/creatordesk/   new: {en,index,shape}.ts each
+cloudflare/encoder/durable-object.ts, src/lib/server/encoder.ts      one more method, line()
 ```
 
-**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9 and 13 name; the twenty-one tables of 9.1 and an enum for each list of words there; and the functions `canSee`, `hiddenBy`, `gate`, `startClip`, `takeClipFile`, `sendClip`, `fanClipsToEncode`, `answerClip`, `askLookAgain`, `lockClip`, `markPost`, `reportPost`, `answerReport`, `linkChannel`, `finishLink`, `unlinkChannel`, `answerChannel`, `onAir`, `isLive`, `postsForPage`, `postForAddress`, `postsOfGame`, `postsOfPerson`, `broughtBy`, `playingNow`, `sweepCreators`, `closeCreator`, `streamsOf`, `clipJudgeOf`, `shareCreators`, `creatorStatementOf`, `askPool`, `answerPool`, `poolFor`, `lockQuestions`, `countPlayers`, `takeBackLines`, `earnedBy` and `holdCreator`.
+**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9 and 13 name; the twenty-one tables of 9.1 and an enum for each list of words there; and the functions `canSee`, `hiddenBy`, `gate`, `startClip`, `takeClipFile`, `sendClip`, `fanClipsToEncode`, `answerClip`, `askLookAgain`, `lockClip`, `markPost`, `reportPost`, `answerReport`, `linkChannel`, `finishLink`, `unlinkChannel`, `answerChannel`, `onAir`, `isLive`, `postsForPage`, `postForAddress`, `postsOfGame`, `postsOfPerson`, `broughtBy`, `playingNow`, `sweepCreators`, `closeCreator`, `streamsOf`, `clipJudgeOf`, `shareCreators`, `creatorStatementOf`, `askPool`, `answerPool`, `poolFor`, `lockQuestions`, `countPlayers`, `settlePlayer`, `payWaits`, `isSample`, `ClipEncoder.line`, `earnedBy` and `holdCreator`.
 
 **Every name that is not on `main` yet.** Slice 8's: `AiPort`'s real use, `Appeal`'s page, `/staff/to-check`, `/staff/set-up`, `WhyGate`, `switches()`. Slice 9's: `MembershipCharge`. Slice 10's: everything in `src/features/money/`, `MoneyIn`, `MoneyBack`, `MoneyHold`, `/studio/money`, `mayGo`, `closeMoney`. If one lands under another name, the unit that uses it follows the code.
 
@@ -768,20 +844,20 @@ The feed's own files import `creators` in two ways only: the server service thro
 
 ### Words
 
-`src/lib/words/creators/` for people, `src/lib/words/creatordesk/` for staff. `src/lib/words/en.ts` gains two entries, `312 playing` and its spoken form, since the pulse is in the feed's first load. Money lines go in Slice 10's `words/money/`.
+`src/lib/words/creators/` for people, `src/lib/words/creatordesk/` for staff. `src/lib/words/en.ts` gains two entries, `310 playing` and its spoken form, since the pulse is in the feed's first load. Money lines go in Slice 10's `words/money/`.
 
 ### Architecture rules
 
 1. The rule that only repositories reach Prisma names `src/features/creators/store/`. "Classifies every repository" lists it as "Posts through `canSee`; own drafts, marks and channels by person; staff by power".
 2. Every function in `store/` that returns a post for someone to see takes a viewer. A function that doesn't is named in a short list with its reason: the encoder, the sweep, the final month, the purge.
 3. Both feed walks refuse a static import of `features/creators` from the feed's first load, and refuse `words/creators`, `words/creatordesk` and `features/money` everywhere in it.
-4. `player.twitch.tv` appears in one file, `StreamViewer.svelte`, and `player.kick.com` in none.
+4. `player.twitch.tv` and `player.kick.com` appear in no file under `src/` but a real adapter of `Streams`, and this slice has none. The viewer takes its address from the port.
 5. The fakes are imported only by `adapters.ts`, behind `root.auth.production`. The production-root test asserts `off` for both places and for `ClipJudge`, and all five gates false.
 6. No file outside `adapters.ts`'s real ones, when they come, calls Twitch or Kick. No title or count of theirs is an argument of a `ClipJudge` call.
-7. Every handler under `src/routes/api/creators/`, `src/routes/api/money/creators/`, `src/routes/studio/creator/` and `src/routes/c/` calls `gate()` before anything but the Origin guard.
-8. `PlayerCounted` is written once in `src/`, in `money/store/creators.ts`, inside `makeFinal()`.
+7. The table in `gates.ts` names every route of section 2 with its gates, and each handler there calls `gate()` before anything but the Origin guard. The rule walks **every** file under `src/routes/`, `/api/v1` and `/staff` among them: one that imports `features/creators`, `money/creators`, `money/creator-pool`, their stores or their words is in the table, or in a short list of pages that exist without them, each with the test that shuts its part. No word of `words/creators` is in `packages/ruken/`, `/help` or the sitemap while its gate is shut.
+8. `PlayerCounted` is written once in `src/`, in `money/store/creators.ts`, inside `makeFinal()`, and `CreatorLine` once, in `money/store/creator-lines.ts`, by `settlePlayer()`, but for the `fake` line of a hold's end.
 9. No file under `src/features/creators/` imports `features/money` or takes `lockLedger`.
-10. A key under `fan/` is answered by `media` only through `canSee()`.
+10. A key under `fan/` is answered by `media` only through `canSee()`, and is handed to the encoder only through `line()`.
 
 Each rule has a mutation that makes it fail.
 
@@ -792,14 +868,14 @@ Each rule has a mutation that makes it fail.
 3. **A locked clip is opened by nobody and deleted by nothing.**
 4. A clip is passed only by a person who isn't its creator, by the owner alone and so marked, or by an AI under the four conditions of 3.4.
 5. **No report count hides anything by itself**, so a crowd can't take a clip down. One report that says a clip could harm a child hides it until a person has looked, once for each clip: after a person has answered, later ones only queue.
-6. A person under 18 is never named beyond their nickname, has no picture on a post, and links no channel.
+6. A person under 18 is never named beyond their nickname, has no picture on a post, and links no channel. No page under `/c/` is for search engines.
 7. We hold no Twitch or Kick token, and no more than a title and a count for 24 hours.
-8. Nothing of Twitch or Kick loads in a page until the person presses, and never while `playerHere` is shut.
+8. Nothing of Twitch or Kick loads in a page until the person presses, never while `playerHere` is shut, and never outside production.
 9. A creator never learns who watched, liked in private, or was brought. A maker never learns it either. Staff with `money_hold` see account ages and times, and names only behind Slice 8's `WhyGate`.
-10. A player is counted once for a game, for ever, by a key in the database.
+10. A player is counted once for a game, for ever, by a key in the database. A payment brings creators no more than it put into the makers' pool, over all games and all months.
 11. Every cent a creator gets left that studio in the same entry, and no studio pays more than its month made.
 12. Nobody shares in a pool they had a say in: a creator in the studio's split earns nothing from it.
-13. The on-air call proves the session by its token, tells only about the caller, and is limited to one question a minute to the place, whatever is sent.
+13. The on-air call proves the session by its token, tells only about the caller, and is limited to one question a minute to the place for each channel, whatever is sent.
 14. Every command: strict Origin first, the gate, limits before the transaction, `private, no-store`, one `404` for all that isn't yours. Logs hold ids and counts, never a clip's words, a title or an amount with a person.
 15. A creator pool's yes is every sharer's, and no person's yes counts for another. The owner alone at Ruken can end a hold or finish a month only as Slice 10 allows, and it says `done alone`.
 
@@ -814,7 +890,7 @@ Each rule has a mutation that makes it fail.
 | `data-pool` | `off`, `on`, `asked`, `to-answer`, `changing`, `shares-asked` |
 | `data-earned` | `none`, `so-far`, `month`, `held`, `under-18`, and Slice 10's `data-pay` beside it |
 | `data-fans` | `empty`, `some`, `live`, `off-maker` |
-| `data-pulse` | `hidden`, `shown` |
+| `data-pulse` | `hidden`, `shown`; on the maker's card also `few` |
 
 ### Keys, the pad, layouts and engines
 
@@ -832,28 +908,31 @@ Every page works by keys, by the pad and by touch, at 820 by 1180, 360 by 640, 8
 
 ## 11. Acceptance criteria
 
-1. In production's `root`, every address and command of section 1 but `PUT /api/make/[game]/creators` with `pulse` answers `404` with no query, `/jobs/creators` touches no row, and no page, row, switch or command's help points at one. The Privacy, Cookies and Terms pages are unchanged.
+1. In production's `root`, every address and command of section 1 but `PUT /api/make/[game]/playing-now` answers `404` with no query, `/jobs/creators` touches no row, and no page, row, switch, help answer, sitemap line or terminal command names one. The Privacy, Cookies and Terms pages are unchanged.
 2. A member of 13 can post a clip of any game out that takes clips. Someone signed out, with no age, on hold, blocked by the maker, or too young for the game can't, and reads why.
 3. A clip that isn't passed can't be reached by anyone but its creator and staff, by any address there is, its file's among them, whoever asks and whatever they send.
 4. 14 seconds, 61 seconds, 95,000,001 bytes, a picture named `.mp4`, a file that lies about its size, a stopped upload and a sixth clip in a day each end plainly, and leave no file behind.
 5. The place and time a phone writes into a video are in none of the files kept.
 6. Each clip gets one check, by the right kind of judge, and one look again by someone else. Two answers at once: one counts.
-7. A clip marked as harming a child is gone everywhere in that moment, opens for nobody, and outlives its deletion, its creator's account and every sweep.
+7. A clip or stream marked as harming a child is gone from every answer of Ruken's in that moment, and from a browser that already had the file within five minutes. It opens for nobody, and outlives its deletion, its creator's account and every sweep. So does one with such a report that nobody had answered when the account was closed.
 8. A maker's switch hides and brings back every clip and stream of a game, at once. So do a hold and a deleted account, with no job.
-9. The feed's own order and cursor are the same with and without posts. A page holds a creator once, a post never sits among the first four, and Back shows the same page.
-10. A stream shows within a minute or so of someone with a passed channel playing a Ruken game live, and is gone within 5 minutes of either ending. No other game, no other person and no stream for grown-ups shows.
-11. Twitch's player loads only after a press, never under 400 by 300, with nothing over it in any layout. Kick's never loads.
-12. The pulse shows only where a maker turned it on, from 5 people, and equals the number counted by hand.
+9. The feed's own order and cursor are the same with and without posts. The first page of a visit has no post and asks for no script of `creators`; a later page holds a creator once; no post comes twice in a visit; and Back shows the same page.
+10. A stream shows within two minutes of someone with a passed channel playing a Ruken game live, and is gone within 5 minutes of either ending. No other game, no other person and no stream for grown-ups shows.
+11. The player loads only after a press, never under 400 by 300, with nothing over it in any layout. Kick's never loads.
+12. The pulse shows only where a maker turned it on, from 10 people, equals the number counted by hand at the last five-minute mark and rounded down, and is the same for everyone who asks before the next. Under 10 the maker reads `Fewer than 10`.
 13. The month in 7.3 comes out to the cent, from rows, through the job, the final and a payday. So does the month the mockup draws.
-14. For 10,000 made-up months, creators' cents plus what stays are what the games made; no player brings more than their payment put in; Slice 10's own checks hold.
+14. For 10,000 made-up months, creators' cents plus what stays are what the games made; no payment brings more than it put in, over all games and months; Slice 10's own checks hold.
 15. The same player tapping two posts, twice, from two devices, in two months, is counted once.
-16. A refund, a dispute and its reversal, before and after final, before and after a hold, and after the creator or the maker left, each do what 7.5 and 7.6 say, in any order. No player's cents are taken from a creator twice.
+16. A refund, a dispute and its reversal, before and after final, before and after a hold, and after the creator or the maker left, each do what 7.5 and 7.6 say, in any order. No player's cents are taken from a creator twice. Nothing is paid out for a player who can still take their money back.
 17. No creator is paid from a studio whose money they share. No pool starts without every yes, or in a month that has begun. New shares and a new pool can't be asked at once.
 18. A creator who is also a maker gets one payout, and $25 is over both.
 19. A creator under 18 sees what they earned and that it waits, and read so before they posted.
 20. Deleting an account hides the posts at once, pays what is owed first, and then leaves no clip, word, mark, channel or notice. What stays is what 9.3 says.
 21. `/feed`'s first load grows by 700 bytes at most, and loads nothing of `creators` on a page without a post.
-22. Every line in 13's journey list passes in Chromium and WebKit, by keys and by pad where it says so.
+22. Someone signed out who presses Play on a clip, signs in, joins and passes the age check opens that game with the post's id still there, and counts for its creator.
+23. Outside production no file but the three samples is stored, and nothing of Twitch's or Kick's is asked for by any page.
+24. However many fan clips are sent at once, one is made at a time.
+25. Every line in 13's journey list passes in Chromium and WebKit, by keys and by pad where it says so.
 
 ## 12. Plan: ordered PR-sized units
 
@@ -864,10 +943,11 @@ flowchart TD
   A3 --> B1[B1 Folder, ports, gates]
   B1 --> W[W Words]
   B1 --> B2[B2 A clip's files]
+  B2 --> B3[B3 The encoder's line]
   B1 --> I2[I2 The sums]
   W --> G1[G1 The pulse]
   W --> C1[C1 Posts: server]
-  B2 --> C1
+  B3 --> C1
   C1 --> J[J Leaving]
   I2 --> J
   J --> C2[C2 The check: server]
@@ -875,18 +955,21 @@ flowchart TD
   G1 --> E1[E1 Posts in the feed: server]
   C1 --> E1
   E1 --> D1[D1 Creator studio]
-  J --> D1
+  C2 --> D1
   D1 --> D2[D2 Post a fan clip]
   C3 --> D2
   D2 --> E2[E2 Posts in the feed: screen]
+  I1 --> E2
   D2 --> H1[H1 Link a channel]
-  H1 --> H2[H2 On air]
+  H1 --> H4[H4 A look at a new channel]
+  H4 --> H2[H2 On air]
   I1 --> H2
   H2 --> L[L Seed: posts]
   J --> I3[I3 The pool: agreeing]
   I3 --> I1[I1 Who brought a player]
   I1 --> I4[I4 The final month]
-  I4 --> I5[I5 Held creator pay]
+  I4 --> I6[I6 Taken back, and what waits]
+  I6 --> I5[I5 Held creator pay]
   I5 --> L2[L2 Seed: money]
   L --> L2
   E2 --> E3[E3 Reports]
@@ -906,16 +989,16 @@ flowchart TD
   N2 --> M[M Close]
 ```
 
-**Three lanes**, after A, A2, A3 and B1 in a row. Lane 1, clips and streams on the server: B2 → C1 → J → C2 → C3 → H1 → H2 → L → E3. Lane 2, what people see: W → G1 → E1 → D1 → D2 → E2 → F1 → F2 → H3. Lane 3, money: I2 → I3 → I1 → I4 → I5 → L2 → K1 → K2 → K3. Then N1, N2 and M. A lane waits where the graph says so. At most three PRs are open at once.
+**Three lanes**, after A, A2, A3 and B1 in a row. Lane 1, clips and streams on the server: B2 → B3 → C1 → J → C2 → C3 → H1 → H4 → H2 → L → E3. Lane 2, what people see: W → G1 → E1 → D1 → D2 → E2 → F1 → F2 → H3. Lane 3, money: I2 → I3 → I1 → I4 → I6 → I5 → L2 → K1 → K2 → K3. Then N1, N2 and M. A lane waits where the graph says so. At most three PRs are open at once.
 
 **Nothing reaches people half built.** `main` deploys by itself, so:
 
 - **Everything but the pulse is behind a gate that is shut in production**, from B1's first line. A unit that merges changes nothing there.
 - **The pulse is one unit**, G1: the number, the maker's switch and the mark ship together, and it is off for every game until its maker turns it on.
-- **In previews too, the order protects people.** Nobody can send a clip (D2) before someone can check it (C3), hide it, or lock it. J ships before any address writes a row it must clean. E3's reports come before a stream can be watched in the page (H3).
+- **In previews too, the order protects people.** Nobody can send a clip (D2) before someone can check it (C3), hide it, or lock it, and no stream shows (H2) before someone can look at its channel (H4). J ships before any address writes a row it must clean. E3's reports come before a stream can be watched in the page (H3).
 - A server unit with no screen exports functions and no address.
 - I1 writes who brought a player only while `brings` is open, so in production E2's `from` on Play is read by nobody.
-- **A gate opens in a PR of its own after this slice**, with its line on the Privacy page and the owner's date. That PR holds the gate's value, the approved words and the two dates, and nothing else.
+- **A gate opens in a PR of its own after this slice**, with its line on the Privacy page and the owner's date. That PR holds the gate's value, the approved words, the two dates, and the help answer and terminal commands of section 2's last table, and nothing else.
 
 ### What each unit builds on in Slices 8, 9 and 10
 
@@ -924,14 +1007,15 @@ flowchart TD
 | Unit | What it uses |
 |---|---|
 | **A, A2, A3** | the migrations of 8, 9 and 10 it follows; `slice10-migrations.pg.ts` |
-| **C2, C3, H1, E3** | 8: `/staff/to-check`, `Appeal`, the reports queue, `StaffSwitch`, strikes, the record; `done alone` |
+| **C2, C3, H4, E3** | 8: `/staff/to-check`, `Appeal`, the reports queue, `StaffSwitch`, strikes, the record; `done alone` |
 | **J** | 10 J: `mayGo`, `closeMoney`; the purge |
 | **I2, I4** | 10 B3, C2, C3: `studioTotals`, `statementOf`, `makeFinal`, the seconds that count |
 | **I3** | 10 D1, D3: `shares.ts`, `sharesFor`, the split page |
+| **I6** | 10 C1, C4, H1: `MoneyBack` rows, the daily job, the payday list and what each person is owed |
 | **I5** | 10 I4: `holds.ts`, `HeldMoney.svelte` |
 | **K1, K2** | 10 F1, E2, F2: Money, How you're paid, questions |
 | **K3** | 10 I3, I7: Payday, who can be paid |
-| **N2** | 10 K2: `packages/ruken/`, `/api/v1/money` |
+| **G1, N2** | 10 K2: `packages/ruken/`, `/api/v1/money` |
 
 ### The units
 
@@ -942,67 +1026,77 @@ Sizes are changed lines, estimated, tests and stories included, against Slice 8'
 | **A** | The first migration, `prisma/schema/creators.prisma`, relation fields, its rollback file, `slice10a-migrations.pg.ts`. No code reads any of it | — | 850; the rehearsal apart | the nine steps of 9.2 on eight tables; every move of 3.2, and none out of `locked` |
 | **A2** | The second migration, its schema, rollback and part of the rehearsal | A | 600 | the nine steps with both |
 | **A3** | The third, the same | A2 | 850; questions and holds apart | the nine steps with all three; a second player for a game refused |
-| **B1** | Both barrels whole and every file empty; `LAYERS`, `BARRELS`, rules 1 to 10; `gates.ts`, `ports.ts`, `adapters.ts`, the fakes; `states.ts`, `limits.ts`; `place.ts` | A3 | 900; the fakes apart | production's gates shut and adapters `off`; `canSee` over every state, age, block, mute, switch and hold; each rule under its mutation |
+| **B1** | Both barrels whole and every file empty; `LAYERS`, `BARRELS`, rules 1 to 10; `gates.ts`, and the terminal's parity test reading it, so a press behind a shut gate needs no command until the PR that opens it; `ports.ts`, `adapters.ts`, the fakes; `states.ts`, `limits.ts`; `place.ts` | A3 | 920; the fakes apart | production's gates shut and adapters `off`; `canSee` over every state, age, block, mute, switch and hold; each rule under its mutation; a route that isn't in the table fails, tried with one under `/api/v1`, `/staff` and `/studio/money` |
 | **W** | Both words areas whole, two words in `en.ts` | B1 | 550 | the shape tests; no `creators` words in the feed's first load; no word promises a time |
-| **B2** | `files.ts`: keys, the streamed upload, deleting; `ladders.ts`, `clips.ts` and the encode job for `fan/`; `/media` through `canSee()` | B1 | 900; `/media` apart | 95 MB with little memory; a body longer than it said; a stop at each step; a missing original with recorded sizes; a maker's clip first; no place or time in what is kept; a maker's clip byte-equal to before; `404` the moment a post is hidden; **a real clip through the real container on a branch build, for its time and size** |
-| **I2** | `money/creators.ts`: `shareCreators`, `creatorStatementOf` | B1 | 800 | the month of 7.3 and the mockup's; 10,000 random months; no players, one side, a tie, a game below zero, a studio below its games, one player in six games; the limit; the odd cent |
-| **G1** | The pulse: `pulse.ts`, `PlayingNow.svelte`, the feed's service and overlay, `Playing now` on a game's card in the studio, its command and its history line | W | 700; the card apart | `.pg.ts`: 4 and 5 people, two tabs, staff, the maker, looked away, 20 ms on a full table; +200 bytes at most; stories; journey |
-| **C1** | `posts.ts`: drafts, limits, sending, deleting, the maker's switch, `PostDay`, the limits of 3.5 under their locks; notices | B2, W | 900; notices apart | `.pg.ts`: each person of 3.1; five a day from two tabs; each move and each refused one; a delete against the encoder |
-| **J** | `store/leaving.ts`; the purge of 9.3; `mayGo` and `closeMoney` extended; `/jobs/creators` and its line in `worker.ts` | C1, I2 | 850; the sweep apart | `.pg.ts`: nothing personal left; a locked clip stays, file and all; a file never goes before the answer; a player still to count makes it wait, and only until that month's final; with the gates shut, today's purge unchanged; a purge against a last yes, with no deadlock |
-| **E1** | `feed-posts.ts`, the service's posts, Followed's, `/c/[post=id]` | G1, C1 | 850; `/c/` apart | the ranker's page byte-equal with no posts; the rules of 5.1 over 1,000 seeds; Back; a post the viewer can't see is `404`; two queries |
-| **C2** | `checks.ts`: the four conditions, answers, look again, lock, `ClipJudge`'s use | J | 850; look again apart | `.pg.ts`: a first clip, a young creator, an unsure finding, a second look, the judge down; one's own clip; alone; two answers; a lock against a pass |
+| **B2** | `files.ts`: keys, the streamed upload, deleting; `samples.ts`; `/media` through `canSee()` | B1 | 750; `/media` apart | 95 MB with little memory; a body longer than it said; a stop at each step; outside production another file, one with a sample's size, and one with its name are each refused with nothing stored; the samples hold no place or time; `404` the moment a post is hidden, for clips in each state |
+| **B3** | The encoder's line: `line()` in `cloudflare/encoder/durable-object.ts` and `ClipEncoder`; `ladders.ts`, `clips.ts`, the fake encoder and the encode job for `fan/` | B2 | 700; the job apart | ten asked for at once are made one after another; the same key twice; a crash in the middle; three failures, and the next goes on; no container free; a missing original with recorded sizes; no place or time in what is kept; a maker's clip byte-equal to before, and made while the line is busy; `wrangler.jsonc` unchanged; **a real clip of 60 seconds through the real container, run locally, for its time and size** |
+| **I2** | `money/creators.ts`: `shareCreators`, `creatorStatementOf` | B1 | 800 | the month of 7.3 and the mockup's; 10,000 random months; no players, one side, a tie, a game below zero, a studio below its games, one player in six games; the limit, with some and all of it used in an earlier month; both roundings |
+| **G1** | The pulse: `pulse.ts`, `PlayingNow.svelte`, the feed's service and overlay, `Playing now` on a game's card in the studio, and `ruken set playing-now` with its MCP twin, because `tests/packages/ruken-parity.test.ts` wants a command for every press a maker has | W | 800; the card apart | `.pg.ts`: 9, 10, 19 and 20 people, two tabs, staff, the maker, looked away; two servers asked at different seconds of one five-minute stretch give one answer; 20 ms on a full table; +200 bytes at most; `Fewer than 10` on the maker's card; stories; a journey that writes its own beats, dated before the last mark, so it never waits for one |
+| **C1** | `posts.ts`: drafts, limits, sending, deleting, the maker's switch, `PostDay`, the limits of 3.5 under their locks; notices | B3, W | 900; notices apart | `.pg.ts`: each person of 3.1; five a day from two tabs; the fifty-first clip from someone new, and one from someone passed before; a file that breaks the encoder twice in a day; each move and each refused one; a delete against the encoder |
+| **J** | `store/leaving.ts`; the purge of 9.3; `mayGo` and `closeMoney` extended; `/jobs/creators` and its line in `worker.ts` | C1, I2 | 900; the sweep apart | `.pg.ts`: nothing personal left; a locked clip stays, file and all; **one with an unanswered harm report is locked before anything goes, a stream's channel with it**; a file never goes before the answer; a player still to count makes it wait, and only until that month's final; with the gates shut, today's purge unchanged; a purge against a last yes, with no deadlock |
+| **E1** | `feed-posts.ts`, the service's posts, Followed's, `/c/[post=id]` | G1, C1 | 850; `/c/` apart | the ranker's page byte-equal with no posts; no post on a first page; the rules of 5.1 over 1,000 seeds; Back; a post the viewer can't see is `404`; `noindex` and a link preview with no name on every answer under `/c/`; two queries |
+| **C2** | `checks.ts`: the four conditions, answers, look again, lock, `ClipJudge`'s use | J | 850; look again apart | `.pg.ts`: a first clip, a second one after the first was sent back, a creator with one taken down, a young creator, an unsure finding, a second look, the judge down; one's own clip; alone; two answers; a lock against a pass |
 | **C3** | `/staff/to-check/fan-clips`, one clip, the switch `fan_clips` | C2 | 880; the switch apart | the press manifest; each job against each address; blurred until pressed; the switch both ways; stories against `#fanclips` |
-| **D1** | The Creator tile and `/studio/creator`; one clip's page, delete, look again | E1, J | 800 | stories of each `data-post` against `#c-home` and `#c-clip`; another's clip is `404`; both empty states |
-| **D2** | The three steps, their API, `Post a fan clip` | D1, C3 | 900; the API apart | journey from game to sent; Stop, too big, too long, offline and back; keys only, pad only; a post by API with the gate shut is `404` |
-| **E2** | `CreatorInfo.svelte`, the lazy module, marks by post, `from` on Play, More's rows, `watched`; saved, liked and reposted posts on your page | D2 | 900; your page apart | stories against `#fresh.fanclip` in four layouts; the budget; a page whose module fails; a mark on a post isn't the game's |
-| **H1** | `channels.ts`, `/studio/creator/streams` and the way back, the staff's look at a new channel | D2 | 920; the staff's look apart | a used, late, other person's and forged return; a taken channel; under 18; the place down; stories against `#c-link` |
-| **H2** | `on-air.ts`, its command, the call from the play page, `live_streams` | H1, I1 | 800 | `.pg.ts`: two tabs, a changed game, looked away, an ended stream, for grown-ups, down; 5 minutes; a stranger's token; the play page unchanged for everyone else |
+| **D1** | The Creator tile and `/studio/creator`; one clip's page; `/api/creators/posts/[post=id]` with delete and look again | E1, C2 | 860; look again apart | stories of each `data-post` against `#c-home` and `#c-clip`; another's clip is `404`; both empty states |
+| **D2** | The three steps, their API, `Post a fan clip` | D1, C3 | 860; the API apart | journey from game to sent; Stop, too big, too long, offline and back; keys only, pad only; a post by API with the gate shut is `404` |
+| **E2** | `CreatorInfo.svelte`, the lazy module, marks by post, `from` on Play and in `share.ts` for someone signed out, More's rows, `watched`; saved, liked and reposted posts on your page | D2, I1 | 930; your page apart | stories against `#fresh.fanclip` in four layouts; the budget; `/feed` played with posts waiting asks for no script of `creators`; a post already seen is dropped; a page whose module fails; a mark on a post isn't the game's; journey: signed out, Play on a clip, sign in, join, and the game opens with the post's id |
+| **H1** | `channels.ts`, `/studio/creator/streams` and the way back, the fake's sign-in page | D2 | 850; the return apart | a used, late, other person's and forged return; a taken channel; under 18; the place down; an unlink while a stream is locked; stories against `#c-link` |
+| **H4** | `/staff/to-check/channels`, passing and refusing a channel, a changed name back to `waiting`, what the record says of this person's channels before | H1 | 450 | one's own channel; two answers; refused, unlinked and linked again shows the refusal; refusing one takes its streams down; stories |
+| **H2** | `on-air.ts`, its command, the call from the play page, `live_streams` | H4, I1 | 800 | `.pg.ts`: the first call comes after the first beat; two tabs, on and off air, ask the place once a minute; a changed game, looked away, an ended stream, for grown-ups, down; 5 minutes; the twenty-first post of a day; a stranger's token; the play page unchanged for everyone else |
 | **L** | `scripts/seed-creators.ts`: Unit L's part of 9.4 | H2 | 600 | the seed twice gives equal rows; nothing seeded is live |
-| **E3** | `reports.ts`, the report card's two subjects, `/staff/reports/clip/[post=id]` | E2, L | 850; the case apart | a hundred reports hide nothing; one about a child hides at once, once; a case on a deleted clip; stories against `#report1.clip` |
-| **F1** | `FanTile.svelte` on the game page; `Fan clips and streams` on the maker's card, with its question | E2 | 750 | on, off and on again; the tile with none, clips and a live stream; stories against `.t-fans`, `#live`, `#fanq` |
+| **E3** | `reports.ts`, the report card's two subjects, `/staff/reports/clip/[post=id]` | E2, L | 850; the case apart | a hundred reports hide nothing; one about a child hides at once, once; the same person's next, after `Leave it up`, hides nothing, on a new stream too; a stream taken down, live and over, and locked, at each address; a case on a deleted clip; stories against `#report1.clip` |
+| **F1** | `FanTile.svelte` on the game page; `Fan clips and streams` on the maker's card, with its question and its command | E2 | 750 | on, off and on again; the tile with none, clips and a live stream; stories against `.t-fans`, `#live`, `#fanq` |
 | **F2** | The profile's two tabs and `Live now` | F1, H1 | 850; Streams apart | a friend, a stranger and a visitor on a page of someone who is 15; blocked; stories against the creator's page |
-| **H3** | Streams in the feed, `StreamViewer.svelte`, `/api/creators/stream` | F2, E3 | 920; the viewer apart | nothing of Twitch asked for before the press; its box measured in each layout and turned; nothing over it; ended, down, too narrow; Kick a link; an axe pass |
+| **H3** | Streams in the feed, `StreamViewer.svelte`, `/api/creators/stream`, the fake's player page | F2, E3 | 930; the viewer apart | nothing asked for before the press, and nothing of Twitch's at all; its box measured in each layout and turned; nothing over it; ended, down, too narrow; Kick a link; an axe pass |
 | **I3** | `creator-pool.ts`, `store/creator-pool.ts`; one lock for both questions in `store/shares.ts`; an open ask in `closeMoney` | J | 750 | `.pg.ts`: alone, two people, a no, a changed answer, a leaver; the last two yeses; midnight; shares asked meanwhile, both ways |
-| **I1** | `brought.ts`, the play route | I3 | 550 | `.pg.ts`: two posts at once; a second visit; a visitor, a free member, staff, the maker, the creator; a hidden post; a made-up id; a failed write and the game still opens |
-| **I4** | `store/creators.ts` in money, the step in `makeFinal()`, lines from refunds and disputes in the daily job, statements | I1 | 940; the lines apart | `.pg.ts`: the month of 7.3 from rows; every row of 7.5; **a payment whose fee came a month late, whose player still counts once**; a clip put back, and a dispute reversed, after the final that left its player out; a player from a month with no pool, who never counts; a stop after each step leaves nothing; two finals; a studio with no pool comes out byte-equal to Slice 10's; the time budget |
-| **I5** | A hold on a creator's pay, in `holds.ts` and Held money; a studio's hold beside a pool | I4 | 850; the studio's side apart | `.pg.ts`: some players ticked, more than is owed, **a player refunded while held and then called fake, the other way round, and each then reversed**, fake to the studio, to the pool when the maker is gone, a hold on the studio beside it; an Owner with a Money person refused their own |
+| **I1** | `brought.ts`; the play route: who came from where, and its whole address in `next` | I3 | 700; the way through `next` apart | `.pg.ts`: two posts at once; a second visit; a visitor, a free member, staff, the maker, the creator; a hidden post; a made-up id; a failed write and the game still opens; journey: signed out at `/play/<game>?from=<post>`, sign in, join, the age check, and the game opens at the same address |
+| **I4** | `store/creators.ts` in money, the step in `makeFinal()`, statements | I1 | 900; statements apart | `.pg.ts`: the month of 7.3 from rows; each row of 7.5 about before final; **a payment whose fee came a month late, whose player still counts once**; **one payment used in two months, and in three games: $4.70 in all**; a stream taken down before final; a harm report waiting at final; a clip put back, and a dispute reversed, after the final that left its player out; a player from a month with no pool, who never counts; a stop after each step leaves nothing; two finals; a studio with no pool comes out byte-equal to Slice 10's; the time budget |
+| **I6** | `store/creator-lines.ts`: `settlePlayer()` from the daily job; lines posted at final; the two sums the payday list leaves out, and what `mayGo` waits for | I4 | 750; the list apart | `.pg.ts`: each row of 7.5 about after final; a card dispute that turns four times; run twice; a creator and a maker gone before the line is posted; **six accounts paid on the 12th, counted on the 10th and refunded on the 11th bring $0**; a refund on a payment's last day before the list; someone leaving with a payday missed; a person with no counted player comes out byte-equal to Slice 10's list |
+| **I5** | A hold on a creator's pay, in `holds.ts` and Held money; a studio's hold beside a pool | I6 | 850; the studio's side apart | `.pg.ts`: some players ticked, more than is owed, one cent short; **a refund before the hold, during it and after it, before and after the line is posted, then fake, then let go, each also turned round**; one player in two holds, one after the other and at once; fake to the studio, to the pool when the maker is gone or was found fake; a hold on the studio beside it, each answered first; an Owner with a Money person refused their own |
 | **L2** | Unit L2's part of the seed | I5, L | 400 | the ledger adds up; no seeded month is the current one |
 | **K1** | `/studio/money/creators`, one ask, the card on Money, the split page's first line, the studio's statement lines | L2 | 920; the ask apart | stories of each `data-pool` against `#cpool`; two people agree, and one no; no amount on the split page; journey |
 | **K2** | `/studio/creator/earned`, one month, its file, Ask beside a line; `CreatorQuestion` in the staff's room | K1, H1 | 900; questions apart | stories against `#c-earn` and `#c-stmt`; another's month is `404`; under 18; a cell that starts with `=`; no player named anywhere in the page's data |
 | **K3** | Payday's counts of makers and creators, the new `Look at these first`, who can be paid, held creator pay | K2 | 550 | the counts equal the list; someone who is both counts once; stories against `#payrun` |
 | **N1** | Creators' rows in the inbox; an asked pool and a month's pay in the Studio inbox | H3, K3 | 650 | each row once; a row for a hidden post; paging unmoved |
-| **N2** | `ruken fan-clips`, `fan-clips post`, `fan-clips delete`, `streams`, `streams unlink`, `set fan-clips`, `set playing-now`, `money creators`; `/api/v1/…`; the MCP twins | N1 | 850; `post` apart | a key sees only its owner's; `post` keeps to every limit; no command changes the pool or a bank; `streams link` opens the browser; the pack and golden tests |
-| **M** | `features.md` whole, `plan.md` ticks, the maps, the help answer `How do I post a fan clip?` behind its gate; section 13 in full | N2 | 700 | every journey on a line; every gate still shut; the four legal values untouched |
+| **N2** | `/api/v1/fan-clips…`, `/api/v1/streams…` and `/api/v1/money/creators`, behind their gates. No command: those come with the gates | N1 | 550 | a key sees only its owner's; `post` keeps to every limit; nothing changes the pool or a bank; each address is `404` in production's `root`; the packed files name no fan clip, stream or creator pool; the pack and golden tests |
+| **M** | `features.md` whole, `plan.md` ticks, the maps; section 13 in full | N2 | 600 | every journey on a line; every gate still shut; `/help` and the sitemap unchanged; the four legal values untouched |
 
-Thirty-four units, about 26,800 lines.
+Thirty-seven units, about 28,500 lines.
 
 ### File ownership (one owner at a time)
 
 | File or folder | Units, in order |
 |---|---|
 | `prisma/`, `tests/scripts/rollback/`, `tests/scripts/slice10a-migrations.pg.ts` | A, A2, A3 |
-| `tests/architecture.test.ts`; both barrels; `gates.ts`, `ports.ts`, `adapters.ts`, the fakes; `states.ts`, `limits.ts`; `src/params/place.ts` | B1 |
+| `tests/architecture.test.ts`; both barrels; `gates.ts` (each unit adds its routes to the table), `ports.ts`, `adapters.ts`, the fakes; `states.ts`, `limits.ts`; `src/params/place.ts` | B1 |
 | `src/lib/words/creators/`, `src/lib/words/creatordesk/`, `src/lib/words/en.ts`, `shape.ts` | W; a later unit changes a word only with the review saying so |
-| `files.ts`; `src/features/games/clips.ts`, `ladders.ts`; `src/routes/jobs/encode-clips/`; `src/routes/media/` | B2 |
+| `files.ts`, `samples.ts`; `src/routes/media/` | B2 |
+| `cloudflare/encoder/`; `src/lib/server/encoder.ts`, `root.ts` (its encoder only); `src/features/games/clips.ts`, `ladders.ts`, `fake-encoder.ts`; `src/routes/jobs/encode-clips/` | B3 |
 | `src/features/money/creators.ts` | I2 |
 | `pulse.ts`, `store/pulse.ts`, `src/lib/ui/PlayingNow.svelte` | G1 |
-| `store/settings.ts`; `GameCard.svelte`; `src/routes/api/make/[game]/creators/`; `src/routes/make/[game]/` | G1, F1 |
+| `store/settings.ts`; `GameCard.svelte`; `src/routes/make/[game]/` | G1, F1 |
+| `src/routes/api/make/[game]/playing-now/` | G1 |
+| `src/routes/api/make/[game]/fan-clips/` | F1 |
 | `src/features/feed/service.ts` | G1, E1, H3 |
 | `src/features/feed/FeedOverlay.svelte`, `ClipInfo.svelte`, `FeedScreen.svelte`, `clip-actions.svelte.ts` | G1, E2, H3 |
+| `src/features/feed/share.ts`, `src/lib/sign-in-press.ts`; `tests/support/first-load.ts`, which comes with #234 (its check that no script of `creators` came) | E2 |
 | `posts.ts`, `store/posts.ts`, `notices.ts`, `store/notices.ts` | C1 |
 | `store/leaving.ts`, `sweep.ts`; `src/routes/jobs/creators/`; `cloudflare/worker.ts` (`JOBS` only); `src/features/accounts/`; `src/routes/jobs/purge-accounts/` | J |
-| `src/features/money/store/leaving.ts` | J, I3 |
+| `src/features/money/store/leaving.ts` | J, I3, I6 |
 | `feed-posts.ts`; `src/routes/c/`; `src/routes/api/feed/` | E1 |
 | `src/features/shell/consent-routes.ts` | E1, D1 |
 | `checks.ts`, `store/checks.ts` | C2 |
 | `src/features/staff/creators/FanClips.svelte`, `FanClipCase.svelte`; `src/routes/staff/to-check/fan-clips/`; `src/routes/api/staff/creators/posts/` | C3, E3 (the API) |
 | `/staff/set-up` | C3, H2 |
-| `src/features/staff/` (its nav, counts and press manifests) | C3, H1, E3, I5, K2, K3 |
+| `src/features/staff/` (its nav, counts and press manifests) | C3, H4, E3, I5, K2, K3 |
 | `src/features/studio/StudioHome.svelte`, `ClipPage.svelte` | D1 |
 | `CreatorHome.svelte` | D1, D2 (its button), H1 (its streams), K2 (its earnings) |
-| `PostSteps.svelte`, `src/routes/studio/creator/post/`, `src/routes/api/creators/posts/` (but `mark`, `report`) | D2 |
+| `src/routes/api/creators/posts/[post=id]/+server.ts` | D1, D2 |
+| `PostSteps.svelte`, `src/routes/studio/creator/post/`, the rest of `src/routes/api/creators/posts/` (but `mark`, `report`) | D2 |
 | `CreatorInfo.svelte`, `creators.browser.ts`' content, `marks.ts`, `store/marks.ts`; `src/routes/api/creators/watched/`; `src/features/you/` | E2 |
-| `channels.ts`, `store/channels.ts`, `StreamsPage.svelte`, `NewChannels.svelte`, their routes | H1 |
+| `channels.ts`, `store/channels.ts` | H1, H4 |
+| `StreamsPage.svelte`, its routes, `src/routes/studio/creator/streams/fake/` | H1, H3 (the player's page) |
+| `NewChannels.svelte`, its routes, `src/routes/api/staff/creators/channels/` | H4 |
 | `on-air.ts`, `store/on-air.ts`, `src/routes/api/creators/on-air/` | H2 |
 | `src/routes/play/[slug]/` | I1, H2 |
 | `scripts/seed-preview.ts`, `scripts/seed-creators.ts`, `tests/scripts/seed.pg.ts` | L, L2 |
@@ -1013,19 +1107,23 @@ Thirty-four units, about 26,800 lines.
 | `src/features/money/creator-pool.ts`, `store/creator-pool.ts`, `store/shares.ts` | I3 |
 | `brought.ts`, `store/brought.ts` | I1 |
 | `src/features/money/store/creators.ts` | I4, K1, K2 (their reads) |
-| `src/features/money/store/months.ts`, `store/statements.ts`, `store/incoming.ts`, `store/disputes.ts` | I4 |
+| `src/features/money/store/months.ts`, `store/statements.ts` | I4, I6 (the lines posted at final) |
+| `src/features/money/store/creator-lines.ts` | I6, I5 |
+| `src/features/money/store/incoming.ts`, `store/disputes.ts` | I6 |
 | `src/features/money/holds.ts`, `store/holds.ts`, `src/features/staff/money/HeldMoney.svelte`, `HeldPlays.svelte` | I5, K3 |
 | `CreatorPool.svelte`, `PoolAskPage.svelte`, `MoneyPage.svelte`, `StatementPage.svelte`, `SplitPage.svelte`, their routes, `src/routes/api/money/creators/` (but `questions/`) | K1 |
 | `EarnedPage.svelte`, `EarnedMonth.svelte`, their routes; `src/features/money/questions.ts`, `store/questions.ts`, `MoneyQuestions.svelte`; `src/routes/api/money/creators/questions/` | K2 |
-| `src/features/staff/money/Payday.svelte`, `WhoCanBePaid.svelte`, `src/features/money/store/payday.ts` (its counts and the one query) | K3 |
+| `src/features/money/store/payday.ts` | I6 (what the list leaves out), K3 (its counts and the one query) |
+| `src/features/staff/money/Payday.svelte`, `WhoCanBePaid.svelte` | K3 |
 | `src/lib/words/money/`, `src/lib/words/moneydesk/` | K1, K2, K3 |
 | `src/features/inbox/`, `src/features/studio/StudioInbox.svelte`, `src/routes/inbox/`, `src/routes/make/inbox/` | N1 |
-| `packages/ruken/`, `src/routes/api/v1/` | N2 |
-| `src/lib/words/help/` and its article, `plan.md`, `map/` | M |
+| `packages/ruken/`, `src/routes/api/v1/`, `tests/packages/` | B1 (the parity test), G1, N2; later the PR that opens a gate |
+| `plan.md`, `map/` | M |
+| `src/lib/words/help/` and the articles | nobody here; the PR that opens `uploads` |
 | `docs/superpowers/features.md` | **the one exception**: each unit with a journey, under its own sub-heading; M reads it whole |
 | `src/features/pages/`, `src/lib/words/legal/`, `src/routes/privacy/`, `cookies/`, `terms/`, `wrangler.jsonc`, `.github/`, `package.json`, `src/features/feed/`'s ranker files | nobody |
 
-Files under `src/features/creators/` are named without the folder. Every row but `features.md` and the staff's nav is in merge order by the graph. In the staff's folder C3, H1, E3 and I5, K2, K3 are two lanes that may be open together; each adds its own line to the nav, the counts and the manifest, and the second to merge takes the first's in.
+Files under `src/features/creators/` are named without the folder. Every row but `features.md` and the staff's nav is in merge order by the graph. In the staff's folder C3, H4, E3 and I5, K2, K3 are two lanes that may be open together; each adds its own line to the nav, the counts and the manifest, and the second to merge takes the first's in.
 
 ### Review focus
 
@@ -1034,34 +1132,37 @@ Files under `src/features/creators/` are named without the folder. Every row but
 | Unit | Neon looks hardest at | Opus looks hardest at |
 |---|---|---|
 | A, A2, A3 | creates only; no way out of `locked`; one player once for a game; nothing on an older table | — |
-| B1 | `canSee` as the only door; every gate false in production's `root`; each rule under its mutation | — |
+| B1 | `canSee` as the only door, for streams too; **a route the table forgot**; every gate false in production's `root`; each rule under its mutation | — |
 | W | no word that promises a time, or tells a creator why something was locked | the words a young creator reads |
-| B2 | **every road to a file**; a maker's clip unchanged; memory at 95 MB; the original gone; what hostile bytes can do | — |
-| I2 | who gets the odd cent; the limit over several games; that nothing is made or lost | — |
-| G1 | the number under load; hidden under 5; the feed's bytes | the mark beside long names, against `#fresh.playing` |
+| B2 | **every road to a file**; memory at 95 MB; what hostile bytes can do; a file that isn't a sample outside production | — |
+| B3 | **never two at once, whoever asks**; one bad file can't hold up the line; a maker's clip unchanged; the original gone; nothing new in `wrangler.jsonc` | — |
+| I2 | who gets the odd cent; the limit over several games and what earlier months used; that nothing is made or lost | — |
+| G1 | the same answer for everyone until the next mark; nothing under 10, on the maker's card too; the feed's bytes | the mark beside long names, against `#fresh.playing` |
 | C1 | two tabs; a stop between the row and the file | — |
-| J | **no file gone before the answer; a locked clip outlives everything**; no wait without an end; the order of locks | the delete card reads calm |
-| E1 | the ranker's page and cursor untouched; one `404` | — |
+| J | **no file gone before the answer; a clip under a harm report is locked before anything goes; a locked one outlives everything**; no wait without an end; the order of locks | the delete card reads calm |
+| E1 | the ranker's page and cursor untouched; no post on a first page; one `404`; `noindex` | — |
 | C2 | **no way for a clip to pass without a person or the four conditions**; one's own clip; an old answer | — |
 | C3 | who may open it; the press manifest | blurred until pressed; one main action, against `#fanclips` |
 | D1 | another's clip; what a deleted one still shows | each state against `#c-home`, `#c-clip`; long words at 360 |
 | D2 | the API refuses what the screen refuses | the three steps against `#c-pick`, `#c-up`, `#c-say`; keys and pad |
-| E2 | bytes on the first load; marks by post | the creator leads and the maker is still seen, against `#fresh.fanclip` |
-| H1 | a forged or reused return; nothing kept but an id and a name | `#c-link` in each state |
+| E2 | bytes on the first load, late ones too; marks by post; the id kept for someone signed out | the creator leads and the maker is still seen, against `#fresh.fanclip` |
+| H1 | a forged or reused return; nothing kept but an id and a name; an unlink that would lose whose stream was locked | `#c-link` in each state |
+| H4 | unlinking doesn't wipe a refusal; one's own channel | one main action, against `#fanclips` |
 | H2 | another person's session; how often a place is asked; the play page for everyone else | — |
 | L, L2 | nothing that expires; a ledger that adds up | — |
-| E3 | that counts hide nothing; the harm report; reporters unnamed | the case against `#report1.clip` |
+| E3 | that counts hide nothing; the harm report, and one person using it again and again; a stream at each address; reporters unnamed | the case against `#report1.clip` |
 | F1 | the switch hides at once, everywhere | the tile against `.t-fans`; the question against `#fanq` |
 | F2 | **what a stranger sees of someone under 18** | the ring and tabs against the creator's page |
 | H3 | nothing of Twitch before the press; the title goes nowhere else | nothing over the player; its box in four layouts and turned; the way back |
 | I3 | two questions at once; the month by the database's clock | — |
-| I1 | who counts as new; that a play never waits or fails | — |
-| I4 | **counted once, paid once; every row of 7.5; all or nothing; the studio with no pool byte-equal** | — |
+| I1 | who counts as new; that a play never waits or fails; the id through sign-in, joining and the age check | — |
+| I4 | **counted once, and a payment used once over all months; all or nothing; the studio with no pool byte-equal** | — |
+| I6 | **what stands, whatever came first; nothing paid that can still be taken back; the list of everyone else byte-equal** | — |
 | I5 | where fake money goes; only what is owed; one person can't end one | — |
 | K1 | no amount on the public page; who must agree | `#cpool` in each state; the sum plain to someone who shares |
 | K2 | another's month; no player named in the data | `#c-earn` and `#c-stmt`; what under 18 reads |
 | K3 | reasons reach staff only | the counts against `#payrun` |
-| N1, N2 | a hidden post's row; a key that can't move money or skip the check | the rows beside the rest |
+| N1, N2 | a hidden post's row; a key that can't move money or skip the check; that the packed terminal says nothing of a shut gate | the rows beside the rest |
 | M | every gate shut; the four legal values not in the diff | — |
 
 ## 13. Verification matrix and feature map
@@ -1069,31 +1170,33 @@ Files under `src/features/creators/` are named without the folder. Every row but
 | Layer | What runs | Covers |
 |---|---|---|
 | Unit (Bun) | `canSee`, the moves, limits, `postsForPage`, `shareCreators`, `creatorStatementOf`, keys, the fakes | pure logic; criteria 9, 13, 14 |
-| Made-up months | 10,000 random months from a fixed seed, on top of Slice 10's: pools, sides, players in several games, refunds and disputes that turn | no cent lost or made; the limit |
+| Made-up months | 10,000 random months from a fixed seed, on top of Slice 10's: pools, sides, players in several games, **payments that cover play in two months**, refunds and disputes that turn | no cent lost or made; the limit |
 | Route tests | every new handler: Origin, gate, sign-in, power, shape, size, limit, replay, status, headers; **with production's `root`, `404` and no query on each** | section 1; criterion 1 |
 | Every door | one table of posts in every state, viewers of every kind, and every address, command and file that could show one; the answer must equal `canSee` | invariants 1 to 3, 6; criteria 3, 7, 8 |
 | Postgres (`.pg.ts`) | posts, checks, marks, reports, channels, on air, brought, the pool, the final step, holds, leaving | invariants 4 to 13 |
 | Postgres, two at once | every row of 8.1 | writes under load |
-| Money in any order | 1,000 random orders of play, refund, dispute, reversal, take-down, put back, hold, leaving and final, for makers and creators together; at the end the ledger adds up and each player is counted at most once | criteria 14 to 18 |
+| Money in any order | 1,000 random orders of play, refund, dispute, reversal, take-down, put back, hold, fake, letting go, leaving, payday and final, over several months, for makers and creators together; at the end the ledger adds up, each player is counted at most once, each payment brought no more than it put in, and each creator has what `settlePlayer()` says stands | criteria 14 to 18 |
 | Migration and rollback | `slice10a-migrations.pg.ts` | section 9 |
 | Architecture | the ten rules, each with its mutation | section 10 |
 | Links | every link on every page, with each gate shut in turn and the provider `off`, leads to a page that answers | section 2 |
-| No outside call | the production-root test; a `fetch` stub that fails on any host but the app's own; a journey that fails on any request to Twitch or Kick before the press | Gate 3 |
-| The encoder | one real clip through the container on a branch build, by hand, noted in B2's PR | 3.3, 3.8 |
+| Every gate | the table of section 2 against every route file; `/help`, the sitemap and the packed terminal read for any word of a shut gate | section 2; criterion 1 |
+| No outside call | the production-root test; a `fetch` stub that fails on any host but the app's own; a journey that fails on any request to Twitch or Kick at all | Gate 3 |
+| The encoder | the line in a Durable Object test, with a container that is slow, crashes or isn't free; one real clip of 60 seconds through the container run locally, by hand, noted in B3's PR | 3.3, 3.8; criterion 24 |
 | Terminal | the pack, golden and `v1-cli` tests | N2 |
 | Stories | each new component in each `data-state`, four layouts, two engines | the look, for Opus |
 | Journeys | the titles below, no retry | the whole path |
 | Accessibility | axe on every page and state; posting with keys only and pad only; captions are the creator's to burn in, and the page says when a clip has no sound | WCAG 2.2 AA |
-| Budget | `feed-budget.pw.ts`, and the posts' module | section 10 |
+| Budget | `feed-budget.pw.ts` with posts waiting, late scripts counted, and the posts' module by itself | section 10 |
 
 ### Journeys for `docs/superpowers/features.md`
 
 Under `## Creators (slice 10a)`:
 
-- the pulse: `tests/journeys/creators/pulse.pw.ts` › `a maker turns Playing now on and the feed shows how many`, `with it off nothing shows`
+- the pulse: `tests/journeys/creators/pulse.pw.ts` › `a maker turns Playing now on and the feed shows how many`, `with fewer than 10 the feed shows nothing and the maker reads Fewer than 10`
 - posting: `tests/journeys/creators/post.pw.ts` › `a member posts a fan clip and it waits for a check`, `a game that isn't taking clips says so`, `a clip that is too long is refused`
 - the check: `tests/journeys/staff/fan-clips.pw.ts` › `a Checker passes a fan clip and it shows in the feed`, `one sent back is looked at again by someone else`
 - the feed: `tests/journeys/creators/feed.pw.ts` › `a fan clip leads with its creator and Play opens the game`, `a shared clip opens first`, `a hidden clip is nothing here`
+- the way in: `tests/journeys/creators/brought.pw.ts` › `someone signed out opens a game from a clip, signs in, joins and passes the age check, and the clip still counts` (I1), `Play in the feed, signed out, keeps the clip through sign-in` (E2)
 - the maker's switch: `tests/journeys/creators/switch.pw.ts` › `turning fan clips off hides them and on brings them back`
 - the game and the profile: `tests/journeys/creators/pages.pw.ts` › `a game shows who is live and its clips`, `a creator's page has clips and streams`, `a stranger sees no more of someone under 18`
 - streams: `tests/journeys/creators/streams.pw.ts` › `a creator links a channel and goes live by playing`, `Watch here asks first and covers nothing`, `a stream that ends says so`
@@ -1112,11 +1215,14 @@ Under `## Creators (slice 10a)`:
 | A live stream shows something bad | only a passed channel, only over 18, Twitch's own rules, a report, the switch | nobody sees a live stream first. It is why `streams` is its own yes |
 | Twitch or Kick changes its terms or shuts the app off | a port, a switch and a link out; pay never depends on their numbers | streams stop until it's settled |
 | Twitch reads the pay rule another way than we do | the lawyer's look before `streams` or `pool` opens; streams' side can be left out of the pool by one constant | creators who stream earn nothing until then |
-| Accounts made to bring players | the limit, new players only, paid players only, the take-back, the query, holds (7.5) | $4.70 for each account whose money is refunded after payday |
+| Accounts made to bring players | the limit for each payment, new players only, paid players only, pay that waits until the money can't be taken back, the take-back, the query, holds (7.5) | $4.70 for each account whose card company takes the money back after payday. And while Slice 10's first question is open, one $9.99 account can bring its people $14.06 or more, which is why `pool` waits for the answer |
 | The limit makes a big game with few creators pay less than its percent | it is the owner's to change: one number in `shareCreators()` | the maker keeps the rest, and the page says so |
 | The final month takes longer | one step with a time budget, and it does nothing for a studio with no pool | past the budget, Slice 10's own way out: split by studio |
-| Two features fight for the feed's last bytes | a limit for the slice, a number in each PR | about 2,000 bytes for everything after this |
-| The pulse is slow on a busy game | the cache, a timed test, and a later request past 20 ms | up to a minute old |
+| Two features fight for the feed's last bytes | a limit for the slice, a number in each PR | about 790 bytes for everything after this |
+| The pulse tells on one person | nothing under 10, whole tens, one answer for everyone at each five-minute mark | someone who keeps nine accounts of their own playing a game with one other player could see when that one comes. It takes nine open pages, for a maker who turned the pulse on, and says nothing of who |
+| A day's 100 clips are used up by a crowd | half kept for people with a clip passed, 3 waiting for each person, the switch | new people wait a day |
+| Fan clips wait long for the encoder | one at a time still makes 100 a day in under 9 hours; the line shows in the job's count | a creator's clip may be hours in `making`. No time is promised |
+| The pulse is slow on a busy game | one answer for five minutes, a timed test, and a later request past 20 ms | up to five minutes old |
 
 ## 14. Plan coverage
 
@@ -1135,7 +1241,7 @@ Under `## Creators (slice 10a)`:
 | The game page shows both (191) | 5.2; F1 |
 | Creators paid from the maker's cut, when allowed (192) | 7; I1 to I5, K1, K2, K3 |
 | The pulse (193) | 6; G1 |
-| `set fan-clips`, `set playing-now`, `fan-clips…`, `streams…` in the terminal (669, 670) | N2 |
+| `set fan-clips`, `set playing-now`, `fan-clips…`, `streams…` in the terminal (669, 670) | G1 has `set playing-now`; N2 has every address. The other commands come with the PR that opens their gate, because the npm package can't know a gate |
 
 ### 14.2 Scope rulings: drawn or planned, and not built here
 
@@ -1162,7 +1268,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 | Item | What happens meanwhile |
 |---|---|
 | **Nothing here needs an answer to start, but the order rule.** Slice 10a starts when Slice 10 has merged (`owner-rules.md` lines 5 and 372). Starting any unit sooner needs the owner's word. The pulse, G1, needs only A, A2, A3, B1 and W before it | Slice 10a waits |
-| Worth a look early, though nothing waits for it: **decision 1** (the most one player can bring), **decision 9** (streams from 18) and **decision 2** (a creator pool's fake money), which depart from or add to the owner's lines | The defaults are built. Each is one rule in one function |
+| Worth a look early, though no unit waits for it: **decision 1** (the most one player can bring), best answered together with **Slice 10's first question** (who gets the money of members who played nothing); **decision 31** (a creator's pay waits until the player can't take the money back); **decision 9** (streams from 18); and **decision 2** (a creator pool's fake money). They depart from or add to the owner's lines | The defaults are built. Each is one rule in one function. `pool` doesn't open without the first two |
 
 ### Before it opens to people
 
@@ -1172,13 +1278,13 @@ One owner card for each gate. Until all of its card is answered, the gate stays 
 
 | Item | What the owner must decide or sign in to | Money or sign-in |
 |---|---|---|
-| **Material that harms a child** | Everything section 3.6 asks: who reports it and to whom, how fast, who may look, what is kept and for how long, what the creator is told, what staff are offered, and which matching service looks at every upload. One unit builds the answer | **MONEY, SIGN-IN**, and a lawyer |
-| **Under 18** | Whether 13 to 17 may post in public at all, with what a clip may show of them, and whether a parent must agree. The rule today is "any member" | lawyer |
+| **Material that harms a child** | Everything section 3.6 asks: who reports it and to whom, how fast, who may look, what is kept and for how long, what the creator is told, what staff are offered, and which matching service looks at every upload. **Also**: whether the time and place in the original are kept for such a clip, since they are deleted today before anyone has looked; and whether a locked stream's title is kept past the 24 hours Twitch and Kick allow; and when a clip locked by its deletion, and then found harmless, may go. One unit builds the answer | **MONEY, SIGN-IN**, and a lawyer |
+| **Under 18** | Whether 13 to 17 may post in public at all, with what a clip may show of them, and whether a parent must agree. The rule today is "any member". **The live Privacy page says of someone under 18 "Others see just your name, address, counts and Follow", which stops being true with their first clip, so that line changes in the same PR** (words in decision 30) | lawyer |
 | **Copyright** | The address people write to, and a person registered with the US Copyright Office to receive it | **MONEY** (a small fee), **SIGN-IN**, and a lawyer |
 | **Cost** | Up to about $33 a month of encoding at 100 clips a day, and about $4 a month more for each month of clips kept | **MONEY** |
 | **Who checks** | About two hours a day at the full 100, until an AI that checks clips is chosen | the owner's time |
 | **An AI that checks clips** | Which one, its price, and that a member's clip may be sent to it. Without it everything works, by hand | **MONEY, SIGN-IN** |
-| **Words** | The Privacy line about fan clips, the rules for posting, the maker agreement's line about clips of a game, and the dates | the owner |
+| **Words** | The Privacy line about fan clips, the changed line about under 18, the rules for posting, the maker agreement's line about clips of a game, and the dates | the owner |
 
 **Cards "Twitch" and "Kick" (`streams`, then `playerHere`)**
 
@@ -1188,8 +1294,8 @@ One owner card for each gate. Until all of its card is answered, the gate stays 
 | **Their terms** | Whether showing a member's stream beside a game Ruken earns from needs more than the member's yes; whether paying creators by players brought fits "no compensation"; the right to audit | lawyer |
 | **Kick and under 16** | Kick's terms don't allow its player on a site for children under 16, and Ruken takes members from 13. Built: links only. Whether even linking is fine is the lawyer's | lawyer |
 | **How we hear that someone took back their yes** | An address Twitch and Kick may call, or asking about each channel once a day. One unit, with the real adapters | the owner's yes to an open address |
-| **How each marks a stream for grown-ups** | Confirmed against their real answers before the first stream shows | — |
-| **Twitch's player in our page** | It sets cookies of its own that last about 13 months. The Cookies page says Ruken has none "that follow you to other websites", so the page needs a new line, and maybe the consent question a third row | the owner |
+| **How each marks a stream for grown-ups** | Kick has `has_mature_content`. Twitch has labels for a channel, `MatureGame` and `ProfanityVulgarity` among them. Built: any label hides the stream. Which are fine to show, and both checked against real answers before the first stream shows | the owner |
+| **Twitch's player in our page** | A look at the real player in each layout, since nothing before this loads it: its size, and nothing over it. It sets cookies of its own, two of which last about 13 months. The Cookies page says Ruken has none "that follow you to other websites", so the page needs a new line, and maybe the consent question a third row | the owner |
 | **Under 18** | Whether 16 or 17 may link a channel, with a parent | lawyer |
 | **Words** | The Privacy line about channels, and the dates | the owner |
 
@@ -1198,6 +1304,7 @@ One owner card for each gate. Until all of its card is answered, the gate stays 
 | Item | What the owner must decide |
 |---|---|
 | **Keeping who came from which post** | It is new, it is about people, and the yes of 2026-12-22 for `Who brought you` doesn't cover it. Its line is below |
+| **Slice 10's first question, and decision 1 with it** | One $9.99 account can bring its people $14.06 in a month with 1,000 members where one in ten played nothing, and $44.25 if it plays eight games. With Slice 10's proposed way it is $9.92 however many it plays, and it stays under $9.99 while fewer than 11 in 100 members played nothing. Halving what one player can bring, to $2.35, moves that to 38 in 100. **`pool` stays shut until Slice 10's question is answered** |
 | **The maker agreement** | That a studio may give part of its money to creators, that everyone in its split must agree, and what creators are promised |
 | **An agreement for creators** | What they agree to when they post and when they earn. None exists |
 
@@ -1209,7 +1316,7 @@ All of Slice 10's "real payouts" card, and:
 |---|---|---|
 | **Creators under 18** | Whether Coinflow pays someone under 18, alone or with a parent, and from what age; what the law asks of us. The owner's rule says yes | Coinflow, and a lawyer |
 | **Creators' tax forms** | The same company and forms as makers. Whether creators in other countries can be paid | **MONEY**, and a tax adviser |
-| **The most one player can bring** (decision 1) | Keep it at what their own payment put in, raise it, or drop it and rely on holds | the owner |
+| **The most one player can bring** (decision 1) | If it isn't settled when `pool` opens: keep it at what their own payment put in, halve it, raise it, or drop it and rely on holds | the owner |
 | **Fake creator money** (decision 2) | Back to the studio it came from, or to all makers as the owner's line about makers says | the owner |
 | **Taking back from a creator after a refund** (decision 3) | Keep it as Bring a fan does, or let the maker bear it | the owner |
 | **A banned creator's money** | Slice 10's open question about makers, for creators too | lawyer |
@@ -1219,7 +1326,7 @@ All of Slice 10's "real payouts" card, and:
 
 | This | And this | Taken |
 |---|---|---|
-| "a game's creator pool is shared among its creators by the real players each brings" (2026-12-12 03:59) | One friend's $9.99 account could take a whole month's pool of a game with few creators | Shared as the rule says, but no player brings more than their own payment put in; the rest stays with the maker (decision 1) |
+| "a game's creator pool is shared among its creators by the real players each brings" (2026-12-12 03:59) | One friend's $9.99 account could take a whole month's pool of a game with few creators | Shared as the rule says, but no payment brings more than it put in, over all months; the rest stays with the maker (decision 1) |
 | "people who tapped Play … and then played 15 minutes or more" (the same card) | `#cpool`: "were new to that game, and played 15 minutes or more" | The mockup, which is stricter and later |
 | "if fake it goes back to the makers' pool next month" (2026-12-12 04:53) | A creator's pay came from one maker's part | Back to that maker's studio (decision 2) |
 | "creators under 18 can earn and are paid like anyone" (2026-12-12 04:14) | No provider has said it can pay them; Slice 10 waits | They earn now and are paid once Coinflow and a lawyer say how (decision 4) |
@@ -1230,14 +1337,16 @@ All of Slice 10's "real payouts" card, and:
 | `.live.watch`: `Sound is on, tap to mute` over the player | The same | Outside it |
 | `#fresh.live.kick`: Watch here | Kick's age term | `Watch on Kick` |
 | `2,310 people watched it` | Counting people means keeping who watched | `Watched 2,310 times` (decision 14) |
-| "When nobody is playing, the mark hides" | With one or two it tells on a person | Hidden under 5 (decision 16) |
+| "When nobody is playing, the mark hides" | A small number tells on a person. The Privacy page says "Only friends can see what you're playing now", and the Studio hides counts under 10 | Hidden under 10, `Fewer than 10` on the maker's card (decision 16) |
+| `312 playing` | An exact number that moves by one can be watched | Whole tens, once in five minutes: `310 playing` (decision 16) |
+| Privacy, for under 18: "Others see just your name, address, counts and Follow" | "Any member can post", and a clip carries its creator's nickname | The line changes in the PR that opens `uploads`. Until then no clip of theirs shows |
 | `#live` draws one switch, "Fan clips and streams" | "a maker can turn fan clips off", "a maker decides" about each | One switch, as drawn. The table can hold two later |
 | `#c-home` for a creator who is live: "We only see that you're live and what you're playing" | We also read the title and how many watch | The words say so (section 4.1) |
 | `Only makers 18+ send 18+ games`; anyone posts a clip of any game | An 18+ game's clip by someone younger | Nobody posts a clip of a game they're too young for |
 
 ### Decisions taken at their recommended default
 
-1. **No player brings creators more than their own payment put into the makers' pool**, over all games in a month: $4.70 at $9.99. What is over stays with the studio. Without it, accounts made to farm would pay for themselves many times. It costs honest creators when a big game has few of them. The owner may set another number.
+1. **No payment brings creators more than it put into the makers' pool**, over all games and all months: $4.70 at $9.99. What is over stays with the studio. Without it, accounts made to farm would pay for themselves many times. It costs honest creators when a big game has few of them, and a second creator who brings the same player gets what the first left. It is enough by itself only once Slice 10's first question is answered: until then one $9.99 account can bring its people $14.06 to $112.45 (section 7.5), so `pool` waits. The owner may set another number.
 2. **Fake creator money goes back to the studio it came from.**
 3. **A refund or a lost dispute takes back what that player brought**, from the creator's next pay, as Slice 10 does with a fan's part. A creator below zero owes it to later months, never by sending money.
 4. **A creator under 18 earns from the first day, and is paid when the provider and a lawyer say how.** One line in `payState()`.
@@ -1249,12 +1358,12 @@ All of Slice 10's "real payouts" card, and:
 10. **The feed never plays a stream.** Watch here does, on Twitch only, after a press, at 400 by 300 or more.
 11. **A person looks at each new channel once.** The mockup draws no wait there. It says `waiting for a check`, as a clip does.
 12. **Ruken knows the game because the creator is playing it on Ruken.** No category, no title, no call from Twitch or Kick, no token kept.
-13. **At most one post after every fifth clip**, from a game on the same page, and never one of the first four.
+13. **No post on the first page of a visit; after that, at most one after every fifth clip**, from a game on the same page, and none twice in a visit. The first page has every live game once, up to 50, so posts come late for someone who sees few clips. It is what keeps the first load inside its limit.
 14. **Watched counts times and not people.**
-15. **Limits**: 1 being made, 3 waiting, 3 an hour, 5 a day and 100 kept for each person; 100 a day for all of Ruken.
-16. **The pulse hides under 5 people**, counts the last 3 minutes, and is up to a minute old. It opens with this slice, off for every game.
+15. **Limits**: 1 being made, 3 waiting, 3 an hour, 5 a day and 100 kept for each person; 100 a day for all of Ruken, half of it kept for people who have had a clip passed. They are made one at a time.
+16. **The pulse hides under 10 people**, for everyone, and the maker's card says `Fewer than 10`. It counts the 3 minutes before each five-minute mark, rounds down to ten, and is the same for whoever asks until the next mark. It opens with this slice, off for every game.
 17. **One look again for each clip**, for a sent-back or a taken-down one, by someone else. While the owner is alone, they look again themselves, marked `done alone`.
-18. **Report counts never hide a clip.** One report that it could harm a child does, until a person has answered, once.
+18. **Report counts never hide a clip.** One report that it could harm a child does, until a person has answered, once for each post, and not again from someone whose last such report was answered `Leave it up`.
 19. **A player counts once for a game, ever**, if they reach 15 minutes within 30 days of the tap, at the final of that month or, if later, of the month their payment reached the pool. If the clip was down or the payment given back just then, a later final can still count them, for 90 days.
 20. **Only paying members count**, as for the makers' pool.
 21. **Nobody in a studio's split earns from its creator pool**, and a maker earns nothing by clips of their own game.
@@ -1264,10 +1373,11 @@ All of Slice 10's "real payouts" card, and:
 25. **Clips start on for every game**, and makers are told before `uploads` opens.
 26. **Posting needs no membership and no play first.** Any signed-in member of 13 or older may.
 27. **Saved and shared streams show the game's clip**, since a still from Twitch may be kept 24 hours at most.
-28. **From the terminal you can post, list and delete clips, unlink a channel and read your pay**, and set both switches. Linking opens the browser. The pool and a bank can't be changed there, as Slice 10 has it.
+28. **From the terminal you can post, list and delete clips, unlink a channel and read your pay**, and set both switches. Only `set playing-now` ships in this slice; each other command ships with the gate it needs. Linking opens the browser. The pool and a bank can't be changed there, as Slice 10 has it.
 29. **Slice 10a stays after Slice 10 and before 11.** Public launch doesn't wait for its gates.
 30. **Proposed words** (Gate 6), not approved, besides the ones marked in the sections above:
     - Privacy, with `uploads`: `Fan clips you post. We keep the clip, your words and how often it was watched, never by whom. A person or a checking tool looks at it before anyone else sees it. We delete where and when it was filmed. When you delete the clip or your account, it is gone. If a clip could harm a child, we keep it as the law asks.` The last sentence waits for the owner's decision, and names no time until there is one.
+    - Privacy, with `uploads`, in place of the line about under 18: `If you're under 18, your page is for friends only. Others see just your name, address, counts and Follow, and any fan clip you post, with your nickname on it.` The rest of that line stays.
     - Privacy, with `streams`: `Your Twitch or Kick. If you link one, we keep its name and check if you're live while you play. We show your stream beside the game. Unlink it and we delete it.`
     - Privacy, with `brings`: `Which clip or stream brought you. If you tap Play on one and the game is new to you, we keep which one it was, so its creator can be paid. They see how many people came, never who. If it didn't count, we delete it after 90 days. If it did, we keep it after you delete your account, without your name.`
     - Privacy, with `pool`: `What creators earn. We keep what you earned, from which games, and what we paid you. We keep it after you delete your account, without your name.`
@@ -1275,3 +1385,7 @@ All of Slice 10's "real payouts" card, and:
     - A creator's rows: `Your fan clip is in the feed.`, `We couldn't put your fan clip in the feed.` with the reason, `Your fan clip came down.` with the reason, `Moss Runner turned fan clips off, so yours are hidden.`, `Your fan clips of Moss Runner are back.`
     - A locked clip, to its creator: `This clip can't be shown.` and nothing else.
     - The pool, where the limit acts: `One player can't bring more than their own membership paid in. What's over stays with you.`
+31. **A creator's pay waits until the player can't take the money back**, so for a player who paid after about the 10th it comes one payday later. The sum is made at the month's final as before. Someone leaving is paid all of it by their 80th day.
+32. **Outside production only the repository's sample clips can be sent**, because a preview's address and test sign-ins are public.
+33. **Nothing under `/c/` is for search engines**, whoever posted it.
+34. **A clip or stream under a harm report that nobody answered is locked, not deleted**, when its creator deletes it, unlinks, or closes their account.
