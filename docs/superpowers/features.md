@@ -78,6 +78,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `prefetch leaves a swipe between clips in place`
 - `tests/journeys/feed-edges.pw.ts` › `going offline keeps clips and retry plays the first new clip`
 - `tests/journeys/feed-edges.pw.ts` › `leaving during pagination returns to a ready feed`
+- `tests/journeys/feed-edges.pw.ts` › `Back keeps the clips someone left, though a first page comes late`
 - `tests/journeys/feed-edges.pw.ts` › `a slow first page shows loading, failure and a working retry`
 - `tests/journeys/feed-edges.pw.ts` › `failed pagination retries without replacing a shown clip`
 - `tests/journeys/feed-edges.pw.ts` › `an account button pressed while a tab is on its way opens at once, and the late tab leaves it alone`

@@ -99,6 +99,31 @@ test("leaving during pagination returns to a ready feed", async ({ page }) => {
   await page.goBack();
   await waitForState(feed(page), "ready");
 });
+test("Back keeps the clips someone left, though a first page comes late", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await openApp(page, "/feed");
+  await waitForState(feed(page), "ready");
+  const before = await ids(page);
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  // The answer to Back has no clips yet (-1 is Kit's undefined), so the feed asks again for its first page.
+  const address = "**/feed/__data.json*";
+  const late = await hold(page, address);
+  await page.route(address, async (route) => {
+    const answer = await (await route.fetch()).json();
+    for (const node of answer.nodes) if (node?.data?.[0] && "first" in node.data[0]) node.data[0].first = -1;
+    await route.fulfill({ json: answer });
+  }, { times: 1 });
+  await page.goBack();
+  await late.asked;
+  await waitForState(feed(page), "ready");
+  await late.release();
+  await pageHasSettled(page);
+  await waitForState(feed(page), "ready");
+  expect(errors).toEqual([]);
+  expect((await ids(page)).slice(0, before.length)).toEqual(before);
+});
 test("a slow first page shows loading, failure and a working retry", async ({ page }) => {
   await presetConsent(page);
   await page.goto("http://localhost:4176/feed", { waitUntil: "commit" });

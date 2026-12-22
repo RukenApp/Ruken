@@ -92,6 +92,9 @@
   }
   export function restore(saved?: ReturnType<typeof capture>) {
     if (!saved?.items.length || signedIn !== saved.signedIn) return;
+    // A first page still on its way is not for this list.
+    request?.abort();
+    request = undefined;
     list = { ...append(emptyList<FeedClip>(), { clips: saved.items, next: saved.next }), end: saved.end };
     machine = loader.create("ready");
     index = Math.min(Math.max(0, saved.index), saved.items.length - 1);
