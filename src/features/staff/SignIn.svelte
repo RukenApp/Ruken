@@ -1,10 +1,11 @@
 <!-- Game Pass account sign-in, arranged as staff.html #login: one question and one action at a time. -->
 <script lang="ts">
   import { applyAction, enhance, type SubmitFunction } from "$app/forms";
-  import { tick, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import CodeBoxes from "../../lib/ui/CodeBoxes.svelte";
+  import CopyButton from "../../lib/ui/CopyButton.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
   import Face from "../../lib/ui/Face.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
@@ -21,7 +22,7 @@
   import StaffPage from "./StaffPage.svelte";
   import { visit } from "./views.ts";
 
-  let { door, sample }: { door: Door; sample?: { problem?: DoorProblem; busy?: true; asking?: true; typing?: true; code?: string } } = $props();
+  let { door, problem: told, sample }: { door: Door; problem?: DoorProblem; sample?: { problem?: DoorProblem | "noconn"; busy?: true; asking?: true; typing?: true; code?: string } } = $props();
   const words = getWords(), a = words.gettingIn;
   const s = pickStaffWords(words.locale), w = s.signIn;
   const initial = untrack(() => sample);
@@ -31,16 +32,41 @@
   let phone = $state(""), password = $state(""), code = $state(initial?.code ?? "");
   let picking = $state(false), language = $state(false);
   let asking = $state(!!initial?.asking), typing = $state(!!initial?.typing), busy = $state(!!initial?.busy);
-  let problem = $state<DoorProblem | "noconn" | undefined>(initial?.problem);
-  let form = $state<HTMLFormElement>();
+  let problem = $state<DoorProblem | "noconn" | undefined>(untrack(() => told) ?? initial?.problem);
+  let locked = $state(untrack(() => problem) === "locked");
+  let root = $state<HTMLElement>();
 
-  const step = $derived(problem === "locked" ? "locked" : door.state);
+  const step = $derived(locked ? "locked" : door.state);
   const lost = $derived(asking && (door.state === "code" || door.state === "locked"));
-  const phase = $derived(busy ? "busy" : lost ? "lost" : step === "code" && problem === "wrong" ? "wrong" : step);
-  const boxes = $derived(busy ? "checking" : problem === "wrong" ? "wrong" : "waiting");
-  const error = $derived(!problem || problem === "wrong" || problem === "locked" ? undefined
+  const wrong = $derived(problem === "wrong" || problem === "changed");
+  const phase = $derived(busy ? "busy" : lost ? "lost" : wrong && step !== "locked" ? "wrong" : step);
+  const boxes = $derived(busy ? "checking" : wrong ? "wrong" : "waiting");
+  const error = $derived(!problem || wrong || problem === "locked" ? undefined
     : problem === "badphone" ? words.field.phoneTooShort : problem === "wrongpw" ? w.wrongPassword
     : problem === "many" ? a.many : problem === "noconn" ? s.shell.connection : s.shell.nogo);
+  // The field at fault says so itself. A wrong pair shows on the password, in words that cover both.
+  const phoneError = $derived(problem === "badphone" && door.state === "password" && door.name === null ? error : undefined);
+  const passwordError = $derived(problem === "wrongpw" ? error : undefined);
+  const loose = $derived(lost || phoneError || passwordError ? undefined : error);
+
+  function ask(open: boolean) {
+    problem = undefined;
+    asking = open;
+  }
+
+  /** Shows why a press failed, and puts the person where they can put it right. */
+  async function failed(why: typeof problem) {
+    problem = why;
+    busy = false;
+    if (why === "locked") locked = true;
+    if (why !== "failed" && why !== "noconn") code = "";
+    await tick();
+    if (lost) return;
+    if (step === "locked") root?.querySelector("h1")?.focus();
+    else [...root?.querySelectorAll<HTMLInputElement>("form input") ?? []].at(why === "badphone" ? 0 : -1)?.focus();
+  }
+
+  onMount(() => { if (told) void failed(told); });
 
   const submit: SubmitFunction<Record<string, unknown>, { problem: DoorProblem }> = ({ formData, cancel }) => {
     if (busy) return cancel();
@@ -51,29 +77,24 @@
     busy = true;
     problem = undefined;
     return async ({ result }) => {
-      if (result.type === "redirect") return applyAction(result);
-      problem = result.type === "failure" && result.data ? result.data.problem : result.type === "error" && result.status ? "failed" : "noconn";
-      busy = false;
-      code = "";
-      await tick();
-      if (problem === "wrong") form?.querySelector("input")?.focus();
+      const why = result.type === "failure" ? result.data?.problem : undefined;
+      if (result.type === "redirect" || why === "changed") return applyAction(result);
+      await failed(why ?? (result.type === "error" && result.status ? "failed" : "noconn"));
     };
   };
 
   async function leave() {
     if (busy) return;
     busy = true;
-    try {
-      const response = await fetch("/sign-out", { method: "POST" });
-      if (response.ok) return location.reload();
-      problem = "failed";
-    } catch { problem = "noconn"; }
-    busy = false;
+    problem = undefined;
+    const response = await fetch("/sign-out", { method: "POST" }).catch(() => null);
+    if (response?.ok) return location.reload();
+    await failed(response ? "failed" : "noconn");
   }
 </script>
 
 {#snippet head(title: string, line: string, small?: string)}
-  <div class="head">{#if small}<small>{small}</small>{/if}<h1>{title}</h1><p>{line}</p></div>
+  <div class="head">{#if small}<small>{small}</small>{/if}<h1 tabindex="-1">{title}</h1><p>{line}</p></div>
 {/snippet}
 {#snippet notMe(name: string)}
   <Button variant="link" onclick={leave}>{w.not(name)}</Button>
@@ -82,57 +103,69 @@
   <p class="sent" role="status"><Icon name="check" /><span>{w.lost.sent[ask]}</span></p>
 {/snippet}
 
+<svelte:head><title>{w.title}</title></svelte:head>
+
 <StaffPage title={s.shell.title} {phase} blocked={lost || picking}>
-  <div class="door" class:wide={door.state === "set-up"} data-staff-sign-in data-state={phase}>
+  <div bind:this={root} class="door" class:wide={step === "set-up"} class:pair={step !== "locked" && step !== "set-up" && door.state !== "out" && door.state !== "paused"}
+    data-staff-sign-in data-state={phase}>
     {#if door.state === "out"}
-      <EmptyState icon="lock" title={w.out.title} line={w.out.line} action={w.out.go} onaction={() => visit("/feed")} />
+      <EmptyState page icon="lock" title={w.out.title} line={w.out.line} action={w.out.go} onaction={() => visit("/feed")} />
     {:else if door.state === "paused"}
-      <EmptyState icon="lock" title={w.paused.title} line={w.paused.line} action={w.out.go} onaction={() => visit("/feed")} />
+      <EmptyState page icon="lock" title={w.paused.title} line={w.paused.line} action={w.out.go} onaction={() => visit("/feed")} />
     {:else if door.state === "password"}
       {@render head(w.title, door.name === null ? w.first : w.setUp.again)}
-      <form bind:this={form} method="post" action="?/sign-in" use:enhance={submit} inert={busy}>
+      <form method="post" action="?/sign-in" use:enhance={submit} inert={busy}>
         {#if door.name === null}
-          <PhoneField label={a.phoneHint} bind:value={phone} country={country.dialing} oncountry={() => picking = true} />
+          <PhoneField label={a.phoneHint} bind:value={phone} country={country.dialing} error={phoneError} oncountry={() => picking = true} />
         {/if}
-        <PasswordField label={a.yourPassword} bind:value={password} />
-        {#if error}<FieldError text={error} />{/if}
+        <PasswordField label={a.yourPassword} bind:value={password} error={passwordError} />
+        {#if loose}<FieldError text={loose} />{/if}
         <Button wide type="submit" busyWord={w.busy} state={busy ? "busy" : "rest"}>{w.go}</Button>
       </form>
-      {#if door.name !== null}{@render notMe(door.name)}{/if}
+      <div class="links" inert={busy}>
+        <Button variant="link" onclick={() => visit("/forgot-password")}>{a.title.forgot}</Button>
+        {#if door.name !== null}{@render notMe(door.name)}{/if}
+      </div>
     {:else if door.state === "set-up"}
-      {@render head(w.setUp.title, w.setUp.line, w.setUp.welcome(door.name))}
+      {@render head(w.setUp.title, typing ? w.setUp.typed : w.setUp.line, w.setUp.welcome(door.name))}
       <div class="key">
         {#if typing}
-          <p>{w.setUp.typed}</p>
-          <code>{door.key.match(/.{1,4}/g)!.join(" ")}</code>
+          <code>{#each door.key.match(/.{1,16}/g)! as half (half)}<span>{half.match(/.{1,4}/g)!.join(" ")}</span>{/each}</code>
+          <CopyButton label={w.setUp.copy} text={door.key} />
           <Button variant="link" onclick={() => typing = false}>{w.setUp.showPicture}</Button>
         {:else}
           <QRBox name={door.name} label={w.setUp.picture} link={door.link} />
           <p class="more">{w.setUp.cant} <Button variant="link" onclick={() => typing = true}>{w.setUp.type}</Button></p>
         {/if}
       </div>
-      <form bind:this={form} method="post" action="?/set-up" use:enhance={submit}>
-        <CodeBoxes fieldsOnly label={w.code} wrong={w.wrong} now={boxes} bind:value={code} />
-        {#if error}<FieldError text={error} />{/if}
+      <form method="post" action="?/set-up" use:enhance={submit}>
+        <CodeBoxes fieldsOnly label={w.code} wrong={problem === "changed" ? w.setUp.changed : w.setUp.wrong} now={boxes} bind:value={code} />
+        {#if loose}<FieldError text={loose} />{/if}
         <Button wide type="submit" busyWord={w.busy} state={busy ? "busy" : code.length < 6 ? "disabled" : "rest"}>{s.shell.done}</Button>
-        <div class="links">{@render notMe(door.name)}</div>
+        <div class="links" inert={busy}>{@render notMe(door.name)}</div>
       </form>
     {:else if step === "locked"}
-      {@render head(w.locked.title, door.ask === "self" ? w.locked.owner : w.locked.line)}
-      {#if door.asked && door.ask !== "self"}{@render sent(door.ask)}
-      {:else}<Button wide onclick={() => asking = true}>{door.ask === "self" ? w.lost.open : w.lost.ask[door.ask]}</Button>{/if}
-      {@render notMe(door.name)}
+      {@const mayAsk = !door.asked && door.ask !== "self"}
+      {@render head(w.locked.title, w.locked.line)}
+      {#if door.asked && door.ask !== "self"}{@render sent(door.ask)}{/if}
+      {#if loose}<FieldError text={loose} />{/if}
+      {#if mayAsk && door.ask !== "self"}<Button wide onclick={() => ask(true)}>{w.lost.ask[door.ask]}</Button>{/if}
+      <Button wide variant={mayAsk ? "quiet" : "main"} onclick={() => location.reload()}>{words.common.tryAgain}</Button>
+      <div class="links" inert={busy}>
+        {#if door.ask === "self"}<Button variant="link" onclick={() => ask(true)}>{w.lost.open}</Button>{/if}
+        {@render notMe(door.name)}
+      </div>
     {:else}
       {@render head(w.title, w.line)}
-      <p class="who"><span aria-hidden="true"><Face name={door.name} size="small" /></span>{w.who(door.name)}</p>
-      <form bind:this={form} method="post" action="?/sign-in" use:enhance={submit}>
+      <p class="who"><span class="face" aria-hidden="true"><Face name={door.name} size="small" /></span><span><b>{door.name}</b> · {w.who}</span></p>
+      <form method="post" action="?/sign-in" use:enhance={submit}>
         <CodeBoxes fieldsOnly label={w.code} wrong={w.wrong} now={boxes} bind:value={code} />
-        {#if error}<FieldError text={error} />{/if}
+        {#if loose}<FieldError text={loose} />{/if}
         <Button wide type="submit" busyWord={w.busy} state={busy ? "busy" : code.length < 6 ? "disabled" : "rest"}>{w.go}</Button>
       </form>
       {#if door.asked && door.ask !== "self"}{@render sent(door.ask)}{/if}
-      <div class="links">
-        {#if !door.asked}<Button variant="link" onclick={() => asking = true}>{w.lost.open}</Button>{/if}
+      <div class="links" inert={busy}>
+        {#if !door.asked}<Button variant="link" onclick={() => ask(true)}>{w.lost.open}</Button>{/if}
         {@render notMe(door.name)}
       </div>
     {/if}
@@ -148,16 +181,16 @@
   </Card>
 {/if}
 {#if lost && "ask" in door}
-  {@const { ask } = door}
-  <Card open look="solid" title={w.lost.open} {busy} onlanguage={() => language = true} onclose={() => asking = false}>
-    <p>{w.lost[ask]}</p>
+  {@const who = door.ask}
+  <Card open look="solid" title={w.lost.open} {busy} onlanguage={() => language = true} onclose={() => ask(false)}>
+    <p>{w.lost[who]}</p>
     {#if error}<FieldError text={error} />{/if}
     {#snippet actions()}
-      {#if ask === "self"}
-        <Button wide onclick={() => asking = false}>{s.shell.close}</Button>
+      {#if who === "self"}
+        <Button wide onclick={() => ask(false)}>{s.shell.close}</Button>
       {:else}
         <form method="post" action="?/lost-phone" use:enhance={submit}>
-          <Button wide type="submit" busyWord={words.common.sending} state={busy ? "busy" : "rest"}>{w.lost.ask[ask]}</Button>
+          <Button wide type="submit" busyWord={words.common.sending} state={busy ? "busy" : "rest"}>{w.lost.ask[who]}</Button>
         </form>
       {/if}
     {/snippet}
@@ -174,15 +207,27 @@
   .head p, .more { color: var(--sage); }
   .who, .sent { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3); border-radius: var(--radius-tile); background: var(--felt-raised); }
   .links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
-  .door :global(.link) { text-align: start; }
+  .door :global(.link) { line-height: var(--line-text); text-align: start; }
+  .face { display: grid; }
+  b { font-weight: var(--weight-strong); }
+  h1:focus { outline: none; }
   .key { justify-items: center; width: 100%; }
   .more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-2); }
   code { padding: var(--space-4); border-radius: var(--radius-tile); background: var(--felt-raised); font-size: var(--text-lg); text-align: center; user-select: all; }
+  code span { display: block; white-space: nowrap; }
   @media (min-width: 48rem) {
     .wide { max-width: var(--page-width); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: center; }
     .wide .head { grid-column: 1 / -1; }
   }
+  /* A phone on its side: the form stands beside the words, so its button is on the screen without a scroll. */
   @media (min-width: 48rem) and (max-height: 31.25rem) {
-    .wide { grid-template-columns: fit-content(50%) minmax(0, 1fr); gap: var(--space-3) var(--space-5); }
+    .door { gap: var(--space-3) var(--space-5); }
+    .wide, .pair { max-width: var(--page-width); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .pair { grid-template-rows: repeat(3, auto) 1fr; }
+    .pair form { grid-column: 2; grid-row: 1 / span 4; }
+    .wide .head { grid-template-columns: subgrid; column-gap: var(--space-5); }
+    .wide .head p { grid-column: 2; grid-row: 1 / span 2; }
+    form { gap: var(--space-3); }
+    .door > :global(.empty) { padding-block: 0; }
   }
 </style>

@@ -1,5 +1,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { makeSignature } from "better-auth/crypto";
 import { codeAt, fromBase32 } from "../../../src/features/staff/totp.ts";
+import { secret as authSecret } from "../../support/accounts.ts";
 import { openApp, pageRoot, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { codeAppSecret, putOnStaff, takeOffStaff } from "../../support/staff.ts";
@@ -23,6 +25,7 @@ async function person(page: Page, info: TestInfo, area: string) {
   };
 }
 const shown = (secret = codeAppSecret) => codeAt(secret, Date.now());
+const typedKey = async (page: Page) => fromBase32((await page.locator("code").innerText()).replace(/\s/g, ""))!;
 const wrong = async () => String((Number(await shown()) + 1) % 1_000_000).padStart(6, "0");
 
 test("staff addresses answer 404 without a staff session", async ({ page }, info) => {
@@ -70,22 +73,30 @@ test("a new staff member sets up a code app", async ({ page }, info) => {
     await page.context().clearCookies();
     await openApp(page, door);
     await at("password");
+    await expect(page).toHaveTitle("Staff sign-in");
     await checkPage(page);
-    await page.getByRole("textbox", { name: "Your phone number" }).fill(phone.slice(2));
-    await page.getByRole("textbox", { name: "Your password" }).fill("not the password");
+    const number = page.getByRole("textbox", { name: "Your phone number" }), typed = page.getByRole("textbox", { name: "Your password" });
+    await number.fill("312");
     await press("Sign in");
-    await expect(page.getByRole("alert")).toContainText("don't open staff sign-in");
-    await page.getByRole("textbox", { name: "Your password" }).fill(password);
+    await expect(page.getByRole("alert")).toContainText("looks too short");
+    await expect(number).toBeFocused();
+    await number.fill(phone.slice(2));
+    await typed.fill("not the password");
+    await press("Sign in");
+    await expect(page.getByRole("alert")).toContainText("That phone number and password don't open staff sign-in");
+    await expect(typed).toBeFocused();
+    await typed.fill(password);
     await press("Sign in");
     await at("set-up");
     await expect(page.getByText("Welcome to Ruken staff, Dana")).toBeVisible();
     await expect(page.getByRole("img", { name: "A picture to scan with your code app" })).toHaveAttribute("data-state", "ready");
     await checkPage(page);
     await press("Type a code instead");
-    const secret = fromBase32((await page.locator("code").innerText()).replace(/\s/g, ""))!;
+    await checkPage(page);
+    const secret = await typedKey(page);
     await numbers.fill(String((Number(await shown(secret)) + 1) % 1_000_000).padStart(6, "0"));
     await press("Done");
-    await expect(page.getByRole("alert")).toContainText("Those numbers didn't work.");
+    await expect(page.getByRole("alert")).toHaveText("Those numbers didn't work. Check you scanned this picture, then type the newest 6 numbers.");
     await expect(numbers).toBeFocused();
     await numbers.fill(await shown(secret));
     await press("Done");
@@ -96,6 +107,53 @@ test("a new staff member sets up a code app", async ({ page }, info) => {
     const [cookie] = (await page.context().cookies()).filter(({ name }) => name === "rk_staff");
     expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Strict", path: "/" });
   } finally { await finish(); }
+});
+
+test("set-up opened somewhere else shows a new picture and says so", async ({ page }, info) => {
+  const { db, id, password, at, press, numbers, lines, finish } = await person(page, info, "859");
+  const other = await page.context().browser()!.newContext({ baseURL: info.project.use.baseURL });
+  try {
+    await db.staffAssignment.create({ data: { userId: id, role: "curator" } });
+    await openApp(page, door);
+    await at("set-up");
+    await press("Type a code instead");
+    const old = await typedKey(page);
+
+    // Someone else with the password opens set-up before the first person has finished.
+    const token = crypto.randomUUID();
+    await db.session.create({ data: { userId: id, token, expiresAt: new Date(Date.now() + 3600_000) } });
+    await other.addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + await makeSignature(token, authSecret)),
+      url: info.project.use.baseURL!, httpOnly: true }]);
+    expect(await (await other.request.get(door)).text()).toContain("Set up your code app");
+
+    await numbers.fill(await shown(old));
+    await press("Done");
+    await expect(page.getByRole("alert")).toHaveText("Set-up was opened somewhere else. Scan this new picture. Wasn't you? Change your password.");
+    await expect(numbers).toBeFocused();
+    await expect(page.getByRole("img", { name: "A picture to scan with your code app" })).toBeVisible();
+    await checkPage(page);
+    await press("Type a code instead");
+    const next = await typedKey(page);
+    expect(next).not.toEqual(old);
+
+    // Too slow: the page asks for the password again, and says there will be a new picture.
+    await db.session.updateMany({ where: { userId: id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
+    await numbers.fill(await shown(next));
+    await press("Done");
+    await at("password");
+    await expect(page.getByText("Type your password again. Then scan the new picture.")).toBeVisible();
+    await page.getByRole("textbox", { name: "Your password" }).fill(password);
+    await press("Sign in");
+    await at("set-up");
+    await press("Type a code instead");
+    await numbers.fill(await shown(await typedKey(page)));
+    await press("Done");
+    await expect(page).toHaveURL("/staff/desk");
+    expect(await lines()).toEqual(["sign_in.set_up"]);
+  } finally {
+    await other.close();
+    await finish();
+  }
 });
 
 test("six numbers open the Desk", async ({ page }, info) => {
@@ -137,11 +195,27 @@ test("wrong numbers say so and too many lock", async ({ page }, info) => {
       await expect(numbers).toHaveValue("");
     }
     await checkPage(page);
-    await numbers.fill(await wrong());
+    // With no connection the numbers stay, ready to send again.
+    const last = await wrong();
+    await numbers.fill(last);
+    await page.context().setOffline(true);
+    await press("Sign in");
+    await expect(page.getByRole("alert")).toHaveText("Check your Wi-Fi or data, then try again.");
+    await expect(numbers).toHaveValue(last);
+    await page.context().setOffline(false);
     await press("Sign in");
     await at("locked");
-    await expect(page.getByRole("heading", { name: "Too many tries" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Too many tries" })).toBeFocused();
     await checkPage(page);
+    // Opening and closing the card does not bring the six boxes back.
+    await press("Ask the owner");
+    await at("lost");
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await at("locked");
+    await expect(numbers).toHaveCount(0);
+    await press("Try again");
+    await waitForState(pageRoot(page), "ready");
+    await at("locked");
     await page.reload();
     await waitForState(pageRoot(page), "ready");
     await at("locked");
