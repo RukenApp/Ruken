@@ -7,7 +7,7 @@
 
   const { Story } = defineMeta({ title: "Profiles/PageEditor" });
   const profile: EditorPage = {
-    maker: true, sections: ["links", "activity", "reposts", "reviews", "games"], banner: photo,
+    maker: true, sections: ["links", "activity", "reposts", "reviews", "games"], checks: { photo: null, banner: null }, banner: photo,
     handle: "pixelfern", name: "Pixel Fern", oneLine: "Small games for short breaks.", themeId: 2, photo, views: 127, listed: true,
     links: [
       { id: "web", title: "My website", url: "https://example.org/", kind: "link", hidden: false },
@@ -16,9 +16,18 @@
     ],
   };
   const { makerPage } = pickProfileWords();
+  const held = { ...profile, checks: { photo: { state: "held" }, banner: { state: "held" } } } satisfies EditorPage;
+  const refused = { ...profile, checks: { photo: { state: "refused", reason: "other" }, banner: { state: "refused", reason: "copied" } } } satisfies EditorPage;
 </script>
 <Story asChild name="rest"><PageEditor {profile} /></Story>
 <Story asChild name="taken down"><PageEditor profile={{ ...profile, listed: false }} /></Story>
+<Story asChild name="pictures being checked"><PageEditor profile={held} /></Story>
+<Story asChild name="pictures refused"><PageEditor profile={refused} /></Story>
+<Story asChild name="photo being checked"><PageRoom profile={held} room="photo" /></Story>
+<Story asChild name="photo refused"><PageRoom profile={refused} room="photo" /></Story>
+<Story asChild name="photo refused, no old one"><PageRoom profile={{ ...refused, photo: null }} room="photo" /></Story>
+<Story asChild name="banner being checked"><PageRoom profile={held} room="banner" /></Story>
+<Story asChild name="banner refused"><PageRoom profile={refused} room="banner" /></Story>
 <Story asChild name="address"><PageRoom {profile} room="address" /></Story>
 <Story asChild name="address taken"><PageRoom {profile} room="address"
   initial={{ problem: makerPage.taken, suggestions: ["pixelfern1", "pixelfern2", "pixelfern3"] }} /></Story>

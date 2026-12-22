@@ -416,6 +416,9 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### H. Pictures, banners and links checked first
 
+- `tests/journeys/people/checks.pw.ts` › `a new picture says it is being checked, and visitors keep seeing the old one`
+- `tests/journeys/people/checks.pw.ts` › `a picture we couldn't use says why and asks for another`
+
 ### I. The staff AI
 
 ### J. The Desk, the Owner room and Set up

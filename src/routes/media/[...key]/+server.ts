@@ -1,5 +1,6 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { pictureAccess, isLadderKey, BANNER_KEY, PHOTO_KEY, PICTURE_KEY } from "../../../features/games/games.ts";
+import { mediaAccess } from "../../../features/profiles/profiles.ts";
 import { matchesEtag, parseRange } from "../../../lib/files/byte-range.ts";
 import { servedTypeFor } from "../../../lib/files/content-types.ts";
 
@@ -10,7 +11,9 @@ function missing() {
 export const GET: RequestHandler = async ({ locals, params, request }) => {
   const key = params.key ?? "";
   const access = PICTURE_KEY.test(key) ? await pictureAccess(key, locals.viewer)
-    : isLadderKey(key) || PHOTO_KEY.test(key) || BANNER_KEY.test(key) ? "public" : null;
+    // No staff session exists yet. `Viewer.isStaff` is only a member's own, which opens nothing here.
+    : PHOTO_KEY.test(key) || BANNER_KEY.test(key) ? await mediaAccess(key, locals.viewer?.userId ?? null, false)
+    : isLadderKey(key) ? "public" : null;
   if (!access) return missing();
   const { files } = locals.root;
   const stored = await files.head(key);

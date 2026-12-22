@@ -18,9 +18,11 @@
   import MessagePage from "../../lib/ui/MessagePage.svelte";
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import Skeleton from "../../lib/ui/Skeleton.svelte";
+  import StatePill from "../../lib/ui/StatePill.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import FailedState from "../../lib/ui/FailedState.svelte";
   import FollowsCard from "./FollowsCard.svelte";
+  import RefusedPicture from "./RefusedPicture.svelte";
   import PersonTabs from "./PersonTabs.svelte";
   import { pickPeopleWords } from "../../lib/words/people/index.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
@@ -94,6 +96,8 @@
   }
 </script>
 
+{#snippet held()}<StatePill kind="waiting" word={copy.checks.held} />{/snippet}
+
 <svelte:head>
   {#if profile.state === "ready" && profile.noindex}<meta name="robots" content="noindex" />{/if}
 </svelte:head>
@@ -133,9 +137,23 @@
           {/snippet}
         </Tile>
       {/if}
-      {#if details?.banner}<img class="banner" src={details.banner} alt="" />{/if}
+      {#each ["photo", "banner"] as const as kind (kind)}
+        {@const check = details?.checks?.[kind]}
+        {#if check?.state === "refused"}
+          <RefusedPicture reason={check.reason} keeps={!!details?.[kind]} {languages}>
+            {#snippet actions()}<a class="edit" href={resolve("/make/page/[room]", { room: kind })}>{copy.checks.another[kind]}</a>{/snippet}
+          </RefusedPicture>
+        {/if}
+      {/each}
+      {#if details?.banner}
+        <div class="banner">
+          <img src={details.banner} alt="" />
+          {#if details.checks?.banner?.state === "held"}<div class="held" data-check="held">{@render held()}</div>{/if}
+        </div>
+      {/if}
       <div class="identity">
         {#if details}<Face size="big" src={details.photo ?? undefined} name={profile.name} />{/if}
+        {#if details?.checks?.photo?.state === "held"}<div data-check="held">{@render held()}</div>{/if}
         <h1>{profile.name}</h1>
         <span>@{profile.handle}</span>
         <div class="counts" bind:this={counts}>
@@ -258,11 +276,13 @@
   .counts { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; justify-content: center; text-transform: lowercase; }
   .counts button { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-transform: inherit; cursor: pointer; min-height: var(--target); }
   .counts b { display: block; color: var(--pg-text); font-size: var(--text-lg); }
-  .banner { width: min(100%, var(--reading-width)); aspect-ratio: 3; object-fit: cover; border-radius: var(--radius-box); }
+  .banner { position: relative; width: min(100%, var(--reading-width)); aspect-ratio: 3; }
+  .banner img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-box); }
+  .held { position: absolute; top: var(--space-3); right: var(--space-3); }
   .banner + .identity { margin-top: calc(-1 * var(--face) - var(--space-5)); position: relative; }
   .identity { display: grid; justify-items: center; text-align: center; gap: var(--space-2); max-width: var(--card-width-tablet); }
   h1 { margin: 0; font: var(--pg-title-weight) var(--title-lg) / var(--line-tight) var(--pg-font); }
-  .identity span, .counts button, small { color: var(--pg-soft); font-size: var(--text-sm); }
+  .identity > span, .counts span, .counts button, small { color: var(--pg-soft); font-size: var(--text-sm); }
   p { margin: var(--space-1) 0 0; font-size: var(--text-lg); }
   a { display: grid; place-content: center; color: inherit; text-decoration: none; min-height: var(--target); text-align: center; border-radius: var(--radius-button); }
   .edit { padding-inline: var(--space-5); background: var(--pg-main); color: var(--pg-text); font-weight: var(--weight-strong); }

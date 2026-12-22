@@ -7,8 +7,12 @@ import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
+import { appendRecord, recordAiCall, tell, type Press } from "../record/record.ts";
+import type { Finding } from "../../lib/server/picture-check.ts";
+import { heldBack, WAITING, type CheckState } from "./checks.ts";
 import { MAX_LINKS, moveLink, type LinkInput } from "./links.ts";
-import type { ActivityLine, FollowCursor, FollowTab, PageReport, PersonTab, Visitor } from "./ports.ts";
+import { isPhotoKey } from "./photo.ts";
+import type { ActivityLine, FollowCursor, FollowTab, PageReport, PersonTab, RefusalReason, Visitor } from "./ports.ts";
 import type { Section } from "./sections.ts";
 
 // Prisma list fields collapse SQL NULL into []. Keep the standing order distinct from hiding everything.
@@ -16,6 +20,91 @@ async function extras(db: Prisma.TransactionClient, pageId: string) {
   const [row] = await db.$queryRaw<{ bannerKey: string | null; sections: Section[] | null }[]>`
     SELECT "bannerKey", sections::text[] AS sections FROM "PageExtra" WHERE "pageId" = ${pageId}`;
   return row ?? { bannerKey: null, sections: null };
+}
+
+type PictureKind = "photo" | "banner";
+const waiting = { in: [...WAITING] };
+
+/** Every change to what a page shows takes this lock first, so two at once go one after the other. */
+async function lockPage(tx: Prisma.TransactionClient, userId: string) {
+  const [page] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+  if (!page) throw new Error("Missing page");
+  return page.id;
+}
+
+/** Puts a picture on a page the caller has locked, and answers the old one, whose file is deleted after the commit. */
+async function swapPicture(tx: Prisma.TransactionClient, userId: string, pageId: string, kind: PictureKind, key: string | null) {
+  let old: string | null;
+  if (kind === "photo") {
+    ({ photoKey: old } = await tx.makerPage.findUniqueOrThrow({ where: { userId }, select: { photoKey: true } }));
+    await tx.makerPage.update({ where: { userId }, data: { photoKey: key } });
+  } else {
+    ({ bannerKey: old } = await extras(tx, pageId));
+    await tx.$executeRaw`INSERT INTO "PageExtra" ("pageId", "bannerKey", "changedAt")
+      VALUES (${pageId}, ${key}, NOW()) ON CONFLICT ("pageId")
+      DO UPDATE SET "bannerKey" = EXCLUDED."bannerKey", "changedAt" = NOW()`;
+  }
+  if (old && old !== key) await tx.mediaCheck.deleteMany({ where: { kind, key: old } });
+  return old;
+}
+
+/**
+ * Takes every picture of a kind that isn't up out of use. A key with no row is served to anyone, so the rows stay,
+ * refused by nobody, until `forget` is told their files are gone.
+ */
+async function retire(tx: Prisma.TransactionClient, ownerId: string, kind: PictureKind) {
+  const rows = await tx.mediaCheck.findMany({ where: { ownerId, kind, state: { not: "shown" } }, select: { id: true, key: true } });
+  await tx.mediaCheck.updateMany({ where: { id: { in: rows.map(row => row.id) } },
+    data: { state: "refused", why: null, decidedAt: null, decidedById: null } });
+  return rows;
+}
+
+/** The owner's new pictures that aren't up. One nobody decided on is only waiting for its file to go. */
+async function newPictures(db: Prisma.TransactionClient, ownerId: string) {
+  const rows = await db.mediaCheck.findMany({
+    where: { ownerId, kind: { in: ["photo", "banner"] }, OR: [{ state: waiting }, { state: "refused", decidedById: { not: null } }] },
+    select: { kind: true, key: true, state: true, why: true },
+  });
+  const of = (kind: PictureKind) => {
+    const row = rows.find(row => row.kind === kind);
+    const check = heldBack(row);
+    return row && check ? { key: row.key, check } : null;
+  };
+  return { photo: of("photo"), banner: of("banner") };
+}
+
+/**
+ * Who may have a photo or banner by its key. `private` is one that isn't up, for its owner and a staff session, and is
+ * never kept by a cache. Null is a missing key, for everyone else.
+ */
+export async function mediaAccess(key: string, viewerId: string | null, isStaffSession: boolean): Promise<"public" | "private" | null> {
+  const check = await prisma().mediaCheck.findUnique({
+    where: { kind_key: { kind: isPhotoKey(key) ? "photo" : "banner", key } }, select: { ownerId: true, state: true },
+  });
+  if (!check || check.state === "shown") return "public";
+  return isStaffSession || check.ownerId === viewerId ? "private" : null;
+}
+
+/** One person's decision, its line, its notice and the swap, in one transaction. Null when the thing no longer waits. */
+export function decideMedia(id: string, press: Press, reason: RefusalReason | null, clock: Clock, db = prisma()) {
+  return db.$transaction(async tx => {
+    const found = await tx.mediaCheck.findUnique({ where: { id }, select: { ownerId: true } });
+    if (!found) return null;
+    const { ownerId: userId } = found;
+    const pageId = await lockPage(tx, userId);
+    const check = await tx.mediaCheck.findFirst({ where: { id, state: waiting } });
+    if (!check) return null;
+    const { kind, key, aiCallId } = check;
+    const at = new Date(clock.epochMs());
+    await tx.mediaCheck.update({ where: { id },
+      data: { state: reason ? "refused" : "shown", why: reason, decidedAt: at, decidedById: press.actorId } });
+    await appendRecord(tx, { actor: "person", ...press, at, action: reason ? "held.keep_out" : "held.show", room: "held",
+      subjectKind: kind, subjectId: id, ...aiCallId && { aiCallId }, ...reason && { detail: { reason } } });
+    const about = kind === "link" ? "link" : "picture";
+    await tell(tx, reason ? { userId, at, kind: `${about}_refused`, reason } : { userId, at, kind: `${about}_back` });
+    if (kind === "link") return { unused: null };
+    return { unused: reason ? key : await swapPicture(tx, userId, pageId, kind, key) };
+  });
 }
 
 export const MAX_ITEM_OFFSET = 2000;
@@ -67,6 +156,7 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
       select: { userId: true, listed: true, user: { select: audience(viewer) } },
     }),
     extras: (id: string) => extras(db, id),
+    newPictures: (userId: string) => newPictures(db, userId),
     page: (handle: string, viewer: Visitor) => db.makerPage.findFirst({
       where: { handle, ...readable(viewer) },
       select: { id: true, listed: true, userId: true, name: true, oneLine: true, photoKey: true, themeId: true,
@@ -187,22 +277,44 @@ export async function reportedPages(db = prisma()) {
     .sort((a, b) => b.reports.length - a.reports.length);
 }
 
-export function editorRepository(userId: string, db = prisma()) {
+export function editorRepository(userId: string, db = prisma(), clock = systemClock) {
   return {
     async read() {
       const { user, ...page } = await db.makerPage.findUniqueOrThrow({ where: { userId }, include: {
         links: { orderBy: [...orderBy] }, user: { select: { _count: { select: { games: { where: { state: "live" } } } } } },
       } });
-      return { ...page, maker: user._count.games > 0, ...await extras(db, page.id) };
+      return { ...page, maker: user._count.games > 0, ...await extras(db, page.id), fresh: await newPictures(db, userId) };
     },
-    banner: (key: string | null) => db.$transaction(async tx => {
-      const [page] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
-      if (!page) throw new Error("Missing page");
-      const old = await extras(tx, page.id);
-      await tx.$executeRaw`INSERT INTO "PageExtra" ("pageId", "bannerKey", "changedAt")
-        VALUES (${page.id}, ${key}, NOW()) ON CONFLICT ("pageId")
-        DO UPDATE SET "bannerKey" = EXCLUDED."bannerKey", "changedAt" = NOW()`;
-      return old.bannerKey;
+    /** A stored picture that waits for its check, in place of any other that isn't up. */
+    addPicture: (kind: PictureKind, key: string) => db.$transaction(async tx => {
+      await lockPage(tx, userId);
+      const retired = await retire(tx, userId, kind);
+      const { id } = await tx.mediaCheck.create({
+        data: { ownerId: userId, kind, key, state: "checking", at: new Date(clock.epochMs()) }, select: { id: true } });
+      return { id, retired };
+    }),
+    clearPicture: (kind: PictureKind) => db.$transaction(async tx => {
+      const pageId = await lockPage(tx, userId);
+      return { retired: await retire(tx, userId, kind), old: await swapPicture(tx, userId, pageId, kind, null) };
+    }),
+    forget: (ids: string[]) => db.mediaCheck.deleteMany({ where: { id: { in: ids }, ownerId: userId, state: "refused" } }),
+    /**
+     * Keeps what a check answered, and shows the picture only when it is fine. Answers the old picture it replaced. When
+     * a newer upload or a person got there first, only the call is kept.
+     */
+    settle: (id: string, kind: PictureKind, adapter: string, found: Finding) => db.$transaction(async tx => {
+      const pageId = await lockPage(tx, userId);
+      const at = new Date(clock.epochMs());
+      const { verdict, sure, saw, costMicros } = found;
+      const aiCallId = await recordAiCall(tx, { at, port: "pictures", adapter, purpose: kind, subjectKind: kind,
+        subjectId: id, verdict, sure, costMicros, ...saw && { answer: saw } });
+      const fine = verdict === "fine";
+      const state: CheckState = fine ? "shown" : "held";
+      const { count } = await tx.mediaCheck.updateMany({ where: { id, state: "checking" },
+        data: { state, aiCallId, why: saw || null, decidedAt: fine ? at : null } });
+      if (!count || !fine) return null;
+      const { key } = await tx.mediaCheck.findUniqueOrThrow({ where: { id }, select: { key: true } });
+      return swapPicture(tx, userId, pageId, kind, key);
     }),
     sections: (sections: Section[]) => db.$executeRaw`
       INSERT INTO "PageExtra" ("pageId", sections, "changedAt")
@@ -221,12 +333,6 @@ export function editorRepository(userId: string, db = prisma()) {
         throw error;
       }
     },
-    photo: (photoKey: string | null) => db.$transaction(async tx => {
-      await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
-      const old = await tx.makerPage.findUniqueOrThrow({ where: { userId }, select: { photoKey: true } });
-      await tx.makerPage.update({ where: { userId }, data: { photoKey } });
-      return old.photoKey;
-    }),
     editLink: (id: string, data: LinkInput | { hidden: boolean }) =>
       db.pageLink.updateMany({ where: { id, page: { userId } }, data }),
     remove: (id: string) => db.pageLink.deleteMany({ where: { id, page: { userId } } }),

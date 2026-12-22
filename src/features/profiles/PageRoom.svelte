@@ -5,7 +5,9 @@
   import CropBox from "../../lib/ui/CropBox.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
+  import Note from "../../lib/ui/Note.svelte";
   import PageColours, { type PageLook } from "../../lib/ui/PageColours.svelte";
+  import StatePill from "../../lib/ui/StatePill.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
@@ -16,6 +18,7 @@
   import { sectionOrder } from "./sections.ts";
   import { cropBanner, cropPhoto } from "./crop.ts";
   import EditorForm from "./EditorForm.svelte";
+  import RefusedPicture from "./RefusedPicture.svelte";
   import { PHOTO_MAX_BYTES, photoProblem } from "./photo.ts";
   import type { EditorPage, EditorProblem, EditorRoom } from "./ports.ts";
 
@@ -23,7 +26,7 @@
     shown?: "busy" | "saved";
     profile: EditorPage; room: EditorRoom; themes?: { id: number; look: PageLook | null }[]; initial?: EditorProblem;
   } = $props();
-  const { pageEditor: w, makerPage: errors } = pickProfileWords(getWords().locale);
+  const { pageEditor: w, makerPage: errors, checks: c } = pickProfileWords(getWords().locale);
   let issue = $state(untrack(() => initial));
   let address = $state(untrack(() => profile.handle));
   let theme = $state(untrack(() => profile.themeId));
@@ -34,6 +37,8 @@
   let picker = $state<HTMLInputElement>();
   let preview = $state<string>();
   const photo = $derived(preview ?? (room === "banner" ? profile.banner : profile.photo));
+  // It is about the picture that was sent, so it goes once another is picked.
+  const check = $derived(!preview && (room === "photo" || room === "banner") ? profile.checks[room] : null);
   let size = $state(1), x = $state(0), y = $state(0);
   let picking = $state(false);
   let refused = $state(false);
@@ -116,6 +121,11 @@
   disabled={(room === "photo" || room === "banner") && (!photo || picking || refused)}
   action={room === "sections" ? undefined : room === "banner" ? w.use : room === "take-down" ? w.takeDown : w.save}>
   {#snippet children(saving)}
+    {#if check?.state === "held"}
+      <div data-check="held"><StatePill kind="waiting" word={c.held} /><Note>{c.note}</Note></div>
+    {:else if check}
+      <RefusedPicture reason={check.reason} keeps={!!photo} />
+    {/if}
     {#if room === "sections"}
       <input type="submit" hidden bind:this={trigger} />
       {#each order as id, index (id)}
@@ -183,6 +193,7 @@
 </EditorForm>
 
 <style>
+  [data-check] { display: grid; justify-items: start; gap: var(--space-2); }
   .section { display: grid; align-items: center; grid-template-columns: 1fr auto auto; gap: var(--space-2); }
   .themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .themes :global(.button) { padding: var(--space-1); border-radius: var(--radius-field); }

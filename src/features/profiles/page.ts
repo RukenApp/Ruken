@@ -3,8 +3,9 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
 import { cleanLinkUrl, siteNameOf } from "./links.ts";
 import { bannerUrl } from "./banner.ts";
+import { ownPictures } from "./checks.ts";
 import { sectionOrder } from "./sections.ts";
-import { isPhotoKey } from "./photo.ts";
+import { isPhotoKey, photoUrl } from "./photo.ts";
 import { socialSiteOf } from "./social.ts";
 import { pageLook } from "./themes.ts";
 import { profileRepository } from "./repository.ts";
@@ -51,9 +52,10 @@ export async function makerPage(handle: string, viewer: Visitor, clock: Clock = 
   const sections = activity.length ? order : order.filter(section => section !== "activity");
   const games = sections.includes("games") ? await rows.tiles(page.userId, viewer) : [];
   if (!own && privacy === "open" && !(await rows.visit(page.id)).count) return null;
+  const up = { photo: photoUrl(page.photoKey), banner: bannerUrl(extra.bannerKey) };
   const details: MakerPage["details"] = own || adult ? {
-    banner: bannerUrl(extra.bannerKey),
-    photo: page.photoKey && isPhotoKey(page.photoKey) ? "/media/" + page.photoKey : null,
+    // A picture that isn't up is named to its owner only.
+    ...own ? ownPictures(up, await rows.newPictures(page.userId)) : up,
     oneLine: page.oneLine, links: [], social: [],
   } : null;
   const { sites } = pickProfileWords(languages).makerPage;

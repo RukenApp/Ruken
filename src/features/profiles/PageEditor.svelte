@@ -11,14 +11,18 @@
   import type { EditorPage } from "./ports.ts";
 
   let { profile }: { profile: EditorPage } = $props();
-  const w = pickProfileWords(getWords().locale).pageEditor;
+  const { pageEditor: w, checks: c } = pickProfileWords(getWords().locale);
+  const news = (kind: "photo" | "banner") => {
+    const check = profile.checks[kind];
+    return check ? check.state === "held" ? c.held : c.picture : undefined;
+  };
   const rooms = $derived([
     { id: "address", icon: "globe", line: w.address(profile.handle) },
     { id: "name", icon: "you", line: profile.name },
     { id: "about", icon: "edit", line: profile.oneLine },
-    { id: "photo", icon: "photo" },
-    { id: "banner", icon: "image" },
-    { id: "sections", icon: "edit" },
+    { id: "photo", icon: "photo", line: news("photo") },
+    { id: "banner", icon: "image", line: news("banner") },
+    { id: "sections", icon: "edit", line: undefined },
     { id: "colours", icon: "image", line: profile.themeId ? w.theme(profile.themeId) : w.original },
     { id: "links", icon: "link", line: String(profile.links.length) },
   ] as const);
@@ -34,13 +38,14 @@
     {/if}
     <nav aria-label={w.title}>
       {#each rooms as room (room.id)}
-        <a href={room.id === "links" ? resolve("/make/page/links") : resolve("/make/page/[room]", { room: room.id })} aria-label={w.rooms[room.id]}>
+        {@const check = room.id === "photo" || room.id === "banner" ? profile.checks[room.id] : null}
+        <a data-check={check?.state} href={room.id === "links" ? resolve("/make/page/links") : resolve("/make/page/[room]", { room: room.id })} aria-label={check ? w.rooms[room.id] + ". " + room.line : w.rooms[room.id]}>
           {#if room.id === "photo" && profile.photo}
-            <Row title={w.rooms.photo}>
+            <Row title={w.rooms.photo} line={room.line}>
               {#snippet picture()}<Face src={profile.photo ?? undefined} name={profile.name} />{/snippet}
             </Row>
           {:else}
-            <Row title={w.rooms[room.id]} icon={room.icon} line={"line" in room ? room.line : undefined} />
+            <Row title={w.rooms[room.id]} icon={room.icon} line={room.line} />
           {/if}
           <Icon name="next" size="small" />
         </a>

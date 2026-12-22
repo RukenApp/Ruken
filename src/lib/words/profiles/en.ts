@@ -38,6 +38,16 @@ export const words = {
     takeDown: "Take down", putBack: "Put it back", unlisted: "Your page is down.",
     confirm: (handle: string) => `Your games stay up. Type @${handle} to take your page down.`,
   },
+  checks: {
+    held: "Being checked", note: "We check new pictures before players see them.",
+    picture: "We couldn't use your new picture", keeps: "Your old picture stays.",
+    another: { photo: "Pick another picture", banner: "Pick another banner" },
+    pictureReasons: {
+      sexual: "It showed nudity or sex.", violence: "It was too gory.", hateful: "It was mean or hateful.",
+      copied: "It was someone else's.", unsafe: "It wasn't safe for players.", scam: "It looked like a scam.",
+      other: "It showed something we don't allow.",
+    },
+  },
   pageReport: {
     title: "Report this page", withdraw: "Take it back", change: "Change report",
     reasons: { sexual: "It's not OK for kids", hateful: "It's mean or hateful",

@@ -12,7 +12,7 @@ export const load: PageServerLoad = async event => {
     makerGames(userId), createGames().hasAgreed(userId), createChecks(event.locals.root).acceptance(),
   ]);
   const rows = gameRows(games);
-  const profile = handle && !rows.length ? await pageEditor(userId, event.locals.root.files).read() : null;
+  const profile = handle && !rows.length ? await pageEditor(userId, event.locals.root.files, event.locals.root).read() : null;
   return { rows, handle, name: profile?.name ?? name, pageDone: !!(profile?.photoKey || profile?.oneLine),
     agreed, acceptance, saved: event.url.searchParams.has("saved"),
     first: !!profile && event.url.searchParams.has("maker") };
@@ -23,7 +23,7 @@ export const actions: Actions = {
     if (event.request.headers.get("origin") !== event.url.origin) error(403);
     const { userId } = maker(event);
     const form = await event.request.formData();
-    const issue = await pageEditor(userId, event.locals.root.files).name(String(form.get("name") ?? ""));
+    const issue = await pageEditor(userId, event.locals.root.files, event.locals.root).name(String(form.get("name") ?? ""));
     if (issue) return fail(400, issue);
     redirect(303, "/make/new");
   },
