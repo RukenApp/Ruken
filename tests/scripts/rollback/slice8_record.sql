@@ -1,3 +1,10 @@
+BEGIN;
+
+SET LOCAL lock_timeout = '5s';
+
+-- Held until COMMIT, so no row can arrive between the check and the drops.
+LOCK TABLE "AiBudget", "AiSpotCheck", "AiCall", "StaffRecord" IN ACCESS EXCLUSIVE MODE;
+
 DO $$
 BEGIN
   IF EXISTS (SELECT FROM "AiBudget") THEN
@@ -26,3 +33,5 @@ DROP TABLE "AiCall";
 DROP TABLE "StaffRecord";
 DROP TYPE "AiPort";
 DROP TYPE "RecordActor";
+
+COMMIT;

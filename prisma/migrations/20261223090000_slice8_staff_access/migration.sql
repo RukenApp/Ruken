@@ -1,3 +1,5 @@
+BEGIN;
+
 SET LOCAL lock_timeout = '5s';
 
 CREATE TYPE "StaffJob" AS ENUM ('owner', 'lead', 'checker', 'help', 'money', 'read_only');
@@ -68,3 +70,5 @@ CREATE UNIQUE INDEX "StaffMember_one_owner_key" ON "StaffMember"((true)) WHERE "
 
 ALTER TABLE "StaffCodeApp" ADD CONSTRAINT "StaffCodeApp_iv_check"
     CHECK (octet_length("iv") = 12);
+
+COMMIT;
