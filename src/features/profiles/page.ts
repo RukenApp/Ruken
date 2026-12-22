@@ -3,8 +3,9 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
 import { cleanLinkUrl, siteNameOf } from "./links.ts";
 import { bannerUrl } from "./banner.ts";
+import { ownPictures } from "./checks.ts";
 import { sectionOrder } from "./sections.ts";
-import { isPhotoKey } from "./photo.ts";
+import { isPhotoKey, photoUrl } from "./photo.ts";
 import { socialSiteOf } from "./social.ts";
 import { pageLook } from "./themes.ts";
 import { profileRepository } from "./repository.ts";
@@ -51,14 +52,21 @@ export async function makerPage(handle: string, viewer: Visitor, clock: Clock = 
   const sections = activity.length ? order : order.filter(section => section !== "activity");
   const games = sections.includes("games") ? await rows.tiles(page.userId, viewer) : [];
   if (!own && privacy === "open" && !(await rows.visit(page.id)).count) return null;
+  const up = { photo: photoUrl(page.photoKey), banner: bannerUrl(extra.bannerKey) };
   const details: MakerPage["details"] = own || adult ? {
-    banner: bannerUrl(extra.bannerKey),
-    photo: page.photoKey && isPhotoKey(page.photoKey) ? "/media/" + page.photoKey : null,
+    // A picture that isn't up is named to its owner only.
+    ...own ? ownPictures(up, await rows.newPictures(page.userId)) : up,
     oneLine: page.oneLine, links: [], social: [],
   } : null;
   const { sites } = pickProfileWords(languages).makerPage;
-  if (details && sections.includes("links")) for (const { id, title, kind, url } of page.links) {
-    if (kind === "social") {
+  const links = details && sections.includes("links") ? page.links : [];
+  // Read after the links, so an address that changed in between has its check here.
+  const held = await rows.heldLinks(links.map(link => link.id));
+  if (details) for (const { id, title, kind, url } of links) {
+    const check = held.get(id);
+    if (check) {
+      if (own) details.links.push({ id, title, gameOn: null, check });
+    } else if (kind === "social") {
       const site = socialSiteOf(url);
       if (site) details.social.push({ id, title, site });
     } else details.links.push({ id, title, gameOn: kind === "game_elsewhere" ? siteNameOf(url, sites) : null });
@@ -69,6 +77,8 @@ export async function makerPage(handle: string, viewer: Visitor, clock: Clock = 
 export async function outgoing(id: string, viewer: Visitor, clock: Clock = systemClock, rows = profileRepository(clock)) {
   const link = await rows.link(id, viewer);
   if (!link || (viewer?.userId !== link.page.userId && !isAdultOn(link.page.user.adultOn, clock))) return null;
+  // Asked after the address was read. One that isn't up opens for nobody, its owner included.
+  if ((await rows.heldLinks([id])).size) return null;
   const limits = await rows.relationTo(viewer?.userId ?? null, link.page.userId);
   if (limits.blockedMe || limits.blocked) return null;
   const url = cleanLinkUrl(link.url);

@@ -292,16 +292,23 @@ export const words = {
     post: (name: string) => `Written by ${name}`, clear: "Show the picture", blurred: "Blurred picture", blur: "Blur it again", said: "What the check said",
     // A check that answers with no words of its own.
     checks: {
-      off: "Nothing checked it, so a person looks.", slow: "The check didn't answer, so a person looks.",
+      slow: "The check didn't answer, so a person looks.",
       address: "It isn't a normal website address.", letters: "The address uses letters that can look like other letters.",
       looksLikeUs: "The address looks like ruken.io.", short: "It's a short link, so we can't see where it goes.",
     },
-    show: "Let it show", keep: "Keep it out", keeping: "Keep it out?", keepLine: "We tell them why. They can ask us once to look again.",
+    show: "Let it show", keep: "Keep it out", keeping: "Keep it out?", keepLine: "We tell them why.",
+    harm: "If it shows a child being harmed, stop. Don't press anything. Tell the owner now.",
+    harmOwner: "If it shows a child being harmed, stop. Don't press anything. It must be kept and reported.",
     reasons: {
       sexual: "It shows nudity or sex", violence: "It's too gory", hateful: "It's mean or hateful", copied: "It's someone else's",
       unsafe: "That site isn't safe", scam: "It's a scam or asks for passwords", other: "Something else",
     },
     shown: "It's showing. We told them.", kept: "Kept out. We told them why.",
+    gone: "This one isn't waiting any more. Someone decided it, or its owner changed it.",
+    own: "This is yours, so someone else on staff has to look.",
+    noFile: "This upload never finished, so there's no picture to show. You can keep it out.",
+    // Its answer was lost, so it may have been decided.
+    unsure: (n: number) => `We couldn't confirm ${n}. Try again.`,
     showAll: "Let them all show", keepAll: "Keep them all out",
     allShown: (n: number) => n === 1 ? "1 is showing. We told its owner." : `${n} are showing. We told their owners.`,
     allKept: (n: number) => n === 1 ? "1 kept out. We told its owner why." : `${n} kept out. We told their owners why.`,

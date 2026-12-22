@@ -1,0 +1,335 @@
+// The staff room Held, where the catalogue test cannot see: what has the focus stays in sight, and comes back to the button
+// pressed. The addresses it sends to are held open or answered here, as the catalogue has no server.
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { contrast, MIN_CONTRAST } from "../../src/features/profiles/themes.ts";
+import { PAD, plugInPad, pressPad } from "../support/pad.ts";
+import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
+
+const entries = Object.values(
+  (JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> })
+    .entries,
+);
+const PHONE = { width: 360, height: 640 }, COMPUTER = { width: 1440, height: 900 };
+
+async function open(page: Page, name: string, size: { width: number; height: number } = PHONE, title = "Staff"): Promise<void> {
+  const story = entries.find((entry) => entry.type === "story" && entry.title === title && entry.name === name);
+  if (story === undefined) throw new Error(`No story named "${name}"`);
+  await page.setViewportSize(size);
+  await page.goto(storyPath(story.id));
+  await storyHasSettled(page);
+}
+const card = (page: Page, id: string) => page.locator(`[data-held="${id}"]`);
+const button = (where: Page | Locator, name: string) => where.getByRole("button", { name, exact: true });
+
+/** The focused control of a card, and how far it reaches under the top row or the row of buttons. */
+const hidden = (page: Page) => page.evaluate(() => {
+  const at = document.activeElement!;
+  if (!at.closest("[data-held]")) return null;
+  const box = at.getBoundingClientRect(), bar = document.querySelector(".bar")!.getBoundingClientRect();
+  const top = document.querySelector("header")!.getBoundingClientRect();
+  return { name: at.textContent!.trim(), under: Math.max(0, Math.round(box.bottom - bar.top), Math.round(top.bottom - box.top)) };
+});
+
+for (const size of [PHONE, { width: 360, height: 800 }, COMPUTER])
+  test(`no control that takes the focus is behind the row of buttons at ${size.width}x${size.height}`, async ({ page }) => {
+    await open(page, "Held picked", size);
+    for (const key of [tabKey(page), tabKey(page).replace("Tab", "Shift+Tab")]) {
+      const seen = [];
+      for (let i = 0; i < 24; i++) {
+        await page.keyboard.press(key);
+        const at = await hidden(page);
+        if (at) seen.push(at);
+      }
+      expect(seen.length).toBeGreaterThan(10);
+      expect(seen.filter(({ under }) => under), key).toEqual([]);
+    }
+  });
+
+test("the button that brings up the row of buttons moves clear of it", async ({ page }) => {
+  await open(page, "Held shown");
+  const pick = button(card(page, "photo"), "Pick");
+  await pick.focus();
+  // At the very foot of the window, where the row comes up.
+  await pick.evaluate((el) => scrollBy(0, el.getBoundingClientRect().bottom - innerHeight + 2));
+  await page.keyboard.press("Space");
+  await expect(pick).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await hidden(page))?.under).toBe(0);
+});
+
+test("the gamepad shows its ring on the next reason after a tap", async ({ page }) => {
+  await plugInPad(page);
+  await open(page, "Held keep out");
+  const reasons = page.getByRole("dialog").getByRole("radio");
+  await reasons.nth(1).click();
+  await expect(reasons.nth(1)).toBeChecked();
+  await pressPad(page, PAD.down);
+  await expect(reasons.nth(2)).toBeFocused();
+  await expect(reasons.nth(2)).toHaveCSS("outline-style", "solid");
+  expect(await reasons.nth(2).evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  await expect(reasons.nth(1)).toBeChecked();
+  await pressPad(page, PAD.a);
+  await expect(reasons.nth(2)).toBeChecked();
+});
+
+test("closing the question goes back to the button that asked it", async ({ page }) => {
+  await open(page, "Held picked");
+  for (const asked of [button(card(page, "link"), "Keep it out"), button(page, "Let them all show"), button(page, "Keep them all out")]) {
+    await asked.click();
+    await button(page.getByRole("dialog"), "Close").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(asked).toBeFocused();
+  }
+});
+
+test("only the button pressed says Saving, and a press that fails goes back to it", async ({ page }) => {
+  let answer = () => {};
+  await page.route("**/api/staff/held/*", async (route) => {
+    await new Promise<void>((done) => { answer = done; });
+    await route.fulfill({ status: 500 });
+  });
+  await open(page, "Held picked");
+  const link = card(page, "link"), saving = page.getByText("Saving…");
+  const fail = async () => {
+    await expect(saving).toHaveCount(1);
+    await expect.poll(() => { answer(); return saving.count(); }).toBe(0);
+  };
+
+  const show = link.locator("button").nth(1), keep = link.locator("button").nth(2);
+  await show.click();
+  await expect(show).toHaveText("Saving…");
+  await expect(keep).toHaveText("Keep it out");
+  await expect(keep).toBeDisabled();
+  await fail();
+  await expect(link.getByRole("alert")).toBeVisible();
+  await expect(button(link, "Let it show")).toBeFocused();
+
+  await keep.click();
+  const why = page.getByRole("dialog");
+  await expect(why).toContainText("A link on Fast Frog's page");
+  await why.getByRole("radio").first().click();
+  await button(why, "Keep it out").click();
+  await expect(keep).toHaveText("Saving…");
+  await expect(show).toHaveText("Let it show");
+  await fail();
+  await expect(button(link, "Keep it out")).toBeFocused();
+
+  // For many, the one pressed is under the list, and no card says it.
+  await button(page, "Let them all show").click();
+  await button(page.getByRole("dialog"), "Let them all show").click();
+  await expect(page.locator(".bar button", { hasText: "Saving…" })).toHaveCount(1);
+  await expect(saving).toHaveCount(1);
+});
+
+/** Holds each decision until it is given its answer. */
+async function holdPresses(page: Page) {
+  const waiting: ((status: number) => void)[] = [];
+  await page.route("**/api/staff/held/*", async (route) => {
+    const status = await new Promise<number>((done) => waiting.push(done));
+    await route.fulfill({ status });
+  });
+  return async (status: number, presses = 1) => {
+    await expect.poll(() => waiting.length).toBe(presses);
+    waiting.splice(0).forEach((answer) => answer(status));
+  };
+}
+
+test("a list that didn't load never turns into All done when a press lands", async ({ page }) => {
+  const answer = await holdPresses(page);
+  await page.route(/\/api\/staff\/held\?/, (route) => route.fulfill({ status: 500 }));
+  await open(page, "Held picked");
+  const room = page.locator('[data-staff-room="held"]');
+  await button(card(page, "link"), "Pick").click();
+  await button(page, "Let them all show").click();
+  await button(page.getByRole("dialog"), "Let them all show").click();
+  await expect(page.locator(".bar button", { hasText: "Saving…" })).toHaveCount(1);
+  await page.getByRole("radio", { name: "Links" }).click();
+  await expect(room).toHaveAttribute("data-state", "failed");
+  await answer(204, 3);
+  await expect(page.getByText("3 are showing. We told their owners.")).toBeVisible();
+  await expect(room).toHaveAttribute("data-state", "failed");
+  await expect(page.getByText("All done")).toHaveCount(0);
+  await expect(button(page, "Try again")).toBeVisible();
+});
+
+for (const status of [204, 500])
+  test(`a press answered ${status} leaves the focus where a person moved it`, async ({ page }) => {
+    const answer = await holdPresses(page);
+    await open(page, "Held kept");
+    const link = card(page, "link"), elsewhere = card(page, "banner").locator(".look");
+    await button(link, "Let it show").click();
+    await expect(link).toHaveAttribute("data-state", "busy");
+    await elsewhere.focus();
+    await answer(status);
+    await expect(status === 204 ? link : link.getByRole("alert")).toHaveCount(status === 204 ? 0 : 1);
+    await expect(page.locator('[data-held][data-state="rest"]')).toHaveCount(status === 204 ? 3 : 4);
+    await expect(elsewhere).toBeFocused();
+
+    // Left on the card that was sent, it goes on from there.
+    const photo = card(page, "photo");
+    await button(photo, "Let it show").click();
+    await expect(photo).toHaveAttribute("data-state", "busy");
+    await photo.getByRole("link").focus();
+    await answer(status);
+    if (status === 500) await expect(button(photo, "Let it show")).toBeFocused();
+    else await expect(card(page, "long").locator("button, a").first()).toBeFocused();
+  });
+
+for (const status of [204, 500])
+  test(`a press answered ${status} that left the focus on the list goes back to the cards`, async ({ page }) => {
+    // WebKit gives a clicked button no focus: it goes to the list the button is in.
+    const answer = await holdPresses(page);
+    await open(page, "Held kept");
+    const link = card(page, "link"), list = page.locator('.list[tabindex="-1"]');
+    const next = await link.evaluate((el) => el.nextElementSibling?.getAttribute("data-held") ?? el.previousElementSibling!.getAttribute("data-held"));
+    await button(link, "Let it show").click();
+    await expect(link).toHaveAttribute("data-state", "busy");
+    await list.focus();
+    await expect(list).toBeFocused();
+    await answer(status);
+    await expect(status === 500 ? button(link, "Let it show") : card(page, next!).locator("button, a").first()).toBeFocused();
+  });
+
+/** Marks the buttons of the cards, and gives their marks in order. */
+const mark = (page: Page) => page.locator("[data-held] button").evaluateAll((all) =>
+  all.map((el, i) => { el.setAttribute("data-n", String(i)); return String(i); }));
+const marked = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute("data-n") ?? null);
+
+test("the gamepad skips no button under a message, all the way down a phone", async ({ page }) => {
+  await plugInPad(page);
+  await open(page, "Held kept");
+  const wanted = await mark(page);
+  await page.locator('[data-n="0"]').focus();
+  const seen = ["0"];
+  for (let i = 0; i < 40 && seen.at(-1) !== wanted.at(-1); i++) {
+    await pressPad(page, PAD.down);
+    const at = await marked(page);
+    if (at !== null) seen.push(at);
+  }
+  expect(seen).toEqual(wanted);
+});
+
+for (const [height, from] of [[900, 0], [760, 120], [760, 200]] as const)
+  test(`the gamepad skips no button under a message on a computer, ${height} high and scrolled ${from}`, async ({ page }) => {
+    await plugInPad(page);
+    await open(page, "Held kept", { width: 1440, height });
+    // One row of cards, so the page ends where the message is.
+    await card(page, "long").evaluate((el: HTMLElement) => { el.style.display = "none"; });
+    for (const id of ["banner", "photo", "link"]) {
+      await page.evaluate((top) => scrollTo(0, top), from);
+      await card(page, id).locator("button, a").first().evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+      const seen: string[] = [];
+      for (let i = 0; i < 6 && seen.at(-1) !== "Keep it out"; i++) {
+        await pressPad(page, PAD.down);
+        seen.push(await card(page, id).evaluate((el) => el.contains(document.activeElement) ? document.activeElement!.textContent!.trim() : "outside"));
+      }
+      expect(seen.slice(-3), id).toEqual(["Pick", "Let it show", "Keep it out"]);
+    }
+  });
+
+for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { width: 667, height: 375 }, { width: 844, height: 390 }, PHONE])
+  for (const [name, pad] of ["Held keep out", "Held keep out owner", "Held keep many out"].flatMap((one) => [[one, false], [one, true]] as const))
+    test(`${name} opens with a whole reason, the warning and the button in view at ${size.width}x${size.height}${pad ? " with a gamepad" : ""}`, async ({ page }) => {
+      await open(page, name, size);
+      const why = page.getByRole("dialog");
+      if (pad) {
+        await page.evaluate(() => document.documentElement.setAttribute("data-pad", "on"));
+        await expect(why.locator(".hints")).toBeInViewport({ ratio: 1 });
+      }
+      const whole = await why.getByRole("radio").evaluateAll((all) => {
+        const body = all[0]!.closest(".body")!, view = body.getBoundingClientRect();
+        // The foot of the list fades out, so a reason counts only above that.
+        const foot = view.bottom - parseFloat(getComputedStyle(body).paddingBottom);
+        return all.filter((el) => { const box = el.getBoundingClientRect(); return box.top >= view.top && box.bottom <= foot; }).length;
+      });
+      expect(whole).toBeGreaterThan(0);
+      await expect(why.getByText("If it shows a child being harmed, stop.")).toBeInViewport({ ratio: 1 });
+      await expect(why.locator(".actions button").first()).toBeInViewport({ ratio: 1 });
+      const spills = await why.evaluate((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
+      expect(spills).toBe(false);
+      const [box, column, close] = [await why.boundingBox(), await why.locator(".actions").boundingBox(), await button(why, "Close").boundingBox()];
+      expect(column!.y, "clear of Close").toBeGreaterThanOrEqual(close!.y + close!.height);
+      expect(column!.y + column!.height, "inside the card").toBeLessThanOrEqual(box!.y + box!.height);
+    });
+
+for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { width: 844, height: 390 }, PHONE])
+  for (const by of ["pad", "keys"])
+    test(`the ${by} goes down every reason in sight at ${size.width}x${size.height}`, async ({ page }) => {
+      await plugInPad(page);
+      await open(page, "Held keep many out", size);
+      const why = page.getByRole("dialog"), reasons = why.getByRole("radio"), last = await reasons.count() - 1;
+      await reasons.first().focus();
+      for (let i = 0; i <= last; i++) {
+        if (i && by === "pad") await pressPad(page, PAD.down);
+        else if (i) await page.keyboard.press("ArrowDown");
+        await expect(reasons.nth(i)).toBeFocused();
+        await expect(reasons.nth(i)).toBeInViewport({ ratio: 1 });
+      }
+      await pressPad(page, PAD.a);
+      await expect(reasons.nth(last)).toBeChecked();
+    });
+
+for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { width: 844, height: 390 }, PHONE])
+  test(`the pad goes from a picked reason to the button and back at ${size.width}x${size.height}`, async ({ page }) => {
+    await plugInPad(page);
+    await open(page, "Held keep many out", size);
+    const why = page.getByRole("dialog"), reasons = why.getByRole("radio"), go = button(why, "Keep them all out");
+    const beside = size !== PHONE, last = await reasons.count() - 1;
+    // Upright the button is under the list, so only the last reason leads to it.
+    for (let i = beside ? 0 : last; i <= last; i++) {
+      await reasons.nth(i).focus();
+      await pressPad(page, PAD.a);
+      await expect(reasons.nth(i)).toBeChecked();
+      await pressPad(page, beside ? PAD.right : PAD.down);
+      await expect(go).toBeFocused();
+      await expect(reasons.nth(i)).toBeChecked();
+      const inList = () => reasons.evaluateAll((all) => all.some((one) => one === document.activeElement));
+      await pressPad(page, beside ? PAD.left : PAD.up);
+      // On a taller sideways screen the card's top row takes "left" first, and the list is under it.
+      if (!await inList()) await pressPad(page, PAD.down);
+      expect(await inList()).toBe(true);
+    }
+  });
+
+test("every card that can be decided says what to do about a child being harmed", async ({ page }) => {
+  for (const [name, says] of [["Held ready", "Tell the owner now."], ["Held keep out owner", "It must be kept and reported."]] as const) {
+    await open(page, name);
+    const cards = page.locator("[data-held]");
+    for (const one of await cards.all()) await expect(one).toContainText("If it shows a child being harmed, stop. Don't press anything. " + says);
+  }
+  await open(page, "Held your own");
+  await expect(card(page, "photo")).not.toContainText("being harmed");
+});
+
+test("a picture that didn't load offers another try, and never to show it", async ({ page }) => {
+  await open(page, "Held picture failed");
+  const photo = card(page, "photo"), look = photo.locator(".look");
+  await expect(look).toContainText("This didn't load");
+  await expect(look).toContainText("Try again");
+  await expect(look).not.toContainText("Show the picture");
+  // Another try that fails says so again, and the focus stays.
+  await look.focus();
+  await page.keyboard.press("Enter");
+  await expect(look).toContainText("Try again");
+  await expect(look).toBeFocused();
+});
+
+test("a refused banner is called a banner, on a quiet button with a picture", async ({ page }) => {
+  await open(page, "own pictures refused", PHONE, "Profiles/MakerPage");
+  const refused = page.locator('[data-check="refused"]');
+  await expect(refused.first()).toContainText("We couldn't use your new picture");
+  await expect(refused.last()).toContainText("We couldn't use your new banner");
+  const another = refused.last().getByRole("link", { name: "Pick another banner" });
+  await expect(another.locator("svg")).toHaveCount(1);
+});
+
+test("the warning on a card is easy to read", async ({ page }) => {
+  await open(page, "Held ready");
+  const { ink, tile } = await page.locator("[data-held] .stop").first().evaluate((el) => {
+    const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+    return { ink: hex(getComputedStyle(el).color), tile: hex(getComputedStyle(el.closest(".tile")!).backgroundColor) };
+  });
+  expect(tile).toBe("#004f46");
+  expect(contrast(ink, tile)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+});

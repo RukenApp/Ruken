@@ -52,8 +52,8 @@
     onclose?: () => void;
   } = $props();
   const r = words.report;
-  // Once Something else has opened its box, the box stays while the card is open: flicking past it with the arrows
-  // or the gamepad (which pick as they move) keeps what was typed.
+  // Once Something else has opened its box, the box stays while the card is open: flicking past it with the arrow
+  // keys, which pick as they move, keeps what was typed. The gamepad only moves the focus, and its A picks.
   let otherOpen = $state(false);
   $effect(() => {
     if (picked === r.other) otherOpen = true;

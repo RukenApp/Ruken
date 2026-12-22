@@ -439,6 +439,20 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### H. Pictures, banners and links checked first
 
+- `tests/journeys/people/checks.pw.ts` › `a new picture says it is being checked, and visitors keep seeing the old one`
+- `tests/journeys/people/checks.pw.ts` › `a picture we couldn't use says why and asks for another`
+- `tests/journeys/people/checks.pw.ts` › `a new link is left off the page until it is checked`
+- Everything a check held waits in one room, the longest wait first. Each decision writes its line and its notice with the change: `tests/features/staff/held.pg.ts`.
+- What has the focus in that room stays in sight, comes back to the button pressed, and only that button says it is saving: `tests/stories/held.pw.ts`.
+- `tests/journeys/staff/held.pw.ts` › `a new picture is checked before anyone else sees it`
+- `tests/journeys/staff/held.pw.ts` › `a held picture is blurred until tapped`
+- `tests/journeys/staff/held.pw.ts` › `a refused picture tells its owner`
+- `tests/journeys/staff/held.pw.ts` › `a held link is let in`
+- `tests/journeys/staff/held.pw.ts` › `many held things are decided at once, with keys and a gamepad`
+- `tests/journeys/staff/held.pw.ts` › `Held says so when someone else got there first, or a press never lands`
+- `tests/journeys/staff/held.pw.ts` › `a lost answer is never called a decision that didn't go through`
+- `tests/journeys/staff/held.pw.ts` › `picks and lists hold while a decision is on its way`
+
 ### I. The staff AI
 
 ### J. The Desk, the Owner room and Set up

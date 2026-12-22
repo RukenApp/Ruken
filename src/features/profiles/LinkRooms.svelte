@@ -8,6 +8,7 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
   import Row from "../../lib/ui/Row.svelte";
+  import StatePill from "../../lib/ui/StatePill.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
@@ -18,7 +19,7 @@
   let { links, link, where = false, initial }: {
     links?: EditorPage["links"]; link?: EditorPage["links"][number] | null; where?: boolean; initial?: EditorProblem;
   } = $props();
-  const { pageEditor: w, makerPage: errors } = pickProfileWords(getWords().locale);
+  const { pageEditor: w, makerPage: errors, checks: c } = pickProfileWords(getWords().locale);
   const kinds = Object.entries(w.kinds).map(([value, title]) => ({ value, title }));
   const params = $derived({ link: link?.id ?? "add" });
   let title = $state(untrack(() => link?.title ?? ""));
@@ -51,8 +52,14 @@
     {#snippet children(saving)}
       <a class="add" href={resolve("/make/page/links/[link]", { link: "add" })}><Icon name="plus" />{w.add}</a>
       {#each links as row, i (row.id)}
-        <section aria-label={row.title}>
+        {@const { check } = row}
+        <section aria-label={row.title} data-check={check?.state}>
           <Row title={row.title} line={row.url} />
+          {#if check?.state === "held"}
+            <div class="news"><StatePill kind="waiting" word={c.held} /></div>
+          {:else if check}
+            <p class="news"><b>{c.link}.</b> {c.linkReasons[check.reason]}</p>
+          {/if}
           <div class="controls">
             <a href={resolve("/make/page/links/[link]", { link: row.id })}>{w.change}</a>
             <Button variant="plain" type="submit" disabled={saving} name={row.hidden ? "show" : "hide"} value={row.id}>
@@ -89,6 +96,7 @@
     padding: 0 var(--space-2); color: var(--pay-light); text-decoration: none; font-weight: var(--weight-strong); }
   .add { min-height: var(--target); background: var(--pay); border-radius: var(--radius-button); color: var(--chalk); font-size: var(--text-lg); }
   section { padding: var(--space-2); background: var(--felt-raised); border-radius: var(--radius-small); }
+  .news { margin: 0; padding: 0 var(--space-2); }
   section :global(.row) { border: none; }
   .controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
   .controls :global(button) { padding: 0 var(--space-2); font-size: var(--text-md); min-width: var(--target-small); min-height: var(--target-small); }

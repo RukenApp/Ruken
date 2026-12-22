@@ -30,6 +30,11 @@ export function isPhotoKey(key: string): boolean {
   return PHOTO_KEY.test(key);
 }
 
+/** Where a kept photo is served, or null when there is none. */
+export function photoUrl(key: string | null): string | null {
+  return key && isPhotoKey(key) ? "/media/" + key : null;
+}
+
 // What each picture type starts with: a JPEG's start-of-image marker, and a PNG's eight-byte signature.
 const JPEG_START = [0xff, 0xd8, 0xff];
 const PNG_START = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
