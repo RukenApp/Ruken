@@ -1,2 +1,227 @@
-// Unit B fills this in.
-export {};
+import { createHash, randomBytes } from "node:crypto";
+import { STAFF_SESSION_SECONDS } from "../../../lib/account-rules.ts";
+import { systemClock, type Clock } from "../../../lib/clock.ts";
+import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
+import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { createRateLimiter, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
+import { appendRecord, type NewLine, type StaffJob } from "../../record/record.ts";
+import { open, seal } from "../seal.ts";
+import { matches } from "../totp.ts";
+
+// The door's rows: who is staff, their code app and their staff session.
+
+type Tx = Prisma.TransactionClient;
+type Key = Uint8Array<ArrayBuffer>;
+
+const MINUTE = 60_000;
+/** Set up is offered this long after a member signs in, and an unfinished one keeps its secret as long. */
+const FRESH_MS = 10 * MINUTE;
+const IDLE_MS = 30 * MINUTE;
+
+/** Five wrong codes in 15 minutes lock the account's staff sign-in for 15 minutes from the fifth. */
+const WRONG: RateLimitRule = { max: 5, windowMs: 15 * MINUTE };
+const LOCK: RateLimitRule = { max: 1, windowMs: 15 * MINUTE };
+const wrongKey = (userId: string) => `staff:code:${userId}`;
+const lockKey = (userId: string) => `${wrongKey(userId)}:locked`;
+
+const hashed = (token: string) => createHash("sha256").update(token).digest("hex");
+const active = { endedAt: null, pausedAt: null };
+const onStaff: Prisma.UserWhereInput = { OR: [{ staffMember: { isNot: null } }, { staffAssignments: { some: {} } }] };
+
+/** The job an account with an earlier slice's roles gets at set-up. The first role it holds decides. */
+const JOB_OF_ROLE = [
+  ["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], ["moderator", "checker"],
+  ["support", "help"], ["finance", "money"],
+] as const;
+
+/** Who a lost phone is told to. Nobody else can reset the Owner's code app. */
+export type LostPhoneAsk = "lead" | "owner" | "self";
+async function lostPhoneAsk(db: Tx, userId: string, job: StaffJob | null): Promise<LostPhoneAsk> {
+  if (job === "owner") return "self";
+  if (job === "lead") return "owner";
+  return await db.staffMember.count({ where: { ...active, job: "lead", userId: { not: userId } } }) ? "lead" : "owner";
+}
+
+const doorLine = (at: Date, action: string, actorId: string, job: StaffJob): NewLine =>
+  ({ actor: "person", actorId, job, at, action, room: "sign_in" });
+
+/** Ends every staff session an account has. Call it after the change to its `StaffMember` row, in the same transaction. */
+export async function endStaffSessions(tx: Tx, userId: string, clock: Clock = systemClock): Promise<void> {
+  await tx.staffSession.updateMany({ where: { userId, endedAt: null }, data: { endedAt: new Date(clock.epochMs()) } });
+}
+
+/**
+ * Deletes an account's code app, so it sets up again, and ends its staff sessions. Answers whether it had one. The app
+ * goes first: a sign-in under way holds that row, so its new session is there to be ended.
+ */
+export async function resetCodeApp(tx: Tx, userId: string, clock: Clock = systemClock): Promise<boolean> {
+  const { count } = await tx.staffCodeApp.deleteMany({ where: { userId } });
+  await endStaffSessions(tx, userId, clock);
+  await tx.rateLimit.deleteMany({ where: { key: { in: [wrongKey(userId), lockKey(userId)] } } });
+  return count > 0;
+}
+
+export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma()) {
+  const now = () => new Date(clock.epochMs());
+  const isLocked = async (on: PrismaClient, userId: string) =>
+    await createRateLimiter(on, clock).count(lockKey(userId), LOCK) > 0;
+
+  async function startSession(tx: Tx, userId: string, memberSessionId: string, at: Date) {
+    const token = randomBytes(32).toString("base64url");
+    await tx.staffSession.create({ data: {
+      userId, memberSessionId, tokenHash: hashed(token), madeAt: at, seenAt: at,
+      expiresAt: new Date(at.getTime() + STAFF_SESSION_SECONDS * 1000),
+    } });
+    return token;
+  }
+
+  return {
+    /** The live staff session behind a cookie, for the member session it was made under. Only `use` keeps it from going idle. */
+    async session(token: string, member: { userId: string; sessionId: string }, use: boolean) {
+      const at = now();
+      const live = {
+        tokenHash: hashed(token), userId: member.userId, memberSessionId: member.sessionId, endedAt: null,
+        expiresAt: { gt: at }, seenAt: { gt: new Date(at.getTime() - IDLE_MS) }, user: { staffMember: { is: active } },
+      } satisfies Prisma.StaffSessionWhereInput;
+      const row = await db.staffSession.findFirst({ where: live, select: { id: true, user: { select: {
+        staffMember: { select: { job: true, aloneAt: true } }, staffTicks: { select: { room: true } },
+      } } } });
+      const staff = row?.user.staffMember;
+      if (!row || !staff) return null;
+      if (use) await db.staffSession.updateMany({ where: { ...live, id: row.id }, data: { seenAt: at } });
+      const seconds = await db.staffMember.count({
+        where: { ...active, job: { in: ["owner", "lead"] }, userId: { not: member.userId } },
+      });
+      return { userId: member.userId, sessionId: row.id, job: staff.job, ticks: row.user.staffTicks.map(({ room }) => room),
+        firstWeek: staff.aloneAt === null, solo: seconds === 0 };
+    },
+
+    /** On staff now or before, or holding a role from an earlier slice. */
+    isStaffAccount: async (id: string) => await db.user.count({ where: { id, ...onStaff } }) > 0,
+    hasStaffNumber: async (phoneNumber: string) =>
+      await db.user.count({ where: { phoneNumber, status: "active", ...onStaff } }) > 0,
+    numberOf: async (id: string) =>
+      (await db.user.findUnique({ where: { id }, select: { phoneNumber: true } }))?.phoneNumber ?? null,
+
+    /** Where a signed-in account stands at the door, or null when it is not staff. */
+    async standing(userId: string, memberSessionId: string) {
+      const user = await db.user.findFirst({ where: { id: userId, ...onStaff }, select: {
+        staffMember: { select: { job: true, endedAt: true, pausedAt: true } },
+        staffCodeApp: { select: { confirmedAt: true, lostAskedAt: true } },
+        staffAssignments: { select: { role: true } },
+        sessions: { where: { id: memberSessionId, createdAt: { gte: new Date(clock.epochMs() - FRESH_MS) } }, select: { id: true } },
+      } });
+      if (!user) return null;
+      const { staffMember, staffCodeApp, staffAssignments } = user;
+      const job = staffMember?.job ?? jobOf(staffAssignments);
+      return {
+        job, member: !!staffMember, ended: !!staffMember?.endedAt, paused: !!staffMember?.pausedAt, fresh: user.sessions.length > 0,
+        hasApp: !!staffCodeApp?.confirmedAt, asked: !!staffCodeApp?.lostAskedAt,
+        locked: await isLocked(db, userId), ask: await lostPhoneAsk(db, userId, job),
+      };
+    },
+
+    /** The secret of an unfinished set-up: the one already there while it is fresh, so two tabs show the same one. */
+    async setUpSecret(userId: string, key: Key): Promise<Key | null> {
+      const made = await seal(key, userId, crypto.getRandomValues(new Uint8Array(20)));
+      await db.$executeRaw`
+        INSERT INTO "StaffCodeApp" ("userId", sealed, iv, "madeAt") VALUES (${userId}, ${made.sealed}, ${made.iv}, ${now()})
+        ON CONFLICT ("userId") DO UPDATE SET sealed = EXCLUDED.sealed, iv = EXCLUDED.iv, "madeAt" = EXCLUDED."madeAt"
+        WHERE "StaffCodeApp"."confirmedAt" IS NULL AND "StaffCodeApp"."madeAt" <= ${new Date(clock.epochMs() - FRESH_MS)}`;
+      const kept = await db.staffCodeApp.findFirst({ where: { userId, confirmedAt: null }, select: { sealed: true, iv: true } });
+      return kept && open(key, userId, kept);
+    },
+
+    /** Keeps the code app when its first six numbers are right, puts the account on staff, and starts its session. */
+    finishSetUp: (userId: string, memberSessionId: string, typed: string, key: Key) => db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+      const at = now();
+      const rows = accessRows(clock, tx as PrismaClient);
+      const door = await rows.standing(userId, memberSessionId);
+      if (!door?.job || door.ended || door.paused || door.hasApp || !door.fresh) return { outcome: "refused" } as const;
+      const app = await tx.staffCodeApp.findUnique({ where: { userId }, select: { sealed: true, iv: true } });
+      const secret = app && await open(key, userId, app);
+      const step = secret && await matches(secret, typed, at.getTime(), null);
+      if (step === null) return { outcome: "wrong" } as const;
+      const { count } = await tx.staffCodeApp.updateMany({
+        where: { userId, confirmedAt: null }, data: { confirmedAt: at, lastStep: BigInt(step) },
+      });
+      if (count !== 1) return { outcome: "refused" } as const;
+      // Someone a Lead added has a row already, and works beside others until told otherwise. Someone who comes with a role
+      // from before the portal has been working alone.
+      if (!door.member)
+        await tx.staffMember.create({ data: { userId, job: door.job, addedAt: at, addedById: userId, aloneAt: at } });
+      const token = await startSession(tx, userId, memberSessionId, at);
+      await appendRecord(tx, doorLine(at, "sign_in.set_up", userId, door.job));
+      return { outcome: "in", token } as const;
+    }),
+
+    /** Checks six numbers and starts a session. The member's row is held, so a job that ends and a wrong code take turns. */
+    signIn: (userId: string, memberSessionId: string, typed: string, key: Key) => db.$transaction(async tx => {
+      const [member] = await tx.$queryRaw<{ job: StaffJob }[]>`
+        SELECT job::text AS job FROM "StaffMember"
+        WHERE "userId" = ${userId} AND "endedAt" IS NULL AND "pausedAt" IS NULL FOR UPDATE`;
+      const app = member && await tx.staffCodeApp.findFirst({
+        where: { userId, confirmedAt: { not: null } }, select: { sealed: true, iv: true, lastStep: true },
+      });
+      if (!app) return { outcome: "refused" } as const;
+      if (await isLocked(tx as PrismaClient, userId)) return { outcome: "locked" } as const;
+      const at = now();
+      const line = (action: string) => appendRecord(tx, doorLine(at, action, userId, member.job));
+      const secret = await open(key, userId, app);
+      const step = secret && await matches(secret, typed, at.getTime(), app.lastStep === null ? null : Number(app.lastStep));
+      // The database claims the step, so one code never opens two sessions.
+      const claimed = step === null ? 0 : await tx.$executeRaw`
+        UPDATE "StaffCodeApp" SET "lastStep" = ${BigInt(step)}
+        WHERE "userId" = ${userId} AND ("lastStep" IS NULL OR "lastStep" < ${BigInt(step)})`;
+      if (claimed !== 1) {
+        const limiter = createRateLimiter(tx as PrismaClient, clock);
+        await limiter.hit(wrongKey(userId), WRONG);
+        if (await limiter.count(wrongKey(userId), WRONG) < WRONG.max) {
+          await line("sign_in.wrong_code");
+          return { outcome: "wrong" } as const;
+        }
+        await limiter.hit(lockKey(userId), LOCK);
+        await line("sign_in.locked");
+        return { outcome: "locked" } as const;
+      }
+      await tx.rateLimit.deleteMany({ where: { key: wrongKey(userId) } });
+      await tx.staffCodeApp.update({ where: { userId }, data: { lostAskedAt: null } });
+      const token = await startSession(tx, userId, memberSessionId, at);
+      await line("sign_in");
+      return { outcome: "in", token } as const;
+    }),
+
+    /** Asks for the code app to be reset, once until it is. Answers who was asked, or null when there is nobody to ask. */
+    askLostPhone: (userId: string) => db.$transaction(async tx => {
+      const member = await tx.staffMember.findFirst({ where: { userId, ...active }, select: { job: true } });
+      const ask = member && await lostPhoneAsk(tx, userId, member.job);
+      if (!member || !ask || ask === "self") return null;
+      const at = now();
+      const { count } = await tx.staffCodeApp.updateMany({
+        where: { userId, confirmedAt: { not: null }, lostAskedAt: null }, data: { lostAskedAt: at },
+      });
+      if (count) await appendRecord(tx, doorLine(at, "sign_in.lost_phone", userId, member.job));
+      return ask;
+    }),
+
+    signOut: (staff: { userId: string; sessionId: string; job: StaffJob }) => db.$transaction(async tx => {
+      const at = now();
+      const { count } = await tx.staffSession.updateMany({ where: { id: staff.sessionId, endedAt: null }, data: { endedAt: at } });
+      if (count) await appendRecord(tx, doorLine(at, "sign_in.sign_out", staff.userId, staff.job));
+    }),
+
+    /** The Owner's own reset, for a lost phone. It can reach nobody else's code app. */
+    resetOwner: () => db.$transaction(async tx => {
+      const owner = await tx.staffMember.findFirst({ where: { job: "owner", endedAt: null }, select: { userId: true } });
+      if (!owner || !await resetCodeApp(tx, owner.userId, clock)) return false;
+      await appendRecord(tx, { actor: "system", at: now(), action: "sign_in.reset", room: "sign_in",
+        subjectKind: "account", subjectId: owner.userId });
+      return true;
+    }),
+  };
+}
+
+function jobOf(roles: { role: string }[]): StaffJob | null {
+  return JOB_OF_ROLE.find(([role]) => roles.some(held => held.role === role))?.[1] ?? null;
+}

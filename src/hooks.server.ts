@@ -7,6 +7,7 @@ import type { Handle } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
 import { version } from "$app/env";
 import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/accounts.ts";
+import { staffOf, staffRoute } from "./features/staff/staff.ts";
 import { premiumAccess } from "./features/membership/membership.ts";
 import { systemClock } from "./lib/clock.ts";
 import { consentRoute } from "./features/shell/consent-routes.ts";
@@ -46,6 +47,7 @@ const identify: Handle = async ({ event, resolve }) => {
     });
   }
   locals.viewer = null;
+  locals.staff = null;
   locals.pendingDeletion = null;
   if (!url.pathname.startsWith("/api/v1/") && cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName)) {
     const session = await accountsOf(locals.root).session(request.headers);
@@ -58,6 +60,7 @@ const identify: Handle = async ({ event, resolve }) => {
       if (!["/api/auth/sign-out", "/sign-out", "/api/accounts/getting-in"].includes(url.pathname)) copyAuthCookies(cookies, session.setCookies);
     }
   }
+  locals.staff = await staffOf(locals.viewer, cookies, staffRoute(event.route.id) !== null);
   const response = await resolve(event);
   if (studio) response.headers.set("cache-control", "no-store");
   return response;

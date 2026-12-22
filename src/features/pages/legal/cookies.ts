@@ -9,6 +9,7 @@ export function cookieList({ storage }: LegalWordsShape) {
     { name: "rk_video_quality", ...storage.video },
     { name: "rk_session", ...storage.session },
     { name: "rk_signup_browser", ...storage.signup },
+    { name: "rk_staff", ...storage.staff },
     { name: "rk_welcome_back", ...storage.welcome },
   ];
 }

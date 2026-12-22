@@ -1,4 +1,4 @@
-import { ADULT_AGE, MIN_AGE, CODE_LIFETIME_MS, DELETION_WAIT_DAYS, KEY_UNUSED_DAYS, PENDING_MS, SESSION_SECONDS, WELCOME_BACK_MAX_AGE_SECONDS } from "../../account-rules.ts";
+import { ADULT_AGE, MIN_AGE, CODE_LIFETIME_MS, DELETION_WAIT_DAYS, KEY_UNUSED_DAYS, PENDING_MS, SESSION_SECONDS, STAFF_SESSION_SECONDS, WELCOME_BACK_MAX_AGE_SECONDS } from "../../account-rules.ts";
 import { words as common } from "../en.ts";
 
 const sessionDays = SESSION_SECONDS / 86400;
@@ -297,6 +297,10 @@ export const words = {
     language: { purpose: "Remembers the language you picked.", duration: "One year." },
     video: { purpose: "Video quality. We keep your choice on this device so clips play the way you picked.", duration: "Until you clear it." },
     session: { purpose: "Keeps you signed in.", duration: `Up to ${sessionDays} days after you last used Ruken, or until you sign out.` },
+    staff: {
+      purpose: "Staff sign-in. If you work at Ruken, we keep a second sign-in on this device while you use the staff pages.",
+      duration: `Up to ${STAFF_SESSION_SECONDS / 3600} hours, or until you sign out.`,
+    },
     signup: { purpose: "Keeps your sign-up going while you type the code we texted.", duration: `${pendingMinutes} minutes.` },
     welcome: { purpose: 'Says "Welcome back" once, after you undo deleting your account.', duration: `${WELCOME_BACK_MAX_AGE_SECONDS / 60} minutes.` },
   },
