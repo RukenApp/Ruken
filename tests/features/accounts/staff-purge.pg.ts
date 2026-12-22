@@ -118,3 +118,84 @@ it("purges a person's staff and moderation rows, and keeps the ban, the record a
     await stop();
   }
 }, 60_000);
+
+/** Two people with every row and file, and the first one's 14 days over. */
+async function dueMember() {
+  const { prisma, stop } = await startTestDatabase();
+  const clock = new TestClock(at.toISOString());
+  const files = new MemoryFileStore();
+  const deps = { prisma, clock, files, secret: "test-secret-that-is-long-enough" };
+  try {
+    await prisma.user.createMany({ data: ["member", "other"].map(id => ({ id, name: id, email: id + "@test.ruken.invalid" })) });
+    for (const id of ["member", "other"]) {
+      await personalRows(prisma, id);
+      for (const key of objectKeys(id)) await files.put(key, new Uint8Array([1]));
+    }
+    await requestDeletion(deps, "member");
+    clock.advance(15 * 86400000);
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+  const counts = async (id: string) => [
+    await prisma.staffMember.count({ where: { userId: id } }), await prisma.staffTick.count({ where: { userId: id } }),
+    await prisma.staffCodeApp.count({ where: { userId: id } }), await prisma.staffSession.count({ where: { userId: id } }),
+    await prisma.accountStrike.count({ where: { userId: id } }), await prisma.accountHold.count({ where: { userId: id } }),
+    await prisma.pageTakedown.count({ where: { pageUserId: id } }), await prisma.mediaCheck.count({ where: { ownerId: id } }),
+    await prisma.appeal.count({ where: { userId: id } }), await prisma.moderationNotice.count({ where: { userId: id } }),
+    await prisma.staffAway.count({ where: { userId: id } }), await prisma.staffPractice.count({ where: { userId: id } }),
+  ];
+  const left = async (id: string) => (await Promise.all(objectKeys(id).map(key => files.head(key)))).filter(Boolean).length;
+  return { prisma, files, deps, counts, left, stop };
+}
+const everyRow = [1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1];
+
+it("keeps every row when a file delete fails, and the next run finishes", async () => {
+  const { prisma, files, deps, counts, left, stop } = await dueMember();
+  try {
+    const remove = files.delete.bind(files);
+    let calls = 0;
+    files.delete = async key => {
+      if (++calls === 2) throw new Error("the bucket is down");
+      await remove(key);
+    };
+    await expect(purgeDueAccounts(deps)).rejects.toThrow("1 account(s) could not be deleted; 0 were.");
+    expect(calls).toBe(2);
+    expect(await left("member")).toBe(2);
+    expect(await counts("member")).toEqual(everyRow);
+    expect(await prisma.deletionRequest.count({ where: { userId: "member", purgedAt: null } })).toBe(1);
+
+    expect(await purgeDueAccounts(deps)).toBe(1);
+    expect(await left("member")).toBe(0);
+    expect(await counts("member")).toEqual(everyRow.map(() => 0));
+    expect(await counts("other")).toEqual(everyRow);
+    expect(await left("other")).toBe(3);
+  } finally {
+    await stop();
+  }
+}, 60_000);
+
+it("lets one of two runs at once finish the account", async () => {
+  const { prisma, files, deps, counts, left, stop } = await dueMember();
+  try {
+    // Neither run goes on until both have read the same keys.
+    const remove = files.delete.bind(files);
+    const both = Promise.withResolvers<undefined>();
+    let calls = 0;
+    files.delete = async key => {
+      if (++calls === 2) both.resolve(undefined);
+      await both.promise;
+      await remove(key);
+    };
+    const finished = await Promise.all([purgeDueAccounts(deps), purgeDueAccounts(deps)]);
+    expect(finished.sort()).toEqual([0, 1]);
+    expect(calls).toBe(6);
+    expect(await left("member")).toBe(0);
+    expect(await counts("member")).toEqual(everyRow.map(() => 0));
+    expect(await counts("other")).toEqual(everyRow);
+    expect(await left("other")).toBe(3);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: "member" } })).toMatchObject({ status: "deleted" });
+  } finally {
+    await stop();
+  }
+}, 60_000);

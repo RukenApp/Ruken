@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import pg from "pg";
 
 const database = process.env.TEST_DATABASE_URL;
@@ -64,12 +66,14 @@ const people: Record<string, string> = {
 
 /**
  * Cuts SQL into statements in one walk. A semicolon cuts only outside a string, a quoted name, a dollar-quoted body and
- * a comment. Comments are left out, so a statement always starts with its own first word.
+ * a comment. Comments are left out, so a statement always starts with its own first word. Given a comma instead, it
+ * cuts one statement into its actions, at the commas outside parentheses too.
  */
-function statementsOf(source: string): string[] {
+function statementsOf(source: string, separator: ";" | "," = ";"): string[] {
   const statements: string[] = [];
   let current = "";
   let at = 0;
+  let depth = 0;
   const cut = () => {
     if (current.trim()) statements.push(current.trim());
     current = "";
@@ -83,19 +87,20 @@ function statementsOf(source: string): string[] {
     const char = source[at]!;
     const tag = char === "$" && !/[\w$]/.test(source[at - 1] ?? "") ? /^\$(?:[A-Za-z_]\w*)?\$/.exec(source.slice(at, at + 66))?.[0] : undefined;
     if (source.startsWith("--", at)) {
-      const line = source.indexOf("\n", at);
-      at = line < 0 ? source.length : line;
+      // Postgres ends one at either character.
+      const line = source.slice(at).search(/[\n\r]/);
+      at = line < 0 ? source.length : at + line;
       current += " ";
     } else if (source.startsWith("/*", at)) {
       // Postgres nests these.
-      let depth = 0;
+      let nested = 0;
       do {
         const next = /\/\*|\*\//g;
         next.lastIndex = at;
         const mark = next.exec(source);
         at = end(mark?.index ?? -1, 2);
-        depth += mark![0] === "/*" ? 1 : -1;
-      } while (depth);
+        nested += mark![0] === "/*" ? 1 : -1;
+      } while (nested);
       current += " ";
     } else if (char === "'" || char === '"') {
       // A doubled quote reads as two quoted runs side by side. Only E'' strings take a backslash.
@@ -109,7 +114,9 @@ function statementsOf(source: string): string[] {
       current += source.slice(from, at);
     } else {
       at++;
-      if (char === ";") cut();
+      if (char === "(") depth++;
+      if (char === ")") depth--;
+      if (char === separator && (separator === ";" || depth === 0)) cut();
       else current += char;
     }
   }
@@ -117,10 +124,16 @@ function statementsOf(source: string): string[] {
   return statements;
 }
 
-/** Throws on anything but the lock timeout and the six kinds of 9.1, each on a table this same file creates. */
+/**
+ * Throws on anything but one transaction that holds the lock timeout and then the six kinds of 9.1, each on a table this
+ * same file creates. `prisma migrate deploy` sends each statement on its own, so the file has to open the transaction:
+ * without one SET LOCAL does nothing, and a migration that fails halfway leaves its first half behind.
+ */
 function audit(source: string) {
-  const [first, ...statements] = statementsOf(source);
-  if (first !== "SET LOCAL lock_timeout = '5s'") throw new Error(`The file must open with the lock timeout: ${first}`);
+  const [begin, timeout, ...statements] = statementsOf(source);
+  if (begin !== "BEGIN") throw new Error(`The file must open with BEGIN: ${begin}`);
+  if (timeout !== "SET LOCAL lock_timeout = '5s'") throw new Error(`BEGIN must be followed by the lock timeout: ${timeout}`);
+  if (statements.pop() !== "COMMIT") throw new Error("The file must end with COMMIT");
   const created = new Set<string>();
   for (const statement of statements) {
     const forbidden = /^(UPDATE|DELETE|INSERT|DROP|TRUNCATE|DO|ALTER\s+TYPE)\b/i.exec(statement);
@@ -136,6 +149,7 @@ function audit(source: string) {
       ?? /^CREATE (?:UNIQUE )?INDEX "\w+" ON "(\w+)"\s*\(/.exec(statement)
       ?? /^CREATE TRIGGER "\w+" BEFORE (?:UPDATE OR DELETE|TRUNCATE) ON "(\w+)"\s/.exec(statement);
     if (!target) throw new Error(`Not one of the six kinds: ${statement}`);
+    if (statement.startsWith("ALTER") && statementsOf(statement, ",").length > 1) throw new Error(`More than one action: ${statement}`);
     if (!created.has(target[1]!)) throw new Error(`"${target[1]!}" is not made by this file: ${statement}`);
   }
 }
@@ -150,6 +164,7 @@ describe("the statement reader", () => {
     ["an escaped quote in an E string", `SELECT E'a\\';b'; SELECT 2`, 2],
     ["a backslash in a plain string", `SELECT 'a\\'; SELECT 2`, 2],
     ["comments, nested ones too", "SELECT 1 -- a; ' $$\n, 2; /* b; /* c; */ ' d; */ SELECT 3;", 2],
+    ["a comment ends at a lone carriage return", "SELECT 1; -- a;\rSELECT 2; -- b;\r\nSELECT 3", 3],
     ["a dollar inside a name opens nothing", "SELECT a$b$c; SELECT d$b$e", 2],
     ["nothing", " ; /* a; */ ; -- b;", 0],
   ] as const)("%s", (_, source, count) => {
@@ -160,11 +175,13 @@ describe("the statement reader", () => {
     expect(() => statementsOf(source)).toThrow("ends inside");
   });
 
-  const opening = `SET LOCAL lock_timeout = '5s'; CREATE TABLE "New" ("id" TEXT); `;
+  const opening = `BEGIN; SET LOCAL lock_timeout = '5s'; CREATE TABLE "New" ("id" TEXT); `;
   it("lets the six kinds through on a table of the same file", () => {
     expect(() => audit(`${opening}${body}; CREATE TYPE "T" AS ENUM ('a;b'); CREATE INDEX "i" ON "New"("id");
-      ALTER TABLE "New" ADD CONSTRAINT "c" CHECK ("id" <> 'DROP; UPDATE');
-      CREATE TRIGGER "t" BEFORE UPDATE OR DELETE ON "New" FOR EACH ROW EXECUTE FUNCTION "f"();`)).not.toThrow();
+      ALTER TABLE "New" ADD CONSTRAINT "c" CHECK ("id" <> 'DROP; UPDATE, (');
+      ALTER TABLE "New" ADD CONSTRAINT "d" CHECK (coalesce("id", 'a') IN ('b', 'c'));
+      ALTER TABLE "New" ADD CONSTRAINT "e" FOREIGN KEY ("id", "id") REFERENCES "User"("id", "id") ON DELETE RESTRICT;
+      CREATE TRIGGER "t" BEFORE UPDATE OR DELETE ON "New" FOR EACH ROW EXECUTE FUNCTION "f"(); COMMIT;`)).not.toThrow();
   });
 
   it.each([
@@ -185,20 +202,37 @@ describe("the statement reader", () => {
     `CREATE OR REPLACE FUNCTION "f"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN END $$`,
     `CREATE TABLE "Copy" AS SELECT * FROM "User"`,
     `SET LOCAL lock_timeout = '0'`,
+    `ALTER TABLE "New" ADD CONSTRAINT "c" CHECK (true), ALTER COLUMN "id" TYPE INTEGER`,
+    `ALTER TABLE "New" ADD CONSTRAINT "c" CHECK ("id" <> ')'), DROP COLUMN "id"`,
+    "BEGIN",
+    "COMMIT",
+    "COMMIT; BEGIN",
+    "ROLLBACK",
+    "SAVEPOINT a",
   ])("fails a migration that holds: %s", statement => {
-    expect(() => audit(opening + statement)).toThrow();
+    expect(() => audit(`${opening}${statement}; COMMIT;`)).toThrow();
   });
 
-  it("fails a migration with no lock timeout", () => {
-    expect(() => audit(`CREATE TABLE "New" ("id" TEXT)`)).toThrow("lock timeout");
+  it("fails a migration that is not one transaction behind the lock timeout", () => {
+    const table = `CREATE TABLE "New" ("id" TEXT);`;
+    const timeout = "SET LOCAL lock_timeout = '5s';";
+    expect(() => audit(`BEGIN; ${timeout} ${table} COMMIT;`)).not.toThrow();
+    expect(() => audit(`${timeout} ${table}`)).toThrow("open with BEGIN");
+    expect(() => audit(`${timeout} BEGIN; ${table} COMMIT;`)).toThrow("open with BEGIN");
+    expect(() => audit(`BEGIN; ${table} COMMIT;`)).toThrow("lock timeout");
+    expect(() => audit(`BEGIN; ${timeout} ${table}`)).toThrow("end with COMMIT");
+    expect(() => audit(`BEGIN; ${timeout} ${table} COMMIT; ${table}`)).toThrow("end with COMMIT");
   });
 
   it.each(units)("passes %s", unit => {
     expect(() => audit(sql(unit))).not.toThrow();
   });
 
-  it.each(units)("the rollback of %s holds no CASCADE and no IF EXISTS on a drop", unit => {
-    const [guard, ...drops] = statementsOf(rollback(unit));
+  it.each(units)("the rollback of %s locks, checks and drops in one transaction, with no CASCADE and no IF EXISTS on a drop", unit => {
+    const [begin, timeout, lock, guard, ...drops] = statementsOf(rollback(unit));
+    expect([begin, timeout, drops.pop()]).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", "COMMIT"]);
+    const locked = /^LOCK TABLE (.+) IN ACCESS EXCLUSIVE MODE$/.exec(lock!)?.[1]?.split(", ").map(table => table.replaceAll('"', ""));
+    expect(locked?.sort()).toEqual(tablesOf[unit]!.toSorted());
     expect(guard).toStartWith("DO $$");
     for (const drop of drops) {
       expect(drop).toMatch(/^DROP (TRIGGER|FUNCTION|TABLE|TYPE) "/);
@@ -296,7 +330,7 @@ const typesOf = async (db: pg.Client) => (await db.query(`SELECT typname, json_a
   FROM pg_type JOIN pg_enum ON enumtypid=pg_type.oid WHERE typnamespace='public'::regnamespace GROUP BY typname ORDER BY typname`)).rows;
 const functionsOf = (db: pg.Client) => values(db, `SELECT pg_get_functiondef(oid) FROM pg_proc
   WHERE pronamespace='public'::regnamespace ORDER BY proname`);
-const whole = async (db: pg.Client) => ({ tables: await fingerprint(db), types: await typesOf(db), functions: await functionsOf(db) });
+const whole = async (db: pg.Client, exclude: string[] = []) => ({ tables: await fingerprint(db, exclude), types: await typesOf(db), functions: await functionsOf(db) });
 
 /** Runs a query and puts everything back, whether it worked or not. */
 async function undone(db: pg.Client, query: string) {
@@ -308,26 +342,17 @@ async function undone(db: pg.Client, query: string) {
   }
 }
 
-/** Step 9: a lock held by someone else stops the first migration within about 5 seconds and leaves nothing behind. */
-async function lockedOut(db: pg.Client, connectionString: string) {
-  const before = await whole(db);
-  const locker = new pg.Client({ connectionString });
-  await locker.connect();
-  try {
-    await locker.query('BEGIN; LOCK TABLE "User" IN ACCESS EXCLUSIVE MODE');
-    const start = Date.now();
-    await expect(db.query(sql(access))).rejects.toMatchObject({ code: "55P03" });
-    expect(Date.now() - start).toBeGreaterThanOrEqual(4800);
-    expect(Date.now() - start).toBeLessThan(7500);
-  } finally {
-    await locker.end();
-  }
-  expect(await whole(db)).toEqual(before);
+/** Sends a file as `psql -f` does: each statement on its own, going on after an error. Answers what went wrong. */
+async function oneByOne(db: pg.Client, source: string) {
+  const errors: string[] = [];
+  for (const statement of statementsOf(source))
+    await db.query(statement).catch((error: Error) => errors.push(error.message));
+  return errors;
 }
 
 /** Step 3: everything new is there, by name. */
-async function everythingIsThere(db: pg.Client, before: Awaited<ReturnType<typeof whole>>) {
-  const now = await whole(db);
+async function everythingIsThere(db: pg.Client, before: Awaited<ReturnType<typeof whole>>, exclude: string[] = []) {
+  const now = await whole(db, exclude);
   const names = (list: { tablename: string }[]) => list.map(table => table.tablename);
   expect(names(now.tables).sort()).toEqual([...names(before.tables), ...tables].sort());
   expect(now.types.filter(type => !before.types.some(old => old.typname === type.typname)))
@@ -442,6 +467,7 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
   const admin = new pg.Client({ connectionString: database });
   const full = new pg.Client({ connectionString: address(names[0]) });
   const empty = new pg.Client({ connectionString: address(names[1]) });
+  const second = new pg.Client({ connectionString: address(names[1]) });
   const open: pg.Client[] = [];
   const connect = async (client: pg.Client) => {
     await client.connect();
@@ -462,12 +488,12 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
     await admin.query(`CREATE DATABASE "${names[1]}" TEMPLATE "${names[0]}"`);
     await connect(full);
     await connect(empty);
+    await connect(second);
 
     // Step 2.
     const before = await whole(full);
     expect(await whole(empty)).toEqual(before);
 
-    await lockedOut(full, address(names[0]));
     for (const unit of units) await full.query(sql(unit));
     await everythingIsThere(full, before);
     await rulesHold(full);
@@ -477,9 +503,14 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
 
     // Step 6 with rows: each file refuses, newest first, and changes nothing.
     const populated = await whole(full);
-    for (const unit of units.toReversed())
+    for (const unit of units.toReversed()) {
       await expect(full.query(rollback(unit))).rejects.toThrow("slice8 rollback refused");
-    expect(await whole(full)).toEqual(populated);
+      await full.query("ROLLBACK");
+      expect(await whole(full)).toEqual(populated);
+      const errors = await oneByOne(full, rollback(unit));
+      expect(await whole(full)).toEqual(populated);
+      expect(errors[0]).toStartWith("slice8 rollback refused");
+    }
 
     // Step 6 with none: one row in any single table is enough to refuse, and an empty set goes back exactly.
     for (const unit of units) await empty.query(sql(unit));
@@ -490,7 +521,14 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
         await expect(undone(empty, `${parent}${rows[table]!("player")};${rollback(unit)}`))
           .rejects.toThrow(`slice8 rollback refused: "${table}" holds rows`);
       }
-      await empty.query(rollback(unit));
+      // Once the check has passed, no row can arrive before the drops.
+      const statements = statementsOf(rollback(unit));
+      for (const statement of statements.slice(0, 1 + statements.findIndex(text => text.startsWith("DO")))) await empty.query(statement);
+      await second.query("SET lock_timeout = '100ms'");
+      for (const table of tablesOf[unit]!)
+        await expect(second.query(rows[table]!("player"))).rejects.toMatchObject({ code: "55P03" });
+      await empty.query("ROLLBACK");
+      expect(await oneByOne(empty, rollback(unit))).toEqual([]);
     }
     expect(await whole(empty)).toEqual(before);
 
@@ -507,3 +545,77 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
     await admin.end();
   }
 }, 90_000);
+
+// Step 9. The deploy's own command, because it sends each statement by itself and `pg` does not.
+it("fails a real deploy in about 5 seconds behind a lock, leaves nothing behind, and deploys once the lock is gone", async () => {
+  const name = `ruken_slice8_deploy_${crypto.randomUUID().replaceAll("-", "")}`;
+  const connectionString = new URL("/" + name, database).href;
+  const folder = mkdtempSync(join(tmpdir(), "ruken-slice8-"));
+  const migrate = (...args: string[]) => new Promise<{ ok: boolean; output: string }>(done => {
+    execFile("pnpm", ["exec", "prisma", "migrate", ...args, "--config", join(folder, "prisma.config.mjs")], {
+      timeout: 60_000,
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: connectionString },
+    }, (error, stdout, stderr) => { done({ ok: !error, output: stdout + stderr }); });
+  });
+  const admin = new pg.Client({ connectionString: database });
+  const db = new pg.Client({ connectionString });
+  const locker = new pg.Client({ connectionString });
+  const open: pg.Client[] = [];
+  await admin.connect();
+  try {
+    await admin.query(`CREATE DATABASE "${name}"`);
+    for (const client of [db, locker]) {
+      await client.connect();
+      open.push(client);
+    }
+    // The older files go in at once, and Prisma is told so by one line, as it is for a database it did not make.
+    const base = "0_slice7";
+    for (const migration of folders) if (migration < access) await db.query(sql(migration));
+    mkdirSync(join(folder, "migrations", base), { recursive: true });
+    writeFileSync(join(folder, "migrations", base, "migration.sql"), "-- Applied by the test.\n");
+    cpSync(join(migrations, "migration_lock.toml"), join(folder, "migrations", "migration_lock.toml"));
+    writeFileSync(join(folder, "prisma.config.mjs"), `export default ${JSON.stringify({
+      schema: resolve("prisma/schema"), migrations: { path: join(folder, "migrations") }, datasource: { url: connectionString },
+    })};`);
+    const baselined = await migrate("resolve", "--applied", base);
+    expect(baselined.ok, baselined.output).toBe(true);
+    // Prisma keeps a line about each try in its own table.
+    const before = await whole(db, ["_prisma_migrations"]);
+
+    for (const unit of units) cpSync(join(migrations, unit), join(folder, "migrations", unit), { recursive: true });
+    await locker.query('BEGIN; LOCK TABLE "User" IN ACCESS EXCLUSIVE MODE');
+    // Postgres says how long the deploy waited, so a slow start of the command is not counted.
+    let waited = 0;
+    let running = true;
+    const deploy = migrate("deploy").finally(() => { running = false; });
+    while (running && waited < 7500) {
+      const [ms] = await values(db, `SELECT coalesce(max(extract(epoch FROM clock_timestamp()-query_start)*1000),0)::float8
+        FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'`);
+      waited = Math.max(waited, Number(ms));
+      await Bun.sleep(50);
+    }
+    // A deploy still waiting is let go here, so it ends, and fails the test.
+    await locker.query("ROLLBACK");
+    const blocked = await deploy;
+    expect(waited).toBeGreaterThanOrEqual(4500);
+    expect(waited).toBeLessThan(7500);
+    expect(blocked.ok).toBe(false);
+    // Prisma then writes to the failed transaction, so it prints that error and hides the lock timeout's own.
+    expect(blocked.output).toContain(access);
+    expect(blocked.output).toContain("current transaction is aborted");
+    expect(await whole(db, ["_prisma_migrations"])).toEqual(before);
+
+    const resolved = await migrate("resolve", "--rolled-back", access);
+    expect(resolved.ok, resolved.output).toBe(true);
+    const again = await migrate("deploy");
+    expect(again.ok, again.output).toBe(true);
+    await everythingIsThere(db, before, ["_prisma_migrations"]);
+    expect(await values(db, `SELECT migration_name FROM "_prisma_migrations"
+      WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL AND migration_name >= $1 ORDER BY 1`, [access])).toEqual(units);
+  } finally {
+    await Promise.allSettled(open.map(client => client.end()));
+    await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    await admin.end();
+    rmSync(folder, { recursive: true });
+  }
+}, 120_000);

@@ -1,3 +1,10 @@
+BEGIN;
+
+SET LOCAL lock_timeout = '5s';
+
+-- Held until COMMIT, so no row can arrive between the check and the drops.
+LOCK TABLE "ModerationNotice", "Appeal", "HeldPost", "MediaCheck", "PageTakedown", "BannedPhone", "AccountHold", "AccountStrike" IN ACCESS EXCLUSIVE MODE;
+
 DO $$
 BEGIN
   IF EXISTS (SELECT FROM "ModerationNotice") THEN
@@ -42,3 +49,5 @@ DROP TYPE "MediaState";
 DROP TYPE "MediaKind";
 DROP TYPE "HoldKind";
 DROP TYPE "StrikeReason";
+
+COMMIT;
