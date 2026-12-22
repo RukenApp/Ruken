@@ -1,7 +1,11 @@
 import { expect, it, mock, spyOn } from "bun:test";
+import { readFileSync } from "node:fs";
 import { address } from "../../support/worker.ts";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { SEEDED_QUESTIONS } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { UNSAFE_TEST_HOST } from "../../../src/lib/server/link-check.ts";
+import type { AppRoot } from "../../../src/lib/server/root.ts";
 
 it("reads the connection address in the request that first queries the shared client", async () => {
   // Bun runs the Node client. The Worker client expects workerd to supply compiled Wasm.
@@ -68,5 +72,105 @@ it("uses the bound send rules and stands in for an absent or unavailable service
     expect(await limits()).toEqual(fallback);
   } finally {
     delete bindings.PRIVATE;
+  }
+});
+
+/** The four ports of the staff slice, as one Root hands them out. */
+const portsOf = ({ root }: { root: AppRoot }) =>
+  ({ decisions: root.ai.decisions, writer: root.ai.writer, pictures: root.pictures, links: root.links });
+const namesOf = (made: { root: AppRoot }): Record<string, string> =>
+  Object.fromEntries(Object.entries(portsOf(made)).map(([port, { name }]) => [port, name]));
+
+it("hands production only off and local, sends nothing, and answers no fake's marker", async () => {
+  const { rootOf } = await import("../../../src/lib/server/root.ts");
+  const { env } = await import("cloudflare:workers");
+  const bindings = env as Record<string, unknown>;
+  const none = { decisions: "off", writer: "off", pictures: "off", links: "local" };
+  const sent = spyOn(globalThis, "fetch").mockImplementation((() => { throw new Error("no request may leave"); }) as never);
+  // Secrets a vendor might one day use change nothing: no adapter is built that reads one.
+  const vendors = ["GEMINI_API_KEY", "ANTHROPIC_API_KEY", "PICTURE_CHECK_API_KEY", "SAFE_BROWSING_API_KEY"];
+  try {
+    expect(namesOf(rootOf())).toEqual(none);
+    for (const origin of ["https://ruken.io", "https://ruken-preview.example.test", "http://localhost:4173"])
+      expect(namesOf(rootOf(origin, true))).toEqual(none);
+    for (const name of vendors) bindings[name] = "synthetic";
+    const made = rootOf();
+    expect(namesOf(made)).toEqual(none);
+
+    const { decisions, writer, pictures, links } = portsOf(made);
+    expect(await decisions.decide({ purpose: "post", rule: "", text: "[clearly bad]" })).toMatchObject({ verdict: "unsure", sure: 0 });
+    expect(await writer.write({ purpose: "ask", question: SEEDED_QUESTIONS.ask, facts: {} })).toEqual({ cannot: "off" });
+    const bytes = new Uint8Array(readFileSync("tests/support/pictures/refused.png"));
+    expect(await pictures.check({ bytes, contentType: "image/png", kind: "photo" })).toMatchObject({ verdict: "unsure", sure: 0 });
+    expect(await links.check({ url: "https://" + UNSAFE_TEST_HOST + "/" })).toMatchObject({ verdict: "fine" });
+    expect(sent).not.toHaveBeenCalled();
+  } finally {
+    for (const name of vendors) delete bindings[name];
+    sent.mockRestore();
+  }
+});
+
+it("hands the fakes out only when it is not production, and they send nothing", async () => {
+  const { rootOf } = await import("../../../src/lib/server/root.ts");
+  const sent = spyOn(globalThis, "fetch").mockImplementation((() => { throw new Error("no request may leave"); }) as never);
+  try {
+    const made = rootOf("https://ruken.io", false);
+    expect(namesOf(made)).toEqual({ decisions: "fake", writer: "fake", pictures: "fake", links: "fake" });
+    const { decisions, writer, pictures, links } = portsOf(made);
+    await decisions.decide({ purpose: "post", rule: "", text: "[clearly bad]" });
+    await writer.write({ purpose: "ask", question: SEEDED_QUESTIONS.ask, facts: {} });
+    await pictures.check({ bytes: new Uint8Array([1]), contentType: "image/png", kind: "photo" });
+    await links.check({ url: "https://example.org/" });
+    expect(sent).not.toHaveBeenCalled();
+  } finally {
+    sent.mockRestore();
+  }
+});
+
+it("derives the seal's key and the banned phones' key from the auth secret, each under its own salt", async () => {
+  const { rootOf } = await import("../../../src/lib/server/root.ts");
+  const { env } = await import("cloudflare:workers");
+  const bindings = env as { BETTER_AUTH_SECRET?: string };
+  /** The same key worked out by Web Crypto, which the seal uses. */
+  async function expected(secret: string, salt: string) {
+    const bytes = (text: string) => new TextEncoder().encode(text);
+    const from = await crypto.subtle.importKey("raw", bytes(secret), "HKDF", false, ["deriveBits"]);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: bytes(salt), info: bytes("v1") }, from, 256));
+  }
+  const before = bindings.BETTER_AUTH_SECRET;
+  try {
+    for (const secret of ["synthetic-secret-one", "synthetic-secret-two"]) {
+      bindings.BETTER_AUTH_SECRET = secret;
+      for (const production of [true, false]) {
+        const { root } = rootOf("https://ruken.io", production);
+        expect(root.staff.sealKey).toEqual(await expected(secret, "ruken-staff-code-app"));
+        expect(root.bans.phoneKey).toEqual(await expected(secret, "ruken-banned-phone"));
+        expect(root.staff.sealKey).not.toEqual(root.bans.phoneKey);
+        expect(root.staff.sealKey).toHaveLength(32);
+      }
+    }
+  } finally {
+    if (before === undefined) delete bindings.BETTER_AUTH_SECRET;
+    else bindings.BETTER_AUTH_SECRET = before;
+  }
+});
+
+it("makes no key from an empty secret, and still builds the rest of the root", async () => {
+  const { rootOf } = await import("../../../src/lib/server/root.ts");
+  const { env } = await import("cloudflare:workers");
+  const bindings = env as { BETTER_AUTH_SECRET?: string };
+  const before = bindings.BETTER_AUTH_SECRET;
+  try {
+    for (const secret of [undefined, "", " "]) {
+      if (secret === undefined) delete bindings.BETTER_AUTH_SECRET;
+      else bindings.BETTER_AUTH_SECRET = secret;
+      const { root } = rootOf();
+      expect(root.links.name).toBe("local");
+      expect(() => root.staff.sealKey).toThrow("BETTER_AUTH_SECRET");
+      expect(() => root.bans.phoneKey).toThrow("BETTER_AUTH_SECRET");
+    }
+  } finally {
+    if (before === undefined) delete bindings.BETTER_AUTH_SECRET;
+    else bindings.BETTER_AUTH_SECRET = before;
   }
 });
