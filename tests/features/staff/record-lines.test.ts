@@ -1,4 +1,5 @@
 import { expect, it } from "bun:test";
+import { REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
 import { codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import { NOT_BUILT } from "./presses/row.ts";
@@ -27,6 +28,9 @@ it.each([
   [{ action: "report.post.leave_up", about: { kind: "reply", name: null } }, "Theo kept a reply up"],
   [{ action: "report.post.take_down", about: { kind: "talk", name: null } }, "Theo took a talk down"],
   [{ action: "report.message.take_down", about: { kind: "message", name: "Rain Cats" } }, "Theo took a help answer about Rain Cats down"],
+  [{ action: "held.keep_out", about: { kind: "photo", name: null } }, "Theo kept a picture out"],
+  [{ action: "held.keep_out", about: { kind: "banner", name: null } }, "Theo kept a banner out"],
+  [{ action: "held.show", about: { kind: "link", name: null } }, "Theo let a link show"],
   [{ action: "account.miss", about: null }, "Theo looked for a phone number nobody has"],
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
@@ -49,6 +53,7 @@ it("says why, with the words of the reasons that were picked", () => {
   expect(why({ reasons: [{ part: "name", code: "rude" }, { part: "about", code: "something_else" }] })).toBe("It's rude (Name), Something else (About)");
   expect(why({ reasons: [{ part: "name", code: "rude" }] })).not.toBe("rude");
   expect(why({ reasons: [{ code: "toString" }] })).toBe("toString");
+  for (const code of REFUSAL_REASONS) expect(why({ reasons: [{ code }] })).toBe(w.held.reasons[code]);
 });
 
 it("finds the actions and the things that words name, as a code or as a line says it", () => {

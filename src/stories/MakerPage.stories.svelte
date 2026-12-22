@@ -23,6 +23,13 @@
     state: "ready", name: "Pixel Fern", handle: "pixelfern", own: false, signedIn: true, look: null, details,
     games: [{ name: "Orbit Hop", slug: "orbit-hop", poster }, { name: "Mossy Maze", slug: "mossy-maze", poster: shot }],
   };
+  const held: MakerPage = { ...profile, own: true, relation: "self",
+    details: { ...details, banner: shot, checks: { photo: { state: "held" }, banner: { state: "held" } } } };
+  const refused: MakerPage = { ...held,
+    details: { ...details, checks: { photo: { state: "refused", reason: "other" }, banner: { state: "refused", reason: "copied" } } } };
+  const heldLinks: MakerPage = { ...profile, own: true, relation: "self", details: { ...details, links: [...details.links,
+    { id: "short", title: "My shop", gameOn: null, check: { state: "held" } },
+    { id: "bad", title: "Free coins", gameOn: null, check: { state: "refused", reason: "scam" } }] } };
   const longName = "PixelFernTheGreatGameMaker2026";
   const member: MakerPage = { ...profile, kinds: ["member"], games: [], noindex: true, name: "Fern", handle: "fern",
     details: { ...details, links: [], social: [] } };
@@ -46,6 +53,12 @@
 <Story asChild name="games top"><MakerPageScreen read={empty} profile={{ ...profile, details: { ...details, links: [], social: [] } }} /></Story>
 <Story asChild name="PageColours Wada"><PageColours {look}><MakerPageScreen read={empty} profile={{ ...profile, look }} /></PageColours></Story>
 <Story asChild name="own page"><MakerPageScreen read={empty} profile={{ ...profile, own: true, relation: "self" }} /></Story>
+<Story asChild name="own pictures being checked"><MakerPageScreen read={empty} profile={held} /></Story>
+<Story asChild name="own pictures being checked Wada"><PageColours {look}><MakerPageScreen read={empty} profile={{ ...held, look }} /></PageColours></Story>
+<Story asChild name="own pictures refused"><MakerPageScreen read={empty} profile={refused} /></Story>
+<Story asChild name="own pictures refused Wada"><PageColours {look}><MakerPageScreen read={empty} profile={{ ...refused, look }} /></PageColours></Story>
+<Story asChild name="own links being checked and refused"><MakerPageScreen read={empty} profile={heldLinks} /></Story>
+<Story asChild name="own links being checked and refused Wada"><PageColours {look}><MakerPageScreen read={empty} profile={{ ...heldLinks, look }} /></PageColours></Story>
 <Story asChild name="pmenu open"><MakerPageScreen read={empty} {profile} initial="menu" /></Story>
 <Story asChild name="report rest"><MakerPageScreen read={empty} {profile} initial="report" phase="rest" /></Story>
 <Story asChild name="report filled"><MakerPageScreen read={empty} {profile} initial="report" phase="rest" existing={{ reason: "other", note: "Their links go to a fake shop." }} /></Story>

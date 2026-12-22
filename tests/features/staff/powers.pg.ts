@@ -21,6 +21,7 @@ const root = { files: new MemoryFileStore(), auth: { production: false }, play: 
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
+const HELD = "heldpicture0000000000000";
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id;
 
 /** Each address, the jobs it opens for in 2.4's table, and the tick that opens it for someone else. */
@@ -38,6 +39,9 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/reports/[slug]": { params: { slug }, ...reports },
   "/staff/reports/post/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports },
   "/staff/reports/help/[id=id]": { params: { id: answer }, ...reports },
+  "/staff/held": reports,
+  "/api/staff/held": reports,
+  "/api/staff/held/[id=id]": { params: { id: HELD }, ...reports, press: { do: "keep-out", reason } },
   "/staff/record": { jobs },
   "/api/staff/record": { jobs, press: { first: "any", last: "any", count: 1 } },
   "/api/staff/find": { ...lookers, press: { q: "+1 312 555 0100" } },
@@ -69,6 +73,7 @@ beforeAll(async () => {
   await db.gameReport.create({ data: { ...by, gameId: GAMES[0].id } });
   await db.reviewReport.create({ data: { ...by, reviewId: review, onAnswer: false } });
   await db.helpReport.create({ data: { ...by, messageId: answer } });
+  await db.mediaCheck.create({ data: { id: HELD, ownerId: "seed-member-one", kind: "photo", key: "photos/0123456789abcdef.jpg", state: "held", at } });
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 
@@ -119,6 +124,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
   const rows = async () => JSON.stringify([
     await db.game.findMany({ where: { slug: { in: [slug, waiting] } }, orderBy: { id: "asc" }, select: { state: true, changedAt: true } }),
     await db.playerReview.findUnique({ where: { id: review } }), await db.helpMessage.findUnique({ where: { id: answer } }),
+    await db.mediaCheck.findMany(), await db.moderationNotice.count(),
     await db.gameReport.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
     await db.staffRecord.count(), await db.staffNote.count(), await db.commandReceipt.count(),
   ]);

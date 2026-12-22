@@ -13,6 +13,17 @@ export type PersonList = { items: PersonItem[]; next: number | null };
 export type ActivityLine = Pick<PersonItem, "slug" | "name" | "poster"> &
   ({ kind: "playing" | "played" } | { kind: "earned"; title: string });
 
+export type RefusalReason = "sexual" | "violence" | "hateful" | "copied" | "unsafe" | "scam" | "other";
+/**
+ * What came of a person's decision on something held. Only `done` changed anything. `gone`: it no longer waits.
+ * `own`: it is their own, and nobody decides alone on their own unless the press is `doneAlone`. `no_file`: its upload
+ * never finished, so there is nothing to show; it can still be kept out.
+ */
+export type HeldResult = "done" | "gone" | "own" | "no_file";
+/** Why something new isn't up, as its owner sees it. An older picture stays until the new one shows. */
+export type HeldBack = { state: "held" } | { state: "refused"; reason: RefusalReason };
+export type PictureChecks = { photo: HeldBack | null; banner: HeldBack | null };
+
 export interface MakerPage {
   activity?: ActivityLine[];
   sections: Section[];
@@ -30,10 +41,13 @@ export interface MakerPage {
   look: PageLook | null;
   games: { slug: string; name: string; poster: string | null }[];
   details: {
+    /** Only on your own page. `photo` and `banner` are then the new ones while they are being checked. */
+    checks?: PictureChecks;
     banner: string | null;
     photo: string | null;
     oneLine: string;
-    links: { id: string; title: string; gameOn: string | null }[];
+    /** `check` is only on your own page, on a link nobody else sees. */
+    links: { id: string; title: string; gameOn: string | null; check?: HeldBack }[];
     social: { id: string; title: string; site: SocialSite }[];
   } | null;
 }
@@ -47,6 +61,7 @@ export type EditorProblem = { problem: string; suggestions?: string[] };
 export interface EditorPage {
   maker: boolean;
   sections: Section[];
+  checks: PictureChecks;
   banner: string | null;
   name: string;
   handle: string;
@@ -55,7 +70,7 @@ export interface EditorPage {
   themeId: number;
   listed: boolean;
   views: number;
-  links: (LinkInput & { id: string; hidden: boolean })[];
+  links: (LinkInput & { id: string; hidden: boolean; check: HeldBack | null })[];
 }
 
 export type FollowTab = "followers" | "following";

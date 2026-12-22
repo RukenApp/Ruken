@@ -20,7 +20,8 @@
     ongone,
   }: {
     message: string;
-    kind?: "plain" | "undo" | "failed";
+    /** `note` says what wasn't done when there is nothing to try again: no tick and no button. */
+    kind?: "plain" | "note" | "undo" | "failed";
     stays?: boolean;
     /** At the bottom, unless a card or a keyboard holds the bottom (components.md section 10). */
     place?: "bottom" | "top";
@@ -44,7 +45,7 @@
 
 {#if shown}
   <div class="toast {place}" class:bad={kind === "failed"} role="status" aria-label={words.toast.label} data-state={kind}>
-    {#if kind !== "failed"}<Icon name="check" size="small" />{/if}
+    {#if kind === "plain" || kind === "undo"}<Icon name="check" size="small" />{/if}
     <span class="line">{message}</span>
     {#if kind === "undo"}
       <button type="button" onclick={onundo}><Icon name="restart" size="small" />{words.common.undo}</button>

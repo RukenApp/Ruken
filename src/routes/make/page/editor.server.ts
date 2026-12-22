@@ -8,7 +8,7 @@ export function owner({ locals, url, request, cookies }: RequestEvent) {
   if (!locals.viewer.handle) redirect(303, "/settings/name");
   const languages = [cookies.get("rk_lang") ?? "", ...wantedLanguages(request.headers.get("accept-language"))];
   return {
-    edit: pageEditor(locals.viewer.userId, locals.root.files, undefined, languages),
+    edit: pageEditor(locals.viewer.userId, locals.root.files, locals.root, undefined, languages),
     words: pickProfileWords(languages).makerPage,
   };
 }
