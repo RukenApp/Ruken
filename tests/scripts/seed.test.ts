@@ -13,7 +13,8 @@ import {
   checkTarget,
   listPreviewKeys,
   shouldUpload,
-  CLIPS, HELD_CLIP, TASTES, REVIEWS, TALKS, REPLIES, HELP_THREADS, HELP_MESSAGES,
+  lastWeek,
+  CLIPS, HELD_CLIP, TASTES, REVIEWS, TALKS, REPLIES, HELP_THREADS, HELP_MESSAGES, MOD_ADDRESSED,
   GAMES,
   STUDIO_GAMES,
   MAKERS,
@@ -86,9 +87,29 @@ describe("where the seed may write", () => {
 });
 
 describe("what the seed puts in", () => {
+  it.each([
+    // Every day of one week, at noon in Chicago, looks back at the same one.
+    ...[21, 22, 23, 24, 25, 26, 27].map(day => [`2026-12-${day}T18:00:00Z`, "2026-12-14", "2026-12-16T18:00:00Z"]),
+    // The week turns at midnight in Chicago, not in UTC.
+    ["2026-12-21T05:59:59Z", "2026-12-07", "2026-12-09T18:00:00Z"],
+    ["2026-12-21T06:00:00Z", "2026-12-14", "2026-12-16T18:00:00Z"],
+    // Summer time ends on Sunday 1 November 2026.
+    ["2026-11-02T05:59:59Z", "2026-10-19", "2026-10-21T17:00:00Z"],
+    ["2026-11-02T06:00:00Z", "2026-10-26", "2026-10-28T17:00:00Z"],
+    ["2026-11-09T06:00:00Z", "2026-11-02", "2026-11-04T18:00:00Z"],
+    // It starts on Sunday 14 March 2027.
+    ["2027-03-15T04:59:59Z", "2027-03-01", "2027-03-03T18:00:00Z"],
+    ["2027-03-15T05:00:00Z", "2027-03-08", "2027-03-10T18:00:00Z"],
+    ["2027-03-22T05:00:00Z", "2027-03-15", "2027-03-17T17:00:00Z"],
+    // Over a new year.
+    ["2027-01-01T18:00:00Z", "2026-12-21", "2026-12-23T18:00:00Z"],
+  ] as [string, string, string][])("puts the AI calls of a seed at %s in the last full Chicago week", (now, week, calledAt) => {
+    expect(lastWeek(Date.parse(now))).toEqual({ week: new Date(week), calledAt: new Date(calledAt) });
+  });
+
   it("gives every route-addressed fixture a fixed id the router accepts", () => {
-    const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES];
-    expect(new Set(rows.map(row => row.id)).size).toBe(35);
+    const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES, ...MOD_ADDRESSED];
+    expect(new Set(rows.map(row => row.id)).size).toBe(64);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 
@@ -97,6 +118,7 @@ describe("what the seed puts in", () => {
     const delegates = [
       "membershipPayment", "membershipStart", "gamePull", "playPass", "playSession", "playBeat", "gameReview",
       "makerAgreement", "wishlistMail", "journalEntry", "gameReviewPart", "textSent", "decisionDay", "decisionOutcome",
+      "staffRecord", "aiCall", "staffNote", "staffLookOver", "moderationNotice", "bannedPhone",
     ];
     const mutation = new RegExp(String.raw`\b(${delegates.join("|")})\s*\.\s*(update|delete)(Many)?\s*\(`, "g");
     expect(source.match(mutation) ?? []).toEqual([]);

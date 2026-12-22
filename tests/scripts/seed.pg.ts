@@ -10,10 +10,15 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import pg from "pg";
 import { readdirSync, readFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import { verifyPassword } from "better-auth/crypto";
 import {
-  CLIPS, HELD_CLIP, FIXTURE_PASSWORD, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
+  CLIPS, HELD_CLIP, FIXTURE_PASSWORD, CODE_APP_SECRET, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF,
+  STAFF_PEOPLE, MOD_PEOPLE, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
 } from "../../scripts/seed-preview.ts";
+import { open } from "../../src/features/staff/seal.ts";
+import { createFakeDecisions } from "../../src/lib/server/ai-decisions.ts";
+import { bannedPhoneKey, staffSealKey } from "../../src/lib/server/keys.ts";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
 if (DATABASE === undefined || DATABASE === "") throw new Error("TEST_DATABASE_URL is not set; the postgres job sets it.");
@@ -36,7 +41,13 @@ const TABLES = [
   "MakerAgreement", "PageLink", "GitHubInstallation", "GitHubRepository", "StaffAssignment",
   "GameFile", "GamePullScan", "GameReview", "GameReviewPart", "GameReport", "PageReport", "Playtester",
   "CheckoutIntent", "Game", "GamePull", "GameClip", "GameHeldClip", "GamePicture", "GameUpdate", "GameAchievement",
+  "StaffMember", "StaffTick", "StaffCodeApp", "StaffRecord", "AiCall", "AiSpotCheck", "AiBudget", "AccountStrike",
+  "AccountHold", "BannedPhone", "PageTakedown", "MediaCheck", "HeldPost", "Appeal", "ModerationNotice", "StaffAsk", "StaffSwitch", "StaffNote",
+  "StaffLookOver", "StaffPractice", "StaffHowTo", "StaffHowToSuggestion",
 ] as const;
+
+// The runs below hand the seed no BETTER_AUTH_SECRET, so it uses the one every preview falls back to in root.ts.
+const PREVIEW_SECRET = "ruken-synthetic-preview-accounts-only";
 
 const admin = new pg.Client({ connectionString: server.toString() });
 const db = new pg.Client({ connectionString: URL_OWN });
@@ -58,6 +69,8 @@ const snapshot = async (client = db) => {
     InboxState: ["userId"], UpdateTell: ["updateId"],
     GamePullScan: ["pullId"], YourTurnRemoval: ["userId", "gameId"],
     ReviewVote: ["reviewId", "userId"], ReviewAnswer: ["reviewId"], PlayBeat: ["sessionId", "receivedAt", "id"],
+    StaffMember: ["userId"], StaffTick: ["userId", "room"], StaffCodeApp: ["userId"], AiSpotCheck: ["aiCallId"],
+    AiBudget: ["month"], BannedPhone: ["phoneHash"], StaffSwitch: ["name"], StaffLookOver: ["recordId"], StaffPractice: ["userId", "caseRef"],
   };
   for (const table of TABLES) {
     const key = (keys[table] ?? ["id"]).map(column => `"${column}"`).join(", ");
@@ -148,9 +161,10 @@ describe("the preview seed, on Postgres", () => {
       { handle: "ruken", listed: false, photoKey: null },
       ...Array.from({ length: 23 }, (_, i) => ({ handle: "seed-fan-" + i, listed: true, photoKey: null }))
         .sort((a, b) => a.handle.localeCompare(b.handle)),
+      ...MOD_PEOPLE.map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
       { handle: "test-moss", listed: false, photoKey: null },
       { handle: "test-pixel", listed: true, photoKey: PHOTO },
-      ...[...MEMBERS, STAFF].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
+      ...[...MEMBERS, STAFF, ...STAFF_PEOPLE].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
     ]);
   });
 
@@ -158,11 +172,14 @@ describe("the preview seed, on Postgres", () => {
     const accounts = (await db.query(`SELECT u.id, "phoneNumber", "phoneNumberVerified", "countryCode",
       "adultOn"::text, "ageVerifiedAt", "ageCheckTier", a."providerId", a."accountId", a.password, p.handle
       FROM "User" u JOIN "Account" a ON a."userId"=u.id JOIN "MakerPage" p ON p."userId"=u.id`)).rows;
-    expect(accounts).toHaveLength(8);
-    for (const [index, person] of [...MEMBERS.slice(0, 3), ...MAKERS, STAFF, ...MEMBERS.slice(3)].entries()) {
+    const eight = [...MEMBERS.slice(0, 3), ...MAKERS, STAFF, ...MEMBERS.slice(3)];
+    const added = [...STAFF_PEOPLE, ...MOD_PEOPLE];
+    expect(eight).toHaveLength(8);
+    expect(accounts).toHaveLength(eight.length + added.length);
+    for (const [index, person] of [...eight, ...added].entries()) {
       const user = accounts.find(row => row.id === person.id);
       expect(user).toMatchObject({
-        phoneNumber: `+1312555010${index + 1}`, phoneNumberVerified: true, countryCode: "US",
+        phoneNumber: `+1312555${String(101 + index).padStart(4, "0")}`, phoneNumberVerified: true, countryCode: "US",
         adultOn: person.adultOn, handle: person.handle,
         ageCheckTier: index === 0 ? "face" : null, providerId: "credential", accountId: person.id,
       });
@@ -180,7 +197,7 @@ describe("the preview seed, on Postgres", () => {
     expect((await db.query('SELECT id FROM "MembershipPayment"')).rows).toEqual([]);
     expect((await db.query('SELECT "teenUserId", answer FROM "ParentAsk"')).rows)
       .toEqual([{ teenUserId: "seed-member-one", answer: "yes" }]);
-  });
+  }, 60_000);
 
   it("gives Pixel an agreement, a themed page, all link kinds and a synthetic GitHub connection", async () => {
     expect((await db.query(`SELECT version, "themeId", "oneLine" FROM "MakerAgreement" JOIN "MakerPage" USING ("userId")
@@ -209,14 +226,24 @@ describe("the preview seed, on Postgres", () => {
     expect((await db.query(`SELECT flags, "unlistedHosts", "saidOffline" FROM "Game" JOIN "GamePullScan" ON "pullId"="pendingPullId"
       WHERE id='seed-game-waiting' AND "pendingSince" IS NOT NULL`)).rows)
       .toEqual([{ flags: ["unlisted_host", "offline_mismatch"], unlistedHosts: ["outside.example"], saidOffline: true }]);
-    expect((await db.query(`SELECT "userId", role FROM "StaffAssignment"`)).rows).toEqual([{ userId: "seed-staff-one", role: "curator" }]);
+    expect((await db.query(`SELECT "userId", role FROM "StaffAssignment" ORDER BY "userId", role::text`)).rows).toEqual([
+      { userId: "seed-staff-fresh", role: "curator" }, { userId: "seed-staff-help", role: "support" },
+      { userId: "seed-staff-lead", role: "head_curator" }, { userId: "seed-staff-lead", role: "moderator" },
+      { userId: "seed-staff-money", role: "finance" }, { userId: "seed-staff-new", role: "curator" },
+      { userId: "seed-staff-one", role: "curator" }, { userId: "seed-staff-owner", role: "owner" },
+      { userId: "seed-staff-reader", role: "support" },
+    ]);
     expect((await db.query(`SELECT part FROM "GameReviewPart" p JOIN "GameReview" r ON r.id=p."reviewId" JOIN "Game" g ON g.id=r."gameId"
       WHERE g.id='seed-game-sentback' AND r."staffUserId"='seed-staff-one' AND decision='sent_back'
         AND cardinality("toFix")=2 AND part=ANY("toFix") ORDER BY part`)).rows).toEqual([{ part: "about" }, { part: "pictures" }]);
     expect((await db.query(`SELECT "userId" FROM "GameReport" JOIN "Game" ON "gameId"="Game".id
       WHERE "userId" <> "makerUserId" ORDER BY 1`)).rows).toEqual([{ userId: "seed-member-one" }, { userId: "seed-member-two" }]);
-    expect((await db.query(`SELECT "userId", "pageUserId" FROM "PageReport"`)).rows)
-      .toEqual([{ userId: "seed-member-one", pageUserId: "seed-maker-pixel" }]);
+    expect((await db.query(`SELECT "userId", "pageUserId" FROM "PageReport" ORDER BY "userId"`)).rows).toEqual([
+      { userId: "seed-member-one", pageUserId: "seed-maker-pixel" },
+      { userId: "seed-mod-reporter-one", pageUserId: "seed-mod-reported" },
+      { userId: "seed-mod-reporter-three", pageUserId: "seed-mod-reported" },
+      { userId: "seed-mod-reporter-two", pageUserId: "seed-mod-reported" },
+    ]);
   });
 
   it("matches every pull to its file and scan, and keeps answers and held changes valid", async () => {
@@ -343,8 +370,124 @@ describe("the preview seed, on Postgres", () => {
       "seenAt" < (SELECT max("sentAt") FROM "TalkSend") AS newer,
       "seenAt" > (SELECT min("madeAt") FROM "ReviewAnswer") AS earlier
       FROM "InboxState" WHERE "userId"='seed-member-one'`)).rows;
-    expect(counts).toEqual([{ outcomes: 21, votes: 12, hidden: 1, reports: 1, fixed: 1, open: 5, leaving: 1,
+    expect(counts).toEqual([{ outcomes: 21, votes: 12, hidden: 1, reports: 2, fixed: 1, open: 6, leaving: 1,
       tells: 1, newer: true, earlier: true }]);
+  });
+
+  it("gives each job one account, with only the new Checker's calls looked over", async () => {
+    expect((await db.query(`SELECT "userId", job, "aloneAt" IS NOT NULL AS alone, "endedAt" IS NOT NULL AS ended
+      FROM "StaffMember" ORDER BY "userId"`)).rows).toEqual([
+      { userId: "seed-staff-fresh", job: "checker", alone: true, ended: false },
+      { userId: "seed-staff-help", job: "help", alone: true, ended: false },
+      { userId: "seed-staff-lead", job: "lead", alone: true, ended: false },
+      { userId: "seed-staff-left", job: "checker", alone: true, ended: true },
+      { userId: "seed-staff-money", job: "money", alone: true, ended: false },
+      { userId: "seed-staff-new", job: "checker", alone: false, ended: false },
+      { userId: "seed-staff-one", job: "checker", alone: true, ended: false },
+      { userId: "seed-staff-owner", job: "owner", alone: true, ended: false },
+      { userId: "seed-staff-reader", job: "read_only", alone: true, ended: false },
+    ]);
+    expect((await db.query(`SELECT "userId", room FROM "StaffTick"`)).rows).toEqual([{ userId: "seed-staff-help", room: "record" }]);
+    expect((await db.query(`SELECT l."recordId" IS NOT NULL AS looked FROM "StaffRecord" r
+      LEFT JOIN "StaffLookOver" l ON l."recordId"=r.id WHERE r."actorId"='seed-staff-new' ORDER BY r.at`)).rows)
+      .toEqual([{ looked: true }, { looked: false }]);
+    expect((await db.query(`SELECT DISTINCT "userId" FROM "StaffPractice"`)).rows).toEqual([{ userId: "seed-staff-new" }]);
+  });
+
+  it("seals one known code-app secret to each account that has set up, and bans one number by its hash", async () => {
+    const apps = (await db.query(`SELECT "userId", sealed, iv, "confirmedAt" IS NOT NULL AS confirmed
+      FROM "StaffCodeApp" ORDER BY "userId"`)).rows;
+    expect(apps.map(app => app.userId)).toEqual(["seed-staff-help", "seed-staff-lead", "seed-staff-money", "seed-staff-new",
+      "seed-staff-one", "seed-staff-owner", "seed-staff-reader"]);
+    for (const { userId, sealed, iv, confirmed } of apps) {
+      expect(confirmed).toBe(true);
+      expect(await open(staffSealKey(PREVIEW_SECRET), userId, { sealed: new Uint8Array(sealed), iv: new Uint8Array(iv) }))
+        .toEqual(CODE_APP_SECRET);
+    }
+    const { phoneNumber } = MOD_PEOPLE.find(person => person.id === "seed-mod-gone")!;
+    expect((await db.query(`SELECT "phoneHash" FROM "BannedPhone"`)).rows)
+      .toEqual([{ phoneHash: createHmac("sha256", bannedPhoneKey(PREVIEW_SECRET)).update(phoneNumber).digest("hex") }]);
+  });
+
+  it("seeds something to decide in each moderation queue, and each decision already made", async () => {
+    expect((await db.query(`SELECT "userId", kind, until - "fromAt" = interval '7 days' AS week,
+      (SELECT count(*)::int FROM "AccountStrike" s WHERE s."userId"=h."userId") AS strikes,
+      "strikeId" = (SELECT id FROM "AccountStrike" s WHERE s."userId"=h."userId" ORDER BY "givenAt" DESC LIMIT 1) AS latest
+      FROM "AccountHold" h WHERE "liftedAt" IS NULL AND (until IS NULL OR until > now()) ORDER BY "userId"`)).rows).toEqual([
+      { userId: "seed-mod-gone", kind: "for_good", week: null, strikes: 0, latest: null },
+      { userId: "seed-mod-held", kind: "days", week: true, strikes: 2, latest: true },
+    ]);
+    expect((await db.query(`SELECT "pageUserId", p.listed FROM "PageTakedown" t JOIN "MakerPage" p ON p."userId"=t."pageUserId"
+      WHERE "liftedAt" IS NULL`)).rows).toEqual([{ pageUserId: "seed-mod-down", listed: false }]);
+    expect((await db.query(`SELECT "userId", kind, studio FROM "ModerationNotice" ORDER BY "userId"`)).rows).toEqual([
+      { userId: "seed-mod-down", kind: "page_taken_down", studio: false },
+      { userId: "seed-mod-reporter-one", kind: "page_report_taken_down", studio: false },
+    ]);
+    expect((await db.query(`SELECT kind, state FROM "MediaCheck" WHERE "ownerId"='seed-mod-media' ORDER BY kind, state`)).rows).toEqual([
+      { kind: "photo", state: "held" }, { kind: "photo", state: "refused" }, { kind: "banner", state: "held" },
+      { kind: "link", state: "shown" }, { kind: "link", state: "held" },
+    ]);
+    expect((await db.query(`SELECT count(*)::int AS links FROM "MediaCheck" m JOIN "PageLink" l ON l.id=m.key
+      WHERE m.kind='link'`)).rows).toEqual([{ links: 2 }]);
+    expect((await db.query(`SELECT r."hiddenAt" IS NOT NULL AS hidden, r."hiddenById", h.id IS NOT NULL AS held, c.verdict, c.sure
+      FROM "PlayerReview" r JOIN "AiCall" c ON c."subjectId"=r.id
+      LEFT JOIN "HeldPost" h ON h."postId"=r.id AND h."aiCallId"=c.id AND h."decidedAt" IS NULL
+      WHERE r."gameId"='seed-mod-game' ORDER BY c.sure DESC`)).rows).toEqual([
+      { hidden: true, hiddenById: null, held: true, verdict: "no", sure: 97 },
+      { hidden: false, hiddenById: null, held: false, verdict: "unsure", sure: 40 },
+    ]);
+    for (const { words, verdict, sure } of (await db.query(`SELECT words, verdict, sure FROM "AiCall" c
+      JOIN (SELECT id, words FROM "PlayerReview" UNION SELECT id, words FROM "HelpMessage") post ON post.id=c."subjectId"`)).rows)
+      expect(await createFakeDecisions().decide({ purpose: "post", rule: "", text: words })).toMatchObject({ verdict, sure });
+    expect((await db.query(`SELECT r."userId" AS writer, p."userId" AS reporter FROM "ReviewReport" p
+      JOIN "PlayerReview" r ON r.id=p."reviewId" WHERE r."gameId"='seed-mod-game'`)).rows)
+      .toEqual([{ writer: "seed-mod-writer", reporter: "seed-mod-reporter-one" }]);
+    expect((await db.query(`SELECT a."userId", a."subjectKind", a.decision, t.id IS NOT NULL OR s.id IS NOT NULL AS known FROM "Appeal" a
+      LEFT JOIN "PageTakedown" t ON t.id=a."subjectId" AND t."pageUserId"=a."userId"
+      LEFT JOIN "AccountStrike" s ON s.id=a."subjectId" AND s."userId"=a."userId" ORDER BY 1`)).rows).toEqual([
+      { userId: "seed-mod-down", subjectKind: "page", decision: null, known: true },
+      { userId: "seed-mod-strike", subjectKind: "strike", decision: "kept", known: true },
+    ]);
+    expect((await db.query(`SELECT r."userId" AS reporter, m."userId" AS writer, m."fromMaker" FROM "HelpReport" r
+      JOIN "HelpMessage" m ON m.id=r."messageId" JOIN "HelpThread" t ON t.id=m."threadId" WHERE t."gameId"='seed-mod-game'`)).rows)
+      .toEqual([{ reporter: "seed-mod-maker", writer: "seed-mod-writer", fromMaker: false }]);
+  });
+
+  it("seeds a line of each kind, four spot checks to do, a month's limit and no switch off", async () => {
+    expect((await db.query(`SELECT DISTINCT actor::text FROM "StaffRecord" ORDER BY 1`)).rows)
+      .toEqual([{ actor: "ai" }, { actor: "person" }, { actor: "system" }]);
+    expect((await db.query(`SELECT count(*)::int AS lines FROM "StaffRecord" WHERE action IN ('sign_in', 'account.details')`)).rows)
+      .toEqual([{ lines: 2 }]);
+    // The answer was given when the seed ran, so its week is the one before that moment's.
+    expect((await db.query(`SELECT count(*)::int AS calls, count(s."aiCallId")::int AS checked,
+      count(DISTINCT date_trunc('week', c.at AT TIME ZONE 'America/Chicago'))::int AS weeks,
+      bool_and(s.week = date_trunc('week', c.at AT TIME ZONE 'America/Chicago')::date) AS same,
+      bool_and(s.week = date_trunc('week', s.at AT TIME ZONE 'America/Chicago')::date - 7) AS last
+      FROM "AiCall" c LEFT JOIN "AiSpotCheck" s ON s."aiCallId"=c.id WHERE c.port='decisions'`)).rows)
+      .toEqual([{ calls: 5, checked: 1, weeks: 1, same: true, last: true }]);
+    expect((await db.query(`SELECT r."madeAt" < p."madeAt" AND p."madeAt" < c.at AS "inOrder",
+      r."hiddenAt" = c.at AND h."hiddenAt" = c.at AS "hiddenThen" FROM "HeldPost" h JOIN "AiCall" c ON c.id=h."aiCallId"
+      JOIN "PlayerReview" r ON r.id=h."postId" JOIN "ReviewReport" p ON p."reviewId"=r.id`)).rows)
+      .toEqual([{ inOrder: true, hiddenThen: true }]);
+    expect((await db.query(`SELECT "changedById", "spentMicros"::int AS spent, "limitMicros" > 0 AS open FROM "AiBudget"
+      WHERE month = date_trunc('month', now() AT TIME ZONE 'America/Chicago')::date`)).rows)
+      .toEqual([{ changedById: "seed-staff-owner", spent: 0, open: true }]);
+    expect((await db.query(`SELECT name, off FROM "StaffSwitch"`)).rows).toEqual([{ name: "ai_game_check", off: false }]);
+    expect((await db.query(`SELECT kind, "subjectId" FROM "StaffAsk" WHERE answer IS NULL`)).rows)
+      .toEqual([{ kind: "ban", subjectId: "seed-mod-held" }]);
+    expect((await db.query(`SELECT s.state, c.port FROM "StaffHowToSuggestion" s JOIN "StaffHowTo" p ON p.id=s."pageId"
+      JOIN "AiCall" c ON c.id=s."aiCallId"`)).rows).toEqual([{ state: "open", port: "writer" }]);
+  });
+
+  it("hangs no staff or moderation row off anyone seeded before Slice 8", async () => {
+    const before = [...MEMBERS, ...MAKERS, STAFF].map(person => person.id);
+    const slice8 = TABLES.slice(TABLES.indexOf("StaffMember"));
+    for (const table of slice8) {
+      const named = first[table]!.filter(row => before.some(id => row.includes(id)));
+      expect(named, table).toHaveLength(table === "StaffMember" || table === "StaffCodeApp" ? 1 : 0);
+    }
+    for (const id of [...GAMES.slice(0, -1), ...STUDIO_GAMES].map(game => game.id))
+      for (const table of slice8) expect(first[table]!.some(row => row.includes(id)), table).toBe(false);
   });
 
   it("preserves every row including updatedAt when it runs again", async () => {
