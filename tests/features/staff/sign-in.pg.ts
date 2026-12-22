@@ -76,6 +76,42 @@ describe("set up", () => {
     expect([await t.db.staffSession.count(), await t.lines()]).toEqual([1, ["sign_in.set_up new"]]);
   });
 
+  it("confirms only a secret no other member session has seen", async () => {
+    const real = await t.person("new", { role: "curator" }), thief = await t.memberSession(real, "thief");
+    const keyFor = async (who: Person) => {
+      const shown = await open(who);
+      if (shown.state !== "set-up") throw new Error(shown.state);
+      return fromBase32(shown.key)!;
+    };
+    const finish = async (who: Person, secret: Uint8Array<ArrayBuffer>) =>
+      t.inside(async () => door().setUp(who, await codeAt(secret, t.clock.epochMs())));
+
+    // Both ways round: whoever opened set-up last has the only secret that works.
+    const seen = await keyFor(thief), first = await keyFor(real);
+    expect(first).not.toEqual(seen);
+    expect(await finish(thief, seen)).toEqual({ outcome: "changed" });
+    await keyFor(thief);
+    // Set-up opened between this page's load and its press. It is told so, and has a new secret to scan.
+    expect(await finish(real, first)).toEqual({ outcome: "changed" });
+    expect([await t.db.staffMember.count(), await t.lines()]).toEqual([0, []]);
+    const second = await keyFor(real);
+    expect(second).not.toEqual(first);
+    expect((await finish(real, second)).outcome).toBe("in");
+
+    t.clock.advance(MINUTE);
+    expect(await open(thief)).toMatchObject({ state: "code" });
+    expect(await t.inside(async () => door().code(thief, await codeAt(seen, t.clock.epochMs())))).toEqual({ outcome: "wrong" });
+    expect((await t.inside(async () => door().code(real, await codeAt(second, t.clock.epochMs())))).outcome).toBe("in");
+  });
+
+  it("shows two tabs the same secret, even when they open at once", async () => {
+    const who = await t.person("new", { role: "curator" });
+    const shown = await Promise.all([1, 2, 3].map(() => t.rows.setUpSecret("new", who.sessionId, key)));
+    expect(shown[0]).toHaveLength(20);
+    expect(shown[1]).toEqual(shown[0]!);
+    expect(shown[2]).toEqual(shown[0]!);
+  });
+
   it("offers nothing to a member who is not staff", async () => {
     const member = await t.person("member");
     expect(await open(member)).toEqual({ state: "password", name: null });
@@ -289,7 +325,7 @@ it("does nothing at all when the record cannot be written", async () => {
   await t.person("lead", { job: "lead" });
   const token = await t.signedIn(who), staff = (await t.rows.session(token, who, true))!;
   const owner = await t.person("owner", { job: "owner", app: true });
-  const newSecret = (await t.rows.setUpSecret("new", key))!;
+  const newSecret = (await t.rows.setUpSecret("new", fresh.sessionId, key))!;
   t.clock.advance(MINUTE);
   await t.db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT "refuse_all" CHECK (false) NOT VALID`;
   const kept = async () => JSON.stringify([
