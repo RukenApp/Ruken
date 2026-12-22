@@ -11,9 +11,9 @@ export type Decider = Press & { alone: (tx: Tx) => Promise<boolean> };
 export const ownOf = (writerId: string, reports: { userId: string }[], userId: string, makerId?: string): Own =>
   writerId === userId ? "yours" : reports.some(report => report.userId === userId) ? "reported" : makerId === userId ? "on_your_game" : null;
 
-/** How many reports wait, and since when. */
+/** How many reports wait, and since when. None wait on a thing somebody decided while it was being read. */
 export const waitingSince = (reports: { madeAt: Date }[]): Pick<Waiting, "count" | "since"> =>
-  ({ count: reports.length, since: new Date(Math.min(...reports.map(({ madeAt }) => madeAt.getTime()))).toISOString() });
+  ({ count: reports.length, since: reports.map(({ madeAt }) => madeAt.toISOString()).sort()[0] ?? "" });
 
 /**
  * The press as its line names it, or null when someone else has to decide. When nobody else can, the person may, and the line

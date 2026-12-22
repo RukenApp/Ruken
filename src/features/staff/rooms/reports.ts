@@ -33,7 +33,8 @@ async function open({ checks, userId }: Access): Promise<Open[]> {
       title: post.words || ("stars" in post && post.stars ? { stars: post.stars } : ""), about: post.game.name })),
     ...help.map(answer => ({ ...waiting({ ...answer, version: "" }), kind: "maker" as const, id: answer.id, subject: answer.id, title: answer.words, about: answer.game })),
   ];
-  return rows.sort((a, b) => b.count - a.count || (a.since < b.since ? -1 : a.since > b.since ? 1 : a.id < b.id ? -1 : 1));
+  // A thing and its reports are read one after the other, so one decided in between comes with none left.
+  return rows.filter(({ count }) => count).sort((a, b) => b.count - a.count || (a.since < b.since ? -1 : a.since > b.since ? 1 : a.id < b.id ? -1 : 1));
 }
 
 /** What the record calls a kind of thing. The ones it calls the same as the queue does aren't here. */

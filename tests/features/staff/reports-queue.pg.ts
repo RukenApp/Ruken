@@ -60,6 +60,25 @@ it("puts the most reported first, then what waits longest, and names no reporter
   for (const hidden of [reporter, second, pageUserId, gameId, "A note"]) expect(said).not.toContain(hidden);
 });
 
+it("leaves out what somebody decided while it was being read", async () => {
+  // Each thing is read, and then its reports. Here they are all decided in between.
+  const real = db, none = (row: Record<string, unknown>): void => {
+    for (const [name, value] of Object.entries(row)) {
+      if (name === "reports" || name === "pageReportsReceived") row[name] = [];
+      else if (value && typeof value === "object" && !(value instanceof Date)) none(value as Record<string, unknown>);
+    }
+  };
+  const read = new Set<string>();
+  db = real.$extends({ query: { $allModels: { async findMany({ model, args, query }) {
+    const rows = await query(args);
+    if (JSON.stringify(rows).match(/"(reports|pageReportsReceived)":\[\{/)) { read.add(model); none(rows as never); }
+    return rows;
+  } } } }) as unknown as typeof db;
+  try { expect(await queue(ana)).toEqual([]); } finally { db = real; }
+  expect([...read].sort()).toEqual(["Game", "HelpMessage", "MakerPage", "PlayerReview", "Talk"]);
+  expect(await queue(ana)).toHaveLength(5);
+});
+
 it("says whose own a case is, and takes one for a person, the last to take it having it", async () => {
   expect(find(await queue(rae), "talk").own).toBe("yours");
   const talk = find(await queue(ana), "talk"), before = await takes();
