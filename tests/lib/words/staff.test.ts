@@ -47,7 +47,7 @@ it("has a word for every name the server keeps", () => {
 it("uses the drawn words the spec quotes", () => {
   expect(w.signIn.wrong).toBe("Those numbers didn't work. They change every 30 seconds, so type the new ones.");
   expect([w.signIn.out.title, w.signIn.out.go]).toEqual(["You're not on staff any more", "Go to Ruken"]);
-  expect(w.signIn.setUp.cant + " " + w.signIn.setUp.type).toBe("Can't scan it? Type a code instead");
+  expect(w.signIn.setUp.cant + " " + w.signIn.setUp.type).toBe("On this phone, or can't scan it? Type a code instead");
   expect([w.finding.sure, w.finding.fairly, w.finding.unsure, w.finding.wasnt]).toEqual(["Sure", "Fairly sure", "Not sure", "AI wasn't sure"]);
   expect([w.held.show, w.held.keep, w.held.blur, w.held.keepHidden, w.held.putBack]).toEqual([
     "Let it show", "Keep it out", "Blur it again", "Keep it hidden", "Put it back",
