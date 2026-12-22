@@ -15,7 +15,16 @@
   function leave(event: KeyboardEvent): void {
     const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role=radio]")];
     const at = items.indexOf(event.target as HTMLElement);
-    if ((event.key === "ArrowDown" && at === items.length - 1) || (event.key === "ArrowUp" && at === 0)) event.stopPropagation();
+    const next = event.key === "ArrowDown" ? at + 1 : event.key === "ArrowUp" ? at - 1 : undefined;
+    if (next === undefined) return;
+    if (!items[next]) event.stopPropagation();
+    // Once a choice is picked, a person's arrow key moves the pick along with the focus. The gamepad's arrows only move
+    // the focus, and its A picks: else going down to the button would change the pick to the last choice.
+    else if (!event.isTrusted) {
+      event.stopPropagation();
+      event.preventDefault();
+      items[next].focus();
+    }
   }
 </script>
 
