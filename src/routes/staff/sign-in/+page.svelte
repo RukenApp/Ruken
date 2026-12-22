@@ -1,7 +1,10 @@
 <script lang="ts">
   import { SignIn } from "../../../features/staff/staff.browser.ts";
   import type { PageProps } from "./$types";
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
+  // A press can answer with a new picture to scan, in place of the one the page opened with.
+  const next = $derived(form?.problem === "changed" ? form.door : undefined);
+  const door = $derived(next ?? data.door);
 </script>
 
-{#key data.door}<SignIn door={data.door} />{/key}
+{#key door}<SignIn {door} problem={next ? "changed" : undefined} />{/key}
