@@ -39,8 +39,8 @@
   /** Why nobody can decide here, or nothing when someone can. */
   const shut = $derived(view.own ? view.solo ? a.ownSolo : a.ownCall : !view.strikes ? a.notYours
     : standing.onStaff ? a.onStaff + ". " + a.onStaffLine : view.state === "leaving" ? w.leaving : hold && !hold.until ? w.isGone : null);
-  const titles = $derived({ strike: w.giving(view.name), hold: w.suspending(view.name), lift: w.lifting(running.length) });
-  const does = $derived({ strike: w.give, hold: w.suspend, lift: w.lift(running.length) });
+  const titles = $derived({ strike: w.giving(view.name), hold: w.suspending(view.name), lift: w.lifting(running.length || 1) });
+  const does = $derived({ strike: w.give, hold: w.suspend, lift: running.length > 1 ? w.liftAll : w.lift });
   const reasons = $derived((call === "strike" ? STEP_REASONS : STRIKE_REASONS).map(value => ({ value, title: w.reasons[value] })));
 
   function open(next: Call) {

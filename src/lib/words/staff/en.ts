@@ -255,7 +255,7 @@ export const words = {
     days: (n: number) => n === 1 ? "1 day" : `${n} days`,
     suspendLine: "They can't use their account or a linked computer until it ends. What they made stays where it is. They see your reason.",
     suspended: (until: string) => `Suspended until ${until}`, wasSuspended: (reason: string, date: string) => `Suspended · ${reason} · ${date}`, holdNote: (reason: string, note: string) => `Suspended. ${reason}: ${note}`, already: "They're already suspended.",
-    lift: (n: number) => n > 1 ? "Lift them all" : "Lift it", lifting: (n: number) => n > 1 ? `Lift ${n} suspensions?` : "Lift this suspension?", liftLine: "They can use their account again right away. Any strike stays.",
+    lift: "Lift it", liftAll: "Lift them all", lifting: (n: number) => n === 1 ? "Lift this suspension?" : `Lift ${n} suspensions?`, liftLine: "They can use their account again right away. Any strike stays.",
     liftWhy: "Say why, for staff. " + inRecord, keep: "Keep it", liftDone: "Lifted. They can use their account again.",
     leadsOnly: "Only a Lead or the owner can lift a suspension.",
     last: "They have 3 strikes. A 4th closes the account, and we can't do that here yet.",

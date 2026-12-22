@@ -114,7 +114,7 @@ test("a second strike pauses the account", async ({ page }, info) => {
 });
 
 test("a paused member sees only the paused page", async ({ page }, info) => {
-  const { db, id, sessionId, finish } = await settingsFixture(page, info, "872");
+  const { db, id, sessionId, finish } = await settingsFixture(page, info, "204");
   const held = page.locator("[data-held]"), until = new Date(Date.now() + 7 * DAY);
   try {
     await db.accountHold.create({ data: { id: crypto.randomUUID(), userId: id, kind: "days", reason: "copied", fromAt: new Date(), until, madeById: id } });
