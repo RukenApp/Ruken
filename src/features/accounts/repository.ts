@@ -11,7 +11,7 @@ import type { Clock } from "../../lib/clock.ts";
 import { ageBand, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf } from "./countries.ts";
-import { validHandle, suggestHandles } from "./handle.ts";
+import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
 
 export type AccountDatabase = PrismaClient;
 export const database = prisma;
@@ -44,7 +44,10 @@ export function repository(db: AccountDatabase, clock: Clock) {
     }),
     async available(userId: string, handle: string) {
       const free = async (candidate: string) => !await db.makerPage.count({ where: { handle: candidate, userId: { not: userId } } });
-      return await free(handle) ? [] : suggestHandles(handle, free);
+      const open = RESERVED_HANDLES.has(handle)
+        ? !!await db.makerPage.count({ where: { handle, userId } })
+        : await free(handle);
+      return open ? [] : suggestHandles(handle, free);
     },
     async sessions({ userId, sessionId }: Viewer) {
       const list = await db.session.findMany({
@@ -137,14 +140,18 @@ export function repository(db: AccountDatabase, clock: Clock) {
     async saveName(userId: string, typed: string, handle: string) {
       const name = typed.trim();
       if (!name || [...name].length > 40 || !validHandle(handle)) return { status: "invalid" } as const;
+      const reserved = RESERVED_HANDLES.has(handle);
       try {
         await db.$transaction([
           db.user.update({ where: { id: userId, status: "active" }, data: { name } }),
-          db.makerPage.upsert({ where: { userId }, update: { handle, name }, create: { userId, name, handle, listed: true } }),
+          // A reserved address is never written: only the page that already has it matches, and just its name changes.
+          reserved
+            ? db.makerPage.update({ where: { userId, handle }, data: { name } })
+            : db.makerPage.upsert({ where: { userId }, update: { handle, name }, create: { userId, name, handle, listed: true } }),
         ]);
         return { status: "saved" } as const;
       } catch (error) {
-        if (!(error instanceof Error && "code" in error && error.code === "P2002")) throw error;
+        if (!(error instanceof Error && "code" in error && error.code === (reserved ? "P2025" : "P2002"))) throw error;
         return { status: "taken", suggestions: await suggestHandles(handle, async candidate =>
           !await db.makerPage.count({ where: { handle: candidate } })) } as const;
       }

@@ -804,6 +804,42 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
     expect((await dispatch(new Request(apiUrl + route, { headers: { authorization: other } }))).status).toBe(404);
 });
 
+it("refuses a reserved page address from the API and the CLI, and keeps one the maker already has", async () => {
+  const taken = { problem: "That one is taken. Pick another.", suggestions: ["staff1", "staff2", "staff3"] };
+  const owner = await createUser(db.prisma), holder = await createUser(db.prisma);
+  await db.prisma.makerPage.create({ data: { userId: owner, name: "Willow", handle: "willow" } });
+  await db.prisma.makerPage.create({ data: { userId: holder, name: "Held", handle: "held" } });
+  const [authorization, holderKey] = [await computer(owner), await computer(holder)];
+  const save = (handle: string, key: string) => dispatch(jsonRequest(apiUrl + "page", "PATCH", { handle }, key));
+  const handleOf = async (userId: string) => (await db.prisma.makerPage.findUniqueOrThrow({ where: { userId } })).handle;
+  for (const handle of ["staff", "Staff", " STAFF "]) {
+    const answer = await save(handle, authorization);
+    expect(answer.status).toBe(400);
+    expect(await answer.json()).toEqual(taken);
+  }
+  expect(await handleOf(owner)).toBe("willow");
+  for (const handle of ["held", "HELD"]) {
+    const answer = await save(handle, holderKey);
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toMatchObject({ handle: "held" });
+  }
+  expect((await save("staff", holderKey)).status).toBe(400);
+  expect(await handleOf(holder)).toBe("held");
+
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
+  try {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", "page", "set", "address", "People"], {
+      env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: authorization.slice("Bearer ".length) },
+      stdout: "pipe", stderr: "pipe", timeout: 12000,
+    });
+    expect(await child.exited).toBe(1);
+    expect(await new Response(child.stderr).text()).toContain(taken.problem);
+    expect(await handleOf(owner)).toBe("willow");
+  } finally {
+    await server.stop(true);
+  }
+}, 30000);
+
 async function socialCommands(game: string, key: string, env: NodeJS.ProcessEnv,
   call: (name: string, args: object, error?: boolean) => Promise<string>) {
   const { id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug: game } });
