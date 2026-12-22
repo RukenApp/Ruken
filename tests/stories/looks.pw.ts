@@ -311,6 +311,13 @@ test("the Record's filters stay where they are while lines load", async ({ page 
   expect(new Set(tops).size, String(tops)).toBe(1);
 });
 
+test("a small phone shows a whole line of the Record, and says who sees what under the lines", async ({ page }) => {
+  await open(page, "Record ready", { width: 360, height: 640 });
+  await expect(page.locator("li[data-line]").first()).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("header", { hasText: "Everything staff and the AI did" })).not.toContainText("Leads");
+  await expect(page.locator("section ~ .note")).toContainText("Everyone else sees only their own.");
+});
+
 for (const name of ["CaseScreen own", "ReportCase own", "PostCase own", "HelpCase own"])
   test(`the decision card says it is not theirs: ${name}`, async ({ page }) => {
     await open(page, name);

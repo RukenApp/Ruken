@@ -345,8 +345,9 @@ export const words = {
   },
   record: {
     title: "Record", line: "Everything staff and the AI did, and who looked at personal details. Nobody can change or delete it, not even the owner.",
-    all: "The owner, Leads, Read only and anyone with the whole record ticked see all of it; everyone else sees only their own lines.",
-    own: "These are your own lines. The owner, Leads, Read only and anyone with the whole record ticked see all of it.",
+    own: "These are your own lines.",
+    // At the bottom, under the lines.
+    who: "The owner, Leads, Read only and anyone given the whole record see every line. Everyone else sees only their own.",
     filters: { everything: "Everything", presses: "What staff did", ai: "Ruken AI", looks: "Looked at details", signIns: "Sign-ins" },
     search: "Search the record", hint: "Staff, whole game name, @address", ownHint: "Whole game name or @address", none: "Nothing found",
     noneLine: "No lines for that. Type a staff member's name, a game's whole name, a member's @address, or what was done, like \"took down\".",
