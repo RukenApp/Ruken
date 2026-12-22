@@ -7,3 +7,4 @@ export const WELCOME_BACK_MAX_AGE_SECONDS = 5 * 60;
 export const CODE_LIFETIME_MS = 10 * 60_000;
 export const KEY_UNUSED_DAYS = 90;
 export const SESSION_SECONDS = 60 * 60 * 24 * 30;
+export const STAFF_SESSION_SECONDS = 60 * 60 * 12;
