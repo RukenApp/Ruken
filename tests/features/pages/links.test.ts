@@ -20,6 +20,12 @@ test("every public page link has a destination, including Help's matched routes"
   const paths = new Set([...code.matchAll(/["'`](\/(?!\$\{string\})[^"'\s`]*)["'`]/g)]
     .map(m => m[1]!.split(/[?#]/)[0]!));
   expect(paths.has("/terms")).toBe(true);
+  // A form posts to a handler, which is a place too, but not a page.
+  const posted = new Set([...code.matchAll(/ method="post" action="([^"]+)"/g)].map(m => m[1]!));
+  for (const path of posted) {
+    expect(existsSync(join("src/routes", path, "+server.ts")), path).toBe(true);
+    paths.delete(path);
+  }
   for (const path of paths) {
     expect(path).not.toMatch(/^\/(?:help\/chat|texts|apps|how-we-decide|inbox)(?:\/|$)/);
     const id = path.split("/").at(-1)!;
