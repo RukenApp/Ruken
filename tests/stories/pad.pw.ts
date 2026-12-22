@@ -176,6 +176,8 @@ test("the middle button opens the gamepad help card", async ({ page }) => {
   await pressPad(page, PAD.home);
   await expect(card).toHaveAttribute("data-state", "open");
   await expect(card.locator(".label")).toHaveCount(8);
+  await expect(card.locator("figure")).toHaveAttribute("data-drawing", "here");
+  await expect(card.locator(".art path").first()).toBeVisible();
 });
 
 test("the gamepad help button shows only while a pad is in use, and asks for help", async ({ page }) => {

@@ -11,8 +11,10 @@ One line per journey: what a person does, and the test that proves it, written `
 - The gamepad reaches every control: `tests/journeys/frame.pw.ts` › `the stand-in gamepad reaches every control`
 - Leaving while it loads, then coming back: `tests/journeys/frame.pw.ts` › `a page closed while it loads opens ready next time`
 - Fonts come from Ruken itself: `tests/journeys/frame.pw.ts` › `fonts come from the app's own address`
-- The first load stays small: `tests/journeys/frame.pw.ts` › `the app's own script on first load is under 150 KB compressed`
+- The first load stays small: `tests/journeys/frame.pw.ts` › `the app's own script on first load is under 125 KB compressed`
 - The gamepad's help card opens from the middle button and from Gamepad help, and B or Close shuts it: `tests/journeys/frame.pw.ts` › `the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it`
+- The help card's drawing comes after the page, and the card never waits for it: `tests/journeys/frame.pw.ts` › `the gamepad's help card has its drawing before anyone asks, so it opens whole with no connection`
+- `tests/journeys/frame.pw.ts` › `the gamepad's help card opens at once with its labels while its drawing is still coming`
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
 
 ## Words per language (slice 1)
@@ -94,7 +96,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed.pw.ts` › `the gamepad chooses Play first, closes the card and moves to Studio`
 - `tests/journeys/feed.pw.ts` › `tabs wait for Enter and search replacements leave Back inside Ruken`
 - `tests/journeys/feed.pw.ts` › `feed, account cards and search controls have no missing destination`
-- `tests/journeys/site/feed-budget.pw.ts` › `the phone feed stays under 150 KiB and starts within 2.5 seconds on 4G`
+- `tests/journeys/site/feed-budget.pw.ts` › `the phone feed stays under 125 KiB and starts within 2.5 seconds on 4G`
 - `tests/journeys/site/feed-budget.pw.ts` › `on a phone, a vertical finger swipe advances one clip and a sideways swipe opens Followed`
 
 Search coverage is listed above. The supporting checks cover the remaining feed journeys.

@@ -2,8 +2,8 @@
 // first screen at every layout, its fit measured from boxes, keys and the stand-in gamepad reaching every control,
 // fonts from the app's own address, the first load's script budget, and a page closed while it loads.
 import { expect, test } from "@playwright/test";
-import { gzipSync } from "node:zlib";
 import { words } from "../../src/lib/words/en.ts";
+import { countScript, FEED_SCRIPT_LIMIT } from "../support/first-load.ts";
 import { layoutProblems, viewportProblems } from "../support/layout.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp, pageRoot, tabKey } from "../support/phone.ts";
@@ -149,17 +149,48 @@ test("fonts come from the app's own address", async ({ page, baseURL }) => {
   expect(fonts.filter((url) => new URL(url).origin !== origin)).toEqual([]);
 });
 
-test("the app's own script on first load is under 150 KB compressed", async ({ page, baseURL }) => {
-  const scripts: Promise<number>[] = [];
-  const origin = new URL(baseURL ?? "").origin;
-  page.on("response", (response) => {
-    if (response.request().resourceType() === "script" && new URL(response.url()).origin === origin)
-      scripts.push(response.body().then((body) => gzipSync(body).length));
-  });
+test("the app's own script on first load is under 125 KB compressed", async ({ page }) => {
+  const script = countScript(page);
   await openApp(page);
-  const total = (await Promise.all(scripts)).reduce((sum, size) => sum + size, 0);
-  expect(scripts.length).toBeGreaterThan(0);
-  expect(total).toBeLessThan(150 * 1024);
+  const total = await script();
+  expect(total).toBeGreaterThan(0);
+  expect(total).toBeLessThan(FEED_SCRIPT_LIMIT);
+});
+
+test("the gamepad's help card has its drawing before anyone asks, so it opens whole with no connection", async ({ page, context }) => {
+  await plugInPad(page);
+  await openApp(page, "/privacy");
+  await pageHasSettled(page);
+  const figure = page.locator("figure[data-drawing]");
+  await expect(figure).toHaveAttribute("data-drawing", "here");
+  await context.setOffline(true);
+  await pressPad(page, PAD.home);
+  await expect(page.getByRole("dialog", { name: words.pad.helpTitle })).toBeVisible();
+  await expect(figure.locator(".art path").first()).toBeVisible();
+  await expect(figure.locator(".art .gp-dim").first()).toBeAttached();
+});
+
+test("the gamepad's help card opens at once with its labels while its drawing is still coming", async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route(/\/gamepad\.[^/]+\.svg$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await plugInPad(page);
+  await openApp(page);
+  await pageHasSettled(page);
+  await pressPad(page, PAD.home);
+  const card = page.getByRole("dialog", { name: words.pad.helpTitle });
+  await expect(card.getByText(words.pad.jobs.scroll, { exact: true })).toBeVisible();
+  const figure = card.locator("figure");
+  await expect(figure).toHaveAttribute("data-drawing", "coming");
+  // The card rises on a phone: measure it at rest, so only the drawing could move it.
+  await pageHasSettled(page);
+  const before = await figure.boundingBox();
+  arrive();
+  await expect(figure.locator(".art path").first()).toBeVisible();
+  expect(await figure.boundingBox()).toEqual(before);
 });
 
 test("Back from an external entry stays in Ruken in any language", async ({ page }) => {
