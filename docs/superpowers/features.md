@@ -433,6 +433,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/standing.pw.ts` › `a page open since before the pause goes to the paused page when it is saved`
 - `tests/journeys/staff/standing.pw.ts` › `a card left open shows what someone else did, and the next press is about that`
 - `tests/journeys/staff/standing.pw.ts` › `a hold is lifted`
+- On a short sideways phone the card's buttons stay clear of Close, and what a gamepad types shows: `tests/stories/pad.pw.ts`.
 - A game open since before the pause stops counting play: `tests/features/play/sessions.pg.ts`.
 
 ### G. Look up and the account page

@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { secret } from "../../support/accounts.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
-import { openApp, presetConsent } from "../../support/phone.ts";
+import { openApp, pageRoot, presetConsent } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { cardGivesFocusBack, passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
@@ -151,7 +151,7 @@ test("a paused member sees only the paused page", async ({ page }, info) => {
     await db.accountHold.updateMany({ where: { userId: id }, data: { until } });
     await page.goto("/feed");
     await expect(page).toHaveURL("/held");
-    await waitForState(held, "ready");
+    await waitForState(pageRoot(page), "ready");
     await page.getByRole("button", { name: "Sign out" }).focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/feed");
@@ -193,8 +193,6 @@ test("a page open since before the pause goes to the paused page when it is save
 test("a card left open shows what someone else did, and the next press is about that", async ({ page }, info) => {
   const { db, id, member, finish } = await decider(page, info, "205", "lead");
   const strike = page.getByRole("dialog", { name: "Give Robin a strike?" }), give = strike.getByRole("button", { name: "Give a strike" });
-  const hold = (reason: string, days: number) => db.accountHold.create({ data: { id: crypto.randomUUID(), userId: member, kind: "days", reason,
-    fromAt: new Date(), until: new Date(Date.now() + days * DAY), madeById: id } });
   const changed = "Someone changed this while you had it open.";
   try {
     await openApp(page, "/staff/accounts/" + member);
@@ -214,7 +212,8 @@ test("a card left open shows what someone else did, and the next press is about 
     await call(page).getByRole("button", { name: "Lift it" }).click();
     const one = page.getByRole("dialog", { name: "Lift this suspension?" }), both = page.getByRole("dialog", { name: "Lift 2 suspensions?" });
     await one.getByRole("textbox").fill("A mix-up.");
-    await hold("copied", 30);
+    await db.accountHold.create({ data: { id: crypto.randomUUID(), userId: member, kind: "days", reason: "copied",
+      fromAt: new Date(), until: new Date(Date.now() + 30 * DAY), madeById: id } });
     await one.getByRole("button", { name: "Lift it" }).click();
     await expect(both.getByRole("alert")).toContainText(changed);
     await expect(both).toContainText("Copied from someone else");
@@ -264,14 +263,27 @@ test("a hold is lifted", async ({ page }, info) => {
     await lift.focus();
     await page.keyboard.press("Enter");
     await expect(lifting.getByRole("alert")).toBeVisible();
-    await lifting.getByRole("textbox").fill("It was somebody else.");
-    await lift.click();
+    // The pad alone from here, with Ruken's own keyboard.
+    const why = lifting.getByRole("textbox"), keys = page.getByRole("group", { name: "Keyboard" });
+    await walkTo(page, why);
+    await pressPad(page, PAD.a);
+    await expect(keys.getByRole("button", { name: "e", exact: true })).toBeFocused();
+    await pressPad(page, PAD.left);
+    await pressPad(page, PAD.a);
+    await pressPad(page, PAD.right);
+    await pressPad(page, PAD.a);
+    await expect(why).toHaveValue("we");
+    await expect(why).toBeInViewport({ ratio: 1 });
+    await pressPad(page, PAD.menu);
+    await expect(keys).toHaveCount(0);
+    await expect(lift).toBeFocused();
+    await pressPad(page, PAD.a);
     await waitForState(call(page), "done");
     await expect(page.getByText("Lifted. They can use their account again.")).toBeVisible();
     await expect(call(page).getByRole("button", { name: "Give a strike" })).toBeFocused();
     await expect(call(page).getByRole("button", { name: "Suspend" })).toBeVisible();
     await expect(strikes(page)).toContainText("Lifted");
-    expect(await db.staffRecord.findMany({ where: { subjectId: member, action: "account.lift" }, select: { why: true } })).toEqual([{ why: "It was somebody else." }]);
+    expect(await db.staffRecord.findMany({ where: { subjectId: member, action: "account.lift" }, select: { why: true } })).toEqual([{ why: "we" }]);
 
     // The member never signed in again: the same session opens the feed.
     await them.goto("/feed");

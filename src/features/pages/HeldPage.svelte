@@ -50,4 +50,6 @@
     section { width: min(100%, var(--card-width-sideways)); padding: var(--space-2) var(--space-5); }
     .actions { grid-template-columns: 1fr 1fr; }
   }
+  /* A short phone on its side still shows both buttons. */
+  @media (max-height: 21.25rem) and (orientation: landscape) { section { gap: var(--space-2); } dl { padding: var(--space-2) var(--space-4); } }
 </style>

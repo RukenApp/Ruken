@@ -152,6 +152,8 @@
 
 <style>
   [data-account-call]:focus { outline: none; }
+  /* The lighter pink reads on the tile's own green. */
+  [data-account-call] :global(.remove) { color: var(--coral-light); }
   .ask, section { display: grid; gap: var(--space-4); min-width: 0; }
   section { gap: var(--space-2); }
   h3, p, ol { margin: 0; }
@@ -168,6 +170,7 @@
   @media (max-height: 45rem) { li:not([aria-current]) { display: none; } }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .ask :global(textarea) { height: calc(var(--field-height) * 1.25); min-height: 0; }
-    :global(.typing) .hint { display: none; }
+    :global(.typing) .hint, :global(.typing) .ask :global(.under) { display: none; }
+    :global(.typing) .ask :global(textarea) { height: var(--field-height); }
   }
 </style>

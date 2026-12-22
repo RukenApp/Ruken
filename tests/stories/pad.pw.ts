@@ -374,3 +374,33 @@ test("the pad picks up the picture in CropBox, moves it, and puts it down", asyn
   await pressPad(page, PAD.down);
   await expect(frame).not.toBeFocused();
 });
+
+test("on a short sideways phone a list's card keeps its buttons clear of Close, and shows what the pad types", async ({ page }) => {
+  await open(page, "AccountCall lift no why");
+  await page.setViewportSize({ width: 844, height: 320 });
+  const card = page.locator("dialog"), why = card.getByRole("textbox");
+  await why.focus();
+  await page.evaluate(() => document.documentElement.setAttribute("data-pad", "on"));
+  await expect(card.getByLabel("Gamepad buttons", { exact: true })).toBeVisible();
+  const boxes = await page.evaluate(() => {
+    const at = (query: string) => [...document.querySelectorAll(query)].at(-1)!.getBoundingClientRect();
+    return { close: at("dialog .top button").bottom, row: at("dialog .actions").top, foot: at("dialog .actions").bottom, card: at("dialog").bottom };
+  });
+  expect(boxes.row).toBeGreaterThanOrEqual(boxes.close);
+  expect(boxes.foot).toBeLessThanOrEqual(boxes.card);
+  await pressPad(page, PAD.a);
+  await expect(page.getByRole("group", { name: "Keyboard" })).toHaveAttribute("data-state", "letters");
+  await expect.poll(() => focusedName(page)).toBe("e");
+  await pressPad(page, PAD.a);
+  await expect(why).toHaveValue("e");
+  await expect(why).toBeInViewport({ ratio: 1 });
+  await expect(card.getByRole("button", { name: "Lift it" })).toBeInViewport({ ratio: 1 });
+});
+
+for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }]) {
+  test(`the paused page shows both its buttons without a scroll (${size.width}x${size.height})`, async ({ page }) => {
+    await open(page, "HeldPage, paused");
+    await page.setViewportSize(size);
+    for (const name of ["Get help", "Sign out"]) await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+  });
+}

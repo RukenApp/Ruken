@@ -1,6 +1,7 @@
 <!-- Xbox Game Pass tiles, arranged as in staff.html. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import GamepadKeyboard from "../../lib/ui/GamepadKeyboard.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import RoomsButton from "./RoomsButton.svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
@@ -24,6 +25,7 @@
     {#if side}<aside class="column">{@render side()}</aside>{/if}
   </main>
 </div>
+<GamepadKeyboard />
 
 <style>
   .wrap { display: contents; }
