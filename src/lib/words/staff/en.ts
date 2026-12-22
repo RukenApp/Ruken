@@ -29,7 +29,7 @@ export const words = {
   shell: {
     title: "Ruken staff", rooms: "Rooms", close: "Close", back, you: "You",
     address: (handle: string) => `ruken.io/@${handle}`,
-    signOut: "Sign out", signedIn: (job: string) => `${job} · signed in with your code app`,
+    signOut: "Sign out", signingOut: "Signing out", signedIn: (job: string) => `${job} · signed in with your code app`,
     signOutLine: "You sign out of the staff pages. You stay signed in to Ruken.",
     loading: "Loading", more: "Show older", moreFailed: "More didn't load",
     loadFailed: "This didn't load", connection, retry,
