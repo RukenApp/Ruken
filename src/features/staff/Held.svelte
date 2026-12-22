@@ -123,14 +123,18 @@
     going = undefined;
     const message = many ? [done && all(done), unsure && w.unsure(unsure), not && queue.someFailed(not)].filter(Boolean).join(" ") : done ? go === "show" ? w.shown : w.kept : "";
     if (message) toast = many && again.length ? { message, kind: "failed", retry: () => { opener = null; decide(go, again, reason); } } : { message, kind: not ? "note" : "plain" };
-    // A list still on its way sets its own state, and one asked for meanwhile keeps the focus where that press left it.
-    if (phase === "loading" || phase === "more") return;
+    // A list still on its way, or one that didn't load, sets its own state. One asked for meanwhile keeps the focus where
+    // that press left it.
+    if (phase === "loading" || phase === "more" || phase === "failed") return;
     const stayed = asked === request;
     if (!rows.length && next) await load();
     else if (!rows.length) phase = "empty";
     if (!stayed) return;
-    // Back to the button pressed, when it is still there to press again.
     await tick();
+    // Someone who went on to something else meanwhile stays there.
+    const at = document.activeElement, card = at?.closest<HTMLElement>("[data-held]")?.dataset.held;
+    if (at && at !== document.body && !about.some(({ id }) => id === card)) return;
+    // Back to the button pressed, when it is still there to press again.
     if (opener?.isConnected) opener.focus();
     else await focusCard(place);
   }

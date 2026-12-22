@@ -121,6 +121,76 @@ test("only the button pressed says Saving, and a press that fails goes back to i
   await expect(saving).toHaveCount(1);
 });
 
+/** Holds each decision until it is given its answer. */
+async function holdPresses(page: Page) {
+  const waiting: ((status: number) => void)[] = [];
+  await page.route("**/api/staff/held/*", async (route) => {
+    const status = await new Promise<number>((done) => waiting.push(done));
+    await route.fulfill({ status });
+  });
+  return async (status: number, presses = 1) => {
+    await expect.poll(() => waiting.length).toBe(presses);
+    waiting.splice(0).forEach((answer) => answer(status));
+  };
+}
+
+test("a list that didn't load never turns into All done when a press lands", async ({ page }) => {
+  const answer = await holdPresses(page);
+  await page.route(/\/api\/staff\/held\?/, (route) => route.fulfill({ status: 500 }));
+  await open(page, "Held picked");
+  const room = page.locator('[data-staff-room="held"]');
+  await button(card(page, "link"), "Pick").click();
+  await button(page, "Let them all show").click();
+  await button(page.getByRole("dialog"), "Let them all show").click();
+  await expect(page.locator(".bar button", { hasText: "Saving…" })).toHaveCount(1);
+  await page.getByRole("radio", { name: "Links" }).click();
+  await expect(room).toHaveAttribute("data-state", "failed");
+  await answer(204, 3);
+  await expect(page.getByText("3 are showing. We told their owners.")).toBeVisible();
+  await expect(room).toHaveAttribute("data-state", "failed");
+  await expect(page.getByText("All done")).toHaveCount(0);
+  await expect(button(page, "Try again")).toBeVisible();
+});
+
+for (const status of [204, 500])
+  test(`a press answered ${status} leaves the focus where a person moved it`, async ({ page }) => {
+    const answer = await holdPresses(page);
+    await open(page, "Held kept");
+    const link = card(page, "link"), elsewhere = card(page, "banner").locator(".look");
+    await button(link, "Let it show").click();
+    await expect(link).toHaveAttribute("data-state", "busy");
+    await elsewhere.focus();
+    await answer(status);
+    await expect(status === 204 ? link : link.getByRole("alert")).toHaveCount(status === 204 ? 0 : 1);
+    await expect(page.locator('[data-held][data-state="rest"]')).toHaveCount(status === 204 ? 3 : 4);
+    await expect(elsewhere).toBeFocused();
+
+    // Left on the card that was sent, it goes on from there.
+    const photo = card(page, "photo");
+    await button(photo, "Let it show").click();
+    await expect(photo).toHaveAttribute("data-state", "busy");
+    await photo.getByRole("link").focus();
+    await answer(status);
+    if (status === 500) await expect(button(photo, "Let it show")).toBeFocused();
+    else await expect(card(page, "long").locator("button, a").first()).toBeFocused();
+  });
+
+test("the gamepad skips no button under a message, all the way down a phone", async ({ page }) => {
+  await plugInPad(page);
+  await open(page, "Held kept");
+  // As far as the last card, where the page has no more to scroll and can't bring a button out.
+  const wanted = await page.locator("[data-held] button").evaluateAll((all) =>
+    all.map((el, i) => { el.setAttribute("data-n", String(i)); return String(i); }).slice(0, 1 - all.at(-1)!.closest("[data-held]")!.querySelectorAll("button").length));
+  await page.locator('[data-n="0"]').focus();
+  const seen = ["0"];
+  for (let i = 0; i < 40 && seen.at(-1) !== wanted.at(-1); i++) {
+    await pressPad(page, PAD.down);
+    const at = await page.evaluate(() => document.activeElement?.getAttribute("data-n") ?? null);
+    if (at !== null) seen.push(at);
+  }
+  expect(seen).toEqual(wanted);
+});
+
 test("a picture that didn't load offers another try, and never to show it", async ({ page }) => {
   await open(page, "Held picture failed");
   const photo = card(page, "photo"), look = photo.locator(".look");

@@ -318,7 +318,7 @@ test("a lost answer is never called a decision that didn't go through", async ({
     // The message floats over the cards, so their layout is measured once it has gone.
     await checkAxe(page);
     sent.length = 0;
-    await page.getByRole("button", { name: "Try again" }).click();
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
     await waitForState(card(lost), "gone");
     // Only the one that could still land is sent again, and it changes nothing twice.
     expect(sent).toEqual([lost.id]);

@@ -201,6 +201,14 @@ function covered(element: Element): boolean {
   return room + 1 < Math.abs(by) - CLEAR;
 }
 
+/** Whether the element is in the window under a pinned part that a scroll brings it out from. */
+function clearable(element: Element): boolean {
+  const { top, right, bottom, left } = element.getBoundingClientRect();
+  // Most of a long page is outside the window, and asking what is drawn over a control is slow.
+  if (bottom <= 0 || top >= innerHeight || right <= 0 || left >= innerWidth) return false;
+  return clearing(element) !== 0 && !covered(element);
+}
+
 /**
  * Where the focus may go: inside a menu that holds the focus (`data-pad-scope`: an open list, the gamepad keyboard),
  * inside an open sheet, or anywhere on the screen. A menu counts inside the top sheet too, when it is part of that sheet.
@@ -331,7 +339,7 @@ export function startPad(options: PadOptions): () => void {
     const layer = pinnedIn(from);
     const shown = others.filter((control) => {
       // One under a message at the foot is next too when scrolling brings it out, so the move doesn't skip it.
-      if (!onScreen(control) && (layer !== null || clearing(control) === 0 || covered(control))) return false;
+      if (!onScreen(control) && (layer !== null || !clearable(control))) return false;
       if (layer === null || way === "up" || way === "down") return true;
       const other = pinnedIn(control);
       return other === null || other === layer;
