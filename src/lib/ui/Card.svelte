@@ -231,7 +231,7 @@
       </div>
       <div class="actions">
         <Button wide onclick={shut}>{words.card.leave}</Button>
-        <Button wide variant="quiet" data-pad-first="" onclick={() => go("stay")}>{words.card.keepEditing}</Button>
+        <Button wide variant="quiet" data-pad-first="" onclick={() => { go("stay"); void tick().then(() => dialog?.focus()); }}>{words.card.keepEditing}</Button>
         <HintRow />
       </div>
     {:else}

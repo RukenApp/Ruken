@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { layoutProblems } from "../../support/layout.ts";
+import { layoutProblems, tileTitleOffsets } from "../../support/layout.ts";
 import { waitForState } from "../../support/wait.ts";
 import { actor, beforeRelease, gameId, member } from "./member.ts";
 
@@ -28,6 +28,7 @@ test("a member sees what happened, new first", async ({ page }, info) => {
     await expect(screen.locator("h2")).toHaveText(["New", "Earlier"]);
     await expect(page.locator("[data-pad-menubar] [aria-current]")).toHaveAttribute("aria-label", "Inbox");
     expect(await layoutProblems(page)).toEqual([]);
+    expect(await tileTitleOffsets(page)).toEqual([0, 0]);
     const groups = screen.locator("ul");
     for (const text of ["answered you in a talk", "answered your review", "liked your review", "liked your talk",
       "started following you", "You can playtest", "Your parent said yes"]) await expect(groups.first()).toContainText(text);
