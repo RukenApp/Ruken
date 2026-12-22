@@ -128,11 +128,13 @@ test("every signed-out action asks first and both account destinations return to
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
-  for (const [tab, action] of [
-    ["Followed", "Sign in"],
-    ["Your turn", "Make an account"],
+  for (const [tab, action, title] of [
+    ["Followed", "Sign in", "Sign in to see makers you follow"],
+    ["Your turn", "Make an account", "Sign in to see games friends send"],
   ] as const) {
     await page.getByRole("tab", { name: tab }).click();
+    // Both tabs have these buttons, so wait for this tab's page: a press while it loads can land on the last one's.
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await button(page, action).click();
     await waitForState(page.locator("[data-sheet]"), "blank");
     await button(page, "Close").click();

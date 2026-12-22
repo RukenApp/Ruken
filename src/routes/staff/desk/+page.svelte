@@ -1,0 +1,7 @@
+<script lang="ts">
+  import { Desk } from "../../../features/staff/staff.browser.ts";
+  import type { PageProps } from "./$types";
+  let { data }: PageProps = $props();
+</script>
+
+{#if data.shell}<Desk view={data.shell} />{/if}
