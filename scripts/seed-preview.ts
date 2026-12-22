@@ -21,7 +21,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Temporal } from "@js-temporal/polyfill";
 import type { Prisma, PrismaClient } from "../tests/support/generated/prisma/client.ts";
 import { ladderFolderOf } from "../src/features/games/ladders.ts";
-import { CALENDAR_ZONE, chicagoDayOf, systemClock } from "../src/lib/clock.ts";
+import { CALENDAR_ZONE, chicagoDayOf, systemClock, type Clock } from "../src/lib/clock.ts";
 import { bannedPhoneKey, staffSealKey } from "../src/lib/server/keys.ts";
 import { isMadeUpNumber } from "../src/lib/server/text.ts";
 import { seal } from "../src/features/staff/seal.ts";
@@ -115,6 +115,9 @@ export const MOD_PEOPLE = [
   "mod-reported", "mod-reporter-one", "mod-reporter-two", "mod-reporter-three", "mod-down", "mod-strike", "mod-held",
   "mod-gone", "mod-media", "mod-writer", "mod-maker",
 ].map((code, i) => newPerson(code, 117 + i, PUBLIC_PAGES.has(code)));
+
+/** Staff may act on these, so the seed writes their account and page once and leaves them as they are after. */
+const WRITTEN_ONCE = new Set<string>([...STAFF_PEOPLE, ...MOD_PEOPLE].map(person => person.id));
 
 // publicId: ten base32 characters (Game_publicId_check). commitSha: forty hex characters (GamePull_commitSha_check).
 export const GAMES = [
@@ -308,7 +311,8 @@ const wranglerUpload: Upload = async (bucket, key, file, contentType) => {
 
 export class RealAccountsFound extends Error {}
 
-const TEST_DOMAINS = [`@${TEST_EMAIL_DOMAIN}`, "@preview.ruken.invalid", "@deleted.invalid"];
+const VISITORS = "@preview.ruken.invalid";
+const TEST_DOMAINS = [`@${TEST_EMAIL_DOMAIN}`, VISITORS, "@deleted.invalid"];
 const CUSTODIAN = {
   id: "ruken-custodian", name: "Ruken", email: `custodian@${TEST_EMAIL_DOMAIN}`,
   adultOn: "2000-01-01", phoneNumber: null, handle: "ruken", listed: false, photoKey: null,
@@ -344,6 +348,15 @@ async function seedMembership(db: PrismaClient, userId: string) {
   });
 }
 
+/** A preview's visitor may have signed up with a number the seed needs. They keep the account and lose the number. */
+async function freeNumbers(db: PrismaClient) {
+  const numbers = [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE].map(person => person.phoneNumber);
+  await db.user.updateMany({
+    where: { phoneNumber: { in: numbers }, email: { endsWith: VISITORS } },
+    data: { phoneNumber: null, phoneNumberVerified: false, phoneConfirmedAt: null },
+  });
+}
+
 async function seedAccounts(db: PrismaClient) {
   const { hashPassword } = await import("better-auth/crypto");
   for (const person of [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, CUSTODIAN]) {
@@ -367,7 +380,8 @@ async function seedAccounts(db: PrismaClient) {
       },
     });
     if (existingEmail !== email) continue;
-    if (!isDeepStrictEqual(current, data)) await db.user.update({ where: { id }, data });
+    const once = WRITTEN_ONCE.has(id);
+    if (!once && !isDeepStrictEqual(current, data)) await db.user.update({ where: { id }, data });
     const pixel = id === MAKERS[0].id;
     const details = pixel ? { oneLine: "Small games for short breaks.", themeId: 2 } : {};
     const page = await db.makerPage.upsert({
@@ -376,14 +390,10 @@ async function seedAccounts(db: PrismaClient) {
       create: { id: `seed-page-${handle}`, userId: id, handle, name, listed, photoKey, ...details },
       update: {},
     });
-    if (page.listed !== listed || page.photoKey !== photoKey ||
-        (pixel && (page.themeId !== details.themeId || page.oneLine !== details.oneLine)))
+    if (!once && (page.listed !== listed || page.photoKey !== photoKey ||
+        (pixel && (page.themeId !== details.themeId || page.oneLine !== details.oneLine))))
       await db.makerPage.update({ where: { userId: id }, data: { listed, photoKey, ...details } });
     if (pixel) await seedMaker(db, id, page.id);
-    if (id === STAFF.id) await db.staffAssignment.upsert({
-      where: { userId_role: { userId: id, role: "curator" } }, update: {},
-      create: { id: "seed-curator", userId: id, role: "curator" },
-    });
     if (!login) continue;
     const credentialId = `seed-credential-${id}`;
     if (!await db.account.findUnique({ where: { id: credentialId } })) {
@@ -503,7 +513,7 @@ export async function listPreviewKeys(
 
 // Reach the preview bucket only from the preview job, never from a local seed.
 // Open local Wrangler state lazily. Most stale accounts have no files at all.
-async function cleanPreview(db: PrismaClient, remote: boolean) {
+async function cleanPreview(db: PrismaClient, remote: boolean, clock: Clock) {
   let local: Awaited<ReturnType<typeof getLocal>> | undefined;
   async function getLocal() {
     const { getPlatformProxy } = await import("wrangler");
@@ -539,7 +549,7 @@ async function cleanPreview(db: PrismaClient, remote: boolean) {
     await purgePreviewAccounts({
       // Both clients use the same schema, with different generated runtimes.
       prisma: db as unknown as import("../src/lib/server/db.ts").PrismaClient,
-      clock: systemClock, secret: authSecret(),
+      clock, secret: authSecret(),
       files: {
         list,
         async delete(key) {
@@ -575,6 +585,8 @@ async function seedGame(db: PrismaClient, game: typeof games[number]) {
   const current = await db.game.upsert({
     where: { id }, update: {}, create: { id, publicId, slug, name, makerUserId },
   });
+  // Staff took this one down, or sent it back. The game stays as they left it.
+  if (id === modGame && current.state !== "draft" && current.state !== state) return;
   const repoFullName = repoFor(game);
   const file = previewFile(repoFullName);
   const bytes = file.bytes.length;
@@ -938,29 +950,32 @@ const down = "seed-mod-down", struck = "seed-mod-strike", suspended = "seed-mod-
 const writer = "seed-mod-writer", modMaker = "seed-mod-maker", reporter = "seed-mod-reporter-one";
 const modGame = "seed-mod-game";
 
-/** The staff rows that decide who may do what. Written once each, so a job changed on a preview stays changed. */
+/**
+ * The staff rows that decide who may do what, all in one transaction with a person's StaffMember row and only when
+ * that row is new. So a job, a role, a tick or a code app that staff changed or took away stays that way.
+ */
 async function seedStaff(db: PrismaClient) {
-  for (const { id: userId, job, roles } of [{ ...STAFF, job: "checker" as const, roles: [] }, ...STAFF_PEOPLE]) {
+  const one = { ...STAFF, job: "checker" as const, roles: ["curator"] as const };
+  for (const { id: userId, email, job, roles } of [one, ...STAFF_PEOPLE]) {
+    // Someone who left and was purged has no StaffMember row, and gets none back.
+    if (!await db.user.count({ where: { id: userId, email } })) continue;
     const ended = userId === "seed-staff-left";
+    const sealed = ended || userId === "seed-staff-fresh" ? null : await seal(staffSealKey(authSecret()), userId, CODE_APP_SECRET);
     await db.$transaction(async tx => {
       const { count } = await tx.staffMember.createMany({ skipDuplicates: true, data: [{
         userId, job, addedAt: START, addedById: owner, aloneAt: userId === newChecker ? null : START,
         ...(ended ? { endedAt: new Date("2026-12-08T12:00:00Z"), endedWhy: "Their time here ended." } : {}),
       }] });
-      if (count) await tx.staffAssignment.createMany({ skipDuplicates: true,
-        data: roles.map(role => ({ id: `${userId}-${role}`, userId, role })) });
+      if (!count) return;
+      await tx.staffAssignment.createMany({ skipDuplicates: true, data: roles.map(role => ({
+        id: userId === STAFF.id ? "seed-curator" : `${userId}-${role}`, userId, role,
+      })) });
+      if (sealed) await tx.staffCodeApp.createMany({ skipDuplicates: true,
+        data: [{ userId, ...sealed, confirmedAt: START, madeAt: START }] });
+      if (userId === helper) await tx.staffTick.createMany({ skipDuplicates: true,
+        data: [{ userId, room: "record", givenById: owner, givenAt: START }] });
     });
   }
-  // A seal is new bytes each time, so an account that has a code app keeps the one it has.
-  const withApp = [STAFF, ...STAFF_PEOPLE].map(person => person.id).filter(id => id !== "seed-staff-fresh" && id !== "seed-staff-left");
-  for (const userId of withApp) {
-    if (await db.staffCodeApp.count({ where: { userId } })) continue;
-    const sealed = await seal(staffSealKey(authSecret()), userId, CODE_APP_SECRET);
-    await db.staffCodeApp.create({ data: { userId, ...sealed, confirmedAt: START, madeAt: START } });
-  }
-  await db.staffTick.createMany({ skipDuplicates: true, data: [
-    { userId: helper, room: "record", givenById: owner, givenAt: START },
-  ] });
 }
 
 const HIDDEN_REVIEW = modId("review", 0), UNSURE_REVIEW = modId("review", 1), PLAYER_MESSAGE = modId("message");
@@ -986,7 +1001,7 @@ export function lastWeek(now: number) {
 }
 
 /** Posts, pages and people waiting for a staff decision, and some already decided. */
-async function seedModeration(db: PrismaClient, now: number) {
+async function seedModeration(db: Prisma.TransactionClient, now: number) {
   const at = new Date(now);
   const ago = (days: number) => new Date(now - days * DAY);
   // A post is made, then reported, then the AI is asked, and the hide is at the moment of its call.
@@ -1013,7 +1028,7 @@ async function seedModeration(db: PrismaClient, now: number) {
     return { id: modId("strike", index), userId, reason, givenById: lead, givenAt, fadesAt };
   };
   await db.accountStrike.createMany({ skipDuplicates: true, data: [
-    strike(0, struck, "scam", 5), strike(1, suspended, "harassment", 30), strike(2, suspended, "harassment", 0),
+    strike(0, struck, "scam", 5), strike(1, suspended, "harassment", 10), strike(2, suspended, "harassment", 0),
   ] });
   await db.accountHold.createMany({ skipDuplicates: true, data: [
     { id: modId("hold", 0), userId: suspended, kind: "days", reason: "harassment", fromAt: at, until: ago(-7),
@@ -1083,25 +1098,15 @@ const HOW_TO = [
 ];
 
 /** What the team wrote down: the record, the AI's calls and this month's limit, notes, asks and the handbook. */
-async function seedDesk(db: PrismaClient, now: number) {
+async function seedDesk(db: Prisma.TransactionClient, now: number) {
   const at = new Date(now);
   const ago = (days: number) => new Date(now - days * DAY);
-  const { week, calledAt } = lastWeek(now);
-
-  // The spot checks are these five: one is answered and four are left.
-  const decided = { at: calledAt, port: "decisions", adapter: "fake" } as const;
+  const { calledAt } = lastWeek(now);
   await db.aiCall.createMany({ skipDuplicates: true, data: [
-    { ...decided, id: HIDE_CALL, purpose: "post", subjectKind: "review", subjectId: HIDDEN_REVIEW, verdict: "no", sure: 97 },
-    { ...decided, id: modId("call", 1), purpose: "post", subjectKind: "review", subjectId: UNSURE_REVIEW, verdict: "unsure", sure: 40 },
-    { ...decided, id: modId("call", 2), purpose: "report", subjectKind: "page", subjectId: "seed-mod-reported", verdict: "no", sure: 75 },
-    { ...decided, id: modId("call", 3), purpose: "report", subjectKind: "message", subjectId: PLAYER_MESSAGE, verdict: "no", sure: 75 },
-    { ...decided, id: modId("call", 4), purpose: "game", subjectKind: "game", subjectId: modGame, verdict: "fine", sure: 97 },
     { id: SUGGESTION_CALL, at, port: "writer", adapter: "fake", purpose: "how_to" },
   ] });
-  await db.aiSpotCheck.createMany({ skipDuplicates: true, data: [
-    { aiCallId: modId("call", 4), week, checkedById: lead, agreed: true, at },
-  ] });
-  await db.aiBudget.createMany({ skipDuplicates: true, data: [
+  // The newest limit carries over, so a month of its own is needed only when there is none.
+  if (!await db.aiBudget.count()) await db.aiBudget.createMany({ skipDuplicates: true, data: [
     { month: new Date(chicagoDayOf(now).slice(0, 7) + "-01"), limitMicros: 5_000_000n, changedById: owner, changedAt: at },
   ] });
 
@@ -1128,8 +1133,8 @@ async function seedDesk(db: PrismaClient, now: number) {
     { recordId: modId("record", 6), byId: lead, agreed: true, at: ago(1) },
   ] });
   await db.staffPractice.createMany({ skipDuplicates: true, data: [
-    { userId: newChecker, caseRef: modId("record", 0), call: "take_down", teamCall: "take_down", at: ago(3) },
-    { userId: newChecker, caseRef: modId("record", 1), call: "skip", teamCall: "strike", at: ago(3) },
+    { userId: newChecker, caseRef: modId("record", 0), call: "take_down", teamCall: "take_down", at: ago(1) },
+    { userId: newChecker, caseRef: modId("record", 1), call: "skip", teamCall: "strike", at: ago(1) },
   ] });
 
   await db.staffNote.createMany({ skipDuplicates: true, data: [
@@ -1152,7 +1157,56 @@ async function seedDesk(db: PrismaClient, now: number) {
   ] });
 }
 
-export async function seed(db: PrismaClient, remote = false) {
+/**
+ * The five AI calls the spot checks offer, one of them answered. They count for one week only and a call cannot be
+ * changed, so a run in a later week adds five more under ids that hold that week's Monday.
+ */
+async function seedCalls(db: Prisma.TransactionClient, now: number) {
+  const { week, calledAt } = lastWeek(now);
+  const seeded = { id: { startsWith: "seedmodcall" }, port: "decisions" } as const;
+  if (await db.aiCall.count({ where: { ...seeded, at: calledAt } })) return;
+  const kind = await db.aiCall.count({ where: seeded }) ? `call${week.toISOString().slice(0, 10).replaceAll("-", "")}n` : "call";
+  const call = { at: calledAt, port: "decisions", adapter: "fake" } as const;
+  await db.aiCall.createMany({ skipDuplicates: true, data: [
+    { ...call, id: modId(kind, 0), purpose: "post", subjectKind: "review", subjectId: HIDDEN_REVIEW, verdict: "no", sure: 97 },
+    { ...call, id: modId(kind, 1), purpose: "post", subjectKind: "review", subjectId: UNSURE_REVIEW, verdict: "unsure", sure: 40 },
+    { ...call, id: modId(kind, 2), purpose: "report", subjectKind: "page", subjectId: "seed-mod-reported", verdict: "no", sure: 75 },
+    { ...call, id: modId(kind, 3), purpose: "report", subjectKind: "message", subjectId: PLAYER_MESSAGE, verdict: "no", sure: 75 },
+    { ...call, id: modId(kind, 4), purpose: "game", subjectKind: "game", subjectId: modGame, verdict: "fine", sure: 97 },
+  ] });
+  await db.aiSpotCheck.createMany({ skipDuplicates: true, data: [
+    { aiCallId: modId(kind, 4), week, checkedById: lead, agreed: true, at: new Date(now) },
+  ] });
+}
+
+/** Starts the seeded 7 days again once they are over, unless someone lifted them or another hold is on. */
+async function renewHold(db: Prisma.TransactionClient, now: number) {
+  const at = new Date(now), id = modId("hold", 0);
+  const held = await db.accountHold.count({ where: {
+    userId: suspended, id: { not: id }, liftedAt: null, OR: [{ until: null }, { until: { gt: at } }],
+  } });
+  if (!held) await db.accountHold.updateMany({
+    where: { id, liftedAt: null, until: { lte: at } }, data: { fromAt: at, until: new Date(now + 7 * DAY) },
+  });
+}
+
+/**
+ * The cases are written once, in one transaction. A decision often deletes rows (a page's reports, a banned number, a
+ * link), so a row that is missing later was decided on and must not come back. The first record line says they are in:
+ * nothing can delete it. New rows for a preview that has the cases need a step of their own here.
+ */
+async function seedCases(db: PrismaClient, now: number) {
+  await db.$transaction(async tx => {
+    if (!await tx.staffRecord.count({ where: { id: modId("record", 0) } })) {
+      await seedModeration(tx, now);
+      await seedDesk(tx, now);
+    }
+    await seedCalls(tx, now);
+    await renewHold(tx, now);
+  }, { timeout: 60_000, maxWait: 10_000 });
+}
+
+export async function seed(db: PrismaClient, remote = false, clock: Clock = systemClock) {
   const real = await db.user.count({
     where: { NOT: { OR: TEST_DOMAINS.map(endsWith => ({ email: { endsWith } })) } },
   });
@@ -1163,7 +1217,8 @@ export async function seed(db: PrismaClient, remote = false) {
   if (phones.some(({ phoneNumber }) => phoneNumber === null || !isMadeUpNumber(phoneNumber))) {
     throw new RealAccountsFound("This database holds a phone number not marked as test data.");
   }
-  await cleanPreview(db, remote);
+  await cleanPreview(db, remote, clock);
+  await freeNumbers(db);
   await seedAccounts(db);
   for (const game of games) {
     await seedGame(db, game);
@@ -1174,7 +1229,7 @@ export async function seed(db: PrismaClient, remote = false) {
     { gameId: "seed-game-soon", userId: "seed-member-two", state: "in", via: "link", decidedAt: START },
   ] });
   await seedReports(db);
-  const now = systemClock.epochMs();
+  const now = clock.epochMs();
   await seedPlays(db, now);
   await seedActions(db);
   await seedReviews(db);
@@ -1182,8 +1237,7 @@ export async function seed(db: PrismaClient, remote = false) {
   await seedInbox(db);
   await seedPeople(db, now);
   await seedStaff(db);
-  await seedModeration(db, now);
-  await seedDesk(db, now);
+  await seedCases(db, now);
   const { gameId, shape, id, key, file, metadata } = HELD_CLIP;
   await db.gameHeldClip.upsert({
     where: { id }, update: {},

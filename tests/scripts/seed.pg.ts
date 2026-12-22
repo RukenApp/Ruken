@@ -19,6 +19,7 @@ import {
 import { open } from "../../src/features/staff/seal.ts";
 import { createFakeDecisions } from "../../src/lib/server/ai-decisions.ts";
 import { bannedPhoneKey, staffSealKey } from "../../src/lib/server/keys.ts";
+import { Temporal } from "@js-temporal/polyfill";
 
 const DATABASE = process.env.TEST_DATABASE_URL;
 if (DATABASE === undefined || DATABASE === "") throw new Error("TEST_DATABASE_URL is not set; the postgres job sets it.");
@@ -48,6 +49,20 @@ const TABLES = [
 
 // The runs below hand the seed no BETTER_AUTH_SECRET, so it uses the one every preview falls back to in root.ts.
 const PREVIEW_SECRET = "ruken-synthetic-preview-accounts-only";
+
+const at = (time: string) => ({ now: () => Temporal.Instant.from(time), epochMs: () => Date.parse(time) });
+/** A database of its own, for a test that changes what the seed wrote. */
+const inOwn = async (work: (prisma: PrismaClient, client: pg.Client) => Promise<void>) => {
+  const own = await startTestDatabase();
+  const client = new pg.Client({ connectionString: own.url });
+  try {
+    await client.connect();
+    await work(own.prisma as unknown as PrismaClient, client);
+  } finally {
+    await client.end();
+    await own.stop();
+  }
+};
 
 const admin = new pg.Client({ connectionString: server.toString() });
 const db = new pg.Client({ connectionString: URL_OWN });
@@ -528,7 +543,8 @@ describe("the preview seed, on Postgres", () => {
   it("upgrades existing accounts, games, clips and maker pages once", async () => {
     await db.query(`UPDATE "GameClip" SET ladder='{}', width=NULL, height=NULL, "durationMs"=NULL, "encodedAt"=NULL
       WHERE "gameId"='seed-game-orbit'`);
-    await db.query(`UPDATE "MakerPage" SET "photoKey"=NULL, listed=true, "themeId"=0, "oneLine"=''`);
+    await db.query(`UPDATE "MakerPage" SET "photoKey"=NULL, listed=true, "themeId"=0, "oneLine"=''
+      WHERE "userId" <> ALL($1)`, [[...STAFF_PEOPLE, ...MOD_PEOPLE].map(person => person.id)]);
     await db.query(`UPDATE "User" SET "phoneNumber"=NULL, "countryCode"=NULL, "adultOn"=NULL WHERE id='seed-maker-pixel'`);
     await db.query(`UPDATE "Game" SET about=NULL, controls='{gamepad}', "releasedAt"=NULL,
       "serverAreas"='{}', "goodToKnow"='{}', "madeWith"=NULL, "contentAnswers"=NULL, "playsOffline"=NULL,
@@ -548,6 +564,128 @@ describe("the preview seed, on Postgres", () => {
     run("pnpm", ["seed:preview"]);
     expect(await snapshot()).toEqual(upgraded);
   }, 60_000);
+
+  it("takes a seeded number off a preview visitor, after the checks, and off nobody else", () => inOwn(async (prisma, client) => {
+    const add = (id: string, email: string, phoneNumber: string) => prisma.user.create({ data: {
+      id, name: id, email, phoneNumber, phoneNumberVerified: true, phoneConfirmedAt: new Date("2026-12-20T12:00:00Z"),
+    } });
+    await add("new-number", "a@preview.ruken.invalid", "+13125550123");
+    await add("old-number", "b@preview.ruken.invalid", "+13125550101");
+    await add("other-number", "c@preview.ruken.invalid", "+13125550190");
+    await add("other-domain", `d@${TEST_EMAIL_DOMAIN}`, "+13125550191");
+    await add("real", "dana@example.com", "+13125550192");
+    const people = async () => (await client.query(`SELECT * FROM "User" WHERE id NOT LIKE 'seed-%' AND id NOT IN ('real', 'ruken-custodian')
+      ORDER BY id`)).rows;
+    const before = await people();
+    await expect(seed(prisma)).rejects.toThrow("not marked as test data");
+    expect(await people()).toEqual(before);
+
+    await prisma.user.delete({ where: { id: "real" } });
+    await seed(prisma);
+    const freed = { phoneNumber: null, phoneNumberVerified: false, phoneConfirmedAt: null, updatedAt: expect.any(Date) };
+    expect(await people()).toEqual(before.map(row => row.id === "new-number" || row.id === "old-number" ? { ...row, ...freed } : row));
+    const numbers = await prisma.user.findMany({ where: { phoneNumber: { in: ["+13125550101", "+13125550123"] } }, orderBy: { id: "asc" } });
+    expect(numbers.map(user => user.id)).toEqual(["seed-member-one", "seed-mod-held"]);
+    expect(await prisma.staffMember.count()).toBe(STAFF_PEOPLE.length + 1);
+  }), 120_000);
+
+  it("undoes no decision staff made since the last run", () => inOwn(async (prisma, client) => {
+    await seed(prisma);
+    const again = async () => {
+      const decided = await snapshot(client);
+      await seed(prisma);
+      expect(await snapshot(client)).toEqual(decided);
+    };
+    const changed = async (sql: string) => { expect((await client.query(sql)).rowCount, sql).toBeGreaterThan(0); };
+
+    // Left up: the reports go, and only the record says why.
+    await changed(`DELETE FROM "PageReport" WHERE "pageUserId"='seed-mod-reported'`);
+    // Lifted: the page is up again.
+    await changed(`UPDATE "PageTakedown" SET "liftedAt"=now(), "liftedById"='seed-staff-owner' WHERE "pageUserId"='seed-mod-down'`);
+    await changed(`UPDATE "MakerPage" SET listed=true WHERE "userId"='seed-mod-down'`);
+    // The team: two people taken off, one put back, a job changed, a tick taken away and a code app reset.
+    await changed(`UPDATE "StaffMember" SET "endedAt"=now() WHERE "userId" IN ('seed-staff-one', 'seed-staff-new')`);
+    await changed(`DELETE FROM "StaffAssignment" WHERE "userId" IN ('seed-staff-one', 'seed-staff-new', 'seed-staff-reader')`);
+    await changed(`UPDATE "StaffMember" SET "endedAt"=NULL, "endedWhy"=NULL WHERE "userId"='seed-staff-left'`);
+    await changed(`UPDATE "StaffMember" SET job='money' WHERE "userId"='seed-staff-reader'`);
+    await changed(`DELETE FROM "StaffTick"`);
+    await changed(`DELETE FROM "StaffCodeApp" WHERE "userId" IN ('seed-staff-one', 'seed-staff-lead')`);
+    // Held things: a post put back, a picture let in, a link kept out, and the reports on two posts closed.
+    await changed(`UPDATE "PlayerReview" SET "hiddenAt"=NULL, "hiddenReason"=NULL WHERE "gameId"='seed-mod-game' AND "hiddenAt" IS NOT NULL`);
+    await changed(`UPDATE "HeldPost" SET decision='put_back', "decidedAt"=now(), "decidedById"='seed-staff-lead'`);
+    await changed(`DELETE FROM "ReviewReport" WHERE "userId"='seed-mod-reporter-one'`);
+    await changed(`DELETE FROM "HelpReport" WHERE "userId"='seed-mod-maker'`);
+    await changed(`UPDATE "MakerPage" SET "photoKey"=(SELECT key FROM "MediaCheck" WHERE kind='photo' AND state='held')
+      WHERE "userId"='seed-mod-media'`);
+    await changed(`UPDATE "MediaCheck" SET state='shown' WHERE kind='photo' AND state='held'`);
+    await changed(`DELETE FROM "PageLink" WHERE id=(SELECT key FROM "MediaCheck" WHERE kind='link' AND state='held')`);
+    await changed(`UPDATE "MediaCheck" SET state='refused' WHERE kind='link' AND state='held'`);
+    // Standing: everyone let back in, an ask answered, an appeal decided, and the notices swept.
+    await changed(`UPDATE "AccountHold" SET "liftedAt"=now(), "liftedById"='seed-staff-owner'`);
+    await changed(`UPDATE "AccountStrike" SET "liftedAt"=now(), "liftedById"='seed-staff-owner'`);
+    await changed(`DELETE FROM "BannedPhone"`);
+    await changed(`DELETE FROM "ModerationNotice"`);
+    await changed(`UPDATE "StaffAsk" SET answer='no', "answeredById"='seed-staff-owner', "answeredAt"=now()`);
+    await changed(`UPDATE "Appeal" SET decision='changed', "decidedById"='seed-staff-owner', "decidedAt"=now() WHERE decision IS NULL`);
+    // The desk: a switch off, a new limit, a suggestion taken and its page rewritten.
+    await changed(`UPDATE "StaffSwitch" SET off=true, why='It broke.'`);
+    await changed(`UPDATE "AiBudget" SET "limitMicros"=1, "spentMicros"=1`);
+    await changed(`UPDATE "StaffHowToSuggestion" SET state='taken'`);
+    await changed(`UPDATE "StaffHowTo" SET body='Ask the Lead.', slug='held-things' WHERE slug='held'`);
+    await changed(`UPDATE "Game" SET state='taken_down', "livePullId"=NULL WHERE id='seed-mod-game'`);
+    await again();
+
+    // Taken down: the page is off the lists and its reports are closed.
+    await prisma.pageReport.create({ data: { userId: "seed-mod-reporter-one", pageUserId: "seed-mod-reported", reason: "scam",
+      madeAt: new Date(), changedAt: new Date() } });
+    await again();
+    await changed(`INSERT INTO "PageTakedown" (id, "pageUserId", reason, "byId", at) VALUES ('taken', 'seed-mod-reported', 'scam', 'seed-staff-lead', now())`);
+    await changed(`UPDATE "MakerPage" SET listed=false WHERE "userId"='seed-mod-reported'`);
+    await changed(`DELETE FROM "PageReport" WHERE "pageUserId"='seed-mod-reported'`);
+    await again();
+  }), 180_000);
+
+  it("renews the spot checks and the 7 days in a later week, once, and nothing else", () => inOwn(async (prisma, client) => {
+    await seed(prisma, false, at("2026-12-22T18:00:00Z"));
+    const start = await snapshot(client);
+    // The same week again, and then two weeks and a new month later.
+    await seed(prisma, false, at("2026-12-27T18:00:00Z"));
+    expect(await snapshot(client)).toEqual(start);
+    await seed(prisma, false, at("2027-01-05T18:00:00Z"));
+    const later = await snapshot(client);
+    for (const table of TABLES.filter(table => !["AiCall", "AiSpotCheck", "AccountHold"].includes(table)))
+      expect(later[table], table).toEqual(start[table]!);
+    for (const table of ["AiCall", "AiSpotCheck"]) expect(later[table]).toEqual(expect.arrayContaining(start[table]!));
+    const calls = (await client.query(`SELECT c.id, c.at, s.week::text, s.agreed FROM "AiCall" c LEFT JOIN "AiSpotCheck" s ON s."aiCallId"=c.id
+      WHERE c.at > '2026-12-23' ORDER BY c.id`)).rows;
+    expect(calls).toEqual([0, 1, 2, 3, 4].map(i => ({
+      id: `seedmodcall20261228n${i}xxx`, at: new Date("2026-12-30T18:00:00Z"),
+      week: i === 4 ? "2026-12-28" : null, agreed: i === 4 ? true : null,
+    })));
+    expect(later.AiCall).toHaveLength(11);
+    const hold = async () => (await client.query(`SELECT "fromAt", until FROM "AccountHold" WHERE kind='days'`)).rows;
+    expect(await hold()).toEqual([{ fromAt: new Date("2027-01-05T18:00:00Z"), until: new Date("2027-01-12T18:00:00Z") }]);
+    await seed(prisma, false, at("2027-01-06T18:00:00Z"));
+    expect(await snapshot(client)).toEqual(later);
+
+    // Over again, but the person is gone for good now; and later the 7 days were lifted by a person.
+    await client.query(`INSERT INTO "AccountHold" (id, "userId", kind, reason, "fromAt", "madeById")
+      VALUES ('gone', 'seed-mod-held', 'for_good', 'harassment', '2027-01-07', 'seed-staff-owner')`);
+    const held = await hold();
+    await seed(prisma, false, at("2027-01-13T18:00:00Z"));
+    expect(await hold()).toEqual(held);
+    await client.query(`DELETE FROM "AccountHold" WHERE id='gone'`);
+    await client.query(`UPDATE "AccountHold" SET "liftedAt"='2027-01-08', "liftedById"='seed-staff-owner' WHERE kind='days'`);
+    await seed(prisma, false, at("2027-01-14T18:00:00Z"));
+    expect(await hold()).toEqual(held);
+  }), 180_000);
+
+  it("dates each thing after what it follows from", async () => {
+    expect((await db.query(`SELECT bool_and(p.at > r.at) AS after FROM "StaffPractice" p JOIN "StaffRecord" r ON r.id=p."caseRef"`)).rows)
+      .toEqual([{ after: true }]);
+    expect((await db.query(`SELECT bool_and(s."givenAt" > m."addedAt") AS after FROM "AccountStrike" s
+      JOIN "StaffMember" m ON m."userId"=s."givenById"`)).rows).toEqual([{ after: true }]);
+  });
 
   it("tombstones only preview accounts older than seven days and is idempotent", async () => {
     await db.query(`INSERT INTO "User" (id, name, email, "phoneNumber", "createdAt", "updatedAt") VALUES
