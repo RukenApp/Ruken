@@ -1,4 +1,4 @@
-import type { BrowserContext } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
 import { rolesOf } from "../../src/features/staff/jobs.ts";
 import { seal } from "../../src/features/staff/seal.ts";
@@ -38,4 +38,25 @@ export async function takeOffStaff(db: PrismaClient, userId: string) {
   for (const rows of [db.staffSession, db.staffCodeApp, db.staffMember, db.staffAssignment])
     await (rows as typeof db.staffSession).deleteMany({ where: { userId } });
   await db.rateLimit.deleteMany({ where: { key: { startsWith: "staff:code:" + userId } } });
+}
+
+/**
+ * Closing the card a button opens gives that button the focus back, by Escape and by Close. The last time round the press
+ * gives the button no focus, which is what WebKit does with every press.
+ */
+export async function cardGivesFocusBack(page: Page, name: string) {
+  const opener = page.getByRole("button", { name, exact: true }), card = page.getByRole("dialog");
+  const escape = () => page.keyboard.press("Escape");
+  const close = () => card.getByRole("button", { name: "Close", exact: true }).click();
+  for (const [shut, unfocused] of [[escape, false], [close, false], [close, true]] as const) {
+    if (unfocused) await page.evaluate(() => {
+      (document.activeElement as HTMLElement).blur();
+      addEventListener("mousedown", event => event.preventDefault(), { capture: true, once: true });
+    });
+    await opener.click();
+    await expect(card).toBeVisible();
+    await shut();
+    await expect(card).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  }
 }

@@ -1,5 +1,6 @@
 <!-- Xbox Game Pass tiles and the solid staff.html report decision card. -->
 <script lang="ts">
+  import { tick } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
@@ -24,6 +25,8 @@
   // svelte-ignore state_referenced_locally
   let taking = $state(confirmDown), language = $state(false), reason = $state(""), hidden = $state(false);
   let active = $state<Action | undefined>();
+  /** What was decided. The buttons that held the focus are gone, so it takes it. */
+  let said = $state<HTMLElement>();
   const busy = $derived(phase === "deciding");
   let pending: { body: string; key: string } | undefined;
 
@@ -56,10 +59,12 @@
     } finally {
       active = undefined;
     }
+    await tick();
+    said?.focus();
   }
 </script>
 
-<StaffPage {onback} title={w.reports} back="/staff/reports" {phase} blocked={taking}>
+<StaffPage {onback} title={w.reports} room="reports" back="/staff/reports" {phase} blocked={taking}>
   <h1>{w.kind[view.kind]} · {view.game.name}</h1>
   <Tile title={w.by(view.writer)}>
     {#if view.stars}<b>{w.stars(view.stars)}</b>{/if}
@@ -79,7 +84,7 @@
     <div inert={taking}>
       <Tile title={w.call}>
         {#if phase === "decided" || phase === "conflict"}
-          <p role="status">{phase === "conflict" ? w.conflict : hidden ? w.removed : w.left}</p>
+          <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : hidden ? w.removed : w.left}</p>
           <Button wide onclick={() => visit("/staff/reports")}>{w.reports}</Button>
         {:else}
           {#if !taking && phase === "failed"}<p role="alert">{w.failed}</p>{/if}
@@ -89,7 +94,7 @@
       </Tile>
     </div>
     {#if taking}
-      <Card open look="solid" title={w.down} onlanguage={() => language = true} onclose={closeTakeDown}>
+      <Card open scrolls look="solid" title={w.down} onlanguage={() => language = true} onclose={closeTakeDown}>
         <div class="post-reasons">
           <p>{w.reason}</p>
           <ChoiceList label={w.reason} {choices} bind:value={reason} />
@@ -108,5 +113,4 @@
 <style>
   article { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--felt); border-radius: var(--radius-field); }
   .post-reasons { display: grid; gap: var(--space-2); }
-  :global(.staff .card:has(.post-reasons) .body) { min-height: 0; overflow: auto; padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
 </style>

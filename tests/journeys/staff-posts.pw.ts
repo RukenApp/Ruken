@@ -3,7 +3,7 @@ import { makeSignature } from "better-auth/crypto";
 import { accountFixture, secret } from "../support/accounts.ts";
 import { openApp, pageRoot } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
-import { passStaffDoor } from "../support/staff.ts";
+import { cardGivesFocusBack, passStaffDoor } from "../support/staff.ts";
 import { waitForState } from "../support/wait.ts";
 
 test("a reported review and reply show in the staff reports with no reporter named and Take it down hides them", async ({ page }, info) => {
@@ -78,8 +78,10 @@ test("a reported review and reply show in the staff reports with no reporter nam
       await anonymous(await page.content());
     };
     await open(talk.title);
+    await cardGivesFocusBack(page, "Take it down");
     await button("Leave it up").press("Enter");
     await state("decided");
+    await expect(page.locator(".staff [role=status]")).toBeFocused();
     expect(await read(thread)).toContain(talk.title);
     await openApp(page, list);
     await expect(page.getByText(talk.title)).toHaveCount(0);
@@ -90,6 +92,7 @@ test("a reported review and reply show in the staff reports with no reporter nam
     await button("Leave it up").click();
     expect((await conflict).status()).toBe(409);
     await state("conflict");
+    await expect(page.locator(".staff [role=status]")).toBeFocused();
     await openApp(page, address);
     await page.route("**/api/staff/posts/**", route => route.abort(), { times: 1 });
     await button("Leave it up").click();

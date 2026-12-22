@@ -1,5 +1,6 @@
 <!-- Xbox Game Pass decision tile and solid confirmation card (staff.html). -->
 <script lang="ts">
+  import { tick } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
@@ -26,6 +27,8 @@
   const parts = $derived(choices.filter(c => c.checked).map(({ part, reason, note }) =>
     ({ part, reason, note: reason === SOMETHING_ELSE ? note : null })));
   const busy = $derived(phase === "deciding");
+  /** What was decided. The buttons that held the focus are gone, so it takes it. */
+  let said = $state<HTMLElement>();
   function close() {
     action = undefined;
     if (phase === "failed") phase = "ready";
@@ -44,12 +47,14 @@
       phase = response.ok ? "decided" : response.status === 409 ? "conflict" : "failed";
       if (phase !== "failed") action = undefined;
     } catch { phase = "failed"; message = w.failed; }
+    await tick();
+    said?.focus();
   }
 </script>
 
 <div inert={!!action}><Tile title={w.call}>
   {#if phase === "decided" || phase === "conflict"}
-    <p role="status">{message}</p>
+    <p role="status" tabindex="-1" bind:this={said}>{message}</p>
     <Button wide onclick={() => visit(list)}>{list === "/staff/reports" ? w.reports : w.queue}</Button>
   {:else if "decided" in view && view.decided}
     <p>{view.decided}</p>
@@ -68,7 +73,7 @@
   {/if}
 </Tile></div>
 {#if action}
-  <Card open look="solid" title={titles[action]} onclose={close} onlanguage={() => language = true}>
+  <Card open scrolls look="solid" title={titles[action]} onclose={close} onlanguage={() => language = true}>
     <div class="decision" data-state={action}>
       {#if action === "send-back"}
         <p>{w.fix}</p>
@@ -95,5 +100,4 @@
 {#if language}<LanguagePicker bind:open={language} />{/if}
 <style>
   .decision { display: grid; gap: var(--space-2); }
-  :global(.staff .card:has(.decision) .body) { min-height: 0; overflow: auto; padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
 </style>

@@ -12,7 +12,7 @@
   const { staff: w } = pickMakerWords(getWords().locale);
 </script>
 
-<StaffPage {onback} title={w.reports} back="/me" phase={view.games.length || view.pages.length || view.reviews.length || view.talks.length || view.help.length ? "ready" : "empty"}>
+<StaffPage {onback} title={w.reports} room="reports" back="/staff/desk" phase={view.games.length || view.pages.length || view.reviews.length || view.talks.length || view.help.length ? "ready" : "empty"}>
   <Tile title={w.games}>
     {#each view.games as game (game.game)}
       <Row title={game.name} icon="flag" value={w.count(game.count)} onclick={() => visit("/staff/reports/" + game.game)} />
