@@ -49,7 +49,7 @@ jobs:
 
   postgres:
     name: postgres
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -87,7 +87,7 @@ jobs:
 
   stories:
     name: stories (${{ matrix.engine }} ${{ matrix.piece }}/6)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -126,7 +126,7 @@ jobs:
 
   journeys:
     name: journeys (${{ matrix.engine }} ${{ matrix.piece }}/6)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -200,7 +200,7 @@ jobs:
           const event = process.env.GITHUB_EVENT_NAME
           const ref = process.env.GITHUB_REF
           assert.ok(event === 'pull_request' || (event === 'push' && ref === 'refs/heads/main'), `unexpected event ${event} on ${ref}`)
-          const mainOnly = event === 'push' ? 'success' : 'skipped'
+          const mainOnly = 'success'
           assert.deepEqual(actual, {
             actionlint: 'success',
             fast: 'success',
