@@ -3,16 +3,16 @@
   import { Find, type FindView, type Found } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const view: FindView = { now: Date.parse("2026-12-17T18:00Z"), lately: [
-    { id: "a", name: "Dana Marsh", at: "2026-12-17T16:00Z" }, { id: "b", name: "Pebble", at: "2026-12-16T09:00Z" },
+    { id: "a".repeat(24), name: "Dana Marsh", at: "2026-12-17T16:00Z" }, { id: "b".repeat(24), name: "Pebble", at: "2026-12-16T09:00Z" },
   ] };
   const since = "2026-03-04T12:00Z";
   const found: Found = { by: "words",
     people: [
-      { id: "a", name: "Dana Marsh", handle: "danamarsh", since, state: "maker", reported: true },
-      { id: "b", name: "Marshmallow", handle: null, since, state: "member", reported: false },
-      { id: "c", name: "Bartholomew Marsh-Featherstonehaugh", handle: "bartholomew-marsh-the-3rd", since, state: "gone", reported: false },
+      { id: "a".repeat(24), name: "Dana Marsh", handle: "danamarsh", since, state: "maker", reported: true },
+      { id: "b".repeat(24), name: "Marshmallow", handle: null, since, state: "member", reported: false },
+      { id: "c".repeat(24), name: "Bartholomew Marsh-Featherstonehaugh", handle: "bartholomew-marsh-the-3rd", since, state: "gone", reported: false },
     ],
-    games: [{ id: "g", name: "Marsh Runner", maker: "Dana Marsh" }],
+    games: [{ id: "g", name: "Marsh Runner", maker: "Dana Marsh", makerId: "a".repeat(24) }],
   };
   const phone: Found = { by: "phone", people: [found.people[0]!], games: [] };
   const none = { people: [], games: [] };
