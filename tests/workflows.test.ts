@@ -4,7 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const ROOT = resolve(import.meta.dir, "..");
@@ -63,7 +63,7 @@ function runStep(script: string, cwd: string, env: Record<string, string> = {}, 
   const result = spawnSync("bash", ["-e", "-c", script], {
     cwd,
     encoding: "utf8",
-    env: { PATH: `${bin ? `${bin}:` : ""}${process.env.PATH}`, HOME: cwd, GITHUB_OUTPUT: out, ...env },
+    env: { PATH: `${bin ? bin + delimiter : ""}${process.env.PATH}`, HOME: cwd, GITHUB_OUTPUT: out, ...env },
   });
   const outputs = Object.fromEntries(
     readFileSync(out, "utf8")

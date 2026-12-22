@@ -3,7 +3,8 @@
 // line, so the map and the journeys cannot drift apart.
 import { describe, expect, it } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join } from "node:path/posix";
+import { slashed } from "../scripts/paths.ts";
 
 const MAP = "docs/superpowers/features.md";
 const JOURNEYS = "tests/journeys";
@@ -19,6 +20,7 @@ function mapped(): { path: string; title: string }[] {
 /** Every test a journey file declares, by its title. */
 function declared(): { path: string; title: string }[] {
   return readdirSync(JOURNEYS, { recursive: true, encoding: "utf8" })
+    .map((name) => slashed(name))
     .filter((name) => name.endsWith(".pw.ts"))
     .flatMap((name) => {
       const path = join(JOURNEYS, name);

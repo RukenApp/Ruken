@@ -4,6 +4,7 @@
 //    words files (src/lib/words/<language>.ts) or a prop. Stories are left out: their words are sample data.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { slashed } from "./paths.ts";
 
 const TOKENS = "src/lib/ui/tokens.css";
 
@@ -120,7 +121,7 @@ if (process.argv[1]?.endsWith("library-lint.ts")) {
   const root = process.cwd();
   let bad = 0;
   for (const path of walk(join(root, "src"))) {
-    const file = relative(root, path);
+    const file = slashed(relative(root, path));
     if (!/\.(svelte|css|ts)$/.test(file) || file === TOKENS) continue;
     const text = readFileSync(path, "utf8");
     for (const { what } of rawValues(text)) {

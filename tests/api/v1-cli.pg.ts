@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, it, expect, spyOn } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { startTestDatabase, type TestDatabase } from "../features/accounts/database.ts";
@@ -581,10 +582,11 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
   const owner = await createUser(db.prisma);
   const key = (await computer(owner)).slice(7);
   const keyFile = join(dir, "key");
-  const bin = join(dir, "node_modules/.bin");
-  mkdirSync(bin, { recursive: true });
-  symlinkSync(resolve("packages/ruken/bin.js"), join(bin, "ruken"));
   writeFileSync(join(dir, "package.json"), '{"name":"maker","private":true}');
+  // npm makes the `ruken` command the way each system runs one: a symlink, or a .cmd file on Windows.
+  execFileSync("npm", ["install", "--offline", "--no-audit", "--no-fund", "--no-package-lock", resolve("packages/ruken")], {
+    cwd: dir, stdio: "pipe", env: { ...process.env, npm_config_cache: join(dir, "cache") },
+  });
   writeFileSync(keyFile, key);
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   const origin = "http://localhost:" + server.port;
