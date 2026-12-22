@@ -161,6 +161,7 @@ test("personal details wait for a why", async ({ page }, info) => {
     await pressPad(page, PAD.a);
     await waitForState(gate, "failed");
     await expect(card.getByRole("alert")).toHaveText("We couldn't show them. Try again.");
+    await expect(card.getByRole("radio", { name: "A help chat" })).toBeInViewport({ ratio: 1 });
     // While it is asked again, the reasons take no press.
     let answer = () => {};
     const held = new Promise<void>(done => { answer = done; });
@@ -171,7 +172,9 @@ test("personal details wait for a why", async ({ page }, info) => {
     await waitForState(gate, "open");
     await expect(gate).toContainText(number);
     await expect(gate).toContainText("AUSTIN, TX");
-    await expect(gate.getByRole("button", { name: "Hide again" })).toBeFocused();
+    const hideAgain = gate.getByRole("button", { name: "Hide again" });
+    await expect(hideAgain).toBeFocused();
+    expect((await hideAgain.boundingBox())!.y).toBeLessThan((await gate.getByText(number).boundingBox())!.y);
     await expect(gate).toContainText("You said why: A help chat. This look is in the record.");
     await page.evaluate(() => scrollTo(0, 0));
     await checkPage(page);

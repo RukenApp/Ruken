@@ -27,10 +27,14 @@
   let details = $state.raw(first?.details), busy = $state(first?.busy ?? false), language = $state(false);
   /** The reason that went with the press, which is the one in the record. */
   let sent = $state<Why | "">(first?.why ?? "");
-  let tile: HTMLElement;
+  let tile: HTMLElement, list = $state<HTMLElement>();
   $effect.pre(() => { asking = phase === "asking" || phase === "failed"; });
   /** The card took the focus, and the button it was opened from could not take it back while the card was up. */
   const refocus = () => void tick().then(() => tile?.querySelector("button")?.focus({ preventScroll: true }));
+  // Walking down to the button can scroll the pick away on a short screen, so each failure shows what is asked again.
+  $effect(() => {
+    if (phase === "failed" && !busy) list?.querySelector("[aria-checked=true]")?.scrollIntoView({ block: "nearest" });
+  });
   const choices = $derived(WHYS.filter(one => one !== "law" || law)
     .map(value => ({ value, title: w.why[value], line: value === "law" ? w.why.lead : undefined })));
 
@@ -66,6 +70,7 @@
 <div bind:this={tile} data-why-gate data-state={phase} inert={blocked}>
   <Tile title={w.title}>
     {#if phase === "open" && details}
+      <Button wide variant="quiet" onclick={() => { hide(); refocus(); }}>{w.hide}</Button>
       <Row title={details.phone ?? w.noPhone} line={details.phone ? w.phone : undefined} />
       <div class="places">
         <p>{w.signsIn}</p>
@@ -74,7 +79,6 @@
         {:else}<p class="hint">{w.noPlaces}</p>{/each}
       </div>
       {#if sent}<p class="hint" role="status">{w.seen(w.why[sent])}</p>{/if}
-      <Button wide variant="quiet" onclick={() => { hide(); refocus(); }}>{w.hide}</Button>
     {:else}
       <p class="hint">{own ? w.ownLine : w.line}</p>
       <Button wide variant="quiet" onclick={() => { why = ""; phase = "asking"; }}>{w.show}</Button>
@@ -84,7 +88,7 @@
 {#if asking}
   <Card open scrolls look="solid" title={w.question} {busy} onlanguage={() => language = true}
     onclose={() => { if (phase !== "open") { hide(); refocus(); } }}>
-    <div inert={busy}><ChoiceList label={w.question} {choices} bind:value={why} /></div>
+    <div bind:this={list} inert={busy}><ChoiceList label={w.question} {choices} bind:value={why} /></div>
     {#snippet actions()}
       <p class="hint">{w.hint}</p>
       {#if phase === "failed"}<FieldError text={says} />{/if}
