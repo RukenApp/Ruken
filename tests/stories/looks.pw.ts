@@ -261,6 +261,13 @@ for (const name of ["CaseScreen send back", "PostCase take down", "HelpCase conf
     await expect(page.locator("dialog .actions .button")).toBeInViewport({ ratio: 1 });
   });
 
+test("the room list fills its column on a computer", async ({ page }) => {
+  await open(page, "StaffShell queue", { width: 1440, height: 900 });
+  const list = (await page.locator("nav.rooms").boundingBox())!, beside = (await page.locator("main").boundingBox())!;
+  expect(list.width).toBe(280);
+  expect(beside.x).toBeGreaterThanOrEqual(280);
+});
+
 test("the gamepad's Back closes the open room list", async ({ page }) => {
   await plugInPad(page);
   await open(page, "RoomList, open", { width: 820, height: 1180 });
