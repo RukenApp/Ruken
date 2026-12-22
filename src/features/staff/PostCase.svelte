@@ -1,5 +1,6 @@
 <!-- Xbox Game Pass tiles and the solid staff.html report decision card. -->
 <script lang="ts">
+  import { tick } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
@@ -24,6 +25,8 @@
   // svelte-ignore state_referenced_locally
   let taking = $state(confirmDown), language = $state(false), reason = $state(""), hidden = $state(false);
   let active = $state<Action | undefined>();
+  /** What was decided. The buttons that held the focus are gone, so it takes it. */
+  let said = $state<HTMLElement>();
   const busy = $derived(phase === "deciding");
   let pending: { body: string; key: string } | undefined;
 
@@ -56,6 +59,8 @@
     } finally {
       active = undefined;
     }
+    await tick();
+    said?.focus();
   }
 </script>
 
@@ -79,7 +84,7 @@
     <div inert={taking}>
       <Tile title={w.call}>
         {#if phase === "decided" || phase === "conflict"}
-          <p role="status">{phase === "conflict" ? w.conflict : hidden ? w.removed : w.left}</p>
+          <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : hidden ? w.removed : w.left}</p>
           <Button wide onclick={() => visit("/staff/reports")}>{w.reports}</Button>
         {:else if view.own}<p>{w.own[view.own]}</p>
         {:else}

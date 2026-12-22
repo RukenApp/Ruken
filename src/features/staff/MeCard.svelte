@@ -34,7 +34,7 @@
   {#if phase === "failed"}<FieldError text={w.nogo} />{/if}
   {#snippet actions()}
     <form method="post" action="/staff/sign-in?/sign-out" use:enhance={leave}>
-      <Button wide type="submit" state={phase === "busy" ? "busy" : "rest"}>{w.signOut}</Button>
+      <Button wide type="submit" busyWord={w.signingOut} state={phase === "busy" ? "busy" : "rest"}>{w.signOut}</Button>
     </form>
   {/snippet}
 </Card>

@@ -491,7 +491,7 @@ const TYPED = "textarea, input:not([type=checkbox]):not([type=radio]):not([type=
 /** The first control a person sees in the story that takes a press now: not busy, not behind an open card. */
 function firstControl(page: Page) {
   return page
-    .locator(`#storybook-root :is(${CONTROLS}):not([aria-disabled='true']):not([inert], [inert] *)`)
+    .locator(`#storybook-root :is(${CONTROLS}):not([aria-disabled='true']):not([inert], [inert] *):not(html:has(dialog:modal) :not(dialog:modal *))`)
     .filter({ visible: true })
     .first();
 }

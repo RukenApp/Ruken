@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { selectClip } from "../support/feed-actions.ts";
 import { openApp } from "../support/phone.ts";
 import { completeGame, studio } from "../support/studio.ts";
 import { waitForState } from "../support/wait.ts";
@@ -113,6 +114,8 @@ test("a game let in with a future day shows Comes out and is playable once the d
     await waitForState(page.locator("#live"), "live");
     await openApp(page, "/g/" + slug);
     await expect(button("Play")).toBeVisible();
+    await openApp(page, "/feed");
+    await selectClip(page, slug);
     await db.game.update({ where: { slug }, data: { state: "taken_down", stateReason: "The game is broken." } });
     await openApp(page, base);
     await waitForState(page.locator("#live"), "down");

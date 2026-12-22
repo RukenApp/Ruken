@@ -3,7 +3,7 @@ import { makeSignature } from "better-auth/crypto";
 import { accountFixture, secret } from "../support/accounts.ts";
 import { GAMES_PORT } from "../support/games-gate.ts";
 import { openApp } from "../support/phone.ts";
-import { passStaffDoor } from "../support/staff.ts";
+import { cardGivesFocusBack, passStaffDoor } from "../support/staff.ts";
 import { waitForState } from "../support/wait.ts";
 
 async function fixture(page: Page, info: TestInfo, role?: "curator" | "moderator") {
@@ -63,6 +63,7 @@ test("a curator checks flagged files and sends back two parts with different rea
     await page.getByRole("button", { name: "File list" }).click();
     await expect(page.locator(".file")).toContainText("288 bytes");
     await expect(page.locator(".staff")).toContainText("game.example");
+    await cardGivesFocusBack(page, "Send it back");
     await page.getByRole("button", { name: "Send it back" }).click();
     const dialog = page.getByRole("dialog");
     await waitForState(dialog.locator(".decision"), "send-back");
@@ -73,6 +74,7 @@ test("a curator checks flagged files and sends back two parts with different rea
     await dialog.getByRole("textbox").fill("Describe how the game plays.");
     await dialog.getByRole("button", { name: "Send it back" }).click();
     await waitForState(page.locator(".staff"), "decided");
+    await expect(page.locator(".staff [role=status]")).toBeFocused();
     const review = await db.gameReview.findFirstOrThrow({ where: { gameId: id }, include: { parts: true } });
     expect(review.parts).toEqual(expect.arrayContaining([expect.objectContaining({ part: "name", reason: "rude" }),
       expect.objectContaining({ part: "about", note: "Describe how the game plays." })]));
@@ -91,11 +93,13 @@ test("a moderator sees anonymous reports and takes the game down for players", a
     await page.getByRole("button", { name: new RegExp(name) }).click();
     await expect(page.getByText("Ads after every level.")).toBeVisible();
     for (const value of [reporter.name, reporter.id, reporter.email]) expect(await page.content()).not.toContain(value);
+    await cardGivesFocusBack(page, "Take it down");
     await page.getByRole("button", { name: "Take it down" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("textbox").fill("Ads between levels.");
     await dialog.getByRole("button", { name: "Take it down" }).click();
     await waitForState(page.locator(".staff"), "decided");
+    await expect(page.locator(".staff [role=status]")).toBeFocused();
     await page.context().clearCookies();
     await openApp(page, "/g/" + slug);
     await waitForState(page.locator("[data-game-page]"), "gone");
