@@ -20,15 +20,18 @@ const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fro
 /** Each address, the jobs it opens for in 2.4's table, and the tick that opens it for someone else. */
 const checkers: Job[] = ["owner", "lead", "checker"];
 const games = { jobs: checkers, tick: "to_check" } as const, reports = { jobs: checkers, tick: "safety" } as const;
+const lookers = { jobs: ["owner", "lead", "checker", "help", "money"], tick: "help" } as const;
 const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonly Job[]; tick?: Tick; press?: object }> = {
   "/staff": { jobs },
   "/staff/desk": { jobs },
+  "/staff/find": lookers,
   "/staff/games": games,
   "/staff/games/[slug]": { params: { slug: waiting }, ...games },
   "/staff/reports": reports,
   "/staff/reports/[slug]": { params: { slug }, ...reports },
   "/staff/reports/post/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports },
   "/staff/reports/help/[id=id]": { params: { id: answer }, ...reports },
+  "/api/staff/find": { ...lookers, press: { q: "+1 312 555 0100" } },
   "/api/staff/games/[slug]": { params: { slug: waiting }, ...games, press: { do: "take-down", reason: "Because." } },
   "/api/staff/reports/[slug]": { params: { slug }, ...reports, press: { do: "leave-up" } },
   "/api/staff/posts/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports,
@@ -107,9 +110,9 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.staffRecord.count(), await db.commandReceipt.count(),
   ]);
   const before = await rows();
-  for (const [address, { press }] of Object.entries(ADDRESSES)) {
+  for (const [address, { press, jobs: open, tick }] of Object.entries(ADDRESSES)) {
     if (!press) continue;
-    for (const who of [null, ...people.filter(({ job, ticks }) => !checkers.includes(job) && !ticks.some(tick => tick === "to_check" || tick === "safety"))])
+    for (const who of [null, ...people.filter(({ job, ticks }) => !open.includes(job) && !ticks.some(one => one === tick))])
       expect((await visit(address, who, press)).status, address + " " + who?.id).toBe(404);
   }
   expect(await rows()).toBe(before);
