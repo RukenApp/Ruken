@@ -68,28 +68,28 @@ export const words = {
   signIn: {
     title: "Staff sign-in", go: "Sign in", first: "Sign in with your phone and password first.",
     line: "Type the 6 numbers from the code app on your phone.", code: "The 6 numbers",
-    who: (name: string) => `${name} · signed in with your phone and password`,
+    who: "signed in with your phone and password",
     not: (name: string) => `Not ${name}? Sign out`, busy: "Signing in…",
     // The text itself is off until the owner's card, and this line shows only while it is on.
     newDevice: "New phone or computer? We text you when someone signs in from one.",
     text: "Someone signed in to Ruken staff as you on a new phone or computer. Not you? Tell a Lead now.",
     setUp: {
       welcome: (name: string) => `Welcome to Ruken staff, ${name}`, title: "Set up your code app",
-      line: "Open a code app on your phone (like Google Authenticator), scan this picture, then type the 6 numbers it shows.",
-      picture: "A picture to scan with your code app", cant: "Can't scan it?", type: "Type a code instead",
-      typed: "Type this into your code app", showPicture: "Show the picture", again: "Type your password again to set up your code app.",
+      line: "Get a code app on your phone (like Google Authenticator), scan this picture, then type the 6 numbers it shows.",
+      picture: "A picture to scan with your code app", cant: "On this phone, or can't scan it?", type: "Type a code instead",
+      typed: "In your code app, add a new code and pick the choice to type a key. Put this in, then type the 6 numbers it shows.",
+      copy: "Copy the key", showPicture: "Show the picture", again: "Type your password again. Then scan the new picture.",
+      wrong: "Those numbers didn't work. Check you scanned this picture, then type the newest 6 numbers.",
+      changed: "Set-up was opened somewhere else. Scan this new picture. Wasn't you? Change your password.",
     },
     wrongPassword: "That phone number and password don't open staff sign-in. Check them both, then try again.",
     wrong: "Those numbers didn't work. They change every 30 seconds, so type the new ones.",
-    locked: {
-      title: "Too many tries", line: "You can't sign in from here for now. Try again later. We told the owner.",
-      owner: "You can't sign in from here for now. Try again later.",
-    },
+    locked: { title: "Too many tries", line: "You can't sign in for now. Wait 15 minutes, then try again." },
     lost: {
       open: "Lost your phone?", ask: { lead: "Ask a Lead", owner: "Ask the owner" },
       lead: "A Lead resets your code app. They get your ask and check it's you first. Then you set the code app up again on your new phone.",
       owner: "The owner resets your code app. They get your ask and check it's you first. Then you set the code app up again on your new phone.",
-      self: "Nobody else can reset the owner's code app. Run the code reset job, then sign in and set it up again.",
+      self: "You're the owner, so nobody on staff can reset your code app. You can't do it from this page. Follow \"Owner lost their phone\" in the Ruken guide, then sign in and set it up again.",
       sent: {
         lead: "We asked a Lead. They check it's you, then reset your code app. You set it up again when you sign in.",
         owner: "We asked the owner. They check it's you, then reset your code app. You set it up again when you sign in.",
@@ -102,6 +102,7 @@ export const words = {
     morning: (name: string) => `Good morning, ${name}`, afternoon: (name: string) => `Good afternoon, ${name}`,
     evening: (name: string) => `Good evening, ${name}`,
     waits: (n: number) => n === 1 ? "1 thing needs a person." : `${n} things need a person.`,
+    noRooms: { title: "Nothing here yet", line: "Your rooms aren't ready. They show up here when they are." },
     calm: "Nothing needs a person right now.", firstDays: "You're in your first week. Practice first.",
     soloLine: "You're the only one on staff, so every job is yours for now.",
     brief: {

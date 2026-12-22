@@ -406,6 +406,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 - `tests/journeys/staff/sign-in.pw.ts` › `staff addresses answer 404 without a staff session`
 - `tests/journeys/staff/sign-in.pw.ts` › `a new staff member sets up a code app`
+- `tests/journeys/staff/sign-in.pw.ts` › `set-up opened somewhere else shows a new picture and says so`
 - `tests/journeys/staff/sign-in.pw.ts` › `six numbers open the Desk`
 - `tests/journeys/staff/sign-in.pw.ts` › `wrong numbers say so and too many lock`
 - `tests/journeys/staff/sign-in.pw.ts` › `a lost phone asks a Lead`

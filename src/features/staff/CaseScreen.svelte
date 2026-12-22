@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import ClipThumb from "../../lib/ui/ClipThumb.svelte";
@@ -18,13 +19,18 @@
   let phase = $state("ready"), expanded = $state(false), viewing = $state(-1);
   let frameUrl = $state(""), playState = $state("rest");
   /** The game covers the whole screen, so what is behind it, the room list too, is shut away while it plays. */
-  const covering = (session: HTMLDialogElement) => session.showModal();
-  function stop() {
-    playState = "rest";
-    document.querySelector<HTMLDialogElement>(".session")?.close();
+  const covering = (dialog: HTMLDialogElement) => dialog.showModal();
+  let session = $state<HTMLDialogElement>(), player = $state<HTMLElement>();
+  /** Back to the button that opened the game. A browser that gives a pressed button no focus has none to give back. */
+  async function leave(next: "rest" | "failed") {
+    const played = session;
+    playState = next;
+    played?.close();
     frameUrl = "";
+    await tick();
+    if (played) player?.querySelector("button")?.focus();
   }
-  function failed() { playState = "failed"; frameUrl = ""; }
+  const stop = () => leave("rest"), failed = () => leave("failed");
   async function play() {
     playState = "loading";
     try {
@@ -93,7 +99,7 @@
       {#if view.changes.length}<b>{w.changes}</b><p>{view.changes.join(" · ")}</p>{/if}
     </Tile>
     {#if view.canPlay}
-      <div inert={!!action} data-state={playState}>
+      <div bind:this={player} inert={!!action} data-state={playState}>
         {#if playState === "failed"}<p role="alert">{w.failed}</p>{/if}
         <Button variant="quiet" wide state={playState === "loading" ? "busy" : "rest"} onclick={play}>{w.play}</Button>
         <small>{w.playing}</small>
@@ -104,7 +110,7 @@
   {/snippet}
 </StaffPage>
 {#if frameUrl}
-  <dialog {@attach covering} class="session rk-solid" aria-label={w.playing} data-state={playState} oncancel={event => { event.preventDefault(); stop(); }}>
+  <dialog bind:this={session} {@attach covering} class="session rk-solid" aria-label={w.playing} data-state={playState} oncancel={event => { event.preventDefault(); void stop(); }}>
     <header><b>{w.playing}</b><Button variant="quiet" onclick={stop}>{w.stop}</Button></header>
     <div class="frame"><GameFrame {frameUrl} title={view.name} paused={false} onloaded={() => playState = "ready"}
       onready={() => playState = "ready"} onfailed={failed} /></div>

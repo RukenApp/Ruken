@@ -63,6 +63,7 @@
   games: [{ game: reported.slug, name: reported.name, count: 2 }, { game: "rain-cats", name: "Rain Cats", count: 1 }],
   pages: [{ name: "Fast Frog", handle: "fastfrog", reports: [{ reason: "copied", note: "That's my logo.", changedAt: new Date("2026-12-16T15:00Z") }] }],
 }} /></Story>
+<Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ help: [], reviews: [], talks: [], games: [], pages: [] }} /></Story>
 <Story asChild name="ReportCase ready"><ReportCase onback={() => {}} view={reported} /></Story>
 <Story asChild name="ReportCase take down"><ReportCase onback={() => {}} view={reported} initial="take-down" /></Story>
 <Story asChild name="ReportCase leave up"><ReportCase onback={() => {}} view={reported} initial="leave-up" /></Story>
@@ -88,4 +89,5 @@
 <Story asChild name="StaffShell open owner"><StaffShell view={shell("owner")} current="games" sample={{ open: true }}><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
 <Story asChild name="StaffShell open long name"><StaffShell view={shell("checker", "Bartholomew Featherstonehaugh-Cholmondeley", true)} current="first_week" sample={{ open: true }}><Desk view={shell("checker")} /></StaffShell></Story>
 <Story asChild name="MeCard rest"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "rest" }}><Desk view={shell("lead", "Sam")} /></StaffShell></Story>
+<Story asChild name="MeCard busy"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "busy" }}><Desk view={shell("lead", "Sam")} /></StaffShell></Story>
 <Story asChild name="MeCard failed"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "failed" }}><Desk view={shell("lead", "Sam")} /></StaffShell></Story>

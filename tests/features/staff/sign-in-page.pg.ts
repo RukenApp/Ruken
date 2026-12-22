@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { actions, load } from "../../../src/routes/staff/sign-in/+page.server.ts";
+import { codeAt, fromBase32 } from "../../../src/features/staff/totp.ts";
 import { type Door, origin, password, openDoor } from "./door.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -97,4 +98,18 @@ it("goes straight on to the staff pages when the person is in already", async ()
   });
   expect(await open({ userId: "x" })).toMatchObject({ status: 303, location: "/staff" });
   expect(await open(null)).toMatchObject({ topRow: false, menu: false, door: { state: "password", name: null } });
+});
+
+it("answers a set-up that another session opened with the new picture", async () => {
+  const real = await t.person("new", { role: "curator" }), thief = await t.memberSession(real, "thief");
+  const opened = async (viewer: object) => (await t.inside(async () => load({ locals: { root: t.root, viewer, staff: null } } as never))) as { door: { key: string } };
+  const { door: { key: old } } = await opened(real);
+  await opened(thief);
+  const { result, set } = await press("set-up", { code: await codeAt(fromBase32(old)!, Date.now()) }, { viewer: real });
+  expect(result).toMatchObject({ status: 409, data: { problem: "changed", door: { state: "set-up" } } });
+  expect(set).toEqual([]);
+  const { key } = (result.data as { door: { key: string } }).door;
+  expect(key).not.toBe(old);
+  expect((await opened(real)).door.key).toBe(key);
+  expect((await press("set-up", { code: await codeAt(fromBase32(key)!, Date.now()) }, { viewer: real })).result).toMatchObject({ status: 303, location: "/staff" });
 });

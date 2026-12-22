@@ -12,4 +12,4 @@ export type Door =
   | { state: "paused" };
 
 /** Why a press at the door was refused. */
-export type DoorProblem = "badphone" | "wrongpw" | "many" | "failed" | "wrong" | "locked" | "refused";
+export type DoorProblem = "badphone" | "wrongpw" | "many" | "failed" | "wrong" | "changed" | "locked" | "refused";

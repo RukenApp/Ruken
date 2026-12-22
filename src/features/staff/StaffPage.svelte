@@ -10,15 +10,17 @@
     onback?: () => void; blocked?: boolean; title: string; room?: Room; back?: string; phase: string; children: Snippet; side?: Snippet;
   } = $props();
   let language = $state(false);
+  /** A room itself, and not a case in one. The room list beside it says its name, and is the way back. */
+  const list = $derived(!!room && (!back || back === "/staff/desk"));
 </script>
 
 <div class="staff rk-solid" data-plain data-staff-room={room} data-state={phase}>
-  <div class="wrap" inert={blocked}><TopRow {title} onback={onback ?? (back ? () => visit(back) : undefined)} onlanguage={() => language = true}>
+  <div class="wrap" class:list inert={blocked}><TopRow {title} onback={onback ?? (back ? () => visit(back) : undefined)} onlanguage={() => language = true}>
     {#snippet buttons()}<RoomsButton />{/snippet}
   </TopRow></div>
   {#if language}<LanguagePicker bind:open={language} />{/if}
   <main class:split={!!side}>
-    <div class="column" inert={blocked}>{@render children()}</div>
+    <div class="column" inert={blocked}>{#if list}<h1 class="unseen">{title}</h1>{/if}{@render children()}</div>
     {#if side}<aside class="column">{@render side()}</aside>{/if}
   </main>
 </div>
@@ -30,11 +32,13 @@
   main { max-width: var(--reading-width); margin: auto; padding: var(--space-3) var(--edge) var(--space-7); }
   .staff :global(p), .staff :global(h1) { margin: 0; white-space: pre-line; }
   .staff :global(h1) { font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
+  .unseen { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
   .staff :global(small) { font-size: var(--text-sm); color: var(--sage); }
   .staff :global(.tile .quiet) { background: var(--felt); }
   @media (min-width: 48rem) {
     .split { max-width: var(--game-width); grid-template-columns: minmax(0, 5fr) minmax(18rem, 3fr); align-items: start; }
     aside { position: sticky; top: calc(var(--top-row-height) + var(--space-3)); }
   }
+  @media (min-width: 62.5rem) { .list :global(.where) { visibility: hidden; } .list :global([data-pad-back]) { display: none; } }
   @media (max-width: 37.5rem) { main { padding-inline: var(--space-3); } }
 </style>

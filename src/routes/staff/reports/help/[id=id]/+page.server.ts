@@ -6,5 +6,5 @@ import { caseForStaff } from "../../../../../features/gethelp/gethelp.ts";
 export const load: PageServerLoad = async event => {
   const view = await staffLoad(event, "reports", ({ userId }) => caseForStaff(userId, event.params.id));
   if (!view) error(404);
-  return { fullBleed: true, menu: false, topRow: false, view };
+  return { view };
 };
