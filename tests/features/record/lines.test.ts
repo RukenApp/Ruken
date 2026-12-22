@@ -9,9 +9,13 @@ const line: NewLine = { actor: "person", ...press, at, action: "report.page.take
 
 /** What a line never holds (section 3.1). */
 const personal = {
-  "a phone number": ["+13125550101", "+1 (312) 555-0101", "312-555-0101", "3125550101", "+44 20 7946 0958"],
+  "a phone number": ["+13125550101", "+1 (312) 555-0101", "312-555-0101", "3125550101", "+44 20 7946 0958",
+    "312 - 555 - 0101", "312–555–0101", "312 – 555 – 0101", "312/555/0101", "312\u00a0555\u00a00101", "312.555.0101", "1-312-555-0101",
+    "3125550101x12", "44 20 7946 0958", "020 7946 0958", "06 12 34 56 78", "06.12.34.56.78", "612 345 678", "98765 43210"],
   "an email": ["mia@example.test", "mia.lee+1@mail.example.test"],
-  "a birth date": ["2010-05-05", "2010-05-05T00:00:00.000Z", "05/05/2010", "5.5.2010"],
+  "a birth date": ["2010-05-05", "2010-05-05T00:00:00.000Z", "05/05/2010", "5.5.2010",
+    "May 5, 2010", "may 5th 2010", "5 May 2010", "5th of May 2010", "05-Sep-2010", "2010 May 5", "2010/05/05", "2010–05–05", "05 / 05 / 2010",
+    "05/05/10", "5-5-10", "05.05.10", "26/05/10", "10/05/26", "20100505", "31.12.1999", "05 05 2010", "5 5 2010", "2010 05 05"],
 };
 const shapes = Object.entries(personal).flatMap(([what, values]) => values.map(value => [what, value] as const));
 
@@ -42,14 +46,13 @@ it.each(shapes)("refuses %s in detail and as a subject: %s", (_what, value) => {
 
 it.each(shapes)("blots %s out of what was written, and keeps the rest: %s", (_what, value) => {
   const written = `They said ${value}, twice.`;
-  const kept = expect.stringMatching(/^They said •••.*, twice\.$/);
   for (const text of [
     lineRow({ ...line, why: written }).why,
     ...Object.values(aiCallRow({ at, port: "writer", adapter: "fake", purpose: "ask", costMicros: 0, question: written, answer: written }))
       .filter(field => typeof field === "string" && field.startsWith("They")) as string[],
   ]) {
-    expect(text).toEqual(kept);
-    expect(text).not.toContain(value);
+    // An ISO time and an extension leave a tail that says nothing.
+    expect(text).toMatch(/^They said (?:\+?\d )?\(?•••(?:T00:00:00\.000Z|x12)?, twice\.$/);
   }
 });
 
@@ -71,6 +74,24 @@ it("does not put a refused value in its message", () => {
   } catch (error) {
     expect(String(error)).not.toContain("312");
   }
+});
+
+it.each(["Suspended until 2026-12-29", "Price 19.99 24.99 29.99", "Copied 2048 1024 512", "Version 1.10.2026", "Game 1942 (1984) 3",
+  "Counts: 12 15 18 20 31", "Seen December 20, 2026 and 21 Dec 2026", "From 12/20/26 to 12/29/2026, 12 reports", "At 09:00 2026-12-29 10:05 2048 1024 512",
+  "Odds 0.05 0.10 0.15 0.20", "Build 10.2.15", "Made in May 2010", "Until 01/05/2027 12 reports", "Pages 100-2000", "1,200 300 4000 plays",
+])("keeps an ordinary fact: %s", why => {
+  expect(lineRow({ ...line, why }).why).toBe(why);
+});
+
+it("keeps dates near the line's own and hides older ones, two personal shapes beside each other too", () => {
+  const why = "Born 2010-05-05/2011-06-06, call 312-555-0101 312-555-0102 or mia@example.test before 2027-01-05";
+  expect(lineRow({ ...line, why }).why).toBe("Born •••/•••, call ••• ••• or ••• before 2027-01-05");
+  expect(lineRow({ ...line, at: new Date("2011-01-01T00:00:00Z"), why: "Seen 2010-05-05" }).why).toBe("Seen 2010-05-05");
+});
+
+it("logs a limit of $1,000 in cents, and refuses it in micros", () => {
+  expect(lineRow({ ...line, action: "ai.limit", detail: { limitCents: 100_000 } }).detail).toEqual({ limitCents: 100_000 });
+  expect(() => lineRow({ ...line, action: "ai.limit", detail: { limitMicros: 1_000_000_000 } })).toThrow("only codes");
 });
 
 it("leaves ordinary words, small numbers and ids with digits alone", () => {

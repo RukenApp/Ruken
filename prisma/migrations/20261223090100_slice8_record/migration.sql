@@ -1,3 +1,5 @@
+BEGIN;
+
 SET LOCAL lock_timeout = '5s';
 
 CREATE TYPE "RecordActor" AS ENUM ('person', 'ai', 'system');
@@ -130,3 +132,5 @@ CREATE TRIGGER "AiCall_append_only" BEFORE UPDATE OR DELETE ON "AiCall"
 
 CREATE TRIGGER "AiCall_append_only_truncate" BEFORE TRUNCATE ON "AiCall"
     FOR EACH STATEMENT EXECUTE FUNCTION "AiCall_append_only"();
+
+COMMIT;

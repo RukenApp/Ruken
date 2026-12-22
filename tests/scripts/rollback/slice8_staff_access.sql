@@ -1,3 +1,10 @@
+BEGIN;
+
+SET LOCAL lock_timeout = '5s';
+
+-- Held until COMMIT, so no row can arrive between the check and the drops.
+LOCK TABLE "StaffSession", "StaffCodeApp", "StaffTick", "StaffMember" IN ACCESS EXCLUSIVE MODE;
+
 DO $$
 BEGIN
   IF EXISTS (SELECT FROM "StaffSession") THEN
@@ -20,3 +27,5 @@ DROP TABLE "StaffTick";
 DROP TABLE "StaffMember";
 DROP TYPE "StaffRoom";
 DROP TYPE "StaffJob";
+
+COMMIT;

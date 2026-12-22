@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
+import pg from "pg";
 import {
   aiBudget, aiCalls, answerSpotCheck, appendRecord, disagreeRate, recordAiCall, recordLines, setAiLimit, spotChecks, tell,
-  type NewAiCall, type NewLine, type Press,
+  type NewAiCall, type NewLine, type Press, type See,
 } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -12,7 +13,7 @@ const handle = databasePerRequest(() => db, () => {});
 const inside = async (work: () => Promise<void>) => handle({
   event: {} as never, resolve: async () => { await work(); return new Response(); },
 });
-// A Tuesday. The Chicago week starts on Monday 21 December at 06:00 UTC.
+// A Tuesday. The last full Chicago week is Monday 14 to Monday 21 December, each at 06:00 UTC.
 const now = new Date("2026-12-22T12:00:00Z");
 const minutes = (count: number) => new Date(now.getTime() + count * 60_000);
 const press: Press = { actorId: "checker", job: "checker", why: "Copied", doneAlone: false };
@@ -153,39 +154,62 @@ it("answers 50 at a time, newest first, with no line lost or repeated on a share
   }
 }));
 
-it("picks five of the week's quick calls by the seed, and keeps the checked ones", () => inside(async () => {
-  const sunday = new Date("2026-12-21T05:59:59Z"), monday = new Date("2026-12-21T06:00:00Z");
-  await ask(call({ at: sunday }), call({ port: "pictures" }), call({ port: "writer", purpose: "ask" }), call({ at: minutes(1) }));
-  expect(await spotChecks("seed", now)).toEqual([]);
-  const ids = await ask(...Array.from({ length: 12 }, () => call({ at: monday })));
-  const five = await spotChecks("seed", now);
-  expect(five).toHaveLength(5);
-  expect(five.every(({ id, agreed }) => ids.includes(id) && agreed === null)).toBe(true);
-  expect(await spotChecks("seed", now)).toEqual(five);
-  expect((await spotChecks("another", now)).map(({ id }) => id)).not.toEqual(five.map(({ id }) => id));
+const answer = (aiCallId: string, at: Date, agreed = false) => db.$transaction(tx =>
+  answerSpotCheck(tx, { aiCallId, checkedById: "lead", agreed, seed: "seed", now: at }));
 
-  const answer = (aiCallId: string, agreed = false) => db.$transaction(tx =>
-    answerSpotCheck(tx, { aiCallId, checkedById: "lead", agreed, seed: "seed", now }));
-  const left = ids.find(id => !five.some(each => each.id === id))!;
-  expect(await answer(left)).toBe(404);
-  expect(await answer("missing")).toBe(404);
-  const both = await Promise.all([answer(five[4]!.id), answer(five[4]!.id)]);
-  expect(both).toContainEqual({ agreed: false });
-  expect(both).toContain(409);
-  expect(await answer(five[4]!.id, true)).toBe(409);
-  expect(await db.aiSpotCheck.findMany()).toEqual([
-    { aiCallId: five[4]!.id, week: new Date("2026-12-21"), checkedById: "lead", agreed: false, at: now },
-  ]);
-  await ask(...Array.from({ length: 20 }, () => call()));
-  const after = await spotChecks("seed", now);
-  expect(after).toHaveLength(5);
-  expect(after[0]).toMatchObject({ id: five[4]!.id, agreed: false });
-  expect(await disagreeRate()).toEqual({ checked: 1, disagreed: 1 });
+it("picks five of last week's quick calls by the seed, and new calls change nothing", () => inside(async () => {
+  const from = new Date("2026-12-14T06:00:00Z"), last = new Date("2026-12-21T05:59:59.999Z");
+  await ask(call({ at: new Date(from.getTime() - 1) }), call({ at: new Date(last.getTime() + 1) }), call(),
+    call({ at: from, port: "pictures" }), call({ at: from, port: "writer", purpose: "ask" }));
+  expect(await spotChecks("seed", now)).toEqual([]);
+  const ids = await ask(call({ at: from }), call({ at: last }));
+  expect((await spotChecks("seed", now)).map(({ id }) => id).sort()).toEqual([...ids].sort());
+  ids.push(...await ask(...Array.from({ length: 10 }, () => call({ at: from }))));
+  const five = await spotChecks("seed", now);
+  const order = five.map(({ id }) => id);
+  expect(new Set(order).size).toBe(5);
+  expect(five.every(({ id, agreed }) => ids.includes(id) && agreed === null)).toBe(true);
+  expect((await spotChecks("another", now)).map(({ id }) => id)).not.toEqual(order);
+
+  expect(await answer(ids.find(id => !order.includes(id))!, now)).toBe(404);
+  expect(await answer("missing", now)).toBe(404);
+  // One a day from the week's first moment to its last, with new calls before each.
+  const days = ["2026-12-21T06:00:00Z", "2026-12-22T12:00:00Z", "2026-12-24T12:00:00Z", "2026-12-26T12:00:00Z", "2026-12-28T05:59:59Z"];
+  for (const [n, day] of days.entries()) {
+    const at = new Date(day);
+    await ask(...Array.from({ length: 40 }, () => call({ at })));
+    expect(await spotChecks("seed", at)).toMatchObject(order.map((id, place) => ({ id, agreed: place < n ? true : null })));
+    expect(await answer(order[n]!, at, true)).toEqual({ agreed: true });
+  }
+  expect(await disagreeRate()).toEqual({ checked: 5, disagreed: 0 });
+  // The next week has its own five.
+  const next = await spotChecks("seed", new Date("2026-12-28T06:00:00Z"));
+  expect(next).toHaveLength(5);
+  expect(next.some(({ id }) => ids.includes(id))).toBe(false);
+}));
+
+it("keeps one answer for a call, and none when the press rolls back", () => inside(async () => {
+  const [id] = await ask(call({ at: new Date("2026-12-16T12:00:00Z") }));
   await expect(db.$transaction(async tx => {
-    await answerSpotCheck(tx, { aiCallId: after[1]!.id, checkedById: "lead", agreed: true, seed: "seed", now });
+    await answerSpotCheck(tx, { aiCallId: id!, checkedById: "lead", agreed: true, seed: "seed", now });
     throw new Error("the press failed");
   })).rejects.toThrow("the press failed");
-  expect(await disagreeRate()).toEqual({ checked: 1, disagreed: 1 });
+  expect(await db.aiSpotCheck.count()).toBe(0);
+  const both = await Promise.all([answer(id!, now), answer(id!, now)]);
+  expect(both).toContainEqual({ agreed: false });
+  expect(both).toContain(409);
+  expect(await answer(id!, now, true)).toBe(409);
+  expect(await db.aiSpotCheck.findMany()).toEqual([
+    { aiCallId: id!, week: new Date("2026-12-14"), checkedById: "lead", agreed: false, at: now },
+  ]);
+}));
+
+it("starts and ends the week at Chicago midnight when the clocks change", () => inside(async () => {
+  // Summer time ends on Sunday 1 November 2026, so that week starts at 05:00 UTC and ends at 06:00.
+  const inWeek = ["2026-10-26T05:00:00Z", "2026-11-02T05:59:59Z"], outside = ["2026-10-26T04:59:59Z", "2026-11-02T06:00:00Z"];
+  const ids = await ask(...inWeek.map(at => call({ at: new Date(at) })));
+  await ask(...outside.map(at => call({ at: new Date(at) })));
+  expect((await spotChecks("seed", new Date("2026-11-04T12:00:00Z"))).map(({ id }) => id).sort()).toEqual(ids.sort());
 }));
 
 it("counts how often people disagreed over the last 60 checks", () => inside(async () => {
@@ -195,10 +219,11 @@ it("counts how often people disagreed over the last 60 checks", () => inside(asy
   expect(await disagreeRate()).toEqual({ checked: 60, disagreed: 1 });
 }));
 
-it("holds each Chicago month to its own limit, which is 0 until it is set", () => inside(async () => {
+const setLimit = (limitMicros: number, at = now) => db.$transaction(tx => setAiLimit(tx, { limitMicros, changedById: "lead", now: at }));
+
+it("holds each Chicago month to its own spend, and is 0 until a limit is set", () => inside(async () => {
   expect(await aiBudget(now)).toEqual({ limitMicros: 0, spentMicros: 0, reached: true });
-  const set = (limitMicros: number) => db.$transaction(tx => setAiLimit(tx, { limitMicros, changedById: "lead", now }));
-  await set(100);
+  await setLimit(100);
   await Promise.all([ask(call({ costMicros: 60 })), ask(call({ costMicros: 30 }))]);
   expect(await aiBudget(now)).toEqual({ limitMicros: 100, spentMicros: 90, reached: false });
   await expect(db.$transaction(async tx => {
@@ -208,9 +233,90 @@ it("holds each Chicago month to its own limit, which is 0 until it is set", () =
   expect((await aiBudget(now)).spentMicros).toBe(90);
   await ask(call({ costMicros: 10 }));
   expect((await aiBudget(now)).reached).toBe(true);
-  await set(500);
+  await setLimit(500);
   expect(await aiBudget(now)).toEqual({ limitMicros: 500, spentMicros: 100, reached: false });
-  // Midnight in Chicago is 06:00 UTC.
-  expect((await aiBudget(new Date("2027-01-01T05:59:59Z"))).limitMicros).toBe(500);
-  expect(await aiBudget(new Date("2027-01-01T06:00:00Z"))).toEqual({ limitMicros: 0, spentMicros: 0, reached: true });
+  expect((await aiBudget(new Date("2026-11-30T12:00:00Z"))).limitMicros).toBe(0);
 }));
+
+it("carries the limit into a new month, where the first costs make its row", () => inside(async () => {
+  await setLimit(500, new Date("2026-10-10T12:00:00Z"));
+  await ask(call({ at: new Date("2026-10-10T12:00:00Z"), costMicros: 500 }));
+  // Midnight in Chicago is 06:00 UTC in winter. A month was skipped.
+  const before = new Date("2027-01-01T05:59:59Z"), after = new Date("2027-01-01T06:00:00Z");
+  expect(await aiBudget(after)).toEqual({ limitMicros: 500, spentMicros: 0, reached: false });
+  await Promise.all(Array.from({ length: 6 }, () => ask(call({ at: after, costMicros: 7 }))));
+  expect(await aiBudget(after)).toEqual({ limitMicros: 500, spentMicros: 42, reached: false });
+  expect((await aiBudget(before)).spentMicros).toBe(0);
+  expect(await db.aiBudget.findUnique({ where: { month: new Date("2027-01-01") } })).toMatchObject({
+    changedById: "lead", changedAt: new Date("2026-10-10T12:00:00Z"),
+  });
+  await setLimit(40, after);
+  expect(await aiBudget(after)).toEqual({ limitMicros: 40, spentMicros: 42, reached: true });
+  // Setting a limit in a month whose first cost comes at the same moment keeps both.
+  const february = new Date("2027-02-02T12:00:00Z");
+  await Promise.all([setLimit(900, february), ask(call({ at: february, costMicros: 5 }))]);
+  expect(await aiBudget(february)).toEqual({ limitMicros: 900, spentMicros: 5, reached: false });
+}));
+
+it("counts a cost even when no limit was ever set", () => inside(async () => {
+  await ask(call({ costMicros: 5 }));
+  expect(await aiBudget(now)).toEqual({ limitMicros: 0, spentMicros: 5, reached: true });
+}));
+
+it("shows one subject's lines, and still only a person's own to them", () => inside(async () => {
+  await write(line(), line({ actorId: "lead", at: minutes(1) }), line({ subjectId: "member2" }), line({ subjectKind: "account" }));
+  const about = { kind: "page", id: "member" };
+  const found = async (ask: object) => (await recordLines({ see: "every", about, ...ask }))!.lines.map(({ actorId }) => actorId);
+  expect(await found({})).toEqual(["lead", "checker"]);
+  expect(await found({ see: { own: "checker" } })).toEqual(["checker"]);
+  expect(await found({ see: { own: "member" } })).toEqual([]);
+  expect(await found({ show: "look_ups" })).toEqual([]);
+  for (const bad of [{ kind: "page" }, { id: "member" }, { kind: "", id: "member" }, { kind: "page", id: "" }])
+    await expect(recordLines({ see: "every", about: bad as typeof about }), JSON.stringify(bad)).rejects.toThrow("missing");
+}));
+
+it("shows nobody's lines when whose to show is missing", () => inside(async () => {
+  await write(line());
+  await ask(call());
+  for (const see of [{ own: undefined }, { own: null }, { own: "" }, {}, undefined, null] as unknown as See[]) {
+    await expect(recordLines({ see }), JSON.stringify(see)).rejects.toThrow();
+    await expect(aiCalls({ see }), JSON.stringify(see)).rejects.toThrow();
+  }
+}));
+
+it("reads a deep page and one subject from their indexes, not every newer line", async () => {
+  await db.$executeRaw`INSERT INTO "StaffRecord" (id, at, actor, "actorId", action, room, "subjectKind", "subjectId")
+    SELECT 'line' || n, ${now}::timestamptz - n * interval '1 minute', 'person', 'checker', 'account.open', 'find', 'account', 'member' || n % 500
+    FROM generate_series(1, 20000) n`;
+  await db.$executeRaw`INSERT INTO "AiCall" (id, at, port, adapter, purpose)
+    SELECT 'call' || n, ${now}::timestamptz - n * interval '1 minute', 'decisions', 'fake', 'report' FROM generate_series(1, 20000) n`;
+  await db.$executeRaw`ANALYZE`;
+  const seen: { query: string; params: string }[] = [];
+  const { PrismaClient } = await import("../../support/generated/prisma/client.ts");
+  const { PrismaPg } = await import("@prisma/adapter-pg");
+  const logged = new PrismaClient({ adapter: new PrismaPg({ connectionString: database.url }), log: [{ emit: "event", level: "query" }] });
+  logged.$on("query", event => { seen.push(event); });
+  const place = { at: minutes(-19_000), id: "zzz" };
+  const cursor = btoa(place.at.toISOString() + "/" + place.id).replace(/=+$/, "");
+  try {
+    await databasePerRequest(() => logged as unknown as typeof db, () => {})({ event: {} as never, resolve: async () => {
+      expect((await recordLines({ see: "every", cursor }))!.lines[0]!.id).toBe("line19000");
+      expect((await aiCalls({ see: "every", cursor }))!.calls[0]!.id).toBe("call19000");
+      expect((await recordLines({ see: "every", about: { kind: "account", id: "member7" } }))!.lines).toHaveLength(40);
+      return new Response();
+    } });
+  } finally { await logged.$disconnect(); }
+  const reads = seen.filter(({ query }) => /FROM "public"\."(?:StaffRecord|AiCall)"/.test(query));
+  expect(reads).toHaveLength(3);
+  const client = new pg.Client({ connectionString: database.url });
+  await client.connect();
+  try {
+    for (const { query, params } of reads) {
+      const { rows } = await client.query("EXPLAIN (ANALYZE, FORMAT JSON) " + query, JSON.parse(params));
+      const plan = JSON.stringify(rows[0]["QUERY PLAN"]);
+      expect(plan).toContain("Index");
+      const dropped = [...plan.matchAll(/"Rows Removed by [^"]+":(\d+)/g)].reduce((sum, [, count]) => sum + Number(count), 0);
+      expect(dropped, plan).toBeLessThan(100);
+    }
+  } finally { await client.end(); }
+}, 30_000);
