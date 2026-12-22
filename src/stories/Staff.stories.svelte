@@ -15,7 +15,7 @@
   };
   const view: Review = {
     slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample",
-    waiting: true, decided: null, own: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
+    waiting: true, decided: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
       { title: "About", value: "Bring the last firefly home before sunrise.", before: "Get home before sunrise." },
@@ -27,7 +27,7 @@
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };
   const reported: Reported = {
-    name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", own: null, reports: [
+    name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", own: null, rest: null, canRemove: true, reports: [
       { reason: "ads", note: "There's an ad between levels.", changedAt: new Date("2026-12-17T10:00Z") },
       { reason: "broken", note: "The second level doesn't start.", changedAt: new Date("2026-12-16T17:33Z") },
     ],
@@ -57,7 +57,7 @@
 <Story asChild name="CaseScreen decided"><CaseScreen onback={() => {}} view={{ ...view, decided: "Gets in on Friday" }} /></Story>
 <Story asChild name="CaseScreen own"><CaseScreen onback={() => {}} view={{ ...view, own: "yours" }} /></Story>
 <Story asChild name="CaseScreen send back"><CaseScreen onback={() => {}} {view} initial="send-back" /></Story>
-<Story asChild name="CaseScreen reported by them"><CaseScreen onback={() => {}} view={{ ...view, canRemove: false }} /></Story>
+<Story asChild name="CaseScreen reported by them"><CaseScreen onback={() => {}} view={{ ...view, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="CaseScreen take down"><CaseScreen onback={() => {}} {view} initial="take-down" /></Story>
 <Story asChild name="ReportsList ready"><ReportsList onback={() => {}} view={{
   help: [{ id: "answer", words: "Send me your password.", game: "Moss Runner", count: 1 }],
@@ -68,6 +68,7 @@
 <Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ help: [], reviews: [], talks: [], games: [], pages: [] }} /></Story>
 <Story asChild name="ReportCase ready"><ReportCase onback={() => {}} view={reported} /></Story>
 <Story asChild name="ReportCase own"><ReportCase onback={() => {}} view={{ ...reported, own: "reported" }} /></Story>
+<Story asChild name="ReportCase only leave up"><ReportCase onback={() => {}} view={{ ...reported, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="ReportCase take down"><ReportCase onback={() => {}} view={reported} initial="take-down" /></Story>
 <Story asChild name="ReportCase leave up"><ReportCase onback={() => {}} view={reported} initial="leave-up" /></Story>
 <Story asChild name="PostCase review ready"><PostCase onback={() => {}} view={review} /></Story>

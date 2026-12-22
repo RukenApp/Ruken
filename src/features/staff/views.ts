@@ -1,6 +1,8 @@
 import type { Own } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
 
+/** The press on a game that someone else makes, and why, when this person still has the others. */
+type Rest = "down_reported" | "down_yours" | "let_in" | null;
 type Kind = "game" | "back" | "update";
 export interface Queue {
   now: number;
@@ -8,7 +10,7 @@ export interface Queue {
   week: { day: string; taken: number; seats: number };
 }
 export interface Review {
-  slug: string; name: string; maker: string; kind: Kind; admitted: number; version: string; own: Own;
+  slug: string; name: string; maker: string; kind: Kind; admitted: number; version: string; own: Own; rest: Rest;
   canPlay: boolean; waiting: boolean; canRemove: boolean; decided: string | null; parts: Part[];
   rows: { title: string; value: string | null; before: string | null }[];
   clips: { label: string; src: string; poster: string; held: boolean }[];
@@ -25,7 +27,7 @@ export interface Reports {
   pages: { handle: string; name: string; reports: Report[] }[];
 }
 export interface Reported {
-  slug: string; name: string; state: string; version: string; own: Own; reports: Report[];
+  slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; reports: Report[];
 }
 
 export function waited(since: string, now: number, locale: string) {

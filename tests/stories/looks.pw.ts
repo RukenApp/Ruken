@@ -319,6 +319,14 @@ for (const name of ["CaseScreen own", "ReportCase own", "PostCase own", "HelpCas
     await expect(card.getByRole("button")).toHaveCount(0);
   });
 
+for (const [name, buttons] of [["CaseScreen reported by them", ["Let it in", "Send it back"]], ["ReportCase only leave up", ["Leave it up"]]] as const)
+  test(`the decision card says why Take it down is missing: ${name}`, async ({ page }) => {
+    await open(page, name);
+    const card = page.locator(".tile", { hasText: "Your call" });
+    await expect(card.getByRole("button")).toHaveText([...buttons]);
+    await expect(card).toContainText("You reported this game, so someone else takes it down.");
+  });
+
 for (const name of ["CaseScreen send back", "PostCase take down", "HelpCase confirming"])
   test(`a long card scrolls under its title, with its button in view: ${name}`, async ({ page }) => {
     await open(page, name, { width: 844, height: 390 });
