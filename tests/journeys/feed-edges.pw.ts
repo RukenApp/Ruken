@@ -1,7 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { FeedPage } from "../../src/features/feed/service.ts";
+import { words } from "../../src/lib/words/en.ts";
+import { hold } from "../support/hold.ts";
+import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp, presetConsent } from "../support/phone.ts";
-import { waitForState } from "../support/wait.ts";
+import { pageHasSettled, waitForState } from "../support/wait.ts";
 
 const feed = (page: Page) => page.locator("[data-feed]");
 const ids = (page: Page) => page.locator("[data-id]").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-id")));
@@ -119,43 +122,85 @@ test("failed pagination retries without replacing a shown clip", async ({ page }
   await page.getByRole("button", { name: "Try again" }).click();
   await continued(page, before);
 });
-test("an account button pressed while a tab is on its way still opens, over that tab", async ({ page }) => {
-  const sheet = page.locator("[data-sheet]");
-  const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
-  const signedOut = {
-    Followed: "Sign in to see makers you follow",
-    "Your turn": "Sign in to see games friends send",
-  };
+const signedOut = { Followed: "Sign in to see makers you follow", "Your turn": "Sign in to see games friends send" };
+async function openFollowed(page: Page) {
   await openApp(page, "/feed");
   await waitForState(feed(page), "ready");
   await page.getByRole("tab", { name: "Followed" }).click();
   await expect(page.getByRole("heading", { name: signedOut.Followed })).toBeVisible();
-  // The browser keeps the sheet's address once it has been open, so its next press has nothing to fetch first.
-  await press("Sign in");
-  await waitForState(sheet, "blank");
-  await press("Close");
-  await expect(sheet).toHaveCount(0);
+}
+test("an account button pressed while a tab is on its way opens at once, and the late tab leaves it alone", async ({ page }) => {
+  const sheet = page.locator("[data-sheet]");
+  const phone = page.getByLabel(words.field.phone, { exact: true });
   // A tab first asks which page its address is, then for that page's data. A press can land during either.
-  for (const [tab, held, action] of [
-    ["Your turn", "**/feed/your-turn/__route.js", "Sign in"],
-    ["Followed", "**/feed/followed/__data.json*", "Make an account"],
+  for (const held of ["__route.js", "__data.json*"]) {
+    for (const action of ["Sign in", "Make an account"]) {
+      await openFollowed(page);
+      const tab = await hold(page, "**/feed/your-turn/" + held);
+      await page.getByRole("tab", { name: "Your turn" }).click();
+      await tab.asked;
+      await page.getByRole("button", { name: action, exact: true }).click();
+      await waitForState(sheet, "blank");
+      await phone.fill("555");
+      await tab.release("**/feed/your-turn/__data.json*");
+      await pageHasSettled(page);
+      await expect(phone).toBeFocused();
+      await expect(phone).toHaveValue(/555/);
+      await page.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+      // Back where the button was, and the tab still answers.
+      await expect(page.getByRole("heading", { name: signedOut.Followed })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Followed" })).toHaveAttribute("aria-selected", "true");
+      await page.getByRole("tab", { name: "Your turn" }).click();
+      await expect(page.getByRole("heading", { name: signedOut["Your turn"] })).toBeVisible();
+      await page.unrouteAll();
+    }
+  }
+});
+test("a tab, Search or Back pressed after an account button wins over its late sheet", async ({ page }) => {
+  await plugInPad(page);
+  const fresh = page.getByRole("tab", { name: "Fresh" });
+  const later: [() => Promise<unknown>, string][] = [
+    [() => fresh.click(), "/feed"],
+    [async () => { await fresh.focus(); await page.keyboard.press("Enter"); }, "/feed"],
+    [() => pressPad(page, PAD.lb), "/feed"],
+    [() => page.goBack(), "/feed"],
+    [() => page.getByRole("button", { name: "Search" }).click(), "/search"],
+  ];
+  for (const [press, address] of later) {
+    await openFollowed(page);
+    const sheet = await hold(page, "**/sign-in/__route.js");
+    // Held too, so the sheet's answer comes while the later press is still on its way.
+    const next = await hold(page, "**" + address + "/__data.json*");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await sheet.asked;
+    await press();
+    await next.asked;
+    await sheet.release();
+    await pageHasSettled(page);
+    await expect(page.locator("[data-sheet]")).toHaveCount(0);
+    await next.release();
+    await expect(page).toHaveURL(address);
+    await pageHasSettled(page);
+    await expect(page.locator("[data-sheet]")).toHaveCount(0);
+    await page.unrouteAll();
+  }
+});
+test("Search or Back pressed after a tab wins over the late tab", async ({ page }) => {
+  for (const [press, address] of [
+    [() => page.getByRole("button", { name: "Search" }).click(), "/search"],
+    [() => page.goBack(), "/feed"],
   ] as const) {
-    const asked = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
-    await page.route(held, async (route) => {
-      asked.resolve();
-      await release.promise;
-      await route.continue();
-    });
-    await page.getByRole("tab", { name: tab }).click();
-    await asked.promise;
-    await press(action);
-    release.resolve();
-    await expect(page.getByRole("tab", { name: tab, includeHidden: true })).toHaveAttribute("aria-selected", "true");
-    await waitForState(sheet, "blank");
-    await press("Close");
-    await expect(sheet).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: signedOut[tab] })).toBeVisible();
+    await openFollowed(page);
+    const tab = await hold(page, "**/feed/your-turn/__route.js");
+    await page.getByRole("tab", { name: "Your turn" }).click();
+    await tab.asked;
+    await press();
+    await expect(page).toHaveURL(address);
+    await tab.release("**/feed/your-turn/__data.json*");
+    await pageHasSettled(page);
+    await expect(page).toHaveURL(address);
+    await page.unrouteAll();
   }
 });
 test("a swipe made before the page's script arrives keeps its place", async ({ page }) => {
@@ -165,7 +210,11 @@ test("a swipe made before the page's script arrives keeps its place", async ({ p
     await release.promise;
     await route.continue();
   });
-  await page.goto("/feed", { waitUntil: "commit" });
+  // A slow server leaves the clips out of its first page.
+  await expect(async () => {
+    const answer = await page.goto("/feed", { waitUntil: "commit" });
+    expect(await answer!.text()).toContain("data-id=");
+  }).toPass();
   const second = page.locator("[data-id]").nth(1);
   const id = (await second.getAttribute("data-id"))!;
   // The styles make it scroll, and they can come after the clips.

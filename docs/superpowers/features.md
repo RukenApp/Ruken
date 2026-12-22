@@ -80,7 +80,9 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `leaving during pagination returns to a ready feed`
 - `tests/journeys/feed-edges.pw.ts` › `a slow first page shows loading, failure and a working retry`
 - `tests/journeys/feed-edges.pw.ts` › `failed pagination retries without replacing a shown clip`
-- `tests/journeys/feed-edges.pw.ts` › `an account button pressed while a tab is on its way still opens, over that tab`
+- `tests/journeys/feed-edges.pw.ts` › `an account button pressed while a tab is on its way opens at once, and the late tab leaves it alone`
+- `tests/journeys/feed-edges.pw.ts` › `a tab, Search or Back pressed after an account button wins over its late sheet`
+- `tests/journeys/feed-edges.pw.ts` › `Search or Back pressed after a tab wins over the late tab`
 - `tests/journeys/feed-edges.pw.ts` › `a swipe made before the page's script arrives keeps its place`
 - `tests/journeys/feed.pw.ts` › `keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear`
 - `tests/journeys/feed.pw.ts` › `feed controls fit short portraits and landscape tablets with browser bars`
@@ -204,6 +206,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A tap made offline goes through when the connection is back: `tests/journeys/feed-actions.pw.ts` › `a like made with no connection waits and is saved once when the connection returns`
 - More or less like this, and Report this game: `tests/journeys/feed-actions.pw.ts` › `the taste card keeps more and less of a game and its maker and reports the game`
 - A signed-out tap asks to sign in: `tests/journeys/feed-actions.pw.ts` › `a signed-out visitor tapping Like is asked to sign in and the like is kept after`
+- `tests/journeys/feed-actions.pw.ts` › `a Like tapped while a tab is on its way is kept after signing in`
 
 ## Follow, Followed, and the tabs (slice 5)
 

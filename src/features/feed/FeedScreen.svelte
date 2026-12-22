@@ -2,8 +2,8 @@
 <script lang="ts">
   import { feedEvents } from "./feed-events.ts";
   import { getContext, onDestroy, tick, untrack } from "svelte";
-  import { goto, invalidateAll } from "$app/navigation";
-  import { resolve } from "$app/paths";
+  import { goto, invalidateAll, preloadData } from "$app/navigation";
+  import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import { loader } from "../../lib/machines/loader.ts";
@@ -137,7 +137,17 @@
     const video = document.querySelector<HTMLVideoElement>("[data-current=true] video");
     if (video) sound.tap(video);
   }
+  // The last thing someone does wins. Kit gives a press its turn only when the server has said which page it is for, so
+  // an early press could take the screen from a later one. A tab and the account sheet get their answers first, and go
+  // ahead only if nothing else has moved since.
+  let moves = 0;
+  let picked = $derived(tab);
+  function stay() {
+    picked = tab;
+    return ++moves;
+  }
   function openGame() {
+    stay();
     if (item) void goto(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
   }
   function remove(slug: string, undoId?: string) {
@@ -179,6 +189,8 @@
     task.tap();
   }
   function press(kind: string, replay = false) {
+    // A mark on the clip leaves a tab on its way alone. Anything else opens something that tab would take away.
+    if (!signedIn || !["like", "save", "repost", "follow", "wishlist", "remove"].includes(kind)) stay();
     if (kind === "studio") return void goto(resolve("/studio"));
     if (kind === "inbox" && signedIn) {
       void goto(resolve("/inbox"));
@@ -230,17 +242,13 @@
     if (item) shareVia(key, w.message(item.name), link);
   }
   let sendingAfterSignIn = false;
-  // The tab on its way in. Its page would take away a sheet opened before it, so an account press waits for it. Only the
-  // last press counts: two during the wait open one sheet, and another tab takes over.
-  let arriving: Promise<void> | undefined;
-  let presses = 0;
   async function account(path: "/sign-in" | "/sign-up") {
-    const mine = ++presses;
-    await arriving?.catch(() => {});
-    if (mine !== presses) return;
+    const mine = stay();
     const address = page.url.pathname + page.url.search;
     const next = sendingAfterSignIn ? address : destination(address);
     close(true);
+    await match(path).catch(() => {});
+    if (mine !== moves) return;
     void goto(resolve(`${path}?next=${encodeURIComponent(next)}`), {
       shallow: true, reset: false, state: { account: true, revealed: page.state.revealed },
     });
@@ -263,13 +271,15 @@
   });
   const signin = () => account("/sign-in");
   const make = () => account("/sign-up");
-  function choose(value: string) {
+  async function choose(value: string) {
+    const mine = stay();
     const next = TABS.find((t) => t.key === value);
-    if (next && (next.key !== tab || page.url.pathname !== next.href)) {
-      if (item) sound.leave();
-      presses++;
-      arriving = goto(resolve(next.href), { reset: false });
-    }
+    if (!next || (next.key === tab && page.url.pathname === next.href)) return;
+    picked = next.key;
+    await preloadData(resolve(next.href)).catch(() => {});
+    if (mine !== moves) return;
+    if (item) sound.leave();
+    void goto(resolve(next.href), { reset: false });
   }
   function step(by: 1 | -1 | null) {
     const next = by && tabFrom(tab, by);
@@ -406,7 +416,7 @@
     failed = bad;
   }
   onDestroy(() => {
-    presses++;
+    moves++;
     actions.leave();
     request?.abort();
     request = undefined;
@@ -417,6 +427,7 @@
 <svelte:window
   ononline={() => { if (offline && item) frame.retry(); }}
   onclickcapture={rememberOpener}
+  onpopstate={stay}
   onkeydown={key}
   onwheel={swipe}
   ontouchstart={(e) => {
@@ -443,12 +454,12 @@
 <AppShell look="over-clip">
   <div class="feed" data-plain={!item ? "" : undefined} data-feed="" data-state={feedState} data-sound-cue={$sound.cue ? "on" : "off"}>
     <TopRow overClip left={item ? volume : undefined}>
-      {#snippet center()}<Tabs {tabs} value={tab} manual label={w.feeds} overClip onchange={choose} />{/snippet}
+      {#snippet center()}<Tabs {tabs} bind:value={picked} manual label={w.feeds} overClip onchange={choose} />{/snippet}
       {#snippet buttons()}<IconButton
           icon="search"
           label={words.common.search}
           overClip
-          onclick={() => goto(resolve("/search"))}
+          onclick={() => { stay(); void goto(resolve("/search")); }}
         />{/snippet}
     </TopRow>
     <main data-tab={tab} data-state={tab === "fresh" ? feedState : tabState}>
