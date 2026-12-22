@@ -248,6 +248,28 @@ for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { 
       await expect(reasons.nth(last)).toBeChecked();
     });
 
+for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { width: 844, height: 390 }, PHONE])
+  test(`the pad goes from a picked reason to the button and back at ${size.width}x${size.height}`, async ({ page }) => {
+    await plugInPad(page);
+    await open(page, "Held keep many out", size);
+    const why = page.getByRole("dialog"), reasons = why.getByRole("radio"), go = button(why, "Keep them all out");
+    const beside = size !== PHONE, last = await reasons.count() - 1;
+    // Upright the button is under the list, so only the last reason leads to it.
+    for (let i = beside ? 0 : last; i <= last; i++) {
+      await reasons.nth(i).focus();
+      await pressPad(page, PAD.a);
+      await expect(reasons.nth(i)).toBeChecked();
+      await pressPad(page, beside ? PAD.right : PAD.down);
+      await expect(go).toBeFocused();
+      await expect(reasons.nth(i)).toBeChecked();
+      const inList = () => reasons.evaluateAll((all) => all.some((one) => one === document.activeElement));
+      await pressPad(page, beside ? PAD.left : PAD.up);
+      // On a taller sideways screen the card's top row takes "left" first, and the list is under it.
+      if (!await inList()) await pressPad(page, PAD.down);
+      expect(await inList()).toBe(true);
+    }
+  });
+
 test("every card that can be decided says what to do about a child being harmed", async ({ page }) => {
   for (const [name, says] of [["Held ready", "Tell the owner now."], ["Held keep out owner", "It must be kept and reported."]] as const) {
     await open(page, name);
