@@ -286,6 +286,14 @@ for (const [name, quiet] of [["CaseScreen ready", "Send it back"], ["PostCase re
     await expect(page.locator(".tile", { has: page.getByRole("button", { name: quiet }) })).toHaveCSS("background-color", "rgb(0, 79, 70)");
   });
 
+for (const name of ["CaseScreen own", "ReportCase own", "PostCase own", "HelpCase own"])
+  test(`the decision card says it is not theirs: ${name}`, async ({ page }) => {
+    await open(page, name);
+    const card = page.locator(".tile", { hasText: "so someone else decides." });
+    await expect(card.getByRole("heading")).toHaveText("Not your call");
+    await expect(card.getByRole("button")).toHaveCount(0);
+  });
+
 for (const name of ["CaseScreen send back", "PostCase take down", "HelpCase confirming"])
   test(`a long card scrolls under its title, with its button in view: ${name}`, async ({ page }) => {
     await open(page, name, { width: 844, height: 390 });

@@ -82,7 +82,7 @@
   </Tile>
   {#snippet side()}
     <div inert={taking}>
-      <Tile title={w.call}>
+      <Tile title={view.own ? w.notCall : w.call}>
         {#if phase === "decided" || phase === "conflict"}
           <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : hidden ? w.removed : w.left}</p>
           <Button wide onclick={() => visit("/staff/reports")}>{w.reports}</Button>

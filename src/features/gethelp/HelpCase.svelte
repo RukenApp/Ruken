@@ -63,7 +63,7 @@
         {/if}
       </div>
       <aside>
-        <Tile title={w.call}>
+        <Tile title={view.own ? w.notCall : w.call}>
           {#if phase === "decided"}
             <p role="status" tabindex="-1" bind:this={said}>{hidden ? w.removed : w.left}</p>
             <a href={resolve("/staff/reports")}>{w.reports}</a>
