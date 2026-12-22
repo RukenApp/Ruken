@@ -184,8 +184,11 @@ test("six numbers open the Desk", async ({ page }, info) => {
 
 test("wrong numbers say so and too many lock", async ({ page }, info) => {
   const { db, id, at, press, numbers, lines, finish } = await person(page, info, "854");
+  // The button names a Lead while anyone is one, and another journey may have a Lead on staff at the same time.
+  const lead = await db.user.create({ data: { name: "Lead", email: id + "-lead@test.ruken.invalid" } });
   try {
     await putOnStaff(db, id, "checker");
+    await putOnStaff(db, lead.id, "lead", false);
     await openApp(page, door);
     for (let i = 0; i < 4; i++) {
       await numbers.fill(await wrong());
@@ -208,7 +211,7 @@ test("wrong numbers say so and too many lock", async ({ page }, info) => {
     await expect(page.getByRole("heading", { name: "Too many tries" })).toBeFocused();
     await checkPage(page);
     // Opening and closing the card does not bring the six boxes back.
-    await press("Ask the owner");
+    await press("Ask a Lead");
     await at("lost");
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     await at("locked");
@@ -221,7 +224,11 @@ test("wrong numbers say so and too many lock", async ({ page }, info) => {
     await at("locked");
     expect(await lines()).toEqual(["sign_in.locked", ...Array(4).fill("sign_in.wrong_code")]);
     expect(await db.staffSession.count({ where: { userId: id } })).toBe(0);
-  } finally { await finish(); }
+  } finally {
+    await takeOffStaff(db, lead.id);
+    await db.user.delete({ where: { id: lead.id } });
+    await finish();
+  }
 });
 
 test("a lost phone asks a Lead", async ({ page }, info) => {

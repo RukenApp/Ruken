@@ -29,7 +29,7 @@ async function person(page: Page, info: TestInfo, area: string) {
 }
 
 test("each job sees only its rooms", async ({ page }, info) => {
-  const { as, finish } = await person(page, info, "856");
+  const { as, finish } = await person(page, info, "859");
   const cases = ["To check", "Reports"], paths = { "To check": "/staff/games", Reports: "/staff/reports" };
   try {
     for (const [job, role, said, open] of [
