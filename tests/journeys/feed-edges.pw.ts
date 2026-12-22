@@ -158,3 +158,24 @@ test("an account button pressed while a tab is on its way still opens, over that
     await expect(page.getByRole("heading", { name: signedOut[tab] })).toBeVisible();
   }
 });
+test("a swipe made before the page's script arrives keeps its place", async ({ page }) => {
+  await presetConsent(page);
+  const release = Promise.withResolvers<void>();
+  await page.route("**/_app/immutable/**/*.js", async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  await page.goto("/feed", { waitUntil: "commit" });
+  const second = page.locator("[data-id]").nth(1);
+  const id = (await second.getAttribute("data-id"))!;
+  // The styles make it scroll, and they can come after the clips.
+  await expect(page.locator("[data-moving]")).toHaveCSS("overflow-y", "auto");
+  await second.evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+  await expect(second).toBeInViewport({ ratio: 0.9 });
+  // The server's page still says the first clip is the current one.
+  await expect(page.locator("[data-id]").first()).toHaveAttribute("data-current", "true");
+  release.resolve();
+  await expect(page.locator("[data-current=true]")).toHaveAttribute("data-id", id);
+  await waitForState(page.locator("[data-current=true] .clip"), "playing");
+  await expect(second).toBeInViewport({ ratio: 0.9 });
+});

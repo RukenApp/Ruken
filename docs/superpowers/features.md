@@ -80,6 +80,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `a slow first page shows loading, failure and a working retry`
 - `tests/journeys/feed-edges.pw.ts` › `failed pagination retries without replacing a shown clip`
 - `tests/journeys/feed-edges.pw.ts` › `an account button pressed while a tab is on its way still opens, over that tab`
+- `tests/journeys/feed-edges.pw.ts` › `a swipe made before the page's script arrives keeps its place`
 - `tests/journeys/feed.pw.ts` › `keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear`
 - `tests/journeys/feed.pw.ts` › `feed controls fit short portraits and landscape tablets with browser bars`
 - `tests/journeys/feed.pw.ts` › `Fresh prefetches across rounds without moving or replacing earlier clips`
