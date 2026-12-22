@@ -11,22 +11,47 @@ it("checks the exact origin before the session for staff decisions and withdrawa
       const request = new Request(url, { method: "POST", headers: origin ? { origin } : {} });
       const response = await handler({ request, url } as never);
       expect(response.status).toBe(403);
-      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("cache-control")).toBe(handler === DELETE ? "no-store" : "private, no-store");
     }
   }
 });
 
 it("hides staff routes and rejects malformed game addresses before opening the database", async () => {
+  const staff = { userId: "any", job: "owner", ticks: [] };
   for (const handler of [game, reports, decide, resolve, GET, DELETE]) {
-    const request = new Request(url, { headers: { origin: url.origin } });
+    const read = handler === game || handler === reports, ours = read || handler === decide || handler === resolve;
+    // A read refuses the way a page does, by throwing, and Kit writes the answer.
+    const answer = async (params: object, locals: object): Promise<Response> => {
+      const request = new Request(url, { headers: { origin: url.origin } });
+      try {
+        return await handler({ request, url, params, locals } as never);
+      } catch (cause) {
+        expect(read).toBe(true);
+        return new Response(null, { status: (cause as { status: number }).status });
+      }
+    };
     for (const slug of ["x\0x", "-bad", "bad--slug", "a".repeat(41), "Upper"]) {
-      const response = await handler({ request, url, params: { slug }, locals: { viewer: { userId: "any" }, staff: { userId: "any" } } } as never);
+      const response = await answer({ slug }, { viewer: { userId: "any" }, staff });
       expect(response.status).toBe(404);
-      expect(response.headers.get("cache-control")).toBe("no-store");
+      if (!read) expect(response.headers.get("cache-control")).toBe(ours ? "private, no-store" : "no-store");
     }
-    const result = await handler({ request, url, params: { slug: "a-game" }, locals: { viewer: null, staff: null } } as never);
-    expect(result.status).toBe([GET, DELETE].includes(handler as typeof GET) ? 401 : 404);
+    expect((await answer({ slug: "a-game" }, { viewer: null, staff: null })).status).toBe(ours ? 404 : 401);
   }
+});
+
+it("a staff press refuses what is not a small JSON object, after the power and before anything is read", async () => {
+  const press = async (body: string, job = "checker", type = "application/json") => {
+    const request = new Request(url, { method: "POST", body, headers: { origin: url.origin, "content-type": type } });
+    const response = await decide({ request, url, params: { slug: "a-game" },
+      locals: { viewer: { userId: "any" }, staff: { userId: "any", job, ticks: [] } } } as never);
+    expect([await response.text(), response.headers.get("cache-control")]).toEqual(["", "private, no-store"]);
+    return response.status;
+  };
+  expect(await press("{}", "checker", "text/plain")).toBe(415);
+  expect(await press(JSON.stringify({ do: "x".repeat(8192) }))).toBe(413);
+  for (const body of ["", "{", "[]", "null", '"accept"']) expect(await press(body)).toBe(400);
+  // Someone without the power hears nothing about the body.
+  for (const [body, type] of [["{}", "text/plain"], ["{", "application/json"]] as const) expect(await press(body, "help", type)).toBe(404);
 });
 
 it("shows the wait relative to the queue snapshot", () => {

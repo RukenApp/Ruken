@@ -261,11 +261,19 @@ it("restricts API decisions to curators and resolves only the anonymous reports 
   await appoint();
   const url = new URL("https://example.test/");
   function run(handler: typeof GET | typeof api.GET, userId: string, body?: object) {
-    const request = new Request(url, { method: body ? "POST" : "GET", headers: { origin: url.origin },
+    const request = new Request(url, { method: body ? "POST" : "GET", headers: { origin: url.origin, "content-type": "application/json" },
       body: body && JSON.stringify(body) });
     return databasePerRequest(() => db, () => {})({
-      event: {} as never, resolve: async () => handler({ request, url, params: { slug: game.slug },
-        locals: { viewer: { userId }, staff: { userId }, root } } as never),
+      event: {} as never, resolve: async () => {
+        try {
+          // Everyone here is a Checker, so what stops the maker and the moderator is the check the features below staff keep.
+          return await handler({ request, url, params: { slug: game.slug },
+            locals: { viewer: { userId }, staff: { userId, job: "checker", ticks: [] }, root } } as never);
+        } catch (cause) {
+          // A read refuses by throwing, as a page does, and Kit writes the answer.
+          return new Response(null, { status: (cause as { status?: number }).status ?? 500 });
+        }
+      },
     });
   }
   for (const id of [maker, moderator]) {

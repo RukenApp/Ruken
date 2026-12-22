@@ -34,7 +34,7 @@ function fixture() {
     staffAssignment: { findMany: () => options.staff ? [{ role: "moderator" }] : [] },
     helpReport: { upsert() {}, findMany: () => [{ userId: "player" }], deleteMany() {} },
     reportOutcome: { createMany() {} },
-    user: { findMany: () => [{ id: "player" }], findUniqueOrThrow: () => row.game.maker },
+    user: { count: () => 0, findMany: () => [{ id: "player" }], findUniqueOrThrow: () => row.game.maker },
     computerKey: { findUnique: () => ({ userId: "one", user: { status: "active" }, lastUsedAt: new Date() }) },
     game: { findFirst: () => options.visible ? { id: "game", helpThreads: [{ ...row, state: "open" }], makerUserId: options.own ? "one" : "maker" } : null },
     commandReceipt: {
@@ -76,7 +76,8 @@ function fixture() {
     const request = new Request(url, { method: handler === change ? "PUT" : "POST",
       body: typeof input === "string" ? input : JSON.stringify(input),
       headers: { "content-type": type, origin: from, "Idempotency-Key": key } });
-    const event = { url, request, params: { slug, thread, message: thread }, locals: { viewer: signedIn ? { userId: "one", ageBand: "adult" } : null } } as never;
+    const event = { url, request, params: { slug, thread, message: thread }, locals: { viewer: signedIn ? { userId: "one", ageBand: "adult" } : null,
+      staff: signedIn && options.staff ? { userId: "one", job: "checker", ticks: [] } : null } } as never;
     const response = await handle({ event, resolve: async () => handler(event) });
     expect(response.status).toBe(status);
     expect(response.headers.get("cache-control")).toBe("private, no-store");

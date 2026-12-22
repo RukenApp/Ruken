@@ -7,6 +7,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path/posix";
 import ts from "typescript";
+import { POWERS, ROOMS } from "../src/features/staff/jobs.ts";
+import { presses } from "./features/staff/presses.ts";
 import { addressOf, exportsOf, files, imports, parse, target, UNREADABLE } from "./support/source.ts";
 
 /** The layers, lowest first: a file may import only from its own layer or one below it. */
@@ -601,4 +603,93 @@ it("leaves the legal dates and the owner's reading of them as they were before S
   // The dates move in one change of their own, once the owner has read the new words. That change updates these.
   for (const [path, hash] of Object.entries(before))
     expect(createHash("sha256").update(readFileSync(path)).digest("hex"), path).toBe(hash);
+});
+
+describe("every staff page and press checks a power", () => {
+  const DOOR = "/staff/sign-in";
+  const staffAddress = (path: string) => /^\/(?:api\/)?staff(?:\/|$)/.test(addressOf(path)) && addressOf(path) !== DOOR;
+
+  /**
+   * The power each load and handler of a staff route asks for. `staffLoad` or `staffPress` has to be the first thing it
+   * awaits or answers with, in its own body, with the power written there. A press takes `staffPress` and a read `staffLoad`.
+   */
+  function powersOf(path: string, source?: string): Record<string, string> {
+    if (!staffAddress(path)) return {};
+    const file = parse(path, source), found: Record<string, string> = {};
+    for (const { name, value } of exportsOf(path, source)) {
+      if (/^(?:prerender|ssr|csr|trailingSlash|config|entries)$/.test(name)) continue;
+      const at = `${path} ${name}`;
+      if (!value || !(ts.isArrowFunction(value) || ts.isFunctionExpression(value) || ts.isFunctionDeclaration(value)) || !value.body)
+        throw new Error(at + " must be written here, so its power can be read");
+      const press = !/^(?:load|GET|HEAD|OPTIONS)$/.test(name);
+      const guard = press ? "staffPress" : "staffLoad";
+      const isGuard = (node: ts.Node): node is ts.CallExpression => ts.isCallExpression(node) && node.expression.getText(file) === guard;
+      // The first thing awaited or answered with. A bare refusal may come before it: the Origin guard, or a malformed address.
+      let first: ts.Node | undefined;
+      (function visit(node: ts.Node) {
+        if (first || node !== value && ts.isFunctionLike(node)) return;
+        if (ts.isAwaitExpression(node) || isGuard(node)) first = ts.isAwaitExpression(node) ? node.expression : node;
+        else ts.forEachChild(node, visit);
+        if (ts.isReturnStatement(node) && !/^return new Response\(null, \{ status: 40[34], headers: noStore \}\);$/.test(node.getText(file))) first ??= node;
+        // Called, and its answer thrown away: the rest would run whatever it said.
+        if (ts.isExpressionStatement(node) && first === node.expression) first = node;
+      })(value);
+      if (!first || !isGuard(first)) throw new Error(`${at} must ask ${guard} before it does anything else`);
+      const power = first.arguments[1];
+      if (!power || !ts.isStringLiteral(power) || !Object.hasOwn(POWERS, power.text)) throw new Error(`${at} must name a power from jobs.ts`);
+      found[name] = power.text;
+    }
+    return found;
+  }
+
+  it("holds in every route", () => {
+    const routes = files("src/routes", /^\+(?:server|page\.server)\.ts$/);
+    const lines = new Map(presses.map(({ press, lines }) => [press, Object.values(lines)]));
+    for (const path of routes) for (const [name, power] of Object.entries(powersOf(path))) {
+      const wanted = lines.get(name + " " + addressOf(path))?.filter(known => Object.hasOwn(POWERS, known)) ?? [];
+      if (wanted.length) expect(wanted, `${path} ${name} and its row in the press manifest`).toContain(power);
+      const room = name === "load" && addressOf(path).split("/")[2]?.replaceAll("-", "_");
+      if (room && Object.hasOwn(ROOMS, room)) expect(power, path + " and its room").toBe(ROOMS[room as keyof typeof ROOMS]);
+    }
+    // A page with no load of its own would be drawn for anyone with a staff session.
+    for (const path of files("src/routes", /^\+page\.svelte$/)) if (staffAddress(path)) {
+      const beside = path.replace(/\+page\.svelte$/, "+page.server.ts");
+      expect(routes, path + " needs a load that asks for its power").toContain(beside);
+      expect(powersOf(beside), beside).toHaveProperty("load");
+    }
+  });
+
+  it("refuses a route that asks for nothing, asks late, or asks for a power there is not", () => {
+    const load = "staff/desk/+page.server.ts", api = "api/staff/notes/+server.ts";
+    const origin = 'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });';
+    const press = (body: string) => `export const POST: RequestHandler = ({ request, url, locals, params }) => { ${body} };`;
+    for (const [path, source, power] of [
+      [load, 'export const load = event => staffLoad(event, "every_job", read);', "every_job"],
+      [load, 'export const load = async event => ({ view: await staffLoad(event, "to_check", read) });', "to_check"],
+      [load, 'export const load = async event => { const view = await staffLoad(event, "reports", read); return { view, more: await more() }; };', "reports"],
+      [api, press(origin + ' return staffPress({ request, locals, params }, "look_up", keep);'), "look_up"],
+      [api, 'export const GET = async event => Response.json(await staffLoad(event, "look_up", read));', "look_up"],
+      ["(rooms)/staff/desk/+server.ts", 'export async function GET(event) { return staffLoad(event, "every_job", read); }', "every_job"],
+    ] as const) expect(Object.values(powersOf("src/routes/" + path, source)), source).toEqual([power]);
+    for (const [path, source] of [
+      [load, "export const load = () => ({ view: 1 });"],
+      [load, 'export const load = event => staffLoad(event, "desk", read);'],
+      [load, "export const load = event => staffLoad(event, power, read);"],
+      [load, "export const load = event => staffLoad(event);"],
+      [load, 'export const load = async event => { const view = await read(event); return staffLoad(event, "every_job", () => view); };'],
+      [load, 'export const load = async event => { staffLoad(event, "every_job", read); return { view: await read() }; };'],
+      [load, 'export const load = event => { const later = () => staffLoad(event, "every_job", read); return { later }; };'],
+      [load, 'export const load = async event => { if (event.url.search) return { view: 1 }; return staffLoad(event, "every_job", read); };'],
+      [load, 'export { load } from "./load.ts";'],
+      [load, "export const actions = { go: save };"],
+      [api, press(origin + " return save();")],
+      [api, press(origin + ' return staffLoad({ request, locals, params }, "look_up", keep);')],
+      [api, press(origin + ' await save(); return staffPress({ request, locals, params }, "look_up", keep);')],
+      [api, "export const GET = event => Response.json(read(event));"],
+      ["(rooms)/staff/desk/+page.server.ts", "export const load = () => ({});"],
+      ["[x+73]taff/desk/+page.server.ts", "export const load = () => ({});"],
+    ] as const) expect(() => powersOf("src/routes/" + path, source), source).toThrow();
+    for (const path of ["staff/sign-in/+page.server.ts", "staffing/+page.server.ts"])
+      expect(powersOf("src/routes/" + path, "export const load = () => ({});")).toEqual({});
+  });
 });

@@ -1,10 +1,10 @@
 import type { RequestHandler } from "./$types";
-import { noStore, staffApi } from "../../../../../features/staff/staff.ts";
+import { decideGameReports, noStore, report, staffLoad, staffPress } from "../../../../../features/staff/staff.ts";
 
-export const GET: RequestHandler = event => staffApi(event, true);
+export const GET: RequestHandler = async event =>
+  Response.json(await staffLoad(event, "reports", report), { headers: noStore });
 
-export const POST: RequestHandler = event => {
-  const { request, url } = event;
+export const POST: RequestHandler = ({ request, url, locals, params }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  return staffApi(event, true);
+  return staffPress({ request, locals, params }, "reports", decideGameReports);
 };
