@@ -28,6 +28,8 @@ async function person(page: Page, info: TestInfo, area: string) {
           value: encodeURIComponent(token + "." + await makeSignature(token, secret)) }]);
         return passStaffDoor(db, context, userId, { id: ownerSession }, job);
       }
+      // WebKit keeps an httpOnly cookie when one that is not comes after it, so the Owner's goes first.
+      await context.clearCookies({ name: "rk_session" });
       await context.addCookies(mine);
       await takeOffStaff(db, id);
       await db.staffAssignment.create({ data: { userId: id, role } });
