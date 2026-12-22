@@ -230,7 +230,14 @@
     if (item) shareVia(key, w.message(item.name), link);
   }
   let sendingAfterSignIn = false;
-  function account(path: "/sign-in" | "/sign-up") {
+  // The tab on its way in. Its page would take away a sheet opened before it, so an account press waits for it. Only the
+  // last press counts: two during the wait open one sheet, and another tab takes over.
+  let arriving: Promise<void> | undefined;
+  let presses = 0;
+  async function account(path: "/sign-in" | "/sign-up") {
+    const mine = ++presses;
+    await arriving?.catch(() => {});
+    if (mine !== presses) return;
     const address = page.url.pathname + page.url.search;
     const next = sendingAfterSignIn ? address : destination(address);
     close(true);
@@ -260,7 +267,8 @@
     const next = TABS.find((t) => t.key === value);
     if (next && (next.key !== tab || page.url.pathname !== next.href)) {
       if (item) sound.leave();
-      void goto(resolve(next.href), { reset: false });
+      presses++;
+      arriving = goto(resolve(next.href), { reset: false });
     }
   }
   function step(by: 1 | -1 | null) {
@@ -398,6 +406,7 @@
     failed = bad;
   }
   onDestroy(() => {
+    presses++;
     actions.leave();
     request?.abort();
     request = undefined;

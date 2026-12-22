@@ -119,3 +119,42 @@ test("failed pagination retries without replacing a shown clip", async ({ page }
   await page.getByRole("button", { name: "Try again" }).click();
   await continued(page, before);
 });
+test("an account button pressed while a tab is on its way still opens, over that tab", async ({ page }) => {
+  const sheet = page.locator("[data-sheet]");
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const signedOut = {
+    Followed: "Sign in to see makers you follow",
+    "Your turn": "Sign in to see games friends send",
+  };
+  await openApp(page, "/feed");
+  await waitForState(feed(page), "ready");
+  await page.getByRole("tab", { name: "Followed" }).click();
+  await expect(page.getByRole("heading", { name: signedOut.Followed })).toBeVisible();
+  // The browser keeps the sheet's address once it has been open, so its next press has nothing to fetch first.
+  await press("Sign in");
+  await waitForState(sheet, "blank");
+  await press("Close");
+  await expect(sheet).toHaveCount(0);
+  // A tab first asks which page its address is, then for that page's data. A press can land during either.
+  for (const [tab, held, action] of [
+    ["Your turn", "**/feed/your-turn/__route.js", "Sign in"],
+    ["Followed", "**/feed/followed/__data.json*", "Make an account"],
+  ] as const) {
+    const asked = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    await page.route(held, async (route) => {
+      asked.resolve();
+      await release.promise;
+      await route.continue();
+    });
+    await page.getByRole("tab", { name: tab }).click();
+    await asked.promise;
+    await press(action);
+    release.resolve();
+    await expect(page.getByRole("tab", { name: tab, includeHidden: true })).toHaveAttribute("aria-selected", "true");
+    await waitForState(sheet, "blank");
+    await press("Close");
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: signedOut[tab] })).toBeVisible();
+  }
+});
