@@ -2,6 +2,7 @@ import { reasonsFor, type Fix } from "../checks/checks.browser.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickWords } from "../../lib/words/index.ts";
 import type { RecordLine, RecordShow } from "../record/record.browser.ts";
 
 // What a line of the record says. The screen and the saved file are both made here, so the file can hold nothing more.
@@ -35,7 +36,7 @@ export const DID = {
   "game.look": "played", "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown",
   "report.game.leave_up": "leftUp", "report.game.take_down": "tookDown", "report.post.leave_up": "leftUp", "report.post.take_down": "tookDown",
   "report.message.leave_up": "leftUp", "report.message.take_down": "tookDown", "report.page.leave_up": "leftUp", "report.page.take_down": "tookDown",
-  "record.save": "file",
+  "report.take": "took", "record.save": "file",
   sign_in: "signedIn", "sign_in.sign_out": "signedOut", "sign_in.wrong_code": "wrongCode", "sign_in.locked": "locked",
   "sign_in.lost_phone": "lostPhone", "sign_in.set_up": "setUp", "sign_in.reset": "ownerReset",
   "account.open": "opened", "account.miss": "missed", "account.details": "looked", "account.note": "note", "account.strike": "strike", "account.hold": "suspended", "account.lift": "lifted",
@@ -57,7 +58,7 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords) {
     const said = reasonsFor(part as Fix["part"]).find(reason => reason.code === code)?.staff, named = own(pickMakerWords(w.locale).checks.parts, part)?.[0];
     return said && named && r.onPart(bare(said), named);
   }
-  return own(w.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
+  return own(w.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code) ?? own(pickWords(w.locale).moderation.reasons, code);
 }
 
 /** Everything one line says, in words. */

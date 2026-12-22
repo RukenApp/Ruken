@@ -4,7 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
-import { decided, fingerprint, ownOf, receipted, recordOutcomes, type Player, type Refusal, type Result } from "../actions/actions.ts";
+import { decided, fingerprint, ownOf, receipted, recordOutcomes, waitingSince, type Player, type Refusal, type Result } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
@@ -248,16 +248,18 @@ export async function reportedReviews(userId: string) {
   if (!await staff(prisma(), userId)) return null;
   const rows = await prisma().playerReview.findMany({
     where: { ...up, reports: { some: active }, game: live },
-    select: { id: true, words: true, stars: true, game: { select: { slug: true, name: true } },
-      answer: { select: { words: true, hiddenAt: true, user: { select: { status: true } } } },
-      reports: { where: active, select: { onAnswer: true } } },
+    select: { id: true, words: true, stars: true, userId: true, changedAt: true, game: { select: { slug: true, name: true, makerUserId: true } },
+      answer: { select: { words: true, hiddenAt: true, userId: true, changedAt: true, user: { select: { status: true } } } },
+      reports: { where: active, select: { onAnswer: true, userId: true, madeAt: true } } },
   });
-  return rows.flatMap(({ id, game, words, stars, answer, reports }) => {
-    const answers = reports.filter(r => r.onAnswer).length, reviews = reports.length - answers;
+  return rows.flatMap(({ id, game: { makerUserId, ...game }, words, stars, answer, reports, ...review }) => {
+    const answers = reports.filter(r => r.onAnswer), reviews = reports.filter(r => !r.onAnswer);
     return [
-      ...(reviews ? [{ kind: "review" as const, id, game, stars, words: words === null ? null : snippet(words), count: reviews }] : []),
-      ...(answers && answer && !answer.hiddenAt && answer.user.status === "active"
-        ? [{ kind: "answer" as const, id, game, stars: null, words: snippet(answer.words), count: answers }] : []),
+      ...(reviews.length ? [{ kind: "review" as const, id, game, stars, words: words === null ? null : snippet(words),
+        ...waitingSince(reviews), version: review.changedAt.toISOString(), own: ownOf(review.userId, reports, userId, makerUserId) }] : []),
+      ...(answers.length && answer && !answer.hiddenAt && answer.user.status === "active"
+        ? [{ kind: "answer" as const, id, game, stars: null, words: snippet(answer.words),
+          ...waitingSince(answers), version: answer.changedAt.toISOString(), own: ownOf(answer.userId, answers, userId, makerUserId) }] : []),
     ];
   });
 }

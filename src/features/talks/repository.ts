@@ -4,7 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
-import { actionLimit, decided, fingerprint, ownOf, receipted, recordOutcomes, type Own, type Player, type Refusal, type Result } from "../actions/actions.ts";
+import { actionLimit, decided, fingerprint, ownOf, receipted, recordOutcomes, waitingSince, type Own, type Player, type Refusal, type Result } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
@@ -403,14 +403,21 @@ export async function postCase(userId: string, post: Post) {
 export async function reportedTalks(userId: string) {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
   const reported = { reports: { some: { user: active } } };
-  const count = { select: { reports: { where: { user: active } } } };
-  const game = { select: { name: true, slug: true } };
-  const talks = await prisma().talk.findMany({ where: { ...visible, ...reported },
-    select: { id: true, title: true, game, _count: count } });
+  const game = { select: { name: true, slug: true, makerUserId: true } };
+  // Taking a post down closes the reports on the replies under it, so theirs there make it their own too (`ownPost`).
+  const under = { where: { reports: { some: {} }, OR: [{ userId }, { reports: { some: { userId } } }] },
+    select: { userId: true, reports: { where: { userId }, select: { userId: true } } } };
+  const each = { id: true, userId: true, changedAt: true, reports: { where: { user: active }, select: { userId: true, madeAt: true } } };
+  const talks = await prisma().talk.findMany({ where: { ...visible, ...reported }, select: { ...each, title: true, game, replies: under } });
   const replies = await prisma().talkReply.findMany({ where: { ...replyInView, talk: visible, ...reported },
-    select: { id: true, words: true, talk: { select: { game } }, _count: count } });
+    select: { ...each, words: true, talk: { select: { game } }, children: under } });
+  const row = (kind: "talk" | "reply", { id, userId: writer, changedAt, reports }: typeof talks[number] | typeof replies[number],
+    words: string, { makerUserId, ...game }: typeof talks[number]["game"], below: typeof talks[number]["replies"]) => ({
+    kind, id, words, game, ...waitingSince(reports), version: changedAt.toISOString(),
+    own: ownOf(writer, [...reports, ...below.flatMap(reply => reply.reports)], userId, makerUserId)
+      ?? (below.some(reply => reply.userId === userId) ? "part_yours" as const : null) });
   return [
-    ...talks.map(row => ({ kind: "talk" as const, id: row.id, words: row.title, game: row.game, count: row._count.reports })),
-    ...replies.map(row => ({ kind: "reply" as const, id: row.id, words: [...row.words].slice(0, 80).join(""), game: row.talk.game, count: row._count.reports })),
+    ...talks.map(talk => row("talk", talk, talk.title, talk.game, talk.replies)),
+    ...replies.map(reply => row("reply", reply, [...reply.words].slice(0, 80).join(""), reply.talk.game, reply.children)),
   ];
 }

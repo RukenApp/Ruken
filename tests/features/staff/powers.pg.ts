@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { readdirSync } from "node:fs";
-import { GAMES, HELP_MESSAGES, REVIEWS, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
+import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.ts";
 import { roomAddress, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
@@ -39,6 +39,9 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/reports/[slug]": { params: { slug }, ...reports },
   "/staff/reports/post/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports },
   "/staff/reports/help/[id=id]": { params: { id: answer }, ...reports },
+  "/staff/reports/page/[handle]": { params: { handle: MAKERS[0].handle }, ...reports },
+  "/api/staff/reports": { ...reports, press: { kind: "game", id: slug } },
+  "/api/staff/reports/page/[handle]": { params: { handle: MAKERS[0].handle }, ...reports, press: { do: "take-down", reason, version: "any" } },
   "/staff/held": reports,
   "/api/staff/held": reports,
   "/api/staff/held/[id=id]": { params: { id: HELD }, ...reports, press: { do: "keep-out", reason } },
@@ -71,6 +74,7 @@ beforeAll(async () => {
     staffAssignments: { create: rolesOf(job, ticks).map(role => ({ role })) } } });
   const by = { userId: "job-help", madeAt: at, changedAt: at, reason };
   await db.gameReport.create({ data: { ...by, gameId: GAMES[0].id } });
+  await db.pageReport.create({ data: { ...by, pageUserId: MAKERS[0].id } });
   await db.reviewReport.create({ data: { ...by, reviewId: review, onAnswer: false } });
   await db.helpReport.create({ data: { ...by, messageId: answer } });
   await db.mediaCheck.create({ data: { id: HELD, ownerId: "seed-member-one", kind: "photo", key: "photos/0123456789abcdef.jpg", state: "held", at } });
@@ -125,7 +129,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.game.findMany({ where: { slug: { in: [slug, waiting] } }, orderBy: { id: "asc" }, select: { state: true, changedAt: true } }),
     await db.playerReview.findUnique({ where: { id: review } }), await db.helpMessage.findUnique({ where: { id: answer } }),
     await db.mediaCheck.findMany(), await db.moderationNotice.count(),
-    await db.gameReport.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
+    await db.gameReport.count(), await db.pageReport.count(), await db.pageTakedown.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
     await db.staffRecord.count(), await db.staffNote.count(), await db.commandReceipt.count(),
   ]);
   const before = await rows();

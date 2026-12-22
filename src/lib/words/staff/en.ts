@@ -212,6 +212,8 @@ export const words = {
     done: "All done", noReports: "No reports to check.", noGames: "No games need a person.",
     noneYours: "Nothing is yours yet", noneYoursLine: "Look under Everything.", pick: "Pick", picked: (n: number) => `${n} picked`,
     take: "I'll take it", taken: "It's yours.", has: (name: string) => `${name} has this one. You can read it, but they answer.`,
+    looking: (name: string) => `${name} is looking`, own: "Someone else decides", gameAlone: "To take a game down, open it and say why.",
+    again: "This one changed. Open it to see what's new.", reopen: "Open it again",
     leaveAll: "Leave them all up", downAll: "Take them all down", eachLine: "Each one gets its own line in the record.",
     allLeft: (n: number) => n === 1 ? "1 left up." : `${n} left up.`, allDown: (n: number) => n === 1 ? "1 taken down." : `${n} taken down.`,
     someFailed: (n: number) => n === 1 ? "1 didn't go through. It's still in the list." : `${n} didn't go through. They're still in the list.`,
@@ -227,7 +229,7 @@ export const words = {
     leave: "Leave it up", down: "Take it down", strike: "Give a strike", skip: "Skip",
     leaving: "Leave this page up?", downing: "Take this page down?", why: "Why?",
     leaveLine: "Everyone who reported it hears that it stays up.",
-    downLine: "Nobody else can see the page after this. Its owner sees your reason and can ask us once to look again. Everyone who reported it hears that it's down.",
+    downLine: "Nobody else can see the page after this. Its owner sees your reason. Everyone who reported it hears that it's down.",
     note: "Say more (you don't have to)", also: "Give a strike too",
     left: "Left up. We told the people who reported it.", downed: "Taken down. We told its owner and the people who reported it.",
     isDown: "Ruken took this page down.", none: "No reports on this page now.",
@@ -364,6 +366,7 @@ export const words = {
     // What a line is about, for a sentence. `game` is null when the post or its game is gone.
     about: {
       game: (name: string | null) => name ?? "a game", account: (name: string | null) => name ?? "someone who left",
+      page: (name: string | null) => name === null ? "a page" : `the page of ${name}`,
       review: (game: string | null) => game === null ? "a review" : `a review of ${game}`,
       answer: (game: string | null) => game === null ? "a maker's answer" : `a maker's answer on ${game}`,
       talk: (game: string | null) => game === null ? "a talk" : `a talk about ${game}`,
@@ -376,6 +379,7 @@ export const words = {
     did: {
       played: (who: string, about: string) => `${who} opened ${about} to play it`,
       gameIn: (who: string, about: string) => `${who} let ${about} in`, gameBack: (who: string, about: string) => `${who} sent ${about} back`,
+      took: (who: string, about: string) => `${who} started looking at the reports on ${about}`,
       leftUp: (who: string, about: string) => `${who} kept ${about} up`, tookDown: (who: string, about: string) => `${who} took ${about} down`,
       putBack: (who: string, about: string) => `${who} put ${about} back`, keptHidden: (who: string, about: string) => `${who} kept ${about} hidden`,
       letShow: (who: string, about: string) => `${who} let ${about} show`, keptOut: (who: string, about: string) => `${who} kept ${about} out`,

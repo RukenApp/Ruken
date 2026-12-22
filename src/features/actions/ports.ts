@@ -25,6 +25,8 @@ export type Change =
 
 /** What makes a case somebody's own: they wrote or made what it is about, or they reported it. */
 export type Own = "yours" | "reported" | "on_your_game" | "part_yours" | null;
+/** What the reports queue needs of each thing in it. `since` is when the oldest report still open was made. */
+export type Waiting = { count: number; since: string; version: string; own: Own };
 export type Refusal = 403 | 404 | 409;
 export type Result = Record<string, boolean | number | string>;
 export type Answer = Refusal | { limited: number } | { result: Result };

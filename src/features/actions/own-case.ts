@@ -1,5 +1,5 @@
 import type { Press } from "../record/record.ts";
-import type { Own } from "./ports.ts";
+import type { Own, Waiting } from "./ports.ts";
 import type { Tx } from "./repository.ts";
 
 // Nobody on staff decides about themselves (staff spec, section 2.4).
@@ -10,6 +10,10 @@ export type Decider = Press & { alone: (tx: Tx) => Promise<boolean> };
 /** `makerId` is whose game a post is on. What players say about a game is its maker's own case, whoever wrote it. */
 export const ownOf = (writerId: string, reports: { userId: string }[], userId: string, makerId?: string): Own =>
   writerId === userId ? "yours" : reports.some(report => report.userId === userId) ? "reported" : makerId === userId ? "on_your_game" : null;
+
+/** How many reports wait, and since when. */
+export const waitingSince = (reports: { madeAt: Date }[]): Pick<Waiting, "count" | "since"> =>
+  ({ count: reports.length, since: new Date(Math.min(...reports.map(({ madeAt }) => madeAt.getTime()))).toISOString() });
 
 /**
  * The press as its line names it, or null when someone else has to decide. When nobody else can, the person may, and the line

@@ -93,6 +93,13 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return rows.reports();
   }
 
+  /** Every reported game, each with the version its case has. */
+  async function reportQueue(userId: string) {
+    await requireStaff(userId, true);
+    return Promise.all((await rows.reportCases(userId)).map(async ({ game, ...waiting }) =>
+      ({ id: game.id, slug: game.slug, name: game.name, ...waiting, version: await reportVersion(game) })));
+  }
+
   async function gameForReview(userId: string, slug: string) {
     await requireStaff(userId);
     const game = await rows.game(slug);
@@ -239,7 +246,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
   }
 
   return {
-    requireStaff, list, files, reports, reported, resolveReports, gameForReview, ownCase, look, decide, review, sendOutDecisionDays, makerState,
+    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, ownCase, look, decide, review, sendOutDecisionDays, makerState,
     markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit,
     acceptance: async () => acceptanceWords(await rows.acceptance()),
     grantFirstOwner: (phone: string) => rows.grantFirstOwner(ownerPhone(phone)),

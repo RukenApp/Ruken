@@ -1,6 +1,7 @@
 import { expect, it } from "bun:test";
 import { codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
+import { pickWords } from "../../../src/lib/words/index.ts";
 import { NOT_BUILT } from "./presses/row.ts";
 import { presses } from "./presses.ts";
 
@@ -27,6 +28,10 @@ it.each([
   [{ action: "report.post.leave_up", about: { kind: "reply", name: null } }, "Theo kept a reply up"],
   [{ action: "report.post.take_down", about: { kind: "talk", name: null } }, "Theo took a talk down"],
   [{ action: "report.message.take_down", about: { kind: "message", name: "Rain Cats" } }, "Theo took a help answer about Rain Cats down"],
+  [{ action: "report.page.take_down", about: { kind: "page", name: "Fern" } }, "Theo took the page of Fern down"],
+  [{ action: "report.page.leave_up", about: { kind: "page", name: null } }, "Theo kept a page up"],
+  [{ action: "report.take", about: { kind: "page", name: "Fern" } }, "Theo started looking at the reports on the page of Fern"],
+  [{ action: "report.take", about: { kind: "game", name: "Rain Cats" } }, "Theo started looking at the reports on Rain Cats"],
   [{ action: "account.miss", about: null }, "Theo looked for a phone number nobody has"],
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
@@ -46,6 +51,8 @@ it("says why, with the words of the reasons that were picked", () => {
   expect(why({ why: "Is it theirs?" })).toBe("Is it theirs?");
   expect(why({ reasons: [{ code: "scam" }] })).toBe("It's a scam or asks for passwords");
   expect(why({ reasons: [{ code: "spam" }] })).toBe("It's spam");
+  // A page's reasons are the ones members pick from.
+  expect(why({ reasons: [{ code: "copied" }] })).toBe(pickWords().moderation.reasons.copied);
   expect(why({ reasons: [{ part: "name", code: "rude" }, { part: "about", code: "something_else" }] })).toBe("It's rude (Name), Something else (About)");
   expect(why({ reasons: [{ part: "name", code: "rude" }] })).not.toBe("rude");
   expect(why({ reasons: [{ code: "toString" }] })).toBe("toString");

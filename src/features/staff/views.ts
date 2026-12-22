@@ -1,4 +1,4 @@
-import type { Own } from "../actions/actions.browser.ts";
+import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
 
 type Kind = "game" | "back" | "update";
@@ -18,11 +18,17 @@ export interface Review {
   files: { path: string; bytes: number }[];
 }
 export type Report = { reason: string; note: string | null; changedAt: Date };
-export interface Reports {
-  help: { id: string; words: string; game: string; count: number }[];
-  reviews: PostRow[]; talks: PostRow[];
-  games: { game: string; name: string; count: number }[];
-  pages: { handle: string; name: string; reports: Report[] }[];
+/** One reported thing. `id` is what its address needs. `about` is its game, or the address of a page. */
+export type ReportRow = Waiting & {
+  kind: "game" | "page" | PostKind | "maker"; id: string; title: string | { stars: number }; about: string | null;
+  /** Who said they would look, when somebody did. A name is null when they left. */
+  taken: { you: true } | { you: false; name: string | null } | null;
+};
+export interface ReportQueue { now: number; rows: ReportRow[] }
+/** A reported page as a visitor sees it. `takenDown`: Ruken did it, and not its owner. */
+export interface ReportedPage {
+  handle: string; name: string; oneLine: string; photo: string | null; banner: string | null; links: { title: string; url: string }[];
+  listed: boolean; takenDown: boolean; version: string; own: Own; reports: Report[];
 }
 export interface Reported {
   slug: string; name: string; state: string; version: string; own: Own; reports: Report[];
@@ -35,15 +41,24 @@ export function waited(since: string, now: number, locale: string) {
   return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-count, unit);
 }
 
+/** How long something has waited, as in `2 days`. */
+export function age(since: string, now: number, locale: string) {
+  const minutes = Math.max(1, Math.floor((now - Date.parse(since)) / 60000));
+  const [unit, size] = minutes >= 1440 ? ["day", 1440] : minutes >= 60 ? ["hour", 60] : ["minute", 1];
+  return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(Math.floor(minutes / size));
+}
+
+const PAGE_REASONS = ["sexual", "hateful", "copied", "scam", "other"] as const;
+/** The reasons a page can be reported and taken down for, in the words every report has. */
+export const pageReasons = (words: Record<(typeof PAGE_REASONS)[number], string>) => PAGE_REASONS.map(value => ({ value, title: words[value] }));
+
 export function visit(path: string) {
   location.assign(path);
 }
 
 export type PostKind = "review" | "answer" | "talk" | "reply";
-export type PostRow = {
-  kind: PostKind; id: string; words: string | null; stars?: number | null; game: { name: string }; count: number;
-};
-export type ReportedPost = Omit<PostRow, "count"> & {
+export type ReportedPost = {
+  kind: PostKind; id: string; words: string | null; stars?: number | null; game: { name: string };
   writer: string; version: string; own: Own; title?: string;
   reports: { reason: "not_for_kids" | "hateful" | "scam" | "private_info" | "other"; note: string | null; at: string }[];
 };

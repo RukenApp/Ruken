@@ -1,22 +1,103 @@
+import { systemClock } from "../../../lib/clock.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
-import { empty, keyed } from "../../actions/actions.ts";
+import { validHandle } from "../../accounts/accounts.ts";
+import { empty, keyed, ownOf, waitingSince } from "../../actions/actions.ts";
+import { NOTE_LETTERS } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
 import { caseForStaff, decide, readDecision as readHelpDecision, reported } from "../../gethelp/gethelp.ts";
-import { reportedPages } from "../../profiles/profiles.ts";
+import { bannerUrl, decidePage, photoUrl, readPageReport, reportedPage, reportedPages } from "../../profiles/profiles.ts";
+import { recordLines } from "../../record/record.ts";
 import { moderateReview, readDecision, reportedReviews, reviewCase, reviewRepository } from "../../reviews/reviews.ts";
 import { moderatePost, postCase, reportedTalks, talkRepository } from "../../talks/talks.ts";
-import type { ReportedPost } from "../views.ts";
+import { keepTaken } from "../repository.ts";
+import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
 import { ownFor, pressOf, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const words = pickMakerWords("en").checks;
 
-export async function reportList({ checks, userId }: Access) {
-  const games = (await checks.reports(userId)).map(({ game, name, count }) => ({ game, name, count }));
+/** A row before it is told who took it. `subject` names the thing in the record, and stays on the server. */
+type Open = Omit<ReportRow, "taken"> & { subject: string };
+
+/** Everything reported and not decided: the most reported first, then what waits longest. */
+async function open({ checks, userId }: Access): Promise<Open[]> {
+  const games = await checks.reportQueue(userId);
   const [pages, reviews, talks, help] = await Promise.all([reportedPages(), reportedReviews(userId), reportedTalks(userId), reported(userId)]);
   if (!reviews || !talks || !help) throw new GameError(words.missing, 404);
-  return { games, pages, reviews, talks, help };
+  const waiting = ({ count, since, version, own }: Pick<Open, "count" | "since" | "version" | "own">) => ({ count, since, version, own });
+  const rows: Open[] = [
+    ...games.map(game => ({ ...waiting(game), kind: "game" as const, id: game.slug, subject: game.id, title: game.name, about: null })),
+    ...pages.map(page => ({ ...waiting({ ...page, ...waitingSince(page.reports), own: ownOf(page.userId, page.reports, userId) }),
+      kind: "page" as const, id: page.handle, subject: page.userId, title: page.name, about: "@" + page.handle })),
+    ...[...reviews, ...talks].map(post => ({ ...waiting(post), kind: post.kind, id: post.id, subject: post.id,
+      title: post.words || ("stars" in post && post.stars ? { stars: post.stars } : ""), about: post.game.name })),
+    ...help.map(answer => ({ ...waiting({ ...answer, version: "" }), kind: "maker" as const, id: answer.id, subject: answer.id, title: answer.words, about: answer.game })),
+  ];
+  return rows.sort((a, b) => b.count - a.count || (a.since < b.since ? -1 : a.since > b.since ? 1 : a.id < b.id ? -1 : 1));
 }
+
+/** What the record calls a kind of thing. The ones it calls the same as the queue does aren't here. */
+const nameOf = ({ kind, subject }: Pick<Open, "kind" | "subject">) => (kind === "maker" ? "message" : kind) + " " + subject;
+
+/** Who took each thing last, since its oldest open report. The record keeps it, so an old case that was decided counts for nothing. */
+async function takers(rows: Open[]) {
+  const last = new Map<string, { actorId: string | null; name: string | null; at: string }>();
+  const from = rows.map(({ since }) => since).sort()[0];
+  for (let cursor: string | null = null; from;) {
+    const page: Awaited<ReturnType<typeof recordLines>> = await recordLines({ see: "every", any: { actions: ["report.take"] }, cursor });
+    for (const { subjectKind, subjectId, actorId, actorName: name, at } of page!.lines) {
+      const key = subjectKind + " " + subjectId;
+      if (at >= from && !last.has(key)) last.set(key, { actorId, name, at });
+    }
+    cursor = page!.next;
+    if (!cursor || page!.lines.at(-1)!.at < from) break;
+  }
+  return (row: Open) => { const take = last.get(nameOf(row)); return take && take.at >= row.since ? take : null; };
+}
+
+export async function reportList(access: Access): Promise<ReportQueue> {
+  const rows = await open(access), taker = await takers(rows);
+  // Asked once: whether nobody else could decide what is this person's own.
+  const alone = rows.some(({ own }) => own) && !await ownFor(access, "yours");
+  return { now: systemClock.epochMs(), rows: rows.map(({ subject, ...row }) => {
+    const take = taker({ subject, ...row });
+    return { ...row, own: alone ? null : row.own, taken: take && (take.actorId === access.userId ? { you: true } : { you: false, name: take.name }) };
+  }) };
+}
+
+/** Marks a report as this person's to look at. It stops nobody: whoever takes it last has it, and anyone may still decide. */
+export const takeReport: PressRun = async (access, { kind, id }) => {
+  if (typeof kind !== "string" || typeof id !== "string") return empty(400);
+  const limited = await tooMany(access);
+  if (limited) return limited;
+  const rows = await open(access), row = rows.find(row => row.kind === kind && row.id === id);
+  if (!row) return empty(404);
+  if ((await takers([row]))(row)?.actorId === access.userId) return Response.json({ taken: true });
+  const [subjectKind, subjectId] = nameOf(row).split(" ") as [string, string];
+  return await keepTaken(pressOf(access), row.own, { at: new Date(systemClock.epochMs()), subjectKind, subjectId })
+    ? Response.json({ taken: true }) : empty(404);
+};
+
+/** A page and its reports. A page with none left still opens, to say so. */
+export async function pageCase(access: Access, handle: string): Promise<ReportedPage> {
+  const page = validHandle(handle) ? await reportedPage(handle) : null;
+  if (!page) throw new GameError(words.missing, 404);
+  const { name, oneLine, photoKey, extra, links, listed, takenDown, version, reports } = page;
+  return { handle, name, oneLine, photo: photoUrl(photoKey), banner: bannerUrl(extra?.bannerKey ?? null), listed, takenDown: !!takenDown, version,
+    links: links.map(({ title, url }) => ({ title, url })), own: await ownFor(access, ownOf(page.userId, reports, access.userId)),
+    reports: reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })) };
+}
+
+export const decideReportedPage: PressRun = async (access, { do: action, reason: said, why, version }, { params }) => {
+  if (typeof version !== "string" || (why !== undefined && (typeof why !== "string" || why.length > NOTE_LETTERS || why.includes("\0")))) return empty(400);
+  const reason = readPageReport({ reason: said })?.reason, note = why?.trim() || undefined;
+  if (action !== "leave-up" && (action !== "take-down" || !reason)) return empty(400);
+  const limited = await tooMany(access);
+  if (limited) return limited;
+  const call = action === "leave-up" ? { do: "leave-up" as const, why: note } : { do: "take-down" as const, reason: reason!, why: note };
+  const result = await decidePage(params.handle ?? "", pressOf(access), version, call);
+  return result === "done" ? Response.json({ down: call.do === "take-down" }) : empty(result === "changed" ? 409 : 404);
+};
 
 export async function reportedPost(access: Access, kind: string, id: string): Promise<ReportedPost> {
   const { userId } = access;
