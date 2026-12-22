@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { tileTitleOffsets } from "../../support/layout.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
@@ -42,6 +43,7 @@ test("look up finds a member", async ({ page }, info) => {
     const found = page.getByRole("region", { name: "People" }).or(page.locator(".tile", { hasText: "People" }));
     await expect(found).toContainText(name);
     await expect(found).toContainText("Member");
+    expect(await tileTitleOffsets(page)).toEqual([0]);
     await checkPage(page);
     expect(await db.staffRecord.count({ where: { actorId: id, room: "find" } })).toBe(0);
 
@@ -74,6 +76,11 @@ test("look up finds a member", async ({ page }, info) => {
     await page.getByRole("button", { name: "Try again" }).focus();
     await pressPad(page, PAD.a);
     await expect(found).toContainText(name);
+    // Try again went with the failed card, so the focus is on Search. Clear goes too, and leaves it in the box.
+    await expect(page.getByRole("button", { name: "Search", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Clear" }).click();
+    await expect(box(page)).toHaveValue("");
+    await expect(box(page)).toBeFocused();
 
     // Next time, who was looked up is there first.
     await openApp(page, "/staff/find");
