@@ -14,7 +14,7 @@ import { createHmac } from "node:crypto";
 import { verifyPassword } from "better-auth/crypto";
 import {
   CLIPS, HELD_CLIP, FIXTURE_PASSWORD, CODE_APP_SECRET, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF,
-  STAFF_PEOPLE, MOD_PEOPLE, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
+  STAFF_PEOPLE, MOD_PEOPLE, CASE_PEOPLE, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
 } from "../../scripts/seed-preview.ts";
 import { open } from "../../src/features/staff/seal.ts";
 import { createFakeDecisions } from "../../src/lib/server/ai-decisions.ts";
@@ -109,6 +109,8 @@ afterAll(async () => {
   await admin.end();
 });
 
+const [caseReported, caseStruck, caseHeld] = CASE_PEOPLE.map(person => person.id) as [string, string, string];
+
 describe("the preview seed, on Postgres", () => {
   let first: Record<string, string[]>;
 
@@ -122,7 +124,7 @@ describe("the preview seed, on Postgres", () => {
     for (const user of users) {
       if (user.id === "ruken-custodian") expect(user.name).toBe("Ruken");
       else {
-        expect(user.id.startsWith("seed-")).toBe(true);
+        expect(user.id.startsWith("seed")).toBe(true);
         expect(user.name.startsWith("Test ")).toBe(true);
       }
       expect(user.email.endsWith(`@${TEST_EMAIL_DOMAIN}`)).toBe(true);
@@ -253,11 +255,12 @@ describe("the preview seed, on Postgres", () => {
         AND cardinality("toFix")=2 AND part=ANY("toFix") ORDER BY part`)).rows).toEqual([{ part: "about" }, { part: "pictures" }]);
     expect((await db.query(`SELECT "userId" FROM "GameReport" JOIN "Game" ON "gameId"="Game".id
       WHERE "userId" <> "makerUserId" ORDER BY 1`)).rows).toEqual([{ userId: "seed-member-one" }, { userId: "seed-member-two" }]);
-    expect((await db.query(`SELECT "userId", "pageUserId" FROM "PageReport" ORDER BY "userId"`)).rows).toEqual([
+    expect((await db.query(`SELECT "userId", "pageUserId" FROM "PageReport" ORDER BY "userId" COLLATE "C"`)).rows).toEqual([
       { userId: "seed-member-one", pageUserId: "seed-maker-pixel" },
       { userId: "seed-mod-reporter-one", pageUserId: "seed-mod-reported" },
       { userId: "seed-mod-reporter-three", pageUserId: "seed-mod-reported" },
       { userId: "seed-mod-reporter-two", pageUserId: "seed-mod-reported" },
+      { userId: caseHeld, pageUserId: caseReported }, { userId: caseStruck, pageUserId: caseReported },
     ]);
   });
 
@@ -428,9 +431,10 @@ describe("the preview seed, on Postgres", () => {
     expect((await db.query(`SELECT "userId", kind, until - "fromAt" = interval '7 days' AS week,
       (SELECT count(*)::int FROM "AccountStrike" s WHERE s."userId"=h."userId") AS strikes,
       "strikeId" = (SELECT id FROM "AccountStrike" s WHERE s."userId"=h."userId" ORDER BY "givenAt" DESC LIMIT 1) AS latest
-      FROM "AccountHold" h WHERE "liftedAt" IS NULL AND (until IS NULL OR until > now()) ORDER BY "userId"`)).rows).toEqual([
+      FROM "AccountHold" h WHERE "liftedAt" IS NULL AND (until IS NULL OR until > now()) ORDER BY "userId" COLLATE "C"`)).rows).toEqual([
       { userId: "seed-mod-gone", kind: "for_good", week: null, strikes: 0, latest: null },
       { userId: "seed-mod-held", kind: "days", week: true, strikes: 2, latest: true },
+      { userId: caseHeld, kind: "days", week: true, strikes: 1, latest: true },
     ]);
     expect((await db.query(`SELECT "pageUserId", p.listed FROM "PageTakedown" t JOIN "MakerPage" p ON p."userId"=t."pageUserId"
       WHERE "liftedAt" IS NULL`)).rows).toEqual([{ pageUserId: "seed-mod-down", listed: false }]);
@@ -574,7 +578,7 @@ describe("the preview seed, on Postgres", () => {
     await add("other-number", "c@preview.ruken.invalid", "+13125550190");
     await add("other-domain", `d@${TEST_EMAIL_DOMAIN}`, "+13125550191");
     await add("real", "dana@example.com", "+13125550192");
-    const people = async () => (await client.query(`SELECT * FROM "User" WHERE id NOT LIKE 'seed-%' AND id NOT IN ('real', 'ruken-custodian')
+    const people = async () => (await client.query(`SELECT * FROM "User" WHERE id NOT LIKE 'seed%' AND id NOT IN ('real', 'ruken-custodian')
       ORDER BY id`)).rows;
     const before = await people();
     await expect(seed(prisma)).rejects.toThrow("not marked as test data");
@@ -663,8 +667,9 @@ describe("the preview seed, on Postgres", () => {
       week: i === 4 ? "2026-12-28" : null, agreed: i === 4 ? true : null,
     })));
     expect(later.AiCall).toHaveLength(11);
-    const hold = async () => (await client.query(`SELECT "fromAt", until FROM "AccountHold" WHERE kind='days'`)).rows;
-    expect(await hold()).toEqual([{ fromAt: new Date("2027-01-05T18:00:00Z"), until: new Date("2027-01-12T18:00:00Z") }]);
+    const hold = async (userId = "seed-mod-held") => (await client.query(`SELECT "fromAt", until FROM "AccountHold" WHERE kind='days' AND "userId"=$1`, [userId])).rows;
+    const renewed = [{ fromAt: new Date("2027-01-05T18:00:00Z"), until: new Date("2027-01-12T18:00:00Z") }];
+    expect([await hold(), await hold(caseHeld)]).toEqual([renewed, renewed]);
     await seed(prisma, false, at("2027-01-06T18:00:00Z"));
     expect(await snapshot(client)).toEqual(later);
 
@@ -676,7 +681,7 @@ describe("the preview seed, on Postgres", () => {
     expect(await hold()).toEqual(held);
     await client.query(`DELETE FROM "AccountHold" WHERE id='gone'`);
     // Nor when the strike behind them was lifted, or the person has joined staff.
-    const strike = `UPDATE "AccountStrike" SET "liftedAt"=$1, "liftedById"=$2 WHERE id=(SELECT "strikeId" FROM "AccountHold" WHERE kind='days')`;
+    const strike = `UPDATE "AccountStrike" SET "liftedAt"=$1, "liftedById"=$2 WHERE id=(SELECT "strikeId" FROM "AccountHold" WHERE kind='days' AND "userId"='seed-mod-held')`;
     await client.query(strike, ["2027-01-08", "seed-staff-owner"]);
     await seed(prisma, false, at("2027-01-13T18:00:00Z"));
     expect(await hold()).toEqual(held);
@@ -685,10 +690,32 @@ describe("the preview seed, on Postgres", () => {
     await seed(prisma, false, at("2027-01-13T18:00:00Z"));
     expect(await hold()).toEqual(held);
     await client.query(`DELETE FROM "StaffAssignment" WHERE id='joined'`);
-    await client.query(`UPDATE "AccountHold" SET "liftedAt"='2027-01-08', "liftedById"='seed-staff-owner' WHERE kind='days'`);
+    await client.query(`UPDATE "AccountHold" SET "liftedAt"='2027-01-08', "liftedById"='seed-staff-owner' WHERE kind='days' AND "userId"='seed-mod-held'`);
     await seed(prisma, false, at("2027-01-14T18:00:00Z"));
     expect(await hold()).toEqual(held);
   }), 180_000);
+
+  it("gives a preview seeded before them the three people staff can open, once, and changes nothing it had", () => inOwn(async (prisma, client) => {
+    await seed(prisma);
+    const ids = CASE_PEOPLE.map(person => person.id), whole = await snapshot(client);
+    const without = (shot: typeof whole) => Object.fromEntries(Object.entries(shot).map(([table, rows]) => [table,
+      rows.filter(row => !ids.some(id => row.includes(id)))]));
+    // Takes them out as if they had never been there. The record refuses a delete, so its trigger is set aside for this.
+    await client.query("SET session_replication_role = replica");
+    for (const [table, column] of [["StaffRecord", "subjectId"], ["StaffNote", "subjectId"], ["AccountHold", "userId"], ["AccountStrike", "userId"],
+      ["PageReport", "pageUserId"], ["Account", "userId"], ["MakerPage", "userId"], ["User", "id"]])
+      await client.query(`DELETE FROM "${table}" WHERE "${column}" = ANY($1)`, [ids]);
+    await client.query("SET session_replication_role = DEFAULT");
+    const older = await snapshot(client);
+    expect(older).toEqual(without(whole));
+
+    await seed(prisma);
+    const added = await snapshot(client);
+    expect(without(added)).toEqual(older);
+    for (const table of TABLES) expect(added[table]!.length, table).toBe(whole[table]!.length);
+    await seed(prisma);
+    expect(await snapshot(client)).toEqual(added);
+  }), 120_000);
 
   it("dates each thing after what it follows from", async () => {
     expect((await db.query(`SELECT bool_and(p.at > r.at) AS after FROM "StaffPractice" p JOIN "StaffRecord" r ON r.id=p."caseRef"`)).rows)
