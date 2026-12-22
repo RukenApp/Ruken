@@ -187,7 +187,7 @@ test("personal details wait for a why", async ({ page }, info) => {
     await card.getByRole("radio", { name: "Money" }).click();
     await card.getByRole("button", { name: "Show them" }).click();
     await waitForState(gate, "open");
-    await page.goto("/staff/desk");
+    await openApp(page, "/staff/desk");
     await page.goBack();
     await waitForState(gate, "closed");
     await expect(page.locator("body")).not.toContainText(number);
