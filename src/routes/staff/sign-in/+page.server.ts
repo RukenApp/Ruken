@@ -4,7 +4,7 @@ import { dropStaffCookie, keepStaffCookie, STAFF_SIGN_IN, staffDoor } from "../.
 import type { DoorProblem } from "../../../features/staff/staff.browser.ts";
 import type { PageServerLoad } from "./$types";
 
-const refuse = (status: number, problem: DoorProblem) => fail(status, { problem });
+const refuse = (status: number, problem: Exclude<DoorProblem, "changed">) => fail(status, { problem });
 const REFUSED = { badphone: 400, wrongpw: 401, many: 429, failed: 503 } as const;
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -36,8 +36,13 @@ export const actions = {
   "set-up": async ({ request, locals, cookies, url }) => {
     const code = (await request.formData()).get("code"), { viewer } = locals;
     if (!viewer) redirect(303, STAFF_SIGN_IN);
-    const result = await staffDoor(locals.root).setUp(viewer, typeof code === "string" ? code : "");
+    const door = staffDoor(locals.root), result = await door.setUp(viewer, typeof code === "string" ? code : "");
     if (result.outcome === "refused") redirect(303, STAFF_SIGN_IN);
+    if (result.outcome === "changed") {
+      const next = await door.open(viewer);
+      if (next.state !== "set-up") redirect(303, STAFF_SIGN_IN);
+      return fail(409, { problem: "changed" as const, door: next });
+    }
     if (result.outcome === "wrong") return refuse(401, "wrong");
     keepStaffCookie(cookies, url, result.token);
     redirect(303, "/staff");

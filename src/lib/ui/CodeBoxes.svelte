@@ -56,7 +56,6 @@
       {value}
       inputmode="numeric"
       autocomplete="one-time-code"
-      maxlength="6"
       disabled={now === "checking" || now === "right" || now === "tooMany"}
       aria-invalid={line ? true : undefined}
       aria-describedby={line ? `${id}-line` : undefined}
@@ -94,6 +93,7 @@
   .box { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius-field); background: var(--field-bg); color: var(--field-ink); font: var(--weight-strong) var(--text-xl) / 1 var(--font-text); }
   .cur { box-shadow: 0 0 0 var(--ring-width) var(--pay-light); }
   .wrong .box { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
+  .wrong .cur { box-shadow: 0 0 0 var(--ring-width) var(--pay-light); }
   input:focus-visible { outline: none; box-shadow: none; }
   /* The ring for keys and the pad only, as on every field (tokens.css .rk-field); the lit box shows where typing goes. */
   :global(:root:is(:not([data-way="pointer"]), [data-pad="on"])) .boxes:has(input:focus-visible) { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); border-radius: var(--radius-field); }
