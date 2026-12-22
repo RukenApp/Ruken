@@ -332,8 +332,15 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       const at = new Date(Math.max(clock.epochMs(), last ? last.at.getTime() + 1 : 0));
       return (await tx.mediaCheck.create({ data: { ownerId: userId, kind, key, state: "checking", at }, select: { id: true } })).id;
     }),
-    /** Takes a picture that couldn't be stored out of use. The ones before it stay as they were. */
-    dropPicture: (id: string) => db.mediaCheck.updateMany({ where: { id, state: "checking" }, data: { state: "refused" } }),
+    /**
+     * Takes a picture that couldn't be stored out of use. The ones before it stay as they were. Answers whether a person
+     * got there first and it is up, when its file must stay.
+     */
+    dropPicture: (id: string) => db.$transaction(async tx => {
+      await lockAnyPage(tx, userId);
+      await tx.mediaCheck.updateMany({ where: { id, state: "checking" }, data: { state: "refused" } });
+      return (await tx.mediaCheck.findUnique({ where: { id }, select: { state: true } }))?.state === "shown";
+    }),
     clearPicture: (kind: PictureKind) => db.$transaction(async tx => {
       const pageId = await lockPage(tx, userId);
       return [...await retire(tx, userId, kind), ...await swapPicture(tx, userId, pageId, kind, null)];

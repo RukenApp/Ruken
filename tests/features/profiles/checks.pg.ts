@@ -4,6 +4,8 @@ import { purgeDueAccounts, requestDeletion } from "../../../src/features/account
 import { makerPage, mediaAccess, outgoing, pageEditor, refuseHeld, showHeld } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository, profileRepository } from "../../../src/features/profiles/repository.ts";
 import type { Press } from "../../../src/features/record/record.ts";
+import { r2FileStore, type R2Bucket } from "../../../src/lib/files/r2-store.ts";
+import type { FileStore } from "../../../src/lib/files/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLinkChecker, UNSAFE_TEST_HOST, type LinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createFakePictureChecker, createOffPictureChecker, type Finding, type PictureChecker } from "../../../src/lib/server/picture-check.ts";
@@ -33,7 +35,7 @@ function it(title: string, body: () => Promise<void>) {
     await run({ event: {} as never, resolve: async () => { await body(); return new Response(); } });
   }, 60_000);
 }
-const edit = (pictures: PictureChecker = createFakePictureChecker(), store = files) =>
+const edit = (pictures: PictureChecker = createFakePictureChecker(), store: FileStore = files) =>
   pageEditor("member", store, { pictures, links: createFakeLinkChecker() }, editorRepository("member", db, clock));
 const checker = (check: PictureChecker["check"]): PictureChecker => ({ name: "vendor", check });
 const off = createOffPictureChecker();
@@ -478,6 +480,46 @@ it("undoes the row when the file can't be stored, and keeps what waited before",
   expect(files.keys()).toHaveLength(2);
 });
 
+it("never deletes the file of a picture that was let in while its store was losing the answers", async () => {
+  // R2 can keep a file and still throw. The real store then tries again, and staff can press in the pause.
+  const lossy = (pause: () => Promise<unknown>) => r2FileStore({
+    head: async (key: string) => {
+      const file = await files.head(key);
+      return file && { size: file.size, httpEtag: file.etag };
+    },
+    put: async (key: string, bytes: Uint8Array) => {
+      await files.put(key, bytes);
+      throw new Error("Network connection lost.");
+    },
+    delete: (key: string) => files.delete(key),
+  } as unknown as R2Bucket, { wait: async () => { await pause(); } });
+  for (const kind of kinds) for (const pressed of ["show", "nothing", "keep out"]) {
+    await edit()[kind](jpeg);
+    const old = (await up(kind))!;
+    const answers: unknown[] = [];
+    const store = lossy(async () => {
+      if (answers.length || pressed === "nothing") return;
+      const { id } = await check(kind);
+      answers.push(pressed === "show" ? await showHeld(id, press, store, clock) : await refuseHeld(id, "other", press, store, clock));
+    });
+    const [told] = await Promise.allSettled([edit(off, store)[kind](jpeg)]);
+    if (pressed === "show") {
+      const now = (await up(kind))!;
+      expect([answers, now === old, files.keys()], kind).toEqual([["done"], false, [now]]);
+      // The picture is up, so the uploader is told that it went well.
+      expect(told).toEqual({ status: "fulfilled", value: null });
+      expect(await serve(now, null)).toEqual([200, "public, max-age=31536000, immutable", null]);
+      expect((await rowsOf(kind)).map(({ key, state }) => [key, state])).toEqual([[now, "shown"]]);
+    } else {
+      expect(told).toMatchObject({ status: "rejected", reason: { message: "Network connection lost." } });
+      expect([answers, await up(kind), files.keys()], pressed).toEqual([pressed === "nothing" ? [] : ["done"], old, [old]]);
+      expect((await rowsOf(kind)).map(({ state }) => state)).toEqual(pressed === "nothing" ? ["shown"] : ["shown", "refused"]);
+    }
+    await edit()[kind](null);
+    expect(files.keys(), pressed).toEqual([]);
+  }
+});
+
 it("leaves no file behind when an upload is overtaken while it is being stored", async () => {
   for (const kind of kinds) {
     const overtaken: [string, (id: string) => Promise<unknown>][] = [
@@ -562,6 +604,40 @@ it("leaves no file and no row when the account is deleted while a picture is bei
   finish();
   expect(await done).toBeNull();
   expect([files.keys(), await db.mediaCheck.count()]).toEqual([[], 0]);
+});
+
+it("lets an upload end while its account is being deleted, and neither waits for the other for ever", async () => {
+  const { finish, done } = await storing("photo");
+  await db.friendSettings.create({ data: { userId: "member", changedAt: now } });
+  const later = new TestClock("2026-12-22T12:00:00Z");
+  await requestDeletion({ prisma: db, clock: later }, "member");
+  later.advance({ hours: 24 * 15 });
+  const stuck = async (count: number) => {
+    for (;;) {
+      const [row] = await db.$queryRaw<{ waiting: number }[]>`SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      if (row!.waiting >= count) return;
+      await Bun.sleep(5);
+    }
+  };
+  let release = () => {};
+  const released = new Promise<void>(resolve => { release = resolve; });
+  // The deletion takes this row after the checks and before the page, so holding it stops the deletion between the two.
+  const holding = await new Promise<{ ended: Promise<unknown> }>(held => {
+    const ended = db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "userId" FROM "FriendSettings" WHERE "userId" = 'member' FOR UPDATE`;
+      held({ ended });
+      await released;
+    }, { timeout: 30_000 });
+  });
+  const purge = purgeDueAccounts({ prisma: db, clock: later, files, secret: "test-secret-that-is-long-enough" });
+  await stuck(1);
+  finish();
+  await stuck(2);
+  release();
+  await holding.ended;
+  expect(await Promise.allSettled([purge, done])).toEqual([{ status: "fulfilled", value: 1 }, { status: "fulfilled", value: null }]);
+  expect([files.keys(), await db.mediaCheck.count(), await db.makerPage.count()]).toEqual([[], 0, 0]);
 });
 
 it("counts the page as done in Studio once a first photo is sent, and not when it was refused", async () => {

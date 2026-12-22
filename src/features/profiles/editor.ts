@@ -32,7 +32,8 @@ export function pageEditor(userId: string, files: FileStore, checkers: Checkers,
     try {
       await files.put(key, upload.bytes);
     } catch (error) {
-      await rows.dropPicture(id);
+      // The store can keep a file and still throw, and a person can let it in before the last try. Then it is up.
+      if (await rows.dropPicture(id)) return null;
       await discard(kind, [{ key, id }]);
       throw error;
     }
