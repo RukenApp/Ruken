@@ -81,6 +81,7 @@
         {#if phase === "decided" || phase === "conflict"}
           <p role="status">{phase === "conflict" ? w.conflict : hidden ? w.removed : w.left}</p>
           <Button wide onclick={() => visit("/staff/reports")}>{w.reports}</Button>
+        {:else if view.own}<p>{w.own[view.own]}</p>
         {:else}
           {#if !taking && phase === "failed"}<p role="alert">{w.failed}</p>{/if}
           <Button wide state={busy && active !== "take-down" ? "busy" : busy ? "disabled" : "rest"} onclick={() => decide("leave-up")}>{w.leave}</Button>

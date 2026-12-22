@@ -3,11 +3,13 @@ import { GAMES, STAFF, seed } from "../../../scripts/seed-preview.ts";
 import { sweepCommands } from "../../../src/features/actions/actions.ts";
 import { createChecks } from "../../../src/features/checks/checks.ts";
 import { createGames } from "../../../src/features/games/games.ts";
+import type { Decider } from "../../../src/features/actions/actions.ts";
 import { moderateReview, reviewCase, reviewRepository } from "../../../src/features/reviews/reviews.ts";
 import { deletePost, moderatePost, postCase, talkRepository } from "../../../src/features/talks/talks.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient, ReportOutcomeKind, ReportOutcomeResult } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -55,6 +57,14 @@ async function check(kind: ReportOutcomeKind, down: boolean, cascade?: ReportOut
   ]);
 }
 
+/** The same press sent twice is one press with one line, even when the job of whoever pressed has changed between. */
+async function sentAgain(decide: (press: Decider) => Promise<unknown>) {
+  const lines = await db.staffRecord.findMany();
+  expect(lines).toHaveLength(1);
+  expect(await decide({ ...pressBy(STAFF.id), job: "lead" })).toHaveProperty("result");
+  expect(await db.staffRecord.findMany()).toEqual(lines);
+}
+
 const gameReport = { ...dates, gameId, reason: "ads" as const };
 for (const down of [false, true]) {
   const outcome = down ? "taken_down" : "left_up";
@@ -65,7 +75,7 @@ for (const down of [false, true]) {
     await db.gameReport.createMany({ data: [primary, makerUserId, inactive].map(userId => ({ ...gameReport, userId })) });
     const opened = await checks.reported(STAFF.id, slug);
     anonymous(opened);
-    const decide = (reason: string) => checks.resolveReports(STAFF.id, slug, opened.version,
+    const decide = (reason: string) => checks.resolveReports(pressBy(STAFF.id), slug, opened.version,
       down ? { do: "take-down", reason } : { do: "leave-up" });
     if (down) {
       await expect(decide("")).rejects.toThrow();
@@ -86,8 +96,10 @@ for (const down of [false, true]) {
         ...[primary, secondary].map(userId => ({ ...report, reviewId, userId, onAnswer: !onAnswer })),
       ] });
       anonymous(await reviewCase(STAFF.id, kind, reviewId));
-      expect(await moderateReview(reviewRepository(clock), staff, key(), kind, reviewId,
-        down ? takeDown : { action: "leave-up", reason: null, version })).toEqual({ result: { hidden: down } });
+      const id = key(), decide = (press = pressBy(STAFF.id)) => moderateReview(reviewRepository(clock), staff, id, kind, reviewId,
+        down ? takeDown : { action: "leave-up", reason: null, version }, press);
+      expect(await decide()).toEqual({ result: { hidden: down } });
+      await sentAgain(decide);
       expect(await db.reviewReport.count({ where: { reviewId } })).toBe(down && !onAnswer ? 0 : 2);
       await check(kind, down, onAnswer ? undefined : "answer");
     }));
@@ -106,8 +118,10 @@ for (const down of [false, true]) {
         ...(kind === "talk" ? [{ ...report, userId: secondary, replyId: parent.id }] : []),
       ] });
       anonymous(await postCase(STAFF.id, target));
-      expect(await moderatePost(talkRepository(clock), staff, key(), target,
-        down ? takeDown : { action: "leave", reason: null, version })).toEqual({ result: { hidden: down } });
+      const id = key(), decide = (press = pressBy(STAFF.id)) => moderatePost(talkRepository(clock), staff, id, target,
+        down ? takeDown : { action: "leave", reason: null, version }, press);
+      expect(await decide()).toEqual({ result: { hidden: down } });
+      await sentAgain(decide);
       expect(await db.talkReport.count({ where: { replyId: child.id } })).toBe(down ? 0 : 3);
       await check(kind, down, "reply");
     }));

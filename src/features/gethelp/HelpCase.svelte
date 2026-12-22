@@ -63,6 +63,7 @@
           {#if phase === "decided"}
             <p role="status">{hidden ? w.removed : w.left}</p>
             <a href={resolve("/staff/reports")}>{w.reports}</a>
+          {:else if view.own}<p>{w.own[view.own]}</p>
           {:else}
             {#if !taking && phase === "failed"}<p role="alert">{w.failed}</p>{/if}
             <Button wide state={busy ? "busy" : "rest"} onclick={decide}>{w.leave}</Button>

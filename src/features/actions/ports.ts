@@ -23,6 +23,8 @@ export type Change =
   | { kind: "fresh" }
   | { kind: "delete-chip"; chipId: string };
 
+/** What makes a case somebody's own: they wrote or made what it is about, or they reported it. */
+export type Own = "yours" | "reported" | null;
 export type Refusal = 403 | 404 | 409;
 export type Result = Record<string, boolean | number | string>;
 export type Answer = Refusal | { limited: number } | { result: Result };

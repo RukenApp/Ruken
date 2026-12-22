@@ -1,10 +1,7 @@
-import { error } from "@sveltejs/kit";
 import type { PageServerLoad } from "./$types";
-import { staffLoad } from "../../../../../features/staff/staff.ts";
-import { caseForStaff } from "../../../../../features/gethelp/gethelp.ts";
+import { reportedAnswer, staffLoad } from "../../../../../features/staff/staff.ts";
 
-export const load: PageServerLoad = async event => {
-  const view = await staffLoad(event, "reports", ({ userId }) => caseForStaff(userId, event.params.id));
-  if (!view) error(404);
-  return { fullBleed: true, menu: false, topRow: false, view };
-};
+export const load: PageServerLoad = async event => ({
+  fullBleed: true, menu: false, topRow: false,
+  view: await staffLoad(event, "reports", access => reportedAnswer(access, event.params.id)),
+});

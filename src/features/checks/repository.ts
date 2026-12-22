@@ -1,10 +1,12 @@
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
-import { prisma } from "../../lib/server/db.ts";
+import { prisma, type PrismaClient } from "../../lib/server/db.ts";
+import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Clock } from "../../lib/clock.ts";
 import { staffRolesOf } from "../accounts/accounts.ts";
 import { applyDecision, createReports, gamesRepository, reportRepository, type Decision } from "../games/games.ts";
-import { recordOutcomes } from "../actions/actions.ts";
-import { countedMs } from "../play/play.ts";
+import { actionLimit, ownOf, recordOutcomes, type Own } from "../actions/actions.ts";
+import { countedMs, playRepository, reviewLook } from "../play/play.ts";
+import { appendRecord, type NewLine } from "../record/record.ts";
 import { ACCEPTANCE_DAYS } from "./acceptance.ts";
 import { lapsed } from "./decision-day.ts";
 import type { DayStore, ReviewSnapshot } from "./ports.ts";
@@ -56,6 +58,13 @@ function reportCase(db: Prisma.TransactionClient, slug: string) {
   });
 }
 
+/** Whether a game is this person's own. When its reports are decided, one they made counts too. */
+async function ownCase(db: Prisma.TransactionClient, id: string, userId: string, reports: boolean): Promise<Own> {
+  const game = await db.game.findUniqueOrThrow({ where: { id }, select: { makerUserId: true,
+    reports: { where: { userId }, select: { userId: true } } } });
+  return ownOf(game.makerUserId, reports ? game.reports : [], userId);
+}
+
 async function taken(db: Prisma.TransactionClient, day: Date) {
   const yeses = await db.gameReview.findMany({
     where: { goesOutOn: day, decision: "accepted", outcome: null },
@@ -99,6 +108,8 @@ export function checksRepository(clock: Clock, db = prisma()) {
       async recordOutcome(reviewId: string, result: "applied" | "lapsed") {
         await tx.decisionOutcome.create({ data: { reviewId, result } });
       },
+      record: (line: NewLine) => appendRecord(tx, line),
+      ownCase: (id: string, userId: string, reports: boolean) => ownCase(tx, id, userId, reports),
       async recordDay(day: Date, seats: number) {
         await tx.decisionDay.create({ data: { day, seats, wentOutAt: now() } });
       },
@@ -130,6 +141,15 @@ export function checksRepository(clock: Clock, db = prisma()) {
         return work(store(tx));
       }, { timeout: 120_000 });
     },
+    ownCase: (id: string, userId: string, reports: boolean) => ownCase(db, id, userId, reports),
+    /** A pass to play what waits, made with its line. */
+    look: (lineFor: (own: Own) => NewLine, ...[play, userId, game, pull, at]: Parameters<typeof reviewLook>) => db.$transaction(async tx => {
+      const line = lineFor(await ownCase(tx, game.id, userId, false));
+      const url = await reviewLook(play, userId, game, pull, at, playRepository(tx as PrismaClient));
+      if (url) await appendRecord(tx, line);
+      return url;
+    }),
+    limit: (userId: string) => actionLimit(createRateLimiter(db, clock), userId),
     sentDays: () => db.decisionDay.findMany({ select: { day: true } }),
     taken: (day: Date) => taken(db, day),
     waiting: () => db.game.findMany({

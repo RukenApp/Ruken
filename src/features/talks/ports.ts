@@ -1,4 +1,4 @@
-import type { Answer, Player } from "../actions/actions.ts";
+import type { Answer, Decider, Player } from "../actions/actions.ts";
 
 export type Sort = "busy" | "newest" | "maker";
 export type Post = { talkId: string } | { replyId: string };
@@ -17,7 +17,7 @@ export type Change =
   | { kind: "like"; post: Post; on: boolean }
   | { kind: "report"; gameId?: string; post: Post; report: Report | null }
   | { kind: "pin" | "closed"; gameId: string; talkId: string; on: boolean }
-  | { kind: "moderate"; post: Post; decision: Decision };
+  | { kind: "moderate"; post: Post; decision: Decision; by: Decider };
 
 export interface TalkRepository {
   game(viewer: Player, slug: string): Promise<{ id: string } | null>;

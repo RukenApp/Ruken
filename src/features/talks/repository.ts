@@ -4,10 +4,11 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
-import { actionLimit, fingerprint, receipted, recordOutcomes, type Player, type Refusal, type Result } from "../actions/actions.ts";
+import { actionLimit, decided, fingerprint, ownOf, receipted, recordOutcomes, type Player, type Refusal, type Result } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
+import { appendRecord } from "../record/record.ts";
 import type { Change, Post, Sort, TalkRepository } from "./ports.ts";
 import { mayPost, pageSize } from "./rules.ts";
 
@@ -94,7 +95,9 @@ export function talkRepository(clock = systemClock, nextId?: () => string): Talk
       const bypass = change.kind === "moderate" || change.kind === "pin" || change.kind === "closed";
       const user = bypass ? active : await audience(viewer);
       const kind = "talk-" + change.kind;
-      return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, change),
+      // Who pressed is not part of what was asked, so a job that changes between two tries is still one press.
+      const asked = change.kind === "moderate" ? { kind: change.kind, post: change.post, decision: change.decision } : change;
+      return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, asked),
         limit: async () => {
           const result = await limit(change, userId, clock);
           if (result.allowed) played = await playedGame(viewer, change);
@@ -193,7 +196,9 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     return { result: { reported: !!change.report } };
   }
   if (change.kind === "moderate") {
-    const { decision } = change;
+    const { decision, by } = change;
+    const press = decided(by, ownOf(target.userId, await reportsBy(tx, by.actorId, change.post), by.actorId));
+    if (!press) return 404;
     if (target.changedAt.toISOString() !== decision.version) return 409;
     if (!await tx.talkReport.count({ where: { ...change.post, user: active } })) return 404;
     const down = decision.action === "take-down";
@@ -215,7 +220,10 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
       const others = reports.filter(r => r.replyId && !primary.has(r.userId) && r.userId !== r.reply?.userId);
       await recordOutcomes(tx, others.map(r => r.userId), "reply", "taken_down", now);
     }
-    await tx.talkReport.deleteMany({ where });
+    const { count } = await tx.talkReport.deleteMany({ where });
+    await appendRecord(tx, { actor: "person", ...press, at: now, action: down ? "report.post.take_down" : "report.post.leave_up",
+      room: "reports", subjectKind: replyId ? "reply" : "talk", subjectId: replyId ?? talkId,
+      detail: { reports: count, ...(decision.reason && { reason: decision.reason }) } });
     return { result: { hidden: down } };
   }
   if (!own) return 403;
@@ -366,18 +374,23 @@ export async function repliesOf(viewer: Reader, talkId: string, offset = 0, unde
 const reports = { where: { user: active }, select: { reason: true, note: true, changedAt: true },
   orderBy: { changedAt: "desc" } } as const;
 
+/** One person's reports on a post and on the replies under it, which close with it when it is taken down. */
+const reportsBy = (tx: Tx, userId: string, post: Post) => tx.talkReport.findMany({ select: { userId: true },
+  where: { userId, OR: [post, { reply: "replyId" in post ? { parentId: post.replyId } : post }] } });
+
 export async function postCase(userId: string, post: Post) {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
-  const select = { reports, changedAt: true, user: { select: { name: true } } } as const;
+  const select = { reports, changedAt: true, userId: true, user: { select: { name: true } } } as const;
   const game = { select: { name: true, slug: true } };
+  const mine = await reportsBy(prisma(), userId, post);
   if ("talkId" in post) {
     const row = await prisma().talk.findFirst({ where: { id: post.talkId, ...visible },
       select: { ...select, title: true, body: true, game } });
-    return row?.reports.length ? { ...row, version: row.changedAt.toISOString() } : null;
+    return row?.reports.length ? { ...row, version: row.changedAt.toISOString(), own: ownOf(row.userId, mine, userId) } : null;
   }
   const row = await prisma().talkReply.findFirst({ where: { id: post.replyId, ...replyInView, talk: visible },
     select: { ...select, words: true, talk: { select: { game } } } });
-  return row?.reports.length ? { ...row, version: row.changedAt.toISOString() } : null;
+  return row?.reports.length ? { ...row, version: row.changedAt.toISOString(), own: ownOf(row.userId, mine, userId) } : null;
 }
 
 export async function reportedTalks(userId: string) {
