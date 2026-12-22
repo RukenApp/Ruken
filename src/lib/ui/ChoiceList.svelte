@@ -27,8 +27,6 @@
       event.preventDefault();
       // After a tap or a click the browser would draw no ring, and A would pick a row nobody can see.
       items[next].focus({ focusVisible: true });
-      // Chromium leaves a row that already shows in part where it is.
-      items[next].scrollIntoView({ block: "nearest" });
     }
   }
 </script>
