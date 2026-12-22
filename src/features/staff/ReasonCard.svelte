@@ -34,5 +34,7 @@
 <style>
   /* Reasons past the foot fade out there, so a person sees that more follow. The last one has the same room under it. */
   :global(.card .body:has(.reasons)) { padding-bottom: var(--space-5); scroll-padding-bottom: var(--space-5); mask-image: linear-gradient(to top, transparent, var(--chalk) var(--space-5)); }
+  /* Beside the list, wide enough that the warning and the gamepad's hints stay under Close and inside the card. */
+  :global(.card.beside:has(.reasons)) { --card-beside-actions: 18.75rem; }
   p[id] { margin: 0; color: var(--coral); font: var(--weight-strong) var(--text-md) / var(--line-text) var(--font-text); }
 </style>

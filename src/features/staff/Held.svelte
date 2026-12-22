@@ -132,9 +132,10 @@
     else if (!rows.length) phase = "empty";
     if (!stayed) return;
     await tick();
-    // Someone who went on to something else meanwhile stays there.
+    // Someone who went on to something else meanwhile stays there. The list itself is nowhere: WebKit puts the focus
+    // there when a button in it is clicked.
     const at = document.activeElement, card = at?.closest<HTMLElement>("[data-held]")?.dataset.held;
-    if (at && at !== document.body && !about.some(({ id }) => id === card)) return;
+    if (at && at !== document.body && at !== list && !about.some(({ id }) => id === card)) return;
     // Back to the button pressed, when it is still there to press again.
     if (opener?.isConnected) opener.focus();
     else await focusCard(place);

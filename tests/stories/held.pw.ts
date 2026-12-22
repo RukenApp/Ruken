@@ -176,6 +176,21 @@ for (const status of [204, 500])
     else await expect(card(page, "long").locator("button, a").first()).toBeFocused();
   });
 
+for (const status of [204, 500])
+  test(`a press answered ${status} that left the focus on the list goes back to the cards`, async ({ page }) => {
+    // WebKit gives a clicked button no focus: it goes to the list the button is in.
+    const answer = await holdPresses(page);
+    await open(page, "Held kept");
+    const link = card(page, "link"), list = page.locator('.list[tabindex="-1"]');
+    const next = await link.evaluate((el) => el.nextElementSibling?.getAttribute("data-held") ?? el.previousElementSibling!.getAttribute("data-held"));
+    await button(link, "Let it show").click();
+    await expect(link).toHaveAttribute("data-state", "busy");
+    await list.focus();
+    await expect(list).toBeFocused();
+    await answer(status);
+    await expect(status === 500 ? button(link, "Let it show") : card(page, next!).locator("button, a").first()).toBeFocused();
+  });
+
 /** Marks the buttons of the cards, and gives their marks in order. */
 const mark = (page: Page) => page.locator("[data-held] button").evaluateAll((all) =>
   all.map((el, i) => { el.setAttribute("data-n", String(i)); return String(i); }));
@@ -213,11 +228,15 @@ for (const [height, from] of [[900, 0], [760, 120], [760, 200]] as const)
     }
   });
 
-for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { width: 844, height: 390 }, PHONE])
-  for (const name of ["Held keep out", "Held keep out owner", "Held keep many out"])
-    test(`${name} opens with a whole reason, the warning and the button in view at ${size.width}x${size.height}`, async ({ page }) => {
+for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { width: 667, height: 375 }, { width: 844, height: 390 }, PHONE])
+  for (const [name, pad] of ["Held keep out", "Held keep out owner", "Held keep many out"].flatMap((one) => [[one, false], [one, true]] as const))
+    test(`${name} opens with a whole reason, the warning and the button in view at ${size.width}x${size.height}${pad ? " with a gamepad" : ""}`, async ({ page }) => {
       await open(page, name, size);
       const why = page.getByRole("dialog");
+      if (pad) {
+        await page.evaluate(() => document.documentElement.setAttribute("data-pad", "on"));
+        await expect(why.locator(".hints")).toBeInViewport({ ratio: 1 });
+      }
       const whole = await why.getByRole("radio").evaluateAll((all) => {
         const body = all[0]!.closest(".body")!, view = body.getBoundingClientRect();
         // The foot of the list fades out, so a reason counts only above that.
@@ -229,6 +248,9 @@ for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { 
       await expect(why.locator(".actions button").first()).toBeInViewport({ ratio: 1 });
       const spills = await why.evaluate((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
       expect(spills).toBe(false);
+      const [box, column, close] = [await why.boundingBox(), await why.locator(".actions").boundingBox(), await button(why, "Close").boundingBox()];
+      expect(column!.y, "clear of Close").toBeGreaterThanOrEqual(close!.y + close!.height);
+      expect(column!.y + column!.height, "inside the card").toBeLessThanOrEqual(box!.y + box!.height);
     });
 
 for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { width: 844, height: 390 }, PHONE])
