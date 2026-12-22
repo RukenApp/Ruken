@@ -25,9 +25,9 @@ unknown-cause bugs and performance work. Handle trivial edits directly and verif
 Global `# Model preferences` override `pstack` defaults.
 
 - Neon orchestrates and reviews code independently.
-- Fable creates specs and designs new multi-screen flows.
+- Opus 5.6 (`xhigh`) creates specs and designs new multi-screen flows.
+- Opus 5.6 (`high`) designs visuals, authors visual-heavy code where art direction matters, and reviews all designs (including multi-screen flows).
 - Astra implements code.
-- Opus designs visuals and reviews all designs.
 
 ## Never Block on the Human
 
