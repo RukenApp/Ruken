@@ -38,6 +38,19 @@
   .staff :global([role=status]:focus) { outline: none; }
   .staff :global(small) { font-size: var(--text-sm); color: var(--sage); }
   .staff :global(.tile .quiet) { background: var(--felt); }
+  /* Every staff card with a list beside its button. The list fades out at its foot, so a person sees that more follows,
+     and the last line has the same room under it. */
+  :global(.card.beside .scrolls) { padding-bottom: var(--space-5); scroll-padding-bottom: var(--space-5); mask-image: linear-gradient(to top, transparent, var(--chalk) var(--space-5)); }
+  :global(.card.beside.typing .scrolls) { padding-bottom: var(--space-2); mask-image: none; }
+  /* Wide enough that a warning and the gamepad's hints stay under Close and inside the card. */
+  :global(.card.beside:has(.scrolls)) { --card-beside-actions: 18.75rem; }
+  /* A sideways phone has room for a low box. Under a keyboard it has room for that box and the button beside it. */
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    :global(.card.beside textarea) { height: calc(var(--field-height) * 1.25); min-height: 0; }
+    :global(.card.beside.typing textarea) { height: var(--field-height); }
+    :global(.card.beside.typing :is(.hint, .under)) { display: none; }
+    :global(.card.beside.typing[open]:has(.scrolls)) { display: grid; grid-template: "body actions" minmax(0, 1fr) / minmax(0, 1fr) auto; column-gap: var(--space-4); }
+  }
   @media (min-width: 48rem) {
     .split { max-width: var(--game-width); grid-template-columns: minmax(0, 5fr) minmax(18rem, 3fr); align-items: start; }
     aside { position: sticky; top: calc(var(--top-row-height) + var(--space-3)); }

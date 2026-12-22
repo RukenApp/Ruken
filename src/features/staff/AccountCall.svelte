@@ -168,9 +168,4 @@
   :global(.typing) .ask > :not(.typed) { display: none; }
   /* On a small phone the other steps would push every reason out of sight. */
   @media (max-height: 45rem) { li:not([aria-current]) { display: none; } }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
-    .ask :global(textarea) { height: calc(var(--field-height) * 1.25); min-height: 0; }
-    :global(.typing) .hint, :global(.typing) .ask :global(.under) { display: none; }
-    :global(.typing) .ask :global(textarea) { height: var(--field-height); }
-  }
 </style>
