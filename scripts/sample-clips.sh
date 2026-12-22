@@ -7,6 +7,11 @@ make() { ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=$1:rate=24:duratio
   -c:v libx264 -preset veryslow -crf 36 -pix_fmt yuv420p -c:a aac -b:a 24k -movflags +faststart -shortest "$3"; }
 [[ -f tall.mp4 ]] || make 360x640 330 tall.mp4
 [[ -f wide.mp4 ]] || make 640x360 440 wide.mp4
+# What the studio journeys upload as a maker's clip: really 16 seconds, inside the 15 to 60 the site takes, with its
+# header in milliseconds, where tests/support/studio.ts writes a length.
+maker=../../../tests/support/maker-clip.mp4
+[[ -f $maker ]] || ffmpeg -loglevel error -f lavfi -i "testsrc=size=360x640:rate=12:duration=16" -f lavfi -i "sine=frequency=330:duration=16" \
+  -c:v libx264 -preset veryslow -crf 40 -pix_fmt yuv420p -c:a aac -b:a 24k -movflags +faststart -movie_timescale 1000 -shortest "$maker"
 
 # Keep existing Slice 1 originals byte-for-byte. Encode them with the container's own ladder rules.
 node --input-type=module <<'JS'

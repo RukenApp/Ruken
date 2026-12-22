@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
 import { secret } from "../../support/accounts.ts";
 import { openApp } from "../../support/phone.ts";
-import { passStaffDoor } from "../../support/staff.ts";
+import { cardGivesFocusBack, passStaffDoor } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkAxe, checkPage } from "./check-page.ts";
 import { gameId, member } from "./member.ts";
@@ -97,6 +97,7 @@ test("a reported answer reaches staff without a name", async ({ page, browser },
     await anonymous();
     await expect(staffCase.getByText("<b>Please check</b>")).toBeVisible();
     await checkPage(moderator);
+    await cardGivesFocusBack(moderator, "Take it down");
     await staffCase.getByRole("button", { name: "Take it down" }).click();
     await waitForState(staffCase, "confirming");
     const picker = moderator.getByRole("dialog");
@@ -107,6 +108,7 @@ test("a reported answer reaches staff without a name", async ({ page, browser },
     await expect(picker.getByRole("alert")).toBeInViewport({ ratio: 1 });
     await picker.getByRole("button", { name: "Take it down" }).click();
     await waitForState(staffCase, "decided");
+    await expect(staffCase.getByRole("status")).toBeFocused();
     expect(decisions).toEqual([decisions[0], decisions[0]]);
     const makerPage = await studio.newPage();
     await openApp(makerPage, "/make/inbox/help/" + id);

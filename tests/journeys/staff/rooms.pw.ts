@@ -1,4 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { makeSignature } from "better-auth/crypto";
+import { secret } from "../../support/accounts.ts";
 import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
@@ -15,13 +17,25 @@ const wide = (page: Page) => page.viewportSize()!.width >= 1000;
 async function person(page: Page, info: TestInfo, area: string) {
   const account = await settingsFixture(page, info, area), { db, id } = account;
   const { id: sessionId } = await db.session.findFirstOrThrow({ where: { userId: id } });
+  const context = page.context(), mine = await context.cookies(), ownerSession = crypto.randomUUID();
   return { ...account,
     async as(job: Job, role: "curator" | "support" | "finance" | "head_curator" | "owner") {
+      if (job === "owner") {
+        // There is one Owner at a time, so the journeys share the seeded one, each with a sign-in of its own.
+        const userId = "seed-staff-owner", token = crypto.randomUUID();
+        await db.session.create({ data: { id: ownerSession, userId, token, expiresAt: new Date(Date.now() + 3600_000) } });
+        await context.addCookies([{ name: "rk_session", url: "http://localhost:4173", httpOnly: true,
+          value: encodeURIComponent(token + "." + await makeSignature(token, secret)) }]);
+        return passStaffDoor(db, context, userId, { id: ownerSession }, job);
+      }
+      await context.addCookies(mine);
       await takeOffStaff(db, id);
       await db.staffAssignment.create({ data: { userId: id, role } });
-      await passStaffDoor(db, page.context(), id, { id: sessionId }, job);
+      await passStaffDoor(db, context, id, { id: sessionId }, job);
     },
     async finish() {
+      await db.staffSession.deleteMany({ where: { memberSessionId: ownerSession } });
+      await db.session.deleteMany({ where: { id: ownerSession } });
       await takeOffStaff(db, id);
       await account.finish();
     },
@@ -29,7 +43,7 @@ async function person(page: Page, info: TestInfo, area: string) {
 }
 
 test("each job sees only its rooms", async ({ page }, info) => {
-  const { as, finish } = await person(page, info, "856");
+  const { as, finish } = await person(page, info, "859");
   const cases = ["To check", "Reports", "Held"], paths = { "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held" };
   try {
     for (const [job, role, said, open] of [

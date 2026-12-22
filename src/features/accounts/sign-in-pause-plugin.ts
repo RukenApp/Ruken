@@ -52,6 +52,16 @@ export interface SignInPauseOptions {
   runInBackground: RunInBackground;
 }
 
+/**
+ * better-auth answers 401 at once for a number with no account, and only after checking the password for one that has an
+ * account, so the time of the answer would tell a stranger which numbers have accounts. For a number with no account the
+ * "before" hook checks the password against this hash, so both take the time of one check. It is a hash of random words
+ * nobody kept, written out here because every request builds this plugin again, and making it there took a second hash.
+ * The hook does not throw: the endpoint still answers its own 401 and the "after" hook still counts the guess.
+ */
+const NOBODYS_HASH =
+  "be5db3f9f96c59e35fec41bbee94a6ac:600bdf1487e521459eea5fd7e09347f326d3ee08ab998b444ddb1e47fbcfce2d81a93d2e5e4f2f8389adef435df219f8489add08408cb9fe3286fcefdecbd5b0";
+
 /** The number a sign-in request names, or undefined when the body has none (the endpoint's own checks refuse that). */
 function numberOf(body: unknown): string | undefined {
   const number = (body as { phoneNumber?: unknown } | undefined)?.phoneNumber;
@@ -60,13 +70,6 @@ function numberOf(body: unknown): string | undefined {
 
 export function signInPausePlugin(options: SignInPauseOptions): BetterAuthPlugin {
   const { guards, prisma, texter, siteUrl, log, runInBackground } = options;
-
-  // better-auth answers 401 at once for a number with no account, and only after hashing the password for one that has
-  // an account, which would tell a stranger which numbers have accounts by the time of the answer. For a number with no
-  // account the "before" hook checks the password against this hash, made once from the same hasher, so both take the
-  // time of one check. The hook does not throw: the endpoint still answers its own 401 and the "after" hook still counts
-  // the guess.
-  let dummyHash: Promise<string> | undefined;
 
   /** Tells the account's owner their password sign-in is paused. Never throws: it runs after the answer is decided. */
   async function sendPauseNotice(number: string): Promise<void> {
@@ -98,11 +101,9 @@ export function signInPausePlugin(options: SignInPauseOptions): BetterAuthPlugin
             }
             const account = await accountByPhone(prisma, number);
             if (account === null) {
-              const { password } = ctx.context;
-              dummyHash ??= password.hash("a password nobody has");
               const typed = (ctx.body as { password?: unknown } | undefined)?.password;
-              await password.verify({
-                hash: await dummyHash,
+              await ctx.context.password.verify({
+                hash: NOBODYS_HASH,
                 password: typeof typed === "string" ? typed : "",
               });
             }

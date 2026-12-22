@@ -33,6 +33,7 @@
   .staff :global(p), .staff :global(h1) { margin: 0; white-space: pre-line; }
   .staff :global(h1) { font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
   .unseen { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
+  .staff :global([role=status]:focus) { outline: none; }
   .staff :global(small) { font-size: var(--text-sm); color: var(--sage); }
   .staff :global(.tile .quiet) { background: var(--felt); }
   @media (min-width: 48rem) {

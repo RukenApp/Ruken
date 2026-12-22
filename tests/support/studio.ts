@@ -33,7 +33,9 @@ export async function studio(page: Page, info: TestInfo, area: string) {
   };
   const slot = (shape: string) => page.locator('[data-slot="' + shape + '"]');
   const video = async (shape: string, ms: number) => {
-    const buffer = readFileSync("src/stories/clips/tall.mp4");
+    // The clip really runs 16 seconds; only its header says `ms`. Linux WebKit skips a track under a fifth of the
+    // header's length and then plays nothing, and a clip added here can reach the feed the other journeys share.
+    const buffer = readFileSync("tests/support/maker-clip.mp4");
     buffer.writeUInt32BE(ms, buffer.indexOf("mvhd") + 20);
     await slot(shape).locator("input").setInputFiles({ name: "fern.mp4", mimeType: "video/mp4", buffer });
   };

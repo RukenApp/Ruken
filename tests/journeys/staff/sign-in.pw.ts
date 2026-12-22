@@ -11,6 +11,9 @@ import { checkPage } from "../inbox/check-page.ts";
 const door = "/staff/sign-in";
 
 async function person(page: Page, info: TestInfo, area: string) {
+  // Sign-ins are counted by address, so each test and layout signs in from its own.
+  const at = (Number(area) - 851) * info.config.projects.length + info.config.projects.findIndex(({ name }) => name === info.project.name);
+  await page.context().setExtraHTTPHeaders({ "cf-connecting-ip": "198.51.100." + (at + 1) });
   const account = await settingsFixture(page, info, area);
   const { db, id } = account;
   return { ...account,
@@ -76,6 +79,11 @@ test("a new staff member sets up a code app", async ({ page }, info) => {
     await expect(page).toHaveTitle("Staff sign-in");
     await checkPage(page);
     const number = page.getByRole("textbox", { name: "Your phone number" }), typed = page.getByRole("textbox", { name: "Your password" });
+    // Choosing a country hands the focus back to the button that opened the list.
+    const country = page.getByRole("button", { name: "Country code +1" });
+    await country.press("Enter");
+    await page.getByRole("dialog").getByRole("button", { name: "United States" }).press("Enter");
+    await expect(country).toBeFocused();
     await number.fill("312");
     await press("Sign in");
     await expect(page.getByRole("alert")).toContainText("looks too short");
@@ -96,7 +104,7 @@ test("a new staff member sets up a code app", async ({ page }, info) => {
     const secret = await typedKey(page);
     await numbers.fill(String((Number(await shown(secret)) + 1) % 1_000_000).padStart(6, "0"));
     await press("Done");
-    await expect(page.getByRole("alert")).toHaveText("Those numbers didn't work. Check you scanned this picture, then type the newest 6 numbers.");
+    await expect(page.getByRole("alert")).toHaveText("Those numbers didn't work. Check you put in this key, then type the newest 6 numbers.");
     await expect(numbers).toBeFocused();
     await numbers.fill(await shown(secret));
     await press("Done");
@@ -131,8 +139,10 @@ test("set-up opened somewhere else shows a new picture and says so", async ({ pa
     await expect(page.getByRole("alert")).toHaveText("Set-up was opened somewhere else. Scan this new picture. Wasn't you? Change your password.");
     await expect(numbers).toBeFocused();
     await expect(page.getByRole("img", { name: "A picture to scan with your code app" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Change your password" })).toBeVisible();
     await checkPage(page);
     await press("Type a code instead");
+    await expect(page.getByRole("alert")).toHaveText("Set-up was opened somewhere else. Put in this new key. Wasn't you? Change your password.");
     const next = await typedKey(page);
     expect(next).not.toEqual(old);
 
@@ -141,7 +151,7 @@ test("set-up opened somewhere else shows a new picture and says so", async ({ pa
     await numbers.fill(await shown(next));
     await press("Done");
     await at("password");
-    await expect(page.getByText("Type your password again. Then scan the new picture.")).toBeVisible();
+    await expect(page.getByText("Type your password again to set up your code app. You'll get a new picture to scan.")).toBeVisible();
     await page.getByRole("textbox", { name: "Your password" }).fill(password);
     await press("Sign in");
     await at("set-up");
@@ -184,8 +194,11 @@ test("six numbers open the Desk", async ({ page }, info) => {
 
 test("wrong numbers say so and too many lock", async ({ page }, info) => {
   const { db, id, at, press, numbers, lines, finish } = await person(page, info, "854");
+  // The button names a Lead while anyone is one, and another journey may have a Lead on staff at the same time.
+  const lead = await db.user.create({ data: { name: "Lead", email: id + "-lead@test.ruken.invalid" } });
   try {
     await putOnStaff(db, id, "checker");
+    await putOnStaff(db, lead.id, "lead", false);
     await openApp(page, door);
     for (let i = 0; i < 4; i++) {
       await numbers.fill(await wrong());
@@ -208,7 +221,7 @@ test("wrong numbers say so and too many lock", async ({ page }, info) => {
     await expect(page.getByRole("heading", { name: "Too many tries" })).toBeFocused();
     await checkPage(page);
     // Opening and closing the card does not bring the six boxes back.
-    await press("Ask the owner");
+    await press("Ask a Lead");
     await at("lost");
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     await at("locked");
@@ -221,20 +234,32 @@ test("wrong numbers say so and too many lock", async ({ page }, info) => {
     await at("locked");
     expect(await lines()).toEqual(["sign_in.locked", ...Array(4).fill("sign_in.wrong_code")]);
     expect(await db.staffSession.count({ where: { userId: id } })).toBe(0);
-  } finally { await finish(); }
+  } finally {
+    await takeOffStaff(db, lead.id);
+    await db.user.delete({ where: { id: lead.id } });
+    await finish();
+  }
 });
 
 test("a lost phone asks a Lead", async ({ page }, info) => {
-  const { db, id, at, press, lines, finish } = await person(page, info, "855");
+  const { db, id, at, lines, finish } = await person(page, info, "855");
   const lead = await db.user.create({ data: { name: "Lead", email: id + "-lead@test.ruken.invalid" } });
   try {
     await putOnStaff(db, id, "checker");
     await putOnStaff(db, lead.id, "lead", false);
     await openApp(page, door);
     await at("code");
-    await press("Lost your phone?");
+    const card = page.getByRole("dialog", { name: "Lost your phone?" }), link = page.getByRole("button", { name: "Lost your phone?" });
+    // By keys, so the focus has somewhere to go back to: closing the card puts it on the link again.
+    for (const close of [() => page.keyboard.press("Escape"), () => card.getByRole("button", { name: "Close" }).press("Enter")]) {
+      await link.press("Enter");
+      await at("lost");
+      await close();
+      await at("code");
+      await expect(link).toBeFocused();
+    }
+    await link.press("Enter");
     await at("lost");
-    const card = page.getByRole("dialog", { name: "Lost your phone?" });
     await expect(card).toContainText("A Lead resets your code app.");
     await pageHasSettled(page, "dialog[open]");
     await checkPage(page);

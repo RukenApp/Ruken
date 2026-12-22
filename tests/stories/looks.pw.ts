@@ -102,6 +102,26 @@ test("a code pasted with a space in it fills all six boxes", async ({ page }) =>
   await expect(page.locator(".code .box")).toHaveText([..."419027"]);
 });
 
+test("a seventh number changes nothing, wherever it is typed", async ({ page }) => {
+  await open(page, "CodeBoxes, resent");
+  const code = page.locator("input[autocomplete=one-time-code]");
+  await code.press("1");
+  await page.keyboard.type("23456");
+  await expect(code).toHaveValue("123456");
+  for (const at of [0, 3, 6]) {
+    await code.evaluate((el: HTMLInputElement, caret) => el.setSelectionRange(caret, caret), at);
+    await page.keyboard.type("9");
+    await expect(code).toHaveValue("123456");
+    expect(await code.evaluate((el: HTMLInputElement) => el.selectionStart)).toBe(at);
+  }
+  await expect(page.locator(".code .box")).toHaveText([..."123456"]);
+  // A number in the way can still be taken out and typed again, where the caret is.
+  await code.evaluate((el: HTMLInputElement) => el.setSelectionRange(3, 3));
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("78");
+  await expect(code).toHaveValue("127456");
+});
+
 async function expectMessageAboveActions(page: Page, messageSelector: string): Promise<void> {
   expect(await viewportProblems(page)).toEqual([]);
   const message = (await page.locator(messageSelector).boundingBox())!;
