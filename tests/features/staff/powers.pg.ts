@@ -21,7 +21,8 @@ const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fro
 const checkers: Job[] = ["owner", "lead", "checker"];
 const games = { jobs: checkers, tick: "to_check" } as const, reports = { jobs: checkers, tick: "safety" } as const;
 const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonly Job[]; tick?: Tick; press?: object }> = {
-  "/staff": games,
+  "/staff": { jobs },
+  "/staff/desk": { jobs },
   "/staff/games": games,
   "/staff/games/[slug]": { params: { slug: waiting }, ...games },
   "/staff/reports": reports,
@@ -88,7 +89,7 @@ for (const [address, { jobs: open, tick, press }] of Object.entries(ADDRESSES)) 
     if (!press || address.endsWith("[slug]")) {
       const { status, headers } = await visit(address, person);
       expect(status).toBe(!allowed ? 404 : address === "/staff" ? 303 : 200);
-      if (address === "/staff") expect(headers.get("location")).toBe(allowed ? "/staff/games" : null);
+      if (address === "/staff") expect(headers.get("location")).toBe("/staff/desk");
     }
     if (!press) return;
     // An empty order is refused for what it says once the power lets it in, so nothing here changes a row.

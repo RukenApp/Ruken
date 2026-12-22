@@ -29,6 +29,7 @@
     holdsWords = false,
     asking = false,
     beside = false,
+    scrolls = false,
     onback,
     onlanguage,
     onclose,
@@ -45,6 +46,8 @@
     /** Sideways, the action row stands beside the content instead of under it: for a card whose content is one wide
      *  picture (GamepadHelpCard), which a short sideways screen has no room for above the row. */
     beside?: boolean;
+    /** The content scrolls by itself, between a title and an action row that stay put: for a long list of choices. */
+    scrolls?: boolean;
     onback?: () => void;
     onlanguage?: () => void;
     onclose?: () => void;
@@ -225,7 +228,7 @@
         {#if look !== "solid"}<LanguageButton onCard onclick={onlanguage} />{/if}
         <IconButton icon="close" disabled={busy} label={words.common.close} onclick={askToClose} />
       </div>
-      <div class="body" bind:this={body} class:middle={look === "done" || look === "confirm"}>
+      <div class="body" class:scrolls bind:this={body} class:middle={look === "done" || look === "confirm"}>
         {#if look === "done"}<span class="big"><Icon name="check" size="big" /></span>{/if}
         {#if look === "done" || look === "confirm"}<h2>{title}</h2>{/if}
         {#if children}{@render children()}{/if}
@@ -248,6 +251,7 @@
   .top { display: flex; flex: none; align-items: center; gap: var(--space-2); min-height: var(--target); }
   .title { overflow-wrap: anywhere; flex: 1; min-width: 0; margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
   .body { display: flex; flex-direction: column; gap: var(--space-3); }
+  .scrolls { min-height: 0; overflow: auto; scroll-padding-block: var(--space-2); padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
   .body :global(p:where(:not([data-state="wrong"]))) { margin: 0; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); color: var(--sage); }
   .middle { align-items: center; text-align: center; }
   .middle h2 { max-width: 100%; overflow-wrap: anywhere; margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }

@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { may, POWERS, rolesOf, ROOMS, type Power, type Subject, type Tick } from "../../../src/features/staff/jobs.ts";
+import { may, POWERS, roomAddress, rolesOf, ROOMS, roomsOf, type Power, type Subject, type Tick } from "../../../src/features/staff/jobs.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 
 const jobs = ["owner", "lead", "checker", "help", "money", "read_only"] as const;
@@ -83,4 +83,13 @@ it("writes the roles the features below read", () => {
 
 it("gives every room a name, in the room list's order", () => {
   expect([...Object.keys(ROOMS), "sign_in"]).toEqual(Object.keys(pickStaffWords("en").rooms));
+});
+
+it("lists the rooms each job may open, and what a tick adds", () => {
+  const desk = "desk", own = ["first_week", "practice", "how", "record"], cases = ["games", "reports", "held", "safety"];
+  const seen = { owner: Object.keys(ROOMS), lead: Object.keys(ROOMS).filter(room => room !== "owner"),
+    checker: [desk, "find", ...cases, "ai", ...own], help: [desk, "find", ...own], money: [desk, "find", ...own], read_only: [desk, ...own] };
+  for (const job of jobs) expect(roomsOf(job, []) as string[], job).toEqual(seen[job]);
+  expect(roomsOf("read_only", ["to_check", "set_up"]) as string[]).toEqual([desk, "games", "set_up", ...own]);
+  expect([roomAddress("set_up"), roomAddress("desk")]).toEqual(["/staff/set-up", "/staff/desk"]);
 });

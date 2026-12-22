@@ -52,8 +52,10 @@ test("a curator checks flagged files and sends back two parts with different rea
   const { id, name, db, close } = await fixture(page, info, "curator");
   try {
     await openApp(page, "/staff");
+    await expect(page).toHaveURL("/staff/desk");
+    await page.getByRole("main").getByRole("link", { name: "To check", exact: true }).click();
     await expect(page).toHaveURL("/staff/games");
-    await waitForState(page.locator(".staff"), "ready");
+    await waitForState(page.locator('[data-staff-room="games"]'), "ready");
     const row = page.getByRole("button", { name: new RegExp(name) });
     await expect(row).toContainText("Scan flagged");
     await row.click();
@@ -109,9 +111,12 @@ test("a curator sees held changes and plays a waiting game without a player sess
     const session = page.locator(".session");
     await waitForState(session, "ready");
     await expect(session).toContainText("Playing as staff · nothing you do counts");
+    // Nothing behind the game answers a key, the room list included.
+    expect(await session.evaluate(el => el.matches(":modal"))).toBe(true);
     await expect(session.locator("iframe").contentFrame().locator("canvas")).toBeVisible();
     await session.getByRole("button", { name: "Stop playing" }).click();
     await expect(session).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Play it yourself" })).toBeFocused();
     expect(await db.playSession.count({ where: { userId } })).toBe(0);
   } finally { await close(); }
 });

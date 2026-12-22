@@ -245,6 +245,22 @@ test("the room list opens with keys, puts the focus on the room you are in, and 
   await expect(page.getByRole("button", { name: "Rooms" })).toBeFocused();
 });
 
+for (const [name, quiet] of [["CaseScreen ready", "Send it back"], ["PostCase review ready", "Take it down"], ["HelpCase ready", "Take it down"]] as const)
+  test(`a quiet button stands out from its tile: ${name}`, async ({ page }) => {
+    await open(page, name);
+    await expect(page.getByRole("button", { name: quiet })).toHaveCSS("background-color", "rgb(17, 47, 44)");
+    await expect(page.locator(".tile", { has: page.getByRole("button", { name: quiet }) })).toHaveCSS("background-color", "rgb(0, 79, 70)");
+  });
+
+for (const name of ["CaseScreen send back", "PostCase take down", "HelpCase confirming"])
+  test(`a long card scrolls under its title, with its button in view: ${name}`, async ({ page }) => {
+    await open(page, name, { width: 844, height: 390 });
+    const body = page.locator("dialog .body");
+    await expect(body).toHaveCSS("overflow-y", "auto");
+    expect(await body.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    await expect(page.locator("dialog .actions .button")).toBeInViewport({ ratio: 1 });
+  });
+
 test("the gamepad's Back closes the open room list", async ({ page }) => {
   await plugInPad(page);
   await open(page, "RoomList, open", { width: 820, height: 1180 });

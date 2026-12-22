@@ -1,1 +1,1 @@
-export type { AiBudget, AiCallLine, RecordLine, RecordShow, SpotCheck } from "./ports.ts";
+export type { AiBudget, AiCallLine, RecordLine, RecordShow, SpotCheck, StaffJob } from "./ports.ts";

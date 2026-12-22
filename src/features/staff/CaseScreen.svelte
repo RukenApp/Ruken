@@ -17,6 +17,13 @@
   let action = $state<"send-back" | "take-down" | "leave-up" | undefined>(initial);
   let phase = $state("ready"), expanded = $state(false), viewing = $state(-1);
   let frameUrl = $state(""), playState = $state("rest");
+  /** The game covers the whole screen, so what is behind it, the room list too, is shut away while it plays. */
+  const covering = (session: HTMLDialogElement) => session.showModal();
+  function stop() {
+    playState = "rest";
+    document.querySelector<HTMLDialogElement>(".session")?.close();
+    frameUrl = "";
+  }
   function failed() { playState = "failed"; frameUrl = ""; }
   async function play() {
     playState = "loading";
@@ -29,7 +36,7 @@
   }
 </script>
 
-<StaffPage {onback} blocked={!!action || !!frameUrl} title={w.queue} back="/staff/games" {phase}>
+<StaffPage {onback} blocked={!!action} title={w.queue} room="games" back="/staff/games" {phase}>
   <h1>{view.name}</h1>
   <Tile title={w.answers}>
     {#each view.rows as row (row.title)}
@@ -79,7 +86,7 @@
     </Tile>
   {/if}
   {#snippet side()}
-    <div class="side" inert={!!frameUrl}>
+    <div class="side">
     <Tile title={w.maker}>
       <b>{view.maker}</b><p>{w.admitted(view.admitted)}</p>
       <small>{w.kind[view.kind]}</small>
@@ -97,11 +104,11 @@
   {/snippet}
 </StaffPage>
 {#if frameUrl}
-  <div class="session rk-solid" data-state={playState}>
-    <header><b>{w.playing}</b><Button variant="quiet" onclick={() => { frameUrl = ""; playState = "rest"; }}>{w.stop}</Button></header>
+  <dialog {@attach covering} class="session rk-solid" aria-label={w.playing} data-state={playState} oncancel={event => { event.preventDefault(); stop(); }}>
+    <header><b>{w.playing}</b><Button variant="quiet" onclick={stop}>{w.stop}</Button></header>
     <div class="frame"><GameFrame {frameUrl} title={view.name} paused={false} onloaded={() => playState = "ready"}
       onready={() => playState = "ready"} onfailed={failed} /></div>
-  </div>
+  </dialog>
 {/if}
 
 <style>
@@ -110,6 +117,6 @@
   .file, header { display: flex; gap: var(--space-3); justify-content: space-between; align-items: center; }
   .file small, header :global(button) { flex: none; }
   header { padding: var(--space-3); }
-  .session { position: fixed; inset: 0; z-index: var(--layer-card); display: grid; grid-template-rows: auto 1fr; background: var(--felt); }
+  .session { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: var(--felt); color: var(--chalk); }
   .frame { position: relative; }
 </style>
