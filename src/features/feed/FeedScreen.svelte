@@ -2,7 +2,7 @@
 <script lang="ts">
   import { feedEvents } from "./feed-events.ts";
   import { getContext, onDestroy, tick, untrack } from "svelte";
-  import { goto, invalidateAll, preloadData } from "$app/navigation";
+  import { goto, invalidate, invalidateAll, preloadData } from "$app/navigation";
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
@@ -138,17 +138,34 @@
     if (video) sound.tap(video);
   }
   // The last thing someone does wins. Kit gives a press its turn only when the server has said which page it is for, so
-  // an early press could take the screen from a later one. A tab and the account sheet get their answers first, and go
-  // ahead only if nothing else has moved since.
+  // an early press could take the screen from a later one. So a page loads to one side, and the account sheet gets its
+  // answer, and each goes ahead only if nothing else has moved since.
   let moves = 0;
   let picked = $derived(tab);
   function stay() {
     picked = tab;
     return ++moves;
   }
+  const asked: string[] = [];
+  async function go(path: string, options?: Parameters<typeof goto>[1]) {
+    const mine = stay();
+    try {
+      // Kit keeps an answer nobody went to, and a request that is stuck, for the next time the page is asked for.
+      // Invalidating throws that away. This matches no load, so none runs again, and `true` keeps the page's state.
+      if (asked.includes(path)) await invalidate(() => false, true);
+      if (mine !== moves) return;
+      asked.push(path);
+      await preloadData(path);
+    } catch {
+      if (mine === moves) stay();
+    }
+    if (mine !== moves) return;
+    if (item) sound.leave();
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
+    void goto(path, options);
+  }
   function openGame() {
-    stay();
-    if (item) void goto(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
+    if (item) void go(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
   }
   function remove(slug: string, undoId?: string) {
     if (busy) return;
@@ -191,13 +208,13 @@
   function press(kind: string, replay = false) {
     // A mark on the clip leaves a tab on its way alone. Anything else opens something that tab would take away.
     if (!signedIn || !["like", "save", "repost", "follow", "wishlist", "remove"].includes(kind)) stay();
-    if (kind === "studio") return void goto(resolve("/studio"));
+    if (kind === "studio") return void go(resolve("/studio"));
     if (kind === "inbox" && signedIn) {
-      void goto(resolve("/inbox"));
+      void go(resolve("/inbox"));
       return;
     }
     if (kind === "you" && signedIn) {
-      void goto(resolve("/me"));
+      void go(resolve("/me"));
       return;
     }
     if (kind === "game") return openGame();
@@ -220,7 +237,7 @@
       if (signedIn) {
         const box = document.querySelector("[data-current=true] video")?.getBoundingClientRect();
         const playFrom = box && { left: box.left, top: box.top, width: box.width, height: box.height };
-        void goto(resolve("/play/[slug]", { slug: item.slug }), { state: { playFrom } });
+        void go(resolve("/play/[slug]", { slug: item.slug }), { state: { playFrom } });
         return;
       }
     }
@@ -271,15 +288,16 @@
   });
   const signin = () => account("/sign-in");
   const make = () => account("/sign-up");
-  async function choose(value: string) {
-    const mine = stay();
+  function choose(value: string) {
     const next = TABS.find((t) => t.key === value);
-    if (!next || (next.key === tab && page.url.pathname === next.href)) return;
+    if (!next || (next.key === tab && page.url.pathname === next.href)) return stay();
+    void go(resolve(next.href), { reset: false });
     picked = next.key;
-    await preloadData(resolve(next.href)).catch(() => {});
-    if (mine !== moves) return;
-    if (item) sound.leave();
-    void goto(resolve(next.href), { reset: false });
+  }
+  // The tab list says nothing when the lit tab is pressed. That one stops whatever is on its way, and a stuck tab goes
+  // out here, so the same press asks for it again.
+  function pressLit(event: Event) {
+    if (event.target instanceof Element && event.target.closest("[role=tab][aria-selected=true]")) stay();
   }
   function step(by: 1 | -1 | null) {
     const next = by && tabFrom(tab, by);
@@ -426,7 +444,8 @@
 
 <svelte:window
   ononline={() => { if (offline && item) frame.retry(); }}
-  onclickcapture={rememberOpener}
+  onclickcapture={(event) => { rememberOpener(event); pressLit(event); }}
+  onkeydowncapture={(event) => { if (event.key === "Enter" || event.key === " ") pressLit(event); }}
   onpopstate={stay}
   onkeydown={key}
   onwheel={swipe}
@@ -459,7 +478,7 @@
           icon="search"
           label={words.common.search}
           overClip
-          onclick={() => { stay(); void goto(resolve("/search")); }}
+          onclick={() => go(resolve("/search"))}
         />{/snippet}
     </TopRow>
     <main data-tab={tab} data-state={tab === "fresh" ? feedState : tabState}>

@@ -203,6 +203,75 @@ test("Search or Back pressed after a tab wins over the late tab", async ({ page 
     await page.unrouteAll();
   }
 });
+test("a tab pressed after Search or a game wins, though theirs answers first", async ({ page }) => {
+  for (const [press, address] of [
+    [() => page.getByRole("button", { name: "Search" }).click(), "**/search/__data.json*"],
+    [() => page.keyboard.press("i"), "**/g/*/__data.json*"],
+  ] as const) {
+    await openApp(page, "/feed");
+    await waitForState(page.locator("[data-current=true] .clip"), "playing");
+    const first = await hold(page, address);
+    const tab = await hold(page, "**/feed/your-turn/__route.js");
+    await press();
+    await first.asked;
+    await page.getByRole("tab", { name: "Your turn" }).click();
+    await tab.asked;
+    await first.release();
+    await pageHasSettled(page);
+    await expect(page).toHaveURL("/feed");
+    await tab.release();
+    await expect(page.getByRole("heading", { name: signedOut["Your turn"] })).toBeVisible();
+    await expect(page).toHaveURL("/feed/your-turn");
+    await page.unrouteAll();
+  }
+});
+test("a stuck tab pressed again asks again, and leaves the page behind it alone", async ({ page }) => {
+  const turn = page.getByRole("tab", { name: "Your turn" });
+  const presses = [
+    () => turn.click(),
+    async () => { await turn.focus(); await page.keyboard.press("Enter"); },
+    async () => { await page.getByRole("tab", { name: "Fresh" }).click(); await turn.click(); },
+  ];
+  for (const path of ["/feed", "/g/test-orbit-hop"]) {
+    for (const again of presses) {
+      await openApp(page, path);
+      // Back from a shared game shows the feed, still at the game's address.
+      if (path !== "/feed") await page.getByRole("button", { name: "Back", exact: true }).click();
+      await waitForState(page.locator("[data-current=true] .clip"), "playing");
+      const loads: string[] = [];
+      page.on("request", (request) => {
+        if (new URL(request.url()).pathname === path + "/__data.json") loads.push(request.url());
+      });
+      const stuck = Promise.withResolvers<void>();
+      await page.route("**/feed/your-turn/__data.json*", () => stuck.resolve(), { times: 1 });
+      await turn.click();
+      await stuck.promise;
+      const answer = await hold(page, "**/feed/your-turn/__data.json*");
+      await again();
+      await answer.asked;
+      await expect(page.locator("[data-current=true] .clip")).toBeVisible();
+      expect(loads).toEqual([]);
+      await answer.release();
+      await expect(page.getByRole("heading", { name: signedOut["Your turn"] })).toBeVisible();
+      page.removeAllListeners("request");
+      await page.unrouteAll();
+    }
+  }
+});
+test("a tab whose address could not be asked for goes out, and works when pressed again", async ({ page }) => {
+  await openApp(page, "/feed");
+  await waitForState(feed(page), "ready");
+  const address = "**/feed/your-turn/__route.js";
+  await page.route(address, (route) => route.abort());
+  const failed = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/feed/your-turn/__route.js"));
+  const turn = page.getByRole("tab", { name: "Your turn" });
+  await turn.click();
+  await failed;
+  await expect(page.getByRole("tab", { name: "Fresh" })).toHaveAttribute("aria-selected", "true");
+  await page.unroute(address);
+  await turn.click();
+  await expect(page.getByRole("heading", { name: signedOut["Your turn"] })).toBeVisible();
+});
 test("a swipe made before the page's script arrives keeps its place", async ({ page }) => {
   await presetConsent(page);
   const release = Promise.withResolvers<void>();

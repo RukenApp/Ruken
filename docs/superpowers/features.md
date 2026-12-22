@@ -83,6 +83,9 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `an account button pressed while a tab is on its way opens at once, and the late tab leaves it alone`
 - `tests/journeys/feed-edges.pw.ts` › `a tab, Search or Back pressed after an account button wins over its late sheet`
 - `tests/journeys/feed-edges.pw.ts` › `Search or Back pressed after a tab wins over the late tab`
+- `tests/journeys/feed-edges.pw.ts` › `a tab pressed after Search or a game wins, though theirs answers first`
+- `tests/journeys/feed-edges.pw.ts` › `a stuck tab pressed again asks again, and leaves the page behind it alone`
+- `tests/journeys/feed-edges.pw.ts` › `a tab whose address could not be asked for goes out, and works when pressed again`
 - `tests/journeys/feed-edges.pw.ts` › `a swipe made before the page's script arrives keeps its place`
 - `tests/journeys/feed.pw.ts` › `keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear`
 - `tests/journeys/feed.pw.ts` › `feed controls fit short portraits and landscape tablets with browser bars`
@@ -211,6 +214,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ## Follow, Followed, and the tabs (slice 5)
 
 - Follow a maker and see their clips in Followed: `tests/journeys/feed-followed.pw.ts` › `a player follows a maker from a clip, finds their games in Followed, and unfollows with Undo`
+- `tests/journeys/feed-followed.pw.ts` › `Followed left while loading shows a maker followed since`
 - Followed's empty, end, and signed-out states: `tests/journeys/feed-followed.pw.ts` › `Followed shows No makers yet, the end card, and the sign-in card`
 - The tabs swipe sideways and are the same size: `tests/journeys/feed-followed.pw.ts` › `a sideways swipe, the shoulder buttons, and the arrow keys move between three equal tabs`
 
