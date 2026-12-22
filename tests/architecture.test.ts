@@ -3,9 +3,12 @@
 // sit above the library: the server helpers, then the shell feature, then the routes (spec slice 1, step 5). Routes never
 // touch Prisma, and only the composition root knows Cloudflare (REVIEW.md; spec section 11).
 import { describe, expect, it } from "bun:test";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
+import { presses } from "./features/staff/presses.ts";
+import { NOT_BUILT } from "./features/staff/presses/row.ts";
 
 /** The layers, lowest first: a file may import only from its own layer or one below it. */
 const LAYERS = [
@@ -16,6 +19,7 @@ const LAYERS = [
   "src/lib/files",
   "src/lib/server",
   "src/features/shell",
+  "src/features/record",
   "src/features/accounts",
   "src/features/membership",
   "src/features/people",
@@ -40,7 +44,7 @@ const LAYERS = [
 ] as const;
 
 const BARRELS = [
-  "accounts", "membership", "people", "games", "play", "actions", "sends", "feed", "gamefiles",
+  "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "feed", "gamefiles",
   "checks", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "staff",
 ];
 
@@ -145,11 +149,11 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("only feature repositories outside shell, pages and you may reach Prisma or the database client", () => {
+  it("only feature repositories outside shell, pages and you, and staff's store, may reach Prisma or the database client", () => {
     const wrong = [...files("src/routes"), ...files("src/features")].flatMap((path) =>
       imports(path)
         .filter((from) => PRISMA.test(from))
-        .filter((from) => !/^src\/features\/(?!shell\/|pages\/|you\/)[^/]+\/repository\.ts$/.test(path) ||
+        .filter((from) => !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/)[^/]+\/repository|staff\/store\/[^/]+)\.ts$/.test(path) ||
           !/(generated\/prisma|lib\/server\/db(\.ts)?$)/.test(from))
         .map((from) => `${path} -> ${from}`),
     );
@@ -171,7 +175,8 @@ describe("the layer rule", () => {
   });
 
   it("only the composition root reads the platform's env or names a binding", () => {
-    const BINDING = /\bplatform\??\.env\b|\b(GITHUB_APP_(?:ID|SLUG|CLIENT_ID|CLIENT_SECRET|PRIVATE_KEY)|HYPERDRIVE|GAME_FILES|MEDIA|ENCODER|PRIVATE|ASSETS)\b|cloudflare:workers/;
+    // The staff AI and the checks have no vendor yet. The names their secrets will take are held for the root now.
+    const BINDING = /\bplatform\??\.env\b|\b(GITHUB_APP_(?:ID|SLUG|CLIENT_ID|CLIENT_SECRET|PRIVATE_KEY)|(?:GEMINI|ANTHROPIC|PICTURE_CHECK|LINK_CHECK)_API_KEY|HYPERDRIVE|GAME_FILES|MEDIA|ENCODER|PRIVATE|ASSETS)\b|cloudflare:workers/;
     const wrong = files("src")
       // Type declarations name nothing at run time (src/cloudflare.d.ts types Cloudflare's module for the root).
       .filter((path) => path !== join("src/lib/server/root.ts") && !path.endsWith(".d.ts"))
@@ -205,7 +210,7 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
     if (name === "feed") expect(path).not.toMatch(outsideFeed);
     if (name === "feed") expect(path).not.toStartWith("src/features/playtest/");
     visited.add(path);
-    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff|pages|inbox|gethelp)|lib\/words\/(maker|staff|site|legal|help|inbox|gethelp))\//);
+    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(maker|staff|site|legal|help|inbox|gethelp))\//);
     for (const from of imports(path)) {
       const to = target(path, from);
       expect(PRISMA.test(from) || /(^|\/)repository(\.ts)?$|^src\/lib\/server\//.test(to ?? ""), path + " -> " + from).toBe(false);
@@ -225,7 +230,7 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
   function visit(path: string) {
     if (visited.has(path)) return;
     visited.add(path);
-    expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you|pages|inbox|gethelp)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp))\//);
+    expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff))\//);
     expect(path).not.toMatch(outsideFeed);
     for (const from of staticImports(path)) {
       const to = target(path, from);
@@ -240,6 +245,7 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
     }
   }
   visit("src/features/feed/feed.browser.ts");
+  visit("src/routes/+layout.svelte");
   visit("src/routes/feed/+layout.svelte");
   visit("src/routes/feed/+page.svelte");
 });
@@ -553,6 +559,8 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     people: "Owns the rule",
     play: "Own sessions",
     playtest: "Studio view of the maker's own playtesters",
+    record: "Staff-only lines",
+    staff: "Staff views are unfiltered, as section 2.2 of Slice 7 rules",
   };
   expect(files("src/features", /^repository\.ts$/).sort()).toEqual(
     [...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + "/repository.ts").sort(),
@@ -578,4 +586,232 @@ it("keeps the video choice on device and the reverse block private", () => {
     if (path.startsWith("src/routes/") || path.endsWith(".svelte"))
       expect(source.includes("blockedMe"), path).toBe(false);
   }
+});
+
+/** A TypeScript file with its comments left out, so a rule about code does not catch a word of prose. */
+function code(path: string): string {
+  const source = readFileSync(path, "utf8");
+  return path.endsWith(".ts")
+    ? ts.createPrinter({ removeComments: true }).printFile(ts.createSourceFile(path, source, ts.ScriptTarget.Latest))
+    : source;
+}
+
+const within = (dir: string) => (path: string, from: string) => (target(path, from) ?? from).startsWith(dir);
+
+it("keeps the record directly above the shell, with only library dependencies", () => {
+  expect(BARRELS).toContain("record");
+  const index = LAYERS.indexOf("src/features/record");
+  expect(LAYERS[index - 1]).toBe("src/features/shell");
+  expect(LAYERS[index + 1]).toBe("src/features/accounts");
+  for (const path of files("src/features/record")) for (const from of imports(path))
+    expect(within("src/lib/")(path, from) || within("src/features/record/")(path, from), path + " -> " + from).toBe(true);
+});
+
+it("only the record's repository names a record line or an AI call, and it only adds and reads them", () => {
+  const repository = "src/features/record/repository.ts";
+  for (const path of sourceFiles) {
+    const source = code(path);
+    if (path !== repository) {
+      expect(source.match(/\b(?:StaffRecord|staffRecord|AiCall|aiCall)\b/g), path).toBeNull();
+      continue;
+    }
+    const uses = [...source.matchAll(/\b(?:staffRecord|aiCall)\b(?:\s*\.\s*(\w+))?/g)];
+    expect(uses.length).toBeGreaterThan(0);
+    for (const [use, method] of uses)
+      expect(method, use).toMatch(/^(?:create|findMany|findFirst|findFirstOrThrow|findUnique|findUniqueOrThrow|count|groupBy|aggregate)$/);
+    expect(source).not.toMatch(/\b(?:UPDATE|INSERT\s+INTO|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?"?(?:StaffRecord|AiCall)\b/i);
+  }
+});
+
+describe("the staff feature's own files", () => {
+  const staff = "src/features/staff/";
+  const reads = staff + "store/reads.ts";
+
+  /** The files a barrel passes on. It fails on a line that is anything but `export * from`, or `export type * from`. */
+  function passedOn(path: string, typesOnly = false): string[] {
+    const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
+    return file.statements.map(statement => {
+      const whole = ts.isExportDeclaration(statement) && !statement.exportClause && statement.moduleSpecifier;
+      if (!whole || (typesOnly && !statement.isTypeOnly))
+        throw new Error(`${path} holds more than its lines: ${statement.getText(file)}`);
+      return target(path, (whole as ts.StringLiteral).text)!;
+    });
+  }
+
+  it("each barrel holds one line for each file it stands for, and no code", () => {
+    const rooms = files(staff + "rooms", /\.ts$/);
+    const services = rooms.filter(path => !path.endsWith(".browser.ts"));
+    expect(passedOn(staff + "repository.ts").sort()).toEqual(files(staff + "store").sort());
+    expect(passedOn(staff + "staff.ts").sort()).toEqual([staff + "jobs.ts", ...services].sort());
+    expect(passedOn(staff + "staff.browser.ts").sort())
+      .toEqual([...rooms.filter(path => path.endsWith(".browser.ts")), staff + "views.ts"].sort());
+    // The AI may import this one, so it passes on types and nothing that runs.
+    expect(passedOn(staff + "ports.ts", true).sort()).toEqual(services.sort());
+  });
+
+  it("only the staff repository imports the store, and the AI imports the store's reads", () => {
+    const wrong = files("src").flatMap(path => imports(path)
+      .filter(from => within(staff + "store/")(path, from))
+      .filter(from => path !== staff + "repository.ts" && !(path.startsWith(staff + "ai/") && target(path, from) === reads))
+      .map(from => `${path} -> ${from}`));
+    expect(wrong).toEqual([]);
+  });
+
+  it("the AI's folder imports only the library, the staff ports and the store's reads", () => {
+    const paths = files(staff + "ai");
+    expect(paths.length).toBeGreaterThan(0);
+    const wrong = paths.flatMap(path => imports(path)
+      .filter(from => !within("src/lib/")(path, from) && ![staff + "ports.ts", reads].includes(target(path, from) ?? from))
+      .map(from => `${path} -> ${from}`));
+    expect(wrong).toEqual([]);
+  });
+
+  /** What in this source could write, or could read a personal detail. */
+  function beyondReading(source: string): string[] {
+    const file = ts.createSourceFile(reads, source, ts.ScriptTarget.Latest, true);
+    const found: string[] = [];
+    const write = /^(?:create|update|upsert|delete)(?:Many)?(?:AndReturn)?$/;
+    const personal = /\b(?:phoneNumber|email|paperEmail|adultOn|ipAddress)\b/;
+    const read = /^find(?:Many|(?:First|Unique)(?:OrThrow)?)$/;
+    const change = /\b(?:INSERT|UPDATE|DELETE|TRUNCATE|MERGE|INTO|CREATE|ALTER|DROP|GRANT|CALL|LOCK)\b/i;
+    function visit(node: ts.Node): void {
+      const name = ts.isIdentifier(node) || ts.isStringLiteralLike(node) ? node.text : "";
+      if (write.test(name) || personal.test(name) || name === "include" || /^\$(?!queryRaw$)/.test(name))
+        found.push(name);
+      // A whole row of an account holds its phone number without naming it, so every read says what it takes.
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && read.test(node.expression.name.text)) {
+        const [ask] = node.arguments;
+        if (!ask || !ts.isObjectLiteralExpression(ask) || !ask.properties.some(field => field.name?.getText(file) === "select"))
+          found.push(node.expression.name.text);
+      }
+      if (name === "$queryRaw") {
+        const call = ts.isPropertyAccessExpression(node.parent) && node.parent.name === node ? node.parent.parent : node.parent;
+        const sql = ts.isTaggedTemplateExpression(call) ? call.template.getText(file).slice(1, -1) : "";
+        if (!/^\s*SELECT\b[^;]*$/i.test(sql) || /(?:\bSELECT\s+(?:DISTINCT\s+)?|[.,]\s*)\*/i.test(sql))
+          found.push(name);
+      }
+      if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node))
+        if (change.test(node.text) || personal.test(node.text)) found.push(node.text);
+      ts.forEachChild(node, visit);
+    }
+    visit(file);
+    return found;
+  }
+
+  it("the store's reads import only the library, and cannot write or read a personal detail", () => {
+    expect(imports(reads).filter(from => !within("src/lib/")(reads, from))).toEqual([]);
+    expect(beyondReading(readFileSync(reads, "utf8"))).toEqual([]);
+  });
+
+  it.each([
+    "prisma().talk.update({ where, data })", "prisma().talk.deleteMany()", "tx.user.createManyAndReturn({ data })",
+    "prisma().talk['upsert']({})", "const { create } = prisma().talk", "prisma().$executeRaw`SELECT 1`",
+    "prisma().$executeRawUnsafe('SELECT 1')", "prisma().$transaction([])", "prisma().$queryRawUnsafe(text)",
+    "prisma().$queryRaw(text)", "prisma().$queryRaw`SELECT 1; SELECT 2`", "prisma().$queryRaw`WITH a AS (SELECT 1) SELECT 1`",
+    'prisma().$queryRaw`DELETE FROM "Talk"`', 'prisma().$queryRaw`SELECT ${id} FROM "Talk" FOR UPDATE`',
+    'prisma().$queryRaw`SELECT "phoneNumber" FROM "User"`', "prisma().user.findMany({ select: { email: true } })",
+    "prisma().user.findMany()", "prisma().user.findUnique({ where: { id } })", 'prisma().$queryRaw`SELECT u.* FROM "User" u`',
+    "prisma().talk.findMany({ select: { id: true }, include: { user: true } })",
+  ])("the check on the store's reads refuses %s", source => {
+    expect(beyondReading(source)).not.toEqual([]);
+  });
+
+  it("the check on the store's reads lets a read through", () => {
+    expect(beyondReading(`
+      // An update to a talk is never made here.
+      await prisma().talk.findMany({ where: { hiddenAt: null }, select: { id: true } });
+      await prisma().user.groupBy({ by: ["status"], _count: true });
+      await prisma().$queryRaw\`SELECT count(*) FROM "Talk" WHERE "updatedAt" > \${since} AND "gameId" = \${id}\`;
+    `)).toEqual([]);
+  });
+});
+
+it("hands out the fake checks, AI and refunds only when it is not production", () => {
+  const root = "src/lib/server/root.ts";
+  const fakes = /\bcreateFake(?:Decisions|Writer|PictureChecker|LinkChecker)\b/;
+  const homes = ["ai-decisions", "ai-writer", "picture-check", "link-check"].map(name => `src/lib/server/${name}.ts`);
+  expect(sourceFiles.filter(path => fakes.test(code(path))).sort()).toEqual([...homes, root].sort());
+  const file = ts.createSourceFile(root, readFileSync(root, "utf8"), ts.ScriptTarget.Latest, true);
+  const made: string[] = [];
+  (function visit(node: ts.Node) {
+    if (ts.isIdentifier(node) && fakes.test(node.text) && !ts.isImportSpecifier(node.parent)) {
+      let at: ts.Node = node;
+      while (at.parent && !(ts.isConditionalExpression(at.parent) && at.parent.condition.getText(file) === "production"))
+        at = at.parent;
+      const choice = at.parent as ts.ConditionalExpression | undefined;
+      expect(choice?.whenFalse === at, node.text + " is on the production side").toBe(true);
+      made.push(node.text);
+    }
+    ts.forEachChild(node, visit);
+  })(file);
+  expect(made).toHaveLength(homes.length);
+  for (const path of sourceFiles) for (const from of imports(path)) if (/fake-refunds(?:\.ts)?$/.test(from))
+    expect(path, path + " -> " + from).toStartWith("src/features/membership/");
+});
+
+/**
+ * The presses on `main` that write no record line yet, and the features that decide them. Unit D gives each its line and
+ * takes it off. Unit M removes the list.
+ */
+const NOT_YET: Record<string, string[]> = {
+  "POST /api/staff/games/[slug]": ["checks"],
+  "POST /api/staff/reports/[slug]": ["checks"],
+  "POST /api/staff/posts/[kind=post]/[id=id]": ["reviews", "talks"],
+  "POST /api/staff/help/[message=id]": ["gethelp"],
+};
+
+it("every staff press has one row in the press manifest, and every row a handler", () => {
+  const found: string[] = [];
+  for (const path of files("src/routes", /^\+(?:server|page\.server)\.[jt]s$/)) {
+    // A folder in brackets, such as (staff), is not in the address.
+    const id = path.slice("src/routes".length, path.lastIndexOf("/")).replace(/\/\([^)]*\)/g, "");
+    const api = /\+server\.[jt]s$/.test(path);
+    if (!(api ? /^\/api\/staff(?:\/|$)/ : /^\/staff(?:\/|$)/).test(id)) continue;
+    const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+    for (const statement of file.statements) {
+      // A handler this cannot read is refused, so none can pass with no row.
+      if (ts.isExportDeclaration(statement)) throw new Error(`${path} must write its handlers itself`);
+      if (!ts.canHaveModifiers(statement)) continue;
+      if (!ts.getModifiers(statement)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
+      const exported = ts.isVariableStatement(statement)
+        ? statement.declarationList.declarations.map(({ name, initializer }) => {
+          if (!ts.isIdentifier(name)) throw new Error(`${path} must write its handlers itself`);
+          return { name: name.text, initializer };
+        })
+        : ts.isFunctionDeclaration(statement) ? [{ name: statement.name!.text, initializer: undefined }] : [];
+      for (const { name, initializer } of exported) {
+        if (api && /^(?:POST|PUT|PATCH|DELETE|fallback)$/.test(name)) found.push(`${name} ${id}`);
+        if (api || name !== "actions") continue;
+        const actions = initializer && ts.isSatisfiesExpression(initializer) ? initializer.expression : initializer;
+        if (!actions || !ts.isObjectLiteralExpression(actions)) throw new Error(`${path} must name its form actions`);
+        for (const action of actions.properties) {
+          if (!action.name || ts.isComputedPropertyName(action.name)) throw new Error(`${path} must name its form actions`);
+          found.push(`POST ${id}?/${(action.name as ts.Identifier).text}`);
+        }
+      }
+    }
+  }
+  const named = presses.map(({ press }) => press);
+  expect(new Set(named).size, "a press has two rows").toBe(named.length);
+  for (const { press, lines } of presses) {
+    expect(Object.keys(lines).length, press).toBeGreaterThan(0);
+    for (const action of Object.keys(lines)) expect(action, press).toMatch(/^[a-z_]+(?:\.[a-z_]+)*$/);
+  }
+  // A row marked NOT_BUILT must lose the mark when its handler lands.
+  expect(found.sort()).toEqual(presses.filter(({ state }) => state !== NOT_BUILT).map(({ press }) => press).sort());
+  for (const [press, features] of Object.entries(NOT_YET)) {
+    expect(found).toContain(press);
+    for (const feature of features)
+      expect(code(`src/features/${feature}/repository.ts`), `${press} writes its line: take it off NOT_YET`).not.toMatch(/\bappendRecord\b/);
+  }
+});
+
+it("leaves the legal dates and the owner's reading of them as they were before Slice 8", () => {
+  const before = {
+    "src/features/pages/changed.ts": "67f5dcffab3506fe338f3188f5e8814cbd9e1df179325c3fc4ae07cabad3d090",
+    "src/features/pages/legal/signed.ts": "f8f969a261a73e543d78e33827404e8974f0bdc456be92bfc3b4169c97d3cfbe",
+  };
+  // The dates move in one change of their own, once the owner has read the new words. That change updates these.
+  for (const [path, hash] of Object.entries(before))
+    expect(createHash("sha256").update(readFileSync(path)).digest("hex"), path).toBe(hash);
 });
