@@ -161,6 +161,8 @@ A second yes is always Slice 8's `PUT /api/staff/asks/[id=id]`, which gains the 
 
 **While `payoutsOf(root)` is `off`, `/studio/money/pay…`, `/studio/money/tax` and `/api/money/{sure,pay,tax}` answer `404`.** A wallet needs no provider to save, and `POST /api/money/sure` could send a real text, so a hidden button is not enough. Production is `off` until Gate 3.
 
+**While `takingsOf(root)` or `payoutsOf(root)` is `off`, every command under `/api/staff/money/` answers `404`, and the staff pages show their numbers and no press.** Otherwise a `books` fix would post an entry in production, a check would keep a `MonthCheck`, and `/way` would store Ruken's wallet. One function, `moneyOn(root)`, says which it is.
+
 **Consent.** `src/features/shell/consent-routes.ts` gains `/studio/money…`, `/join/[handle=at]` and `/[handle=at]/money`. `/staff/` is covered by prefix. No new cookie: the maker of a Bring a fan link travels in the address (section 5.3).
 
 ## 2. The books
@@ -223,11 +225,11 @@ What each reading gives, with the fake's fee:
 | A membership is paid | Dr `coinflow:held` price − fee; Cr `tax:owed`, `pool:premium:<month>`, `platform:revenue:premium` | `membership:<charge id>` |
 | A membership is paid for longer than a month | Dr `coinflow:held` price − fee; Cr `tax:owed`, `membership:later` | `membership:<charge id>` |
 | Its last day has passed, it was not given back, and no dispute on it is open | Dr `membership:later`; Cr `pool:premium:<month>`, `platform:revenue:premium` | `later:<charge id>` |
-| A membership payment is refunded | Dr `tax:owed`, `pool:premium:<this month>`, `platform:revenue:premium`, and `platform:costs` for the lost fee; Cr `coinflow:held` the full price. If a fan's part of it was already on a final statement, that much comes from `studios:<this month>` instead of the pool, as a line for the maker who brought them. One still in `membership:later` comes from there, and no pool moves (2.6) | `refund:<refund id>` |
+| A membership payment is refunded | Dr `tax:owed`, `pool:premium:<this month>`, `platform:revenue:premium`, and `platform:costs` for the lost fee; Cr `coinflow:held` the full price. If a fan's part of it was already on a final statement, that much comes from `studios:<this month>` instead of the pool, as a line for the maker who brought them. One still in `membership:later` comes from there, and no pool moves (2.6). One whose dispute was already lost costs Ruken alone (2.5) | `refund:<refund id>` |
 | A dispute opens | Dr `bank:disputed`; Cr `coinflow:held` | `dispute:<id>:opened` |
 | Ruken wins, the first time it is decided | the opposite | `dispute:<id>:won` |
 | Ruken loses, or gives the money back | Dr the maker's part from `studios:<this month>` (or the pool), Ruken's part, `tax:owed`, and `platform:costs` for the lost fee; Cr `bank:disputed`, or `coinflow:held` if it had been won, as nothing is in `bank:disputed` then. A payment still in `membership:later` is taken from there, and no pool moves | `dispute:<id>:lost:<turn>` |
-| A lost dispute is reversed | Dr `coinflow:held` the full price; Cr each place that loss was taken from, in the open month, with a `StudioLine` giving the maker's part back. What came from `membership:later` goes back there | `dispute:<id>:reversed:<turn>` |
+| A lost dispute is reversed | Dr `coinflow:held` the full price; Cr each place that loss was taken from, in the open month, with a `StudioLine` giving the maker's part back. What came from `membership:later` goes back there. If the payment was refunded in between, all of it is Ruken's, and there is no line | `dispute:<id>:reversed:<turn>` |
 | The provider's own fee for a dispute, or for giving money back | Dr `platform:costs`; Cr `coinflow:held` | `dispute:<id>:fee`, `refund:<id>:fee` |
 | The pool is shared | Dr `pool:premium:<month>`; Cr `studios:<month>` | `pool:<month>` |
 | Nobody played, or the pool is below zero | what is left moves to the next month's pool | `carry:<month>` |
@@ -239,7 +241,7 @@ What each reading gives, with the fake's fee:
 | The provider takes it | Dr `payouts:sending`; Cr `coinflow:held` | `payout:<id>:sent` |
 | The provider refuses it | Dr `payouts:sending`; Cr payable | `payout:<id>:refused` |
 | The provider had it, it failed, and the money is back; or the bank sent it back | Dr `coinflow:held`; Cr payable | `payout:<id>:failed:<turn>`, `payout:<id>:returned:<turn>` |
-| One we wrote down as failed or returned did go out | Dr payable; Cr `coinflow:held` | `payout:<id>:arrived:<turn>` |
+| One we wrote down as failed or returned is on its way out, or went, after all | Dr payable; Cr `coinflow:held` | `payout:<id>:arrived:<turn>` |
 | The provider's payout fee | Dr `platform:costs`; Cr `coinflow:held` | `payout:<id>:cost` |
 | Ruken cashes out | as a payout, with `platform:drawn` in place of the payable | the same keys |
 | A fix, for a maker | `studios:<open month>` against `platform:costs`, either way | `fix:<ask id>` |
@@ -291,7 +293,7 @@ Unit B3 holds this month as a test, with these numbers written out.
 - **A fact goes in its own month while that month is open, and in the earliest open one after that.** A payment made in March and found on 9 April, after March closed, counts in April, with March's rates. *The open month* below means that earliest one.
 - **A payment waits until its fee is known.** It isn't guessed. After 14 days the month's check calls it a difference (3.4), so it can't wait unseen. A refund or a dispute waits for its payment.
 - **One payment is given back once by makers.** `MoneyBack` has one row for each time a payment turns: an odd turn gives it back (a refund, or a lost dispute), an even one is a lost dispute reversed. *Given back* below means the newest row is not a `reversed`.
-- **A dispute can turn as often as the card companies like.** `MoneyDispute` has a `turn`, which goes up with each move that changes who bears the money, so each loss and each reversal has a key of its own. When the payment was already refunded, a lost dispute costs Ruken and not the maker, and neither it nor its reversal writes a `MoneyBack` row: the payment stays given back.
+- **A dispute can turn as often as the card companies like.** `MoneyDispute` has a `turn`, which goes up with each move that changes who bears the money, so each loss and each reversal has a key of its own. When the payment was already refunded, a lost dispute costs Ruken and not the maker, and neither it nor its reversal writes a `MoneyBack` row: the payment stays given back. A refund after a lost dispute costs Ruken alone and writes no `MoneyBack` row, and a later reversal then pays back only Ruken.
 - **Nobody who has left is charged.** When a refund or a lost dispute would take money from a maker who is gone or past their last day, Ruken bears that part.
 - **It won't start on books it didn't begin.** If the live tables hold a V1 month from before the first payment, the job posts nothing and says so, until the owner has said what those rows are (section 15).
 - **Anything that doesn't fit is left alone and shown**: a refund whose amount isn't its payment's, a payment nobody knows, a sale with no game. The room lists it with its id. A `fix` with two people puts it right.
@@ -300,11 +302,11 @@ Unit B3 holds this month as a test, with these numbers written out.
 
 Slice 9 sells only months, and the join page draws Quarterly and Yearly as "Later". A member can take back "the payment for the days they are in now" (Slice 9, section 7.3), so a yearly payment could be refunded whole in its twelfth month, after eleven months of it had been paid out.
 
-**So it waits whole.** A payment whose period is longer than 31 Chicago days goes to `membership:later` when it is paid. Days are counted, not hours, because a clock change adds one. The day after its last day, the daily job splits it as any other, by the rates of the month it was paid in, into the pool of the open month. It waits longer while a dispute on it is open. Neither makers nor Ruken can be paid from it before then, and a refund before then touches no pool.
+**So it waits whole.** A payment whose period is longer than 31 Chicago days goes to `membership:later` when it is paid. Days are counted, not hours, because a clock change adds one. 5 March to 5 April touches 32 dates. The count is the Chicago date it ends less the date it starts, so that is 31. Its last day is the date it ends. The day after its last day, the daily job splits it as any other, by the rates of the month it was paid in, into the pool of the open month. It waits longer while a dispute on it is open. Neither makers nor Ruken can be paid from it before then, and a refund before then touches no pool.
 
 **Its hours wait with it.** Days covered by such a payment count for nothing in the month they are played. When the payment reaches the pool, the makers' half goes to the games that member played over all the days it paid for, by their own hours in each. So a year's money is shared once, by that year's hours. If it is given back, those hours never count. They are never part of everyone's hours (3.3) either, so nobody can steer other members' money for eleven months and then take their own back.
 
-One year, worked: a member pays on 5 March 2027 and plays Hop Lab 90 hours and Moss Runner 10 hours before 4 March 2028. On 5 March 2028 the payment is split, and in March 2028's pool nine tenths of the makers' half goes to Hop Lab and one tenth to Moss Runner, whatever that member plays in March. Had they taken it back in February 2028, no maker would have been paid from it and no maker would owe anything. A game whose maker left before that March is left out, and its hours with it.
+One year, worked: a member pays on 5 March 2027 for the year that ends on 5 March 2028, and plays Hop Lab 90 hours and Moss Runner 10 hours in it. On 6 March 2028 the payment is split, and in March 2028's pool nine tenths of the makers' half goes to Hop Lab and one tenth to Moss Runner, whatever that member plays in March. Had they taken it back in February 2028, no maker would have been paid from it and no maker would owe anything. A game whose maker left before that March is left out, and its hours with it.
 
 What it costs makers is time, not money. The other way, an equal part each month and a refund only of the months not begun, pays makers sooner and needs a different refund rule from the owner. Decision 47.
 
@@ -341,8 +343,8 @@ Each finished Chicago day is added up once into `PlayDay`, one row for each memb
 2. **Fans first.** For each membership payment that reached that month's pool and was not given back, whose member a maker brought who is still here, and paid less than 12 months after that member's first payment: half of its pool part, rounded down, goes to that maker, whatever the fan played. If the pool holds less than the fans' total, the fans' part is cut in proportion, by the same largest-remainder rule, and a tie goes to the lower payment id.
 3. **Which hours count.** A day's play counts when a paid period of at most 31 days covers that day and its payment was not given back, by a `MoneyBack` row of this month or an earlier one. Someone on a free membership adds no hours, so accounts made for nothing can't move the pool. The hours of a longer payment wait for it (section 2.6).
 4. **Which games count.** Not those of a maker who left before this month, which Ruken holds, and not a leaving maker's after their last day (section 8.3). The member's part then goes to the other games they played, and none of it to Ruken.
-5. **What is left of each payment's part follows its own member's hours**, over the games they played in the month they paid. Several payments by one person in one month follow the same hours, so together they are one payment of the sum, and giving one back takes out only that one.
-6. **Money with no hours behind it goes by everyone's hours**: all that count this month, over all games. That is the part of a member who paid and played nothing that counts; what carried in; and what came back to the pool without a payment of this month behind it, which is fake-play money and an earlier payment's reversed dispute. V1 did the same: a member who played nothing follows everyone else's play, and carried money is shared "only by play". It never feeds a fan's part.
+5. **What is left of each payment's part follows its own member's hours**, over the games they played in the month whose pool it reached. Several payments by one person in one month follow the same hours, so together they are one payment of the sum, and giving one back takes out only that one.
+6. **Money with no hours behind it goes by everyone's hours**: all that count this month, over all games. That is the part of a member who paid and played nothing that counts; what carried in, when it is above zero; and what came back to the pool without a payment of this month behind it, which is fake-play money and an earlier payment's reversed dispute. V1 did the same: a member who played nothing follows everyone else's play, and carried money is shared "only by play". It never feeds a fan's part. A carry below zero makes the pool smaller for every game in proportion, as money given back does (step 7), and as V1 had it.
 7. **One rounding.** Each game's sum is kept in billionths of a cent, as V1 kept it. What the pool holds after the fans is then shared in proportion to those sums, each rounded down; the cents left over go one each to the largest remainders, and a tie goes to the lower game id. The shares add up to the pool exactly. Money given back from earlier months has made the pool smaller, so every share is smaller in proportion.
 8. **Nobody played**: all that is left after the fans carries over.
 
@@ -359,13 +361,14 @@ Each finished Chicago day is added up once into `PlayDay`, one row for each memb
 `POST …/check` first posts anything new, as the daily job does. Then it asks the provider for the month's payments, refunds and disputes, and for what it holds now, and compares:
 
 - **By id**, for everything that happened in that month whichever month it was posted in: on one list and not the other, or with another amount. A payment waiting for its fee is named, and is not a difference for its first 14 days.
-- **By sum**: what the provider has ready and coming, less what it will still bill Ruken for, against `coinflow:held`. They must be equal, but for two things, which the page names:
+- **By sum**: what the provider has ready and coming, less what it will still bill Ruken for, against `coinflow:held`. They must be equal, but for three things, which the page names:
   1. **A payout `sending` for over a day either left whole or didn't leave.** So the provider's may be lower only by whole payouts like that, each with a fee of at most the most a payout has cost so far.
-  2. After those, it may be higher by no more than the price of the payments still waiting for their fee.
+  2. **A payout we count as gone, whose last answer is `stuck`, is either back whole or isn't.** So the provider's may be higher only by whole payouts like that, each with its own fee or without it.
+  3. After those, it may be higher by no more than the price of the payments still waiting for their fee.
 
-  **Any other gap is a difference**: with a payout of $1,862 stuck, a shortage of $500 still stops the month. So does a payment that has waited over 14 days for its fee. A payout `sending` for under a day stops the check too, because the next look will most likely settle it. An older one doesn't, so one payout nobody can explain never stops everyone's month.
+  **Any other gap is a difference**: with a payout of $1,862 still `sending`, a shortage of $500 stops the month. So does a payment that has waited over 14 days for its fee. A payout `sending` for under a day stops the check too, because the next look will most likely settle it. An older one doesn't, so one payout nobody can explain never stops everyone's month.
 
-The answer is a `MonthCheck` row, kept for good, with which payouts it took as gone and what was waiting. It `agrees` when there is no difference. The room shows our number, the provider's, and each difference. It can be asked again at any time.
+The answer is a `MonthCheck` row, kept for good, with which payouts it took as gone, which as back, and what was waiting. It `agrees` when there is no difference. The room shows our number, the provider's, and each difference. It can be asked again at any time.
 
 ### 3.5 Making it final
 
@@ -405,7 +408,7 @@ The six with a * are proposed words. Then each person's percent and cents. The t
 
 ### 4.1 Money (`/studio/money`)
 
-For any maker, and anyone who shares a studio's money: "Only Owners and people with a share see this." It shows what you are owed now, this month so far, how you are paid, the last statements by studio, who shares it, and Bring a fan. Each row appears with the unit that brings its page.
+For any maker, and anyone who shares a studio's money, from the last yes on: "Only Owners and people with a share see this." Money also opens for anyone an open `ShareAsk` names, and shares waiting for your answer are its first row (Unit D3). The Studio's home shows the way to Money to all of them, so someone who never made a game can find an ask long before the inbox has a row for it (Unit K1). Until they share, they see the ask and no amount. For everyone else it shows what you are owed now, this month so far, how you are paid, the last statements by studio, who shares it, and Bring a fan. Each row appears with the unit that brings its page.
 
 - **`December so far` counts extras and fans only**, and says `The makers' pool is added on the 10th.` (proposed). A pool number before the month ends would be a guess.
 - `Final on 10 January` and `Coming on 15 January` use the real calendar, holidays too.
@@ -499,10 +502,11 @@ export interface Takings {
 export type Way = { bank: string } | { usdc: string; network: string };
 export type Found =
   /**
-   * `sent`: the provider has it, and the money may still be on its way back. `paid`: it handed the money to the bank or
-   * the network, which is not proof that it arrived. `failed` and `returned`: the money is back in Ruken's balance.
+   * `sent`: the provider has it and hasn't handed it on yet. `paid`: it handed the money to the bank or the network,
+   * which is not proof that it arrived. `failed` and `returned`: the money is back in Ruken's balance.
+   * `stuck`: it failed, and nothing says the money is back.
    */
-  | { id: string; status: "sent" | "paid" | "failed" | "returned"; reason?: string; feeCents?: number }
+  | { id: string; status: "sent" | "paid" | "failed" | "returned" | "stuck"; reason?: string; feeCents?: number }
   | { none: true } | Down;
 
 /** Money going out. */
@@ -534,30 +538,30 @@ export interface TaxForms {
 }
 ```
 
-**What Coinflow shows, and which word the adapter gives.** Its `failed` alone doesn't say where the money is, so the return fields decide. Where they don't, the answer is the one that pays nobody twice.
+**What Coinflow shows, and which word the adapter gives.** Its `failed` alone doesn't say where the money is, so the return fields decide. Where they don't, the answer is `stuck`, which moves no money by itself. Each row matches one line of this table and no other.
 
 | Coinflow's row for a payout | `find` answers |
 |---|---|
 | `pending` or `in_review` | `sent` |
 | `completed`, with no return or one that hasn't finished | `paid` |
-| `completed`, with `return_completed` or `returnedAt` | `returned` |
-| `failed`, with `return_completed` or `returnedAt` | `failed` |
-| `failed`, with a return that hasn't finished, or no word about one | `sent`: nothing says the money is back |
+| `completed`, with `return_completed`, or with `returnedAt` and no `returnStatus` | `returned` |
+| `failed`, with either of those | `failed` |
+| `failed`, with a return that hasn't finished, or no word about one | `stuck` |
 | no row for this key | `none` |
 | an error, or a row it can't read | `Down` |
 
 | Coinflow's row for a dispute | `disputes` answers |
 |---|---|
 | `reversed` | `won`, whatever else it says |
-| `decidedLostAt` | `lost` |
-| `decidedAt` with no `decidedLostAt` | `won` |
+| `decidedLostAt`, or `accepted` with `decidedAt` | `lost` |
+| `decidedAt` with neither | `won` |
 | none of these; `responded` or `accepted`; neither | `answered`; `open` |
 
 These are read from the public pages and are confirmed with Coinflow before real money (section 15).
 
 `takingsOf(root)`, `payoutsOf(root)` and `taxFormsOf(root)` pick by `root.auth.production`, as `storePaymentsOf` does. **`coinflow` stays a name.** No file imports a real adapter, because there is none.
 
-The fakes keep no memory. A fee is 2.9% of the price, to the nearest cent, plus 30¢, and tax is 0. `report`, `held` and `find` answer from our own rows, so a preview's books always agree; a test hands in a stand-in that doesn't. The fake's bank and tax forms are one test page, `404` in production. What a payout does is written in the fake bank's token or the wallet's last letters: it goes through, is refused, is `unsure` once, answers `seen`, comes back before or after it was paid, or is called failed after it was paid. So tests for lost answers use a stand-in that remembers each key and counts what it sent, as Slice 9's do.
+The fakes keep no memory. A fee is 2.9% of the price, to the nearest cent, plus 30¢, and tax is 0. `report`, `held` and `find` answer from our own rows, so a preview's books always agree; a test hands in a stand-in that doesn't. The fake's bank and tax forms are one test page, `404` in production. What a payout does is written in the fake bank's token or the wallet's last letters: it goes through, is refused, is `unsure` once, answers `seen`, comes back before or after it was paid, is called failed after it was paid, or fails with no word about the money. So tests for lost answers use a stand-in that remembers each key and counts what it sent, as Slice 9's do.
 
 ### 6.3 A bank or a wallet
 
@@ -620,13 +624,14 @@ stateDiagram-v2
   sent --> failed: it failed, and the money is back
   sent --> returned: the bank sent it back
   paid --> returned: the bank sent it back, or it failed after all
-  failed --> paid: it went out after all
-  returned --> paid: it went out after all
+  failed --> sent: it is on its way after all
+  returned --> sent: it is on its way after all
 ```
 
 - `sending` means **we don't know**. It ends only on the provider's word: its answer, its search, or its written answer (7.4).
 - `paid` means the provider says it handed the money to the bank or the network. No provider we read says more.
-- **The port answers `failed` or `returned` only when the money is back in the balance, and `sent` until then**, so nobody is owed money that is still on its way back.
+- **The port answers `failed` or `returned` only when the money is back in the balance, and `sent` or `stuck` until then**, so nobody is owed money that is still on its way back.
+- **A payout is `paid` only once the provider has said `completed`, or has answered in writing that it arrived.** One we wrote down as failed or returned goes back to `sent` first. So a call that was refused can't end `paid` because a row for it exists.
 - **A look that finds a later state walks each drawn move and posts each entry, in one transaction.** One found `returned` while we still had `sending` goes `sent`, then `returned`, with both entries.
 - **A payout has a `turn`**, which goes up each time its money comes back or turns out to have gone after all. It ends the keys of those entries, so a provider that changes its mind twice is posted twice.
 
@@ -683,7 +688,7 @@ A person with `money_move` presses `Start payday`:
 
 Each call writes a `PayoutCall` before it is made and another with its answer, so a Worker that stops in between leaves a try that can be seen.
 
-**A payout nobody can explain** is `sending` for over a day, or `sent` for over 14. It is not paid twice and not lost, because it sits in the ledger, and it holds up only that person: other people's months and paydays go on (3.4). The Payday page shows it (proposed: `We're asking Coinflow about this one`). A person at Ruken writes to Coinflow, and **two people then enter what Coinflow answered**, each with a fresh code. They give a reason, and for the first and the third answer Coinflow's own number for that payout:
+**A payout nobody can explain** is `sending` for over a day, `sent` for over 14, or `paid` with nothing but `stuck` as its answer for over 14. It is not paid twice and not lost, because it sits in the ledger, and it holds up only that person: other people's months and paydays go on (3.4). The Payday page shows it (proposed: `We're asking Coinflow about this one`). A person at Ruken writes to Coinflow, and **two people then enter what Coinflow answered**, each with a fresh code. They give a reason, and for the first and the third answer Coinflow's own number for that payout:
 
 | Written answer | From `sending` | From `sent` |
 |---|---|---|
@@ -691,7 +696,7 @@ Each call writes a `PayoutCall` before it is made and another with its answer, s
 | `It was never sent` | `failed` | `failed` |
 | `It came back` | `sent`, then `returned` | `returned` |
 
-- **The server takes this only for a payout like that**, and `It came back` also for one that is `paid`, for a return Coinflow's search never shows.
+- **The server takes this only for a payout like that.** For one that is `paid` it takes only `It came back`, and takes that at any time, for a return Coinflow's search never shows.
 - **It asks `find` before each of the two presses**, outside the transaction, and keeps the answer. If `find` now says something the second table of 7.5 acts on, that is written down instead. If the payout has moved since the ask, or `find` says something else than it did then, the yes gets `409` and the ask is taken back. If `find` is `down`, the press says so and nothing is entered.
 - **A written answer stays until Coinflow's search changes.** After one, a look moves the payout only when `find` no longer answers what it did when that answer was entered. So a search that goes on saying `sent` about a payout that never went doesn't undo it the next day, and one that changes is believed. The written answer and each `find` are `PayoutCall` rows, so this is read from what is stored.
 
@@ -710,18 +715,19 @@ Decision 30.
 | The first call went through, its answer was lost, and the second is told `short` | `sending`, one call unanswered, one refused | not believed; looked up: `sent` |
 | The second call is told the key was `seen`, and the search says `none` | `sending` | never sent again, never settled by silence; two people enter Coinflow's answer |
 | `paid`, or still `sent`, then the bank returns it or Coinflow calls it failed | `returned`, or `failed` if it was never `paid`; owed again | if it was the bank or the wallet, that way is marked as refused; next payday |
-| `failed` or `returned`, then it went out after all | `paid`, and what is owed goes down again | if they were paid again meanwhile, the extra shows as owed back, and the room names it |
+| `failed` or `returned`, then it went out after all | `sent`, then `paid`, and what is owed goes down again | if they were paid again meanwhile, the extra shows as owed back, and the room names it |
+| The first call is refused or told `short`, and Coinflow keeps a `failed` row with no word about the money | `failed`, owed again | looked up: `stuck`; nothing moves, and the next payday pays it |
 | The next payday comes with one still `sending` | its money is not in what is owed | the person is left off that list, so nothing more goes out until the first one is explained |
 
 **What the provider says, against what we wrote.** H3 proves every box, in any order:
 
-| We wrote | It says `sent` | `paid` | `failed` | `returned` | `none` |
-|---|---|---|---|---|---|
-| `sending` | `sent` | `sent`, `paid` | `sent`, `failed` | `sent`, `returned` | step 4: a second try, then `failed` after a day; never once the key was `seen` |
-| `sent` | nothing | `paid` | `failed` | `returned` | nothing: it had it before. Shown after 14 days |
-| `paid` | nothing: the money left, and may be on its way back | nothing | `returned` | `returned` | nothing |
-| `failed` | `paid`: the money is out after all | `paid` | nothing | nothing: it is owed already | nothing |
-| `returned` | `paid`: the same | `paid` | nothing | nothing | nothing |
+| We wrote | It says `sent` | `paid` | `failed` | `stuck` | `returned` | `none` |
+|---|---|---|---|---|---|---|
+| `sending` | `sent` | `sent`, `paid` | `sent`, `failed` | `sent` | `sent`, `returned` | step 4: a second try, then `failed` after a day; never once the key was `seen` |
+| `sent` | nothing | `paid` | `failed` | nothing, and it is shown after 14 days | `returned` | nothing: it had it before. Shown after 14 days |
+| `paid` | nothing: it was handed over already | nothing | `returned` | nothing, and it is shown after 14 days | `returned` | nothing |
+| `failed` | `sent`: it is on its way after all | `sent`, `paid` | nothing | nothing, because it is owed already and this never says the money went out | nothing: it is owed already | nothing |
+| `returned` | `sent`: the same | `sent`, `paid` | nothing | nothing: the same | nothing | nothing |
 
 `Down` changes nothing anywhere. After a written answer, a box counts only once the answer differs from the one kept with it (7.4). `ready` and `left_out` were never sent, so nobody asks about them.
 
@@ -736,7 +742,7 @@ Decision 30.
 | `sending`, `seen` or the provider silent | the provider's search, or its written answer | until two people enter that answer; only that person waits |
 | `sent` | an hourly look, or after 14 days the written answer | the same |
 | `left_out` | it is an end: the money is owed | — |
-| `paid`, `failed`, `returned` | they are ends, unless the provider says otherwise later. Then the table above moves them, as often as it changes | looked at for 30 days, and by hand after |
+| `paid`, `failed`, `returned` | they are ends, unless the provider says otherwise later. Then the table above moves them, as often as it changes. A `paid` one that is `stuck` ends with the written answer | looked at for 30 days, and by hand after |
 
 **What can happen, and when:**
 
@@ -777,7 +783,7 @@ Decision 30.
 
 "Money from suspected fake play is held and the maker told plainly; if fake it goes back to the makers' pool next month, if not it is paid next payday" (owner's card, 2026-12-12 04:53 UTC).
 
-- **Holding takes one person** with `money_hold`, a reason the maker will read, and a final month. They hold a whole studio's month, or one game's pool share, or the part of it that came from accounts they tick. The server works out the cents: what those accounts brought to that game, which is their own payments' parts and their hours' part of the money that goes by everyone's hours (3.3). It runs `sharePool()` again for that month, over the games in its `PoolShare` rows, and refuses if the shares don't come out the same. The ticked accounts' part of the game's sum, times the game's cents, is rounded down.
+- **Holding takes one person** with `money_hold`, a reason the maker will read, and a final month. They hold a whole studio's month, or one game's pool share, or the part of it that came from accounts they tick. The server works out the cents: what those accounts brought to that game, which is their own payments' parts and their hours' part of the money that goes by everyone's hours (3.3). It runs `sharePool()` again as the month stood when it went final: the fans' parts come from that month's `fan` lines, and only `MoneyBack` rows of that month or earlier count. It takes the games in that month's `PoolShare` rows, and refuses if the shares don't come out the same. The ticked accounts' part of the game's sum, times the game's cents, is rounded down.
 - It is taken from each sharer's payable by their percent. **Only what is still owed can be held.** Money already sent is never asked back.
 - **Letting it go, or calling it fake, takes two**, the second with `money_move`. Fake money goes into the open month's pool, for everyone.
 - The maker can ask for another look, with `Ask` beside the line (section 4.2).
@@ -792,7 +798,7 @@ The daily job asks for disputes. A new one takes the money out of `coinflow:held
 
 **To fight, the provider is asked first**, outside a transaction, and `answered` is written after. **To give back, the yes commits first**, with both people and both codes checked and the dispute `answered`; only then is the provider asked, outside a transaction, because accepting a dispute can't be undone. If it stops in between, or the answer is `unsure`, the daily job asks again for as long as the provider still shows the dispute as open: the same answer twice is one answer. `too-late` is said on the page and changes nothing. **Only the provider's own later word that a dispute is won or lost moves the ledger.**
 
-**A lost dispute can be turned round, and a won one lost after all, as often as it happens.** Each turn writes its own entry in the open month, which undoes the one that took the money or gave it back, a `MoneyBack` row with the next turn, and a `StudioLine` for the maker: a $4.99 win gives them their $3.19 back. If the dispute had cost Ruken alone, because the payment was refunded already, only Ruken gets it back, and there is no `MoneyBack` row and no line.
+**A lost dispute can be turned round, and a won one lost after all, as often as it happens.** Each turn writes its own entry in the open month, which undoes the one that took the money or gave it back, a `MoneyBack` row with the next turn, and a `StudioLine` for the maker: a $4.99 win gives them their $3.19 back. If the dispute had cost Ruken alone, because the payment was refunded already, only Ruken gets it back, and there is no `MoneyBack` row and no line. The same goes for a payment refunded after the dispute was lost: from the refund on, every turn is Ruken's alone (2.5).
 
 | We wrote | It says `open` or `answered` | `won` | `lost` |
 |---|---|---|---|
@@ -832,7 +838,7 @@ A buyer keeps the extra: "no refunds for extras", and a dispute doesn't change w
 
 "Money owed is paid out first" (owner's card, 2026-12-06 19:29 UTC). The staff mockup shows the same: "a payout is still owed, so it waits for payday on 15 December, then deletes."
 
-- **Asking to delete.** The card says what is owed, and that it is paid first. With no way to be paid, or one the bank has refused, it says `Add a way to be paid first, or we can't pay you`. Someone with a way reads `If your bank says no after that, we can't pay you.` Someone under 18 is told we can't pay them later (proposed words). Nothing is blocked.
+- **Asking to delete.** The card says what is owed, and that it is paid first. With no way to be paid, or one the bank has refused, it says `Add a way to be paid first, or we can't pay you`. Someone with a way reads `If your bank says no after that, we can't pay you.` Someone under 18 is told we can't pay them later (proposed words). Nothing is blocked. **These lines show only to someone who is owed money or has earned some this month, and never while the provider is `off`.** Everyone else sees today's card.
 - **After 14 days** the purge asks `mayGo(userId)`, one of two functions its route is handed. **It is asked before `accountFiles()` or any file goes, and again inside `finishDeletion()` under the ledger's lock.** The second, `closeMoney(tx, userId)`, runs right after the `User` lock, takes the ledger's, asks again, and deletes what 9.3 lists; a no there undoes the whole transaction, and tomorrow's run asks again. `purgePreviewAccounts()` does the same.
 - **If money is coming**, `money` writes `MoneyLeaving` with today as the last day, takes their extras out of the store, and answers no. The account stays closed and signed out, as in the 14 days. Their games stay up and earn nothing for them from then on. **People who shared that studio's money earn nothing from it after that day either.** The owner's rule hands the games to the studio, and a studio can only outlive its maker once teams exist (slice 4b).
 - **It answers yes** when their last month is final, nothing is owed or on its way, and no checkout for one of their extras is still `paying`; or when they can't be paid, because there is no way, **their bank said no and they are signed out, so they can't fix it**, the check failed, their account is on hold or they are under 18; or after **80 days**. Money held for a look counts as owed. The longest honest wait is 79: a last month that starts today, its payday missed, and the next one.
@@ -871,7 +877,7 @@ Three folders, after `20261224090200_slice9_membership_money`: the first two in 
 | `MoneyBack` | `id`, `moneyInId`, `turn`, `kind` (`refund`, `dispute`, `reversed`), `refId`, `period`, `cents`, `taxCents`, `makersCents`, `fanCents`, `rukenCents`, `lostCents`, `at` | append-only; unique `(moneyInId, turn)`; CHECK `turn` 1 or more, and `reversed` exactly on the even ones; CHECK the five parts add up |
 | `StudioLine` | `id`, `makerUserId`, `period`, `kind` (`fan`, `fan_back`, `dispute`, `dispute_back`, `fix`), `refId`, `cents`, `gameId?`, `says?`, `at` | append-only; unique `(kind, refId)`, where `refId` is the `MoneyBack` row for the middle three; CHECK `cents <> 0`, above zero for `fan` and `dispute_back`, below for `fan_back` and `dispute`; index `(makerUserId, period)` |
 | `MoneyDispute` | `id`, `providerDisputeId`, `moneyInId`, `cents`, `feeCents`, `reason`, `respondBy`, `state` (`open`, `answered`, `won`, `lost`), `turn`, `answer?` (`fight`, `give_back`), `openedAt`, `answeredAt?`, `endedAt?` | forward-only, with `lost` to `won` and `won` to `lost` among its moves; written once its payment is posted; unique `providerDisputeId`; index `(state, respondBy)` |
-| `MonthCheck` | `id`, `period`, `oursCents`, `theirsCents`, `waitingCents`, `goneCents`, `entries`, `differences` JSON, `agrees`, `byId?`, `at` | append-only; index `(period, at)` |
+| `MonthCheck` | `id`, `period`, `oursCents`, `theirsCents`, `waitingCents`, `goneCents`, `backCents`, `entries`, `differences` JSON, `agrees`, `byId?`, `at` | append-only; index `(period, at)` |
 
 **`20261226090100_slice10_money_shares`**
 
@@ -954,7 +960,7 @@ src/params/month.ts                             new
 src/features/money/                             new
   money.ts, money.browser.ts
   ports.ts         the three ports, and Month
-  adapters.ts      takingsOf, payoutsOf, taxFormsOf, and off
+  adapters.ts      takingsOf, payoutsOf, taxFormsOf, moneyOn, and off
   fake-takings.ts, fake-payouts.ts, fake-tax.ts
   sums.ts          percents and leftover cents
   calendar.ts      Chicago days, months, holidays, the four dates of a month
@@ -977,7 +983,7 @@ src/features/staff/money/                       new
 src/lib/words/money/, src/lib/words/moneydesk/  new: {en,index,shape}.ts each
 ```
 
-**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `buildPayday`, `approvePayday`, `stopPayday`, `sendNext`, `settlePayout`, `lookUpPayouts`, `coinflowSaid`, `holdMoney`, `endHold`, `postDispute`, `addFix`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `othersWho`, `poolOf`, `bringerOf`, `rukenReady`, `takingsOf`, `payoutsOf` and `taxFormsOf`.
+**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `buildPayday`, `approvePayday`, `stopPayday`, `sendNext`, `settlePayout`, `lookUpPayouts`, `coinflowSaid`, `holdMoney`, `endHold`, `postDispute`, `addFix`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `othersWho`, `poolOf`, `bringerOf`, `rukenReady`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
 
 **Every name that is not on `main` yet.** Slice 8's: `AccountPage.svelte`, `WhyGate`, `switches()`, `/staff/set-up`, `/api/staff/asks`, `src/features/staff/refunds.ts`. Slice 9's: `ExtraPurchase`, `MembershipCharge`, `MembershipRefund`, `GameExtra`, `StoreRoom.svelte`, `store.ts`. If one lands under another name, the unit that uses it follows the code.
 
@@ -1019,7 +1025,7 @@ Each rule has a mutation that makes it fail.
 6. **Two people for money that leaves**, by `StaffAsk`: the server refuses the asker's own answer while anyone else on staff could give it (8.4). Only an owner who is truly alone answers their own, and the line says `done alone`. Once there are two, nobody's press alone pays themselves.
 7. **A fresh code for the same presses**, used once. Wrong ones count with the staff door's, and five lock both.
 8. **A list can't change between the ask and the yes**: a hash of who, how much and where.
-9. **Production sends nothing, posts nothing and shows no way to add a bank.** `off` answers before a query. The pay pages and their commands answer `404` there. Shares, the split page and Bring a fan are open there, and hold no money and no amount.
+9. **Production sends nothing, posts nothing and shows no way to add a bank.** `off` answers before a query. The pay pages, their commands and every command under `/api/staff/money/` answer `404` there. Shares, the split page and Bring a fan are open there, and hold no money and no amount.
 10. **A person sees only money they share**, by a query on their own id. A studio's statement goes to its maker and to those with a share in that month. Everyone else gets `404`. Why someone's pay waits is told to them and to staff, never to the others in a split.
 11. **The split page never holds an amount**, or the name of anyone else under 18. (Its own maker's name is in the address, and their profile's rules decide who can open it.)
 12. **A wallet address** is shown whole only to its owner. No log, record line, error or address bar holds it, nor a bank token.
@@ -1060,7 +1066,7 @@ Each rule has a mutation that makes it fail.
 | `/g/[slug]`, `/play/[slug]` | Slice 9's limits | the same | No unit touches them |
 | `/join` | measured by Unit G on `main` | that number plus 500 B | The maker's line comes from the server, and its words from the route's own area |
 | Money pages | — | `/studio/money` at most 20,000 B over `/studio` | Unit F1 measures `/studio` first |
-| `/jobs/money` | — | one month's final under 20 seconds with 500 studios and 50,000 play rows, on the test database | `.pg.ts`; a longer time means splitting the job, not a bigger limit |
+| `/jobs/money` | — | one month's final under 20 seconds with 500 studios and 50,000 play rows, on the test database | `.pg.ts`, in Unit L; a longer time means splitting the job, not a bigger limit |
 
 ## 11. Acceptance criteria
 
@@ -1068,16 +1074,16 @@ Each rule has a mutation that makes it fail.
 2. For 10,000 made-up months, the statements plus Ruken's part plus fees and tax equal what came in, and no cent is lost or made.
 3. The same purchase, charge, refund or dispute seen twice, by two jobs at once, or after a crash is one entry.
 4. A payment that comes in after its month closed counts in the open month. One whose fee isn't known counts nowhere until it is, and is shown.
-5. A refund takes back what each side got, and a fan's part with it. A refund and a lost dispute on one payment cost the maker once. A lost dispute that is reversed gives each side back what it lost, to the cent, and one won, lost, won and lost again posts each turn once.
-6. A month can't go final early, out of order, with a difference, with an old check, or with one person while someone else could say yes. A payout `sending` for over a day, and a payment waiting under 14 days for its fee, are named and don't stop it. A gap that isn't a whole such payout with its fee stops it, and so does a cent more than the waiting payments' price.
+5. A refund takes back what each side got, and a fan's part with it. A refund and a lost dispute on one payment, in either order, cost the maker once. A lost dispute that is reversed gives each side back what it lost, to the cent, and one won, lost, won and lost again posts each turn once.
+6. A month can't go final early, out of order, with a difference, with an old check, or with one person while someone else could say yes. A payout `sending` for over a day, one that is `stuck`, and a payment waiting under 14 days for its fee are named and don't stop it. A gap that isn't a whole such payout with its fee stops it, and so does a cent more than the waiting payments' price.
 7. A final statement can't be changed by any code path, and a fix shows on the next one with its reason.
-8. Shares change only when everyone old and new has said yes, from the next month, also when the last two yeses come at once or midnight falls between them.
+8. Shares change only when everyone old and new has said yes, from the next month, also when the last two yeses come at once or midnight falls between them. Someone who never made a game finds their ask from the Studio's home.
 9. Each paying member's part of the pool goes to the games they played, by their own hours; money with no hours behind it goes by everyone's. The pool counts only paid members' hours, at most 3 a day for each game, and none by staff, makers on their own games, or testers. A payment for longer than 31 days reaches no pool, and no one's pay, before its last day has passed, then follows that member's hours over all of its days; taken back before then, neither it nor its hours ever moved a cent.
 10. A fan counts only on a first membership, for 12 months from their first payment, and never for the maker themselves.
 11. No way to be paid is added or changed without the password or a texted code. One added on the 10th or later isn't used until the next payday.
 12. A payday needs two people and a fresh code from each. Nobody's press alone pays themselves, but for an owner who is truly alone: an Owner with one Money person on staff is refused their own `Sure?` on every money ask. Five wrong codes lock the presses and the door.
 13. For each row of 7.5 and 7.6, with a provider that counts what it sends, one person gets one payout for one payday, or none.
-14. A lost answer is looked up. A second send uses the same key. No code path makes a second payout while one is `sending`, a key that was `seen` is never settled by silence, and a refusal of the second call never settles the first. A written answer stays while Coinflow's search says the same, and is refused when the payout or the search has changed between the two presses.
+14. A lost answer is looked up. A second send uses the same key. No code path makes a second payout while one is `sending`, a key that was `seen` is never settled by silence, and a refusal of the second call never settles the first. A payout whose first call was refused never ends `paid` unless Coinflow later says `completed`, or answers in writing that it arrived. A written answer stays while Coinflow's search says the same, and is refused when the payout or the search has changed between the two presses.
 15. A payout that comes back, or is called failed, before or after we saw `paid`, is owed again once the money is back; its way isn't used until the person fixes it, and the next payday pays it.
 16. A yes before the 15th, or the switch off and on again, loses nobody their pay. Stop and a No free the month for a new list. A suspension stops a payout that has not started, and a hold on part of the money sends the rest. Every state in 7.5 ends, and every answer the provider can give in every state has one result.
 17. A dispute is given back only after both people and both codes are checked, and never by one of them. Held money is said plainly to the maker, goes to the pool or the person with two yeses, and never exceeds what is still owed.
@@ -1085,7 +1091,7 @@ Each rule has a mutation that makes it fail.
 19. A maker under 18 sees all of it and is not paid, and the others in their split are told only that their share waits.
 20. Ruken's cash-out can't be more than its own part, whatever the open month did before the ask, the yes or the send.
 21. The public split page holds no amount in its page or data, and no name of anyone else under 18.
-22. In production's `root`, both jobs answer `idle` with no query, and no path writes a money row. The Money page says `No money yet`; `/studio/money/pay…`, `/studio/money/tax` and `/api/money/{sure,pay,tax}` answer `404`, and no text is sent. The shares pages, `/@…/money`, `/join/@…` and `/studio/money/fans` work there. The Privacy page has `Who shares your studio's money` from the PR that opens shares and `Who brought you` from the one that opens Bring a fan, word for word as approved, and no line about Coinflow, tax or payouts.
+22. In production's `root`, both jobs answer `idle` with no query, and no path writes a money row. The Money page says `No money yet`; `/studio/money/pay…`, `/studio/money/tax`, `/api/money/{sure,pay,tax}` and every command under `/api/staff/money/` answer `404`, no text is sent, and the staff pages have no press. The delete card is today's for anyone. The shares pages, `/@…/money`, `/join/@…` and `/studio/money/fans` work there. The Privacy page has `Who shares your studio's money` from the PR that opens shares and `Who brought you` from the one that opens Bring a fan, word for word as approved, and no line about Coinflow, tax or payouts.
 23. Each migration runs on a copy with rows and rolls back empty; each rollback refuses with rows.
 24. Every new page passes axe, keys only and pad only, at four layouts in both engines, and every budget holds.
 
@@ -1176,31 +1182,31 @@ Sizes are changed lines, estimated, tests and stories included. **No unit goes o
 |---|---|---|---|---|
 | **A** | The first two migrations, their part of `prisma/schema/money.prisma` and the relation fields, two rollback files, `slice10-migrations.pg.ts`. No code reads any of it | — | 850; shares apart | the nine steps of 9.2, on ten tables |
 | **A2** | The third migration, its schema, its rollback file and its part of the rehearsal | A | 800; schema apart | the nine steps again, with all three; every move of 7.2 allowed and every other refused; more sent than listed refused |
-| **B1** | The feature folder: both barrels whole and every file empty; `LAYERS`, `BARRELS`, rules 1 to 9; `ports.ts`, `adapters.ts` with `off`, the three fakes and the rows they answer from; `month.ts` in `src/params` | A2 | 770; fakes apart | production's three adapters are `off`; each fake answer by its token, `seen`, a return before `paid` and a `failed` after it too; each rule under its mutation |
+| **B1** | The feature folder: both barrels whole and every file empty; `LAYERS`, `BARRELS`, rules 1 to 9; `ports.ts`, `adapters.ts` with `off`, the three fakes and the rows they answer from; `month.ts` in `src/params` | A2 | 770; fakes apart | production's three adapters are `off`, and so is `moneyOn`; each fake answer by its token, `seen`, `stuck`, a return before `paid` and a `failed` after it too; each rule under its mutation |
 | **W** | Both words areas, whole | B1 | 450 | the shape tests; no words area in the feed's first load |
 | **B2** | `sums.ts`, `calendar.ts`, `rules.ts`, carried from V1 | B1 | 700 | the twelve prices at fees first: nine equal to the list, one a cent more, two a cent less; leftovers and ties; a below-zero total; both clock changes; payday on a Saturday, on Presidents' Day and in a leap February; a begun month's rates can't be edited |
-| **B3** | `month.ts`, `split.ts`, `pay-state.ts`: pure. | B2 | 880; pay-state apart | the month of 2.4 and the year of 2.6; 10,000 random months lose no cent; V1's own cases; a member who played nothing, only a held game, or paid twice; money carried in; the two tables of decision 3 come out as printed; every row of 6.4 and its order; an empty, a zero and a below-zero pool; fans' part over the pool, with a tie |
+| **B3** | `month.ts`, `split.ts`, `pay-state.ts`: pure. | B2 | 880; pay-state apart | the month of 2.4 and the year of 2.6; 10,000 random months lose no cent; V1's own cases; a member who played nothing, only a held game, or paid twice; money carried in above zero, and below it with a game that has hours and no payment behind them; the two tables of decision 3 come out as printed; every row of 6.4 and its order; an empty, a zero and a below-zero pool; fans' part over the pool, with a tie |
 | **C1** | `store/ledger.ts`, `store/incoming.ts`: payments and refunds; `daily.ts`, `/jobs/money` and its line in `worker.ts` | B2 | 920; refunds apart | `.pg.ts`: twice, two at once, a stop between any two steps, an unknown fee, a refund on the same day as its payment, one before it, a wrong amount, a late one, a yearly payment that reaches no pool; `off` makes no query |
 | **C2** | `store/play-days.ts`; closing in `store/months.ts`, and `poolOf` there: each payment's part with its member's hours, and everyone's; `releaseLater` in `store/incoming.ts` | C1 | 880; the release apart | `.pg.ts`: two tabs, midnight, staff, a tester, a free member; 40 days behind; two jobs at once; a month doesn't close with a day missing; a yearly payment on its last day, the day after, with a clock change inside its 31 days, with a dispute open, and refunded in its twelfth month after a year of heavy play, which moves nobody's cent; a payment given back before and after its month |
-| **J** | `store/leaving.ts` with `mayGo` and `closeMoney`; the purge of 9.3; both callers of `purgeOne()`; the line on the delete card | C1, W | 850; card apart | `.pg.ts`: owed and payable, owed with no way, a way the bank refused, a share in someone else's studio, a payout at each state of 7.2, a checkout still `paying`, day 80; **no file deleted while the answer is no**; a purge against the daily job, a payout and a share's last yes, with no deadlock; nothing personal left; with `off` and no row, today's purge unchanged; with `off` and a share or an open ask, those cleaned |
+| **J** | `store/leaving.ts` with `mayGo` and `closeMoney`; the purge of 9.3; both callers of `purgeOne()`; the line on the delete card | C1, W | 860; card apart | `.pg.ts`: owed and payable, owed with no way, a way the bank refused, a share in someone else's studio, a payout at each state of 7.2, a checkout still `paying`, day 80; **no file deleted while the answer is no**; a purge against the daily job, a payout and a share's last yes, with no deadlock; nothing personal left; with `off` and no row, today's purge and today's delete card unchanged; the card for someone owed, someone who earned this month, and someone with neither; with `off` and a share or an open ask, those cleaned |
 | **D1** | `shares.ts`, `store/shares.ts` | J, B3 | 700 | `.pg.ts`: the last two yeses at once, a yes against a take-back, midnight at a month's end, a changed answer, someone who left or blocked, 99 and 101 |
-| **C3** | `checkMonth`, `makeFinal`, `store/statements.ts` | C2, D1 | 950; check apart | `.pg.ts`: each refusal of 3.5; a payout `sending` for an hour, and for two days; $1,862 stuck and $500 missing is a difference, and $1,862 with its fee isn't; two stuck, one gone; a payment with no fee for 13 days, and for 15; a cent more than its price; a bill still owed; a stop after each step leaves nothing; two presses; a late refund against final; the ledger equals the statements; the time budget |
+| **C3** | `checkMonth`, `makeFinal`, `store/statements.ts` | C2, D1 | 950; check apart | `.pg.ts`: each refusal of 3.5; a payout `sending` for an hour, and for two days; $1,862 `sending` and $500 missing is a difference, and $1,862 with its fee isn't; two `sending`, one gone; one `stuck` that is back, and one that isn't; a payment with no fee for 13 days, and for 15; a cent more than its price; a bill still owed; a stop after each step leaves nothing; two presses; a late refund against final; the ledger equals the statements |
 | **E1** | `ways.ts`, `store/ways.ts`; the `pay` proof in `credentials.ts` | D1 | 800; proof apart | `.pg.ts`: no proof, an old one, another session's, another purpose's; the 10th at midnight; a refused way; the provider down; a bank form finished twice |
-| **L** | `scripts/seed-money.ts`, its line and its two seed tests: Unit L's part of 9.4 | C3, E1 | 600 | the seed twice gives equal rows; the ledger adds up; no seeded month is the current one |
-| **C4** | `disputes.ts`, `store/disputes.ts`, `store/fixes.ts` | L | 920; fixes apart | `.pg.ts`: every box of the table in 8.1; opened, won, lost, given back; **a wrong second code, and a stop after the yes, each before the provider is asked**; lost then reversed gives $3.19 back on a $4.99 sale; won, lost, won, lost; lost after a refund, and that reversed, with no `MoneyBack` row; lost and reversed while the payment waits in `membership:later`; a dispute for a payment not posted yet writes no row; a membership ended in its own transaction, and again after a stop; a fix each way and for nobody; an `unsure` answer changes nothing |
-| **F1** | `/studio/money` and the statement; the Studio home's row; consent routes | L | 850; statement apart | stories of each `data-money` and `data-pay`; another's statement is `404`; someone else's state reaches a sharer as one of two words, read from the page's data; `off` shows no way to add a bank; journey |
+| **L** | `scripts/seed-money.ts`, its line and its two seed tests: Unit L's part of 9.4; the time budget of section 10, in a `.pg.ts` of its own | C3, E1 | 640 | a final month inside its budget; the seed twice gives equal rows; the ledger adds up; no seeded month is the current one |
+| **C4** | `disputes.ts`, `store/disputes.ts`, `store/fixes.ts` | L | 930; fixes apart | `.pg.ts`: every box of the table in 8.1; opened, won, lost, given back; **a wrong second code, and a stop after the yes, each before the provider is asked**; lost then reversed gives $3.19 back on a $4.99 sale; won, lost, won, lost; lost after a refund, and refunded after a loss, each then reversed, with no `MoneyBack` row for the second; lost and reversed while the payment waits in `membership:later`; a dispute for a payment not posted yet writes no row; a membership ended in its own transaction, and again after a stop; a fix each way and for nobody; an `unsure` answer changes nothing |
+| **F1** | `/studio/money` and the statement; the Studio home's row, for everyone 4.1 lets in; consent routes | L | 860; statement apart | stories of each `data-money` and `data-pay`; another's statement is `404`; someone only an open ask names gets in, sees no amount, and is out again when it is taken back; someone else's state reaches a sharer as one of two words, read from the page's data; `off` shows no way to add a bank; journey |
 | **D2** | The page where one ask is answered, with old and new side by side, and its command | F1 | 480 | stories for asker, sharer and someone losing a share; `404` for a stranger, and for everyone while nobody has asked; two devices |
-| **D3** | Who shares it, and asking; the row on Money; the public split page and its consent route; **the Privacy line `Who shares your studio's money`, word for word, with the owner's date** (section 15); `signed.test.ts`' first test on dates of its own | D2 | 800; split page apart | journey with two people, and one no; no amount in the split page or its data; under 18, blocked, no page; the approved line compared letter by letter; `signed.test.ts` green with the new date |
+| **D3** | Who shares it, and asking; the rows on Money, with an ask that waits for you first; the public split page and its consent route; **the Privacy line `Who shares your studio's money`, word for word, with the owner's date** (section 15); `signed.test.ts`' first test on dates of its own | D2 | 820; split page apart | journey with two people, one of whom never made a game and finds the ask from the Studio's home, and one no; no amount in the split page or its data; under 18, blocked, no page; the approved line compared letter by letter; `signed.test.ts` green with the new date |
 | **H1** | `buildPayday`, `approvePayday`, `stopPayday` in `store/payday.ts` | C4 | 900; stop apart | `.pg.ts`: every `payState()` on one list; two presses; a list changed before the yes; the asker's own yes refused unless `alone`, and then with their own payout on the list; a No, a take-back and a Stop each free the month; a new list closes last month's; money short; one person in three studios |
 | **H2** | `payday.ts`, `sendNext`, `settlePayout`; `/jobs/payouts` and its line in `worker.ts` | H1 | 800; settling apart | `.pg.ts` with a provider that counts sends: **a yes on the 11th, and the switch off then on, send everyone once**; $412 held out of $1,862 sends $1,450; a refused way, a suspension and a wallet to confirm between list and send; each first answer; a stop and the switch against a send; no lock held during a call |
-| **H3** | `lookUpPayouts`, second tries, walking the moves, `coinflowSaid` | H2 | 940; `coinflowSaid` apart | every box of the four tables of 7.5, and every row of 7.6; `paid` then `failed`; `returned` then `paid`, twice over; **a written "never sent" while the search goes on saying `sent` for 30 days, and one where it changes between the two presses**; `came back` marks the way; a day of `down` is no answer; `seen` then 48 hours of `none` stays `sending`; a second call told `short` after a first that went through; a return before `paid`; a `failed` one that arrives, then comes back; a thousand random orders of crash, retry and late answer, after which every payout has ended or waits for Coinflow's written answer |
+| **H3** | `lookUpPayouts`, second tries, walking the moves, `coinflowSaid` | H2 | 950; `coinflowSaid` apart | every box of the four tables of 7.5, and every row of 7.6; **a payout the first call refused, whose row then reads `failed` with no return field, stays `failed`**, and one whose row reads `pending` is `sent` and not `paid`; `paid` then `failed`; `returned` then `paid`, twice over; **a written "never sent" while the search goes on saying `sent` for 30 days, and one where it changes between the two presses**; `came back` marks the way; a day of `down` is no answer; `seen` then 48 hours of `none` stays `sending`; a second call told `short` after a first that went through; a return before `paid`; a `failed` one that arrives, then comes back; a thousand random orders of crash, retry and late answer, after which every payout has ended or waits for Coinflow's written answer |
 | **E2** | How you're paid, add a bank or wallet, the tax form, and their commands; its Privacy line | D3 | 930; tax apart | stories of each `data-way`; the address shown twice; the provider down and back; **with `off`, `404` on every pay address, no text sent**, no Privacy line, which is why the Privacy page gains a server load; journey for each kind |
 | **G** | The link page, `/join/[handle=at]`, the three columns, `store/fans.ts`; the row on Money; the landing's line; the split page's sentence; **the Privacy line `Who brought you`, word for word, with the owner's date** (section 15) | E2, C4 | 820; join apart | `.pg.ts`: a first membership, a second one, the maker's own, a gone maker, V1's members; a maker's address nobody has; the approved line compared letter by letter; the address after signing in; `/join`'s stories unmoved but the line; both budgets; journey |
 | **F3** | A statement's file; `to you` in the Store room and `You earned` in Numbers | G | 480 | a name starting with `=`; a sharer with no share sees no amount |
-| **I1** | The powers, both rooms, the `money` tick; `freshCode`, `othersWho` and the asks route for money kinds; `/staff/money`; `CodeBox.svelte`; both rooms' names in the staff words | L | 870; `/staff/money` apart | each job against each address; **an Owner alone, with a Lead, with a Money person, with someone ticked `money`, with one paused**; five wrong codes on a press lock the door too; the count kept when the press fails; sums equal the ledger; stories |
+| **I1** | The powers, both rooms, the `money` tick; `freshCode`, `othersWho` and the asks route for money kinds; `/staff/money`; `CodeBox.svelte`; both rooms' names in the staff words | L | 880; `/staff/money` apart | each job against each address; **an Owner alone, with a Lead, with a Money person, with someone ticked `money`, with one paused**; five wrong codes on a press lock the door too; the count kept when the press fails; sums equal the ledger; with `off`, `404` for any command under `/api/staff/money/` and no press on any page; stories |
 | **I2** | Close a month: check, final, past months, the accountant's file | I1 | 800 | the ask and its answer through `StaffAsk`; an Owner with a Money person refused their own; a difference and an unsure amount drawn; the 9th; `409` when the check is old; stories |
 | **I5** | Disputes, one dispute, a fix line | I2, C4 | 860; fix apart | an answer too late; a give-back that needs two, one with a wrong second code, and one whose dispute has ended; a fix with one person and a code used twice; an Owner with a Money person refused their own; stories |
-| **I4** | `holds.ts`, `store/holds.ts`, Held money and the plays behind it | I5 | 900; plays apart | `.pg.ts`: a part by ticked accounts; more than is owed; a hold after some was paid, and one on money that came back; fake to the open month; two ends at once; a Checker opens the room, holds, and can't let go; an Owner with a Money person refused their own; the maker reads the reason |
+| **I4** | `holds.ts`, `store/holds.ts`, Held money and the plays behind it | I5 | 900; plays apart | `.pg.ts`: a part by ticked accounts; more than is owed; a hold after some was paid, one on money that came back, and one after a fan's payment of that month was given back later, which finds 1,540 / 822 / 2,103 again; fake to the open month; two ends at once; a Checker opens the room, holds, and can't let go; an Owner with a Money person refused their own; the maker reads the reason |
 | **I3** | Payday: start, yes, stop; the card for a payout nobody can explain; the `payouts` switch | I4, H3 | 930; the switch apart | the press manifest; an Owner with a Money person refused their own; an owner truly alone is paid too, and the record says `done alone`; stop in the middle; the switch both ways; `Ask Coinflow again`; the three written answers, with two people, and a `409` when the search changed; stories of each `data-payday` and `data-payout` |
 | **I7** | Who can be paid, asking someone to confirm a wallet, `Look at these first` on Payday; one payment, and the links to it | I3, E2 | 850; payment apart | the counts equal the list; a confirm that is asked, answered and in time; the three queries; the payment behind `WhyGate`; stories |
 | **I6** | Ruken's cash-out, what is kept back, where it goes | I7 | 850 | `.pg.ts`: more than there is; an open month that loses money before the ask, the yes and the send; two at once; an Owner with a Money person refused their own, and the owner alone; it goes through H2's one sender |
@@ -1209,7 +1215,7 @@ Sizes are changed lines, estimated, tests and stories included. **No unit goes o
 | **K2** | `ruken money`, `money statement`, `money shares`, `money ask`; `/api/v1/money…`; the MCP twins | F2 | 650 | a key sees only its owner's; no command, route or tool changes shares, a bank or a tax form; the pack and golden tests |
 | **M** | Unit M's part of the seed and the journey that needs it; the help answer `When do I get paid?`; the Privacy lines read once more, with no legal date moved; `features.md` whole; `plan.md` ticks; `map/studio.md`, `map/staff.md`; section 13 in full | K1, K2 | 850; the seed apart | the seed twice gives equal rows; every journey on a line; `signed.test.ts` untouched and green |
 
-Thirty-four units, about 26,900 lines.
+Thirty-four units, about 27,000 lines.
 
 ### File ownership (one owner at a time)
 
@@ -1283,12 +1289,12 @@ Every row but `features.md` is in merge order by the graph, so no two of its uni
 | C1 | the lock first; the same fact twice; nothing posted with a guessed fee; `settle()` untouched | — |
 | C2, C3 | nothing gets into a month after its check; what an unsure payout may and may not hide; all or nothing; the month goes final last | — |
 | C4 | makers give one payment back once, and get it back once; only the provider's word ends a dispute; nothing asked of the provider before both codes are checked; no `User` lock under the ledger's | — |
-| J | **no file gone before the answer**; no purge while money can still move; no purge that waits for ever; the order of locks | the delete card reads calm |
+| J | **no file gone before the answer**; no purge while money can still move; no purge that waits for ever; the order of locks | the delete card reads calm, and is today's while `off` |
 | D1 | the ask's row locked before counting; next month by the server's clock | — |
 | E1 | a proof tied to session, person and purpose; an address in no log | — |
 | H1 | the hash covers who, how much and where; the asker's own payout; a month that can always get a new list | — |
 | H2 | nothing that waits is marked `left_out`; the same key; the amount sent; no second sender | — |
-| H3 | **every order of crash, retry and late answer**; `seen`; only the first answer taken at its word; an answer that takes back an earlier one; that a written answer lasts; that each state ends | — |
+| H3 | **every order of crash, retry and late answer**; `seen`; only the first answer taken at its word; an answer that takes back an earlier one; that a written answer lasts; that nothing is `paid` on less than `completed`; that each state ends | — |
 | L | a ledger that adds up; nothing that expires | — |
 | F1 | `404` for a stranger; no promise we can't keep while `off` | Money and the statement against `#money` and `#statement`; the fees line; long names at 360 |
 | D2 | what each side may see; `404` until someone has asked | the ask against `#sharesyes`; plain to someone who has never seen one |
@@ -1296,7 +1302,7 @@ Every row but `features.md` is in merge order by the graph, so no two of its uni
 | E2 | `404` while `off`, and no text sent; the proof before any change; the frame's address from the server | the wallet's warning against `#addpay`; the address readable at 360 |
 | G | the approved line, letter by letter; who the server says brought them; a first membership only; the date is the owner's | the join page with one more line; `#bringfan` |
 | F3 | CSV cells; who may see an amount | the two rooms with their new number |
-| I1 | **who counts as alone**; the wrong-code count kept when the press fails; each job against each address; the ledger as the only source | a number a new hire can read, against `#rmoney` |
+| I1 | **who counts as alone**; no command while `off`; the wrong-code count kept when the press fails; each job against each address; the ledger as the only source | a number a new hire can read, against `#rmoney` |
 | I2 | an old check; one transaction; `done alone` | the differences plain, against `#mclose` |
 | I5 | a code used twice; the sign of a fix; two people to give back | one main action a screen, against `#disputes` |
 | I4 | more held than owed; two ends at once | the reason a maker reads, against `#heldpay` |
@@ -1313,10 +1319,10 @@ Every row but `features.md` is in merge order by the graph, so no two of its uni
 |---|---|---|
 | Unit (Bun) | sums, dates, rates, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `rukenReady`; the fakes; CSV cells | pure logic; criteria 1 and 2 |
 | Made-up months | 10,000 random months from a fixed seed: fees, refunds, disputes that turn, fans, splits, carries, yearly payments | no cent lost or made |
-| Route tests | every new handler: Origin, sign-in, power, shape, size, limit, replay, status, headers; **with production's `root`**, that no address of section 1 writes a money row, and that the pay ones answer `404` | section 1; criteria 21 and 22 |
+| Route tests | every new handler: Origin, sign-in, power, shape, size, limit, replay, status, headers; **with production's `root`**, that no address of section 1 writes a money row, and that the pay ones and every command under `/api/staff/money/` answer `404` | section 1; criteria 21 and 22 |
 | Postgres (`.pg.ts`) | posting, closing, checking, final, sharing, ways, payday, sending, holding, disputes, leaving, cash-out | invariants 1 to 15 |
 | Postgres, two at once | every row of 7.6 | writes under load |
-| Payouts in any order | a stand-in provider that remembers keys and counts sends, and 1,000 random orders of crash, retry, late answer, `seen`, `short`, return, an answer taken back, a written answer, stop, switch and hold; at the end each payout has ended or waits for a written answer | criteria 13 to 16 |
+| Payouts in any order | a stand-in provider that remembers keys and counts sends, and 1,000 random orders of crash, retry, late answer, `seen`, `short`, `stuck`, return, an answer taken back, a written answer, stop, switch and hold; at the end each payout has ended or waits for a written answer | criteria 13 to 16 |
 | Migration and rollback | `slice10-migrations.pg.ts` | section 9 |
 | Architecture | the nine rules, each with its mutation | section 10 |
 | No spend | the production-root test; a `fetch` stub that fails on any host but the app's own | Gate 3 |
@@ -1346,9 +1352,9 @@ Closing a month, a hold, payday, a fix, a cash-out and the `payouts` switch have
 |---|---|---|
 | Someone is paid twice | one key for ever, look before retry, `seen`, only the first answer taken at its word, `sending` ends only on the provider's word, a written answer checked against the search at both presses | the real provider's own handling of keys, asked in section 15; a wrong written answer, or a payout it calls returned and then sent. The daily looks find either, and the books show it |
 | Someone is never paid | nothing leaves what is owed without an entry; every state ends; `sending` and unpayable people are on a list | an unexplained payout needs Coinflow's written answer and two people |
-| Accounts made to farm play | an account's own part goes only to what it played, so it can't take another member's; only paid hours count; 3 hours a day for each game; holds | **the money that goes by everyone's hours**: a $9.99 account playing five games all month can bring their maker $27 when one member in ten played nothing, and $71 when one in four did (decision 3). `Look at these first` points at it |
-| A member takes their money back after their month is final | once in 12 months for each member (Slice 9); the fan's part comes back from the maker who got it | the rest comes from the open month's pool, so other makers give back up to $4.70 that one game kept. V1 did the same |
-| An unsure payout hides a real difference | it explains only its own whole amount and fee, never a part of it | a shortage of exactly that amount, until the payout is explained |
+| Accounts made to farm play | an account's own part goes only to what it played, so it can't take another member's; only paid hours count; 3 hours a day for each game; holds | **the money that goes by everyone's hours**: with 1,000 members, a $9.99 account playing eight games all month can bring their makers $40 when one member in ten played nothing, and $108 when one in four did. The owner has the question (section 15). `Look at these first` points at it |
+| A member takes their money back after their month is final | once in 12 months for each member (Slice 9); the fan's part comes back from the maker who got it | the rest comes from the open month's pool, so other makers give back the $4.70 that this member's games kept. Those games also keep what the member's hours brought them of the money that goes by everyone's hours, for free (section 15). V1 did the same |
+| An unsure payout hides a real difference | it explains only its own whole amount and fee, never a part of it | a gap of exactly that amount, until the payout is explained |
 | Our books and Coinflow's differ | the month can't go final | a difference nobody can explain stops everyone's pay until it is fixed. That is on purpose |
 | A mistake on a final statement | a fix line, two people | it shows a month late |
 | Adding up a day reads every play of that day, and no index on `PlaySession` starts with the time | it runs once a day, at a quiet hour, and Unit C2 times it on a full table | an index on that live table is a change to an existing table, so it would be its own step with the owner's yes |
@@ -1403,7 +1409,27 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 | Item | What happens meanwhile |
 |---|---|
 | **Nothing here needs an answer to start, but the order rule.** Slice 10 starts when Slice 9 has merged (`owner-rules.md` lines 5 and 372). Starting any unit sooner needs the owner's word. A, A2, B1, W, B2 and B3 share no file with Slice 9 but `tests/architecture.test.ts` and `prisma/` | Slice 10 waits |
-| Worth a look early, though nothing waits for it: decisions 1, 2, 18 and 47, and the last question of decision 3, which decide who gets what, and when | The defaults are built. Each is one function; 18 is one line in `payState()` |
+| Worth a look early, though nothing waits for it: decisions 1, 2, 18 and 47, and the first question below, which decide who gets what, and when | The defaults are built. Each is one function; 18 is one line in `payState()` |
+
+### Two questions that wait for the owner
+
+What is built stays as approved until the owner answers, and no unit waits for either.
+
+**1. Who gets the money of members who paid and played nothing?** V1's way, which is built, shares it by everyone's hours, so an account that plays a lot pulls it towards its own maker's games. The proposed way shares it in the same proportions as the members' own money. What one $9.99 account brings its makers in a month with 1,000 members, where everyone else who plays does so 10 hours:
+
+| What the account does | V1's way: one in ten played nothing, one in four | The proposed way: the same two |
+|---|---|---|
+| Plays one game 3 hours every day | $9.36, $18.65 | $5.22, $6.27 |
+| Plays five games 3 hours each, every day | $27.10, $71.29 | $5.22, $6.27 |
+| Plays eight games, which fills the day | $39.55, $107.75 | $5.22, $6.27 |
+| Pays on the 25th, plays five games for six days, and takes its money back after the 10th | $9.36, $18.65, **and it paid nothing** | $5.22, $6.27, and it paid nothing |
+| Pays on the 12th, plays eight games until the month ends, and takes its money back after the 10th | $27.39, $72.13, and it paid nothing | $5.22, $6.27, and it paid nothing |
+
+- **The proposed way ends the pull of hours.** Eight games bring what one does, and an account can't earn back the $9.99 it pays unless more than half of all members played nothing.
+- **It makes the free part smaller and doesn't end it.** The month is final by then, so its makers keep the money, and what goes back to the member comes from the next month's pool, which is every maker's. A member can do that once in 12 months (Slice 9). Ending it takes another rule: a refund comes from the games that got that payment, as a fan's part already does.
+- Neither is V1's way, so neither is built. The proposed way is one step in `sharePool()`. **An answer is needed before the first real month**, because a month keeps the rules it began with.
+
+**2. Should `Who brought you` say that it is kept?** Who brought whom stays after an account is deleted, with no name, because `MembershipStart` can't be changed. The approved line about shares says so. `Who brought you` doesn't, and the page's own list of what stays doesn't name it. **The missing sentence**, which the shares line already has: `We keep it after you delete your account, without your name.` If the owner agrees, G adds it. The best moment is the yes G needs anyway, on the day it merges.
 
 ### When a PR is ready: the date the owner gives
 
@@ -1415,8 +1441,6 @@ The words are approved (2026-12-22 19:26 UTC). The day the page changed is still
 | **G**, Bring a fan | the same, for the day G merges | the same two values |
 
 `COOKIES_CHANGED` and `TERMS_CHANGED` stay: there is no new cookie, and no term changes. The landing has no date. **That yes covers the whole Privacy page**, so the owner also reads any line of Slices 7 to 9 that is on it by then without a yes. E2's lines need nothing until a provider is on, as nobody sees them.
-
-**One thing to look at in the approved words.** Who brought whom stays after an account is deleted, with no name, because `MembershipStart` can't be changed. The line about shares says so; `Who brought you` doesn't, and the page's own list of what stays doesn't name it. The words are built as approved. If the owner agrees, G adds the sentence the other line has: `We keep it after you delete your account, without your name.`
 
 ### Before real money
 
@@ -1432,7 +1456,7 @@ One owner card, "real payouts", after Slice 9's "paid launch" card. Until all of
 |---|---|---|
 | **Coinflow, the account** | A payouts contract on the merchant account; checkout money settling to the Coinflow Balance; live keys and the message secret in Cloudflare | **MONEY, SIGN-IN** (Coinflow, Cloudflare) |
 | **Coinflow, the price** | The rate for each kind of payout, ID check, refund and dispute, and `merchant` as the one who pays the payout fee | **MONEY** |
-| **Coinflow, the answers** | **Keys:** does an idempotency key ever expire, and what does the search show for a refused one? How do we tell the two meanings of `409` apart? **Coming back:** how long can a payout come back, does it show on the payout, and does `failed` with no return field mean the money is back? Can `completed` turn into `failed`, or a return be taken back? **The balance:** what is "coming"? Are there reserves? Which fees are invoiced? Is money taken when a payout is asked for? **Disputes:** when does a dispute take the money, how is a won one shown, and a reversed one, and does accepting twice do anything? **People:** is Canada paid? Is there a least age? **Wallets:** which network? **A payout it can't explain:** who answers, in writing, and how fast? | an email or a call |
+| **Coinflow, the answers** | **Keys:** does an idempotency key ever expire, and what does the search show for a refused one? How do we tell the two meanings of `409` apart? **Coming back:** how long can a payout come back, does it show on the payout, and does `failed` with no return field mean the money is back? Can `completed` turn into `failed`, or a return be taken back? **The balance:** what is "coming"? Are there reserves? Which fees are invoiced? Is money taken when a payout is asked for? **Disputes:** when does a dispute take the money, how is a won one shown, and a reversed one? What does an accepted dispute show once it is over, and does accepting twice do anything? **People:** is Canada paid? Is there a least age? **Wallets:** which network? **A payout it can't explain:** who answers, in writing, and how fast? | an email or a call |
 | **The real adapters** | One unit after the card: three adapters, a live test with a few dollars, Coinflow's messages on `/webhooks/coinflow` | **MONEY** |
 | **A tax company** | Who takes W-9s and W-8s, which year-end form makers get, and who files it. Coinflow's pages don't mention any of it | **MONEY, SIGN-IN**, and a tax adviser |
 | **Sales tax** | Whether Coinflow, or someone else, works it out and pays it | **MONEY** |
@@ -1471,7 +1495,7 @@ One owner card, "real payouts", after Slice 9's "paid launch" card. Until all of
 
 1. **Extras: tax and fees first, then 70/30.** It is what the price list, the agreement and the landing page say, and a full 70% loses money on a 99¢ extra. A $4.99 extra gives the maker $3.19 this way and $3.49 the other (section 2.2). **The owner must choose before the first real month.**
 2. **Memberships: tax and fees first, then half.** On $9.99 with the fake's fee it is $4.70 to the pool, not $4.99. An odd cent is Ruken's, as V1 ruled. This departs from the owner's newest line and from `#rmoney`. It gives the pool $4.70 instead of $4.99 for each $9.99, about 6% less. The maker agreement would need a line about fees. **The owner must choose before the first real month.**
-3. **Each member's part of the pool goes to the games they played, by their own hours.** Not a default: the owner's answer of 2026-12-22 19:26 UTC, "V1s way". Section 3.3 has the whole rule. It rewards a small game with loyal players. In a month where 1,000 members each put $4.70 in:
+3. **Each member's part of the pool goes to the games they played, by their own hours.** Not a default: the owner's answer of 2026-12-22 19:26 UTC, "V1s way". Section 3.3 has the whole rule. It rewards a small game with loyal players. Take a month where 1,000 members each put $4.70 in. Beside the members of these two games, the other 350 play 20 hours each:
 
     | Game | Its members | By V1's way | By hours over all games (not built) |
     |---|---|---|---|
@@ -1485,7 +1509,7 @@ One owner card, "real payouts", after Slice 9's "paid launch" card. Until all of
     | 100 | $4.70 | $9.02, $20.48 | $17.44, $49.13 |
     | 1,000 | $4.70 | $9.36, $27.10 | $18.65, $71.29 |
 
-    So an account can't take what another member's play earned, but with several games it can still earn back more than it pays. **The owner may want to close that**: sharing this money in the same proportions as the members' own money, and not by hours, would give that account $5.22 and $6.27 in the last two columns, whatever it plays. It is one step in `sharePool()`. It isn't V1's way, so it waits for the owner's word.
+    So an account can't take what another member's play earned, but with several games it can still earn back more than it pays. Eight games, which fill the day, bring $39.55 and $107.75 with 1,000 members. **Another way to share this money waits for the owner's word** (section 15, the first of the two questions).
 4. **Only play by paying members counts.** The mockup says "the hours members played". Free members put nothing in, and their hours would steer the money that goes by everyone's.
 5. **Games Ruken holds for a maker who left are left out**, so a member's part goes to the other games they played, and never to Ruken.
 6. **A month is a Chicago calendar month**, and a late fact counts in the month that is open.
