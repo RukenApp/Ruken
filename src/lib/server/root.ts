@@ -2,6 +2,7 @@
 // Everything else asks the request's Root for what it needs, so no other code needs Cloudflare and every test can
 // build its own. SvelteKit 3 hands a Worker's bindings to no hook (there is no `platform.env`): they belong to the
 // running request and are read from Cloudflare's own module.
+import { hkdfSync } from "node:crypto";
 import { env as platformEnv, waitUntil } from "cloudflare:workers";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client.ts";
@@ -14,6 +15,10 @@ import type { FileStore } from "../files/store.ts";
 
 import { createFakeTexter, createTwilioTexter, type Texter } from "./text.ts";
 import { createResendMailer, createSinkMailer, type Mailer } from "./mail.ts";
+import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-decisions.ts";
+import { createFakeWriter, createOffWriter, type Writer } from "./ai-writer.ts";
+import { createFakePictureChecker, createOffPictureChecker, type PictureChecker } from "./picture-check.ts";
+import { createFakeLinkChecker, createLocalLinkChecker, type LinkChecker } from "./link-check.ts";
 
 export interface Place { city: string | null; country: string | null; regionCode?: string | null }
 
@@ -84,6 +89,15 @@ export interface AppRoot extends Root {
   play: { passSecret: string; gameAddressPattern: string; siteOrigin: string; pathHost: string };
   jobs: { secret?: string };
   parentAsks: { limits?: string };
+  /** The staff AI: quick calls and writing. `off` in production until the owner picks a vendor. */
+  ai: { decisions: Decisions; writer: Writer };
+  /** What looks at a new picture or banner, and at a new link, before anyone else sees it. */
+  pictures: PictureChecker;
+  links: LinkChecker;
+  /** The key that seals staff code apps. Reading it throws when the Worker has no auth secret. */
+  staff: { readonly sealKey: Uint8Array<ArrayBuffer> };
+  /** The key banned phone numbers are hashed under. Reading it throws when the Worker has no auth secret. */
+  bans: { readonly phoneKey: Uint8Array<ArrayBuffer> };
   runInBackground(task: () => Promise<void>): void;
 }
 
@@ -146,12 +160,22 @@ function sharedClient(): PrismaClient {
   return workerClient;
 }
 
+/**
+ * A 32-byte key of its own for each salt, so one secret serves several uses. An empty secret would give a key anyone
+ * can work out, so there is no key without one.
+ */
+function keyFrom(secret: string, salt: string): Uint8Array<ArrayBuffer> {
+  if (!secret.trim()) throw new Error("The Worker has no BETTER_AUTH_SECRET.");
+  return new Uint8Array(hkdfSync("sha256", secret, salt, "v1", 32));
+}
+
 /** The running request's Root, and the database client its connection goes through. */
 export function rootOf(origin = "https://ruken.io", production = true): { root: AppRoot; client: () => PrismaClient; afterAnswer: (work: Promise<unknown>) => void } {
   const env = platformEnv as Env | undefined;
   if (env?.HYPERDRIVE === undefined) throw new Error("The Worker has no HYPERDRIVE binding (wrangler.jsonc).");
   if (env.GAME_FILES === undefined) throw new Error("The Worker has no GAME_FILES binding (wrangler.jsonc).");
   const binding = production && env.ENCODER;
+  const secret = env.BETTER_AUTH_SECRET || (production ? "" : "ruken-synthetic-preview-accounts-only");
   const parsed = env.RUKEN_OPENS_AT ? new Date(env.RUKEN_OPENS_AT) : null;
   return {
     client: sharedClient,
@@ -160,8 +184,7 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       encoder: binding ? { stream: key => binding.get(binding.idFromName(key)).stream(key) } : null,
       opensAt: parsed && !Number.isNaN(parsed.getTime()) ? parsed : null,
       auth: {
-        production, baseURL: env.BETTER_AUTH_URL || origin,
-        secret: env.BETTER_AUTH_SECRET || (production ? "" : "ruken-synthetic-preview-accounts-only"),
+        production, baseURL: env.BETTER_AUTH_URL || origin, secret,
       },
       github: production ? {
         appId: env.GITHUB_APP_ID ?? "", appSlug: env.GITHUB_APP_SLUG ?? "",
@@ -184,6 +207,14 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       play: { passSecret: env.PLAY_PASS_SECRET ?? "", gameAddressPattern: env.GAME_ADDRESS_PATTERN ?? "", siteOrigin: env.SITE_ORIGIN || origin, pathHost: env.PATH_HOST ?? "" },
       jobs: { secret: env.JOBS_SECRET },
       parentAsks: { limits: env.PARENT_ASK_LIMITS },
+      ai: production
+        ? { decisions: createOffDecisions(), writer: createOffWriter() }
+        : { decisions: createFakeDecisions(), writer: createFakeWriter() },
+      pictures: production ? createOffPictureChecker() : createFakePictureChecker(),
+      links: production ? createLocalLinkChecker() : createFakeLinkChecker(),
+      // Worked out only when read: few requests need either.
+      staff: { get sealKey() { return keyFrom(secret, "ruken-staff-code-app"); } },
+      bans: { get phoneKey() { return keyFrom(secret, "ruken-banned-phone"); } },
       files: r2FileStore(env.GAME_FILES),
       feedPublic: env.FEED_PUBLIC ?? "",
       sendLimits: () => sendLimits(env.PRIVATE),
