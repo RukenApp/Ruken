@@ -1,5 +1,5 @@
-// The catalogue test: every story of the built catalogue (`pnpm build`) in a real browser. Chromium runs on Linux and
-// WebKit on a Mac runner (spec section 8). One wait budget for the suite, set here.
+// The catalogue test: every story of the built catalogue (`pnpm build`) in a real browser. CI runs Chromium
+// and WebKit on Linux; run WebKit on a Mac before merging a screen change. One wait budget for the suite, set here.
 import { defineConfig, devices } from "@playwright/test";
 import { WAIT_BUDGET_MS } from "./src/lib/machines/budget.ts";
 

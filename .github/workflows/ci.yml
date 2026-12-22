@@ -86,15 +86,16 @@ jobs:
         run: pnpm test:pg
 
   stories:
-    name: stories (chromium ${{ matrix.piece }}/6)
+    name: stories (${{ matrix.engine }} ${{ matrix.piece }}/6)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     container:
       image: mcr.microsoft.com/playwright@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe # v1.66.0-noble
     strategy:
       fail-fast: false
       matrix:
+        engine: [chromium, webkit]
         piece: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,6 +106,7 @@ jobs:
           node-version: 24.21.0
       - name: Build the catalogue and test this piece
         env:
+          ENGINE: ${{ matrix.engine }}
           PIECE: ${{ matrix.piece }}
           HOME: /root
         shell: bash
@@ -113,52 +115,17 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile
           pnpm build
-          pnpm exec playwright test --project=chromium --shard="$PIECE/6" --trace off
+          pnpm exec playwright test --project="$ENGINE" --shard="$PIECE/6" --trace off
       - name: Keep the failure pictures
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: stories-chromium-${{ matrix.piece }}
-          path: test-results/
-          retention-days: 7
-
-  stories-webkit:
-    name: stories (webkit ${{ matrix.piece }}/6)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: macos-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        piece: [1, 2, 3, 4, 5, 6]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 24.21.0
-          cache: pnpm
-      - name: Build the catalogue and test this piece on WebKit
-        env:
-          PIECE: ${{ matrix.piece }}
-        run: |
-          set -euo pipefail
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install webkit
-          pnpm build
-          pnpm exec playwright test --project=webkit --shard="$PIECE/6" --trace off
-      - name: Keep the failure pictures
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: stories-webkit-${{ matrix.piece }}
+          name: stories-${{ matrix.engine }}-${{ matrix.piece }}
           path: test-results/
           retention-days: 7
 
   journeys:
-    name: journeys (chromium ${{ matrix.piece }}/6)
+    name: journeys (${{ matrix.engine }} ${{ matrix.piece }}/6)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -168,6 +135,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        engine: [chromium, webkit]
         piece: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
@@ -195,6 +163,7 @@ jobs:
           node-version: 24.21.0
       - name: Run the journeys
         env:
+          ENGINE: ${{ matrix.engine }}
           PIECE: ${{ matrix.piece }}
           HOME: /root
         shell: bash
@@ -203,70 +172,18 @@ jobs:
           npm install -g bun@1.4.5
           corepack enable
           pnpm install --frozen-lockfile
-          pnpm journeys --project='chromium*' --shard="$PIECE/6" --trace off
+          pnpm journeys --project="$ENGINE*" --shard="$PIECE/6" --trace off
       - name: Keep the failure pictures
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: journeys-chromium-${{ matrix.piece }}
-          path: test-results/
-          retention-days: 7
-
-  journeys-webkit:
-    name: journeys (webkit ${{ matrix.piece }}/4)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: macos-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        piece: [1, 2, 3, 4]
-    env:
-      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://postgres:postgres@localhost:5432/postgres
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 24.21.0
-          cache: pnpm
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.5
-      - name: Start Postgres 16
-        run: |
-          set -euo pipefail
-          brew install postgresql@16
-          bin="$(brew --prefix postgresql@16)/bin"
-          brew services start postgresql@16
-          # Waits for the server to take connections (a service starting, not a test being retried), for 60 seconds.
-          for _ in $(seq 60); do "$bin/pg_isready" -h localhost -q && break; sleep 1; done
-          "$bin/pg_isready" -h localhost
-          "$bin/psql" -h localhost -d postgres -c "CREATE ROLE postgres WITH LOGIN SUPERUSER PASSWORD 'postgres'"
-      - name: Run the journeys
-        env:
-          PIECE: ${{ matrix.piece }}
-        run: |
-          set -euo pipefail
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install webkit
-          pnpm journeys --project='webkit*' --shard="$PIECE/4" --trace off
-      - name: Keep the failure pictures
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: journeys-webkit-${{ matrix.piece }}
+          name: journeys-${{ matrix.engine }}-${{ matrix.piece }}
           path: test-results/
           retention-days: 7
 
   gate:
     name: gate
-    needs: [actionlint, fast, postgres, stories, stories-webkit, journeys, journeys-webkit]
+    needs: [actionlint, fast, postgres, stories, journeys]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -289,8 +206,6 @@ jobs:
             fast: 'success',
             postgres: mainOnly,
             stories: mainOnly,
-            'stories-webkit': mainOnly,
             journeys: mainOnly,
-            'journeys-webkit': mainOnly,
           })
           NODE
