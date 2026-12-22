@@ -79,6 +79,7 @@ export const words = {
       picture: "A picture to scan with your code app", cant: "Can't scan it?", type: "Type a code instead",
       typed: "Type this into your code app", showPicture: "Show the picture", again: "Type your password again to set up your code app.",
     },
+    wrongPassword: "That phone number and password don't open staff sign-in. Check them both, then try again.",
     wrong: "Those numbers didn't work. They change every 30 seconds, so type the new ones.",
     locked: {
       title: "Too many tries", line: "You can't sign in from here for now. Try again later. We told the owner.",

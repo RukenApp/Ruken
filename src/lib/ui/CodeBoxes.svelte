@@ -17,6 +17,8 @@
     now = "waiting",
     waitLeft = 0,
     fieldsOnly = false,
+    label = words.code.label,
+    wrong = words.code.wrong,
     oncomplete,
     onresend,
     onchangenumber,
@@ -25,6 +27,9 @@
     now?: CodeState;
     waitLeft?: number;
     fieldsOnly?: boolean;
+    /** The words for a code that was not texted, such as a code app's. */
+    label?: string;
+    wrong?: string;
     oncomplete?: (code: string) => void;
     onresend?: () => void;
     onchangenumber?: () => void;
@@ -33,7 +38,7 @@
   const id = $props.id();
   let focused = $state(false);
   const line = $derived(
-    now === "wrong" ? words.code.wrong : now === "tooOld" ? words.code.tooOld : now === "tooMany" ? words.code.tooMany : undefined,
+    now === "wrong" ? wrong : now === "tooOld" ? words.code.tooOld : now === "tooMany" ? words.code.tooMany : undefined,
   );
   const typing = (event: Event) => {
     value = (event.currentTarget as HTMLInputElement).value.replace(/\D/g, "").slice(0, 6);
@@ -44,7 +49,7 @@
 </script>
 
 <div class="code" data-state={now}>
-  <label class="label" for={id}>{words.code.label}</label>
+  <label class="label" for={id}>{label}</label>
   <span class="boxes" class:wrong={line !== undefined}>
     <input
       {id}

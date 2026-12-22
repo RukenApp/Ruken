@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
 import { accountFixture, secret } from "../support/accounts.ts";
 import { openApp } from "../support/phone.ts";
+import { passStaffDoor } from "../support/staff.ts";
 import { waitForState } from "../support/wait.ts";
 
 async function fixture(page: Page, info: TestInfo, role?: "curator" | "moderator") {
@@ -15,6 +16,7 @@ async function fixture(page: Page, info: TestInfo, role?: "curator" | "moderator
   const signature = await makeSignature(token, secret);
   await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + signature),
     url: "http://localhost:4173", httpOnly: true }]);
+  if (role) await passStaffDoor(db, page.context(), userId, { token });
   const { id } = await db.game.create({ data: { publicId, slug, name, makerUserId: role ? "seed-maker-pixel" : userId,
     oneLine: "Catch the wave.", ageRating: "age_7", repoFullName: "example/waves", playsOn: "computer_only" } });
   const at = new Date();

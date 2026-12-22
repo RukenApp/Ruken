@@ -10,8 +10,8 @@ export type Access = { checks: ReturnType<typeof createChecks>; userId: string; 
 
 export function access({ locals, params }: StaffEvent): Access {
   const slug = params.slug;
-  if ((slug !== undefined && slugProblem(slug)) || !locals.viewer) throw new GameError(words.missing, 404);
-  return { checks: createChecks(locals.root), userId: locals.viewer.userId, slug: slug ?? "" };
+  if ((slug !== undefined && slugProblem(slug)) || !locals.staff) throw new GameError(words.missing, 404);
+  return { checks: createChecks(locals.root), userId: locals.staff.userId, slug: slug ?? "" };
 }
 
 export async function staffLoad<T>(event: StaffEvent & Pick<RequestEvent, "setHeaders">, read: (access: Access) => Promise<T>) {

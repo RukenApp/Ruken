@@ -5,13 +5,13 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { visit } from "./views.ts";
   let { title, back, onback, phase, blocked = false, children, side }: {
-    onback?: () => void; blocked?: boolean; title: string; back: string; phase: string; children: Snippet; side?: Snippet;
+    onback?: () => void; blocked?: boolean; title: string; back?: string; phase: string; children: Snippet; side?: Snippet;
   } = $props();
   let language = $state(false);
 </script>
 
 <div class="staff rk-solid" data-plain data-state={phase}>
-  <div class="wrap" inert={blocked}><TopRow {title} onback={onback ?? (() => visit(back))} onlanguage={() => language = true} /></div>
+  <div class="wrap" inert={blocked}><TopRow {title} onback={onback ?? (back ? () => visit(back) : undefined)} onlanguage={() => language = true} /></div>
   {#if language}<LanguagePicker bind:open={language} />{/if}
   <main class:split={!!side}>
     <div class="column" inert={blocked}>{@render children()}</div>

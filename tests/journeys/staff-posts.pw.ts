@@ -3,6 +3,7 @@ import { makeSignature } from "better-auth/crypto";
 import { accountFixture, secret } from "../support/accounts.ts";
 import { openApp, pageRoot } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
+import { passStaffDoor } from "../support/staff.ts";
 import { waitForState } from "../support/wait.ts";
 
 test("a reported review and reply show in the staff reports with no reporter named and Take it down hides them", async ({ page }, info) => {
@@ -45,9 +46,9 @@ test("a reported review and reply show in the staff reports with no reporter nam
     const path = "review/" + review.id;
     const address = list + "/post/" + path;
     const data = { action: "leave-up", version: madeAt.toISOString(), reason: null };
-    check(await page.request.post(api + path, { data }), 403);
     const denied = async () => {
       check(await page.request.get(address), 404);
+      check(await page.request.post(api + path, { data }), 404);
       check(await page.request.post(api + path, { data, headers: key }), 404);
     };
     await denied();
@@ -55,6 +56,8 @@ test("a reported review and reply show in the staff reports with no reporter nam
     await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + signature), url: origin, httpOnly: true }]);
     await denied();
     await db.staffAssignment.create({ data: { role: "moderator", userId: member.id } });
+    await passStaffDoor(db, page.context(), member.id, { token });
+    check(await page.request.post(api + path, { data }), 403);
     check(await page.request.post(api + path, { data: "bad", headers: key }), 415);
     check(await page.request.post(api + path, { data: { ...data, version: "x".repeat(8192) }, headers: key }), 413);
     check(await page.request.post(api + path, { data, headers: { origin } }), 400);

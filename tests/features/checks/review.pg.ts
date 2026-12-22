@@ -265,7 +265,7 @@ it("restricts API decisions to curators and resolves only the anonymous reports 
       body: body && JSON.stringify(body) });
     return databasePerRequest(() => db, () => {})({
       event: {} as never, resolve: async () => handler({ request, url, params: { slug: game.slug },
-        locals: { viewer: { userId }, root } } as never),
+        locals: { viewer: { userId }, staff: { userId }, root } } as never),
     });
   }
   for (const id of [maker, moderator]) {
