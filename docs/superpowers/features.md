@@ -15,6 +15,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - The gamepad's help card opens from the middle button and from Gamepad help, and B or Close shuts it: `tests/journeys/frame.pw.ts` › `the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it`
 - The help card's drawing comes after the page, and the card never waits for it: `tests/journeys/frame.pw.ts` › `the gamepad's help card has its drawing before anyone asks, so it opens whole with no connection`
 - `tests/journeys/frame.pw.ts` › `the gamepad's help card opens at once with its labels while its drawing is still coming`
+- `tests/journeys/frame.pw.ts` › `an open gamepad help card that missed its drawing gets it when the connection returns`
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
 
 ## Words per language (slice 1)

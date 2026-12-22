@@ -194,6 +194,22 @@ test("the gamepad's help card opens at once with its labels while its drawing is
   expect(await figure.boundingBox()).toEqual(before);
 });
 
+test("an open gamepad help card that missed its drawing gets it when the connection returns", async ({ page, context }) => {
+  const drawing = /\/gamepad\.[^/]+\.svg$/;
+  await page.route(drawing, (route) => route.abort());
+  const missed = page.waitForEvent("requestfailed", (request) => drawing.test(request.url()));
+  await plugInPad(page);
+  await openApp(page, "/privacy");
+  await missed;
+  await context.setOffline(true);
+  await page.unroute(drawing);
+  await pressPad(page, PAD.home);
+  const figure = page.getByRole("dialog", { name: words.pad.helpTitle }).locator("figure");
+  await expect(figure).toHaveAttribute("data-drawing", "coming");
+  await context.setOffline(false);
+  await expect(figure.locator(".art path").first()).toBeVisible();
+});
+
 test("Back from an external entry stays in Ruken in any language", async ({ page }) => {
   await plugInPad(page);
   await page.goto("data:text/html,Outside");

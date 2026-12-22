@@ -64,6 +64,7 @@
   });
 </script>
 
+<svelte:window ononline={fetchArt} />
 <Card bind:open beside title={words.pad.helpTitle}>
   <figure bind:this={figure} class="fig" style="aspect-ratio: {pad.w} / {pad.h}; --pad-ratio: {pad.w / pad.h}" data-state={jobs.length > 0 ? "labelled" : "plain"} data-drawing={art ? "here" : "coming"}>
     <svg class="draw" viewBox="0 0 {pad.w} {pad.h}" aria-hidden="true">
