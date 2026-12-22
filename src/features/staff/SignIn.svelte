@@ -26,6 +26,7 @@
   const words = getWords(), a = words.gettingIn;
   const s = pickStaffWords(words.locale), w = s.signIn;
   const initial = untrack(() => sample);
+  const newPassword = () => visit("/forgot-password?next=/staff/sign-in");
   const choices = COUNTRIES.map(c => ({ value: c.code, label: c.name, aside: c.open ? c.dialing : c.dialing + " · " + a.closed }));
 
   let country = $state(COUNTRIES.find(c => c.open) ?? COUNTRIES[0]!);
@@ -105,7 +106,7 @@
 
 <svelte:head><title>{w.title}</title></svelte:head>
 
-<StaffPage title={s.shell.title} {phase} blocked={lost || picking}>
+<StaffPage title={s.shell.title} {phase}>
   <div bind:this={root} class="door" class:wide={step === "set-up"} class:pair={step !== "locked" && step !== "set-up" && door.state !== "out" && door.state !== "paused"}
     data-staff-sign-in data-state={phase}>
     {#if door.state === "out"}
@@ -123,7 +124,7 @@
         <Button wide type="submit" busyWord={w.busy} state={busy ? "busy" : "rest"}>{w.go}</Button>
       </form>
       <div class="links" inert={busy}>
-        <Button variant="link" onclick={() => visit("/forgot-password")}>{a.title.forgot}</Button>
+        <Button variant="link" onclick={newPassword}>{a.title.forgot}</Button>
         {#if door.name !== null}{@render notMe(door.name)}{/if}
       </div>
     {:else if door.state === "set-up"}
@@ -139,10 +140,13 @@
         {/if}
       </div>
       <form method="post" action="?/set-up" use:enhance={submit}>
-        <CodeBoxes fieldsOnly label={w.code} wrong={problem === "changed" ? w.setUp.changed : w.setUp.wrong} now={boxes} bind:value={code} />
+        <CodeBoxes fieldsOnly label={w.code} wrong={w.setUp[`${problem === "changed" ? "changed" : "wrong"}${typing ? "Typed" : ""}`]} now={boxes} bind:value={code} />
         {#if loose}<FieldError text={loose} />{/if}
         <Button wide type="submit" busyWord={w.busy} state={busy ? "busy" : code.length < 6 ? "disabled" : "rest"}>{s.shell.done}</Button>
-        <div class="links" inert={busy}>{@render notMe(door.name)}</div>
+        <div class="links" inert={busy}>
+          {@render notMe(door.name)}
+          {#if problem === "changed"}<Button variant="link" onclick={newPassword}>{w.setUp.password}</Button>{/if}
+        </div>
       </form>
     {:else if step === "locked"}
       {@const mayAsk = !door.asked && door.ask !== "self"}
@@ -172,17 +176,18 @@
   </div>
 </StaffPage>
 
-{#if picking}
-  <Card open look="solid" title={a.country} onlanguage={() => language = true} onclose={() => picking = false}>
+<!-- Both cards stay on the page while shut: a card taken off it cannot give the focus back to what opened it. -->
+{#if door.state === "password" && door.name === null}
+  <Card open={picking} look="solid" title={a.country} onlanguage={() => language = true} onclose={() => picking = false}>
     <PickerList label={a.country} {choices} pageSize={12} onpick={value => {
       country = COUNTRIES.find(c => c.code === value)!;
       picking = false;
     }} />
   </Card>
 {/if}
-{#if lost && "ask" in door}
+{#if "ask" in door}
   {@const who = door.ask}
-  <Card open look="solid" title={w.lost.open} {busy} onlanguage={() => language = true} onclose={() => ask(false)}>
+  <Card open={lost} look="solid" title={w.lost.open} {busy} onlanguage={() => language = true} onclose={() => ask(false)}>
     <p>{w.lost[who]}</p>
     {#if error}<FieldError text={error} />{/if}
     {#snippet actions()}
@@ -220,12 +225,12 @@
     .wide .head { grid-column: 1 / -1; }
   }
   /* A phone on its side: the form stands beside the words, so its button is on the screen without a scroll. */
-  @media (min-width: 48rem) and (max-height: 31.25rem) {
+  @media (min-width: 37.5rem) and (max-height: 31.25rem) and (orientation: landscape) {
     .door { gap: var(--space-3) var(--space-5); }
     .wide, .pair { max-width: var(--page-width); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
     .pair { grid-template-rows: repeat(3, auto) 1fr; }
     .pair form { grid-column: 2; grid-row: 1 / span 4; }
-    .wide .head { grid-template-columns: subgrid; column-gap: var(--space-5); }
+    .wide .head { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: var(--space-5); }
     .wide .head p { grid-column: 2; grid-row: 1 / span 2; }
     form { gap: var(--space-3); }
     .door > :global(.empty) { padding-block: 0; }
