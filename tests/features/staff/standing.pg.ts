@@ -68,13 +68,13 @@ it("goes from a warning to 7 days and 30 days, then says a 4th strike needs more
   expect(holds.map(one => [days(one), one.kind, one.strikeId, one.madeById])).toEqual([[7, "days", strikes[1]!.id, staffer], [30, "days", strikes[2]!.id, staffer]]);
   expect(told).toEqual([{ kind: "strike", reason: "scam", studio: false }, { kind: "hold", reason: "hateful", studio: false }, { kind: "hold", reason: "scam", studio: false }]);
   expect(lines.map(({ action, actorId, job, room, subjectKind, why, detail, doneAlone }) => ({ action, actorId, job, room, subjectKind, why, detail, doneAlone }))).toEqual([
-    { why: "A scam or stealing info: Asked for a password.", job: "checker", detail: { reason: "scam", step: "warning", days: 0 } },
-    { why: "Mean or hateful", job: "lead", detail: { reason: "hateful", step: "seven", days: 7 } },
-    { why: "A scam or stealing info", job: "lead", detail: { reason: "scam", step: "thirty", days: 30 } },
+    { why: "A scam or stealing info: Asked for a password.", job: "checker" as const, detail: { reason: "scam", step: "warning", days: 0 } },
+    { why: "Mean or hateful", job: "lead" as const, detail: { reason: "hateful", step: "seven", days: 7 } },
+    { why: "A scam or stealing info", job: "lead" as const, detail: { reason: "scam", step: "thirty", days: 30 } },
   ].map(line => ({ action: "account.strike", actorId: staffer, room: "safety", subjectKind: "account", doneAlone: false, ...line })));
 
   const fourth = await press(id, strike({ step: "forGood" }));
-  expect([fourth.status, fourth.said.says]).toEqual([409, "They have 3 strikes, and a 4th closes the account. We can't do that here yet. Suspend them for 30 days instead."]);
+  expect([fourth.status, fourth.said.says]).toEqual([409, "They have 3 strikes. A 4th closes the account, and we can't do that here yet."]);
   expect(await kept(id)).toEqual({ strikes, holds, told, lines });
 });
 

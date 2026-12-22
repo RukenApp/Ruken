@@ -50,7 +50,8 @@
     /** For the catalogue: opens already asking Leave without saving?, as a close with typed words does. */
     asking?: boolean;
     /** Sideways, the action row stands beside the content instead of under it: for a card whose content is one wide
-     *  picture (GamepadHelpCard), which a short sideways screen has no room for above the row. */
+     *  picture (GamepadHelpCard) or a long list under some words (AccountCall), which a short sideways screen has no
+     *  room for above the row. */
     beside?: boolean;
     /** The content scrolls by itself, between a title and an action row that stay put: for a long list of choices. */
     scrolls?: boolean;
@@ -248,7 +249,9 @@
         {#if look !== "solid"}<LanguageButton onCard onclick={onlanguage} />{/if}
         <IconButton icon="close" disabled={busy} label={words.common.close} onclick={askToClose} />
       </div>
-      <div class="body" class:scrolls bind:this={body} class:middle={look === "done" || look === "confirm"}>
+      <!-- Chromium stops at a scrolling box that holds no control, as this does while a busy card shuts its own away. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="body" class:scrolls tabindex={busy ? -1 : undefined} bind:this={body} class:middle={look === "done" || look === "confirm"}>
         {#if look === "done"}<span class="big"><Icon name="check" size="big" /></span>{/if}
         {#if look === "done" || look === "confirm"}<h2>{title}</h2>{/if}
         {#if children}{@render children()}{/if}
@@ -304,6 +307,9 @@
     .card.beside[open]:not(.typing) { display: grid; }
     .beside .top { grid-area: top; }
     .beside .body { grid-area: body; justify-content: center; }
+    /* What scrolls takes the height the top row leaves, and starts at its top. */
+    .card.beside:has(.scrolls):not(.typing) { grid-template-rows: auto minmax(0, 1fr); }
+    .beside .scrolls { justify-content: start; }
     .beside .actions { grid-area: actions; position: static; align-self: center; margin: 0; padding: 0; }
   }
   /* The typing shape comes last, so it wins over each layout's place: at every size the card sits in the part of the
