@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -14,6 +14,7 @@ import { versionsFor } from "../cloudflare/encoder/ladder.ts";
 import { encoderOver, factsKeyOf, isClipKey, ladderFolderOf, makeLadder, recordLadder,
   type Encoder, type LadderRepository } from "../src/features/games/ladders.ts";
 import { checkFolderPrefix, type FileStore } from "../src/lib/files/store.ts";
+import { slashed } from "./paths.ts";
 import { checkTarget, PREVIEW_BUCKET, TEST_EMAIL_DOMAIN } from "./seed-preview.ts";
 
 type Env = Record<string, string | undefined>;
@@ -156,7 +157,7 @@ export function folderStore(root: string): FileStore {
       checkFolderPrefix(prefix);
       const dir = prefix === "clips/" ? join(root, "clips") : path(prefix.slice(0, -1));
       const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(missing);
-      return (entries ?? []).filter(e => e.isFile()).map(e => prefix + join(e.parentPath, e.name).slice(dir.length + 1));
+      return (entries ?? []).filter(e => e.isFile()).map(e => prefix + slashed(join(e.parentPath, e.name).slice(dir.length + 1)));
     },
   });
 }
@@ -364,7 +365,9 @@ export async function run(args: string[], env: Env, adapters: Adapters = {}) {
   const parent = await realpath(dirname(opts.plan));
   if (opts.folder) {
     const root = await realpath(opts.folder);
-    requireSafe(parent !== root && !parent.startsWith(root + "/"));
+    // From the bucket folder to the plan's folder: only a path that climbs out, or names another drive, is outside.
+    const out = relative(root, parent);
+    requireSafe(out === ".." || out.startsWith(".." + sep) || isAbsolute(out));
   }
   const db = await (adapters.connect ?? connect)(opts.url);
   const docker = dockerEncoder();

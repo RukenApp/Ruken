@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, it, expect, spyOn } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { startTestDatabase, type TestDatabase } from "../features/accounts/database.ts";
@@ -581,10 +582,11 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
   const owner = await createUser(db.prisma);
   const key = (await computer(owner)).slice(7);
   const keyFile = join(dir, "key");
-  const bin = join(dir, "node_modules/.bin");
-  mkdirSync(bin, { recursive: true });
-  symlinkSync(resolve("packages/ruken/bin.js"), join(bin, "ruken"));
   writeFileSync(join(dir, "package.json"), '{"name":"maker","private":true}');
+  // npm makes the `ruken` command the way each system runs one: a symlink, or a .cmd file on Windows.
+  execFileSync("npm", ["install", "--offline", "--no-audit", "--no-fund", "--no-package-lock", resolve("packages/ruken")], {
+    cwd: dir, stdio: "pipe", env: { ...process.env, npm_config_cache: join(dir, "cache") },
+  });
   writeFileSync(keyFile, key);
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   const origin = "http://localhost:" + server.port;
@@ -751,6 +753,42 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
   for (const route of ["page", base + "pictures", base + "files", base + "numbers", base + "look", base + "playtesters"])
     expect((await dispatch(new Request(apiUrl + route, { headers: { authorization: other } }))).status).toBe(404);
 });
+
+it("refuses a reserved page address from the API and the CLI, and keeps one the maker already has", async () => {
+  const taken = { problem: "That one is taken. Pick another.", suggestions: ["staff1", "staff2", "staff3"] };
+  const owner = await createUser(db.prisma), holder = await createUser(db.prisma);
+  await db.prisma.makerPage.create({ data: { userId: owner, name: "Willow", handle: "willow" } });
+  await db.prisma.makerPage.create({ data: { userId: holder, name: "Held", handle: "held" } });
+  const [authorization, holderKey] = [await computer(owner), await computer(holder)];
+  const save = (handle: string, key: string) => dispatch(jsonRequest(apiUrl + "page", "PATCH", { handle }, key));
+  const handleOf = async (userId: string) => (await db.prisma.makerPage.findUniqueOrThrow({ where: { userId } })).handle;
+  for (const handle of ["staff", "Staff", " STAFF "]) {
+    const answer = await save(handle, authorization);
+    expect(answer.status).toBe(400);
+    expect(await answer.json()).toEqual(taken);
+  }
+  expect(await handleOf(owner)).toBe("willow");
+  for (const handle of ["held", "HELD"]) {
+    const answer = await save(handle, holderKey);
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toMatchObject({ handle: "held" });
+  }
+  expect((await save("staff", holderKey)).status).toBe(400);
+  expect(await handleOf(holder)).toBe("held");
+
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
+  try {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", "page", "set", "address", "People"], {
+      env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: authorization.slice("Bearer ".length) },
+      stdout: "pipe", stderr: "pipe", timeout: 12000,
+    });
+    expect(await child.exited).toBe(1);
+    expect(await new Response(child.stderr).text()).toContain(taken.problem);
+    expect(await handleOf(owner)).toBe("willow");
+  } finally {
+    await server.stop(true);
+  }
+}, 30000);
 
 async function socialCommands(game: string, key: string, env: NodeJS.ProcessEnv,
   call: (name: string, args: object, error?: boolean) => Promise<string>) {

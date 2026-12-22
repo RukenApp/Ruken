@@ -3,8 +3,10 @@
 // configs name the budget.
 import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join } from "node:path/posix";
+import { spawnSync } from "node:child_process";
 import ts from "typescript";
+import journeys from "./journeys/playwright.config.ts";
 
 const OWN_TIMEOUT = /waitForTimeout|\bsetTimeout\s*\(|\btimeout\s*:/;
 const ALLOWED = new Set(["tests/support/when-up.ts", "tests/support/clock.ts", "tests/support/wait.ts", "tests/journeys/playwright.config.ts"]);
@@ -71,6 +73,16 @@ describe("the test kit", () => {
   it("the waits use the app's one budget", () => {
     expect(readFileSync("tests/support/wait.ts", "utf8")).toContain('from "../../src/lib/machines/budget.ts"');
   });
+});
+
+it("the journeys' game address reaches wrangler without quotes, through this system's own shell", () => {
+  const commands = [journeys.webServer].flat().map((server) => server?.command ?? "").filter((command) => command.includes("wrangler dev"));
+  expect(commands.length).toBe(3);
+  for (const command of commands) {
+    const args = command.slice(command.indexOf("wrangler dev"));
+    const { stdout } = spawnSync(`node -p "JSON.stringify(process.argv.slice(1))" -- ${args}`, { shell: true, encoding: "utf8" });
+    expect(JSON.parse(stdout)).toContain("GAME_ADDRESS_PATTERN:http://localhost:4178/{name}");
+  }
 });
 
 it("rejects bare and qualified timers with variable delays", () => {

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join } from "node:path/posix";
 import { cookieList } from "../../src/features/pages/legal/cookies.ts";
 import { words } from "../../src/lib/words/legal/en.ts";
 import { cookiePolicy, WELCOME_BACK_COOKIE } from "../../src/features/accounts/cookies.ts";
