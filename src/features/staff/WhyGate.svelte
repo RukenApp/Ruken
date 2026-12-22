@@ -17,14 +17,16 @@
   import { waited } from "./views.ts";
 
   type Phase = "closed" | "asking" | "open" | "failed";
-  export interface Sample { phase: Phase; why?: Why; details?: Details }
-  let { id, law, now, sample, blocked, asking = $bindable(false) }: {
-    id: string; law: boolean; now: number; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
+  export interface Sample { phase: Phase; why?: Why; details?: Details; busy?: boolean }
+  let { id, own, law, now, sample, blocked, asking = $bindable(false) }: {
+    id: string; own: boolean; law: boolean; now: number; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
   } = $props();
   const members = getWords(), words = pickStaffWords(members.locale), w = words.details;
   const first = untrack(() => sample);
   let phase = $state<Phase>(first?.phase ?? "closed"), why = $state<string>(first?.why ?? ""), says = $state(w.failed);
-  let details = $state.raw(first?.details), busy = $state(false), language = $state(false);
+  let details = $state.raw(first?.details), busy = $state(first?.busy ?? false), language = $state(false);
+  /** The reason that went with the press, which is the one in the record. */
+  let sent = $state<Why | "">(first?.why ?? "");
   let tile: HTMLElement;
   $effect.pre(() => { asking = phase === "asking" || phase === "failed"; });
   /** The card took the focus, and the button it was opened from could not take it back while the card was up. */
@@ -41,8 +43,9 @@
   async function show() {
     if (busy || !why) return;
     busy = true;
+    sent = why as Why;
     try {
-      const response = await send(`/api/staff/accounts/${id}/details`, { method: "POST", body: { why } },
+      const response = await send(`/api/staff/accounts/${id}/details`, { method: "POST", body: { why: sent } },
         ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
       says = response.status === 429 ? words.shell.limited : w.failed;
       details = response.ok ? await response.json() as Details : undefined;
@@ -63,17 +66,17 @@
 <div bind:this={tile} data-why-gate data-state={phase} inert={blocked}>
   <Tile title={w.title}>
     {#if phase === "open" && details}
-      <Row title={w.phone} line={details.phone ?? words.shell.left} />
-      <div>
+      <Row title={details.phone ?? w.noPhone} line={details.phone ? w.phone : undefined} />
+      <div class="places">
         <p>{w.signsIn}</p>
         {#each details.places as { id, device, place, at } (id)}
           <Row title={place || members.settings.unknown} line={members.settings.device[device] + " · " + waited(at, now, members.locale)} />
         {:else}<p class="hint">{w.noPlaces}</p>{/each}
       </div>
-      <p class="hint" role="status">{w.seen(w.why[why as Why])}</p>
+      {#if sent}<p class="hint" role="status">{w.seen(w.why[sent])}</p>{/if}
       <Button wide variant="quiet" onclick={() => { hide(); refocus(); }}>{w.hide}</Button>
     {:else}
-      <p class="hint">{w.line}</p>
+      <p class="hint">{own ? w.ownLine : w.line}</p>
       <Button wide variant="quiet" onclick={() => { why = ""; phase = "asking"; }}>{w.show}</Button>
     {/if}
   </Tile>
@@ -81,9 +84,9 @@
 {#if asking}
   <Card open scrolls look="solid" title={w.question} {busy} onlanguage={() => language = true}
     onclose={() => { if (phase !== "open") { hide(); refocus(); } }}>
-    <ChoiceList label={w.question} {choices} bind:value={why} />
-    <p>{w.hint}</p>
+    <div inert={busy}><ChoiceList label={w.question} {choices} bind:value={why} /></div>
     {#snippet actions()}
+      <p class="hint">{w.hint}</p>
       {#if phase === "failed"}<FieldError text={says} />{/if}
       <Button wide state={busy ? "busy" : why ? "rest" : "disabled"} busyWord={words.shell.loading} onclick={show}>{w.show}</Button>
     {/snippet}
@@ -92,5 +95,6 @@
 {#if language}<LanguagePicker bind:open={language} />{/if}
 
 <style>
-  .hint { color: var(--sage); font-size: var(--text-sm); }
+  .places { margin-top: var(--space-2); }
+  .hint { margin: 0; color: var(--sage); font-size: var(--text-sm); }
 </style>

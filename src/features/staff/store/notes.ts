@@ -2,7 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
-import { appendRecord, type NewLine, type StaffJob } from "../../record/record.ts";
+import { appendRecord, blot, type NewLine, type StaffJob } from "../../record/record.ts";
 import type { AccountView, GameFound, GameState, Note, PersonFound, ReportKind } from "../rooms/find.browser.ts";
 
 // What Look up and the account page read and write. A phone number is compared by `findByPhone` and answered by
@@ -19,6 +19,7 @@ const DETAILS: RateLimitRule = { max: 60, windowMs: 3_600_000 };
 /** Looks for a whole phone number. Few, because each one says whether somebody has it, and the last digits are quick to guess. */
 const PHONES: RateLimitRule = { max: 30, windowMs: 3_600_000 };
 const MOST = 20;
+/** The page says so when an account has more. */
 const MOST_NOTES = 100;
 /** Owns the games of makers who left. It is nobody's account. */
 const CUSTODIAN = "ruken-custodian";
@@ -134,7 +135,7 @@ export async function openAccount(id: string, by: By) {
   const { makerPage, pageTakedowns, games } = row;
   const page: AccountView["page"] = pageTakedowns.length ? "down" : makerPage && (makerPage.listed ? "up" : "off");
   return { ...person, page, games: games.map(game => ({ ...game, state: game.state as GameState })),
-    reports: (await reportsAbout([id])).map(({ kind, count }) => ({ kind, count })), notes: await notesOn(id) };
+    reports: (await reportsAbout([id])).map(({ kind, count }) => ({ kind, count })), ...await notesOn(id) };
 }
 
 /**
@@ -149,27 +150,29 @@ export const underWhy = <T>(id: string, by: By, why: Pick<NewLine, "why" | "deta
     return read(tx, phoneNumber);
   });
 
-/** The newest notes on one account. */
-async function notesOn(id: string): Promise<Note[]> {
+/** The newest notes on one account, and whether there are older ones. */
+async function notesOn(id: string): Promise<{ notes: Note[]; olderNotes: boolean }> {
   const notes = await prisma().staffNote.findMany({
-    where: { subjectKind: "account", subjectId: id }, orderBy: [{ at: "desc" }, { id: "desc" }], take: MOST_NOTES,
+    where: { subjectKind: "account", subjectId: id }, orderBy: [{ at: "desc" }, { id: "desc" }], take: MOST_NOTES + 1,
   });
   const people = await prisma().user.findMany({
     where: { id: { in: [...new Set(notes.map(({ byId }) => byId))] }, status: existing.status }, select: { id: true, name: true },
   });
   const names = new Map(people.map(({ id, name }) => [id, name]));
-  return notes.map(({ id, words, byId, at }) => ({ id, words, by: names.get(byId) ?? null, at: at.toISOString() }));
+  return { olderNotes: notes.length > MOST_NOTES,
+    notes: notes.slice(0, MOST_NOTES).map(({ id, words, byId, at }) => ({ id, words, by: names.get(byId) ?? null, at: at.toISOString() })) };
 }
 
 /**
- * Keeps a note and its line. `id` is the press's own key, so the same press sent twice is one note. Answers when it was
- * written, 404 for no account, and 409 for a key that already keeps another note.
+ * Keeps a note and its line. Everyone on staff reads a note and it outlives the account, so an email address, a phone number
+ * or a birthday in it is blotted out first. `id` is the press's own key, so the same press sent twice is one note. Answers
+ * the note as it was kept, 404 for no account, and 409 for a key that already keeps another note.
  */
 export const keepNote = (id: string, about: string, words: string, by: By) => prisma().$transaction(async tx => {
   if (!await tx.user.count({ where: { AND: [{ id: about }, existing] } })) return 404;
-  const note = { id, subjectKind: "account", subjectId: about, words, byId: by.userId };
-  const { count } = await tx.staffNote.createMany({ data: { ...note, at: new Date(systemClock.epochMs()) }, skipDuplicates: true });
+  const note = { id, subjectKind: "account", subjectId: about, byId: by.userId }, at = new Date(systemClock.epochMs());
+  const { count } = await tx.staffNote.createMany({ data: { ...note, at, words: blot(words, at) }, skipDuplicates: true });
   if (count) await write(tx, by, about, "account.note");
-  const kept = await tx.staffNote.findFirst({ where: note, select: { at: true } });
-  return kept ? kept.at.toISOString() : 409;
+  const kept = await tx.staffNote.findFirst({ where: note, select: { words: true, at: true } });
+  return kept?.words === blot(words, kept?.at ?? at) ? { words: kept.words, at: kept.at.toISOString() } : 409;
 });

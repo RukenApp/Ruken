@@ -96,9 +96,11 @@ export const addNote: PressRun = async (access, { account, words: typed, ...rest
   const said = typed.trim();
   if (!said) return empty(400);
   if (said.length > NOTE_LONGEST) throw new GameError(words.tooLong(NOTE_LONGEST), 400);
+  // Nobody writes about themselves.
+  if (account === access.userId) return empty(404);
   await look(access);
   return keyed(request, async id => {
-    const at = await keepNote(id, account, said, access.staff);
-    return typeof at === "number" ? at : { result: { id, words: said, by: access.viewer.name, at } satisfies Note };
+    const kept = await keepNote(id, account, said, access.staff);
+    return typeof kept === "number" ? kept : { result: { id, by: access.viewer.name, ...kept } satisfies Note };
   });
 };

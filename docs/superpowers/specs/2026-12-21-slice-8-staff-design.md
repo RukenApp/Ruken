@@ -506,9 +506,9 @@ The calls are made by `POST /jobs/staff-ai`, added to the hourly list in `cloudf
 ### 7.2 Look up and the one account page
 
 - `/staff/find` (`#find` with `.fnew`, `.fnone`, `.byphone`): one box for a name, a member address, a game or a phone number. A phone number is matched whole, never in part. One person may look for 30 numbers an hour, and each one writes a line, found or not. No line says what was typed.
-- `/staff/accounts/[id=id]` (`#acct` with `.own`): about, pages, games, reports about them, strikes and holds, what happened (their record lines as a subject), staff notes, and `Your call`. On a person's own account, `Your call` is replaced by `.own` and every press on it is refused by the server (section 2.4).
+- `/staff/accounts/[id=id]` (`#acct` with `.own`): about, pages, games, reports about them, strikes and holds, what happened (their record lines as a subject), staff notes, and `Your call`. On a person's own account, `Your call` is replaced by `.own` and every press on it is refused by the server (section 2.4). Nobody writes a note on their own account either. Opening your own details stays allowed, with a reason and a line like any other look.
 - **The WhyGate** (`.whyq`, `.whypick`, `.seen`): "staff pick a reason each time before seeing a member's personal details; each look is recorded" (owner's card, 2026-12-12 04:44 UTC). The phone number and the sign-in places are not in the page's first response. `POST /api/staff/accounts/[id=id]/details` takes a reason from a short list, writes the line, and answers the details with `no-store`. They are shown until the page is left and are asked for again next time.
-- **Staff notes** (`.noteq`, `.noted`): `StaffNote`, at most 1,000 characters, seen only by staff, never changed or deleted.
+- **Staff notes** (`.noteq`, `.noted`): `StaffNote`, at most 1,000 characters, seen only by staff, never changed or deleted. A note outlives its account, so the server blots out email addresses, phone numbers and birthdays before it keeps one, as it does in the record, and the card asks for none.
 - Membership, money and store parts of the page wait for Slices 9 and 10; the refund states come in Unit L. The AI's account summary waits for a writer (section 14.2).
 
 ### 7.3 The Owner room

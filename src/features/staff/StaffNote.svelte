@@ -18,13 +18,13 @@
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done";
   export interface Sample { phase: Phase; typed?: string }
-  let { id, notes, now, sample, blocked, asking = $bindable(false) }: {
-    id: string; notes: Note[]; now: number; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
+  let { id, own, notes, older, now, sample, blocked, asking = $bindable(false) }: {
+    id: string; own: boolean; notes: Note[]; /** The account has more than these. */ older: boolean; now: number; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.staffNotes;
   const first = untrack(() => sample);
-  let phase = $state<Phase>(first?.phase ?? "rest"), typed = $state(first?.typed ?? ""), says = $state(words.shell.nogo);
+  let phase = $state<Phase>(first?.phase ?? "rest"), typed = $state(first?.typed ?? ""), says = $state(first?.typed ? words.shell.nogo : w.empty);
   let added = $state.raw<Note[]>([]), language = $state(false);
   const all = $derived([...added, ...notes]);
   // The same words pressed again keep the same key, so a save whose answer was lost is not a second note.
@@ -70,22 +70,23 @@
 
 <div bind:this={tile} data-staff-notes data-state={phase} inert={blocked}>
   <Tile title={w.title}>
+    {#if !own}<Button wide variant="quiet" onclick={() => phase = "asking"}>{w.add}</Button>{/if}
     {#each all as note (note.id)}
       <article>
         <p>{note.words}</p>
         <small>{w.by(note.by ?? words.shell.left, waited(note.at, now, locale))}</small>
       </article>
     {:else}<p class="hint">{w.none}</p>{/each}
-    <Button wide variant="quiet" onclick={() => phase = "asking"}>{w.add}</Button>
+    {#if older}<p class="hint">{w.older}</p>{/if}
   </Tile>
 </div>
 {#if asking}
   <Card open look="solid" title={w.add} busy={phase === "saving"} holdsWords={!!typed.trim()} onlanguage={() => language = true}
     onclose={() => { if (phase !== "done") close(); }}>
-    <TextArea label={w.label} most={NOTE_LONGEST} bind:value={typed} disabled={phase === "saving"}
-      error={phase === "failed" && !typed.trim() ? says : undefined} />
-    <p>{w.hint}</p>
+    <div class="words"><TextArea label={w.label} most={NOTE_LONGEST} bind:value={typed} disabled={phase === "saving"} oninput={() => { if (phase === "failed") phase = "asking"; }}
+      error={phase === "failed" && !typed.trim() ? says : undefined} /></div>
     {#snippet actions()}
+      <p class="hint">{w.private} {w.hint}</p>
       {#if phase === "failed" && typed.trim()}<FieldError text={says} />{/if}
       <Button wide state={phase === "saving" ? "busy" : "rest"} busyWord={words.shell.saving} onclick={save}>{w.save}</Button>
     {/snippet}
@@ -96,5 +97,10 @@
 
 <style>
   article { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--felt); border-radius: var(--radius-field); }
-  .hint { color: var(--sage); font-size: var(--text-sm); }
+  .hint { margin: 0; color: var(--sage); font-size: var(--text-sm); }
+  /* A sideways phone has room for the box, the line under it and what the note is for. While its keyboard is up, only for the box. */
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .words :global(textarea) { height: calc(var(--field-height) * 1.25); min-height: 0; }
+    :global(.typing) .hint { display: none; }
+  }
 </style>

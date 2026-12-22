@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
@@ -9,11 +9,30 @@ import { checkPage } from "../inbox/check-page.ts";
 const room = (page: Page) => page.locator('[data-staff-room="find"]');
 const box = (page: Page) => page.getByRole("searchbox", { name: "Look up anyone" });
 
+/** Walks the pad's focus to a control the way a person would, towards where it is on the screen. */
+async function walkTo(page: Page, control: Locator) {
+  for (let step = 0; step < 60; step++) {
+    const ways = await control.evaluate((to: HTMLElement) => {
+      const at = document.activeElement;
+      if (at === to) return null;
+      if (!at || at === document.body || at.matches("dialog")) return ["down" as const];
+      const here = at.getBoundingClientRect(), there = to.getBoundingClientRect();
+      const along = there.top >= here.bottom ? ["down" as const] : there.bottom <= here.top ? ["up" as const] : [];
+      const across = there.left >= here.right ? ["right" as const] : there.right <= here.left ? ["left" as const] : [];
+      return [...along, ...across];
+    });
+    if (!ways) return;
+    await pressPad(page, PAD[ways[step % ways.length] ?? "down"]);
+  }
+  await expect(control).toBeFocused();
+}
+
 /** Someone on Help, and a member for them to find. Real accounts have ids of this shape, and the seeded ones don't. */
 async function helper(page: Page, info: TestInfo, area: string) {
   const staff = await settingsFixture(page, info, area), { db, id } = staff;
   await passStaffDoor(db, page.context(), id, { id: staff.sessionId }, "help");
-  const mark = crypto.randomUUID().replaceAll("-", "").slice(0, 12), member = "a" + mark.padEnd(23, "0");
+  // Letters alone: an address with a phone number's worth of digits is not searched for again after Back.
+  const mark = crypto.randomUUID().replaceAll("-", "").slice(0, 12).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!), member = "a" + mark.padEnd(23, "0");
   const phone = "+1" + area + "55501" + (40 + Number(staff.phone.slice(-2))), name = "Marsh " + mark;
   await db.user.deleteMany({ where: { phoneNumber: phone } });
   await db.user.create({ data: { id: member, name, email: member + "@test.ruken.invalid", phoneNumber: phone, phoneNumberVerified: true,
@@ -71,7 +90,7 @@ test("look up finds a member and opens their account", async ({ page }, info) =>
     await search(handle);
     await waitForState(room(page), "failed");
     await checkPage(page);
-    await page.getByRole("button", { name: "Try again" }).focus();
+    await walkTo(page, page.getByRole("button", { name: "Try again" }));
     await pressPad(page, PAD.a);
     await expect(found).toContainText(name);
 
@@ -86,6 +105,14 @@ test("look up finds a member and opens their account", async ({ page }, info) =>
     await expect(page).toHaveURL("/staff/find");
     await expect(box(page)).toHaveValue(handle);
     await expect(found).toContainText(name);
+
+    // What holds a phone number's digits is not kept in the tab, whatever else was typed with it.
+    await search("marsh " + phone.slice(2, 11));
+    await waitForState(room(page), "empty");
+    await page.reload();
+    await waitForState(room(page), "ready");
+    await expect(box(page)).toHaveValue("");
+    expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain(phone.slice(2, 11));
 
     // Next time, who was looked up is there first.
     await openApp(page, "/staff/desk");
@@ -115,8 +142,8 @@ test("personal details wait for a why", async ({ page }, info) => {
     await pageHasSettled(page);
     await padReachesEverything(page);
 
-    // The pad alone: open the card, pick, and show.
-    await gate.getByRole("button", { name: "Show them" }).focus();
+    // The pad alone: walk to the button, open the card, pick the first, and walk down past the others to show them.
+    await walkTo(page, gate.getByRole("button", { name: "Show them" }));
     await pressPad(page, PAD.a);
     await waitForState(gate, "asking");
     const card = page.getByRole("dialog", { name: "Why do you need to see them?" });
@@ -125,23 +152,31 @@ test("personal details wait for a why", async ({ page }, info) => {
     // Only the owner and Leads can say the law.
     await expect(card.getByRole("radio")).toHaveCount(3);
     await expect(card.getByRole("button", { name: "Show them" })).toBeDisabled();
-    await card.getByRole("radio", { name: "A report" }).focus();
+    await walkTo(page, card.getByRole("radio", { name: "A help chat" }));
     await pressPad(page, PAD.a);
     expect(await db.staffRecord.count({ where: { actorId: id, action: "account.details" } })).toBe(0);
     await page.route("**/details", route => route.abort(), { times: 1 });
-    await card.getByRole("button", { name: "Show them" }).focus();
+    await walkTo(page, card.getByRole("button", { name: "Show them" }));
+    await expect(card.getByRole("radio", { name: "A help chat" })).toBeChecked();
     await pressPad(page, PAD.a);
     await waitForState(gate, "failed");
     await expect(card.getByRole("alert")).toHaveText("We couldn't show them. Try again.");
+    // While it is asked again, the reasons take no press.
+    let answer = () => {};
+    const held = new Promise<void>(done => { answer = done; });
+    await page.route("**/details", async route => { await held; await route.continue(); }, { times: 1 });
     await pressPad(page, PAD.a);
+    await expect(card.locator("[inert]").getByText("Money")).toBeVisible();
+    answer();
     await waitForState(gate, "open");
     await expect(gate).toContainText(number);
     await expect(gate).toContainText("AUSTIN, TX");
     await expect(gate.getByRole("button", { name: "Hide again" })).toBeFocused();
-    await expect(gate).toContainText("You said why: A report. This look is in the record.");
+    await expect(gate).toContainText("You said why: A help chat. This look is in the record.");
+    await page.evaluate(() => scrollTo(0, 0));
     await checkPage(page);
     expect(await db.staffRecord.findMany({ where: { actorId: id, action: "account.details" }, select: { subjectId: true, why: true } }))
-      .toEqual([{ subjectId: member, why: "A report" }]);
+      .toEqual([{ subjectId: member, why: "A help chat" }]);
 
     // They hide again, and leaving hides them too.
     await gate.getByRole("button", { name: "Hide again" }).click();
@@ -190,4 +225,42 @@ test("a staff note is kept", async ({ page }, info) => {
     await expect(notes).toContainText(said);
     await expect(page.locator(".tile", { hasText: "What happened" })).toContainText("wrote a note on");
   } finally { await finish(); }
+});
+
+test("an account that is gone and too many looks both say so on a staff page", async ({ page }, info) => {
+  const { db, id, member, finish } = await helper(page, info, "878");
+  const key = "api:staff:look-up:" + id;
+  try {
+    await plugInPad(page);
+    await openApp(page, "/staff/find");
+    await db.user.update({ where: { id: member }, data: { status: "deleted" } });
+    expect((await page.goto("/staff/accounts/" + member))!.status()).toBe(404);
+    await waitForState(room(page), "failed");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This account is gone");
+    await checkPage(page);
+    await pageHasSettled(page);
+    await walkTo(page, page.getByRole("button", { name: "Back to Look up" }));
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL("/staff/find");
+    await waitForState(room(page), "ready");
+
+    await db.user.update({ where: { id: member }, data: { status: "active" } });
+    const full = { count: 120, lastRequest: BigInt(Date.now()) };
+    await db.rateLimit.upsert({ where: { key }, create: { id: crypto.randomUUID(), key, ...full }, update: full });
+    expect((await page.goto("/staff/accounts/" + member))!.status()).toBe(429);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wait a little");
+    await expect(room(page)).toContainText("You've done that a lot.");
+    await checkPage(page);
+    // A search says the same.
+    await page.getByRole("button", { name: "Back to Look up" }).click();
+    await expect(page).toHaveURL("/staff/find");
+    await box(page).fill("marsh");
+    await page.keyboard.press("Enter");
+    await waitForState(room(page), "nogo");
+    await expect(room(page)).toContainText("Wait a little");
+    await checkPage(page);
+  } finally {
+    await db.rateLimit.deleteMany({ where: { key } });
+    await finish();
+  }
 });

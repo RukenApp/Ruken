@@ -38,7 +38,7 @@
   <h1>{view.name}</h1>
   <Tile title={w.about}>
     <p>{[view.handle && words.shell.address(view.handle), w.since(since)].filter(Boolean).join(" · ")}</p>
-    <p>{[words.find.states[view.state], view.own && w.own].filter(Boolean).join(" · ")}</p>
+    <p>{[words.find.states[view.state], view.reported && words.find.reported, view.own && w.own].filter(Boolean).join(" · ")}</p>
   </Tile>
   <Tile title={w.pages}>
     {#if view.page && view.handle}
@@ -50,7 +50,7 @@
       <div>{#each view.games as { id, name, state, href } (id)}<Row icon="games" title={name} line={states[state]} href={href ?? undefined} />{/each}</div>
     {:else}<p>{w.noGames}</p>{/if}
   </Tile>
-  <Tile title={w.reports} more={view.decide && view.reports.length ? words.rooms.reports : undefined} onmore={() => visit(view.decide!)}>
+  <Tile title={view.own ? w.ownReports : w.reports} more={view.decide && view.reports.length ? w.allReports : undefined} onmore={() => visit(view.decide!)}>
     {#if view.reports.length}
       <div>{#each view.reports as { kind, count } (kind)}<Row icon="flag" title={words.queue.kinds[kind]} value={words.count(count)} />{/each}</div>
     {:else}<p>{w.noReports}</p>{/if}
@@ -58,12 +58,12 @@
   <Tile title={w.happened}>
     {#if happened.length}
       <div>{#each happened as { id, title, at } (id)}<Row {title} line={waited(at, view.now, locale)} />{/each}</div>
-    {:else}<p>{w.nothing}</p>{/if}
+    {:else}<p>{view.everyones ? w.nothing : w.ownNothing}</p>{/if}
     {#if !view.everyones}<p class="hint">{words.record.own}</p>{/if}
   </Tile>
   {#snippet side()}
-    <WhyGate id={view.id} law={view.law} now={view.now} sample={why} {blocked} bind:asking={whying} />
-    <StaffNote id={view.id} notes={view.notes} now={view.now} sample={note} {blocked} bind:asking={noting} />
+    <WhyGate id={view.id} own={view.own} law={view.law} now={view.now} sample={why} {blocked} bind:asking={whying} />
+    <StaffNote id={view.id} own={view.own} notes={view.notes} older={view.olderNotes} now={view.now} sample={note} {blocked} bind:asking={noting} />
     {#if view.own}<Tile title={words.call}><p>{view.solo ? w.ownSolo : w.ownCall}</p></Tile>{/if}
   {/snippet}
 </StaffPage>

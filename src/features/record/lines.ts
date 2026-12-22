@@ -57,7 +57,9 @@ const REASON = /^[a-z][a-z_]{1,31}$/;
  * What a person or the AI wrote, with the common shapes of an email address, a phone number and a birth date blotted out.
  * What could be either is hidden. It knows shapes, not meaning: a name, a street or an unusual shape stays.
  */
-function blot(text: string | undefined, at: Date) {
+export function blot(text: string, at: Date): string;
+export function blot(text: string | undefined, at: Date): string | undefined;
+export function blot(text: string | undefined, at: Date) {
   return text?.replace(PERSONAL, (found, ...rest) => {
     const { full, short } = rest.at(-1) as { full?: string; short?: string };
     return isNear(full, short, at) ? found : "•••";

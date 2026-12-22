@@ -433,6 +433,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/look-up.pw.ts` › `look up finds a member and opens their account`
 - `tests/journeys/staff/look-up.pw.ts` › `personal details wait for a why`
 - `tests/journeys/staff/look-up.pw.ts` › `a staff note is kept`
+- `tests/journeys/staff/look-up.pw.ts` › `an account that is gone and too many looks both say so on a staff page`
 
 ### H. Pictures, banners and links checked first
 

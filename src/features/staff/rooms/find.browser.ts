@@ -2,6 +2,7 @@ import { match } from "../../../params/id.ts";
 
 export { default as Find } from "../Find.svelte";
 export { default as AccountPage } from "../AccountPage.svelte";
+export { default as StaffError } from "../StaffError.svelte";
 
 export type PersonState = "member" | "maker" | "staff" | "paused" | "gone" | "leaving";
 export interface PersonFound { id: string; name: string; handle: string | null; since: string; state: PersonState; reported: boolean }
@@ -37,6 +38,7 @@ export interface AccountView extends PersonFound {
   /** False when `happened` holds this person's own lines alone. */
   everyones: boolean;
   notes: Note[];
+  olderNotes: boolean;
 }
 
 export const WHYS = ["help", "report", "money", "law"] as const;

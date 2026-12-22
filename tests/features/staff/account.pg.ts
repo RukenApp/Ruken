@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import type { AccountView } from "../../../src/features/staff/staff.browser.ts";
+import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // The account page and its two presses, through their own routes, on the real database.
@@ -64,6 +67,28 @@ async function press(path: "details" | "notes", body: object, { id = dana, job =
   return { status: response.status, raw, said: raw ? JSON.parse(raw) : null };
 }
 const lines = (action?: string) => db.staffRecord.findMany({ where: { action }, orderBy: [{ at: "asc" }] });
+/**
+ * Refuses to give a phone number, or anything of a session, to a transaction that has not written its why. The two tables
+ * are read through views while `work` runs, and only a column that is asked for runs its check.
+ */
+async function withDetailsGuarded(work: () => unknown) {
+  await db.$executeRaw`CREATE FUNCTION after_why(value text) RETURNS text STABLE LANGUAGE plpgsql AS $$ BEGIN
+    IF NOT EXISTS (SELECT FROM "StaffRecord" WHERE action = 'account.details' AND xmin = pg_current_xact_id()::xid) THEN RAISE 'read before the why'; END IF;
+    RETURN value; END $$`;
+  const guarded = { User: "phoneNumber", Session: "userAgent" };
+  for (const [table, column] of Object.entries(guarded)) {
+    const names = await db.$queryRaw<{ name: string }[]>`SELECT column_name AS name FROM information_schema.columns WHERE table_name = ${table} AND table_schema = 'public'`;
+    await db.$executeRawUnsafe(`ALTER TABLE "${table}" RENAME TO "${table}Kept"`);
+    await db.$executeRawUnsafe(`CREATE VIEW "${table}" AS SELECT ${names.map(({ name }) => name === column ? `after_why("${name}") AS "${name}"` : `"${name}"`).join(", ")} FROM "${table}Kept"`);
+  }
+  try { await work(); } finally {
+    for (const table of Object.keys(guarded)) {
+      await db.$executeRawUnsafe(`DROP VIEW "${table}"`);
+      await db.$executeRawUnsafe(`ALTER TABLE "${table}Kept" RENAME TO "${table}"`);
+    }
+    await db.$executeRaw`DROP FUNCTION after_why`;
+  }
+}
 /** Refuses every new line while `work` runs, as a record that cannot be written would. */
 async function withNoRecord(work: () => unknown) {
   await db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT no_more CHECK (false) NOT VALID`;
@@ -103,6 +128,12 @@ it("shows the details after a why, and the why is in the record", async () => {
 });
 
 it("reads no detail before the why is written, and writes no why when the read fails", async () => {
+  await withDetailsGuarded(async () => {
+    // Read on its own, each one is refused.
+    await expect((async () => await db.user.findUnique({ where: { id: dana }, select: { phoneNumber: true } }))()).rejects.toThrow("read before the why");
+    await expect((async () => await db.session.findFirst({ where: { userId: dana }, select: { userAgent: true } }))()).rejects.toThrow("read before the why");
+    expect((await press("details", { why: "help" })).said).toMatchObject({ phone: "+1 312 555 0142", places: [{ place: "AUSTIN, TX" }] });
+  });
   const before = await lines("account.details");
   await withNoRecord(() => expect(press("details", { why: "help" })).rejects.toThrow());
   // The read breaks after the line is written, so the line goes with it.
@@ -153,6 +184,35 @@ it("refuses an empty note, one too long and one about nobody, and keeps nothing 
   expect((await press("notes", { account: dana, words: "é".repeat(1000) })).status).toBe(200);
 });
 
+it("blots out an email address, a phone number and a birthday before it keeps a note, and still takes the same press twice", async () => {
+  const key = crypto.randomUUID();
+  const note = { account: dana, words: "Rang from (312) 555-0142, wrote from dana@example.test, born 3 February 2001. Asked on " + at.toISOString().slice(0, 10) + "." };
+  const [first, again] = [await press("notes", note, { key }), await press("notes", note, { key })];
+  const kept = "Rang from •••, wrote from •••, born •••. Asked on " + at.toISOString().slice(0, 10) + ".";
+  expect(first.said).toMatchObject({ id: key, words: kept });
+  expect(again.said).toEqual(first.said);
+  expect(await db.staffNote.findUnique({ where: { id: key } })).toMatchObject({ words: kept });
+  expect((await open()).raw).toContain(kept);
+});
+
+it("takes no note about yourself, and says when an account has older notes than it shows", async () => {
+  const before = [await db.staffNote.count(), (await lines()).length];
+  for (const job of ["owner", "help"] as const) expect((await press("notes", { account: staffer, words: "All fine" }, { job })).status).toBe(404);
+  expect([await db.staffNote.count(), (await lines()).length]).toEqual(before);
+  expect((await open()).view).toMatchObject({ olderNotes: false });
+  const about = { subjectKind: "account", subjectId: other, byId: staffer };
+  await db.staffNote.createMany({ data: Array.from({ length: 100 }, (_, n) => ({ ...about, words: "Note " + n, at: new Date(at.getTime() + n) })) });
+  expect((await open(other)).view!.olderNotes).toBe(false);
+  await db.staffNote.create({ data: { ...about, words: "The first", at: new Date(at.getTime() - 1) } });
+  const { notes, olderNotes } = (await open(other)).view!;
+  expect([notes.length, notes[0]!.words, notes.at(-1)!.words, olderNotes]).toEqual([100, "Note 99", "Note 0", true]);
+});
+
+it("still opens your own details with a why, and writes the look", async () => {
+  expect((await press("details", { why: "help" }, { id: staffer })).said).toEqual({ phone: null, places: [] });
+  expect((await lines("account.details")).at(-1)).toMatchObject({ actorId: staffer, subjectId: staffer, why: "A help chat" });
+});
+
 it("shows everyone's lines to those who may see the record, and only their own to anyone else", async () => {
   const { appendRecord } = await import("../../../src/features/record/record.ts");
   await db.$transaction(tx => appendRecord(tx as never, { actor: "person", actorId: other, job: "checker", at: new Date(), action: "account.strike",
@@ -169,4 +229,16 @@ it("says when it is your own account, and sends a Checker to the games and repor
   expect((await open(dana, "checker")).view).toMatchObject({ decide: "/staff/reports", state: "member", games: [] });
   await db.pageTakedown.create({ data: { pageUserId: dana, reason: "other", byId: staffer, at } });
   expect((await open()).view!.page).toBe("down");
+});
+
+it("leaves none of a deleted person's details in the notes that outlive them", async () => {
+  const id = "q".repeat(24), number = "+13125550177", email = "quinn@example.test";
+  await db.user.create({ data: { id, name: "Quinn", email, phoneNumber: number, adultOn: new Date("2001-02-03") } });
+  expect((await press("notes", { account: id, words: `Quinn is ${number} or 312-555-0177, ${email}, 02/03/2001.` })).status).toBe(200);
+  const clock = new TestClock(at.toISOString()), deps = { prisma: db, clock, files: new MemoryFileStore(), secret: "test-secret-that-is-long-enough" };
+  await requestDeletion(deps, id);
+  clock.advance(15 * 864e5);
+  expect(await purgeDueAccounts(deps)).toBe(1);
+  expect(await db.staffNote.findMany({ where: { subjectId: id }, select: { words: true } })).toEqual([{ words: "Quinn is ••• or •••, •••, •••." }]);
+  expect((await open(id)).status).toBe(404);
 });
