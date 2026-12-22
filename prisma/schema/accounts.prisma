@@ -148,6 +148,20 @@ model User {
   helpMessages       HelpMessage[]   @relation("HelpWriter")
   hiddenHelpMessages HelpMessage[]   @relation("HelpModerator")
   helpReports        HelpReport[]
+
+  // The staff portal's tables point at a person; they are declared in staff.prisma.
+  staffMember       StaffMember?
+  staffTicks        StaffTick[]
+  staffCodeApp      StaffCodeApp?
+  staffSessions     StaffSession[]
+  strikes           AccountStrike[]
+  holds             AccountHold[]
+  pageTakedowns     PageTakedown[]
+  mediaChecks       MediaCheck[]
+  appeals           Appeal[]
+  moderationNotices ModerationNotice[]
+  staffAway         StaffAway?
+  staffPractice     StaffPractice[]
 }
 
 model Session {

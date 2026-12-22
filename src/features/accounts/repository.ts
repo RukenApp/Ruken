@@ -615,6 +615,10 @@ function removedGames(makerUserId: string) {
 
 export async function accountFiles(prisma: AccountDatabase, userId: string) {
   const page = await prisma.makerPage.findUnique({ where: { userId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
+  // A link's key is the link's id and names no object, so only pictures and banners are asked for.
+  const checks = await prisma.mediaCheck.findMany({
+    where: { ownerId: userId, kind: { in: ["photo", "banner"] } }, select: { key: true },
+  });
   const games = await prisma.game.findMany({ where: removedGames(userId), select: { publicId: true } });
   const live = await prisma.game.findMany({
     where: { makerUserId: userId, state: "live" },
@@ -637,7 +641,10 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
       ...g.pictures.map(p => p.key), ...g.updates.map(u => u.pictureKey)]));
     return held.filter(key => !used.has(key));
   }
-  return { photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, games, orphanedKeys };
+  return {
+    checkedKeys: checks.map(check => check.key),
+    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, games, orphanedKeys,
+  };
 }
 
 export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string) {
@@ -654,6 +661,21 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
       select: { email: true, phoneNumber: true },
     });
     const posts = await lockPostsOf(tx, userId);
+    // What staff decided about the person, and their own time on staff. A hold names its strike, so it goes first.
+    // BannedPhone, StaffRecord, AiCall, StaffNote, StaffAsk and StaffLookOver stay: they hold opaque ids at most, and
+    // the ban and the record must outlive the account.
+    await tx.moderationNotice.deleteMany({ where: { userId } });
+    await tx.appeal.deleteMany({ where: { userId } });
+    await tx.mediaCheck.deleteMany({ where: { ownerId: userId } });
+    await tx.pageTakedown.deleteMany({ where: { pageUserId: userId } });
+    await tx.accountHold.deleteMany({ where: { userId } });
+    await tx.accountStrike.deleteMany({ where: { userId } });
+    await tx.staffPractice.deleteMany({ where: { userId } });
+    await tx.staffAway.deleteMany({ where: { userId } });
+    await tx.staffSession.deleteMany({ where: { userId } });
+    await tx.staffCodeApp.deleteMany({ where: { userId } });
+    await tx.staffTick.deleteMany({ where: { userId } });
+    await tx.staffMember.deleteMany({ where: { userId } });
     await tx.helpReport.deleteMany({ where: { userId } });
     await tx.helpMessage.deleteMany({ where: { userId } });
     // Purge keeps a user tombstone, so ON DELETE SET NULL won't run.
