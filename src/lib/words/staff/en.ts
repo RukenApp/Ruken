@@ -22,6 +22,11 @@ export const words = {
     scam: "It's a scam or asks for passwords", private_info: "It shares someone's private info", other: "Something else",
   },
   left: "Left up. The reports are closed.", removed: "Taken down. The reports are closed.",
+  // Under the buttons of a game, when one press on it is someone else's.
+  rest: {
+    down_reported: "You reported this game, so someone else takes it down.", down_yours: "This game is yours, so someone else takes it down.",
+    let_in: "This game is yours, so someone else lets it in or sends it back.",
+  },
   // Nobody decides a case of their own, unless nobody else on staff can.
   own: { yours: "This is yours, so someone else decides.", reported: "You reported this, or something under it, so someone else decides.",
     on_your_game: "This is on your game, so someone else decides.",

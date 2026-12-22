@@ -3,7 +3,7 @@ import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { GAME_PARTS, NOTE_LETTERS, type Fix } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
 import { caseView, revision } from "../case.ts";
-import { ownFor, pressOf, tooMany } from "./record.ts";
+import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const words = pickMakerWords("en").checks;
@@ -17,9 +17,12 @@ export async function review(access: Access) {
   const { checks, userId, slug } = access;
   const game = await checks.gameForReview(userId, slug);
   if (!["live", "waiting", "taken_off", "sent_back"].includes(game.state)) throw new GameError(words.missing, 404);
-  const view = caseView(game, await checks.files(userId, game)), own = await ownFor(access, await checks.ownCase(userId, game));
+  const view = caseView(game, await checks.files(userId, game)), whose = await checks.whoseGame(userId, slug);
   // Someone who reported the game may still let it in or send it back, but not take it down.
-  return own === "reported" && view.waiting ? { ...view, own: null, canRemove: false } : { ...view, own };
+  const letIn = await ownFor(access, { ...whose, reporters: [] }), down = await ownFor(access, whose, TAKES_DOWN);
+  const can = { canPlay: view.canPlay && !letIn, waiting: view.waiting && !letIn, canRemove: view.canRemove && !down };
+  const rest = can.waiting && view.canRemove ? restOf(down) : can.canRemove && view.waiting && letIn ? "let_in" as const : null;
+  return { ...view, ...can, rest, own: can.waiting || can.canRemove ? null : letIn ?? down };
 }
 
 function fixes(parts: unknown) {
@@ -40,7 +43,7 @@ export const DECIDE_GAME_BYTES = (GAME_PARTS.length + 1) * NOTE_LETTERS * 6 + 81
 
 /** A call on a game waiting to get in. "Play it yourself" is one too, because it opens a session on the game's own address. */
 export const decideGame: PressRun = async (access, body) => {
-  const { checks, userId, slug } = access, press = pressOf(access);
+  const { checks, userId, slug } = access, press = pressOf(access, body.do === "take-down" ? TAKES_DOWN : undefined);
   // The features below staff keep their own check of who may do this, and it comes before anything the body says.
   await checks.requireStaff(userId);
   if (typeof body.version !== "string") throw new GameError(words.changed, 409);

@@ -4,7 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
-import { decided, fingerprint, ownOf, receipted, recordOutcomes, type Player, type Refusal, type Result } from "../actions/actions.ts";
+import { decided, fingerprint, receipted, recordOutcomes, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
@@ -123,7 +123,7 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
     return { result: { reported: !!change.report } };
   }
   const { decision, by } = change;
-  const press = await decided(tx, by, ownOf(post.userId, await reportsBy(tx, by.actorId, reviewId, onAnswer), by.actorId, review.game.makerUserId));
+  const press = await decided(tx, by, await whoseReview(change.post, reviewId, tx));
   if (!press) return 404;
   if (post.changedAt.toISOString() !== decision.version) return 409;
   if (!await tx.reviewReport.count({ where: { reviewId, onAnswer, ...active } })) return 404;
@@ -149,8 +149,13 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
 }
 
 /** One person's reports on a post. A review taken down closes those on its answer too, so for a review they count. */
-const reportsBy = (tx: Tx, userId: string, reviewId: string, onAnswer: boolean) =>
-  tx.reviewReport.findMany({ where: { userId, reviewId, onAnswer: onAnswer || undefined }, select: { userId: true } });
+export async function whoseReview(kind: PostKind, id: string, db: Tx = prisma()): Promise<Whose> {
+  const onAnswer = kind === "answer";
+  const { userId, game, answer, reports } = await db.playerReview.findUniqueOrThrow({ where: { id }, select: { userId: true,
+    game: { select: { makerUserId: true } }, answer: { select: { userId: true } },
+    reports: { where: { onAnswer: onAnswer || undefined }, select: { userId: true } } } });
+  return { writer: onAnswer ? answer!.userId : userId, reporters: reports.map(report => report.userId), maker: game.makerUserId };
+}
 
 async function staff(tx: Tx, userId: string) {
   const roles = await tx.staffAssignment.findMany({ where: { userId, ...active }, select: { role: true } });
@@ -267,16 +272,15 @@ export async function reviewCase(userId: string, kind: PostKind, id: string) {
   const onAnswer = kind === "answer";
   const row = await prisma().playerReview.findFirst({
     where: { id, ...up, ...(onAnswer ? { answer: up } : {}), game: live },
-    select: { words: true, stars: true, changedAt: true, userId: true, user: { select: { name: true } },
-      game: { select: { slug: true, name: true, makerUserId: true } },
-      answer: { select: { words: true, changedAt: true, userId: true, user: { select: { name: true } } } },
+    select: { words: true, stars: true, changedAt: true, user: { select: { name: true } },
+      game: { select: { slug: true, name: true } },
+      answer: { select: { words: true, changedAt: true, user: { select: { name: true } } } },
       reports: { where: { onAnswer, ...active }, select: { reason: true, note: true, changedAt: true }, orderBy: { changedAt: "asc" } },
     },
   });
   if (!row?.reports.length) return null;
-  const post = onAnswer ? row.answer! : row, { makerUserId, ...game } = row.game;
-  return { id, kind, game, words: post.words, stars: onAnswer ? null : row.stars,
+  const post = onAnswer ? row.answer! : row;
+  return { id, kind, game: row.game, words: post.words, stars: onAnswer ? null : row.stars,
     writer: post.user.name, version: post.changedAt.toISOString(),
-    own: ownOf(post.userId, await reportsBy(prisma(), userId, id, onAnswer), userId, makerUserId),
     reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })) };
 }
