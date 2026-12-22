@@ -10,7 +10,7 @@ import type { PressRun } from "./shell.ts";
 
 const { shell: words, account, standing: w } = pickStaffWords("en");
 const refusals: Record<Exclude<StandingRefusal, "missing">, string> = {
-  leaving: w.leaving, staff: account.onStaff, gone: w.isGone, held: w.already, last: w.last, changed: words.changed,
+  leaving: w.leaving, staff: account.onStaff, gone: w.isGone, held: w.already, last: w.last, changed: w.changed,
 };
 
 export async function standingOf(id: string): Promise<Standing> {

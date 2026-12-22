@@ -74,7 +74,7 @@ it("goes from a warning to 7 days and 30 days, then says a 4th strike needs more
   ].map(line => ({ action: "account.strike", actorId: staffer, room: "safety", subjectKind: "account", doneAlone: false, ...line })));
 
   const fourth = await press(id, strike({ step: "forGood" }));
-  expect([fourth.status, fourth.said.says]).toEqual([409, "They have 3 strikes. A 4th closes the account, and we can't do that here yet."]);
+  expect([fourth.status, fourth.said.says]).toEqual([409, "They have 3 strikes. That's the most we can give."]);
   expect(await kept(id)).toEqual({ strikes, holds, told, lines });
 });
 
@@ -118,7 +118,7 @@ it("lifts every suspension that runs, leaves the strike, and says why in the rec
   expect([running.length, running[0]]).toEqual([2, said.standing.hold!.id]);
   for (const some of [running[0]!, running[1]!, [...running, "another"], [running[0]!, running[0]!]]) {
     const { status, said: refused } = await press(id, lift(some));
-    expect([status, refused.says, refused.standing]).toEqual([409, "Someone changed this while you had it open. Open it again to see the latest.", said.standing]);
+    expect([status, refused.says, refused.standing]).toEqual([409, "Someone changed this while you had it open. This is how it is now.", said.standing]);
   }
   const { status, said: lifted } = await press(id, lift(running), { job: "owner" });
   expect([status, lifted.until, lifted.standing.hold, lifted.standing.holds.map(({ state }) => state), lifted.standing.next]).toEqual([200, null, null, ["lifted", "lifted"], "forGood"]);
