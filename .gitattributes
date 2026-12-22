@@ -1,0 +1,2 @@
+# Every text file is LF on every system: tests compare files byte for byte, and scripts run in Linux containers.
+* text=auto eol=lf

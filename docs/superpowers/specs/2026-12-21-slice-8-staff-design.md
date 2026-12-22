@@ -805,7 +805,7 @@ Nothing imports up. In particular: `accounts` does not import `staff` (the hook 
 
 `src/lib/words/staff/` holds every staff word, complete in shape and in English in Unit A, grouped by room. Members' words go where the member reads them: the notices in `src/lib/words/inbox/`; `Being checked`, `We couldn't use your new picture`, the taken-down Tile and the look-again card in `src/lib/words/profiles/`; the Studio's notices in `src/lib/words/maker/`; `/held` and the two switch lines in `src/lib/words/site/`, which a route picks and hands down (section 7.4). **`src/lib/words/en.ts` gains nothing**, so `/feed`'s first load does not grow.
 
-### Architecture rules (`tests/architecture.test.ts`)
+### Architecture rules (`tests/architecture.test.ts` and, for the staff rules, `tests/staff-rules.test.ts`)
 
 Added in Unit A unless a unit is named, each shown to fail when broken by a mutation quoted in the PR text:
 
@@ -946,7 +946,8 @@ A file in this table is changed by one open PR at a time. The table says which u
 |---|---|
 | `prisma/`, `tests/scripts/rollback/`, `tests/scripts/slice8-migrations.pg.ts` | A |
 | `scripts/seed-preview.ts`, `tests/scripts/seed.pg.ts`, `seed.test.ts` | A, M |
-| `tests/architecture.test.ts` | A; C (rule 10); D (shrinks `NOT_YET`); M (removes it) |
+| `tests/architecture.test.ts` | A; C (rule 10) |
+| `tests/staff-rules.test.ts` | A; D (shrinks `NOT_YET`); M (removes it) |
 | `tests/features/staff/presses.ts` (joins the files below) | A |
 | `tests/features/staff/presses/<unit>.ts` | A writes each with its rows `NOT_BUILT`; then only the unit it is named for |
 | `src/features/record/` (`tell` included) | A; I (spot checks, budget reads, and its reads over `AiCall`) |
@@ -1017,7 +1018,7 @@ The places that more than one lane touches each have a fixed order: `profiles/` 
 | Postgres, privacy | notices per reporter and per inbox; the taken-down page; held media per viewer and its cache headers; a held account on every read, and its computer key on `/api/v1/`; the new `inbox/parity.pg.ts` cases; the purge | who sees what |
 | Postgres, concurrency | two answers to one ask at once (one wins); two uploads at once (one pending, none orphaned); a hide racing a staff take-down (one outcome, one line each); two job changes at once; two set-ups at once | writes under load |
 | Migration and rollback | `slice8-migrations.pg.ts`, steps 1 to 9 | additive only; append-only; refuses with rows; lock timeout |
-| Architecture | `tests/architecture.test.ts` with section 10's rules, each with its mutation | layers, the record's one home, the AI's folder, the fakes, the feed |
+| Architecture | `tests/architecture.test.ts` and `tests/staff-rules.test.ts` with section 10's rules, each with its mutation | layers, the record's one home, the AI's folder, the fakes, the feed |
 | No spend | the production-root test; a `fetch` stub that fails the suite on any request to a host that is not the app's own | invariant 14 |
 | Parity | `tests/packages/ruken-parity.test.ts`, `ruken-pack.test.ts`, `ruken-v1-golden.test.ts` | look again and a maker's report in the browser, the CLI and MCP; V1's words unchanged |
 | Consent and site | the consent test; `tests/routes/privacy-cookies.test.ts`; `tests/features/pages/signed.test.ts` (unchanged); `tests/journeys/legal.pw.ts`; the no-raw-words and layout-words tests; `robots.txt` and `sitemap.xml` (no staff address) | the frame |

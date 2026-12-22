@@ -1,0 +1,62 @@
+import { json, type RequestEvent } from "@sveltejs/kit";
+import { systemClock } from "../../../lib/clock.ts";
+import { pickMakerWords } from "../../../lib/words/maker/index.ts";
+import { GAME_PARTS, type Fix } from "../../checks/checks.ts";
+import { GameError } from "../../games/games.ts";
+import { caseView, revision } from "../case.ts";
+import { report } from "./reports.ts";
+import { access, noStore, type Access, type StaffEvent } from "./shell.ts";
+
+const words = pickMakerWords("en").checks;
+
+export async function queue({ checks, userId }: Access) {
+  const { waiting, week } = await checks.list(userId);
+  return { waiting: waiting.filter(game => !game.decided), week, now: systemClock.epochMs() };
+}
+
+export async function review({ checks, userId, slug }: Access) {
+  const game = await checks.gameForReview(userId, slug);
+  if (!["live", "waiting", "taken_off", "sent_back"].includes(game.state)) throw new GameError(words.missing, 404);
+  return caseView(game, await checks.files(userId, game));
+}
+
+function fixes(parts: unknown) {
+  if (!Array.isArray(parts)) throw new GameError(words.tick);
+  return parts.map((item: Partial<Fix> | null): Fix => {
+    const part = GAME_PARTS.find(key => key === item?.part);
+    if (!part || typeof item?.reason !== "string" || (item.note != null && typeof item.note !== "string"))
+      throw new GameError(words.reason);
+    return { part, reason: item.reason, note: item.note };
+  });
+}
+
+export async function staffApi(event: StaffEvent & Pick<RequestEvent, "request">, reports: boolean) {
+  const reply = (body: unknown, status = 200) => json(body, { status, headers: noStore });
+  try {
+    const here = access(event);
+    const { checks, userId, slug } = here;
+    if (event.request.method === "GET") return reply(await (reports ? report(here) : review(here)));
+    await checks.requireStaff(userId, reports);
+    const body = await event.request.json().catch(() => null);
+    if (!body || typeof body.version !== "string") throw new GameError(words.changed, 409);
+    const reason = typeof body.reason === "string" ? body.reason : "";
+    if (reports) {
+      if (body.do !== "leave-up" && body.do !== "take-down") throw new GameError(words.action);
+      return reply(await checks.resolveReports(userId, slug, body.version,
+        body.do === "leave-up" ? { do: "leave-up" } : { do: "take-down", reason }));
+    }
+    const game = await checks.gameForReview(userId, slug);
+    if (revision(game) !== body.version) throw new GameError(words.changed, 409);
+    const seen = game.changedAt?.toISOString();
+    switch (body.do) {
+      case "look": return reply({ look: (await checks.look(userId, game)).look });
+      case "accept": return reply(await checks.decide(userId, game, { do: "accept", seen }));
+      case "send-back": return reply(await checks.decide(userId, game, { do: "send-back", parts: fixes(body.parts), seen }));
+      case "take-down": return reply(await checks.decide(userId, game, { do: "take-down", reason, seen }));
+      default: throw new GameError(words.action);
+    }
+  } catch (cause) {
+    if (cause instanceof GameError) return reply({ says: cause.message }, cause.status);
+    throw cause;
+  }
+}
