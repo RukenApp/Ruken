@@ -1,40 +1,183 @@
+<!-- Reports: everything members reported, for a person to decide (staff.html #reports). Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
-  import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import Tile from "../../lib/ui/Tile.svelte";
+  import { tick, untrack } from "svelte";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import Button from "../../lib/ui/Button.svelte";
+  import Chips from "../../lib/ui/Chips.svelte";
+  import EmptyState from "../../lib/ui/EmptyState.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import Row from "../../lib/ui/Row.svelte";
+  import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
+  import { pickStaffWords } from "../../lib/words/staff/index.ts";
+  import { send } from "../actions/actions.browser.ts";
+  import ReasonCard from "./ReasonCard.svelte";
   import StaffPage from "./StaffPage.svelte";
-  import ReportRows from "./ReportRows.svelte";
-  import { visit, type Reports } from "./views.ts";
-  let { onback, view }: { onback?: () => void; view: Reports } = $props();
-  const posts = pickStaffWords(getWords().locale);
-  const { staff: w } = pickMakerWords(getWords().locale);
+  import { age, pageReasons, visit, type ReportQueue, type ReportRow } from "./views.ts";
+
+  type Go = "take" | "leave" | "down";
+  type Result = "done" | "gone" | "changed" | "limited" | "failed";
+  type Show = "everything" | "yours";
+  let { view, onback, sample }: {
+    view: ReportQueue; onback?: () => void;
+    sample?: { show?: Show; picked?: number; ask?: "leave" | "down"; results?: Result[]; said?: string };
+  } = $props();
+  const { locale, moderation } = getWords();
+  const staff = pickStaffWords(locale), { queue: w, shell } = staff, help = pickGetHelpWords(locale).report.reasons;
+  const notes = { done: "", gone: staff.held.gone, changed: w.again, limited: shell.limited, failed: staff.failed };
+  const keyOf = ({ kind, id }: Pick<ReportRow, "kind" | "id">) => kind + "/" + id;
+
+  const start = untrack(() => ({ view, sample }));
+  let rows = $state(start.view.rows), show = $state<string>(start.sample?.show ?? "everything");
+  let picked = $state(start.view.rows.filter(({ own }) => !own).slice(0, start.sample?.picked ?? 0).map(keyOf));
+  let results = $state<Record<string, Result>>(Object.fromEntries((start.sample?.results ?? []).map((result, i) => [keyOf(start.view.rows[i]!), result])));
+  let ask = $state<"leave" | "down" | undefined>(start.sample?.ask), going = $state<Go | undefined>();
+  let toast = $state.raw<{ message: string; kind: "plain" | "note" | "failed"; retry?: () => void } | undefined>(start.sample?.said ? { message: start.sample.said, kind: "plain" } : undefined);
+  let list: HTMLElement | undefined = $state(), barHeight = $state(0);
+  let opener: HTMLElement | null = null;
+
+  const shown = $derived(show === "yours" ? rows.filter(({ taken }) => taken?.you) : rows);
+  const chosen = $derived(rows.filter(row => picked.includes(keyOf(row))));
+  const games = $derived(chosen.some(({ kind }) => kind === "game"));
+  const reasons = $derived(sharedReasons(chosen));
+  const barState = (go?: Go) => !going ? "rest" : going === go ? "busy" : "disabled";
+
+  // The row of buttons comes up over the list, so a pick box that had the focus there moves clear of it.
+  $effect(() => {
+    const focused = document.activeElement;
+    if (barHeight && focused !== list && list?.contains(focused)) focused?.scrollIntoView({ block: "nearest" });
+  });
+
+  /** The reasons that fit every one of these. Each kind keeps a list of its own, and a game's is typed. */
+  function sharedReasons(about: ReportRow[]) {
+    const lists = about.map(({ kind }) => kind === "page" ? pageReasons(moderation.reasons)
+      : Object.entries(kind === "maker" ? help : staff.reasons).map(([value, title]) => ({ value, title })));
+    return (lists[0] ?? []).filter(({ value }) => lists.every(list => list.some(reason => reason.value === value)));
+  }
+  const title = ({ title }: ReportRow) => typeof title === "string" ? title : staff.stars(title.stars);
+  function line(row: ReportRow) {
+    const { taken } = row;
+    return [w.kinds[row.kind], row.about, staff.count(row.count), w.waiting(age(row.since, view.now, locale)), row.own && w.own,
+      taken && (taken.you ? w.taken : w.looking(taken.name ?? shell.left))].filter(Boolean).join(" · ");
+  }
+  const address = ({ kind, id }: ReportRow) => "/staff/reports/" +
+    (kind === "game" ? id : kind === "page" ? "page/" + id : kind === "maker" ? "help/" + id : "post/" + kind + "/" + id);
+
+  async function post(row: ReportRow, go: Go, reason: string): Promise<Result> {
+    const { kind, id, version } = row, down = go === "down", leave = down ? "take-down" : "leave-up";
+    const [path, body] = go === "take" ? ["reports", { kind, id }]
+      : kind === "game" ? ["reports/" + id, { do: leave, version }]
+      : kind === "page" ? ["reports/page/" + id, { do: leave, version, ...down && { reason } }]
+      : kind === "maker" ? ["help/" + id, { decision: down ? "take_down" : "leave", ...down && { reason } }]
+      : ["posts/" + kind + "/" + id, { action: leave, reason: down ? reason : null, version }];
+    try {
+      const { status } = await send("/api/staff/" + path, { method: "POST", id: crypto.randomUUID(), body },
+        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      return ({ 200: "done", 404: "gone", 409: "changed", 429: "limited" } as const)[status] ?? "failed";
+    } catch { return "failed"; }
+  }
+
+  /** WebKit gives a clicked button no focus, so the one pressed is remembered and not the one focused. */
+  const press = (event: MouseEvent) => { opener = event.currentTarget as HTMLElement; };
+  async function close() {
+    ask = undefined;
+    // The page behind the card is shut away until then.
+    await tick();
+    opener?.focus();
+  }
+
+  /** Sends one press for each, a few at a time. Each has its own line in the record, and one that fails stops no other. */
+  async function run(go: Go, about: ReportRow[], reason = "") {
+    if (going) return;
+    const place = shown.findIndex(row => row === about[0]);
+    ask = toast = undefined;
+    going = go;
+    const said: Result[] = [];
+    for (let i = 0; i < about.length; i += 4)
+      said.push(...await Promise.all(about.slice(i, i + 4).map(row => post(row, go, reason))));
+    const how = (...of: Result[]) => about.filter((_, i) => of.includes(said[i]!)), done = how("done").map(keyOf);
+    about.forEach((row, i) => { results[keyOf(row)] = said[i]!; });
+    if (go === "take") for (const row of rows) { if (done.includes(keyOf(row))) row.taken = { you: true }; }
+    else rows = rows.filter(row => !done.includes(keyOf(row)));
+    picked = [];
+    going = undefined;
+    const unsure = how("failed").length, not = how("gone", "changed", "limited").length, again = how("failed", "limited");
+    const all = go === "take" ? () => w.taken : go === "leave" ? w.allLeft : w.allDown;
+    const message = [done.length && all(done.length), unsure && staff.held.unsure(unsure), not && w.someFailed(not)].filter(Boolean).join(" ");
+    toast = again.length ? { message, kind: "failed", retry: () => run(go, again, reason) } : { message, kind: not ? "note" : "plain" };
+    await tick();
+    // The row of buttons is gone, and the focus with it. Someone who went on to something else meanwhile stays there.
+    const at = document.activeElement;
+    if (at && at !== document.body && at.isConnected) return;
+    const left = [...list?.querySelectorAll<HTMLElement>("[data-report-row]") ?? []];
+    ((left[place] ?? left.at(-1))?.querySelector<HTMLElement>("button") ?? list)?.focus();
+  }
 </script>
 
-<StaffPage {onback} title={w.reports} room="reports" back="/staff/desk" phase={view.games.length || view.pages.length || view.reviews.length || view.talks.length || view.help.length ? "ready" : "empty"}>
-  <Tile title={w.games}>
-    {#each view.games as game (game.game)}
-      <Row title={game.name} icon="flag" value={w.count(game.count)} onclick={() => visit("/staff/reports/" + game.game)} />
-    {:else}<p>{w.none}</p>{/each}
-  </Tile>
-  <Tile title={w.pages}>
-    {#each view.pages as page (page.handle)}
-      <Row title={page.name} line={"@" + page.handle} value={w.count(page.reports.length)} onclick={() => visit("/@" + page.handle)} />
-      <ReportRows reports={page.reports} />
-    {:else}<p>{w.none}</p>{/each}
-  </Tile>
-  {#each [view.reviews, view.talks] as group, index (index)}
-    <Tile title={index ? posts.talks : posts.reviews}>
-      {#each group as post (post.kind + post.id)}
-        <Row title={post.words || posts.stars(post.stars!)} line={posts.kind[post.kind] + " · " + post.game.name}
-          value={posts.count(post.count)} onclick={() => visit("/staff/reports/post/" + post.kind + "/" + post.id)} />
-      {:else}<p>{w.none}</p>{/each}
-    </Tile>
-  {/each}
-  <Tile title={posts.help}>
-    {#each view.help as answer (answer.id)}
-      <Row title={answer.words} line={answer.game} value={posts.count(answer.count)} onclick={() => visit("/staff/reports/help/" + answer.id)} />
-    {:else}<p>{w.none}</p>{/each}
-  </Tile>
+<StaffPage {onback} title={staff.reports} room="reports" back="/staff/desk" phase={shown.length ? "ready" : "empty"} blocked={!!ask}>
+  <Chips label={staff.reports} chips={[{ value: "everything", label: w.everything }, { value: "yours", label: w.yours }]}
+    bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => { picked = []; }} />
+  {#if shown.length}<p>{w.plain}</p>{/if}
+  <div class="list" tabindex="-1" data-view={show} bind:this={list} style:--bar-height={chosen.length ? `${barHeight / 16}rem` : undefined}>
+    {#each shown as row (keyOf(row))}
+      {@const key = keyOf(row)}
+      {@const on = picked.includes(key)}
+      {@const result = results[key]}
+      <article data-report-row={key} data-state={result ?? "rest"}>
+        {#if !row.own && result !== "gone" && result !== "changed"}
+          <button type="button" class="pick" aria-pressed={on} aria-label={w.pick + " · " + title(row)} disabled={!!going}
+            onclick={() => picked = on ? picked.filter(other => other !== key) : [...picked, key]}>
+            <span>{#if on}<Icon name="check" size="small" />{/if}</span>
+          </button>
+        {/if}
+        <div>
+          <Row title={title(row)} line={line(row)} onclick={() => visit(address(row))} />
+          {#if result && notes[result]}<p role="alert">{notes[result]}</p>{/if}
+        </div>
+      </article>
+    {:else}
+      {#if show === "yours"}<EmptyState icon="check" title={w.noneYours} line={w.noneYoursLine} />
+      {:else}<EmptyState icon="check" title={w.done} line={w.noReports} />{/if}
+    {/each}
+  </div>
+  {#if chosen.length}
+    <div class="bar" bind:offsetHeight={barHeight}>
+      <b role="status">{w.picked(chosen.length)}</b>
+      <Button variant="plain" state={barState()} onclick={() => { picked = []; list?.querySelector("button")?.focus(); }}>{shell.clear}</Button>
+      <Button variant="quiet" state={barState("take")} busyWord={shell.saving} onclick={event => { press(event); run("take", chosen); }}>{w.take}</Button>
+      <Button variant={games ? "main" : "quiet"} state={barState("leave")} busyWord={shell.saving} onclick={event => { press(event); ask = "leave"; }}>{w.leaveAll}</Button>
+      {#if games}<small>{w.gameAlone}</small>
+      {:else}<Button state={barState("down")} busyWord={shell.saving} onclick={event => { press(event); ask = "down"; }}>{w.downAll}</Button>{/if}
+    </div>
+  {/if}
 </StaffPage>
+{#if ask}
+  {@const go = ask}
+  <ReasonCard title={go === "leave" ? shell.sure : staff.reason} onclose={close} onpick={reason => run(go, chosen, reason)}
+    lines={[w.picked(chosen.length), w.eachLine]} go={go === "leave" ? w.leaveAll : w.downAll} reasons={go === "down" ? reasons : undefined} />
+{/if}
+{#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place="bottom" onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}
+
+<style>
+  .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); outline: none; }
+  /* A control that takes the focus stays clear of the top row and of the row of buttons under it. */
+  .list :global(button) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) calc(var(--bar-height, 0rem) + var(--space-2)); }
+  /* Room to scroll the last rows out from under a message at the foot, while it shows. */
+  :global(body:has(.toast)) .list { padding-bottom: calc(var(--toast-bottom) + 2 * var(--target)); }
+  article { display: flex; align-items: center; padding: var(--space-1) var(--space-2); border-radius: var(--radius-field); background: var(--felt-raised); }
+  article > div { flex: 1; min-width: 0; }
+  article :global(.row) { border-top: 0; }
+  article p { padding: 0 var(--space-2) var(--space-3); }
+  .pick { display: grid; place-items: center; flex: none; width: var(--target); height: var(--target); padding: 0; border: 0; border-radius: var(--radius-field); background: none; color: var(--chalk); cursor: pointer; }
+  .pick span { display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border: var(--line) solid var(--sage); border-radius: var(--radius-box); }
+  .pick[aria-pressed="true"] span { border-color: var(--pay-light); background: var(--felt-deep); color: var(--pay-light); }
+  .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; background: var(--felt); }
+  .bar b { flex: 1 1 auto; font-weight: var(--weight-strong); }
+  @media (max-width: 37.5rem) {
+    .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bar :global(button) { padding-inline: var(--space-2); font-size: var(--text-md); line-height: var(--line-tight); }
+    .bar :global(.plain) { justify-self: end; }
+    .bar > :global(:last-child) { grid-column: 1 / -1; }
+  }
+</style>
