@@ -1,20 +1,38 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
+import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
-import { appendRecord, type StaffJob } from "../../record/record.ts";
-import type { GameFound, PersonFound } from "../rooms/find.browser.ts";
+import { appendRecord, type NewLine, type StaffJob } from "../../record/record.ts";
+import type { AccountView, GameFound, GameState, Note, PersonFound, ReportKind } from "../rooms/find.browser.ts";
 
-// What Look up reads. A phone number is only ever compared here, and nothing in this file answers one.
+// What Look up and the account page read and write. A phone number is compared by `findByPhone` and answered by
+// `underWhy`, which writes the why first. Nothing else here reads one.
 
-/** Looks for a member, and opening one. */
+type Tx = Prisma.TransactionClient;
+/** Who pressed. */
+type By = { userId: string; job: StaffJob };
+
+/** Looks for a member, opening one, and notes. */
 const LOOKS: RateLimitRule = { max: 120, windowMs: 60_000 };
+/** Personal details opened. */
+const DETAILS: RateLimitRule = { max: 60, windowMs: 3_600_000 };
 const MOST = 20;
+const MOST_NOTES = 100;
 /** Owns the games of makers who left. It is nobody's account. */
 const CUSTODIAN = "ruken-custodian";
 
-/** Counts one look against this person's minute. */
+const existing = { status: { not: "deleted" as const }, NOT: { id: CUSTODIAN } };
+
+/** Writes what this person did to an account, in the transaction that does it. */
+const write = (tx: Tx, { userId, job }: By, subjectId: string, action: string, more: Pick<NewLine, "why" | "detail"> = {}) =>
+  appendRecord(tx, { actor: "person", actorId: userId, job, at: new Date(systemClock.epochMs()),
+    action, room: "find", subjectKind: "account", subjectId, ...more });
+
+/** Counts one look against this person's minute, and one why against their hour. */
 export const takeLook = (userId: string): Promise<RateLimitResult> =>
   createRateLimiter(prisma(), systemClock).hit("api:staff:look-up:" + userId, LOOKS);
+export const takeWhy = (userId: string): Promise<RateLimitResult> =>
+  createRateLimiter(prisma(), systemClock).hit("api:staff:details:" + userId, DETAILS);
 
 /**
  * What was typed, as two patterns: the start of an address, which is in small letters, and the start of a word in some
@@ -26,7 +44,7 @@ function patterns(term: string) {
 }
 
 /** Reports nobody has decided yet about these accounts, their games and what they wrote. It never reads who reported. */
-export async function reportsAbout(ids: string[]): Promise<{ userId: string; kind: string; count: number }[]> {
+export async function reportsAbout(ids: string[]): Promise<{ userId: string; kind: ReportKind; count: number }[]> {
   return prisma().$queryRaw`
     SELECT "userId", kind, count(*)::int AS count FROM (
       SELECT "pageUserId" AS "userId", 'page' AS kind FROM "PageReport" WHERE "pageUserId" = ANY(${ids})
@@ -71,7 +89,8 @@ export async function findByWords(term: string): Promise<{ people: PersonFound[]
       AND (p.handle LIKE ${starts} OR lower(' ' || u.name || E'\n ' || coalesce(p.name, '')) LIKE ${inNames})
     ORDER BY (p.handle = ${term}) IS TRUE DESC, (lower(u.name) = ${term}) DESC, lower(u.name), u.id LIMIT ${MOST}`;
   const games = await prisma().$queryRaw<GameFound[]>`
-    SELECT g.id, g.name, CASE WHEN m.id = ${CUSTODIAN} THEN 'Ruken' ELSE coalesce(p.name, m.name) END AS maker
+    SELECT g.id, g.name, CASE WHEN m.id = ${CUSTODIAN} THEN 'Ruken' ELSE coalesce(p.name, m.name) END AS maker,
+      nullif(m.id, ${CUSTODIAN}) AS "makerId"
     FROM "Game" g JOIN "User" m ON m.id = g."makerUserId" LEFT JOIN "MakerPage" p ON p."userId" = m.id
     WHERE g.state <> 'thrown_away' AND (g.slug LIKE ${starts} OR lower(' ' || g.name) LIKE ${inNames})
     ORDER BY (g.slug = ${term}) DESC, lower(g.name), g.id LIMIT ${MOST}`;
@@ -82,16 +101,66 @@ export async function findByWords(term: string): Promise<{ people: PersonFound[]
  * The account with this whole number, or nobody. Finding one is a look, so its line is written with the read. The query is
  * the same for every number, so a part of one and a whole one nobody has cannot be told apart.
  */
-export async function findByPhone(number: string, by: { userId: string; job: StaffJob }): Promise<PersonFound[]> {
+export async function findByPhone(number: string, by: By): Promise<PersonFound[]> {
   const id = await prisma().$transaction(async tx => {
-    const found = await tx.user.findUnique({
-      where: { phoneNumber: number, status: { not: "deleted" }, NOT: { id: CUSTODIAN } }, select: { id: true },
-    });
-    if (found) await appendRecord(tx, {
-      actor: "person", actorId: by.userId, job: by.job, at: new Date(systemClock.epochMs()),
-      action: "account.open", room: "find", subjectKind: "account", subjectId: found.id, detail: { by: "phone" },
-    });
+    const found = await tx.user.findUnique({ where: { phoneNumber: number, ...existing }, select: { id: true } });
+    if (found) await write(tx, by, found.id, "account.open", { detail: { by: "phone" } });
     return found?.id;
   });
   return id ? peopleOf([id]) : [];
 }
+
+/** Opens an account and writes that it was opened, or null when there is none. */
+export async function openAccount(id: string, by: By) {
+  const row = await prisma().$transaction(async tx => {
+    const found = await tx.user.findUnique({ where: { id, status: existing.status, NOT: existing.NOT }, select: {
+      makerPage: { select: { listed: true } }, pageTakedowns: { where: { liftedAt: null }, select: { id: true }, take: 1 },
+      games: { where: { state: { not: "thrown_away" } }, orderBy: { createdAt: "desc" }, select: { id: true, slug: true, name: true, state: true } },
+    } });
+    if (found) await write(tx, by, id, "account.open");
+    return found;
+  });
+  const [person] = row ? await peopleOf([id]) : [];
+  if (!row || !person) return null;
+  const { makerPage, pageTakedowns, games } = row;
+  const page: AccountView["page"] = pageTakedowns.length ? "down" : makerPage && (makerPage.listed ? "up" : "off");
+  return { ...person, page, games: games.map(game => ({ ...game, state: game.state as GameState })),
+    reports: (await reportsAbout([id])).map(({ kind, count }) => ({ kind, count })), notes: await notesOn(id) };
+}
+
+/**
+ * Writes why this person is about to see an account's personal details, then lets `read` read them in the same transaction.
+ * A line that cannot be written stops the read. Null when there is no account.
+ */
+export const underWhy = <T>(id: string, by: By, why: Pick<NewLine, "why" | "detail">, read: (tx: Tx, phone: string | null) => Promise<T>) =>
+  prisma().$transaction(async tx => {
+    if (!await tx.user.count({ where: { AND: [{ id }, existing] } })) return null;
+    await write(tx, by, id, "account.details", why);
+    const { phoneNumber } = await tx.user.findUniqueOrThrow({ where: { id }, select: { phoneNumber: true } });
+    return read(tx, phoneNumber);
+  });
+
+/** The newest notes on one account. */
+async function notesOn(id: string): Promise<Note[]> {
+  const notes = await prisma().staffNote.findMany({
+    where: { subjectKind: "account", subjectId: id }, orderBy: [{ at: "desc" }, { id: "desc" }], take: MOST_NOTES,
+  });
+  const people = await prisma().user.findMany({
+    where: { id: { in: [...new Set(notes.map(({ byId }) => byId))] }, status: existing.status }, select: { id: true, name: true },
+  });
+  const names = new Map(people.map(({ id, name }) => [id, name]));
+  return notes.map(({ id, words, byId, at }) => ({ id, words, by: names.get(byId) ?? null, at: at.toISOString() }));
+}
+
+/**
+ * Keeps a note and its line. `id` is the press's own key, so the same press sent twice is one note. Answers when it was
+ * written, 404 for no account, and 409 for a key that already keeps another note.
+ */
+export const keepNote = (id: string, about: string, words: string, by: By) => prisma().$transaction(async tx => {
+  if (!await tx.user.count({ where: { AND: [{ id: about }, existing] } })) return 404;
+  const note = { id, subjectKind: "account", subjectId: about, words, byId: by.userId };
+  const { count } = await tx.staffNote.createMany({ data: { ...note, at: new Date(systemClock.epochMs()) }, skipDuplicates: true });
+  if (count) await write(tx, by, about, "account.note");
+  const kept = await tx.staffNote.findFirst({ where: note, select: { at: true } });
+  return kept ? kept.at.toISOString() : 409;
+});

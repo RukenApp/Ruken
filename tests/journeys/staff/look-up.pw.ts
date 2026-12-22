@@ -28,7 +28,7 @@ async function helper(page: Page, info: TestInfo, area: string) {
   };
 }
 
-test("look up finds a member", async ({ page }, info) => {
+test("look up finds a member and opens their account", async ({ page }, info) => {
   const { db, id, member, name, phone, handle, finish } = await helper(page, info, "875");
   try {
     await plugInPad(page);
@@ -74,11 +74,119 @@ test("look up finds a member", async ({ page }, info) => {
     await pressPad(page, PAD.a);
     await expect(found).toContainText(name);
 
+    // Their row opens their account, and Back finds them again.
+    await found.getByRole("link", { name: new RegExp(name) }).click();
+    await expect(page).toHaveURL("/staff/accounts/" + member);
+    await waitForState(room(page), "ready");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+    await checkPage(page);
+    expect(await db.staffRecord.count({ where: { actorId: id, action: "account.open", subjectId: member } })).toBe(2);
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page).toHaveURL("/staff/find");
+    await expect(box(page)).toHaveValue(handle);
+    await expect(found).toContainText(name);
+
     // Next time, who was looked up is there first.
+    await openApp(page, "/staff/desk");
     await openApp(page, "/staff/find");
     await expect(room(page)).toContainText("You looked up lately");
     await expect(room(page)).toContainText(name);
     await pageHasSettled(page);
     await padReachesEverything(page);
+  } finally { await finish(); }
+});
+
+test("personal details wait for a why", async ({ page }, info) => {
+  const { db, id, member, phone, finish } = await helper(page, info, "876");
+  const gate = page.locator("[data-why-gate]"), number = phone.replace(/^\+1(...)(...)/, "+1 $1 $2 ");
+  try {
+    await plugInPad(page);
+    // Nothing in the page as it came, or in what the site sends for it, says the number or the place.
+    await db.session.create({ data: { userId: member, token: crypto.randomUUID(), expiresAt: new Date(Date.now() + 3600_000), userAgent: "phone|AUSTIN, TX" } });
+    const raw = await (await page.request.get("/staff/accounts/" + member)).text();
+    const data = await (await page.request.get("/staff/accounts/" + member + "/__data.json")).text();
+    for (const sent of [raw, data]) {
+      expect(sent).toContain(member);
+      for (const hidden of [phone, phone.slice(2), number, phone.slice(-4), "AUSTIN"]) expect(sent).not.toContain(hidden);
+    }
+    await openApp(page, "/staff/accounts/" + member);
+    await waitForState(gate, "closed");
+    await pageHasSettled(page);
+    await padReachesEverything(page);
+
+    // The pad alone: open the card, pick, and show.
+    await gate.getByRole("button", { name: "Show them" }).focus();
+    await pressPad(page, PAD.a);
+    await waitForState(gate, "asking");
+    const card = page.getByRole("dialog", { name: "Why do you need to see them?" });
+    await pageHasSettled(page, "dialog[open]");
+    await checkPage(page);
+    // Only the owner and Leads can say the law.
+    await expect(card.getByRole("radio")).toHaveCount(3);
+    await expect(card.getByRole("button", { name: "Show them" })).toBeDisabled();
+    await card.getByRole("radio", { name: "A report" }).focus();
+    await pressPad(page, PAD.a);
+    expect(await db.staffRecord.count({ where: { actorId: id, action: "account.details" } })).toBe(0);
+    await page.route("**/details", route => route.abort(), { times: 1 });
+    await card.getByRole("button", { name: "Show them" }).focus();
+    await pressPad(page, PAD.a);
+    await waitForState(gate, "failed");
+    await expect(card.getByRole("alert")).toHaveText("We couldn't show them. Try again.");
+    await pressPad(page, PAD.a);
+    await waitForState(gate, "open");
+    await expect(gate).toContainText(number);
+    await expect(gate).toContainText("AUSTIN, TX");
+    await expect(gate.getByRole("button", { name: "Hide again" })).toBeFocused();
+    await expect(gate).toContainText("You said why: A report. This look is in the record.");
+    await checkPage(page);
+    expect(await db.staffRecord.findMany({ where: { actorId: id, action: "account.details" }, select: { subjectId: true, why: true } }))
+      .toEqual([{ subjectId: member, why: "A report" }]);
+
+    // They hide again, and leaving hides them too.
+    await gate.getByRole("button", { name: "Hide again" }).click();
+    await waitForState(gate, "closed");
+    await expect(page.locator("body")).not.toContainText(number);
+    await expect(gate.getByRole("button", { name: "Show them" })).toBeFocused();
+    await gate.getByRole("button", { name: "Show them" }).click();
+    await card.getByRole("radio", { name: "Money" }).click();
+    await card.getByRole("button", { name: "Show them" }).click();
+    await waitForState(gate, "open");
+    await page.goto("/staff/desk");
+    await page.goBack();
+    await waitForState(gate, "closed");
+    await expect(page.locator("body")).not.toContainText(number);
+  } finally { await finish(); }
+});
+
+test("a staff note is kept", async ({ page }, info) => {
+  const { db, member, finish } = await helper(page, info, "877");
+  const notes = page.locator("[data-staff-notes]"), said = "Wrote to them about the ads.";
+  try {
+    await openApp(page, "/staff/accounts/" + member);
+    await expect(notes).toContainText("No notes yet.");
+    // Keys alone.
+    await notes.getByRole("button", { name: "Add a note" }).focus();
+    await page.keyboard.press("Enter");
+    const card = page.getByRole("dialog", { name: "Add a note" });
+    await expect(card).toBeFocused();
+    await pageHasSettled(page, "dialog[open]");
+    await checkPage(page);
+    await card.getByRole("button", { name: "Save note" }).click();
+    await expect(card).toContainText("Write something first.");
+    await card.getByRole("textbox", { name: "Your note" }).fill(said);
+    // The save arrives and its answer is lost: pressing again is still one note.
+    await page.route("**/api/staff/notes", async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await card.getByRole("button", { name: "Save note" }).click();
+    await waitForState(notes, "failed");
+    await card.getByRole("button", { name: "Save note" }).click();
+    await waitForState(notes, "done");
+    await expect(page.getByText("Note saved.")).toBeVisible();
+    await expect(notes.locator("article")).toHaveText([new RegExp(said)]);
+    await expect(notes.getByRole("button", { name: "Add a note" })).toBeFocused();
+    expect(await db.staffNote.count({ where: { subjectId: member } })).toBe(1);
+    expect(await db.staffRecord.count({ where: { subjectId: member, action: "account.note" } })).toBe(1);
+    await openApp(page, "/staff/accounts/" + member);
+    await expect(notes).toContainText(said);
+    await expect(page.locator(".tile", { hasText: "What happened" })).toContainText("wrote a note on");
   } finally { await finish(); }
 });

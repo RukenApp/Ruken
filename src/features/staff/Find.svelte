@@ -12,7 +12,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
-  import type { FindView, Found, PersonFound } from "./rooms/find.browser.ts";
+  import { accountAddress, type FindView, type Found, type PersonFound } from "./rooms/find.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { waited } from "./views.ts";
 
@@ -52,6 +52,13 @@
     phase = "ready";
   }
 
+  /** What to look for again after Back. A phone number is never kept. */
+  export const kept = () => found?.by === "words" ? asked : "";
+  export function again(q: string) {
+    typed = q;
+    void search();
+  }
+
   const about = ({ handle, reported }: PersonFound) =>
     [handle && words.shell.address(handle), reported && w.reported].filter(Boolean).join(" · ");
 </script>
@@ -72,19 +79,19 @@
       {#if found.people.length}
         <Tile title={w.people}>
           <div>{#each found.people as person (person.id)}
-            <Row icon="you" title={person.name} line={about(person)} value={w.states[person.state]} />
+            <Row icon="you" title={person.name} line={about(person)} value={w.states[person.state]} href={accountAddress(person.id)} />
           {/each}</div>
           {#if found.by === "phone"}<p class="hint">{w.byPhone}</p>{/if}
         </Tile>
       {/if}
       {#if found.games.length}
         <Tile title={w.games}>
-          <div>{#each found.games as game (game.id)}<Row icon="games" title={game.name} line={game.maker} />{/each}</div>
+          <div>{#each found.games as game (game.id)}<Row icon="games" title={game.name} line={game.maker} href={accountAddress(game.makerId)} />{/each}</div>
         </Tile>
       {/if}
     {:else if phase === "ready" && view.lately.length}
       <Tile title={w.lately}>
-        <div>{#each view.lately as { id, name, at } (id)}<Row icon="you" title={name} line={waited(at, view.now, locale)} />{/each}</div>
+        <div>{#each view.lately as { id, name, at } (id)}<Row icon="you" title={name} line={waited(at, view.now, locale)} href={accountAddress(id)} />{/each}</div>
       </Tile>
     {/if}
   </div>

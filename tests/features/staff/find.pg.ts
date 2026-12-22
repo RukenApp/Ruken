@@ -75,7 +75,7 @@ it("says what each one is, and whether a report is open", async () => {
 
 it("finds a game by name or address, and says who makes it", async () => {
   expect((await search("marsh")).found.games).toEqual([
-    { id: "old-marsh-game", name: "Marsh Before", maker: "Ruken" }, { id: "marsh-run", name: "Marsh Run", maker: "Dana Marsh" },
+    { id: "old-marsh-game", name: "Marsh Before", maker: "Ruken", makerId: null }, { id: "marsh-run", name: "Marsh Run", maker: "Dana Marsh", makerId: "dana" },
   ]);
   expect((await search("ruken.io/g/marsh-run")).found.games.map(({ id }: { id: string }) => id)).toEqual(["marsh-run"]);
 });

@@ -429,7 +429,10 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 ### G. Look up and the account page
 
 - Who finds whom, and by what, is held by `tests/features/staff/find.pg.ts`: a whole phone number finds its account and is written down, and a part of one answers what an unknown number does.
-- `tests/journeys/staff/look-up.pw.ts` › `look up finds a member`
+- `tests/features/staff/account.pg.ts` holds that the account page's first response has no phone number and no sign-in place, that a why is in the record before either is read, and that a note is kept once with its line.
+- `tests/journeys/staff/look-up.pw.ts` › `look up finds a member and opens their account`
+- `tests/journeys/staff/look-up.pw.ts` › `personal details wait for a why`
+- `tests/journeys/staff/look-up.pw.ts` › `a staff note is kept`
 
 ### H. Pictures, banners and links checked first
 
