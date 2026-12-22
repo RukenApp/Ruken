@@ -12,7 +12,10 @@ type Actor =
 /** `subjectId` is an opaque id: never a name, a number or an address. */
 type Subject = { subjectKind: string; subjectId: string } | { subjectKind?: never; subjectId?: never };
 
-/** Codes, ids, counts and yes or no. `lines.ts` refuses anything else, so no words and no personal detail fit. */
+/**
+ * Codes, ids, counts and yes or no. `lines.ts` refuses anything else, and any number of 1,000,000,000 or more, which could
+ * be a phone number. Put money in **cents**, never micros: a limit of $1,000 is 100,000.
+ */
 export type Detail = Record<string, string | number | boolean>;
 
 /**
@@ -24,7 +27,7 @@ export type NewLine = Actor & Subject & {
 };
 
 type Finding = { verdict: "fine" | "no" | "unsure"; sure: number };
-/** One call through a port. Only the writer is asked a question: a member's words sent to a checker are never kept. */
+/** One call through a port, its cost in micros (a millionth of a dollar). Only the writer is asked a question: a member's words sent to a checker are never kept. */
 export type NewAiCall = Subject & { at: Date; adapter: string; purpose: string; costMicros: number; answer?: string } & (
   | ({ port: "decisions" | "pictures" | "links" } & Finding)
   | { port: "writer"; askedById?: string; question?: string }
@@ -47,6 +50,8 @@ export type NewNotice = { userId: string; at: Date; reason?: string } & (
 export type See = "every" | { own: string };
 export type RecordShow = "presses" | "ai" | "look_ups" | "sign_ins";
 export type RecordAsk = { see: See; search?: string; cursor?: string | null };
+/** `about` is one subject, matched exactly. */
+export type LineAsk = RecordAsk & { show?: RecordShow; about?: { kind: string; id: string } };
 
 /** A line as a screen reads it. A name is null when the id is no member's, or is someone's who left. */
 export type RecordLine = {
