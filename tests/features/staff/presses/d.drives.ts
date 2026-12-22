@@ -22,7 +22,7 @@ async function game(db: Db, state: "waiting" | "live", maker = someone) {
 
 const saved: Drive = { press: "POST /api/staff/record", action: "record.save", again: true, alone: true, make: async db => {
   const { id: first } = await db.staffRecord.create({ data: { at: at(), actor: "system", action: "game.let_in", room: "games" } });
-  const body = { first, count: 1, show: "presses", search: "let in" };
+  const body = { first, last: first, count: 1, show: "presses", search: "let in" };
   return { params: {}, body, stale: { ...body, first: "gone" }, detail: { lines: 1, searched: true, show: "presses" } };
 } };
 

@@ -28,20 +28,23 @@ export async function gamesOf(lines: Subject[]): Promise<Map<string, string>> {
   ]);
 }
 
-/** The one game or member somebody typed: a game's address or whole name, or a member's address. Null when it is no one thing. */
-export async function subjectCalled(typed: string): Promise<{ kind: string; id: string } | null> {
-  const address = typed.replace(/^@/, "").toLowerCase();
-  if (address === typed.toLowerCase()) {
-    const games = await prisma().game.findMany({ where: { OR: [{ slug: address }, { name: { equals: typed.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" } }] },
-      select: { id: true, slug: true }, take: 2 });
-    const game = games.find(({ slug }) => slug === address) ?? (games.length === 1 ? games[0] : undefined);
-    if (game) return { kind: "game", id: game.id };
-  }
-  const page = await prisma().makerPage.findUnique({ where: { handle: address }, select: { userId: true } });
-  return page && { kind: "account", id: page.userId };
+/**
+ * The people and games that somebody typed: a staff member's name or the start of one of its words, a game's address or whole
+ * name, or a member's address. No other name is looked for, so a search is no way to look a member up.
+ */
+export async function called(typed: string): Promise<{ people: string[]; games: string[] }> {
+  const db = prisma(), address = typed.replace(/^@/, "").toLowerCase(), mode = "insensitive" as const, select = { id: true };
+  const name = typed.replace(/[\\%_]/g, "\\$&"), one = typed.startsWith("@");
+  const [page, staff, games] = await Promise.all([
+    db.makerPage.findUnique({ where: { handle: address }, select: { userId: true } }),
+    one ? [] : db.user.findMany({ where: { staffMember: { isNot: null }, status: { not: "deleted" },
+      OR: [{ name: { startsWith: name, mode } }, { name: { contains: " " + name, mode } }] }, select }),
+    one ? [] : db.game.findMany({ where: { OR: [{ slug: address }, { name: { equals: name, mode } }] }, select, take: 50 }),
+  ]);
+  return { people: [...new Set([...(page ? [page.userId] : []), ...staff.map(({ id }) => id)])], games: games.map(({ id }) => id) };
 }
 
-/** One search reads every line there is when nothing matches, so a person gets 120 in ten minutes. */
+/** A search for a common word can read many lines, so a person gets 120 in ten minutes. */
 export const searchLimit = (userId: string) =>
   createRateLimiter(prisma(), systemClock).hit("api:staff:record:" + userId, { max: 120, windowMs: 10 * 60_000 });
 

@@ -1,6 +1,7 @@
 import { reasonsFor, type Fix } from "../checks/checks.browser.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import type { RecordLine, RecordShow } from "../record/record.browser.ts";
 
 // What a line of the record says. The screen and the saved file are both made here, so the file can hold nothing more.
@@ -47,8 +48,15 @@ export const DID = {
 
 const own = <T>(rows: Record<string, T>, key: string): T | undefined => Object.hasOwn(rows, key) ? rows[key] : undefined;
 
+/** Other words follow a reason, so it goes without its own full stop. */
+const bare = (reason: string) => reason.replace(/[\s.,;:]+$/, "");
+
 function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords) {
-  if (part) return reasonsFor(part as Fix["part"]).find(reason => reason.code === code)?.staff;
+  const r = w.record;
+  if (part) {
+    const said = reasonsFor(part as Fix["part"]).find(reason => reason.code === code)?.staff, named = own(pickMakerWords(w.locale).checks.parts, part)?.[0];
+    return said && named && r.onPart(bare(said), named);
+  }
   return own(w.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
 }
 
@@ -64,8 +72,24 @@ export function told(line: RoomLine, w: StaffWords) {
     said: !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, subject),
     job: line.job ? w.jobs[line.job].name : "",
     room: own(w.rooms, line.room) ?? line.room,
-    why: [line.why, ...line.reasons.map(reason => (reasonOf(reason, w) ?? reason.code).replace(/\.$/, ""))].filter(Boolean).join(", "),
+    why: [line.why ?? "", ...line.reasons.map(reason => reasonOf(reason, w) ?? reason.code)].map(bare).filter(Boolean).join(", "),
     alone: line.doneAlone ? w.shell.alone : "",
+  };
+}
+
+/** Text as a search compares it: small letters and single spaces, with one in front, so a match starts where a word does. */
+const plain = (text: string) => " " + text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** The kinds of action and the kinds of thing that typed words name, as a code (`take down`) or as a line says it (`took down`). */
+export function codesFor(typed: string, w: StaffWords) {
+  const { did, about } = w.record, words = plain(typed);
+  // An @address is one member, and signs alone are no words.
+  if (words === " " || typed.startsWith("@")) return { actions: [], kinds: [] };
+  const says = (...texts: string[]) => texts.some(text => plain(text).includes(words));
+  return {
+    actions: Object.entries(DID).filter(([code, key]) => { const said = did[key]; return says(code, typeof said === "string" ? said : said("", "")); }).map(([code]) => code),
+    // Every person is an `account`, and only one who left is called so.
+    kinds: Object.entries(about).filter(([kind, name]) => kind !== "other" && says(kind, kind === "account" ? "" : name(null))).map(([kind]) => kind),
   };
 }
 

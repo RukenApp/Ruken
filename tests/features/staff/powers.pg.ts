@@ -35,7 +35,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/reports/post/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports },
   "/staff/reports/help/[id=id]": { params: { id: answer }, ...reports },
   "/staff/record": { jobs },
-  "/api/staff/record": { jobs, press: { first: "any", count: 1 } },
+  "/api/staff/record": { jobs, press: { first: "any", last: "any", count: 1 } },
   "/api/staff/games/[slug]": { params: { slug: waiting }, ...games, press: { do: "take-down", reason: "Because." } },
   "/api/staff/reports/[slug]": { params: { slug }, ...reports, press: { do: "leave-up" } },
   "/api/staff/posts/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports,

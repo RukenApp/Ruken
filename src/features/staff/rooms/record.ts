@@ -1,11 +1,12 @@
 import { chicagoDayOf, systemClock } from "../../../lib/clock.ts";
+import type { RateLimitResult } from "../../../lib/server/rate-limit.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { recordLines, type Press, type RecordLine, type RecordShow } from "../../record/record.ts";
 import { GameError } from "../../games/games.ts";
 import { empty, type Decider, type Own } from "../../actions/actions.ts";
 import { may } from "../jobs.ts";
-import { DID, fileOf, LONGEST_SEARCH, MOST_SAVED, type RecordView, type RoomLine } from "../record-lines.ts";
-import { aloneWith, gamesOf, keepSaved, searchLimit, subjectCalled } from "../repository.ts";
+import { codesFor, fileOf, LONGEST_SEARCH, MOST_SAVED, type RecordView, type RoomLine } from "../record-lines.ts";
+import { aloneWith, called, gamesOf, keepSaved, searchLimit } from "../repository.ts";
 import { noStore, type Access, type PressRun } from "./shell.ts";
 
 /** Who pressed, for the line. */
@@ -17,12 +18,10 @@ export const pressOf = (access: Pick<Access, "staff" | "power">): Decider =>
 export const ownFor = async ({ staff, power }: Pick<Access, "staff" | "power">, own: Own): Promise<Own> =>
   own && await aloneWith(power, staff.userId) ? null : own;
 
+const refusal = (limit: RateLimitResult) => limit.allowed ? null
+  : Response.json({ says: pickStaffWords("en").shell.limited }, { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });
 /** The answer to one press too many, or null while there is room. For the presses that carry no key, which would count them. */
-export async function tooMany({ checks, userId }: Pick<Access, "checks" | "userId">) {
-  const limit = await checks.limit(userId);
-  return limit.allowed ? null : Response.json({ says: pickStaffWords("en").shell.limited },
-    { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });
-}
+export const tooMany = async ({ checks, userId }: Pick<Access, "checks" | "userId">) => refusal(await checks.limit(userId));
 
 const w = pickStaffWords("en");
 const SHOWS: readonly RecordShow[] = ["presses", "ai", "look_ups", "sign_ins"];
@@ -31,13 +30,13 @@ const seesAll = ({ staff }: Access) => may(staff.job, staff.ticks, "record_all")
 
 type Ask = { show?: RecordShow; search?: string };
 /** Reads a page of the lines this person may see. Whose lines those are is part of the query. */
-async function reader(access: Access, { show, search: typed = "" }: Ask) {
+async function reader(access: Access, { show, search = "" }: Ask) {
   const see = seesAll(access) ? "every" as const : { own: access.userId };
-  // The record keeps codes and ids. `take down` is in the code `take_down`, and a name is looked up for its id.
-  const code = typed.toLowerCase().replace(/\s+/g, "_");
-  const known = [...Object.keys(DID), ...Object.keys(w.record.about)].some(name => name.includes(code));
-  const about = typed && !known ? await subjectCalled(typed) : null;
-  return (cursor: string | null) => recordLines({ see, show, cursor, ...(about ? { about } : { search: code }) });
+  // The record keeps codes and ids, so what was typed becomes those first.
+  const { people, games } = search ? await called(search) : { people: [], games: [] };
+  const any = search ? { ...codesFor(search, w), actors: people,
+    subjects: [...people.map(id => ({ kind: "account", id })), ...games.map(id => ({ kind: "game", id }))] } : undefined;
+  return (cursor: string | null) => recordLines({ see, show, cursor, any });
 }
 
 async function shown(lines: RecordLine[]): Promise<RoomLine[]> {
@@ -75,15 +74,17 @@ export async function recordMore(access: Access, { url, request }: { url: URL; r
 
 const PAGES = MOST_SAVED / 50 + 5;
 /**
- * Saves the lines on this person's screen: `count` of them, from the one called `first`. They are read again here, so a file
- * can hold nothing the person may not see. Lines written since the screen was read are left out.
+ * Saves the lines on this person's screen: `count` of them, from the one called `first` to the one called `last`. They are read
+ * again here, so a file can hold nothing the person may not see. Lines written since the screen was read are left out, and when
+ * the lines between are no longer those the person sees, nothing is saved.
  */
-export const saveRecord: PressRun = async (access, { show, search = "", first, count }) => {
-  if (typeof first !== "string" || typeof search !== "string" || search.length > LONGEST_SEARCH || search.includes("\0")
+export const saveRecord: PressRun = async (access, { show, search = "", first, last, count }) => {
+  if (typeof first !== "string" || typeof last !== "string" || typeof search !== "string" || search.length > LONGEST_SEARCH || search.includes("\0")
     || typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > MOST_SAVED) return empty(400);
-  const limited = await tooMany(access);
+  const ask = { show: showOf(show), search: search.trim() };
+  const limited = await tooMany(access) ?? (ask.search ? refusal(await searchLimit(access.userId)) : null);
   if (limited) return limited;
-  const ask = { show: showOf(show), search: search.trim() }, read = await reader(access, ask);
+  const read = await reader(access, ask);
   const lines: RecordLine[] = [];
   for (let n = 0, cursor: string | null = null; n < PAGES && lines.length < count; n++) {
     const page: Awaited<ReturnType<typeof read>> = await read(cursor);
@@ -92,7 +93,7 @@ export const saveRecord: PressRun = async (access, { show, search = "", first, c
     cursor = page!.next;
     if (!cursor) break;
   }
-  if (lines.length < count) throw new GameError(w.shell.changed, 409);
+  if (lines[count - 1]?.id !== last) throw new GameError(w.record.moved, 409);
   const file = fileOf(await shown(lines.slice(0, count)), w), at = new Date(systemClock.epochMs());
   // What was searched for can be a name, so the line says only that there was a search.
   await keepSaved({ actor: "person", ...byline(access), at, action: "record.save", room: "record",

@@ -1,6 +1,6 @@
 <!-- Xbox Game Pass lists, arranged as staff.html #record: a search, a row of filters, and one card of lines. -->
 <script lang="ts">
-  import { onDestroy, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import Face from "../../lib/ui/Face.svelte";
@@ -32,6 +32,8 @@
   const timeZone = "America/Chicago", clock = { hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone } as const;
   const today = new Intl.DateTimeFormat(locale, clock);
   const earlier = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", ...clock });
+  // The spaces hold, so a time never breaks over two lines.
+  const timeOf = (time: Intl.DateTimeFormat, at: string) => time.format(new Date(at)).replace(/ /g, "\u00a0");
   const day = new Intl.DateTimeFormat("en-CA", { timeZone });
 
   const opened = untrack(() => view), shown = untrack(() => sample);
@@ -41,6 +43,7 @@
   let now = $state<LoaderState>(shown?.now ?? (opened.lines.length ? "ready" : "empty")), problem = $state(w.shell.connection);
   let saving = $state(!!shown?.saving), said = $state<Said | undefined>(shown?.said);
   const phase = $derived(said && "failed" in said ? "nogo" : now === "loadingMore" ? "more" : now === "moreFailed" ? "more-failed" : now === "end" ? "ready" : now);
+  const tooMany = $derived(lines.length > MOST_SAVED), uid = $props.id();
   const listed = $derived(lines.length > 0 && !["loading", "failed", "empty"].includes(now));
   const groups = $derived([
     { title: r.today, lines: lines.filter(({ at }) => day.format(new Date(at)) >= view.today), time: today },
@@ -51,14 +54,24 @@
   onDestroy(() => { turn++; clearTimeout(wait); });
   const request = ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch;
 
+  let room: HTMLElement, form: HTMLFormElement;
+  /** When the control that had the focus is gone, the focus goes to `to`. Someone who has moved on is left where they are. */
+  async function follow(held: Element | null, to: string) {
+    await tick();
+    if (held?.isConnected === false && document.activeElement === document.body) room.querySelector<HTMLElement>(to)?.focus();
+  }
+
   /** Reads the lines after `cursor`, or the first ones. An answer to an older ask is dropped. */
   async function read(cursor: string | null = null) {
-    const mine = ++turn;
+    const mine = ++turn, held = document.activeElement;
+    let first: string | undefined;
     clearTimeout(wait);
     now = cursor ? "loadingMore" : "loading";
     said = undefined;
     if (!cursor) asked = typed.trim();
     problem = w.shell.connection;
+    // Try again goes as soon as it is pressed, and the button that says Loading comes in its place.
+    if (cursor) void follow(held, ".more button");
     try {
       const query = new URLSearchParams({ ...(show && { show }), ...(cursor && { cursor }) });
       const response = await request("/api/staff/record?" + query, { headers: asked ? { "staff-search": encodeURIComponent(asked) } : {} });
@@ -68,11 +81,17 @@
       if (mine !== turn) return;
       lines = cursor ? [...lines, ...page.lines] : page.lines;
       next = page.next;
+      first = page.lines[0]?.id;
       now = !lines.length ? "empty" : cursor && !next ? "end" : "ready";
     } catch { if (mine === turn) now = cursor ? "moreFailed" : "failed"; }
+    if (mine !== turn) return;
+    void follow(document.activeElement === document.body ? held : document.activeElement, now === "failed" ? ".failed button" : now === "moreFailed" ? ".more button"
+      : now === "empty" ? ".status" : cursor ? `[data-line="${first}"]` : "h2");
   }
   function search(value: string) {
     typed = value;
+    // Clear takes itself away.
+    if (!value && form.contains(document.activeElement)) form.querySelector("input")?.focus();
     clearTimeout(wait);
     if (value.trim() !== asked) wait = setTimeout(() => void read(), 400);
   }
@@ -85,65 +104,73 @@
     saving = true;
     said = undefined;
     try {
-      const response = await send("/api/staff/record", { method: "POST", body: { show, search: asked, first: lines[0]!.id, count: lines.length } }, request);
+      const response = await send("/api/staff/record", { method: "POST", body: { show, search: asked, first: lines[0]!.id, last: lines.at(-1)!.id, count: lines.length } }, request);
       if (response.ok) {
         const file = response.headers.get("content-disposition")!.match(/filename="(.+)"/)![1]!;
         const link = document.createElement("a"), href = URL.createObjectURL(await response.blob());
         Object.assign(link, { href, download: file }).click();
         setTimeout(() => URL.revokeObjectURL(href), WAIT_BUDGET_MS);
         said = { saved: r.saved(file) };
-      } else said = { failed: response.status === 409 || response.status === 429 ? (await response.json()).says : w.shell.nogo };
-    } catch { said = { failed: w.shell.nogo }; } finally { saving = false; }
+      } else said = { failed: response.status === 409 || response.status === 429 ? (await response.json()).says : r.noFile };
+    } catch { said = { failed: r.noFile }; } finally { saving = false; }
   }
 
   function under(line: RoomLine, time: Intl.DateTimeFormat) {
     const { why, job, room, alone } = told(line, w);
-    return [why && r.why(why), job, room, alone, time.format(new Date(line.at))].filter(Boolean).join(" · ");
+    return [why && r.why(why), job, room, alone, timeOf(time, line.at)].filter(Boolean).join(" · ");
   }
 </script>
 
 <StaffPage {onback} title={r.title} room="record" back="/staff/desk" {phase}>
-  <header>
-    <p class="soft">{view.all ? r.line + " " + r.all : r.own}</p>
-    {#if listed}<Button variant="quiet" busyWord={r.saving} onclick={save}
-      state={saving ? "busy" : lines.length > MOST_SAVED || now === "loadingMore" ? "disabled" : "rest"}><Icon name="dl" size="small" />{r.save}</Button>{/if}
-    <!-- Beside the button that tries again. -->
-    {#if listed && said && "failed" in said}<p class="bad" role="alert">{said.failed}</p>{/if}
-  </header>
-  <form role="search" onsubmit={event => { event.preventDefault(); void read(); }}>
-    <SearchField label={r.search} placeholder={r.search} maxlength={LONGEST_SEARCH} value={typed} oninput={search} search={now === "loading" ? "looking" : "idle"} />
-  </form>
-  {#if view.all}<Chips label={r.title} chips={filters} value={[show ?? everything]} onpick={filter} />{/if}
-  <div class="status" role="status">
-    {#if now === "loading"}<span class="wait"><Spinner />{w.shell.loading}</span>
-    {:else if now === "empty"}<Tile title={r.none}><p class="soft">{asked ? r.noneLine : r.empty}</p></Tile>{/if}
+  <div class="room" bind:this={room}>
+    <header>
+      <p class="soft">{view.all ? r.line + " " + r.all : r.own}</p>
+      <!-- Always here, so the filters under it never move while somebody taps them. -->
+      <div class="save">
+        <Button variant="quiet" busyWord={r.saving} onclick={save} aria-describedby={listed && tooMany ? uid : undefined}
+          state={saving ? "busy" : !listed || tooMany || now === "loadingMore" ? "disabled" : "rest"}><Icon name="dl" size="small" />{r.save}</Button>
+        {#if listed && tooMany}<p class="soft" id={uid}>{(view.all ? r.most : r.mostOwn)(MOST_SAVED.toLocaleString(locale))}</p>{/if}
+      </div>
+      <!-- Beside the button that tries again. -->
+      {#if listed && said && "failed" in said}<p class="bad" role="alert">{said.failed}</p>{/if}
+    </header>
+    <form role="search" bind:this={form} onsubmit={event => { event.preventDefault(); void read(); }}>
+      <SearchField label={r.search} placeholder={view.all ? r.hint : r.ownHint} maxlength={LONGEST_SEARCH} value={typed} oninput={search} search={now === "loading" ? "looking" : "idle"} />
+    </form>
+    {#if view.all}<Chips label={r.title} chips={filters} value={[show ?? everything]} onpick={filter} />{/if}
+    <div class="status" role="status" tabindex="-1">
+      {#if now === "loading"}<span class="wait"><Spinner />{w.shell.loading}</span>
+      {:else if now === "empty"}<Tile title={r.none}><p class="soft">{asked ? view.all ? r.noneLine : r.noneOwn : show ? r.emptyShow : view.all ? r.empty : r.emptyOwn}</p></Tile>{/if}
+    </div>
+    {#if now === "failed"}<FailedState title={w.shell.loadFailed} line={problem} onretry={() => read()} />
+    {:else if listed}
+      <section>
+        {#each groups as group (group.title)}
+          <h2 tabindex="-1">{group.title}</h2>
+          <ul>
+            {#each group.lines as line (line.id)}
+              {@const { said: title, who } = told(line, w)}
+              <li data-line={line.id} tabindex="-1">
+                {#if line.actor === "person"}
+                  <Row {title} line={under(line, group.time)}>{#snippet picture()}<span aria-hidden="true"><Face name={who} /></span>{/snippet}</Row>
+                {:else}<Row {title} line={under(line, group.time)} icon="info" />{/if}
+              </li>
+            {/each}
+          </ul>
+        {/each}
+        {#if next || now === "end"}
+          <LoadMore {now} more={w.shell.more} failed={problem === w.shell.limited ? problem : w.shell.moreFailed} onmore={() => read(next)} onretry={() => read(next)} />
+        {/if}
+      </section>
+      {#if !tooMany}<Note>{r.saveLine}</Note>{/if}
+    {/if}
   </div>
-  {#if now === "failed"}<FailedState title={w.shell.loadFailed} line={problem} onretry={() => read()} />
-  {:else if listed}
-    <section>
-      {#each groups as group (group.title)}
-        <h2>{group.title}</h2>
-        <ul>
-          {#each group.lines as line (line.id)}
-            {@const { said: title, who } = told(line, w)}
-            <li>
-              {#if line.actor === "person"}
-                <Row {title} line={under(line, group.time)}>{#snippet picture()}<span aria-hidden="true"><Face name={who} /></span>{/snippet}</Row>
-              {:else}<Row {title} line={under(line, group.time)} icon="info" />{/if}
-            </li>
-          {/each}
-        </ul>
-      {/each}
-      {#if next || now === "end"}
-        <LoadMore {now} more={w.shell.more} failed={problem === w.shell.limited ? problem : w.shell.moreFailed} onmore={() => read(next)} onretry={() => read(next)} />
-      {/if}
-    </section>
-    <Note>{lines.length > MOST_SAVED ? r.most(MOST_SAVED.toLocaleString(locale)) : r.saveLine}</Note>
-  {/if}
   {#if said && "saved" in said}<Toast message={said.saved} stays={!!shown} ongone={() => said = undefined} />{/if}
 </StaffPage>
 
 <style>
+  .room { display: contents; }
+  .save { display: grid; justify-items: start; gap: var(--space-2); max-width: 18rem; }
   header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--space-3); }
   .soft { color: var(--sage); }
   header > .soft { flex: 1 1 18rem; min-width: 0; }
@@ -151,6 +178,8 @@
   .status:empty { position: absolute; }
   .wait { display: flex; align-items: center; gap: var(--space-3); color: var(--sage); }
   section { display: grid; gap: var(--space-2); min-width: 0; padding: var(--space-5); border-radius: var(--radius-tile); background: var(--pg-card); }
+  /* The card has the quiet button's own colour. */
+  section :global(.more .quiet.button) { background: var(--felt); }
   h2 { margin: 0; color: var(--sage); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
   ul { margin: 0; padding: 0; list-style: none; }
   @media (max-width: 30rem) { section { padding: var(--space-4); } }

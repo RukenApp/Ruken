@@ -28,6 +28,11 @@
     // Somebody who left, a game that is gone, and a press that has no sentence yet.
     line("k", "2026-12-22T17:30Z", "game.let_in", { actorName: null, about: { kind: "game", name: null } }), line("l", "2026-12-21T17:30Z", "later.press"),
   ]);
+  const kept = only(null, [
+    line("m", "2026-12-22T17:40Z", "report.post.leave_up", { actorName: "Ava", job: "owner", room: "reports", about: { kind: "review", name: "Bog Bash" } }),
+    line("n", "2026-12-22T17:30Z", "report.post.leave_up", { room: "reports", about: { kind: "reply", name: "Hop Lab" } }),
+    line("o", "2026-12-22T17:20Z", "account.details", { actorName: "Kai", job: "help", room: "find", about: { kind: "account", name: null }, why: "They wrote to Help" }),
+  ]);
   const many = { ...view, lines: Array.from({ length: 1001 }, (_, n) => ({ ...presses[n % 4]!, id: "n" + n })) };
 </script>
 
@@ -39,6 +44,10 @@
 <Story asChild name="Record sign-ins"><Record view={only("sign_ins", signIns)} onback={() => {}} /></Story>
 <Story asChild name="Record found"><Record view={only(null, [presses[0]!, ...ai])} sample={{ search: "Hop Lab" }} onback={() => {}} /></Story>
 <Story asChild name="Record nothing found"><Record view={none} sample={{ search: "hpo lab" }} onback={() => {}} /></Story>
+<Story asChild name="Record own nothing found"><Record view={{ ...none, all: false }} sample={{ search: "hpo lab" }} onback={() => {}} /></Story>
+<Story asChild name="Record none like this"><Record view={only("ai", [])} onback={() => {}} /></Story>
+<Story asChild name="Record own empty"><Record view={{ ...none, all: false }} onback={() => {}} /></Story>
+<Story asChild name="Record kept up"><Record view={kept} onback={() => {}} /></Story>
 <Story asChild name="Record empty"><Record view={none} onback={() => {}} /></Story>
 <Story asChild name="Record loading"><Record {view} sample={{ now: "loading", search: "Hop Lab" }} onback={() => {}} /></Story>
 <Story asChild name="Record failed"><Record {view} sample={{ now: "failed" }} onback={() => {}} /></Story>
@@ -47,6 +56,7 @@
 <Story asChild name="Record end"><Record view={{ ...view, next: null }} sample={{ now: "end" }} onback={() => {}} /></Story>
 <Story asChild name="Record saving"><Record {view} sample={{ saving: true }} onback={() => {}} /></Story>
 <Story asChild name="Record saved"><Record {view} sample={{ said: { saved: "File saved: record-2026-12-22.csv. Saving is in the record too." } }} onback={() => {}} /></Story>
-<Story asChild name="Record not saved"><Record {view} sample={{ said: { failed: "That didn't go through. Nothing changed. Try again." } }} onback={() => {}} /></Story>
+<Story asChild name="Record not saved"><Record {view} sample={{ said: { failed: "The file didn't arrive. Try again." } }} onback={() => {}} /></Story>
 <Story asChild name="Record long names"><Record view={names} onback={() => {}} /></Story>
 <Story asChild name="Record too many to save"><Record view={many} onback={() => {}} /></Story>
+<Story asChild name="Record own too many to save"><Record view={{ ...many, all: false }} onback={() => {}} /></Story>

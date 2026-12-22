@@ -66,7 +66,7 @@ test("every press shows in the Record", async ({ page }, info) => {
     // Other people's lines can fill the first page, so the game's own are found by its name.
     await search(name);
     await expect(row("")).toHaveCount(2);
-    await expect(row(`Theo sent ${name} back`)).toContainText("Reason: It's rude · Checker · To check");
+    await expect(row(`Theo sent ${name} back`)).toContainText("Reason: It's rude (Name) · Checker · To check");
     await expect(row(`Ruken AI opened ${name} to play it`)).toHaveCount(1);
     await checkPage(page);
     // The pad picks a filter, and the lines follow it.
@@ -89,7 +89,7 @@ test("every press shows in the Record", async ({ page }, info) => {
     await chip("Ruken AI").click();
     await search("no such thing " + slug);
     await waitForState(room, "empty");
-    await expect(room.getByRole("status").filter({ hasText: "Nothing found" })).toBeVisible();
+    await expect(room.getByRole("status").filter({ hasText: "No lines for that. Type a staff member's name" })).toBeVisible();
     await checkPage(page);
     // An answer that never comes says so, and Try again asks for the same thing.
     await page.route("**/api/staff/record*", route => route.abort(), { times: 1 });
@@ -121,6 +121,54 @@ test("a Checker sees only their own lines", async ({ page }, info) => {
     await waitForState(room, "empty");
     const answer = await page.request.get("/api/staff/record?show=presses", { headers: { "staff-search": encodeURIComponent(name) } });
     expect(await answer.text()).not.toContain("game.take_down");
+  } finally { await finish(); }
+});
+
+test("the focus stays with the lines when a control goes away", async ({ page }, info) => {
+  const { checks, row, room, line, name, finish } = await fixture(page, info, "871");
+  try {
+    await checks(false);
+    // The newest is written last, so line 0 is the first one on the second page.
+    for (let n = 0; n < 51; n++) await line({ at: new Date(Date.now() - 60_000 + n * 1000), why: "Number " + n });
+    await openApp(page, "/staff/record");
+    await waitForState(room, "ready");
+    const lose = () => page.route("**/api/staff/record*", route => route.abort(), { times: 1 });
+    const again = room.getByRole("button", { name: "Try again" }), box = room.getByRole("searchbox");
+    await lose();
+    await room.getByRole("button", { name: "Show older" }).focus();
+    await page.keyboard.press("Enter");
+    await waitForState(room, "more-failed");
+    await expect(again).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(row("")).toHaveCount(51);
+    await expect(row("Number 0 ")).toBeFocused();
+    await expect(row("Number 0 ")).toBeInViewport();
+    // Clear goes when it is pressed. A search that fails has a Try again, which goes too.
+    await box.fill(name);
+    await box.press("Enter");
+    await waitForState(room, "ready");
+    await lose();
+    await room.getByRole("button", { name: "Clear" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(box).toBeFocused();
+    await expect(box).toHaveValue("");
+    await waitForState(room, "failed");
+    await expect(box).toBeFocused();
+    await lose();
+    await again.focus();
+    await page.keyboard.press("Enter");
+    await expect(again).toBeFocused();
+    await page.keyboard.press("Enter");
+    await waitForState(room, "ready");
+    await expect(room.getByRole("heading", { level: 2 }).first()).toBeFocused();
+    // A search that finds nothing after a failure says so where the focus is.
+    await lose();
+    await box.fill("no such thing");
+    await waitForState(room, "failed");
+    await again.focus();
+    await page.keyboard.press("Enter");
+    await waitForState(room, "empty");
+    await expect(room.getByRole("status").filter({ hasText: "You have no lines for that." })).toBeFocused();
   } finally { await finish(); }
 });
 
