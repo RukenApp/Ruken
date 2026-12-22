@@ -96,8 +96,9 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
 /** Finishes one person's deletion. Answers false when another run claimed it first. */
 async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean> {
   const { prisma, files } = deps;
-  // Delete both files while the page still holds their keys. A retry can safely delete a missing file.
-  const { photoKey, bannerKey, games, orphanedKeys } = await accountFiles(prisma, userId);
+  // Delete these files while the rows still hold their keys. A retry can safely delete a missing file.
+  const { checkedKeys, photoKey, bannerKey, games, orphanedKeys } = await accountFiles(prisma, userId);
+  for (const key of checkedKeys) await files.delete(key);
   if (photoKey) await files.delete(photoKey);
   if (bannerKey) await files.delete(bannerKey);
   for (const { publicId } of games) {
