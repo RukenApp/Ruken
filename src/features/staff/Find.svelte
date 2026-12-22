@@ -12,7 +12,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
-  import { PHONE_SIGNS, type FindView, type Found, type PersonFound } from "./rooms/find.browser.ts";
+  import { accountAddress, PHONE_SIGNS, type FindView, type Found, type PersonFound } from "./rooms/find.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { waited } from "./views.ts";
 
@@ -59,6 +59,13 @@
     phase = "ready";
   }
 
+  /** What to look for again after Back. Nothing with as many digits as a phone number is ever kept. */
+  export const kept = () => found?.by === "words" && (asked.match(/\p{Nd}/gu)?.length ?? 0) < 7 ? asked : "";
+  export function again(q: string) {
+    typed = q;
+    void search();
+  }
+
   /** What was typed is a phone number or a part of one, so a spelling is not what is wrong. */
   const digits = $derived(/\d/.test(asked) && PHONE_SIGNS.test(asked));
   const about = ({ state, handle, reported }: PersonFound) =>
@@ -81,19 +88,19 @@
       {#if found.people.length}
         <Tile title={w.people}>
           <div>{#each found.people as person (person.id)}
-            <Row icon="you" title={person.name} line={about(person)} />
+            <Row icon="you" title={person.name} line={about(person)} href={accountAddress(person.id)} />
           {/each}</div>
           {#if found.by === "phone"}<p class="hint">{w.byPhone}</p>{/if}
         </Tile>
       {/if}
       {#if found.games.length}
         <Tile title={w.games}>
-          <div>{#each found.games as game (game.id)}<Row icon="games" title={game.name} line={words.by(game.maker)} />{/each}</div>
+          <div>{#each found.games as game (game.id)}<Row icon="games" title={game.name} line={words.by(game.maker)} href={accountAddress(game.makerId)} />{/each}</div>
         </Tile>
       {/if}
     {:else if phase === "ready" && view.lately.length}
       <Tile title={w.lately}>
-        <div>{#each view.lately as { id, name, at } (id)}<Row icon="you" title={name} line={waited(at, view.now, locale)} />{/each}</div>
+        <div>{#each view.lately as { id, name, at } (id)}<Row icon="you" title={name} line={waited(at, view.now, locale)} href={accountAddress(id)} />{/each}</div>
       </Tile>
     {/if}
   </div>

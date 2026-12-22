@@ -1,14 +1,15 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
-import { typedNumber } from "../../accounts/accounts.ts";
-import { empty } from "../../actions/actions.ts";
+import { accountsOf, shownAs, typedNumber, type Viewer } from "../../accounts/accounts.ts";
+import { empty, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { recordLines } from "../../record/record.ts";
-import { findByPhone, findByWords, takeLook, takePhone } from "../repository.ts";
-import { PHONE_SIGNS, type FindView, type Found } from "./find.browser.ts";
+import { may, roomAddress } from "../jobs.ts";
+import { findByPhone, findByWords, keepNote, openAccount, takeLook, takePhone, takeWhy, underWhy } from "../repository.ts";
+import { NOTE_LONGEST, PHONE_SIGNS, WHYS, type AccountView, type Details, type FindView, type Found, type Note } from "./find.browser.ts";
 import type { Access, PressRun } from "./shell.ts";
 
-const words = pickStaffWords("en").shell;
+const { shell: words, details } = pickStaffWords("en");
 /** The longest thing Look up reads. The rest is left off. */
 const LONGEST = 80;
 const LATELY = 5;
@@ -52,4 +53,54 @@ export const lookFor: PressRun = async (access, { q }) => {
     ? { by: "phone", people: await findByPhone(number, access.staff), games: [] }
     : { by: "words", ...await findByWords(term) };
   return Response.json(found);
+};
+
+/** May say the law is why. */
+const lawful = ({ staff }: Access) => staff.job === "owner" || staff.job === "lead";
+
+/** Opens an account, which is a look and is written down. */
+export async function accountRoom(access: Access, id: string): Promise<AccountView> {
+  await look(access);
+  const { staff, userId } = access, can = (power: Parameters<typeof may>[2]) => may(staff.job, staff.ticks, power);
+  const account = await openAccount(id, staff);
+  if (!account) throw new GameError("", 404);
+  const everyones = can("record_all"), checks = can("to_check");
+  const record = await recordLines({ see: everyones ? "every" : { own: userId }, show: "presses", about: { kind: "account", id } });
+  return {
+    ...account, now: systemClock.epochMs(), own: id === userId, solo: staff.solo, law: lawful(access), everyones,
+    games: account.games.map(({ id, name, slug, state }) => ({ id, name, state,
+      // The case screen has no page for a game nobody has sent, or one that was taken down.
+      href: checks && state !== "draft" && state !== "taken_down" ? `${roomAddress("games")}/${slug}` : state === "live" ? "/g/" + slug : null })),
+    decide: can("reports") ? roomAddress("reports") : null,
+    happened: record!.lines.map(({ id, action, actorName, at }) => ({ id, action, by: actorName, at })),
+  };
+}
+
+/** Shows a member's phone number and where they sign in, once it is written down why. */
+export const showDetails: PressRun = async (access, fields, { locals, params }) => {
+  const why = WHYS.find(one => one === fields.why), id = params.id ?? "";
+  if (!why || Object.keys(fields).length !== 1) return empty(400);
+  if (why === "law" && !lawful(access)) return empty(404);
+  if (!(await takeWhy(access.userId)).allowed) throw new GameError(words.limited, 429);
+  const shown = await underWhy(id, access.staff, { why: details.why[why], detail: { why } }, async (tx, phone): Promise<Details> => {
+    // Nobody is "here" on someone else's list, so it is asked with no session.
+    const sessions = await accountsOf(locals.root, tx as Parameters<typeof accountsOf>[1]).sessions({ userId: id, sessionId: "" } as Viewer);
+    return { phone: phone && shownAs(phone), places: sessions.map(({ id, device, place, when }) => ({ id, device, place, at: when.toISOString() })) };
+  });
+  return shown ? Response.json(shown) : empty(404);
+};
+
+/** Keeps a note about an account. Only staff see it, and nothing changes or deletes one. */
+export const addNote: PressRun = async (access, { account, words: typed, ...rest }, { request }) => {
+  if (typeof account !== "string" || typeof typed !== "string" || typed.includes("\0") || Object.keys(rest).length) return empty(400);
+  const said = typed.trim();
+  if (!said) return empty(400);
+  if (said.length > NOTE_LONGEST) throw new GameError(words.tooLong(NOTE_LONGEST), 400);
+  // Nobody writes about themselves.
+  if (account === access.userId) return empty(404);
+  await look(access);
+  return keyed(request, async id => {
+    const kept = await keepNote(id, account, said, access.staff);
+    return typeof kept === "number" ? kept : { result: { id, by: access.viewer.name, ...kept } satisfies Note };
+  });
 };

@@ -43,6 +43,7 @@ test("a card holding typed words asks Leave without saving? first, and Back keep
   await expect(card).toHaveAttribute("aria-label", "Leave without saving?");
   await pressPad(page, PAD.b);
   await expect(card).toHaveAttribute("data-state", "open");
+  await expect(card).toBeFocused();
   await pressPad(page, PAD.b);
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(card).toHaveAttribute("data-state", "closed");

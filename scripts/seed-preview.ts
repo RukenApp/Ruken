@@ -110,11 +110,19 @@ export const STAFF_PEOPLE = ([
   { code: "staff-left", job: "checker", roles: [] },
 ] as const).map(({ code, job, roles }, i) => ({ ...newPerson(code, 109 + i), job, roles }));
 
-const PUBLIC_PAGES = new Set(["mod-reported", "mod-media"]);
-export const MOD_PEOPLE = [
+const PUBLIC_PAGES = new Set(["mod-reported", "mod-media", "case-reported"]);
+const OLDER_IDS = [
   "mod-reported", "mod-reporter-one", "mod-reporter-two", "mod-reporter-three", "mod-down", "mod-strike", "mod-held",
   "mod-gone", "mod-media", "mod-writer", "mod-maker",
 ].map((code, i) => newPerson(code, 117 + i, PUBLIC_PAGES.has(code)));
+/**
+ * One reported, one with a strike and one suspended, for staff to open. An account's address takes only ids of a real
+ * account's shape, which those above don't have. Previews hold the older ones already, so they stay as they are.
+ */
+export const CASE_PEOPLE = ["case-reported", "case-struck", "case-held"].map((code, i) => ({
+  ...newPerson(code, 128 + i, PUBLIC_PAGES.has(code)), id: ("seed" + code.replace("-", "")).padEnd(24, "x"),
+}));
+export const MOD_PEOPLE = [...OLDER_IDS, ...CASE_PEOPLE];
 
 /** Staff may act on these, so the seed writes their account and page once and leaves them as they are after. */
 const WRITTEN_ONCE = new Set<string>([...STAFF_PEOPLE, ...MOD_PEOPLE].map(person => person.id));
@@ -987,7 +995,7 @@ const HIDE_CALL = modId("call", 0), SUGGESTION_CALL = modId("call", 5);
 export const MOD_ADDRESSED = [
   HIDDEN_REVIEW, UNSURE_REVIEW, PLAYER_MESSAGE, modId("thread"), HELD_LINK, SHOWN_LINK, modId("ask"),
   ...[0, 1].map(i => modId("appeal", i)), ...[0, 1, 2, 3, 4].map(i => modId("media", i)), modId("heldpost"),
-  ...[0, 1, 2, 3, 4, 5].map(i => modId("call", i)), ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => modId("record", i)),
+  ...[0, 1, 2, 3, 4, 5].map(i => modId("call", i)), ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => modId("record", i)),
 ].map(id => ({ id }));
 
 /**
@@ -999,6 +1007,13 @@ export function lastWeek(now: number) {
   const monday = today.subtract({ days: today.dayOfWeek + 6 });
   const noon = monday.add({ days: 2 }).toZonedDateTime({ timeZone: CALENDAR_ZONE, plainTime: "12:00" });
   return { week: new Date(monday.toString()), calledAt: new Date(noon.epochMilliseconds) };
+}
+
+/** A strike the Lead gave some days before `now`. It fades 12 months after it is given. */
+function strike(now: number, index: number, userId: string, reason: "scam" | "harassment", days: number) {
+  const givenAt = new Date(now - days * DAY), fadesAt = new Date(givenAt);
+  fadesAt.setUTCFullYear(fadesAt.getUTCFullYear() + 1);
+  return { id: modId("strike", index), userId, reason, givenById: lead, givenAt, fadesAt };
 }
 
 /** Posts, pages and people waiting for a staff decision, and some already decided. */
@@ -1022,14 +1037,8 @@ async function seedModeration(db: Prisma.TransactionClient, now: number) {
     { id: modId("notice", 1), userId: reporter, kind: "page_report_taken_down", at: ago(2) },
   ] });
 
-  // A strike fades 12 months after it is given.
-  const strike = (index: number, userId: string, reason: "scam" | "harassment", days: number) => {
-    const givenAt = ago(days), fadesAt = new Date(givenAt);
-    fadesAt.setUTCFullYear(fadesAt.getUTCFullYear() + 1);
-    return { id: modId("strike", index), userId, reason, givenById: lead, givenAt, fadesAt };
-  };
   await db.accountStrike.createMany({ skipDuplicates: true, data: [
-    strike(0, struck, "scam", 5), strike(1, suspended, "harassment", 10), strike(2, suspended, "harassment", 0),
+    strike(now, 0, struck, "scam", 5), strike(now, 1, suspended, "harassment", 10), strike(now, 2, suspended, "harassment", 0),
   ] });
   await db.accountHold.createMany({ skipDuplicates: true, data: [
     { id: modId("hold", 0), userId: suspended, kind: "days", reason: "harassment", fromAt: at, until: ago(-7),
@@ -1087,6 +1096,27 @@ async function seedModeration(db: Prisma.TransactionClient, now: number) {
       askedAt: ago(1), firstCallById: lead },
     { id: modId("appeal", 1), userId: struck, subjectKind: "strike", subjectId: modId("strike", 0), words: "It was a joke.",
       askedAt: ago(4), firstCallById: lead, decision: "kept", decidedById: owner, decidedAt: ago(3), why: "The link asked for a password." },
+  ] });
+}
+
+/** What happened to the three staff can open. It came later than the cases above, so it has a first line of its own. */
+async function seedCasePeople(db: Prisma.TransactionClient, now: number) {
+  const at = new Date(now), ago = (days: number) => new Date(now - days * DAY);
+  const [reported, warned, held] = CASE_PEOPLE.map(({ id }) => id) as [string, string, string];
+  const line = { actor: "person", actorId: lead, job: "lead", room: "safety", subjectKind: "account" } as const;
+  await db.pageReport.createMany({ skipDuplicates: true, data: [warned, held].map((userId, i) => ({
+    id: modId("pagereport", 3 + i), userId, pageUserId: reported, reason: "copied", madeAt: ago(1), changedAt: ago(1),
+  })) });
+  await db.accountStrike.createMany({ skipDuplicates: true, data: [strike(now, 3, warned, "scam", 5), strike(now, 4, held, "harassment", 0)] });
+  await db.accountHold.createMany({ skipDuplicates: true, data: [
+    { id: modId("hold", 2), userId: held, kind: "days", reason: "harassment", fromAt: at, until: ago(-7), strikeId: modId("strike", 4), madeById: lead },
+  ] });
+  await db.staffRecord.createMany({ skipDuplicates: true, data: [
+    { ...line, id: modId("record", 8), at: ago(5), action: "account.strike", subjectId: warned, why: "The link asked for a password." },
+    { ...line, id: modId("record", 9), at, action: "account.hold", subjectId: held, why: "They keep being mean to one player." },
+  ] });
+  await db.staffNote.createMany({ skipDuplicates: true, data: [
+    { id: modId("note", 2), subjectKind: "account", subjectId: held, words: "They asked when they can play again.", byId: helper, at },
   ] });
 }
 
@@ -1180,19 +1210,21 @@ async function seedCalls(db: Prisma.TransactionClient, now: number) {
   ] });
 }
 
-/** Starts the seeded 7 days again once they are over, unless someone lifted them or their strike, another hold is on, or the person is on staff now. */
+/** Starts each seeded 7 days again once they are over, unless someone lifted them or their strike, another hold is on, or the person is on staff now. */
 async function renewHold(db: Prisma.TransactionClient, now: number) {
-  const at = new Date(now), id = modId("hold", 0);
-  const held = await db.accountHold.count({ where: {
-    userId: suspended, id: { not: id }, liftedAt: null, OR: [{ until: null }, { until: { gt: at } }],
-  } });
-  if (!held) await db.accountHold.updateMany({
-    where: {
-      id, liftedAt: null, until: { lte: at }, strike: { liftedAt: null },
-      user: { staffMember: null, staffAssignments: { none: {} } },
-    },
-    data: { fromAt: at, until: new Date(now + 7 * DAY) },
-  });
+  const at = new Date(now);
+  for (const [userId, id] of [[suspended, modId("hold", 0)], [CASE_PEOPLE[2]!.id, modId("hold", 2)]] as const) {
+    const held = await db.accountHold.count({ where: {
+      userId, id: { not: id }, liftedAt: null, OR: [{ until: null }, { until: { gt: at } }],
+    } });
+    if (!held) await db.accountHold.updateMany({
+      where: {
+        id, liftedAt: null, until: { lte: at }, strike: { liftedAt: null },
+        user: { staffMember: null, staffAssignments: { none: {} } },
+      },
+      data: { fromAt: at, until: new Date(now + 7 * DAY) },
+    });
+  }
 }
 
 /**
@@ -1206,6 +1238,7 @@ async function seedCases(db: PrismaClient, now: number) {
       await seedModeration(tx, now);
       await seedDesk(tx, now);
     }
+    if (!await tx.staffRecord.count({ where: { id: modId("record", 8) } })) await seedCasePeople(tx, now);
     await seedCalls(tx, now);
     await renewHold(tx, now);
   }, { timeout: 60_000, maxWait: 10_000 });
