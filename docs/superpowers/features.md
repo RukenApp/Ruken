@@ -428,6 +428,9 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### G. Look up and the account page
 
+- Who finds whom, and by what, is held by `tests/features/staff/find.pg.ts`: a whole phone number finds its account, a part of one answers what an unknown number does, each one is written down without the number, and 30 in an hour is the most.
+- `tests/journeys/staff/look-up.pw.ts` › `look up finds a member`
+
 ### H. Pictures, banners and links checked first
 
 ### I. The staff AI

@@ -231,15 +231,15 @@
   /* A landscape phone has the menu at the top left, where the top row starts: the top row starts after it. */
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .page { --menu-clear: var(--space-3); }
-    .page:not(.bare,.bleed) :global(header.top) { padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1)); }
+    .page:not(.bare,.bleed) :global(header.top[data-state]) { padding-left: calc(2 * var(--space-3) + 4 * var(--target) + 5 * var(--space-1)); }
   }
   /* A computer has the menu as a rail down the left edge, with Ruken's mark atop it: the whole page starts after it,
      and the top row leaves out its own wordmark, so the name shows once. */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .page { --menu-clear: var(--space-5); }
     .page:not(.bare,.bleed) { padding-left: calc(var(--rail-width) + 2 * var(--space-5)); }
-    .page:not(.bare,.bleed) :global(header.top) { padding-left: var(--edge); }
-    .page.bare :global(header.top) { padding-inline: max(var(--edge), (100% - var(--reading-width)) / 2); }
+    .page:not(.bare,.bleed) :global(header.top[data-state]) { padding-left: var(--edge); }
+    .page.bare :global(header.top[data-state]) { padding-inline: max(var(--edge), (100% - var(--reading-width)) / 2); }
     .page:not(.bare,.bleed) :global(.top .wordmark) { visibility: hidden; }
   }
   /* With no menu the page keeps no room for it, and a toast sits at the bottom edge (site.html #cookiep.saved). */
