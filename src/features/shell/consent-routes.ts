@@ -1,8 +1,7 @@
 // Match Kit route IDs, including dynamic segments. New page families need an explicit decision.
 const show = new Set([
   "/about", "/terms", "/help", "/help/[...missing]", "/help/topic/[topic=topic]", "/help/[article=article]", "/[bare=bare]",
-  "/staff/reports/help/[id=id]", "/staff", "/staff/games", "/staff/games/[slug]", "/staff/reports", "/staff/reports/[slug]",
-  "/staff/reports/post/[kind=post]/[id=id]", "/make/[game]/reviews", "/make/[game]/talks",
+  "/make/[game]/reviews", "/make/[game]/talks", "/held",
   "/studio", "/make", "/make/new", "/make/[game]/playtesters", "/make/[game]/[question=question]",
   "/make/[game]/agreement", "/make/[game]", "/make/[game]/play", "/make/[game]/report",
   "/make/[game]/check", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers",
@@ -16,6 +15,7 @@ const show = new Set([
 export function consentRoute(id: string): "show" | "defer" | "machine" | undefined {
   if (id === "/inbox" || id.startsWith("/inbox/") || id === "/make/inbox" || id.startsWith("/make/inbox/")) return "show";
   if (id === "/make/page" || id.startsWith("/make/page/") || id === "/settings" || id.startsWith("/settings/")) return "show";
+  if (id === "/staff" || id.startsWith("/staff/")) return "show";
   if (show.has(id) || id.startsWith("/me/") || id.startsWith("/g/[slug]/")) return "show";
   if (id === "/cookies" || id === "/privacy" || id === "/play/[slug]" || id.startsWith("/parent/")) return "defer";
   if (id === "/robots.txt" || id === "/sitemap.xml") return "machine";
