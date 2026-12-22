@@ -15,6 +15,7 @@
 <Story asChild name="SignIn set up"><SignIn door={setUp} sample={{ code: "38" }} /></Story>
 <Story asChild name="SignIn set up typed"><SignIn door={setUp} sample={{ typing: true }} /></Story>
 <Story asChild name="SignIn set up wrong"><SignIn door={setUp} sample={{ problem: "wrong" }} /></Story>
+<Story asChild name="SignIn set up typed wrong"><SignIn door={setUp} sample={{ typing: true, problem: "wrong" }} /></Story>
 <Story asChild name="SignIn set up changed"><SignIn door={setUp} problem="changed" /></Story>
 <Story asChild name="SignIn set up busy"><SignIn door={setUp} sample={{ code: "381604", busy: true }} /></Story>
 <Story asChild name="SignIn code"><SignIn door={code} sample={{ code: "419027" }} /></Story>
