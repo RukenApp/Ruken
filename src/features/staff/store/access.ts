@@ -14,7 +14,7 @@ type Tx = Prisma.TransactionClient;
 type Key = Uint8Array<ArrayBuffer>;
 
 const MINUTE = 60_000;
-/** Set up is offered this long after a member signs in, and an unfinished one keeps its secret as long. */
+/** Set up is offered this long after a member signs in. */
 const FRESH_MS = 10 * MINUTE;
 const IDLE_MS = 30 * MINUTE;
 
@@ -25,6 +25,8 @@ const wrongKey = (userId: string) => `staff:code:${userId}`;
 const lockKey = (userId: string) => `${wrongKey(userId)}:locked`;
 
 const hashed = (token: string) => createHash("sha256").update(token).digest("hex");
+/** What an unfinished secret is sealed to: the member session it was shown to, so no other one can see or confirm it. */
+const unfinished = (userId: string, memberSessionId: string) => `${userId}:${memberSessionId}`;
 const active = { endedAt: null, pausedAt: null };
 const onStaff: Prisma.UserWhereInput = { OR: [{ staffMember: { isNot: null } }, { staffAssignments: { some: {} } }] };
 
@@ -121,18 +123,26 @@ export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma
       };
     },
 
-    /** The secret of an unfinished set-up: the one already there while it is fresh, so two tabs show the same one. */
-    async setUpSecret(userId: string, key: Key): Promise<Key | null> {
-      const made = await seal(key, userId, crypto.getRandomValues(new Uint8Array(20)));
-      await db.$executeRaw`
-        INSERT INTO "StaffCodeApp" ("userId", sealed, iv, "madeAt") VALUES (${userId}, ${made.sealed}, ${made.iv}, ${now()})
-        ON CONFLICT ("userId") DO UPDATE SET sealed = EXCLUDED.sealed, iv = EXCLUDED.iv, "madeAt" = EXCLUDED."madeAt"
-        WHERE "StaffCodeApp"."confirmedAt" IS NULL AND "StaffCodeApp"."madeAt" <= ${new Date(clock.epochMs() - FRESH_MS)}`;
-      const kept = await db.staffCodeApp.findFirst({ where: { userId, confirmedAt: null }, select: { sealed: true, iv: true } });
-      return kept && open(key, userId, kept);
-    },
+    /**
+     * The secret of this member session's unfinished set-up, the same one in every tab. A set-up another session left
+     * unfinished is replaced, so the secret that gets confirmed was only ever shown to the session that confirms it.
+     */
+    setUpSecret: (userId: string, memberSessionId: string, key: Key) => db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+      const app = await tx.staffCodeApp.findUnique({ where: { userId }, select: { sealed: true, iv: true, confirmedAt: true } });
+      if (app?.confirmedAt) return null;
+      const label = unfinished(userId, memberSessionId), kept = app && await open(key, label, app);
+      if (kept) return kept;
+      const secret = crypto.getRandomValues(new Uint8Array(20));
+      const made = { ...await seal(key, label, secret), madeAt: now() };
+      await tx.staffCodeApp.upsert({ where: { userId }, create: { userId, ...made }, update: made });
+      return secret;
+    }),
 
-    /** Keeps the code app when its first six numbers are right, puts the account on staff, and starts its session. */
+    /**
+     * Keeps the code app when its first six numbers are right, puts the account on staff, and starts its session. `changed`
+     * means another session opened set-up since this one saw its secret, which is gone.
+     */
     finishSetUp: (userId: string, memberSessionId: string, typed: string, key: Key) => db.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
       const at = now();
@@ -140,11 +150,12 @@ export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma
       const door = await rows.standing(userId, memberSessionId);
       if (!door?.job || door.ended || door.paused || door.hasApp || !door.fresh) return { outcome: "refused" } as const;
       const app = await tx.staffCodeApp.findUnique({ where: { userId }, select: { sealed: true, iv: true } });
-      const secret = app && await open(key, userId, app);
-      const step = secret && await matches(secret, typed, at.getTime(), null);
+      const secret = app && await open(key, unfinished(userId, memberSessionId), app);
+      if (!secret) return { outcome: "changed" } as const;
+      const step = await matches(secret, typed, at.getTime(), null);
       if (step === null) return { outcome: "wrong" } as const;
       const { count } = await tx.staffCodeApp.updateMany({
-        where: { userId, confirmedAt: null }, data: { confirmedAt: at, lastStep: BigInt(step) },
+        where: { userId, confirmedAt: null }, data: { ...await seal(key, userId, secret), confirmedAt: at, lastStep: BigInt(step) },
       });
       if (count !== 1) return { outcome: "refused" } as const;
       // Someone a Lead added has a row already, and works beside others until told otherwise. Someone who comes with a role
