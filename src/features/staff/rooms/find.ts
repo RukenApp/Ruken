@@ -4,8 +4,8 @@ import { typedNumber } from "../../accounts/accounts.ts";
 import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { recordLines } from "../../record/record.ts";
-import { findByPhone, findByWords, takeLook } from "../repository.ts";
-import type { FindView, Found } from "./find.browser.ts";
+import { findByPhone, findByWords, takeLook, takePhone } from "../repository.ts";
+import { PHONE_SIGNS, type FindView, type Found } from "./find.browser.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const words = pickStaffWords("en").shell;
@@ -21,7 +21,7 @@ async function look({ userId }: Access) {
 /** The whole number that was typed, or null when it is not one. Seven digits or more, and nothing but a number's signs. */
 function numberIn(typed: string): string | null {
   const digits = typed.replace(/\D/g, "");
-  if (digits.length < 7 || !/^[\d\s+().\p{Pd}−]+$/u.test(typed)) return null;
+  if (digits.length < 7 || !PHONE_SIGNS.test(typed)) return null;
   const plain = (typed.trimStart().startsWith("+") ? "+" : "") + digits;
   return typedNumber("US", plain) ?? "+" + digits.replace(/^(?:00|011)/, "");
 }
@@ -33,7 +33,7 @@ const termIn = (typed: string) =>
 
 /** Who this person looked at lately, newest first and each once. */
 export async function findRoom({ userId }: Access): Promise<FindView> {
-  const looks = await recordLines({ see: { own: userId }, show: "look_ups" });
+  const looks = await recordLines({ see: { own: userId }, show: "look_ups", search: "account.open" });
   const lately = new Map<string, FindView["lately"][number]>();
   for (const { subjectId, subjectName, at } of looks?.lines ?? [])
     if (subjectId && subjectName && !lately.has(subjectId)) lately.set(subjectId, { id: subjectId, name: subjectName, at });
@@ -47,6 +47,7 @@ export const lookFor: PressRun = async (access, { q }) => {
   const typed = q.slice(0, LONGEST).trim(), number = numberIn(typed), term = termIn(typed);
   if (!number && !term) return empty(400);
   await look(access);
+  if (number && !(await takePhone(access.userId)).allowed) throw new GameError(words.limited, 429);
   const found: Found = number
     ? { by: "phone", people: await findByPhone(number, access.staff), games: [] }
     : { by: "words", ...await findByWords(term) };

@@ -8,6 +8,8 @@ import type { GameFound, PersonFound } from "../rooms/find.browser.ts";
 
 /** Looks for a member, and opening one. */
 const LOOKS: RateLimitRule = { max: 120, windowMs: 60_000 };
+/** Looks for a whole phone number. Few, because each one says whether somebody has it, and the last digits are quick to guess. */
+const PHONES: RateLimitRule = { max: 30, windowMs: 3_600_000 };
 const MOST = 20;
 /** Owns the games of makers who left. It is nobody's account. */
 const CUSTODIAN = "ruken-custodian";
@@ -15,6 +17,9 @@ const CUSTODIAN = "ruken-custodian";
 /** Counts one look against this person's minute. */
 export const takeLook = (userId: string): Promise<RateLimitResult> =>
   createRateLimiter(prisma(), systemClock).hit("api:staff:look-up:" + userId, LOOKS);
+/** Counts one phone number against this person's hour. */
+export const takePhone = (userId: string): Promise<RateLimitResult> =>
+  createRateLimiter(prisma(), systemClock).hit("api:staff:look-up-phone:" + userId, PHONES);
 
 /**
  * What was typed, as two patterns: the start of an address, which is in small letters, and the start of a word in some
@@ -48,15 +53,17 @@ async function peopleOf(ids: string[]): Promise<PersonFound[]> {
   const at = new Date(systemClock.epochMs());
   const rows = await prisma().user.findMany({ where: { id: { in: ids } }, select: {
     id: true, name: true, status: true, createdAt: true, makerPage: { select: { handle: true } },
-    staffMember: { select: { endedAt: true } },
+    staffMember: { select: { endedAt: true } }, staffAssignments: { select: { id: true }, take: 1 },
     holds: { where: { liftedAt: null, OR: [{ until: null }, { until: { gt: at } }] }, select: { kind: true } },
     games: { where: { state: { not: "thrown_away" } }, select: { id: true }, take: 1 },
   } });
   const reported = new Set((await reportsAbout(ids)).map(({ userId }) => userId));
+  // Someone with a role from before the staff pages is on staff before they set up. After that their job decides.
+  const onStaff = ({ staffMember, staffAssignments }: (typeof rows)[number]) => staffMember ? !staffMember.endedAt : staffAssignments.length > 0;
   const people = new Map(rows.map(row => [row.id, {
     id: row.id, name: row.name, handle: row.makerPage?.handle ?? null, since: row.createdAt.toISOString(), reported: reported.has(row.id),
     state: row.holds.some(({ kind }) => kind === "for_good") ? "gone" : row.holds.length ? "paused"
-      : row.status === "pending_deletion" ? "leaving" : row.staffMember && !row.staffMember.endedAt ? "staff"
+      : row.status === "pending_deletion" ? "leaving" : onStaff(row) ? "staff"
       : row.games.length ? "maker" : "member",
   } satisfies PersonFound]));
   return ids.flatMap(id => people.get(id) ?? []);
@@ -79,17 +86,18 @@ export async function findByWords(term: string): Promise<{ people: PersonFound[]
 }
 
 /**
- * The account with this whole number, or nobody. Finding one is a look, so its line is written with the read. The query is
- * the same for every number, so a part of one and a whole one nobody has cannot be told apart.
+ * The account with this whole number, or nobody. Either way it is a look, so its line is written with the read. A miss
+ * names nobody, and no line says what was typed. The query is the same for every number, so a part of one and a whole one
+ * nobody has cannot be told apart.
  */
 export async function findByPhone(number: string, by: { userId: string; job: StaffJob }): Promise<PersonFound[]> {
   const id = await prisma().$transaction(async tx => {
     const found = await tx.user.findUnique({
       where: { phoneNumber: number, status: { not: "deleted" }, NOT: { id: CUSTODIAN } }, select: { id: true },
     });
-    if (found) await appendRecord(tx, {
-      actor: "person", actorId: by.userId, job: by.job, at: new Date(systemClock.epochMs()),
-      action: "account.open", room: "find", subjectKind: "account", subjectId: found.id, detail: { by: "phone" },
+    await appendRecord(tx, {
+      actor: "person", actorId: by.userId, job: by.job, at: new Date(systemClock.epochMs()), room: "find", detail: { by: "phone" },
+      ...found ? { action: "account.open", subjectKind: "account", subjectId: found.id } : { action: "account.miss" },
     });
     return found?.id;
   });

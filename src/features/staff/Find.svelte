@@ -12,7 +12,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
-  import type { FindView, Found, PersonFound } from "./rooms/find.browser.ts";
+  import { PHONE_SIGNS, type FindView, type Found, type PersonFound } from "./rooms/find.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { waited } from "./views.ts";
 
@@ -52,34 +52,36 @@
     phase = "ready";
   }
 
-  const about = ({ handle, reported }: PersonFound) =>
-    [handle && words.shell.address(handle), reported && w.reported].filter(Boolean).join(" · ");
+  /** What was typed is a phone number or a part of one, so a spelling is not what is wrong. */
+  const digits = $derived(/\d/.test(asked) && PHONE_SIGNS.test(asked));
+  const about = ({ state, handle, reported }: PersonFound) =>
+    [w.states[state], handle && words.shell.address(handle), reported && w.reported].filter(Boolean).join(" · ");
 </script>
 
 <StaffPage {onback} title={words.rooms.find} room="find" back="/staff/desk" phase={phase === "ready" && nothing ? "empty" : phase}>
   <form role="search" onsubmit={event => { event.preventDefault(); void search(); }}>
-    <SearchField label={w.label} maxlength={80} bind:value={typed} search={phase === "loading" ? "looking" : "idle"}
-      oninput={value => { if (!value) clear(); }} />
+    <span class="label" aria-hidden="true">{w.label}</span>
+    <SearchField label={w.label} maxlength={80} bind:value={typed} oninput={value => { if (!value) clear(); }} />
     <Button type="submit" state={phase === "loading" ? "busy" : "rest"} busyWord={words.shell.loading}>{w.search}</Button>
   </form>
   <p class="hint">{w.hint}</p>
   <div class="answer" aria-live="polite">
     {#if phase === "failed" || phase === "nogo"}
-      <FailedState title={words.shell.loadFailed} line={phase === "nogo" ? words.shell.limited : words.shell.connection} onretry={search} />
+      <FailedState title={phase === "nogo" ? w.wait : words.shell.loadFailed} line={phase === "nogo" ? words.shell.limited : words.shell.connection} onretry={search} />
     {:else if nothing}
-      <EmptyState icon="search" title={found?.by === "phone" ? w.noPhone : w.empty(asked)} line={found?.by === "phone" ? undefined : w.emptyLine} />
+      <EmptyState icon="search" title={found?.by === "phone" ? w.noPhone : w.empty(asked)} line={digits ? w.partPhone : w.emptyLine} />
     {:else if found}
       {#if found.people.length}
         <Tile title={w.people}>
           <div>{#each found.people as person (person.id)}
-            <Row icon="you" title={person.name} line={about(person)} value={w.states[person.state]} />
+            <Row icon="you" title={person.name} line={about(person)} />
           {/each}</div>
           {#if found.by === "phone"}<p class="hint">{w.byPhone}</p>{/if}
         </Tile>
       {/if}
       {#if found.games.length}
         <Tile title={w.games}>
-          <div>{#each found.games as game (game.id)}<Row icon="games" title={game.name} line={game.maker} />{/each}</div>
+          <div>{#each found.games as game (game.id)}<Row icon="games" title={game.name} line={words.by(game.maker)} />{/each}</div>
         </Tile>
       {/if}
     {:else if phase === "ready" && view.lately.length}
@@ -92,6 +94,7 @@
 
 <style>
   form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); }
+  .label { grid-column: 1 / -1; font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
   .hint { color: var(--sage); font-size: var(--text-sm); }
   .answer { display: grid; gap: var(--space-4); }
   @media (max-width: 37.5rem) { form { grid-template-columns: minmax(0, 1fr); } }

@@ -24,6 +24,8 @@
 <Story asChild name="Find by phone"><Find onback={() => {}} {view} sample={{ typed: "+1 512 555 0142", found: phone }} /></Story>
 <Story asChild name="Find empty"><Find onback={() => {}} {view} sample={{ typed: "marshh co", found: { by: "words", ...none } }} /></Story>
 <Story asChild name="Find no phone"><Find onback={() => {}} {view} sample={{ typed: "+1 512 555 0199", found: { by: "phone", ...none } }} /></Story>
+<Story asChild name="Find part of a number"><Find onback={() => {}} {view} sample={{ typed: "555-0199", found: { by: "phone", ...none } }} /></Story>
+<Story asChild name="Find few digits"><Find onback={() => {}} {view} sample={{ typed: "0199", found: { by: "words", ...none } }} /></Story>
 <Story asChild name="Find loading"><Find onback={() => {}} {view} sample={{ typed: "marsh", phase: "loading" }} /></Story>
 <Story asChild name="Find failed"><Find onback={() => {}} {view} sample={{ typed: "marsh", phase: "failed" }} /></Story>
 <Story asChild name="Find limited"><Find onback={() => {}} {view} sample={{ typed: "marsh", phase: "nogo" }} /></Story>
