@@ -10,6 +10,8 @@ How the Owner gets back in to `/staff` when the phone with their code app is gon
 npx wrangler secret put JOBS_SECRET --name ruken
 ```
 
+**If the phone was stolen, change the password first.** Use **Forgot your password?** on the sign-in page: that signs the account out everywhere. Changing it in Settings keeps the browser it was changed in signed in. After step 1 the password alone is enough to set up a code app, so a thief must not still have it.
+
 **1. Reset the code app.** Set `ACTIVE_ORIGIN` to the site's address, with `https://`. Paste the secret when the first line waits for it. It is not shown, kept in the shell's history or put on a command line.
 
 ```sh
@@ -26,4 +28,4 @@ unset JOBS_SECRET
 
 **2. Set it up again, right away.** Until this is done, the Owner's password alone is enough to set up a code app. Sign in to Ruken, open `/staff/sign-in`, type the password again if it asks, scan the picture with the new phone and type the 6 numbers.
 
-**3. Check.** The whole record has a `sign_in.reset` line from the system and then a `sign_in.set_up` line from the Owner. If the phone was stolen, or a line is there that nobody can explain, change the Ruken password too. That signs the account out everywhere.
+**3. Check.** The whole record has a `sign_in.reset` line from the system and then a `sign_in.set_up` line from the Owner. If a line is there that nobody can explain, reset the password with **Forgot your password?** and start again from step 1.
