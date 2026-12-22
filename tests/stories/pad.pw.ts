@@ -397,6 +397,16 @@ test("on a short sideways phone a list's card keeps its buttons clear of Close, 
   await expect(card.getByRole("button", { name: "Lift it" })).toBeInViewport({ ratio: 1 });
 });
 
+test("a card stays where it is as the gamepad keyboard goes, so the next press lands", async ({ page }) => {
+  await open(page, "AccountCall lift asking");
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.locator("dialog").getByRole("textbox").focus();
+  await pressPad(page, PAD.a);
+  await expect(page.getByRole("group", { name: "Keyboard" })).toHaveAttribute("data-state", "letters");
+  await pressPad(page, PAD.menu);
+  expect(await page.evaluate(() => document.querySelector("dialog")!.getAnimations().filter(({ playState }) => playState === "running").length)).toBe(0);
+});
+
 for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }]) {
   test(`the paused page shows both its buttons without a scroll (${size.width}x${size.height})`, async ({ page }) => {
     await open(page, "HeldPage, paused");

@@ -80,14 +80,12 @@
     if (!dialog || !row || row.contains(control) || !body?.contains(control)) return;
     const box = control.getBoundingClientRect();
     const under = row.getBoundingClientRect(), actionsTop = under.top;
-    const { overflowY, scrollPaddingBottom } = getComputedStyle(body);
-    if (body.scrollHeight > body.clientHeight && /auto|scroll/.test(overflowY)) {
-      // The room the list keeps at its foot, where a long one fades out.
-      const room = parseFloat(scrollPaddingBottom) || 8;
+    if (body.scrollHeight > body.clientHeight && /auto|scroll/.test(getComputedStyle(body).overflowY)) {
       const view = body.getBoundingClientRect();
       // A row standing beside the list hides none of it.
       const limit = under.left < box.right && under.right > box.left ? Math.min(view.bottom, actionsTop) : view.bottom;
-      if (box.bottom + room > limit) body.scrollBy({ top: box.bottom + room - limit, behavior: "instant" });
+      // Clear of the foot too, where a long list fades out over 20 pixels.
+      if (box.bottom + 20 > limit) body.scrollBy({ top: box.bottom + 20 - limit, behavior: "instant" });
       else if (box.top - 8 < view.top) body.scrollBy({ top: box.top - 8 - view.top, behavior: "instant" });
       return;
     }
@@ -278,9 +276,6 @@
   .title { overflow-wrap: anywhere; flex: 1; min-width: 0; margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
   .body { display: flex; flex-direction: column; gap: var(--space-3); }
   .scrolls { min-height: 0; overflow: auto; scroll-padding-block: var(--space-2); padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
-  /* A list beside its button fades out at the foot, so a person sees that more follows. The last line has the same room
-     under it. */
-  .beside .scrolls { padding-bottom: var(--space-5); scroll-padding-bottom: var(--space-5); mask-image: linear-gradient(to top, transparent, var(--chalk) var(--space-5)); }
   .body :global(p:where(:not([data-state="wrong"]))) { margin: 0; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); color: var(--sage); }
   .middle { align-items: center; text-align: center; }
   .middle h2 { max-width: 100%; overflow-wrap: anywhere; margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
@@ -315,23 +310,17 @@
     .beside .body { grid-area: body; justify-content: center; }
     /* What scrolls takes the room under the top row, from its first line. */
     .card.beside:not(.typing):has(.scrolls) { grid-template-rows: auto minmax(0, 1fr); }
-    /* Beside a list, wide enough that a warning and the gamepad's hints stay under Close and inside the card. */
-    .card.beside:has(.scrolls) { --card-beside-actions: 18.75rem; }
     .beside .scrolls { justify-content: start; }
     .beside .actions { grid-area: actions; position: static; align-self: center; margin: 0; padding: 0; }
   }
   /* The typing shape comes last, so it wins over each layout's place: at every size the card sits in the part of the
-     screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). */
-  .card.typing { top: auto; bottom: var(--keyboard-up); max-height: calc(100dvh - var(--keyboard-up)); animation: none; }
+     screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). Dropping the animation
+     itself would play it again as the keys go, and a press would miss the moving button. */
+  .card.typing { top: auto; bottom: var(--keyboard-up); max-height: calc(100dvh - var(--keyboard-up)); animation-duration: 0s; }
   .typing .top { display: none; }
-  .typing .scrolls { padding-bottom: var(--space-2); mask-image: none; }
   .typing .body:has(> :global([data-typing-field])) > :global(:not([data-typing-field])) { display: none; }
   @media not ((max-width: 37.5rem) and (orientation: portrait)) {
     .card.typing { bottom: calc(var(--keyboard-up) + var(--space-2)); transform: translateX(-50%); max-height: calc(100dvh - var(--keyboard-up) - var(--space-3)); }
-  }
-  /* Under a keyboard a short screen has no room for a button below the box. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
-    .card.beside.typing[open]:has(.scrolls) { display: grid; grid-template: "body actions" minmax(0, 1fr) / minmax(0, 1fr) auto; column-gap: var(--space-4); }
   }
   @media (prefers-reduced-motion: reduce) { .card { animation-duration: 0s; } }
   @keyframes rise { from { translate: 0 100%; } }
