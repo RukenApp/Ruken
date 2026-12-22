@@ -1,0 +1,98 @@
+// The staff words are complete before any staff room is built (spec 2026-12-21 slice 8), so each room's unit finds its
+// words here. These hold every name the server keeps to a word, and what the owner ruled about how the words read.
+import { expect, it } from "bun:test";
+import { words as en } from "../../../src/lib/words/en.ts";
+import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
+
+const w = pickStaffWords();
+
+type Leaf = { at: string; value: string | ((...inputs: string[]) => string) };
+function leaves(value: unknown, at = ""): Leaf[] {
+  if (typeof value !== "object" || value === null) return [{ at, value: value as Leaf["value"] }];
+  return Object.entries(value).flatMap(([key, inner]) => leaves(inner, at ? at + "." + key : key));
+}
+const all = leaves(w);
+/** Every word as a person reads it, with a made-up name where a value goes. */
+const read = all.map(({ at, value }) => ({ at, text: typeof value === "string" ? value : value(...Array.from({ length: value.length }, () => "Ada")) }));
+
+it("gives English for a language staff words lack", () => {
+  expect(pickStaffWords("zz")).toBe(w);
+  expect(w.locale).toBe("en");
+});
+
+it("keeps the words the report cases already show", () => {
+  expect([w.call, w.leave, w.down, w.reason, w.answer, w.before]).toEqual([
+    "Your call", "Leave it up", "Take it down", "Why take it down?", "Reported answer", "Earlier messages",
+  ]);
+  expect(w.kind).toEqual({ review: "Review", answer: "Maker’s answer", talk: "Talk", reply: "Reply" });
+  expect(Object.keys(w.reasons)).toEqual(["not_for_kids", "hateful", "scam", "private_info", "other"]);
+  expect([w.stars(1), w.stars(4), w.count(1), w.count(3), w.by("Ada")]).toEqual(["1 star", "4 stars", "1 report", "3 reports", "By Ada"]);
+});
+
+it("has a word for every name the server keeps", () => {
+  expect(Object.keys(w.rooms).sort()).toEqual([
+    "ai", "desk", "find", "first_week", "games", "held", "how", "owner", "people", "practice", "record", "reports", "safety", "set_up", "sign_in",
+  ]);
+  expect(Object.keys(w.jobs)).toEqual(["owner", "lead", "checker", "help", "money", "read_only", "firstWeek"]);
+  expect(Object.keys(w.ticks)).toEqual(["to_check", "safety", "help", "money", "record", "set_up"]);
+  expect(Object.keys(w.standing.reasons)).toEqual([
+    "hateful", "sexual", "scam", "copied", "harassment", "child_safety", "fraud", "threats", "other",
+  ]);
+  expect(Object.keys(w.lookAgain.kinds)).toEqual(["game", "page", "photo", "banner", "link", "strike", "hold"]);
+  expect(Object.keys(w.setUp.switches)).toEqual(["sign_ups", "new_games", "ai_game_check", "ai_auto_hide"]);
+  expect(Object.keys(w.secondYes.asks)).toEqual(["for_good", "sign_ups", "refund"]);
+  expect(Object.keys(w.how.first)).toEqual(["games", "reports", "held", "safety", "set_up"]);
+});
+
+it("uses the drawn words the spec quotes", () => {
+  expect(w.signIn.wrong).toBe("Those numbers didn't work. They change every 30 seconds, so type the new ones.");
+  expect([w.signIn.out.title, w.signIn.out.go]).toEqual(["You're not on staff any more", "Go to Ruken"]);
+  expect(w.signIn.setUp.cant + " " + w.signIn.setUp.type).toBe("Can't scan it? Type a code instead");
+  expect([w.finding.sure, w.finding.fairly, w.finding.unsure, w.finding.wasnt]).toEqual(["Sure", "Fairly sure", "Not sure", "AI wasn't sure"]);
+  expect([w.held.show, w.held.keep, w.held.blur, w.held.keepHidden, w.held.putBack]).toEqual([
+    "Let it show", "Keep it out", "Blur it again", "Keep it hidden", "Put it back",
+  ]);
+  expect([w.lookAgain.change, w.lookAgain.keep]).toEqual(["Change the call", "Keep the call"]);
+  expect([w.messageCase.player, w.messageCase.maker]).toEqual(["A player's message", "A maker's answer"]);
+  expect([w.account.onStaff, w.shell.left, w.shell.alone]).toEqual(["Take them off staff first", "Someone who left", "done alone"]);
+  expect([w.team.adding.lead, w.person.lead]).toEqual(["Only the owner can make a Lead", "Only the owner can pause or take off a Lead"]);
+  expect([w.firstWeek.aloneAsk("Ada"), w.lookOver.title("Ada")]).toEqual(["Let Ada work alone?", "Look over Ada's call"]);
+  expect([w.desk.brief.title, w.desk.solo.title, w.owner.only, w.owner.services.plan]).toEqual([
+    "This morning", "While it's just you", "Only you", "Free plan",
+  ]);
+});
+
+it("counts one thing as one", () => {
+  expect([w.desk.waits(1), w.desk.waits(2)]).toEqual(["1 thing needs a person.", "2 things need a person."]);
+  expect([0, 1, 2].map(w.standing.count)).toEqual(["No strikes", "1 strike", "2 strikes"]);
+  expect([w.standing.days(1), w.standing.days(7)]).toEqual(["1 day", "7 days"]);
+  expect([w.pageCase.by(1), w.pageCase.by(3)]).toEqual(["Reported by 1 person", "Reported by 3 people"]);
+  expect([w.held.allKept(1), w.held.allKept(2)]).toEqual(["1 kept out. We told its owner why.", "2 kept out. We told their owners why."]);
+});
+
+it("leaves no word empty and drops no value it is given", () => {
+  for (const { at, text } of read) expect(text.trim(), at).not.toBe("");
+  for (const { at, value } of all) {
+    if (typeof value === "string") continue;
+    expect(value.length, at).toBeGreaterThan(0);
+    const inputs = Array.from({ length: value.length }, (_, i) => "value" + i);
+    for (const input of inputs) expect(value(...inputs), at).toContain(input);
+  }
+});
+
+it("draws a person's address with the @", () => {
+  expect(w.shell.address("ada")).toBe("ruken.io/@ada");
+  // Ruken's own pages have no @.
+  for (const { at, text } of read) expect(text.replace(/ruken\.io\/(?:@|join\b|staff\b)/g, ""), at).not.toContain("ruken.io/");
+});
+
+it("never says how long an answer takes, and says they for everyone", () => {
+  for (const { at, text } of read) {
+    expect(text, at).not.toMatch(/\b(?:within|in) (?:a|an|\d+) (?:minute|hour|day|week)s?\b/i);
+    expect(text, at).not.toMatch(/\b(?:he|she|him|his|hers?)\b/i);
+  }
+});
+
+it("stays out of the words every page loads", () => {
+  for (const key of ["signIn", "desk", "standing", "secondYes.asks", "switches"]) expect(en).not.toHaveProperty(key);
+});

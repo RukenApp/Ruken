@@ -67,6 +67,21 @@ it.each(["/settings/people", "/settings/friends", "/settings/video", "/make/page
   "shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"),
 );
 
+it.each([
+  "/held", "/staff/sign-in", "/staff/desk", "/staff/find", "/staff/accounts/[id=id]", "/staff/reports/page/[handle]",
+  "/staff/held", "/staff/safety", "/staff/record", "/staff/set-up", "/staff/ai", "/staff/owner", "/staff/people",
+  "/staff/people/[id=id]", "/staff/first-week", "/staff/practice", "/staff/how", "/staff/how/[page]",
+])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
+
+it.each(["/staffing", "/held/other"])("does not know %s, which only starts like a staff or held page", id => {
+  expect(consentRoute(id)).toBeUndefined();
+});
+
+it.each([
+  "/api/staff/reports/page/[handle]", "/api/staff/accounts/[id=id]/standing", "/api/staff/people/[id=id]", "/api/appeals",
+  "/api/v1/games/[game]/appeal", "/api/make/[game]/help/[thread=id]/messages/[message=id]/report", "/jobs/staff-code-reset",
+])("keeps the consent UI out of %s", id => expect(consentRoute(id)).toBe("machine"));
+
 it.each(["/api/people/[handle]/[kind=limit]", "/api/people/limits", "/api/people/friends-see",
   "/api/pages/[handle]/follows", "/api/make/page/banner", "/api/v1/page/banner"])(
   "keeps the consent UI out of %s", id => expect(consentRoute(id)).toBe("machine"),

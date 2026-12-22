@@ -393,3 +393,35 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 - `tests/journeys/legal.pw.ts` › `Privacy explains member pages, friend activity and limits`
 - Keyboard and gamepad journeys are listed with the controls they exercise in B, G and I. Gate 6 still needs the owner's reading of Cookies and Privacy before the dates change.
+
+## Staff (slice 8)
+
+Each unit adds its journeys under its own heading when it lands. A heading with nothing under it has no journey yet.
+
+### A. Foundations
+
+- Every staff word is in `src/lib/words/staff/` before any room is built, held by `tests/lib/words/staff.test.ts`. The consent choice covers every `/staff` page and `/held`, and nobody can take `held` as an address. No journey changes.
+
+### B. The door
+
+### C. The shell and jobs
+
+### D. The record
+
+### E. Reports on pages and people
+
+### F. Strikes, suspensions and look again
+
+### G. Look up and the account page
+
+### H. Pictures, banners and links checked first
+
+### I. The staff AI
+
+### J. The Desk, the Owner room and Set up
+
+### K. The team
+
+### L. The refund rule
+
+### M. Privacy and closeout
