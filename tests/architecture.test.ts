@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path/posix";
 import ts from "typescript";
 import { POWERS, ROOMS } from "../src/features/staff/jobs.ts";
+import { roomAt } from "../src/features/staff/room-at.ts";
 import { presses } from "./features/staff/presses.ts";
 import { addressOf, exportsOf, files, imports, parse, target, UNREADABLE } from "./support/source.ts";
 
@@ -714,7 +715,7 @@ describe("every staff page and press checks a power", () => {
     for (const path of routes) for (const [name, power] of Object.entries(powersOf(path))) {
       const wanted = lines.get(name + " " + addressOf(path))?.filter(known => Object.hasOwn(POWERS, known)) ?? [];
       if (wanted.length) expect(wanted, `${path} ${name} and its row in the press manifest`).toContain(power);
-      const room = name === "load" && addressOf(path).split("/")[2]?.replaceAll("-", "_");
+      const room = name === "load" && roomAt(addressOf(path));
       if (room && Object.hasOwn(ROOMS, room)) expect(power, path + " and its room").toBe(ROOMS[room as keyof typeof ROOMS]);
     }
     // A page with no load of its own would be drawn for anyone with a staff session.
