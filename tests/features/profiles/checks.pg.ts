@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it as test } from "bun:test";
+import { afterEach, beforeEach, expect, it as test, spyOn } from "bun:test";
+import * as sentry from "@sentry/sveltekit";
 import { readFileSync } from "node:fs";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { makerPage, mediaAccess, outgoing, pageEditor, refuseHeld, showHeld } from "../../../src/features/profiles/profiles.ts";
@@ -438,6 +439,70 @@ it("lets nobody decide on their own picture or link, unless they are the only on
   // Someone else's needs no such mark.
   await edit(off).photo(jpeg);
   expect(await showHeld((await check("photo")).id, { ...press, doneAlone: false }, files, clock)).toBe("done");
+});
+
+it("says someone's own upload that never finished is their own, before it says it has no file", async () => {
+  for (const kind of kinds) {
+    const { row, finish, done } = await storing(kind);
+    const own = { ...press, actorId: "member", doneAlone: false };
+    expect([await showHeld(row.id, own, files, clock), await refuseHeld(row.id, "other", own, files, clock)]).toEqual(["own", "own"]);
+    expect(await showHeld(row.id, { ...own, doneAlone: true }, files, clock)).toBe("no_file");
+    finish();
+    await done;
+  }
+});
+
+it("keeps a decision done, and reports it, when a file it leaves unused can't be deleted", async () => {
+  const reported = spyOn(sentry, "captureException").mockImplementation(() => "");
+  const working = files.delete.bind(files);
+  try {
+    for (const kind of kinds) {
+      // Two that wait and one that is up, so letting the newer in leaves two files.
+      await edit()[kind](jpeg);
+      const old = (await up(kind))!;
+      const older = await storing(kind);
+      clock.advance({ minutes: 1 });
+      await edit(off)[kind](jpeg);
+      older.finish();
+      await older.done;
+      const { id, key } = await check(kind);
+      const broken = new Error("storage is down");
+      files.delete = async at => { if (at === old || at === key) throw broken; await working(at); };
+      expect(await showHeld(id, press, files, clock)).toBe("done");
+      expect([await up(kind), files.keys().includes(old), files.keys().includes(older.row.key)]).toEqual([key, true, false]);
+      await edit(off)[kind](jpeg);
+      const next = await check(kind);
+      files.delete = async () => { throw broken; };
+      expect(await refuseHeld(next.id, "copied", press, files, clock)).toBe("done");
+      // The one that was kept out is still there, and still nobody's to see.
+      expect(files.keys()).toContain(next.key);
+      expect(await serve(next.key, null)).toEqual([404, "no-store", null]);
+      expect(reported.mock.calls.splice(0)).toEqual([[broken], [broken]]);
+      files.delete = working;
+    }
+  } finally { reported.mockRestore(); }
+});
+
+it("answers gone when the account is deleted while a decision waits for its page", async () => {
+  await edit(off).photo(jpeg);
+  await addLink(short);
+  const rows = await db.mediaCheck.findMany({ where: { state: "held" } });
+  expect(rows).toHaveLength(2);
+  let answers!: Promise<string[]>;
+  await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = 'member' FOR UPDATE`;
+    answers = Promise.all([showHeld(rows[0]!.id, press, files, clock), refuseHeld(rows[1]!.id, "other", press, files, clock)]);
+    for (;;) {
+      const [row] = await db.$queryRaw<{ waiting: number }[]>`SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      if (row!.waiting >= 2) break;
+      await Bun.sleep(5);
+    }
+    await tx.mediaCheck.deleteMany({ where: { ownerId: "member" } });
+    await tx.makerPage.delete({ where: { userId: "member" } });
+  }, { timeout: 30_000 });
+  expect(await answers).toEqual(["gone", "gone"]);
+  expect([await db.staffRecord.count(), await db.moderationNotice.count()]).toEqual([0, 0]);
 });
 
 it("never fails an upload over what a check says it saw", async () => {
