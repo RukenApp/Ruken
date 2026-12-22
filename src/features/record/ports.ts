@@ -1,0 +1,68 @@
+/** One account's job. The names are the database's `StaffJob`. */
+export type StaffJob = "owner" | "lead" | "checker" | "help" | "money" | "read_only";
+
+/** Who pressed, as plain data from `locals.staff`. A feature that decides takes one and spreads it into its line. */
+export type Press = { actorId: string; job: StaffJob; why?: string; doneAlone: boolean };
+
+type Actor =
+  // A sign-in line can come before the person has a job.
+  | { actor: "person"; actorId: string; job: StaffJob | null }
+  | { actor: "ai" | "system"; actorId?: never; job?: never };
+
+/** `subjectId` is an opaque id: never a name, a number or an address. */
+type Subject = { subjectKind: string; subjectId: string } | { subjectKind?: never; subjectId?: never };
+
+/** Codes, ids, counts and yes or no. `lines.ts` refuses anything else, so no words and no personal detail fit. */
+export type Detail = Record<string, string | number | boolean>;
+
+/**
+ * `action` is a dotted name, such as `report.page.take_down`. Two groups of names decide a chip in the Record room:
+ * `sign_in` and `sign_in.*` are sign-ins, and `account.open` and `account.details` are look-ups.
+ */
+export type NewLine = Actor & Subject & {
+  at: Date; action: string; room: string; why?: string; doneAlone?: boolean; aiCallId?: string; detail?: Detail;
+};
+
+type Finding = { verdict: "fine" | "no" | "unsure"; sure: number };
+/** One call through a port. Only the writer is asked a question: a member's words sent to a checker are never kept. */
+export type NewAiCall = Subject & { at: Date; adapter: string; purpose: string; costMicros: number; answer?: string } & (
+  | ({ port: "decisions" | "pictures" | "links" } & Finding)
+  | { port: "writer"; askedById?: string; question?: string }
+);
+
+type AppealKind = "appeal_changed" | "appeal_kept";
+export type NoticeKind =
+  | "page_report_left_up" | "page_report_taken_down" | "page_taken_down" | "page_back"
+  | "picture_refused" | "picture_back" | "link_refused" | "link_back" | "post_hidden" | "post_back"
+  | "message_taken_down" | "strike" | "hold" | "hold_lifted"
+  | "message_report_left_up" | "message_report_taken_down" | AppealKind;
+
+/** `reason` is a code the inbox has words for. There is no field for a reporter or for what was reported. */
+export type NewNotice = { userId: string; at: Date; reason?: string } & (
+  | { kind: Exclude<NoticeKind, AppealKind> }
+  | { kind: AppealKind; aboutGame: boolean }
+);
+
+/** Whose lines a person may see: the Owner, Leads and Read only see all of them, and anyone else their own. */
+export type See = "every" | { own: string };
+export type RecordShow = "presses" | "ai" | "look_ups" | "sign_ins";
+export type RecordAsk = { see: See; search?: string; cursor?: string | null };
+
+/** A line as a screen reads it. A name is null when the id is no member's, or is someone's who left. */
+export type RecordLine = {
+  id: string; at: string; actor: "person" | "ai" | "system"; actorId: string | null; actorName: string | null;
+  job: StaffJob | null; action: string; room: string;
+  subjectKind: string | null; subjectId: string | null; subjectName: string | null;
+  why: string | null; doneAlone: boolean; aiCallId: string | null; detail: Detail | null;
+};
+
+export type AiCallLine = {
+  id: string; at: string; port: "decisions" | "writer" | "pictures" | "links"; adapter: string; purpose: string;
+  subjectKind: string | null; subjectId: string | null; subjectName: string | null;
+  verdict: string | null; sure: number | null; costMicros: number;
+  askedById: string | null; askedByName: string | null; question: string | null; answer: string | null;
+};
+
+/** `agreed` is null until someone has checked the call. */
+export type SpotCheck = AiCallLine & { agreed: boolean | null };
+export type AiBudget = { limitMicros: number; spentMicros: number; reached: boolean };

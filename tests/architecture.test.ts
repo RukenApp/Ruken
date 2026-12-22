@@ -553,6 +553,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     people: "Owns the rule",
     play: "Own sessions",
     playtest: "Studio view of the maker's own playtesters",
+    record: "Staff-only lines",
   };
   expect(files("src/features", /^repository\.ts$/).sort()).toEqual(
     [...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + "/repository.ts").sort(),
