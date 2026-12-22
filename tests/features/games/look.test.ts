@@ -2,6 +2,7 @@ import { expect, it } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { contrast, THEMES } from "../../../src/features/profiles/themes.ts";
 import { gameLook, offeredSets, readLook, pictureInfo } from "../../../src/features/games/games.ts";
+import { slashed } from "../../../scripts/paths.ts";
 
 const look = { set: 253, order: [0, 1, 2, 3], font: "plain" };
 
@@ -62,6 +63,7 @@ it("recognizes banner formats by bytes and enforces both dimensions and the byte
 
 it("only the two server palette modules import the colour book", () => {
   const readers = readdirSync("src", { recursive: true, encoding: "utf8" })
+    .map(path => slashed(path))
     .filter(path => !path.includes("generated/") && /\.(svelte|ts)$/.test(path))
     .filter(path => readFileSync("src/" + path, "utf8").includes("colours.json"));
   expect(readers.sort()).toEqual(["features/games/look.ts", "features/profiles/themes.ts"]);
