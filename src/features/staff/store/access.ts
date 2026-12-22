@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { STAFF_SESSION_SECONDS } from "../../../lib/account-rules.ts";
 import { systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
-import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import type { Prisma, StaffRole } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
 import { appendRecord, type NewLine, type StaffJob } from "../../record/record.ts";
 import { open, seal } from "../seal.ts";
@@ -35,6 +35,11 @@ const JOB_OF_ROLE = [
   ["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], ["moderator", "checker"],
   ["support", "help"], ["finance", "money"],
 ] as const;
+
+/** The roles a job holds in `StaffAssignment`, which is all the slices below staff can read (spec 2.5). */
+const ROLES_OF_JOB: Record<StaffJob, StaffRole[]> = {
+  owner: ["owner"], lead: ["head_curator", "moderator"], checker: ["curator"], help: ["support"], money: ["finance"], read_only: ["support"],
+};
 
 /** Who a lost phone is told to. Nobody else can reset the Owner's code app. */
 export type LostPhoneAsk = "lead" | "owner" | "self";
@@ -159,9 +164,11 @@ export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma
       });
       if (count !== 1) return { outcome: "refused" } as const;
       // Someone a Lead added has a row already, and works beside others until told otherwise. Someone who comes with a role
-      // from before the portal has been working alone.
-      if (!door.member)
+      // from before the portal has been working alone, and gains the roles their job was missing. None is taken away.
+      if (!door.member) {
         await tx.staffMember.create({ data: { userId, job: door.job, addedAt: at, addedById: userId, aloneAt: at } });
+        await tx.staffAssignment.createMany({ data: ROLES_OF_JOB[door.job].map(role => ({ userId, role })), skipDuplicates: true });
+      }
       const token = await startSession(tx, userId, memberSessionId, at);
       await appendRecord(tx, doorLine(at, "sign_in.set_up", userId, door.job));
       return { outcome: "in", token } as const;
