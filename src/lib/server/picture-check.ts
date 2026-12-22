@@ -11,6 +11,7 @@ export type Finding = { verdict: "fine" | "no" | "unsure"; sure: number; saw: st
 
 export interface PictureChecker {
   readonly name: "off" | "fake" | "vendor";
+  /** The caller treats a throw, or no answer in 5 seconds, as `unsure`. */
   check(picture: { bytes: Uint8Array; contentType: string; kind: "photo" | "banner" }): Promise<Finding>;
 }
 

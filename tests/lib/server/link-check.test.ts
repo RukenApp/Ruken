@@ -13,13 +13,15 @@ const rules: [string, "no" | "unsure", string[]][] = [
     "https://ruken.co/", "https://www.ruken.com/", "https://RUKEN.APP/", "https://ruken-io.example/", "https://rukenio.example/",
     "https://ruken.io.example/", "https://login-ruken.io/", "https://rukken.io/", "https://ruke.io/", "https://rukem.io/",
     "https://rukne.io/", "https://www.ruk3n.io/", "https://ruken.i0.example/",
+    "https://ruken-login.io/", "https://rukenplay.io/", "https://trueruken.io/", "https://pay.ruken-login.io/",
+    "https://ruken.co.uk/", "https://www.ruken.com.br/", "https://ruken.de/",
   ]],
-  ["short_link", "unsure", ["https://bit.ly/abc", "https://www.tinyurl.com/abc", "https://BIT.LY/abc", "https://bit.ly./abc", "https://go.rebrand.ly/abc"]],
+  ["short_link", "unsure", ["https://bit.ly/abc", "https://www.tinyurl.com/abc", "https://BIT.LY/abc", "https://bit.ly./abc", "https://bit.ly../abc", "https://go.rebrand.ly/abc"]],
 ];
 
 const fine = [
   "https://example.org/", "https://example.org:443/", "https://ruken.io/@test-pixel", "https://www.ruken.io/", "https://pixel.itch.io/",
-  "https://ruken.itch.io/", "https://store.steampowered.com/app/1", "https://youtube.com/@test-pixel", "https://youtu.be/abc",
+  "https://ruken.itch.io/", "https://ruken.github.io/", "https://ruken.vercel.app/", "https://ruken-games.com/", "https://store.steampowered.com/app/1", "https://youtube.com/@test-pixel", "https://youtu.be/abc",
   "https://discord.gg/abc", "https://token.io/", "https://broken.io/", "https://orbit.ly/", "https://notbit.ly/",
   "https://example.org/?next=http://192.0.2.7/", "https://example.org/bit.ly", "https://example.org/ruken.io", "https://1.example/",
 ];
@@ -41,6 +43,7 @@ describe.each([["local", createLocalLinkChecker], ["fake", createFakeLinkChecker
 it("only the fake refuses the seeded host", async () => {
   const url = "https://" + UNSAFE_TEST_HOST + "/prize";
   expect(await createFakeLinkChecker().check({ url })).toMatchObject({ verdict: "no", saw: "unsafe_site" });
+  expect(await createFakeLinkChecker().check({ url: "https://" + UNSAFE_TEST_HOST + "./" })).toMatchObject({ verdict: "no" });
   expect(await createLocalLinkChecker().check({ url })).toMatchObject({ verdict: "fine" });
   expect(await createFakeLinkChecker().check({ url: "https://not-" + UNSAFE_TEST_HOST + "/" })).toMatchObject({ verdict: "fine" });
 });

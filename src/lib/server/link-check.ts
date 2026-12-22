@@ -5,6 +5,7 @@ import type { Finding } from "./picture-check.ts";
 
 export interface LinkChecker {
   readonly name: "local" | "fake" | "vendor";
+  /** The caller treats a throw, or no answer in 5 seconds, as `unsure`. */
   check(link: { url: string }): Promise<Finding>;
 }
 
@@ -31,7 +32,10 @@ function looksLikeRuken(host: string): boolean {
   if (isOn(host, "ruken.io")) return false;
   const read = host.replace(/0/g, "o").replace(/[1l]/g, "i").replace(/3/g, "e");
   const [name = "", ending] = read.split(".").slice(-2);
-  return /(^|[.-])ruken[.-]?io($|[.-])/.test(read) || name === "ruken" || (ending === "io" && oneSlipApart(name, "ruken"));
+  return /(^|[.-])ruken[.-]?io($|[.-])/.test(read)
+    // `ruken` on another ending, two-part endings such as `co.uk` included.
+    || /(^|\.)ruken\.((co|com|net|org)\.)?[a-z]+$/.test(read)
+    || (ending === "io" && (name.includes("ruken") || oneSlipApart(name, "ruken")));
 }
 
 /** The first thing wrong with an address, as a short code, or null when nothing is. */
@@ -45,7 +49,7 @@ function problemOf(address: string): string | null {
   if (url.protocol !== "https:") return "not_https";
   if (url.username || url.password) return "login";
   // The parser has lower-cased the host, written every form of an IPv4 address with dots and put IPv6 in brackets.
-  const host = url.hostname.replace(/\.$/, "");
+  const host = url.hostname.replace(/\.+$/, "");
   if (host.startsWith("[") || /^\d+(\.\d+){3}$/.test(host)) return "ip_address";
   if (!host.includes(".")) return "not_an_address";
   if (url.port) return "port";
@@ -76,7 +80,7 @@ export function createFakeLinkChecker(): LinkChecker {
     name: "fake",
     async check(link) {
       const found = await local.check(link);
-      if (found.verdict !== "fine" || !isOn(new URL(link.url).hostname, UNSAFE_TEST_HOST)) return found;
+      if (found.verdict !== "fine" || !isOn(new URL(link.url).hostname.replace(/\.+$/, ""), UNSAFE_TEST_HOST)) return found;
       return { verdict: "no", sure: 100, saw: "unsafe_site", costMicros: 0 };
     },
   };

@@ -2,7 +2,6 @@
 // Everything else asks the request's Root for what it needs, so no other code needs Cloudflare and every test can
 // build its own. SvelteKit 3 hands a Worker's bindings to no hook (there is no `platform.env`): they belong to the
 // running request and are read from Cloudflare's own module.
-import { hkdfSync } from "node:crypto";
 import { env as platformEnv, waitUntil } from "cloudflare:workers";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client.ts";
@@ -15,6 +14,7 @@ import type { FileStore } from "../files/store.ts";
 
 import { createFakeTexter, createTwilioTexter, type Texter } from "./text.ts";
 import { createResendMailer, createSinkMailer, type Mailer } from "./mail.ts";
+import { bannedPhoneKey, staffSealKey } from "./keys.ts";
 import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-decisions.ts";
 import { createFakeWriter, createOffWriter, type Writer } from "./ai-writer.ts";
 import { createFakePictureChecker, createOffPictureChecker, type PictureChecker } from "./picture-check.ts";
@@ -160,15 +160,6 @@ function sharedClient(): PrismaClient {
   return workerClient;
 }
 
-/**
- * A 32-byte key of its own for each salt, so one secret serves several uses. An empty secret would give a key anyone
- * can work out, so there is no key without one.
- */
-function keyFrom(secret: string, salt: string): Uint8Array<ArrayBuffer> {
-  if (!secret.trim()) throw new Error("The Worker has no BETTER_AUTH_SECRET.");
-  return new Uint8Array(hkdfSync("sha256", secret, salt, "v1", 32));
-}
-
 /** The running request's Root, and the database client its connection goes through. */
 export function rootOf(origin = "https://ruken.io", production = true): { root: AppRoot; client: () => PrismaClient; afterAnswer: (work: Promise<unknown>) => void } {
   const env = platformEnv as Env | undefined;
@@ -213,8 +204,8 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       pictures: production ? createOffPictureChecker() : createFakePictureChecker(),
       links: production ? createLocalLinkChecker() : createFakeLinkChecker(),
       // Worked out only when read: few requests need either.
-      staff: { get sealKey() { return keyFrom(secret, "ruken-staff-code-app"); } },
-      bans: { get phoneKey() { return keyFrom(secret, "ruken-banned-phone"); } },
+      staff: { get sealKey() { return staffSealKey(secret); } },
+      bans: { get phoneKey() { return bannedPhoneKey(secret); } },
       files: r2FileStore(env.GAME_FILES),
       feedPublic: env.FEED_PUBLIC ?? "",
       sendLimits: () => sendLimits(env.PRIVATE),
