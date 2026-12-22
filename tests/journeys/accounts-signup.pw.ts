@@ -33,7 +33,22 @@ test("an adult visitor signs up with code, name, handle suggestions, and country
     await button(w.text).click();
     await state("code", "waiting");
     expect((await page.context().cookies()).find(c => c.name === "rk_signup_browser")?.httpOnly).toBe(true);
-    await page.getByLabel(words.code.label, { exact: true }).fill(await readCode());
+    // A code that could not be sent stays in its boxes. A seventh number at either end neither changes it nor sends it again.
+    const typed = page.getByLabel(words.code.label, { exact: true }), texted = await readCode(), route = "**/api/accounts/getting-in";
+    let sent = 0;
+    await page.route(route, request => { sent++; return request.abort(); });
+    await typed.fill(texted);
+    await state("code", "noconn");
+    await expect(typed).toHaveValue(texted);
+    for (const at of [0, 6]) {
+      await typed.focus();
+      await typed.evaluate((el: HTMLInputElement, caret) => el.setSelectionRange(caret, caret), at);
+      await page.keyboard.type("9");
+      await expect(typed).toHaveValue(texted);
+    }
+    expect(sent).toBe(1);
+    await page.unroute(route);
+    await button(words.code.check).click();
     await state("name", "blank");
     await page.getByLabel(w.display).and(page.locator("input")).fill("River");
     await page.getByLabel(w.address).fill(handle);

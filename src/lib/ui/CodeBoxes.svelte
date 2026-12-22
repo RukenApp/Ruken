@@ -40,10 +40,19 @@
   const line = $derived(
     now === "wrong" ? wrong : now === "tooOld" ? words.code.tooOld : now === "tooMany" ? words.code.tooMany : undefined,
   );
+  const numbers = (text: string) => text.replace(/\D/g, "");
+  // What was just put in ends at the caret, so anything over six comes off there and pushes no other number out.
   const typing = (event: Event) => {
-    value = (event.currentTarget as HTMLInputElement).value.replace(/\D/g, "").slice(0, 6);
-    (event.currentTarget as HTMLInputElement).value = value;
-    if (value.length === 6) oncomplete?.(value);
+    const input = event.currentTarget as HTMLInputElement, caret = input.selectionEnd ?? input.value.length;
+    const after = numbers(input.value.slice(caret)).slice(0, 6);
+    const before = numbers(input.value.slice(0, caret)).slice(0, 6 - after.length);
+    const next = before + after, changed = next !== value;
+    if (input.value !== next) {
+      input.value = next;
+      input.setSelectionRange(before.length, before.length);
+    }
+    value = next;
+    if (changed && next.length === 6) oncomplete?.(next);
   };
   watchInputWay();
 </script>

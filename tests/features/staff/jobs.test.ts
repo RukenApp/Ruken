@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 import { may, POWERS, roomAddress, rolesOf, ROOMS, roomsOf, type Power, type Subject, type Tick } from "../../../src/features/staff/jobs.ts";
+import { roomAt } from "../../../src/features/staff/room-at.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 
 const jobs = ["owner", "lead", "checker", "help", "money", "read_only"] as const;
@@ -92,4 +93,12 @@ it("lists the rooms each job may open, and what a tick adds", () => {
   for (const job of jobs) expect(roomsOf(job, []) as string[], job).toEqual(seen[job]);
   expect(roomsOf("read_only", ["to_check", "set_up"]) as string[]).toEqual([desk, "games", "set_up", ...own]);
   expect([roomAddress("set_up"), roomAddress("desk")]).toEqual(["/staff/set-up", "/staff/desk"]);
+});
+
+it("knows the room of every staff address", () => {
+  for (const room of Object.keys(ROOMS) as (keyof typeof ROOMS)[]) expect(roomAt(roomAddress(room))).toBe(room);
+  for (const [address, room] of [
+    ["/staff/accounts/[id=id]", "find"], ["/staff/games/[slug]", "games"], ["/staff/reports/page/[handle]", "reports"],
+    ["/staff/people/[id=id]", "people"], ["/staff/how/[page]", "how"], ["/staff", undefined], [null, undefined],
+  ] as const) expect(roomAt(address), String(address)).toBe(room);
 });

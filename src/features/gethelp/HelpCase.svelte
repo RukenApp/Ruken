@@ -1,6 +1,6 @@
 <!-- Xbox Game Pass tiles and the staff.html decision card -->
 <script lang="ts">
-  import { untrack, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import { resolve } from "$app/paths";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
@@ -23,6 +23,8 @@
   let phase = $state<Phase>(start), taking = $state(start === "confirming" || start === "failed");
   let language = $state(false), hidden = $state(start === "decided"), reason = $state(start === "failed" ? "scam" : "");
   const busy = $derived(phase === "deciding");
+  /** What was decided. The buttons that held the focus are gone, so it takes it. */
+  let said = $state<HTMLElement>();
   async function decide() {
     if (busy || (taking && !reason)) return;
     phase = "deciding";
@@ -32,6 +34,8 @@
       phase = "decided";
       taking = false;
     } catch { phase = "failed"; }
+    await tick();
+    said?.focus();
   }
 </script>
 
@@ -61,7 +65,7 @@
       <aside>
         <Tile title={w.call}>
           {#if phase === "decided"}
-            <p role="status">{hidden ? w.removed : w.left}</p>
+            <p role="status" tabindex="-1" bind:this={said}>{hidden ? w.removed : w.left}</p>
             <a href={resolve("/staff/reports")}>{w.reports}</a>
           {:else}
             {#if !taking && phase === "failed"}<p role="alert">{w.failed}</p>{/if}
@@ -94,6 +98,7 @@
   h1 { font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
   a { color: var(--pay-light); display: flex; align-items: center; min-height: var(--target); }
   [role=alert] { color: var(--wrong); }
+  [role=status]:focus { outline: none; }
   .staff :global(.tile .quiet) { background: var(--felt); }
   @media (min-width: 48rem) {
     main { grid-template-columns: minmax(0, 5fr) minmax(18rem, 3fr); }

@@ -4,8 +4,14 @@
      never on top of each other; one that holds typed words asks Leave without saving? before it closes. Its state is
      the Card machine's (src/lib/machines/card.ts). A native modal dialog, so the gamepad layer keeps the ring inside it
      and its Back closes it, as Escape does. Reference: Game Pass (one card, one main action). -->
+<script module lang="ts">
+  // WebKit gives a pressed button no focus, so what opened a card is what was pressed last there.
+  let pressed: Element | null = null;
+  if (typeof document !== "undefined") addEventListener("click", ({ target }) => (pressed = (target as Element).closest("button")), true);
+</script>
+
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { tick, type Snippet } from "svelte";
   import Button from "./Button.svelte";
   import FocusRing from "./FocusRing.svelte";
   import HintRow from "./HintRow.svelte";
@@ -89,6 +95,7 @@
   let now = $state<CardState>(machine.state);
   machine.subscribe((next) => (now = next));
   let dialog: HTMLDialogElement | undefined = $state();
+  let opener: Element | null;
 
   /** Takes an arrow only where the drawing has one, so a late or doubled press never throws on a screen. */
   const go = (event: CardEvent) => {
@@ -97,12 +104,17 @@
 
   function shut(): void {
     endPress();
+    // The browser gives focus back by itself, but not to a button its page has shut away behind the card.
+    const away = opener?.closest("[inert]");
     go("close");
     go("leave");
     if (dialog?.open) dialog.close();
     go("gone");
     open = false;
     onclose?.();
+    if (away) void tick().then(() => {
+      if (document.activeElement === document.body) (opener as HTMLElement).focus({ preventScroll: true });
+    });
   }
 
   function askToClose(): void {
@@ -115,6 +127,8 @@
   $effect(() => {
     if (dialog === undefined) return;
     if (open && !dialog.open) {
+      const holder = document.activeElement;
+      opener = holder?.contains(pressed) ? pressed : holder;
       dialog.showModal();
       // The card itself takes the focus as it opens, so no ring shows until a key or the pad moves it.
       dialog.focus();

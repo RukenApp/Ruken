@@ -51,4 +51,4 @@ The spec and all nine units merged on `main` by 2026-12-19 UTC, in this order.
 - Keep `.top { flex: none; }` in `Card.svelte` so wrapped titles keep their height and clear the body on long, narrow cards.
 - In `FeedScreen.svelte`, clamp the snapshot index to `[0, items.length - 1]` on save and restore. Going back from `/search` during `loadingMore` then restores the last loaded clip.
 - Keep `referrerpolicy="strict-origin"` on the `GameFrame.svelte` iframe. Its initial `GET` sends only the PR preview origin in `Referer` to `ruken-preview-games`. Game responses keep `referrer-policy: no-referrer` so the game URL stays private.
-- If a macOS WebKit job on `main` is cancelled after 15 minutes in the queue with `steps: 0`, rerun the affected jobs with `gh run rerun <run-id> --failed`. No test ran in the cancelled job.
+- CI runs WebKit on Linux since 2026-12-22 (owner's request): GitHub's few Mac runners cancelled queued jobs after 15 minutes and held up deploys for hours. WebKit on macOS runs locally before merge.
