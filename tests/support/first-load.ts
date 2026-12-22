@@ -16,7 +16,9 @@ export function countScript(page: Page): () => Promise<number> {
   const sizes: Promise<number>[] = [];
   let last = Date.now();
   const size = async (request: Request) => {
-    const body = await (await request.response())!.body();
+    const response = await request.response();
+    if (!response) throw new Error(`No answer for ${request.url()}: ${request.failure()?.errorText}`);
+    const body = await response.body();
     last = Date.now();
     return gzipSync(body).length;
   };
@@ -26,6 +28,8 @@ export function countScript(page: Page): () => Promise<number> {
     sizes.push(size(request));
   });
   return async () => {
+    // The page may have been quiet for a while already, with more to ask for now.
+    last = Date.now();
     // Playwright's "networkidle" can pass before a late script is asked for, and it does not take itself back.
     await expect.poll(async () => {
       await Promise.all(sizes);
