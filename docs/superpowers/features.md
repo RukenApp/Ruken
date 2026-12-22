@@ -431,6 +431,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/standing.pw.ts` › `a second strike pauses the account`
 - `tests/journeys/staff/standing.pw.ts` › `a paused member sees only the paused page`
 - `tests/journeys/staff/standing.pw.ts` › `a page open since before the pause goes to the paused page when it is saved`
+- `tests/journeys/staff/standing.pw.ts` › `a card left open shows what someone else did, and the next press is about that`
 - `tests/journeys/staff/standing.pw.ts` › `a hold is lifted`
 - A game open since before the pause stops counting play: `tests/features/play/sessions.pg.ts`.
 

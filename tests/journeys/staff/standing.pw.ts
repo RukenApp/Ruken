@@ -190,6 +190,43 @@ test("a page open since before the pause goes to the paused page when it is save
   }
 });
 
+test("a card left open shows what someone else did, and the next press is about that", async ({ page }, info) => {
+  const { db, id, member, finish } = await decider(page, info, "205", "lead");
+  const strike = page.getByRole("dialog", { name: "Give Robin a strike?" }), give = strike.getByRole("button", { name: "Give a strike" });
+  const hold = (reason: string, days: number) => db.accountHold.create({ data: { id: crypto.randomUUID(), userId: member, kind: "days", reason,
+    fromAt: new Date(), until: new Date(Date.now() + days * DAY), madeById: id } });
+  const changed = "Someone changed this while you had it open.";
+  try {
+    await openApp(page, "/staff/accounts/" + member);
+    await call(page).getByRole("button", { name: "Give a strike" }).click();
+    await expect(strike.locator("[aria-current=step]")).toContainText("Warning");
+    await strike.getByRole("radio", { name: "Mean or hateful" }).click();
+    await db.accountStrike.create({ data: { id: crypto.randomUUID(), userId: member, reason: "scam", givenAt: new Date(), fadesAt: new Date(Date.now() + 365 * DAY), givenById: id } });
+    await give.click();
+    await expect(strike.getByRole("alert")).toContainText(changed);
+    await expect(strike.locator("[aria-current=step]")).toContainText("7 days off");
+    expect(await db.accountHold.count({ where: { userId: member } })).toBe(0);
+    await give.click();
+    await waitForState(call(page), "done");
+    await expect(strikes(page)).toContainText("2 strikes");
+
+    // A second suspension arrives while the card asks about one.
+    await call(page).getByRole("button", { name: "Lift it" }).click();
+    const one = page.getByRole("dialog", { name: "Lift this suspension?" }), both = page.getByRole("dialog", { name: "Lift 2 suspensions?" });
+    await one.getByRole("textbox").fill("A mix-up.");
+    await hold("copied", 30);
+    await one.getByRole("button", { name: "Lift it" }).click();
+    await expect(both.getByRole("alert")).toContainText(changed);
+    await expect(both).toContainText("Copied from someone else");
+    await pageHasSettled(page, "dialog[open]");
+    await checkPage(page);
+    expect(await db.accountHold.count({ where: { userId: member, liftedAt: { not: null } } })).toBe(0);
+    await both.getByRole("button", { name: "Lift them all" }).click();
+    await waitForState(call(page), "done");
+    expect(await db.accountHold.count({ where: { userId: member, liftedAt: null } })).toBe(0);
+  } finally { await finish(); }
+});
+
 test("a hold is lifted", async ({ page }, info) => {
   const { db, member, theirs, finish } = await decider(page, info, "860", "lead");
   try {
