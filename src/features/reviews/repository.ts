@@ -4,10 +4,11 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
-import { fingerprint, receipted, recordOutcomes, type Player, type Refusal, type Result } from "../actions/actions.ts";
+import { decided, fingerprint, ownOf, receipted, recordOutcomes, type Player, type Refusal, type Result } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
+import { appendRecord } from "../record/record.ts";
 import type { PostKind, ReviewChange, ReviewPage, ReviewRepository } from "./ports.ts";
 import { reportLimit } from "./reports.ts";
 import { minimumSeconds } from "./rules.ts";
@@ -28,6 +29,8 @@ export function reviewRepository(clock = systemClock): ReviewRepository {
     async save(viewer, id, change) {
       const { userId } = viewer;
       const { kind, ...fields } = change;
+      // Who pressed is not part of what was asked, so a job that changes between two tries is still one press.
+      const asked = "by" in fields ? { post: fields.post, reviewId: fields.reviewId, decision: fields.decision } : fields;
       const limiter = createRateLimiter(prisma(), clock);
       const limit = kind === "report-review" ? () => reportLimit(limiter, userId)
         : kind === "review" ? () => limiter.hit(`api:review:${userId}`, { max: 10, windowMs: 3_600_000 }) : undefined;
@@ -40,7 +43,7 @@ export function reviewRepository(clock = systemClock): ReviewRepository {
           select: { userId: true, game: { select: { makerUserId: true } }, answer: { select: { userId: true } } } });
         canReport = !!row?.answer && (row.game.makerUserId === userId || await answerVisibility(userId)(row.userId, row.answer.userId));
       }
-      return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, fields), limit }, async (tx, now) => {
+      return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, asked), limit }, async (tx, now) => {
         if (!canReport) return 404;
         if (change.kind !== "review") return onPost(tx, viewer, change, now, muted);
         const { gameId, input } = change;
@@ -119,7 +122,9 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
       create: { ...key, ...change.report, madeAt: now, changedAt: now }, update: data });
     return { result: { reported: !!change.report } };
   }
-  const { decision } = change;
+  const { decision, by } = change;
+  const press = await decided(tx, by, ownOf(post.userId, await reportsBy(tx, by.actorId, reviewId, onAnswer), by.actorId, review.game.makerUserId));
+  if (!press) return 404;
   if (post.changedAt.toISOString() !== decision.version) return 409;
   if (!await tx.reviewReport.count({ where: { reviewId, onAnswer, ...active } })) return 404;
   const hidden = decision.action === "take-down";
@@ -136,9 +141,16 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
     const others = reports.filter(r => r.onAnswer && !primary.has(r.userId));
     await recordOutcomes(tx, others.map(r => r.userId), "answer", "taken_down", now, answer?.userId);
   }
-  await tx.reviewReport.deleteMany({ where });
+  const { count } = await tx.reviewReport.deleteMany({ where });
+  await appendRecord(tx, { actor: "person", ...press, at: now, action: hidden ? "report.post.take_down" : "report.post.leave_up",
+    room: "reports", subjectKind: change.post, subjectId: reviewId,
+    detail: { reports: count, ...(decision.reason && { reason: decision.reason }) } });
   return { result: { hidden } };
 }
+
+/** One person's reports on a post. A review taken down closes those on its answer too, so for a review they count. */
+const reportsBy = (tx: Tx, userId: string, reviewId: string, onAnswer: boolean) =>
+  tx.reviewReport.findMany({ where: { userId, reviewId, onAnswer: onAnswer || undefined }, select: { userId: true } });
 
 async function staff(tx: Tx, userId: string) {
   const roles = await tx.staffAssignment.findMany({ where: { userId, ...active }, select: { role: true } });
@@ -255,15 +267,16 @@ export async function reviewCase(userId: string, kind: PostKind, id: string) {
   const onAnswer = kind === "answer";
   const row = await prisma().playerReview.findFirst({
     where: { id, ...up, ...(onAnswer ? { answer: up } : {}), game: live },
-    select: { words: true, stars: true, changedAt: true, user: { select: { name: true } },
-      game: { select: { slug: true, name: true } },
-      answer: { select: { words: true, changedAt: true, user: { select: { name: true } } } },
+    select: { words: true, stars: true, changedAt: true, userId: true, user: { select: { name: true } },
+      game: { select: { slug: true, name: true, makerUserId: true } },
+      answer: { select: { words: true, changedAt: true, userId: true, user: { select: { name: true } } } },
       reports: { where: { onAnswer, ...active }, select: { reason: true, note: true, changedAt: true }, orderBy: { changedAt: "asc" } },
     },
   });
   if (!row?.reports.length) return null;
-  const post = onAnswer ? row.answer! : row;
-  return { id, kind, game: row.game, words: post.words, stars: onAnswer ? null : row.stars,
+  const post = onAnswer ? row.answer! : row, { makerUserId, ...game } = row.game;
+  return { id, kind, game, words: post.words, stars: onAnswer ? null : row.stars,
     writer: post.user.name, version: post.changedAt.toISOString(),
+    own: ownOf(post.userId, await reportsBy(prisma(), userId, id, onAnswer), userId, makerUserId),
     reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })) };
 }

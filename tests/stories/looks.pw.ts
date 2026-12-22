@@ -286,6 +286,39 @@ for (const [name, quiet] of [["CaseScreen ready", "Send it back"], ["PostCase re
     await expect(page.locator(".tile", { has: page.getByRole("button", { name: quiet }) })).toHaveCSS("background-color", "rgb(0, 79, 70)");
   });
 
+for (const [name, quiet] of [["Record ready", "Show older"], ["Record more failed", "Try again"]] as const)
+  test(`a quiet button stands out from the card of lines: ${name}`, async ({ page }) => {
+    await open(page, name);
+    await expect(page.locator("section").getByRole("button", { name: quiet })).toHaveCSS("background-color", "rgb(17, 47, 44)");
+  });
+
+for (const [name, why] of [["Record too many to save", "One file holds up to 1,000 lines. Search or pick a filter first."], ["Record own too many to save", "One file holds up to 1,000 lines. Search first."]] as const)
+  test(`the save button says why it is off, beside it: ${name}`, async ({ page }) => {
+    await open(page, name);
+    const save = page.getByRole("button", { name: "Save as a file" });
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveAccessibleDescription(why);
+    await expect(page.getByText(why)).toBeInViewport();
+  });
+
+test("the Record's filters stay where they are while lines load", async ({ page }) => {
+  const tops: number[] = [];
+  for (const name of ["Record ready", "Record loading", "Record none like this"]) {
+    await open(page, name, { width: 360, height: 640 });
+    if (name !== "Record ready") await expect(page.getByRole("button", { name: "Save as a file" })).toBeDisabled();
+    tops.push((await page.getByRole("radio", { name: "Everything" }).boundingBox())!.y);
+  }
+  expect(new Set(tops).size, String(tops)).toBe(1);
+});
+
+for (const name of ["CaseScreen own", "ReportCase own", "PostCase own", "HelpCase own"])
+  test(`the decision card says it is not theirs: ${name}`, async ({ page }) => {
+    await open(page, name);
+    const card = page.locator(".tile", { hasText: "so someone else decides." });
+    await expect(card.getByRole("heading")).toHaveText("Not your call");
+    await expect(card.getByRole("button")).toHaveCount(0);
+  });
+
 for (const name of ["CaseScreen send back", "PostCase take down", "HelpCase confirming"])
   test(`a long card scrolls under its title, with its button in view: ${name}`, async ({ page }) => {
     await open(page, name, { width: 844, height: 390 });

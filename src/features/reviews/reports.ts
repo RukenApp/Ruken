@@ -1,7 +1,7 @@
 import { REPORT_LIMITS } from "../games/games.ts";
 import type { RateLimiter } from "../../lib/server/rate-limit.ts";
 import { postText } from "./rules.ts";
-import type { Player } from "../actions/actions.ts";
+import type { Decider, Player } from "../actions/actions.ts";
 import type { PostKind, ReviewRepository } from "./ports.ts";
 
 const reasons = ["not_for_kids", "hateful", "scam", "private_info", "other"] as const;
@@ -29,6 +29,6 @@ export async function reportLimit(limiter: RateLimiter, userId: string) {
 }
 
 export function moderateReview(repo: ReviewRepository, viewer: Player, id: string, post: PostKind, reviewId: string,
-  decision: NonNullable<ReturnType<typeof readDecision>>) {
-  return repo.save(viewer, id, { kind: "moderate-review", post, reviewId, decision });
+  decision: NonNullable<ReturnType<typeof readDecision>>, by: Decider) {
+  return repo.save(viewer, id, { kind: "moderate-review", post, reviewId, decision, by });
 }

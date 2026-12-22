@@ -1,4 +1,4 @@
-import type { Player } from "../actions/actions.ts";
+import type { Decider, Player } from "../actions/actions.ts";
 import type { Decision, Post, Report, TalkRepository } from "./ports.ts";
 import { clean } from "./rules.ts";
 
@@ -14,6 +14,6 @@ export function reportPost(repo: TalkRepository, viewer: Player, id: string, pos
   return repo.save(viewer, id, { kind: "report", post, report });
 }
 
-export function moderatePost(repo: TalkRepository, viewer: Player, id: string, post: Post, decision: Decision) {
-  return repo.save(viewer, id, { kind: "moderate", post, decision });
+export function moderatePost(repo: TalkRepository, viewer: Player, id: string, post: Post, decision: Decision, by: Decider) {
+  return repo.save(viewer, id, { kind: "moderate", post, decision, by });
 }

@@ -1,3 +1,4 @@
+import type { Own } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
 
 type Kind = "game" | "back" | "update";
@@ -7,7 +8,7 @@ export interface Queue {
   week: { day: string; taken: number; seats: number };
 }
 export interface Review {
-  slug: string; name: string; maker: string; kind: Kind; admitted: number; version: string;
+  slug: string; name: string; maker: string; kind: Kind; admitted: number; version: string; own: Own;
   canPlay: boolean; waiting: boolean; canRemove: boolean; decided: string | null; parts: Part[];
   rows: { title: string; value: string | null; before: string | null }[];
   clips: { label: string; src: string; poster: string; held: boolean }[];
@@ -24,7 +25,7 @@ export interface Reports {
   pages: { handle: string; name: string; reports: Report[] }[];
 }
 export interface Reported {
-  slug: string; name: string; state: string; version: string; reports: Report[];
+  slug: string; name: string; state: string; version: string; own: Own; reports: Report[];
 }
 
 export function waited(since: string, now: number, locale: string) {
@@ -43,6 +44,6 @@ export type PostRow = {
   kind: PostKind; id: string; words: string | null; stars?: number | null; game: { name: string }; count: number;
 };
 export type ReportedPost = Omit<PostRow, "count"> & {
-  writer: string; version: string; title?: string;
+  writer: string; version: string; own: Own; title?: string;
   reports: { reason: "not_for_kids" | "hateful" | "scam" | "private_info" | "other"; note: string | null; at: string }[];
 };

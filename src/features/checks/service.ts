@@ -2,7 +2,8 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, type Decision } from "../games/games.ts";
-import { reviewLook } from "../play/play.ts";
+import type { Decider } from "../actions/actions.ts";
+import type { NewLine, Press } from "../record/record.ts";
 import { acceptanceWords } from "./acceptance.ts";
 import { sendDay } from "./decision-day.ts";
 import type { Call, ReviewSnapshot } from "./ports.ts";
@@ -21,6 +22,16 @@ async function reportVersion(game: ReportCase) {
   const bytes = new TextEncoder().encode(JSON.stringify(game));
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), byte => byte.toString(16).padStart(2, "0")).join("");
 }
+/**
+ * Who a line names: the person who decides, or Ruken for the review job (no `by`), which has a secret and no person. A case of
+ * their own (no `press`) is not theirs to decide, and answers as a missing one does.
+ */
+function named(by: Decider | null, press: Press | null): { actor: "system" } | { actor: "person" } & Press {
+  if (!by) return { actor: "system" };
+  if (!press) throw new GameError(words.missing, 404);
+  return { actor: "person", ...press };
+}
+const ACTIONS = { accept: "let_in", "send-back": "send_back", "take-down": "take_down", "leave-up": "leave_up" } as const;
 const conflict = () => new GameError(words.changed, 409);
 
 function checkSnapshot(before: ReviewSnapshot, after: ReviewSnapshot, call: Call) {
@@ -89,11 +100,23 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return game;
   }
 
-  async function look(userId: string, game: Case) {
+  /** Whether a game is this person's own case, for the page. A report they made counts only for taking it down. */
+  async function ownCase(userId: string, game: Case) {
     await requireStaff(userId);
+    return rows.ownCase(game.id, userId, true);
+  }
+
+  async function look(by: Decider, game: Case) {
+    await requireStaff(by.actorId);
+    return open(by.actorId, by, game);
+  }
+
+  async function open(userId: string, by: Decider | null, game: Case) {
     const pull = game.pendingPull;
     if (!game.pendingSince || !pull || pull.gameId !== game.id) throw new GameError(words.noReview, 409);
-    const url = await reviewLook(root.play, userId, game, pull, clock.epochMs());
+    const line = (press: Press | null): NewLine =>
+      ({ ...named(by, press), at: now(), action: "game.look", room: "games", subjectKind: "game", subjectId: game.id });
+    const url = await rows.look(by, line, root.play, userId, game, pull, clock.epochMs());
     if (!url) throw new GameError(words.unavailable, 503);
     return lookAnswer(game, url, await rows.playedSeconds(game.id), root.play.siteOrigin);
   }
@@ -102,36 +125,46 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     await requireStaff(userId, true);
     const game = await rows.reportCase(slug);
     if (!game) throw new GameError(words.missing, 404);
-    return { slug, name: game.name, state: game.state, reports: game.reports, version: await reportVersion(game) };
+    return { slug, name: game.name, state: game.state, reports: game.reports, version: await reportVersion(game), own: await rows.ownCase(game.id, userId, true) };
   }
 
   type Resolution = { do: "leave-up" } | Extract<Call, { do: "take-down" }>;
-  async function resolveReports(userId: string, slug: string, version: string, call: Resolution) {
-    await requireStaff(userId, true);
+  async function resolveReports(by: Decider, slug: string, version: string, call: Resolution) {
+    await requireStaff(by.actorId, true);
     const before = await rows.reportCase(slug);
     if (!before) throw conflict();
-    return commit(userId, before, call, { slug, version });
+    return commit(by.actorId, by, before, call, { slug, version });
   }
 
-  async function decide(userId: string, before: ReviewSnapshot, call: Call) {
-    await requireStaff(userId);
-    return commit(userId, before, call);
+  async function decide(by: Decider, before: ReviewSnapshot, call: Call) {
+    await requireStaff(by.actorId);
+    return commit(by.actorId, by, before, call);
   }
 
-  async function commit(userId: string, before: ReviewSnapshot, call: Call | Resolution, reports?: { slug: string; version: string }) {
+  async function commit(userId: string, by: Decider | null, before: ReviewSnapshot, call: Call | Resolution, reports?: { slug: string; version: string }) {
     const { says, removed } = await rows.locked(async tx => {
       if (!await tx.lock(before.id)) throw conflict();
       const game = await tx.game(before.id);
       if (!game) throw conflict();
+      const who = named(by, by && await tx.pressOn(by, game.id, !!reports || call.do === "take-down"));
       const decidedAt = new Date(Math.max(clock.epochMs(), Number(game.changedAt)));
+      const record = (detail?: NewLine["detail"]) => tx.record({
+        ...who, at: now(), action: (reports ? "report.game." : "game.") + ACTIONS[call.do], room: reports ? "reports" : "games",
+        subjectKind: "game", subjectId: game.id, detail, ...(call.do === "take-down" && { why: call.reason.trim() }),
+      });
+      let closed = 0;
       if (reports) {
         const current = await tx.reportCase(reports.slug, game.id);
         if (!current || current.id !== game.id || await reportVersion(current) !== reports.version) throw conflict();
         // The game row blocks new references. Lock existing reports before closing just the set staff read.
         const outcome = call.do === "leave-up" ? "left_up" : "taken_down";
-        if (await tx.closeReports(game.id, outcome, decidedAt, game.makerUserId) !== current.reports.length) throw conflict();
+        closed = await tx.closeReports(game.id, outcome, decidedAt, game.makerUserId);
+        if (closed !== current.reports.length) throw conflict();
       }
-      if (call.do === "leave-up") return { says: staff.keep(game.name), removed: [] };
+      if (call.do === "leave-up") {
+        await record({ reports: closed });
+        return { says: staff.keep(game.name), removed: [] };
+      }
       checkSnapshot(before, game, call);
       const decision = decisionFor(game, call);
       const { kind, day } = standing(game);
@@ -146,6 +179,9 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
       const parts = call.do === "send-back" ? call.parts.map(p => ({ ...p, note: p.note?.trim() || null })) : [];
       await tx.review({ gameId: game.id, staffUserId: userId, pullId: decision.pullId,
         decision: decision.decision, decidedAt, goesOutOn }, parts);
+      // Each part's reason is a code. Words staff wrote for the maker stay with the review.
+      await record(reports ? { reports: closed } : call.do === "send-back"
+        ? Object.fromEntries(parts.map(({ part, reason }) => [part, reason])) : undefined);
       const says = call.do === "take-down" ? words.down(game.name)
         : call.do === "send-back" ? words.sentBack(game.name, next && dayWords(next.day))
         : next ? words.accepted(game.name, dayWords(next.day), taken + 1, next.seats)
@@ -174,7 +210,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
       return { says: words.reports(reported.length), reported };
     }
     const game = await gameForReview(userId, order.game);
-    return order.do === "look" ? look(userId, game) : decide(userId, game, order);
+    return order.do === "look" ? open(userId, null, game) : commit(userId, null, game, order);
   }
 
   async function sendOutDecisionDays() {
@@ -203,8 +239,8 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
   }
 
   return {
-    requireStaff, list, files, reports, reported, resolveReports, gameForReview, look, decide, review, sendOutDecisionDays, makerState,
-    markAcceptedSeen: rows.markAcceptedSeen,
+    requireStaff, list, files, reports, reported, resolveReports, gameForReview, ownCase, look, decide, review, sendOutDecisionDays, makerState,
+    markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit,
     acceptance: async () => acceptanceWords(await rows.acceptance()),
     grantFirstOwner: (phone: string) => rows.grantFirstOwner(ownerPhone(phone)),
   };

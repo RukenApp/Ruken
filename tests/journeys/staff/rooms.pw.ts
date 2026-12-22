@@ -46,20 +46,19 @@ async function person(page: Page, info: TestInfo, area: string) {
 
 test("each job sees only its rooms", async ({ page }, info) => {
   const { as, finish } = await person(page, info, "859");
-  const cases = ["Look up", "To check", "Reports", "Held"], look = ["Look up"];
-  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held" };
+  const cases = ["Look up", "To check", "Reports", "Held", "Record"], look = ["Look up", "Record"], own = ["Record"];
+  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held", Record: "/staff/record" };
   try {
     for (const [job, role, said, open] of [
       ["owner", "owner", "Owner", cases], ["lead", "head_curator", "Lead", cases], ["checker", "curator", "Checker", cases],
-      ["help", "support", "Help", look], ["money", "finance", "Money", look], ["read_only", "support", "Read only", []],
+      ["help", "support", "Help", look], ["money", "finance", "Money", look], ["read_only", "support", "Read only", own],
     ] as const) {
       await as(job, role);
       await openApp(page, "/staff");
       await expect(page).toHaveURL("/staff/desk");
       const desk = page.locator('[data-staff-room="desk"]');
-      await waitForState(desk, open.length ? "ready" : "empty");
-      await expect(desk).toContainText(open.length ? said + " · " : said);
-      if (!open.length) await expect(desk).toContainText("Your rooms aren't ready.");
+      await waitForState(desk, "ready");
+      await expect(desk).toContainText(said + " · ");
       await expect(desk.getByRole("heading", { name: "Desk", level: 1 })).toHaveCount(1);
       expect(await desk.getByRole("link").allInnerTexts()).toEqual(open);
       if (!wide(page)) await button(page).click();
