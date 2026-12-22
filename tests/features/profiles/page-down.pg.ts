@@ -1,0 +1,155 @@
+import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
+import { readFileSync } from "node:fs";
+import type { Decider } from "../../../src/features/actions/actions.ts";
+import { decidePage, makerPage, pageEditor, reportedPage } from "../../../src/features/profiles/profiles.ts";
+import { pageReports } from "../../../src/features/profiles/page-reports.ts";
+import { editorRepository, profileRepository } from "../../../src/features/profiles/repository.ts";
+import type { PageCall } from "../../../src/features/profiles/ports.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+// A reported page: what a decision changes, what it tells, and what a page that is down answers (staff spec, section 4.1).
+setDefaultTimeout(60_000);
+const owner = "page-owner", handle = "fast-frog", people = ["one", "two", "gone"] as const, staff = "checker";
+const clock = new TestClock("2026-12-22T12:00:00Z");
+let database: TestDatabase, db: TestDatabase["prisma"];
+const by: Decider = { actorId: staff, job: "checker", doneAlone: false, alone: async () => false };
+const down: PageCall = { do: "take-down", reason: "copied" }, leave: PageCall = { do: "leave-up" };
+const version = async () => (await reportedPage(handle, db))!.version;
+const decide = async (call: PageCall, seen?: string, who: Decider = by) => decidePage(handle, who, seen ?? await version(), call, clock, db);
+const editor = () => pageEditor(owner, new MemoryFileStore(), {} as never, editorRepository(owner, db, clock));
+const page = () => db.makerPage.findUniqueOrThrow({ where: { userId: owner } });
+const written = async () => [await db.staffRecord.count(), await db.moderationNotice.count(), await db.pageTakedown.count(), await db.pageReport.count(), (await page()).listed];
+
+async function inside<T>(work: () => Promise<T>): Promise<T> {
+  let answer: T;
+  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
+  return answer!;
+}
+
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  for (const id of [owner, staff, ...people]) await db.user.create({ data: { id, name: "Name of " + id, email: id + "@example.test",
+    adultOn: new Date("2000-01-01"), status: id === "gone" ? "pending_deletion" : "active" } });
+  await db.makerPage.create({ data: { userId: owner, handle, name: "Fast Frog", oneLine: "Quick" } });
+});
+beforeEach(async () => {
+  await db.moderationNotice.deleteMany();
+  await db.pageTakedown.deleteMany();
+  await db.pageReport.deleteMany();
+  await db.makerPage.update({ where: { userId: owner }, data: { listed: true, oneLine: "Quick" } });
+  const at = new Date(clock.epochMs());
+  await db.pageReport.createMany({ data: people.map(userId => ({ userId, pageUserId: owner, reason: "copied" as const, note: "Note of " + userId, madeAt: at, changedAt: at })) });
+});
+afterAll(async () => { await database?.stop(); });
+
+for (const [name, call, kind] of [["leaves it up", leave, "page_report_left_up"], ["takes it down", down, "page_report_taken_down"]] as const) {
+  it(name + ", closes the reports, writes one line and tells each active reporter once", async () => {
+    const lines = await db.staffRecord.count(), at = new Date(clock.epochMs()), gone = call === down;
+    expect(await decide({ ...call, why: "Call 312-555-0101" })).toBe("done");
+    expect((await page()).listed).toBe(!gone);
+    expect(await db.pageReport.count()).toBe(0);
+    expect(await db.staffRecord.count()).toBe(lines + 1);
+    expect(await db.staffRecord.findFirst({ orderBy: { id: "desc" }, where: { subjectId: owner, action: gone ? "report.page.take_down" : "report.page.leave_up" }, omit: { id: true } }))
+      .toEqual({ at, actor: "person", actorId: staff, job: "checker", action: gone ? "report.page.take_down" : "report.page.leave_up", room: "reports",
+        subjectKind: "page", subjectId: owner, why: "Call •••", doneAlone: false, aiCallId: null, detail: { reports: 3, ...gone && { reason: "copied" } } });
+    // The rows whole: nothing in one names the page, its owner or anyone else.
+    const notice = { id: expect.any(String), at, studio: false, reason: null };
+    expect(await db.moderationNotice.findMany({ orderBy: { userId: "asc" } })).toEqual([
+      { ...notice, userId: "one", kind }, ...gone ? [{ ...notice, userId: owner, kind: "page_taken_down" as const, reason: "copied" }] : [], { ...notice, userId: "two", kind },
+    ].sort((a, b) => a.userId < b.userId ? -1 : 1) as never);
+    expect(await db.reportOutcome.count()).toBe(0);
+    expect(await db.pageTakedown.findMany({ omit: { id: true } })).toEqual(gone
+      ? [{ pageUserId: owner, reason: "copied", note: "Call •••", byId: staff, at, liftedAt: null, liftedById: null }] : []);
+  });
+}
+
+it("changes nothing on a page or reports that moved on, a page of their own, or one they reported", async () => {
+  const seen = await version(), before = await written();
+  expect(await decidePage("nobody-here", by, seen, down, clock, db)).toBe("missing");
+  for (const who of [owner, "one"]) expect(await decide(down, seen, { ...by, actorId: who })).toBe("missing");
+  await db.makerPage.update({ where: { userId: owner }, data: { oneLine: "Something else now" } });
+  expect(await decide(leave, seen)).toBe("changed");
+  const next = await version();
+  await db.pageReport.update({ where: { userId_pageUserId: { userId: "one", pageUserId: owner } }, data: { note: "And more" } });
+  expect(await decide(down, next)).toBe("changed");
+  expect(await written()).toEqual(before);
+  // Opening the page counts a visit, which is no change to it.
+  const last = await version();
+  await makerPage(handle, null, clock, profileRepository(clock, db));
+  expect(await version()).toBe(last);
+  expect(await decide(down, last, { ...by, actorId: "one", alone: async () => true })).toBe("done");
+  expect(await db.staffRecord.findFirst({ where: { actorId: "one" }, select: { doneAlone: true } })).toEqual({ doneAlone: true });
+  expect(await decide(down, last)).toBe("changed");
+});
+
+it("lets one of two decisions through at once, and a report or a put back can't slip in between", async () => {
+  const seen = await version(), rows = profileRepository(clock, db);
+  const results = await Promise.all([decide(down, seen), decide(leave, seen), decide(down, seen)]);
+  expect(results.filter(result => result === "done")).toHaveLength(1);
+  expect(results.filter(result => result === "changed")).toHaveLength(2);
+  await db.makerPage.update({ where: { userId: owner }, data: { listed: true } });
+  await db.pageTakedown.deleteMany();
+  await db.moderationNotice.deleteMany();
+  await rows.save("one", owner, { reason: "scam", note: null });
+  const again = await version();
+  await Promise.all([decide(down, again), editor().putBack(), editor().putBack(), rows.save("two", owner, { reason: "other", note: null })]);
+  if (await db.pageTakedown.count()) expect(await written()).toMatchObject({ 2: 1, 3: 0, 4: false });
+  else expect(await db.pageReport.count()).toBe(2);
+});
+
+it("keeps a page Ruken took down from going back up, and tells its owner why", async () => {
+  await decide(down);
+  expect(await editor().putBack()).toEqual({ problem: "Ruken took your page down." });
+  expect((await page()).listed).toBe(false);
+  expect(await editor().read()).toMatchObject({ listed: false, takenDown: "copied" });
+  const see = (viewer: string) => inside(() => makerPage(handle, { userId: viewer, ageBand: "adult" }, clock, profileRepository(clock, db)));
+  expect(await see(owner)).toMatchObject({ own: true, privacy: "hidden", takenDown: "copied" });
+  const reports = await pageReports("one", handle, profileRepository(clock, db));
+  expect(reports).toBe(404);
+  await db.pageTakedown.updateMany({ data: { liftedAt: new Date(), liftedById: staff } });
+  expect(await editor().putBack()).toBeNull();
+  expect(await see(owner)).not.toHaveProperty("takenDown");
+  // One its owner took down is theirs to put back, and says nothing of Ruken.
+  expect(await editor().takeDown("@" + handle)).toBeNull();
+  expect(await see(owner)).not.toHaveProperty("takenDown");
+  expect(await editor().putBack()).toBeNull();
+});
+
+it("answers a visitor, a reporter and staff the same for a page that is down as for one that was never there", async () => {
+  await decide(down);
+  const { load } = await import("../../../src/routes/[handle=at]/+page.server.ts");
+  const { GET: items } = await import("../../../src/routes/api/pages/[handle]/items/+server.ts");
+  const { GET: report } = await import("../../../src/routes/api/pages/[handle]/report/+server.ts");
+  const answer = async (name: string, viewer: string | null) => {
+    const said: unknown[] = [], headers: Record<string, string>[] = [];
+    const url = new URL("https://example.test/@" + name + "?tab=reviews"), root = { auth: { secret: "test" } };
+    for (const [run, at] of [[load, "@" + name], [items, name], [report, name]] as const) {
+      const event = { params: { handle: at }, url, request: new Request(url), cookies: { get: () => undefined }, getClientAddress: () => "192.0.2.1",
+        setHeaders: (set: Record<string, string>) => { headers.push(set); }, parent: async () => ({ languages: ["en"] }),
+        locals: { root, viewer: viewer && { userId: viewer, ageBand: "adult" }, staff: viewer === staff ? { userId: staff, job: "checker", ticks: [] } : null } };
+      await inside(async () => {
+        try {
+          const result = await (run as (event: unknown) => unknown)(event);
+          said.push(result instanceof Response ? [result.status, await result.text(), [...result.headers]] : result);
+        } catch (cause) { const { status, body } = cause as { status: number; body: unknown }; said.push([status, body]); }
+      });
+    }
+    return JSON.stringify([said, headers]);
+  };
+  for (const viewer of [null, "one", staff]) {
+    const missing = await answer("nobody-here", viewer), gone = await answer(handle, viewer);
+    expect(gone).toBe(missing);
+    // The page itself, and each thing asked of it. Someone signed out is asked to sign in before anything is looked for.
+    expect(gone.match(/\[404,/g)).toHaveLength(viewer ? 3 : 2);
+  }
+});
+
+it("asks for the page's own row before anything else of it, as deleting an account does", () => {
+  const source = readFileSync("src/features/profiles/repository.ts", "utf8");
+  const decision = source.slice(source.indexOf("export function decidePage"));
+  expect(decision.indexOf("lockAnyPage")).toBeLessThan(decision.indexOf('FROM "PageReport"'));
+});
