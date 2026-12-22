@@ -59,7 +59,7 @@ export function staffDoor(root: Root, clock = systemClock) {
         const state = standing.locked ? "locked" : standing.asked ? "lost-sent" : "code";
         return { state, name, ask: standing.ask, asked: standing.asked };
       }
-      const secret = standing.fresh ? await rows.setUpSecret(userId, root.staff.sealKey) : null;
+      const secret = standing.fresh ? await rows.setUpSecret(userId, viewer.sessionId, root.staff.sealKey) : null;
       if (!secret) return { state: "password", name };
       const key = toBase32(secret);
       return { state: "set-up", name, key, link: codeAppLink(handle, key) };

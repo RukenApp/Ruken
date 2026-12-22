@@ -62,13 +62,13 @@ export function code(path: string, source = readFileSync(path, "utf8")): string 
 }
 
 /**
- * The address a route file answers. A (group) folder is never in it, an [[optional]] one can be left out, and [x+73] is
- * another way to write a letter.
+ * The address a route file answers. A (group) folder is never in it, an [[optional]] one can be left out, and [x+73] and
+ * [u+0073] are other ways to write a letter.
  */
 export function addressOf(path: string): string {
   return path.slice("src/routes".length, path.lastIndexOf("/"))
     .replace(/\/(?:\([^)]*\)|\[\[[^\]]*\]\])/g, "")
-    .replace(/\[x\+([0-9a-f]{2})\]/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+    .replace(/\[[xu]\+([0-9a-f-]+)\]/gi, (_, hex: string) => String.fromCharCode(...hex.split("-").map(unit => parseInt(unit, 16))));
 }
 
 /**

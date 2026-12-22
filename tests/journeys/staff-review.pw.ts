@@ -85,7 +85,8 @@ test("a moderator sees anonymous reports and takes the game down for players", a
     const reporter = await db.user.create({ data: { email: slug + "@test.ruken.invalid", name: "Private Reporter" } });
     await db.gameReport.create({ data: { userId: reporter.id, gameId: id, madeAt: new Date(), changedAt: new Date(),
       reason: "ads", note: "Ads after every level." } });
-    expect((await page.request.get("/staff/games")).status()).toBe(404);
+    // Their job is Checker, whatever their old role was, so To check opens as well.
+    expect((await page.request.get("/staff/games")).status()).toBe(200);
     await openApp(page, "/staff/reports");
     await page.getByRole("button", { name: new RegExp(name) }).click();
     await expect(page.getByText("Ads after every level.")).toBeVisible();

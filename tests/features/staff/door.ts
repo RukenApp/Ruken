@@ -58,6 +58,12 @@ export async function openDoor({ prisma: db }: TestDatabase) {
       } });
       return { userId: id, sessionId, phone, name: "Name of " + id, handle: id };
     },
+    /** The same account signed in to Ruken a second time, as someone with only its password could be. */
+    async memberSession<P extends Who>(who: P, id: string): Promise<P> {
+      const at = clock.epochMs();
+      await db.session.create({ data: { id, userId: who.userId, token: id, createdAt: new Date(at), expiresAt: new Date(at + 864e5) } });
+      return { ...who, sessionId: id };
+    },
     async signedIn(who: Who) {
       const result = await signIn(who);
       if (result.outcome !== "in") throw new Error(result.outcome);
