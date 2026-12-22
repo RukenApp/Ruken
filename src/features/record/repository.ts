@@ -1,9 +1,10 @@
-import { chicagoDayOf } from "../../lib/clock.ts";
+import { Temporal } from "@js-temporal/polyfill";
+import { CALENDAR_ZONE, chicagoDayOf } from "../../lib/clock.ts";
 import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
-import type { AiBudget, AiCallLine, Detail, NewAiCall, NewLine, NewNotice, RecordAsk, RecordLine, RecordShow, SpotCheck } from "./ports.ts";
+import type { AiBudget, AiCallLine, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordAsk, RecordLine, RecordShow, See, SpotCheck } from "./ports.ts";
 
 type Tx = Prisma.TransactionClient;
 
@@ -15,10 +16,18 @@ export async function appendRecord(tx: Tx, line: NewLine): Promise<void> {
 /** Writes one AI call, counts its cost against the month, and answers its id. */
 export async function recordAiCall(tx: Tx, call: NewAiCall): Promise<string> {
   const { id } = await tx.aiCall.create({ data: aiCallRow(call), select: { id: true } });
-  // With no row the limit is 0, so nothing that costs was asked and there is nothing to count.
-  if (call.costMicros) await tx.aiBudget.updateMany({
-    where: { month: monthOf(call.at) }, data: { spentMicros: { increment: call.costMicros } },
-  });
+  if (call.costMicros) {
+    // The month's first cost makes its row, with the limit carried over. One statement, so two calls at once both count.
+    const month = monthOf(call.at).toISOString().slice(0, 10);
+    await tx.$executeRaw`
+      INSERT INTO "AiBudget" ("month", "limitMicros", "spentMicros", "changedById", "changedAt")
+      SELECT ${month}::date, coalesce(last."limitMicros", 0), ${call.costMicros}::bigint,
+        coalesce(last."changedById", 'system'), coalesce(last."changedAt", ${call.at}::timestamptz)
+      FROM (SELECT) one LEFT JOIN (
+        SELECT * FROM "AiBudget" WHERE "month" <= ${month}::date ORDER BY "month" DESC LIMIT 1
+      ) last ON true
+      ON CONFLICT ("month") DO UPDATE SET "spentMicros" = "AiBudget"."spentMicros" + EXCLUDED."spentMicros"`;
+  }
   return id;
 }
 
@@ -48,7 +57,15 @@ function decode(cursor: string): Place | null {
 
 const newest = [{ at: "desc" as const }, { id: "desc" as const }];
 const older = (place: Place | null) => place
-  ? { OR: [{ at: { lt: place.at } }, { at: place.at, id: { lt: place.id } }] } : {};
+  // The bound lets the index start at the place. An OR alone reads every newer line first.
+  ? { at: { lte: place.at }, OR: [{ at: { lt: place.at } }, { at: place.at, id: { lt: place.id } }] } : {};
+
+/** Whose lines to keep to, or null for everyone's. Prisma drops an undefined filter, so a missing id is an error. */
+function ownerOf(see: See) {
+  if (see === "every") return null;
+  if (!see.own) throw new Error("Whose lines to show is missing");
+  return see.own;
+}
 
 /** Matches what was typed as it is: Prisma leaves LIKE's own signs in it. */
 function holding(search: string | undefined) {
@@ -72,13 +89,16 @@ const shown: Record<RecordShow, Prisma.StaffRecordWhereInput> = {
 };
 
 /** Lines, newest first, 50 at a time. Null for a cursor this did not make. */
-export async function recordLines({ see, show, search, cursor = null }: RecordAsk & { show?: RecordShow }) {
+export async function recordLines({ see, show, about, search, cursor = null }: LineAsk) {
+  const own = ownerOf(see);
+  if (about && !(about.kind && about.id)) throw new Error("What the lines are about is missing");
   const place = cursor === null ? null : decode(cursor);
   if (cursor !== null && !place) return null;
   const held = holding(search);
   const rows = await prisma().staffRecord.findMany({
     where: { AND: [
-      see === "every" ? {} : { actorId: see.own }, show ? shown[show] : {}, older(place),
+      own === null ? {} : { actorId: own }, show ? shown[show] : {}, older(place),
+      about ? { subjectKind: about.kind, subjectId: about.id } : {},
       held ? { OR: [{ action: held }, { subjectKind: held }, { subjectId: held }] } : {},
     ] },
     orderBy: newest, take: PAGE + 1,
@@ -102,12 +122,13 @@ async function callLines(rows: Prisma.AiCallGetPayload<object>[]) {
 
 /** AI calls, newest first, 50 at a time. A person's own are the ones they asked for. */
 export async function aiCalls({ see, search, cursor = null }: RecordAsk) {
+  const own = ownerOf(see);
   const place = cursor === null ? null : decode(cursor);
   if (cursor !== null && !place) return null;
   const held = holding(search);
   const rows = await prisma().aiCall.findMany({
     where: { AND: [
-      see === "every" ? {} : { askedById: see.own }, older(place),
+      own === null ? {} : { askedById: own }, older(place),
       held ? { OR: [{ purpose: held }, { subjectKind: held }, { subjectId: held }] } : {},
     ] },
     orderBy: newest, take: PAGE + 1,
@@ -118,50 +139,42 @@ export async function aiCalls({ see, search, cursor = null }: RecordAsk) {
 
 const A_WEEK = 5;
 const LAST_CHECKED = 60;
-const day = (at: Date) => new Date(chicagoDayOf(at.getTime()) + "T00:00:00Z");
+const dateOf = (day: string) => new Date(day + "T00:00:00Z");
+/** The first of the Chicago month. */
+const monthOf = (at: Date) => dateOf(chicagoDayOf(at.getTime()).slice(0, 8) + "01");
 
-/** The Monday of the Chicago week. */
-function weekOf(at: Date) {
-  const monday = day(at);
-  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
-  return monday;
+/** The last full Chicago week, Monday to Monday. It is over, so no new call can join it. */
+function lastWeek(now: Date) {
+  const today = Temporal.PlainDate.from(chicagoDayOf(now.getTime()));
+  const monday = today.subtract({ days: today.dayOfWeek + 6 });
+  const start = (day: Temporal.PlainDate) => new Date(day.toZonedDateTime(CALENDAR_ZONE).epochMilliseconds);
+  return { week: dateOf(monday.toString()), from: start(monday), to: start(monday.add({ days: 7 })) };
 }
 
-function monthOf(at: Date) {
-  const first = day(at);
-  first.setUTCDate(1);
-  return first;
+/** The ids of the five, in the order the seed gives them. */
+async function picked(db: Tx, seed: string, { from, to }: ReturnType<typeof lastWeek>) {
+  const calls = await db.aiCall.findMany({ where: { port: "decisions", at: { gte: from, lt: to } }, select: { id: true } });
+  return calls.map(({ id }) => ({ id, place: seededNumber(seed, id) }))
+    .sort((a, b) => a.place - b.place || (a.id < b.id ? -1 : 1)).slice(0, A_WEEK).map(({ id }) => id);
 }
 
-/** This week's five: those already checked, then the rest in an order the seed decides. */
-async function picked(db: Tx, seed: string, now: Date) {
-  const week = weekOf(now);
-  // A Chicago Monday starts after midnight UTC, so this reads a few hours too many and the filter drops them.
-  const calls = await db.aiCall.findMany({
-    where: { port: "decisions", at: { gte: week, lte: now } }, select: { id: true, at: true, spotCheck: { select: { agreed: true } } },
-  });
-  return calls.filter(({ at }) => weekOf(at).getTime() === week.getTime())
-    .map(({ id, spotCheck }) => ({ id, agreed: spotCheck?.agreed ?? null, place: seededNumber(seed, id) }))
-    .sort((a, b) => Number(a.agreed === null) - Number(b.agreed === null) || a.place - b.place || (a.id < b.id ? -1 : 1))
-    .slice(0, A_WEEK);
-}
-
-/** The week's five `Decisions` calls to check again, or as many as there are. Keep one seed for the whole week. */
+/** Five of last week's `Decisions` calls to check again, or as many as there are. One seed gives the same five all week. */
 export async function spotChecks(seed: string, now: Date): Promise<SpotCheck[]> {
-  const five = await picked(prisma(), seed, now);
-  const rows = await prisma().aiCall.findMany({ where: { id: { in: five.map(({ id }) => id) } } });
+  const five = await picked(prisma(), seed, lastWeek(now));
+  const rows = await prisma().aiCall.findMany({ where: { id: { in: five } }, include: { spotCheck: true } });
   const lines = new Map((await callLines(rows)).map(line => [line.id, line]));
-  return five.map(({ id, agreed }) => ({ ...lines.get(id)!, agreed }));
+  const agreed = new Map(rows.map(({ id, spotCheck }) => [id, spotCheck?.agreed ?? null]));
+  return five.map(id => ({ ...lines.get(id)!, agreed: agreed.get(id)! }));
 }
 
-/** Answers one of the week's five. 404 for any other call, 409 for one that has an answer. */
+/** Answers one of the five. 404 for any other call, 409 for one that has an answer. */
 export async function answerSpotCheck(tx: Tx, input: { aiCallId: string; checkedById: string; agreed: boolean; seed: string; now: Date }) {
   const { aiCallId, checkedById, agreed, seed, now } = input;
-  const call = (await picked(tx, seed, now)).find(({ id }) => id === aiCallId);
-  if (!call) return 404;
+  const last = lastWeek(now);
+  if (!(await picked(tx, seed, last)).includes(aiCallId)) return 404;
   // The key decides between two people answering at once.
   const { count } = await tx.aiSpotCheck.createMany({
-    data: { aiCallId, week: weekOf(now), checkedById, agreed, at: now }, skipDuplicates: true,
+    data: { aiCallId, week: last.week, checkedById, agreed, at: now }, skipDuplicates: true,
   });
   return count ? { agreed } : 409;
 }
@@ -174,14 +187,16 @@ export async function disagreeRate() {
   return { checked: last.length, disagreed: last.filter(({ agreed }) => !agreed).length };
 }
 
-/** This month's AI limit. No row is a limit of 0, and at the limit every port answers as `off` does. */
+/** The newest limit set, this month or before, and what this month has spent. At the limit every port answers as `off` does. */
 export async function aiBudget(now: Date): Promise<AiBudget> {
-  const row = await prisma().aiBudget.findUnique({ where: { month: monthOf(now) } });
-  const limitMicros = Number(row?.limitMicros ?? 0), spentMicros = Number(row?.spentMicros ?? 0);
+  const month = monthOf(now);
+  const row = await prisma().aiBudget.findFirst({ where: { month: { lte: month } }, orderBy: { month: "desc" } });
+  const limitMicros = Number(row?.limitMicros ?? 0);
+  const spentMicros = row?.month.getTime() === month.getTime() ? Number(row.spentMicros) : 0;
   return { limitMicros, spentMicros, reached: spentMicros >= limitMicros };
 }
 
-/** Sets this month's limit, and leaves what is spent. */
+/** Sets the limit from this month on, and leaves what is spent. */
 export async function setAiLimit(tx: Tx, input: { limitMicros: number; changedById: string; now: Date }): Promise<void> {
   const { limitMicros, changedById, now } = input;
   const month = monthOf(now), update = { limitMicros, changedById, changedAt: now };
