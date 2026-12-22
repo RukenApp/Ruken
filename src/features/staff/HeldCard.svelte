@@ -10,14 +10,17 @@
   import type { HeldRow } from "./rooms/held.browser.ts";
   import { waited } from "./views.ts";
 
-  let { row, now, picked, press, going, note, gone = false, clear = false, onpick, onshow, onkeep }: {
+  let { row, now, picked, press, going, harm, note, gone = false, clear = false, onpick, onshow, onkeep }: {
     row: HeldRow; now: number; picked: boolean; press: "rest" | "busy" | "disabled"; note?: string; gone?: boolean;
     /** Which of its two buttons was pressed, while that is on its way. */
     going?: "show" | "keep-out";
+    /** What to do about a picture that shows a child being harmed, said before any button is pressed. */
+    harm: string;
     /** For the catalogue: starts with the blur off. */
     clear?: boolean;
     onpick: () => void; onshow: (event: MouseEvent) => void; onkeep: (event: MouseEvent) => void;
   } = $props();
+  const stop = $props.id();
   const { locale } = getWords();
   const { held: w, queue, shell } = pickStaffWords(locale);
   const title = $derived(w[row.kind](row.name));
@@ -52,12 +55,13 @@
       {#if row.own === "other"}<p>{w.own}</p>
       {:else}
         {#if note}<p role="alert">{note}</p>{/if}
+        <p class="stop" id={stop}>{harm}</p>
         {#if !row.own}
           <Button wide variant="quiet" aria-pressed={picked} state={press === "rest" ? "rest" : "disabled"} onclick={onpick}>
             {#if picked}<Icon name="check" size="small" />{/if}{queue.pick}
           </Button>
         {/if}
-        <Button wide variant="quiet" state={stateOf("show")} busyWord={shell.saving} onclick={onshow}>{w.show}</Button>
+        <Button wide variant="quiet" aria-describedby={stop} state={stateOf("show")} busyWord={shell.saving} onclick={onshow}>{w.show}</Button>
         <Button wide state={stateOf("keep-out")} busyWord={shell.saving} onclick={onkeep}>{w.keep}</Button>
       {/if}
     {/if}
@@ -73,6 +77,7 @@
   [data-blur="on"] img { filter: var(--play-blur); transform: scale(var(--clip-blur-scale)); }
   .tap { display: grid; place-items: center; min-height: var(--target-small); color: var(--pay-light); font-weight: var(--weight-strong); text-decoration: underline; }
   a { display: inline-grid; align-items: center; min-width: var(--target); min-height: var(--target); color: var(--pay-light); }
+  .stop { color: var(--coral-light); font-weight: var(--weight-strong); line-height: var(--line-tight); }
   b { font-weight: var(--weight-strong); }
   article :global(button[aria-pressed="true"]) { background: var(--felt-deep); color: var(--pay-light); box-shadow: inset 0 0 0 var(--line) var(--pay-light); }
 </style>

@@ -17,7 +17,7 @@
   let reason = $state(""), language = $state(false);
 </script>
 
-<Card open scrolls look="solid" {title} {onclose} onlanguage={() => language = true}>
+<Card open scrolls beside={!!reasons} look="solid" {title} {onclose} onlanguage={() => language = true}>
   {#each lines as line (line)}<p>{line}</p>{/each}
   {#if reasons}<div class="reasons"><ChoiceList label={title} choices={reasons} bind:value={reason} /></div>{/if}
   {#snippet actions()}

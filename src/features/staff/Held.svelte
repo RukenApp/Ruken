@@ -32,6 +32,7 @@
   ] satisfies { value: HeldShow; label: string }[];
   const notes = { done: "", gone: w.gone, own: w.own, no_file: w.noFile, limited: shell.limited, failed: unsure };
 
+  const harm = $derived(view.owner ? w.harmOwner : w.harm);
   const start = untrack(() => ({ view, sample }));
   let { rows, next, now } = $state(start.view), show = $state<string>(start.view.show);
   let phase = $state<Phase>(start.sample?.phase ?? (start.view.rows.length ? "ready" : "empty"));
@@ -150,7 +151,7 @@
     {:else}
       <div class="cards">
         {#each rows as row, i (row.id)}
-          <HeldCard {row} {now} picked={picked.includes(row.id)} clear={start.sample?.clear && !i} gone={results[row.id] === "gone"} note={notes[results[row.id] ?? "done"]}
+          <HeldCard {row} {now} picked={picked.includes(row.id)} clear={start.sample?.clear && !i} gone={results[row.id] === "gone"} {harm} note={notes[results[row.id] ?? "done"]}
             press={sending.includes(row.id) ? "busy" : sending.length ? "disabled" : "rest"} going={going?.bar ? undefined : going?.go}
             onpick={() => picked = picked.includes(row.id) ? picked.filter(id => id !== row.id) : [...picked, row.id]}
             onshow={event => { if (row.own) return open(event, "show", [row]); press(event); decide("show", [row]); }} onkeep={event => open(event, "keep-out", [row])} />
@@ -174,7 +175,7 @@
   {@const many = about.length > 1}
   <ReasonCard title={go === "show" ? shell.sure : w.keeping} onclose={close} onpick={reason => decide(go, about, reason, bar)}
     lines={[many ? queue.picked(about.length) : w[about[0]!.kind](about[0]!.name), ...go === "show" ? [] : [w.keepLine], ...alone]}
-    warning={go === "show" ? undefined : view.owner ? w.harmOwner : w.harm}
+    warning={go === "show" ? undefined : harm}
     go={go === "show" ? many ? w.showAll : w.show : many ? w.keepAll : w.keep}
     reasons={go === "show" ? undefined : Object.entries(w.reasons).map(([value, title]) => ({ value, title }))
       .filter(({ value }) => value !== "unsafe" || about.every(({ kind }) => kind === "link"))} />
@@ -185,6 +186,8 @@
   .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); outline: none; }
   /* A control that takes the focus stays clear of the top row and of the row of buttons under it. */
   .list :global(:is(button, a)) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) calc(var(--bar-height, 0rem) + var(--space-2)); }
+  /* Room to scroll the last buttons out from under a message at the foot, while it shows. */
+  :global(body:has(.toast:not(.top))) .list { padding-bottom: calc(var(--toast-bottom) + 2 * var(--target)); }
   .cards { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
   .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; background: var(--felt); }
   .bar b { flex: 1 1 auto; font-weight: var(--weight-strong); }
