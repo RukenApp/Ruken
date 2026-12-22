@@ -1,0 +1,39 @@
+import type { BrowserContext } from "@playwright/test";
+import { createHash, randomBytes } from "node:crypto";
+import { seal } from "../../src/features/staff/seal.ts";
+import { staffSealKey } from "../../src/lib/server/keys.ts";
+import { secret } from "./accounts.ts";
+import type { PrismaClient } from "./generated/prisma/client.ts";
+
+type Job = "owner" | "lead" | "checker" | "help" | "money" | "read_only";
+/** The secret in every code app the journeys make. `codeAt` says what it shows. */
+export const codeAppSecret = new TextEncoder().encode("ruken-preview-secret");
+
+/** Puts an account on staff, with its code app set up unless a journey is about setting it up. */
+export async function putOnStaff(db: PrismaClient, userId: string, job: Job, app = true) {
+  const at = new Date();
+  await db.staffMember.createMany({ data: { userId, job, addedAt: at, addedById: userId, aloneAt: at }, skipDuplicates: true });
+  if (app) await db.staffCodeApp.createMany({ data: {
+    userId, ...await seal(staffSealKey(secret), userId, codeAppSecret), confirmedAt: at, madeAt: at,
+  }, skipDuplicates: true });
+}
+
+/**
+ * Lets a signed-in account past the staff door. It gives the browser a staff session and does not type the six numbers,
+ * because journeys share the seeded staff and one code opens the door once. `staff/sign-in.pw.ts` types them.
+ */
+export async function passStaffDoor(db: PrismaClient, context: BrowserContext, userId: string, member: { id: string } | { token: string }, job: Job = "checker") {
+  await putOnStaff(db, userId, job, false);
+  const { id: memberSessionId } = await db.session.findUniqueOrThrow({ where: member });
+  const token = randomBytes(32).toString("base64url"), at = new Date();
+  await db.staffSession.create({ data: { userId, memberSessionId, tokenHash: createHash("sha256").update(token).digest("hex"),
+    madeAt: at, seenAt: at, expiresAt: new Date(at.getTime() + 3600_000) } });
+  await context.addCookies([{ name: "rk_staff", value: token, url: "http://localhost:4173", httpOnly: true, sameSite: "Strict" }]);
+}
+
+/** Staff rows hold on to their account, so they go before it does. */
+export async function takeOffStaff(db: PrismaClient, userId: string) {
+  for (const rows of [db.staffSession, db.staffCodeApp, db.staffMember, db.staffAssignment])
+    await (rows as typeof db.staffSession).deleteMany({ where: { userId } });
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: "staff:code:" + userId } } });
+}

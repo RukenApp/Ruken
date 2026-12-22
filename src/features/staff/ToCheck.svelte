@@ -11,7 +11,7 @@
   const { staff: w, checks, gameFiles, locale } = pickMakerWords(getWords().locale);
 </script>
 
-<StaffPage {onback} title={w.queue} back="/me" phase={view.waiting.length ? "ready" : "empty"}>
+<StaffPage {onback} title={w.queue} room="games" back="/staff/desk" phase={view.waiting.length ? "ready" : "empty"}>
   <Tile title={checks.list(view.waiting.length)}>
     {#each view.waiting as item (item.game)}
       <Row title={item.name} line={[item.maker, w.kind[item.kind], waited(item.since, view.now, locale)].join(" · ")}

@@ -2,16 +2,20 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
+  import RoomsButton from "./RoomsButton.svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import type { Room } from "./jobs.ts";
   import { visit } from "./views.ts";
-  let { title, back, onback, phase, blocked = false, children, side }: {
-    onback?: () => void; blocked?: boolean; title: string; back: string; phase: string; children: Snippet; side?: Snippet;
+  let { title, room, back, onback, phase, blocked = false, children, side }: {
+    onback?: () => void; blocked?: boolean; title: string; room?: Room; back?: string; phase: string; children: Snippet; side?: Snippet;
   } = $props();
   let language = $state(false);
 </script>
 
-<div class="staff rk-solid" data-plain data-state={phase}>
-  <div class="wrap" inert={blocked}><TopRow {title} onback={onback ?? (() => visit(back))} onlanguage={() => language = true} /></div>
+<div class="staff rk-solid" data-plain data-staff-room={room} data-state={phase}>
+  <div class="wrap" inert={blocked}><TopRow {title} onback={onback ?? (back ? () => visit(back) : undefined)} onlanguage={() => language = true}>
+    {#snippet buttons()}<RoomsButton />{/snippet}
+  </TopRow></div>
   {#if language}<LanguagePicker bind:open={language} />{/if}
   <main class:split={!!side}>
     <div class="column" inert={blocked}>{@render children()}</div>
@@ -27,7 +31,7 @@
   .staff :global(p), .staff :global(h1) { margin: 0; white-space: pre-line; }
   .staff :global(h1) { font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
   .staff :global(small) { font-size: var(--text-sm); color: var(--sage); }
-  .staff :global(.column > section .quiet) { background: var(--felt); }
+  .staff :global(.tile .quiet) { background: var(--felt); }
   @media (min-width: 48rem) {
     .split { max-width: var(--game-width); grid-template-columns: minmax(0, 5fr) minmax(18rem, 3fr); align-items: start; }
     aside { position: sticky; top: calc(var(--top-row-height) + var(--space-3)); }

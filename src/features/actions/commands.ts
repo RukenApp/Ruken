@@ -16,7 +16,8 @@ export function readSwitch(fields: Record<string, unknown>) {
   return Object.keys(fields).length === 1 && typeof fields.on === "boolean" ? fields.on : null;
 }
 
-async function fieldsOf(request: Request) {
+/** The JSON object a command sends, or the answer that refuses it. */
+export async function fieldsOf(request: Request) {
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
     return empty(415);
   if (Number(request.headers.get("content-length")) > maxBytes) return empty(413);

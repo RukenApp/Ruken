@@ -13,7 +13,7 @@
   let phase = $state("ready");
 </script>
 
-<StaffPage {onback} blocked={!!action} title={w.reports} back="/staff/reports" {phase}>
+<StaffPage {onback} blocked={!!action} title={w.reports} room="reports" back="/staff/reports" {phase}>
   <h1>{view.name}</h1>
   <Tile title={w.count(view.reports.length)}><ReportRows reports={view.reports} /></Tile>
   {#snippet side()}<YourCall {view} bind:action bind:phase />{/snippet}

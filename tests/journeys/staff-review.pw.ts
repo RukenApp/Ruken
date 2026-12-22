@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
 import { accountFixture, secret } from "../support/accounts.ts";
 import { openApp } from "../support/phone.ts";
+import { passStaffDoor } from "../support/staff.ts";
 import { waitForState } from "../support/wait.ts";
 
 async function fixture(page: Page, info: TestInfo, role?: "curator" | "moderator") {
@@ -15,6 +16,7 @@ async function fixture(page: Page, info: TestInfo, role?: "curator" | "moderator
   const signature = await makeSignature(token, secret);
   await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + signature),
     url: "http://localhost:4173", httpOnly: true }]);
+  if (role) await passStaffDoor(db, page.context(), userId, { token });
   const { id } = await db.game.create({ data: { publicId, slug, name, makerUserId: role ? "seed-maker-pixel" : userId,
     oneLine: "Catch the wave.", ageRating: "age_7", repoFullName: "example/waves", playsOn: "computer_only" } });
   const at = new Date();
@@ -50,8 +52,10 @@ test("a curator checks flagged files and sends back two parts with different rea
   const { id, name, db, close } = await fixture(page, info, "curator");
   try {
     await openApp(page, "/staff");
+    await expect(page).toHaveURL("/staff/desk");
+    await page.getByRole("main").getByRole("link", { name: "To check", exact: true }).click();
     await expect(page).toHaveURL("/staff/games");
-    await waitForState(page.locator(".staff"), "ready");
+    await waitForState(page.locator('[data-staff-room="games"]'), "ready");
     const row = page.getByRole("button", { name: new RegExp(name) });
     await expect(row).toContainText("Scan flagged");
     await row.click();
@@ -107,9 +111,12 @@ test("a curator sees held changes and plays a waiting game without a player sess
     const session = page.locator(".session");
     await waitForState(session, "ready");
     await expect(session).toContainText("Playing as staff · nothing you do counts");
+    // Nothing behind the game answers a key, the room list included.
+    expect(await session.evaluate(el => el.matches(":modal"))).toBe(true);
     await expect(session.locator("iframe").contentFrame().locator("canvas")).toBeVisible();
     await session.getByRole("button", { name: "Stop playing" }).click();
     await expect(session).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Play it yourself" })).toBeFocused();
     expect(await db.playSession.count({ where: { userId } })).toBe(0);
   } finally { await close(); }
 });

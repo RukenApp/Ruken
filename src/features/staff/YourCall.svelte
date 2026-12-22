@@ -68,7 +68,7 @@
   {/if}
 </Tile></div>
 {#if action}
-  <Card open look="solid" title={titles[action]} onclose={close} onlanguage={() => language = true}>
+  <Card open scrolls look="solid" title={titles[action]} onclose={close} onlanguage={() => language = true}>
     <div class="decision" data-state={action}>
       {#if action === "send-back"}
         <p>{w.fix}</p>
@@ -95,5 +95,4 @@
 {#if language}<LanguagePicker bind:open={language} />{/if}
 <style>
   .decision { display: grid; gap: var(--space-2); }
-  :global(.staff .card:has(.decision) .body) { min-height: 0; overflow: auto; padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
 </style>

@@ -14,6 +14,7 @@
     fresh = false,
     picture,
     below,
+    href,
     onclick,
   }: {
     title: string;
@@ -24,6 +25,8 @@
     fresh?: boolean;
     picture?: Snippet;
     below?: Snippet;
+    /** Where the row goes, when it goes to an address. */
+    href?: string;
     onclick?: () => void;
   } = $props();
 </script>
@@ -36,17 +39,20 @@
     {#if below}<span class="below">{@render below()}</span>{/if}
   </span>
   {#if value}<span class="value">{value}</span>{/if}
-  {#if onclick}<span class="arrow"><Icon name="next" size="small" /></span>{/if}
+  {#if href || onclick}<span class="arrow"><Icon name="next" size="small" /></span>{/if}
 {/snippet}
 
-{#if onclick}
+{#if href}
+  <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The caller supplies the full address. -->
+  <a class="row" {href} data-state={fresh ? "new" : "rest"}>{@render inside()}</a>
+{:else if onclick}
   <button type="button" class="row" data-state={fresh ? "new" : "rest"} {onclick}>{@render inside()}</button>
 {:else}
   <div class="row" data-state={fresh ? "new" : "rest"}>{@render inside()}</div>
 {/if}
 
 <style>
-  .row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--target-big); padding: var(--space-3) var(--space-2); border: 0; border-top: var(--thin-line) solid var(--wash); border-radius: var(--radius-field); background: none; color: var(--chalk); font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); text-align: left; }
+  .row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--target-big); padding: var(--space-3) var(--space-2); border: 0; border-top: var(--thin-line) solid var(--wash); border-radius: var(--radius-field); background: none; color: var(--chalk); font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); text-align: left; text-decoration: none; }
   button.row { cursor: pointer; }
   .pic { display: grid; place-items: center; flex: none; align-self: start; }
   .mark { width: var(--face); height: var(--face); border-radius: var(--radius-box); background: var(--felt); color: var(--pay-light); }

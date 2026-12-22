@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { PostCase, type ReportedPost, ToCheck, CaseScreen, ReportsList, ReportCase, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
+  import { Desk, StaffShell, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ReportsList, ReportCase, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
   import shot from "../../tests/support/sample-game/0.jpg";
@@ -40,6 +40,14 @@
   const review = { ...post, count: 1 };
   const answer = { ...review, kind: "answer" as const, stars: null, words: "Try the next level." };
   const talk = { ...answer, kind: "talk" as const, title: "Any tips?", words: "I keep falling." };
+  /** Every room there will be, for each job that sees it (staff spec, section 2.4). */
+  const own = ["first_week", "practice", "how", "record"] as const, cases = ["games", "reports", "held", "safety"] as const;
+  const seen = {
+    owner: ["desk", "find", "owner", ...cases, "set_up", "ai", "people", ...own], lead: ["desk", "find", ...cases, "set_up", "ai", "people", ...own],
+    checker: ["desk", "find", ...cases, "ai", ...own], help: ["desk", "find", ...own], money: ["desk", "find", ...own], read_only: ["desk", ...own],
+  } as const;
+  const shell = (job: Shell["job"], name = "Ava", firstWeek = false): Shell =>
+    ({ name, job, firstWeek, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
   const reply = { ...answer, kind: "reply" as const, words: "Jump earlier!" };
 </script>
 
@@ -67,3 +75,17 @@
 <Story asChild name="PostCase conflict"><PostCase onback={() => {}} view={post} initial="conflict" /></Story>
 <Story asChild name="PostCase failed"><PostCase onback={() => {}} view={post} initial="failed" /></Story>
 <Story asChild name="PostCase take down"><PostCase onback={() => {}} view={post} confirmDown /></Story>
+{#snippet desk(view: Shell)}<StaffShell {view} current="desk"><Desk {view} /></StaffShell>{/snippet}
+<Story asChild name="StaffShell owner">{@render desk(shell("owner"))}</Story>
+<Story asChild name="StaffShell lead">{@render desk(shell("lead", "Sam"))}</Story>
+<Story asChild name="StaffShell checker">{@render desk(shell("checker", "Rae", true))}</Story>
+<Story asChild name="StaffShell help">{@render desk(shell("help", "Kai"))}</Story>
+<Story asChild name="StaffShell money">{@render desk(shell("money", "Noor"))}</Story>
+<Story asChild name="StaffShell read only">{@render desk(shell("read_only", "Lena"))}</Story>
+<Story asChild name="StaffShell no rooms yet">{@render desk({ ...shell("help", "Kai"), rooms: [{ id: "desk", href: "#desk" }] })}</Story>
+<Story asChild name="StaffShell queue"><StaffShell view={shell("checker", "Theo")} current="games"><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
+<Story asChild name="StaffShell case"><StaffShell view={shell("checker", "Theo")} current="games"><CaseScreen onback={() => {}} {view} /></StaffShell></Story>
+<Story asChild name="StaffShell open owner"><StaffShell view={shell("owner")} current="games" sample={{ open: true }}><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
+<Story asChild name="StaffShell open long name"><StaffShell view={shell("checker", "Bartholomew Featherstonehaugh-Cholmondeley", true)} current="first_week" sample={{ open: true }}><Desk view={shell("checker")} /></StaffShell></Story>
+<Story asChild name="MeCard rest"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "rest" }}><Desk view={shell("lead", "Sam")} /></StaffShell></Story>
+<Story asChild name="MeCard failed"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "failed" }}><Desk view={shell("lead", "Sam")} /></StaffShell></Story>

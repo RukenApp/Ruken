@@ -59,7 +59,7 @@
   }
 </script>
 
-<StaffPage {onback} title={w.reports} back="/staff/reports" {phase} blocked={taking}>
+<StaffPage {onback} title={w.reports} room="reports" back="/staff/reports" {phase} blocked={taking}>
   <h1>{w.kind[view.kind]} · {view.game.name}</h1>
   <Tile title={w.by(view.writer)}>
     {#if view.stars}<b>{w.stars(view.stars)}</b>{/if}
@@ -89,7 +89,7 @@
       </Tile>
     </div>
     {#if taking}
-      <Card open look="solid" title={w.down} onlanguage={() => language = true} onclose={closeTakeDown}>
+      <Card open scrolls look="solid" title={w.down} onlanguage={() => language = true} onclose={closeTakeDown}>
         <div class="post-reasons">
           <p>{w.reason}</p>
           <ChoiceList label={w.reason} {choices} bind:value={reason} />
@@ -108,5 +108,4 @@
 <style>
   article { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--felt); border-radius: var(--radius-field); }
   .post-reasons { display: grid; gap: var(--space-2); }
-  :global(.staff .card:has(.post-reasons) .body) { min-height: 0; overflow: auto; padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
 </style>

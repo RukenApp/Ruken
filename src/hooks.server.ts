@@ -5,8 +5,10 @@
 import { handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from "@sentry/sveltekit";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
+import type { RequestEvent } from "@sveltejs/kit";
 import { version } from "$app/env";
 import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/accounts.ts";
+import { isStaffAccount, STAFF_HEADERS, STAFF_SIGN_IN, staffOf, staffRoute } from "./features/staff/staff.ts";
 import { premiumAccess } from "./features/membership/membership.ts";
 import { systemClock } from "./lib/clock.ts";
 import { consentRoute } from "./features/shell/consent-routes.ts";
@@ -46,7 +48,9 @@ const identify: Handle = async ({ event, resolve }) => {
     });
   }
   locals.viewer = null;
+  locals.staff = null;
   locals.pendingDeletion = null;
+  let refreshed: string[] = [];
   if (!url.pathname.startsWith("/api/v1/") && cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName)) {
     const session = await accountsOf(locals.root).session(request.headers);
     if (session?.identity) {
@@ -55,13 +59,47 @@ const identify: Handle = async ({ event, resolve }) => {
         const { membership, ...viewer } = session.identity;
         locals.viewer = { ...viewer, isMember: premiumAccess(membership, systemClock.epochMs()) };
       }
-      if (!["/api/auth/sign-out", "/sign-out", "/api/accounts/getting-in"].includes(url.pathname)) copyAuthCookies(cookies, session.setCookies);
+      if (!["/api/auth/sign-out", "/sign-out", "/api/accounts/getting-in"].includes(url.pathname)) {
+        refreshed = session.setCookies;
+        copyAuthCookies(cookies, refreshed);
+      }
     }
   }
+  const staffAddress = staffRoute(event.route.id);
+  locals.staff = await staffOf(locals.viewer, cookies, staffAddress !== null);
+  if (staffAddress) return behindTheDoor(event, resolve, staffAddress, refreshed);
   const response = await resolve(event);
   if (studio) response.headers.set("cache-control", "no-store");
   return response;
 };
+
+/**
+ * Every staff address but the door needs a staff session. Without one, a staff account is sent to the door and anyone else
+ * gets the site's own 404. The answer is checked too, so an address that forgets to ask still shows a stranger nothing.
+ */
+async function behindTheDoor(
+  event: RequestEvent, resolve: (event: RequestEvent) => Response | Promise<Response>,
+  address: "door" | "api" | "page", refreshed: readonly string[],
+) {
+  const { locals, request } = event;
+  const bare = (status: number, headers = {}) => new Response(null, { status, headers: { ...headers, ...STAFF_HEADERS } });
+  if (address !== "door" && !locals.staff) {
+    if (locals.viewer && await isStaffAccount(locals.viewer.userId)) {
+      if (address === "api") return bare(401);
+      const response = bare(303, { location: STAFF_SIGN_IN });
+      for (const line of refreshed) response.headers.append("set-cookie", line);
+      return response;
+    }
+    if (address === "api" || event.isDataRequest || !["GET", "HEAD"].includes(request.method)) return bare(404);
+    const missing = await resolve(event);
+    if (missing.status !== 404) return bare(404);
+    for (const [name, value] of Object.entries(STAFF_HEADERS)) missing.headers.set(name, value);
+    return missing;
+  }
+  const response = await resolve(event);
+  for (const [name, value] of Object.entries(STAFF_HEADERS)) response.headers.set(name, value);
+  return response;
+}
 
 export const handle: Handle = async ({ event, resolve }) => {
   const encrypted = httpsAddress(event.url);
