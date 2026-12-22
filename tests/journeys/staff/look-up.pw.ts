@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { tileTitleOffsets } from "../../support/layout.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../../support/pad.ts";
-import { openApp, tabKey } from "../../support/phone.ts";
+import { openApp, pageRoot, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
@@ -265,6 +265,7 @@ test("an account that is gone and too many looks both say so on a staff page", a
     // A search says the same.
     await page.getByRole("button", { name: "Back to Look up" }).click();
     await expect(page).toHaveURL("/staff/find");
+    await waitForState(pageRoot(page), "ready");
     await box(page).fill("marsh");
     await page.keyboard.press("Enter");
     await waitForState(room(page), "nogo");
