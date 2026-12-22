@@ -365,7 +365,7 @@ Their words are in `src/lib/words/inbox/`, and the Studio's three in `src/lib/wo
 stateDiagram-v2
   [*] --> checking: uploaded or saved
   checking --> shown: the check says fine
-  checking --> held: the check says no, is not sure, or is off
+  checking --> held: the check says no or is not sure
   held --> shown: a person lets it in
   held --> refused: a person keeps it out
   shown --> [*]
@@ -374,7 +374,7 @@ stateDiagram-v2
 
 - **A new picture or banner never replaces the old one until it is `shown`.** Today the key is swapped at upload. From Unit H the upload makes a `MediaCheck` row in `checking` and asks the port **inside the same request**, before it answers.
   - **`fine`:** the row moves to `shown` and `MakerPage.photoKey` (or `PageExtra.bannerKey`) is swapped under the same row lock, in that request; the old object is deleted after. The answer is the one `main` gives: the new key, at once. This is what the `fake` does for every ordinary file, so `tests/journeys/page-editor.pw.ts`, Slice 7's `people/editor.pw.ts` and `tests/api/v1-cli.pg.ts` (`page photo` answering `Photo: added`) stay green with no change to what they assert.
-  - **`no`, `unsure`, off, a throw, or 5 seconds gone:** the row moves to `held`. The new object's key waits in `MediaCheck`; the page keeps the old key, which everyone goes on seeing. When a person lets it in, the key is swapped under the same row lock and the old object deleted after. On `refused`, the new object is deleted and the old one stays.
+  - **`no`, `unsure`, a throw, or 5 seconds gone:** the row moves to `held`. The new object's key waits in `MediaCheck`; the page keeps the old key, which everyone goes on seeing. When a person lets it in, the key is swapped under the same row lock and the old object deleted after. On `refused`, the new object is deleted and the old one stays.
   - A row left in `checking` by a request that died is read as `held` everywhere, and waits in the queue.
 - **The owner sees their own.** Their page and editor show the new picture with `Being checked` (`data-check="checking"` or `"held"`), then either the picture, or `We couldn't use your new picture` with the reason and `Ask us to look again`.
 - **A link** that is not `shown` is left off the page for everyone but its owner, and `/out/[link]` answers the `404` a missing link does.
@@ -403,14 +403,14 @@ export interface LinkChecker {
 
 | Adapter | When `root.ts` hands it out | What it does | Cost |
 |---|---|---|---|
-| `PictureChecker` `off` | production, with no vendor secret set (every environment in this slice) | answers `unsure`, so every new picture is `held` for a person | $0 |
+| `PictureChecker` `off` | production, with no vendor secret set (every environment in this slice) | looks at nothing and answers `fine`, so a new picture shows at once (owner, 2026-12-22) | $0 |
 | `PictureChecker` `fake` | not production only | deterministic from the bytes: `fine`, except a file whose SHA-256 is in a short list of seeded test pictures, which is `no` or `unsure` | $0 |
 | `PictureChecker` `vendor` | production, with its secret set, after the owner's card | **not built in this slice.** The port is the contract; the card picks the service | Gate 3 |
 | `LinkChecker` `local` | production | real rules that need no network: `https` only (as today); no address that is a bare IP, has a port, has a login in it, or is in Punycode; no host that looks like `ruken.io`; a short bundled list of link shorteners is `unsure`. Everything else is `fine` | $0 |
 | `LinkChecker` `fake` | not production only | `local`, plus a seeded host that is `no` | $0 |
 | `LinkChecker` `vendor` | production, with its key, after the owner's card | **not built in this slice**; it adds the unsafe-sites list and the re-check "from time to time" | Gate 3 |
 
-- **With no picture service, a person looks at every new picture.** That is the owner's own rule for an AI that cannot answer: "at it the AI's work goes to people until it is raised" (card, 2026-12-12 04:58 UTC), and it keeps "before anyone sees them" true. It changes what a member on the live site sees after Unit H: a new picture says `Being checked` until the Owner looks. Decision 7 says why, and what the owner can do instead.
+- **With no picture service, a new picture or banner shows at once.** The owner, 2026-12-22: "Profile Pics and Banners should not need approval, that's dumb". Its line in `AiCall` says `not_checked`. People can still report the page. A picture waits only once a picture service is set up and isn't sure. Links are still checked by our own rules.
 - A fake is reachable only through the non-production branch in `root.ts`. The architecture test holds it there, as it does for `fake-github` and `fake-encoder`.
 - A check that throws or takes longer than 5 seconds is `unsure`. A check never fails an upload.
 - Every check is an `AiCall` line, `off` and `local` included, so the record shows what decided.
@@ -1130,7 +1130,7 @@ Under the overnight directive of `2026-12-21T02:17:42Z` and the rule of 2026-12-
 4. **No step-up code, and the owner's back-up codes are replaced by a job.** V1 asked for "a fresh code" on money actions, which are Slice 10's. **The mockup does draw back-up codes for the owner**: `#lostp` says "Are you the owner? Type one of the back-up codes you saved when you set up" with `Use a back-up code`, and `#person1.me` shows `Backup codes · 8 of 10 left` with `New codes`. This slice builds neither and puts `POST /jobs/staff-code-reset` in their place. Ten codes would be a second set of sign-in secrets to make, seal, show once, count down and replace, for one person, and whoever holds a copy holds the Owner's door. The job needs the jobs secret, which only the owner has and which already made the first owner. A lost phone for anyone else goes to a Lead or the Owner, as drawn. **This departs from an approved picture and is the owner's to overturn**; putting the codes back is one small unit after B, with no migration needed beyond a create-only table.
 5. **No text on a new staff sign-in yet.** It is a real message that costs money. The line is always in the record, and the Desk shows the Owner every staff sign-in from the last day.
 6. **A person presses every button; the AI's word on a game is advice.** Sources differ. V1's roadmap and line 156 say the AI "says yes or no" and staff "see appeals"; the map draws `passedByAI`; the newer card of 2026-12-12 04:42 UTC says "the staff AI is read only ... people press every button", and the map's own rule is "the AI may hold, never release". Recommended: the read-only card holds for games, reports and pictures in this slice. Nothing here can play a game, and letting an unproved verdict release one would be the one mistake that cannot be taken back in front of players. An AI that passes the clear ones alone is a later owner card, with the vendor. **This is the owner's to overturn.**
-7. **With no picture service, a person looks at every new picture and banner.** The other choice is to leave pictures as they are on `main` (shown at once, with Report) until the vendor card. Recommended: hold for a person. It is what the roadmap line says, what V1 said for a flagged image, and what the owner's limit card says an AI that cannot answer should do. The cost is real: after Unit H, a member's new picture says `Being checked` until the Owner opens `/staff/held`, and the Desk counts them. If the owner would rather not, the change is one line in `root.ts` (an adapter that answers `fine`), and it should be the owner's choice, not a default, because it shows unchecked pictures.
+7. **With no picture service, a new picture or banner shows at once.** Decided by the owner on 2026-12-22, against this spec's first default of holding each one for a person (section 5.2).
 8. **Links are checked by local rules, which are real and cost nothing.** They catch the shapes that are never a maker's own site. The unsafe-sites list is the vendor card.
 9. **Outcomes for page reports go in a new table.** `ReportOutcomeKind` gains no `page`: an older Worker reading that value would throw, which would break the Worker rollback the live rules protect.
 10. **A page Ruken took down cannot be put back by its owner, and they can ask once.** Without this, `Take it down` would be undone by one tap.
