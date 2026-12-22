@@ -71,6 +71,7 @@ Use `page`, `page set name "Studio name"`, `page set address my-studio` or
 `page set colours 0` for the original colours. Use `page photo me.jpg` or
 `page photo remove`. The command `page take-down` asks for your address.
 Use `page put-back` to show the page again.
+A new photo, banner or link says `being checked` until players can see it.
 
 Use `links add "Home" https://example.org` and `links` to find the link ID.
 Change it with `links set ID "News" https://example.org/news`. For a social

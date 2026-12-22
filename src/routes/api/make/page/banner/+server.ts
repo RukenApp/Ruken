@@ -14,7 +14,7 @@ export const PUT: RequestHandler = async ({ request, url, locals, cookies }) => 
   const words = pickProfileWords(languages).makerPage;
   try {
     const bytes = await uploadBytes(request, PHOTO_MAX_BYTES, size => words.photoLarge((size / 1_000_000).toFixed(1)));
-    const result = await pageEditor(locals.viewer.userId, locals.root.files, undefined, languages)
+    const result = await pageEditor(locals.viewer.userId, locals.root.files, locals.root, undefined, languages)
       .banner({ bytes, contentType });
     return new Response(result?.problem ?? null, { status: result ? 400 : 204, headers: noStore });
   } catch (error) {
@@ -26,6 +26,6 @@ export const PUT: RequestHandler = async ({ request, url, locals, cookies }) => 
 export const DELETE: RequestHandler = async ({ request, url, locals }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
   if (!locals.viewer?.handle) return new Response(null, { status: 401, headers: noStore });
-  await pageEditor(locals.viewer.userId, locals.root.files).banner(null);
+  await pageEditor(locals.viewer.userId, locals.root.files, locals.root).banner(null);
   return new Response(null, { status: 204, headers: noStore });
 };

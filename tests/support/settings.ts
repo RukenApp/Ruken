@@ -22,6 +22,7 @@ export async function settingsFixture(page: Page, info: TestInfo, area: string) 
   return { ...fixture, id, sessionId, password, another,
     async finish() {
       await db.deletionRequest.deleteMany({ where: { userId: id } });
+      await db.mediaCheck.deleteMany({ where: { ownerId: id } });
       await db.makerPage.deleteMany({ where: { userId: id } });
       await db.user.deleteMany({ where: { id } });
       await fixture.cleanup();
