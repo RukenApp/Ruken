@@ -1,6 +1,6 @@
 // Every new picture and banner is looked at through the PictureChecker before anyone else sees it, never straight
 // through a vendor, so the service can be picked later without touching a page (staff spec, section 5.2). No vendor
-// is built: production hands out `off`, and a person looks at every new picture.
+// is built: production hands out `off`, and a new picture shows at once (owner, 2026-12-22).
 import { createHash } from "node:crypto";
 
 /**
@@ -15,9 +15,9 @@ export interface PictureChecker {
   check(picture: { bytes: Uint8Array; contentType: string; kind: "photo" | "banner" }): Promise<Finding>;
 }
 
-/** With no picture service, nothing is ever sure, so every new picture is held for a person. */
+/** With no picture service, nothing looks at a new picture and it shows at once. People can still report the page. */
 export function createOffPictureChecker(): PictureChecker {
-  return { name: "off", check: async () => ({ verdict: "unsure", sure: 0, saw: "", costMicros: 0 }) };
+  return { name: "off", check: async () => ({ verdict: "fine", sure: 0, saw: "not_checked", costMicros: 0 }) };
 }
 
 /** The seeded test pictures, by the SHA-256 of the file (tests/support/pictures). */

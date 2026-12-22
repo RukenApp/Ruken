@@ -14,11 +14,11 @@ const ordinary = [
   "tests/support/sample-game/0.jpg",
 ];
 
-it("off is never sure, so every picture waits for a person", async () => {
+it("off looks at nothing, so every picture shows at once", async () => {
   const off = createOffPictureChecker();
   expect(off.name).toBe("off");
   for (const path of [refused, unsure, ...ordinary])
-    expect(await check(off, path)).toEqual({ verdict: "unsure", sure: 0, saw: "", costMicros: 0 });
+    expect(await check(off, path)).toEqual({ verdict: "fine", sure: 0, saw: "not_checked", costMicros: 0 });
 });
 
 it("the fake passes everything but the seeded test pictures", async () => {
