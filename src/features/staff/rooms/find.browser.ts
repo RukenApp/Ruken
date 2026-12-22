@@ -1,2 +1,48 @@
-// Unit G fills this in.
-export {};
+import { match } from "../../../params/id.ts";
+
+export { default as Find } from "../Find.svelte";
+export { default as AccountPage } from "../AccountPage.svelte";
+export { default as StaffError } from "../StaffError.svelte";
+
+export type PersonState = "member" | "maker" | "staff" | "paused" | "gone" | "leaving";
+export interface PersonFound { id: string; name: string; handle: string | null; since: string; state: PersonState; reported: boolean }
+/** `makerId` is null when Ruken keeps the game for someone who left. */
+export interface GameFound { id: string; name: string; maker: string; makerId: string | null }
+/** Nothing but the digits and signs a phone number is typed with. */
+export const PHONE_SIGNS = /^[\d\s+().\p{Pd}−]+$/u;
+/** What a search answers. A phone number finds people alone. */
+export interface Found { by: "words" | "phone"; people: PersonFound[]; games: GameFound[] }
+export interface FindView { now: number; lately: { id: string; name: string; at: string }[] }
+
+/** Where an account opens. A preview's made-up ids are not of the shape the address takes, so those have none. */
+export const accountAddress = (id: string | null) => id && match(id) ? "/staff/accounts/" + id : undefined;
+
+export type GameState = "draft" | "waiting" | "live" | "sent_back" | "taken_off" | "taken_down";
+export type ReportKind = "page" | "game" | "review" | "answer" | "talk" | "reply" | "maker" | "player";
+/** `by` is null for someone who left. */
+export interface Note { id: string; words: string; by: string | null; at: string }
+/** An account as its page opens. It holds no phone number and no sign-in place, and nothing here may add one. */
+export interface AccountView extends PersonFound {
+  now: number;
+  own: boolean;
+  /** Nobody else on staff could make a call on this person's own account. */
+  solo: boolean;
+  /** May pick "The law" as a why. */
+  law: boolean;
+  page: "up" | "down" | "off" | null;
+  games: { id: string; name: string; state: GameState; href: string | null }[];
+  reports: { kind: ReportKind; count: number }[];
+  /** Where those are decided, for someone who may. */
+  decide: string | null;
+  happened: { id: string; action: string; by: string | null; at: string }[];
+  /** False when `happened` holds this person's own lines alone. */
+  everyones: boolean;
+  notes: Note[];
+  olderNotes: boolean;
+}
+
+export const WHYS = ["help", "report", "money", "law"] as const;
+export type Why = (typeof WHYS)[number];
+/** What a why opens. */
+export interface Details { phone: string | null; places: { id: string; device: "phone" | "tablet" | "computer"; place: string; at: string }[] }
+export const NOTE_LONGEST = 1000;

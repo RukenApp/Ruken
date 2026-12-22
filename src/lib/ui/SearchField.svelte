@@ -37,7 +37,7 @@
     <input type="search" {name} {maxlength} bind:value {placeholder} aria-label={label} enterkeyhint="search" onfocus={() => (focused = true)} onblur={() => (focused = false)} oninput={(event) => oninput?.(event.currentTarget.value)} />
     {#if search === "looking"}<Spinner />{/if}
     {#if value !== ""}
-      <button class="clear" type="button" aria-label={words.field.clear} onclick={() => { value = ""; oninput?.(value); }}><Icon name="close" size="small" /></button>
+      <button class="clear" type="button" aria-label={words.field.clear} onclick={(event) => { event.currentTarget.closest("label")?.querySelector("input")?.focus(); value = ""; oninput?.(value); }}><Icon name="close" size="small" /></button>
     {/if}
   </label>
   {#if search === "nothing"}<p class="line" role="status">{words.field.nothingFound}</p>{/if}

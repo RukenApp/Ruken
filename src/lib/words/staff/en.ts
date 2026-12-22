@@ -157,6 +157,7 @@ export const words = {
     label: "Look up anyone", hint: "A name, a ruken.io address, a game or a phone number. Type the whole phone number.",
     lately: "You looked up lately", people: "People", games: "Games", search: "Search",
     empty: (typed: string) => `Nothing called "${typed}"`, noPhone: "No account uses that whole phone number.",
+    partPhone: "Part of a number never matches. Type all of it, with the area code.", wait: "Wait a little",
     emptyLine: "Check the spelling, or try their address.",
     byPhone: "Found by phone number. This look is in the record.",
     states: { member: "Member", maker: "Maker", staff: "On staff", paused: "Suspended", gone: "Gone for good", leaving: "Leaving" },
@@ -165,6 +166,8 @@ export const words = {
   account: {
     title: "Account", about: "About", since: (date: string) => `On Ruken since ${date}`, own: "This is you", owns: (studio: string) => `Owner of ${studio}`,
     pages: "Pages", noPage: "No page yet", games: "Games", noGames: "No games", reports: "Reports about them", noReports: "No reports",
+    ownReports: "Reports about you", allReports: "See all reports", ownNothing: "You haven't done anything here.",
+    gone: { title: "This account is gone", line: "It was deleted, or it was never here.", back: "Back to Look up" },
     page: { up: "Page is up", down: "Ruken took it down", off: "Not up" },
     strikes: "Strikes and suspensions", noStrikes: "No strikes", happened: "What happened", nothing: "Nothing yet.",
     seeRecord: "See what staff did here",
@@ -176,15 +179,17 @@ export const words = {
   // The WhyGate. The keys are the reasons the server takes.
   details: {
     title: "Personal details", line: "Their phone number and where they sign in stay hidden until you say why.", show: "Show them",
+    ownLine: "Your phone number and where you sign in stay hidden until you say why.",
     question: "Why do you need to see them?", hint: "Pick one. This look goes in the record with your reason.",
     why: { help: "A help chat", report: "A report", money: "Money", law: "The law", lead: "Owner and Leads" },
-    phone: "Phone", signsIn: "Signs in from", noPlaces: "Not signed in anywhere",
+    phone: "Phone", noPhone: "No phone number", signsIn: "Signs in from", noPlaces: "Not signed in anywhere",
     seen: (why: string) => `You said why: ${why}. This look is in the record. They hide again when you leave this page.`,
     hide: "Hide again", failed: "We couldn't show them. Try again.",
   },
   staffNotes: {
     title: "Staff notes", none: "No notes yet.", add: "Add a note", label: "Your note", save: "Save note", cancel: "Don't",
     hint: "Only staff see notes. Nobody can change or delete one. Notes go in the record.", saved: "Note saved.",
+    private: "Don't write phone numbers, addresses or other private details.", older: "Older notes aren't shown.",
     by: (name: string, time: string) => `${name} · ${time}`, empty: "Write something first.",
   },
   // What our AI found, on a case. `sure` is the word for its score; people press every button.
@@ -357,7 +362,9 @@ export const words = {
       gone: (who: string, about: string) => `${who} closed ${about}'s account for good`,
       changedCall: (who: string, about: string) => `${who} looked again at ${about} and changed the call`,
       keptCall: (who: string, about: string) => `${who} looked again at ${about} and kept the call`,
-      opened: (who: string, about: string) => `${who} opened ${about}'s account`, looked: (who: string, about: string) => `${who} looked at ${about}'s details`,
+      opened: (who: string, about: string) => `${who} opened ${about}'s account`,
+      missed: (who: string) => `${who} looked for a phone number nobody has`,
+      looked: (who: string, about: string) => `${who} looked at ${about}'s details`,
       note: (who: string, about: string) => `${who} wrote a note on ${about}`, refund: (who: string, about: string) => `${who} refunded ${about}`,
       asked: (who: string, about: string) => `${who} asked for a second yes: ${about}`, saidYes: (who: string, about: string) => `${who} said yes: ${about}`,
       saidNo: (who: string, about: string) => `${who} said no: ${about}`, tookBack: (who: string, about: string) => `${who} took back an ask: ${about}`,
