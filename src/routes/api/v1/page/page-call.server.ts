@@ -1,5 +1,5 @@
 import type { RequestEvent } from "@sveltejs/kit";
-import { pageEditor, isPhotoKey, type EditorProblem } from "../../../../features/profiles/profiles.ts";
+import { pageEditor, type EditorProblem } from "../../../../features/profiles/profiles.ts";
 import { pickProfileWords } from "../../../../lib/words/profiles/index.ts";
 import { api, maker, problem, readJson } from "../api.server.ts";
 
@@ -8,17 +8,17 @@ type Editor = ReturnType<typeof pageEditor>;
 type PageCall = { event: RequestEvent; caller: Awaited<ReturnType<typeof maker>>; edit: Editor };
 
 async function view(edit: Editor) {
-  const { banner, sections, handle, name, oneLine, themeId, listed, views, photoKey, links } = await edit.read();
+  const { banner, sections, handle, name, oneLine, themeId, listed, views, photo, own, links } = await edit.read();
   return { banner, sections, handle, name, oneLine, themeId, listed, views,
-    photo: photoKey && isPhotoKey(photoKey) ? "/media/" + photoKey : null,
-    links: links.map(({ id, title, url, kind, hidden }) => ({ id, title, url, kind, hidden })) };
+    photo, photoCheck: own.checks.photo?.state ?? "none", bannerCheck: own.checks.banner?.state ?? "none",
+    links: links.map(({ id, title, url, kind, hidden, check }) => ({ id, title, url, kind, hidden, check: check?.state ?? "none" })) };
 }
 
 export function onPage(run: (call: PageCall) => Promise<Response | EditorProblem | null | void>, links = false) {
   return api(async event => {
     const caller = await maker(event);
     if (!(await caller.service.whoIs(caller.userId)).handle) return problem(404, words.gone);
-    const edit = pageEditor(caller.userId, event.locals.root.files, undefined, ["en"]);
+    const edit = pageEditor(caller.userId, event.locals.root.files, event.locals.root, undefined, ["en"]);
     const result = await run({ event, caller, edit });
     if (result instanceof Response) return result;
     if (result) return Response.json(result, { status: result.problem === words.missing ? 404 : 400 });

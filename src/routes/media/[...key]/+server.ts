@@ -1,5 +1,7 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { pictureAccess, isLadderKey, BANNER_KEY, PHOTO_KEY, PICTURE_KEY } from "../../../features/games/games.ts";
+import { mediaAccess } from "../../../features/profiles/profiles.ts";
+import { may } from "../../../features/staff/staff.ts";
 import { matchesEtag, parseRange } from "../../../lib/files/byte-range.ts";
 import { servedTypeFor } from "../../../lib/files/content-types.ts";
 
@@ -9,8 +11,12 @@ function missing() {
 
 export const GET: RequestHandler = async ({ locals, params, request }) => {
   const key = params.key ?? "";
-  const access = PICTURE_KEY.test(key) ? await pictureAccess(key, locals.viewer)
-    : isLadderKey(key) || PHOTO_KEY.test(key) || BANNER_KEY.test(key) ? "public" : null;
+  const { viewer, staff } = locals;
+  const access = PICTURE_KEY.test(key) ? await pictureAccess(key, viewer)
+    // Only a staff session whose job may decide what is held. `Viewer.isStaff` is a member's own, which opens nothing here.
+    : PHOTO_KEY.test(key) || BANNER_KEY.test(key)
+      ? await mediaAccess(key, viewer?.userId ?? null, !!staff && may(staff.job, staff.ticks, "reports"))
+    : isLadderKey(key) ? "public" : null;
   if (!access) return missing();
   const { files } = locals.root;
   const stored = await files.head(key);

@@ -797,6 +797,8 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
       data: { purgedAt: now },
     });
     if (claimed.count === 0) return false;
+    // Every change to a page's pictures and links locks the page before its checks. Keep that order here.
+    await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
 
     const { email, phoneNumber } = await tx.user.findUniqueOrThrow({
       where: { id: userId },

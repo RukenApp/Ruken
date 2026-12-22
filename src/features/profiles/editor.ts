@@ -5,37 +5,52 @@ import { bannerKeyFor, bannerUrl } from "./banner.ts";
 import { sectionOrder, validSections } from "./sections.ts";
 import { RESERVED_HANDLES } from "./handle.ts";
 import { readLink, type LinkInput } from "./links.ts";
-import { isPhotoContentType, isPhotoKey, photoKeyFor, photoProblem } from "./photo.ts";
+import { askCheck, ownPictures, type Checkers } from "./checks.ts";
+import { isPhotoContentType, isPhotoKey, photoKeyFor, photoProblem, photoUrl } from "./photo.ts";
 import { editorRepository } from "./repository.ts";
 import { offeredTheme } from "./themes.ts";
 
 type Result = { problem: string; suggestions?: string[] } | null;
 
-export function pageEditor(userId: string, files: FileStore, rows = editorRepository(userId),
+export function pageEditor(userId: string, files: FileStore, checkers: Checkers, rows = editorRepository(userId),
   languages: readonly string[] = []) {
   const words = pickProfileWords(languages).makerPage;
   const missing = { problem: words.missing };
   async function picture(kind: "photo" | "banner", upload: { bytes: Uint8Array; contentType: string } | null,
     random = () => crypto.randomUUID().replaceAll("-", "").slice(-16)): Promise<Result> {
-    let key = null;
-    if (upload) {
-      const problem = photoProblem(upload, words);
-      if (problem || !isPhotoContentType(upload.contentType)) return { problem: problem ?? words.photoType };
-      key = (kind === "banner" ? bannerKeyFor : photoKeyFor)(random(), upload.contentType);
-      if (kind === "photo" && !isPhotoKey(key)) throw new Error("Invalid photo key");
-      await files.put(key, upload.bytes);
+    if (!upload) {
+      await discard(kind, await rows.clearPicture(kind));
+      return null;
     }
-    const old = await rows[kind](key).catch(async error => {
-      if (key) await files.delete(key);
+    const problem = photoProblem(upload, words);
+    if (problem || !isPhotoContentType(upload.contentType)) return { problem: problem ?? words.photoType };
+    const key = (kind === "banner" ? bannerKeyFor : photoKeyFor)(random(), upload.contentType);
+    if (kind === "photo" && !isPhotoKey(key)) throw new Error("Invalid photo key");
+    // The row first: a file no row names is served to anyone, so a request that dies here must leave a row, not a file.
+    const id = await rows.addPicture(kind, key);
+    try {
+      await files.put(key, upload.bytes);
+    } catch (error) {
+      // The store can keep a file and still throw, and a person can let it in before the last try. Then it is up.
+      if (await rows.dropPicture(id)) return null;
+      await discard(kind, [{ key, id }]);
       throw error;
-    });
-    if (old && old !== key && (kind === "banner" ? bannerUrl(old) : isPhotoKey(old))) await files.delete(old);
+    }
+    const found = await askCheck(() => checkers.pictures.check({ ...upload, kind }));
+    const { lost, unused } = await rows.settle(id, kind, checkers.pictures.name, found);
+    await discard(kind, lost ? [...unused, { key, id }] : unused);
     return null;
+  }
+  /** Runs after the commit, so a file that is still on the page is never deleted. */
+  async function discard(kind: "photo" | "banner", unused: { key: string; id?: string }[]) {
+    for (const { key } of unused) if (kind === "banner" ? bannerUrl(key) : isPhotoKey(key)) await files.delete(key);
+    await rows.forget(unused);
   }
   return {
     async read() {
-      const page = await rows.read();
-      return { ...page, banner: bannerUrl(page.bannerKey), sections: sectionOrder(page.sections, page.maker) };
+      const { fresh, ...page } = await rows.read();
+      const up = { photo: photoUrl(page.photoKey), banner: bannerUrl(page.bannerKey) };
+      return { ...page, ...up, own: ownPictures(up, fresh), sections: sectionOrder(page.sections, page.maker) };
     },
     async section(id: string, action: string): Promise<Result> {
       const page = await rows.read();
@@ -89,14 +104,16 @@ export function pageEditor(userId: string, files: FileStore, rows = editorReposi
     async link(input: LinkInput, id?: string): Promise<Result> {
       const link = readLink(input, words);
       if ("problem" in link) return link;
-      if (id !== undefined) return (await rows.editLink(id, link)).count ? null : missing;
-      return await rows.arrange(link) ? null : { problem: words.limit };
+      const { saved, check } = await rows.saveLink(link, id);
+      if (!saved) return id === undefined ? { problem: words.limit } : missing;
+      if (check) await rows.settle(check, "link", checkers.links.name, await askCheck(() => checkers.links.check({ url: link.url })));
+      return null;
     },
     async hidden(id: string, hidden: boolean): Promise<Result> {
-      return (await rows.editLink(id, { hidden })).count ? null : missing;
+      return (await rows.hide(id, hidden)).count ? null : missing;
     },
     async move(id: string, direction: "up" | "down"): Promise<Result> {
-      return await rows.arrange({ id, direction }) ? null : missing;
+      return await rows.move(id, direction) ? null : missing;
     },
     async remove(id: string): Promise<Result> {
       return (await rows.remove(id)).count ? null : missing;
