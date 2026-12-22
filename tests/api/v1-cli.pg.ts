@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { startTestDatabase, type TestDatabase } from "../features/accounts/database.ts";
 import { databasePerRequest } from "../../src/lib/server/db.ts";
-import { accountsOf, COMPUTER_WORDS } from "../../src/features/accounts/accounts.ts";
+import { accountsOf, COMPUTER_WORDS, standing } from "../../src/features/accounts/accounts.ts";
 import { sha256 } from "../../src/features/accounts/computer-keys.ts";
 import { POST as start } from "../../src/routes/api/v1/sign-in/start/+server.ts";
 import { POST as finish } from "../../src/routes/api/v1/sign-in/finish/+server.ts";
@@ -902,3 +902,36 @@ it("scopes social reads and reports, checks age, and replays commands before cou
   await db.prisma.user.update({ where: { id: makerUserId }, data: { adultOn: new Date(0) } });
   expect((await read("talks")).status).toBe(200);
 });
+
+it("refuses a suspended maker's key on every address, and takes the same key again after a lift", async () => {
+  const id = "suspended-maker", key = "rk_" + "s".repeat(52), authorization = "Bearer " + key;
+  await db.prisma.user.create({ data: { id, name: "Paused", email: "paused@test.ruken.invalid",
+    makerPage: { create: { name: "Paused", handle: "paused.one", oneLine: "Before", listed: true } },
+    computerKeys: { create: { name: "Laptop", keyHash: sha256(key), createdAt: new Date(), lastUsedAt: new Date() } } } });
+  const url = "http://localhost/api/v1/";
+  const read = async () => (await dispatch(new Request(url + "me", { headers: { authorization } }))).status;
+  const write = async () => (await dispatch(jsonRequest(url + "page", "PATCH", { oneLine: "After" }, authorization))).status;
+  expect(await read()).toBe(200);
+  const press = { actorId: "lead", job: "lead", doneAlone: false } as const, rows = standing(db.prisma), hold = crypto.randomUUID();
+  expect(await rows.hold(id, press, { id: hold, reason: "scam", days: 7 })).toMatchObject({ until: expect.any(Date) });
+
+  const open = new Set(["POST /api/v1/sign-in/start", "POST /api/v1/sign-in/finish"]);
+  const kept = routes.filter(({ method, pattern }) => pattern.pathname.startsWith("/api/v1/") && !open.has(method + " " + pattern.pathname));
+  expect(kept.length).toBeGreaterThan(40);
+  // An address of each shape its checks let through, so what refuses it is the key.
+  const named: Record<string, string> = { game: "any-game", shape: "upright", n: "0", part: "age", handle: "paused.one", id: "a".repeat(24),
+    review: "a".repeat(24), talk: "a".repeat(24), thread: "a".repeat(24), owner: "any", repo: "any" };
+  for (const { method, pattern } of kept) {
+    const address = "http://localhost" + pattern.pathname.replace(/:(\w+)/g, (_, name: string) => named[name]!);
+    const request = method === "GET" || method === "DELETE" ? new Request(address, { method, headers: { authorization } }) : jsonRequest(address, method!, {}, authorization);
+    request.headers.set("Idempotency-Key", crypto.randomUUID());
+    const response = await dispatch(request);
+    expect([response.status, await response.json()], method + " " + address).toEqual([401, { problem: COMPUTER_WORDS.signInAgain }]);
+  }
+  expect(await write()).toBe(401);
+  expect(await db.prisma.makerPage.findUniqueOrThrow({ where: { userId: id } })).toMatchObject({ oneLine: "Before" });
+
+  expect(await rows.lift(id, press, { hold })).toEqual({ until: null });
+  expect([await read(), await write()]).toEqual([200, 200]);
+  expect(await db.prisma.makerPage.findUniqueOrThrow({ where: { userId: id } })).toMatchObject({ oneLine: "After" });
+}, 30_000);

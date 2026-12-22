@@ -153,6 +153,45 @@ it("keeps the member signed in when it sends them to the door", async () => {
   expect([status, headers.getSetCookie()]).toEqual([303, [expect.stringMatching(/^rk_session=role\..+HttpOnly/i)]]);
 }, 60_000);
 
+it("sends a suspended person to their one page from every other, and reads them as signed out everywhere", async () => {
+  const at = new Date(), until = new Date(at.getTime() + 7 * 864e5);
+  // A staff session that was live a moment ago is planted with them. The door must read the suspension first.
+  const hold = await db.accountHold.create({ data: { userId: "checker", kind: "days", reason: "scam", fromAt: at, until, madeById: "owner" } });
+  const held = { who: "checker", token: tokens.checker! };
+  try {
+    for (const id of ["/feed", "/", "/me", "/me/link", "/g/[slug]", "/[handle=at]", "/make", "/make/[game]", "/settings", "/play/[slug]", "/about", "/sign-in", "/parent/[token]",
+      ...ids.filter(id => !id.startsWith("/api/"))]) {
+      for (const over of [{}, { data: true }, { method: "POST" }]) {
+        const { status, body, ran, headers } = await visit(id, { ...held, ...over });
+        expect([status, body, ran, headers.get("location"), headers.get("cache-control")], id).toEqual([303, "", undefined, "/held", "private, no-store"]);
+      }
+    }
+    for (const id of ["/held", "/help", "/help/[article=article]", "/help/topic/[topic=topic]", "/terms", "/privacy", "/cookies", "/legal/maker-agreement", "/sign-out",
+      "/api/feed", "/api/auth/[...path]", "/health", "/media/[...path]"]) {
+      const { status, ran } = await visit(id, held);
+      expect([status, ran?.viewer, ran?.staff, ran?.pendingDeletion], id).toEqual([200, null, null, null]);
+      expect(ran?.held).toEqual({ userId: "checker", sessionId: "checker-session", held: { reason: "scam", until } });
+    }
+    for (const id of ids.filter(id => id.startsWith("/api/"))) expect((await visit(id, { ...held, method: "POST" })).status, id).toBe(404);
+    // The one that ends last is the one that counts, whichever came first.
+    await db.accountHold.create({ data: { userId: "checker", kind: "days", reason: "other", fromAt: at, until: new Date(at.getTime() + 864e5), madeById: "owner" } });
+    expect((await visit("/held", held)).ran?.held?.held).toEqual({ reason: "scam", until });
+  } finally {
+    await db.accountHold.updateMany({ where: { userId: "checker" }, data: { liftedAt: at, liftedById: "owner" } });
+  }
+  expect(hold.liftedAt).toBeNull();
+  // Lifted, the same session and the same staff cookie are good on the next request.
+  const back = await visit("/feed", held);
+  expect([back.status, back.ran?.viewer?.userId, back.ran?.staff?.job, back.ran?.held]).toEqual([200, "checker", "checker", null]);
+}, 60_000);
+
+it("lets a suspended person back in the moment the suspension ends", async () => {
+  const at = Date.now();
+  await db.accountHold.create({ data: { userId: "member", kind: "days", reason: "other", fromAt: new Date(at - 864e5), until: new Date(at - 1), madeById: "owner" } });
+  const { status, ran } = await visit("/feed", { who: "member" });
+  expect([status, ran?.viewer?.userId, ran?.held]).toEqual([200, "member", null]);
+}, 60_000);
+
 it("closes the staff pages the moment the person signs out of Ruken", async () => {
   await db.session.delete({ where: { id: "checker-session" } });
   expect((await visit("/staff", { who: "checker", token: tokens.checker! })).status).toBe(404);

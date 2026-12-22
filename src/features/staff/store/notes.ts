@@ -3,6 +3,7 @@ import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
 import { appendRecord, blot, type NewLine, type StaffJob } from "../../record/record.ts";
+import { heldAt } from "../../accounts/accounts.ts";
 import type { AccountView, GameFound, GameState, Note, PersonFound, ReportKind } from "../rooms/find.browser.ts";
 
 // What Look up and the account page read and write. A phone number is compared by `findByPhone` and answered by
@@ -74,7 +75,7 @@ async function peopleOf(ids: string[]): Promise<PersonFound[]> {
   const rows = await prisma().user.findMany({ where: { id: { in: ids } }, select: {
     id: true, name: true, status: true, createdAt: true, makerPage: { select: { handle: true } },
     staffMember: { select: { endedAt: true } }, staffAssignments: { select: { id: true }, take: 1 },
-    holds: { where: { liftedAt: null, OR: [{ until: null }, { until: { gt: at } }] }, select: { kind: true } },
+    holds: { where: heldAt(at), select: { kind: true } },
     games: { where: { state: { not: "thrown_away" } }, select: { id: true }, take: 1 },
   } });
   const reported = new Set((await reportsAbout(ids)).map(({ userId }) => userId));

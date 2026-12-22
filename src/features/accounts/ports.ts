@@ -1,3 +1,5 @@
+import type { StrikeReason } from "./standing.ts";
+
 export type RunInBackground = (task: () => Promise<void>) => void;
 
 export interface Viewer {
@@ -9,6 +11,13 @@ export interface Viewer {
   ageVerified: boolean;
   isMember: boolean;
   isStaff: boolean;
+}
+
+/** A suspended person's session. They read as signed out, and see one page. */
+export interface HeldSession {
+  userId: string;
+  sessionId: string;
+  held: { reason: StrikeReason; /** Null when the account is gone for good. */ until: Date | null };
 }
 
 export interface WaitingSession {
