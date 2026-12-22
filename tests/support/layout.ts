@@ -28,8 +28,11 @@ async function measureControls(page: Page, viewport: boolean): Promise<string[]>
       }
       return false;
     };
+    // Nothing behind an open card takes a press: the browser itself shuts off all that is outside a modal dialog.
+    const card = document.querySelector("dialog:modal") !== null;
     const shown = [...document.querySelectorAll(selector)].filter(
-      (el) => (el as HTMLElement).checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.closest("[inert]") === null,
+      (el) => (el as HTMLElement).checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.closest("[inert]") === null
+        && (!card || el.closest("dialog:modal") !== null),
     );
     // A box counts only for the part a scrolling or clipping parent lets show: a field scrolled under a card's footer
     // is hidden by the card body, not overlapping the footer's button.
