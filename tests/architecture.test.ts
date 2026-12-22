@@ -343,7 +343,7 @@ it("checks address shapes before queries and requires a strict Origin check on e
   ]);
   function guards(path: string, source?: string) {
     const route = addressOf(path).slice(1);
-    const origin = /^(?:api|staff)\//.test(route) && path !== beat && !/^api\/(v1|auth|test-sink)\//.test(route);
+    const origin = /^(?:api|staff)(?:\/|$)/.test(route) && path !== beat && !/^api\/(v1|auth|test-sink)\//.test(route);
     const param = !existing.has(route) && path.match(/\[(slug|handle)\]/)?.[1];
     if (!origin && !param) return;
     const file = parse(path, source);
