@@ -439,6 +439,8 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/held.pw.ts` › `a held link is let in`
 - `tests/journeys/staff/held.pw.ts` › `many held things are decided at once, with keys and a gamepad`
 - `tests/journeys/staff/held.pw.ts` › `Held says so when someone else got there first, or a press never lands`
+- `tests/journeys/staff/held.pw.ts` › `a lost answer is never called a decision that didn't go through`
+- `tests/journeys/staff/held.pw.ts` › `picks and lists hold while a decision is on its way`
 
 ### I. The staff AI
 

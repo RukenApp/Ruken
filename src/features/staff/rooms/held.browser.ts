@@ -15,4 +15,8 @@ export interface HeldRow {
   /** Set on this person's own: `other` waits for someone else, and `alone` is theirs because nobody else could decide it. */
   own: "other" | "alone" | null;
 }
-export interface HeldQueue { now: number; show: HeldShow; rows: HeldRow[]; next: string | null }
+export interface HeldQueue {
+  /** The person looking is the Owner, who is told what to do rather than whom to tell. */
+  owner: boolean;
+  now: number; show: HeldShow; rows: HeldRow[]; next: string | null;
+}

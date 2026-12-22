@@ -8,12 +8,20 @@ import { openApp, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { waitForState } from "../../support/wait.ts";
-import { checkPage } from "../inbox/check-page.ts";
+import { checkAxe, checkPage } from "../inbox/check-page.ts";
 
 /** At the top of the page, where the row of buttons isn't over what has scrolled under it. */
 async function check(page: Page) {
   await page.evaluate(() => scrollTo(0, 0));
   await checkPage(page);
+}
+/** What to do about a picture that shows a child being harmed is in view wherever the reasons are scrolled to. */
+async function seesStop(why: Locator) {
+  const stop = why.getByText("If it shows a child being harmed, stop. Don't press anything. Tell the owner now.", { exact: true });
+  for (const reason of [why.getByRole("radio").last(), why.getByRole("radio").first()]) {
+    await reason.scrollIntoViewIfNeeded();
+    await expect(stop).toBeInViewport({ ratio: 1 });
+  }
 }
 const isFocused = (target: Locator) => target.evaluate(el => el === document.activeElement);
 
@@ -140,7 +148,9 @@ test("a refused picture tells its owner", async ({ page, browser }, info) => {
     await open();
     await card(held).getByRole("button", { name: "Keep it out" }).click();
     const why = page.getByRole("dialog", { name: "Keep it out?" }), go = why.getByRole("button", { name: "Keep it out", exact: true });
-    await expect(why).toContainText("We tell them why. They can ask us once to look again.");
+    await expect(why).toContainText("We tell them why.");
+    await expect(why).not.toContainText("look again");
+    await seesStop(why);
     await expect(go).toBeDisabled();
     await expect(why.getByRole("radio", { name: "That site isn't safe" })).toHaveCount(0);
     await check(page);
@@ -226,6 +236,7 @@ test("many held things are decided at once, with keys and a gamepad", async ({ p
     await expect(all).toBeFocused();
     await pressPad(page, PAD.a);
     await check(page);
+    await seesStop(why);
     // The reasons are one stop: the pad reaches the first, and goes down them.
     await pad(why.getByRole("radio").first());
     await pressPad(page, PAD.down);
@@ -267,6 +278,93 @@ test("Held says so when someone else got there first, or a press never lands", a
     await card(second).getByRole("button", { name: "Let it show" }).click();
     await said("It's showing. We told them.");
     expect(await line(second)).toHaveLength(1);
+  } finally {
+    await fern.finish();
+    await finish();
+  }
+});
+
+test("a lost answer is never called a decision that didn't go through", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "882"), { room, open, card, said, line, finish } = await staff(page, info, "883");
+  try {
+    const lost = await fern.link("One", 0), refused = await fern.link("Two", 1), fine = await fern.link("Three", 2);
+    const sent: string[] = [];
+    page.on("request", request => { if (request.method() === "POST") sent.push(request.url().split("/").at(-1)!); });
+    // The decision is made, and its answer never comes back.
+    await page.route("**/api/staff/held/" + lost.id, async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await page.route("**/api/staff/held/" + refused.id, route => route.fulfill({ status: 422 }));
+    await open();
+    for (const row of [lost, refused, fine]) await card(row).getByRole("button", { name: "Pick" }).click();
+    await room.getByRole("button", { name: "Let them all show" }).click();
+    await page.getByRole("dialog", { name: "Sure?" }).getByRole("button", { name: "Let them all show" }).click();
+    await said("1 is showing. We told its owner. We couldn't confirm 1. Try again. 1 didn't go through. It's still in the list.");
+    expect(await line(lost)).toHaveLength(1);
+    await expect(card(lost).getByRole("alert")).toBeVisible();
+    await expect(card(refused).getByRole("alert")).toContainText("This upload never finished");
+    // The message floats over the cards, so their layout is measured once it has gone.
+    await checkAxe(page);
+    sent.length = 0;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await waitForState(card(lost), "gone");
+    // Only the one that could still land is sent again, and it changes nothing twice.
+    expect(sent).toEqual([lost.id]);
+    expect(await line(lost)).toHaveLength(1);
+    expect(await line(refused)).toEqual([]);
+    await check(page);
+  } finally {
+    await fern.finish();
+    await finish();
+  }
+});
+
+test("picks and lists hold while a decision is on its way", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "884"), { room, open, card, said, finish } = await staff(page, info, "885");
+  const gate = () => { let open = () => {}; const opened = new Promise<void>(done => { open = done; }); return { open, opened }; };
+  try {
+    const first = await fern.link("One", 0), second = await fern.link("Two", 1), picked = await fern.link("Three", 2);
+    const hold = async (row: { id: string }) => {
+      const held = gate();
+      await page.route("**/api/staff/held/" + row.id, async route => { await held.opened; await route.continue(); });
+      return held;
+    };
+    await open();
+    await card(picked).getByRole("button", { name: "Pick" }).click();
+    const one = await hold(first), bar = ["Clear", "Let them all show", "Keep them all out"].map(name => room.getByRole("button", { name, exact: true }));
+    await card(first).getByRole("button", { name: "Let it show" }).click();
+    await waitForState(card(first), "busy");
+    for (const button of bar) await expect(button).toBeDisabled();
+    one.open();
+    await said("It's showing. We told them.");
+    await expect(card(first)).toHaveCount(0);
+    for (const button of bar) await expect(button).toBeEnabled();
+    await expect(card(picked).getByRole("button", { name: "Pick" })).toHaveAttribute("aria-pressed", "true");
+
+    // The next list is read before the decision lands, and arrives after it.
+    const two = await hold(second), list = gate(), read = gate();
+    let stale = "";
+    await page.route(/\/api\/staff\/held\?/, async route => {
+      const response = await route.fetch();
+      stale = await response.text();
+      read.open();
+      await list.opened;
+      await route.fulfill({ response });
+    });
+    await card(second).getByRole("button", { name: "Let it show" }).click();
+    await waitForState(card(second), "busy");
+    const links = room.getByRole("radio", { name: "Links", exact: true });
+    await links.click();
+    await read.opened;
+    expect(stale).toContain(second.id);
+    const landed = page.waitForResponse(response => response.url().endsWith(second.id));
+    two.open();
+    expect((await landed).status()).toBe(204);
+    await expect(page.getByText("It's showing. We told them.", { exact: true })).toBeVisible();
+    await expect(links).toBeFocused();
+    await waitForState(room, "loading");
+    list.open();
+    await waitForState(room, "ready");
+    await expect(card(picked)).toBeVisible();
+    await expect(card(second)).toHaveCount(0);
   } finally {
     await fern.finish();
     await finish();

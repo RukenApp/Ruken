@@ -25,14 +25,14 @@ function placeOf(cursor: string | null) {
 }
 
 /** A page of what waits, the longest first. `show` and `after` come from the address. */
-export const heldQueue = ({ searchParams }: URL) => async ({ userId }: Access): Promise<HeldQueue> => {
+export const heldQueue = ({ searchParams }: URL) => async ({ userId, staff }: Access): Promise<HeldQueue> => {
   const asked = searchParams.get("show"), show = asked === "pictures" || asked === "links" ? asked : "everything";
   const held = heldRows();
   const { rows, more } = await held.waiting(KINDS[show], placeOf(searchParams.get("after")));
   const own = rows.some(({ ownerId }) => ownerId === userId) && (await held.othersDecide(userId) ? "other" : "alone");
   const last = rows.at(-1);
   return {
-    now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
+    owner: staff.job === "owner", now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
     rows: rows.map(({ id, kind, key, state, why, at, ownerId, owner, link }) => ({
       id, kind, name: owner.name, handle: owner.makerPage?.handle ?? null, since: at.toISOString(),
       picture: kind === "link" ? null : "/media/" + key, link: link && { title: link.title, url: link.url },

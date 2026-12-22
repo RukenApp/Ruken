@@ -87,7 +87,7 @@ it("lists what waits, the longest first, with what each check said and nothing p
   const view = await queue();
   expect(view.rows.map(({ id, said }) => [id, said])).toEqual([
     [old.id, "letters"], [banner.id, "slow"], [link.id, "short"], [photo.id, "off"], [dying.id, "slow"], [odd.id, null]]);
-  expect(view.next).toBeNull();
+  expect([view.next, view.owner, (await queue(ava)).owner]).toEqual([null, false, true]);
   expect(view.rows[1]).toEqual({ id: banner.id, kind: "banner", name: "Name of leo", handle: "leo", since: expect.any(String),
     picture: "/media/" + banner.key, link: null, said: "slow", own: null });
   expect(view.rows[2]).toMatchObject({ kind: "link", picture: null, link: { title: "Shop " + link.id.slice(-16), url: "https://bit.ly/" + link.id.slice(-16) } });
@@ -165,7 +165,9 @@ it("lets one of two people pressing at once decide, and tells the other it is go
 });
 
 it("says so when the upload never finished, and it can still be kept out", async () => {
-  const { id } = await held("photo", "leo", { state: "checking", stored: false }), before = await everything();
+  const { id } = await held("photo", "leo", { state: "checking", stored: false }), mine = await held("photo", "rae", { state: "checking", stored: false });
+  const before = await everything();
+  expect((await press(rae, mine.id, { do: "show" })).status).toBe(404);
   expect((await press(rae, id, { do: "show" })).status).toBe(422);
   expect(await everything()).toBe(before);
   expect((await press(rae, id, keepOut)).status).toBe(204);

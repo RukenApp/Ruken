@@ -5,12 +5,15 @@
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
 
-  let { title, lines, reasons, go, onpick, onclose }: {
+  let { title, lines, warning, reasons, go, onpick, onclose }: {
     title: string; lines: readonly string[]; go: string;
+    /** Stays in view beside the button, however long the reasons are. */
+    warning?: string;
     /** Left out when the call needs no reason. */
     reasons?: { value: string; title: string }[];
     onpick: (reason: string) => void; onclose: () => void;
   } = $props();
+  const stop = $props.id();
   let reason = $state(""), language = $state(false);
 </script>
 
@@ -18,7 +21,12 @@
   {#each lines as line (line)}<p>{line}</p>{/each}
   {#if reasons}<ChoiceList label={title} choices={reasons} bind:value={reason} />{/if}
   {#snippet actions()}
-    <Button wide variant={reasons ? "danger" : "main"} state={reasons && !reason ? "disabled" : "rest"} onclick={() => onpick(reason)}>{go}</Button>
+    {#if warning}<p id={stop}>{warning}</p>{/if}
+    <Button wide aria-describedby={warning && stop} variant={reasons ? "danger" : "main"} state={reasons && !reason ? "disabled" : "rest"} onclick={() => onpick(reason)}>{go}</Button>
   {/snippet}
 </Card>
 {#if language}<LanguagePicker bind:open={language} />{/if}
+
+<style>
+  p[id] { margin: 0; color: var(--coral); font: var(--weight-strong) var(--text-md) / var(--line-text) var(--font-text); }
+</style>

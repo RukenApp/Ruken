@@ -10,7 +10,7 @@
     { ...row, id: "photo", kind: "photo", name: "Pixel Fern", handle: "pixelfern", since: "2026-12-17T08:00Z", picture: photo, said: "slow" },
     { ...row, id: "link", kind: "link", since: "2026-12-17T16:00Z", said: "short", link: { title: "My shop", url: "https://bit.ly/fastfrog" } },
   ];
-  const view: HeldQueue = { now: Date.parse("2026-12-17T18:00Z"), show: "everything", rows, next: null };
+  const view: HeldQueue = { owner: false, now: Date.parse("2026-12-17T18:00Z"), show: "everything", rows, next: null };
   const long: HeldRow = { ...rows[2]!, id: "long", name: "Bartholomew Featherstonehaugh-Cholmondeley", handle: "bartholomew-featherstonehaugh",
     said: "letters", link: { title: "Every game I have ever made, all in one place", url: "https://xn--rken-1ra.example/" + "all-of-my-games/".repeat(12) } };
   const own = (kind: "other" | "alone"): HeldQueue => ({ ...view, rows: [{ ...rows[1]!, own: kind }, rows[2]!] });
@@ -21,6 +21,7 @@
 <Story asChild name="Held shown"><Held {onback} {view} sample={{ clear: true }} /></Story>
 <Story asChild name="Held picked"><Held {onback} {view} sample={{ picked: 2 }} /></Story>
 <Story asChild name="Held keep out"><Held {onback} {view} sample={{ ask: "keep-out" }} /></Story>
+<Story asChild name="Held keep out owner"><Held {onback} view={{ ...view, owner: true }} sample={{ ask: "keep-out" }} /></Story>
 <Story asChild name="Held keep many out"><Held {onback} {view} sample={{ ask: "keep-out", picked: 3 }} /></Story>
 <Story asChild name="Held show many"><Held {onback} {view} sample={{ ask: "show", picked: 3 }} /></Story>
 <Story asChild name="Held your own"><Held {onback} view={own("other")} /></Story>

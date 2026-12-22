@@ -37,10 +37,11 @@
   let picked = $state(start.view.rows.slice(0, start.sample?.picked ?? 0).map(({ id }) => id));
   let ask = $state.raw<Ask | undefined>(start.sample?.ask && { go: start.sample.ask, rows: start.view.rows.slice(0, start.sample.picked || 1) });
   let results = $state<Record<string, Result>>(Object.fromEntries((start.sample?.results ?? []).map((result, i) => [start.view.rows[i]!.id, result])));
-  let sending = $state<string[]>([]), toast = $state.raw<{ message: string; retry?: () => void } | undefined>(start.sample?.said ? { message: start.sample.said } : undefined);
+  let sending = $state<string[]>([]), toast = $state.raw<{ message: string; kind: "plain" | "note" | "failed"; retry?: () => void } | undefined>(start.sample?.said ? { message: start.sample.said, kind: "plain" } : undefined);
   let list: HTMLElement | undefined = $state();
   let opener: HTMLElement | null = null, request = 0;
 
+  const barState = $derived(sending.length ? "disabled" as const : "rest" as const);
   const cards = $derived(picked.flatMap(id => rows.find(row => row.id === id) ?? []));
 
   /** Puts the focus on the card now at this place, or the last one, so keys and the pad go on from where they were. */
@@ -60,8 +61,11 @@
       if (!response.ok) throw new Error();
       const page: HeldQueue = await response.json();
       if (mine !== request) return;
-      rows = more ? [...rows, ...page.rows.filter(({ id }) => !rows.some(row => row.id === id))] : page.rows;
+      // One decided since this was read, or while it was on its way, isn't waiting any more.
+      const waits = page.rows.filter(({ id }) => results[id] !== "done" && !(more && rows.some(row => row.id === id)));
+      rows = more ? [...rows, ...waits] : waits;
       ({ next, now } = page);
+      if (!rows.length && next) return await load(true);
       phase = rows.length ? "ready" : "empty";
       if (more) await focusCard(before);
     } catch {
@@ -92,22 +96,27 @@
   /** Sends one press for each, a few at a time. Each has its own line in the record, and one that fails stops no other. */
   async function decide(go: Go, about: HeldRow[], reason = "") {
     if (sending.length) return;
-    const place = rows.findIndex(({ id }) => id === about[0]!.id);
+    const place = rows.findIndex(({ id }) => id === about[0]!.id), asked = request;
     ask = toast = undefined;
     sending = about.map(({ id }) => id);
     const said: Result[] = [];
     for (let i = 0; i < about.length; i += 4)
       said.push(...await Promise.all(about.slice(i, i + 4).map(row => press(row, go, reason))));
     about.forEach(({ id }, i) => { results[id] = said[i]!; });
-    const done = said.filter(result => result === "done").length, left = about.filter((_, i) => said[i] !== "done" && said[i] !== "gone");
-    rows = rows.filter(({ id }) => results[id] !== "done");
-    sending = picked = [];
     const many = about.length > 1, all = go === "show" ? w.allShown : w.allKept;
-    const message = many ? [done && all(done), left.length && queue.someFailed(left.length)].filter(Boolean).join(" ") : done ? go === "show" ? w.shown : w.kept : "";
-    if (message) toast = { message, ...many && left.length && { retry: () => decide(go, left, reason) } };
+    const how = (...of: Result[]) => about.filter((_, i) => of.includes(said[i]!));
+    const done = how("done").length, unsure = how("failed").length, not = how("limited", "no_file", "own").length, again = how("failed", "limited");
+    rows = rows.filter(({ id }) => results[id] !== "done");
+    picked = picked.filter(id => !sending.includes(id));
+    sending = [];
+    const message = many ? [done && all(done), unsure && w.unsure(unsure), not && queue.someFailed(not)].filter(Boolean).join(" ") : done ? go === "show" ? w.shown : w.kept : "";
+    if (message) toast = many && again.length ? { message, kind: "failed", retry: () => decide(go, again, reason) } : { message, kind: not ? "note" : "plain" };
+    // A list still on its way sets its own state, and one asked for meanwhile keeps the focus where that press left it.
+    if (phase === "loading" || phase === "more") return;
+    const stayed = asked === request;
     if (!rows.length && next) await load();
     else if (!rows.length) phase = "empty";
-    await focusCard(place);
+    if (stayed) await focusCard(place);
   }
 </script>
 
@@ -133,9 +142,9 @@
   {#if cards.length}
     <div class="bar">
       <b role="status">{queue.picked(cards.length)}</b>
-      <Button variant="plain" onclick={() => picked = []}>{shell.clear}</Button>
-      <Button variant="quiet" onclick={() => open("show", cards)}>{w.showAll}</Button>
-      <Button onclick={() => open("keep-out", cards)}>{w.keepAll}</Button>
+      <Button variant="plain" state={barState} onclick={() => picked = []}>{shell.clear}</Button>
+      <Button variant="quiet" state={barState} onclick={() => open("show", cards)}>{w.showAll}</Button>
+      <Button state={barState} onclick={() => open("keep-out", cards)}>{w.keepAll}</Button>
     </div>
   {/if}
 </StaffPage>
@@ -145,11 +154,12 @@
   {@const many = about.length > 1}
   <ReasonCard title={go === "show" ? shell.sure : w.keeping} onclose={close} onpick={reason => decide(go, about, reason)}
     lines={[...many ? [queue.picked(about.length)] : [], ...go === "show" ? [] : [w.keepLine], ...alone]}
+    warning={go === "show" ? undefined : view.owner ? w.harmOwner : w.harm}
     go={go === "show" ? many ? w.showAll : w.show : many ? w.keepAll : w.keep}
     reasons={go === "show" ? undefined : Object.entries(w.reasons).map(([value, title]) => ({ value, title }))
       .filter(({ value }) => value !== "unsafe" || about.every(({ kind }) => kind === "link"))} />
 {/if}
-{#key toast}{#if toast}<Toast message={toast.message} kind={toast.retry ? "failed" : "plain"} place={cards.length ? "top" : "bottom"} onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}
+{#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place={cards.length ? "top" : "bottom"} onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}
 
 <style>
   .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); outline: none; }

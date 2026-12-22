@@ -18,8 +18,8 @@
     const next = event.key === "ArrowDown" ? at + 1 : event.key === "ArrowUp" ? at - 1 : undefined;
     if (next === undefined) return;
     if (!items[next]) event.stopPropagation();
-    // A key pressed by a person picks as it moves. The gamepad's arrows only move, and its A picks: else going down to
-    // the button would change the pick to the last choice, with no other way there.
+    // Once a choice is picked, a person's arrow key moves the pick along with the focus. The gamepad's arrows only move
+    // the focus, and its A picks: else going down to the button would change the pick to the last choice.
     else if (!event.isTrusted) {
       event.stopPropagation();
       event.preventDefault();
