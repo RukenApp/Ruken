@@ -1,3 +1,5 @@
+BEGIN;
+
 SET LOCAL lock_timeout = '5s';
 
 CREATE TYPE "StrikeReason" AS ENUM ('hateful', 'sexual', 'scam', 'copied', 'harassment', 'child_safety', 'fraud', 'threats', 'other');
@@ -163,3 +165,5 @@ ALTER TABLE "Appeal" ADD CONSTRAINT "Appeal_words_check"
 
 ALTER TABLE "Appeal" ADD CONSTRAINT "Appeal_decidedById_check"
     CHECK ("decidedById" IS NULL OR "firstCallById" IS NULL OR "decidedById" <> "firstCallById" OR "doneAlone");
+
+COMMIT;

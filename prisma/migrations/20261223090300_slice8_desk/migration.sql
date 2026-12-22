@@ -1,3 +1,5 @@
+BEGIN;
+
 SET LOCAL lock_timeout = '5s';
 
 CREATE TYPE "AskAnswer" AS ENUM ('yes', 'no', 'taken_back');
@@ -117,3 +119,5 @@ ALTER TABLE "StaffNote" ADD CONSTRAINT "StaffNote_words_check"
 
 ALTER TABLE "StaffHowTo" ADD CONSTRAINT "StaffHowTo_body_check"
     CHECK (char_length("body") <= 20000);
+
+COMMIT;
