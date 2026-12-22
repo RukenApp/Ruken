@@ -275,7 +275,7 @@ export const words = {
     post: (name: string) => `Written by ${name}`, clear: "Show the picture", blurred: "Blurred picture", blur: "Blur it again", said: "What the check said",
     // A check that answers with no words of its own.
     checks: {
-      off: "Nothing checked it, so a person looks.", slow: "The check didn't answer, so a person looks.",
+      slow: "The check didn't answer, so a person looks.",
       address: "It isn't a normal website address.", letters: "The address uses letters that can look like other letters.",
       looksLikeUs: "The address looks like ruken.io.", short: "It's a short link, so we can't see where it goes.",
     },

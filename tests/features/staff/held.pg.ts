@@ -86,7 +86,7 @@ it("lists what waits, the longest first, with what each check said and nothing p
     await db.mediaCheck.create({ data: { id, ownerId: "leo", kind: "photo", key: id, state, at: new Date(now - 72 * HOUR) } });
   const view = await queue();
   expect(view.rows.map(({ id, said }) => [id, said])).toEqual([
-    [old.id, "letters"], [banner.id, "slow"], [link.id, "short"], [photo.id, "off"], [dying.id, "slow"], [odd.id, null]]);
+    [old.id, "letters"], [banner.id, "slow"], [link.id, "short"], [photo.id, null], [dying.id, "slow"], [odd.id, null]]);
   expect([view.next, view.owner, (await queue(ava)).owner]).toEqual([null, false, true]);
   expect(view.rows[1]).toEqual({ id: banner.id, kind: "banner", name: "Name of leo", handle: "leo", since: expect.any(String),
     picture: "/media/" + banner.key, link: null, said: "slow", own: null });

@@ -434,6 +434,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/people/checks.pw.ts` › `a picture we couldn't use says why and asks for another`
 - `tests/journeys/people/checks.pw.ts` › `a new link is left off the page until it is checked`
 - Everything a check held waits in one room, the longest wait first. Each decision writes its line and its notice with the change: `tests/features/staff/held.pg.ts`.
+- What has the focus in that room stays in sight, comes back to the button pressed, and only that button says it is saving: `tests/stories/held.pw.ts`.
 - `tests/journeys/staff/held.pw.ts` › `a new picture is checked before anyone else sees it`
 - `tests/journeys/staff/held.pw.ts` › `a held picture is blurred until tapped`
 - `tests/journeys/staff/held.pw.ts` › `a refused picture tells its owner`

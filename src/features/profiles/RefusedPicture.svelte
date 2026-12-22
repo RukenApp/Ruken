@@ -6,8 +6,8 @@
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
   import type { RefusalReason } from "./ports.ts";
 
-  let { reason, keeps, languages, actions }: {
-    reason: RefusalReason;
+  let { kind, reason, keeps, languages, actions }: {
+    kind: "photo" | "banner"; reason: RefusalReason;
     /** An older picture is still up. */
     keeps: boolean;
     languages?: readonly string[]; actions?: Snippet;
@@ -17,8 +17,8 @@
 </script>
 
 <div data-check="refused">
-  <Tile title={w.picture} {actions}>
-    <p>{w.pictureReasons[reason]}{#if keeps}{" " + w.keeps}{/if}</p>
+  <Tile title={w.refused[kind]} {actions}>
+    <p>{w.pictureReasons[reason]}{#if keeps}{" " + w.keeps[kind]}{/if}</p>
   </Tile>
 </div>
 

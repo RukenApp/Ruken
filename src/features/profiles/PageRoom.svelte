@@ -124,7 +124,7 @@
     {#if check?.state === "held"}
       <div data-check="held"><StatePill kind="waiting" word={c.held} /><Note>{c.note}</Note></div>
     {:else if check}
-      <RefusedPicture reason={check.reason} keeps={!!photo} />
+      <RefusedPicture kind={room === "banner" ? "banner" : "photo"} reason={check.reason} keeps={!!photo} />
     {/if}
     {#if room === "sections"}
       <input type="submit" hidden bind:this={trigger} />

@@ -6,7 +6,7 @@
   const { Story } = defineMeta({ title: "Staff" });
   const row = { handle: "fastfrog", name: "Fast Frog", link: null, picture: null, said: null, own: null };
   const rows: HeldRow[] = [
-    { ...row, id: "banner", kind: "banner", since: "2026-12-16T09:00Z", picture: wide, said: "off" },
+    { ...row, id: "banner", kind: "banner", since: "2026-12-16T09:00Z", picture: wide },
     { ...row, id: "photo", kind: "photo", name: "Pixel Fern", handle: "pixelfern", since: "2026-12-17T08:00Z", picture: photo, said: "slow" },
     { ...row, id: "link", kind: "link", since: "2026-12-17T16:00Z", said: "short", link: { title: "My shop", url: "https://bit.ly/fastfrog" } },
   ];
@@ -19,6 +19,7 @@
 
 <Story asChild name="Held ready"><Held {onback} view={{ ...view, next: "more" }} /></Story>
 <Story asChild name="Held shown"><Held {onback} {view} sample={{ clear: true }} /></Story>
+<Story asChild name="Held picture failed"><Held {onback} view={{ ...view, rows: [{ ...rows[1]!, picture: "data:image/png," }, rows[2]!] }} /></Story>
 <Story asChild name="Held picked"><Held {onback} {view} sample={{ picked: 2 }} /></Story>
 <Story asChild name="Held keep out"><Held {onback} {view} sample={{ ask: "keep-out" }} /></Story>
 <Story asChild name="Held keep out owner"><Held {onback} view={{ ...view, owner: true }} sample={{ ask: "keep-out" }} /></Story>
@@ -27,7 +28,7 @@
 <Story asChild name="Held your own"><Held {onback} view={own("other")} /></Story>
 <Story asChild name="Held your own alone"><Held {onback} view={own("alone")} sample={{ ask: "show" }} /></Story>
 <Story asChild name="Held results"><Held {onback} {view} sample={{ results: ["no_file", "gone", "failed"] }} /></Story>
-<Story asChild name="Held kept"><Held {onback} view={{ ...view, rows: rows.slice(2) }} sample={{ said: "Kept out. We told them why." }} /></Story>
+<Story asChild name="Held kept"><Held {onback} view={{ ...view, rows: [...rows, long] }} sample={{ said: "Kept out. We told them why." }} /></Story>
 <Story asChild name="Held long"><Held {onback} view={{ ...view, rows: [long, rows[0]!] }} /></Story>
 <Story asChild name="Held empty"><Held {onback} view={{ ...view, rows: [] }} /></Story>
 <Story asChild name="Held loading"><Held {onback} {view} sample={{ phase: "loading" }} /></Story>

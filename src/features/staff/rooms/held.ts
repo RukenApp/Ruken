@@ -25,7 +25,7 @@ function placeOf(cursor: string | null) {
 }
 
 /** A page of what waits, the longest first. `show` and `after` come from the address. */
-export const heldQueue = ({ searchParams }: URL) => async ({ userId, staff }: Access): Promise<HeldQueue> => {
+export async function heldQueue({ userId, staff }: Access, { searchParams }: URL): Promise<HeldQueue> {
   const asked = searchParams.get("show"), show = asked === "pictures" || asked === "links" ? asked : "everything";
   const held = heldRows();
   const { rows, more } = await held.waiting(KINDS[show], placeOf(searchParams.get("after")));
@@ -36,12 +36,12 @@ export const heldQueue = ({ searchParams }: URL) => async ({ userId, staff }: Ac
     rows: rows.map(({ id, kind, key, state, why, at, ownerId, owner, link }) => ({
       id, kind, name: owner.name, handle: owner.makerPage?.handle ?? null, since: at.toISOString(),
       picture: kind === "link" ? null : "/media/" + key, link: link && { title: link.title, url: link.url },
-      // A row still in `checking` had no answer. A picture with no code was never looked at: that is what `off` leaves.
-      said: state === "checking" ? "slow" : why ? SAID.get(why) ?? null : kind === "link" ? null : "off",
+      // A row still in `checking` had no answer. With no code, no check looked, and there is nothing to say.
+      said: state === "checking" ? "slow" : SAID.get(why ?? "") ?? null,
       own: ownerId === userId && own ? own : null,
     })),
   };
-};
+}
 
 /** `gone` is no longer what they saw, and `own` reads as a missing address does (staff spec, section 2.4). */
 const STATUS = { done: 204, gone: 409, own: 404, no_file: 422 } as const;

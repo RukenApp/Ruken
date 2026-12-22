@@ -20,7 +20,8 @@
   type Phase = "loading" | "ready" | "empty" | "failed" | "more" | "more-failed";
   type Go = "show" | "keep-out";
   type Result = "done" | "gone" | "own" | "no_file" | "limited" | "failed";
-  type Ask = { go: Go; rows: HeldRow[] };
+  /** `bar`: asked for from the row of buttons over the list, and not from a card. */
+  type Ask = { go: Go; rows: HeldRow[]; bar: boolean };
   let { view, onback, sample }: {
     view: HeldQueue; onback?: () => void;
     sample?: { phase?: Phase; ask?: Go; picked?: number; clear?: boolean; results?: Result[]; said?: string };
@@ -35,14 +36,21 @@
   let { rows, next, now } = $state(start.view), show = $state<string>(start.view.show);
   let phase = $state<Phase>(start.sample?.phase ?? (start.view.rows.length ? "ready" : "empty"));
   let picked = $state(start.view.rows.slice(0, start.sample?.picked ?? 0).map(({ id }) => id));
-  let ask = $state.raw<Ask | undefined>(start.sample?.ask && { go: start.sample.ask, rows: start.view.rows.slice(0, start.sample.picked || 1) });
+  let ask = $state.raw<Ask | undefined>(start.sample?.ask && { go: start.sample.ask, rows: start.view.rows.slice(0, start.sample.picked || 1), bar: !!start.sample.picked });
   let results = $state<Record<string, Result>>(Object.fromEntries((start.sample?.results ?? []).map((result, i) => [start.view.rows[i]!.id, result])));
-  let sending = $state<string[]>([]), toast = $state.raw<{ message: string; kind: "plain" | "note" | "failed"; retry?: () => void } | undefined>(start.sample?.said ? { message: start.sample.said, kind: "plain" } : undefined);
-  let list: HTMLElement | undefined = $state();
+  let sending = $state<string[]>([]), going = $state.raw<Omit<Ask, "rows"> | undefined>();
+  let toast = $state.raw<{ message: string; kind: "plain" | "note" | "failed"; retry?: () => void } | undefined>(start.sample?.said ? { message: start.sample.said, kind: "plain" } : undefined);
+  let list: HTMLElement | undefined = $state(), barHeight = $state(0);
   let opener: HTMLElement | null = null, request = 0;
 
-  const barState = $derived(sending.length ? "disabled" as const : "rest" as const);
+  const barState = (go?: Go) => !going ? "rest" : going.bar && going.go === go ? "busy" : "disabled";
   const cards = $derived(picked.flatMap(id => rows.find(row => row.id === id) ?? []));
+
+  // The row of buttons comes up over the list, so a button that had the focus there moves clear of it.
+  $effect(() => {
+    const focused = document.activeElement;
+    if (barHeight && focused !== list && list?.contains(focused)) focused?.scrollIntoView({ block: "nearest" });
+  });
 
   /** Puts the focus on the card now at this place, or the last one, so keys and the pad go on from where they were. */
   async function focusCard(at: number) {
@@ -73,9 +81,11 @@
     }
   }
 
-  function open(go: Go, about: HeldRow[]) {
-    opener = document.activeElement as HTMLElement | null;
-    ask = { go, rows: about };
+  /** WebKit gives a clicked button no focus, so the one pressed is remembered and not the one focused. */
+  const press = (event: MouseEvent) => { opener = event.currentTarget as HTMLElement; };
+  function open(event: MouseEvent, go: Go, about: HeldRow[], bar = false) {
+    press(event);
+    ask = { go, rows: about, bar };
   }
   async function close() {
     ask = undefined;
@@ -84,7 +94,7 @@
     opener?.focus();
   }
 
-  async function press(row: HeldRow, go: Go, reason: string): Promise<Result> {
+  async function post(row: HeldRow, go: Go, reason: string): Promise<Result> {
     try {
       const { status } = await send("/api/staff/held/" + row.id, { method: "POST", body: go === "show" ? { do: go } : { do: go, reason } },
         ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
@@ -94,14 +104,15 @@
   }
 
   /** Sends one press for each, a few at a time. Each has its own line in the record, and one that fails stops no other. */
-  async function decide(go: Go, about: HeldRow[], reason = "") {
+  async function decide(go: Go, about: HeldRow[], reason = "", bar = false) {
     if (sending.length) return;
     const place = rows.findIndex(({ id }) => id === about[0]!.id), asked = request;
     ask = toast = undefined;
     sending = about.map(({ id }) => id);
+    going = { go, bar };
     const said: Result[] = [];
     for (let i = 0; i < about.length; i += 4)
-      said.push(...await Promise.all(about.slice(i, i + 4).map(row => press(row, go, reason))));
+      said.push(...await Promise.all(about.slice(i, i + 4).map(row => post(row, go, reason))));
     about.forEach(({ id }, i) => { results[id] = said[i]!; });
     const many = about.length > 1, all = go === "show" ? w.allShown : w.allKept;
     const how = (...of: Result[]) => about.filter((_, i) => of.includes(said[i]!));
@@ -109,21 +120,26 @@
     rows = rows.filter(({ id }) => results[id] !== "done");
     picked = picked.filter(id => !sending.includes(id));
     sending = [];
+    going = undefined;
     const message = many ? [done && all(done), unsure && w.unsure(unsure), not && queue.someFailed(not)].filter(Boolean).join(" ") : done ? go === "show" ? w.shown : w.kept : "";
-    if (message) toast = many && again.length ? { message, kind: "failed", retry: () => decide(go, again, reason) } : { message, kind: not ? "note" : "plain" };
+    if (message) toast = many && again.length ? { message, kind: "failed", retry: () => { opener = null; decide(go, again, reason); } } : { message, kind: not ? "note" : "plain" };
     // A list still on its way sets its own state, and one asked for meanwhile keeps the focus where that press left it.
     if (phase === "loading" || phase === "more") return;
     const stayed = asked === request;
     if (!rows.length && next) await load();
     else if (!rows.length) phase = "empty";
-    if (stayed) await focusCard(place);
+    if (!stayed) return;
+    // Back to the button pressed, when it is still there to press again.
+    await tick();
+    if (opener?.isConnected) opener.focus();
+    else await focusCard(place);
   }
 </script>
 
 <StaffPage title={w.title} room="held" back="/staff/desk" {phase} {onback} blocked={!!ask}>
   <p>{w.line}</p>
   <Chips label={w.title} chips={shows} bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => load()} />
-  <div class="list" tabindex="-1" bind:this={list}>
+  <div class="list" tabindex="-1" bind:this={list} style:--bar-height={cards.length ? `${barHeight / 16}rem` : undefined}>
     {#if phase === "loading"}<Skeleton />
     {:else if phase === "failed"}<FailedState onretry={() => load()} />
     {:else if phase === "empty"}<EmptyState icon="check" title={queue.done} line={show === "everything" ? w.none : undefined} />
@@ -131,29 +147,29 @@
       <div class="cards">
         {#each rows as row, i (row.id)}
           <HeldCard {row} {now} picked={picked.includes(row.id)} clear={start.sample?.clear && !i} gone={results[row.id] === "gone"} note={notes[results[row.id] ?? "done"]}
-            press={sending.includes(row.id) ? "busy" : sending.length ? "disabled" : "rest"}
+            press={sending.includes(row.id) ? "busy" : sending.length ? "disabled" : "rest"} going={going?.bar ? undefined : going?.go}
             onpick={() => picked = picked.includes(row.id) ? picked.filter(id => id !== row.id) : [...picked, row.id]}
-            onshow={() => row.own ? open("show", [row]) : decide("show", [row])} onkeep={() => open("keep-out", [row])} />
+            onshow={event => { if (row.own) return open(event, "show", [row]); press(event); decide("show", [row]); }} onkeep={event => open(event, "keep-out", [row])} />
         {/each}
       </div>
       {#if next}<LoadMore now={phase === "more" ? "loadingMore" : phase === "more-failed" ? "moreFailed" : "ready"} onmore={() => load(true)} onretry={() => load(true)} />{/if}
     {/if}
   </div>
   {#if cards.length}
-    <div class="bar">
+    <div class="bar" bind:offsetHeight={barHeight}>
       <b role="status">{queue.picked(cards.length)}</b>
-      <Button variant="plain" state={barState} onclick={() => picked = []}>{shell.clear}</Button>
-      <Button variant="quiet" state={barState} onclick={() => open("show", cards)}>{w.showAll}</Button>
-      <Button state={barState} onclick={() => open("keep-out", cards)}>{w.keepAll}</Button>
+      <Button variant="plain" state={barState()} onclick={() => picked = []}>{shell.clear}</Button>
+      <Button variant="quiet" state={barState("show")} busyWord={shell.saving} onclick={event => open(event, "show", cards, true)}>{w.showAll}</Button>
+      <Button state={barState("keep-out")} busyWord={shell.saving} onclick={event => open(event, "keep-out", cards, true)}>{w.keepAll}</Button>
     </div>
   {/if}
 </StaffPage>
 {#if ask}
-  {@const { go, rows: about } = ask}
+  {@const { go, rows: about, bar } = ask}
   {@const alone = about.some(({ own }) => own) ? [secondYes.solo] : []}
   {@const many = about.length > 1}
-  <ReasonCard title={go === "show" ? shell.sure : w.keeping} onclose={close} onpick={reason => decide(go, about, reason)}
-    lines={[...many ? [queue.picked(about.length)] : [], ...go === "show" ? [] : [w.keepLine], ...alone]}
+  <ReasonCard title={go === "show" ? shell.sure : w.keeping} onclose={close} onpick={reason => decide(go, about, reason, bar)}
+    lines={[many ? queue.picked(about.length) : w[about[0]!.kind](about[0]!.name), ...go === "show" ? [] : [w.keepLine], ...alone]}
     warning={go === "show" ? undefined : view.owner ? w.harmOwner : w.harm}
     go={go === "show" ? many ? w.showAll : w.show : many ? w.keepAll : w.keep}
     reasons={go === "show" ? undefined : Object.entries(w.reasons).map(([value, title]) => ({ value, title }))
@@ -163,7 +179,14 @@
 
 <style>
   .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); outline: none; }
+  /* A control that takes the focus stays clear of the top row and of the row of buttons under it. */
+  .list :global(:is(button, a)) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) calc(var(--bar-height, 0rem) + var(--space-2)); }
   .cards { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
   .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; background: var(--felt); }
   .bar b { flex: 1 1 auto; font-weight: var(--weight-strong); }
+  @media (max-width: 37.5rem) {
+    .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bar :global(button) { padding-inline: var(--space-2); font-size: var(--text-md); line-height: var(--line-tight); }
+    .bar :global(.plain) { justify-self: end; }
+  }
 </style>

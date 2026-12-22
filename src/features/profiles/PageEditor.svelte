@@ -14,7 +14,7 @@
   const { pageEditor: w, checks: c } = pickProfileWords(getWords().locale);
   const news = (kind: "photo" | "banner") => {
     const check = profile.checks[kind];
-    return check ? check.state === "held" ? c.held : c.picture : undefined;
+    return check ? check.state === "held" ? c.held : c.refused[kind] : undefined;
   };
   const rooms = $derived([
     { id: "address", icon: "globe", line: w.address(profile.handle) },

@@ -123,11 +123,25 @@ test("a held picture is blurred until tapped", async ({ page, browser }, info) =
     await expect(image).toHaveAttribute("alt", fern.name + "'s picture");
     expect(await blur()).toBe("none");
     await check(page);
+    // WebKit gives a clicked button no focus.
+    await look.focus();
     await page.keyboard.press("Enter");
     await expect(look).toHaveAttribute("data-blur", "on");
     expect(await blur()).toContain("blur(");
     const seen = await page.request.get(picture);
     expect([seen.status(), seen.headers()["cache-control"]]).toEqual([200, "private, no-store"]);
+    // One that didn't load is asked for again, and comes back blurred.
+    await page.route("**" + picture, route => route.abort());
+    await open();
+    const again = card(held).getByRole("button", { name: "Try again" });
+    await again.scrollIntoViewIfNeeded();
+    await expect(again).toContainText("This didn't load");
+    await expect(card(held).getByText("Show the picture")).toHaveCount(0);
+    await check(page);
+    await page.unroute("**" + picture);
+    await again.click();
+    await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+    await expect(look).toHaveAttribute("data-blur", "on");
     // Staff whose job has no such room get neither the room, nor its list, nor the picture by its address.
     await as("help", "support");
     for (const path of ["/staff/held", "/api/staff/held", picture]) {

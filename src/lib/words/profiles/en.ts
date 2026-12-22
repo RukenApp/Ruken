@@ -40,7 +40,8 @@ export const words = {
   },
   checks: {
     held: "Being checked", note: "We check new pictures before players see them.",
-    picture: "We couldn't use your new picture", keeps: "Your old picture stays.",
+    refused: { photo: "We couldn't use your new picture", banner: "We couldn't use your new banner" },
+    keeps: { photo: "Your old picture stays.", banner: "Your old banner stays." },
     another: { photo: "Pick another picture", banner: "Pick another banner" },
     link: "We couldn't use this link",
     linkReasons: {

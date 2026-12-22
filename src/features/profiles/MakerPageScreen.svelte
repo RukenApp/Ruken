@@ -140,8 +140,8 @@
       {#each ["photo", "banner"] as const as kind (kind)}
         {@const check = details?.checks?.[kind]}
         {#if check?.state === "refused"}
-          <RefusedPicture reason={check.reason} keeps={!!details?.[kind]} {languages}>
-            {#snippet actions()}<a class="edit" href={resolve("/make/page/[room]", { room: kind })}>{copy.checks.another[kind]}</a>{/snippet}
+          <RefusedPicture {kind} reason={check.reason} keeps={!!details?.[kind]} {languages}>
+            {#snippet actions()}<a class="another" href={resolve("/make/page/[room]", { room: kind })}><Icon name="image" />{copy.checks.another[kind]}</a>{/snippet}
           </RefusedPicture>
         {/if}
       {/each}
@@ -295,6 +295,7 @@
   a, .link { display: grid; place-content: center; color: inherit; text-decoration: none; min-height: var(--target); text-align: center; border-radius: var(--radius-button); }
   .edit { padding-inline: var(--space-5); background: var(--pg-main); color: var(--pg-text); font-weight: var(--weight-strong); }
   [data-themed="true"] .edit { color: var(--pg-bg); }
+  .another { display: inline-flex; align-items: center; gap: var(--space-3); justify-self: start; padding-inline: var(--space-5); background: var(--pg-bg); color: var(--pg-text); font-weight: var(--weight-strong); }
   .links { display: grid; width: min(100%, var(--card-width-tablet)); gap: var(--space-3); }
   .link { gap: var(--space-1); padding: var(--space-3) var(--space-4); }
   div.link { justify-items: center; gap: var(--space-2); }

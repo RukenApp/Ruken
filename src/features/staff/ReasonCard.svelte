@@ -19,7 +19,7 @@
 
 <Card open scrolls look="solid" {title} {onclose} onlanguage={() => language = true}>
   {#each lines as line (line)}<p>{line}</p>{/each}
-  {#if reasons}<ChoiceList label={title} choices={reasons} bind:value={reason} />{/if}
+  {#if reasons}<div class="reasons"><ChoiceList label={title} choices={reasons} bind:value={reason} /></div>{/if}
   {#snippet actions()}
     {#if warning}<p id={stop}>{warning}</p>{/if}
     <Button wide aria-describedby={warning && stop} variant={reasons ? "danger" : "main"} state={reasons && !reason ? "disabled" : "rest"} onclick={() => onpick(reason)}>{go}</Button>
@@ -28,5 +28,7 @@
 {#if language}<LanguagePicker bind:open={language} />{/if}
 
 <style>
+  /* Reasons past the foot fade out there, so a person sees that more follow. The last one has the same room under it. */
+  :global(.card .body:has(.reasons)) { padding-bottom: var(--space-5); scroll-padding-bottom: var(--space-5); mask-image: linear-gradient(to top, transparent, var(--chalk) var(--space-5)); }
   p[id] { margin: 0; color: var(--coral); font: var(--weight-strong) var(--text-md) / var(--line-text) var(--font-text); }
 </style>

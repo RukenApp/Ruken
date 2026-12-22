@@ -23,7 +23,8 @@
     else if (!event.isTrusted) {
       event.stopPropagation();
       event.preventDefault();
-      items[next].focus();
+      // After a tap or a click the browser would draw no ring, and A would pick a row nobody can see.
+      items[next].focus({ focusVisible: true });
     }
   }
 </script>

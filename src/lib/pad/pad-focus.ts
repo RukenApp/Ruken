@@ -330,7 +330,8 @@ export function startPad(options: PadOptions): () => void {
     }
     const layer = pinnedIn(from);
     const shown = others.filter((control) => {
-      if (!onScreen(control)) return false;
+      // One under a message at the foot is next too when scrolling brings it out, so the move doesn't skip it.
+      if (!onScreen(control) && (layer !== null || clearing(control) === 0 || covered(control))) return false;
       if (layer === null || way === "up" || way === "down") return true;
       const other = pinnedIn(control);
       return other === null || other === layer;

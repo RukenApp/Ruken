@@ -10,16 +10,19 @@
   import type { HeldRow } from "./rooms/held.browser.ts";
   import { waited } from "./views.ts";
 
-  let { row, now, picked, press, note, gone = false, clear = false, onpick, onshow, onkeep }: {
+  let { row, now, picked, press, going, note, gone = false, clear = false, onpick, onshow, onkeep }: {
     row: HeldRow; now: number; picked: boolean; press: "rest" | "busy" | "disabled"; note?: string; gone?: boolean;
+    /** Which of its two buttons was pressed, while that is on its way. */
+    going?: "show" | "keep-out";
     /** For the catalogue: starts with the blur off. */
     clear?: boolean;
-    onpick: () => void; onshow: () => void; onkeep: () => void;
+    onpick: () => void; onshow: (event: MouseEvent) => void; onkeep: (event: MouseEvent) => void;
   } = $props();
   const { locale } = getWords();
   const { held: w, queue, shell } = pickStaffWords(locale);
   const title = $derived(w[row.kind](row.name));
   let blurred = $state(untrack(() => !clear)), broken = $state(false);
+  const stateOf = (button: typeof going) => press === "busy" && going !== button ? "disabled" : press;
   /** A picture that failed before the page came alive sends no error to hear. */
   const loaded = (image: HTMLImageElement) => { broken = image.complete && !image.naturalWidth; };
 </script>
@@ -29,12 +32,13 @@
     {#if gone}<p role="status">{note}</p>
     {:else}
       {#if row.picture}
-        <button type="button" class="look" data-blur={blurred ? "on" : "off"} onclick={() => blurred = !blurred}>
+        <button type="button" class="look" data-blur={broken ? undefined : blurred ? "on" : "off"}
+          onclick={() => { if (broken) broken = false; else blurred = !blurred; }}>
           <span class="shot">
             {#if broken}{shell.loadFailed}
             {:else}<img src={row.picture} alt={blurred ? w.blurred : title} loading="lazy" onerror={() => broken = true} {@attach loaded} />{/if}
           </span>
-          <span class="tap">{blurred ? w.clear : w.blur}</span>
+          <span class="tap">{broken ? shell.retry : blurred ? w.clear : w.blur}</span>
         </button>
       {:else}
         <span class="shot"><Icon name="link" size="big" /></span>
@@ -53,8 +57,8 @@
             {#if picked}<Icon name="check" size="small" />{/if}{queue.pick}
           </Button>
         {/if}
-        <Button wide variant="quiet" state={press === "rest" ? "rest" : "disabled"} onclick={onshow}>{w.show}</Button>
-        <Button wide state={press} busyWord={shell.saving} onclick={onkeep}>{w.keep}</Button>
+        <Button wide variant="quiet" state={stateOf("show")} busyWord={shell.saving} onclick={onshow}>{w.show}</Button>
+        <Button wide state={stateOf("keep-out")} busyWord={shell.saving} onclick={onkeep}>{w.keep}</Button>
       {/if}
     {/if}
   </Tile>
