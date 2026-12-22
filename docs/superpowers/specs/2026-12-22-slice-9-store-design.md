@@ -52,9 +52,9 @@ This spec PR changes one file. It does not edit `plan.md`, `owner-rules.md`, `cu
 
 ## Facts read for this spec (2026-12-22 UTC, read only)
 
-**This repository at `main` `666abd0`.** `main` has since moved to `c4b7585`, which changes one staff journey and nothing named here.
+**This repository at `main` `666abd0`.** `main` has since moved to `35a63e8`, which adds Slice 8's staff powers (`t3/slice8-c1-powers`) and changes nothing else named here.
 
-- **Slice 8.** Its Units A and B are on `main` (the four migrations, `record`, the staff barrels, the door). `t3/slice8-c1-powers`, `c2-shell`, `d1-writes`, `g1-lookup`, `g2-account`, `h1-checks` and `h2-queue` are pushed and not merged. No branch is up yet for E, F, I, J, K, L or M. Where this spec names something from those branches it says so.
+- **Slice 8.** Its Units A and B are on `main` (the four migrations, `record`, the staff barrels, the door), and so is the powers half of C: `staffLoad` and `staffPress` in `src/features/staff/rooms/shell.ts`, and `jobs.ts`. `t3/slice8-c2-shell`, `d1-writes`, `g1-lookup`, `g2-account`, `h1-checks` and `h2-queue` are pushed and not merged. No branch is up yet for E, F, I, J, K, L or M. Where this spec names something from those branches it says so.
 - **`src/features/membership/ports.ts`** has `Refunds { name: "off" | "fake" | "coinflow"; payments(userId); refund(paymentId, key) }`. Unit L of Slice 8 writes `fake-refunds.ts`, `refundsOf(root)` and the rule in `src/features/staff/refunds.ts`: a refund goes through alone when it is one payment and the member has no `refund.done` line in the record in the last 12 months.
 - **`src/features/membership/payment.ts`** has `PaymentProvider`, with `amountCents: 0` and `plan: "monthly"` in its type, so it cannot price an extra. `fakeCardToken` turns a card number ending `0002` into `fake-declined`; `fake-coinflow.ts` takes crypto only with the token `approved`. `coinflow.ts` throws on `createCheckout`. `src/routes/webhooks/coinflow` answers `404` always.
 - **`src/features/membership/repository.ts`** `complete()` locks the payer's `User` row `FOR UPDATE`, finds a completed intent again by `providerSessionId`, and joins again **only when the state is `ended`**. So a paid membership past its last day can never be joined again, whether its row still says `canceling`, `active` or `past_due`: `premiumAccess` is false and `complete()` returns nothing. `tests/features/membership/membership.pg.ts` holds the `past_due` case to that refusal. Nothing writes a paid state yet; Unit I1 changes this before anything does.
@@ -553,7 +553,7 @@ src/lib/words/store/, src/lib/words/selling/                       new: {en,inde
 
 **Every name this slice adds.** The files in the tree above, and the test, story and seed files that sections 9, 10 and 13 name; the twelve tables and six enums of 9.1; and the functions `onSale`, `buyStep`, `storeOf`, `ownedCodes`, `ownedExtras`, `extraPicture`, `storePaymentsOf`, `settle`, `takeHome`, `provenSession`, `keepPaymentEvent`, `takePaymentEvent`, `acceptExtra`, `acceptAchievement`, `decideListing`, `refundMembership`, `gameBridge().read` and `you.owned`.
 
-**Every name that is Slice 8's and not on `main` yet.** On its open branches: `staffLoad`, `staffPress`, the powers in `jobs.ts`, `AccountPage.svelte`. In its spec only: `refundsOf`, `fake-refunds.ts`, `src/features/staff/refunds.ts`, `switches()`, `/staff/set-up` and `tests/features/staff/switches.pg.ts`. If one lands under another name, the unit that uses it follows the code.
+**Every name that is Slice 8's and not on `main` yet.** On an open branch: `AccountPage.svelte`. In its spec only: `refundsOf`, `fake-refunds.ts`, `src/features/staff/refunds.ts`, `switches()`, `/staff/set-up` and `tests/features/staff/switches.pg.ts`. If one lands under another name, the unit that uses it follows the code.
 
 ### Layers
 
