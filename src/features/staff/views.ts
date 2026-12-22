@@ -1,3 +1,4 @@
+import type { StaffWords } from "../../lib/words/staff/shape.ts";
 import type { Part } from "../games/games.browser.ts";
 
 type Kind = "game" | "back" | "update";
@@ -33,6 +34,10 @@ export function waited(since: string, now: number, locale: string) {
   const count = Math.floor(minutes / (unit === "day" ? 1440 : unit === "hour" ? 60 : 1));
   return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-count, unit);
 }
+
+/** What the Owner's rooms say while a child safety case has no report. */
+export const toReport = ({ count, since, now }: { count: number; since: string; now: number }, { childSafety, locale }: StaffWords) =>
+  childSafety.toReport(count, waited(since, now, locale));
 
 export function visit(path: string) {
   location.assign(path);

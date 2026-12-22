@@ -88,7 +88,7 @@ it("gives every room a name, in the room list's order", () => {
 
 it("lists the rooms each job may open, and what a tick adds", () => {
   const desk = "desk", own = ["first_week", "practice", "how", "record"], cases = ["games", "reports", "held", "safety"];
-  const seen = { owner: Object.keys(ROOMS), lead: Object.keys(ROOMS).filter(room => room !== "owner"),
+  const seen = { owner: Object.keys(ROOMS), lead: Object.keys(ROOMS).filter(room => room !== "owner" && room !== "child_safety"),
     checker: [desk, "find", ...cases, "ai", ...own], help: [desk, "find", ...own], money: [desk, "find", ...own], read_only: [desk, ...own] };
   for (const job of jobs) expect(roomsOf(job, []) as string[], job).toEqual(seen[job]);
   expect(roomsOf("read_only", ["to_check", "set_up"]) as string[]).toEqual([desk, "games", "set_up", ...own]);

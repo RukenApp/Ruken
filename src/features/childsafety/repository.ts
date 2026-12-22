@@ -1,0 +1,135 @@
+import { systemClock, type Clock } from "../../lib/clock.ts";
+import type { FileStore } from "../../lib/files/store.ts";
+import { prisma } from "../../lib/server/db.ts";
+import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { appendRecord, type Press } from "../record/record.ts";
+import { bringBack, quarantine } from "./move.ts";
+import type { CaseRow, SafetyCase, SafetyFacts, SafetyKind } from "./ports.ts";
+
+// The cases of what could harm a child (staff spec, section 5.5). Nothing here deletes one, and the database refuses to.
+
+type Tx = Prisma.TransactionClient;
+/** A move reads and writes a whole file inside its transaction. */
+export const MOVING = { maxWait: 10_000, timeout: 60_000 };
+const open = { reportedAt: null, notHarmAt: null };
+const line = (press: Press, at: Date, action: string, id: string) =>
+  ({ actor: "person" as const, ...press, at, action, room: "child_safety", subjectKind: "child_safety", subjectId: id });
+
+/** How many sign-ins a case copies, the newest first. */
+const SIGN_INS = 50;
+async function factsOf(tx: Tx, userId: string): Promise<SafetyFacts> {
+  const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: {
+    name: true, phoneNumber: true, paperEmail: true, adultOn: true, countryCode: true, regionCode: true, createdAt: true,
+    makerPage: { select: { handle: true } },
+    sessions: { orderBy: { updatedAt: "desc" }, take: SIGN_INS, select: { ipAddress: true, userAgent: true, createdAt: true, updatedAt: true } },
+  } });
+  return {
+    name: user.name, handle: user.makerPage?.handle ?? null, phone: user.phoneNumber, paidWith: user.paperEmail,
+    adultOn: user.adultOn?.toISOString().slice(0, 10) ?? null, country: user.countryCode, region: user.regionCode, joined: user.createdAt.toISOString(),
+    // A sign-in is kept as "phone|IL, US": the kind of device and roughly where.
+    signIns: user.sessions.map(({ ipAddress, userAgent, createdAt, updatedAt }) => ({
+      ip: ipAddress, from: (userAgent ?? "").replace("|", ", "), at: createdAt.toISOString(), seen: updatedAt.toISOString() })),
+  };
+}
+
+/** Writes the case, in the transaction that takes the thing out of every other press's reach. */
+export async function openCase(tx: Tx, locked: {
+  kind: SafetyKind; subjectId: string; key: string; sentAt: Date | null; why: string | null; aiCallId: string | null; wasUp: boolean; uploaderId: string;
+  lockedAt: Date; lockedById: string;
+}): Promise<string> {
+  const lockedKey = `locked/${crypto.randomUUID().replaceAll("-", "")}.${locked.key.split(".").at(-1)}`;
+  const { id } = await tx.childSafetyCase.create({ select: { id: true },
+    data: { ...locked, lockedKey, facts: await factsOf(tx, locked.uploaderId) } });
+  return id;
+}
+
+/** Whether this key, or the check with this id, was ever locked. A key with no check is served to anyone, unless it was. */
+export const everLocked = async (where: { key: string } | { subjectId: string }, db: Tx = prisma()) =>
+  await db.childSafetyCase.count({ where }) > 0;
+
+export const uploaderOf = async (id: string, db: Tx) =>
+  (await db.childSafetyCase.findUnique({ where: { id }, select: { uploaderId: true } }))?.uploaderId;
+
+/** Holds a case until the transaction ends, so its file is moved by one press or job at a time. */
+async function hold(tx: Tx, id: string) {
+  await tx.$queryRaw`SELECT id FROM "ChildSafetyCase" WHERE id = ${id} FOR UPDATE`;
+  return tx.childSafetyCase.findUnique({ where: { id } });
+}
+/** Throws once the transaction has run out of time and no longer holds the case. */
+const stillHeld = (tx: Tx) => async () => { await tx.$queryRaw`SELECT 1`; };
+
+/**
+ * Answers that it isn't harm, while nothing is reported. With somewhere to put the file back, it is there, whole, before
+ * this answers, and its locked copy goes later. With nowhere, it stays locked.
+ */
+export async function closeCase(tx: Tx, id: string, files: FileStore, press: Press, at: Date, back: boolean) {
+  const found = await hold(tx, id);
+  if (!found || found.reportedAt || found.notHarmAt) return null;
+  if (back) await bringBack(files, found);
+  else if (!found.settledAt) await quarantine(files, found, stillHeld(tx));
+  await tx.childSafetyCase.update({ where: { id }, data: { notHarmAt: at, notHarmById: press.actorId, settledAt: back ? null : found.settledAt ?? at } });
+  await appendRecord(tx, { ...line(press, at, "child_safety.not_harm", id), detail: { back } });
+  return found;
+}
+
+/** Finishes the move of a case's file, or of the locked copy a wrong call left. Doing it again changes nothing. */
+export const settleCase = (id: string, files: FileStore, clock: Clock = systemClock, db = prisma()) => db.$transaction(async tx => {
+  const found = await hold(tx, id);
+  if (!found || found.settledAt) return;
+  // It was back at its old key, whole, before the case could be closed.
+  if (found.notHarmAt) await files.delete(found.lockedKey);
+  else await quarantine(files, found, stillHeld(tx));
+  await tx.childSafetyCase.update({ where: { id }, data: { settledAt: new Date(clock.epochMs()) } });
+}, MOVING);
+
+const rowOf = { id: true, kind: true, facts: true, lockedAt: true, reportedAt: true, notHarmAt: true } as const;
+type Row = Prisma.ChildSafetyCaseGetPayload<{ select: typeof rowOf }>;
+const shown = ({ id, kind, facts, lockedAt, reportedAt, notHarmAt }: Row): CaseRow => ({
+  id, kind: kind as SafetyKind, name: (facts as SafetyFacts).name, lockedAt: lockedAt.toISOString(),
+  reportedAt: reportedAt?.toISOString() ?? null, notHarmAt: notHarmAt?.toISOString() ?? null,
+});
+
+export function safetyRows(clock: Clock = systemClock, db = prisma()) {
+  const at = () => new Date(clock.epochMs());
+  return {
+    /** Every case: those nobody answered first, the longest wait on top, then the newest. */
+    async all() {
+      const rows = await db.childSafetyCase.findMany({ orderBy: [{ lockedAt: "desc" }, { id: "desc" }], select: rowOf });
+      const waits = rows.filter(row => !row.reportedAt && !row.notHarmAt).reverse();
+      return [...waits, ...rows.filter(row => !waits.includes(row))].map(shown);
+    },
+    /** How many wait for a report, and since when. */
+    async waiting() {
+      const { _count: count, _min: { lockedAt } } = await db.childSafetyCase.aggregate({ where: open, _count: true, _min: { lockedAt: true } });
+      return lockedAt && { count, since: lockedAt.toISOString() };
+    },
+    unsettled: async () => (await db.childSafetyCase.findMany({ where: { settledAt: null }, select: { id: true } })).map(({ id }) => id),
+    /** Writes down that the case was opened, and only then reads it. */
+    async open(id: string, press: Press): Promise<SafetyCase | null> {
+      if (!await db.childSafetyCase.count({ where: { id } })) return null;
+      await appendRecord(db, line(press, at(), "child_safety.open", id));
+      const found = await db.childSafetyCase.findUniqueOrThrow({ where: { id } });
+      const names = await db.user.findMany({ where: { id: { in: [found.lockedById, found.reportedById ?? found.lockedById] } }, select: { id: true, name: true } });
+      const nameOf = (userId: string | null) => names.find(({ id }) => id === userId)?.name ?? null;
+      return { ...shown(found), uploaderId: found.uploaderId, sentAt: found.sentAt?.toISOString() ?? null, wasUp: found.wasUp, facts: found.facts as SafetyFacts,
+        type: found.key.split(".").at(-1)!, moving: !found.settledAt, reportNumber: found.reportNumber,
+        lockedBy: nameOf(found.lockedById), reportedBy: nameOf(found.reportedById) };
+    },
+    /** Writes down that the picture is about to be shown, and answers where it could be. Null once the case is a wrong call. */
+    show: (id: string, press: Press) => db.$transaction(async tx => {
+      const found = await tx.childSafetyCase.findUnique({ where: { id }, select: { key: true, lockedKey: true, settledAt: true, notHarmAt: true } });
+      if (!found || found.notHarmAt) return null;
+      await appendRecord(tx, line(press, at(), "child_safety.show", id));
+      return found.settledAt ? [found.lockedKey] : [found.key, found.lockedKey];
+    }),
+    /** Keeps the tip line's number, once. */
+    report: (id: string, reportNumber: string, press: Press) => db.$transaction(async tx => {
+      const reportedAt = at();
+      const { count } = await tx.childSafetyCase.updateMany({ where: { id, ...open }, data: { reportNumber, reportedAt, reportedById: press.actorId } });
+      if (count) await appendRecord(tx, line(press, reportedAt, "child_safety.report", id));
+      return count > 0;
+    }),
+    limit: (userId: string) => createRateLimiter(db, clock).hit("api:staff:child-safety:" + userId, { max: 60, windowMs: 60_000 }),
+  };
+}

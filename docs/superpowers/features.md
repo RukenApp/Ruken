@@ -450,6 +450,10 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/held.pw.ts` › `Held says so when someone else got there first, or a press never lands`
 - `tests/journeys/staff/held.pw.ts` › `a lost answer is never called a decision that didn't go through`
 - `tests/journeys/staff/held.pw.ts` › `picks and lists hold while a decision is on its way`
+- `tests/journeys/staff/child-safety.pw.ts` › `a picture that could harm a child is locked, reported and kept`
+- `tests/journeys/staff/child-safety.pw.ts` › `a wrong call goes back to Held`
+- A locked picture is never served or deleted, whatever else is pressed and whenever its account goes: `tests/features/staff/child-safety.pg.ts`.
+- One case works by keys and gamepad on every size, and drops its picture when the page is left: `tests/stories/child-safety.pw.ts`.
 
 ### I. The staff AI
 

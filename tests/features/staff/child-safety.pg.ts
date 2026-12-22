@@ -1,0 +1,543 @@
+import { afterAll, beforeAll, beforeEach, expect, it as test, spyOn } from "bun:test";
+import * as sentry from "@sentry/sveltekit";
+import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { pageEditor } from "../../../src/features/profiles/profiles.ts";
+import { editorRepository } from "../../../src/features/profiles/repository.ts";
+import type { StaffJob } from "../../../src/features/record/record.ts";
+import type { CaseList, CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
+import type { HeldQueue } from "../../../src/features/staff/rooms/held.browser.ts";
+import { putUp, shellOf, type Tick } from "../../../src/features/staff/staff.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
+import { createOffPictureChecker, type PictureChecker } from "../../../src/lib/server/picture-check.ts";
+import { GET as queue } from "../../../src/routes/api/staff/held/+server.ts";
+import { POST as decide } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
+import { POST as lockUp } from "../../../src/routes/api/staff/child-safety/+server.ts";
+import { POST as answer } from "../../../src/routes/api/staff/child-safety/[id=id]/+server.ts";
+import { POST as sweep } from "../../../src/routes/jobs/sweep-commands/+server.ts";
+import { GET as media, HEAD } from "../../../src/routes/media/[...key]/+server.ts";
+import { load as list } from "../../../src/routes/staff/child-safety/+page.server.ts";
+import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+// Child safety (staff spec, section 5.5), pressed through its own addresses. Every picture here is three plain bytes.
+const origin = "https://example.test", DAY = 86400_000, sent = new Date("2026-12-22T09:30:00Z");
+type Staff = { userId: string; job: StaffJob; ticks: Tick[] };
+const rae: Staff = { userId: "rae", job: "checker", ticks: [] }, lena: Staff = { userId: "lena", job: "lead", ticks: [] };
+const ava: Staff = { userId: "ava", job: "owner", ticks: [] };
+const helper: Staff = { userId: "mia", job: "help", ticks: ["to_check", "help", "money", "record", "set_up"] };
+const plain = new Uint8Array([255, 216, 255]), other = { bytes: plain, contentType: "image/jpeg" };
+const lock = { do: "lock" }, keepOut = { do: "keep-out", reason: "sexual" }, letShow = { do: "show" };
+let database: TestDatabase, db: TestDatabase["prisma"], files: MemoryFileStore;
+
+const it = (title: string, body: () => Promise<void>) => test(title, () => inside(body), 60_000);
+async function inside(work: () => Promise<void>) {
+  let failed: unknown;
+  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
+    try { await work(); } catch (cause) { failed = cause; }
+    return new Response();
+  } });
+  if (failed) throw failed;
+}
+const locals = (staff: Staff | null, userId: string | null = staff?.userId ?? "leo") => ({
+  root: { files, play: {}, auth: {}, jobs: { secret: "a-secret-for-the-jobs" } }, viewer: userId && { userId, name: "Name of " + userId, ageBand: "adult", isStaff: !!staff },
+  staff: staff && { ...staff, firstWeek: false, solo: false, sessionId: "session" } });
+function thrown(cause: { status?: number }) {
+  if (!cause.status) throw cause;
+  return new Response(null, { status: cause.status });
+}
+function press(route: typeof decide | typeof answer | typeof lockUp, staff: Staff | null, id: string, body: unknown, headers: Record<string, string> = {}) {
+  const url = new URL(origin), request = new Request(url, { method: "POST", body: JSON.stringify(body), headers: { origin, "content-type": "application/json", ...headers } });
+  return Promise.resolve(route({ request, url, params: { id }, locals: locals(staff) } as never));
+}
+const held = async (staff: Staff, id: string, body: unknown) => (await press(decide, staff, id, body)).status;
+const room = async (staff: Staff | null, id?: string) => {
+  try {
+    const event = { url: new URL(origin), params: id ? { id } : {}, locals: locals(staff) } as never;
+    return await (id ? opened(event) : list(event)) as { view: unknown };
+  } catch (cause) { return thrown(cause as { status?: number }); }
+};
+const openCase = async (id: string) => (await room(ava, id) as { view: CaseView }).view;
+const cases = async () => (await room(ava) as { view: CaseList }).view.rows;
+const waits = async () => (await (await queue({ url: new URL("/api/staff/held", origin), params: {}, locals: locals(rae) } as never)).json() as HeldQueue).rows.map(({ id }) => id);
+
+/** What each person gets at a key: a stranger, the uploader, and staff of every job. */
+const viewers = [null, "leo", helper, rae, lena, ava] as const;
+async function serves(key: string) {
+  const found: number[] = [];
+  for (const viewer of viewers) for (const method of [media, HEAD]) for (const range of [undefined, "bytes=0-1"]) {
+    const headers = new Headers(range ? { range } : {});
+    const who = typeof viewer === "string" ? locals(null, viewer) : locals(viewer, viewer?.userId ?? null);
+    const said = await method({ params: { key }, locals: who, request: new Request(origin + "/media/" + key, { headers, method: method === HEAD ? "HEAD" : "GET" }) } as never);
+    found.push(said.status);
+    if (said.status === 404) expect(said.headers.get("cache-control")).toBe("no-store");
+  }
+  return [...new Set(found)];
+}
+
+/** A picture that shows: put up by a check that said `fine`, or before there were checks. */
+async function up(kind: "photo" | "banner" = "photo", checked = true, ownerId = "leo") {
+  const { id, key } = await waiting(kind, { ownerId });
+  if (checked) await db.mediaCheck.update({ where: { id }, data: { state: "shown" } });
+  else await db.mediaCheck.delete({ where: { id } });
+  if (kind === "photo") await db.makerPage.update({ where: { userId: ownerId }, data: { photoKey: key } });
+  else await db.makerPage.update({ where: { userId: ownerId }, data: { extra: { upsert: { create: { bannerKey: key, changedAt: sent }, update: { bannerKey: key } } } } });
+  return { id, key, seen: { account: ownerId, kind, key, room: "find" } };
+}
+const lockSeen = async (staff: Staff | null, seen: object, headers = {}) => (await press(lockUp, staff, "", seen, headers)).status;
+
+let made = 0;
+async function waiting(kind: "photo" | "banner" = "photo", more: { state?: "checking" | "held"; ownerId?: string; stored?: false; at?: Date } = {}) {
+  const n = String(made++).padStart(16, "0"), id = "waiting0" + n, key = { photo: "photos/", banner: "pages/banners/" }[kind] + n + ".jpg";
+  const { state = "held", ownerId = "leo", stored, at = sent } = more;
+  if (stored !== false) await files.put(key, plain);
+  const { id: aiCallId } = await db.aiCall.create({ data: { at: sent, port: "pictures", adapter: "off", purpose: kind } });
+  await db.mediaCheck.create({ data: { id, ownerId, kind, key, state, at, why: "slow", aiCallId } });
+  return { id, key };
+}
+async function locked(kind: "photo" | "banner" = "photo", by = rae) {
+  const check = await waiting(kind);
+  expect(await held(by, check.id, lock)).toBe(204);
+  return { ...check, row: await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: check.id, notHarmAt: null } }) };
+}
+const bytesAt = async (key: string) => { const found = await files.get(key); return found && [...new Uint8Array(await new Response(found.body).arrayBuffer())]; };
+const lines = async (action: string) => (await db.staffRecord.findMany({ where: { action }, orderBy: { at: "asc" }, omit: { id: true, at: true } }));
+const page = async (userId = "leo") => db.makerPage.findUniqueOrThrow({ where: { userId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
+const editor = (pictures: PictureChecker = createOffPictureChecker(), userId = "leo") =>
+  pageEditor(userId, files, { pictures, links: createFakeLinkChecker() }, editorRepository(userId, db));
+/** Makes one of the store's calls fail, for the keys that match, until it is put back. */
+function breaks(name: "get" | "put" | "delete" | "head", keys: RegExp, after = 0) {
+  const real = files[name].bind(files) as (...args: unknown[]) => Promise<unknown>;
+  let calls = 0;
+  (files as unknown as Record<string, unknown>)[name] = (key: string, ...rest: unknown[]) =>
+    keys.test(key) && calls++ >= after ? Promise.reject(new Error("The store failed on " + key)) : real(key, ...rest);
+  return () => { delete (files as unknown as Record<string, unknown>)[name]; };
+}
+
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+}, 60_000);
+afterAll(async () => { await database?.stop(); });
+beforeEach(async () => {
+  for (const table of ["StaffRecord", "ChildSafetyCase", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER USER`);
+  await db.$executeRaw`TRUNCATE "User", "StaffRecord", "ChildSafetyCase", "AiCall", "RateLimit" CASCADE`;
+  for (const table of ["StaffRecord", "ChildSafetyCase", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
+  files = new MemoryFileStore();
+  for (const [n, id] of ["leo", "mia", "rae", "lena", "ava"].entries()) await db.user.create({ data: { id, name: "Name of " + id, email: id + "@example.test",
+    phoneNumber: "+1312555010" + n, adultOn: new Date("2010-03-04"), countryCode: "US", regionCode: "IL", paperEmail: id + "@paper.test",
+    makerPage: { create: { handle: id, name: "Name of " + id, listed: true } },
+    sessions: { create: { token: id, expiresAt: new Date("2027-02-01"), ipAddress: "203.0.113." + n, userAgent: "phone|IL, US" } } } });
+  for (const { userId, job } of [rae, lena, ava]) await db.staffMember.create({ data: { userId, job, addedAt: sent, addedById: "ava" } });
+});
+
+it("locks a picture or a banner for everyone who may decide, tells nobody, and copies what a report needs", async () => {
+  await files.put("photos/00000000000000aa.jpg", plain);
+  await db.makerPage.update({ where: { userId: "leo" }, data: { photoKey: "photos/00000000000000aa.jpg" } });
+  const ticked: Staff = { userId: "mia", job: "read_only", ticks: ["safety"] };
+  for (const by of [rae, lena, ava, ticked]) for (const kind of ["photo", "banner"] as const) for (const state of ["held", "checking"] as const) {
+    const { id, key } = await waiting(kind, { state });
+    expect(await held(by, id, lock)).toBe(204);
+    const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id } });
+    expect(row).toMatchObject({ kind, key, wasUp: false, why: "slow", uploaderId: "leo", lockedById: by.userId, sentAt: sent, reportedAt: null, notHarmAt: null });
+    expect(row.lockedKey).toMatch(/^locked\/[0-9a-f]{32}\.jpg$/);
+    expect(row.settledAt).not.toBeNull();
+    expect(await db.mediaCheck.count({ where: { id } })).toBe(0);
+    expect([await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([null, [...plain]]);
+    expect((await lines("child_safety.lock")).at(-1)).toEqual({ actor: "person", actorId: by.userId, job: by.job, action: "child_safety.lock", room: "held", subjectKind: kind,
+      subjectId: id, why: null, doneAlone: false, aiCallId: row.aiCallId, detail: { case: row.id } });
+  }
+  const { facts } = await db.childSafetyCase.findFirstOrThrow();
+  expect(facts).toEqual({ name: "Name of leo", handle: "leo", phone: "+13125550100", paidWith: "leo@paper.test", adultOn: "2010-03-04", country: "US", region: "IL",
+    joined: expect.any(String), signIns: [{ ip: "203.0.113.0", from: "phone, IL, US", at: expect.any(String), seen: expect.any(String) }] });
+  expect(await db.moderationNotice.count()).toBe(0);
+  // Their page keeps its old picture, and says nothing about the new one.
+  const mine = await editor().read();
+  expect([mine.photo, mine.own]).toEqual(["/media/photos/00000000000000aa.jpg", { photo: "/media/photos/00000000000000aa.jpg", banner: null, checks: { photo: null, banner: null } }]);
+  expect(await serves("photos/00000000000000aa.jpg")).toEqual([200, 206]);
+  expect(await waits()).toEqual([]);
+});
+
+it("locks a picture that is up, checked or not, and takes it off the page in the same moment", async () => {
+  for (const by of [rae, lena, ava]) for (const kind of ["photo", "banner"] as const) for (const checked of [true, false]) {
+    const { id, key, seen } = await up(kind, checked), room = by === rae ? "reports" : "find";
+    expect(await serves(key)).toEqual([200, 206]);
+    // Its file hasn't moved yet, so only the transaction itself has shut it.
+    const quiet = spyOn(sentry, "captureException").mockImplementation(() => ""), mend = breaks("get", /^photos|^pages/);
+    expect(await lockSeen(by, { ...seen, room })).toBe(204);
+    mend();
+    quiet.mockRestore();
+    expect([await bytesAt(key), await serves(key), (await page()).photoKey, (await page()).extra?.bannerKey ?? null]).toEqual([[...plain], [404], null, null]);
+    const row = await db.childSafetyCase.findFirstOrThrow({ where: { key } });
+    expect(row).toMatchObject({ kind, wasUp: true, uploaderId: "leo", lockedById: by.userId, sentAt: checked ? sent : null, ...checked && { subjectId: id } });
+    expect(await openCase(row.id)).toMatchObject({ moving: false, wasUp: true, sentAt: checked ? sent.toISOString() : null });
+    expect([await bytesAt(key), await bytesAt(row.lockedKey), await serves(row.lockedKey)]).toEqual([null, [...plain], [404]]);
+    expect(await db.mediaCheck.count({ where: { key } })).toBe(0);
+    expect((await lines("child_safety.lock")).at(-1)).toMatchObject({ actorId: by.userId, room, subjectKind: kind, subjectId: row.subjectId, detail: { case: row.id } });
+    // The next one they put up is their own business, and leaves the case alone.
+    await editor()[kind](other);
+    await editor()[kind](null);
+    expect(await bytesAt(row.lockedKey)).toEqual([...plain]);
+    // A second press finds it gone, and a wrong call goes back to Held, not to the page.
+    expect(await lockSeen(by, seen)).toBe(422);
+    expect(await (await press(answer, ava, row.id, { do: "not-harm" })).json()).toEqual({ result: "back" });
+    expect([await waits(), (await page()).photoKey]).toEqual([[row.subjectId], null]);
+    expect(await held(rae, row.subjectId, letShow)).toBe(204);
+    expect(await serves(key)).toEqual([200, 206]);
+    await editor()[kind](null);
+  }
+  expect(await db.moderationNotice.count({ where: { kind: { not: "picture_back" } } })).toBe(0);
+});
+
+it("locks only the picture that was seen, for someone who may decide, and never their own", async () => {
+  const { key, seen } = await up(), mine = await up("banner", true, "rae");
+  const newer = { ...seen, key: "photos/00000000000000ff.jpg" };
+  await files.put(newer.key, plain);
+  for (const [staff, body, status] of [[null, seen, 404], [helper, seen, 404], [rae, newer, 409], [rae, { ...seen, kind: "banner" }, 409], [rae, { ...seen, account: "mia" }, 409],
+    [rae, { ...seen, account: "nobody" }, 409], [rae, mine.seen, 404], [rae, { ...seen, extra: 1 }, 400], [rae, { ...seen, kind: "link" }, 400], [rae, { ...seen, room: "held" }, 400],
+    [rae, { ...seen, key: null }, 400], [rae, {}, 400]] as const)
+    expect(await lockSeen(staff, body), JSON.stringify(body)).toBe(status);
+  expect(await lockSeen(rae, seen, { origin: "https://elsewhere.test" })).toBe(403);
+  expect([await db.childSafetyCase.count(), (await page()).photoKey, await serves(key), await serves(mine.key)]).toEqual([0, key, [200, 206], [200, 206]]);
+  const shown = (staff: Staff, account: string) => putUp({ userId: staff.userId, staff, viewer: {} } as never, account);
+  expect([await shown(rae, "leo"), await shown(helper, "leo"), await shown(rae, "rae"), await shown(rae, "nobody")]).toEqual([[{ kind: "photo", key }], [], [], []]);
+  // The line and the case are one transaction with the page.
+  await db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT nothing_new CHECK (false) NOT VALID`;
+  try { await expect(press(lockUp, rae, "", seen)).rejects.toThrow(); }
+  finally { await db.$executeRaw`ALTER TABLE "StaffRecord" DROP CONSTRAINT nothing_new`; }
+  expect([await db.childSafetyCase.count(), (await page()).photoKey, await serves(key)]).toEqual([0, key, [200, 206]]);
+  // With nobody else to ask, they lock their own.
+  await db.staffMember.updateMany({ where: { userId: { not: "rae" } }, data: { endedAt: sent } });
+  expect([await shown(rae, "rae"), await lockSeen(rae, mine.seen)]).toEqual([[{ kind: "banner", key: mine.key }], 204]);
+  expect((await lines("child_safety.lock")).at(-1)).toMatchObject({ actorId: "rae", doneAlone: true });
+});
+
+it("goes one way when a picture that is up is locked as its owner replaces it, removes it or is deleted", async () => {
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  for (let round = 0; round < 7; round++) {
+    const kind = round % 2 ? "photo" : "banner", { key, seen } = await up(kind, round % 3 > 0), last = round === 6;
+    if (last) { await requestDeletion(deps, "leo"); clock.advance(15 * DAY); }
+    const against = last ? () => purgeDueAccounts(deps) : () => editor()[kind](round % 4 < 2 ? null : other);
+    const [won] = await Promise.all([lockSeen(rae, seen), against()]);
+    const row = await db.childSafetyCase.findFirst({ where: { key } });
+    if (row) {
+      expect(won).toBe(204);
+      expect([await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([null, [...plain]]);
+    } else expect([[409, 422].includes(won), await bytesAt(key)]).toEqual([true, null]);
+    expect(await serves(key)).toEqual([404]);
+  }
+});
+
+it("keeps a picture that was up when someone locks it as the account is being deleted", async () => {
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  const first = await up("photo", false), late = await up("banner");
+  expect(await lockSeen(rae, first.seen)).toBe(204);
+  await requestDeletion(deps, "leo");
+  clock.advance(15 * DAY);
+  const remove = files.delete.bind(files), said: number[] = [];
+  files.delete = async key => {
+    if (!said.length) said.push(await lockSeen(rae, late.seen));
+    await remove(key);
+  };
+  expect(await purgeDueAccounts(deps)).toBe(1);
+  // Too late for the one whose file was already on its way out: it is refused and not half locked.
+  const [row] = await db.childSafetyCase.findMany();
+  expect([said, await db.childSafetyCase.count(), await bytesAt(late.key), await bytesAt(row!.lockedKey)]).toEqual([[409], 1, null, [...plain]]);
+});
+
+it("changes nothing when it can't be locked", async () => {
+  const mine = await waiting("photo", { ownerId: "rae" }), none = await waiting("photo", { stored: false }), { id, key } = await waiting();
+  const link = await db.mediaCheck.create({ data: { ownerId: "leo", kind: "link", key: "a-link", state: "held", at: sent } });
+  const before = JSON.stringify([await db.mediaCheck.findMany({ orderBy: { id: "asc" } }), files.keys()]);
+  expect(await held(rae, mine.id, lock)).toBe(404);
+  expect(await held(rae, none.id, lock)).toBe(422);
+  expect(await held(rae, link.id, lock)).toBe(409);
+  expect(await held(helper, id, lock)).toBe(404);
+  expect((await press(decide, rae, id, lock, { origin: "https://elsewhere.test" })).status).toBe(403);
+  expect(JSON.stringify([await db.mediaCheck.findMany({ orderBy: { id: "asc" } }), files.keys()])).toBe(before);
+  // The line and the case are one transaction with the lock.
+  for (const table of ["StaffRecord", "ChildSafetyCase"]) {
+    await db.$executeRawUnsafe(`ALTER TABLE "${table}" ADD CONSTRAINT nothing_new CHECK (false) NOT VALID`);
+    try { await expect(press(decide, rae, id, lock)).rejects.toThrow(); }
+    finally { await db.$executeRawUnsafe(`ALTER TABLE "${table}" DROP CONSTRAINT nothing_new`); }
+  }
+  expect(await db.childSafetyCase.count()).toBe(0);
+  expect(await bytesAt(key)).toEqual([...plain]);
+});
+
+it("serves nobody the old key, the new key or the case, and only the Owner the picture", async () => {
+  for (const kind of ["photo", "banner"] as const) {
+    const { key, row } = await locked(kind);
+    // Even a file that comes back to the old key is served to nobody.
+    await files.put(key, plain);
+    for (const at of [key, row.lockedKey]) expect(await serves(at), at).toEqual([404]);
+    for (const staff of [null, helper, rae, lena, { userId: "mia", job: "read_only", ticks: ["safety"] }, { userId: "mia", job: "money", ticks: [] }] as (Staff | null)[]) {
+      expect((await room(staff) as Response).status).toBe(404);
+      expect((await room(staff, row.id) as Response).status).toBe(404);
+      for (const body of [{ do: "show" }, { do: "report", number: "12345" }, { do: "not-harm" }]) {
+        const refused = await press(answer, staff, row.id, body);
+        expect([refused.status, await refused.text(), refused.headers.get("cache-control")]).toEqual([404, "", "private, no-store"]);
+      }
+    }
+    expect((await press(answer, ava, row.id, { do: "show" }, { origin: "https://elsewhere.test" })).status).toBe(403);
+    expect(await lines("child_safety.show")).toHaveLength(kind === "photo" ? 0 : 1);
+    const shown = await press(answer, ava, row.id, { do: "show" });
+    expect([shown.status, shown.headers.get("cache-control"), shown.headers.get("content-type"), shown.headers.get("x-content-type-options"), shown.headers.get("content-disposition")])
+      .toEqual([200, "private, no-store", "image/jpeg", "nosniff", null]);
+    expect([...new Uint8Array(await shown.arrayBuffer())]).toEqual([...plain]);
+    expect((await lines("child_safety.show")).at(-1)).toMatchObject({ actorId: "ava", subjectKind: "child_safety", subjectId: row.id, detail: null });
+  }
+  expect((await room(ava, "missingcase0000000000000") as Response).status).toBe(404);
+  expect((await press(answer, ava, "missingcase0000000000000", { do: "show" })).status).toBe(409);
+});
+
+it("lets no other press, upload, removal or job change a locked picture", async () => {
+  for (const kind of ["photo", "banner"] as const) {
+    const { id, row } = await locked(kind);
+    const same = async () => {
+      expect(await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } })).toEqual(row);
+      expect(await bytesAt(row.lockedKey)).toEqual([...plain]);
+      expect(await db.mediaCheck.count({ where: { id } })).toBe(0);
+    };
+    for (const by of [rae, lena, ava]) for (const body of [letShow, keepOut, lock]) expect(await held(by, id, body)).toBe(409);
+    await same();
+    // Many at once: the others go through, and this one doesn't.
+    const rest = await waiting(kind);
+    expect(await Promise.all([id, rest.id].map(one => held(rae, one, keepOut)))).toEqual([409, 204]);
+    await editor()[kind](other);
+    await same();
+    await editor()[kind](null);
+    await same();
+    const swept = await sweep({ request: new Request(origin, { method: "POST", headers: { authorization: "Bearer a-secret-for-the-jobs" } }), locals: locals(null) } as never);
+    expect(swept.status).toBe(200);
+    await same();
+  }
+  expect((await lines("child_safety.lock"))).toHaveLength(2);
+});
+
+it("keeps the case and its file when the account is deleted, before or while it is locked", async () => {
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  const first = await locked(), late = await waiting("banner");
+  await requestDeletion(deps, "leo");
+  clock.advance(15 * DAY);
+  // Someone presses just as the job has read which files to delete.
+  const remove = files.delete.bind(files), said: number[] = [];
+  files.delete = async key => {
+    if (!said.length) said.push(await held(rae, late.id, lock));
+    await remove(key);
+  };
+  expect(await purgeDueAccounts(deps)).toBe(1);
+  expect(said).toEqual([409]);
+  expect([await bytesAt(late.key), await bytesAt(first.row.lockedKey)]).toEqual([null, [...plain]]);
+  expect(await db.childSafetyCase.findMany()).toEqual([first.row]);
+  expect(await db.mediaCheck.count()).toBe(0);
+  expect(await db.user.findUniqueOrThrow({ where: { id: "leo" } })).toMatchObject({ phoneNumber: null });
+  // What was copied is still there for the report, and so is the picture.
+  const view = await openCase(first.row.id);
+  expect([view.facts.phone, view.facts.signIns[0]!.ip, view.name]).toEqual(["+13125550100", "203.0.113.0", "Name of leo"]);
+  expect((await press(answer, ava, view.id, { do: "show" })).status).toBe(200);
+  // With no page to go back to, a wrong call closes the case and the file stays where it is.
+  expect(await (await press(answer, ava, view.id, { do: "not-harm" })).json()).toEqual({ result: "kept" });
+  expect(await bytesAt(first.row.lockedKey)).toEqual([...plain]);
+  expect(await db.mediaCheck.count()).toBe(0);
+});
+
+it("goes one way when a lock and another press, a removal or the deletion land at once", async () => {
+  for (let round = 0; round < 6; round++) {
+    const { id, key } = await waiting(round % 2 ? "photo" : "banner");
+    const kind = round % 2 ? "photo" : "banner";
+    const against = [() => held(lena, id, letShow), () => held(lena, id, keepOut), () => held(lena, id, lock), () => editor()[kind](null).then(() => 0)][round % 4]!;
+    const [won] = await Promise.all([held(rae, id, lock), against()]);
+    const row = await db.childSafetyCase.findFirst({ where: { subjectId: id } });
+    if (row) {
+      expect(await db.mediaCheck.count({ where: { id } })).toBe(0);
+      expect([await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([null, [...plain]]);
+      expect(await serves(key)).toEqual([404]);
+    } else expect(won).toBe(409);
+    expect(await db.childSafetyCase.count({ where: { subjectId: id } })).toBe(row ? 1 : 0);
+  }
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  const { id } = await waiting();
+  await requestDeletion(deps, "leo");
+  clock.advance(15 * DAY);
+  const [said] = await Promise.all([held(rae, id, lock), purgeDueAccounts(deps)]);
+  const row = await db.childSafetyCase.findFirst({ where: { subjectId: id } });
+  expect(said).toBe(row ? 204 : 409);
+  if (row) expect(await bytesAt(row.lockedKey)).toEqual([...plain]);
+});
+
+it("keeps the file of an upload that is still going when it is locked", async () => {
+  // The lock lands while the check is asked.
+  let id = "";
+  await editor({ name: "vendor", async check() {
+    ({ id } = await db.mediaCheck.findFirstOrThrow({ where: { state: "checking" } }));
+    expect(await held(rae, id, lock)).toBe(204);
+    return { verdict: "fine", sure: 99, saw: "", costMicros: 0 };
+  } }).photo(other);
+  const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id } });
+  expect([await bytesAt(row.lockedKey), (await page()).photoKey]).toEqual([[...plain], null]);
+  // The store keeps a file and still says it failed, after the lock.
+  const put = files.put.bind(files);
+  files.put = async (key, bytes) => {
+    await put(key, bytes);
+    if (!key.startsWith("pages/")) return;
+    ({ id } = await db.mediaCheck.findFirstOrThrow({ where: { state: "checking" } }));
+    // Nothing can have moved it yet: its old key holds the only copy.
+    const mend = breaks("get", /^pages/);
+    expect(await held(rae, id, lock)).toBe(204);
+    mend();
+    throw new Error("The store is slow");
+  };
+  await editor().banner(other);
+  files.put = put;
+  const second = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id } });
+  expect([second.settledAt, await bytesAt(second.key), await serves(second.key)]).toEqual([null, [...plain], [404]]);
+});
+
+it("stays locked and unserved when a move stops at any step, and finishes it later", async () => {
+  const said = spyOn(sentry, "captureException").mockImplementation(() => "");
+  try {
+    const steps = [["get", /^photos/], ["put", /^locked/], ["get", /^locked/], ["delete", /^photos/]] as const;
+    for (const [name, keys] of steps) for (const later of ["open", "sweep", "show"] as const) {
+      const { id, key } = await waiting(), mend = breaks(name, keys);
+      expect(await held(rae, id, lock)).toBe(204);
+      const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id } });
+      expect(row.settledAt, name).toBeNull();
+      expect([await db.mediaCheck.count({ where: { id } }), await serves(key), await serves(row.lockedKey)], name).toEqual([0, [404], [404]]);
+      // Still broken, and still locked with a whole copy.
+      if (later === "open") expect(await openCase(row.id)).toMatchObject({ moving: true });
+      mend();
+      expect(await bytesAt(key), name).toEqual([...plain]);
+      if (later === "show") expect((await press(answer, ava, row.id, { do: "show" })).status).toBe(200);
+      if (later === "sweep") await sweep({ request: new Request(origin, { method: "POST", headers: { authorization: "Bearer a-secret-for-the-jobs" } }), locals: locals(null) } as never);
+      else expect(await openCase(row.id)).toMatchObject({ moving: false });
+      expect([await bytesAt(key), await bytesAt(row.lockedKey)], name + later).toEqual([null, [...plain]]);
+      expect((await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } })).settledAt).not.toBeNull();
+    }
+    // A copy that isn't the same as its file never lets the file go.
+    const { id, key } = await waiting(), put = files.put.bind(files);
+    files.put = (to, bytes) => put(to, to.startsWith("locked/") ? bytes.slice(1) : bytes);
+    expect(await held(rae, id, lock)).toBe(204);
+    expect(await bytesAt(key)).toEqual([...plain]);
+    files.put = put;
+    // The old file went and the answer was lost: the new one is enough.
+    const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id } });
+    await files.put(row.lockedKey, plain);
+    await files.delete(key);
+    expect(await openCase(row.id)).toMatchObject({ moving: false });
+    // No error names a key: errors go to a log.
+    expect(said.mock.calls.length).toBeGreaterThan(steps.length);
+    for (const [cause] of said.mock.calls) expect(String((cause as Error).stack) + String((cause as Error).cause)).not.toMatch(/photos\/|locked\//);
+  } finally { said.mockRestore(); }
+});
+
+it("two moves of one file at once leave one whole copy", async () => {
+  const { id, key } = await waiting(), mend = breaks("put", /^locked/), quiet = spyOn(sentry, "captureException").mockImplementation(() => "");
+  expect(await held(rae, id, lock)).toBe(204);
+  mend();
+  quiet.mockRestore();
+  const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id } });
+  await Promise.all([openCase(row.id), openCase(row.id), press(answer, ava, row.id, { do: "not-harm" })]);
+  const after = await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } });
+  expect([after.notHarmById, !!after.settledAt]).toEqual(["ava", true]);
+  expect([await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([[...plain], null]);
+});
+
+it("keeps the report's number once, and then nothing changes the case", async () => {
+  const older = await locked(), newer = await locked("banner"), { row } = older;
+  expect((await cases()).map(({ id }) => id)).toEqual([row.id, newer.row.id]);
+  for (const body of [{ do: "report" }, { do: "report", number: "" }, { do: "report", number: "abcd" }, { do: "report", number: "12 34 56" }, { do: "report", number: 123456 },
+    { do: "report", number: "1".repeat(41) }, { do: "show", number: "12345" }, { do: "delete" }, {}, { do: "show", extra: 1 }])
+    expect((await press(answer, ava, row.id, body)).status, JSON.stringify(body)).toBe(400);
+  const both = await Promise.all(["123456789", "987654321"].map(number => press(answer, ava, row.id, { do: "report", number })));
+  expect(both.map(({ status }) => status).sort()).toEqual([204, 409]);
+  const kept = await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } });
+  expect(["123456789", "987654321"]).toContain(kept.reportNumber!);
+  expect([kept.reportedById, !!kept.reportedAt]).toEqual(["ava", true]);
+  // The number is the case's. The line says only that it was reported.
+  expect(await lines("child_safety.report")).toEqual([{ actor: "person", actorId: "ava", job: "owner", action: "child_safety.report", room: "child_safety",
+    subjectKind: "child_safety", subjectId: row.id, why: null, doneAlone: false, aiCallId: null, detail: null }]);
+  expect((await press(answer, ava, row.id, { do: "not-harm" })).status).toBe(409);
+  await expect(db.childSafetyCase.delete({ where: { id: row.id } })).rejects.toThrow();
+  await expect(db.childSafetyCase.updateMany({ data: { reportNumber: "1" } })).rejects.toThrow();
+  expect(await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } })).toEqual(kept);
+  expect([await bytesAt(row.lockedKey), await serves(older.key)]).toEqual([[...plain], [404]]);
+  // It can still be opened, and it is under the one that waits.
+  expect((await press(answer, ava, row.id, { do: "show" })).status).toBe(200);
+  expect(await openCase(row.id)).toMatchObject({ reportNumber: kept.reportNumber, reportedBy: "Name of ava", lockedBy: "Name of rae" });
+  expect((await cases()).map(({ id }) => id)).toEqual([newer.row.id, row.id]);
+  expect(JSON.stringify(await cases())).not.toMatch(/\+1312|203\.0|photos\/|locked\/|paper\.test/);
+});
+
+it("puts a wrong call back in Held with its file, for a decision like any other", async () => {
+  for (const [kind, then] of [["photo", letShow], ["banner", keepOut], ["photo", lock]] as const) {
+    const check = await waiting(kind), before = await db.mediaCheck.findUniqueOrThrow({ where: { id: check.id } });
+    expect(await held(rae, check.id, lock)).toBe(204);
+    const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: check.id } });
+    const back = await press(answer, ava, row.id, { do: "not-harm" });
+    expect([back.status, await back.json()]).toEqual([200, { result: "back" }]);
+    expect(await db.mediaCheck.findUniqueOrThrow({ where: { id: check.id } })).toEqual({ ...before, state: "held" });
+    expect([await bytesAt(check.key), await bytesAt(row.lockedKey)]).toEqual([[...plain], null]);
+    expect((await lines("child_safety.not_harm")).at(-1)).toMatchObject({ actorId: "ava", subjectId: row.id, detail: { back: true } });
+    expect(await waits()).toEqual([check.id]);
+    // Private again for its uploader and those who decide, as any held picture is.
+    expect(await serves(check.key)).toEqual([404, 200, 206]);
+    for (const body of [{ do: "report", number: "12345" }, { do: "not-harm" }, { do: "show" }]) expect((await press(answer, ava, row.id, body)).status).toBe(409);
+    expect(await held(rae, check.id, then)).toBe(204);
+    expect(await db.childSafetyCase.count({ where: { subjectId: check.id } })).toBe(then === lock ? 2 : 1);
+    if (then === letShow) expect([(await page()).photoKey, await serves(check.key)]).toEqual([check.key, [200, 206]]);
+    else expect([await bytesAt(check.key), await serves(check.key)]).toEqual([null, [404]]);
+  }
+  expect((await cases()).filter(({ notHarmAt }) => notHarmAt)).toHaveLength(3);
+});
+
+it("leaves a wrong call locked when its file can't be put back, and finishes the rest later", async () => {
+  const quiet = spyOn(sentry, "captureException").mockImplementation(() => "");
+  try {
+    const { id, key, row } = await locked();
+    for (const [name, keys, after] of [["get", /^locked/, 0], ["put", /^photos/, 0], ["get", /^photos/, 0]] as const) {
+      const mend = breaks(name, keys, after);
+      await expect(press(answer, ava, row.id, { do: "not-harm" })).rejects.toThrow();
+      mend();
+      expect([(await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } })).notHarmAt, await db.mediaCheck.count({ where: { id } })]).toEqual([null, 0]);
+      expect([await bytesAt(row.lockedKey), await serves(key)]).toEqual([[...plain], [404]]);
+    }
+    // The locked copy that couldn't go is taken by the hourly job, and never the picture that went back.
+    const mend = breaks("delete", /^locked/);
+    expect(await (await press(answer, ava, row.id, { do: "not-harm" })).json()).toEqual({ result: "back" });
+    mend();
+    expect(await bytesAt(row.lockedKey)).toEqual([...plain]);
+    await sweep({ request: new Request(origin, { method: "POST", headers: { authorization: "Bearer a-secret-for-the-jobs" } }), locals: locals(null) } as never);
+    expect([await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([[...plain], null]);
+  } finally { quiet.mockRestore(); }
+});
+
+it("puts an unreported case first in the Owner's rooms, and in nobody else's", async () => {
+  const pages = ["/staff/desk", "/staff/find", "/staff/child-safety", "/staff/held"];
+  const shell = (staff: Staff) => shellOf(pages)({ staff, viewer: { name: staff.userId } } as never);
+  expect(await shell(ava)).toMatchObject({ unreported: null, rooms: [{ id: "desk" }, { id: "find" }, { id: "child_safety" }, { id: "held" }] });
+  const { row } = await locked(), second = await locked("banner");
+  expect(await shell(ava)).toMatchObject({ unreported: { count: 2, since: row.lockedAt.toISOString() }, rooms: [{ id: "child_safety" }, { id: "desk" }, { id: "find" }, { id: "held" }] });
+  for (const staff of [rae, lena]) {
+    const { unreported, rooms } = await shell(staff);
+    expect([unreported, rooms.map(({ id }) => id)]).toEqual([null, ["desk", "find", "held"]]);
+  }
+  expect((await press(answer, ava, row.id, { do: "report", number: "123456789" })).status).toBe(204);
+  expect((await press(answer, ava, second.row.id, { do: "not-harm" })).status).toBe(200);
+  expect((await shell(ava)).unreported).toBeNull();
+});
+
+it("writes down that a case was opened before it reads it, and stops someone who presses too often", async () => {
+  const { row } = await locked();
+  await db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT nothing_new CHECK (action <> 'child_safety.open' AND action <> 'child_safety.show') NOT VALID`;
+  try {
+    await expect(openCase(row.id)).rejects.toThrow();
+    await expect(press(answer, ava, row.id, { do: "show" })).rejects.toThrow();
+  } finally { await db.$executeRaw`ALTER TABLE "StaffRecord" DROP CONSTRAINT nothing_new`; }
+  await openCase(row.id);
+  expect(await lines("child_safety.open")).toMatchObject([{ actorId: "ava", subjectId: row.id, detail: null }]);
+  const said = await Promise.all(Array.from({ length: 64 }, async () => (await press(answer, ava, row.id, { do: "show" })).status));
+  expect([said.filter(status => status === 200).length <= 60, said.includes(429)]).toEqual([true, true]);
+});

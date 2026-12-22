@@ -2,7 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { empty, respond } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
-import { REFUSAL_REASONS, refuseHeld, showHeld } from "../../profiles/profiles.ts";
+import { lockHeld, REFUSAL_REASONS, refuseHeld, showHeld } from "../../profiles/profiles.ts";
 import { heldRows, type HeldKind } from "../repository.ts";
 import type { HeldQueue, HeldSaid, HeldShow } from "./held.browser.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -46,15 +46,15 @@ export async function heldQueue({ userId, staff }: Access, { searchParams }: URL
 /** `gone` is no longer what they saw, and `own` reads as a missing address does (staff spec, section 2.4). */
 const STATUS = { done: 204, gone: 409, own: 404, no_file: 422 } as const;
 
-/** One decision on one thing. The change, its line and its notice are one transaction, in `profiles`. */
+/** One decision on one thing, or its lock. The change, its line and its notice are one transaction, in `profiles`. */
 export const decideHeld: PressRun = async ({ staff, userId }, { do: action, reason: said }, { params, locals }) => {
   const id = params.id ?? "", { files } = locals.root;
   const reason = action === "keep-out" ? REFUSAL_REASONS.find(known => known === said) : null;
-  if (reason === undefined || action !== "show" && action !== "keep-out") return empty(400);
+  if (reason === undefined || action !== "show" && action !== "keep-out" && action !== "lock") return empty(400);
   const held = heldRows();
   const limit = await held.limit(userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
   const doneAlone = await held.isOwn(id, userId) && !await held.othersDecide(userId);
   const press = { actorId: userId, job: staff.job, doneAlone };
-  return empty(STATUS[await (reason ? refuseHeld(id, reason, press, files) : showHeld(id, press, files))]);
+  return empty(STATUS[await (action === "lock" ? lockHeld(id, press, files) : reason ? refuseHeld(id, reason, press, files) : showHeld(id, press, files))]);
 };

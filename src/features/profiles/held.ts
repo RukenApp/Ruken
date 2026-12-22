@@ -2,9 +2,10 @@
 import { captureException } from "@sentry/sveltekit";
 import type { FileStore } from "../../lib/files/store.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { settleCases } from "../childsafety/childsafety.ts";
 import type { Press } from "../record/record.ts";
 import type { HeldResult, RefusalReason } from "./ports.ts";
-import { decideMedia, forgetPictures, waitingPicture } from "./repository.ts";
+import { decideMedia, forgetPictures, lockMedia, returnMedia, waitingPicture, type LockRoom, type SeenPicture } from "./repository.ts";
 
 /** Lets a waiting picture, banner or link show. Anything but `done` changed nothing. */
 export function showHeld(id: string, press: Press, files: FileStore, clock: Clock = systemClock) {
@@ -14,6 +15,32 @@ export function showHeld(id: string, press: Press, files: FileStore, clock: Cloc
 /** Keeps it out and tells its owner why. Anything but `done` changed nothing. */
 export function refuseHeld(id: string, reason: RefusalReason, press: Press, files: FileStore, clock: Clock = systemClock) {
   return decide(id, press, reason, files, clock);
+}
+
+/**
+ * Locks a person's photo or banner that could harm a child, up or waiting, and moves its file where nobody is served it.
+ * `room` is where it was pressed. `done` is locked, moved or not: a move that fails is finished later. Anything else
+ * changed nothing.
+ */
+export async function lockPicture(seen: SeenPicture, press: Press, room: LockRoom, files: FileStore, clock: Clock = systemClock): Promise<HeldResult> {
+  // A row comes before its file, so one can wait with nothing to lock. A store that can't say never stops the lock.
+  if (!await files.head(seen.key).catch(() => true)) return seen.ownerId === press.actorId && !press.doneAlone ? "own" : "no_file";
+  const locked = await lockMedia(seen, press, room, clock);
+  if (locked.result === "done") await settleCases(files, locked.caseId);
+  return locked.result;
+}
+
+/** Locks one that waits in Held, by its check. */
+export async function lockHeld(id: string, press: Press, files: FileStore, clock?: Clock): Promise<HeldResult> {
+  const picture = await waitingPicture(id);
+  return picture ? lockPicture(picture, press, "held", files, clock) : "gone";
+}
+
+/** Puts a picture that was locked by mistake back in Held, for a decision like any other. */
+export async function returnLocked(caseId: string, press: Press, files: FileStore, clock: Clock = systemClock) {
+  const result = await returnMedia(caseId, press, files, clock);
+  if (result === "back") await settleCases(files, caseId);
+  return result;
 }
 
 async function decide(id: string, press: Press, reason: RefusalReason | null, files: FileStore, clock: Clock): Promise<HeldResult> {

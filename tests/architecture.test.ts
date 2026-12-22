@@ -32,6 +32,7 @@ const LAYERS = [
   "src/features/feed",
   "src/features/gamefiles",
   "src/features/checks",
+  "src/features/childsafety",
   "src/features/profiles",
   "src/features/playtest",
   "src/features/reviews",
@@ -47,7 +48,7 @@ const LAYERS = [
 
 const BARRELS = [
   "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "feed", "gamefiles",
-  "checks", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "staff",
+  "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "staff",
 ];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
@@ -551,6 +552,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
   const exceptions = {
     accounts: "Own account and purge",
     checks: "Staff and Studio views are unfiltered",
+    childsafety: "The Owner's cases",
     gamefiles: "Game files only",
     games: "Maker credits remain visible",
     membership: "Own membership",
