@@ -28,6 +28,8 @@ async function person(page: Page, info: TestInfo, area: string) {
           value: encodeURIComponent(token + "." + await makeSignature(token, secret)) }]);
         return passStaffDoor(db, context, userId, { id: ownerSession }, job);
       }
+      // WebKit keeps an httpOnly cookie when one that is not comes after it, so the Owner's goes first.
+      await context.clearCookies({ name: "rk_session" });
       await context.addCookies(mine);
       await takeOffStaff(db, id);
       await db.staffAssignment.create({ data: { userId: id, role } });
@@ -44,11 +46,12 @@ async function person(page: Page, info: TestInfo, area: string) {
 
 test("each job sees only its rooms", async ({ page }, info) => {
   const { as, finish } = await person(page, info, "859");
-  const cases = ["To check", "Reports"], paths = { "To check": "/staff/games", Reports: "/staff/reports" };
+  const cases = ["Look up", "To check", "Reports"], look = ["Look up"];
+  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports" };
   try {
     for (const [job, role, said, open] of [
       ["owner", "owner", "Owner", cases], ["lead", "head_curator", "Lead", cases], ["checker", "curator", "Checker", cases],
-      ["help", "support", "Help", []], ["money", "finance", "Money", []], ["read_only", "support", "Read only", []],
+      ["help", "support", "Help", look], ["money", "finance", "Money", look], ["read_only", "support", "Read only", []],
     ] as const) {
       await as(job, role);
       await openApp(page, "/staff");
@@ -111,6 +114,8 @@ test("the room list opens on a phone", async ({ page }, info) => {
     await expect(button(page)).toBeFocused();
     await pressPad(page, PAD.a);
     await expect(link("Desk")).toBeFocused();
+    await pressPad(page, PAD.rt);
+    await expect(link("Look up")).toBeFocused();
     await pressPad(page, PAD.rt);
     await expect(link("To check")).toBeFocused();
     await pressPad(page, PAD.a);

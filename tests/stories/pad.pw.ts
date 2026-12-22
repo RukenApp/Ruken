@@ -43,9 +43,19 @@ test("a card holding typed words asks Leave without saving? first, and Back keep
   await expect(card).toHaveAttribute("aria-label", "Leave without saving?");
   await pressPad(page, PAD.b);
   await expect(card).toHaveAttribute("data-state", "open");
+  await expect(card).toBeFocused();
   await pressPad(page, PAD.b);
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(card).toHaveAttribute("data-state", "closed");
+});
+
+test("Keep editing gives the focus back to the card", async ({ page }) => {
+  await open(page, "Card, asking Leave without saving?");
+  const card = page.locator("dialog");
+  await card.getByRole("button", { name: words.card.keepEditing }).focus();
+  await pressPad(page, PAD.a);
+  await expect(card).toHaveAttribute("data-state", "open");
+  await expect(card).toBeFocused();
 });
 
 test("a card with a step before it is stacked, and shows Back", async ({ page }) => {

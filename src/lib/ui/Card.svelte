@@ -117,6 +117,12 @@
     });
   }
 
+  /** What had the focus goes with the question, so the card takes it. */
+  function stay(): void {
+    go("stay");
+    void tick().then(() => dialog?.focus());
+  }
+
   function askToClose(): void {
     if (busy) return;
     if (now === "asking") return;
@@ -211,7 +217,7 @@
   data-state={now}
   oncancel={(event) => {
     event.preventDefault();
-    if (now === "asking") go("stay");
+    if (now === "asking") stay();
     else askToClose();
   }}
   onclick={(event) => {
@@ -231,7 +237,7 @@
       </div>
       <div class="actions">
         <Button wide onclick={shut}>{words.card.leave}</Button>
-        <Button wide variant="quiet" data-pad-first="" onclick={() => go("stay")}>{words.card.keepEditing}</Button>
+        <Button wide variant="quiet" data-pad-first="" onclick={stay}>{words.card.keepEditing}</Button>
         <HintRow />
       </div>
     {:else}

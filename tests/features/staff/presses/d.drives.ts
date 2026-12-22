@@ -78,7 +78,7 @@ const onMessage = (down: boolean): Drive => ({
 
 /** Unit D's presses. A take-down's reason is typed, so it holds what a person might type and must not be kept as it is. */
 export const drives: Drive[] = [
-  onGame("game.look", { do: "look" }),
+  { ...onGame("game.look", { do: "look" }), again: true },
   onGame("game.let_in", { do: "accept" }),
   onGame("game.send_back", { do: "send-back", parts: [{ part: "name", reason: "rude" }, { part: "about", reason: "something_else", note: "Ask sam@example.test" }] },
     { detail: { name: "rude", about: "something_else" } }),

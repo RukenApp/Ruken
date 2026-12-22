@@ -77,7 +77,7 @@ it("does not let an Owner with an active Checker let in their own game", async (
   expect((await asOwner(press, params, body)).status).toBe(404);
   await hire("help");
   expect((await asOwner(press, params, body)).status).toBe(200);
-  expect(await db.staffRecord.findMany({ where: { subjectId: subject.id }, select: { action: true, doneAlone: true } }))
+  expect(await db.staffRecord.findMany({ where: { subjectId: subject!.id }, select: { action: true, doneAlone: true } }))
     .toEqual([{ action: "game.let_in", doneAlone: true }]);
 });
 
@@ -85,7 +85,7 @@ it("lets someone who reported a game let it in, and hides only Take it down", as
   await hire("checker");
   const { make, press } = drive("/games/", "game.let_in"), { params, body, subject } = await make(db, { reporter: me });
   // A live game with something new waiting can be let in, sent back or taken down.
-  await db.game.update({ where: { id: subject.id }, data: { state: "live", livePullId: (await db.gamePull.findFirstOrThrow({ where: { gameId: subject.id } })).id } });
+  await db.game.update({ where: { id: subject!.id }, data: { state: "live", livePullId: (await db.gamePull.findFirstOrThrow({ where: { gameId: subject!.id } })).id } });
   const { load } = await import("../../../src/routes/staff/games/[slug]/+page.server.ts");
   const page = () => inside(() => load({ params, url: new URL(origin), locals: { root, viewer: { userId: me }, staff: { userId: me, job: "owner", ticks: [], solo: true } } } as never)) as Promise<{ view: { version: string } }>;
   expect((await page()).view).toMatchObject({ own: null, waiting: true, canRemove: false });
