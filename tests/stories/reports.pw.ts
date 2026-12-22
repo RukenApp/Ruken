@@ -1,0 +1,179 @@
+// The staff room Reports and a reported page, where the catalogue test cannot see: what has the focus stays in sight and
+// goes somewhere sensible, and a press that fails loses nothing. The addresses are answered here, as the catalogue has no server.
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PAD, plugInPad, pressPad } from "../support/pad.ts";
+import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
+
+const entries = Object.values(
+  (JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> })
+    .entries,
+);
+const PHONE = { width: 360, height: 640 }, SIDEWAYS = [{ width: 844, height: 320 }, { width: 667, height: 330 }, { width: 844, height: 390 }];
+
+async function open(page: Page, name: string, size: { width: number; height: number } = PHONE): Promise<void> {
+  const story = entries.find((entry) => entry.type === "story" && entry.title === "Staff" && entry.name === name);
+  if (story === undefined) throw new Error(`No story named "${name}"`);
+  await page.setViewportSize(size);
+  await page.goto(storyPath(story.id));
+  await storyHasSettled(page);
+}
+const row = (page: Page, key: string) => page.locator(`[data-report-row="${key}"]`);
+const button = (where: Page | Locator, name: string) => where.getByRole("button", { name, exact: true });
+const pick = (page: Page, key: string) => button(row(page, key), "Pick");
+const PAGE = "page/fastfrog", REVIEW = "review/a", ANSWER = "maker/c";
+
+/** Holds each press until it is given its answer, and keeps what was sent. */
+async function holdPresses(page: Page) {
+  const waiting: { path: string; body: Record<string, unknown>; answer: (status: number) => void }[] = [];
+  await page.route("**/api/staff/**", async (route) => {
+    const status = await new Promise<number>((answer) => waiting.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON(), answer }));
+    await route.fulfill({ status });
+  });
+  return { waiting, async answer(...statuses: number[]) {
+    await expect.poll(() => waiting.length).toBe(statuses.length);
+    const sent = waiting.splice(0);
+    sent.forEach(({ answer }, i) => answer(statuses[i]!));
+    return sent;
+  } };
+}
+
+for (const size of [PHONE, { width: 360, height: 800 }, ...SIDEWAYS])
+  test(`no control of a row that takes the focus is behind the row of buttons at ${size.width}x${size.height}`, async ({ page }) => {
+    await open(page, "ReportsList picked", size);
+    for (const key of [tabKey(page), tabKey(page).replace("Tab", "Shift+Tab")]) {
+      const seen: number[] = [];
+      for (let i = 0; i < 20; i++) {
+        await page.keyboard.press(key);
+        const under = await page.evaluate(() => {
+          const at = document.activeElement!;
+          if (!at.closest("[data-report-row]")) return null;
+          const box = at.getBoundingClientRect(), bar = document.querySelector(".bar")!.getBoundingClientRect();
+          return Math.max(0, Math.round(box.bottom - bar.top), Math.round(document.querySelector("header")!.getBoundingClientRect().bottom - box.top));
+        });
+        if (under !== null) seen.push(under);
+      }
+      expect(seen.length).toBeGreaterThan(5);
+      expect(seen.filter(Boolean), key).toEqual([]);
+    }
+  });
+
+test("a pick box says what it picks, and a thing of your own has none", async ({ page }) => {
+  await open(page, "ReportsList ready");
+  await expect(pick(page, PAGE)).toHaveAccessibleDescription(/^Fast Frog.*@fastfrog.*6 reports/);
+  await expect(button(row(page, "talk/b"), "Pick")).toHaveCount(0);
+  await expect(row(page, "talk/b")).toContainText("Someone else decides");
+});
+
+test("closing the question goes back to the button that asked it", async ({ page }) => {
+  await open(page, "ReportsList picked");
+  for (const name of ["Leave them all up", "Take them all down"]) {
+    await button(page, name).click();
+    await button(page.getByRole("dialog"), "Close").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(button(page, name)).toBeFocused();
+  }
+  await button(page, "Clear").click();
+  await expect(page.locator(".bar")).toHaveCount(0);
+  await expect(page.locator("[data-report-row] button").first()).toBeFocused();
+});
+
+test("one that fails loses no other's answer, and only it is sent again", async ({ page }) => {
+  const { answer } = await holdPresses(page);
+  await open(page, "ReportsList picked");
+  await button(page, "Leave them all up").click();
+  await button(page.getByRole("dialog"), "Leave them all up").click();
+  await expect(page.locator(".bar button", { hasText: "Saving…" })).toHaveCount(1);
+  const sent = await answer(200, 500, 409);
+  expect(sent.map(({ path }) => path)).toEqual(["/api/staff/reports/page/fastfrog", "/api/staff/posts/review/a", "/api/staff/help/c"]);
+  await expect(row(page, PAGE)).toHaveCount(0);
+  await expect(row(page, REVIEW).getByRole("alert")).toBeVisible();
+  await expect(row(page, ANSWER)).toContainText("This one changed. Open it to see what's new.");
+  await expect(page.locator("[data-report-row] button").first()).toBeFocused();
+  await button(page, "Try again").click();
+  expect((await answer(200)).map(({ path }) => path)).toEqual(["/api/staff/posts/review/a"]);
+  await expect(row(page, REVIEW)).toHaveCount(0);
+  await expect(row(page, ANSWER)).toHaveCount(1);
+});
+
+test("the list is nowhere to stay, and a control a person moved to is", async ({ page }) => {
+  const { answer } = await holdPresses(page);
+  await open(page, "ReportsList ready");
+  for (const [key, moved] of [[REVIEW, false], [ANSWER, true]] as const) {
+    await pick(page, key).click();
+    await button(page, "Leave them all up").click();
+    await button(page.getByRole("dialog"), "Leave them all up").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // WebKit gives a clicked button no focus: it goes to the list the button is in.
+    const to = moved ? row(page, PAGE).locator("button").last() : page.locator('.list[tabindex="-1"]');
+    await to.focus();
+    await answer(200);
+    await expect(row(page, key)).toHaveCount(0);
+    if (moved) await expect(to).toBeFocused();
+    else await expect(page.locator("[data-report-row] :focus")).toHaveCount(1);
+  }
+});
+
+test("what is taken is under Yours", async ({ page }) => {
+  const { answer } = await holdPresses(page);
+  await open(page, "ReportsList ready");
+  await pick(page, REVIEW).click();
+  await button(page, "I'll take it").click();
+  expect(await answer(200)).toMatchObject([{ path: "/api/staff/reports", body: { kind: "review", id: "a" } }]);
+  await expect(page.getByText("It's yours.", { exact: true })).toBeVisible();
+  await page.getByRole("radio", { name: "Yours" }).or(button(page, "Yours")).first().click();
+  await expect(page.locator("[data-report-row]")).toHaveCount(2);
+  await expect(row(page, REVIEW)).toBeVisible();
+});
+
+for (const size of [PHONE, ...SIDEWAYS])
+  for (const name of ["ReportsList take all down", "PageCase take down", "PageCase failed"])
+    for (const pad of [false, true])
+      test(`${name} opens with a whole reason and the button in view at ${size.width}x${size.height}${pad ? " with a gamepad" : ""}`, async ({ page }) => {
+        await open(page, name, size);
+        const card = page.getByRole("dialog");
+        if (pad) {
+          await page.evaluate(() => document.documentElement.setAttribute("data-pad", "on"));
+          await expect(card.locator(".hints")).toBeInViewport({ ratio: 1 });
+        }
+        await expect(card.getByRole("radio").first()).toBeInViewport({ ratio: 1 });
+        await expect(card.locator(".actions button").first()).toBeInViewport({ ratio: 1 });
+        const [box, actions, close] = [await card.boundingBox(), await card.locator(".actions").boundingBox(), await button(card, "Close").boundingBox()];
+        expect(actions!.y, "clear of Close").toBeGreaterThanOrEqual(close!.y + close!.height);
+        expect(actions!.y + actions!.height, "inside the card").toBeLessThanOrEqual(box!.y + box!.height + 1);
+      });
+
+for (const size of [PHONE, SIDEWAYS[0]!, SIDEWAYS[1]!])
+  test(`the pad picks a reason for a page and takes it down at ${size.width}x${size.height}`, async ({ page }) => {
+    const { answer } = await holdPresses(page);
+    await plugInPad(page);
+    await open(page, "PageCase ready", size);
+    const card = page.getByRole("dialog"), reasons = card.getByRole("radio"), go = button(card, "Take it down");
+    await button(page, "Take it down").focus();
+    await pressPad(page, PAD.a);
+    await expect(card).toBeVisible();
+    await expect(go).toBeDisabled();
+    await pressPad(page, PAD.b);
+    await expect(card).toHaveCount(0);
+    await expect(button(page, "Take it down")).toBeFocused();
+    await pressPad(page, PAD.a);
+    // The card takes the focus as it opens.
+    await expect(card).toBeFocused();
+    await reasons.nth(2).focus();
+    await pressPad(page, PAD.a);
+    await expect(reasons.nth(2)).toBeChecked();
+    const focused = () => go.evaluate((el) => el === document.activeElement);
+    for (let i = 0; i < 8 && !await focused(); i++) await pressPad(page, size === PHONE ? PAD.down : i ? PAD.down : PAD.right);
+    await expect(go).toBeFocused();
+    await pressPad(page, PAD.a);
+    expect(await answer(500)).toMatchObject([{ path: "/api/staff/reports/page/fastfrog", body: { do: "take-down", reason: "copied", version: "sample" } }]);
+    // It stays open with what was picked, and says it didn't go through.
+    await expect(card.getByRole("alert")).toBeVisible();
+    await expect(reasons.nth(2)).toBeChecked();
+    await go.click();
+    await answer(200);
+    await expect(card).toHaveCount(0);
+    await expect(page.locator(".staff [role=status]")).toBeFocused();
+    await expect(page.locator(".staff [role=status]")).toHaveText("Taken down. We told its owner and the people who reported it.");
+  });

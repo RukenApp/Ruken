@@ -23,6 +23,7 @@
     view: ReportQueue; onback?: () => void;
     sample?: { show?: Show; picked?: number; ask?: "leave" | "down"; results?: Result[]; said?: string };
   } = $props();
+  const uid = $props.id();
   const { locale, moderation } = getWords();
   const staff = pickStaffWords(locale), { queue: w, shell } = staff, help = pickGetHelpWords(locale).report.reasons;
   const notes = { done: "", gone: staff.held.gone, changed: w.again, limited: shell.limited, failed: staff.failed };
@@ -107,9 +108,10 @@
     const message = [done.length && all(done.length), unsure && staff.held.unsure(unsure), not && w.someFailed(not)].filter(Boolean).join(" ");
     toast = again.length ? { message, kind: "failed", retry: () => run(go, again, reason) } : { message, kind: not ? "note" : "plain" };
     await tick();
-    // The row of buttons is gone, and the focus with it. Someone who went on to something else meanwhile stays there.
+    // The row of buttons is gone, and the focus with it. Someone who went on to something else meanwhile stays there. The
+    // list itself is nowhere: WebKit puts the focus there when a button in it is clicked.
     const at = document.activeElement;
-    if (at && at !== document.body && at.isConnected) return;
+    if (at && at !== document.body && at !== list) return;
     const left = [...list?.querySelectorAll<HTMLElement>("[data-report-row]") ?? []];
     ((left[place] ?? left.at(-1))?.querySelector<HTMLElement>("button") ?? list)?.focus();
   }
@@ -126,12 +128,12 @@
       {@const result = results[key]}
       <article data-report-row={key} data-state={result ?? "rest"}>
         {#if !row.own && result !== "gone" && result !== "changed"}
-          <button type="button" class="pick" aria-pressed={on} aria-label={w.pick + " · " + title(row)} disabled={!!going}
+          <button type="button" class="pick" aria-pressed={on} aria-label={w.pick} aria-describedby={uid + key} disabled={!!going}
             onclick={() => picked = on ? picked.filter(other => other !== key) : [...picked, key]}>
             <span>{#if on}<Icon name="check" size="small" />{/if}</span>
           </button>
         {/if}
-        <div>
+        <div id={uid + key}>
           <Row title={title(row)} line={line(row)} onclick={() => visit(address(row))} />
           {#if result && notes[result]}<p role="alert">{notes[result]}</p>{/if}
         </div>
@@ -173,10 +175,16 @@
   .pick span { display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border: var(--line) solid var(--sage); border-radius: var(--radius-box); }
   .pick[aria-pressed="true"] span { border-color: var(--pay-light); background: var(--felt-deep); color: var(--pay-light); }
   .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; background: var(--felt); }
-  .bar b { flex: 1 1 auto; font-weight: var(--weight-strong); }
+  .bar b { flex: 1 0 auto; font-weight: var(--weight-strong); }
+  .bar small { flex: 1 1 10rem; }
+  .bar :global(button) { flex: none; padding-inline: var(--space-3); font-size: var(--text-md); line-height: var(--line-tight); }
+  /* On a short sideways phone it is one row, so the list keeps most of the height. */
+  @media (max-height: 25rem) and (min-width: 37.501rem) {
+    .bar { flex-wrap: nowrap; padding: var(--space-2) 0; }
+  }
   @media (max-width: 37.5rem) {
     .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .bar :global(button) { padding-inline: var(--space-2); font-size: var(--text-md); line-height: var(--line-tight); }
+    .bar :global(button) { padding-inline: var(--space-2); }
     .bar :global(.plain) { justify-self: end; }
     .bar > :global(:last-child) { grid-column: 1 / -1; }
   }
