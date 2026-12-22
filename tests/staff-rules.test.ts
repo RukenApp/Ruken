@@ -29,6 +29,8 @@ describe("the record's one home", () => {
 
   /** The home adds and reads lines through Prisma. No other file names the tables, and no file writes SQL about them. */
   function lines(path: string, source?: string): string[] {
+    // Most files never mention them, and parsing all of src/ is slow.
+    if (!/staffRecord|aiCall/i.test(source ?? readFileSync(path, "utf8"))) return [];
     const text = code(path, source);
     const tables = [...text.matchAll(/\b(?:StaffRecord|AiCall)\b/g)].map(([name]) => `${path} names ${name}: ask src/features/record`);
     const uses = [...text.matchAll(/\b(?:staffRecord|aiCall)\b(?:\s*\.\s*(\w+))?/g)];
@@ -154,13 +156,13 @@ const MODELS = new Map(files("prisma/schema", /\.prisma$/).flatMap(path =>
 const PERSONAL = /\b(?:phoneNumber|email|paperEmail|adultOn|ipAddress|identifier)\b/;
 const HOLDERS = [...MODELS].filter(([, fields]) => [...fields.keys()].some(field => PERSONAL.test(field))).map(([name]) => name);
 
-/** What the staff AI's folder may load: the library, but on the server side only the ports; the staff types; the reads. */
+/** What the staff AI's folder may load: the library, but on the server side only the ports; the staff types; the reads; and its own files. */
 function aiLoads(source: string, path = staff + "ai/writer.ts"): string[] {
   const loaded = [...imports(path, source), ...(/\bimport\.meta\b/.test(code(path, source)) ? ["import.meta"] : [])];
   return loaded.filter(from => {
     const to = target(path, from) ?? "";
     if (to.startsWith("src/lib/server/")) return !/^src\/lib\/server\/(?:ai-decisions|ai-writer|picture-check|link-check)\.ts$/.test(to);
-    return !to.startsWith("src/lib/") && to !== staff + "ports.ts" && to !== reads;
+    return !to.startsWith("src/lib/") && !to.startsWith(staff + "ai/") && to !== staff + "ports.ts" && to !== reads;
   }).map(from => `${path} loads ${from}: read through ../store/reads.ts, and let the room outside this folder write`);
 }
 
@@ -293,7 +295,7 @@ describe("the staff AI only reads", () => {
       ],
       allowed: [
         'import { openReports } from "../store/reads.ts";', 'import type { Brief } from "../ports.ts";',
-        'import type { Writer } from "../../../lib/server/ai-writer.ts";', 'import { systemClock } from "../../../lib/clock.ts";',
+        'import type { Writer } from "../../../lib/server/ai-writer.ts";', 'import { systemClock } from "../../../lib/clock.ts";', 'import { asked } from "./decisions.ts";',
       ],
     });
   });
