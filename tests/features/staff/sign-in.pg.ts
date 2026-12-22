@@ -14,12 +14,18 @@ beforeAll(async () => { database = await startTestDatabase(); }, 60_000);
 beforeEach(async () => { t = await openDoor(database); });
 afterAll(async () => { await database?.stop(); });
 
+const rolesOf = async (userId: string) =>
+  (await t.db.staffAssignment.findMany({ where: { userId }, select: { role: true } })).map(({ role }) => role).sort();
+
 describe("set up", () => {
   const door = () => staffDoor(t.root, t.clock);
   const open = (who: Person) => t.inside(() => door().open(who));
 
-  it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], ["moderator", "checker"], ["support", "help"], ["finance", "money"]] as const)(
-    "puts someone with the %s role on staff as %s when their first six numbers are right", async (role, job) => {
+  it.each([
+    ["owner", "owner", ["owner"]], ["head_curator", "lead", ["head_curator", "moderator"]], ["curator", "checker", ["curator"]],
+    ["moderator", "checker", ["curator", "moderator"]], ["support", "help", ["support"]], ["finance", "money", ["finance"]],
+  ] as const)(
+    "puts someone with the %s role on staff as %s when their first six numbers are right", async (role, job, roles) => {
       const who = await t.person("new", { role });
       const shown = await open(who);
       if (shown.state !== "set-up") throw new Error(shown.state);
@@ -37,7 +43,7 @@ describe("set up", () => {
         userId: "new", sessionId: expect.any(String), job, ticks: [], firstWeek: false, solo: true,
       });
       expect(await t.lines()).toEqual(["sign_in.set_up new"]);
-      expect(await t.db.staffAssignment.findMany({ select: { role: true } })).toEqual([{ role }]);
+      expect(await rolesOf("new")).toEqual([...roles]);
       // Shown once: the secret is sealed, and nothing hands it out again.
       expect((await open(who)).state).toBe("code");
       const app = await t.db.staffCodeApp.findUniqueOrThrow({ where: { userId: "new" } });
@@ -45,6 +51,17 @@ describe("set up", () => {
       // The first six numbers are used up.
       expect(await t.rows.signIn("new", who.sessionId, right, key)).toEqual({ outcome: "wrong" });
     });
+
+  it("takes no role away from someone who held more than their job does", async () => {
+    const who = await t.person("new", { role: "moderator" });
+    await t.db.staffAssignment.createMany({ data: [{ userId: "new", role: "finance" }, { userId: "new", role: "support" }] });
+    const shown = await open(who);
+    if (shown.state !== "set-up") throw new Error(shown.state);
+    const result = await t.inside(async () => door().setUp(who, await codeAt(fromBase32(shown.key)!, t.clock.epochMs())));
+    if (result.outcome !== "in") throw new Error(result.outcome);
+    expect(await t.rows.session(result.token, who, true)).toMatchObject({ job: "checker" });
+    expect(await rolesOf("new")).toEqual(["curator", "finance", "moderator", "support"]);
+  });
 
   it("keeps the job and the first week of someone a Lead added", async () => {
     const who = await t.person("new", { job: "money" });
@@ -321,7 +338,7 @@ describe("someone whose job has ended or is paused", () => {
 });
 
 it("does nothing at all when the record cannot be written", async () => {
-  const who = await t.person("checker", { job: "checker", app: true }), fresh = await t.person("new", { role: "curator" });
+  const who = await t.person("checker", { job: "checker", app: true }), fresh = await t.person("new", { role: "moderator" });
   await t.person("lead", { job: "lead" });
   const token = await t.signedIn(who), staff = (await t.rows.session(token, who, true))!;
   const owner = await t.person("owner", { job: "owner", app: true });
@@ -330,7 +347,7 @@ it("does nothing at all when the record cannot be written", async () => {
   await t.db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT "refuse_all" CHECK (false) NOT VALID`;
   const kept = async () => JSON.stringify([
     await t.db.staffMember.findMany({ orderBy: { userId: "asc" } }), await t.db.staffSession.findMany(), await t.db.rateLimit.findMany(),
-    await t.db.staffCodeApp.findMany({ orderBy: { userId: "asc" } }),
+    await t.db.staffCodeApp.findMany({ orderBy: { userId: "asc" } }), await t.db.staffAssignment.findMany(),
   ], (_, value) => typeof value === "bigint" ? String(value) : value);
   const before = await kept();
   const wrong = await t.wrongCode();
