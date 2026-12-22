@@ -26,8 +26,8 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
   } else if (kind === "talk" || kind === "reply") {
     const row = await postCase(userId, kind === "talk" ? { talkId: id } : { replyId: id });
     if (row) return {
-      kind, id, version: row.version, own: ownFor(access, row.own), writer: row.user.name,
-      ...("title" in row ? { title: row.title, words: row.body, game: row.game } : { words: row.words, game: row.talk.game }),
+      kind, id, version: row.version, own: ownFor(access, row.own), writer: row.user.name, game: row.game,
+      ...("title" in row ? { title: row.title, words: row.body } : { words: row.words }),
       reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })),
     };
   }

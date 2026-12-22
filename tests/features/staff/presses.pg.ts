@@ -130,7 +130,7 @@ describe("a staff press", () => {
     const address = { games: "games/[slug]", reports: "reports/[slug]", posts: "reports/post/[kind=post]/[id=id]", help: "reports/help/[id=id]" };
     for (const { drive, whose } of [...cases, ...drives.filter(({ own }) => own).map(drive => ({ drive, whose: "nobody" }))]) {
       const { params } = await drive.make(db, { [whose]: "job-checker" }), room = drive.press.split("/")[3] as keyof typeof address;
-      const at = room === "help" ? { id: params.message } : params, own = { writer: "yours", reporter: "reported" }[whose] ?? null;
+      const at = room === "help" ? { id: params.message } : params, own = { writer: "yours", reporter: "reported", maker: "on_your_game" }[whose] ?? null;
       expect((await page(address[room], at, false)).view.own, drive.action + " " + whose).toBe(own);
       expect((await page(address[room], at, true)).view.own).toBeNull();
     }
