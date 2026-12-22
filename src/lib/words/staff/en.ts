@@ -166,6 +166,8 @@ export const words = {
   account: {
     title: "Account", about: "About", since: (date: string) => `On Ruken since ${date}`, own: "This is you", owns: (studio: string) => `Owner of ${studio}`,
     pages: "Pages", noPage: "No page yet", games: "Games", noGames: "No games", reports: "Reports about them", noReports: "No reports",
+    ownReports: "Reports about you", allReports: "See all reports", ownNothing: "You haven't done anything here.",
+    gone: { title: "This account is gone", line: "It was deleted, or it was never here.", back: "Back to Look up" },
     page: { up: "Page is up", down: "Ruken took it down", off: "Not up" },
     strikes: "Strikes and suspensions", noStrikes: "No strikes", happened: "What happened", nothing: "Nothing yet.",
     seeRecord: "See what staff did here",
@@ -177,15 +179,17 @@ export const words = {
   // The WhyGate. The keys are the reasons the server takes.
   details: {
     title: "Personal details", line: "Their phone number and where they sign in stay hidden until you say why.", show: "Show them",
+    ownLine: "Your phone number and where you sign in stay hidden until you say why.",
     question: "Why do you need to see them?", hint: "Pick one. This look goes in the record with your reason.",
     why: { help: "A help chat", report: "A report", money: "Money", law: "The law", lead: "Owner and Leads" },
-    phone: "Phone", signsIn: "Signs in from", noPlaces: "Not signed in anywhere",
+    phone: "Phone", noPhone: "No phone number", signsIn: "Signs in from", noPlaces: "Not signed in anywhere",
     seen: (why: string) => `You said why: ${why}. This look is in the record. They hide again when you leave this page.`,
     hide: "Hide again", failed: "We couldn't show them. Try again.",
   },
   staffNotes: {
     title: "Staff notes", none: "No notes yet.", add: "Add a note", label: "Your note", save: "Save note", cancel: "Don't",
     hint: "Only staff see notes. Nobody can change or delete one. Notes go in the record.", saved: "Note saved.",
+    private: "Don't write phone numbers, addresses or other private details.", older: "Older notes aren't shown.",
     by: (name: string, time: string) => `${name} · ${time}`, empty: "Write something first.",
   },
   // What our AI found, on a case. `sure` is the word for its score; people press every button.
