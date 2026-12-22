@@ -27,6 +27,7 @@ it.each([
   [{ action: "report.post.leave_up", about: { kind: "reply", name: null } }, "Theo kept a reply up"],
   [{ action: "report.post.take_down", about: { kind: "talk", name: null } }, "Theo took a talk down"],
   [{ action: "report.message.take_down", about: { kind: "message", name: "Rain Cats" } }, "Theo took a help answer about Rain Cats down"],
+  [{ action: "account.miss", about: null }, "Theo looked for a phone number nobody has"],
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
   [{ actor: "system", action: "sign_in.reset", about: { kind: "account", name: "Ava" } }, "The owner's code app was reset by the reset job"],

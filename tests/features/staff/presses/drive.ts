@@ -11,7 +11,11 @@ export type Made = {
  * works, when it is refused and when its line cannot be kept. Each unit keeps its own in `<unit>.drives.ts`.
  * `whose` says who wrote or made what the press is about, who reported it, and who made the game a post is on. `own` names which
  * of them there is, so the press is made on the presser's own case too, which someone else has to decide.
- * `again` marks a press that is a new one each time it is sent, and `alone` one whose line is all it writes.
+ * `again` marks a press that is a new one each time it is sent, and `alone` one whose line is all it writes. `room` is the
+ * line's room when the address does not say it, and `limit` what the press counts against when that is not every decision's.
  */
 export type Whose = { writer?: string; reporter?: string; maker?: string };
-export type Drive = { press: string; action: string; own?: (keyof Whose)[]; again?: true; alone?: true; make: (db: Db, whose: Whose) => Promise<Made> };
+export type Drive = {
+  press: string; action: string; own?: (keyof Whose)[]; again?: true; alone?: true; room?: string; limit?: string;
+  make: (db: Db, whose: Whose) => Promise<Made>;
+};

@@ -88,6 +88,11 @@ async function measureControls(page: Page, viewport: boolean): Promise<string[]>
   }, { selector: CONTROLS, viewport });
 }
 
+/** How far in from what its tile holds each tile's title starts, in pixels. 0 is lined up. */
+export async function tileTitleOffsets(page: Page): Promise<number[]> {
+  return page.locator(".tile").evaluateAll((all) => all.map((tile) =>
+    Math.round(tile.querySelector("h2")!.getBoundingClientRect().left - tile.querySelector(".body")!.getBoundingClientRect().left)));
+}
 
 /** Nothing running past the bottom of the screen: the page does not scroll down, and no `selector` box ends below it. */
 export async function heightProblems(page: Page, selector: string): Promise<string[]> {

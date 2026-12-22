@@ -19,15 +19,19 @@ type Person = { id: string; job: Job; ticks: Tick[] };
 const origin = "https://example.test", reason = "other" as const;
 const root = { files: new MemoryFileStore(), auth: { production: false }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
+const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id;
 
 /** Each address, the jobs it opens for in 2.4's table, and the tick that opens it for someone else. */
 const checkers: Job[] = ["owner", "lead", "checker"];
 const games = { jobs: checkers, tick: "to_check" } as const, reports = { jobs: checkers, tick: "safety" } as const;
+const lookers = { jobs: ["owner", "lead", "checker", "help", "money"], tick: "help" } as const;
 const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonly Job[]; tick?: Tick; press?: object }> = {
   "/staff": { jobs },
   "/staff/desk": { jobs },
+  "/staff/find": lookers,
+  "/staff/accounts/[id=id]": { params: { id: member }, ...lookers },
   "/staff/games": games,
   "/staff/games/[slug]": { params: { slug: waiting }, ...games },
   "/staff/reports": reports,
@@ -36,6 +40,9 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/reports/help/[id=id]": { params: { id: answer }, ...reports },
   "/staff/record": { jobs },
   "/api/staff/record": { jobs, press: { first: "any", last: "any", count: 1 } },
+  "/api/staff/find": { ...lookers, press: { q: "+1 312 555 0100" } },
+  "/api/staff/accounts/[id=id]/details": { params: { id: member }, ...lookers, press: { why: "help" } },
+  "/api/staff/notes": { ...lookers, press: { account: member, words: "Because." } },
   "/api/staff/games/[slug]": { params: { slug: waiting }, ...games, press: { do: "take-down", reason: "Because." } },
   "/api/staff/reports/[slug]": { params: { slug }, ...reports, press: { do: "leave-up" } },
   "/api/staff/posts/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports,
@@ -113,12 +120,12 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.game.findMany({ where: { slug: { in: [slug, waiting] } }, orderBy: { id: "asc" }, select: { state: true, changedAt: true } }),
     await db.playerReview.findUnique({ where: { id: review } }), await db.helpMessage.findUnique({ where: { id: answer } }),
     await db.gameReport.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
-    await db.staffRecord.count(), await db.commandReceipt.count(),
+    await db.staffRecord.count(), await db.staffNote.count(), await db.commandReceipt.count(),
   ]);
   const before = await rows();
-  for (const [address, { jobs: open, press }] of Object.entries(ADDRESSES)) {
+  for (const [address, { press, jobs: open, tick }] of Object.entries(ADDRESSES)) {
     if (!press) continue;
-    for (const who of [null, ...people.filter(({ job, ticks }) => !open.includes(job) && !ticks.some(tick => tick === "to_check" || tick === "safety"))])
+    for (const who of [null, ...people.filter(({ job, ticks }) => !open.includes(job) && !ticks.some(one => one === tick))])
       expect((await visit(address, who, press)).status, address + " " + who?.id).toBe(404);
   }
   expect(await rows()).toBe(before);

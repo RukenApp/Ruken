@@ -114,20 +114,20 @@ it("names nobody who has left, and still shows their lines", () => inside(async 
 }));
 
 it("sorts lines into the four chips and finds them by action, person and subject", () => inside(async () => {
-  const actions = ["report.page.take_down", "account.open", "account.details", "account.strike", "sign_in", "sign_in.wrong_code", "signing.other"];
+  const actions = ["report.page.take_down", "account.open", "account.miss", "account.details", "account.strike", "sign_in", "sign_in.wrong_code", "signing.other"];
   await write(...actions.map((action, n) => line({ action, at: minutes(n) })),
-    { actor: "ai", at: minutes(8), action: "post.hide", room: "held", subjectKind: "review", subjectId: "seed_review" });
+    { actor: "ai", at: minutes(9), action: "post.hide", room: "held", subjectKind: "review", subjectId: "seed_review" });
   const found = async (ask: object) => (await recordLines({ see: "every", ...ask }))!.lines.map(({ action }) => action).reverse();
   expect(await found({ show: "presses" })).toEqual(["report.page.take_down", "account.strike", "signing.other"]);
-  expect(await found({ show: "look_ups" })).toEqual(["account.open", "account.details"]);
+  expect(await found({ show: "look_ups" })).toEqual(["account.open", "account.miss", "account.details"]);
   expect(await found({ show: "sign_ins" })).toEqual(["sign_in", "sign_in.wrong_code"]);
   expect(await found({ show: "ai" })).toEqual(["post.hide"]);
-  const any = (sought: object) => ({ any: { actions: [], kinds: [], actors: [], subjects: [], ...sought } });
+  const any = (sought: object) => ({ any: sought });
   expect(await found(any({ actions: ["account.open", "account.strike"] }))).toEqual(["account.open", "account.strike"]);
   expect(await found(any({ kinds: ["review"] }))).toEqual(["post.hide"]);
   expect(await found(any({ subjects: [{ kind: "review", id: "seed_review" }], actions: ["sign_in"] }))).toEqual(["sign_in", "post.hide"]);
   expect(await found(any({ subjects: [{ kind: "talk", id: "seed_review" }] }))).toEqual([]);
-  expect(await found(any({ actors: ["checker"] }))).toHaveLength(7);
+  expect(await found(any({ actors: ["checker"] }))).toHaveLength(8);
   expect(await found({ show: "look_ups", ...any({ actions: ["account.strike"] }) })).toEqual([]);
   // A search that came to nothing finds nothing, and never everything.
   expect(await found(any({}))).toEqual([]);
@@ -305,10 +305,9 @@ it("reads a deep page and one subject from their indexes, not every newer line",
       expect((await recordLines({ see: "every", cursor }))!.lines[0]!.id).toBe("line19000");
       expect((await aiCalls({ see: "every", cursor }))!.calls[0]!.id).toBe("call19000");
       expect((await recordLines({ see: "every", about: { kind: "account", id: "member7" } }))!.lines).toHaveLength(40);
-      const none = { actions: [], kinds: [], actors: [], subjects: [] };
-      expect((await recordLines({ see: "every", any: { ...none, actions: ["game.let_in"], actors: ["nobody"], subjects: [{ kind: "account", id: "member7" }] } }))!.lines).toHaveLength(40);
+      expect((await recordLines({ see: "every", any: { actions: ["game.let_in"], actors: ["nobody"], subjects: [{ kind: "account", id: "member7" }] } }))!.lines).toHaveLength(40);
       // Nothing to look for asks the database nothing.
-      expect((await recordLines({ see: "every", any: none }))!.lines).toEqual([]);
+      expect((await recordLines({ see: "every", any: {} }))!.lines).toEqual([]);
       return new Response();
     } });
   } finally { await logged.$disconnect(); }

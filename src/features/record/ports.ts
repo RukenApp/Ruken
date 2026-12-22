@@ -20,7 +20,7 @@ export type Detail = Record<string, string | number | boolean>;
 
 /**
  * `action` is a dotted name, such as `report.page.take_down`. Two groups of names decide a chip in the Record room:
- * `sign_in` and `sign_in.*` are sign-ins, and `account.open` and `account.details` are look-ups.
+ * `sign_in` and `sign_in.*` are sign-ins, and `account.open`, `account.miss` and `account.details` are look-ups.
  */
 export type NewLine = Actor & Subject & {
   at: Date; action: string; room: string; why?: string; doneAlone?: boolean; aiCallId?: string; detail?: Detail;
@@ -51,8 +51,8 @@ export type See = "every" | { own: string };
 export type RecordShow = "presses" | "ai" | "look_ups" | "sign_ins";
 export type RecordAsk = { see: See; search?: string; cursor?: string | null };
 type About = { kind: string; id: string };
-/** What a search came to: a line matches when it has one of these. Each has an index, so nothing reads the whole record. */
-export type Sought = { actions: string[]; kinds: string[]; actors: string[]; subjects: About[] };
+/** What to look for: a line matches when it has one of these. Each has an index, so nothing reads the whole record. */
+export type Sought = { actions?: string[]; kinds?: string[]; actors?: string[]; subjects?: About[] };
 /** `about` is one subject, matched exactly. */
 export type LineAsk = Omit<RecordAsk, "search"> & { show?: RecordShow; about?: About; any?: Sought };
 

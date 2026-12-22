@@ -54,7 +54,7 @@
   onDestroy(() => { turn++; clearTimeout(wait); });
   const request = ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch;
 
-  let room: HTMLElement, form: HTMLFormElement;
+  let room: HTMLElement;
   /** When the control that had the focus is gone, the focus goes to `to`. Someone who has moved on is left where they are. */
   async function follow(held: Element | null, to: string) {
     await tick();
@@ -90,8 +90,6 @@
   }
   function search(value: string) {
     typed = value;
-    // Clear takes itself away.
-    if (!value && form.contains(document.activeElement)) form.querySelector("input")?.focus();
     clearTimeout(wait);
     if (value.trim() !== asked) wait = setTimeout(() => void read(), 400);
   }
@@ -134,7 +132,7 @@
       <!-- Beside the button that tries again. -->
       {#if listed && said && "failed" in said}<p class="bad" role="alert">{said.failed}</p>{/if}
     </header>
-    <form role="search" bind:this={form} onsubmit={event => { event.preventDefault(); void read(); }}>
+    <form role="search" onsubmit={event => { event.preventDefault(); void read(); }}>
       <SearchField label={r.search} placeholder={view.all ? r.hint : r.ownHint} maxlength={LONGEST_SEARCH} value={typed} oninput={search} search={now === "loading" ? "looking" : "idle"} />
     </form>
     {#if view.all}<Chips label={r.title} chips={filters} value={[show ?? everything]} onpick={filter} />{/if}

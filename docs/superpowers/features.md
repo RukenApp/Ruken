@@ -426,12 +426,20 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - What staff and the AI did, by filter and by search: `tests/journeys/staff/record.pw.ts` › `every press shows in the Record`
 - `tests/journeys/staff/record.pw.ts` › `a Checker sees only their own lines`. The same rule for every job, on the server's answer: `tests/features/staff/record-room.pg.ts`
 - `tests/journeys/staff/record.pw.ts` › `the Record saves as a file`
+- `tests/journeys/staff/record.pw.ts` › `the focus stays with the lines when a control goes away`
 
 ### E. Reports on pages and people
 
 ### F. Strikes, suspensions and look again
 
 ### G. Look up and the account page
+
+- Who finds whom, and by what, is held by `tests/features/staff/find.pg.ts`: a whole phone number finds its account, a part of one answers what an unknown number does, each one is written down without the number, and 30 in an hour is the most.
+- `tests/features/staff/account.pg.ts` holds that the account page's first response has no phone number and no sign-in place, that a why is in the record before either is read, and that a note is kept once with its line.
+- `tests/journeys/staff/look-up.pw.ts` › `look up finds a member and opens their account`
+- `tests/journeys/staff/look-up.pw.ts` › `personal details wait for a why`
+- `tests/journeys/staff/look-up.pw.ts` › `a staff note is kept`
+- `tests/journeys/staff/look-up.pw.ts` › `an account that is gone and too many looks both say so on a staff page`
 
 ### H. Pictures, banners and links checked first
 
