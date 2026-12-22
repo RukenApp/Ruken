@@ -5,7 +5,7 @@
 import { describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join } from "node:path/posix";
 import ts from "typescript";
 import { addressOf, exportsOf, files, imports, parse, target, UNREADABLE } from "./support/source.ts";
 

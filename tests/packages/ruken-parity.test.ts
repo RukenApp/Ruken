@@ -1,8 +1,9 @@
 import { expect, it } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join } from "node:path/posix";
 import { execFileSync } from "node:child_process";
 import { COMMANDS } from "../../packages/ruken/cli.js";
+import { slashed } from "../../scripts/paths.ts";
 
 const directory = "packages/ruken/parity";
 type Row = { id: string; command: string; mcp: string | null; built: boolean; actions: string[] };
@@ -19,7 +20,7 @@ it("covers every maker endpoint, form action and game state action", async () =>
   const actions = [];
   for (const folder of ["make", "api/make"]) {
     const root = join("src/routes", folder);
-    for (const file of readdirSync(root, { recursive: true, encoding: "utf8" })) {
+    for (const file of readdirSync(root, { recursive: true, encoding: "utf8" }).map(path => slashed(path))) {
       if (!/\+(page\.server|server)\.ts$/.test(file)) continue;
       const route = join(folder, dirname(file));
       const module = await import("../../" + join(root, file));

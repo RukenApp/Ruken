@@ -1,6 +1,6 @@
 // How the architecture rules read the source: which files there are, what each one loads, and what a route exports.
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join } from "node:path/posix";
 import ts from "typescript";
 
 export function files(dir: string, extensions = /\.(ts|svelte)$/): string[] {
