@@ -67,7 +67,11 @@ const identify: Handle = async ({ event, resolve }) => {
     }
   }
   if (locals.held && page && !HELD_PAGES.test(event.route.id ?? "")) {
-    const response = new Response(null, { status: 303, headers: { location: "/held", "cache-control": "private, no-store" } });
+    const headers = { "cache-control": "private, no-store" };
+    // A form the page sends by itself reads its answer as JSON. It would follow a plain redirect and fail on the page.
+    const response = request.headers.get("x-sveltekit-action") === "true"
+      ? Response.json({ type: "redirect", status: 303, location: "/held" }, { headers })
+      : new Response(null, { status: 303, headers: { ...headers, location: "/held" } });
     for (const line of refreshed) response.headers.append("set-cookie", line);
     return response;
   }

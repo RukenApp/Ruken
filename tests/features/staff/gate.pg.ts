@@ -61,9 +61,9 @@ afterAll(async () => {
   await database?.stop();
 });
 
-type Visit = { who?: string; token?: string; method?: string; data?: boolean; answer?: number };
+type Visit = { who?: string; token?: string; method?: string; data?: boolean; answer?: number; headers?: Record<string, string> };
 /** What the hook answers, and whether the route itself ever ran. */
-async function visit(id: string, { who, token, method = "GET", data = false, answer = 200 }: Visit = {}) {
+async function visit(id: string, { who, token, method = "GET", data = false, answer = 200, headers = {} }: Visit = {}) {
   const url = new URL(origin + id.replace(/\/\([^)]*\)/g, "").replace(/\[[^\]]+\]/g, "any"));
   const jar = new Map(token ? [["rk_staff", token]] : []);
   if (who) jar.set("rk_session", who + "." + createHmac("sha256", secret).update(who).digest("base64"));
@@ -72,7 +72,7 @@ async function visit(id: string, { who, token, method = "GET", data = false, ans
   const event = {
     url, route: { id }, isDataRequest: data, locals: {}, cookies: { get: (name: string) => jar.get(name), set() {}, delete() {},
       parse: (line: string) => ({ name: line.split("=")[0] }) },
-    request: new Request(url, { method, headers: { ...(cookie && { cookie }), ...(method !== "GET" && { origin }) } }),
+    request: new Request(url, { method, headers: { ...(cookie && { cookie }), ...(method !== "GET" && { origin }), ...headers } }),
   };
   const resolve = async ({ locals }: { locals: App.Locals }) => {
     ran = locals;
@@ -166,6 +166,10 @@ it("sends a suspended person to their one page from every other, and reads them 
         expect([status, body, ran, headers.get("location"), headers.get("cache-control")], id).toEqual([303, "", undefined, "/held", "private, no-store"]);
       }
     }
+    // A form the page sends by itself reads JSON, so its way to the one page is in there.
+    const sent = await visit("/make/page/[room]", { ...held, method: "POST", headers: { "x-sveltekit-action": "true" } });
+    expect([sent.status, JSON.parse(sent.body), sent.ran, sent.headers.get("cache-control")])
+      .toEqual([200, { type: "redirect", status: 303, location: "/held" }, undefined, "private, no-store"]);
     for (const id of ["/held", "/help", "/help/[article=article]", "/help/topic/[topic=topic]", "/terms", "/privacy", "/cookies", "/legal/maker-agreement", "/sign-out",
       "/api/feed", "/api/auth/[...path]", "/health", "/media/[...path]"]) {
       const { status, ran } = await visit(id, held);
