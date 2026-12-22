@@ -10,9 +10,10 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
 
-  let { name, job, failed = false, onclose }: { name: string; job: string; failed?: boolean; onclose: () => void } = $props();
+  type Phase = "rest" | "busy" | "failed";
+  let { name, job, initial = "rest", onclose }: { name: string; job: string; initial?: Phase; onclose: () => void } = $props();
   const w = pickStaffWords(getWords().locale).shell;
-  let phase = $state<"rest" | "busy" | "failed">(untrack(() => failed) ? "failed" : "rest"), language = $state(false);
+  let phase = $state<Phase>(untrack(() => initial)), language = $state(false);
 
   const leave: SubmitFunction = ({ cancel }) => {
     if (phase === "busy") return cancel();

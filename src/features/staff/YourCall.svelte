@@ -10,7 +10,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { reasonsFor, SOMETHING_ELSE, partsProblem, noteProblem } from "../checks/checks.browser.ts";
+  import { NOTE_LETTERS, reasonsFor, SOMETHING_ELSE, partsProblem, noteProblem } from "../checks/checks.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { visit, type Review, type Reported } from "./views.ts";
 
@@ -81,11 +81,11 @@
           {#if choice.checked}
             <ChoiceList label={title} bind:value={choice.reason}
               choices={reasonsFor(choice.part).map(r => ({ value: r.code, title: r.staff }))} />
-            {#if choice.reason === SOMETHING_ELSE}<TextArea label={w.reason} bind:value={choice.note} most={500} rows={2} />{/if}
+            {#if choice.reason === SOMETHING_ELSE}<TextArea label={w.reason} bind:value={choice.note} most={NOTE_LETTERS} rows={2} />{/if}
           {/if}
         {/each}
       {:else if action === "take-down"}
-        <TextArea label={w.reason} bind:value={reason} most={500} rows={3} />
+        <TextArea label={w.reason} bind:value={reason} most={NOTE_LETTERS} rows={3} />
       {:else}<p>{w.confirm(view.name)}</p>{/if}
     </div>
     {#snippet actions()}

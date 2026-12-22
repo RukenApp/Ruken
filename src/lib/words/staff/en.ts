@@ -104,6 +104,7 @@ export const words = {
     morning: (name: string) => `Good morning, ${name}`, afternoon: (name: string) => `Good afternoon, ${name}`,
     evening: (name: string) => `Good evening, ${name}`,
     waits: (n: number) => n === 1 ? "1 thing needs a person." : `${n} things need a person.`,
+    noRooms: { title: "Nothing here yet", line: "Your rooms aren't ready. They show up here when they are." },
     calm: "Nothing needs a person right now.", firstDays: "You're in your first week. Practice first.",
     soloLine: "You're the only one on staff, so every job is yours for now.",
     brief: {

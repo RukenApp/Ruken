@@ -1,7 +1,7 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { ownOf } from "../../actions/actions.ts";
-import { GAME_PARTS, type Fix } from "../../checks/checks.ts";
+import { GAME_PARTS, NOTE_LETTERS, type Fix } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
 import { caseView, revision } from "../case.ts";
 import { ownFor, pressOf, tooMany } from "./record.ts";
@@ -30,6 +30,12 @@ function fixes(parts: unknown) {
     return { part, reason: item.reason, note: item.note };
   });
 }
+
+/**
+ * The most bytes a call on a game can be: a full note on every part, and the "Take it down" note that may be typed too. JSON
+ * writes a letter of any script in 4 bytes or fewer, and in 6 when it has to be escaped. The rest is what any press may be.
+ */
+export const DECIDE_GAME_BYTES = (GAME_PARTS.length + 1) * NOTE_LETTERS * 6 + 8192;
 
 /** A call on a game waiting to get in. "Play it yourself" is one too, because it opens a session on the game's own address. */
 export const decideGame: PressRun = async (access, body) => {

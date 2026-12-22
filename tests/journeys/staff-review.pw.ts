@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
 import { accountFixture, secret } from "../support/accounts.ts";
+import { GAMES_PORT } from "../support/games-gate.ts";
 import { openApp } from "../support/phone.ts";
 import { passStaffDoor } from "../support/staff.ts";
 import { waitForState } from "../support/wait.ts";
@@ -84,7 +85,8 @@ test("a moderator sees anonymous reports and takes the game down for players", a
     const reporter = await db.user.create({ data: { email: slug + "@test.ruken.invalid", name: "Private Reporter" } });
     await db.gameReport.create({ data: { userId: reporter.id, gameId: id, madeAt: new Date(), changedAt: new Date(),
       reason: "ads", note: "Ads after every level." } });
-    expect((await page.request.get("/staff/games")).status()).toBe(404);
+    // Their job is Checker, whatever their old role was, so To check opens as well.
+    expect((await page.request.get("/staff/games")).status()).toBe(200);
     await openApp(page, "/staff/reports");
     await page.getByRole("button", { name: new RegExp(name) }).click();
     await expect(page.getByText("Ads after every level.")).toBeVisible();
@@ -107,8 +109,16 @@ test("a curator sees held changes and plays a waiting game without a player sess
     await openApp(page, "/staff/games/test-tide-racer");
     await expect(page.locator(".staff")).toContainText("Race the tide and catch the stars.");
     await openApp(page, "/staff/games/test-waiting");
-    await page.getByRole("button", { name: "Play it yourself" }).click();
-    const session = page.locator(".session");
+    const play = page.getByRole("button", { name: "Play it yourself" }), session = page.locator(".session");
+    // A game that does not load says so on the case, and the person is back on the button they pressed.
+    const games = `http://localhost:${GAMES_PORT}/**`;
+    await page.route(games, route => route.fulfill({ status: 500, body: "" }));
+    await play.click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(session).toHaveCount(0);
+    await expect(play).toBeFocused();
+    await page.unroute(games);
+    await play.click();
     await waitForState(session, "ready");
     await expect(session).toContainText("Playing as staff · nothing you do counts");
     // Nothing behind the game answers a key, the room list included.
@@ -116,7 +126,7 @@ test("a curator sees held changes and plays a waiting game without a player sess
     await expect(session.locator("iframe").contentFrame().locator("canvas")).toBeVisible();
     await session.getByRole("button", { name: "Stop playing" }).click();
     await expect(session).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Play it yourself" })).toBeFocused();
+    await expect(play).toBeFocused();
     expect(await db.playSession.count({ where: { userId } })).toBe(0);
   } finally { await close(); }
 });
