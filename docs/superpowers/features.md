@@ -404,6 +404,14 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### B. The door
 
+- `tests/journeys/staff/sign-in.pw.ts` › `staff addresses answer 404 without a staff session`
+- `tests/journeys/staff/sign-in.pw.ts` › `a new staff member sets up a code app`
+- `tests/journeys/staff/sign-in.pw.ts` › `set-up opened somewhere else shows a new picture and says so`
+- `tests/journeys/staff/sign-in.pw.ts` › `six numbers open the Desk`
+- `tests/journeys/staff/sign-in.pw.ts` › `wrong numbers say so and too many lock`
+- `tests/journeys/staff/sign-in.pw.ts` › `a lost phone asks a Lead`
+- Every other staff journey passes the door with `tests/support/staff.ts`. The Desk is Unit J's, so for now the six numbers open Games to check.
+
 ### C. The shell and jobs
 
 ### D. The record

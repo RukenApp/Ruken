@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { player } from "../../support/feed-actions.ts";
 import { layoutProblems } from "../../support/layout.ts";
 import { openApp } from "../../support/phone.ts";
+import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { waitForState } from "../../support/wait.ts";
 import { actor, gameId, member } from "./member.ts";
 
@@ -17,6 +18,7 @@ test("a reporter hears what was decided", async ({ page, browser, baseURL }, inf
     expect(sent.status()).toBe(200);
     expect(await sent.text()).not.toContain(userId);
     await db.staffAssignment.create({ data: { userId: staff.id, role: "moderator" } });
+    await passStaffDoor(db, moderator.context(), staff.id, { id: staff.sessionId });
     const decided = await moderator.request.post("/api/staff/posts/talk/" + talk.id, {
       headers: headers(), data: { action: "take-down", reason: "hateful", version: talk.changedAt.toISOString() },
     });
@@ -46,7 +48,7 @@ test("a reporter hears what was decided", async ({ page, browser, baseURL }, inf
     }
   } finally {
     await db.talk.delete({ where: { id: talk.id } });
-    await db.staffAssignment.deleteMany({ where: { userId: staff.id } });
+    await takeOffStaff(db, staff.id);
     await db.reportOutcome.deleteMany({ where: { userId } });
     await staff.finish();
     await moderator.close();

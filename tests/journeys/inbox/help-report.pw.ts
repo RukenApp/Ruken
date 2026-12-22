@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
 import { secret } from "../../support/accounts.ts";
 import { openApp } from "../../support/phone.ts";
+import { passStaffDoor } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkAxe, checkPage } from "./check-page.ts";
 import { gameId, member } from "./member.ts";
@@ -19,6 +20,7 @@ test("a reported answer reaches staff without a name", async ({ page, browser },
     await db.session.create({ data: { userId: id, token, expiresAt: new Date(Date.now() + 3600_000) } });
     const context = id === maker ? studio : moderator.context();
     await context.addCookies([{ name: "rk_session", url: baseURL, value: encodeURIComponent(token + "." + await makeSignature(token, secret)) }]);
+    if (id === staff) await passStaffDoor(db, context, id, { token });
   }
   async function loseFirstResponse(client: Page, pattern: string) {
     const keys: string[] = [];
@@ -123,6 +125,8 @@ test("a reported answer reaches staff without a name", async ({ page, browser },
   } finally {
     await studio.close();
     await moderator.close();
+    const signIns = await db.session.findMany({ where: { token: { in: tokens } }, select: { id: true } });
+    await db.staffSession.deleteMany({ where: { memberSessionId: { in: signIns.map(({ id }) => id) } } });
     await db.session.deleteMany({ where: { token: { in: tokens } } });
     await db.helpThread.deleteMany({ where: { userId } });
     await db.reportOutcome.deleteMany({ where: { userId } });

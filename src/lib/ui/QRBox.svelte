@@ -5,12 +5,14 @@
 
   const words = getWords();
 
-  let { name, link, size = "normal" }: { name: string; face?: string; link?: string; size?: "small" | "normal" } = $props();
+  let { name, link, label = words.qr.label(name), size = "normal" }: {
+    name: string; face?: string; link?: string; label?: string; size?: "small" | "normal";
+  } = $props();
 
   const path = $derived(qrPath(link ?? name));
 </script>
 
-<figure class="qr {size}" role="img" aria-label={words.qr.label(name)} data-state={path ? "ready" : "link"}>
+<figure class="qr {size}" role="img" aria-label={label} data-state={path ? "ready" : "link"}>
   {#if path}
     <svg viewBox="-4 -4 49 49" aria-hidden="true" shape-rendering="crispEdges"><path d={path} /></svg>
   {:else}{link}{/if}

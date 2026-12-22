@@ -88,6 +88,40 @@ test("More ways shows the QR drawing on the QR code tile", async ({ page }) => {
   await expect(tile.locator('svg path[d*="M14 14"]')).toHaveCount(1);
 });
 
+test("a code pasted with a space in it fills all six boxes", async ({ page }) => {
+  await open(page, "CodeBoxes, resent");
+  const code = page.locator("input[autocomplete=one-time-code]");
+  // A real cut and paste: setting the value would skip what the browser does to pasted words.
+  await page.evaluate(() => document.body.append(document.createElement("textarea")));
+  await page.locator("textarea").fill("419 027");
+  await page.locator("textarea").press("ControlOrMeta+a");
+  await page.locator("textarea").press("ControlOrMeta+x");
+  await expect(page.locator("textarea")).toHaveValue("");
+  await code.press("ControlOrMeta+v");
+  await expect(code).toHaveValue("419027");
+  await expect(page.locator(".code .box")).toHaveText([..."419027"]);
+});
+
+test("a seventh number changes nothing, wherever it is typed", async ({ page }) => {
+  await open(page, "CodeBoxes, resent");
+  const code = page.locator("input[autocomplete=one-time-code]");
+  await code.press("1");
+  await page.keyboard.type("23456");
+  await expect(code).toHaveValue("123456");
+  for (const at of [0, 3, 6]) {
+    await code.evaluate((el: HTMLInputElement, caret) => el.setSelectionRange(caret, caret), at);
+    await page.keyboard.type("9");
+    await expect(code).toHaveValue("123456");
+    expect(await code.evaluate((el: HTMLInputElement) => el.selectionStart)).toBe(at);
+  }
+  await expect(page.locator(".code .box")).toHaveText([..."123456"]);
+  // A number in the way can still be taken out and typed again, where the caret is.
+  await code.evaluate((el: HTMLInputElement) => el.setSelectionRange(3, 3));
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("78");
+  await expect(code).toHaveValue("127456");
+});
+
 async function expectMessageAboveActions(page: Page, messageSelector: string): Promise<void> {
   expect(await viewportProblems(page)).toEqual([]);
   const message = (await page.locator(messageSelector).boundingBox())!;

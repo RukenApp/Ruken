@@ -1,3 +1,5 @@
+export { default as SignIn } from "../SignIn.svelte";
+
 /** Who hears about a lost phone. `self` is the Owner, whose code app nobody else can reset. */
 type Ask = "lead" | "owner" | "self";
 
@@ -10,4 +12,4 @@ export type Door =
   | { state: "paused" };
 
 /** Why a press at the door was refused. */
-export type DoorProblem = "badphone" | "wrongpw" | "many" | "failed" | "wrong" | "locked" | "refused";
+export type DoorProblem = "badphone" | "wrongpw" | "many" | "failed" | "wrong" | "changed" | "locked" | "refused";

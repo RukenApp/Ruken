@@ -20,11 +20,11 @@ it("hides staff routes and rejects malformed game addresses before opening the d
   for (const handler of [game, reports, decide, resolve, GET, DELETE]) {
     const request = new Request(url, { headers: { origin: url.origin } });
     for (const slug of ["x\0x", "-bad", "bad--slug", "a".repeat(41), "Upper"]) {
-      const response = await handler({ request, url, params: { slug }, locals: { viewer: { userId: "any" } } } as never);
+      const response = await handler({ request, url, params: { slug }, locals: { viewer: { userId: "any" }, staff: { userId: "any" } } } as never);
       expect(response.status).toBe(404);
       expect(response.headers.get("cache-control")).toBe("no-store");
     }
-    const result = await handler({ request, url, params: { slug: "a-game" }, locals: { viewer: null } } as never);
+    const result = await handler({ request, url, params: { slug: "a-game" }, locals: { viewer: null, staff: null } } as never);
     expect(result.status).toBe([GET, DELETE].includes(handler as typeof GET) ? 401 : 404);
   }
 });

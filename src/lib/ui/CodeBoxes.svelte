@@ -17,6 +17,8 @@
     now = "waiting",
     waitLeft = 0,
     fieldsOnly = false,
+    label = words.code.label,
+    wrong = words.code.wrong,
     oncomplete,
     onresend,
     onchangenumber,
@@ -25,6 +27,9 @@
     now?: CodeState;
     waitLeft?: number;
     fieldsOnly?: boolean;
+    /** The words for a code that was not texted, such as a code app's. */
+    label?: string;
+    wrong?: string;
     oncomplete?: (code: string) => void;
     onresend?: () => void;
     onchangenumber?: () => void;
@@ -33,25 +38,33 @@
   const id = $props.id();
   let focused = $state(false);
   const line = $derived(
-    now === "wrong" ? words.code.wrong : now === "tooOld" ? words.code.tooOld : now === "tooMany" ? words.code.tooMany : undefined,
+    now === "wrong" ? wrong : now === "tooOld" ? words.code.tooOld : now === "tooMany" ? words.code.tooMany : undefined,
   );
+  const numbers = (text: string) => text.replace(/\D/g, "");
+  // What was just put in ends at the caret, so anything over six comes off there and pushes no other number out.
   const typing = (event: Event) => {
-    value = (event.currentTarget as HTMLInputElement).value.replace(/\D/g, "").slice(0, 6);
-    (event.currentTarget as HTMLInputElement).value = value;
-    if (value.length === 6) oncomplete?.(value);
+    const input = event.currentTarget as HTMLInputElement, caret = input.selectionEnd ?? input.value.length;
+    const after = numbers(input.value.slice(caret)).slice(0, 6);
+    const before = numbers(input.value.slice(0, caret)).slice(0, 6 - after.length);
+    const next = before + after, changed = next !== value;
+    if (input.value !== next) {
+      input.value = next;
+      input.setSelectionRange(before.length, before.length);
+    }
+    value = next;
+    if (changed && next.length === 6) oncomplete?.(next);
   };
   watchInputWay();
 </script>
 
 <div class="code" data-state={now}>
-  <label class="label" for={id}>{words.code.label}</label>
+  <label class="label" for={id}>{label}</label>
   <span class="boxes" class:wrong={line !== undefined}>
     <input
       {id}
       {value}
       inputmode="numeric"
       autocomplete="one-time-code"
-      maxlength="6"
       disabled={now === "checking" || now === "right" || now === "tooMany"}
       aria-invalid={line ? true : undefined}
       aria-describedby={line ? `${id}-line` : undefined}
@@ -89,6 +102,7 @@
   .box { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius-field); background: var(--field-bg); color: var(--field-ink); font: var(--weight-strong) var(--text-xl) / 1 var(--font-text); }
   .cur { box-shadow: 0 0 0 var(--ring-width) var(--pay-light); }
   .wrong .box { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
+  .wrong .cur { box-shadow: 0 0 0 var(--ring-width) var(--pay-light); }
   input:focus-visible { outline: none; box-shadow: none; }
   /* The ring for keys and the pad only, as on every field (tokens.css .rk-field); the lit box shows where typing goes. */
   :global(:root:is(:not([data-way="pointer"]), [data-pad="on"])) .boxes:has(input:focus-visible) { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); border-radius: var(--radius-field); }
