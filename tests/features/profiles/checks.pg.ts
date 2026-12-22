@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, expect, it as test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { makerPage, mediaAccess, pageEditor, refuseHeld, showHeld } from "../../../src/features/profiles/profiles.ts";
+import { makerPage, mediaAccess, outgoing, pageEditor, refuseHeld, showHeld } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository, profileRepository } from "../../../src/features/profiles/repository.ts";
 import type { Press } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
-import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
+import { createFakeLinkChecker, UNSAFE_TEST_HOST, type LinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createFakePictureChecker, createOffPictureChecker, type Finding, type PictureChecker } from "../../../src/lib/server/picture-check.ts";
+import { GET as openLink } from "../../../src/routes/out/[link]/+server.ts";
 import { GET, HEAD } from "../../../src/routes/media/[...key]/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -266,4 +267,131 @@ it("shows a picture that was up before there were checks exactly as before", asy
   for (const viewer of [me, null]) expect((await page(viewer))?.details).toMatchObject({ photo: "/media/" + photoKey, banner: "/media/" + bannerKey });
   for (const key of [photoKey, bannerKey]) expect(await serve(key, null)).toEqual([200, "public, max-age=31536000, immutable", null]);
   expect(await db.mediaCheck.count()).toBe(0);
+});
+
+const good = "https://example.org/", short = "https://bit.ly/fern";
+const fake = createFakeLinkChecker();
+const linkEditor = (links: LinkChecker = fake) => pageEditor("member", files, { pictures: off, links }, editorRepository("member", db, clock));
+const input = (url: string, title = "My site") => ({ title, url, kind: "link" as const });
+const linkCheck = () => db.mediaCheck.findFirstOrThrow({ where: { kind: "link" } });
+const onPage = async (viewer: typeof me | null) => (await page(viewer))!.details!.links;
+const opens = (id: string, viewer: typeof me | null) => outgoing(id, viewer, clock, profileRepository(clock, db));
+const asks = () => db.aiCall.count({ where: { port: "links" } });
+async function addLink(url: string, links = fake) {
+  expect(await linkEditor(links).link(input(url))).toBeNull();
+  return (await db.pageLink.findFirstOrThrow()).id;
+}
+
+it("shows a fine link at once, and keeps a line of the check", async () => {
+  const id = await addLink(good);
+  const { id: checkId, aiCallId, ...row } = await linkCheck();
+  expect(row).toEqual({ ownerId: "member", kind: "link", key: id, state: "shown", why: null, at: now, decidedAt: now, decidedById: null });
+  expect(await db.aiCall.findUniqueOrThrow({ where: { id: aiCallId! } })).toMatchObject({ port: "links", adapter: "fake", purpose: "link",
+    subjectKind: "link", subjectId: checkId, verdict: "fine" });
+  for (const viewer of [me, null]) {
+    expect(await onPage(viewer)).toEqual([{ id, title: "My site", gameOn: null }]);
+    expect(await opens(id, viewer)).toBe(good);
+  }
+});
+
+it("leaves a link that isn't fine off the page for everyone but its owner, and opens it for nobody", async () => {
+  const broken: LinkChecker = { name: "vendor", check: async () => { throw new Error("down"); } };
+  for (const [url, links] of [[short, fake], [`https://${UNSAFE_TEST_HOST}/`, fake], [good, broken]] as const) {
+    const id = await addLink(url, links);
+    for (const state of ["held", "checking"] as const) {
+      await db.mediaCheck.updateMany({ data: { state } });
+      expect(await onPage(me)).toEqual([{ id, title: "My site", gameOn: null, check: { state: "held" } }]);
+      expect(await onPage(null)).toEqual([]);
+      expect(JSON.stringify(await page(null))).not.toContain(id);
+      for (const viewer of [me, null]) {
+        expect(await opens(id, viewer)).toBeNull();
+        const answer = await openLink({ params: { link: id }, locals: { viewer } } as never);
+        expect([answer.status, answer.headers.get("location")]).toEqual([404, null]);
+      }
+    }
+    expect((await linkEditor().read()).links).toMatchObject([{ id, check: { state: "held" } }]);
+    expect(await linkEditor().remove(id)).toBeNull();
+    expect(await db.mediaCheck.count()).toBe(0);
+  }
+  expect((await db.pageLink.count())).toBe(0);
+});
+
+it("lets a held link in, or keeps it out and says why, with no file touched", async () => {
+  await files.put("photos/0123456789abcdef.jpg", jpeg.bytes);
+  const id = await addLink(short);
+  const { id: checkId } = await linkCheck();
+  expect(await showHeld(checkId, press, files, clock)).toBe(true);
+  expect([await opens(id, null), await onPage(null)]).toEqual([short, [{ id, title: "My site", gameOn: null }]]);
+  await linkEditor().link(input("https://tinyurl.com/fern"), id);
+  const next = await linkCheck();
+  expect(await refuseHeld(next.id, "scam", press, files, clock)).toBe(true);
+  expect(await opens(id, null)).toBeNull();
+  expect(await onPage(null)).toEqual([]);
+  expect(await onPage(me)).toMatchObject([{ id, check: { state: "refused", reason: "scam" } }]);
+  expect(await db.moderationNotice.findMany({ select: { kind: true, reason: true }, orderBy: { kind: "asc" } }))
+    .toEqual(expect.arrayContaining([{ kind: "link_back", reason: null }, { kind: "link_refused", reason: "scam" }]));
+  expect(await db.staffRecord.findMany({ select: { action: true, subjectKind: true, subjectId: true }, orderBy: { action: "asc" } })).toEqual([
+    { action: "held.keep_out", subjectKind: "link", subjectId: next.id }, { action: "held.show", subjectKind: "link", subjectId: checkId }]);
+  expect(files.keys()).toEqual(["photos/0123456789abcdef.jpg"]);
+});
+
+it("checks an address again only when it changes, and drops a decision about the old one", async () => {
+  const id = await addLink(short);
+  const first = await linkCheck();
+  await linkEditor().link(input(short, "New name"), id);
+  await linkEditor().hidden(id, true);
+  await linkEditor().hidden(id, false);
+  await linkEditor().move(id, "down");
+  expect(await linkCheck()).toEqual(first);
+  expect(await asks()).toBe(1);
+  await linkEditor().link(input("https://tinyurl.com/fern"), id);
+  expect((await linkCheck()).id).not.toBe(first.id);
+  // The person was looking at the address before.
+  expect(await showHeld(first.id, press, files, clock)).toBe(false);
+  expect(await opens(id, null)).toBeNull();
+  await linkEditor().link(input(good), id);
+  expect([await opens(id, null), await db.mediaCheck.count(), await asks()]).toEqual([good, 1, 3]);
+});
+
+it("never lets a late answer about one address show another", async () => {
+  const id = await addLink(good);
+  let answer: (found: Finding) => void = () => {};
+  let asked = () => {};
+  const asking = new Promise<void>(resolve => { asked = resolve; });
+  const late = linkEditor({ name: "vendor", check: () => { asked(); return new Promise(resolve => { answer = resolve; }); } }).link(input("https://example.com/"), id);
+  await asking;
+  expect(await opens(id, null)).toBeNull();
+  await linkEditor().link(input(short), id);
+  answer(fine);
+  expect(await late).toBeNull();
+  expect([await opens(id, null), (await linkCheck()).state, await db.mediaCheck.count()]).toEqual([null, "held", 1]);
+  for (let round = 0; round < 4; round++) {
+    await Promise.all([linkEditor().link(input(short), id), linkEditor().link(input(good), id)]);
+    const { url } = await db.pageLink.findUniqueOrThrow({ where: { id } });
+    expect([(await linkCheck()).state, await db.mediaCheck.count()]).toEqual([url === good ? "shown" : "held", 1]);
+  }
+});
+
+it("leaves links that were there before there were checks as they are until their address changes", async () => {
+  const { id: pageId } = await db.makerPage.findUniqueOrThrow({ where: { userId: "member" } });
+  const { id } = await db.pageLink.create({ data: { pageId, ...input(short), position: 0 } });
+  await linkEditor().link(input(short, "New name"), id);
+  await linkEditor().move(id, "up");
+  for (const viewer of [me, null]) {
+    expect(await onPage(viewer)).toEqual([{ id, title: "New name", gameOn: null }]);
+    expect(await opens(id, viewer)).toBe(short);
+  }
+  expect([await db.mediaCheck.count(), await asks()]).toEqual([0, 0]);
+  await linkEditor().link(input("https://tinyurl.com/fern"), id);
+  expect(await onPage(null)).toEqual([]);
+});
+
+it("changes, removes and checks only your own links", async () => {
+  const id = await addLink(short);
+  await db.makerPage.create({ data: { userId: "other", handle: "other", name: "Other" } });
+  const other = pageEditor("other", files, { pictures: off, links: fake }, editorRepository("other", db, clock));
+  for (const refused of [await other.link(input(good), id), await other.remove(id), await other.hidden(id, true), await other.move(id, "up")])
+    expect(refused).toBeTruthy();
+  expect(await linkCheck()).toMatchObject({ ownerId: "member", state: "held", key: id });
+  expect(await asks()).toBe(1);
 });

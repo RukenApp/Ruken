@@ -189,10 +189,18 @@
             {#if details?.links.length}
               <nav class="links" aria-label={m.links}>
                 {#each details.links as link (link.id)}
-                  <a href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload>
-                    <b>{link.title}</b>
-                    {#if link.gameOn}<small>{m.gameOn(link.gameOn)}</small>{/if}
-                  </a>
+                  {#if link.check}
+                    <div class="link" data-check={link.check.state}>
+                      <b>{link.title}</b>
+                      {#if link.check.state === "held"}{@render held()}
+                      {:else}<small>{copy.checks.link}. {copy.checks.linkReasons[link.check.reason]}</small>{/if}
+                    </div>
+                  {:else}
+                    <a class="link" href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload>
+                      <b>{link.title}</b>
+                      {#if link.gameOn}<small>{m.gameOn(link.gameOn)}</small>{/if}
+                    </a>
+                  {/if}
                 {/each}
               </nav>
             {/if}
@@ -259,7 +267,7 @@
 <style>
   .maker { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; gap: var(--space-5); min-height: 100dvh; padding: var(--space-4) var(--edge) var(--space-7); background: var(--pg-bg); color: var(--pg-text); overflow-wrap: anywhere; }
   header { width: min(100%, var(--reading-width)); display: flex; align-items: center; justify-content: space-between; }
-  header :global(button.round:not(.rk-glass)), .links a { background: var(--pg-card); color: var(--pg-text); }
+  header :global(button.round:not(.rk-glass)), .link { background: var(--pg-card); color: var(--pg-text); }
   [data-themed="true"] :global(:focus-visible) { outline-color: var(--pg-text); }
   .maker :global(.toast) { top: var(--toast-top); bottom: auto; }
   @media (orientation: landscape) and (min-width: 43rem) {
@@ -284,11 +292,12 @@
   h1 { margin: 0; font: var(--pg-title-weight) var(--title-lg) / var(--line-tight) var(--pg-font); }
   .identity > span, .counts span, .counts button, small { color: var(--pg-soft); font-size: var(--text-sm); }
   p { margin: var(--space-1) 0 0; font-size: var(--text-lg); }
-  a { display: grid; place-content: center; color: inherit; text-decoration: none; min-height: var(--target); text-align: center; border-radius: var(--radius-button); }
+  a, .link { display: grid; place-content: center; color: inherit; text-decoration: none; min-height: var(--target); text-align: center; border-radius: var(--radius-button); }
   .edit { padding-inline: var(--space-5); background: var(--pg-main); color: var(--pg-text); font-weight: var(--weight-strong); }
   [data-themed="true"] .edit { color: var(--pg-bg); }
   .links { display: grid; width: min(100%, var(--card-width-tablet)); gap: var(--space-3); }
-  .links a { gap: var(--space-1); padding: var(--space-3) var(--space-4); }
+  .link { gap: var(--space-1); padding: var(--space-3) var(--space-4); }
+  div.link { justify-items: center; gap: var(--space-2); }
   .social { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
   .social a { width: var(--target); color: var(--pg-accent); }
   svg { width: var(--icon); }

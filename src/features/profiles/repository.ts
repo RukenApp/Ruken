@@ -73,6 +73,14 @@ async function newPictures(db: Prisma.TransactionClient, ownerId: string) {
   return { photo: of("photo"), banner: of("banner") };
 }
 
+/** The links among these that aren't up. A link's row has the link's own id as its key. */
+async function heldLinks(db: Prisma.TransactionClient, ids: string[]) {
+  const rows = ids.length ? await db.mediaCheck.findMany({
+    where: { kind: "link", key: { in: ids }, state: { not: "shown" } }, select: { key: true, state: true, why: true },
+  }) : [];
+  return new Map(rows.map(row => [row.key, heldBack(row)]));
+}
+
 /**
  * Who may have a photo or banner by its key. `private` is one that isn't up, for its owner and a staff session, and is
  * never kept by a cache. Null is a missing key, for everyone else.
@@ -157,6 +165,7 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
     }),
     extras: (id: string) => extras(db, id),
     newPictures: (userId: string) => newPictures(db, userId),
+    heldLinks: (ids: string[]) => heldLinks(db, ids),
     page: (handle: string, viewer: Visitor) => db.makerPage.findFirst({
       where: { handle, ...readable(viewer) },
       select: { id: true, listed: true, userId: true, name: true, oneLine: true, photoKey: true, themeId: true,
@@ -283,7 +292,9 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       const { user, ...page } = await db.makerPage.findUniqueOrThrow({ where: { userId }, include: {
         links: { orderBy: [...orderBy] }, user: { select: { _count: { select: { games: { where: { state: "live" } } } } } },
       } });
-      return { ...page, maker: user._count.games > 0, ...await extras(db, page.id), fresh: await newPictures(db, userId) };
+      const held = await heldLinks(db, page.links.map(link => link.id));
+      return { ...page, links: page.links.map(link => ({ ...link, check: held.get(link.id) ?? null })),
+        maker: user._count.games > 0, ...await extras(db, page.id), fresh: await newPictures(db, userId) };
     },
     /** A stored picture that waits for its check, in place of any other that isn't up. */
     addPicture: (kind: PictureKind, key: string) => db.$transaction(async tx => {
@@ -299,20 +310,20 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
     }),
     forget: (ids: string[]) => db.mediaCheck.deleteMany({ where: { id: { in: ids }, ownerId: userId, state: "refused" } }),
     /**
-     * Keeps what a check answered, and shows the picture only when it is fine. Answers the old picture it replaced. When
-     * a newer upload or a person got there first, only the call is kept.
+     * Keeps what a check answered, and shows the thing only when it is fine. Answers the old picture it replaced. When a
+     * newer picture or address, or a person, got there first, only the call is kept.
      */
-    settle: (id: string, kind: PictureKind, adapter: string, found: Finding) => db.$transaction(async tx => {
+    settle: (id: string, kind: PictureKind | "link", adapter: string, found: Finding) => db.$transaction(async tx => {
       const pageId = await lockPage(tx, userId);
       const at = new Date(clock.epochMs());
       const { verdict, sure, saw, costMicros } = found;
-      const aiCallId = await recordAiCall(tx, { at, port: "pictures", adapter, purpose: kind, subjectKind: kind,
+      const aiCallId = await recordAiCall(tx, { at, port: kind === "link" ? "links" : "pictures", adapter, purpose: kind, subjectKind: kind,
         subjectId: id, verdict, sure, costMicros, ...saw && { answer: saw } });
       const fine = verdict === "fine";
       const state: CheckState = fine ? "shown" : "held";
       const { count } = await tx.mediaCheck.updateMany({ where: { id, state: "checking" },
         data: { state, aiCallId, why: saw || null, decidedAt: fine ? at : null } });
-      if (!count || !fine) return null;
+      if (!count || !fine || kind === "link") return null;
       const { key } = await tx.mediaCheck.findUniqueOrThrow({ where: { id }, select: { key: true } });
       return swapPicture(tx, userId, pageId, kind, key);
     }),
@@ -333,25 +344,38 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
         throw error;
       }
     },
-    editLink: (id: string, data: LinkInput | { hidden: boolean }) =>
-      db.pageLink.updateMany({ where: { id, page: { userId } }, data }),
-    remove: (id: string) => db.pageLink.deleteMany({ where: { id, page: { userId } } }),
-    // Serialize inserts and reorders on the page so concurrent tabs cannot add a 31st link.
-    arrange: (change: LinkInput | { id: string; direction: "up" | "down" }) => db.$transaction(async tx => {
-      await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
-      const page = await tx.makerPage.findUniqueOrThrow({ where: { userId }, select: {
-        id: true, links: { orderBy: [...orderBy], select: { id: true, position: true } },
-      } });
-      if ("direction" in change) {
-        const ids = page.links.map(link => link.id);
-        if (!ids.includes(change.id)) return false;
-        const moved = moveLink(ids, change.id, change.direction);
-        for (const [position, id] of moved.entries()) {
-          if (id !== ids[position]) await tx.pageLink.update({ where: { id }, data: { position: page.links[position]!.position } });
-        }
-      } else {
-        if (page.links.length >= MAX_LINKS) return false;
-        await tx.pageLink.create({ data: { pageId: page.id, ...change, position: (page.links.at(-1)?.position ?? -1) + 1 } });
+    hide: (id: string, hidden: boolean) => db.pageLink.updateMany({ where: { id, page: { userId } }, data: { hidden } }),
+    remove: (id: string) => db.$transaction(async tx => {
+      await lockPage(tx, userId);
+      const removed = await tx.pageLink.deleteMany({ where: { id, page: { userId } } });
+      if (removed.count) await tx.mediaCheck.deleteMany({ where: { kind: "link", key: id } });
+      return removed;
+    }),
+    /**
+     * Adds a link, or changes the one with this id. A new address starts a check of its own, so an answer about the last
+     * address can't show this one. Answers that check, or null when the address is the same and what was decided stands.
+     */
+    saveLink: (link: LinkInput, id?: string) => db.$transaction(async tx => {
+      // The lock serializes inserts and reorders, so concurrent tabs cannot add a 31st link.
+      const pageId = await lockPage(tx, userId);
+      const links = await tx.pageLink.findMany({ where: { pageId }, orderBy: [...orderBy] });
+      const before = links.find(row => row.id === id);
+      if (id === undefined ? links.length >= MAX_LINKS : !before) return { saved: false, check: null } as const;
+      const { id: key } = before ? await tx.pageLink.update({ where: { id: before.id }, data: link })
+        : await tx.pageLink.create({ data: { pageId, ...link, position: (links.at(-1)?.position ?? -1) + 1 } });
+      if (before?.url === link.url) return { saved: true, check: null } as const;
+      await tx.mediaCheck.deleteMany({ where: { kind: "link", key } });
+      const check = await tx.mediaCheck.create({
+        data: { ownerId: userId, kind: "link", key, state: "checking", at: new Date(clock.epochMs()) }, select: { id: true } });
+      return { saved: true, check: check.id } as const;
+    }),
+    move: (id: string, direction: "up" | "down") => db.$transaction(async tx => {
+      const pageId = await lockPage(tx, userId);
+      const links = await tx.pageLink.findMany({ where: { pageId }, orderBy: [...orderBy], select: { id: true, position: true } });
+      const ids = links.map(link => link.id);
+      if (!ids.includes(id)) return false;
+      for (const [position, moved] of moveLink(ids, id, direction).entries()) {
+        if (moved !== ids[position]) await tx.pageLink.update({ where: { id: moved }, data: { position: links[position]!.position } });
       }
       return true;
     }),

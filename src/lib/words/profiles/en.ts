@@ -42,6 +42,12 @@ export const words = {
     held: "Being checked", note: "We check new pictures before players see them.",
     picture: "We couldn't use your new picture", keeps: "Your old picture stays.",
     another: { photo: "Pick another picture", banner: "Pick another banner" },
+    link: "We couldn't use this link",
+    linkReasons: {
+      sexual: "It leads to nudity or sex.", violence: "It leads to something too gory.", hateful: "It leads to something mean or hateful.",
+      copied: "It pretends to be someone else.", unsafe: "That site isn't safe.", scam: "It's a scam or asks for passwords.",
+      other: "It leads to something we don't allow.",
+    },
     pictureReasons: {
       sexual: "It showed nudity or sex.", violence: "It was too gory.", hateful: "It was mean or hateful.",
       copied: "It was someone else's.", unsafe: "It wasn't safe for players.", scam: "It looked like a scam.",

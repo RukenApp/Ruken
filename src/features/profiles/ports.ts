@@ -40,7 +40,8 @@ export interface MakerPage {
     banner: string | null;
     photo: string | null;
     oneLine: string;
-    links: { id: string; title: string; gameOn: string | null }[];
+    /** `check` is only on your own page, on a link nobody else sees. */
+    links: { id: string; title: string; gameOn: string | null; check?: HeldBack }[];
     social: { id: string; title: string; site: SocialSite }[];
   } | null;
 }
@@ -63,7 +64,7 @@ export interface EditorPage {
   themeId: number;
   listed: boolean;
   views: number;
-  links: (LinkInput & { id: string; hidden: boolean })[];
+  links: (LinkInput & { id: string; hidden: boolean; check: HeldBack | null })[];
 }
 
 export type FollowTab = "followers" | "following";

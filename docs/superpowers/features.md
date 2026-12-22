@@ -418,6 +418,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 - `tests/journeys/people/checks.pw.ts` › `a new picture says it is being checked, and visitors keep seeing the old one`
 - `tests/journeys/people/checks.pw.ts` › `a picture we couldn't use says why and asks for another`
+- `tests/journeys/people/checks.pw.ts` › `a new link is left off the page until it is checked`
 
 ### I. The staff AI
 

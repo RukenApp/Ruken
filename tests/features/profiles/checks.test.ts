@@ -14,7 +14,7 @@ it("reads no check and a shown one as nothing to say, and a check left open as h
 
 it("has words for every reason a person can give, and reads an unknown one as other", () => {
   expect(Object.keys(staff.held.reasons)).toEqual([...REFUSAL_REASONS]);
-  expect(Object.keys(words.checks.pictureReasons)).toEqual([...REFUSAL_REASONS]);
+  for (const reasons of [words.checks.pictureReasons, words.checks.linkReasons]) expect(Object.keys(reasons)).toEqual([...REFUSAL_REASONS]);
   expect(["copied", "seeded", null].map(refusalReason)).toEqual(["copied", "other", "other"]);
 });
 

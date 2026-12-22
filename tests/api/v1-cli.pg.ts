@@ -253,6 +253,11 @@ it("says a new picture is being checked, and answers the page's old fields as be
     await db.prisma.mediaCheck.updateMany({ where: { ownerId: owner, state: "held" }, data: { state: "refused", why: "other", decidedById: "checker" } });
     expect(await read()).toEqual({ ...before, photoCheck: "refused", bannerCheck: "refused" });
     expect(await cli("page")).toContain("Photo: added");
+    const added = await cli("links", "add", "Shop", "https://bit.ly/fern");
+    expect(added).toEndWith(" · Shop · https://bit.ly/fern · link · being checked\n");
+    expect((await read()).links).toEqual([{ id: added.split(" ")[0], title: "Shop", url: "https://bit.ly/fern", kind: "link", hidden: false, check: "held" }]);
+    expect(await cli("links", "add", "Home", "https://example.org")).toEndWith(" · Home · https://example.org/ · link\n");
+    expect((await read()).links[1]).toMatchObject({ title: "Home", check: "none" });
   } finally {
     root.pictures = createFakePictureChecker();
     await server.stop(true);

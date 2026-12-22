@@ -101,14 +101,16 @@ export function pageEditor(userId: string, files: FileStore, checkers: Checkers,
     async link(input: LinkInput, id?: string): Promise<Result> {
       const link = readLink(input, words);
       if ("problem" in link) return link;
-      if (id !== undefined) return (await rows.editLink(id, link)).count ? null : missing;
-      return await rows.arrange(link) ? null : { problem: words.limit };
+      const { saved, check } = await rows.saveLink(link, id);
+      if (!saved) return id === undefined ? { problem: words.limit } : missing;
+      if (check) await rows.settle(check, "link", checkers.links.name, await askCheck(() => checkers.links.check({ url: link.url })));
+      return null;
     },
     async hidden(id: string, hidden: boolean): Promise<Result> {
-      return (await rows.editLink(id, { hidden })).count ? null : missing;
+      return (await rows.hide(id, hidden)).count ? null : missing;
     },
     async move(id: string, direction: "up" | "down"): Promise<Result> {
-      return await rows.arrange({ id, direction }) ? null : missing;
+      return await rows.move(id, direction) ? null : missing;
     },
     async remove(id: string): Promise<Result> {
       return (await rows.remove(id)).count ? null : missing;

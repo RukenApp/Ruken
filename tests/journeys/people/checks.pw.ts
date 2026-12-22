@@ -109,3 +109,43 @@ test("a picture we couldn't use says why and asks for another", async ({ page },
     await expect(screen.locator("[data-check]")).toHaveCount(0);
   } finally { await finish(); }
 });
+
+test("a new link is left off the page until it is checked", async ({ page, browser }, info) => {
+  const { db, id, finish, path, screen, editor } = await member(page, info, "770");
+  const visitor = await browser.newContext({ ...info.project.use, extraHTTPHeaders: { "cf-connecting-ip": "192.0.2.52" } });
+  try {
+    await openApp(page, "/make/page/links/add");
+    await waitForState(editor, "rest");
+    await editor.getByRole("textbox").fill("My shop");
+    await editor.getByRole("button", { name: "Next" }).click();
+    await expect(page).toHaveURL("/make/page/links/add/where");
+    await editor.getByRole("textbox").fill("https://bit.ly/fern");
+    await editor.getByRole("button", { name: "Save" }).click();
+    await expect(page).toHaveURL("/make/page/links");
+    await expect(editor.getByRole("region", { name: "My shop" })).toContainText("Being checked");
+    expect(await layoutProblems(page)).toEqual([]);
+    const { id: link } = await db.pageLink.findFirstOrThrow({ where: { page: { userId: id } } });
+
+    await openApp(page, path);
+    await waitForState(screen, "ready");
+    await expect(screen.locator('.links [data-check="held"]')).toContainText("My shop");
+    await expect(screen.getByRole("link", { name: "My shop" })).toHaveCount(0);
+    expect(await layoutProblems(page)).toEqual([]);
+    const theirs = await visitor.newPage();
+    const seen = theirs.locator("[data-maker-page]");
+    await openApp(theirs, path);
+    await waitForState(seen, "ready");
+    await expect(seen.getByText("My shop")).toHaveCount(0);
+    for (const who of [page, theirs]) expect((await who.request.get("/out/" + link, { maxRedirects: 0 })).status()).toBe(404);
+
+    // The room where a person decides has journeys of its own.
+    await db.mediaCheck.updateMany({ where: { ownerId: id }, data: { state: "shown", decidedById: "staff", decidedAt: new Date() } });
+    await openApp(theirs, path);
+    await expect(seen.getByRole("link", { name: "My shop" })).toBeVisible();
+    const opened = await theirs.request.get("/out/" + link, { maxRedirects: 0 });
+    expect([opened.status(), opened.headers().location]).toEqual([303, "https://bit.ly/fern"]);
+  } finally {
+    await visitor.close();
+    await finish();
+  }
+});

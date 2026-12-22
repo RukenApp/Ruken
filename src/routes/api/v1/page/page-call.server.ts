@@ -11,7 +11,7 @@ async function view(edit: Editor) {
   const { banner, sections, handle, name, oneLine, themeId, listed, views, photo, own, links } = await edit.read();
   return { banner, sections, handle, name, oneLine, themeId, listed, views,
     photo, photoCheck: own.checks.photo?.state ?? "none", bannerCheck: own.checks.banner?.state ?? "none",
-    links: links.map(({ id, title, url, kind, hidden }) => ({ id, title, url, kind, hidden })) };
+    links: links.map(({ id, title, url, kind, hidden, check }) => ({ id, title, url, kind, hidden, check: check?.state ?? "none" })) };
 }
 
 export function onPage(run: (call: PageCall) => Promise<Response | EditorProblem | null | void>, links = false) {
