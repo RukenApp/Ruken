@@ -397,7 +397,8 @@ async function seedAccounts(db: PrismaClient) {
     if (!login) continue;
     const credentialId = `seed-credential-${id}`;
     if (!await db.account.findUnique({ where: { id: credentialId } })) {
-      await db.account.create({
+      await db.account.createMany({
+        skipDuplicates: true,
         data: {
           id: credentialId, userId: id, accountId: id, providerId: "credential",
           password: await hashPassword(FIXTURE_PASSWORD),
@@ -1179,14 +1180,18 @@ async function seedCalls(db: Prisma.TransactionClient, now: number) {
   ] });
 }
 
-/** Starts the seeded 7 days again once they are over, unless someone lifted them or another hold is on. */
+/** Starts the seeded 7 days again once they are over, unless someone lifted them or their strike, another hold is on, or the person is on staff now. */
 async function renewHold(db: Prisma.TransactionClient, now: number) {
   const at = new Date(now), id = modId("hold", 0);
   const held = await db.accountHold.count({ where: {
     userId: suspended, id: { not: id }, liftedAt: null, OR: [{ until: null }, { until: { gt: at } }],
   } });
   if (!held) await db.accountHold.updateMany({
-    where: { id, liftedAt: null, until: { lte: at } }, data: { fromAt: at, until: new Date(now + 7 * DAY) },
+    where: {
+      id, liftedAt: null, until: { lte: at }, strike: { liftedAt: null },
+      user: { staffMember: null, staffAssignments: { none: {} } },
+    },
+    data: { fromAt: at, until: new Date(now + 7 * DAY) },
   });
 }
 

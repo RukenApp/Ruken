@@ -675,6 +675,16 @@ describe("the preview seed, on Postgres", () => {
     await seed(prisma, false, at("2027-01-13T18:00:00Z"));
     expect(await hold()).toEqual(held);
     await client.query(`DELETE FROM "AccountHold" WHERE id='gone'`);
+    // Nor when the strike behind them was lifted, or the person has joined staff.
+    const strike = `UPDATE "AccountStrike" SET "liftedAt"=$1, "liftedById"=$2 WHERE id=(SELECT "strikeId" FROM "AccountHold" WHERE kind='days')`;
+    await client.query(strike, ["2027-01-08", "seed-staff-owner"]);
+    await seed(prisma, false, at("2027-01-13T18:00:00Z"));
+    expect(await hold()).toEqual(held);
+    await client.query(strike, [null, null]);
+    await prisma.staffAssignment.create({ data: { id: "joined", userId: "seed-mod-held", role: "support" } });
+    await seed(prisma, false, at("2027-01-13T18:00:00Z"));
+    expect(await hold()).toEqual(held);
+    await client.query(`DELETE FROM "StaffAssignment" WHERE id='joined'`);
     await client.query(`UPDATE "AccountHold" SET "liftedAt"='2027-01-08', "liftedById"='seed-staff-owner' WHERE kind='days'`);
     await seed(prisma, false, at("2027-01-14T18:00:00Z"));
     expect(await hold()).toEqual(held);
