@@ -3,9 +3,11 @@
 // sit above the library: the server helpers, then the shell feature, then the routes (spec slice 1, step 5). Routes never
 // touch Prisma, and only the composition root knows Cloudflare (REVIEW.md; spec section 11).
 import { describe, expect, it } from "bun:test";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path/posix";
 import ts from "typescript";
+import { addressOf, exportsOf, files, imports, parse, target, UNREADABLE } from "./support/source.ts";
 
 /** The layers, lowest first: a file may import only from its own layer or one below it. */
 const LAYERS = [
@@ -16,6 +18,7 @@ const LAYERS = [
   "src/lib/files",
   "src/lib/server",
   "src/features/shell",
+  "src/features/record",
   "src/features/accounts",
   "src/features/membership",
   "src/features/people",
@@ -40,36 +43,16 @@ const LAYERS = [
 ] as const;
 
 const BARRELS = [
-  "accounts", "membership", "people", "games", "play", "actions", "sends", "feed", "gamefiles",
+  "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "feed", "gamefiles",
   "checks", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "staff",
 ];
 
 /** Prisma's own code, generated or not, and the one file that holds the request's client. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/db(\.ts)?$|^pg$)/;
 
-function files(dir: string, extensions = /\.(ts|svelte)$/): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (name === "generated") return [];
-    return statSync(path).isDirectory() ? files(path, extensions) : extensions.test(name) ? [path] : [];
-  });
-}
-
-const imports = (path: string) =>
-  [...readFileSync(path, "utf8").matchAll(/import\s*["']([^"']+)["']|(?:import|export)[^"']*?from\s+["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']/g)].map(
-    (m) => m[1] ?? m[2] ?? m[3] ?? "",
-  );
-
 const staticImports = (path: string) =>
   [...readFileSync(path, "utf8").matchAll(/import\s*["']([^"']+)["']|(?:import|export)(?!\s*\()[^"']*?from\s+["']([^"']+)["']/g)]
     .map(m => m[1] ?? m[2]!);
-
-/** Where an import lands, as a path from the repo root: relative imports and SvelteKit's $lib alias. */
-function target(path: string, from: string): string | undefined {
-  if (from.startsWith(".")) return join(path, "..", from);
-  if (from === "$lib" || from.startsWith("$lib/")) return join("src/lib", from.slice("$lib".length));
-  return undefined;
-}
 
 describe("the layer rule", () => {
   it("the PRIVATE contract imports only its four files and the Temporal polyfill", () => {
@@ -113,6 +96,12 @@ describe("the layer rule", () => {
     visit("cloudflare/games/worker.ts");
   });
 
+  it("src/ holds only TypeScript and Svelte, and each file names what it loads", () => {
+    // The rules read .ts and .svelte files. Code in any other kind would be read by none of them.
+    expect(files("src", /\.(?:[cm]?jsx?|[cm]ts|tsx)$/), "write these as .ts").toEqual([]);
+    expect(files("src").filter(path => imports(path).includes(UNREADABLE)), "write each import() path out").toEqual([]);
+  });
+
   it("src/lib imports no feature", () => {
     const wrong = files("src/lib").flatMap((path) =>
       imports(path)
@@ -145,11 +134,11 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("only feature repositories outside shell, pages and you may reach Prisma or the database client", () => {
+  it("only feature repositories outside shell, pages and you, and staff's store, may reach Prisma or the database client", () => {
     const wrong = [...files("src/routes"), ...files("src/features")].flatMap((path) =>
       imports(path)
         .filter((from) => PRISMA.test(from))
-        .filter((from) => !/^src\/features\/(?!shell\/|pages\/|you\/)[^/]+\/repository\.ts$/.test(path) ||
+        .filter((from) => !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/)[^/]+\/repository|staff\/store\/[^/]+)\.ts$/.test(path) ||
           !/(generated\/prisma|lib\/server\/db(\.ts)?$)/.test(from))
         .map((from) => `${path} -> ${from}`),
     );
@@ -171,7 +160,8 @@ describe("the layer rule", () => {
   });
 
   it("only the composition root reads the platform's env or names a binding", () => {
-    const BINDING = /\bplatform\??\.env\b|\b(GITHUB_APP_(?:ID|SLUG|CLIENT_ID|CLIENT_SECRET|PRIVATE_KEY)|HYPERDRIVE|GAME_FILES|MEDIA|ENCODER|PRIVATE|ASSETS)\b|cloudflare:workers/;
+    // The staff AI and the checks have no vendor yet. The names their secrets will take are held for the root now.
+    const BINDING = /\bplatform\??\.env\b|\b(GITHUB_APP_(?:ID|SLUG|CLIENT_ID|CLIENT_SECRET|PRIVATE_KEY)|(?:GEMINI|ANTHROPIC|PICTURE_CHECK|LINK_CHECK)_API_KEY|HYPERDRIVE|GAME_FILES|MEDIA|ENCODER|PRIVATE|ASSETS)\b|cloudflare:workers/;
     const wrong = files("src")
       // Type declarations name nothing at run time (src/cloudflare.d.ts types Cloudflare's module for the root).
       .filter((path) => path !== join("src/lib/server/root.ts") && !path.endsWith(".d.ts"))
@@ -205,7 +195,7 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
     if (name === "feed") expect(path).not.toMatch(outsideFeed);
     if (name === "feed") expect(path).not.toStartWith("src/features/playtest/");
     visited.add(path);
-    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff|pages|inbox|gethelp)|lib\/words\/(maker|staff|site|legal|help|inbox|gethelp))\//);
+    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(maker|staff|site|legal|help|inbox|gethelp))\//);
     for (const from of imports(path)) {
       const to = target(path, from);
       expect(PRISMA.test(from) || /(^|\/)repository(\.ts)?$|^src\/lib\/server\//.test(to ?? ""), path + " -> " + from).toBe(false);
@@ -225,7 +215,7 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
   function visit(path: string) {
     if (visited.has(path)) return;
     visited.add(path);
-    expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you|pages|inbox|gethelp)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp))\//);
+    expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff))\//);
     expect(path).not.toMatch(outsideFeed);
     for (const from of staticImports(path)) {
       const to = target(path, from);
@@ -240,6 +230,7 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
     }
   }
   visit("src/features/feed/feed.browser.ts");
+  visit("src/routes/+layout.svelte");
   visit("src/routes/feed/+layout.svelte");
   visit("src/routes/feed/+page.svelte");
 });
@@ -350,12 +341,12 @@ it("checks address shapes before queries and requires a strict Origin check on e
     "api/playtest/[slug]", "api/pages/[handle]/report", "api/staff/games/[slug]", "api/staff/reports/[slug]",
     "api/v1/games/[game]/playtesters/[handle]",
   ]);
-  for (const path of files("src/routes", /^\+server\.ts$/)) {
-    const route = path.slice("src/routes/".length, -"/+server.ts".length);
-    const origin = route.startsWith("api/") && path !== beat && !/^api\/(v1|auth|test-sink)\//.test(route);
-    const param = !existing.has(route) && route.match(/\[(slug|handle)\]/)?.[1];
-    if (!origin && !param) continue;
-    const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
+  function guards(path: string, source?: string) {
+    const route = addressOf(path).slice(1);
+    const origin = /^(?:api|staff)(?:\/|$)/.test(route) && path !== beat && !/^api\/(v1|auth|test-sink)\//.test(route);
+    const param = !existing.has(route) && path.match(/\[(slug|handle)\]/)?.[1];
+    if (!origin && !param) return;
+    const file = parse(path, source);
     function check(method: string, body: ts.Node | undefined) {
       if (param && handler.test(method)) {
         const shape = param === "slug" ? /^slugProblem\(params\.slug\)$/ : /^!validHandle\(params\.handle\)$/;
@@ -380,24 +371,34 @@ it("checks address shapes before queries and requires a strict Origin check on e
         .toMatch(strict);
       expect(uncachedForbidden.test(response) || (legacy && forbidden.test(response)), `${path} ${method}`).toBe(true);
     }
-    for (const statement of file.statements) {
-      if (ts.isExportDeclaration(statement)) {
-        // A re-export would put the check outside the handler being inspected.
-        const clause = statement.exportClause;
-        expect(clause && ts.isNamedExports(clause) && clause.elements.every(e =>
-          !(origin && mutation.test(e.name.text)) && !(param && handler.test(e.name.text))), path).toBe(true);
-      }
-      if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
-      if (ts.isFunctionDeclaration(statement)) check(statement.name?.text ?? "", statement.body);
-      if (ts.isVariableStatement(statement)) {
-        for (const { name, initializer } of statement.declarationList.declarations) {
-          expect(ts.isIdentifier(name), path).toBe(true);
-          const fn = initializer && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer));
-          check(name.getText(file), fn ? initializer.body : undefined);
-        }
-      }
+    for (const { name, value } of exportsOf(path, source)) {
+      const written = value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value) || ts.isFunctionDeclaration(value));
+      // A handler passed on from another file would put its checks outside the one being read.
+      check(name, written ? value.body : undefined);
     }
   }
+  for (const path of files("src/routes", /^\+server\.ts$/)) guards(path);
+
+  const guard = 'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });';
+  const guarded = `= ({ request, url }) => { ${guard} return save(); };`;
+  const allowed = [
+    ["staff/desk", `export const POST ${guarded}`],
+    ["(staff)/api/staff/notes", `export const POST ${guarded}`],
+    ["api/staff/notes", "export const GET = () => read();"],
+  ];
+  const refused = [
+    ["staff/desk", "export const POST = () => save();"],
+    ["(team)/staff/desk", "export const POST = () => save();"],
+    ["[[lang]]/api/staff/notes", "export const POST = () => save();"],
+    ["api/staff/notes", `const save = 1; export const PUT = async ({ request, url }) => { await save(); ${guard} };`],
+    ["api/staff/notes", 'export { POST } from "../save.ts";'],
+    ["api/staff/notes", 'export * from "../save.ts";'],
+    ["api/staff/notes", "export import POST = save.POST;"],
+    ["api/staff/notes", "export const { POST } = save;"],
+  ];
+  for (const [folder, source] of allowed) guards(`src/routes/${folder}/+server.ts`, source);
+  for (const [folder, source] of refused)
+    expect(() => guards(`src/routes/${folder}/+server.ts`, source), `${folder}: ${source}`).toThrow();
 });
 
 it("keeps SvelteKit's origin protection for form actions", () => {
@@ -554,6 +555,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     play: "Own sessions",
     playtest: "Studio view of the maker's own playtesters",
     record: "Staff-only lines",
+    staff: "Staff views are unfiltered, as section 2.2 of Slice 7 rules",
   };
   expect(files("src/features", /^repository\.ts$/).sort()).toEqual(
     [...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + "/repository.ts").sort(),
@@ -579,4 +581,24 @@ it("keeps the video choice on device and the reverse block private", () => {
     if (path.startsWith("src/routes/") || path.endsWith(".svelte"))
       expect(source.includes("blockedMe"), path).toBe(false);
   }
+});
+
+it("keeps the record directly above the shell, with only library dependencies", () => {
+  expect(BARRELS).toContain("record");
+  const index = LAYERS.indexOf("src/features/record");
+  expect(LAYERS[index - 1]).toBe("src/features/shell");
+  expect(LAYERS[index + 1]).toBe("src/features/accounts");
+  // The polyfill is the clock's own date package, and no other package is let in.
+  for (const path of files("src/features/record")) for (const from of imports(path)) if (from !== "@js-temporal/polyfill")
+    expect(target(path, from) ?? from, path).toMatch(/^src\/(?:lib|features\/record)\//);
+});
+
+it("leaves the legal dates and the owner's reading of them as they were before Slice 8", () => {
+  const before = {
+    "src/features/pages/changed.ts": "67f5dcffab3506fe338f3188f5e8814cbd9e1df179325c3fc4ae07cabad3d090",
+    "src/features/pages/legal/signed.ts": "f8f969a261a73e543d78e33827404e8974f0bdc456be92bfc3b4169c97d3cfbe",
+  };
+  // The dates move in one change of their own, once the owner has read the new words. That change updates these.
+  for (const [path, hash] of Object.entries(before))
+    expect(createHash("sha256").update(readFileSync(path)).digest("hex"), path).toBe(hash);
 });
