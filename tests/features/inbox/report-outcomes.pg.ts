@@ -15,6 +15,8 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 let database: TestDatabase;
 let db: TestDatabase["prisma"];
+/** The record lines of the seed. */
+let kept: string[];
 const handle = databasePerRequest(() => db, () => {});
 const inside = async (work: () => Promise<void>) => handle({
   event: {} as never, resolve: async () => { await work(); return new Response(); },
@@ -35,6 +37,7 @@ beforeEach(async () => {
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
   await db.reportOutcome.deleteMany();
+  kept = (await db.staffRecord.findMany({ select: { id: true } })).map(({ id }) => id);
   for (const id of [author.userId, primary, secondary, inactive]) {
     await db.user.create({ data: { id, name: "Test", email: id + "@example.test",
       status: id === inactive ? "pending_deletion" : "active" } });
@@ -59,10 +62,10 @@ async function check(kind: ReportOutcomeKind, down: boolean, cascade?: ReportOut
 
 /** The same press sent twice is one press with one line, even when the job of whoever pressed has changed between. */
 async function sentAgain(decide: (press: Decider) => Promise<unknown>) {
-  const lines = await db.staffRecord.findMany();
+  const written = () => db.staffRecord.findMany({ where: { id: { notIn: kept } } }), lines = await written();
   expect(lines).toHaveLength(1);
   expect(await decide({ ...pressBy(STAFF.id), job: "lead" })).toHaveProperty("result");
-  expect(await db.staffRecord.findMany()).toEqual(lines);
+  expect(await written()).toEqual(lines);
 }
 
 const gameReport = { ...dates, gameId, reason: "ads" as const };

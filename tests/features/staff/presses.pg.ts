@@ -38,6 +38,12 @@ async function withoutLines(db: TestDatabase["prisma"], work: () => Promise<unkn
   await db.$executeRaw`CREATE TRIGGER no_line BEFORE INSERT ON "StaffRecord" FOR EACH ROW EXECUTE FUNCTION no_line()`;
   try { await work(); } finally { await db.$executeRaw`DROP FUNCTION no_line() CASCADE`; }
 }
+/** Runs some work while everyone else on staff is paused. */
+async function withNobodyElse<T>(db: TestDatabase["prisma"], work: () => Promise<T>) {
+  const others = { userId: { in: (await db.staffMember.findMany({ where: { endedAt: null, pausedAt: null } })).map(({ userId }) => userId) } };
+  await db.staffMember.updateMany({ where: others, data: { pausedAt: new Date() } });
+  try { return await work(); } finally { await db.staffMember.updateMany({ where: others, data: { pausedAt: null } }); }
+}
 
 const DOOR = "/staff/sign-in?/";
 it("makes every press there is, for each line it can write", () => {
@@ -57,14 +63,14 @@ describe("a staff press", () => {
   });
   afterAll(async () => { await database?.stop(); });
 
-  async function send({ press }: Drive, params: object, job: string | null, body: object, key = crypto.randomUUID(), from = origin, solo = false) {
+  async function send({ press }: Drive, params: object, job: string | null, body: object, key = crypto.randomUUID(), from = origin) {
     const [method, id] = press.split(" ") as [string, string];
     const route = await import(`../../../src/routes${id}/+server.ts`);
     const url = new URL(origin), userId = job ? "job-" + job : "seed-member-one";
     const request = new Request(url, { method, body: JSON.stringify(body),
       headers: { origin: from, "content-type": "application/json", "Idempotency-Key": key } });
     const event = { request, url, params, locals: { root, viewer: { userId, ageBand: "adult" },
-      staff: job && { userId, job, ticks: [], firstWeek: false, solo } } };
+      staff: job && { userId, job, ticks: [], firstWeek: false, solo: true } } };
     return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: () => route[method](event) });
   }
 
@@ -107,7 +113,7 @@ describe("a staff press", () => {
   });
 
   const cases = drives.flatMap(drive => (drive.own ?? []).map(whose => ({ drive, whose })));
-  it.each(cases.map(({ drive, whose }, n) => ({ n, name: drive.action + " on their own as its " + whose, drive, whose })))("$n nobody does $name but someone alone on staff", async ({ drive, whose }) => {
+  it.each(cases.map(({ drive, whose }, n) => ({ n, name: drive.action + " on their own as its " + whose, drive, whose })))("$n nobody does $name unless nobody else can", async ({ drive, whose }) => {
     const { params, body, subject } = await drive.make(db, { [whose]: "job-checker" }), before = await everything(db);
     const refused = await send(drive, params, "checker", body);
     expect([refused.status, await refused.text()]).toEqual([404, ""]);
@@ -116,23 +122,23 @@ describe("a staff press", () => {
     expect([400, 404]).toContain((await send(drive, params, "checker", { ...body, solo: true, own: null })).status);
     expect(await everything(db)).toEqual(before);
     const seen = (await db.staffRecord.findMany({ select: { id: true } })).map(({ id }) => id);
-    expect((await send(drive, params, "checker", body, undefined, undefined, true)).status).toBe(200);
+    expect((await withNobodyElse(db, () => send(drive, params, "checker", body))).status).toBe(200);
     expect(await db.staffRecord.findMany({ where: { id: { notIn: seen } }, select: { action: true, actorId: true, subjectId: true, doneAlone: true } }))
       .toEqual([{ action: drive.action, actorId: "job-checker", subjectId: subject.id, doneAlone: true }]);
   });
 
-  it("says on the page why someone else decides, and not to someone alone", async () => {
-    const page = async (address: string, params: object, solo: boolean) => {
+  it("says on the page why someone else decides, and not when nobody else can", async () => {
+    const page = async (address: string, params: object) => {
       const { load } = await import(`../../../src/routes/staff/${address}/+page.server.ts`);
-      const event = { params, url: new URL(origin), locals: { root, viewer: { userId: "job-checker" }, staff: { userId: "job-checker", job: "checker", ticks: [], solo } } };
+      const event = { params, url: new URL(origin), locals: { root, viewer: { userId: "job-checker" }, staff: { userId: "job-checker", job: "checker", ticks: [], solo: true } } };
       return (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await load(event)) })).json();
     };
     const address = { games: "games/[slug]", reports: "reports/[slug]", posts: "reports/post/[kind=post]/[id=id]", help: "reports/help/[id=id]" };
     for (const { drive, whose } of [...cases, ...drives.filter(({ own }) => own).map(drive => ({ drive, whose: "nobody" }))]) {
       const { params } = await drive.make(db, { [whose]: "job-checker" }), room = drive.press.split("/")[3] as keyof typeof address;
       const at = room === "help" ? { id: params.message } : params, own = { writer: "yours", reporter: "reported", maker: "on_your_game" }[whose] ?? null;
-      expect((await page(address[room], at, false)).view.own, drive.action + " " + whose).toBe(own);
-      expect((await page(address[room], at, true)).view.own).toBeNull();
+      expect((await page(address[room], at)).view.own, drive.action + " " + whose).toBe(own);
+      expect((await withNobodyElse(db, () => page(address[room], at))).view.own).toBeNull();
     }
   });
 });

@@ -4,7 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
-import { actionLimit, decided, fingerprint, ownOf, receipted, recordOutcomes, type Player, type Refusal, type Result } from "../actions/actions.ts";
+import { actionLimit, decided, fingerprint, ownOf, receipted, recordOutcomes, type Own, type Player, type Refusal, type Result } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
@@ -197,7 +197,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
   }
   if (change.kind === "moderate") {
     const { decision, by } = change;
-    const press = decided(by, ownOf(target.userId, await reportsBy(tx, by.actorId, change.post), by.actorId, talk.game.makerUserId));
+    const press = await decided(tx, by, await ownPost(tx, by.actorId, change.post, target.userId, talk.game.makerUserId));
     if (!press) return 404;
     if (target.changedAt.toISOString() !== decision.version) return 409;
     if (!await tx.talkReport.count({ where: { ...change.post, user: active } })) return 404;
@@ -374,27 +374,30 @@ export async function repliesOf(viewer: Reader, talkId: string, offset = 0, unde
 const reports = { where: { user: active }, select: { reason: true, note: true, changedAt: true },
   orderBy: { changedAt: "desc" } } as const;
 
-/** One person's reports on a post and on the replies under it, which close with it when it is taken down. */
-const reportsBy = (tx: Tx, userId: string, post: Post) => tx.talkReport.findMany({ select: { userId: true },
-  where: { userId, OR: [post, { reply: "replyId" in post ? { parentId: post.replyId } : post }] } });
+/** Whether a post is this person's own case. Taking it down closes the reports on the replies under it, so those count too. */
+async function ownPost(tx: Tx, userId: string, post: Post, writerId: string, makerId: string): Promise<Own> {
+  const under = "replyId" in post ? { parentId: post.replyId } : post;
+  const reports = await tx.talkReport.findMany({ select: { userId: true }, where: { userId, OR: [post, { reply: under }] } });
+  return ownOf(writerId, reports, userId, makerId)
+    ?? (await tx.talkReply.count({ where: { ...under, userId, reports: { some: {} } } }) ? "part_yours" : null);
+}
 
 export async function postCase(userId: string, post: Post) {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
   const select = { reports, changedAt: true, userId: true, user: { select: { name: true } } } as const;
   const from = { select: { name: true, slug: true, makerUserId: true } };
-  const mine = await reportsBy(prisma(), userId, post);
   if ("talkId" in post) {
     const row = await prisma().talk.findFirst({ where: { id: post.talkId, ...visible },
       select: { ...select, title: true, body: true, game: from } });
     if (!row?.reports.length) return null;
     const { makerUserId, ...game } = row.game;
-    return { ...row, game, version: row.changedAt.toISOString(), own: ownOf(row.userId, mine, userId, makerUserId) };
+    return { ...row, game, version: row.changedAt.toISOString(), own: await ownPost(prisma(), userId, post, row.userId, makerUserId) };
   }
   const row = await prisma().talkReply.findFirst({ where: { id: post.replyId, ...replyInView, talk: visible },
     select: { ...select, words: true, talk: { select: { game: from } } } });
   if (!row?.reports.length) return null;
   const { makerUserId, ...game } = row.talk.game;
-  return { ...row, game, version: row.changedAt.toISOString(), own: ownOf(row.userId, mine, userId, makerUserId) };
+  return { ...row, game, version: row.changedAt.toISOString(), own: await ownPost(prisma(), userId, post, row.userId, makerUserId) };
 }
 
 export async function reportedTalks(userId: string) {

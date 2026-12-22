@@ -1,4 +1,5 @@
 export * from "./store/access.ts";
+export * from "./store/alone.ts";
 export * from "./store/team.ts";
 export * from "./store/asks.ts";
 export * from "./store/desk.ts";

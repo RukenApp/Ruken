@@ -2,7 +2,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, type Decision } from "../games/games.ts";
-import { decided, type Decider, type Own } from "../actions/actions.ts";
+import type { Decider } from "../actions/actions.ts";
 import type { NewLine, Press } from "../record/record.ts";
 import { acceptanceWords } from "./acceptance.ts";
 import { sendDay } from "./decision-day.ts";
@@ -23,12 +23,11 @@ async function reportVersion(game: ReportCase) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 /**
- * Who a line names: the person who decides, or Ruken for the review job (`null`), which has a secret and no person. A case of
- * their own is not theirs to decide, and answers as a missing one does.
+ * Who a line names: the person who decides, or Ruken for the review job (no `by`), which has a secret and no person. A case of
+ * their own (no `press`) is not theirs to decide, and answers as a missing one does.
  */
-function named(by: Decider | null, own: Own): { actor: "system" } | { actor: "person" } & Press {
+function named(by: Decider | null, press: Press | null): { actor: "system" } | { actor: "person" } & Press {
   if (!by) return { actor: "system" };
-  const press = decided(by, own);
   if (!press) throw new GameError(words.missing, 404);
   return { actor: "person", ...press };
 }
@@ -101,6 +100,12 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return game;
   }
 
+  /** Whether a game is this person's own case, for the page. A report they made counts only for taking it down. */
+  async function ownCase(userId: string, game: Case) {
+    await requireStaff(userId);
+    return rows.ownCase(game.id, userId, true);
+  }
+
   async function look(by: Decider, game: Case) {
     await requireStaff(by.actorId);
     return open(by.actorId, by, game);
@@ -109,9 +114,9 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
   async function open(userId: string, by: Decider | null, game: Case) {
     const pull = game.pendingPull;
     if (!game.pendingSince || !pull || pull.gameId !== game.id) throw new GameError(words.noReview, 409);
-    const line = (own: Own): NewLine =>
-      ({ ...named(by, own), at: now(), action: "game.look", room: "games", subjectKind: "game", subjectId: game.id });
-    const url = await rows.look(line, root.play, userId, game, pull, clock.epochMs());
+    const line = (press: Press | null): NewLine =>
+      ({ ...named(by, press), at: now(), action: "game.look", room: "games", subjectKind: "game", subjectId: game.id });
+    const url = await rows.look(by, line, root.play, userId, game, pull, clock.epochMs());
     if (!url) throw new GameError(words.unavailable, 503);
     return lookAnswer(game, url, await rows.playedSeconds(game.id), root.play.siteOrigin);
   }
@@ -141,7 +146,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
       if (!await tx.lock(before.id)) throw conflict();
       const game = await tx.game(before.id);
       if (!game) throw conflict();
-      const who = named(by, by && await tx.ownCase(game.id, by.actorId, !!reports));
+      const who = named(by, by && await tx.pressOn(by, game.id, !!reports || call.do === "take-down"));
       const decidedAt = new Date(Math.max(clock.epochMs(), Number(game.changedAt)));
       const record = (detail?: NewLine["detail"]) => tx.record({
         ...who, at: now(), action: (reports ? "report.game." : "game.") + ACTIONS[call.do], room: reports ? "reports" : "games",
@@ -234,7 +239,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
   }
 
   return {
-    requireStaff, list, files, reports, reported, resolveReports, gameForReview, look, decide, review, sendOutDecisionDays, makerState,
+    requireStaff, list, files, reports, reported, resolveReports, gameForReview, ownCase, look, decide, review, sendOutDecisionDays, makerState,
     markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit,
     acceptance: async () => acceptanceWords(await rows.acceptance()),
     grantFirstOwner: (phone: string) => rows.grantFirstOwner(ownerPhone(phone)),

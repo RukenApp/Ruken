@@ -21,8 +21,10 @@ async function game(db: Db, state: "waiting" | "live", maker = someone) {
 }
 
 const onGame = (action: string, order: object, says: Pick<Made, "why" | "detail"> = {}, state: "waiting" | "live" = "waiting"): Drive => ({
-  press: "POST /api/staff/games/[slug]", action, own: ["writer"], make: async (db, { writer }) => {
-    const { id, slug } = await game(db, state, writer), version = revision((await checksRepository(systemClock, db).game(slug))!);
+  press: "POST /api/staff/games/[slug]", action, own: action === "game.take_down" ? ["writer", "reporter"] : ["writer"], make: async (db, { writer, reporter }) => {
+    const { id, slug } = await game(db, state, writer);
+    if (reporter) await db.gameReport.create({ data: { ...by(reporter)[0]!, gameId: id } });
+    const version = revision((await checksRepository(systemClock, db).game(slug))!);
     return { params: { slug }, body: { ...order, version }, stale: { ...order, version: "old" }, subject: { kind: "game", id }, ...says };
   },
 });

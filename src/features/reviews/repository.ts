@@ -123,7 +123,7 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
     return { result: { reported: !!change.report } };
   }
   const { decision, by } = change;
-  const press = decided(by, ownOf(post.userId, await reportsBy(tx, by.actorId, reviewId, onAnswer), by.actorId, review.game.makerUserId));
+  const press = await decided(tx, by, ownOf(post.userId, await reportsBy(tx, by.actorId, reviewId, onAnswer), by.actorId, review.game.makerUserId));
   if (!press) return 404;
   if (post.changedAt.toISOString() !== decision.version) return 409;
   if (!await tx.reviewReport.count({ where: { reviewId, onAnswer, ...active } })) return 404;

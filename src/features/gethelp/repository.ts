@@ -323,7 +323,7 @@ export async function decide(by: Decider, id: string, messageId: string, decisio
     await lockAnswer(tx, messageId);
     const target = await tx.helpMessage.findFirst({ where: { id: messageId, ...pending },
       select: { userId: true, reports: { where: { userId }, select: { userId: true } } } });
-    const press = target && decided(by, ownOf(target.userId, target.reports, userId));
+    const press = target && await decided(tx, by, ownOf(target.userId, target.reports, userId));
     if (!press) return 404;
     const down = input.decision === "take_down";
     if (down) await tx.helpMessage.update({ where: { id: messageId },

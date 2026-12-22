@@ -22,11 +22,11 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
   const { userId } = access;
   if (kind === "review" || kind === "answer") {
     const row = await reviewCase(userId, kind, id);
-    if (row) return { ...row, own: ownFor(access, row.own) };
+    if (row) return { ...row, own: await ownFor(access, row.own) };
   } else if (kind === "talk" || kind === "reply") {
     const row = await postCase(userId, kind === "talk" ? { talkId: id } : { replyId: id });
     if (row) return {
-      kind, id, version: row.version, own: ownFor(access, row.own), writer: row.user.name, game: row.game,
+      kind, id, version: row.version, own: await ownFor(access, row.own), writer: row.user.name, game: row.game,
       ...("title" in row ? { title: row.title, words: row.body } : { words: row.words }),
       reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })),
     };
@@ -36,13 +36,13 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
 
 export async function report(access: Access) {
   const found = await access.checks.reported(access.userId, access.slug);
-  return { ...found, own: ownFor(access, found.own) };
+  return { ...found, own: await ownFor(access, found.own) };
 }
 
 export async function reportedAnswer(access: Access, id: string) {
   const found = await caseForStaff(access.userId, id);
   if (!found) throw new GameError(words.missing, 404);
-  return { ...found, own: ownFor(access, found.own) };
+  return { ...found, own: await ownFor(access, found.own) };
 }
 
 export const decideGameReports: PressRun = async (access, { version, ...body }) => {

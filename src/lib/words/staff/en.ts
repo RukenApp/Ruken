@@ -24,7 +24,8 @@ export const words = {
   left: "Left up. The reports are closed.", removed: "Taken down. The reports are closed.",
   // Nobody decides a case of their own, unless nobody else on staff can.
   own: { yours: "This is yours, so someone else decides.", reported: "You reported this, so someone else decides.",
-    on_your_game: "This is on your game, so someone else decides." },
+    on_your_game: "This is on your game, so someone else decides.",
+    part_yours: "Something under this is yours, so someone else decides." },
   conflict: "This post changed. Open it again to read the latest version.",
   failed: "We couldn’t confirm your decision. Try again.",
 
