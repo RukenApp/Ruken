@@ -400,7 +400,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### A. Foundations
 
-- Every staff word is in `src/lib/words/staff/` before any room is built, held by `tests/lib/words/staff.test.ts`. The consent choice covers every `/staff` page and `/held`, and nobody can take `held` as an address. No journey changes.
+- The words for the new staff rooms are in `src/lib/words/staff/` before any room is built, held by `tests/lib/words/staff.test.ts`. The consent choice covers every `/staff` page and `/held`, and the page editor and new games refuse `held` as an address. No journey changes.
 
 ### B. The door
 

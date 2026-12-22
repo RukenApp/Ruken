@@ -81,7 +81,7 @@ export const words = {
     },
     wrong: "Those numbers didn't work. They change every 30 seconds, so type the new ones.",
     locked: {
-      title: "Too many tries", line: "You can't sign in from here for now. Ask a Lead to let you back in. We told the owner.",
+      title: "Too many tries", line: "You can't sign in from here for now. Try again later. We told the owner.",
       owner: "You can't sign in from here for now. Try again later.",
     },
     lost: {
@@ -95,7 +95,7 @@ export const words = {
       },
     },
     out: { title: "You're not on staff any more", line: "Your member account still works as usual.", go: "Go to Ruken" },
-    paused: { title: "Your staff sign-in is paused", line: "A Lead or the owner can let you back in. Your member account still works as usual." },
+    paused: { title: "Your staff sign-in is paused", line: "Ask the owner to let you back in. Your member account still works as usual." },
   },
   desk: {
     morning: (name: string) => `Good morning, ${name}`, afternoon: (name: string) => `Good afternoon, ${name}`,
@@ -245,7 +245,7 @@ export const words = {
     days: (n: number) => n === 1 ? "1 day" : `${n} days`,
     suspendLine: "They can't use their account or a linked computer until it ends. What they made stays where it is. They see your reason and can ask us once to look again.",
     suspended: (until: string) => `Suspended until ${until}`, already: "They're already suspended.",
-    lift: "Lift it", lifting: "Lift this suspension?", liftLine: "They can use their account again right away. The strike stays.",
+    lift: "Lift it", lifting: "Lift this suspension?", liftLine: "They can use their account again right away. Any strike stays.",
     liftWhy: "Say why. We tell them. Only a Lead or the owner can lift. " + inRecord, keep: "Keep it", liftDone: "Lifted. We told them.",
     leadsOnly: "Only a Lead or the owner can lift a suspension.",
     ban: "Gone for good", banning: (name: string) => `Close ${name}'s account for good?`,
@@ -274,7 +274,7 @@ export const words = {
     // A check that answers with no words of its own.
     checks: {
       off: "Nothing checked it, so a person looks.", slow: "The check didn't answer, so a person looks.",
-      address: "The address is a bare number, has a port or has a sign-in in it.", letters: "The address uses letters that can look like other letters.",
+      address: "It isn't a normal website address.", letters: "The address uses letters that can look like other letters.",
       looksLikeUs: "The address looks like ruken.io.", short: "It's a short link, so we can't see where it goes.",
     },
     show: "Let it show", keep: "Keep it out", keeping: "Keep it out?", keepLine: "We tell them why. They can ask us once to look again.",
@@ -286,7 +286,7 @@ export const words = {
     showAll: "Let them all show", keepAll: "Keep them all out",
     allShown: (n: number) => n === 1 ? "1 is showing. We told its owner." : `${n} are showing. We told their owners.`,
     allKept: (n: number) => n === 1 ? "1 kept out. We told its owner why." : `${n} kept out. We told their owners why.`,
-    keepHidden: "Keep it hidden", putBack: "Put it back", hidden: "It stays hidden. We told them why.", putBackDone: "It's back up. We told them.",
+    keepHidden: "Keep it hidden", putBack: "Put it back", hidden: "It stays hidden. We told the people who reported it.", putBackDone: "It's back up. We told them.",
     hiddenBy: "Hidden by our AI until a person looks",
   },
   safety: {
@@ -420,7 +420,6 @@ export const words = {
         github: "GitHub · makers' game files", sentry: "Sentry · finding bugs", posthog: "PostHog · counting visits", coinflow: "Coinflow · payments",
         decisions: "Quick AI calls", writer: "AI writing", pictures: "Picture checks", links: "Link checks", domain: "The ruken.io name",
       },
-      line: "If one stops, Is everything working says so.",
     },
   },
   // Set up. The keys of `switches` are the names the server keeps.
@@ -477,7 +476,7 @@ export const words = {
       title: "Add someone to staff", label: "Their ruken.io address", since: (date: string) => `Member since ${date} · not on staff`,
       none: "No one has that address. They need a Ruken account first: send them ruken.io/join.", job: "What will they do?",
       lead: "Only the owner can make a Lead", hint: "You can tick more for them after they join. They set up a code app on their phone first. " + inRecord,
-      go: "Add them", added: (name: string) => `${name} is on staff. Tell them to sign in at ruken.io/staff.`,
+      go: "Add them", added: (name: string) => `${name} is on staff. Tell them to sign in at ruken.io/staff/sign-in.`,
       already: "They're already on staff.", held: "This account is suspended or gone, so it can't join staff.",
     },
   },
