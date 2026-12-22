@@ -423,6 +423,9 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 ### D. The record
 
 - Every press writes one line in its own transaction, and one that is refused or whose line cannot be kept changes nothing: `tests/features/staff/presses.pg.ts`, which makes every press in the manifest and reads every table round it.
+- What staff and the AI did, by filter and by search: `tests/journeys/staff/record.pw.ts` › `every press shows in the Record`
+- `tests/journeys/staff/record.pw.ts` › `a Checker sees only their own lines`. The same rule for every job, on the server's answer: `tests/features/staff/record-room.pg.ts`
+- `tests/journeys/staff/record.pw.ts` › `the Record saves as a file`
 
 ### E. Reports on pages and people
 

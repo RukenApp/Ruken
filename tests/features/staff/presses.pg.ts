@@ -69,7 +69,7 @@ describe("a staff press", () => {
   }
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {
-    const { press, action, make } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
+    const { press, action, make, again, alone } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
     const { params, body, stale, subject, why, detail } = await make(db, {});
     const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = allowed.at(-1)!, actorId = "job-" + who;
 
@@ -92,14 +92,14 @@ describe("a staff press", () => {
     const lines = () => db.staffRecord.findMany({ where: { id: { notIn: seen } } });
     const written = await lines();
     expect(written).toEqual([{
-      id: expect.any(String), at: expect.any(Date), actor: "person", actorId, job: who, action, room: press.includes("/games/") ? "games" : "reports",
-      subjectKind: subject.kind, subjectId: subject.id, why: why ?? null, doneAlone: false, aiCallId: null, detail: detail ?? null,
+      id: expect.any(String), at: expect.any(Date), actor: "person", actorId, job: who, action, room: press.match(/games|record/)?.[0] ?? "reports",
+      subjectKind: subject?.kind ?? null, subjectId: subject?.id ?? null, why: why ?? null, doneAlone: false, aiCallId: null, detail: detail ?? null,
     }]);
     expect(Math.abs(written[0]!.at.getTime() - start)).toBeLessThan(30_000);
     const after = await everything(db);
-    expect(Object.keys(after).filter(table => after[table] !== before[table]).length, "the press changed something beside the record").toBeGreaterThan(1);
-    // Looking again is another look. Anything else sent twice is one press, or is refused.
-    if (action === "game.look") return;
+    expect(Object.keys(after).filter(table => after[table] !== before[table]).length, "the press changed something beside the record").toBeGreaterThan(alone ? 0 : 1);
+    // Looking or saving again is another press. Anything else sent twice is one, or is refused.
+    if (again) return;
     await send(drive, params, who, body, once);
     expect([404, 409]).toContain((await send(drive, params, who, body)).status);
     expect(await lines()).toHaveLength(1);
@@ -118,7 +118,7 @@ describe("a staff press", () => {
     const seen = (await db.staffRecord.findMany({ select: { id: true } })).map(({ id }) => id);
     expect((await send(drive, params, "checker", body, undefined, undefined, true)).status).toBe(200);
     expect(await db.staffRecord.findMany({ where: { id: { notIn: seen } }, select: { action: true, actorId: true, subjectId: true, doneAlone: true } }))
-      .toEqual([{ action: drive.action, actorId: "job-checker", subjectId: subject.id, doneAlone: true }]);
+      .toEqual([{ action: drive.action, actorId: "job-checker", subjectId: subject!.id, doneAlone: true }]);
   });
 
   it("says on the page why someone else decides, and not to someone alone", async () => {

@@ -20,6 +20,12 @@ async function game(db: Db, state: "waiting" | "live", maker = someone) {
     : { state, pendingPullId: slug, pendingSince: at(), changedAt: at() } });
 }
 
+const saved: Drive = { press: "POST /api/staff/record", action: "record.save", again: true, alone: true, make: async db => {
+  const { id: first } = await db.staffRecord.create({ data: { at: at(), actor: "system", action: "game.let_in", room: "games" } });
+  const body = { first, count: 1, show: "presses", search: "let in" };
+  return { params: {}, body, stale: { ...body, first: "gone" }, detail: { lines: 1, searched: true, show: "presses" } };
+} };
+
 const onGame = (action: string, order: object, says: Pick<Made, "why" | "detail"> = {}, state: "waiting" | "live" = "waiting"): Drive => ({
   press: "POST /api/staff/games/[slug]", action, own: ["writer"], make: async (db, { writer }) => {
     const { id, slug } = await game(db, state, writer), version = revision((await checksRepository(systemClock, db).game(slug))!);
@@ -75,7 +81,7 @@ const onMessage = (down: boolean): Drive => ({
 
 /** Unit D's presses. A take-down's reason is typed, so it holds what a person might type and must not be kept as it is. */
 export const drives: Drive[] = [
-  onGame("game.look", { do: "look" }),
+  { ...onGame("game.look", { do: "look" }), again: true },
   onGame("game.let_in", { do: "accept" }),
   onGame("game.send_back", { do: "send-back", parts: [{ part: "name", reason: "rude" }, { part: "about", reason: "something_else", note: "Ask sam@example.test" }] },
     { detail: { name: "rude", about: "something_else" } }),
@@ -83,5 +89,5 @@ export const drives: Drive[] = [
   onReports("report.game.leave_up", { do: "leave-up" }),
   onReports("report.game.take_down", { do: "take-down", reason: "Full of ads" }, { why: "Full of ads" }),
   ...kinds.flatMap(kind => [onPost(kind, false), onPost(kind, true)]),
-  onMessage(false), onMessage(true),
+  onMessage(false), onMessage(true), saved,
 ];

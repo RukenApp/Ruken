@@ -1,9 +1,17 @@
+import { chicagoDayOf, systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
-import type { Decider, Own } from "../../actions/actions.ts";
-import type { Access } from "./shell.ts";
+import { recordLines, type Press, type RecordLine, type RecordShow } from "../../record/record.ts";
+import { GameError } from "../../games/games.ts";
+import { empty, type Decider, type Own } from "../../actions/actions.ts";
+import { may } from "../jobs.ts";
+import { DID, fileOf, LONGEST_SEARCH, MOST_SAVED, type RecordView, type RoomLine } from "../record-lines.ts";
+import { gamesOf, keepSaved, searchLimit, subjectCalled } from "../repository.ts";
+import { noStore, type Access, type PressRun } from "./shell.ts";
 
-/** Who pressed, for the line. The feature that decides marks it done alone when the case was the person's own. */
-export const pressOf = ({ staff }: Pick<Access, "staff">): Decider => ({ actorId: staff.userId, job: staff.job, doneAlone: false, solo: staff.solo });
+/** Who pressed, for the line. */
+const byline = ({ staff }: Pick<Access, "staff">): Press => ({ actorId: staff.userId, job: staff.job, doneAlone: false });
+/** The same for a decision. The feature that decides marks it done alone when the case was the person's own. */
+export const pressOf = (access: Pick<Access, "staff">): Decider => ({ ...byline(access), solo: access.staff.solo });
 /** Why a page has no buttons for this person, or null when they may decide. The press asks again. */
 export const ownFor = ({ staff }: Pick<Access, "staff">, own: Own): Own => staff.solo ? null : own;
 
@@ -13,3 +21,80 @@ export async function tooMany({ checks, userId }: Pick<Access, "checks" | "userI
   return limit.allowed ? null : Response.json({ says: pickStaffWords("en").shell.limited },
     { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });
 }
+
+const w = pickStaffWords("en");
+const SHOWS: readonly RecordShow[] = ["presses", "ai", "look_ups", "sign_ins"];
+const showOf = (name: unknown) => SHOWS.find(show => show === name);
+const seesAll = ({ staff }: Access) => may(staff.job, staff.ticks, "record_all");
+
+type Ask = { show?: RecordShow; search?: string };
+/** Reads a page of the lines this person may see. Whose lines those are is part of the query. */
+async function reader(access: Access, { show, search: typed = "" }: Ask) {
+  const see = seesAll(access) ? "every" as const : { own: access.userId };
+  // The record keeps codes and ids. `take down` is in the code `take_down`, and a name is looked up for its id.
+  const code = typed.toLowerCase().replace(/\s+/g, "_");
+  const known = [...Object.keys(DID), ...Object.keys(w.record.about)].some(name => name.includes(code));
+  const about = typed && !known ? await subjectCalled(typed) : null;
+  return (cursor: string | null) => recordLines({ see, show, cursor, ...(about ? { about } : { search: code }) });
+}
+
+async function shown(lines: RecordLine[]): Promise<RoomLine[]> {
+  const games = await gamesOf(lines);
+  return lines.map(({ id, at, actor, actorName, job, action, room, why, doneAlone, subjectKind, subjectId, subjectName, detail }) => ({
+    id, at, actor, actorName, job, action, room, why, doneAlone,
+    about: subjectKind && { kind: subjectKind, name: subjectName ?? games.get(subjectId!) ?? null },
+    reasons: action === "game.send_back" ? Object.entries(detail ?? {}).map(([part, code]) => ({ part, code: String(code) }))
+      : typeof detail?.reason === "string" ? [{ code: detail.reason }] : [],
+  } as RoomLine));
+}
+
+/** The room as it opens. `?show=` picks a filter, so another room can link to one. */
+export async function recordRoom(access: Access, show: string | null): Promise<RecordView> {
+  const ask = { show: showOf(show) }, page = (await (await reader(access, ask))(null))!;
+  return { all: seesAll(access), show: ask.show ?? null, today: chicagoDayOf(systemClock.epochMs()), lines: await shown(page.lines), next: page.next };
+}
+
+/**
+ * More lines, or the first ones for another filter or search. What was typed can be a person's name, so it comes in a
+ * header: an address is kept in a browser's history and goes out with an error report.
+ */
+export async function recordMore(access: Access, { url, request }: { url: URL; request: Request }): Promise<Response> {
+  let search: string;
+  try { search = decodeURIComponent(request.headers.get("staff-search") ?? "").trim(); } catch { return empty(400); }
+  if (search.length > LONGEST_SEARCH || search.includes("\0")) return empty(400);
+  if (search) {
+    const limit = await searchLimit(access.userId);
+    if (!limit.allowed) return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) } });
+  }
+  const read = await reader(access, { show: showOf(url.searchParams.get("show")), search });
+  const page = await read(url.searchParams.get("cursor"));
+  return page ? Response.json({ lines: await shown(page.lines), next: page.next }, { headers: noStore }) : empty(400);
+}
+
+const PAGES = MOST_SAVED / 50 + 5;
+/**
+ * Saves the lines on this person's screen: `count` of them, from the one called `first`. They are read again here, so a file
+ * can hold nothing the person may not see. Lines written since the screen was read are left out.
+ */
+export const saveRecord: PressRun = async (access, { show, search = "", first, count }) => {
+  if (typeof first !== "string" || typeof search !== "string" || search.length > LONGEST_SEARCH || search.includes("\0")
+    || typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > MOST_SAVED) return empty(400);
+  const limited = await tooMany(access);
+  if (limited) return limited;
+  const ask = { show: showOf(show), search: search.trim() }, read = await reader(access, ask);
+  const lines: RecordLine[] = [];
+  for (let n = 0, cursor: string | null = null; n < PAGES && lines.length < count; n++) {
+    const page: Awaited<ReturnType<typeof read>> = await read(cursor);
+    const from = lines.length ? 0 : page!.lines.findIndex(({ id }) => id === first);
+    if (from >= 0) lines.push(...page!.lines.slice(from));
+    cursor = page!.next;
+    if (!cursor) break;
+  }
+  if (lines.length < count) throw new GameError(w.shell.changed, 409);
+  const file = fileOf(await shown(lines.slice(0, count)), w), at = new Date(systemClock.epochMs());
+  // What was searched for can be a name, so the line says only that there was a search.
+  await keepSaved({ actor: "person", ...byline(access), at, action: "record.save", room: "record",
+    detail: { lines: count, searched: !!ask.search, ...(ask.show && { show: ask.show }) } });
+  return new Response(file, { headers: { "content-type": "text/csv; charset=utf-8",
+    "content-disposition": `attachment; filename="${w.record.file(chicagoDayOf(at.getTime()))}"` } });
+};

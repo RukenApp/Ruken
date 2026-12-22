@@ -338,8 +338,20 @@ export const words = {
     save: "Save as a file", saveLine: "The file has the lines you see here. Saving is in the record too.", saving: "Making your file…",
     saved: (file: string) => `File saved: ${file}. Saving is in the record too.`, file: (date: string) => `record-${date}.csv`,
     columns: { at: "When", who: "Who", job: "Job", action: "What", room: "Room", about: "About", why: "Why", alone: "Done alone" },
+    most: (n: string) => `One file holds up to ${n} lines. Search or pick a filter first.`,
+    // What a line is about, for a sentence. `game` is null when the post or its game is gone.
+    about: {
+      game: (name: string | null) => name ?? "a game", account: (name: string | null) => name ?? "someone who left",
+      review: (game: string | null) => game === null ? "a review" : `a review of ${game}`,
+      answer: (game: string | null) => game === null ? "a maker's answer" : `a maker's answer on ${game}`,
+      talk: (game: string | null) => game === null ? "a talk" : `a talk about ${game}`,
+      reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
+      message: (game: string | null) => game === null ? "a help answer" : `a help answer about ${game}`,
+      other: (name: string | null) => name ?? "something",
+    },
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about.
     did: {
+      played: (who: string, about: string) => `${who} opened ${about} to play it`,
       gameIn: (who: string, about: string) => `${who} let ${about} in`, gameBack: (who: string, about: string) => `${who} sent ${about} back`,
       leftUp: (who: string, about: string) => `${who} left ${about} up`, tookDown: (who: string, about: string) => `${who} took ${about} down`,
       putBack: (who: string, about: string) => `${who} put ${about} back`, keptHidden: (who: string, about: string) => `${who} kept ${about} hidden`,

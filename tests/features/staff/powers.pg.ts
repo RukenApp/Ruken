@@ -34,6 +34,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/reports/[slug]": { params: { slug }, ...reports },
   "/staff/reports/post/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports },
   "/staff/reports/help/[id=id]": { params: { id: answer }, ...reports },
+  "/staff/record": { jobs },
+  "/api/staff/record": { jobs, press: { first: "any", count: 1 } },
   "/api/staff/games/[slug]": { params: { slug: waiting }, ...games, press: { do: "take-down", reason: "Because." } },
   "/api/staff/reports/[slug]": { params: { slug }, ...reports, press: { do: "leave-up" } },
   "/api/staff/posts/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports,
@@ -112,9 +114,9 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.staffRecord.count(), await db.commandReceipt.count(),
   ]);
   const before = await rows();
-  for (const [address, { press }] of Object.entries(ADDRESSES)) {
+  for (const [address, { jobs: open, press }] of Object.entries(ADDRESSES)) {
     if (!press) continue;
-    for (const who of [null, ...people.filter(({ job, ticks }) => !checkers.includes(job) && !ticks.some(tick => tick === "to_check" || tick === "safety"))])
+    for (const who of [null, ...people.filter(({ job, ticks }) => !open.includes(job) && !ticks.some(tick => tick === "to_check" || tick === "safety"))])
       expect((await visit(address, who, press)).status, address + " " + who?.id).toBe(404);
   }
   expect(await rows()).toBe(before);
