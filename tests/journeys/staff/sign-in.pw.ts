@@ -33,7 +33,7 @@ const wrong = async () => String((Number(await shown()) + 1) % 1_000_000).padSta
 
 test("staff addresses answer 404 without a staff session", async ({ page }, info) => {
   const { db, id, phone, password, finish } = await person(page, info, "851");
-  const pages = ["/staff", "/staff/games", "/staff/reports", "/staff/games/test-waiting"], api = "/api/staff/games/test-waiting";
+  const pages = ["/staff", "/staff/desk", "/staff/games", "/staff/reports", "/staff/games/test-waiting"], api = "/api/staff/games/test-waiting";
   const get = (path: string) => page.request.get(path, { maxRedirects: 0 });
   const origin = info.project.use.baseURL!;
   /** A press on the door's own form, as the page sends it, with everything the answer says. */
@@ -108,7 +108,7 @@ test("a new staff member sets up a code app", async ({ page }, info) => {
     await expect(numbers).toBeFocused();
     await numbers.fill(await shown(secret));
     await press("Done");
-    await expect(page).toHaveURL("/staff/games");
+    await expect(page).toHaveURL("/staff/desk");
     await waitForState(page.locator(".staff"), "ready");
     expect(await db.staffMember.findUnique({ where: { userId: id }, select: { job: true, endedAt: true } })).toEqual({ job: "checker", endedAt: null });
     expect(await lines()).toEqual(["sign_in.set_up"]);
@@ -158,7 +158,7 @@ test("set-up opened somewhere else shows a new picture and says so", async ({ pa
     await press("Type a code instead");
     await numbers.fill(await shown(await typedKey(page)));
     await press("Done");
-    await expect(page).toHaveURL("/staff/games");
+    await expect(page).toHaveURL("/staff/desk");
     expect(await lines()).toEqual(["sign_in.set_up"]);
   } finally {
     await other.close();
@@ -181,12 +181,12 @@ test("six numbers open the Desk", async ({ page }, info) => {
     for (let i = 0; i < 8 && !await numbers.evaluate(el => el === document.activeElement); i++) await page.keyboard.press(tabKey(page));
     await page.keyboard.type(await shown());
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL("/staff/games");
+    await expect(page).toHaveURL("/staff/desk");
     await waitForState(page.locator(".staff"), "ready");
     expect(await lines()).toEqual(["sign_in"]);
     // Once in, the door leads on. Signing out of Ruken shuts it at once.
     await openApp(page, door);
-    await expect(page).toHaveURL("/staff/games");
+    await expect(page).toHaveURL("/staff/desk");
     await page.request.post("/sign-out", { headers: { origin: info.project.use.baseURL! } });
     expect((await page.request.get("/staff/games", { maxRedirects: 0 })).status()).toBe(404);
   } finally { await finish(); }

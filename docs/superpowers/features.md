@@ -413,11 +413,15 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/sign-in.pw.ts` › `six numbers open the Desk`
 - `tests/journeys/staff/sign-in.pw.ts` › `wrong numbers say so and too many lock`
 - `tests/journeys/staff/sign-in.pw.ts` › `a lost phone asks a Lead`
-- Every other staff journey passes the door with `tests/support/staff.ts`. The Desk is Unit J's, so for now the six numbers open Games to check.
+- Every other staff journey passes the door with `tests/support/staff.ts`. The six numbers open the Desk.
 
 ### C. The shell and jobs
 
-- Each job's powers are one table, `src/features/staff/jobs.ts`, held cell by cell by `tests/features/staff/jobs.test.ts`. `tests/features/staff/powers.pg.ts` opens every staff address as every job. No journey changes.
+- Each job's powers are one table, `src/features/staff/jobs.ts`, held cell by cell by `tests/features/staff/jobs.test.ts`. `tests/features/staff/powers.pg.ts` opens every staff address as every job.
+- The room list stands on the left from 1000 px wide and slides in from a Rooms button below that. The Desk lists the same rooms until its own unit.
+- A job sees and opens only its rooms: `tests/journeys/staff/rooms.pw.ts` › `each job sees only its rooms`
+- Keys, the gamepad and a press beside it work the slid-in list: `tests/journeys/staff/rooms.pw.ts` › `the room list opens on a phone`
+- Who you are, and Sign out: `tests/journeys/staff/rooms.pw.ts` › `signing out from the room list shuts the staff door`
 
 ### D. The record
 

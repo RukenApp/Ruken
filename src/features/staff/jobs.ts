@@ -1,4 +1,6 @@
-import type { StaffJob } from "../record/record.ts";
+import type { StaffJob } from "../record/record.browser.ts";
+
+export type { StaffJob };
 
 // Who may do what on staff (staff spec, section 2.4). The server asks `may` before every read and every press, and the
 // room list is made from the same answer, so a room is never only hidden.
@@ -40,6 +42,9 @@ export const ROOMS = {
   record: "every_job",
 } as const satisfies Record<string, Power>;
 export type Room = keyof typeof ROOMS;
+export const roomsOf = (job: StaffJob, ticks: readonly Tick[]) =>
+  (Object.keys(ROOMS) as Room[]).filter(room => may(job, ticks, ROOMS[room]));
+export const roomAddress = (room: Room) => "/staff/" + room.replaceAll("_", "-");
 
 /** What each tick adds. None gives the Owner room or the Staff room. */
 const TICKS = {

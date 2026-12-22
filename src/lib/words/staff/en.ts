@@ -29,7 +29,7 @@ export const words = {
   shell: {
     title: "Ruken staff", rooms: "Rooms", close: "Close", back, you: "You",
     address: (handle: string) => `ruken.io/@${handle}`,
-    signOut: "Sign out", signedIn: (job: string) => `${job} · signed in with your code app`,
+    signOut: "Sign out", signingOut: "Signing out", signedIn: (job: string) => `${job} · signed in with your code app`,
     signOutLine: "You sign out of the staff pages. You stay signed in to Ruken.",
     loading: "Loading", more: "Show older", moreFailed: "More didn't load",
     loadFailed: "This didn't load", connection, retry,
@@ -105,6 +105,7 @@ export const words = {
     morning: (name: string) => `Good morning, ${name}`, afternoon: (name: string) => `Good afternoon, ${name}`,
     evening: (name: string) => `Good evening, ${name}`,
     waits: (n: number) => n === 1 ? "1 thing needs a person." : `${n} things need a person.`,
+    noRooms: { title: "Nothing here yet", line: "Your rooms aren't ready. They show up here when they are." },
     calm: "Nothing needs a person right now.", firstDays: "You're in your first week. Practice first.",
     soloLine: "You're the only one on staff, so every job is yours for now.",
     brief: {

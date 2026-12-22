@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, it } from "bun:test";
 import { readdirSync } from "node:fs";
 import { GAMES, HELP_MESSAGES, REVIEWS, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.ts";
-import { may, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
+import { roomAddress, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
+import { shellOf } from "../../../src/features/staff/staff.ts";
 import { accessRows } from "../../../src/features/staff/repository.ts";
 import { codeAt } from "../../../src/features/staff/totp.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -25,7 +26,8 @@ const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fro
 const checkers: Job[] = ["owner", "lead", "checker"];
 const games = { jobs: checkers, tick: "to_check" } as const, reports = { jobs: checkers, tick: "safety" } as const;
 const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonly Job[]; tick?: Tick; press?: object }> = {
-  "/staff": games,
+  "/staff": { jobs },
+  "/staff/desk": { jobs },
   "/staff/games": games,
   "/staff/games/[slug]": { params: { slug: waiting }, ...games },
   "/staff/reports": reports,
@@ -94,7 +96,7 @@ for (const [address, { jobs: open, tick, press }] of Object.entries(ADDRESSES)) 
     if (!press || address.endsWith("[slug]")) {
       const { status, headers } = await visit(address, person);
       expect(status).toBe(!allowed ? 404 : address === "/staff" ? 303 : 200);
-      if (address === "/staff") expect(headers.get("location")).toBe(allowed ? "/staff/games" : null);
+      if (address === "/staff") expect(headers.get("location")).toBe("/staff/desk");
     }
     if (!press) return;
     // An empty order is refused for what it says once the power lets it in, so nothing here changes a row.
@@ -143,11 +145,13 @@ it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], [
     const staff = (await rows.session(door.token, { userId: id, sessionId }, true))!;
     expect(staff.job).toBe(job);
 
-    const rooms = (Object.keys(ROOMS) as Room[]).filter(room => ADDRESSES["/staff/" + room.replaceAll("_", "-")]);
-    expect(rooms).toContain("games");
-    for (const room of rooms) {
-      const { status } = await visit("/staff/" + room.replaceAll("_", "-"), { id, job: staff.job, ticks: staff.ticks });
-      expect(status, room).toBe(may(staff.job, staff.ticks, ROOMS[room]) ? 200 : 404);
+    // What the room list shows them, against every room that has a page.
+    const pages = Object.keys(ADDRESSES), listed = shellOf(pages)({ staff, viewer: { name: id } } as never).rooms.map(({ href }) => href);
+    const rooms = (Object.keys(ROOMS) as Room[]).map(roomAddress).filter(address => pages.includes(address));
+    expect(rooms).toContain("/staff/games");
+    for (const address of rooms) {
+      const { status } = await visit(address, { id, job: staff.job, ticks: staff.ticks });
+      expect(status, address).toBe(listed.includes(address) ? 200 : 404);
     }
   });
 

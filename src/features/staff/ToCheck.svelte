@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Button from "../../lib/ui/Button.svelte";
+  import ProgressBar from "../../lib/ui/ProgressBar.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -11,7 +11,7 @@
   const { staff: w, checks, gameFiles, locale } = pickMakerWords(getWords().locale);
 </script>
 
-<StaffPage {onback} title={w.queue} back="/me" phase={view.waiting.length ? "ready" : "empty"}>
+<StaffPage {onback} title={w.queue} room="games" back="/staff/desk" phase={view.waiting.length ? "ready" : "empty"}>
   <Tile title={checks.list(view.waiting.length)}>
     {#each view.waiting as item (item.game)}
       <Row title={item.name} line={[item.maker, w.kind[item.kind], waited(item.since, view.now, locale)].join(" · ")}
@@ -24,12 +24,10 @@
     <Tile title={w.friday}>
       <small>{dayWords(view.week.day)}</small>
       <b>{w.seats(view.week.taken, view.week.seats)}</b>
-      <progress max={view.week.seats} value={view.week.taken} aria-label={w.friday}></progress>
+      <ProgressBar value={view.week.taken / view.week.seats} label={w.friday} />
     </Tile>
-    <Button wide variant="quiet" onclick={() => visit("/staff/reports")}>{w.reports}</Button>
   {/snippet}
 </StaffPage>
 <style>
-  progress { width: 100%; accent-color: var(--pay-light); }
   :global(.staff .row .below:empty) { display: none; }
 </style>

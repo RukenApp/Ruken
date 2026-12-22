@@ -3,7 +3,8 @@ import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { empty, fieldsOf } from "../../actions/actions.ts";
 import { createChecks } from "../../checks/checks.ts";
 import { GameError, slugProblem } from "../../games/games.ts";
-import { may, type Power, type Subject } from "../jobs.ts";
+import { may, roomAddress, roomsOf, type Power, type Subject } from "../jobs.ts";
+import type { Shell } from "./shell.browser.ts";
 import { isStaffAccount, STAFF_HEADERS } from "./sign-in.ts";
 
 const words = pickMakerWords("en").checks;
@@ -63,3 +64,9 @@ export async function staffPress(event: PressEvent, power: Power, run: PressRun,
   response.headers.set("cache-control", noStore["cache-control"]);
   return response;
 }
+
+/** The frame round every staff page. `pages` are the staff addresses there are, so a room shows once it has a page. */
+export const shellOf = (pages: readonly string[]) => ({ staff, viewer }: Access): Shell => ({
+  name: viewer.name, job: staff.job, firstWeek: staff.firstWeek,
+  rooms: roomsOf(staff.job, staff.ticks).map(id => ({ id, href: roomAddress(id) })).filter(({ href }) => pages.includes(href)),
+});

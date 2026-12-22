@@ -1,6 +1,6 @@
 <!-- Xbox Game Pass tiles and the staff.html decision card -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import { resolve } from "$app/paths";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
@@ -15,7 +15,7 @@
   import { retryableSend } from "./request.ts";
 
   type Phase = "ready" | "confirming" | "deciding" | "decided" | "failed";
-  let { view, initial = "ready", onback }: { view: AnswerCase; initial?: Phase; onback?: () => void } = $props();
+  let { view, initial = "ready", onback, buttons }: { view: AnswerCase; initial?: Phase; onback?: () => void; buttons?: Snippet } = $props();
   const { locale } = getWords(), w = pickStaffWords(locale), help = pickGetHelpWords(locale);
   const choices = reasons.map(value => ({ value, title: help.report.reasons[value] }));
   const post = retryableSend();
@@ -23,6 +23,8 @@
   let phase = $state<Phase>(start), taking = $state(start === "confirming" || start === "failed");
   let language = $state(false), hidden = $state(start === "decided"), reason = $state(start === "failed" ? "scam" : "");
   const busy = $derived(phase === "deciding");
+  /** What was decided. The buttons that held the focus are gone, so it takes it. */
+  let said = $state<HTMLElement>();
   async function decide() {
     if (busy || (taking && !reason)) return;
     phase = "deciding";
@@ -32,12 +34,14 @@
       phase = "decided";
       taking = false;
     } catch { phase = "failed"; }
+    await tick();
+    said?.focus();
   }
 </script>
 
-<div class="staff rk-solid" data-plain data-state={phase} data-help-case>
+<div class="staff rk-solid" data-plain data-staff-room="reports" data-state={phase} data-help-case>
   <div inert={taking}>
-    <TopRow title={w.reports} {onback} onlanguage={() => language = true} />
+    <TopRow title={w.reports} {onback} {buttons} onlanguage={() => language = true} />
     <main>
       <div>
         <h1>{w.answer} · {view.game.name}</h1>
@@ -61,7 +65,7 @@
       <aside>
         <Tile title={w.call}>
           {#if phase === "decided"}
-            <p role="status">{hidden ? w.removed : w.left}</p>
+            <p role="status" tabindex="-1" bind:this={said}>{hidden ? w.removed : w.left}</p>
             <a href={resolve("/staff/reports")}>{w.reports}</a>
           {:else}
             {#if !taking && phase === "failed"}<p role="alert">{w.failed}</p>{/if}
@@ -74,7 +78,7 @@
     </main>
   </div>
   {#if taking}
-    <Card open look="solid" title={w.down} onlanguage={() => language = true}
+    <Card open scrolls look="solid" title={w.down} onlanguage={() => language = true}
       onclose={() => { taking = false; if (!busy) phase = "ready"; }}>
       <div class="help-reasons" inert={busy}><p>{w.reason}</p><ChoiceList label={w.reason} {choices} bind:value={reason} /></div>
       {#snippet actions()}
@@ -94,7 +98,8 @@
   h1 { font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
   a { color: var(--pay-light); display: flex; align-items: center; min-height: var(--target); }
   [role=alert] { color: var(--wrong); }
-  :global(.card .body:has(.help-reasons)) { min-height: 0; overflow: auto; scroll-padding-block: var(--space-2); padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
+  [role=status]:focus { outline: none; }
+  .staff :global(.tile .quiet) { background: var(--felt); }
   @media (min-width: 48rem) {
     main { grid-template-columns: minmax(0, 5fr) minmax(18rem, 3fr); }
     aside { position: sticky; top: calc(var(--top-row-height) + var(--space-3)); }
