@@ -383,15 +383,10 @@ it("hands out the fake checks, AI and refunds only when it is not production", (
 });
 
 /**
- * The presses on `main` that write no record line yet, and the features that decide them. Unit D gives each its line and
- * takes it off. Unit M removes the list.
+ * Presses that write no record line yet, and the features that decide them. Unit D gave the last of them its line, so
+ * none may join. Unit M removes the list.
  */
-const NOT_YET: Record<string, string[]> = {
-  "POST /api/staff/games/[slug]": ["checks"],
-  "POST /api/staff/reports/[slug]": ["checks"],
-  "POST /api/staff/posts/[kind=post]/[id=id]": ["reviews", "talks"],
-  "POST /api/staff/help/[message=id]": ["gethelp"],
-};
+const NOT_YET: Record<string, string[]> = {};
 
 describe("the press manifest", () => {
   /** Every press a route file makes: a mutating handler or a form action, under /staff and /api/staff alike. */

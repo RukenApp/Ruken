@@ -6,6 +6,7 @@ import {
   partTitle,
   reasonsFor,
 } from "../../../src/features/checks/send-back.ts";
+import { lineRow } from "../../../src/features/record/lines.ts";
 import type { Part as GamePart } from "../../../src/features/games/questions.ts";
 
 // Staff send a game back part by part, each with a reason from a short list (spec 11.2). The words the maker reads
@@ -181,4 +182,11 @@ describe("the names of the parts", () => {
       "the release day", "the updates", "the page look",
     ]);
   });
+});
+
+it("every part and its reasons fit in a record line, which takes only codes", () => {
+  for (const part of ALL_PARTS) for (const { code } of reasonsFor(part)) {
+    const line = { actor: "system", at: new Date(), action: "game.send_back", room: "games" } as const;
+    expect(lineRow({ ...line, detail: { [part]: code } }).detail).toEqual({ [part]: code });
+  }
 });

@@ -7,6 +7,7 @@ import { deletePost, editReply, editTalk, likePost, makerTalk, moderatePost, pos
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createRateLimiter } from "../../../src/lib/server/rate-limit.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { countsInView } from "../accounts/counts-in-view.pg.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -21,6 +22,7 @@ const inside = async (work: () => Promise<void>) => handle({
 const clock = new TestClock("2026-12-19T12:00:00Z");
 const player = ({ id }: { id: string }) => ({ userId: id, ageBand: "adult" as const });
 const maker = player(MAKERS[0]), staff = player(STAFF);
+const press = pressBy(STAFF.id);
 const one = player(MEMBERS[0]), two = player(MEMBERS[1]), teen = player(MEMBERS[2]);
 const game = GAMES[0], topic = { title: "Test title", body: null };
 const report = { reason: "private_info" as const, note: "Test note" };
@@ -91,12 +93,12 @@ it("serializes likes and replies, flattens grandchildren and recounts through a 
   const current = (await postCase(staff.userId, { replyId }))!;
   expect(Object.keys(current.reports[0]!).sort()).toEqual(["changedAt", "note", "reason"]);
   const decision = { action: "take-down" as const, reason: report.reason, version: current.version };
-  expect(await moderatePost(repo, maker, key(), { replyId }, decision)).toBe(404);
+  expect(await moderatePost(repo, maker, key(), { replyId }, decision, pressBy(maker.userId))).toBe(404);
   expect(await editReply(repo, one, key(), replyId, "Changed")).toBe(403);
   expect(await editReply(repo, two, key(), replyId, "Changed")).toHaveProperty("result");
-  expect(await moderatePost(repo, staff, key(), { replyId }, decision)).toBe(409);
+  expect(await moderatePost(repo, staff, key(), { replyId }, decision, press)).toBe(409);
   const version = (await postCase(staff.userId, { replyId }))!.version;
-  expect(await moderatePost(repo, staff, key(), { replyId }, { ...decision, version })).toEqual({ result: { hidden: true } });
+  expect(await moderatePost(repo, staff, key(), { replyId }, { ...decision, version }, press)).toEqual({ result: { hidden: true } });
   expect(await reportedTalks(staff.userId)).toEqual([]);
   expect(await db().talkReport.count()).toBe(0);
   expect((await repliesOf(two, talkId))?.replies).toMatchObject([{ hidden: true, children: [] }]);
@@ -159,12 +161,12 @@ it("withdraws reports, leaves a talk up, then removes the whole thread and its c
   expect(await postCase(staff.userId, post)).toBeNull();
   await reportPost(repo, two, key(), { replyId: branch }, report);
   await reportPost(repo, two, key(), post, report);
-  expect(await moderatePost(repo, staff, key(), post, { action: "leave", reason: null, version }))
+  expect(await moderatePost(repo, staff, key(), post, { action: "leave", reason: null, version }, press))
     .toEqual({ result: { hidden: false } });
   expect(await postCase(staff.userId, post)).toBeNull();
   expect(await postCase(staff.userId, { replyId: branch })).toBeTruthy();
   await reportPost(repo, two, key(), post, report);
-  expect(await moderatePost(repo, staff, key(), post, { action: "take-down", reason: "other", version }))
+  expect(await moderatePost(repo, staff, key(), post, { action: "take-down", reason: "other", version }, press))
     .toEqual({ result: { hidden: true } });
   expect(await thread(null, id)).toBeNull();
   expect(await thread(one, id)).toMatchObject({ hidden: true, replyCount: 0 });
@@ -185,7 +187,7 @@ it("lets staff resolve a reported reply after the game is taken off", () => insi
   try {
     expect((await reportedTalks(staff.userId))?.find(row => row.id === id)?.words).toBe(excerpt);
     const version = (await postCase(staff.userId, post))!.version;
-    expect(await moderatePost(repo, staff, key(), post, { action: "take-down", reason: report.reason, version }))
+    expect(await moderatePost(repo, staff, key(), post, { action: "take-down", reason: report.reason, version }, press))
       .toEqual({ result: { hidden: true } });
     expect(await postCase(staff.userId, post)).toBeNull();
   } finally {

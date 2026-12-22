@@ -1,2 +1,2 @@
-// Unit D fills this in.
-export {};
+export { default as Record } from "../Record.svelte";
+export type { RecordView } from "../record-lines.ts";

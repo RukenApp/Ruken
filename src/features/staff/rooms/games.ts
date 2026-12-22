@@ -3,6 +3,7 @@ import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { GAME_PARTS, NOTE_LETTERS, type Fix } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
 import { caseView, revision } from "../case.ts";
+import { ownFor, pressOf, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const words = pickMakerWords("en").checks;
@@ -12,10 +13,13 @@ export async function queue({ checks, userId }: Access) {
   return { waiting: waiting.filter(game => !game.decided), week, now: systemClock.epochMs() };
 }
 
-export async function review({ checks, userId, slug }: Access) {
+export async function review(access: Access) {
+  const { checks, userId, slug } = access;
   const game = await checks.gameForReview(userId, slug);
   if (!["live", "waiting", "taken_off", "sent_back"].includes(game.state)) throw new GameError(words.missing, 404);
-  return caseView(game, await checks.files(userId, game));
+  const view = caseView(game, await checks.files(userId, game)), own = await ownFor(access, await checks.ownCase(userId, game));
+  // Someone who reported the game may still let it in or send it back, but not take it down.
+  return own === "reported" && view.waiting ? { ...view, own: null, canRemove: false } : { ...view, own };
 }
 
 function fixes(parts: unknown) {
@@ -35,19 +39,22 @@ function fixes(parts: unknown) {
 export const DECIDE_GAME_BYTES = (GAME_PARTS.length + 1) * NOTE_LETTERS * 6 + 8192;
 
 /** A call on a game waiting to get in. "Play it yourself" is one too, because it opens a session on the game's own address. */
-export const decideGame: PressRun = async ({ checks, userId, slug }, body) => {
+export const decideGame: PressRun = async (access, body) => {
+  const { checks, userId, slug } = access, press = pressOf(access);
   // The features below staff keep their own check of who may do this, and it comes before anything the body says.
   await checks.requireStaff(userId);
   if (typeof body.version !== "string") throw new GameError(words.changed, 409);
   const game = await checks.gameForReview(userId, slug);
   if (revision(game) !== body.version) throw new GameError(words.changed, 409);
+  const limited = await tooMany(access);
+  if (limited) return limited;
   const seen = game.changedAt?.toISOString();
   const reason = typeof body.reason === "string" ? body.reason : "";
   switch (body.do) {
-    case "look": return Response.json({ look: (await checks.look(userId, game)).look });
-    case "accept": return Response.json(await checks.decide(userId, game, { do: "accept", seen }));
-    case "send-back": return Response.json(await checks.decide(userId, game, { do: "send-back", parts: fixes(body.parts), seen }));
-    case "take-down": return Response.json(await checks.decide(userId, game, { do: "take-down", reason, seen }));
+    case "look": return Response.json({ look: (await checks.look(press, game)).look });
+    case "accept": return Response.json(await checks.decide(press, game, { do: "accept", seen }));
+    case "send-back": return Response.json(await checks.decide(press, game, { do: "send-back", parts: fixes(body.parts), seen }));
+    case "take-down": return Response.json(await checks.decide(press, game, { do: "take-down", reason, seen }));
     default: throw new GameError(words.action);
   }
 };
