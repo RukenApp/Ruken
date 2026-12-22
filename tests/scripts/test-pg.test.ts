@@ -1,0 +1,43 @@
+import { afterEach, expect, it } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { slashed } from "../../scripts/paths.ts";
+
+const temp: string[] = [];
+afterEach(() => {
+  for (const path of temp.splice(0)) rmSync(path, { recursive: true, force: true });
+});
+
+/** Runs the script in a folder of its own holding these files. */
+function testPg(files: Record<string, string>) {
+  const cwd = mkdtempSync(join(tmpdir(), "test-pg-"));
+  temp.push(cwd);
+  mkdirSync(join(cwd, "tests/deep/er"), { recursive: true });
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(cwd, name), text);
+  const { exitCode, stderr } = Bun.spawnSync([process.execPath, resolve("scripts/test-pg.ts")], { cwd });
+  return { exitCode, said: stderr.toString() };
+}
+const passing = 'import { it } from "bun:test"; it("passes", () => {});';
+const failing = 'import { it } from "bun:test"; it("fails", () => { throw new Error("no"); });';
+
+it("runs every *.pg.ts file under tests/, however deep, and nothing else", () => {
+  const { exitCode, said } = testPg({
+    "tests/one.pg.ts": passing, "tests/deep/er/two.pg.ts": passing, "tests/other.test.ts": failing, "outside.pg.ts": failing,
+  });
+  expect(said).toContain("Ran 2 tests across 2 files.");
+  expect(exitCode).toBe(0);
+});
+
+it("fails when one fails, and when there are none to run", () => {
+  expect(testPg({ "tests/one.pg.ts": passing, "tests/deep/er/two.pg.ts": failing }).exitCode).toBe(1);
+  const none = testPg({ "tests/other.test.ts": passing });
+  expect(none.said).toContain("no *.pg.ts files");
+  expect(none.exitCode).toBe(1);
+});
+
+it("writes a path with / between folders, and leaves a \\ alone where it is part of a name", () => {
+  expect(slashed("src\\lib\\ui", "\\")).toBe("src/lib/ui");
+  expect(slashed("src/a\\b", "/")).toBe("src/a\\b");
+  expect(slashed(join("src", "lib", "ui"))).toBe("src/lib/ui");
+});

@@ -1,10 +1,11 @@
 import { expect, it } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname } from "node:path/posix";
+import { slashed } from "../../../scripts/paths.ts";
 import { consentRoute } from "../../../src/features/shell/consent-routes.ts";
 
 it("classifies every page and endpoint, including server-only routes", () => {
-  const files = readdirSync("src/routes", { recursive: true, encoding: "utf8" });
+  const files = readdirSync("src/routes", { recursive: true, encoding: "utf8" }).map(path => slashed(path));
   const routes = new Set(files.filter((path) => /(^|\/)\+(page|server)\./.test(path))
     .map((path) => dirname(path) === "." ? "/" : "/" + dirname(path)));
   expect(consentRoute("/unknown")).toBeUndefined();
@@ -47,6 +48,7 @@ it.each([
 
 it("only analytics and the video setting touch device storage", () => {
   const sources = readdirSync("src", { recursive: true, encoding: "utf8" })
+    .map(path => slashed(path))
     .filter((file) => !file.includes("generated/") && /\.(?:[tj]s|svelte|html)$/.test(file));
   expect(sources.sort().filter((file) => /\b(localStorage|sessionStorage|indexedDB|caches)\b/.test(readFileSync("src/" + file, "utf8"))))
     // Video quality is an explicit device preference, like language, independent of analytics consent.

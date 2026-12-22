@@ -1,7 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { afterEach, expect, it } from "bun:test";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ffmpegArgs } from "../../cloudflare/encoder/ladder.ts";
@@ -66,6 +66,35 @@ it("rejects unsafe targets, approvals, CI and missing mutation flags before conn
     await expect(run([...args], env, { connect })).rejects.toThrow();
   }
   expect(calls).toBe(0);
+});
+
+it("refuses a plan file in or under the bucket folder before connecting, and takes one beside it", async () => {
+  const { dir, connect } = setup();
+  const bucket = join(dir, "bucket");
+  const outside = join(dir, "bucket-plans");
+  // A name that starts with two dots is still a folder inside the bucket.
+  for (const path of [join(bucket, "clips/deep"), join(bucket, "..plans"), outside]) mkdirSync(path, { recursive: true });
+  // A folder link outside the bucket that leads back in ("junction" is the kind Windows lets anyone make).
+  symlinkSync(join(bucket, "clips"), join(dir, "link"), "junction");
+  let calls = 0;
+  const plan = (folder: string) => run(["plan", "--folder=" + bucket, "--plan-file=" + join(folder, "plan.json")], local,
+    { connect: async () => { calls++; return connect(); } });
+  for (const inside of [bucket, join(bucket, "clips"), join(bucket, "clips/deep"), join(bucket, "..plans"),
+    join(dir, "link"), join(dir, "link/deep")])
+    await expect(plan(inside), inside).rejects.toThrow("Refused");
+  expect(calls).toBe(0);
+  for (const beside of [dir, outside]) expect((await plan(beside)).clips).toBe(2);
+  expect(calls).toBe(2);
+});
+
+it("lists a folder's files by the storage keys they were put under, at every depth", async () => {
+  const { files } = setup();
+  const keys = ["clips/a/one.mp4", "clips/a/hls/wide/240/1.m4s", "clips/a/hls/wide/ready", "clips/b/two.mp4"];
+  for (const key of keys) await files.put(key, marker);
+  expect((await files.list("clips/")).sort()).toEqual([...keys].sort());
+  expect((await files.list("clips/a/hls/wide/")).sort()).toEqual(keys.slice(1, 3));
+  expect(await files.deleteAll("clips/a/hls/")).toBe(2);
+  expect((await files.list("clips/")).sort()).toEqual([keys[0]!, keys[3]!]);
 });
 
 it("checks for real accounts on preview before accessing storage", async () => {

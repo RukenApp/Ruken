@@ -4,7 +4,7 @@
 // touch Prisma, and only the composition root knows Cloudflare (REVIEW.md; spec section 11).
 import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join } from "node:path/posix";
 import ts from "typescript";
 
 /** The layers, lowest first: a file may import only from its own layer or one below it. */

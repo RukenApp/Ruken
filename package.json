@@ -18,7 +18,7 @@
     "stories": "playwright test",
     "journeys": "playwright test -c tests/journeys/playwright.config.ts",
     "seed:preview": "node scripts/seed-preview.ts",
-    "test:pg": "pnpm generate && bun test $(find ./tests -name \"*.pg.ts\")"
+    "test:pg": "pnpm generate && bun scripts/test-pg.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
