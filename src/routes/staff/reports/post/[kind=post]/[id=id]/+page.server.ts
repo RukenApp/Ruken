@@ -3,5 +3,5 @@ import { staffLoad, reportedPost } from "../../../../../../features/staff/staff.
 
 export const load: PageServerLoad = async event => ({
   fullBleed: true, menu: false, topRow: false,
-  view: await staffLoad(event, ({ userId }) => reportedPost(userId, event.params.kind, event.params.id)),
+  view: await staffLoad(event, "reports", ({ userId }) => reportedPost(userId, event.params.kind, event.params.id)),
 });

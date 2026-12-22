@@ -1,11 +1,9 @@
-import { json, type RequestEvent } from "@sveltejs/kit";
 import { systemClock } from "../../../lib/clock.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
-import { GAME_PARTS, type Fix } from "../../checks/checks.ts";
+import { GAME_PARTS, NOTE_LETTERS, type Fix } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
 import { caseView, revision } from "../case.ts";
-import { report } from "./reports.ts";
-import { access, noStore, type Access, type StaffEvent } from "./shell.ts";
+import type { Access, PressRun } from "./shell.ts";
 
 const words = pickMakerWords("en").checks;
 
@@ -30,33 +28,26 @@ function fixes(parts: unknown) {
   });
 }
 
-export async function staffApi(event: StaffEvent & Pick<RequestEvent, "request">, reports: boolean) {
-  const reply = (body: unknown, status = 200) => json(body, { status, headers: noStore });
-  try {
-    const here = access(event);
-    const { checks, userId, slug } = here;
-    if (event.request.method === "GET") return reply(await (reports ? report(here) : review(here)));
-    await checks.requireStaff(userId, reports);
-    const body = await event.request.json().catch(() => null);
-    if (!body || typeof body.version !== "string") throw new GameError(words.changed, 409);
-    const reason = typeof body.reason === "string" ? body.reason : "";
-    if (reports) {
-      if (body.do !== "leave-up" && body.do !== "take-down") throw new GameError(words.action);
-      return reply(await checks.resolveReports(userId, slug, body.version,
-        body.do === "leave-up" ? { do: "leave-up" } : { do: "take-down", reason }));
-    }
-    const game = await checks.gameForReview(userId, slug);
-    if (revision(game) !== body.version) throw new GameError(words.changed, 409);
-    const seen = game.changedAt?.toISOString();
-    switch (body.do) {
-      case "look": return reply({ look: (await checks.look(userId, game)).look });
-      case "accept": return reply(await checks.decide(userId, game, { do: "accept", seen }));
-      case "send-back": return reply(await checks.decide(userId, game, { do: "send-back", parts: fixes(body.parts), seen }));
-      case "take-down": return reply(await checks.decide(userId, game, { do: "take-down", reason, seen }));
-      default: throw new GameError(words.action);
-    }
-  } catch (cause) {
-    if (cause instanceof GameError) return reply({ says: cause.message }, cause.status);
-    throw cause;
+/**
+ * The most bytes a call on a game can be: a full note on every part, and the "Take it down" note that may be typed too. JSON
+ * writes a letter of any script in 4 bytes or fewer, and in 6 when it has to be escaped. The rest is what any press may be.
+ */
+export const DECIDE_GAME_BYTES = (GAME_PARTS.length + 1) * NOTE_LETTERS * 6 + 8192;
+
+/** A call on a game waiting to get in. "Play it yourself" is one too, because it opens a session on the game's own address. */
+export const decideGame: PressRun = async ({ checks, userId, slug }, body) => {
+  // The features below staff keep their own check of who may do this, and it comes before anything the body says.
+  await checks.requireStaff(userId);
+  if (typeof body.version !== "string") throw new GameError(words.changed, 409);
+  const game = await checks.gameForReview(userId, slug);
+  if (revision(game) !== body.version) throw new GameError(words.changed, 409);
+  const seen = game.changedAt?.toISOString();
+  const reason = typeof body.reason === "string" ? body.reason : "";
+  switch (body.do) {
+    case "look": return Response.json({ look: (await checks.look(userId, game)).look });
+    case "accept": return Response.json(await checks.decide(userId, game, { do: "accept", seen }));
+    case "send-back": return Response.json(await checks.decide(userId, game, { do: "send-back", parts: fixes(body.parts), seen }));
+    case "take-down": return Response.json(await checks.decide(userId, game, { do: "take-down", reason, seen }));
+    default: throw new GameError(words.action);
   }
-}
+};

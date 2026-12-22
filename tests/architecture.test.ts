@@ -7,6 +7,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path/posix";
 import ts from "typescript";
+import { POWERS, ROOMS } from "../src/features/staff/jobs.ts";
+import { presses } from "./features/staff/presses.ts";
 import { addressOf, exportsOf, files, imports, parse, target, UNREADABLE } from "./support/source.ts";
 
 /** The layers, lowest first: a file may import only from its own layer or one below it. */
@@ -601,4 +603,225 @@ it("leaves the legal dates and the owner's reading of them as they were before S
   // The dates move in one change of their own, once the owner has read the new words. That change updates these.
   for (const [path, hash] of Object.entries(before))
     expect(createHash("sha256").update(readFileSync(path)).digest("hex"), path).toBe(hash);
+});
+
+describe("every staff page and press checks a power", () => {
+  const DOOR = "/staff/sign-in";
+  const staffAddress = (path: string) => /^\/(?:api\/)?staff(?:\/|$)/.test(addressOf(path)) && addressOf(path) !== DOOR;
+
+  /** The refusals that may come before the guard, letter for letter: the Origin check, and a handle that cannot be one. */
+  const REFUSALS = [
+    'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });',
+    "if (!validHandle(params.handle)) return new Response(null, { status: 404, headers: noStore });",
+  ];
+
+  /** What runs in here as it is read: each call, wait and change of a value. A function written here runs only when called. */
+  function runs(node: ts.Node): ts.Node[] {
+    const found: ts.Node[] = [];
+    (function visit(node: ts.Node) {
+      if (ts.isFunctionLike(node)) return;
+      if (ts.isCallExpression(node) || ts.isNewExpression(node) || ts.isTaggedTemplateExpression(node) || ts.isAwaitExpression(node) ||
+        ts.isDeleteExpression(node) || ts.isPostfixUnaryExpression(node) ||
+        ts.isPrefixUnaryExpression(node) && [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator) ||
+        ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+          node.operatorToken.kind <= ts.SyntaxKind.LastAssignment) found.push(node);
+      ts.forEachChild(node, visit);
+    })(node);
+    return found;
+  }
+
+  /** Whether `name` is the staff barrel's own in this file, and nothing written here takes the name over. */
+  function fromBarrel(path: string, file: ts.SourceFile, name: string): boolean {
+    let taken = false;
+    (function visit(node: ts.Node) {
+      if (!ts.isImportDeclaration(node) && "name" in node && (node.name as ts.Node | undefined)?.kind === ts.SyntaxKind.Identifier &&
+        (node.name as ts.Identifier).text === name) taken = true;
+      if (!ts.isImportDeclaration(node)) ts.forEachChild(node, visit);
+    })(file);
+    return !taken && file.statements.some(node => {
+      const named = ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) &&
+        target(path, node.moduleSpecifier.text) === "src/features/staff/staff.ts" && node.importClause?.namedBindings;
+      return named && ts.isNamedImports(named) && named.elements.some(one => one.name.text === name && !one.propertyName);
+    });
+  }
+
+  /** Whether the guard is handed the request as Kit gave it: the handler's own `event`, or its own three parts of one. */
+  function asGiven(handler: ts.ArrowFunction | ts.FunctionExpression, asked: ts.CallExpression, before: readonly ts.Node[], file: ts.SourceFile): boolean {
+    const given = asked.arguments[0]?.getText(file), first = handler.parameters[0];
+    if (!first || first.initializer || first.dotDotDotToken) return false;
+    // A `var` may take the name of a parameter.
+    if (before.some(node => ts.isVariableStatement(node) && !(node.declarationList.flags & ts.NodeFlags.BlockScoped))) return false;
+    if (given === "event") return ts.isIdentifier(first.name) && first.name.text === "event";
+    if (given !== "{ request, locals, params }" || !ts.isObjectBindingPattern(first.name)) return false;
+    const own = first.name.elements.filter(one => !one.propertyName && !one.initializer && !one.dotDotDotToken).map(one => one.name.getText(file));
+    return ["request", "locals", "params"].every(name => own.includes(name));
+  }
+
+  /**
+   * The power each load and handler of a staff route asks for, with `staffPress` for a press and `staffLoad` for a read. The
+   * guard is the staff barrel's own and is in a statement of the handler's own body, where it always runs, and where
+   * nothing is called or changed before it. It is handed the request as Kit gave it. What it answers is waited for or
+   * returned, and a press's answer is always returned.
+   */
+  function powersOf(path: string, source?: string): Record<string, string> {
+    if (!staffAddress(path)) return {};
+    const file = parse(path, source), found: Record<string, string> = {};
+    for (const { name, value } of exportsOf(path, source)) {
+      if (/^(?:prerender|ssr|csr|trailingSlash|config|entries)$/.test(name)) continue;
+      const at = `${path} ${name}`;
+      if (!value || !(ts.isArrowFunction(value) || ts.isFunctionExpression(value)))
+        throw new Error(at + " must be a const written here, so its power can be read");
+      const press = !/^(?:load|GET|HEAD|OPTIONS)$/.test(name);
+      const guard = press ? "staffPress" : "staffLoad";
+      const late = new Error(`${at} must ask ${guard} before it does anything else, and whatever happens`);
+      if (!fromBarrel(path, file, guard)) throw new Error(`${at} must take ${guard} from the staff barrel`);
+      if (value.parameters.some(one => runs(one).length)) throw late;
+
+      const body: readonly ts.Node[] = ts.isBlock(value.body) ? value.body.statements : [value.body];
+      const first = body.find(node => !REFUSALS.includes(node.getText(file)) && !(ts.isVariableStatement(node) && !runs(node).length));
+      const asked = first && runs(first).find((node): node is ts.CallExpression => ts.isCallExpression(node) && node.expression.getText(file) === guard);
+      if (!first || !asked) throw late;
+
+      // From the guard out to its statement, only what always runs it. An `if`, a ternary, `&&`, `?.` or a `try` is none of these.
+      const around: ts.Node[] = [];
+      for (let node: ts.Node = asked; node !== first;) around.push(node = node.parent);
+      const always = (node: ts.Node) => ts.isAwaitExpression(node) || ts.isParenthesizedExpression(node) || ts.isObjectLiteralExpression(node) ||
+        ts.isPropertyAssignment(node) || ts.isSpreadAssignment(node) || ts.isCallExpression(node) && !ts.isOptionalChain(node) ||
+        ts.isVariableDeclaration(node) || ts.isVariableDeclarationList(node) || ts.isVariableStatement(node) || ts.isReturnStatement(node);
+      if (!around.every(always) || runs(first).some(node => node !== asked && !around.includes(node) && node.end <= asked.end)) throw late;
+
+      if (!asGiven(value, asked, body.slice(0, body.indexOf(first)), file)) throw new Error(`${at} must hand ${guard} its own event, or { request, locals, params }`);
+
+      const answer = around.filter(node => !ts.isParenthesizedExpression(node));
+      const waited = !!answer[0] && ts.isAwaitExpression(answer[0]), next = answer[waited ? 1 : 0];
+      const returned = !next || ts.isReturnStatement(next);
+      if (!returned && (press || !waited)) throw new Error(`${at} must ${press ? "return" : "wait for"} what ${guard} answers`);
+
+      const power = asked.arguments[1];
+      if (!power || !ts.isStringLiteral(power) || !Object.hasOwn(POWERS, power.text)) throw new Error(`${at} must name a power from jobs.ts`);
+      found[name] = power.text;
+    }
+    return found;
+  }
+
+  it("holds in every route", () => {
+    const routes = files("src/routes", /^\+(?:server|page\.server)\.ts$/);
+    const lines = new Map(presses.map(({ press, lines }) => [press, Object.values(lines)]));
+    for (const path of routes) for (const [name, power] of Object.entries(powersOf(path))) {
+      const wanted = lines.get(name + " " + addressOf(path))?.filter(known => Object.hasOwn(POWERS, known)) ?? [];
+      if (wanted.length) expect(wanted, `${path} ${name} and its row in the press manifest`).toContain(power);
+      const room = name === "load" && addressOf(path).split("/")[2]?.replaceAll("-", "_");
+      if (room && Object.hasOwn(ROOMS, room)) expect(power, path + " and its room").toBe(ROOMS[room as keyof typeof ROOMS]);
+    }
+    // A page with no load of its own would be drawn for anyone with a staff session.
+    for (const path of files("src/routes", /^\+page(?:@[^.]*)?\.svelte$/)) if (staffAddress(path)) {
+      const beside = path.replace(/\+page(?:@[^.]*)?\.svelte$/, "+page.server.ts");
+      expect(routes, path + " needs a load that asks for its power").toContain(beside);
+      expect(powersOf(beside), beside).toHaveProperty("load");
+    }
+  });
+
+  it("refuses a route that asks for nothing, asks late, may not ask, or asks for a power there is not", () => {
+    const load = "staff/desk/+page.server.ts", api = "api/staff/notes/+server.ts";
+    const barrel = (path: string, names = "staffLoad, staffPress") =>
+      `import { ${names} } from "${"../".repeat(path.split("/").length)}features/staff/staff.ts";\n`;
+    const [origin, handle] = REFUSALS;
+    const press = (body: string) => `export const POST: RequestHandler = ({ request, url, locals, params }) => { ${body} };`;
+    const read = (body: string) => `export const load = async event => { ${body} };`;
+    const ask = 'staffLoad(event, "every_job", read)', pressed = 'staffPress({ request, locals, params }, "look_up", keep)';
+    for (const [path, source, power] of [
+      [load, `export const load = event => ${ask};`, "every_job"],
+      [load, 'export const load = async event => ({ menu: false, view: await staffLoad(event, "to_check", read) });', "to_check"],
+      [load, read('const { params } = event; const view = await staffLoad(event, "reports", read); return { view, more: await more() };'), "reports"],
+      [api, press(`${origin} return ${pressed};`), "look_up"],
+      [api, press(`${origin} ${handle} return ${pressed};`), "look_up"],
+      [api, 'export const GET = async event => Response.json(await staffLoad(event, "look_up", read));', "look_up"],
+      ["(rooms)/staff/desk/+server.ts", `export const GET = async function (event) { return ${ask}; };`, "every_job"],
+    ] as const) expect(Object.values(powersOf("src/routes/" + path, barrel(path) + source)), source).toEqual([power]);
+
+    for (const [path, source] of [
+      [load, "export const load = () => ({ view: 1 });"],
+      [load, 'export const load = event => staffLoad(event, "desk", read);'],
+      [load, "export const load = event => staffLoad(event, power, read);"],
+      [load, "export const load = event => staffLoad(event);"],
+      [load, 'export { load } from "./load.ts";'],
+      [load, "export const actions = { go: save };"],
+      [api, press(origin + " return save();")],
+      [api, press(origin + ' return staffLoad({ request, locals, params }, "look_up", keep);')],
+      [api, "export const GET = event => Response.json(read(event));"],
+      // It may not run.
+      [load, read(`if (event.url.search) return { view: 1 }; return ${ask};`)],
+      [load, read(`if (event.locals.staff) await ${ask}; return { view: 1 };`)],
+      [load, read(`if (event.locals.staff) { return ${ask}; } return { view: 1 };`)],
+      [load, `export const load = async event => ({ view: event.locals.staff ? await ${ask} : null });`],
+      [load, `export const load = async event => ({ view: event.locals.staff && await ${ask} });`],
+      [load, `export const load = async event => ({ view: event.locals.staff ?? await ${ask} });`],
+      [load, `export const load = async event => Response?.json(await ${ask});`],
+      [load, read(`const { view = await ${ask} } = event; return { view };`)],
+      [load, read(`for (const one of event.all) await ${ask}; return { view: 1 };`)],
+      [load, read(`const later = () => ${ask}; return { later };`)],
+      [api, press(`${origin} if (params.id) return ${pressed}; return save();`)],
+      // Its refusal goes nowhere.
+      [load, read(`try { await ${ask}; } catch {} return { view: 1 };`)],
+      [load, read(`try { return await ${ask}; } catch { return { view: 1 }; }`)],
+      [load, read(`${ask}; return { view: await read() };`)],
+      [load, read(`const view = ${ask}; return { view: await read() };`)],
+      [load, `export const load = event => ({ view: ${ask} });`],
+      [load, read(`await ${ask}.catch(() => null); return { view: 1 };`)],
+      [api, press(`${origin} const answer = await ${pressed}; return save();`)],
+      // Something else runs first.
+      [load, read(`const view = await read(event); return staffLoad(event, "every_job", () => view);`)],
+      [load, read(`const view = read(event); return ${ask};`)],
+      [load, read(`read(event); return ${ask};`)],
+      [load, read(`new Reader(event); return ${ask};`)],
+      [load, read(`const view = read\`all\`; return ${ask};`)],
+      [load, `export const load = async event => ({ more: read(event), view: await ${ask} });`],
+      [load, `export const load = async event => read(event)(await ${ask});`],
+      [load, 'export const load = event => staffLoad(event, "every_job", read(event));'],
+      [load, `export const load = async (event, view = read(event)) => ${ask};`],
+      [api, press(`${origin} await save(); return ${pressed};`)],
+      [api, press(`if (save()) return new Response(null, { status: 403, headers: noStore }); return ${pressed};`)],
+      // What it is handed is not what Kit gave.
+      [load, 'export const load = event => staffLoad({ ...event, locals }, "every_job", read);'],
+      [load, 'export const load = event => staffLoad({ locals: { staff: owner }, params: {} }, "every_job", read);'],
+      [load, 'export const load = event => staffLoad(other, "every_job", read);'],
+      [load, `export const load = () => ${ask};`],
+      [load, `export const load = (_, event) => ${ask};`],
+      [load, `export const load = ({ event }) => ${ask};`],
+      [load, `export const load = (event = owner) => ${ask};`],
+      [load, read(`var event = owner; return ${ask};`)],
+      [load, read(`event.locals.staff = owner; return ${ask};`)],
+      [load, read(`const staff = event.locals.staff = owner; return ${ask};`)],
+      [load, read(`const gone = delete event.locals.staff; return ${ask};`)],
+      [load, `export const load = async event => ({ staff: event.locals.staff = owner, view: await ${ask} });`],
+      [api, `export const POST = ({ request, params }) => ${pressed};`],
+      [api, `export const POST = ({ request, locals = owner, params }) => ${pressed};`],
+      [api, `export const POST = ({ request, url: locals, params }) => ${pressed};`],
+      [api, 'export const POST = ({ request, locals, params }) => staffPress({ request, locals: owner, params }, "look_up", keep);'],
+      // It can be given another value.
+      [load, `export function load(event) { return ${ask}; }; load = read;`],
+      // Another way to write the address.
+      ["(rooms)/staff/desk/+page.server.ts", "export const load = () => ({});"],
+      ["[x+73]taff/desk/+page.server.ts", "export const load = () => ({});"],
+      ["[u+0073]taff/desk/+page.server.ts", "export const load = () => ({});"],
+      ["[u+0073-0074]aff/desk/+page.server.ts", "export const load = () => ({});"],
+    ] as const) expect(() => powersOf("src/routes/" + path, barrel(path) + source), source).toThrow(/ must (?!take)/);
+
+    for (const word of ["let", "var"])
+      expect(() => powersOf("src/routes/" + load, `${barrel(load)}export ${word} load = event => ${ask}; load = read;`), word).toThrow("Write each as `export const`");
+
+    // Another function has the guard's name.
+    const open = "(event, power, read) => read(event)";
+    for (const source of [
+      `export const load = event => ${ask};`,
+      `import { staffLoad } from "./guard.ts"; export const load = event => ${ask};`,
+      `${barrel(load, "queue as staffLoad")} export const load = event => ${ask};`,
+      `${barrel(load)} export const load = event => ${ask}; function staffLoad(event, power, read) { return read(event); }`,
+      `${barrel(load)} export const load = event => { const staffLoad = ${open}; return ${ask}; };`,
+      `${barrel(load)} export const load = event => { const { staffLoad } = event; return ${ask}; };`,
+      `${barrel(load)} export const load = (event, staffLoad = ${open}) => ${ask};`,
+    ]) expect(() => powersOf("src/routes/" + load, source), source).toThrow("from the staff barrel");
+    for (const path of ["staff/sign-in/+page.server.ts", "staffing/+page.server.ts"])
+      expect(powersOf("src/routes/" + path, "export const load = () => ({});")).toEqual({});
+  });
 });

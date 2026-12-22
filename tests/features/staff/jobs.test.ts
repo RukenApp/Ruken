@@ -1,0 +1,86 @@
+import { expect, it } from "bun:test";
+import { may, POWERS, rolesOf, ROOMS, type Power, type Subject, type Tick } from "../../../src/features/staff/jobs.ts";
+import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
+
+const jobs = ["owner", "lead", "checker", "help", "money", "read_only"] as const;
+type Job = (typeof jobs)[number];
+
+/** The table of the staff spec, section 2.4, in its order: Owner, Lead, Checker, Help, Money, Read only. */
+const TABLE: Record<Power, string> = {
+  every_job:  "yes yes yes yes yes yes",
+  look_up:    "yes yes yes yes yes no",
+  to_check:   "yes yes yes no no no",
+  reports:    "yes yes yes no no no",
+  lift:       "yes yes no no no no",
+  ban_ask:    "yes yes yes no no no",
+  ban_yes:    "yes yes no no no no",
+  refund:     "yes yes no yes yes no",
+  // Section 8: a bigger or second refund needs a Money person.
+  refund_yes: "yes yes no no yes no",
+  record_all: "yes yes no no no yes",
+  set_up:     "yes yes no no no no",
+  spot_checks: "yes yes yes no no no",
+  staff_room: "yes yes no no no no",
+  // Section 7.8: a handbook page is the Owner's and a Lead's to change.
+  handbook:   "yes yes no no no no",
+  owner:      "yes no no no no no",
+};
+const powers = Object.keys(TABLE) as Power[];
+
+it("has a row for every power", () => expect(Object.keys(POWERS).sort()).toEqual(powers.toSorted()));
+
+it.each(powers.flatMap(power => TABLE[power].split(" ").map((want, at) => [power, jobs[at]!, want] as const)))(
+  "%s for %s: %s", (power, job, want) => expect(may(job, [], power)).toBe(want === "yes"));
+
+it.each([
+  ["to_check", ["to_check"]], ["safety", ["reports"]], ["help", ["look_up", "refund"]], ["money", ["refund_yes"]],
+  ["record", ["record_all"]], ["set_up", ["set_up"]],
+] as [Tick, Power[]][])("the %s tick adds its own room and nothing else", (tick, added) => {
+  for (const job of jobs) for (const power of powers)
+    expect(may(job, [tick], power), job + " " + power).toBe(may(job, [], power) || added.includes(power));
+});
+
+it("no tick opens the Owner room or the Staff room", () => {
+  const all: Tick[] = ["to_check", "safety", "help", "money", "record", "set_up"];
+  for (const job of jobs) for (const power of ["owner", "staff_room"] as const)
+    expect(may(job, all, power), job + " " + power).toBe(may(job, [], power));
+});
+
+it("lets nobody press anything on their own account, the Owner included", () => {
+  const own = (job: Job): Subject => ({ own: true, job });
+  for (const job of jobs) for (const power of powers) {
+    const looking = ["every_job", "look_up", "record_all"].includes(power);
+    expect(may(job, [], power, own(job)), job + " " + power).toBe(looking && may(job, [], power));
+  }
+});
+
+it("keeps the Owner from everyone, and Leads for the Owner alone", () => {
+  const on = (job: Job | null): Subject => ({ own: false, job });
+  for (const job of [null, ...jobs]) {
+    expect(may("owner", [], "staff_room", on(job)), "owner on " + job).toBe(job !== "owner");
+    expect(may("lead", [], "staff_room", on(job)), "lead on " + job).toBe(job !== "owner" && job !== "lead");
+    for (const other of ["checker", "help", "money", "read_only"] as const)
+      expect(may(other, [], "staff_room", on(job))).toBe(false);
+  }
+  // Only the Staff room asks what job the other person has.
+  expect(may("checker", [], "look_up", on("owner"))).toBe(true);
+});
+
+it("answers no to a job the database has and this code does not", () => {
+  for (const power of powers) expect(may("intern" as never, [], power)).toBe(false);
+});
+
+it("does not compile with a power there is not", () => {
+  // @ts-expect-error `pnpm check` fails here if any string is taken as a power.
+  expect(() => may("checker", [], "to_chek")).toThrow();
+});
+
+it("writes the roles the features below read", () => {
+  expect(jobs.map(job => rolesOf(job))).toEqual([["owner"], ["head_curator", "moderator"], ["curator"], ["support"], ["finance"], ["support"]]);
+  expect(rolesOf("help", ["to_check", "safety", "record", "set_up"])).toEqual(["support", "curator", "moderator"]);
+  expect(rolesOf("read_only", ["money", "help"])).toEqual(["support", "finance"]);
+});
+
+it("gives every room a name, in the room list's order", () => {
+  expect([...Object.keys(ROOMS), "sign_in"]).toEqual(Object.keys(pickStaffWords("en").rooms));
+});
