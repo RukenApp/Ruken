@@ -7,7 +7,7 @@ import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
-import { waitForState } from "../../support/wait.ts";
+import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkAxe, checkPage } from "../inbox/check-page.ts";
 
 /** At the top of the page, where the row of buttons isn't over what has scrolled under it. */
@@ -249,6 +249,8 @@ test("many held things are decided at once, with keys and a gamepad", async ({ p
     await expect(why).toHaveCount(0);
     await expect(all).toBeFocused();
     await pressPad(page, PAD.a);
+    // From a tablet up the card fades in, and its words have their full contrast only once it has.
+    await pageHasSettled(page, "dialog[open]");
     await check(page);
     await seesStop(why);
     // The reasons are one stop: the pad reaches the first, and goes down them.
