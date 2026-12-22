@@ -294,7 +294,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/landing.pw.ts` › `the blue button is on the first screen at every size`
 - `tests/journeys/landing.pw.ts` › `every link on the landing and its foot goes somewhere`
 - `tests/journeys/landing.pw.ts` › `a new visitor is tracked by nothing until they choose`
-- `tests/journeys/site/landing-budget.pw.ts` › `the phone landing stays under 150 KiB and shows its hero within 2.5 seconds on 4G`
+- `tests/journeys/site/landing-budget.pw.ts` › `the phone landing stays under 105 KiB and shows its hero within 2.5 seconds on 4G`
 - `tests/journeys/frame.pw.ts` › `the frame opens Fresh with the top row, tabs and menu`
 
 ## Inbox and notices (slice 5b)

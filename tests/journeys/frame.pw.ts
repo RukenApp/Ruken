@@ -7,7 +7,7 @@ import { countScript, FEED_SCRIPT_LIMIT } from "../support/first-load.ts";
 import { layoutProblems, viewportProblems } from "../support/layout.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp, pageRoot, tabKey } from "../support/phone.ts";
-import { pageHasSettled } from "../support/wait.ts";
+import { pageHasSettled, waitForState } from "../support/wait.ts";
 
 test("the frame opens Fresh with the top row, tabs and menu", async ({ page }) => {
   await openApp(page);
@@ -152,6 +152,7 @@ test("fonts come from the app's own address", async ({ page, baseURL }) => {
 test("the app's own script on first load is under 125 KB compressed", async ({ page }) => {
   const script = countScript(page);
   await openApp(page);
+  await waitForState(page.locator("[data-current=true] .clip"), "playing");
   const total = await script();
   expect(total).toBeGreaterThan(0);
   expect(total).toBeLessThan(FEED_SCRIPT_LIMIT);
