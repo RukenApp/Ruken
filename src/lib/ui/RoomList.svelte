@@ -102,8 +102,9 @@
   .rooms.open { display: flex; }
   .title { display: none; }
   .head, .room { flex: none; }
-  .head { position: sticky; top: 0; z-index: var(--layer-top); display: flex; align-items: center; justify-content: space-between; min-height: var(--top-row-height); padding-left: var(--space-3); background: var(--felt); font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); }
+  .head { position: sticky; top: 0; z-index: var(--layer-top); display: flex; align-items: center; justify-content: space-between; min-height: var(--top-row-height); margin-bottom: var(--space-1); padding-left: var(--space-3); background: var(--felt); font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); }
   .room { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-chip); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); text-align: left; text-decoration: none; cursor: pointer; }
+  .room :global(.icon) { color: var(--sage); }
   .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .look { background: var(--felt-raised); margin-bottom: var(--space-2); }
   .on { background: var(--felt-raised); box-shadow: inset var(--ring-width) 0 0 var(--pay-light); }
@@ -119,6 +120,6 @@
   @media (min-width: 62.5rem) {
     .opener, .phone-dim, .close { display: none; }
     .title { display: block; }
-    .rooms { position: sticky; display: flex; height: 100vh; z-index: auto; border-right: var(--thin-line) solid var(--wash); }
+    .rooms { position: sticky; display: flex; width: var(--rooms-width); height: 100vh; z-index: auto; border-right: var(--thin-line) solid var(--wash); }
   }
 </style>

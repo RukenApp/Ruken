@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { readdirSync } from "node:fs";
 import { GAMES, HELP_MESSAGES, REVIEWS, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
-import { rolesOf, type Tick } from "../../../src/features/staff/jobs.ts";
+import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.ts";
+import { roomAddress, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
+import { shellOf } from "../../../src/features/staff/staff.ts";
+import { accessRows } from "../../../src/features/staff/repository.ts";
+import { codeAt } from "../../../src/features/staff/totp.ts";
+import { TestClock } from "../../support/test-clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -130,4 +135,37 @@ it("tells a staff account with no session so, and a member nothing", async () =>
       POST({ request, url, params: { slug: waiting }, locals: { root, viewer: { userId }, staff: null } } as never) });
   };
   expect([(await press("job-checker")).status, (await press("seed-member-one")).status]).toEqual([401, 404]);
+});
+
+// The roles from before the portal, and the job each one becomes at set-up.
+it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], ["moderator", "checker"], ["support", "help"], ["finance", "money"]] as const)(
+  "someone who was %s sets up as %s and opens every room listed for that job, and no other", async (role, job) => {
+    const id = "was-" + role, sessionId = id + "-session", clock = new TestClock(new Date().toISOString()), at = new Date(clock.epochMs());
+    const rows = accessRows(clock, db), key = new Uint8Array(32).fill(7);
+    await db.user.create({ data: { id, name: id, email: id + "@example.test", staffAssignments: { create: { role } },
+      sessions: { create: { id: sessionId, token: id, createdAt: at, expiresAt: new Date(at.getTime() + 864e5) } } } });
+    const secret = await rows.setUpSecret(id, sessionId, key);
+    const door = await rows.finishSetUp(id, sessionId, await codeAt(secret!, clock.epochMs()), key);
+    if (door.outcome !== "in") throw new Error(door.outcome);
+    const staff = (await rows.session(door.token, { userId: id, sessionId }, true))!;
+    expect(staff.job).toBe(job);
+
+    // What the room list shows them, against every room that has a page.
+    const pages = Object.keys(ADDRESSES), listed = shellOf(pages)({ staff, viewer: { name: id } } as never).rooms.map(({ href }) => href);
+    const rooms = (Object.keys(ROOMS) as Room[]).map(roomAddress).filter(address => pages.includes(address));
+    expect(rooms).toContain("/staff/games");
+    for (const address of rooms) {
+      const { status } = await visit(address, { id, job: staff.job, ticks: staff.ticks });
+      expect(status, address).toBe(listed.includes(address) ? 200 : 404);
+    }
+  });
+
+it("sends a game back with a full note on every part", async () => {
+  const address = "/api/staff/games/[slug]", checker = people.find(({ id }) => id === "job-checker")!, note = "字".repeat(NOTE_LETTERS);
+  const { version } = await (await visit(address, checker)).json();
+  const sent = await visit(address, checker, { do: "send-back", version, reason: "",
+    parts: GAME_PARTS.map(part => ({ part, reason: SOMETHING_ELSE, note })) });
+  expect(sent.status).toBe(200);
+  const { parts } = await db.gameReview.findFirstOrThrow({ where: { game: { slug: waiting } }, orderBy: { decidedAt: "desc" }, include: { parts: true } });
+  expect(parts.map(one => [one.part, one.note]).sort()).toEqual(GAME_PARTS.map(part => [part, note]).sort());
 });

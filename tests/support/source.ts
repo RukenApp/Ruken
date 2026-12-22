@@ -62,13 +62,13 @@ export function code(path: string, source = readFileSync(path, "utf8")): string 
 }
 
 /**
- * The address a route file answers. A (group) folder is never in it, an [[optional]] one can be left out, and [x+73] is
- * another way to write a letter.
+ * The address a route file answers. A (group) folder is never in it, an [[optional]] one can be left out, and [x+73] and
+ * [u+0073] are other ways to write a letter.
  */
 export function addressOf(path: string): string {
   return path.slice("src/routes".length, path.lastIndexOf("/"))
     .replace(/\/(?:\([^)]*\)|\[\[[^\]]*\]\])/g, "")
-    .replace(/\[x\+([0-9a-f]{2})\]/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+    .replace(/\[[xu]\+([0-9a-f-]+)\]/gi, (_, hex: string) => String.fromCharCode(...hex.split("-").map(unit => parseInt(unit, 16))));
 }
 
 /**
@@ -89,7 +89,8 @@ export function exportsOf(path: string, source?: string): { name: string; value?
     if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) ||
       ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) return [];
     if (ts.isFunctionDeclaration(statement) && statement.name) return [{ name: statement.name.text, value: statement }];
-    if (!ts.isVariableStatement(statement)) throw unread();
+    // A `let` can be given another value further down, so what it is written as here says nothing.
+    if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) throw unread();
     return statement.declarationList.declarations.map(({ name, initializer }) => {
       if (!ts.isIdentifier(name)) throw unread();
       return { name: name.text, value: initializer };
