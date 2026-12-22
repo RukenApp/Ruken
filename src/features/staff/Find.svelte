@@ -25,6 +25,7 @@
   let typed = $state(first?.typed ?? ""), asked = $state(first?.typed ?? "");
   let found = $state.raw(first?.found), phase = $state<Phase>(first?.phase ?? "ready");
   let turn = 0;
+  let form: HTMLFormElement;
   const nothing = $derived(!!found && !found.people.length && !found.games.length);
 
   async function search() {
@@ -44,6 +45,12 @@
     } catch {
       if (mine === turn) phase = "failed";
     }
+  }
+
+  /** Try again goes with the card it is on, so the focus moves to Search first. */
+  function retry() {
+    form.querySelector<HTMLElement>("[type=submit]")?.focus();
+    void search();
   }
 
   function clear() {
@@ -66,7 +73,7 @@
 </script>
 
 <StaffPage {onback} title={words.rooms.find} room="find" back="/staff/desk" phase={phase === "ready" && nothing ? "empty" : phase}>
-  <form role="search" onsubmit={event => { event.preventDefault(); void search(); }}>
+  <form bind:this={form} role="search" onsubmit={event => { event.preventDefault(); void search(); }}>
     <span class="label" aria-hidden="true">{w.label}</span>
     <SearchField label={w.label} maxlength={80} bind:value={typed} oninput={value => { if (!value) clear(); }} />
     <Button type="submit" state={phase === "loading" ? "busy" : "rest"} busyWord={words.shell.loading}>{w.search}</Button>
@@ -74,7 +81,7 @@
   <p class="hint">{w.hint}</p>
   <div class="answer" aria-live="polite">
     {#if phase === "failed" || phase === "nogo"}
-      <FailedState title={phase === "nogo" ? w.wait : words.shell.loadFailed} line={phase === "nogo" ? words.shell.limited : words.shell.connection} onretry={search} />
+      <FailedState title={phase === "nogo" ? w.wait : words.shell.loadFailed} line={phase === "nogo" ? words.shell.limited : words.shell.connection} onretry={retry} />
     {:else if nothing}
       <EmptyState icon="search" title={found?.by === "phone" ? w.noPhone : w.empty(asked)} line={digits ? w.partPhone : w.emptyLine} />
     {:else if found}

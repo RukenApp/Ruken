@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { tileTitleOffsets } from "../../support/layout.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
@@ -61,6 +62,7 @@ test("look up finds a member and opens their account", async ({ page }, info) =>
     const found = page.getByRole("region", { name: "People" }).or(page.locator(".tile", { hasText: "People" }));
     await expect(found).toContainText(name);
     await expect(found).toContainText("Member");
+    expect(await tileTitleOffsets(page)).toEqual([0]);
     await checkPage(page);
     expect(await db.staffRecord.count({ where: { actorId: id, room: "find" } })).toBe(0);
 
@@ -93,6 +95,8 @@ test("look up finds a member and opens their account", async ({ page }, info) =>
     await walkTo(page, page.getByRole("button", { name: "Try again" }));
     await pressPad(page, PAD.a);
     await expect(found).toContainText(name);
+    // Try again went with the failed card, so the focus is on Search.
+    await expect(page.getByRole("button", { name: "Search", exact: true })).toBeFocused();
 
     // Their row opens their account, and Back finds them again.
     await found.getByRole("link", { name: new RegExp(name) }).click();
@@ -105,6 +109,10 @@ test("look up finds a member and opens their account", async ({ page }, info) =>
     await expect(page).toHaveURL("/staff/find");
     await expect(box(page)).toHaveValue(handle);
     await expect(found).toContainText(name);
+    // Clear goes as it is pressed, and leaves the focus in the box.
+    await page.getByRole("button", { name: "Clear" }).click();
+    await expect(box(page)).toHaveValue("");
+    await expect(box(page)).toBeFocused();
 
     // What holds a phone number's digits is not kept in the tab, whatever else was typed with it.
     await search("marsh " + phone.slice(2, 11));
