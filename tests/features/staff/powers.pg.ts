@@ -1,0 +1,162 @@
+import { afterAll, beforeAll, expect, it } from "bun:test";
+import { readdirSync } from "node:fs";
+import { GAMES, HELP_MESSAGES, REVIEWS, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
+import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.ts";
+import { may, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
+import { accessRows } from "../../../src/features/staff/repository.ts";
+import { codeAt } from "../../../src/features/staff/totp.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+// Every staff address, opened and pressed by every job, against the preview's own people and games.
+const jobs = ["owner", "lead", "checker", "help", "money", "read_only"] as const;
+type Job = (typeof jobs)[number];
+type Person = { id: string; job: Job; ticks: Tick[] };
+const origin = "https://example.test", reason = "other" as const;
+const root = { files: new MemoryFileStore(), auth: { production: false }, play: {
+  siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
+const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
+const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id;
+
+/** Each address, the jobs it opens for in 2.4's table, and the tick that opens it for someone else. */
+const checkers: Job[] = ["owner", "lead", "checker"];
+const games = { jobs: checkers, tick: "to_check" } as const, reports = { jobs: checkers, tick: "safety" } as const;
+const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonly Job[]; tick?: Tick; press?: object }> = {
+  "/staff": games,
+  "/staff/games": games,
+  "/staff/games/[slug]": { params: { slug: waiting }, ...games },
+  "/staff/reports": reports,
+  "/staff/reports/[slug]": { params: { slug }, ...reports },
+  "/staff/reports/post/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports },
+  "/staff/reports/help/[id=id]": { params: { id: answer }, ...reports },
+  "/api/staff/games/[slug]": { params: { slug: waiting }, ...games, press: { do: "take-down", reason: "Because." } },
+  "/api/staff/reports/[slug]": { params: { slug }, ...reports, press: { do: "leave-up" } },
+  "/api/staff/posts/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports,
+    press: { action: "take-down", reason, version: "any" } },
+  "/api/staff/help/[message=id]": { params: { message: answer }, ...reports, press: { decision: "take_down", reason } },
+};
+
+let database: TestDatabase, db: TestDatabase["prisma"];
+const people: Person[] = [
+  ...jobs.map(job => ({ id: "job-" + job, job, ticks: [] })),
+  { id: "ticked-games", job: "help", ticks: ["to_check"] }, { id: "ticked-reports", job: "read_only", ticks: ["safety"] },
+  { id: "ticked-rest", job: "help", ticks: ["help", "money", "record", "set_up"] },
+];
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  await seed(db as unknown as PrismaClient);
+  const at = new Date();
+  // There is one Owner at a time, and here it is someone these tests set up.
+  await db.staffMember.updateMany({ where: { job: "owner" }, data: { endedAt: at } });
+  for (const { id, job, ticks } of people) await db.user.create({ data: { id, name: id, email: id + "@example.test",
+    staffAssignments: { create: rolesOf(job, ticks).map(role => ({ role })) } } });
+  const by = { userId: "job-help", madeAt: at, changedAt: at, reason };
+  await db.gameReport.create({ data: { ...by, gameId: GAMES[0].id } });
+  await db.reviewReport.create({ data: { ...by, reviewId: review, onAnswer: false } });
+  await db.helpReport.create({ data: { ...by, messageId: answer } });
+}, 60_000);
+afterAll(async () => { await database?.stop(); });
+
+/** What an address answers someone. Kit turns what a load throws into the answer, and this reads it the same way. */
+async function visit(address: string, person: Person | null, body?: object) {
+  const { params = {} } = ADDRESSES[address]!, api = address.startsWith("/api/");
+  const route = await import(`../../../src/routes${address}/+${api ? "server" : "page.server"}.ts`);
+  const url = new URL(origin), userId = person?.id ?? "seed-member-one";
+  const request = new Request(url, body && { method: "POST", body: JSON.stringify(body),
+    headers: { origin, "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() } });
+  const event = { request, url, params, locals: { root, viewer: { userId, ageBand: "adult" },
+    staff: person && { userId, job: person.job, ticks: person.ticks, firstWeek: false, solo: false } } };
+  return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
+    try {
+      const said = await (body ? route.POST : route.GET ?? route.load)(event);
+      return said instanceof Response ? said : Response.json(said);
+    } catch (cause) {
+      const { status, location } = cause as { status?: number; location?: string };
+      if (!status) throw cause;
+      return new Response(null, { status, headers: { ...(location && { location }) } });
+    }
+  } });
+}
+
+it("names every staff address on disk but the door", () => {
+  const found = readdirSync("src/routes", { recursive: true, encoding: "utf8" }).map(path => "/" + path.replaceAll("\\", "/"))
+    .filter(path => /^\/(?:api\/)?staff\/(?:.*\/)?\+(?:page\.server|server)\.ts$/.test(path)).map(path => path.slice(0, path.lastIndexOf("/")));
+  expect(found.filter(address => address !== "/staff/sign-in").sort()).toEqual(Object.keys(ADDRESSES).sort());
+});
+
+for (const [address, { jobs: open, tick, press }] of Object.entries(ADDRESSES)) {
+  it.each(people)(address + " for $job with $ticks", async person => {
+    const allowed = open.includes(person.job) || !!tick && person.ticks.includes(tick);
+    if (!press || address.endsWith("[slug]")) {
+      const { status, headers } = await visit(address, person);
+      expect(status).toBe(!allowed ? 404 : address === "/staff" ? 303 : 200);
+      if (address === "/staff") expect(headers.get("location")).toBe(allowed ? "/staff/games" : null);
+    }
+    if (!press) return;
+    // An empty order is refused for what it says once the power lets it in, so nothing here changes a row.
+    const pressed = await visit(address, person, {});
+    expect(allowed ? [400, 409] : [404]).toContain(pressed.status);
+    if (!allowed) expect(await pressed.text()).toBe("");
+  });
+}
+
+it("a press by a job without the power changes nothing, and neither does a member's", async () => {
+  const rows = async () => JSON.stringify([
+    await db.game.findMany({ where: { slug: { in: [slug, waiting] } }, orderBy: { id: "asc" }, select: { state: true, changedAt: true } }),
+    await db.playerReview.findUnique({ where: { id: review } }), await db.helpMessage.findUnique({ where: { id: answer } }),
+    await db.gameReport.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
+    await db.staffRecord.count(), await db.commandReceipt.count(),
+  ]);
+  const before = await rows();
+  for (const [address, { press }] of Object.entries(ADDRESSES)) {
+    if (!press) continue;
+    for (const who of [null, ...people.filter(({ job, ticks }) => !checkers.includes(job) && !ticks.some(tick => tick === "to_check" || tick === "safety"))])
+      expect((await visit(address, who, press)).status, address + " " + who?.id).toBe(404);
+  }
+  expect(await rows()).toBe(before);
+});
+
+it("tells a staff account with no session so, and a member nothing", async () => {
+  const press = async (userId: string) => {
+    const { POST } = await import("../../../src/routes/api/staff/games/[slug]/+server.ts");
+    const url = new URL(origin), request = new Request(url, { method: "POST", body: "{}", headers: { origin } });
+    return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () =>
+      POST({ request, url, params: { slug: waiting }, locals: { root, viewer: { userId }, staff: null } } as never) });
+  };
+  expect([(await press("job-checker")).status, (await press("seed-member-one")).status]).toEqual([401, 404]);
+});
+
+// The roles from before the portal, and the job each one becomes at set-up.
+it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], ["moderator", "checker"], ["support", "help"], ["finance", "money"]] as const)(
+  "someone who was %s sets up as %s and opens every room listed for that job, and no other", async (role, job) => {
+    const id = "was-" + role, sessionId = id + "-session", clock = new TestClock(new Date().toISOString()), at = new Date(clock.epochMs());
+    const rows = accessRows(clock, db), key = new Uint8Array(32).fill(7);
+    await db.user.create({ data: { id, name: id, email: id + "@example.test", staffAssignments: { create: { role } },
+      sessions: { create: { id: sessionId, token: id, createdAt: at, expiresAt: new Date(at.getTime() + 864e5) } } } });
+    const secret = await rows.setUpSecret(id, sessionId, key);
+    const door = await rows.finishSetUp(id, sessionId, await codeAt(secret!, clock.epochMs()), key);
+    if (door.outcome !== "in") throw new Error(door.outcome);
+    const staff = (await rows.session(door.token, { userId: id, sessionId }, true))!;
+    expect(staff.job).toBe(job);
+
+    const rooms = (Object.keys(ROOMS) as Room[]).filter(room => ADDRESSES["/staff/" + room.replaceAll("_", "-")]);
+    expect(rooms).toContain("games");
+    for (const room of rooms) {
+      const { status } = await visit("/staff/" + room.replaceAll("_", "-"), { id, job: staff.job, ticks: staff.ticks });
+      expect(status, room).toBe(may(staff.job, staff.ticks, ROOMS[room]) ? 200 : 404);
+    }
+  });
+
+it("sends a game back with a full note on every part", async () => {
+  const address = "/api/staff/games/[slug]", checker = people.find(({ id }) => id === "job-checker")!, note = "字".repeat(NOTE_LETTERS);
+  const { version } = await (await visit(address, checker)).json();
+  const sent = await visit(address, checker, { do: "send-back", version, reason: "",
+    parts: GAME_PARTS.map(part => ({ part, reason: SOMETHING_ELSE, note })) });
+  expect(sent.status).toBe(200);
+  const { parts } = await db.gameReview.findFirstOrThrow({ where: { game: { slug: waiting } }, orderBy: { decidedAt: "desc" }, include: { parts: true } });
+  expect(parts.map(one => [one.part, one.note]).sort()).toEqual(GAME_PARTS.map(part => [part, note]).sort());
+});
