@@ -24,6 +24,10 @@ beforeAll(async () => {
   await person("staffer", "Marsha", { staffMember: { create: { job: "help", addedAt: at, addedById: "looker" } } });
   const hold = (kind: "days" | "for_good", until: Date | null, more = {}) =>
     ({ holds: { create: { kind, reason: "scam" as const, fromAt: at, until, madeById: "looker", ...more } } });
+  // One had a role before the staff pages and has not set up yet. The other's old role is still there after their job ended.
+  await person("early", "Marsh Early", { staffAssignments: { create: { role: "support" } } });
+  await person("ended", "Marsh Ended", { staffAssignments: { create: { role: "support" } },
+    staffMember: { create: { job: "help", addedAt: at, addedById: "looker", endedAt: at } } });
   await person("paused", "Marsh Paused", hold("days", new Date(at.getTime() + 864e5)));
   await person("back", "Marsh Back", hold("days", new Date(at.getTime() - 1000)));
   await person("banned", "Marsh Banned", hold("for_good", null));
@@ -52,7 +56,7 @@ const lines = () => db.staffRecord.findMany({ where: { room: "find" }, orderBy: 
 
 it("finds a member by name or address, the nearest first, and nobody who left", async () => {
   const [nearest, ...others] = await names("  MARSH ");
-  expect([nearest, others.sort()]).toEqual(["Marsh", ["Dana Marsh", "Marsh Back", "Marsh Banned", "Marsh Paused", "Marsha"]]);
+  expect([nearest, others.sort()]).toEqual(["Marsh", ["Dana Marsh", "Marsh Back", "Marsh Banned", "Marsh Early", "Marsh Ended", "Marsh Paused", "Marsha"]]);
   for (const q of ["danamarsh", "@danamarsh", "ruken.io/@danamarsh", "https://ruken.io/@DanaMarsh?from=x", "dana  marsh"])
     expect(await names(q), q).toEqual(["Dana Marsh"]);
   // The exact address comes first, and the middle of a word is no match.
@@ -67,7 +71,7 @@ it("finds a member by name or address, the nearest first, and nobody who left", 
 it("says what each one is, and whether a report is open", async () => {
   const { found, raw } = await search("marsh");
   expect(Object.fromEntries(found.people.map(({ id, state }: { id: string; state: string }) => [id, state]))).toEqual({
-    marsh: "leaving", dana: "maker", back: "member", banned: "gone", paused: "paused", staffer: "staff",
+    marsh: "leaving", dana: "maker", back: "member", banned: "gone", paused: "paused", staffer: "staff", early: "staff", ended: "member",
   });
   expect(found.people.filter(({ reported }: { reported: boolean }) => reported).map(({ id }: { id: string }) => id)).toEqual(["marsh"]);
   for (const hidden of [number, "3125550142", "@example.test", "looker", "a secret note"]) expect(raw).not.toContain(hidden);
@@ -92,20 +96,24 @@ it("finds a whole phone number however it is typed, writes the look, and answers
   expect(JSON.stringify(await lines())).not.toMatch(/555|0142/);
 });
 
-it("answers a part of a phone number as it answers a whole one nobody has, and writes nothing", async () => {
+it("answers and records a part of a phone number as it does a whole one nobody has, and no line holds what was typed", async () => {
   const before = (await lines()).length, whole = await search("+1 312 555 0199");
   expect(whole.found).toEqual({ by: "phone", people: [], games: [] });
   for (const q of ["5550142", "312555014", "+1 312 555 014", "3125550142 7", "+44 312 555 0142"]) expect((await search(q)).raw, q).toBe(whole.raw);
-  // Fewer digits are a name, and no name is a number.
+  const misses = (await lines()).slice(before).map(line => ({ ...line, id: "", at: null }));
+  expect(misses).toHaveLength(6);
+  for (const miss of misses) expect(miss).toEqual(misses[0]!);
+  expect(misses[0]).toMatchObject({ actorId: "looker", job: "help", action: "account.miss", subjectKind: null, subjectId: null, why: null, detail: { by: "phone" } });
+  // Fewer digits are a name, and no name is a number. A name writes no line.
   for (const q of ["0142", "555014"]) expect((await search(q)).found, q).toEqual({ by: "words", people: [], games: [] });
-  expect(await lines()).toHaveLength(before);
+  expect(await lines()).toHaveLength(before + 6);
 });
 
 it("writes the look and reads the account in one step, or does neither", async () => {
   const before = (await lines()).length;
   await db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT no_more CHECK (false) NOT VALID`;
   try {
-    await expect(search("+1 312 555 0142")).rejects.toThrow();
+    for (const q of ["+1 312 555 0142", "+1 312 555 0199"]) await expect(search(q)).rejects.toThrow();
   } finally { await db.$executeRaw`ALTER TABLE "StaffRecord" DROP CONSTRAINT no_more`; }
   expect(await lines()).toHaveLength(before);
 });
@@ -116,6 +124,21 @@ it("refuses what is not a search, and stops at 120 in a minute", async () => {
   expect((await search("nobody")).status).toBe(200);
   const refused = await search("+1 312 555 0142");
   expect([refused.status, refused.raw]).toEqual([429, JSON.stringify({ says: "You've done that a lot. Wait a little, then try again." })]);
+});
+
+it("stops at 30 phone numbers in an hour, found or not, before the number is read, and names go on", async () => {
+  const before = (await lines()).length;
+  for (let last = 0; last < 30; last++) expect((await search("+1 312 555 01" + String(last + 30))).status).toBe(200);
+  expect(await lines()).toHaveLength(before + 30);
+  // The one that would be found is refused like any other, and leaves no line.
+  for (const q of ["+1 312 555 0142", "5550142"]) expect((await search(q)).status).toBe(429);
+  expect(await lines()).toHaveLength(before + 30);
+  expect((await search("dana")).status).toBe(200);
+  // The minute goes by and the hour does not.
+  await db.rateLimit.updateMany({ data: { lastRequest: BigInt(Date.now() - 61_000) } });
+  expect((await search("+1 312 555 0142")).status).toBe(429);
+  await db.rateLimit.updateMany({ data: { lastRequest: BigInt(Date.now() - 3_601_000) } });
+  expect((await search("+1 312 555 0142")).status).toBe(200);
 });
 
 it("lists who this person looked at lately, each once, and nobody else's looks", async () => {
@@ -129,4 +152,8 @@ it("lists who this person looked at lately, each once, and nobody else's looks",
   const { load } = await import("../../../src/routes/staff/find/+page.server.ts");
   const data = await inside(async () => load({ params: {}, locals } as never)) as { view: { lately: { id: string }[] } };
   expect(data.view.lately.map(({ id }) => id)).toEqual(["dana", "marsh"]);
+  // Numbers nobody has don't push them off the list.
+  await db.$transaction(async tx => { for (let n = 0; n < 60; n++) await appendRecord(tx as never, {
+    actor: "person", actorId: "looker", job: "help", at: new Date(Date.now() + 5000), action: "account.miss", room: "find" }); });
+  expect((await inside(async () => load({ params: {}, locals } as never)) as typeof data).view.lately.map(({ id }) => id)).toEqual(["dana", "marsh"]);
 });

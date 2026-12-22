@@ -7,6 +7,8 @@ export type PersonState = "member" | "maker" | "staff" | "paused" | "gone" | "le
 export interface PersonFound { id: string; name: string; handle: string | null; since: string; state: PersonState; reported: boolean }
 /** `makerId` is null when Ruken keeps the game for someone who left. */
 export interface GameFound { id: string; name: string; maker: string; makerId: string | null }
+/** Nothing but the digits and signs a phone number is typed with. */
+export const PHONE_SIGNS = /^[\d\s+().\p{Pd}−]+$/u;
 /** What a search answers. A phone number finds people alone. */
 export interface Found { by: "words" | "phone"; people: PersonFound[]; games: GameFound[] }
 export interface FindView { now: number; lately: { id: string; name: string; at: string }[] }

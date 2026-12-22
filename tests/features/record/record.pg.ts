@@ -114,21 +114,21 @@ it("names nobody who has left, and still shows their lines", () => inside(async 
 }));
 
 it("sorts lines into the four chips and finds them by action and subject", () => inside(async () => {
-  const actions = ["report.page.take_down", "account.open", "account.details", "account.strike", "sign_in", "sign_in.wrong_code", "signing.other"];
+  const actions = ["report.page.take_down", "account.open", "account.miss", "account.details", "account.strike", "sign_in", "sign_in.wrong_code", "signing.other"];
   await write(...actions.map((action, n) => line({ action, at: minutes(n) })),
-    { actor: "ai", at: minutes(8), action: "post.hide", room: "held", subjectKind: "review", subjectId: "seed_review" });
+    { actor: "ai", at: minutes(9), action: "post.hide", room: "held", subjectKind: "review", subjectId: "seed_review" });
   const found = async (ask: object) => (await recordLines({ see: "every", ...ask }))!.lines.map(({ action }) => action).reverse();
   expect(await found({ show: "presses" })).toEqual(["report.page.take_down", "account.strike", "signing.other"]);
-  expect(await found({ show: "look_ups" })).toEqual(["account.open", "account.details"]);
+  expect(await found({ show: "look_ups" })).toEqual(["account.open", "account.miss", "account.details"]);
   expect(await found({ show: "sign_ins" })).toEqual(["sign_in", "sign_in.wrong_code"]);
   expect(await found({ show: "ai" })).toEqual(["post.hide"]);
-  expect(await found({ search: " ACCOUNT. " })).toEqual(["account.open", "account.details", "account.strike"]);
+  expect(await found({ search: " ACCOUNT. " })).toEqual(["account.open", "account.miss", "account.details", "account.strike"]);
   expect(await found({ search: "seed_review" })).toEqual(["post.hide"]);
   expect(await found({ search: "review" })).toEqual(["post.hide"]);
   expect(await found({ show: "look_ups", search: "strike" })).toEqual([]);
   // LIKE's own signs are only characters.
   for (const search of ["%", "seed%", "sign_n", "\\"]) expect(await found({ search }), search).toEqual([]);
-  expect(await found({ search: "  " })).toHaveLength(8);
+  expect(await found({ search: "  " })).toHaveLength(9);
 }));
 
 it("answers 50 at a time, newest first, with no line lost or repeated on a shared moment", () => inside(async () => {

@@ -5,8 +5,8 @@ import { empty, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { recordLines } from "../../record/record.ts";
 import { may, roomAddress } from "../jobs.ts";
-import { findByPhone, findByWords, keepNote, openAccount, takeLook, takeWhy, underWhy } from "../repository.ts";
-import { NOTE_LONGEST, WHYS, type AccountView, type Details, type FindView, type Found, type Note } from "./find.browser.ts";
+import { findByPhone, findByWords, keepNote, openAccount, takeLook, takePhone, takeWhy, underWhy } from "../repository.ts";
+import { NOTE_LONGEST, PHONE_SIGNS, WHYS, type AccountView, type Details, type FindView, type Found, type Note } from "./find.browser.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const { shell: words, details } = pickStaffWords("en");
@@ -22,7 +22,7 @@ async function look({ userId }: Access) {
 /** The whole number that was typed, or null when it is not one. Seven digits or more, and nothing but a number's signs. */
 function numberIn(typed: string): string | null {
   const digits = typed.replace(/\D/g, "");
-  if (digits.length < 7 || !/^[\d\s+().\p{Pd}−]+$/u.test(typed)) return null;
+  if (digits.length < 7 || !PHONE_SIGNS.test(typed)) return null;
   const plain = (typed.trimStart().startsWith("+") ? "+" : "") + digits;
   return typedNumber("US", plain) ?? "+" + digits.replace(/^(?:00|011)/, "");
 }
@@ -34,7 +34,7 @@ const termIn = (typed: string) =>
 
 /** Who this person looked at lately, newest first and each once. */
 export async function findRoom({ userId }: Access): Promise<FindView> {
-  const looks = await recordLines({ see: { own: userId }, show: "look_ups" });
+  const looks = await recordLines({ see: { own: userId }, show: "look_ups", search: "account.open" });
   const lately = new Map<string, FindView["lately"][number]>();
   for (const { subjectId, subjectName, at } of looks?.lines ?? [])
     if (subjectId && subjectName && !lately.has(subjectId)) lately.set(subjectId, { id: subjectId, name: subjectName, at });
@@ -48,6 +48,7 @@ export const lookFor: PressRun = async (access, { q }) => {
   const typed = q.slice(0, LONGEST).trim(), number = numberIn(typed), term = termIn(typed);
   if (!number && !term) return empty(400);
   await look(access);
+  if (number && !(await takePhone(access.userId)).allowed) throw new GameError(words.limited, 429);
   const found: Found = number
     ? { by: "phone", people: await findByPhone(number, access.staff), games: [] }
     : { by: "words", ...await findByWords(term) };

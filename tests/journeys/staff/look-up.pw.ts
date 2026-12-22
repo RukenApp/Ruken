@@ -52,6 +52,7 @@ test("look up finds a member and opens their account", async ({ page }, info) =>
     };
     await search(phone.slice(2, 11));
     await expect(room(page)).toContainText("No account uses that whole phone number.");
+    await expect(room(page)).toContainText("Part of a number never matches. Type all of it, with the area code.");
     await waitForState(room(page), "empty");
     await checkPage(page);
     // The whole one does, and the look is written down. The number is in no address and no answer.
@@ -62,8 +63,8 @@ test("look up finds a member and opens their account", async ({ page }, info) =>
     expect(raw).toContain(member);
     expect(raw).not.toContain(phone.slice(2));
     expect(page.url()).not.toContain("?");
-    expect(await db.staffRecord.findMany({ where: { actorId: id, room: "find" }, select: { action: true, subjectId: true } }))
-      .toEqual([{ action: "account.open", subjectId: member }]);
+    expect(await db.staffRecord.findMany({ where: { actorId: id, room: "find" }, select: { action: true, subjectId: true }, orderBy: { at: "asc" } }))
+      .toEqual([{ action: "account.miss", subjectId: null }, { action: "account.open", subjectId: member }]);
 
     // An answer that never comes says so, and the pad asks again.
     await page.route("**/api/staff/find", route => route.abort(), { times: 1 });
