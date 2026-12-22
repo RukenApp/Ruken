@@ -14,7 +14,6 @@ type Result = { problem: string; suggestions?: string[] } | null;
 export function pageEditor(userId: string, files: FileStore, rows = editorRepository(userId),
   languages: readonly string[] = []) {
   const words = pickProfileWords(languages).makerPage;
-  const free = async (handle: string) => !RESERVED_HANDLES.has(handle) && await rows.free(handle);
   const missing = { problem: words.missing };
   async function picture(kind: "photo" | "banner", upload: { bytes: Uint8Array; contentType: string } | null,
     random = () => crypto.randomUUID().replaceAll("-", "").slice(-16)): Promise<Result> {
@@ -64,8 +63,9 @@ export function pageEditor(userId: string, files: FileStore, rows = editorReposi
     },
     async handle(handle: string): Promise<Result> {
       if (!validHandle(handle)) return { problem: words.address };
-      if (!RESERVED_HANDLES.has(handle) && await rows.update({ handle })) return null;
-      return { problem: words.taken, suggestions: await suggestHandles(handle, free) };
+      // A reserved address saves only on the page that already has it.
+      if (await rows.update({ handle }, RESERVED_HANDLES.has(handle) ? handle : undefined)) return null;
+      return { problem: words.taken, suggestions: await suggestHandles(handle, rows.free) };
     },
     async name(raw: string): Promise<Result> {
       const name = raw.replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim();
