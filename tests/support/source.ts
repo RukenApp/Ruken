@@ -89,7 +89,8 @@ export function exportsOf(path: string, source?: string): { name: string; value?
     if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) ||
       ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) return [];
     if (ts.isFunctionDeclaration(statement) && statement.name) return [{ name: statement.name.text, value: statement }];
-    if (!ts.isVariableStatement(statement)) throw unread();
+    // A `let` can be given another value further down, so what it is written as here says nothing.
+    if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) throw unread();
     return statement.declarationList.declarations.map(({ name, initializer }) => {
       if (!ts.isIdentifier(name)) throw unread();
       return { name: name.text, value: initializer };
