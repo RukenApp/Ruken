@@ -2,7 +2,7 @@
 import type { Detail, NewAiCall, NewLine, NewNotice, NoticeKind } from "./ports.ts";
 
 // What sits between the parts of a date or a phone number. \s has the non-breaking spaces, and \p{Pd} every dash.
-const BETWEEN = String.raw`\s?[\p{Pd}−./]\s?`;
+const BETWEEN = String.raw`(?:\s?[\p{Pd}−./]\s?|\s)`;
 const GAP = String.raw`[\s\p{Pd}−./()]{1,4}`;
 const MONTH = "(?:0?[1-9]|1[0-2])", DAY = "(?:0?[1-9]|[12]\\d|3[01])", YEAR = "(?:19|20)\\d\\d";
 const NAMED = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
@@ -24,7 +24,8 @@ const SHORT_DATES = [
   String.raw`(?<!\d|\d[\p{Pd}−./])\d{1,2}\s?[\p{Pd}−/]\s?\d{1,2}\s?[\p{Pd}−/]\s?\d\d(?![\p{Pd}−./]?\d)`,
   String.raw`(?<!\d|\d[\p{Pd}−./])\d\d\.\d\d\.\d\d(?![\p{Pd}−./]?\d)`,
 ];
-// Separate numbers are a phone number only when they are grouped like one, so a list of counts or prices is left alone.
+// Separate numbers are a phone number only when they are grouped like one, so most lists of counts or prices are left
+// alone. A list of three-digit numbers could be either, so it is hidden.
 const PHONES = [
   String.raw`\+(?:[\s(]{0,2}\d)(?:(?:${GAP})?\d){6,14}`,
   // One run, 312 555 0101, 612 345 678, or 98765 43210.
