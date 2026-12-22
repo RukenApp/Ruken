@@ -488,8 +488,8 @@ The calls are made by `POST /jobs/staff-ai`, added to the hourly list in `cloudf
 
 ### 6.5 The limit, spot checks and Our AI
 
-- "AI spending has a monthly limit only the owner can raise; near it a Lead asks the owner; at it the AI's work goes to people until it is raised" (owner's card, 2026-12-12 04:58 UTC). `AiBudget(month, limitMicros, spentMicros)`. With no row the limit is 0, and at the limit every port answers as `off` does. In this slice every `costMicros` is 0.
-- "Staff re-check 5 random AI calls each week; the disagree rate shows on the Desk" (owner's card, 2026-12-12 04:54 UTC). `/staff/ai` (`#ourai` with `.spot`, `.agreed`, `.disq`, `.spotdone`) offers 5 of the week's `Decisions` calls, picked with the injected random seed; each answer is an `AiSpotCheck` row. With fewer than 5 calls it offers what there is.
+- "AI spending has a monthly limit only the owner can raise; near it a Lead asks the owner; at it the AI's work goes to people until it is raised" (owner's card, 2026-12-12 04:58 UTC). `AiBudget(month, limitMicros, spentMicros)`. The limit carries over: a month uses the newest limit set in it or before it, and counts only its own spend, so the AI starts again "when the owner raises the limit or on 1 January" (`#ourai.hit`). The month's first cost makes its row, with the limit carried over. When no limit was ever set it is 0. At the limit every port answers as `off` does. In this slice every `costMicros` is 0.
+- "Staff re-check 5 random AI calls each week; the disagree rate shows on the Desk" (owner's card, 2026-12-12 04:54 UTC). `/staff/ai` (`#ourai` with `.spot`, `.agreed`, `.disq`, `.spotdone`) offers 5 of the `Decisions` calls of the last full Chicago week (Monday to Monday), picked with the injected random seed, which stays the same all week; each answer is an `AiSpotCheck` row, whose `week` is the Monday of the calls' week. That week is over, so a new call never changes the five. With fewer than 5 calls it offers what there is.
 - `/staff/ai` also says what the AI may do alone, what it drafts and what it never does, and which adapter answers now.
 
 ### 6.6 The Ask box and This morning
@@ -633,7 +633,7 @@ Four migrations, all in Unit A. Each file is `BEGIN;`, then `SET LOCAL lock_time
 | `StaffRecord` | `id`; `at`; `actor` enum `RecordActor` (`person`, `ai`, `system`); `actorId` text nullable; `job` `StaffJob` nullable; `action` text; `room` text; `subjectKind`, `subjectId` text nullable; `why` text nullable; `doneAlone` bool default false; `aiCallId` text nullable; `detail` jsonb nullable | **no foreign key**; CHECK `action ~ '^[a-z][a-z0-9_.]{2,63}$'`; CHECK `why` at most 500; CHECK `octet_length("detail"::text) <= 2048`; CHECK a `person` has an `actorId`; indexes `(at)`, `(actorId, at)`, `(subjectKind, subjectId, at)`, `(action, at)`; trigger `StaffRecord_append_only` | `record` |
 | `AiCall` | `id`; `at`; `port` enum `AiPort` (`decisions`, `writer`, `pictures`, `links`); `adapter` text; `purpose` text; `subjectKind`, `subjectId` text nullable; `verdict` text nullable; `sure` smallint nullable; `costMicros` bigint default 0; `askedById` text nullable; `question`, `answer` text nullable | **no foreign key**; CHECK `sure BETWEEN 0 AND 100`; CHECK `question` at most 2,000 and `answer` at most 8,000; CHECK `costMicros >= 0`; indexes `(at)`, `(subjectKind, subjectId)`; trigger `AiCall_append_only` | `record` |
 | `AiSpotCheck` | `aiCallId` → `AiCall`; `week` date; `checkedById` text; `agreed` bool; `at` | PK `(aiCallId)`; index `(week)` | `record` |
-| `AiBudget` | `month` date; `limitMicros` bigint; `spentMicros` bigint default 0; `changedById` text; `changedAt` | PK `(month)`; CHECK both at least 0 | `record` |
+| `AiBudget` | `month` date; `limitMicros` bigint; `spentMicros` bigint default 0; `changedById` text; `changedAt` | PK `(month)`; CHECK both at least 0; a month with no row uses the newest earlier limit and has spent 0 | `record` |
 
 Each trigger is one `plpgsql` function that raises `'<Table> is append-only'`, bound `BEFORE UPDATE OR DELETE` for each row and `BEFORE TRUNCATE` for each statement.
 
@@ -663,7 +663,7 @@ Each trigger is one `plpgsql` function that raises `'<Table> is append-only'`, b
 | `StaffHowTo` | `id`; `room` text; `slug` text; `title` text; `body` text; `changedById` text; `changedAt` | unique `(slug)`; CHECK `body` at most 20,000 | `staff` |
 | `StaffHowToSuggestion` | `id`; `pageId` → `StaffHowTo` `ON DELETE CASCADE`; `body` text; `aiCallId` text; `state` enum `SuggestionState` (`open`, `taken`, `left`); `at`; `decidedById` text nullable | index `(state, at)` | `staff` |
 
-Defaults, by construction: no `StaffMember` row means the roles in `StaffAssignment` decide, as today (section 2.5); no `MediaCheck` row means shown, as today; no `StaffSwitch` row means on; no `AiBudget` row means a limit of 0; no `AccountHold` row means no hold.
+Defaults, by construction: no `StaffMember` row means the roles in `StaffAssignment` decide, as today (section 2.5); no `MediaCheck` row means shown, as today; no `StaffSwitch` row means on; no `AiBudget` row for this month or an earlier one means a limit of 0; no `AccountHold` row means no hold.
 
 Ids of staff in these tables (`byId`, `givenById` and the like) are plain text with no foreign key, so a line about a decision outlives the account that made it.
 
@@ -944,7 +944,7 @@ A file in this table is changed by one open PR at a time. The table says which u
 | `tests/architecture.test.ts` | A; C (rule 10); D (shrinks `NOT_YET`); M (removes it) |
 | `tests/features/staff/presses.ts` (joins the files below) | A |
 | `tests/features/staff/presses/<unit>.ts` | A writes each with its rows `NOT_BUILT`; then only the unit it is named for |
-| `src/features/record/` (`tell` included) | A; I (spot checks and budget reads, if A's are not enough) |
+| `src/features/record/` (`tell` included) | A; I (spot checks, budget reads, and its reads over `AiCall`) |
 | `src/lib/server/root.ts`, `ai-decisions.ts`, `ai-writer.ts`, `picture-check.ts`, `link-check.ts` | A |
 | `src/features/staff/staff.ts`, `staff.browser.ts`, `repository.ts`, `ports.ts` | A |
 | `src/features/staff/jobs.ts`, `StaffShell.svelte`, `MeCard.svelte`, `src/routes/staff/+layout.*`, the eight components on `main` | C; then E changes the help case and queue row for a player's message, and I adds `AIFinding` |
