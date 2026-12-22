@@ -96,8 +96,8 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
 /** Finishes one person's deletion. Answers false when another run claimed it first. */
 async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean> {
   const { prisma, files } = deps;
-  // A picture can be locked as a danger to a child, and then its file must stay. So each is first taken off the page and
-  // refused, under the lock that press takes: one locked before this isn't among the keys below, and none is after.
+  // A picture can be locked as a danger to a child, and then its file must stay. So each is first refused,
+  // up or not, under the lock that press takes: one locked before this isn't among the keys below, and none is after.
   await prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
     const page = await tx.makerPage.findUnique({ where: { userId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
@@ -105,8 +105,6 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     await tx.mediaCheck.createMany({ skipDuplicates: true,
       data: up.flatMap(({ kind, key }) => key ? { ownerId: userId, kind, key, state: "refused" as const, at: now } : []) });
     await tx.mediaCheck.updateMany({ where: { ownerId: userId, kind: { in: ["photo", "banner"] } }, data: { state: "refused" } });
-    await tx.makerPage.updateMany({ where: { userId }, data: { photoKey: null } });
-    await tx.pageExtra.updateMany({ where: { page: { userId } }, data: { bannerKey: null } });
   });
   // Delete these files while the rows still hold their keys. A retry can safely delete a missing file.
   const { checkedKeys, photoKey, bannerKey, games, orphanedKeys } = await accountFiles(prisma, userId);

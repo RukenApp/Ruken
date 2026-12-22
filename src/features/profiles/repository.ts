@@ -174,8 +174,9 @@ export function lockMedia({ ownerId, kind, key }: SeenPicture, press: Press, roo
     if (ownerId === press.actorId && !press.doneAlone) return { result: "own" };
     const isUp = (await picturesUp(ownerId, tx))[kind] === key, at = new Date(clock.epochMs());
     const check = await tx.mediaCheck.findUnique({ where: { kind_key: { kind, key } } });
-    // One that is neither was refused, replaced or removed, and its file is gone or going.
-    if (!isUp && !(check?.ownerId === ownerId && WAITING.some(state => state === check.state))) return { result: "gone" };
+    const waits = check?.ownerId === ownerId && WAITING.some(state => state === check.state);
+    // One that is neither was refused, replaced or removed, and its file is gone or going. The purge refuses one that is up.
+    if (!isUp && !waits || check?.state === "refused") return { result: "gone" };
     // One put up before there were checks has none, and nothing says when it was sent.
     const subjectId = check?.id ?? crypto.randomUUID().replaceAll("-", ""), aiCallId = check?.aiCallId ?? null;
     const caseId = await openCase(tx, { kind, subjectId, key, sentAt: check?.at ?? null, why: check?.why ?? null, aiCallId, wasUp: isUp,
