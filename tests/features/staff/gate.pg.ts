@@ -16,10 +16,13 @@ const key = staffSealKey(secret), app = new TextEncoder().encode("a secret of 20
 
 /** Every route on disk that is a staff one, by its id, so a room added later is held to this too. */
 const ids = readdirSync("src/routes", { recursive: true, encoding: "utf8" })
+  .map(path => path.replaceAll("\\", "/"))
   .filter(path => /(?:^|\/)\+(?:page|server|page\.server)\.(?:ts|svelte)$/.test(path))
   .map(path => "/" + path.slice(0, path.lastIndexOf("/")))
   .filter((id, at, all) => all.indexOf(id) === at && /^\/(?:api\/)?(?:\([^)]*\)\/)*staff(?:\/|$)/.test(id));
 const behind = ids.filter(id => id !== "/staff/sign-in");
+// With no routes, every check below that runs once for each of them would pass by not running.
+if (behind.length === 0) throw new Error("Found no staff routes in src/routes");
 
 const siteClient = "../../../src/lib/server/generated/prisma/client.ts", built = { ...await import(siteClient) };
 let database: TestDatabase, db: TestDatabase["prisma"];
