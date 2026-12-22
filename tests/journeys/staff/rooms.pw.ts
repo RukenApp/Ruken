@@ -29,7 +29,7 @@ async function person(page: Page, info: TestInfo, area: string) {
 }
 
 test("each job sees only its rooms", async ({ page }, info) => {
-  const { as, finish } = await person(page, info, "856");
+  const { as, finish } = await person(page, info, "859");
   const cases = ["Look up", "To check", "Reports"], look = ["Look up"];
   const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports" };
   try {
@@ -42,7 +42,9 @@ test("each job sees only its rooms", async ({ page }, info) => {
       await expect(page).toHaveURL("/staff/desk");
       const desk = page.locator('[data-staff-room="desk"]');
       await waitForState(desk, open.length ? "ready" : "empty");
-      await expect(desk).toContainText(said);
+      await expect(desk).toContainText(open.length ? said + " · " : said);
+      if (!open.length) await expect(desk).toContainText("Your rooms aren't ready.");
+      await expect(desk.getByRole("heading", { name: "Desk", level: 1 })).toHaveCount(1);
       expect(await desk.getByRole("link").allInnerTexts()).toEqual(open);
       if (!wide(page)) await button(page).click();
       expect(await rooms(page).getByRole("link").allInnerTexts()).toEqual(["Desk", ...open]);
@@ -62,12 +64,21 @@ test("the room list opens on a phone", async ({ page }, info) => {
     await plugInPad(page);
     await openApp(page, "/staff/desk");
     const link = (name: string) => rooms(page).getByRole("link", { name, exact: true });
+    const back = page.getByRole("button", { name: "Back", exact: true });
     if (wide(page)) {
       // It is there already, with no button to open it.
       await expect(button(page)).toHaveCount(0);
       await link("Reports").click();
       await expect(page).toHaveURL("/staff/reports");
       await expect(link("Reports")).toHaveAttribute("aria-current", "page");
+      // The list says where they are and is the way back, so the row over the room says neither.
+      await expect(page.getByRole("heading", { name: "Reports", level: 1 })).toHaveCount(1);
+      await expect(page.locator("header.top .title")).toBeHidden();
+      await expect(back).toHaveCount(0);
+      await openApp(page, "/staff/games/test-waiting");
+      await expect(page.locator("header.top .title")).toBeVisible();
+      await back.click();
+      await expect(page).toHaveURL("/staff/games");
       return;
     }
     await expect(rooms(page)).toHaveCount(0);
@@ -104,12 +115,14 @@ test("the room list opens on a phone", async ({ page }, info) => {
     await button(page).click();
     await rooms(page).getByRole("button", { name: "Close" }).click();
     await expect(rooms(page)).toHaveCount(0);
-    // Turned wide while open, the list stays and the page behind it is free again.
+    // Turned wide while open, the list stays and the page behind it is free again. Back goes, as the list does its work.
+    await expect(back).toBeVisible();
     await button(page).click();
     await waitForState(rooms(page), "open");
     await page.setViewportSize({ width: 1180, height: 820 });
     await waitForState(rooms(page), "closed");
-    await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+    await expect(back).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Language" })).toBeVisible();
   } finally { await finish(); }
 });
 

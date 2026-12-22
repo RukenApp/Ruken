@@ -14,7 +14,7 @@
   import type { Shell } from "./rooms/shell.browser.ts";
 
   let { view, current, children, sample }: {
-    view: Shell; current?: string; children: Snippet; sample?: { open?: true; you?: "rest" | "failed" };
+    view: Shell; current?: string; children: Snippet; sample?: { open?: true; you?: "rest" | "busy" | "failed" };
   } = $props();
   const w = pickStaffWords(getWords().locale);
   const icons: Record<Room, IconName> = {
@@ -63,7 +63,7 @@
   </RoomList>
   <div class="page" inert={open}>{@render children()}</div>
 </div>
-{#if you}<MeCard name={view.name} {job} failed={start?.you === "failed"} onclose={hideMe} />{/if}
+{#if you}<MeCard name={view.name} {job} initial={start?.you} onclose={hideMe} />{/if}
 
 <style>
   .shell { min-height: 100dvh; background: var(--felt); }

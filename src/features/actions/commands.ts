@@ -3,7 +3,7 @@ import type { Answer } from "./ports.ts";
 export const noStore = { "cache-control": "no-store" };
 export const empty = (status: number) => new Response(null, { status, headers: noStore });
 export const commandId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const maxBytes = 8192;
+const MOST_BYTES = 8192;
 
 export function respond(answer: Answer) {
   if (typeof answer === "number") return empty(answer);
@@ -16,8 +16,8 @@ export function readSwitch(fields: Record<string, unknown>) {
   return Object.keys(fields).length === 1 && typeof fields.on === "boolean" ? fields.on : null;
 }
 
-/** The JSON object a command sends, or the answer that refuses it. */
-export async function fieldsOf(request: Request) {
+/** The JSON object a command sends, or the answer that refuses it. Only a form that can hold more than 8,192 bytes says so. */
+export async function fieldsOf(request: Request, maxBytes = MOST_BYTES) {
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
     return empty(415);
   if (Number(request.headers.get("content-length")) > maxBytes) return empty(413);

@@ -51,9 +51,12 @@ export function partNoun(part: GamePart) {
 export const GAME_PARTS = Object.keys(words.parts) as GamePart[];
 export interface Fix { part: GamePart; reason: string; note?: string | null }
 
+/** The most letters staff can write about one part. */
+export const NOTE_LETTERS = 500;
+
 export function noteProblem(note: string) {
   if (!note.trim() || note.includes("\0")) return words.missingNote;
-  if ([...note.trim()].length > 500) return words.long;
+  if ([...note.trim()].length > NOTE_LETTERS) return words.long;
 }
 
 export function partsProblem(parts: Fix[]) {
