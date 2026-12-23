@@ -8,7 +8,7 @@ import { decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, repor
 import { mayReadReports } from "../checks/checks.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
-import { appendRecord } from "../record/record.ts";
+import { appendRecord, tell } from "../record/record.ts";
 import type { PostKind, ReportReason, ReviewChange, ReviewPage, ReviewRepository } from "./ports.ts";
 import { reportLimit } from "./reports.ts";
 import { minimumSeconds } from "./rules.ts";
@@ -133,6 +133,7 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
     const data = { hiddenAt: now, hiddenById: userId, hiddenReason: decision.reason };
     if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId }, data });
     else await tx.playerReview.update({ where: { id: reviewId }, data });
+    await tell(tx, { userId: post.userId, kind: "message_taken_down", reason: decision.reason, at: now });
   }
   const count = await closeReports(tx, change.post, reviewId, hidden, { review: review.userId, answer: answer?.userId }, now);
   await appendRecord(tx, { actor: "person", ...press, at: now, action: hidden ? "report.post.take_down" : "report.post.leave_up",
