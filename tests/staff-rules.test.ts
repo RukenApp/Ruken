@@ -5,7 +5,6 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { presses } from "./features/staff/presses.ts";
-import { NOT_BUILT } from "./features/staff/presses/row.ts";
 import { addressOf, code, exportsOf, files, imports, parse, target } from "./support/source.ts";
 
 const staff = "src/features/staff/";
@@ -385,12 +384,6 @@ it("hands out the fake checks, AI and refunds only when it is not production", (
     expect(path, path + " -> " + from).toStartWith("src/features/membership/");
 });
 
-/**
- * Presses that write no record line yet, and the features that decide them. Unit D gave the last of them its line, so
- * none may join. Unit M removes the list.
- */
-const NOT_YET: Record<string, string[]> = {};
-
 describe("the press manifest", () => {
   /** Every press a route file makes: a mutating handler or a form action, under /staff and /api/staff alike. */
   function pressesOf(path: string, source?: string): string[] {
@@ -436,13 +429,6 @@ describe("the press manifest", () => {
       expect(Object.keys(lines).length, press).toBeGreaterThan(0);
       for (const action of Object.keys(lines)) expect(action, press).toMatch(/^[a-z_]+(?:\.[a-z_]+)*$/);
     }
-    // A row marked NOT_BUILT must lose the mark when its handler lands.
-    expect(found.sort()).toEqual(presses.filter(({ state }) => state !== NOT_BUILT).map(({ press }) => press).sort());
-    for (const [press, features] of Object.entries(NOT_YET)) {
-      expect(found).toContain(press);
-      for (const feature of features)
-        expect(code(`src/features/${feature}/repository.ts`), `${press} writes its line: take it off NOT_YET`)
-          .not.toMatch(/\bappendRecord\b/);
-    }
+    expect(found.sort()).toEqual(named.sort());
   });
 });

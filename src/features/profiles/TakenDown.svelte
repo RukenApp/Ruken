@@ -3,6 +3,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
+  import { loadLookAgain } from "../actions/actions.browser.ts";
 
   let { reason, languages }: { reason: string; languages?: readonly string[] } = $props();
   const words = getWords();
@@ -11,7 +12,7 @@
 </script>
 
 <div data-page-down={reason}>
-  <Tile title={w.title}><p>{why}</p><p>{w.line}</p></Tile>
+  <Tile title={w.title}><p>{why}</p><p>{w.line}</p>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" />{/await}</Tile>
 </div>
 
 <style>

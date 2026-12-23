@@ -21,6 +21,7 @@ import { createFakePictureChecker } from "../../src/lib/server/picture-check.ts"
 import { holdingPictures } from "../support/holding-pictures.ts";
 import { finishGitHub, startGitHub } from "../../src/features/gamefiles/gamefiles.ts";
 import { createChecks } from "../../src/features/checks/checks.ts";
+import { undoTakeDown } from "../../src/features/games/games.ts";
 import { POST as review } from "../../src/routes/jobs/review/+server.ts";
 import * as games from "../../src/routes/api/v1/games/+server.ts";
 import * as game from "../../src/routes/api/v1/games/[game]/+server.ts";
@@ -31,6 +32,7 @@ import { POST as send } from "../../src/routes/api/v1/games/[game]/send/+server.
 import { POST as update } from "../../src/routes/api/v1/games/[game]/new-version/+server.ts";
 import { POST as off } from "../../src/routes/api/v1/games/[game]/take-off/+server.ts";
 import { POST as back } from "../../src/routes/api/v1/games/[game]/put-back/+server.ts";
+import { POST as appeal } from "../../src/routes/api/v1/games/[game]/appeal/+server.ts";
 import * as agreement from "../../src/routes/api/v1/agreement/+server.ts";
 import { GET as github } from "../../src/routes/api/v1/github/+server.ts";
 import { GET as repos } from "../../src/routes/api/v1/github/repos/+server.ts";
@@ -84,6 +86,7 @@ const routes = Object.entries({
   "PUT /api/v1/games/:game/videos/:shape": video, "DELETE /api/v1/games/:game/waiting/:part": keep,
   "POST /api/v1/games/:game/send": send, "POST /api/v1/games/:game/new-version": update,
   "POST /api/v1/games/:game/take-off": off, "POST /api/v1/games/:game/put-back": back,
+  "POST /api/v1/games/:game/appeal": appeal,
   "GET /api/v1/agreement": agreement.GET, "POST /api/v1/agreement": agreement.POST,
   "GET /api/v1/github": github, "GET /api/v1/github/repos": repos,
   "GET /api/v1/github/repos/:owner/:repo/branches": branches,
@@ -175,7 +178,7 @@ it("runs the CLI from sign-in through review, live changes, removal and sign-out
   const service = accountsOf(root, db.prisma);
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   const origin = "http://localhost:" + server.port;
-  async function cli(command: string, input = "") {
+  async function cli(command: string, input = "", exit = 0) {
     const child = Bun.spawn(["node", "packages/ruken/bin.js", ...command.split(" ")], {
       env: { PATH: process.env.PATH, RUKEN_URL: origin, RUKEN_NO_BROWSER: "1", RUKEN_KEY_FILE: file, RUKEN_POLL_MS: "100" },
       stdin: new TextEncoder().encode(input + "\n"), stdout: "pipe", stderr: "pipe", timeout: 12000,
@@ -200,8 +203,9 @@ it("runs the CLI from sign-in through review, live changes, removal and sign-out
           approved = true;
         }
       }
-      expect(await child.exited, command + " " + await new Response(child.stderr).text()).toBe(0);
-      return out;
+      const wrong = await new Response(child.stderr).text();
+      expect(await child.exited, command + " " + wrong).toBe(exit);
+      return exit ? wrong : out;
     } finally {
       if (child.exitCode === null) child.kill();
     }
@@ -301,7 +305,7 @@ const content = { fighting: "none", scary: "none", language: "none", drugs: "non
   nudity: "none", gambling: "none", jokes: "none", lootBoxes: "none" };
 const png = Buffer.from("89504e470d0a1a0a0000000d494844520000050000000300", "hex");
 
-async function makerJourney(cli: (command: string, input?: string) => Promise<string>, origin: string, key: string, dir: string) {
+async function makerJourney(cli: (command: string, input?: string, exit?: number) => Promise<string>, origin: string, key: string, dir: string) {
   const slug = "moon-run";
   const saved = "Saved. See Moon Run with: npx ruken game moon-run\n";
   const state = async () => {
@@ -456,7 +460,30 @@ It is waiting for review.
   expect(await cli("keep-old moon-run upright")).toBe("Kept the old one. Players of Moon Run still see what they saw.\n");
   expect((await state()).videos.upright.waitsForReview).toBe(false);
   expect(await cli("set moon-run line Race home")).toBe(saved);
+  const closed = "Sending games is closed for a bit.", before = await state();
+  await db.prisma.staffSwitch.create({ data: { name: "new_games", off: true, why: "Too much at once", byId: userId, at: new Date() } });
+  // `send_new_version` asks at the same address as the CLI.
+  expect(await cli("update moon-run", "", 1)).toContain(closed);
+  for (const address of ["send", "new-version"]) {
+    const refused = await dispatch(jsonRequest(origin + "/api/v1/games/" + slug + "/" + address, "POST", {}, "Bearer " + key));
+    expect([refused.status, await refused.json()]).toEqual([409, { problem: closed }]);
+  }
+  const put = (picture: Uint8Array) => dispatch(new Request(origin + "/api/v1/games/" + slug + "/look/banner", { method: "PUT", body: picture as BodyInit,
+    headers: { authorization: "Bearer " + key, "content-length": String(picture.length) } }));
+  const noPicture = await put(readFileSync(picture));
+  expect([noPicture.status, await noPicture.json()]).toEqual([409, { problem: closed }]);
+  expect(await state()).toEqual(before);
+  const turn = (off: boolean) => db.prisma.staffSwitch.update({ where: { name: "new_games" }, data: { off } });
+  await turn(false);
   expect(await cli("update moon-run")).toBe("Sent. Moon Run's new version waits for review. See it with: npx ruken game moon-run\n");
+  // What waits stays as it is too: new files would go to a person in its place.
+  await turn(true);
+  const waiting = await state();
+  expect(await cli("files moon-run preview-maker/sample-game", "", 1)).toContain(closed);
+  const websites = await dispatch(jsonRequest(origin + "/api/v1/games/" + slug, "PATCH", { websites: ["api.example.com"] }, "Bearer " + key));
+  expect([websites.status, await websites.json()]).toMatchObject([409, { problem: closed }]);
+  expect(await state()).toEqual(waiting);
+  await turn(false);
   expect(await state()).toMatchObject({ words: "Live. Your update is waiting for review", oneLine: "Run home" });
   expect(await cli("player-count moon-run on")).toBe("Done. Moon Run shows its player count.\n");
   expect((await state()).playerCount).toBe(true);
@@ -476,6 +503,23 @@ It is waiting for review.
   expect(await db.prisma.gameClip.count({ where: { gameId, encodedAt: { not: null } } })).toBe(2);
   const again = await staff({ do: "look" });
   expect((await staff({ do: "accept", seen: again.seen })).says).toBe("Moon Run is live.");
+  // A key gets 120 calls in a minute, and a person takes longer over all this than the test does.
+  await db.prisma.rateLimit.deleteMany({ where: { key: "api:v1:" + userId } });
+  const askAgain = (body: object) => dispatch(jsonRequest(origin + "/api/v1/games/" + slug + "/appeal", "POST", body, "Bearer " + key));
+  expect((await askAgain({ words: "Nobody took it down." })).status).toBe(409);
+  await staff({ do: "take-down", reason: "It copies another game." });
+  for (const body of [{}, { words: " " }, { words: 7 }]) expect((await askAgain(body)).status).toBe(400);
+  expect(await cli("look-again moon-run I drew it all myself."))
+    .toBe("We'll look at Moon Run again. We'll tell you in your Studio inbox.\n");
+  expect(await db.prisma.appeal.findMany({ select: { userId: true, subjectKind: true, words: true, decision: true } }))
+    .toEqual([{ userId, subjectKind: "game", words: "I drew it all myself.", decision: null }]);
+  const twice = await askAgain({ words: "Please." });
+  expect([twice.status, await twice.json()]).toEqual([409, { problem: "You can ask us to look again once each time we send a game back or take it down." }]);
+  await databasePerRequest(() => db.prisma, () => {})({ event: {} as never, resolve: async () => {
+    expect(await undoTakeDown(gameId, true)).toBe(true);
+    return new Response();
+  } });
+  expect((await state()).state).toBe("live");
   expect(await cli("take-off moon-run", slug)).toBe(takeOff);
   expect(await cli("throw-away moon-run", slug)).toBe("Moon Run is thrown away.\n");
   expect(await cli("games")).toBe('You have no games yet. Start one with: npx ruken new "<name>"\n');

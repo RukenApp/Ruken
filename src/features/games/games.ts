@@ -22,7 +22,7 @@ export * from "./service.ts";
 export * from "./own-game.ts";
 export * from "./ruken-games.ts";
 export type * from "./ports.ts";
-export { gamesRepository, v1MakerGames } from "./repository.ts";
+export { gamesRepository, v1MakerGames, type StillOpen } from "./repository.ts";
 export * from "./numbers.ts";
 export { makerGameCount, makerGames } from "./repository.ts";
 export { undoRemoval } from "./undo.ts";

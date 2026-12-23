@@ -6,6 +6,8 @@ export const words = {
     shortVersion: "The short version",
     changed: (day: string) => `Changed on ${day}`,
   },
+  // What Set up's switches tell the people they stop.
+  closed: { signUps: "Joining is closed for a bit. Try again later.", newGames: "Sending games is closed for a bit." },
   draft: "This is a draft. A lawyer has not checked it yet.",
   landing: {
     title: "Ruken - The Everyday Console",
@@ -72,15 +74,16 @@ export const words = {
     code: "Most of Ruken's code is on GitHub for anyone to read. The parts that pick what's in your feed and stop cheats stay private.",
     seeCode: "See the code on GitHub", github: "https://github.com/RukenApp/Ruken",
   },
-  // The one page a suspended person sees. The keys of `reasons` are the database's StrikeReason.
+  // The one page a suspended person sees. The keys of `reasons` are what `saidReason` answers.
   held: {
     title: "Your account is paused", until: (day: string) => `Until ${day}.`, why: "Why",
     closed: "Your account is closed", forGood: "It's closed for good.",
     reasons: {
       hateful: "Being mean or hateful", sexual: "Sexual content", scam: "A scam, or taking people's info", copied: "Copying someone else's work",
-      harassment: "Going after someone", child_safety: "Harming a child", fraud: "Fraud", threats: "Threats", other: "Breaking our rules",
+      harassment: "Going after someone", fraud: "Fraud", threats: "Threats", other: "Breaking our rules",
     },
     stays: "What you made stays where it is. Your account opens again by itself.",
+    asked: "We'll look again. We'll tell you soon.", kept: "We looked again. Our call stands.",
     help: "Get help", signOut: "Sign out",
   },
   foot: {

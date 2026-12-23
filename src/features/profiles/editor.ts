@@ -1,11 +1,12 @@
 import type { FileStore } from "../../lib/files/store.ts";
+import { askCheck } from "../../lib/server/picture-check.ts";
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { validHandle, suggestHandles } from "../accounts/accounts.ts";
 import { bannerKeyFor, bannerUrl } from "./banner.ts";
 import { sectionOrder, validSections } from "./sections.ts";
 import { RESERVED_HANDLES } from "./handle.ts";
 import { readLink, type LinkInput } from "./links.ts";
-import { askCheck, ownPictures, type Checkers } from "./checks.ts";
+import { ownPictures, type Checkers } from "./checks.ts";
 import { isPhotoContentType, isPhotoKey, photoKeyFor, photoProblem, photoUrl } from "./photo.ts";
 import { editorRepository } from "./repository.ts";
 import { offeredTheme } from "./themes.ts";

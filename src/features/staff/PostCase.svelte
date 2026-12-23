@@ -4,12 +4,14 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
+  import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import AIFinding from "./AIFinding.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { visit, type ReportedPost } from "./views.ts";
 
@@ -70,6 +72,7 @@
     {#if view.stars}<b>{w.stars(view.stars)}</b>{/if}
     {#if view.title}<b>{view.title}</b>{/if}
     {#if view.words}<p>{view.words}</p>{/if}
+    {#if view.account}<div><Row icon="you" title={w.openAccount} href={view.account} /></div>{/if}
   </Tile>
   <Tile title={w.count(view.reports.length)}>
     {#each view.reports as report, i (i)}
@@ -81,7 +84,8 @@
     {/each}
   </Tile>
   {#snippet side()}
-    <div inert={taking}>
+    <div class="side" inert={taking}>
+      {#if view.ai}<AIFinding view={view.ai} would="does" />{/if}
       <Tile title={view.own ? w.notCall : w.call}>
         {#if phase === "decided" || phase === "conflict"}
           <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : hidden ? w.removed : w.left}</p>
@@ -113,5 +117,6 @@
 
 <style>
   article { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--felt); border-radius: var(--radius-field); }
+  .side { display: grid; gap: var(--space-4); min-width: 0; }
   .post-reasons { display: grid; gap: var(--space-2); }
 </style>

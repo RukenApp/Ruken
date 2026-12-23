@@ -15,6 +15,7 @@
   import PostWords from "./PostWords.svelte";
   import { told } from "./record-lines.ts";
   import { PRACTICE_CALLS, type PracticeAnswer, type PracticeCall, type PracticeView } from "./rooms/first-week.browser.ts";
+  import { howAddress } from "./rooms/how.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { visit } from "./views.ts";
 
@@ -88,6 +89,7 @@
           <b>{w.team(named(answer.team))}</b>
           <p>{team.said}{#if team.why}: {team.why}{/if}</p>
           <Button wide onclick={() => answer!.next.now ? next() : visit(home)}>{answer.next.now ? w.next : w.back}</Button>
+          <Button variant="link" onclick={() => visit(howAddress(past.kind === "game" ? "to-check" : "reports"))}>{w.rule}</Button>
         </Tile>
       </div>
     {:else if past}
