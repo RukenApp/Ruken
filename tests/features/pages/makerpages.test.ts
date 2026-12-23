@@ -24,7 +24,7 @@ it("shows each send-back note word for word, with Your game as the name", async 
 it("says who looks at a game in two ways, and only one names the AI", () => {
   const { looks, choose: { steps } } = words;
   for (const said of [looks.person, ...steps.person.flatMap(({ title, detail }) => [title, detail])]) expect(said).not.toMatch(/\bAI\b/);
-  expect(looks.person).toBe("A person looks at every game sent in. Nothing gets in without a person playing it.");
+  expect(looks.person).toBe("A person plays every game that gets in. No game goes out without that.");
   expect(looks.ai).toBe("Our AI looks first and turns down only the obvious noes, such as a game that doesn't start or has ads. A person plays everything else.");
   expect(steps.ai.map(({ title }) => title)).toContain("Our AI looks first");
 });
