@@ -405,7 +405,7 @@ export const words = {
   // The refund rule. A refund past the first in 12 months asks Money.
   refund: {
     title: "Membership payments", last: "Refund last payment", none: "No payments yet, so there's nothing to refund.",
-    off: "Refunds open with paid membership.", paid: (date: string, amount: string) => `${date} · ${amount}`,
+    off: "Refunds open with paid membership.", paid: (date: string, amount: string) => `Last paid: ${date} · ${amount}`,
     given: (date: string) => `Last refund: ${date}`,
     question: (amount: string, name: string) => `Refund ${amount} to ${name}?`,
     line: "The payment goes back the way they paid. Their membership ends now. They can join again any time.",
@@ -416,6 +416,7 @@ export const words = {
     askTitle: (name: string) => `Ask Money to refund ${name}?`, askLine: "They had a refund in the last 12 months, so this one goes to a Money person.",
     askHint: "Nothing is refunded until Money says yes. " + inRecord, ask: "Ask Money", asked: "We asked Money. The answer shows here.",
     notYours: "Refunds are for Help, Money and Leads.",
+    yours: (name: string) => `${name} asked for this refund. It needs your yes.`, again: "They had a refund in the last 12 months.",
   },
   record: {
     title: "Record", line: "Everything staff and the AI did, and who looked at personal details. Nobody can change or delete it, not even the owner.",

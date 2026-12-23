@@ -59,10 +59,11 @@
         pending = undefined;
         typed = "";
         refocus();
-      } else says = response.status === 429 ? words.shell.limited : words.shell.nogo;
+      } else says = response.status === 429 ? words.shell.limited : response.status >= 500 ? words.failed : words.shell.nogo;
       phase = response.ok ? "done" : "failed";
     } catch {
-      says = words.shell.nogo;
+      // It may have been kept, so nobody is told that nothing changed.
+      says = words.failed;
       phase = "failed";
     }
   }
