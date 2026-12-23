@@ -23,6 +23,9 @@ import { rootOf } from "./lib/server/root.ts";
 const startSentry = cacheHandles((errors) => initCloudflareSentryHandle(sentryOptions(errors)));
 const watchRequest = sentryHandle();
 
+/** What a suspended person can still open: why they are out, Help, the legal pages and the way out. */
+const HELD_PAGES = /^\/(?:held|sign-out|terms|privacy|cookies|help(?:\/.*)?|legal\/.*)$/;
+
 const identify: Handle = async ({ event, resolve }) => {
   const { locals, cookies, url, request } = event;
   // Publicly cached search files must never refresh a session or set a cookie.
@@ -34,12 +37,8 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.consent = readConsent(rawConsent);
   // V1 set rk_consent with HttpOnly, so browser document.cookie writes are silently rejected
   // until the server expires the stale cookie on a page response.
-  if (
-    rawConsent !== undefined &&
-    locals.consent.day === null &&
-    !url.pathname.startsWith("/api/") &&
-    consentRoute(event.route.id ?? "") !== "machine"
-  ) {
+  const page = !url.pathname.startsWith("/api/") && consentRoute(event.route.id ?? "") !== "machine";
+  if (rawConsent !== undefined && locals.consent.day === null && page) {
     cookies.delete(CONSENT_COOKIE, {
       path: "/",
       httpOnly: false,
@@ -50,11 +49,13 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.viewer = null;
   locals.staff = null;
   locals.pendingDeletion = null;
+  locals.held = null;
   let refreshed: string[] = [];
   if (!url.pathname.startsWith("/api/v1/") && cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName)) {
     const session = await accountsOf(locals.root).session(request.headers);
     if (session?.identity) {
       if (session.identity.purgeAfter) locals.pendingDeletion = session.identity;
+      else if (session.identity.held) locals.held = session.identity;
       else {
         const { membership, ...viewer } = session.identity;
         locals.viewer = { ...viewer, isMember: premiumAccess(membership, systemClock.epochMs()) };
@@ -64,6 +65,15 @@ const identify: Handle = async ({ event, resolve }) => {
         copyAuthCookies(cookies, refreshed);
       }
     }
+  }
+  if (locals.held && page && !HELD_PAGES.test(event.route.id ?? "")) {
+    const headers = { "cache-control": "private, no-store" };
+    // A form the page sends by itself reads its answer as JSON. It would follow a plain redirect and fail on the page.
+    const response = request.headers.get("x-sveltekit-action") === "true"
+      ? Response.json({ type: "redirect", status: 303, location: "/held" }, { headers })
+      : new Response(null, { status: 303, headers: { ...headers, location: "/held" } });
+    for (const line of refreshed) response.headers.append("set-cookie", line);
+    return response;
   }
   const staffAddress = staffRoute(event.route.id);
   locals.staff = await staffOf(locals.viewer, cookies, staffAddress !== null);

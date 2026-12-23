@@ -301,10 +301,11 @@ export async function readKey(
   const key = /^Bearer (rk_[a-z2-7]{52})$/.exec(authorization ?? "")?.[1];
   if (key === undefined) return null;
   const now = deps.clock.epochMs();
-  const row = await computerByHash(deps.prisma, sha256(key));
+  const row = await computerByHash(deps.prisma, sha256(key), new Date(now));
   if (row === null) return null;
   // The same test a session gets (handle.ts): only an active account. Using a key never restores a deleted account.
-  if (row.user.status !== "active") return null;
+  // A suspended one is refused too. Its key is kept, and works again once the suspension ends.
+  if (row.user.status !== "active" || row.user.holds.length > 0) return null;
   if (row.lastUsedAt.getTime() < now - KEY_UNUSED_DAYS * DAY_MS) return null;
   // Written at most once an hour: a busy computer does not write on every request.
   if (row.lastUsedAt.getTime() < now - HOUR_MS) {
