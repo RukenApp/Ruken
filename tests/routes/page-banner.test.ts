@@ -18,6 +18,7 @@ function fixture() {
       updateMany: async () => ({ count: 1 }), deleteMany: async () => ({ count: 0 }),
     },
     aiCall: { create: async () => ({ id: "call" }) },
+    pageTakedown: { findFirst: async () => null },
     $executeRaw(_sql: TemplateStringsArray, _page: string, key: string | null) { bannerKey = key; },
   };
   const handler = databasePerRequest(() => ({

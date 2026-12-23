@@ -7,6 +7,7 @@ import { moderatePost, talkRepository } from "../../../src/features/talks/talks.
 import { may, rolesOf, type Power, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
 import { TAKES_DOWN, pressOf } from "../../../src/features/staff/rooms/record.ts";
 import { aloneWith } from "../../../src/features/staff/repository.ts";
+import type { ReportQueue } from "../../../src/features/staff/views.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { seed } from "../../../scripts/seed-preview.ts";
@@ -14,6 +15,7 @@ import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { drives } from "./presses/d.drives.ts";
+import { drives as pages } from "./presses/e.drives.ts";
 import type { Whose } from "./presses/drive.ts";
 
 // Who else could decide a case of someone's own, and when that is asked (staff spec, section 2.4).
@@ -88,7 +90,13 @@ async function gamePage(room: "games" | "reports", params: object, who = owner) 
   const { load } = await import(`../../../src/routes/staff/${room}/[slug]/+page.server.ts`);
   return (await inside(() => load({ params, url: new URL(origin), locals: signedIn(who) })) as { view: { version: string } }).view;
 }
-const linesOn = (id: string) => db.staffRecord.findMany({ where: { subjectId: id }, select: { action: true, actorId: true, doneAlone: true } });
+/** Whose case the reports queue says a thing is. */
+async function inQueue(id: string, who: Who) {
+  const { load } = await import("../../../src/routes/staff/reports/+page.server.ts");
+  const { view } = await inside(() => load({ params: {}, url: new URL(origin), locals: signedIn(who) } as never)) as { view: ReportQueue };
+  return view.rows.filter(row => row.id === id).map(({ own }) => own);
+}
+const linesOn = (id: string) => db.staffRecord.findMany({ where: { subjectId: id }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { action: true, actorId: true, doneAlone: true } });
 
 it("does not let an Owner with an active Checker let in their own game", async () => {
   const { make, press } = drive("/games/", "game.let_in"), { params, body, subject } = await make(db, { writer: me });
@@ -136,15 +144,19 @@ it.each(["safety", "to_check"] as const)("answers a take-down alike at both addr
   expect((await asOwner(press, params, body)).status).toBe(tick === "safety" ? 404 : 200);
 });
 
-const stuck = drives.filter(({ own }) => own?.includes("reporter"));
+const stuck = [...drives, ...pages].filter(({ own }) => own?.includes("reporter"));
 it.each(stuck.flatMap(one => [owner, checker].map(who => ({ name: one.action + " to the " + who.job, one, who }))))("$# leaves $name when it is everyone's own case", async ({ one, who }) => {
   await hire("checker");
   await hireThird();
   const { params, body, subject } = await one.make(db, { writer: me, reporter: other });
+  // A person has one page, so it has the lines of the presses before.
+  const before = (await linesOn(subject!.id)).length, id = params.slug ?? params.handle ?? params.id ?? params.message ?? (body as { id: string }).id;
+  expect(await inQueue(id, who)).toEqual([who === owner ? "yours" : "reported"]);
   expect((await asOwner(one.press, params, body, who)).status).toBe(404);
   await hire("checker");
+  expect(await inQueue(id, who)).toEqual([null]);
   expect((await asOwner(one.press, params, body, who)).status).toBe(200);
-  expect(await linesOn(subject!.id)).toEqual([{ action: one.action, actorId: who.userId, doneAlone: true }]);
+  expect((await linesOn(subject!.id)).slice(before)).toEqual([{ action: one.action, actorId: who.userId, doneAlone: true }]);
 });
 
 it("leaves an update to the Checker who reported the Owner's game, and shows the Owner only Take it down", async () => {

@@ -14,7 +14,7 @@ type Result = { problem: string; suggestions?: string[] } | null;
 
 export function pageEditor(userId: string, files: FileStore, checkers: Checkers, rows = editorRepository(userId),
   languages: readonly string[] = []) {
-  const words = pickProfileWords(languages).makerPage;
+  const { makerPage: words, takenDown } = pickProfileWords(languages);
   const missing = { problem: words.missing };
   async function picture(kind: "photo" | "banner", upload: { bytes: Uint8Array; contentType: string } | null,
     random = () => crypto.randomUUID().replaceAll("-", "").slice(-16)): Promise<Result> {
@@ -122,6 +122,7 @@ export function pageEditor(userId: string, files: FileStore, checkers: Checkers,
       const handle = address.trim().replace(/^(?:https:\/\/)?(?:ruken\.io\/)?@?/, "");
       return await rows.update({ listed: false }, handle) ? null : { problem: words.confirm };
     },
-    putBack: () => rows.update({ listed: true }),
+    /** Changes nothing while Ruken has the page down. */
+    putBack: async (): Promise<Result> => await rows.putBack() ? null : { problem: takenDown.title + "." },
   };
 }

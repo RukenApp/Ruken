@@ -3,7 +3,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import { actionLimit, decided, recordOutcomes, fingerprint, receipted, type Decider, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
+import { actionLimit, decided, ownOf, recordOutcomes, waitingSince, fingerprint, receipted, type Decider, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
 import { staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
@@ -282,10 +282,10 @@ const pending = { fromMaker: true, hiddenAt: null, reports: { some: active } };
 export async function reported(userId: string) {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
   const rows = await prisma().helpMessage.findMany({ where: pending, orderBy: latest,
-    select: { id: true, words: true, thread: { select: { game: { select: { name: true } } } },
-      _count: { select: { reports: { where: active } } } } });
-  return rows.map(({ id, words, thread, _count }) =>
-    ({ id, words: [...words].slice(0, 140).join(""), game: thread.game.name, count: _count.reports }));
+    select: { id: true, words: true, userId: true, thread: { select: { game: { select: { name: true } } } },
+      reports: { where: active, select: { userId: true, madeAt: true } } } });
+  return rows.map(({ id, words, userId: writer, thread, reports }) =>
+    ({ id, words: [...words].slice(0, 140).join(""), game: thread.game.name, ...waitingSince(reports), own: ownOf(whose({ userId: writer, reports }), userId) }));
 }
 
 const people = { userId: true, reports: { select: { userId: true } } } as const;

@@ -443,6 +443,14 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### E. Reports on pages and people
 
+- A page Ruken took down answers a visitor as one that never was, stays down until that is lifted, and tells its owner the reason and nothing else: `tests/features/profiles/page-down.pg.ts`.
+- `tests/journeys/staff/page-reports.pw.ts` › `a reported page is taken down and the reporter hears`
+- `tests/journeys/staff/page-reports.pw.ts` › `a page left up tells the reporter`
+- `tests/journeys/staff/page-down.pw.ts` › `an owner whose page was taken down sees why, and can't put it back`
+- Every report waits in one list, with how many there are, how long they waited and who took it last. Taking one is a line in the record and stops nobody from deciding: `tests/features/staff/reports-queue.pg.ts`.
+- `tests/journeys/staff/page-reports.pw.ts` › `many reports are decided at once`
+- What has the focus in that list stays in sight, and one that fails loses no other's answer: `tests/stories/reports.pw.ts`.
+
 ### F. Strikes, suspensions and look again
 
 ### G. Look up and the account page

@@ -1,18 +1,18 @@
-import { actionLimit, decided, fingerprint, receipted, type Decider } from "../actions/actions.ts";
+import { actionLimit, decided, fingerprint, receipted, type Decider, type Whose } from "../actions/actions.ts";
 import { activityWindows } from "./activity.ts";
 import { apartSql, friendsSee, relationTo, setFriendsSee, type FriendsSee } from "../people/people.ts";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
-import { appendRecord, recordAiCall, tell } from "../record/record.ts";
+import { appendRecord, blot, recordAiCall, tell } from "../record/record.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
 import { heldBack, WAITING, type CheckState } from "./checks.ts";
 import { MAX_LINKS, moveLink, type LinkInput } from "./links.ts";
 import { isPhotoKey } from "./photo.ts";
-import type { ActivityLine, FollowCursor, FollowTab, PageReport, PersonTab, RefusalReason, Visitor } from "./ports.ts";
+import type { ActivityLine, FollowCursor, FollowTab, PageCall, PageReport, PageResult, PersonTab, RefusalReason, Visitor } from "./ports.ts";
 import type { Section } from "./sections.ts";
 
 // Prisma list fields collapse SQL NULL into []. Keep the standing order distinct from hiding everything.
@@ -40,7 +40,16 @@ async function lockPage(tx: Prisma.TransactionClient, userId: string) {
   return id;
 }
 
-/** Puts a picture on a page the caller has locked, and answers the old one, whose file is deleted after the commit. */
+/**
+ * Out of use, by nobody's decision: private until `forgetPictures` is told its file is gone. One that was up keeps when it
+ * went, which says that its file was stored.
+ */
+const retired = { state: "refused", why: null, decidedById: null } as const;
+
+/**
+ * Puts a picture on a page the caller has locked, and answers the old one, whose file is deleted after the commit. A key
+ * with no row is served to anyone, so while Ruken has the page down the old one keeps a row, refused by nobody.
+ */
 async function swapPicture(tx: Prisma.TransactionClient, userId: string, pageId: string, kind: PictureKind, key: string | null): Promise<Unused[]> {
   let old: string | null;
   if (kind === "photo") {
@@ -52,8 +61,15 @@ async function swapPicture(tx: Prisma.TransactionClient, userId: string, pageId:
       VALUES (${pageId}, ${key}, NOW()) ON CONFLICT ("pageId")
       DO UPDATE SET "bannerKey" = EXCLUDED."bannerKey", "changedAt" = NOW()`;
   }
-  if (old && old !== key) await tx.mediaCheck.deleteMany({ where: { kind, key: old } });
-  return old && old !== key ? [{ key: old }] : [];
+  if (!old || old === key) return [];
+  if (await openTakedown(tx, userId)) {
+    const at = new Date(), wasUp = { ...retired, decidedAt: at };
+    const { id } = await tx.mediaCheck.upsert({ where: { kind_key: { kind, key: old } },
+      create: { ownerId: userId, kind, key: old, at, ...wasUp }, update: wasUp, select: { id: true } });
+    return [{ key: old, id }];
+  }
+  await tx.mediaCheck.deleteMany({ where: { kind, key: old } });
+  return [{ key: old }];
 }
 
 /**
@@ -63,10 +79,11 @@ async function swapPicture(tx: Prisma.TransactionClient, userId: string, pageId:
  */
 async function retire(tx: Prisma.TransactionClient, ownerId: string, kind: PictureKind, before?: Date): Promise<Unused[]> {
   const rows = await tx.mediaCheck.findMany({
-    where: { ownerId, kind, state: { not: "shown" }, at: { lt: before } }, select: { id: true, key: true, aiCallId: true } });
-  await tx.mediaCheck.updateMany({ where: { id: { in: rows.map(row => row.id) } },
-    data: { state: "refused", why: null, decidedAt: null, decidedById: null } });
-  return rows.map(({ id, key, aiCallId }) => aiCallId ? { id, key } : { key });
+    where: { ownerId, kind, state: { not: "shown" }, at: { lt: before } }, select: { id: true, key: true, aiCallId: true, decidedAt: true, decidedById: true } });
+  const wasUp = (row: (typeof rows)[number]) => row.decidedAt && !row.decidedById;
+  await tx.mediaCheck.updateMany({ where: { id: { in: rows.filter(row => !wasUp(row)).map(row => row.id) } },
+    data: { ...retired, decidedAt: null } });
+  return rows.map(row => row.aiCallId || wasUp(row) ? { id: row.id, key: row.key } : { key: row.key });
 }
 
 /** Takes away the rows of retired pictures whose files are gone. One a person refused stays, to tell its owner. */
@@ -97,16 +114,25 @@ async function heldLinks(db: Prisma.TransactionClient, ids: string[]) {
   return new Map(rows.map(row => [row.key, heldBack(row)]));
 }
 
+/** Whose page this picture is on, when Ruken has that page down. A picture from before the checks has no row of its own. */
+async function pictureOfDownPage(key: string) {
+  const row = await prisma().pageTakedown.findFirst({
+    where: { liftedAt: null, page: { makerPage: { is: { OR: [{ photoKey: key }, { extra: { is: { bannerKey: key } } }] } } } },
+    select: { pageUserId: true } });
+  return row?.pageUserId;
+}
+
 /**
- * Who may have a photo or banner by its key. `private` is one that isn't up, for its owner and a staff session, and is
- * never kept by a cache. Null is a missing key, for everyone else.
+ * Who may have a photo or banner by its key. `private` is one that isn't up, or is on a page Ruken took down, for its owner
+ * and a staff session, and is never kept by a cache. Null is a missing key, for everyone else.
  */
 export async function mediaAccess(key: string, viewerId: string | null, isStaffSession: boolean): Promise<"public" | "private" | null> {
-  const check = await prisma().mediaCheck.findUnique({
+  const [check, downFor] = await Promise.all([prisma().mediaCheck.findUnique({
     where: { kind_key: { kind: isPhotoKey(key) ? "photo" : "banner", key } }, select: { ownerId: true, state: true },
-  });
-  if (!check || check.state === "shown") return "public";
-  return isStaffSession || check.ownerId === viewerId ? "private" : null;
+  }), pictureOfDownPage(key)]);
+  const ownerId = downFor ?? (check?.state === "shown" ? undefined : check?.ownerId);
+  if (!ownerId) return "public";
+  return isStaffSession || ownerId === viewerId ? "private" : null;
 }
 
 /** The key and owner of a picture that waits. Null for a link, which has no file, and for anything that no longer waits. */
@@ -295,26 +321,92 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
     mine: (userId: string, pageUserId: string) => db.pageReport.findUnique({
       where: { userId_pageUserId: { userId, pageUserId } }, select: { reason: true, note: true },
     }),
-    save(userId: string, pageUserId: string, input: PageReport) {
+    /** Keeps a report on a page that is up, and answers whether it did. The lock keeps it from landing during a decision. */
+    save: (userId: string, pageUserId: string, input: PageReport) => db.$transaction(async tx => {
+      await lockAnyPage(tx, pageUserId);
+      if (!await tx.makerPage.count({ where: { AND: [{ userId: pageUserId }, published] } })) return false;
       const changedAt = new Date(clock.epochMs());
-      return db.pageReport.upsert({
+      await tx.pageReport.upsert({
         where: { userId_pageUserId: { userId, pageUserId } },
         create: { userId, pageUserId, ...input, madeAt: changedAt, changedAt }, update: { ...input, changedAt },
       });
-    },
+      return true;
+    }),
+    takenDown: (userId: string) => openTakedown(db, userId),
     withdraw: (userId: string, pageUserId: string) => db.pageReport.deleteMany({ where: { userId, pageUserId } }),
   };
 }
 
+/** Why Ruken took this page down, or null when it didn't or put it back since. */
+async function openTakedown(db: Prisma.TransactionClient, pageUserId: string) {
+  const row = await db.pageTakedown.findFirst({ where: { pageUserId, liftedAt: null }, select: { reason: true } });
+  return row?.reason ?? null;
+}
+
+const reportedSelect = {
+  id: true, userId: true, handle: true, name: true, oneLine: true, photoKey: true, listed: true,
+  extra: { select: { bannerKey: true } },
+  links: { where: { hidden: false }, orderBy: [...orderBy], select: { id: true, title: true, url: true } },
+  user: { select: { pageReportsReceived: { orderBy: [{ changedAt: "desc" }, { id: "asc" }],
+    select: { userId: true, reason: true, note: true, madeAt: true, changedAt: true } } } },
+} satisfies Prisma.MakerPageSelect;
+
+/** A page's own words and its reports, as staff decide on them. `version` moves with either, and holds no id of a reporter. */
+function reportedOf({ user: { pageReportsReceived: reports }, ...page }: Prisma.MakerPageGetPayload<{ select: typeof reportedSelect }>) {
+  const version = createHash("sha256").update(JSON.stringify([{ ...page, userId: undefined }, reports.map(({ reason, note, changedAt }) => [reason, note, changedAt])])).digest("hex");
+  return { ...page, version, reports };
+}
+
+/** Every page with a report nobody has decided. */
 export async function reportedPages(db = prisma()) {
-  const pages = await db.makerPage.findMany({
-    where: { user: { pageReportsReceived: { some: {} } } },
-    select: { handle: true, name: true, user: { select: { pageReportsReceived: {
-      orderBy: { changedAt: "desc" }, select: { reason: true, note: true, changedAt: true },
-    } } } },
+  const pages = await db.makerPage.findMany({ where: { user: { pageReportsReceived: { some: {} } } }, select: reportedSelect });
+  return pages.map(reportedOf);
+}
+
+/** Whose case a page is: its owner's, and everyone's who reported it. */
+export async function whosePage(pageUserId: string, db: Prisma.TransactionClient = prisma()): Promise<Whose> {
+  const reports = await db.pageReport.findMany({ where: { pageUserId }, select: { userId: true } });
+  return { writer: pageUserId, reporters: reports.map(({ userId }) => userId) };
+}
+
+/** One page as its case shows it, with the links that are up. */
+export async function reportedPage(handle: string, db = prisma()) {
+  const found = await db.makerPage.findUnique({ where: { handle }, select: reportedSelect });
+  if (!found) return null;
+  const page = reportedOf(found), held = await heldLinks(db, page.links.map(({ id }) => id));
+  return { ...page, links: page.links.filter(({ id }) => !held.has(id)), takenDown: await openTakedown(db, page.userId) };
+}
+
+/**
+ * One person's decision on a reported page: the page, its reports, the line and the notices, in one transaction. Nothing
+ * told or kept names the page or who reported it.
+ */
+export function decidePage(handle: string, by: Decider, version: string, call: PageCall, clock: Clock = systemClock, db = prisma()) {
+  return db.$transaction(async (tx): Promise<PageResult> => {
+    const found = await tx.makerPage.findUnique({ where: { handle }, select: { userId: true } });
+    // The page goes with its account, which can be deleted while this waits for the lock.
+    if (!found || !await lockAnyPage(tx, found.userId)) return "missing";
+    const { userId: pageUserId } = found;
+    await tx.$queryRaw`SELECT id FROM "PageReport" WHERE "pageUserId" = ${pageUserId} ORDER BY id FOR UPDATE`;
+    const { reports, ...page } = reportedOf(await tx.makerPage.findUniqueOrThrow({ where: { userId: pageUserId }, select: reportedSelect }));
+    const press = await decided(tx, by, await whosePage(pageUserId, tx));
+    if (!press) return "missing";
+    if (!reports.length || page.version !== version) return "changed";
+    const at = new Date(clock.epochMs()), down = call.do === "take-down", why = call.why ? blot(call.why, at) : undefined;
+    if (down) {
+      await tx.makerPage.update({ where: { userId: pageUserId }, data: { listed: false } });
+      if (!await openTakedown(tx, pageUserId))
+        await tx.pageTakedown.create({ data: { pageUserId, reason: call.reason, note: why, byId: press.actorId, at } });
+    }
+    const reporters = await tx.user.findMany({
+      where: { id: { in: reports.map(({ userId }) => userId), not: pageUserId }, status: "active" }, select: { id: true }, orderBy: { id: "asc" } });
+    await tx.pageReport.deleteMany({ where: { pageUserId } });
+    await appendRecord(tx, { actor: "person", ...press, at, action: down ? "report.page.take_down" : "report.page.leave_up", room: "reports",
+      subjectKind: "page", subjectId: pageUserId, why, detail: { reports: reports.length, ...down && { reason: call.reason } } });
+    for (const { id: userId } of reporters) await tell(tx, { userId, at, kind: down ? "page_report_taken_down" : "page_report_left_up" });
+    if (down) await tell(tx, { userId: pageUserId, at, kind: "page_taken_down", reason: call.reason });
+    return "done";
   });
-  return pages.map(({ handle, name, user }) => ({ handle, name, reports: user.pageReportsReceived }))
-    .sort((a, b) => b.reports.length - a.reports.length);
 }
 
 export function editorRepository(userId: string, db = prisma(), clock = systemClock) {
@@ -325,8 +417,15 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       } });
       const held = await heldLinks(db, page.links.map(link => link.id));
       return { ...page, links: page.links.map(link => ({ ...link, check: held.get(link.id) ?? null })),
-        maker: user._count.games > 0, ...await extras(db, page.id), fresh: await newPictures(db, userId) };
+        maker: user._count.games > 0, ...await extras(db, page.id), fresh: await newPictures(db, userId), takenDown: await openTakedown(db, userId) };
     },
+    /** Puts the page back up, unless Ruken took it down. The lock keeps this from undoing a decision made at the same time. */
+    putBack: () => db.$transaction(async tx => {
+      await lockPage(tx, userId);
+      if (await openTakedown(tx, userId)) return false;
+      await tx.makerPage.update({ where: { userId }, data: { listed: true } });
+      return true;
+    }),
     /**
      * The row of a picture about to be stored. It comes before its file, so no file is ever without one. Each is later
      * than the last by at least a millisecond, which says which of two sent at once is the newer.
