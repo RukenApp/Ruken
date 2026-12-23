@@ -3,7 +3,7 @@ import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import type { Finding } from "../../../lib/server/picture-check.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
-import { whole } from "../../../lib/server/whole.ts";
+import { whole } from "../../../lib/whole.ts";
 import { decided, type Decider, type HiddenResult, type Whose } from "../../actions/actions.ts";
 import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
 import { whoseAnswer } from "../../gethelp/gethelp.ts";

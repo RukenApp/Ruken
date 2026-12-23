@@ -1,7 +1,7 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
-import { whole } from "../../../lib/server/whole.ts";
+import { whole } from "../../../lib/whole.ts";
 import { appendRecord, type NewLine } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 
