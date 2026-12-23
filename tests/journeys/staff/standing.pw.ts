@@ -77,12 +77,16 @@ test("a second strike pauses the account", async ({ page }, info) => {
     await waitForState(call(page), "failed");
     await page.keyboard.press("Enter");
     await waitForState(call(page), "done");
-    await expect(page.getByText("They got a warning. It's in the record.")).toBeVisible();
+    await expect(page.getByText("They got a warning. We told them why.")).toBeVisible();
     await expect(call(page).getByRole("button", { name: "Give a strike" })).toBeFocused();
     await expect(strikes(page)).toContainText("1 strike");
     expect(await db.accountStrike.count({ where: { userId: member } })).toBe(1);
     expect(await db.accountHold.count({ where: { userId: member } })).toBe(0);
     expect(await db.staffRecord.count({ where: { subjectId: member, action: "account.strike" } })).toBe(1);
+    const them = await theirs();
+    await them.goto("/inbox");
+    await expect(them.getByText("You got a warning")).toBeVisible();
+    await expect(them.getByText("Why: being mean or hateful.")).toBeVisible();
 
     // The pad alone, and the second one pauses the account.
     await pressPad(page, PAD.a);
@@ -104,7 +108,6 @@ test("a second strike pauses the account", async ({ page }, info) => {
     await page.evaluate(() => scrollTo(0, 0));
     await checkPage(page);
 
-    const them = await theirs();
     await them.goto("/feed");
     await expect(them).toHaveURL("/held");
     await expect(them.locator("[data-held]")).toContainText(`Until ${day(until!)}.`);
@@ -147,7 +150,8 @@ test("a paused member sees only the paused page", async ({ page }, info) => {
     await expect(page).toHaveURL("/feed");
     expect(await db.session.count({ where: { id: sessionId } })).toBe(1);
 
-    // Signing out works while paused, and then the feed opens.
+    // Signing out works while paused, and then the feed opens. The open feed would go to the paused page by itself.
+    await page.goto("about:blank");
     await db.accountHold.updateMany({ where: { userId: id }, data: { until } });
     await page.goto("/feed");
     await expect(page).toHaveURL("/held");
@@ -281,7 +285,7 @@ test("a hold is lifted", async ({ page }, info) => {
     await expect(lift).toBeFocused();
     await pressPad(page, PAD.a);
     await waitForState(call(page), "done");
-    await expect(page.getByText("Lifted. They can use their account again.")).toBeVisible();
+    await expect(page.getByText("Lifted. We told them.")).toBeVisible();
     await expect(call(page).getByRole("button", { name: "Give a strike" })).toBeFocused();
     await expect(call(page).getByRole("button", { name: "Suspend" })).toBeVisible();
     await expect(strikes(page)).toContainText("Lifted");

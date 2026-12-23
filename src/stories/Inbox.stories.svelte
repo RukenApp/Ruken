@@ -29,6 +29,11 @@
     row("report_outcome", 5, { ...flat, extra: { kind: "talk", outcome: "taken_down" } }),
     row("report_outcome", 1500, { ...flat, extra: { kind: "review", outcome: "left_up" } }),
   ];
+  const told = ([
+    ["page_report_taken_down"], ["page_report_left_up"], ["page_taken_down", "copied"], ["page_back"], ["picture_refused", "violence"],
+    ["picture_back"], ["picture_refused", "copied", true], ["picture_back", undefined, true], ["link_refused", "unsafe"], ["link_back"], ["post_hidden", "private_info"], ["post_back"], ["message_taken_down", "spam"],
+    ["strike", "harassment"], ["hold", "hateful"], ["hold_lifted"], ["appeal_changed"], ["appeal_kept"],
+  ] as const).map(([kind, reason, banner], i) => row("moderation", i * 200, { ...flat, extra: { told: kind, reason, banner } }));
   const long = [
     row("talk_reply", 10, { name: "Fern".repeat(15), extra: { title: "How do I get across the water?", quote: "Jump!".repeat(28) } }),
     row("follower", 20, { name: "Leo", href: "/@leo" }),
@@ -55,6 +60,7 @@
 <Story asChild name="InboxScreen Show more failed">{@render frame({ state: "ready", inbox, more: "failed" })}</Story>
 <Story asChild name="InboxScreen pad">{@render frame({ state: "ready", inbox }, true)}</Story>
 <Story asChild name="InboxRow report outcomes">{@render frame({ state: "ready", inbox: { ...inbox, rows: outcomes, next: null } })}</Story>
+<Story asChild name="InboxRow what Ruken decided">{@render frame({ state: "ready", inbox: { ...inbox, rows: told, next: null } })}</Story>
 <Story asChild name="InboxRow long names, quotes, flat and linked followers">{@render frame({ state: "ready", inbox: { ...inbox, rows: long, next: null } })}</Story>
 
 {#snippet preferences(state: "ready" | "saving" | "failed" | "pad")}

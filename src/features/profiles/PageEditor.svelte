@@ -8,6 +8,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
   import EditorForm from "./EditorForm.svelte";
+  import TakenDown from "./TakenDown.svelte";
   import type { EditorPage } from "./ports.ts";
 
   let { profile }: { profile: EditorPage } = $props();
@@ -30,7 +31,8 @@
 
 <EditorForm title={w.title}>
   {#snippet children(saving)}
-    {#if !profile.listed}
+    {#if profile.takenDown}<TakenDown reason={profile.takenDown} />
+    {:else if !profile.listed}
       <div class="banner">
         <strong>{w.unlisted}</strong>
         <Button type="submit" state={saving ? "busy" : "rest"} busyWord={w.saving}>{w.putBack}</Button>

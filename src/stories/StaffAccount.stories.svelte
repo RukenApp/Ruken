@@ -67,7 +67,7 @@
 <Story asChild name="AccountCall lift asking"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held }} call={{ phase: "asking", call: "lift" }} /></Story>
 <Story asChild name="AccountCall lift two"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: twice }} call={{ phase: "asking", call: "lift" }} /></Story>
 <Story asChild name="AccountCall lift no why"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held }} call={{ phase: "failed", call: "lift", says: "Say why first." }} /></Story>
-<Story asChild name="AccountCall done"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held }} call={{ phase: "done", call: "strike", says: "They're off until December 23, 2026. It's in the record." }} /></Story>
+<Story asChild name="AccountCall done"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held }} call={{ phase: "done", call: "strike", says: "They're off until December 23, 2026. We told them why." }} /></Story>
 <Story asChild name="StaffError gone"><StaffError status={404} account onback={() => {}} /></Story>
 <Story asChild name="StaffError gone, no Look up"><StaffError status={404} account finds={false} onback={() => {}} /></Story>
 <Story asChild name="StaffError limited"><StaffError status={429} account onback={() => {}} /></Story>

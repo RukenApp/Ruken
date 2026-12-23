@@ -14,7 +14,10 @@ export const PATCH = onPage(async ({ event, edit }) => {
   return problem(400, "That didn't work. Try again.");
 });
 
-export const PUT = onPage(async ({ edit }) => { await edit.putBack(); });
+export const PUT = onPage(async ({ edit }) => {
+  const refused = await edit.putBack();
+  return refused && problem(409, refused.problem);
+});
 
 export const DELETE = onPage(async ({ event, edit }) => {
   const body = await readJson(event.request);
