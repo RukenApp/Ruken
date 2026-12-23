@@ -6,7 +6,7 @@ import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { aiBudget } from "../../record/record.ts";
 import { keepAway, linesSince, MICROS_IN_A_CENT, ownerAway, team, type Standing } from "../repository.ts";
-import { limitAsks } from "./asks.ts";
+import { asksOnlyFor } from "./asks.ts";
 import type { Looks, OwnerView, ServiceUse } from "./owner.browser.ts";
 import { tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -43,7 +43,7 @@ function servicesOf({ uses, ai, pictures, links }: Root): OwnerView["services"] 
 export async function ownerRoom(access: Access, root: Root): Promise<OwnerView> {
   const now = new Date(systemClock.epochMs()), people = await team(), away = await ownerAway(now), { limitMicros, spentMicros } = await aiBudget(now);
   return {
-    now: now.getTime(), today: chicagoDayOf(now.getTime()), asks: await limitAsks(access), lost: lostToOwner(people).map(({ id, name }) => ({ id, name })),
+    now: now.getTime(), today: chicagoDayOf(now.getTime()), asks: await asksOnlyFor(access), lost: lostToOwner(people).map(({ id, name }) => ({ id, name })),
     people: people.filter(({ job, endedAt, pausedAt }) => job !== "owner" && !endedAt && !pausedAt).map(({ id, name, job, ticks, version }) => ({ id, name, job, ticks, version })),
     looks: await looksLately(now), ai: { spent: Math.round(spentMicros / MICROS_IN_A_CENT), limit: Math.floor(limitMicros / MICROS_IN_A_CENT) },
     away: away && { from: away.from.toISOString(), until: away.until.toISOString(), cover: away.cover }, services: servicesOf(root),

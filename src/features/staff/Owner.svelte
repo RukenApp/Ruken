@@ -77,7 +77,7 @@
   <p>{view.people.length ? w.line : w.soloLine}</p>
   <div class="tiles" data-change="only" tabindex="-1">
     {#each view.asks as one (one.id)}
-      <AskCard ask={one} now={view.now} blocked={!!asking || !!open} bind:asking={() => open === one.id, on => { if (on) open = one.id; else if (open === one.id) open = undefined; }}
+      <AskCard ask={one} now={view.now} linked blocked={!!asking || !!open} bind:asking={() => open === one.id, on => { if (on) open = one.id; else if (open === one.id) open = undefined; }}
         onanswered={async ({ said, done }) => { toast = { message: said, bad: !done }; await onagain(); await focusOn("only"); }} />
     {/each}
     <Tile title={w.only}>

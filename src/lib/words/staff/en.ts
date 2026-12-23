@@ -531,7 +531,7 @@ export const words = {
   },
   owner: {
     title: "Owner", line: "What only you can do, and who does everything else.", soloLine: "It's just you, so every job is yours until your first hire.",
-    only: "Only you", none: "Nothing waits for you.", always: "Always yours: child safety, the AI limit, making a Lead, and this room.",
+    only: "Only you", none: "Nothing here waits for you.", always: "Always yours: child safety, the AI limit, making a Lead, and this room.",
     raise: (name: string) => `${name} asks you to raise the AI limit`,
     lost: (name: string) => `${name} lost their phone`, lostLine: "Check it's them, then reset their code app.", yes: "Say yes", no: "Say no",
     saidNo: "Said no. It's in the record.",
