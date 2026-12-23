@@ -16,7 +16,6 @@ const extrasToday = "Extras aren't open yet.";
 const paysToday = "Nobody pays yet: Ruken is free in the public beta.";
 const feesFirst = "Tax and payment fees come off first.";
 const ownGames = "Ruken's own games take nothing from the makers' pool.";
-const byPlay = "Half of every membership goes to makers, shared by how long people play.";
 
 export const words = {
   looks: {
@@ -73,7 +72,7 @@ export const words = {
     paid: "Two ways to get paid.",
     ways: [
       `Keep 70% of every extra you sell. ${extrasToday}`,
-      `${byPlay} ${paysToday}`,
+      `Half of every membership goes to makers, shared by how long people play. ${paysToday}`,
     ],
     fees: `${feesFirst} ${ownGames}`,
     seePaid: "See how makers are paid",
@@ -90,13 +89,13 @@ export const words = {
   paid: {
     title: "How makers are paid - Ruken", description: "How makers are paid on Ruken, and when, with examples.",
     headline: "Makers' pay, in the open.",
-    intro: `You keep 70% of every extra you sell. ${byPlay} ${feesFirst}`,
+    intro: `${paysToday} From launch, you keep 70% of every extra you sell, and half of every membership goes to makers, shared by how long people play. ${feesFirst}`,
     extra: {
       title: "When someone buys an extra", line: "You get 70% of what's left after tax and payment fees.", today: extrasToday,
       example: "An example: $10 left after tax and payment fees", parts: ["You, the maker", "Ruken"],
     },
     membership: {
-      title: "When someone pays for a membership", line: "Half goes into the makers' pool. The other half runs Ruken.", today: paysToday,
+      title: "When someone pays for a membership", line: "Half goes into the makers' pool. The other half runs Ruken.", today: "Memberships start at launch.",
       example: "An example: $10 from memberships, after tax and payment fees", parts: ["The makers' pool", "Ruken"],
     },
     member: {

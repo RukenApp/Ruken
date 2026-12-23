@@ -28,7 +28,9 @@ it("names no amount that rests on a payment fee, and says what hasn't started", 
   expect([...new Set(said.match(/\$[\d.]*\d/g))].sort()).toEqual(["$10", "$25", "$5"]);
   expect(said).not.toMatch(/\bcents\b|hidden tab|plays nothing/i);
   expect(w.extra.today).toBe("Extras aren't open yet.");
-  expect(w.membership.today).toBe("Nobody pays yet: Ruken is free in the public beta.");
+  expect(w.membership.today).toBe("Memberships start at launch.");
+  // The top is the first screen, so it must be true today by itself.
+  expect(w.intro).toStartWith("Nobody pays yet: Ruken is free in the public beta. From launch, you keep 70% of every extra you sell,");
   expect(w.member.own).toBe("Ruken's own games take nothing from the makers' pool.");
   expect(w.when.line).toStartWith("From launch");
 });
