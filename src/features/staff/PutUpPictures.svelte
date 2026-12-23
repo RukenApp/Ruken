@@ -13,6 +13,7 @@
   import BlurredPicture from "./BlurredPicture.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import type { PutUp } from "./rooms/child-safety.browser.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Kind = PutUp["kind"];
   export interface Sample { ask?: Kind; locked?: Kind; failed?: Kind; src?: string }
@@ -33,7 +34,7 @@
     ask = undefined;
     // The page behind the card is shut away until then.
     await tick();
-    opener?.focus();
+    giveFocus(opener);
   }
   async function lock({ kind, key }: PutUp) {
     ask = undefined;
@@ -47,7 +48,7 @@
     } catch { said[kind] = words.failed; }
     busy = undefined;
     await tick();
-    (tile?.querySelector<HTMLElement>(`[data-locked="${kind}"]`) ?? opener)?.focus();
+    giveFocus(tile?.querySelector<HTMLElement>(`[data-locked="${kind}"]`) ?? opener);
   }
 </script>
 
