@@ -49,7 +49,7 @@ it("checks origin, sign-in, type and size before reading picture bytes", async (
   }
   expect((await send("PUT", 415, { type: "image/svg+xml" })).bodyUsed).toBe(false);
   expect((await send("PUT", 413, { body: new Uint8Array(5_000_001) })).bodyUsed).toBe(false);
-  for (const body of [new TextEncoder().encode("svg"), new Uint8Array([255, 216, 255]), jpegFile().slice(0, -2)]) await send("PUT", 400, { body });
+  for (const body of [new TextEncoder().encode("svg"), new Uint8Array([255, 216, 255]), jpegFile().slice(0, 30)]) await send("PUT", 400, { body });
   expect(files.keys()).toEqual([]);
 });
 

@@ -497,7 +497,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/people/checks.pw.ts` › `a new picture says it is being checked, and visitors keep seeing the old one`
 - `tests/journeys/people/checks.pw.ts` › `a picture we couldn't use says why and asks for another`
 - `tests/journeys/people/checks.pw.ts` › `a new link is left off the page until it is checked`
-- Every photo, banner and game picture is cleaned of extra data on the server before it is checked or stored, and looks the same: `tests/lib/files/picture.test.ts`.
+- Every photo, banner and game picture is cleaned of extra data on the server before it is checked or stored, and looks the same: `tests/lib/files/picture.test.ts`, `tests/stories/pictures.pw.ts`. A colour profile keeps its colours and loses its date, its words and the names in it. An Ultra HDR photo keeps the photo and loses the part that makes some screens brighter.
 - Everything a check held waits in one room, the longest wait first. Each decision writes its line and its notice with the change: `tests/features/staff/held.pg.ts`.
 - What has the focus in that room stays in sight, comes back to the button pressed, and only that button says it is saving: `tests/stories/held.pw.ts`.
 - `tests/journeys/staff/held.pw.ts` › `a new picture is checked before anyone else sees it`

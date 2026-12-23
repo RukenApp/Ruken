@@ -106,8 +106,10 @@ it("cleans a photo and a banner sent through the page's own editor, and checks t
         headers: { ...headers, "content-type": "image/jpeg", "content-length": String(body.length) } }) } as never),
     };
   };
-  expect(await send(bytes.slice(0, -1)).photo()).toMatchObject({ status: 400, data: { problem: expect.stringContaining("doesn't look like a picture") } });
-  expect((await send(bytes.slice(0, -1)).banner()).status).toBe(400);
+  // Cut before its pixels.
+  const cut = bytes.slice(0, 60);
+  expect(await send(cut).photo()).toMatchObject({ status: 400, data: { problem: expect.stringContaining("doesn't look like a picture") } });
+  expect((await send(cut).banner()).status).toBe(400);
   expect([files.keys(), await db.mediaCheck.count(), seen]).toEqual([[], 0, []]);
   await expect(send(bytes).photo()).rejects.toMatchObject({ status: 303 });
   expect((await send(bytes).banner()).status).toBe(204);

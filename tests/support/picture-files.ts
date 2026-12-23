@@ -47,3 +47,37 @@ export function cameraNotes(turn: number, little = false) {
     short(0x0112), short(3), long(1), short(turn), short(0),
     long(0), PLACE);
 }
+
+type ColourPart = [name: string, data: Part];
+const kind = (name: string, ...data: Part[]) => join(name, [0, 0, 0, 0], ...data);
+const fixed = (...values: number[]) => values.flatMap(value => big(Math.round(value * 65536) >>> 0));
+/** Words the two ways a profile keeps them. */
+export const wordsPart = (text: string) => kind("text", text, [0]);
+export const manyWordsPart = (text: string) => kind("mluc", big(1), big(12), "enUS", big(text.length * 2), big(28), [...text].map(letter => "\0" + letter).join(""));
+/** The three colours of a wide-colour screen (Display P3), as they are at a printer's light, and the curve they share. */
+export const WIDE: ColourPart[] = [["wtpt", kind("XYZ ", fixed(0.9642, 1, 0.8249))], ["rXYZ", kind("XYZ ", fixed(0.51512, 0.2412, -0.00105))],
+  ["gXYZ", kind("XYZ ", fixed(0.29198, 0.69225, 0.04189))], ["bXYZ", kind("XYZ ", fixed(0.1571, 0.06657, 0.78407))],
+  ...["rTRC", "gTRC", "bTRC"].map((name): ColourPart => [name, kind("para", [0, 3, 0, 0], fixed(2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045))])];
+
+/** A colour profile that a screen can use. `header` is what its first bytes say beside the colours: a date, a maker, a model. */
+export function colourProfile(parts: ColourPart[], header: Record<number, Part> = {}) {
+  let at = 132 + parts.length * 12;
+  const list: Part[] = [], bodies: Part[] = [];
+  for (const [name, data] of parts) {
+    list.push(join(name, big(at), big(data.length)));
+    const body = join(data, Array<number>(-data.length & 3).fill(0));
+    bodies.push(body);
+    at += body.length;
+  }
+  const start = new Uint8Array(128);
+  for (const [place, data] of Object.entries({ 0: big(at), 8: [4, 0x30, 0, 0], 12: "mntrRGB XYZ ", 36: "acsp", 68: fixed(0.9642, 1, 0.8249), ...header })) start.set(join(data), Number(place));
+  return join(start, big(parts.length), ...list, ...bodies);
+}
+/** The same colours, with a name, a date and a screen's number beside them, and as the cleaner leaves them. */
+export const personalColours = (place = PLACE) => colourProfile([["desc", manyWordsPart(place)], ["cprt", wordsPart(place)], ...WIDE, ["mmod", kind("mmod", place)]],
+  { 24: [7, 234, 0, 12, 0, 23, 0, 10, 0, 1, 0, 2], 48: "MadeUp-9", 80: "Mira", 84: "0123456789abcdef" });
+/** A profile's parts of a JPEG, at most `most` bytes of it in each. */
+export function jpegColours(profile: Uint8Array, most = 65_519) {
+  const count = Math.ceil(profile.length / most);
+  return Array.from({ length: count }, (_, n) => segment(0xe2, join("ICC_PROFILE\0", [n + 1, count], profile.subarray(n * most, (n + 1) * most))));
+}
