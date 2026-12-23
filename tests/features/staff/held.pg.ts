@@ -10,6 +10,7 @@ import { GET } from "../../../src/routes/api/staff/held/+server.ts";
 import { POST } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
 import { load } from "../../../src/routes/staff/held/+page.server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // The room where a person decides what a check held, asked and pressed through its own addresses. What a decision changes
@@ -28,7 +29,7 @@ async function inside<T>(work: () => Promise<T>, client: () => typeof db = () =>
 const it = (title: string, body: () => Promise<void>) => test(title, () => inside(body), 60_000);
 const locals = (staff: Staff | null) => ({
   root: { files, play: {}, auth: {} }, viewer: { userId: staff?.userId ?? "leo", ageBand: "adult", isStaff: true },
-  staff: staff && { ...staff, firstWeek: false, solo: false, sessionId: "session" } });
+  staff: staff && { ...staff, firstWeek: false, solo: false, sessionId: staff.userId + "-staff" } });
 const thrown = (cause: { status?: number }) => {
   if (!cause.status) throw cause;
   return new Response(null, { status: cause.status });
@@ -73,9 +74,8 @@ beforeEach(async () => {
   files = new MemoryFileStore();
   for (const id of ["leo", "mia", "rae", "ava"]) await db.user.create({ data: { id, name: "Name of " + id, email: id + "@example.test",
     phoneNumber: "+1312555010" + id.length + id.charCodeAt(0), makerPage: { create: { handle: id, name: "Name of " + id, listed: true } } } });
-  const on = (userId: string, job: StaffJob) => db.staffMember.create({ data: { userId, job, addedAt: new Date(), addedById: "ava" } });
-  await on("rae", "checker");
-  await on("ava", "owner");
+  await atWork(db, "rae", "checker");
+  await atWork(db, "ava", "owner");
 });
 
 it("lists what waits, the longest first, with what each check said and nothing personal", async () => {

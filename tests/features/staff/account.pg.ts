@@ -3,6 +3,7 @@ import type { AccountView } from "../../../src/features/staff/staff.browser.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -37,7 +38,7 @@ afterAll(async () => { await database?.stop(); });
 
 const event = (job: Job, id: string, request?: Request) => ({ request, url: new URL(origin), params: { id }, locals: {
   root: { auth: { baseURL: origin, secret: "test", production: false } }, viewer: { userId: staffer, name: "Kai" },
-  staff: { userId: staffer, job, ticks: [], firstWeek: false, solo: false },
+  staff: { userId: staffer, sessionId: staffer + "-staff", job, ticks: [], firstWeek: false, solo: false },
 } }) as never;
 async function inside(work: () => unknown) {
   return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
@@ -61,6 +62,7 @@ async function press(path: "details" | "notes", body: object, { id = dana, job =
     : await import("../../../src/routes/api/staff/accounts/[id=id]/details/+server.ts");
   const request = new Request(origin, { method: "POST", body: JSON.stringify(body),
     headers: { origin, "content-type": "application/json", "Idempotency-Key": key } });
+  await atWork(db, staffer, job);
   const response = await inside(() => POST(event(job, id, request)));
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   const raw = await response.text();
