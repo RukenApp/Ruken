@@ -5,17 +5,17 @@
   import GamepadKeyboard from "../../lib/ui/GamepadKeyboard.svelte";
   import { createBeatReporter } from "./attention.ts";
   import { FIRST_PLACE, type TabPlace } from "./menu-tab.ts";
-  import type { GamePreview, PlayFrom } from "./ports.ts";
+  import type { GameNote, GamePreview, MakeReporter, PlayFrom } from "./ports.ts";
   import EdgeTab from "./EdgeTab.svelte";
   import GameFrame from "./GameFrame.svelte";
   import GameLoadingCard, { type Loading } from "./GameLoadingCard.svelte";
   import PlayCard, { type Panel } from "./PlayCard.svelte";
 
   type State = Loading | "playing" | "paused";
-  let { game, frameUrl, session, onback, playFrom, sample }: {
+  let { game, frameUrl, session, onback, playFrom, reporter, sample }: {
     game: GamePreview; frameUrl: string; session: { id: string; token: string }; onback: () => void;
-    playFrom?: PlayFrom;
-    sample?: { state: State; place?: TabPlace; dragging?: boolean; panel?: Panel; muted?: boolean;
+    playFrom?: PlayFrom; reporter?: MakeReporter;
+    sample?: { state: State; place?: TabPlace; dragging?: boolean; panel?: Panel; muted?: boolean; note?: GameNote;
       offline?: boolean; full?: boolean; noControls?: boolean; report?: "busy" | "failed" | "picked" };
   } = $props();
 
@@ -32,7 +32,16 @@
   let attempt = $state(0);
   const active = $derived(now === "playing" || now === "paused");
   let look = () => {};
+  // One note at a time, and only over a game being played: the paused card would cover it.
+  let notes = $state.raw<GameNote[]>(untrack(() => sample?.note ? [sample.note] : []));
+  const note = $derived(now === "playing" ? notes[0] : undefined);
+  let noting = $state(untrack(() => !!sample?.note));
+  const reports = untrack(() => reporter?.(session, next => { notes = [...notes, next]; }));
 
+  function earn(code: string) {
+    noting = true;
+    reports?.earn(code);
+  }
   function start() {
     if (loaded && !moving && now === "getting-ready") {
       now = "playing";
@@ -55,9 +64,11 @@
     restarting = true;
     retry();
   }
-  function onready() {
-    ready = true;
-    if (muted) frame?.send({ type: "ruken:mute", muted });
+  function onready(sound?: boolean) {
+    // The kit always says whether its game takes sound, and keeps what the game reports until it is answered. A ready
+    // without `sound` comes from a game made without the kit: it takes sound, and is told only what has changed.
+    ready ||= sound ?? true;
+    if (muted || sound !== undefined) frame?.send({ type: "ruken:mute", muted });
     if (now === "paused") frame?.send({ type: "ruken:pause" });
   }
   function mute() {
@@ -138,8 +149,14 @@
   {:else if !sample && (active || now === "getting-ready")}
     {#key attempt}
       <GameFrame bind:this={frame} {frameUrl} title={game.name} paused={now === "paused"}
-        {onready} onloaded={() => { loaded = true; start(); }} onfailed={fail} />
+        {onready} onearn={earn} onloaded={() => { loaded = true; start(); }} onfailed={fail} />
     {/key}
+  {/if}
+  {#if noting}
+    <!-- Fetched when a game first reports something. It stands before the tab, which is drawn over it. -->
+    {#await import("./PlayNote.svelte") then { default: PlayNote }}
+      <PlayNote {note} stays={!!sample} ongone={() => { notes = notes.slice(1); }} />
+    {:catch}{/await}
   {/if}
   {#if now === "playing"}
     <EdgeTab bind:this={tab} initial={sample?.place} dragging={sample?.dragging} onopen={open} />

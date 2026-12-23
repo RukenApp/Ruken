@@ -619,3 +619,22 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - No journey changes. Of a buyer who leaves, only their sales and what may still be paid are kept, and those name nothing but the emptied account: `tests/features/accounts/store-purge.pg.ts`.
 - A maker who leaves has every extra taken out of the store, and no draft or unaccepted picture is left. Buyers keep what they bought. The same file.
 - A payment, a refusal, a page edit or a yes from staff at the same moment as the deletion waits its turn, and none is lost. The same file.
+
+### C. The kit
+
+- A game's one script line gives it Sound, Pause and Restart: `tests/journeys/store/kit.pw.ts` › `a game loads the kit from Ruken's address and its Sound button works`
+- `tests/journeys/store/kit.pw.ts` › `a game that never took sound shows no Sound button`
+- `tests/journeys/store/kit.pw.ts` › `a game made without the kit still has its Sound button, and is told only what changed`
+- `tests/journeys/store/kit.pw.ts` › `a game that says too much at once is heard 20 times`
+- `tests/journeys/store/kit.pw.ts` › `a game still plays when the kit can't be loaded`
+- What a game may say to Ruken, how often, and what is dropped: `tests/features/play/bridge.test.ts`. The kit itself, in Ruken and outside it: `tests/features/play/kit.test.ts`.
+- The file check lets the kit's own address through and no other: `tests/features/gamefiles/scan.test.ts`.
+- `tests/journeys/site/store-budget.pw.ts` › `the game page's script stays within its limit`
+- `tests/journeys/site/store-budget.pw.ts` › `the play page's script stays within its limit`
+
+### F. Achievements a game reports
+
+- A game says one, a lost connection holds it back, and it counts once: `tests/journeys/store/achievements.pw.ts` › `a game reports an achievement and the note shows once`
+- `tests/journeys/store/achievements.pw.ts` › `a retired achievement stays with those who earned it`
+- Whose play it is, what is kept, and the number from the 50th player on: `tests/features/kit/reports.pg.ts`. What the address refuses: `tests/features/kit/reports.test.ts`.
+- What the page sends, keeps and sends again: `tests/features/kit/reporter.test.ts`. Where the note stands: `tests/stories/play-note.pw.ts`.
