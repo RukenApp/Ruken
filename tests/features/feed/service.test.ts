@@ -553,3 +553,49 @@ it("Your turn keeps send order, captions soon games, and only dots games Fresh c
     expect(!!(await service.page(null, undefined, "viewer", band)).unseen).toBe(band !== "under16");
   }
 });
+
+describe("shown, the games Home asks for by name", () => {
+  const games = [
+    listed("one", 1), listed("two", 2), listed("adult", 3, { ageRating: "age_18" }), listed("paused", 4),
+    listed("encoding", 5, { clips: { upright: [], wide: [] } }),
+  ];
+  function service() {
+    const { deps } = depsFor(games, {
+      makers: { "maker-two": { handle: "night-owl", name: "Night Owl", photoKey: null, listed: true } },
+    });
+    const never = () => { throw new Error("shown asked for something only the feed's own page needs"); };
+    const reads: string[][] = [];
+    const made = createFeedService({
+      ...deps, liveGames: never, memberBeatsByGame: never, playDays: never, marksOf: never, markCounts: never, friendLikesOf: never,
+      privateRanker: never, openRanker: { page: never, notes: never, health: never },
+      liveGamesBySlug: async (slugs) => {
+        reads.push([...slugs]);
+        return games.filter((game) => slugs.includes(game.slug));
+      },
+      unpausedAmong: async (ids) => new Set(ids.filter((id) => id !== "maker-paused")),
+    });
+    return { made, reads };
+  }
+
+  it("answers in the order asked for, in one read, and never asks a ranker", async () => {
+    const { made, reads } = service();
+    const found = await made.shown(["two", "missing", "one", "two"]);
+    expect(found.map((game) => game.slug)).toEqual(["two", "one"]);
+    expect(reads).toEqual([["two", "missing", "one", "two"]]);
+    expect(found[0]).toMatchObject({
+      name: "Game two", oneLine: "About two.", wide: { poster: "https://media.test/clips/mp4/two-wide/poster.jpg" },
+      maker: { name: "Night Owl", photo: null, following: false, mine: false },
+    });
+    expect(found[1]!.maker).toBeNull();
+  });
+
+  it("leaves out a game rated 18+, one with no clip and one whose maker is paused", async () => {
+    expect((await service().made.shown(["adult", "encoding", "paused", "one"])).map((game) => game.slug)).toEqual(["one"]);
+  });
+
+  it("reads nothing when nothing is asked for", async () => {
+    const { made, reads } = service();
+    expect(await made.shown([])).toEqual([]);
+    expect(reads).toEqual([]);
+  });
+});

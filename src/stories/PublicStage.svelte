@@ -1,14 +1,14 @@
-<!-- The public pages' frame round a sample page, with every line its menu will have (public.html). Not part of the library. -->
+<!-- The public pages' frame round a page, or round a sample one, with every line its menu will have (public.html). Not part of the library. -->
 <script lang="ts">
-  import { setContext } from "svelte";
+  import { setContext, type Snippet } from "svelte";
   import { publicMenu } from "../features/pages/frame/menu.ts";
   import PublicFrame from "../features/pages/frame/PublicFrame.svelte";
   import { FRAME, type FrameContext } from "../features/shell/connection.ts";
   import Button from "../lib/ui/Button.svelte";
   import { pickPublicWords } from "../lib/words/public/index.ts";
 
-  let { path = "/", signedIn = false, sample, today = false, pad = false }: {
-    path?: string; signedIn?: boolean; sample?: "menu" | "more"; today?: boolean; pad?: boolean;
+  let { path = "/", signedIn = false, sample, today = false, pad = false, children }: {
+    path?: string; signedIn?: boolean; sample?: "menu" | "more"; today?: boolean; pad?: boolean; children?: Snippet;
   } = $props();
   const noop = () => {};
   setContext<FrameContext>(FRAME, { now: "on", back: noop, retry: noop, language: noop, capture: noop });
@@ -34,6 +34,7 @@
 
 <main>
   <PublicFrame {path} {signedIn} {sample} menu={today ? undefined : menu}>
+    {#if children}{@render children()}{:else}
     <h1>What is Ruken?</h1>
     <p>Ruken is a place to find quick, fun games and play them right in your browser. A person plays every game before it goes out.</p>
     <!-- More stands over the page's middle, where a sample button would only be in its way. -->
@@ -42,6 +43,7 @@
       {#each ideas as idea (idea)}
         <section><h2>{idea}</h2><p>Short, good games for the bus, the couch or your break. Five minutes or an hour, and stop any time.</p><Button variant="link">Read more</Button></section>
       {/each}
+    {/if}
     {/if}
   </PublicFrame>
 </main>

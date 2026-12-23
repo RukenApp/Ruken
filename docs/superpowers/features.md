@@ -546,3 +546,9 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/public-pages.pw.ts` › `the legal pages say every word they said before they moved`
 - `tests/journeys/public-pages.pw.ts` › `a wrong address of a machine, the staff or a file says no more than it did`
 - Who looks at a game first, in step 4 of the maker guide: `tests/features/pages/moved.test.ts`
+- The new Home: `src/features/pages/home/`. It is in the catalogue only, and `/` is still "The landing (slice 6)".
+- Which game Home picks on which day, and what it does when that game is gone, slow or can't be read: `tests/features/pages/picks.test.ts`.
+- What a visitor may be shown by name, with a paused maker's games left out, and what a game plays with: `tests/features/feed/shown.pg.ts` and `tests/features/feed/service.test.ts`.
+- Ruken's own eight games: `tests/features/games/ruken-games.test.ts`.
+- What the server draws, and that each of the eight games has its two drawings and its line: `tests/features/pages/home.test.ts`.
+- Play on the first screen, the card that asks a visitor to sign in, the clip, keys and a gamepad: `tests/stories/home.pw.ts`.
