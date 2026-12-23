@@ -31,7 +31,7 @@
   /** Nobody else could answer, so the ask and its yes are one press here. An ask whose yes was lost is still theirs to finish. */
   const alone = $derived(standing.bans === "alone" || !!standing.ask?.mine && standing.ask.seat === "alone");
   /** Why there is no button, or nothing when there is one. */
-  const shut = $derived(gone ? s.isGone : standing.ask && !alone ? standing.ask.mine ? words.secondYes.own : words.secondYes.already
+  const shut = $derived(gone ? s.isGone : standing.ask && !alone ? standing.ask.mine ? words.secondYes.ownClose : words.secondYes.already
     : standing.onStaff ? words.account.onStaff + ". " + words.account.onStaffLine : !standing.bans && !alone ? words.account.ownCall : null);
 
   async function close() {

@@ -290,7 +290,7 @@ export const words = {
   // Asks to look again. The keys of `kinds` are the subjects an ask can be about.
   lookAgain: {
     title: "Asks to look again", line: "A different person looks the second time.", one: "Ask to look again",
-    kinds: { game: "A game", page: "A page", photo: "A picture", banner: "A banner", link: "A link", strike: "A strike", hold: "A suspension" },
+    kinds: { game: "A game", page: "A page", photo: "A picture", banner: "A banner", link: "A link", strike: "A strike", hold: "A suspension" }, closed: "A closed account",
     says: "What they say", first: (name: string, date: string) => `First call: ${name}, ${date}`, why: "Why we said no",
     last: (name: string) => `You're a different person from ${name}, so your answer is the last one.`,
     yours: "You made the first call, so someone else has to look.",
@@ -299,7 +299,7 @@ export const words = {
     changed: "Changed. We told them.", kept: "Kept. We told them.", none: "Nobody is asking us to look again.",
     was: "What it was", until: (day: string) => `Off until ${day}`, warning: "A warning", wasUntil: (day: string) => `A strike that paused them until ${day}`, forGood: "Gone for good", noted: "What we wrote then", say: "Say why",
     noPicture: "We deleted the picture when we said no. If you change the call, they can pick it again.",
-    strikeToo: "If a strike paused the account, that strike goes too.", strikeGone: "The strike goes, so it won't count toward the next one.", gameToo: "The game goes back on Ruken.", gameLost: "Changes that waited for a check are gone, and it no longer asks for playtesters.", stillOff: "It was already off Ruken when we took it down, so it stays off until they put it back.", numberToo: "Their account opens again, and so does their phone number.",
+    opens: "Their account opens again.", strikeToo: "The strike goes too.", strikeGone: "The strike goes, so it won't count toward the next one.", gameToo: "The game goes back on Ruken.", gameLost: "Changes that waited for a check are gone, and it no longer asks for playtesters.", stillOff: "It was already off Ruken when we took it down, so it stays off until they put it back.", numberToo: "Their account opens again, and so does their phone number.",
   },
   held: {
     title: "Held", filters: { everything: "Everything", pictures: "Pictures", links: "Links", posts: "Posts" },
@@ -416,8 +416,8 @@ export const words = {
     failed: "The refund didn't go through. Nothing changed. Try again.",
     askTitle: (name: string) => `Ask Money to refund ${name}?`, askLine: "They had a refund in the last 12 months, so this one goes to a Money person.",
     askHint: "Nothing is refunded until Money says yes. " + inRecord, ask: "Ask Money", asked: "We asked Money. The answer shows here.",
-    notYours: "Refunds are for Help, Money and Leads.",
     yours: (name: string) => `${name} asked for this refund. It needs your yes.`, again: "They had a refund in the last 12 months.",
+    notYours: "Refunds are for Help, Money and Leads.",
   },
   record: {
     title: "Record", line: "Everything staff and the AI did, and who looked at personal details. Nobody can change or delete it, not even the owner.",
