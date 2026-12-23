@@ -7,6 +7,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import Icon from "./Icon.svelte";
+  import { giveFocus } from "./give-focus.ts";
 
   let {
     label,
@@ -48,7 +49,7 @@
     open = true;
     await tick();
     const at = items().find((item) => item.getAttribute("aria-selected") === "true") ?? items()[0];
-    at?.focus({ focusVisible: !byPointer });
+    giveFocus(at, { focusVisible: !byPointer });
     at?.scrollIntoView({ block: "nearest" });
   }
 
