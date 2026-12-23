@@ -67,6 +67,11 @@ import { PUT as pinTalk } from "../../src/routes/api/v1/games/[game]/talks/[talk
 import { PUT as closeTalk } from "../../src/routes/api/v1/games/[game]/talks/[talk]/closed/+server.ts";
 import { PUT as reportTalk } from "../../src/routes/api/v1/games/[game]/talks/[talk]/report/+server.ts";
 
+import * as extras from "../../src/routes/api/v1/games/[game]/extras/+server.ts";
+import * as extra from "../../src/routes/api/v1/games/[game]/extras/[code]/+server.ts";
+import { PUT as extraPicture } from "../../src/routes/api/v1/games/[game]/extras/[code]/picture/+server.ts";
+import { POST as extraState } from "../../src/routes/api/v1/games/[game]/extras/[code]/state/+server.ts";
+
 const tasks: (() => Promise<void>)[] = [];
 let db: TestDatabase;
 let userId: string;
@@ -132,6 +137,12 @@ const routes = Object.entries({
   "PUT /api/v1/games/:game/talks/:talk/pin": pinTalk,
   "PUT /api/v1/games/:game/talks/:talk/closed": closeTalk,
   "PUT /api/v1/games/:game/talks/:talk/report": reportTalk,
+  "GET /api/v1/games/:game/extras": extras.GET,
+  "POST /api/v1/games/:game/extras": extras.POST,
+  "PATCH /api/v1/games/:game/extras/:code": extra.PATCH,
+  "DELETE /api/v1/games/:game/extras/:code": extra.DELETE,
+  "PUT /api/v1/games/:game/extras/:code/picture": extraPicture,
+  "POST /api/v1/games/:game/extras/:code/state": extraState,
   "POST /jobs/review": review,
   "GET /api/v1/games/:game/files": files.GET,
   "GET /api/v1/me": me, "DELETE /api/v1/me/key": signOut,
@@ -836,14 +847,14 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
     ["POST", base + "help/bad/messages"], ["POST", base + "help/" + "a".repeat(24) + "/messages/bad/report"],
     ["GET", "games/boat%00"], ["DELETE", base + "playtesters/person%00"], ["GET", base + "clips/wide%00"],
     ["DELETE", base + "clips/upright/5"], ["DELETE", base + "pictures/0%00"], ["DELETE", base + "pictures/01"],
-    ["DELETE", base + "updates/bad%00"], ["PATCH", "page/links/invalid"], ["DELETE", "page/links/link%00"],
+    ["DELETE", base + "updates/bad%00"], ["PATCH", base + "extras/Frog"], ["PUT", base + "extras/frog%00/picture"], ["POST", base + "extras/a--b/state"], ["PATCH", "page/links/invalid"], ["DELETE", "page/links/link%00"],
   ] as const) {
     // No key. If the request reaches authentication it would be a 401.
     expect((await dispatch(new Request(apiUrl + path, { method }))).status).toBe(404);
   }
   for (const [method, path, limit] of [
     ["POST", base + "clips/wide", 30_000_000], ["POST", base + "pictures", 5_000_000],
-    ["PUT", base + "look/banner", 5_000_000], ["PUT", "page/photo", 5_000_000], ["PUT", "page/banner", 5_000_000],
+    ["PUT", base + "look/banner", 5_000_000], ["PUT", base + "extras/frog/picture", 5_000_000], ["POST", base + "extras", 20_000], ["PUT", "page/photo", 5_000_000], ["PUT", "page/banner", 5_000_000],
     ["PATCH", base.slice(0, -1), 20_000], ["POST", "page/links", 20_000],
   ] as const) {
     for (const length of [null, "-2", String(limit + 1)]) {
@@ -860,7 +871,7 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
   expect((await dispatch(jsonRequest(apiUrl + base.slice(0, -1), "PATCH",
     { content, note: "Hello", about: "Another change" }, authorization))).status).toBe(400);
   const other = await computer(await createUser(db.prisma));
-  for (const route of ["page", base + "pictures", base + "files", base + "numbers", base + "look", base + "playtesters"])
+  for (const route of ["page", base + "pictures", base + "files", base + "numbers", base + "look", base + "playtesters", base + "extras"])
     expect((await dispatch(new Request(apiUrl + route, { headers: { authorization: other } }))).status).toBe(404);
 });
 
@@ -899,6 +910,62 @@ it("refuses a reserved page address from the API and the CLI, and keeps one the 
     await server.stop(true);
   }
 }, 30000);
+
+it("makes an extra from the terminal, and only for the maker's own game", async () => {
+  const owner = await createUser(db.prisma), authorization = await computer(owner), url = apiUrl + "games/lily-pond/extras";
+  await dispatch(jsonRequest(apiUrl + "games", "POST", { name: "Lily Pond" }, authorization));
+  const dir = mkdtempSync(join(tmpdir(), "ruken-extras-")), file = join(dir, "frog.png");
+  writeFileSync(file, pngFile({ before: [chunk("tEXt", PLACE)] }));
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
+  async function cli(exit: number, ...command: string[]) {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", "extras", ...command], {
+      env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: authorization.slice("Bearer ".length) },
+      stdout: "pipe", stderr: "pipe", timeout: 12000,
+    });
+    const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    expect(code, err).toBe(exit);
+    return exit ? err : out;
+  }
+  const levels = "Frog Island · Something to keep · $2.99 · You get about $1.82", says = "\n  Twelve new levels.";
+  try {
+    expect(await cli(0, "lily-pond")).toBe("Nothing in the store yet.\n");
+    expect(await cli(0, "add", "lily-pond", "Frog Island", "--says", "Twelve new levels.", "--price", "2.99"))
+      .toBe(`frog-island · ${levels} · No picture · Not finished${says}\n`);
+    expect(await cli(1, "add", "lily-pond", "Frog Island")).toContain("Your game already uses that code. Pick another name.");
+    expect(await cli(1, "add", "lily-pond", "Hats", "--price", "3")).toContain("Pick one of these prices: $0.99, $1.99");
+    expect(await cli(0, "picture", "lily-pond", "frog-island", file)).toContain("Has a picture");
+    const { publicId, id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug: "lily-pond" } });
+    expect(await picturesWith(`pictures/${publicId}/`, PLACE)).toEqual([]);
+    expect(await cli(1, "take-off", "lily-pond", "frog-island")).toContain("This isn't here.");
+    // A person at Ruken accepts it, which the check does from a later unit.
+    const { kind, name, says: words, priceCents, pictureKey } = (await db.prisma.extraDraft.findFirstOrThrow({ where: { gameId } }));
+    await db.prisma.extraDraft.deleteMany({ where: { gameId } });
+    await db.prisma.gameExtra.create({ data: { gameId, code: "frog-island", kind, name: name!, says: words!, priceCents: priceCents!, pictureKey,
+      version: 1, position: 0, acceptedAt: new Date() } });
+    expect(await cli(0, "change", "lily-pond", "frog-island", "--price", "4.99")).toBe(`frog-island · ${levels} · Has a picture · In the store${says}\n` +
+      `  Your change: Frog Island · Something to keep · $4.99 · You get about $3.18 · Has a picture · Not finished${says}\n`);
+    expect(await cli(0, "remove", "lily-pond", "frog-island")).toBe("Deleted. What's in the store stays.\n");
+    expect(await cli(0, "take-off", "lily-pond", "frog-island")).toContain("Out of the store");
+    expect(await cli(0, "put-back", "lily-pond", "frog-island")).toContain("In the store");
+    expect(await cli(1, "send", "lily-pond", "frog-island")).toContain("npx ruken extras");
+  } finally {
+    await server.stop(true);
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const failed = "That didn't work. Try again.";
+  for (const action of ["send", undefined]) await refusal(jsonRequest(url + "/frog-island/state", "POST", { action }, authorization), 400, failed);
+  await refusal(jsonRequest(url, "POST", { kind: "keep" }, authorization), 400, "Give it a name of 1 to 40 letters.");
+  await refusal(jsonRequest(url + "/frog-island", "PATCH", {}, authorization), 400, failed);
+  const other = await computer(await createUser(db.prisma)), bytes = pngFile();
+  for (const request of [
+    new Request(url, { headers: { authorization: other } }), jsonRequest(url, "POST", { name: "Hats" }, other),
+    jsonRequest(url + "/frog-island", "PATCH", { name: "Hats" }, other), jsonRequest(url + "/frog-island", "DELETE", {}, other),
+    jsonRequest(url + "/frog-island/state", "POST", { action: "take-off" }, other),
+    new Request(url + "/frog-island/picture", { method: "PUT", body: bytes as BodyInit, headers: { authorization: other, "content-length": String(bytes.length) } }),
+  ]) await refusal(request, 404, "We can't find that game.");
+  const answer = await dispatch(new Request(url, { headers: { authorization } }));
+  expect((await answer.json()).extras).toMatchObject([{ code: "frog-island", state: "in_store", change: null }]);
+}, 60000);
 
 async function socialCommands(game: string, key: string, env: NodeJS.ProcessEnv,
   call: (name: string, args: object, error?: boolean) => Promise<string>) {

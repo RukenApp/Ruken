@@ -64,6 +64,14 @@ sending with `set moon-run address new-address`. For online play choose
   `playtesters off moon-run`, then `playtesters invite moon-run` to copy a link.
   Add `--new` to replace it. Use `playtesters yes moon-run handle`, `no` or `remove`.
 
+- Run `extras moon-run` to see what your game sells and about how much you get from
+  each sale. Add one with `extras add moon-run "Crater pack" --says "Ten new levels" --price 2.99`.
+  Add `--until 2027-03-31` to make it a season pass. `extras change moon-run crater-pack`
+  takes the same flags. Players keep the one in the store until we've checked the change.
+  Add a picture with `extras picture moon-run crater-pack crater.png`. Use `extras take-off`
+  to take one out of the store at once, `extras put-back` to put it back and `extras remove`
+  to delete a new one or a change.
+
 - If we send a game back or take it down and you think we got it wrong, run
   `look-again moon-run "Why you think so"`. We'll look at it again. You can ask once for each decision.
 

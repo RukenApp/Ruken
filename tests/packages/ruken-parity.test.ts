@@ -3,7 +3,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path/posix";
 import { execFileSync } from "node:child_process";
 import { COMMANDS } from "../../packages/ruken/cli.js";
+import { PRICES } from "../../packages/ruken/words/extras.js";
 import { slashed } from "../../scripts/paths.ts";
+import { EXTRA_PRICES } from "../../src/features/store/take-home.ts";
 
 const directory = "packages/ruken/parity";
 type Row = { id: string; command: string; mcp: string | null; built: boolean; actions: string[] };
@@ -152,4 +154,46 @@ it("lists, reads, answers and reports private questions through the CLI and MCP"
       expect(requests.splice(0)).toEqual([expected, expected]);
     }
   } finally { server.stop(true); }
+});
+
+it("makes extras through the CLI and MCP with the same requests, and sends none for a check yet", async () => {
+  const requests: object[] = [];
+  const base = "/api/v1/games/pond/extras", one = base + "/frog-island";
+  const row = { code: "frog-island", name: "\u001b[31mFrog", kind: "keep", says: "Levels", priceCents: 299, youGetCents: 182, picture: null,
+    lastDay: null, words: "In the store", sold: 3, change: null };
+  const change = { ...row, name: "Big Frog", kind: "pass", lastDay: "2027-03-31", priceCents: null, youGetCents: null, words: "Not finished" };
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    const path = new URL(request.url).pathname, { method } = request;
+    requests.push({ method, path, body: method === "GET" ? null : await request.json() });
+    return Response.json(method === "GET" ? { extras: [{ ...row, change }] } : row);
+  } });
+  const call = async (name: string, args: object) => JSON.parse(await cli(server.port!, "mcp",
+    JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: { game: "pond", ...args } } }) + "\n")).result;
+  const code = "frog-island", shown = "frog-island · Frog · Something to keep · $2.99 · You get about $1.82 · No picture · In the store\n  Levels\n  3 sold";
+  try {
+    for (const [command, name, args, method, path, body, text] of [
+      ["extras pond", "list_extras", {}, "GET", base, null,
+        shown + "\n  Your change: Big Frog · Season pass until 2027-03-31 · No price yet · No picture · Not finished\n  Levels"],
+      ["extras add pond Frog --says Levels --price 2.99", "add_extra", { name: "Frog", says: "Levels", price: "2.99" }, "POST", base,
+        { name: "Frog", says: "Levels", priceCents: 299 }, shown],
+      ["extras change pond frog-island --name Frog --until 2027-03-31", "change_extra", { code, name: "Frog", until: "2027-03-31" }, "PATCH", one,
+        { name: "Frog", kind: "pass", lastDay: "2027-03-31" }, shown],
+      ["extras change pond frog-island --until none", "change_extra", { code, until: "none" }, "PATCH", one, { kind: "keep" }, shown],
+      ["extras picture pond frog-island remove", "set_extra_picture", { code, file: "remove" }, "PATCH", one, { picture: null }, shown],
+      ["extras take-off pond frog-island", "take_extra_off", { code }, "POST", one + "/state", { action: "take-off" }, shown],
+      ["extras put-back pond frog-island", "put_extra_back", { code }, "POST", one + "/state", { action: "put-back" }, shown],
+      ["extras remove pond frog-island", "remove_extra", { code }, "DELETE", one, {}, "Deleted. What's in the store stays."],
+    ] as const) {
+      expect(await cli(server.port!, command)).toBe(text + "\n");
+      const reply = await call(name, args);
+      expect([reply.isError, reply.content[0].text]).toEqual([false, text]);
+      const expected = { method, path, body };
+      expect(requests.splice(0)).toEqual([expected, expected]);
+    }
+    for (const [name, args] of [["add_extra", { name: "Frog", price: "3.00" }], ["add_extra", {}], ["change_extra", { code }], ["send_extra", { code }]] as const)
+      expect((await call(name, args)).isError, name).toBe(true);
+    expect(requests).toEqual([]);
+  } finally { server.stop(true); }
+  expect(PRICES).toEqual([...EXTRA_PRICES]);
+  expect(rows.filter(({ command }) => command.startsWith("extras")).some(({ command, mcp }) => /send/.test(command + mcp))).toBe(false);
 });

@@ -357,12 +357,12 @@ The Store room lists what a game sells: name, kind, sold count, price, and `In t
 Five questions, one screen each, saved at every step, `Finish later` on each:
 
 1. **Kind**: `Something to keep`, or a season pass with `Until which day?` (31 January, 31 March, 30 June, another day; at most 365 days ahead).
-2. **Name**, 40 letters. Its code is made from the name, shown to copy, and fixed once sent. A new extra may not take a code that any other extra of the game has, accepted or not, on sale or not: `ExtraDraft` and `GameExtra` are both looked at under the game's row lock. Achievements follow the same rule with their two tables.
+2. **Name**, 40 letters. Its code is made from the name, shown to copy, and fixed once sent. Until there is a name there is no code, so Studio says an extra's id and the API and the terminal, which ask for the name first, its code. A new extra may not take a code that any other extra of the game has, accepted or not, on sale or not: `ExtraDraft` and `GameExtra` are both looked at under the game's row lock. Achievements follow the same rule with their two tables.
 3. **What do players get?**, 300 letters, and a picture. The picture uses the path pictures use today: `pictureInfo`, `storeUpload`, `PICTURE_MAX_BYTES`, a random key. The media route asks `extraPicture(key, viewer)` in `store` when `pictureAccess()` knows no such key, so `games` learns nothing of extras.
 4. **How much?**, picked from twelve prices, each with `You get about`. Nobody types a price. `takeHome(cents)` in `src/features/store/take-home.ts` is worked out, never stored.
 5. **Check it, then send**: `Send for a check`.
 
-One extra's screen: what is in the store now, its code with Copy, how many sold, `Change` for each part, and `Take it out of the store`, which works at once with an Undo; buyers keep it. `Put it back in the store` needs no check, because what goes back is what was accepted. A change is a new draft beside the accepted row: players keep seeing and buying the accepted one until a person accepts the change. At most 20 extras in a game's store, counted under the game's row lock. An extra can be sent once its game has been sent, so there is a version to play; changing one that is waiting takes it back to `Not finished`, and each send adds one to its `version`.
+One extra's screen: what is in the store now, its code with Copy, how many sold, `Change` for each part, and `Take it out of the store`, which works at once with an Undo; buyers keep it. `Put it back in the store` needs no check, because what goes back is what was accepted. A change is a new draft beside the accepted row: players keep seeing and buying the accepted one until a person accepts the change. At most 20 extras in a game's store, counted under the game's row lock. An extra can be sent once its game has been sent, so there is a version to play; changing one that is waiting or was sent back takes it back to `Not finished`, and each send adds one to its `version`.
 
 **An accepted change always has a higher version than the one it replaces.** A new extra's draft starts at 0. A change starts from the accepted row's `version`. Accepting copies the draft's `version` to the row. The purchase tells an old page from a new one by that number alone (section 3.4), so without this a changed price could go out under the number the old page still sends. An achievement's draft always starts at 0: nothing is bought by its version.
 
@@ -397,7 +397,7 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 
 As `plan.md` lines 667 and 668 name them, plus what the screens can do:
 
-`ruken achievements`, `achievements add`, `achievements change`, `achievements send`, `achievements retire`; `ruken extras`, `extras add`, `extras change`, `extras picture`, `extras send`, `extras take-off`, `extras put-back`; and `ruken kit`, `kit add` and `kit stop` for stats and events. `extras` prints `You get about $1.82` beside each price. Each has its MCP tool and parity row.
+`ruken achievements`, `achievements add`, `achievements change`, `achievements send`, `achievements retire`; `ruken extras`, `extras add`, `extras change`, `extras picture`, `extras send`, `extras take-off`, `extras put-back`, `extras remove`; and `ruken kit`, `kit add` and `kit stop` for stats and events. `extras` prints `You get about $1.82` beside each price. Each has its MCP tool and parity row.
 
 ## 7. What a person has
 

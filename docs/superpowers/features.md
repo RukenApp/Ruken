@@ -596,6 +596,12 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Age, a block, a game that left, one query, and no trace of a store while buying is off: `tests/features/store/store.pg.ts`.
 - Every state at the four layouts: the stories of `Games/Store`, checked by `tests/stories/store.pw.ts` and the catalogue.
 
+### K1. Making extras in the terminal and the API
+
+- No journey changes: Studio's room comes with K2. A maker lists, adds, changes, takes out, puts back and deletes extras with `npx ruken extras`, its AI tools and the API. Nothing is sent for a check yet: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- Only for their own game, 20 at most, one code each also when two are added at once, and a change stays beside what players see: `tests/features/store/making.pg.ts`.
+- Every picture is cleaned. One that waits is for its maker and staff only, and an accepted one is for all. The same file.
+
 ### J. Leaving
 
 - No journey changes. Of a buyer who leaves, only their sales and what may still be paid are kept, and those name nothing but the emptied account: `tests/features/accounts/store-purge.pg.ts`.

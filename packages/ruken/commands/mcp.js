@@ -1,3 +1,4 @@
+import extras from "../parity/extras.json" with { type: "json" };
 import inbox from "../parity/inbox.json" with { type: "json" };
 import talks from "../parity/talks.json" with { type: "json" };
 import reviews from "../parity/reviews.json" with { type: "json" };
@@ -19,6 +20,8 @@ import numbers from "../parity/numbers.json" with { type: "json" };
 /** @typedef {{name?:string, arguments?:Record<string,unknown>}} Params */
 /** @type {Record<string, string>} */
 const inputs = {
+  extras: "game", "extras add": "game name --says --price --until", "extras change": "game code --name --says --price --until",
+  "extras picture": "game code file", "extras take-off": "game code", "extras put-back": "game code", "extras remove": "game code",
   inbox: "game", "inbox read": "game thread", "inbox answer": "game thread --words", "inbox report": "game thread message --reason --note",
   reviews: "game", "reviews answer": "game review words", "reviews report": "game review reason --note",
   talks: "game", "talks start": "game title --body", "talks pin": "game talk on?",
@@ -65,7 +68,7 @@ function tool(row) {
   return { command: row.command, fields, spec: { name: row.mcp, description: row.browser, inputSchema } };
 }
 
-const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...inbox, ...talks, ...reviews]
+const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...inbox, ...talks, ...reviews, ...extras]
   .filter(row => row.command !== "look banner" && row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
 
 /** @param {string} text */

@@ -1,2 +1,152 @@
-// Unit K1 fills this in.
-export {};
+import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
+import type { FileStore } from "../../lib/files/store.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickSellingWords } from "../../lib/words/selling/index.ts";
+import { codeFrom, GameError, PICTURE_MAX_BYTES, storePicture, text, uploadBytes, type MakerGame } from "../games/games.ts";
+import { changingExtras, extrasFor, type ExtraAnswers, type ExtraStore, type Which } from "./selling-repository.ts";
+import { EXTRA_PRICES, takeHome } from "./take-home.ts";
+
+const w = pickSellingWords("en");
+/** The most a game's store holds at once. */
+export const EXTRAS_MAX = 20;
+/** 16 random hex digits, as every game picture's address has. */
+const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => byte.toString(16).padStart(2, "0")).join("");
+const missing = () => new GameError(w.missing, 404);
+const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+
+function words(value: unknown, most: number, problem: string) {
+  const said = text(value).trim();
+  if (!said || [...said].length > most) throw new GameError(problem);
+  return said;
+}
+
+/** A day from tomorrow to a year from now, in Chicago. */
+function lastDayFrom(value: unknown, clock: Clock) {
+  const day = text(value), date = new Date(day), today = chicagoDayOf(clock.epochMs());
+  if (!/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(+date) || dayOf(date) !== day || day <= today ||
+      day > dayOf(new Date(Date.parse(today) + 365 * 86_400_000))) throw new GameError(w.wrong.lastDay);
+  return date;
+}
+
+/** What a maker said, checked. Only what they said is in it, and anything Ruken didn't ask is refused. */
+function answersIn(input: Record<string, unknown>, clock: Clock): Partial<ExtraAnswers> {
+  const { kind, lastDay, name, says, priceCents, picture, ...other } = input, said: Partial<ExtraAnswers> = {};
+  // A picture is sent as a file. Here it can only be taken away.
+  if (!Object.keys(input).length || Object.keys(other).length || (picture !== undefined && picture !== null)) throw new GameError(w.failed);
+  if (kind !== undefined) {
+    if (kind !== "keep" && kind !== "pass") throw new GameError(w.wrong.kind);
+    said.kind = kind;
+    if (kind === "keep") said.lastDay = null;
+  }
+  if (lastDay !== undefined) said.lastDay = lastDayFrom(lastDay, clock);
+  if (name !== undefined) said.name = words(name, 40, w.wrong.name).replace(/\s+/g, " ");
+  if (says !== undefined) said.says = words(says, 300, w.wrong.says);
+  if (priceCents !== undefined) {
+    said.priceCents = EXTRA_PRICES.find(cents => cents === priceCents);
+    if (!said.priceCents) throw new GameError(w.wrong.price);
+  }
+  if (picture === null) said.pictureKey = null;
+  return said;
+}
+
+/** A code made from a name, which no other extra of the game has: accepted or not, on sale or not. */
+async function codeFor(extras: ExtraStore, name: string, mine?: string) {
+  const code = codeFrom(name);
+  if (!code) throw new GameError(w.wrong.name);
+  const { extra, draft } = await extras.extraBy({ code });
+  if (extra || (draft && draft.id !== mine)) throw new GameError(w.wrong.codeUsed, 409);
+  return code;
+}
+
+/** Only a season pass has a last day. */
+function dayNeedsPass(said: Partial<ExtraAnswers>, kind: ExtraAnswers["kind"]) {
+  if (said.lastDay && (said.kind ?? kind) !== "pass") throw new GameError(w.wrong.kind);
+}
+
+/**
+ * Changes what the maker is working on, or starts a change beside the accepted extra, from what players see and its version.
+ * Players keep the accepted one until a person accepts the change. Answers the extra's id and a picture whose file can go.
+ */
+async function change(extras: ExtraStore, which: Which, said: Partial<ExtraAnswers>) {
+  const { extra, draft } = await extras.extraBy(which), was = draft ?? extra;
+  if (!was) throw missing();
+  dayNeedsPass(said, was.kind);
+  // The code follows the name until the extra is sent. After that the game's own code may use it.
+  const next = said.name && draft && !extra && !draft.version ? { ...said, code: await codeFor(extras, said.name, draft.id) } : said;
+  if (draft) await extras.saveDraft(draft.id, next);
+  else if (extra) {
+    const { id: extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version } = extra;
+    await extras.addDraft({ extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version, ...next });
+  }
+  const old = said.pictureKey === undefined ? null : was.pictureKey;
+  return { id: extra?.id ?? was.id, unused: old && await extras.pictureIsFree(old) ? old : null };
+}
+
+type Row = Awaited<ReturnType<typeof extrasFor>>["fresh"][number];
+const shown = ({ kind, name, says, priceCents, pictureKey, lastDay }: Omit<Row, "state">) => ({
+  kind, name, says, priceCents, youGetCents: priceCents === null ? null : takeHome(priceCents),
+  picture: pictureKey && "/media/" + pictureKey, lastDay: lastDay && dayOf(lastDay),
+});
+const unfinished = (draft: Row) => ({ ...shown(draft), state: draft.state, words: w.state[draft.state] });
+
+/** A maker's extras: each accepted one with the change beside it, then the new ones. */
+function view({ accepted, fresh }: Awaited<ReturnType<typeof extrasFor>>, clock: Clock) {
+  const today = chicagoDayOf(clock.epochMs());
+  return [
+    ...accepted.map(extra => {
+      const state = extra.offAt ? "off" as const : extra.lastDay && today > dayOf(extra.lastDay) ? "over" as const : "in_store" as const;
+      return { id: extra.id, code: extra.code, ...shown(extra), state, words: w.state[state], sold: extra.sold, change: extra.change && unfinished(extra.change) };
+    }),
+    ...fresh.map(draft => ({ id: draft.id, code: draft.code, ...unfinished(draft), sold: 0, change: null })),
+  ];
+}
+
+/** Everything a maker does to their game's extras but send one. `owner` is their own game, and every change looks again under its lock. */
+export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = systemClock, random = randomKey) {
+  const read = async (extras: ExtraStore, id: string) => view(await extras.all(), clock).find(row => row.id === id)!;
+  const save = (which: Which, said: Partial<ExtraAnswers>) => changingExtras(owner, async extras => {
+    const done = await change(extras, which, said);
+    return { row: await read(extras, done.id), unused: done.unused };
+  });
+  /** An old picture goes only once the change is saved, and outside its upload, so a failure here can't take the new one too. */
+  async function tidy({ row, unused }: Awaited<ReturnType<typeof save>>) {
+    if (unused) await files.delete(unused);
+    return row;
+  }
+
+  return {
+    list: async () => view(await extrasFor(owner.id), clock),
+    /** A new extra with whatever its maker has said so far. It has a code once it has a name. */
+    async add(input: Record<string, unknown>) {
+      const said = answersIn(input, clock), { name, kind = "keep" } = said;
+      dayNeedsPass(said, kind);
+      return changingExtras(owner, async extras => {
+        if (await extras.inStore() >= EXTRAS_MAX) throw new GameError(w.store.full);
+        return read(extras, await extras.addDraft({ ...said, kind, ...(name && { code: await codeFor(extras, name) }) }));
+      });
+    },
+    change: async (which: Which, input: Record<string, unknown>) => tidy(await save(which, answersIn(input, clock))),
+    async picture(which: Which, request: Request) {
+      const bytes = await uploadBytes(request, PICTURE_MAX_BYTES, pickMakerWords("en").media.largePicture);
+      return tidy(await storePicture(files, owner, bytes, random, ({ key }) => save(which, { pictureKey: key })));
+    },
+    /** Deletes what the maker is working on: a new extra, or the change beside an accepted one, which stays as it is. */
+    async remove(which: Which) {
+      const unused = await changingExtras(owner, async extras => {
+        const { draft } = await extras.extraBy(which);
+        if (!draft) throw missing();
+        await extras.dropDraft(draft.id);
+        return draft.pictureKey && await extras.pictureIsFree(draft.pictureKey) ? draft.pictureKey : null;
+      });
+      if (unused) await files.delete(unused);
+    },
+    /** Takes an accepted extra out of the store at once, or puts it back as it was accepted. Whoever bought it keeps it. */
+    setOff: async (which: Which, off: boolean) => changingExtras(owner, async extras => {
+      const { extra } = await extras.extraBy(which);
+      if (!extra) throw missing();
+      if (!off && extra.offAt && await extras.inStore() >= EXTRAS_MAX) throw new GameError(w.store.full);
+      if (off !== !!extra.offAt) await extras.setOff(extra.id, off ? new Date(clock.epochMs()) : null);
+      return read(extras, extra.id);
+    }),
+  };
+}
