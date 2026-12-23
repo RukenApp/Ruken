@@ -26,7 +26,7 @@ async function standingOf(db: Tx, { id, name, staffMember, staffCodeApp, staffTi
   return {
     id, name, job, ticks, setUp, asked: setUp && !!staffCodeApp?.lostAskedAt, firstWeek: !!staffMember && !aloneAt, addedAt, pausedAt, endedAt, endedWhy,
     /** What the screen showed. A press about anything else is refused, so the same one never counts twice. */
-    version: [job, ...ticks, setUp && staffCodeApp!.confirmedAt!.getTime(), pausedAt?.getTime(), endedAt?.getTime()].map(part => part || "-").join("."),
+    version: [job, ...ticks, setUp && staffCodeApp!.confirmedAt!.getTime(), pausedAt?.getTime(), endedAt?.getTime(), aloneAt?.getTime()].map(part => part || "-").join("."),
   };
 }
 export type Standing = NonNullable<Awaited<ReturnType<typeof standingOf>>>;
@@ -73,7 +73,7 @@ export const pressOnce = (receipt: Parameters<typeof receipted>[0], refuse: (no:
  * sees the first, and nobody is ever both on staff and suspended. A sign-in under way holds this person's staff rows and still
  * has a session to add under the account. This lock lets it, so neither waits for the other for ever.
  */
-async function lock(tx: Tx, id: string) {
+export async function lockStanding(tx: Tx, id: string) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR NO KEY UPDATE`;
   return readPerson(tx, id);
 }
@@ -97,7 +97,7 @@ const line = (tx: Tx, by: Press, at: Date, subjectId: string, action: string, de
 
 /** Puts a member on staff. They start in a first week, and set up a code app before anything opens. */
 export async function addPerson(tx: Tx, at: Date, by: Press, userId: string, job: StaffJob): Promise<TeamRefusal | null> {
-  const before = await lock(tx, userId), no = await barred(tx, userId, at);
+  const before = await lockStanding(tx, userId), no = await barred(tx, userId, at);
   if (no) return no;
   if (before) return before.endedAt ? "was" : "already";
   await tx.staffMember.create({ data: { userId, job, addedAt: at, addedById: by.actorId } });
@@ -109,7 +109,7 @@ export async function addPerson(tx: Tx, at: Date, by: Press, userId: string, job
 export type TeamChange = { version: string } & (
   | { do: "job"; job: StaffJob }
   | { do: "tick"; tick: Tick; on: boolean }
-  | { do: "reset" | "let-back" | "put-back" }
+  | { do: "reset" | "let-back" | "put-back" | "alone" }
   | { do: "pause"; why: string }
   /** `code` is the reason that was picked, and `why` is how it reads. */
   | { do: "end"; code: string; why: string }
@@ -117,7 +117,7 @@ export type TeamChange = { version: string } & (
 
 /** Makes one change to someone on staff, with its line. `touch` says whether the presser may touch someone with a job. */
 export async function changePerson(tx: Tx, at: Date, by: Press, userId: string, change: TeamChange, touch: (job: StaffJob) => boolean): Promise<TeamRefusal | null> {
-  const now = await lock(tx, userId);
+  const now = await lockStanding(tx, userId);
   // A Lead the Owner made since the page was read is out of another Lead's reach too.
   if (!now || !touch(now.job)) return "missing";
   if (now.version !== change.version) return "changed";
@@ -149,6 +149,10 @@ export async function changePerson(tx: Tx, at: Date, by: Press, userId: string, 
     if (!now.setUp) return "changed";
     await resetCodeApp(tx, userId);
     await wrote("staff.reset");
+  } else if (change.do === "alone") {
+    if (!now.firstWeek) return "changed";
+    await set({ aloneAt: at });
+    await wrote("staff.alone");
   } else if (change.do === "pause") {
     if (pausedAt) return "changed";
     await set({ pausedAt: at });

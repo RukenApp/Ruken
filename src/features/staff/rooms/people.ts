@@ -12,8 +12,9 @@ const JOBS = POWERS.every_job;
 /** What each refusal says. Someone who isn't there reads as a missing address does. */
 const refusals = (held: string, leaving: string): Record<Exclude<TeamRefusal, "missing">, string> =>
   ({ held, leaving, already: adding.already, was: adding.was, changed: words.changed });
-const joining = refusals(adding.held, adding.leaving), staying = refusals(person.held, person.leaving);
-const refuse = (says: typeof joining) => (no: TeamRefusal): 404 => {
+const joining = refusals(adding.held, adding.leaving);
+export const staying = refusals(person.held, person.leaving);
+export const refuse = (says: typeof joining) => (no: TeamRefusal): 404 => {
   if (no === "missing") return 404;
   throw new GameError(says[no], 409);
 };
@@ -56,14 +57,14 @@ export const addToStaff: PressRun = async (access, { account, job: asked, ...res
 };
 
 /** What was typed as a why, or null when it is empty, too long or something Postgres can't keep. */
-const whyIn = (typed: unknown) =>
+export const whyIn = (typed: unknown) =>
   typeof typed === "string" && !typed.includes("\0") && typed.trim() && typed.trim().length <= WHY_LONGEST ? typed.trim() : null;
 
 /** The change that was pressed, or null when it is none of them. */
 function readChange({ do: act, version, ...rest }: Record<string, unknown>): TeamChange | null {
   if (typeof version !== "string") return null;
   const only = (...names: string[]) => Object.keys(rest).length === names.length && names.every(name => Object.hasOwn(rest, name));
-  if ((act === "reset" || act === "let-back" || act === "put-back") && only()) return { do: act, version };
+  if ((act === "reset" || act === "let-back" || act === "put-back" || act === "alone") && only()) return { do: act, version };
   if (act === "job" && only("job")) {
     const job = JOBS.find(one => one === rest.job);
     return job ? { do: act, version, job } : null;

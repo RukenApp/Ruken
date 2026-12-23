@@ -12,6 +12,8 @@ export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "j
   about: { kind: string; name: string | null } | null;
   /** The job or the tick a line about the team gave or took, as its code. */
   gave?: string;
+  /** What was said about someone's call. */
+  agreed?: boolean;
   /** The codes picked as reasons, each with the part of a game it is about when it was sent back. */
   reasons: { code: string; part?: string }[];
 };
@@ -45,7 +47,7 @@ export const DID = {
   "appeal.change": "changedCall", "appeal.keep": "keptCall", "held.show": "letShow", "held.keep_out": "keptOut",
   "ai.ask": "asksAi", "ai.limit": "limit", "switch.off": "switchedOff", "switch.on": "switchedOn",
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
-  "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned",
+  "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
   "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.ask": "asked",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 
@@ -68,7 +70,7 @@ export function told(line: RoomLine, w: StaffWords) {
   const r = w.record, { about } = line;
   const who = line.actor === "person" ? line.actorName ?? w.shell.left : w.shell[line.actor];
   const subject = !about ? "" : (own(r.about, about.kind) ?? r.about.other)(about.name);
-  const did = own(DID, line.action), sentence = did && r.did[did];
+  const did = line.agreed === false ? "disagreed" : own(DID, line.action), sentence = did && r.did[did];
   // An action with no sentence yet shows its own name, so no line is ever left out.
   const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, subject);
   const gave = line.gave && (own<{ name: string }>(w.ticks, line.gave) ?? own<{ name: string }>(w.jobs, line.gave))?.name;
@@ -92,7 +94,10 @@ export function codesFor(typed: string, w: StaffWords) {
   if (words === " " || typed.startsWith("@")) return { actions: [], kinds: [] };
   const says = (...texts: string[]) => texts.some(text => plain(text).includes(words));
   return {
-    actions: Object.entries(DID).filter(([code, key]) => { const said = did[key]; return says(code, typeof said === "string" ? said : said("", "")); }).map(([code]) => code),
+    actions: Object.entries(DID).filter(([code, key]) => {
+      const said = did[key];
+      return says(code, typeof said === "string" ? said : said("", ""), key === "agreed" ? did.disagreed("", "") : "");
+    }).map(([code]) => code),
     // Every person is an `account`, and only one who left is called so.
     kinds: Object.entries(about).filter(([kind, name]) => kind !== "other" && says(kind, kind === "account" ? "" : name(null))).map(([kind]) => kind),
   };

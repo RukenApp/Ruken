@@ -68,5 +68,6 @@ export async function staffPress(event: PressEvent, power: Power, run: PressRun,
 /** The frame round every staff page. `pages` are the staff addresses there are, so a room shows once it has a page. */
 export const shellOf = (pages: readonly string[]) => ({ staff, viewer }: Access): Shell => ({
   name: viewer.name, job: staff.job, firstWeek: staff.firstWeek,
-  rooms: roomsOf(staff.job, staff.ticks).map(id => ({ id, href: roomAddress(id) })).filter(({ href }) => pages.includes(href)),
+  // A first week is over once they work alone. Its addresses still open, for a page that was kept.
+  rooms: roomsOf(staff.job, staff.ticks).filter(id => staff.firstWeek || id !== "first_week" && id !== "practice").map(id => ({ id, href: roomAddress(id) })).filter(({ href }) => pages.includes(href)),
 });

@@ -75,9 +75,9 @@ describe("a staff press", () => {
   }
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {
-    const { press, action, make, again, alone, room, limit, status = 200 } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
+    const { press, action, make, again, alone, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
     const { params, body, stale, subject, why, detail } = await make(db, {});
-    const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = allowed.at(-1)!, actorId = "job-" + who;
+    const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = by ?? allowed.at(-1)!, actorId = "job-" + who;
 
     for (const job of [null, ...jobs.filter(job => !allowed.includes(job))])
       expect((await send(drive, params, job, body)).status, String(job)).toBe(404);

@@ -1,3 +1,4 @@
+import type { StaffJob } from "../../../../src/features/staff/jobs.ts";
 import type { TestDatabase } from "../../accounts/database.ts";
 
 type Db = TestDatabase["prisma"];
@@ -13,10 +14,10 @@ export type Made = {
  * of them there is, so the press is made on the presser's own case too, which someone else has to decide.
  * `again` marks a press that is a new one each time it is sent, and `alone` one whose line is all it writes. `room` is the
  * line's room when the address does not say it, and `limit` what the press counts against when that is not every decision's.
- * `status` is what it answers when that is not 200.
+ * `status` is what it answers when that is not 200. `by` is the job that presses, when the last one with the power has nothing to press.
  */
 export type Whose = { writer?: string; reporter?: string; maker?: string };
 export type Drive = {
-  press: string; action: string; own?: (keyof Whose)[]; again?: true; alone?: true; room?: string; limit?: string; status?: number;
+  press: string; action: string; own?: (keyof Whose)[]; again?: true; alone?: true; room?: string; limit?: string; status?: number; by?: StaffJob;
   make: (db: Db, whose: Whose) => Promise<Made>;
 };

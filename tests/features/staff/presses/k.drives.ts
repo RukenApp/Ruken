@@ -1,3 +1,4 @@
+import { GAMES } from "../../../../scripts/seed-preview.ts";
 import { rolesOf, type StaffJob, type Tick } from "../../../../src/features/staff/jobs.ts";
 import { teamMember } from "../../../../src/features/staff/repository.ts";
 import { databasePerRequest } from "../../../../src/lib/server/db.ts";
@@ -28,6 +29,12 @@ export async function onStaff(db: Db, job: StaffJob, { ticks = [], ...more }: { 
   return userId;
 }
 
+/** One call in the record, a page left up unless it says otherwise. */
+export async function callBy(db: Db, actorId: string, line: { action?: string; subjectKind?: string; subjectId?: string; at?: Date } = {}) {
+  const call = { actor: "person", job: "checker", room: "reports", at: at(), action: "report.page.leave_up", subjectKind: "page", subjectId: "seed-mod-maker" } as const;
+  return (await db.staffRecord.create({ data: { ...call, ...line, id: id(), actorId } })).id;
+}
+
 const change = (action: string, order: object, says: Pick<Made, "why" | "detail"> = {}, who: Parameters<typeof onStaff>[2] = {}): Drive => ({
   press: "PUT /api/staff/people/[id=id]", action, room: "people", make: async db => {
     const userId = await onStaff(db, "help", who);
@@ -47,7 +54,18 @@ export const drives: Drive[] = [
   change("staff.reset", { do: "reset" }),
   change("staff.pause", { do: "pause", why: "Away until May" }, { why: "Away until May" }),
   change("staff.let_back", { do: "let-back" }, {}, { pausedAt: new Date() }),
+  change("staff.alone", { do: "alone" }),
   change("staff.end", { do: "end", reason: "left" }, { why: "Left", detail: { why: "left" } }),
   change("staff.end", { do: "end", reason: "other", why: "Found a new job" }, { why: "Found a new job", detail: { why: "other" } }),
   change("staff.put_back", { do: "put-back" }, {}, { endedAt: new Date(), endedWhy: "Left" }),
+  { press: "PUT /api/staff/look-over/[id=id]", action: "staff.look_over", room: "people", make: async db => {
+    const userId = await onStaff(db, "checker"), call = await callBy(db, userId);
+    return { params: { id: call }, body: { agreed: false, why: "It copies a page." }, subject: { kind: "account", id: userId }, why: "It copies a page.", detail: { agreed: false, call } };
+  } },
+  // Someone who reads the record only has no case to practise on.
+  { press: "POST /api/staff/practice", action: "practice.call", room: "practice", by: "checker", make: async db => {
+    const userId = await member(db), { id: talk } = await db.talk.create({ data: { id: id(), gameId: GAMES[0].id, userId, title: "Tips?", body: "How do I jump?", madeAt: at(), changedAt: at() } });
+    const past = await callBy(db, "job-lead", { action: "report.post.leave_up", subjectKind: "talk", subjectId: talk });
+    return { params: {}, body: { case: past, call: "take_down" }, stale: { case: "gone", call: "leave" }, detail: { same: false } };
+  } },
 ];
