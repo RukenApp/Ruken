@@ -3,18 +3,19 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Icon from "../../lib/ui/Icon.svelte";
-  import type { MenuLink } from "./frame/menu.ts";
 
-  let { title, line, text, children, way }: {
+  let { title, line, below, text, children, way }: {
     title: string;
     /** A few words under the heading. */
     line?: string;
+    /** Something to press under the heading. */
+    below?: Snippet;
     /** What it says, in a paragraph. */
     text?: string;
     /** Anything more than words: steps, notes, pictures. */
     children?: Snippet;
-    /** Where to read more. */
-    way?: MenuLink;
+    /** Where to read more, on Ruken or off it. */
+    way?: { label: string; href: string };
   } = $props();
 </script>
 
@@ -22,6 +23,7 @@
   <div>
     <h2>{title}</h2>
     {#if line}<p>{line}</p>{/if}
+    {@render below?.()}
   </div>
   <div>
     {#if text}<p class="text">{text}</p>{/if}

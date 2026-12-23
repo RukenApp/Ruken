@@ -1,0 +1,75 @@
+import { expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { colourCodes, shown } from "../../../src/features/pages/company/colours.ts";
+import { dayOf, newestFirst, posts } from "../../../src/features/pages/company/posts.ts";
+import { publicMenu } from "../../../src/features/pages/frame/menu.ts";
+import { jsonLd } from "../../../src/features/pages/json-ld.ts";
+import { words } from "../../../src/lib/words/company/en.ts";
+import { words as help } from "../../../src/lib/words/help/en.ts";
+import { words as makerPages } from "../../../src/lib/words/makerpages/en.ts";
+import { pickPublicWords } from "../../../src/lib/words/public/index.ts";
+import { match } from "../../../src/params/story.ts";
+
+it("says who looks at a game in the words How we choose uses", () => {
+  expect(words.looks).toEqual(makerPages.looks);
+});
+
+it("says what Ruken never does in Help's words", () => {
+  const said: readonly string[] = help.feed[2].lines.flatMap(line => line.split(/(?<=\.) /));
+  for (const line of words.about.nevers) expect(said).toContain(line);
+});
+
+// Section 7 of the public pages spec: each of these isn't true today, or nothing backs it.
+it("leaves out what isn't true today", () => {
+  const said = JSON.stringify(words);
+  for (const untrue of [/plays every game sent/i, /is a copy/i, /look again/i, /big stores/i, /every device/i, /mcthaydt/i, /two years/i, /Ready in/, /child safety|staff/i])
+    expect(said).not.toMatch(untrue);
+  expect(said.match(/\$[\d.]+/g)!.every(price => price === "$9.99")).toBe(true);
+  // Nobody is paid yet, and none of Ruken's own games is out.
+  for (const text of [words.about.makers, words.press.paragraph]) expect(text).toContain("When they're out, they're free forever, with no sign-in");
+  expect(words.about.makers).toContain("From launch, they get paid when people play.");
+  expect(words.press.paragraph).toContain("$9.99 a month from launch. From then on, half of every membership goes to the people who make the games");
+});
+
+it("lists the news with the newest first, and each post has an address, a day and its words", () => {
+  const days = newestFirst.map(id => posts[id].on);
+  expect(days).toEqual(days.toSorted().reverse());
+  expect(Object.keys(posts).toSorted()).toEqual([...newestFirst].toSorted());
+  expect(Object.keys(words.news.posts)).toEqual([...newestFirst]);
+  for (const id of newestFirst) {
+    expect(match(id)).toBe(true);
+    // A last link needs both its words and its address.
+    expect("more" in words.news.posts[id], id).toBe(posts[id].more !== undefined);
+  }
+  for (const other of ["", "Open", "opens", "staff"]) expect(match(other)).toBe(false);
+  expect(dayOf("friends", "en")).toBe("December 21, 2026");
+  expect(dayOf("open", "en")).toBe("December 20, 2026");
+});
+
+it("shows the colours the app itself is drawn in", () => {
+  const tokens = readFileSync("src/lib/ui/tokens.css", "utf8");
+  const codes = colourCodes(tokens);
+  expect(Object.keys(codes)).toEqual([...shown]);
+  for (const name of shown) {
+    expect(tokens.split("\n")).toContain(`  --${name}: ${codes[name]};`);
+    expect(words.press.named[name]).toBeString();
+  }
+  expect(() => colourCodes(tokens.replace("--sage:", "--moss:"))).toThrow("--sage");
+});
+
+it("gives out the icon the site itself uses", () => {
+  expect(readFileSync("src/features/pages/company/art/ruken-icon.png").equals(readFileSync("static/icon.png"))).toBe(true);
+});
+
+it("puts the three pages in the menu's own part of More", () => {
+  const w = pickPublicWords();
+  expect(publicMenu(w).more.find(({ label }) => label === w.menu.ruken)?.links.map(({ href }) => href)).toEqual(["/about", "/news", "/press"]);
+});
+
+it("keeps a name that looks like code as text in the facts for search engines", () => {
+  const name = "</script><script>alert(1)</script> & \u2028\u2029";
+  const block = jsonLd({ "@type": "NewsArticle", headline: name });
+  const [, inside] = /^<script type="application\/ld\+json">(.*)<\/script>$/.exec(block)!;
+  expect(inside).not.toMatch(/[<>&\u2028\u2029]/);
+  expect(JSON.parse(inside!)).toEqual({ "@context": "https://schema.org", "@type": "NewsArticle", headline: name });
+});

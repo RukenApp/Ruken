@@ -89,7 +89,9 @@ test("every V1 address still has a page, a matcher or a tested move", () => {
     const target = moved?.replace("/play/test-game", "/play/[slug]").replace("/make/test-game", "/make/[game]")
       ?? sameAddress.get(address) ?? address;
     const section = sections.find(name => target === "/settings/" + name);
-    const dir = "src/routes" + (section ? "/settings/[section]" : target);
-    expect(["/+page.svelte", "/+page.server.ts", "/+server.ts"].some(file => existsSync(dir + file)), address).toBeTrue();
+    const route = section ? "/settings/[section]" : target;
+    // A group is a folder, and no part of the address.
+    expect(["src/routes", "src/routes/(public)"].some(dir =>
+      ["/+page.svelte", "/+page.server.ts", "/+server.ts"].some(file => existsSync(dir + route + file))), address).toBeTrue();
   }
 });

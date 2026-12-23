@@ -7,6 +7,7 @@ import { match as id } from "./id.ts";
 import { match as post } from "./post.ts";
 import { match as limit } from "./limit.ts";
 import { match as question } from "./question.ts";
+import { match as story } from "./story.ts";
 
 export const params = defineParams({
   article: value => article(value) ? value : undefined,
@@ -17,4 +18,5 @@ export const params = defineParams({
   post: value => post(value) ? value : undefined,
   limit: value => limit(value) ? value : undefined,
   question: value => question(value) ? value : undefined,
+  story: value => story(value) ? value : undefined,
 });

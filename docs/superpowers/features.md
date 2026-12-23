@@ -295,7 +295,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ## The landing (slice 6)
 
 - `tests/journeys/landing.pw.ts` › `a stranger reads what Ruken is, in order, and goes to the feed`
-- `tests/journeys/landing.pw.ts` › `a signed-in person opening ruken.io lands on the feed, and About shows them the way back`
+- `tests/journeys/landing.pw.ts` › `a signed-in person opening ruken.io lands on the feed`
 - `tests/journeys/landing.pw.ts` › `a maker goes from the landing to the help for makers`
 - `tests/journeys/landing.pw.ts` › `the landing's foot leads to the terms and the privacy pages, with no underline`
 - `tests/journeys/landing.pw.ts` › `the landing links to Ruken's code on GitHub`
@@ -525,3 +525,17 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - The notes makers get come from the list staff choose from, and nothing untrue today is said: `tests/features/pages/makerpages.test.ts`.
 - The pay examples add up, and none rests on a payment fee: `tests/features/pages/money.test.ts`.
 - How we choose and For makers also stand ready for the day the AI looks first: `tests/stories/maker-pages.pw.ts`.
+- About, News and the Press kit: `src/features/pages/company/`, with their words in `src/lib/words/company/`. A post needs an id in `src/params/story.ts`, its day and links in `posts.ts`, and its words.
+- `tests/journeys/company.pw.ts` › `a stranger reads what Ruken is on About's own page, and goes to see the games`
+- `tests/journeys/company.pw.ts` › `a reader opens a post from News, and goes back to the list`
+- `tests/journeys/company.pw.ts` › `a post says its name and day to search engines, and a post that isn't there is not found`
+- `tests/journeys/company.pw.ts` › `a reporter copies the paragraph about Ruken and downloads each logo`
+- `tests/journeys/company.pw.ts` › `the Press kit's colours are the ones Ruken is drawn in`
+- `tests/journeys/company.pw.ts` › `keys reach everything on About, News, a post and the Press kit, and nothing hides under a bar`
+- `tests/journeys/company.pw.ts` › `a gamepad's first press lands on each blue button, and Choose copies the Press kit's paragraph`
+- `tests/journeys/company.pw.ts` › `the blue button of About, News, a post and the Press kit is on the first screen at every size`
+- `tests/journeys/company.pw.ts` › `a member reads About, News, a post and the Press kit, and goes back to the feed`
+- `tests/journeys/company.pw.ts` › `every link on About, News, its posts and the Press kit goes somewhere`
+- `tests/journeys/company.pw.ts` › `About, News, a post and the Press kit still fit a phone with words at twice their size`
+- Their sentences, the order of the news, and the colours read from `tokens.css`: `tests/features/pages/company.test.ts`.
+- Both ways of saying who looks at a game, and a copy the browser refuses: `tests/stories/company.pw.ts`.
