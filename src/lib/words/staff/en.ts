@@ -26,6 +26,7 @@ export const words = {
   rest: {
     down_reported: "You reported this game, so someone else takes it down.", down_yours: "This game is yours, so someone else takes it down.",
     let_in: "This game is yours, so someone else lets it in or sends it back.",
+    let_in_first: "You sent this one back, so someone else has to look at it again.",
   },
   // Nobody decides a case of their own, unless nobody else on staff can.
   own: { yours: "This is yours, so someone else decides.", reported: "You reported this, or something under it, so someone else decides.",
@@ -295,7 +296,7 @@ export const words = {
     changed: "Changed. We told them.", kept: "Kept. We told them.", none: "Nobody is asking us to look again.",
     was: "What it was", until: (day: string) => `Off until ${day}`, warning: "A warning", wasUntil: (day: string) => `A strike that paused them until ${day}`, forGood: "Gone for good", noted: "What we wrote then", say: "Say why",
     noPicture: "We deleted the picture when we said no. If you change the call, they can pick it again.",
-    strikeToo: "If a strike paused the account, that strike goes too.", strikeGone: "The strike goes, so it won't count toward the next one.", gameToo: "The game goes back on Ruken.", stillOff: "It was already off Ruken when we took it down, so it stays off until they put it back.", numberToo: "Their account opens again, and so does their phone number.",
+    strikeToo: "If a strike paused the account, that strike goes too.", strikeGone: "The strike goes, so it won't count toward the next one.", gameToo: "The game goes back on Ruken.", gameLost: "Changes that waited for a check are gone, and it no longer asks for playtesters.", stillOff: "It was already off Ruken when we took it down, so it stays off until they put it back.", numberToo: "Their account opens again, and so does their phone number.",
   },
   held: {
     title: "Held", filters: { everything: "Everything", pictures: "Pictures", links: "Links", posts: "Posts" },

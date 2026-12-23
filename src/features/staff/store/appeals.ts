@@ -4,6 +4,7 @@ import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { heldAt, undoHold, undoStrike } from "../../accounts/accounts.ts";
 import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type LookKind, type Whose } from "../../actions/actions.ts";
+import { calledByJob } from "../../checks/checks.ts";
 import { gamesRepository, undoTakeDown } from "../../games/games.ts";
 import { undoRefusal, undoTakedown, WAITING } from "../../profiles/profiles.ts";
 import { appendRecord, blot, tell, type Press } from "../../record/record.ts";
@@ -23,8 +24,8 @@ const now = () => new Date(systemClock.epochMs());
 export interface Decision {
   /** Whose thing it was about. */
   owner: string;
-  /** Everyone who made the first call. Closing an account for good takes two. */
-  first: [string, ...string[]];
+  /** Everyone who made the first call. Closing an account for good takes two, and the review job is nobody. */
+  first: string[];
   at: Date;
   /** Its code. For a game, the words the maker was told. */
   reason: string;
@@ -106,7 +107,7 @@ async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise
     const row = await db.gameReview.findFirst({ where: { id, decision: "taken_down", game: { state: "taken_down" } }, select: { staffUserId: true, decidedAt: true, wasUp: true,
       game: { select: { id: true, name: true, makerUserId: true, stateReason: true, reviews: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } } } } });
     if (!row || row.game.reviews[0]?.id !== id) return null;
-    return { owner: row.game.makerUserId, first: [row.staffUserId], at: row.decidedAt, reason: row.game.stateReason ?? "", note: null, power: "reports", room: "games",
+    return { owner: row.game.makerUserId, first: await calledByJob(db, row.game.id) ? [] : [row.staffUserId], at: row.decidedAt, reason: row.game.stateReason ?? "", note: null, power: "reports", room: "games",
       subject: { subjectKind: "game", subjectId: row.game.id }, shown: row.game.name, wasOff: row.wasUp === false };
   }
   if (isPost(kind)) {
@@ -158,7 +159,7 @@ export async function appealState(userId: string, kind: AppealKind, thing: strin
 export async function askAbout(userId: string, kind: AppealKind, thing: string | null, words: string): Promise<"missing" | "asked" | null> {
   const askedAt = now(), found = await decisionAbout(userId, kind, thing, askedAt);
   if (!found) return "missing";
-  return await keepAppeal(prisma(), { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: found.decision.first[0], askedAt }) ? null : "asked";
+  return await keepAppeal(prisma(), { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: found.decision.first[0] ?? null, askedAt }) ? null : "asked";
 }
 
 const COLUMNS = { id: true, userId: true, subjectKind: true, subjectId: true, words: true, askedAt: true } as const;
