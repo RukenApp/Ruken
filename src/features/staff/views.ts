@@ -3,6 +3,7 @@ import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import type { StaffWords } from "../../lib/words/staff/shape.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
+import type { PutUp } from "./rooms/child-safety.browser.ts";
 
 /** The press on a game that someone else makes, and why, when this person still has the others. */
 type Rest = "down_reported" | "down_yours" | "let_in" | null;
@@ -30,10 +31,10 @@ export type ReportRow = Waiting & {
   taken: { you: true } | { you: false; name: string | null } | null;
 };
 export interface ReportQueue { now: number; rows: ReportRow[] }
-/** A reported page as a visitor sees it. `takenDown`: Ruken did it, and not its owner. */
+/** A reported page as a visitor sees it. `takenDown`: Ruken did it, and not its owner. `pictures`: what this person may lock on it. */
 export interface ReportedPage {
   handle: string; name: string; oneLine: string; photo: string | null; banner: string | null; links: { title: string; url: string }[];
-  listed: boolean; takenDown: boolean; version: string; own: Own; reports: Report[];
+  listed: boolean; takenDown: boolean; version: string; own: Own; reports: Report[]; pictures: PutUp[]; /** The Owner looks. */ owner: boolean;
 }
 export interface Reported {
   slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; reports: Report[];

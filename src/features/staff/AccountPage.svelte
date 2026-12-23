@@ -64,7 +64,7 @@
   </Tile>
   {#snippet side()}
     <WhyGate id={view.id} own={view.own} law={view.law} now={view.now} sample={why} {blocked} bind:asking={whying} />
-    <PutUpPictures account={view.id} name={view.name} pictures={view.pictures} room="find" owner={view.owner} sample={lock} {blocked} bind:asking={locking} />
+    <PutUpPictures at={{ room: "find", account: view.id }} name={view.name} pictures={view.pictures} owner={view.owner} sample={lock} {blocked} bind:asking={locking} />
     <StaffNote id={view.id} own={view.own} notes={view.notes} older={view.olderNotes} now={view.now} sample={note} {blocked} bind:asking={noting} />
     {#if view.own}<Tile title={words.call}><p>{view.solo ? w.ownSolo : w.ownCall}</p></Tile>{/if}
   {/snippet}

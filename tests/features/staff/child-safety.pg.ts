@@ -3,13 +3,14 @@ import * as sentry from "@sentry/sveltekit";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { settleCases } from "../../../src/features/childsafety/childsafety.ts";
 import { settleCase } from "../../../src/features/childsafety/repository.ts";
-import { pageEditor, returnLocked } from "../../../src/features/profiles/profiles.ts";
-import { editorRepository, forgetPictures, lockMedia } from "../../../src/features/profiles/repository.ts";
+import { decidePage, pageEditor, returnLocked } from "../../../src/features/profiles/profiles.ts";
+import { editorRepository, forgetPictures, lockMedia, mediaAccess as accessByCheck } from "../../../src/features/profiles/repository.ts";
 import type { StaffJob } from "../../../src/features/record/record.ts";
 import type { CaseList, CaseView, PutUp } from "../../../src/features/staff/rooms/child-safety.browser.ts";
 import type { AccountView } from "../../../src/features/staff/rooms/find.browser.ts";
 import type { HeldQueue } from "../../../src/features/staff/rooms/held.browser.ts";
 import { putUp, shellOf, type Tick } from "../../../src/features/staff/staff.ts";
+import type { ReportedPage } from "../../../src/features/staff/views.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
@@ -22,6 +23,7 @@ import { match } from "../../../src/params/id.ts";
 import { POST as sweep } from "../../../src/routes/jobs/sweep-commands/+server.ts";
 import { GET as media, HEAD } from "../../../src/routes/media/[...key]/+server.ts";
 import { load as account } from "../../../src/routes/staff/accounts/[id=id]/+page.server.ts";
+import { load as reportedPageCase } from "../../../src/routes/staff/reports/page/[handle]/+page.server.ts";
 import { load as list } from "../../../src/routes/staff/child-safety/+page.server.ts";
 import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -103,6 +105,8 @@ async function up(kind: "photo" | "banner" = "photo", checked = true, ownerId = 
   else await db.makerPage.update({ where: { userId: ownerId }, data: { extra: { upsert: { create: { bannerKey: key, changedAt: sent }, update: { bannerKey: key } } } } });
   return { id, key, seen: { account: ownerId, kind, key, room: "find" } };
 }
+/** The same press from a report on their page, which names the page and never the account. */
+const onReport = ({ account: page, kind, key }: { account: string; kind: string; key: string }) => ({ room: "reports", page, kind, key });
 const lockSeen = async (staff: Staff | null, seen: object, headers = {}) => (await press(lockUp, staff, "", seen, headers)).status;
 
 let made = 0;
@@ -205,7 +209,7 @@ it("locks a picture that is up, checked or not, and takes it off the page in the
     expect(await serves(key)).toEqual([200, 206]);
     // Its file hasn't moved yet, so only the transaction itself has shut it.
     const quiet = spyOn(sentry, "captureException").mockImplementation(() => ""), mend = breaks("get", /^photos|^pages/);
-    expect(await lockSeen(by, { ...seen, room })).toBe(204);
+    expect(await lockSeen(by, room === "reports" ? onReport(seen) : seen)).toBe(204);
     mend();
     quiet.mockRestore();
     expect([await bytesAt(key), await serves(key), (await page()).photoKey, (await page()).extra?.bannerKey ?? null]).toEqual([[...plain], [404], null, null]);
@@ -236,7 +240,9 @@ it("locks only the picture that was seen, for someone who may decide, and never 
   await files.put(newer.key, plain);
   for (const [staff, body, status] of [[null, seen, 404], [helper, seen, 404], [rae, newer, 409], [rae, { ...seen, kind: "banner" }, 409], [rae, { ...seen, account: "mia" }, 409],
     [rae, { ...seen, account: "nobody" }, 409], [rae, mine.seen, 404], [rae, { ...seen, extra: 1 }, 400], [rae, { ...seen, kind: "link" }, 400], [rae, { ...seen, room: "held" }, 400],
-    [rae, { ...seen, key: null }, 400], [rae, {}, 400]] as const)
+    [rae, { ...seen, key: null }, 400], [rae, {}, 400], [rae, onReport(mine.seen), 404], [helper, onReport(seen), 404], [rae, onReport({ ...seen, account: "nobody" }), 409],
+    [rae, onReport({ ...seen, account: "Not an address" }), 409], [rae, onReport({ ...seen, account: "mia" }), 409], [rae, onReport(newer), 409],
+    [rae, { ...seen, room: "reports" }, 400], [rae, { ...onReport(seen), room: "find" }, 400], [rae, { ...seen, page: "leo" }, 400], [rae, { ...onReport(seen), account: "leo" }, 400]] as const)
     expect(await lockSeen(staff, body), JSON.stringify(body)).toBe(status);
   expect(await lockSeen(rae, seen, { origin: "https://elsewhere.test" })).toBe(403);
   expect([await db.childSafetyCase.count(), (await page()).photoKey, await serves(key), await serves(mine.key)]).toEqual([0, key, [200, 206], [200, 206]]);
@@ -447,6 +453,77 @@ it("beats every other answer about the same file", async () => {
       expect(await serves(key), state).toEqual([404]);
     }
   }
+});
+
+it("beats a page Ruken took down, whichever came first, whatever happens to the page after", async () => {
+  const takeDown = async () => {
+    await db.makerPage.update({ where: { userId: "leo" }, data: { listed: false } });
+    await db.pageTakedown.create({ data: { pageUserId: "leo", reason: "sexual", byId: "lena", at: sent } });
+  };
+  const putBack = async () => {
+    await db.pageTakedown.updateMany({ data: { liftedAt: new Date(), liftedById: "lena" } });
+    expect(await editor().putBack()).toBeNull();
+  };
+  const own = [404, 200, 206];
+  for (const kind of ["photo", "banner"] as const) for (const checked of [true, false]) for (const first of ["down", "lock"] as const) {
+    const { key, seen } = await up(kind, checked);
+    if (first === "down") {
+      await takeDown();
+      // Its owner and those who decide still see it on a page that is only down.
+      expect(await serves(key)).toEqual(own);
+    }
+    // Its file hasn't moved yet, so only the lock itself has shut it.
+    const quiet = spyOn(sentry, "captureException").mockImplementation(() => ""), mend = breaks("get", /^photos|^pages/);
+    expect(await lockSeen(rae, onReport(seen))).toBe(204);
+    mend();
+    quiet.mockRestore();
+    if (first === "lock") await takeDown();
+    // Coming off a page that is down leaves a row for a picture. The lock leaves none.
+    expect([await db.mediaCheck.count({ where: { key } }), await bytesAt(key), await serves(key)]).toEqual([0, [...plain], [404]]);
+    // Suppose the page still named it: whose page is down says nothing about a locked one.
+    const names = (key: string | null) => db.makerPage.update({ where: { userId: "leo" }, data: kind === "photo" ? { photoKey: key }
+      : { extra: { upsert: { create: { bannerKey: key, changedAt: sent }, update: { bannerKey: key } } } } });
+    await names(key);
+    for (const [viewer, isStaff] of [[null, false], ["leo", false], ["rae", true]] as const) expect(await accessByCheck(key, viewer, isStaff, true)).toBeNull();
+    expect(await serves(key)).toEqual([404]);
+    await names(null);
+    const row = await db.childSafetyCase.findFirstOrThrow({ where: { key, notHarmAt: null } });
+    expect(await openCase(row.id)).toMatchObject({ moving: false, wasUp: true });
+    // Neither what its owner does next nor the page coming back opens it or deletes it.
+    for (const go of [() => editor()[kind](other), () => editor()[kind](other), () => editor()[kind](null), putBack, takeDown, () => editor()[kind](other)]) {
+      await go();
+      expect([await bytesAt(row.lockedKey), await bytesAt(key), await serves(key)]).toEqual([[...plain], null, [404]]);
+    }
+    // A wrong call is a held picture again, and one let in on a page that is still down waits with the page.
+    expect(await (await press(answer, ava, row.id, { do: "not-harm" })).json()).toEqual({ result: "back" });
+    expect([await waits(), await serves(key)]).toEqual([[row.subjectId], own]);
+    expect(await held(rae, row.subjectId, letShow)).toBe(204);
+    expect(await serves(key)).toEqual(own);
+    await putBack();
+    expect([await serves(key), await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([[200, 206], [...plain], null]);
+    await editor()[kind](null);
+  }
+});
+
+it("gives a report on their page what is up for those who may lock it, and never whose account it is", async () => {
+  const photo = await up(), banner = await up("banner", false), at = sent;
+  await db.pageReport.create({ data: { userId: "mia", pageUserId: "leo", reason: "sexual", madeAt: at, changedAt: at } });
+  const report = async (staff: Staff, handle = "leo") =>
+    (await reportedPageCase({ url: new URL(origin), params: { handle }, locals: locals(staff) } as never) as { view: ReportedPage }).view;
+  const both: PutUp[] = [{ kind: "photo", key: photo.key }, { kind: "banner", key: banner.key }];
+  for (const [staff, owner] of [[rae, false], [lena, false], [ava, true]] as const) expect(await report(staff), staff.job).toMatchObject({ pictures: both, owner });
+  const view = await report(rae);
+  expect(Object.keys(view)).not.toContain("account");
+  await up("photo", true, "rae");
+  expect((await report(rae, "rae")).pictures).toEqual([]);
+  // What the page gave is what the press takes, and what was opened isn't what would be decided on any more.
+  expect(await lockSeen(rae, { room: "reports", page: view.handle, ...view.pictures[0] })).toBe(204);
+  expect(await lines("child_safety.lock")).toMatchObject([{ actorId: "rae", room: "reports", subjectKind: "photo", subjectId: photo.id }]);
+  expect(await decidePage("leo", pressBy("rae"), view.version, { do: "leave-up" })).toBe("changed");
+  const now = await report(rae);
+  expect([now.photo, now.pictures]).toEqual([null, [both[1]!]]);
+  expect(await decidePage("leo", pressBy("rae"), now.version, { do: "take-down", reason: "sexual" })).toBe("done");
+  expect((await report(rae)).pictures).toEqual([both[1]!]);
 });
 
 it("keeps the case and its file when the account is deleted, before or while it is locked", async () => {

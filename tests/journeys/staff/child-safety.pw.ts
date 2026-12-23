@@ -114,7 +114,7 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
 });
 
 test("a picture on someone's page is locked from their account", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "890"), checker = await staff(page, info, "891"), { db } = checker;
+  const fern = await maker(browser, info, "898"), checker = await staff(page, info, "891"), { db } = checker;
   const visitor = await browser.newContext(info.project.use), headers = { origin: info.project.use.baseURL! };
   try {
     const held = await fern.photo("unsure"), stranger = await visitor.newPage(), up = stranger.locator(`img[src="/media/${held.key}"]`);
@@ -162,6 +162,43 @@ test("a picture on someone's page is locked from their account", async ({ page, 
     await expect(tile).toHaveCount(0);
   } finally {
     await visitor.close();
+    await fern.finish();
+    await checker.finish();
+  }
+});
+
+test("a picture on a reported page is locked from its report", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "896"), checker = await staff(page, info, "897"), { db } = checker;
+  const reporter = await db.user.create({ data: { name: "Moss", email: crypto.randomUUID() + "@test.ruken.invalid" } });
+  const headers = { origin: info.project.use.baseURL! };
+  try {
+    const held = await fern.photo("unsure"), at = new Date();
+    expect((await page.request.post("/api/staff/held/" + held.id, { headers, data: { do: "show" } })).status()).toBe(204);
+    await db.pageReport.create({ data: { userId: reporter.id, pageUserId: fern.id, reason: "sexual", madeAt: at, changedAt: at } });
+    const report = "/staff/reports/page/" + fern.path.slice(2), room = page.locator('[data-staff-room="reports"]'), tile = page.locator("[data-put-up]");
+    await openApp(page, report);
+    await waitForState(room, "rest");
+    await expect(tile).toContainText("Fern");
+    expect(await page.content()).not.toContain(fern.id);
+    await check(page);
+    await press(tile, "Lock it: it could harm a child").click();
+    const sure = page.getByRole("dialog", { name: "Could it harm a child?" });
+    await check(page);
+    await press(sure, "Yes, lock it").click();
+    await expect(tile.locator("[data-locked=photo]")).toBeFocused();
+    await waitForState(room, "changed");
+    await check(page);
+    for (const who of [page, fern.page]) expect((await who.request.get("/media/" + held.key)).status()).toBe(404);
+    const { room: from, actorId } = await db.staffRecord.findFirstOrThrow({ where: { subjectId: held.id, action: "child_safety.lock" } });
+    expect([from, actorId]).toEqual(["reports", checker.id]);
+    // Opened again, the page has no picture left to lock.
+    await press(room, "Open it again").click();
+    await waitForState(room, "rest");
+    await expect(room.getByRole("heading", { name: "@" + fern.path.slice(2) })).toBeVisible();
+    await expect(tile).toHaveCount(0);
+  } finally {
+    await db.pageReport.deleteMany({ where: { pageUserId: fern.id } });
+    await db.user.delete({ where: { id: reporter.id } });
     await fern.finish();
     await checker.finish();
   }

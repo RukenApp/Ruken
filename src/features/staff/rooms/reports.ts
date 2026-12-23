@@ -11,6 +11,7 @@ import { moderateReview, readDecision, reportedReviews, reviewCase, reviewReposi
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
 import { keepTaken, stillHere } from "../repository.ts";
 import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
+import { putUp } from "./child-safety.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -97,7 +98,8 @@ export async function pageCase(access: Access, handle: string): Promise<Reported
   const { name, oneLine, photoKey, extra, links, listed, takenDown, version, reports } = page;
   return { handle, name, oneLine, photo: photoUrl(photoKey), banner: bannerUrl(extra?.bannerKey ?? null), listed, takenDown: !!takenDown, version,
     links: links.map(({ title, url }) => ({ title, url })), own: await ownFor(access, await whosePage(page.userId)),
-    reports: reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })) };
+    reports: reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })),
+    pictures: await putUp(access, page.userId), owner: access.staff.job === "owner" };
 }
 
 export const decideReportedPage: PressRun = async (access, { do: action, reason: said, why, version }, { params }) => {
