@@ -9,7 +9,7 @@ it("sells nothing in production", async () => {
   const off = paymentsOf(true);
   expect(off.name).toBe("off");
   await expect(off.open({ id: "one", cents: 299 })).rejects.toThrow("Buying is off");
-  expect(await off.pay("fake:one:299", card, "one:1")).toEqual({ refused: "declined" });
+  await expect(off.pay("fake:one:299", card, "one:1")).rejects.toThrow("Buying is off");
 });
 
 it("gives a checkout the same session each time, and takes its amount from there", async () => {

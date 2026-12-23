@@ -26,7 +26,7 @@ it("leaves no word empty and drops no value it is given", () => {
 });
 
 it("counts one thing as one", () => {
-  expect([store.tile.all(1), store.tile.all(5), store.own.count(1), store.own.count(2)]).toEqual(["All 1 extra", "All 5 extras", "1 extra", "2 extras"]);
+  expect([store.tile.all(1), store.tile.all(5), store.own.count(1), store.own.count(2)]).toEqual(["1 extra", "All 5 extras", "1 extra", "2 extras"]);
   expect(selling.extra.offLine(1)).toBe("Nobody new can buy it. The person who bought it keeps it. You can put it back any time.");
   expect(selling.extra.offLine(214)).toBe("Nobody new can buy it. The 214 people who bought it keep it. You can put it back any time.");
   expect([selling.store.tile(3, 0), selling.store.tile(3, 1)]).toEqual(["3 in the store", "3 in the store · 1 waiting for a check"]);
