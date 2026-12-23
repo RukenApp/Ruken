@@ -1,7 +1,7 @@
 import type { FileStore } from "../../lib/files/store.ts";
 import { readLook } from "./look.ts";
-import { PICTURE_MAX_BYTES, pictureInfo } from "./pictures.ts";
-import { randomKey, storeUpload, uploadBytes } from "./media.ts";
+import { PICTURE_MAX_BYTES, storePicture } from "./pictures.ts";
+import { randomKey, uploadBytes } from "./media.ts";
 import { recordClips } from "./clips.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
@@ -270,9 +270,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
         await save();
         return;
       }
-      const info = pictureInfo(bytes, true);
-      const key = `pictures/${owner.publicId}/${keyOf()}.${info.ext}`;
-      const old = await storeUpload(files, key, bytes, () => save(key));
+      const { key, old } = await storePicture(files, owner, bytes, keyOf, async ({ key }) => ({ key, old: await save(key) }), true);
       if (old && old !== key) await files.delete(old);
     },
     changeField: (slug: string, userId: string, key: SingleField, value: unknown) =>
