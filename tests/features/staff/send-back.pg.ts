@@ -49,7 +49,7 @@ beforeEach(async () => {
     await db.user.create({ data: { id, name: id, email: id + "@example.test", staffAssignments: { create: rolesOf("checker").map(role => ({ role })) } } });
     await atWork(db, id, "checker");
   }
-  for (const table of [db.gameReport, db.pageReport, db.reviewReport, db.talkReport, db.helpReport, db.moderationNotice] as { deleteMany(): Promise<unknown> }[]) await table.deleteMany();
+  for (const table of [db.appeal, db.gameReport, db.pageReport, db.reviewReport, db.talkReport, db.helpReport, db.moderationNotice] as { deleteMany(): Promise<unknown> }[]) await table.deleteMany();
   await db.gamePull.create({ data: { id: NEW_FILES, gameId: live.id, commitSha: "c".repeat(40), fileCount: 1, totalBytes: 3, connectHosts: [], pulledAt: now() } });
 });
 afterEach(async () => { await database?.stop(); });
