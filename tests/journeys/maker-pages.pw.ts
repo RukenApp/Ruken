@@ -44,6 +44,8 @@ test("a stranger reads how a game gets in, and why one is sent back", async ({ p
   }
   await expect(body(page).locator("u")).toHaveText(w.choose.example);
   expect(await layoutProblems(page)).toEqual([]);
+  const games = await link(page, w.choose.see).evaluateAll(all => all.map(a => a.getAttribute("href")));
+  expect(games).toEqual(["/feed", "/feed"]);
   await link(page, w.choose.send).click();
   await expect(page).toHaveURL(MAKERS);
   await expect(heading(page, w.makers.headline)).toBeVisible();
@@ -95,6 +97,8 @@ test("a gamepad's first press lands on the blue button, and Choose opens it", as
   await pageHasSettled(page);
   await pressPad(page, PAD.down);
   await expect(link(page, w.choose.see).first()).toBeFocused();
+  await pressPad(page, PAD.a);
+  await expect(page).toHaveURL("/feed");
   await openApp(page, MAKERS);
   await pageHasSettled(page);
   await pressPad(page, PAD.down);

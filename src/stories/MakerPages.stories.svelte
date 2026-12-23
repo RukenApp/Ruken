@@ -15,7 +15,7 @@
   // The two pages stand in their frame, as on Ruken: today, with a person looking first, and later, once the AI does.
   const { Story } = defineMeta({ title: "Pages/Choose and makers" });
   const notes = sentBackNotes("Your game");
-  const ways = [{ label: "See the games", href: "/" }, { label: "Read the maker guide", href: "/help/get-your-game-on-ruken" }] as const;
+  const ways = [{ label: "See the games", href: "/feed" }, { label: "Read the maker guide", href: "/help/get-your-game-on-ruken" }] as const;
 </script>
 
 <Story asChild name="HowWeChoose, today"><main><PublicFrame path="/how-we-choose" signedIn={false}><HowWeChoose {notes} aiFirst={false} /></PublicFrame></main></Story>
