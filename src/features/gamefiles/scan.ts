@@ -2,6 +2,16 @@ export type Flag = "unlisted_host" | "offline_mismatch" | "service_worker" | "sc
 type Answers = { connectHosts: readonly string[]; playsOffline: boolean | null };
 type Source = { path: string; bytes: Uint8Array };
 
+// The one outside address every maker is asked to add. Browsers drop line breaks and outer spaces from an address, so a
+// quoted one must end at the quote that opened it. Without quotes it ends at a space or with its tag.
+const KIT = "https://ruken.io/kit.js";
+function isKit(text: string, at: number) {
+  if (!text.startsWith(KIT, at)) return false;
+  const before = text.slice(0, at).trimEnd().slice(-1);
+  const after = text.charAt(at + KIT.length);
+  return /["'\x60]/.test(before) ? after === before : /[\s>]/.test(after);
+}
+
 const FILE_LIMIT = 5_000_000;
 const TOTAL_LIMIT = 50_000_000;
 
@@ -32,7 +42,8 @@ export function fileScanner({ connectHosts, playsOffline }: Answers) {
         finish() {
           text += decoder.decode();
           worker ||= /\bserviceWorker\s*\??\.\s*register\s*\(/.test(text);
-          for (const [address] of text.matchAll(/(?:https?|wss?):\/\/[^\s/"'\x60<>?#(),;\\]+/gi)) {
+          for (const { 0: address, index } of text.matchAll(/(?:https?|wss?):\/\/[^\s/"'\x60<>?#(),;\\]+/gi)) {
+            if (isKit(text, index)) continue;
             const url = URL.parse(address);
             if (!url || url.hostname === "localhost" || url.hostname === "www.w3.org") continue;
             hosts.add(url.host);

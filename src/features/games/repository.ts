@@ -56,10 +56,21 @@ export async function pictureAccess(key: string, viewer: Viewer | null): Promise
   return preview ? "private" : null;
 }
 
+/** How many people have played a game, ever and this week. Test plays count for nothing: its maker's, staff's and playtesters'. */
+export async function playersOf(gameId: string, now: Date) {
+  const since = new Date(now.getTime() - 7 * 86400000);
+  const [counts] = await prisma().$queryRaw<{ total: number; week: number }[]>`
+    SELECT count(DISTINCT "userId")::int AS total,
+      count(DISTINCT "userId") FILTER (WHERE "startedAt" >= ${since} AND "startedAt" <= ${now})::int AS week
+    FROM "PlaySession" WHERE "gameId" = ${gameId} AND basis IN ('member', 'free_game')`;
+  return counts!;
+}
+
 export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock = systemClock): Promise<GameScreen> {
   const db = prisma();
   const now = new Date(clock.epochMs());
   const ages = visibleAges(viewer);
+  const mine = { userId: { in: viewer ? [viewer.userId] : [] } };
   const game = await db.game.findFirst({
     where: { slug, ageRating: { in: ages }, state: { in: ["live", "taken_off", "taken_down"] } },
     select: {
@@ -71,9 +82,10 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
       updates: { orderBy: [{ publishedAt: "desc" }, { id: "asc" }],
         where: { waiting: false, publishedAt: { lte: now } },
         select: { title: true, body: true, pictureKey: true, publishedAt: true } },
-      achievements: { orderBy: [{ position: "asc" }, { id: "asc" }], where: { retired: false },
-        select: { title: true, description: true, hidden: true, _count: { select: { players: true } },
-          players: { where: { userId: { in: viewer ? [viewer.userId] : [] } }, select: { earnedAt: true } } } },
+      // A retired one stays with the people who earned it, and nobody else sees it.
+      achievements: { orderBy: [{ position: "asc" }, { id: "asc" }], where: { OR: [{ retired: false }, { players: { some: mine } }] },
+        select: { title: true, description: true, hidden: true, retired: true, _count: { select: { players: true } },
+          players: { where: mine, select: { earnedAt: true } } } },
     },
   });
   if (!game?.ageRating) return { state: "missing" };
@@ -86,11 +98,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     orderBy: [{ releasedAt: "desc" }, { slug: "asc" }],
     select: { name: true, slug: true, clips: { ...clip, take: 1 } },
   });
-  const since = new Date(now.getTime() - 7 * 86400000);
-  const [counts] = await db.$queryRaw<{ total: number; week: number }[]>`
-    SELECT count(DISTINCT "userId")::int AS total,
-      count(DISTINCT "userId") FILTER (WHERE "startedAt" >= ${since} AND "startedAt" <= ${now} AND basis IN ('member', 'free_game'))::int AS week
-    FROM "PlaySession" WHERE "gameId" = ${game.id}`;
+  const counts = await playersOf(game.id, now);
   const media: Media[] = game.clips.map(({ key, ladder, durationMs }) => ({
     kind: "video", folder: folder(key), ladder, label: name, poster: folder(key) + "poster.jpg", length: duration(durationMs ?? 0),
     src: folder(key) + String(ladder.find(size => size >= 720) ?? ladder.at(-1)) + ".mp4",
@@ -107,11 +115,11 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     languages: game.languages.map(code => languages[code as keyof typeof languages] ?? code),
     tags: [...new Set([...game.genres, ...game.moods])], released: game.releasedAt,
     bytes: Number(game.livePull?.totalBytes ?? 0),
-    week: !game.showsPlayerCount ? null : counts!.week < 10 ? words.numbers.few : counts!.week,
+    week: !game.showsPlayerCount ? null : counts.week < 10 ? words.numbers.few : counts.week,
     media, updates: game.updates.map(({ title, body, publishedAt, pictureKey }) => ({
       title, body, date: publishedAt, picture: pictureKey && "/media/" + pictureKey,
     })),
-    achievements: game.achievements.map(row => achievement(row, !!row.players.length, row._count.players, counts!.total)),
+    achievements: game.achievements.map(row => achievement(row, !!row.players.length, row._count.players, counts.total)),
     more: other.map(({ name, slug, clips }) => ({
       name, slug, poster: clips[0] ? folder(clips[0].key) + "poster.jpg" : null,
     })),

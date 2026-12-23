@@ -24,9 +24,10 @@
     updates: [{ title: "A faster fall", body: "Every star you catch makes the next one fall faster.",
       picture: shot, date: new Date("2026-12-08T12:00Z") }],
     achievements: [
-      { earned: true, title: "First light", description: "Catch a star.", percent: 86 },
-      { earned: false, title: "A handful", description: "Catch five stars.", percent: 31 },
-      { earned: false, title: null, description: null, percent: 4 },
+      { earned: true, retired: false, title: "First light", description: "Catch a star.", percent: 86 },
+      { earned: false, retired: false, title: "A handful", description: "Catch five stars.", percent: 31 },
+      { earned: false, retired: false, title: null, description: null, percent: 4 },
+      { earned: true, retired: true, title: "Old bridge", description: "Cross the old bridge.", percent: 9 },
     ],
     more: [{ name: "Moss Runner", slug: "moss-runner", poster }],
   };

@@ -58,18 +58,30 @@ export async function startPlay(
   return { game: found.preview, frameUrl: url.href, session: { id, token } };
 }
 
+export interface SessionProof { sessionId: string; token: string }
+
+/**
+ * Whose play a page speaks for, once its token is proven. The game, the person and why they may play come from the row kept
+ * when the play began, never from what the page sent.
+ */
+export async function provenSession(repository: PlayRepository, clock: Clock, { sessionId, token }: SessionProof) {
+  const session = await repository.session(sessionId);
+  if (!session) return "unknown";
+  const expected = Buffer.from(session.tokenHash, "hex");
+  if (expected.length !== 32 || !timingSafeEqual(sha256(token), expected)) return "unknown";
+  if (clock.epochMs() > session.startedAt.getTime() + PLAY_SESSION_LIFE_MS) return "over";
+  const { gameId, userId, basis } = session;
+  return { gameId, userId, basis };
+}
+
 export type BeatResult = "recorded" | "too_soon" | "over" | "unknown";
 
 export async function recordBeat(
-  repository: PlayRepository, clock: Clock, input: { sessionId: string; token: string; attentive: boolean },
+  repository: PlayRepository, clock: Clock, input: SessionProof & { attentive: boolean },
 ): Promise<BeatResult> {
-  const session = await repository.session(input.sessionId);
-  if (!session) return "unknown";
-  const expected = Buffer.from(session.tokenHash, "hex");
-  if (expected.length !== 32 || !timingSafeEqual(sha256(input.token), expected)) return "unknown";
-  const now = clock.epochMs();
-  if (now > session.startedAt.getTime() + PLAY_SESSION_LIFE_MS) return "over";
+  const session = await provenSession(repository, clock, input);
+  if (typeof session === "string") return session;
   return repository.appendBeat({
-    sessionId: input.sessionId, receivedAt: new Date(now), attentive: input.attentive,
+    sessionId: input.sessionId, receivedAt: new Date(clock.epochMs()), attentive: input.attentive,
   }, BEAT_TOO_SOON_MS);
 }
