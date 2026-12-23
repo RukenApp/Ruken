@@ -73,6 +73,7 @@ export const games = {
   playerCountUsage: `${PREFIX} player-count <game> on|off`,
   takeOffUsage: `${PREFIX} take-off <game>`,
   putBackUsage: `${PREFIX} put-back <game>`,
+  lookAgainUsage: `${PREFIX} look-again <game> "<why you think we got it wrong>"`,
   deleteFilesUsage: `${PREFIX} delete-files <game>`,
   throwAwayUsage: `${PREFIX} throw-away <game>`,
   needsName: `Say the game's name, like: ${PREFIX} new "Floor Fifty"`,
@@ -117,6 +118,8 @@ export const games = {
   tookOff: (name, game) => `${name} is off Ruken. Put it back with: ${PREFIX} put-back ${game}`,
   /** @param {string} name @param {string} game */
   putBack: (name, game) => `Put back. ${name} waits for review. See it with: ${PREFIX} game ${game}`,
+  /** @param {string} name */
+  askedAgain: (name) => `We'll look at ${name} again. We'll tell you in your Studio inbox.`,
   /** @param {string} name */
   filesDeleted: (name) => `Deleted the files ${name} left behind.`,
   /** @param {string} name */

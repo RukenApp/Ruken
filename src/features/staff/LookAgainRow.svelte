@@ -1,0 +1,17 @@
+<!-- The way to the asks to look again, over a room's own list (staff.html #desk .krow). Reference: Xbox Game Pass tiles. -->
+<script lang="ts">
+  import Row from "../../lib/ui/Row.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickStaffWords } from "../../lib/words/staff/index.ts";
+  import { LOOK_AGAIN } from "./rooms/appeals.browser.ts";
+
+  let { n }: { n: number } = $props();
+  const w = pickStaffWords(getWords().locale);
+</script>
+
+<div data-look-again-row><Row icon="restart" title={w.lookAgain.title} line={w.desk.waiting(n)} href={LOOK_AGAIN} /></div>
+
+<style>
+  div { border-radius: var(--radius-field); background: var(--felt-raised); padding-inline: var(--space-2); }
+  div :global(.row) { border-top: 0; }
+</style>

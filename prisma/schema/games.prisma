@@ -354,6 +354,9 @@ model GameReview {
   /// is made and never changed.
   goesOutOn   DateTime?      @db.Date
   createdAt   DateTime       @default(now()) @db.Timestamptz
+  /// For a take-down, whether the game was live then. A changed call puts it back as it was. Null for any other decision,
+  /// and for a take-down from before this was kept, which reads as live.
+  wasUp       Boolean?
 
   game    Game             @relation(fields: [gameId], references: [id], onDelete: Restrict)
   pull    GamePull         @relation(fields: [pullId], references: [id], onDelete: Restrict)

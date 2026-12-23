@@ -1,0 +1,208 @@
+import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
+import { seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
+import { sampleRepo } from "../../../src/features/gamefiles/fake-github.ts";
+import { rolesOf } from "../../../src/features/staff/jobs.ts";
+import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
+import type { SetUpView, SwitchKey } from "../../../src/features/staff/rooms/set-up.browser.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+// Set up's switches, and what each closes for members (staff spec, section 7.4). The API and the CLI are in tests/api/v1-cli.pg.ts.
+setDefaultTimeout(60_000);
+const origin = "https://example.test", jobs = ["owner", "lead", "checker"] as const;
+type Job = (typeof jobs)[number];
+let database: TestDatabase, db: TestDatabase["prisma"];
+const root = { ai: { decisions: createOffDecisions(), writer: createOffWriter() }, pictures: { name: "off" }, links: { name: "local" }, askDatabase: async () => {},
+  auth: { baseURL: origin, secret: "test-secret-long-enough-for-better-auth", production: false }, files: new MemoryFileStore(), play: {} };
+
+async function visit(address: string, userId: string, { job, params = {}, body, method = "PUT" }: { job?: Job; params?: object; body?: object; method?: "PUT" | "POST" }) {
+  const url = new URL(origin), request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
+  const event = { request, url, params, getClientAddress: () => "192.0.2.1", cookies: { get: () => undefined, set: () => {}, delete: () => {} },
+    locals: { root, viewer: { userId, ageBand: "adult" }, staff: job && { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
+  const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
+  return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route[method](event) : Response.json(await route.load(event)) });
+}
+const as = (job: Job, address: string, more: object = {}) => visit(address, "job-" + job, { job, ...more });
+const room = async (job: Job = "lead") => (await (await as(job, "/staff/set-up")).json() as { view: SetUpView }).view;
+const press = (name: SwitchKey, body: object, job: Job = "lead") => as(job, "/api/staff/switches/[name]", { params: { name }, body });
+const answer = (id: string, body: object, job: Job) => as(job, "/api/staff/asks/[id=id]", { params: { id }, body });
+const join = async (step: "signup" | "code") => await (await visit("/api/accounts/getting-in", "", { method: "POST", body: { step, country: "US", phone: "3125550188", code: "123456", password: "eight123" } })).json() as { outcome: string; says?: string };
+/** One press in Studio, with the status and what its maker reads. */
+async function studio(address: "send" | "state" | "answers", { slug, makerUserId }: (typeof STUDIO_GAMES)[number], body: object = {}) {
+  const response = await visit("/api/make/[game]/" + address, makerUserId, { method: "POST", params: { game: slug }, body }), said = await response.text();
+  return [response.status, said && (JSON.parse(said) as { problem?: string }).problem];
+}
+const png = Buffer.from("89504e470d0a1a0a0000000d49484452000004b000000190", "hex");
+/** A new picture for the game's page, from Studio. */
+async function banner({ slug, makerUserId }: Pick<(typeof STUDIO_GAMES)[number], "slug" | "makerUserId">) {
+  const url = new URL(origin), request = new Request(url, { method: "POST", headers: { origin, "content-length": String(png.length) }, body: new Uint8Array(png) });
+  const { POST } = await import("../../../src/routes/api/make/[game]/look/banner/+server.ts");
+  const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: () => POST({ request, url, params: { game: slug }, locals: { root, viewer: { userId: makerUserId } } } as never) as Promise<Response> });
+  const said = await response.text();
+  return [response.status, said && (JSON.parse(said) as { problem?: string }).problem];
+}
+const newFiles = { question: "files", repoFullName: sampleRepo, repoBranch: "main", repoFolder: "", madeWith: "custom_web", connectHosts: [] };
+/** Asks us to look again at a game, from its page in Studio. */
+async function lookAgain({ slug, makerUserId }: (typeof STUDIO_GAMES)[number]) {
+  const { actions } = await import("../../../src/routes/make/[game]/check/+page.server.ts");
+  const url = new URL(origin), request = new Request(url, { method: "POST", headers: { origin }, body: new URLSearchParams({ words: "It says how to win." }) });
+  const event = { request, url, params: { game: slug }, locals: { root, viewer: { userId: makerUserId, ageBand: "adult" } }, setHeaders() {} };
+  const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await actions["look-again"]!(event as never)) });
+  return response.json();
+}
+const gameIn = (state: string) => STUDIO_GAMES.find(game => game.state === state)!;
+const closed = "Sending games is closed for a bit.";
+const lines = async () => (await db.staffRecord.findMany({ orderBy: { at: "asc" } })).map(({ action, actorId, subjectId, why, doneAlone }) => [action, actorId, subjectId, why, doneAlone]);
+
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  await seed(db as unknown as PrismaClient);
+  await db.staffMember.updateMany({ data: { endedAt: new Date() } });
+  for (const job of jobs) {
+    await db.user.create({ data: { id: "job-" + job, name: job, email: job + "@example.test", staffAssignments: { create: rolesOf(job).map(role => ({ role })) } } });
+    await atWork(db, "job-" + job, job);
+  }
+});
+afterAll(async () => { await database?.stop(); });
+beforeEach(async () => {
+  await db.$executeRaw`ALTER TABLE "StaffRecord" DISABLE TRIGGER USER`;
+  await db.$executeRaw`TRUNCATE "StaffRecord", "StaffAsk", "StaffSwitch", "RateLimit" CASCADE`;
+  await db.$executeRaw`ALTER TABLE "StaffRecord" ENABLE TRIGGER USER`;
+  await db.staffMember.updateMany({ where: { userId: { startsWith: "job-" } }, data: { pausedAt: null } });
+});
+
+it("has every switch on until someone turns it off, and says who did, when and why", async () => {
+  expect((await room()).switches).toEqual((["sign_ups", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"] as const).map(name => ({ name, off: null })));
+  for (const [name, body, why] of [["ai_send_back", { off: true, reason: "broken" }, "Something is broken"], ["ai_auto_hide", { off: true, reason: "other", why: " It hid a joke. " }, "It hid a joke."]] as const) {
+    const { switches } = await (await press(name, body)).json() as SetUpView;
+    expect(switches.find(one => one.name === name)!.off).toEqual({ at: expect.any(String), by: "lead", why });
+    expect((await press(name, body, "owner")).status, "it is off already").toBe(409);
+    expect((await press(name, { off: false }, "owner")).status).toBe(200);
+    expect((await room()).switches.every(({ off }) => !off)).toBe(true);
+    expect((await press(name, { off: false })).status, "it is on already").toBe(409);
+  }
+  expect(await lines()).toEqual([
+    ["switch.off", "job-lead", "ai_send_back", "Something is broken", false], ["switch.on", "job-owner", "ai_send_back", null, false],
+    ["switch.off", "job-lead", "ai_auto_hide", "It hid a joke.", false], ["switch.on", "job-owner", "ai_auto_hide", null, false],
+  ]);
+});
+
+it("refuses a press with no reason, a reason nobody offered, or a switch there isn't", async () => {
+  for (const body of [{}, { off: true }, { off: true, reason: "bored" }, { off: true, reason: "other" }, { off: true, reason: "other", why: " " }, { off: true, reason: "flood", why: "Also this." },
+    { off: false, reason: "flood" }, { off: false, why: "It works." }, { off: "yes", reason: "flood" }, { off: true, reason: "flood", more: 1 }])
+    expect((await press("new_games", body)).status, JSON.stringify(body)).toBe(400);
+  expect((await press("sign_ups", { off: false })).status, "asking needs a why").toBe(400);
+  for (const name of ["buying", "toString", ""]) expect((await press(name as SwitchKey, { off: true, reason: "flood" })).status).toBe(404);
+  expect((await press("new_games", { off: true, reason: "flood" }, "checker")).status).toBe(404);
+  expect([await db.staffSwitch.count(), await lines()]).toEqual([0, []]);
+});
+
+it("closes joining, for someone halfway too, until a second person says yes", async () => {
+  expect((await join("signup")).outcome).toBe("nobday");
+  expect((await press("sign_ups", { off: true, reason: "flood" })).status).toBe(200);
+  const closed = { outcome: "joining-closed", says: "Joining is closed for a bit. Try again later." };
+  expect([await join("signup"), await join("code")]).toEqual([closed, closed]);
+
+  const asked = await (await press("sign_ups", { off: false, why: "It is quiet again." })).json() as SetUpView;
+  expect(asked.ask).toMatchObject({ kind: "sign_ups", by: "lead", mine: true, seat: "own", why: "It is quiet again.", about: { id: "" } });
+  expect(asked.switches[0]!.off, "asking changes nothing").not.toBeNull();
+  expect((await press("sign_ups", { off: false, why: "Me too." }, "owner")).status, "one ask at a time").toBe(409);
+  expect((await answer(asked.ask!.id, { do: "yes" }, "lead")).status).toBe(404);
+  expect((await answer(asked.ask!.id, { do: "yes" }, "checker")).status).toBe(404);
+  expect(await join("signup")).toEqual(closed);
+
+  // The Desk has it for whoever can answer, and not for whoever asked.
+  const desk = async (job: Job) => (await (await as(job, "/staff/desk")).json() as { desk: DeskView }).desk.asks.map(({ kind }) => kind);
+  expect([await desk("owner"), await desk("lead"), await desk("checker")]).toEqual([["sign_ups"], [], []]);
+  expect((await answer(asked.ask!.id, { do: "yes" }, "owner")).status).toBe(200);
+  expect((await join("signup")).outcome).toBe("nobday");
+  expect(await room()).toMatchObject({ ask: null, switches: [{ name: "sign_ups", off: null }, {}, {}, {}, {}] });
+  expect((await lines()).map(([action, who, , , alone]) => [action, who, alone])).toEqual([
+    ["switch.off", "job-lead", false], ["ask.make", "job-lead", false], ["switch.on", "job-owner", false]]);
+});
+
+it("keeps joining closed after a no, and lets someone alone say yes to their own ask", async () => {
+  await press("sign_ups", { off: true, reason: "broken" });
+  const ask = async () => (await (await press("sign_ups", { off: false, why: "It works." })).json() as SetUpView).ask!;
+  expect((await answer((await ask()).id, { do: "no", why: "Not yet." }, "owner")).status).toBe(200);
+  expect((await answer((await ask()).id, { do: "take-back" }, "lead")).status).toBe(200);
+  expect((await join("signup")).outcome).toBe("joining-closed");
+  await db.staffMember.update({ where: { userId: "job-owner" }, data: { pausedAt: new Date() } });
+  const alone = await ask();
+  expect(alone.seat).toBe("alone");
+  expect((await answer(alone.id, { do: "yes" }, "lead")).status).toBe(200);
+  expect((await join("signup")).outcome).toBe("nobday");
+  expect((await lines()).at(-1)).toEqual(["switch.on", "job-lead", "sign_ups", null, true]);
+});
+
+it("closes sending a game from Studio, and opens it with one press", async () => {
+  const send = () => studio("send", gameIn("waiting")), open = await send();
+  expect(open[1]).not.toBe(closed);
+  await press("new_games", { off: true, reason: "flood" });
+  expect(await send()).toEqual([409, closed]);
+  expect((await press("new_games", { off: false })).status).toBe(200);
+  expect(await send()).toEqual(open);
+});
+
+it("puts an unchanged game back while new games are off, and not one that would go to a person again", async () => {
+  const off = gameIn("taken_off"), where = { id: off.id }, state = async () => { const { state, pendingSince } = await db.game.findUniqueOrThrow({ where }); return [state, !!pendingSince]; };
+  const putBack = () => studio("state", off, { action: "put-back" });
+  await db.game.update({ where, data: { livePullId: off.pullId, changedAt: new Date() } });
+  await press("new_games", { off: true, reason: "flood" });
+  expect([await putBack(), await state()]).toEqual([[409, closed], ["taken_off", false]]);
+  await db.game.update({ where, data: { changedAt: null } });
+  expect((await putBack())[1]).toBeFalsy();
+  expect(await state()).toEqual(["live", false]);
+  // Open again, a changed one goes to a person.
+  await db.game.update({ where, data: { state: "taken_off", changedAt: new Date() } });
+  await press("new_games", { off: false });
+  expect((await putBack())[1]).toBeFalsy();
+  expect(await state()).toEqual(["waiting", true]);
+});
+
+it("lets a maker ask us to look again at a sent-back game while new games are off", async () => {
+  const back = gameIn("sent_back");
+  await press("new_games", { off: true, reason: "flood" });
+  expect(await lookAgain(back)).toEqual({ asked: true });
+  expect(await db.game.findUniqueOrThrow({ where: { id: back.id } })).toMatchObject({ state: "waiting", pendingSince: expect.any(Date) });
+});
+
+it("keeps new files and a new picture for a live game out of To check while new games are off", async () => {
+  const live = gameIn("live"), where = { id: live.id }, waits = async () => { const { pendingSince, heldBannerKey } = await db.game.findUniqueOrThrow({ where }); return [!!pendingSince, !!heldBannerKey]; };
+  await press("new_games", { off: true, reason: "flood" });
+  expect([await banner(live), await waits()], "a picture alone").toEqual([[409, closed], [false, false]]);
+  expect((await studio("answers", live, newFiles))[0], "files are kept, and sent to nobody").toBe(200);
+  expect([await banner(live), await waits()], "files, then a picture").toEqual([[409, closed], [false, false]]);
+  await press("new_games", { off: false });
+  expect((await banner(live))[0]).toBe(204);
+  expect(await waits()).toEqual([true, true]);
+});
+
+it("keeps the files of a game that waits as they are while new games are off", async () => {
+  const waiting = gameIn("waiting"), now = () => db.game.findUniqueOrThrow({ where: { id: waiting.id }, include: { pulls: { select: { id: true } } } });
+  await db.game.update({ where: { id: waiting.id }, data: { state: "waiting", pendingSince: new Date(), pendingPullId: waiting.pullId } });
+  await press("new_games", { off: true, reason: "flood" });
+  const before = await now();
+  expect(await studio("answers", waiting, newFiles)).toEqual([409, closed]);
+  expect(await now()).toEqual(before);
+  await press("new_games", { off: false });
+  expect((await studio("answers", waiting, newFiles))[0]).toBe(200);
+  expect((await now()).pendingPullId).not.toBe(before.pendingPullId);
+});
+
+it("sends no changed game through asking us to look again while new games are off", async () => {
+  const back = gameIn("sent_back"), where = { id: back.id };
+  await db.appeal.deleteMany({ where: { userId: back.makerUserId } });
+  await db.game.update({ where, data: { state: "sent_back", pendingSince: null, pendingPullId: null, changedAt: null } });
+  await press("new_games", { off: true, reason: "flood" });
+  expect((await studio("answers", back, newFiles))[0]).toBe(200);
+  expect([await lookAgain(back), await db.appeal.count({ where: { userId: back.makerUserId } }), (await db.game.findUniqueOrThrow({ where })).state]).toEqual([{ status: 409, data: { problem: closed } }, 0, "sent_back"]);
+  await press("new_games", { off: false });
+  expect(await lookAgain(back)).toEqual({ asked: true });
+});

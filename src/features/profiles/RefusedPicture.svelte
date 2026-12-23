@@ -4,6 +4,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
+  import { loadLookAgain } from "../actions/actions.browser.ts";
   import type { RefusalReason } from "./ports.ts";
 
   let { kind, reason, keeps, languages, actions }: {
@@ -19,6 +20,7 @@
 <div data-check="refused">
   <Tile title={w.refused[kind]} {actions}>
     <p>{w.pictureReasons[reason]}{#if keeps}{" " + w.keeps[kind]}{/if}</p>
+    {#await loadLookAgain() then LookAgain}<LookAgain {kind} />{/await}
   </Tile>
 </div>
 

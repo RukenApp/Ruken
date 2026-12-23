@@ -7,7 +7,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
-import { closeCase, everLocked, lastLock, MOVING, openCase, uploaderOf } from "../childsafety/childsafety.ts";
+import { closeCase, everLocked, lastLock, MOVING, openCase, reportCase, uploaderOf } from "../childsafety/childsafety.ts";
 import { appendRecord, blot, recordAiCall, tell } from "../record/record.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
@@ -200,6 +200,15 @@ export async function pictureNow({ ownerId, kind, key }: SeenPicture, db: Prisma
 }
 
 /**
+ * Leaves a picture to its case. It comes off the page when it is up, and its file is the case's now, so what the swap leaves
+ * unused is not deleted. The check goes after the swap, which keeps a row for the old picture of a page Ruken took down.
+ */
+async function leaveToCase(tx: Prisma.TransactionClient, { ownerId, kind, key }: SeenPicture, pageId: string, isUp: boolean) {
+  if (isUp) await swapPicture(tx, ownerId, pageId, kind, null);
+  await tx.mediaCheck.deleteMany({ where: { kind, key } });
+}
+
+/**
  * Locks a picture that could harm a child, whether it is up or still waits. It comes off the page, and its check leaves
  * this table for the case, so no other press, late answer, job or purge can find it to change or delete, and nobody is
  * served it. Its owner isn't told.
@@ -220,10 +229,7 @@ export function lockMedia(seen: SeenPicture, by: Decider, room: LockRoom, clock:
     const subjectId = check?.id ?? crypto.randomUUID().replaceAll("-", "").slice(0, 24).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!), aiCallId = check?.aiCallId ?? null;
     const caseId = await openCase(tx, { kind, subjectId, key, sentAt: earlier ? earlier.sentAt : check?.at ?? null, why: check?.why ?? null, aiCallId,
       wasUp: isUp || !!earlier?.wasUp, uploaderId: ownerId, lockedAt: at, lockedById: press.actorId });
-    // Its file is the case's now, so what the swap leaves unused is not deleted. The check goes after the swap, which keeps
-    // a row for the old picture of a page Ruken took down.
-    if (isUp) await swapPicture(tx, ownerId, pageId, kind, null);
-    await tx.mediaCheck.deleteMany({ where: { kind, key } });
+    await leaveToCase(tx, seen, pageId, isUp);
     await appendRecord(tx, { actor: "person", ...press, at, action: "child_safety.lock", room, subjectKind: kind, subjectId,
       ...aiCallId && { aiCallId }, detail: { case: caseId } });
     return { result: "done", caseId };
@@ -232,22 +238,39 @@ export function lockMedia(seen: SeenPicture, by: Decider, room: LockRoom, clock:
 
 /**
  * Puts a picture locked by mistake back among those that wait, with its file. `kept` is one whose page went with its
- * account: it has nowhere to go back to, so its file stays locked. `off` is a press by someone taken off staff meanwhile.
- * `startReturn` comes before it, and `again` asks for that once more.
+ * account: it has nowhere to go back to, so its file stays locked until the case is cleared. `changed` is a page that isn't as
+ * `pageGone` says it was shown. `already` is one whose file another case reported. `off` is a press by someone taken off staff
+ * meanwhile. `startReturn` comes before it, and `again` asks for that once more.
  */
-export function returnMedia(caseId: string, by: Decider, files: FileStore, clock: Clock, db = prisma()) {
-  return db.$transaction(async (tx): Promise<"back" | "kept" | "gone" | "off" | "again"> => {
+export function returnMedia(caseId: string, pageGone: boolean, by: Decider, files: FileStore, clock: Clock, db = prisma()) {
+  return db.$transaction(async (tx): Promise<"back" | "kept" | "changed" | "gone" | "already" | "off" | "again"> => {
     const ownerId = await uploaderOf(caseId, tx);
     if (!ownerId) return "gone";
     const pageId = await lockAnyPage(tx, ownerId);
     if (!await by.still(tx)) return "off";
+    if (pageGone !== !pageId) return "changed";
     const closed = await closeCase(tx, caseId, files, by, new Date(clock.epochMs()), !!pageId);
     if (!closed) return "gone";
-    if (closed === "again") return "again";
+    if (typeof closed === "string") return closed;
     if (!pageId) return "kept";
     const { subjectId: id, kind, key, why, aiCallId, sentAt, lockedAt } = closed;
     await tx.mediaCheck.create({ data: { id, ownerId, kind: kind as PictureKind, key, state: "held", why, aiCallId, at: sentAt ?? lockedAt } });
     return "back";
+  }, MOVING);
+}
+
+/** Keeps the tip line's number. A picture that went back after a wrong call is taken from Held or from the page once more. */
+export function reportMedia(caseId: string, number: string, by: Decider, clock: Clock, db = prisma()) {
+  return db.$transaction(async (tx): Promise<"done" | "gone" | "off"> => {
+    const ownerId = await uploaderOf(caseId, tx);
+    if (!ownerId) return "gone";
+    const pageId = await lockAnyPage(tx, ownerId);
+    if (!await by.still(tx)) return "off";
+    const found = await reportCase(tx, caseId, number, by, new Date(clock.epochMs()));
+    if (!found) return "gone";
+    const seen = { ownerId, kind: found.kind as PictureKind, key: found.key };
+    if (found.late && pageId) await leaveToCase(tx, seen, pageId, (await pictureNow(seen, tx)).isUp);
+    return "done";
   }, MOVING);
 }
 
@@ -314,7 +337,9 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
         } },
         links: { where: { hidden: false }, orderBy: [...orderBy], select: { id: true, kind: true, url: true, title: true } } },
     }),
-    visit: (id: string) => db.makerPage.updateMany({ where: { id, ...published }, data: { views: { increment: 1 } } }),
+    // A visit and a tap are counted by hand, as Prisma would call the page and the link changed. Each answers how many it found.
+    visit: (id: string) => db.$executeRaw`UPDATE "MakerPage" p SET views = views + 1 FROM "User" u
+      WHERE p.id = ${id} AND p.listed AND u.id = p."userId" AND u.status = 'active' AND u.id <> ${published.userId.not}`,
     async tiles(makerUserId: string, viewer: Visitor) {
       const games = await db.game.findMany({
         where: { makerUserId, ...visible(viewer) },
@@ -392,9 +417,8 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
       where: { id, hidden: false, page: readable(viewer) },
       select: { url: true, page: { select: { userId: true, user: owner } } },
     }),
-    tap: (id: string, url: string) => db.pageLink.updateMany({
-      where: { id, url, hidden: false, page: published }, data: { taps: { increment: 1 } },
-    }),
+    tap: (id: string, url: string) => db.$executeRaw`UPDATE "PageLink" l SET taps = taps + 1 FROM "MakerPage" p JOIN "User" u ON u.id = p."userId"
+      WHERE l.id = ${id} AND l.url = ${url} AND NOT l.hidden AND p.id = l."pageId" AND p.listed AND u.status = 'active' AND u.id <> ${published.userId.not}`,
     target: (handle: string) => db.makerPage.findFirst({ where: { handle, ...published }, select: { userId: true } }),
     limiter: createRateLimiter(db, clock),
     mine: (userId: string, pageUserId: string) => db.pageReport.findUnique({
@@ -475,7 +499,7 @@ export function decidePage(handle: string, by: Decider, version: string, call: P
     if (down) {
       await tx.makerPage.update({ where: { userId: pageUserId }, data: { listed: false } });
       if (!await openTakedown(tx, pageUserId))
-        await tx.pageTakedown.create({ data: { pageUserId, reason: call.reason, note: why, byId: press.actorId, at } });
+        await tx.pageTakedown.create({ data: { pageUserId, reason: call.reason, note: why, byId: press.actorId, at, wasUp: page.listed } });
     }
     const reporters = await tx.user.findMany({
       where: { id: { in: reports.map(({ userId }) => userId), not: pageUserId }, status: "active" }, select: { id: true }, orderBy: { id: "asc" } });
@@ -486,6 +510,28 @@ export function decidePage(handle: string, by: Decider, version: string, call: P
     if (down) await tell(tx, { userId: pageUserId, at, kind: "page_taken_down", reason: call.reason });
     return "done";
   });
+}
+
+/**
+ * Lifts Ruken's take-down of a page, in the transaction of the second look. The page is as its owner had it: up again, or still
+ * off if they had taken it off. False when it was lifted by then.
+ */
+export async function undoTakedown(tx: Prisma.TransactionClient, id: string, by: string, at: Date): Promise<boolean> {
+  const { count } = await tx.pageTakedown.updateMany({ where: { id, liftedAt: null }, data: { liftedAt: at, liftedById: by } });
+  if (count && await tx.pageTakedown.count({ where: { id, OR: [{ wasUp: true }, { wasUp: null }] } }))
+    await tx.makerPage.updateMany({ where: { user: { pageTakedowns: { some: { id } } } }, data: { listed: true } });
+  return count > 0;
+}
+
+/**
+ * Takes back a no to a picture, a banner or a link, in the transaction of the second look. A link shows. A picture's file went
+ * with the no, so its row goes out of use and its owner picks the picture again. False when it was no longer refused.
+ */
+export async function undoRefusal(tx: Prisma.TransactionClient, id: string, by: string, at: Date): Promise<boolean> {
+  const no = { id, state: "refused" as const, decidedById: { not: null } };
+  const { count: links } = await tx.mediaCheck.updateMany({ where: { ...no, kind: "link" }, data: { state: "shown", why: null, decidedAt: at, decidedById: by } });
+  if (links) return true;
+  return (await tx.mediaCheck.updateMany({ where: no, data: { ...retired, decidedAt: null } })).count > 0;
 }
 
 export function editorRepository(userId: string, db = prisma(), clock = systemClock) {
@@ -566,6 +612,8 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       try {
         return await db.$transaction(async tx => {
           const result = await tx.makerPage.updateMany({ where: { userId, handle }, data });
+          // Taken off by its owner while Ruken has it down, it stays off when that is lifted.
+          if (result.count && data.listed === false) await tx.pageTakedown.updateMany({ where: { pageUserId: userId, liftedAt: null }, data: { wasUp: false } });
           if (result.count && data.name) await tx.user.update({ where: { id: userId }, data: { name: data.name } });
           return result.count === 1;
         });

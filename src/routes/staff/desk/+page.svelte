@@ -4,4 +4,4 @@
   let { data }: PageProps = $props();
 </script>
 
-{#if data.shell}<Desk view={data.shell} />{/if}
+{#if data.shell}<Desk view={data.shell} desk={data.desk} />{/if}

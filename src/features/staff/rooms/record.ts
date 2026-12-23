@@ -1,10 +1,11 @@
 import { chicagoDayOf, systemClock } from "../../../lib/clock.ts";
 import type { RateLimitResult } from "../../../lib/server/rate-limit.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
-import { recordLines, type Press, type RecordLine, type RecordShow } from "../../record/record.ts";
+import { recordLines, type Press, type RecordLine, type RecordShow, type See } from "../../record/record.ts";
 import { GameError } from "../../games/games.ts";
 import { empty, ownOf, type Decider, type Own, type Whose } from "../../actions/actions.ts";
 import { may, type Power } from "../jobs.ts";
+import { howTitle } from "./how.ts";
 import { codesFor, fileOf, LONGEST_SEARCH, MOST_SAVED, type RecordView, type RoomLine } from "../record-lines.ts";
 import { aloneWith, called, gamesOf, keepSaved, searchLimit, stillOnStaff } from "../repository.ts";
 import { noStore, type Access, type PressRun } from "./shell.ts";
@@ -29,7 +30,8 @@ export async function ownFor({ staff, power }: Pick<Access, "staff" | "power">, 
 /** The line about `Take it down` for someone who has the other buttons of a game. */
 export const restOf = (down: Own) => down && (down === "yours" ? "down_yours" as const : "down_reported" as const);
 
-const refusal = (limit: RateLimitResult) => limit.allowed ? null
+/** The answer when a limit is reached, or null while there is room. */
+export const refusal = (limit: RateLimitResult) => limit.allowed ? null
   : Response.json({ says: pickStaffWords("en").shell.limited }, { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });
 /** The answer to one press too many, or null while there is room. For the presses that carry no key, which would count them. */
 export const tooMany = async ({ checks, userId }: Pick<Access, "checks" | "userId">) => refusal(await checks.limit(userId));
@@ -38,11 +40,13 @@ const w = pickStaffWords("en");
 const SHOWS: readonly RecordShow[] = ["presses", "ai", "look_ups", "sign_ins"];
 const showOf = (name: unknown) => SHOWS.find(show => show === name);
 const seesAll = ({ staff }: Access) => may(staff.job, staff.ticks, "record_all");
+/** Whose lines this person may read. */
+export const seeing = (access: Access): See => may(access.staff.job, access.staff.ticks, "owner") ? "owner" : seesAll(access) ? "every" : { own: access.userId };
 
 type Ask = { show?: RecordShow; search?: string };
 /** Reads a page of the lines this person may see. Whose lines those are is part of the query. */
 async function reader(access: Access, { show, search = "" }: Ask) {
-  const see = seesAll(access) ? "every" as const : { own: access.userId };
+  const see = seeing(access);
   // The record keeps codes and ids, so what was typed becomes those first.
   const { people, games } = search ? await called(search) : { people: [], games: [] };
   const any = search ? { ...codesFor(search, w), actors: people,
@@ -55,8 +59,10 @@ export async function roomLines(lines: RecordLine[]): Promise<RoomLine[]> {
   const games = await gamesOf(lines);
   return lines.map(({ id, at, actor, actorName, job, action, room, why, doneAlone, subjectKind, subjectId, subjectName, detail }) => ({
     id, at, actor, actorName, job, action, room, why, doneAlone,
-    about: subjectKind && { kind: subjectKind, name: subjectName ?? games.get(subjectId!) ?? null },
-    ...action === "staff.look_over" && { agreed: detail?.agreed === true },
+    about: subjectKind && { kind: subjectKind, name: subjectKind === "switch" ? subjectId : subjectName ?? games.get(subjectId!) ?? (subjectKind === "how" ? howTitle(subjectId!) : null) },
+    ...(action === "staff.look_over" || action === "ai.spot_check") && { agreed: detail?.agreed === true },
+    ...action === "owner.away" && { agreed: detail?.on === true },
+    ...room === "ai" && detail?.cents !== undefined && { cents: Number(detail.cents) },
     ...action.startsWith("staff.") && { gave: detail?.tick ?? detail?.job },
     reasons: action === "game.send_back" ? Object.entries(detail ?? {}).map(([part, code]) => ({ part, code: String(code) }))
       : typeof detail?.reason === "string" ? [{ code: detail.reason }] : [],

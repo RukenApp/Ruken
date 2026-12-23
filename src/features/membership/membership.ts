@@ -3,16 +3,23 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { safeNext } from "../accounts/accounts.ts";
 import { CoinflowAdapter } from "./coinflow.ts";
 import { FakeCoinflowAdapter } from "./fake-coinflow.ts";
+import { fakeRefunds } from "./fake-refunds.ts";
 import type { PaymentProvider } from "./payment.ts";
+import type { Refunds } from "./ports.ts";
 import { membershipRepository } from "./repository.ts";
 
 export { backFromPaywall, gameSlugOfNext } from "./next.ts";
 export { premiumAccess } from "./access.ts";
 export type { PaymentProvider } from "./payment.ts";
+export type { Refunds } from "./ports.ts";
 
 export function providerOf(root: Pick<AppRoot, "auth" | "payments">): PaymentProvider {
   return root.auth.production ? new CoinflowAdapter(root.payments) : new FakeCoinflowAdapter();
 }
+
+const refundsOff: Refunds = { name: "off", payments: async () => [], refund: async () => "refused" };
+/** Production gives nothing back until Slice 9, and never the fake. */
+export const refundsOf = (root: Pick<AppRoot, "auth">): Refunds => root.auth.production ? refundsOff : fakeRefunds();
 
 export function membershipOf(root: Pick<AppRoot, "auth" | "payments">, rows = membershipRepository(), clock = systemClock, makeId = () => crypto.randomUUID()) {
   return {

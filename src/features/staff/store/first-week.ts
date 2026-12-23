@@ -2,9 +2,10 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { heldAt } from "../../accounts/accounts.ts";
+import { asksForNote, type Fix } from "../../checks/checks.ts";
 import { lockedAmong } from "../../childsafety/childsafety.ts";
-import { appendRecord, blot, recordLines, type Press, type RecordLine, type StaffJob } from "../../record/record.ts";
-import { lockStanding, stillOnStaff, type Presser, type TeamRefusal } from "../repository.ts";
+import { appendRecord, blot, linesBy, recordLines, type Press, type RecordLine, type StaffJob } from "../../record/record.ts";
+import { countOf, lockStanding, stillOnStaff, type Count, type Presser, type TeamRefusal } from "../repository.ts";
 import type { CallWords, PracticeCall, PracticePost } from "../rooms/first-week.browser.ts";
 
 // A first week: the calls someone else looks over, and the past cases a new person practises on. The record keeps the
@@ -12,11 +13,12 @@ import type { CallWords, PracticeCall, PracticePost } from "../rooms/first-week.
 
 type Tx = Prisma.TransactionClient;
 
-/** The calls that wait to be looked over in a first week: every decision about a game, a post, a held thing or a member. */
+/** The calls that wait to be looked over in a first week: every decision about a game, a post, a held thing or a member. A lock is none, as only the Owner sees what is locked. */
 export const CALLS: readonly string[] = [
   "game.let_in", "game.send_back", "game.take_down", "report.game.leave_up", "report.game.take_down", "report.post.leave_up", "report.post.take_down",
   "report.message.leave_up", "report.message.take_down", "report.page.leave_up", "report.page.take_down", "held.show", "held.keep_out",
-  "account.strike", "account.hold", "account.lift", "appeal.change", "appeal.keep", "refund.done",
+  "held.keep_hidden", "held.put_back",
+  "account.strike", "account.hold", "account.lift", "account.ban", "ask.refuse", "appeal.change", "appeal.keep", "refund.done",
 ];
 const MOST_PAGES = 20;
 
@@ -38,6 +40,14 @@ export async function callsOf(userId: string): Promise<{ line: RecordLine; look:
     const look = looks.find(({ recordId }) => recordId === line.id);
     return { line, look: look ? { by: people.find(({ id }) => id === look.byId)?.name ?? null, agreed: look.agreed, why: look.why } : null };
   });
+}
+
+/** How many of these people's calls nobody has looked over, and since when. */
+export async function notLookedOver(people: string[]): Promise<Count> {
+  const lines = await linesBy(people, CALLS);
+  const looked = await prisma().staffLookOver.findMany({ where: { recordId: { in: lines.map(({ id }) => id) } }, select: { recordId: true } });
+  const done = new Set(looked.map(({ recordId }) => recordId));
+  return countOf(lines.filter(({ id }) => !done.has(id)).map(({ at }) => at));
 }
 
 /** These lines of the record. */
@@ -62,7 +72,7 @@ export async function lookOver(tx: Tx, at: Date, by: Press, call: { id: string; 
 }
 
 /** The address of the case each of these calls was about, for those that still open. `accounts`: whether accounts open too. */
-export async function openCases(lines: RecordLine[], accounts: boolean): Promise<Map<string, string>> {
+export async function casesOf(lines: RecordLine[], accounts: boolean): Promise<Map<string, string>> {
   const db = prisma(), about = (...kinds: string[]) => ({ in: lines.flatMap(({ subjectKind, subjectId }) => kinds.includes(subjectKind!) ? [subjectId!] : []) });
   const [games, people] = await Promise.all([
     db.game.findMany({ where: { id: about("game"), state: { in: ["live", "waiting", "taken_off", "sent_back"] } }, select: { id: true, slug: true } }),
@@ -86,8 +96,8 @@ export interface PastCase { id: string; team: PracticeCall; line: RecordLine; ab
 
 /** The one reason to hide a post that says nothing personal, hateful or unfit for children is in it. */
 const HARMLESS: readonly unknown[] = ["scam"];
-/** What a game is sent back for when something in it isn't fit to show again, or when only a note says what it was. */
-const UNFIT = ["rude", "pornography", "not_allowed", "something_else"];
+/** What a game is sent back for when something in it isn't fit to show again. A reason whose note says what it was is left out too. */
+const UNFIT = ["rude", "pornography", "not_allowed"];
 
 const postAt = (at: Date) => ({ userId: true, changedAt: true, hiddenAt: true, hiddenReason: true, user: { select: { status: true, holds: { where: heldAt(at), select: { id: true }, take: 1 } } } }) as const;
 type Post = Prisma.TalkGetPayload<{ select: ReturnType<typeof postAt> }>;
@@ -120,7 +130,7 @@ const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.
  * each of those, as only the Owner may know that something is locked.
  */
 export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post: CallWords } | { page: string }>> {
-  const posts = lines.filter(({ action }) => POST_CALLS.includes(action)), db = prisma(), owner = { status: "active" } as const;
+  const posts = lines.filter(({ subjectKind }) => ["review", "answer", "talk", "reply"].includes(subjectKind!)), db = prisma(), owner = { status: "active" } as const;
   const about = (...kinds: string[]) => ({ in: lines.flatMap(({ subjectKind, subjectId }) => kinds.includes(subjectKind!) ? [subjectId!] : []) });
   const [written, messages, checks] = await Promise.all([
     writtenIn(posts),
@@ -145,9 +155,9 @@ export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post:
 
 /** What was written, or a game as it was called on, for the cases that are still as the team left them and fit to show again. */
 async function asTheyWere(lines: RecordLine[], userId: string): Promise<PastCase[]> {
-  const [games, written] = await Promise.all([
+  const now = new Date(systemClock.epochMs()), [games, written] = await Promise.all([
     prisma().game.findMany({ where: { id: { in: lines.flatMap(({ subjectKind, subjectId }) => subjectKind === "game" ? [subjectId!] : []) },
-      state: { in: ["live", "sent_back"] }, pendingSince: null, changedAt: null, makerUserId: { not: userId }, maker: { status: "active", holds: { none: heldAt(new Date(systemClock.epochMs())) } } }, select: { id: true, slug: true, state: true, makerUserId: true } }),
+      state: { in: ["live", "sent_back"] }, pendingSince: null, changedAt: null, makerUserId: { not: userId }, maker: { status: "active", holds: { none: heldAt(now) } } }, select: { id: true, slug: true, state: true, makerUserId: true } }),
     writtenIn(lines),
   ]);
   // Nothing locked is taught, nor anything else by someone who put up what is.
@@ -158,7 +168,7 @@ async function asTheyWere(lines: RecordLine[], userId: string): Promise<PastCase
     if (locked.has(line.subjectId!)) return [];
     if (line.subjectKind === "game") {
       const found = games.find(row => row.id === line.subjectId);
-      return found && !locked.has(found.makerUserId) && (found.state === "live") === (team === "accept") && !Object.values(line.detail ?? {}).some(code => UNFIT.includes(String(code))) ? [{ id, team, line, about: { kind: "game", slug: found.slug } }] : [];
+      return found && !locked.has(found.makerUserId) && (found.state === "live") === (team === "accept") && !Object.entries(line.detail ?? {}).some(([part, code]) => UNFIT.includes(String(code)) || asksForNote(part as Fix["part"], String(code))) ? [{ id, team, line, about: { kind: "game", slug: found.slug } }] : [];
     }
     const found = written.get(id);
     // Hidden or put back by someone else since: the team's call was about something else.
