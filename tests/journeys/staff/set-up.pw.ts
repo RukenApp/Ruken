@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { openApp } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { endOwner, passAsOwner, passStaffDoor, takeOffStaff } from "../../support/staff.ts";
-import { pageHasSettled, waitForState } from "../../support/wait.ts";
+import { inTurn, pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 test("the owner sets away mode", async ({ page }, info) => {
@@ -11,8 +11,7 @@ test("the owner sets away mode", async ({ page }, info) => {
   const room = page.locator('[data-staff-room="owner"]'), card = page.getByRole("dialog"), userId = "seed-staff-owner";
   const { name } = await db.user.findUniqueOrThrow({ where: { id: "seed-staff-lead" } });
   // There is one Owner, so two browsers take turns.
-  await db.$transaction(async turn => {
-    await turn.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('journey:owner-away', 0))`;
+  await inTurn(db, "owner-away", async () => {
     try {
       await db.staffAway.deleteMany({ where: { userId } });
       await passAsOwner(db, page.context(), session);
@@ -48,7 +47,7 @@ test("the owner sets away mode", async ({ page }, info) => {
       await endOwner(db, session);
       await account.finish();
     }
-  }, { maxWait: 60_000, timeout: 180_000 });
+  });
 });
 
 // The only switch a journey turns off: the others would stop the journeys beside it.
@@ -56,8 +55,7 @@ test("a Lead turns the AI game checker off and on again", async ({ page }, info)
   const account = await settingsFixture(page, info, "810"), { db, id, sessionId } = account, name = "ai_game_check";
   const room = page.locator('[data-staff-room="set_up"]'), row = room.locator(`[data-switch="${name}"]`), press = row.getByRole("switch"), card = page.getByRole("dialog");
   const isOff = async () => !!(await db.staffSwitch.findUnique({ where: { name } }))?.off;
-  await db.$transaction(async turn => {
-    await turn.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('journey:ai-game-check', 0))`;
+  await inTurn(db, "ai-game-check", async () => {
     try {
       await passStaffDoor(db, page.context(), id, { id: sessionId }, "lead");
       await openApp(page, "/staff/set-up");
@@ -90,5 +88,5 @@ test("a Lead turns the AI game checker off and on again", async ({ page }, info)
       await takeOffStaff(db, id);
       await account.finish();
     }
-  }, { maxWait: 60_000, timeout: 180_000 });
+  });
 });

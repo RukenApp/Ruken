@@ -5,7 +5,7 @@ import { openApp } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { completeGame, studio } from "../../support/studio.ts";
-import { waitForState } from "../../support/wait.ts";
+import { inTurn, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 /** Someone on staff, and a topic somebody else wrote and somebody reported. */
@@ -83,10 +83,9 @@ test("a maker asks a person to look again at new files the AI sent back", async 
     const { id: newFiles } = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId, commitSha: "c".repeat(40), fileCount: 1, totalBytes: 3, connectHosts: [], pulledAt: new Date() } });
     await db.game.update({ where: { slug }, data: { about: "Jump over the pond. [clearly bad: ads]", pendingPullId: newFiles, pendingSince: at } });
     // The Set up journey turns the AI game checker off for a moment, so the two take turns.
-    await db.$transaction(async turn => {
-      await turn.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('journey:ai-game-check', 0))`;
+    await inTurn(db, "ai-game-check", async () => {
       expect((await page.request.post("/jobs/staff-ai", { headers: { authorization: "Bearer local-journeys-only" } })).status()).toBe(200);
-    }, { maxWait: 60_000, timeout: 120_000 });
+    });
     await openApp(page, base);
     await waitForState(page.locator("#sentback"), "to-fix");
     await expect(page.getByText("A machine looked at this, not a person.", { exact: false })).toBeVisible();
