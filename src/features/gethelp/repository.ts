@@ -8,7 +8,7 @@ import { staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
 import { mayReadReports } from "../checks/checks.ts";
-import { appendRecord } from "../record/record.ts";
+import { appendRecord, tell } from "../record/record.ts";
 
 type Tx = Prisma.TransactionClient;
 const hour = 3600_000;
@@ -80,11 +80,15 @@ export async function threadForAsker(viewer: Player, id: string, clock = systemC
   const picture = pictures[0] ? "/media/" + pictures[0].key : undefined;
   const page = maker.makerPage;
   const photo = page?.listed && page.photoKey && isAdultOn(maker.adultOn, clock) ? "/media/" + page.photoKey : undefined;
-  const state = threadState(row.state, row.messages.at(-1), clock);
+  const state = threadState(row.state, lastOf(row.messages), clock);
   return { id, game: { name, slug, picture }, photo, maker: page?.name ?? maker.name, topic: offered(row.topic) ?? "other",
     state, waiting: state === "waiting", messages: row.messages.map(({ hiddenAt, words, ...message }) =>
-      ({ ...message, hidden: hiddenAt !== null, words: hiddenAt === null ? words : null })) };
+      ({ ...message, hidden: hiddenAt !== null, words: hiddenAt && message.fromMaker ? null : words })) };
 }
+
+// A player's message that was taken down waits for no answer, so nothing counts it as the last one.
+const counted = { OR: [{ fromMaker: true }, { hiddenAt: null }] };
+const lastOf = <T extends { fromMaker: boolean; hiddenAt: Date | null }>(messages: T[]) => messages.findLast(({ fromMaker, hiddenAt }) => fromMaker || !hiddenAt);
 
 async function lockedThread(tx: Tx, viewer: Player, threadId: string) {
   await lockMember(tx, viewer.userId);
@@ -149,7 +153,7 @@ function studioRows(userId: string, now: Date) {
     JOIN "User" u ON u.id = t."userId" AND u.status = 'active'
     LEFT JOIN "MakerPage" p ON p."userId" = u.id AND p.listed
     LEFT JOIN LATERAL (
-      SELECT "fromMaker", words FROM "HelpMessage" WHERE "threadId" = t.id
+      SELECT "fromMaker", words FROM "HelpMessage" WHERE "threadId" = t.id AND ("fromMaker" OR "hiddenAt" IS NULL)
       ORDER BY "madeAt" DESC, id DESC LIMIT 1
     ) m ON true
     WHERE g."makerUserId" = ${userId} AND (
@@ -216,7 +220,7 @@ export async function forGame(userId: string, gameId: string) {
   const game = await prisma().game.findFirst({
     where: { id: gameId, makerUserId: userId },
     select: { helpThreads: { where: { user: { status: "active" } }, orderBy: [{ lastAt: "desc" }, { id: "desc" }],
-      select: { ...summary, messages: { orderBy: latest, take: 1, select: { fromMaker: true, words: true, hiddenAt: true } } } } },
+      select: { ...summary, messages: { where: counted, orderBy: latest, take: 1, select: { fromMaker: true, words: true, hiddenAt: true } } } } },
   });
   return game?.helpThreads.map(({ user, messages: [last], ...thread }) => ({
     ...thread, player: shownName(user), needsAnswer: thread.state === "open" && last?.fromMaker === false,
@@ -237,9 +241,10 @@ export async function threadForMaker(userId: string, id: string, { gameId }: Mak
   const { user, game: { maker, ...game }, messages, ...thread } = row;
   return { ...thread, game, topic: offered(thread.topic) ?? "other" as const,
     studio: maker.makerPage?.name ?? maker.name, player: shownName(user),
-    needsAnswer: thread.state === "open" && messages.at(-1)?.fromMaker === false,
-    messages: messages.map(({ hiddenAt, words, ...message }) =>
-      ({ ...message, hidden: hiddenAt !== null, words: hiddenAt && !message.fromMaker ? null : words })) };
+    needsAnswer: thread.state === "open" && lastOf(messages)?.fromMaker === false,
+    // The reason is for whoever wrote it.
+    messages: messages.map(({ hiddenAt, hiddenReason, words, ...message }) => ({ ...message, hidden: hiddenAt !== null,
+      ...(hiddenAt && !message.fromMaker ? { words: null, hiddenReason: null } : { words, hiddenReason }) })) };
 }
 
 export async function answer(userId: string, id: string, threadId: string, words: string,
@@ -258,16 +263,19 @@ export async function answer(userId: string, id: string, threadId: string, words
   }, clock);
 }
 
-// Reports and decisions serialize on the answer, including the first report when no report row exists.
+// Reports and decisions serialize on the message, including the first report when no report row exists.
 async function lockAnswer(tx: Tx, messageId: string) {
   await tx.$queryRaw`SELECT id FROM "HelpMessage" WHERE id = ${messageId} FOR UPDATE`;
 }
 
-export async function report(viewer: Player, id: string, messageId: string, reason: unknown, note: unknown,
+/** A player reports an answer they got, or a maker reports what a player wrote in one question about their game. */
+export type Reporter = Player | { userId: string; gameId: string; threadId: string };
+
+export async function report(by: Reporter, id: string, messageId: string, reason: unknown, note: unknown,
   clock = systemClock): Promise<Answer | 400> {
   const input = readReport({ reason, note });
   if (!input) return 400;
-  const { userId } = viewer, kind = "help-report";
+  const { userId } = by, kind = "help-report", asked = "gameId" in by && { gameId: by.gameId, threadId: by.threadId };
   async function limit() {
     const limiter = createRateLimiter(prisma(), clock);
     for (const { name, rule } of REPORT_LIMITS.rules) {
@@ -276,11 +284,11 @@ export async function report(viewer: Player, id: string, messageId: string, reas
     }
     return { allowed: true } as const;
   }
-  return receipted({ userId, id, kind, limit, fingerprint: await fingerprint(kind, { messageId, ...input }) },
+  return receipted({ userId, id, kind, limit, fingerprint: await fingerprint(kind, { messageId, ...input, ...asked }) },
     async (tx, now) => {
       await lockAnswer(tx, messageId);
-      const target = await tx.helpMessage.findFirst({ where: { id: messageId, fromMaker: true, hiddenAt: null,
-        thread: { userId, game: visible(viewer) } }, select: { id: true } });
+      const target = await tx.helpMessage.findFirst({ where: { id: messageId, fromMaker: !asked, hiddenAt: null,
+        thread: "gameId" in by ? { id: by.threadId, ...makerScope(userId, by.gameId) } : { userId, game: visible(by) } }, select: { id: true } });
       if (!target) return 404;
       const update = { ...input, changedAt: now };
       await tx.helpReport.upsert({ where: { userId_messageId: { userId, messageId } }, update,
@@ -290,15 +298,18 @@ export async function report(viewer: Player, id: string, messageId: string, reas
 }
 
 const active = { user: { status: "active" as const } };
-const pending = { fromMaker: true, hiddenAt: null, reports: { some: active } };
+const pending = { hiddenAt: null, reports: { some: active } };
+
+const from = (fromMaker: boolean) => fromMaker ? "maker" as const : "player" as const;
 
 export async function reported(userId: string) {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
   const rows = await prisma().helpMessage.findMany({ where: pending, orderBy: latest,
-    select: { id: true, words: true, userId: true, thread: { select: { game: { select: { name: true } } } },
+    select: { id: true, words: true, userId: true, fromMaker: true, thread: { select: { game: { select: { name: true } } } },
       reports: { where: active, select: { userId: true, madeAt: true } } } });
-  return rows.map(({ id, words, userId: writer, thread, reports }) =>
-    ({ id, words: [...words].slice(0, 140).join(""), game: thread.game.name, ...waitingSince(reports), own: ownOf(whose({ userId: writer, reports }), userId) }));
+  return rows.map(({ id, words, userId: writer, fromMaker, thread, reports }) =>
+    ({ id, from: from(fromMaker), words: [...words].slice(0, 140).join(""), game: thread.game.name, ...waitingSince(reports),
+      own: ownOf(whose({ userId: writer, reports }), userId) }));
 }
 
 const people = { userId: true, reports: { select: { userId: true } } } as const;
@@ -309,12 +320,12 @@ export const whoseAnswer = async (id: string) => whose(await prisma().helpMessag
 export async function caseForStaff(userId: string, id: string): Promise<Omit<AnswerCase, "own"> | null> {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
   const row = await prisma().helpMessage.findFirst({ where: { id, ...pending },
-    select: { words: true, madeAt: true, threadId: true,
-      thread: { select: { game: { select: { name: true, slug: true,
+    select: { words: true, madeAt: true, threadId: true, fromMaker: true,
+      thread: { select: { user: { select: summary.user.select }, game: { select: { name: true, slug: true,
         maker: { select: { name: true, makerPage: { select: { name: true } } } } } } } },
       reports: { where: active, select: { reason: true, note: true } } } });
   if (!row?.reports.length) return null;
-  const { words, madeAt, threadId, reports, thread: { game: { maker, ...game } } } = row;
+  const { words, madeAt, threadId, reports, fromMaker, thread: { user, game: { maker, ...game } } } = row;
   const messages = await prisma().helpMessage.findMany({ where: { threadId,
     OR: [{ madeAt: { lt: madeAt } }, { madeAt, id: { lt: id } }] },
     orderBy: [{ madeAt: "asc" }, { id: "asc" }],
@@ -325,7 +336,9 @@ export async function caseForStaff(userId: string, id: string): Promise<Omit<Ans
     reasons[report.reason]++;
     if (report.note) notes.push(report.note);
   }
-  return { id, game, studio: maker.makerPage?.name ?? maker.name, answer: { words, madeAt }, reasons, notes,
+  return { id, game, from: from(fromMaker),
+    // Whoever wrote it, and never the other one, who reported it.
+    by: fromMaker ? maker.makerPage?.name ?? maker.name : shownName(user), message: { words, madeAt }, reasons, notes,
     before: messages.map(({ hiddenAt, ...message }) => ({ ...message, hidden: hiddenAt !== null })) };
 }
 
@@ -339,14 +352,19 @@ export async function decide(by: Decider, id: string, messageId: string, decisio
   return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, { messageId, decision: input.decision, reason: input.reason ?? null }),
     limit: () => actionLimit(createRateLimiter(prisma(), clock), userId) }, async (tx, now) => {
     await lockAnswer(tx, messageId);
-    const target = await tx.helpMessage.findFirst({ where: { id: messageId, ...pending }, select: people });
+    const target = await tx.helpMessage.findFirst({ where: { id: messageId, ...pending }, select: { ...people, fromMaker: true } });
     const press = target && await decided(tx, by, whose(target));
     if (!press) return 404;
     const down = input.decision === "take_down";
     if (down) await tx.helpMessage.update({ where: { id: messageId },
       data: { hiddenAt: now, hiddenReason: input.reason, hiddenById: userId } });
-    const reporters = await tx.helpReport.findMany({ where: { messageId }, select: { userId: true } });
-    await recordOutcomes(tx, reporters.map(r => r.userId), "help_answer", down ? "taken_down" : "left_up", now);
+    const reporters = await tx.helpReport.findMany({ where: { messageId }, select: { userId: true, user: { select: { status: true } } } });
+    if (target.fromMaker) await recordOutcomes(tx, reporters.map(r => r.userId), "help_answer", down ? "taken_down" : "left_up", now);
+    else {
+      for (const { userId, user } of reporters) if (user.status === "active")
+        await tell(tx, { userId, at: now, kind: down ? "message_report_taken_down" : "message_report_left_up" });
+      if (down) await tell(tx, { userId: target.userId, at: now, kind: "message_taken_down", reason: input.reason });
+    }
     await tx.helpReport.deleteMany({ where: { messageId } });
     await appendRecord(tx, { actor: "person", ...press, at: now, action: down ? "report.message.take_down" : "report.message.leave_up",
       room: "reports", subjectKind: "message", subjectId: messageId,

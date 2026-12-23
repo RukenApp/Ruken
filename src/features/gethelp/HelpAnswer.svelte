@@ -1,5 +1,6 @@
 <!-- Xbox Game Pass conversation, studio.html#s-helpans -->
 <script lang="ts">
+  import HelpReport from "./HelpReport.svelte";
   import { tick, untrack } from "svelte";
   import { resolve } from "$app/paths";
   import Button from "../../lib/ui/Button.svelte";
@@ -15,8 +16,9 @@
     player: string; studio: string; state: "open" | "fixed"; madeAt: Date;
   };
   type Phase = "ready" | "sending" | "failed" | "sent" | "closed";
-  let { thread, now, initial, draft = $bindable("") }: {
-    thread: Conversation; now: number; initial?: Phase; draft?: string;
+  type Reporting = "report" | "reported" | "report-failed";
+  let { thread, now, initial, reporting, draft = $bindable("") }: {
+    thread: Conversation; now: number; initial?: Phase; reporting?: Reporting; draft?: string;
   } = $props();
   const copy = getWords(), w = pickGetHelpWords(copy.locale), a = w.answer;
   const { ago } = pickTalkWords(copy.locale);
@@ -25,6 +27,19 @@
   const words = $derived(readWords(draft));
   let action: HTMLElement;
   let previous: { words: string; key: ReturnType<typeof crypto.randomUUID> } | undefined;
+  let target = $state(untrack(() => reporting && thread.messages.find(message => !message.fromMaker)?.id));
+  let reported = $state(untrack(() => reporting === "reported"));
+  let trigger: HTMLElement | undefined;
+  function openReport(event: MouseEvent, id: string) {
+    trigger = event.currentTarget as HTMLElement;
+    reported = false;
+    target = id;
+  }
+  async function closeReport() {
+    target = undefined;
+    await tick();
+    trigger?.focus();
+  }
   async function submit() {
     if (!words || phase === "sending") return;
     if (previous?.words !== words) previous = { words, key: crypto.randomUUID() };
@@ -45,15 +60,18 @@
   }
 </script>
 
-<section data-help-answer data-state={phase}>
+<section data-help-answer data-state={target ? reported ? "reported" : "report" : phase} inert={!!target}>
   <h1>{a.title(player)}</h1>
   <p>{a.hint(player)}</p>
   <article>
     <small>{a.details(thread.game.name, w.topics[thread.topic], ago(now - thread.madeAt.getTime()))}</small>
     {#each thread.messages as message (message.id)}
       <div><b>{message.fromMaker ? thread.studio : player}</b>
-        {#if message.hidden}<p><strong>{w.thread.hidden}</strong></p>{/if}
-        <p>{message.words}</p></div>
+        {#if message.hidden}<p><strong>{message.fromMaker ? w.thread.hidden : w.thread.hiddenMessage}</strong></p>{/if}
+        {#if message.words !== null}<p>{message.words}</p>{/if}
+        {#if !message.fromMaker && !message.hidden}
+          <Button variant="link" onclick={event => openReport(event, message.id)}>{a.report}</Button>
+        {/if}</div>
     {/each}
     {#if phase === "sent"}<div><b>{thread.studio}</b><p>{draft.trim()}</p></div>{/if}
   </article>
@@ -72,6 +90,10 @@
     {/if}
   </footer>
 </section>
+{#if target}
+  <HelpReport to="make/{thread.game.slug}/help/{thread.id}/messages/{target}/report" title={a.report} sent={w.report.sentMaker}
+    {reported} failed={reporting === "report-failed"} onclose={closeReport} onsent={() => reported = true} />
+{/if}
 
 <style>
   section { max-height: calc(100dvh - var(--top-row-height) - var(--menu-clear)); overflow: auto; scroll-padding: var(--space-3); }

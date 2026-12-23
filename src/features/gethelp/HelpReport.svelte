@@ -10,8 +10,9 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { retryableSend } from "./request.ts";
 
-  let { messageId, reported, failed = false, onclose, onsent }: {
-    messageId: string; reported: boolean; failed?: boolean; onclose: () => void; onsent: () => void;
+  let { to, title, sent, reported, failed = false, onclose, onsent }: {
+    /** The address that takes it, what the button that opened this said, and what happens next. */
+    to: string; title: string; sent: string; reported: boolean; failed?: boolean; onclose: () => void; onsent: () => void;
   } = $props();
   const copy = getWords(), w = pickGetHelpWords(copy.locale), r = w.report;
   const choices = Object.entries(r.reasons).map(([value, title]) => ({ value, title }));
@@ -29,16 +30,16 @@
     busy = true;
     failure = false;
     try {
-      await post("help/messages/" + messageId + "/report", { reason, note: note.trim() });
+      await post(to, { reason, note: note.trim() });
       if (!closed) onsent();
     } catch { failure = true; }
     finally { busy = false; }
   }
 </script>
 
-<Card open look="solid" title={reported ? r.thanks : w.thread.report} onclose={close}
+<Card open look="solid" title={reported ? r.thanks : title} onclose={close}
   onlanguage={() => language = true} holdsWords={!reported && !!note.trim()}>
-  {#if reported}<p role="status">{r.sent}</p>
+  {#if reported}<p role="status">{sent}</p>
   {:else}
     <div class="help-report" inert={busy}>
       <p>{r.title}</p>

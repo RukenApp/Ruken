@@ -32,7 +32,7 @@ async function open({ checks, userId }: Access): Promise<Open[]> {
       kind: "page" as const, id: page.handle, subject: page.userId, title: page.name, about: "@" + page.handle })),
     ...[...reviews, ...talks].map(post => ({ ...waiting(post), kind: post.kind, id: post.id, subject: post.id,
       title: post.words || ("stars" in post && post.stars ? { stars: post.stars } : ""), about: post.game.name })),
-    ...help.map(answer => ({ ...waiting({ ...answer, version: "" }), kind: "maker" as const, id: answer.id, subject: answer.id, title: answer.words, about: answer.game })),
+    ...help.map(answer => ({ ...waiting({ ...answer, version: "" }), kind: answer.from, id: answer.id, subject: answer.id, title: answer.words, about: answer.game })),
   ];
   // A thing and its reports are read one after the other, so one decided in between comes with none left.
   return rows.filter(({ count }) => count).sort((a, b) => b.count - a.count || (a.since < b.since ? -1 : a.since > b.since ? 1 : a.id < b.id ? -1 : 1));
@@ -45,21 +45,22 @@ function whoseOf({ checks, userId }: Access, { kind, id, subject }: Open): Promi
     case "page": return whosePage(subject);
     case "talk": return whosePost({ talkId: id });
     case "reply": return whosePost({ replyId: id });
-    case "maker": return whoseAnswer(id);
+    case "maker": case "player": return whoseAnswer(id);
     default: return whoseReview(kind, id);
   }
 }
 
+const isMessage = (kind: Open["kind"]) => kind === "maker" || kind === "player";
 /** What the record calls a kind of thing. The ones it calls the same as the queue does aren't here. */
-const nameOf = ({ kind, subject }: Pick<Open, "kind" | "subject">) => (kind === "maker" ? "message" : kind) + " " + subject;
+const nameOf = ({ kind, subject }: Pick<Open, "kind" | "subject">) => (isMessage(kind) ? "message" : kind) + " " + subject;
 
 /** What the AI is asked about one thing. An answer from before `since` was about something else. */
 function aboutOf(row: Pick<Open, "kind" | "subject">, since: Date) {
   const [kind, id] = nameOf(row).split(" ") as [string, string];
   return { purpose: ["game", "page", "message"].includes(kind) ? "report" : "post", kind, id, since };
 }
-/** A game or a page counts from its oldest report, and a post from when its words last changed, which is its version. A maker's answer never changes. */
-const judged = ({ kind, since, version }: Open) => new Date(kind === "maker" ? 0 : kind === "game" || kind === "page" ? since : version);
+/** A game or a page counts from its oldest report, and a post from when its words last changed, which is its version. A message in a help chat never changes. */
+const judged = ({ kind, since, version }: Open) => new Date(isMessage(kind) ? 0 : kind === "game" || kind === "page" ? since : version);
 /** What the AI found on a page or a game. With no report left there is nothing to judge. */
 const foundOn = async (access: Access, row: Pick<Open, "kind" | "subject">, reports: { madeAt: Date }[]) =>
   reports.length ? findingFor(access, aboutOf(row, new Date(waitingSince(reports).since))) : null;
