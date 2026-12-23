@@ -105,7 +105,7 @@
 {#snippet facts(rows: { title: string; line: string }[])}<div>{#each rows as { title, line } (title)}<Row {title} {line} />{/each}</div>{/snippet}
 
 <KeepClear />
-<StaffPage {onback} title={w.title} room="ai" back="/staff/desk" phase={asking || answering ? "asking" : saving ? "saving" : "ready"} blocked={!!asking || answering}>
+<StaffPage {onback} title={w.title} room="ai" back="/staff/desk" phase={asking || answering ? "asking" : saving ? "saving" : "ready"} blocked={!!asking}>
   <div class="tiles">
     {#if rest}
       <Tile title={w.month}>

@@ -72,7 +72,7 @@
   }
 </script>
 
-<StaffPage {onback} title={w.title} room="owner" back="/staff/desk" phase={asking || open ? "asking" : saving ? "saving" : "ready"} blocked={!!asking || !!open}>
+<StaffPage {onback} title={w.title} room="owner" back="/staff/desk" phase={asking || open ? "asking" : saving ? "saving" : "ready"} blocked={!!asking}>
   <p>{view.people.length ? w.line : w.soloLine}</p>
   <div class="tiles" data-change="only" tabindex="-1">
     {#each view.asks as one (one.id)}
