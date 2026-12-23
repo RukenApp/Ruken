@@ -295,8 +295,10 @@ it("practises on no game sent back as unfit to show, and on none its maker has c
 it("shows whoever looks over a call what was written, and nobody else", async () => {
   const kai = await learner(), hide = hiddenFor("private_info"), down = "report.post.take_down", on = (subjectId: string) => callBy(db, kai.id, { action: down, subjectKind: "talk", subjectId });
   const same = await on(await talkBy(undefined, hide)), changed = await on(await talkBy(undefined, { ...hide, changedAt: new Date(Date.now() + 9000) })), left = await on(await talkBy(await writer("pending_deletion"), hide));
+  // Put back after the AI hid it: a call like any other.
+  const back = await callBy(db, kai.id, { action: "held.put_back", subjectKind: "talk", subjectId: await talkBy(undefined, { body: "Jump late." }) });
   const page = await callBy(db, kai.id), posts = async () => Object.fromEntries((await weekOf(leader, kai.id)).calls.map(({ id, post }) => [id, post]));
-  expect(await posts()).toEqual({ [same]: { kind: "talk", game: GAMES[0].name, title: "Tips?", words: "I live at 5 Example Road" }, [changed]: undefined, [left]: undefined, [page]: undefined });
+  expect(await posts()).toEqual({ [same]: { kind: "talk", game: GAMES[0].name, title: "Tips?", words: "I live at 5 Example Road" }, [back]: { kind: "talk", game: GAMES[0].name, title: "Tips?", words: "Jump late." }, [changed]: undefined, [left]: undefined, [page]: undefined });
   expect(JSON.stringify(await myWeek(kai))).not.toContain("Example Road");
   // Once it is looked over nobody needs it again. Someone who was second gets the page as it is now.
   expect((await lookOver(owner, same, { agreed: true })).status).toBe(200);

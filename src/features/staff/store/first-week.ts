@@ -16,6 +16,7 @@ type Tx = Prisma.TransactionClient;
 export const CALLS: readonly string[] = [
   "game.let_in", "game.send_back", "game.take_down", "report.game.leave_up", "report.game.take_down", "report.post.leave_up", "report.post.take_down",
   "report.message.leave_up", "report.message.take_down", "report.page.leave_up", "report.page.take_down", "held.show", "held.keep_out",
+  "held.keep_hidden", "held.put_back",
   "account.strike", "account.hold", "account.lift", "appeal.change", "appeal.keep", "refund.done",
 ];
 const MOST_PAGES = 20;
@@ -120,7 +121,7 @@ const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.
  * each of those, as only the Owner may know that something is locked.
  */
 export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post: CallWords } | { page: string }>> {
-  const posts = lines.filter(({ action }) => POST_CALLS.includes(action)), db = prisma(), owner = { status: "active" } as const;
+  const posts = lines.filter(({ subjectKind }) => ["review", "answer", "talk", "reply"].includes(subjectKind!)), db = prisma(), owner = { status: "active" } as const;
   const about = (...kinds: string[]) => ({ in: lines.flatMap(({ subjectKind, subjectId }) => kinds.includes(subjectKind!) ? [subjectId!] : []) });
   const [written, messages, checks] = await Promise.all([
     writtenIn(posts),
