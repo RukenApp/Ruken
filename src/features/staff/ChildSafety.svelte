@@ -29,7 +29,7 @@
     {#if rows.length}
       <Tile {title}>
         <div>{#each rows as row (row.id)}
-          <Row title={w.kinds[row.kind]} line={w.row(row.name, said(row))} href={resolve("/staff/child-safety/[id=id]", { id: row.id })} />
+          <Row title={w.kinds[row.kind]} line={w.row(row.name ?? w.cleared, said(row))} href={resolve("/staff/child-safety/[id=id]", { id: row.id })} />
         {/each}</div>
       </Tile>
     {/if}

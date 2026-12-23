@@ -510,7 +510,7 @@ It is waiting for review.
   await staff({ do: "take-down", reason: "It copies another game." });
   for (const body of [{}, { words: " " }, { words: 7 }]) expect((await askAgain(body)).status).toBe(400);
   expect(await cli("look-again moon-run I drew it all myself."))
-    .toBe("We'll look at Moon Run again. A different person looks. We'll tell you in your Studio inbox.\n");
+    .toBe("We'll look at Moon Run again. We'll tell you in your Studio inbox.\n");
   expect(await db.prisma.appeal.findMany({ select: { userId: true, subjectKind: true, words: true, decision: true } }))
     .toEqual([{ userId, subjectKind: "game", words: "I drew it all myself.", decision: null }]);
   const twice = await askAgain({ words: "Please." });

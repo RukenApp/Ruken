@@ -59,5 +59,5 @@ const answer = (action: string, body: object, rest: Partial<Drive> = {}, says: P
 
 /** Unit H's presses. */
 export const drives: Drive[] = [...locks, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
-  answer("child_safety.report", { do: "report", number: "12345" }, { status: 204 }), answer("child_safety.not_harm", { do: "not-harm" }, {}, { detail: { back: true } }),
+  answer("child_safety.report", { do: "report", number: "12345" }, { status: 204 }), answer("child_safety.not_harm", { do: "not-harm", gone: false }, {}, { detail: { back: true } }),
   held("held.show", { do: "show" }), held("held.keep_out", { do: "keep-out", reason: "scam" }, "scam")];

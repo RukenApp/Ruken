@@ -11,7 +11,7 @@ import { appendRecord, blot, tell, type Press } from "../../record/record.ts";
 import { undoHidden } from "../../reviews/reviews.ts";
 import { undoHiddenPost } from "../../talks/talks.ts";
 import { may, type Power } from "../jobs.ts";
-import { aloneWith, stillOnStaff, type Presser } from "../repository.ts";
+import { aloneWith, atWork, stillOnStaff, type Presser } from "../repository.ts";
 
 // Look again (staff spec, section 4.3): what a player asked about, and the second look at it. An ask names the decision and not
 // the thing. A maker's ask is about a `GameReview`. One about a take-down is answered here. One about a game that was sent back
@@ -190,12 +190,32 @@ const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, a
     WHEN a."subjectKind" = 'answer' THEN EXISTS (SELECT 1 FROM "ReviewAnswer" p WHERE p."reviewId" = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     WHEN a."subjectKind" = 'talk' THEN EXISTS (SELECT 1 FROM "Talk" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     WHEN a."subjectKind" = 'reply' THEN EXISTS (SELECT 1 FROM "TalkReply" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
-    WHEN a."subjectKind" = 'game' THEN EXISTS (SELECT 1 FROM "GameReview" r JOIN "Game" g ON g.id = r."gameId" WHERE r.id = a."subjectId" AND r.decision = 'taken_down' AND g.state = 'taken_down')
+    WHEN a."subjectKind" = 'game' THEN EXISTS (SELECT 1 FROM "GameReview" r JOIN "Game" g ON g.id = r."gameId" WHERE r.id = a."subjectId" AND r.decision = 'taken_down' AND g.state = 'taken_down'
+      AND NOT EXISTS (SELECT 1 FROM "GameReview" n WHERE n."gameId" = g.id AND n."createdAt" > r."createdAt"))
     ELSE false END`;
 
 /** How many wait. */
 export async function appealsWaiting(kinds: readonly LookKind[], viewer: Reader): Promise<number> {
   const [row] = await prisma().$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n ${waitingSql(kinds, viewer, now())}`);
+  return row?.n ?? 0;
+}
+
+/** Whose case each ask is, as `lookSeat` reads it: who asked, who made the first call or said the second yes, and the maker of the game a post is on. */
+const whoseSql = Prisma.sql`ARRAY[a."userId", a."firstCallById", CASE
+    WHEN a."subjectKind" = 'hold' THEN (SELECT s."answeredById" FROM "AccountHold" h JOIN "StaffAsk" s ON s."subjectId" = h."userId"
+      WHERE h.id = a."subjectId" AND h.until IS NULL AND s.kind = 'ban' AND s.answer = 'yes' AND s."subjectKind" = 'account' ORDER BY s."answeredAt" DESC LIMIT 1)
+    WHEN a."subjectKind" IN ('review', 'answer') THEN (SELECT g."makerUserId" FROM "PlayerReview" p JOIN "Game" g ON g.id = p."gameId" WHERE p.id = split_part(a."subjectId", '.', 1))
+    WHEN a."subjectKind" = 'talk' THEN (SELECT g."makerUserId" FROM "Talk" t JOIN "Game" g ON g.id = t."gameId" WHERE t.id = split_part(a."subjectId", '.', 1))
+    WHEN a."subjectKind" = 'reply' THEN (SELECT g."makerUserId" FROM "TalkReply" r JOIN "Talk" t ON t.id = r."talkId" JOIN "Game" g ON g.id = t."gameId" WHERE r.id = split_part(a."subjectId", '.', 1))
+  END]`;
+/** How many of them this person can answer. One that is their own case waits for someone else, unless nobody else could: `lookSeat`, for all of them at once. */
+export async function appealsToAnswer(kinds: readonly LookKind[], viewer: Reader): Promise<number> {
+  const can = await atWork();
+  const [row] = await prisma().$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM (SELECT ${whoseSql} AS whose, CASE
+      WHEN a."subjectKind" = 'hold' AND EXISTS (SELECT 1 FROM "AccountHold" h WHERE h.id = a."subjectId" AND h.reason = 'child_safety')
+        OR a."subjectKind" = 'strike' AND EXISTS (SELECT 1 FROM "AccountStrike" s WHERE s.id = a."subjectId" AND s.reason = 'child_safety') THEN ${can("owner")}::text[]
+      WHEN a."subjectKind" IN ('hold', 'strike') THEN ${can("lift")}::text[] ELSE ${can("reports")}::text[] END AS able
+    ${waitingSql(kinds, viewer, now())}) asks WHERE NOT whose @> ARRAY[${viewer.id}] OR able <@ whose`);
   return row?.n ?? 0;
 }
 

@@ -222,7 +222,8 @@ model StaffAssignment {
   @@unique([userId, role])
 }
 
-/// Fixed-window request counters, in better-auth's `rateLimit` shape. `lastRequest` is epoch milliseconds.
+/// Fixed-window request counters, in better-auth's `rateLimit` shape. `lastRequest` is epoch milliseconds. Better-auth deletes
+/// rows whose `lastRequest` is over an hour ago. `job:child-safety` counts nothing: it says when that job last ran, 100 years ahead.
 model RateLimit {
   id          String @id @default(cuid(2))
   key         String @unique

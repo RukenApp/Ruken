@@ -17,7 +17,7 @@ export const words = {
   stopped: (game: string) => `No more updates about ${game}`,
   // Ask us to look again. The card itself is in the shared words.
   lookAgain: {
-    asked: "We'll look again. A different person looks. We'll tell you in your inbox.", kept: "We looked again. Our call stands.",
+    asked: "We'll look again. We'll tell you in your inbox.", kept: "We looked again. Our call stands.",
     later: "You've asked us to look again too many times today. Try again tomorrow.",
     gone: "This changed while you were writing. Open this page again to see how it is now.",
   },

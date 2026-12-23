@@ -39,7 +39,7 @@ async function reported(db: Awaited<ReturnType<typeof settingsFixture>>["db"], r
   await db.pageReport.create({ data: { userId: reporter.id, pageUserId: id, reason, note: "Please check " + tag, madeAt: at, changedAt: at } });
   const told = (userId: string) => db.moderationNotice.findMany({ where: { userId }, select: { kind: true, reason: true } });
   return { id, name, handle, path: "/@" + handle, note: "Please check " + tag,
-    secrets: [reporter.id, reporter.name!, reporter.email, id],
+    secrets: [reporter.id, reporter.name!, reporter.email],
     heard: () => told(reporter.id), told: () => told(id),
     change: () => db.makerPage.update({ where: { userId: id }, data: { oneLine: "Something new." } }),
     lines: () => db.staffRecord.findMany({ where: { subjectId: id }, orderBy: { at: "asc" }, select: { action: true, actorId: true } }),
@@ -92,6 +92,7 @@ test("a reported page is taken down and the reporter hears", async ({ page, brow
     // The address is there to read, never to follow.
     await expect(room.getByText("https://free-gems.example/")).toBeVisible();
     await expect(room.locator('a[href*="free-gems"]')).toHaveCount(0);
+    await expect(room.getByRole("link", { name: "Open their account" })).toHaveAttribute("href", "/staff/accounts/" + moss.id);
     for (const secret of moss.secrets) expect(await page.content()).not.toContain(secret);
     await check(page);
     await page.getByRole("button", { name: "Take it down", exact: true }).click();

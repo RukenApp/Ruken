@@ -7,6 +7,7 @@ import { STRIKE_REASONS, type StrikeReason } from "../../../src/features/account
 import { APPEAL_KINDS, type AppealKind } from "../../../src/features/actions/appeals.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { AccountView, LookView, RecordView } from "../../../src/features/staff/staff.browser.ts";
+import { looksToAnswer } from "../../../src/features/staff/staff.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -77,8 +78,12 @@ async function answer(who: Who, id: string, body: object = { do: "change", why: 
 }
 async function room(who: Who) {
   const { load } = await import("../../../src/routes/staff/reports/look-again/+page.server.ts");
-  return (await inside(async () => await load(event(who, {})) as { view: LookView })).view.rows;
+  const { rows } = (await inside(async () => await load(event(who, {})) as { view: LookView })).view;
+  // The Desk counts, in one query, the ones the list lets them answer.
+  expect(await toAnswer(who)).toBe(rows.filter(({ seat }) => seat !== "first").length);
+  return rows;
 }
+const toAnswer = (who: Who) => inside(() => looksToAnswer({ userId: staffer(who), staff: here[who] } as never));
 async function counted(who: Who) {
   const { load } = await import("../../../src/routes/staff/reports/+page.server.ts");
   return (await inside(async () => await load(event(who, {})) as { again: number })).again;
