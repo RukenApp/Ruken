@@ -10,6 +10,8 @@ import { checkPage } from "../inbox/check-page.ts";
 import { maker, staff } from "./held-people.ts";
 
 async function check(page: Page) {
+  // A card fades in on some layouts; half faded, its colours aren't the ones people read.
+  await page.locator("dialog[open]").evaluateAll(cards => Promise.all(cards.flatMap(card => card.getAnimations().map(({ finished }) => finished))));
   await page.evaluate(() => scrollTo(0, 0));
   await checkPage(page);
 }
@@ -90,6 +92,7 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
     await reach(owner.page, done);
     await owner.page.keyboard.press("Enter");
     const right = owner.page.getByRole("dialog", { name: "Is 123456789 right?" });
+    await expect(right).toBeVisible();
     await check(owner.page);
     await reach(owner.page, press(right, "Reported"));
     await owner.page.keyboard.press("Enter");
