@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { standing } from "../../../src/features/accounts/accounts.ts";
+import { told, type RecordView } from "../../../src/features/staff/record-lines.ts";
+import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import type { AccountView, Decided, Refused } from "../../../src/features/staff/staff.browser.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -68,9 +70,9 @@ it("goes from a warning to 7 days and 30 days, then says a 4th strike needs more
   expect(holds.map(one => [days(one), one.kind, one.strikeId, one.madeById])).toEqual([[7, "days", strikes[1]!.id, staffer], [30, "days", strikes[2]!.id, staffer]]);
   expect(told).toEqual([{ kind: "strike", reason: "scam", studio: false }, { kind: "hold", reason: "hateful", studio: false }, { kind: "hold", reason: "scam", studio: false }]);
   expect(lines.map(({ action, actorId, job, room, subjectKind, why, detail, doneAlone }) => ({ action, actorId, job, room, subjectKind, why, detail, doneAlone }))).toEqual([
-    { why: "A scam or stealing info: Asked for a password.", job: "checker" as const, detail: { reason: "scam", step: "warning", days: 0 } },
-    { why: "Mean or hateful", job: "lead" as const, detail: { reason: "hateful", step: "seven", days: 7 } },
-    { why: "A scam or stealing info", job: "lead" as const, detail: { reason: "scam", step: "thirty", days: 30 } },
+    { why: "Asked for a password.", job: "checker" as const, detail: { reason: "scam", step: "warning", days: 0 } },
+    { why: null, job: "lead" as const, detail: { reason: "hateful", step: "seven", days: 7 } },
+    { why: null, job: "lead" as const, detail: { reason: "scam", step: "thirty", days: 30 } },
   ].map(line => ({ action: "account.strike", actorId: staffer, room: "safety", subjectKind: "account", doneAlone: false, ...line })));
 
   const fourth = await press(id, strike({ step: "forGood" }));
@@ -102,7 +104,7 @@ it("suspends for the days that were picked, and only once at a time", async () =
   expect(first.said.standing).toMatchObject({ next: "warning", strikes: [], hold: { reason: "scam", until: first.said.until } });
   const { strikes, holds, told, lines } = await kept(id);
   expect([strikes, holds.map(one => [days(one), one.strikeId]), told]).toEqual([[], [[30, null]], [{ kind: "hold", reason: "scam", studio: false }]]);
-  expect(lines).toMatchObject([{ action: "account.hold", job: "checker", why: "A scam or stealing info: Three people wrote in.", detail: { reason: "scam", days: 30 } }]);
+  expect(lines).toMatchObject([{ action: "account.hold", job: "checker", why: "Three people wrote in.", detail: { reason: "scam", days: 30 } }]);
   expect([await press(id, hold({ days: 1 }))].map(({ status, said }) => [status, said.says])).toEqual([[409, "They're already suspended."]]);
   // A strike can still be given, and a suspension that ends later is the one they are told about.
   const struck = await press(id, strike());
@@ -131,6 +133,22 @@ it("lifts every suspension that runs, leaves the strike, and says why in the rec
   expect(await kept(id)).toEqual(after);
   await db.accountHold.updateMany({ where: { userId: id }, data: { liftedById: "another" } });
   expect((await press(id, lift(running))).status).toBe(409);
+});
+
+it("says each decision once in the Record, with its reason and what staff wrote", async () => {
+  const id = await person({ name: "Pebble" });
+  await press(id, strike({ note: "Asked for a password." }));
+  const { said } = await press(id, hold({ reason: "harassment", days: 1 }));
+  await press(id, lift(said.standing.hold!.id));
+  const { load } = await import("../../../src/routes/staff/record/+page.server.ts");
+  const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await load(event(id, "lead", []))) });
+  const { view } = await response.json() as { view: RecordView }, w = pickStaffWords("en");
+  const lines = view.lines.filter(({ about }) => about?.name === "Pebble").map(line => told(line, w));
+  expect(lines.map(({ said, why, room, alone }) => [said.replace(/^.*? (?=lifted|suspended|gave)/, ""), why, room, alone])).toEqual([
+    ["lifted the suspension of Pebble", "It was a mix-up", w.rooms.safety, ""],
+    ["suspended Pebble", "Going after someone", w.rooms.safety, ""],
+    ["gave Pebble a strike", "Asked for a password, A scam or stealing info", w.rooms.safety, ""],
+  ]);
 });
 
 it("never lifts a suspension the person who pressed had not seen", async () => {

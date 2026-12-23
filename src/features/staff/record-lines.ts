@@ -51,12 +51,14 @@ const own = <T>(rows: Record<string, T>, key: string): T | undefined => Object.h
 /** Other words follow a reason, so it goes without its own full stop. */
 const bare = (reason: string) => reason.replace(/[\s.,;:]+$/, "");
 
-function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords) {
+function reasonOf({ code, part }: RoomLine["reasons"][number], action: string, w: StaffWords) {
   const r = w.record;
   if (part) {
     const said = reasonsFor(part as Fix["part"]).find(reason => reason.code === code)?.staff, named = own(pickMakerWords(w.locale).checks.parts, part)?.[0];
     return said && named && r.onPart(bare(said), named);
   }
+  // A strike and a suspension have a list of their own, with some of the same codes.
+  if (action.startsWith("account.")) return own(w.standing.reasons, code);
   return own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
 }
 
@@ -72,7 +74,7 @@ export function told(line: RoomLine, w: StaffWords) {
     said: !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, subject),
     job: line.job ? w.jobs[line.job].name : "",
     room: own(w.rooms, line.room) ?? line.room,
-    why: [line.why ?? "", ...line.reasons.map(reason => reasonOf(reason, w) ?? reason.code)].map(bare).filter(Boolean).join(", "),
+    why: [line.why ?? "", ...line.reasons.map(reason => reasonOf(reason, line.action, w) ?? reason.code)].map(bare).filter(Boolean).join(", "),
     alone: line.doneAlone ? w.shell.alone : "",
   };
 }

@@ -1,4 +1,5 @@
 import { expect, it } from "bun:test";
+import { STRIKE_REASONS } from "../../../src/features/accounts/accounts.browser.ts";
 import { REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
 import { codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
@@ -52,6 +53,9 @@ it("says why, with the words of the reasons that were picked", () => {
   expect(why({ reasons: [{ code: "spam" }] })).toBe("It's spam");
   expect(why({ reasons: [{ part: "name", code: "rude" }, { part: "about", code: "something_else" }] })).toBe("It's rude (Name), Something else (About)");
   expect(why({ reasons: [{ part: "name", code: "rude" }] })).not.toBe("rude");
+  // The list for strikes has words of its own for the same codes.
+  expect(why({ action: "account.strike", why: "Asked for a password.", reasons: [{ code: "scam" }] })).toBe("Asked for a password, A scam or stealing info");
+  for (const code of STRIKE_REASONS) expect(why({ action: "account.hold", reasons: [{ code }] })).toBe(w.standing.reasons[code]);
   expect(why({ reasons: [{ code: "toString" }] })).toBe("toString");
   for (const code of REFUSAL_REASONS) expect(why({ reasons: [{ code }] })).toBe(w.held.reasons[code]);
 });

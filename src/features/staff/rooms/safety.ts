@@ -6,6 +6,7 @@ import { blot } from "../../record/record.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { takeStanding } from "../repository.ts";
 import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Decided, type Refused, type Standing } from "./safety.browser.ts";
+import { pressOf } from "./record.ts";
 import type { PressRun } from "./shell.ts";
 
 const { shell: words, account, standing: w } = pickStaffWords("en");
@@ -50,19 +51,18 @@ function readPress(fields: Record<string, unknown>) {
 
 /** Gives a strike, suspends, or lifts a suspension. */
 export const decideStanding: PressRun = async (access, fields, { request, params }) => {
-  const { staff, userId, needs } = access, about = params.id ?? "", on = { own: about === userId, job: null };
+  const { userId, needs } = access, about = params.id ?? "", on = { own: about === userId, job: null };
   needs(fields.do === "lift" ? "lift" : "reports", on);
   const input = readPress(fields), id = request.headers.get("Idempotency-Key");
   if (!input || !id || !commandId.test(id)) return empty(400);
   if (!(await takeStanding(userId)).allowed) throw new GameError(words.limited, 429);
   // All staff read a note, so what is personal in it is blotted out first.
   const blotted = (note: string | null) => note && blot(note, new Date(systemClock.epochMs()));
-  const press = { actorId: userId, job: staff.job, doneAlone: false }, rows = standing();
-  const because = (reason: keyof typeof w.reasons, note: string | null) => w.reasons[reason] + (note ? ": " + note : "");
+  const press = pressOf(access), rows = standing();
   const decided = await (input.do === "lift" ? rows.lift(about, { ...press, why: input.why }, input)
-    : input.do === "hold" ? rows.hold(about, { ...press, why: because(input.reason, input.note) },
+    : input.do === "hold" ? rows.hold(about, { ...press, why: input.note ?? undefined },
       { ...input, id, note: input.note && blotted(w.holdNote(w.reasons[input.reason], input.note)) })
-    : rows.strike(about, { ...press, why: because(input.reason, input.note) },
+    : rows.strike(about, { ...press, why: input.note ?? undefined },
       { ...input, id, note: blotted(input.note) }));
   if (decided === "missing") return empty(404);
   if (typeof decided === "string") return Response.json({ says: refusals[decided], standing: await standingOf(about) } satisfies Refused, { status: 409 });
