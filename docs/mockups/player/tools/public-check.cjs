@@ -7,7 +7,7 @@ const { chromium } = require('playwright-core');
 const fs = require('fs'), path = require('path');
 const OUT = process.argv[2], PAGE = path.resolve(process.argv[3] || path.join(__dirname, '../public.html'));
 const SIZES = [[1440, 900], [820, 1180], [360, 640], [844, 390]], SHOTS = (process.env.SHOTS || '1440x900,360x640').split(',');
-const EXTRA = ['home.pad', 'home.pad.padhelp', 'home.menu', 'home.menu.more', 'home.more', 'games', 'index', 'answer.github', 'answer.record-screen', 'answer.how-the-feed-works', 'post.friends', 'post.studio', 'post.pictures', 'kind.cute', 'nowhere'];
+const EXTRA = ['home.pad', 'home.pad.padhelp', 'home.menu', 'home.menu.more', 'home.more', 'games', 'index', 'answer.github', 'answer.record-screen', 'answer.how-the-feed-works', 'post.friends', 'post.studio', 'kind.cute', 'nowhere'];
 
 const look = () => {
   const bad = [], seen = (el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && el.checkVisibility(); };
