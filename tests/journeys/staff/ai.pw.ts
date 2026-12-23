@@ -90,11 +90,12 @@ test("a maker asks a person to look again at new files the AI sent back", async 
     await button("Ask us to look again").click();
     const card = page.getByRole("dialog");
     await waitForState(card.locator(".appeal"), "empty");
+    await expect(card).toContainText("A person looks this time.");
     await card.getByRole("textbox").fill("It has no ads.");
     await card.getByRole("button", { name: "Send", exact: true }).click();
-    await waitForState(card.locator("p[data-state]"), "asked");
-    await card.getByRole("button", { name: "Done", exact: true }).click();
+    // The game waits again as it is, so its page is another one.
     await expect(page.locator("#sentback")).toHaveCount(0);
+    await expect(page.locator('[data-look-again="asked"]')).toBeVisible();
     expect(await db.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({ state: "live", pendingPullId: newFiles, toFix: [] });
     // It is a person's now, whatever the AI thinks of it.
     expect((await page.request.post("/jobs/staff-ai", { headers: { authorization: "Bearer local-journeys-only" } })).status()).toBe(200);

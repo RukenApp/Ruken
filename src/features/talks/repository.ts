@@ -424,6 +424,15 @@ export async function repliesOf(viewer: Reader, talkId: string, offset = 0, unde
 const reports = { where: { user: active }, select: { reason: true, note: true, changedAt: true },
   orderBy: { changedAt: "desc" } } as const;
 
+/** Shows a talk or a reply that was taken down, in the transaction of the second look, which holds its row. */
+export async function undoHiddenPost(tx: Tx, post: Post) {
+  const data = { hiddenAt: null, hiddenById: null, hiddenReason: null };
+  if ("replyId" in post) {
+    const { talkId } = await tx.talkReply.update({ where: { id: post.replyId }, data, select: { talkId: true } });
+    await recount(tx, talkId);
+  } else await tx.talk.update({ where: { id: post.talkId }, data });
+}
+
 /** Whose case a post is. Taking it down closes the reports on the replies under it, so those count too. */
 export async function whosePost(post: Post, db: Tx = prisma()): Promise<Whose> {
   const under = "replyId" in post ? { parentId: post.replyId } : post, game = { select: { makerUserId: true } };

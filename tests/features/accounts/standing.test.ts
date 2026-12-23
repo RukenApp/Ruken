@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { daysAfter, fadesAfter, nextStep, STEP_REASONS, STRIKE_REASONS, strikeState } from "../../../src/features/accounts/standing.ts";
+import { daysAfter, fadesAfter, nextStep, saidReason, STEP_REASONS, STRIKE_REASONS, strikeState } from "../../../src/features/accounts/standing.ts";
 
 const given = new Date("2026-12-22T10:00:00Z"), later = (days: number) => daysAfter(given, days);
 const strike = (at = given, liftedAt: Date | null = null) => ({ fadesAt: fadesAfter(at), liftedAt });
@@ -22,4 +22,9 @@ it("counts no strike that faded or was lifted", () => {
 
 it("gives no strike for the three reasons that go straight to gone for good", () => {
   expect(STRIKE_REASONS.filter(reason => !STEP_REASONS.includes(reason))).toEqual(["child_safety", "fraud", "threats"]);
+});
+
+it("never says out loud that an account was suspended for harming a child", () => {
+  expect(saidReason("child_safety")).toBe("other");
+  for (const reason of STRIKE_REASONS.filter(reason => reason !== "child_safety")) expect(saidReason(reason)).toBe(reason);
 });

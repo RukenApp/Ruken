@@ -3,12 +3,12 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, type Decision } from "../games/games.ts";
-import type { Decider } from "../actions/actions.ts";
+import type { AppealState, Decider } from "../actions/actions.ts";
 import type { NewLine, Press } from "../record/record.ts";
 import { acceptanceWords } from "./acceptance.ts";
 import { sendDay } from "./decision-day.ts";
 import type { Call, ReviewSnapshot } from "./ports.ts";
-import { checksRepository } from "./repository.ts";
+import { askable, checksRepository } from "./repository.ts";
 import { heldParts, lookAnswer, standing, type Case } from "./review.ts";
 import type { ReviewOrder } from "./review-order.ts";
 import { dayWords, decisionDaysDue, nextDecisionDay } from "./seats.ts";
@@ -223,7 +223,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     }, tx);
   }
 
-  /** A maker asks a person to look at a game the AI sent back. */
+  /** A maker asks a different person to look at a game that was sent back or taken down. */
   async function askAgain(userId: string, slug: string, said: unknown) {
     const why = typeof said === "string" ? said.trim() : "";
     if (!why || why.includes("\0")) throw new GameError(words.askWhy);
@@ -273,7 +273,8 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     const fixes = !pending && newest?.decision === "sent_back" && ["live", "sent_back"].includes(game.state)
       ? newest.parts.map(p => ({ part: p.part, reason: makerWords(p.part, p.reason, p.note, game.name), fixed: !game.toFix.includes(p.part) })) : [];
     const byAi = fixes.length > 0 && await rows.byAi(game.id, newest!.decidedAt);
-    return { state: game.state, reason: game.stateReason, releasedAt: game.releasedAt, accepted, waiting, fixes, byAi };
+    const look: AppealState | null = !newest ? null : await rows.askOn(newest.id) ?? (askable(game, newest) ? "open" : null);
+    return { state: game.state, reason: game.stateReason, releasedAt: game.releasedAt, accepted, waiting, fixes, byAi, look };
   }
 
   return {

@@ -5,7 +5,7 @@ import type { Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { staffRolesOf } from "../accounts/accounts.ts";
 import { applyDecision, createReports, GameError, gamesRepository, ownGameOr404, reportRepository, sendAsIs, type Decision } from "../games/games.ts";
-import { actionLimit, decided, ownOf, waitingSince, recordOutcomes, type Decider, type Whose } from "../actions/actions.ts";
+import { actionLimit, appealLimit, decided, keepAppeal, ownOf, waitingSince, recordOutcomes, type AppealState, type Decider, type Whose } from "../actions/actions.ts";
 import { countedMs, playRepository, reviewLook } from "../play/play.ts";
 import { appendRecord, openedSince, sentBackByAi, tell, type NewLine, type Press } from "../record/record.ts";
 import { ACCEPTANCE_DAYS } from "./acceptance.ts";
@@ -66,9 +66,37 @@ async function reportCases(db: Prisma.TransactionClient, userId: string) {
   });
 }
 
+/**
+ * The ask to look again at one of a game's send-backs that no person has answered. Its subject is the review it is about, so
+ * there is one for each decision. An ask about a take-down is answered in the staff's list of asks.
+ */
+async function openAsk(db: Prisma.TransactionClient, gameId: string) {
+  const reviews = await db.gameReview.findMany({ where: { gameId, decision: "sent_back" }, select: { id: true } });
+  return db.appeal.findFirst({ where: { subjectKind: "game", subjectId: { in: reviews.map(({ id }) => id) }, decidedAt: null },
+    select: { id: true, userId: true, words: true, firstCallById: true } });
+}
+
+/** A person's decision answers the ask, on the day it goes out. The AI decides nothing while one is open. */
+async function answerAsk(tx: Prisma.TransactionClient, { gameId, staffUserId, decision }: { gameId: string; staffUserId: string; decision: Decision["decision"] }, at: Date) {
+  const ask = await openAsk(tx, gameId), changed = decision === "accepted";
+  if (!ask) return;
+  await tx.appeal.update({ where: { id: ask.id }, data: { decision: changed ? "changed" : "kept", decidedById: staffUserId, decidedAt: at,
+    doneAlone: staffUserId === ask.firstCallById } });
+  await tell(tx, { userId: ask.userId, kind: changed ? "appeal_changed" : "appeal_kept", aboutGame: true, at });
+}
+
+type Newest = { decision: Decision["decision"]; parts: { part: string }[] };
+/**
+ * Whether the newest decision on a game can be asked about: it was taken down, or sent back and nothing has been sent since.
+ * A new picture for the game's page was deleted when it was sent back, so there is nothing left to look at.
+ */
+export const askable = (game: { state: string; pendingSince: Date | null }, { decision, parts }: Newest) =>
+  decision === "taken_down" ? game.state === "taken_down"
+    : decision === "sent_back" && !game.pendingSince && ["live", "sent_back"].includes(game.state) && !parts.some(({ part }) => part === "page_look");
+
 async function whoseGame(db: Prisma.TransactionClient, where: Prisma.GameWhereUniqueInput): Promise<Whose> {
-  const { makerUserId, reports } = await db.game.findUniqueOrThrow({ where, select: { makerUserId: true, reports: { select: { userId: true } } } });
-  return { writer: makerUserId, reporters: reports.map(({ userId }) => userId) };
+  const { id, makerUserId, reports } = await db.game.findUniqueOrThrow({ where, select: { id: true, makerUserId: true, reports: { select: { userId: true } } } });
+  return { writer: makerUserId, reporters: reports.map(({ userId }) => userId), first: (await openAsk(db, id))?.firstCallById };
 }
 
 /** Who reported a game counts when its reports are decided, or it is taken down. */
@@ -85,23 +113,6 @@ async function taken(db: Prisma.TransactionClient, day: Date) {
   return yeses.filter(review => !lapsed(review, review.game)).length;
 }
 
-/**
- * The ask to look again at one of a game's decisions that no person has answered. Its subject is the review it is about, so
- * there is one for each decision.
- */
-async function openAsk(db: Prisma.TransactionClient, gameId: string) {
-  const reviews = await db.gameReview.findMany({ where: { gameId, decision: "sent_back" }, select: { id: true } });
-  return db.appeal.findFirst({ where: { subjectKind: "game", subjectId: { in: reviews.map(({ id }) => id) }, decidedAt: null }, select: { id: true, userId: true, words: true } });
-}
-
-/** A person's decision answers the ask, on the day it goes out. The AI decides nothing while one is open. */
-async function answerAsk(tx: Prisma.TransactionClient, { gameId, staffUserId, decision }: { gameId: string; staffUserId: string; decision: Decision["decision"] }, at: Date) {
-  const ask = await openAsk(tx, gameId), changed = decision === "accepted";
-  if (!ask) return;
-  await tx.appeal.update({ where: { id: ask.id }, data: { decision: changed ? "changed" : "kept", decidedById: staffUserId, decidedAt: at } });
-  await tell(tx, { userId: ask.userId, kind: changed ? "appeal_changed" : "appeal_kept", aboutGame: true, at });
-}
-
 async function firstGameStaff(db: Prisma.TransactionClient) {
   const row = await db.staffAssignment.findFirst({
     where: { role: { in: [...GAME_STAFF_ROLES] } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -109,9 +120,6 @@ async function firstGameStaff(db: Prisma.TransactionClient) {
   });
   return row?.userId ?? null;
 }
-
-/** How many times a day one maker can ask us to look again. */
-const ASKS = { max: 5, windowMs: 86_400_000 };
 
 export function checksRepository(clock: Clock, db = prisma()) {
   const now = () => new Date(clock.epochMs());
@@ -184,16 +192,26 @@ export function checksRepository(clock: Clock, db = prisma()) {
       return within ? run(within) : db.$transaction(run, { timeout: 120_000 });
     },
     asked: async (gameId: string) => (await openAsk(db, gameId))?.words ?? null,
-    askLimit: (userId: string) => createRateLimiter(db, clock).hit("api:appeal:" + userId, ASKS),
+    askLimit: (userId: string) => appealLimit(userId, clock, db),
     byAi: (gameId: string, at: Date) => sentBackByAi(db, gameId, at),
-    /** Asks a person to look at the game the AI sent back last. It waits again as it was. One ask for each decision, ever. */
+    /** Where the ask about one decision stands, or null when nobody asked or the call was changed. */
+    async askOn(subjectId: string): Promise<Exclude<AppealState, "open"> | null> {
+      const ask = await db.appeal.findUnique({ where: { subjectKind_subjectId: { subjectKind: "game", subjectId } }, select: { decision: true } });
+      return !ask || ask.decision === "changed" ? null : ask.decision ?? "asked";
+    },
+    /**
+     * Asks a different person to look at the game staff or the AI sent back, or staff took down, last. One ask for each
+     * decision, ever. A game that was sent back waits again as it is, and a person's decision there is the answer.
+     */
     askAgain: (userId: string, slug: string, words: string) => db.$transaction(tx => gamesRepository(db, tx).locked(slug, userId, async store => {
       const game = await ownGameOr404(store, slug, userId), refused = () => new GameError(pickMakerWords("en").checks.askOnce, 409);
-      const last = await tx.gameReview.findFirst({ where: { gameId: game.id, ...effective }, orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }], select: { id: true, decision: true, decidedAt: true } });
-      if (game.pendingSince || !["live", "sent_back"].includes(game.state) || last?.decision !== "sent_back" || !await sentBackByAi(tx, game.id, last.decidedAt)) throw refused();
-      const { count } = await tx.appeal.createMany({ skipDuplicates: true, data: [{ userId, subjectKind: "game", subjectId: last.id, words, askedAt: now() }] });
-      if (!count) throw refused();
-      await sendAsIs(store, game, clock);
+      const last = await tx.gameReview.findFirst({ where: { gameId: game.id, ...effective }, orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }],
+        select: { id: true, decision: true, decidedAt: true, staffUserId: true, parts: { select: { part: true } } } });
+      if (!last || !askable(game, last)) throw refused();
+      // Nobody made the AI's call, so any Checker may answer. Its review stands under a person's id, who never saw the game.
+      const firstCallById = await sentBackByAi(tx, game.id, last.decidedAt) ? null : last.staffUserId;
+      if (!await keepAppeal(tx, { userId, subjectKind: "game", subjectId: last.id, words, firstCallById, askedAt: now() })) throw refused();
+      if (last.decision === "sent_back") await sendAsIs(store, game, clock);
     })),
     whoseGame: (slug: string) => whoseGame(db, { slug }),
     /** A pass to play what waits, made with its line. */
@@ -240,7 +258,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
       where: { makerUserId, slug, state: { not: "thrown_away" } },
       select: { ...snapshot, name: true, acceptedSeenAt: true, toFix: true, releasedAt: true, stateReason: true,
         reviews: { where: effective, orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }], take: 1,
-          select: { decision: true, decidedAt: true, goesOutOn: true, parts: { select: { part: true, reason: true, note: true } } } },
+          select: { id: true, decision: true, decidedAt: true, goesOutOn: true, parts: { select: { part: true, reason: true, note: true } } } },
         _count: { select: { reviews: { where: { ...effective, decision: "accepted" } } } } },
     }),
     acceptedCount: (goesOutOn: Date) => db.gameReview.count({

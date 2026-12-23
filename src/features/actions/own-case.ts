@@ -7,8 +7,9 @@ import type { Tx } from "./repository.ts";
 /**
  * Everyone a case is about. `maker` is whose game a post is on: what players say about a game is its maker's own case, whoever
  * wrote it. `under` is who wrote the reported replies under a talk. It never leaves the server, because it names who reported.
+ * `first` made the call that the case is an ask to look at again.
  */
-export type Whose = { writer: string; reporters: string[]; maker?: string; under?: string[] };
+export type Whose = { writer: string; reporters: string[]; maker?: string; under?: string[]; first?: string | null };
 
 /**
  * Who decides. `still` answers whether they still have the job their press relies on. `alone` answers whether nobody else on
@@ -19,9 +20,9 @@ export type Decider = Press & { still: (tx: Tx) => Promise<boolean>; alone: (who
 /** What a person's decision on a hidden post came to: who wrote it, or why nothing changed. */
 export type HiddenResult = { writer: string } | "own" | "gone";
 
-export const ownOf = ({ writer, reporters, maker, under }: Whose, userId: string): Own =>
+export const ownOf = ({ writer, reporters, maker, under, first }: Whose, userId: string): Own =>
   writer === userId ? "yours" : reporters.includes(userId) ? "reported" : maker === userId ? "on_your_game"
-    : under?.includes(userId) ? "part_yours" : null;
+    : under?.includes(userId) ? "part_yours" : first === userId ? "first_call" : null;
 
 /** How many reports wait, and since when. None wait on a thing somebody decided while it was being read. */
 export const waitingSince = (reports: { madeAt: Date }[]): Pick<Waiting, "count" | "since"> =>

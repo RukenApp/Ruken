@@ -7,6 +7,7 @@ export type * from "./rooms/held.ts";
 export type * from "./rooms/child-safety.ts";
 export type * from "./rooms/safety.ts";
 export type * from "./rooms/asks.ts";
+export type * from "./rooms/appeals.ts";
 export type * from "./rooms/record.ts";
 export type * from "./rooms/find.ts";
 export type * from "./rooms/desk.ts";

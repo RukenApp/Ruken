@@ -30,7 +30,8 @@ export const words = {
   // Nobody decides a case of their own, unless nobody else on staff can.
   own: { yours: "This is yours, so someone else decides.", reported: "You reported this, or something under it, so someone else decides.",
     on_your_game: "This is on your game, so someone else decides.",
-    part_yours: "Something under this is yours, so someone else decides." },
+    part_yours: "Something under this is yours, so someone else decides.",
+    first_call: "You made the first call, so someone else has to look." },
   conflict: "This post changed. Open it again to read the latest version.",
   failed: "We couldn’t confirm your decision. Try again.",
 
@@ -292,6 +293,9 @@ export const words = {
     solo: "You made the first call. It's just you, so look again with fresh eyes.",
     change: "Change the call", keep: "Keep the call", changing: "Change the first call?", keeping: "Keep the first call?", hint: "Say why. We tell them either way. " + inRecord,
     changed: "Changed. We told them.", kept: "Kept. We told them.", none: "Nobody is asking us to look again.",
+    was: "What it was", until: (day: string) => `Off until ${day}`, forGood: "Gone for good", noted: "What we wrote then", say: "Say why",
+    noPicture: "We deleted the picture when we said no. If you change the call, they can pick it again.",
+    strikeToo: "If a strike paused the account, that strike goes too.", gameToo: "The game goes back on Ruken.", numberToo: "Their account opens again, and so does their phone number.",
   },
   held: {
     title: "Held", filters: { everything: "Everything", pictures: "Pictures", links: "Links", posts: "Posts" },
@@ -305,7 +309,7 @@ export const words = {
       address: "It isn't a normal website address.", letters: "The address uses letters that can look like other letters.",
       looksLikeUs: "The address looks like ruken.io.", short: "It's a short link, so we can't see where it goes.",
     },
-    show: "Let it show", keep: "Keep it out", keeping: "Keep it out?", keepLine: "We tell them why.",
+    show: "Let it show", keep: "Keep it out", keeping: "Keep it out?", keepLine: "We tell them why. They can ask us once to look again.",
     // `Keep it out` deletes a picture, so anything that must be kept and reported has its own press.
     lock: "Lock it: it could harm a child",
     harm: {

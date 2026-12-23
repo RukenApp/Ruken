@@ -141,5 +141,11 @@ it("leads to the page a notice is about, and nowhere for the rest", () => {
   expect(to("link_refused").href).toBe("/make/page/links");
   expect(to("page_report_taken_down")).toMatchObject({ href: null, icon: "flag", title: "We looked at a page you reported", line: "It's down. Thank you." });
   expect(to("hold").line).toBeUndefined();
+  // A picture's file went when it was refused, so a changed call asks for it again. Anything else is simply back.
+  expect(view({ kind: "moderation", extra: { told: "appeal_changed", reason: "pick_again" } }).line).toBe("You can use that picture. Pick it again.");
+  expect([to("appeal_changed").line, to("appeal_kept").line]).toEqual([undefined, "Our call stands."]);
+  // Someone suspended for harming a child is told the plain reason, and an older notice reads the same.
+  const why = (reason: string) => view({ kind: "moderation", extra: { told: "hold", reason } }).line;
+  expect(why("child_safety")).toBe(why("other"));
   expect(decodeCursor(encodeCursor({ at: sample.at, key: "moderation:case1" }))).not.toBeNull();
 });

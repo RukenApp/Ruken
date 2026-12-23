@@ -1,5 +1,5 @@
 import type { PageServerLoad } from "./$types";
-import { safetyRoom, staffLoad } from "../../../features/staff/staff.ts";
+import { looksWaiting, safetyRoom, staffLoad } from "../../../features/staff/staff.ts";
 
-export const load: PageServerLoad = async event => ({
-  fullBleed: true, menu: false, topRow: false, view: await staffLoad(event, "reports", safetyRoom) });
+export const load: PageServerLoad = event => staffLoad(event, "reports", async access => ({
+  fullBleed: true, menu: false, topRow: false, view: await safetyRoom(access), again: await looksWaiting(access) }));

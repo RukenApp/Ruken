@@ -20,12 +20,12 @@ const jobs = ["owner", "lead", "checker", "help", "money", "read_only"] as const
 type Job = (typeof jobs)[number];
 type Person = { id: string; job: Job; ticks: Tick[] };
 const origin = "https://example.test", reason = "other" as const;
-const root = { files: new MemoryFileStore(), auth: { production: false }, play: {
+const root = { files: new MemoryFileStore(), auth: { production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
-const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000", ASK = "asktoclose00000000000000";
+const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000", ASK = "asktoclose00000000000000", LOOK = "asktolookagain0000000000";
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id;
 
 /** Each address, the jobs it opens for in 2.4's table, and the tick that opens it for someone else. */
@@ -42,6 +42,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/games": games,
   "/staff/games/[slug]": { params: { slug: waiting }, ...games },
   "/staff/reports": reports,
+  "/staff/reports/look-again": reports,
+  "/api/staff/appeals/[id=id]": { params: { id: LOOK }, ...reports, press: { do: "change", why: "Because." } },
   "/staff/reports/[slug]": { params: { slug }, ...reports },
   "/staff/reports/post/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports },
   "/staff/reports/help/[id=id]": { params: { id: answer }, ...reports },
@@ -108,6 +110,8 @@ beforeAll(async () => {
   await db.childSafetyCase.create({ data: { id: CASE, kind: "photo", subjectId: "gone", key: "photos/fedcba9876543210.jpg", lockedKey: "locked/one.jpg",
     sentAt: at, wasUp: true, uploaderId: member, facts: { name: "Test", signIns: [], joined: at.toISOString() }, lockedAt: at, lockedById: "job-checker", settledAt: at } });
   await db.staffAsk.create({ data: { id: ASK, kind: "ban", subjectKind: "account", subjectId: member, why: "Because.", askedById: "job-checker", askedAt: at } });
+  const { id: subjectId } = await db.pageTakedown.create({ data: { pageUserId: member, reason, byId: "job-owner", at } });
+  await db.appeal.create({ data: { id: LOOK, userId: member, subjectKind: "page", subjectId, words: "Because.", askedAt: at, firstCallById: "job-owner" } });
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 
@@ -163,6 +167,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
     await db.aiSpotCheck.count(), Number((await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).limitMicros),
     await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.bannedPhone.count(),
+    await db.appeal.findMany({ orderBy: { id: "asc" } }),
   ]);
   const before = await rows();
   for (const [address, { press, jobs: open, tick }] of Object.entries(ADDRESSES)) {

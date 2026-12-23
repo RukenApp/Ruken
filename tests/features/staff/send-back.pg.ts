@@ -15,7 +15,7 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 // The one thing the AI does alone to a game: an obvious no goes back to its maker, who can ask a person to look (staff spec,
 // section 6.3.1). It never lets one in.
 setDefaultTimeout(120_000);
-const rae = "rae", waiting = STUDIO_GAMES.find(({ state }) => state === "waiting")!, live = GAMES[0], maker = waiting.makerUserId;
+const rae = "rae", kim = "kim", waiting = STUDIO_GAMES.find(({ state }) => state === "waiting")!, live = GAMES[0], maker = waiting.makerUserId;
 const DAY = 86_400_000, ADS = "Catch stars. [clearly bad: ads]", NEW_FILES = "seed-pull-new-files";
 let database: TestDatabase, db: TestDatabase["prisma"], clock: TestClock;
 const root = (decisions: Decisions) => ({ ai: { decisions, writer: createOffWriter() }, files: new MemoryFileStore(),
@@ -45,8 +45,10 @@ beforeEach(async () => {
   db = database.prisma;
   clock = new TestClock(new Date().toISOString());
   await seed(db as unknown as PrismaClient);
-  await db.user.create({ data: { id: rae, name: "Rae", email: "rae@example.test", staffAssignments: { create: rolesOf("checker").map(role => ({ role })) } } });
-  await atWork(db, rae, "checker");
+  for (const id of [rae, kim]) {
+    await db.user.create({ data: { id, name: id, email: id + "@example.test", staffAssignments: { create: rolesOf("checker").map(role => ({ role })) } } });
+    await atWork(db, id, "checker");
+  }
   for (const table of [db.gameReport, db.pageReport, db.reviewReport, db.talkReport, db.helpReport, db.moderationNotice] as { deleteMany(): Promise<unknown> }[]) await table.deleteMany();
   await db.gamePull.create({ data: { id: NEW_FILES, gameId: live.id, commitSha: "c".repeat(40), fileCount: 1, totalBytes: 3, connectHosts: [], pulledAt: now() } });
 });
@@ -140,12 +142,19 @@ it("gives the ask to a person and never sends the game back again itself", async
   await checks(c => c.decide(pressBy(rae), game, { do: "send-back", parts: [{ part: "files", reason: "ads" }], seen }));
   expect(await db.appeal.findFirstOrThrow({ where: { subjectId: review.id } })).toMatchObject({ decision: "kept", decidedById: rae });
   expect(await notices()).toEqual([{ kind: "appeal_kept", studio: true }]);
-  expect(await stateOf(live.slug)).toMatchObject({ byAi: false, fixes: [{ part: "files" }] });
-  await expect(ask(live.slug)).rejects.toMatchObject({ status: 409 });
+  // A person made this call, so it can be asked about too, and never by them. The AI leaves that ask alone as well.
+  expect(await stateOf(live.slug)).toMatchObject({ byAi: false, look: "open", fixes: [{ part: "files" }] });
+  await ask(live.slug);
+  expect(await db.appeal.findFirstOrThrow({ where: { subjectId: { not: review.id } } })).toMatchObject({ firstCallById: rae, decidedAt: null });
+  await look();
+  expect(await sentBack()).toBe(2);
+  const again = await checks(c => c.gameForReview(kim, live.slug));
+  clock.advance(1000);
+  await checks(c => c.decide(pressBy(kim), again, { do: "send-back", parts: [{ part: "files", reason: "ads" }], seen: again.changedAt?.toISOString() }));
   // What is sent in after that is new, and the AI may look at it first again.
   await sendNewFiles();
   await look();
-  expect(await sentBack()).toBe(3);
+  expect(await sentBack()).toBe(4);
 });
 
 it("answers the ask on the day a person's yes goes out", async () => {
@@ -165,12 +174,17 @@ it("answers the ask on the day a person's yes goes out", async () => {
   expect(await db.appeal.findFirstOrThrow({ where: { subjectKind: "game" } })).toMatchObject({ decision: "changed", decidedById: rae });
 });
 
-it("refuses an ask with no words, about a person's call or somebody else's game, and a sixth in a day", async () => {
-  const back = STUDIO_GAMES.find(({ state }) => state === "sent_back")!;
+it("refuses an ask with no words, a second one about a call, one about somebody else's game, and a sixth in a day", async () => {
+  await sendNewFiles();
+  const game = await checks(c => c.gameForReview(kim, live.slug));
+  clock.advance(1000);
+  await checks(c => c.decide(pressBy(kim), game, { do: "send-back", parts: [{ part: "files", reason: "ads" }], seen: game.changedAt?.toISOString() }));
+  const back = live;
   await expect(ask(back.slug, "  ")).rejects.toMatchObject({ status: 400 });
   await expect(ask(back.slug, "a".repeat(501))).rejects.toMatchObject({ status: 400 });
   await expect(ask(back.slug, "Why?", rae)).rejects.toMatchObject({ status: 404 });
-  for (let i = 0; i < 5; i++) await expect(ask(back.slug)).rejects.toMatchObject({ status: 409 });
+  await ask(back.slug);
+  for (let i = 0; i < 4; i++) await expect(ask(back.slug)).rejects.toMatchObject({ status: 409 });
   await expect(ask(back.slug)).rejects.toMatchObject({ status: 429 });
-  expect(await db.appeal.count({ where: { subjectKind: "game" } })).toBe(0);
+  expect(await db.appeal.findMany({ where: { subjectKind: "game" } })).toMatchObject([{ userId: maker, firstCallById: kim }]);
 });

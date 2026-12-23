@@ -487,6 +487,24 @@ export function decidePage(handle: string, by: Decider, version: string, call: P
   });
 }
 
+/** Puts back up a page Ruken took down, in the transaction of the second look. False when it was back by then. */
+export async function undoTakedown(tx: Prisma.TransactionClient, id: string, by: string, at: Date): Promise<boolean> {
+  const { count } = await tx.pageTakedown.updateMany({ where: { id, liftedAt: null }, data: { liftedAt: at, liftedById: by } });
+  if (count) await tx.makerPage.updateMany({ where: { user: { pageTakedowns: { some: { id } } } }, data: { listed: true } });
+  return count > 0;
+}
+
+/**
+ * Takes back a no to a picture, a banner or a link, in the transaction of the second look. A link shows. A picture's file went
+ * with the no, so its row goes out of use and its owner picks the picture again. False when it was no longer refused.
+ */
+export async function undoRefusal(tx: Prisma.TransactionClient, id: string, by: string, at: Date): Promise<boolean> {
+  const no = { id, state: "refused" as const, decidedById: { not: null } };
+  const { count: links } = await tx.mediaCheck.updateMany({ where: { ...no, kind: "link" }, data: { state: "shown", why: null, decidedAt: at, decidedById: by } });
+  if (links) return true;
+  return (await tx.mediaCheck.updateMany({ where: no, data: { ...retired, decidedAt: null } })).count > 0;
+}
+
 export function editorRepository(userId: string, db = prisma(), clock = systemClock) {
   return {
     async read() {

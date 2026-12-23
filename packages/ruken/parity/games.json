@@ -142,6 +142,17 @@
     "built": true
   },
   {
+    "id": "look-again",
+    "browser": "Ask us to look again at a game we sent back or took down",
+    "command": "look-again",
+    "mcp": "ask_look_again",
+    "endpoint": "POST /api/v1/games/<game>/appeal",
+    "actions": [
+      "make/[game]/check#look-again"
+    ],
+    "built": true
+  },
+  {
     "id": "delete-files",
     "browser": "Delete the files a taken-off game left",
     "command": "delete-files",

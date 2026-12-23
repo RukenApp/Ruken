@@ -106,8 +106,7 @@ test("a refused picture tells its owner", async ({ page, browser }, info) => {
     await open();
     await card(held).getByRole("button", { name: "Keep it out" }).click();
     const why = page.getByRole("dialog", { name: "Keep it out?" }), go = why.getByRole("button", { name: "Keep it out", exact: true });
-    await expect(why).toContainText("We tell them why.");
-    await expect(why).not.toContainText("look again");
+    await expect(why).toContainText("We tell them why. They can ask us once to look again.");
     await seesStop(why, "This deletes it. If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.");
     await expect(go).toBeDisabled();
     await expect(why.getByRole("radio", { name: "That site isn't safe" })).toHaveCount(0);

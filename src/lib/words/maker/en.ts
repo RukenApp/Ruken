@@ -154,7 +154,7 @@ export const words = {
     missingNote: "Say what's wrong in your own words.",
     long: "Keep your own words to 500 characters.",
     askWhy: "Tell us why you think we got it wrong.",
-    askOnce: "You can ask us to look again once each time we send a game back.",
+    askOnce: "You can ask us to look again once each time we send a game back or take it down.",
     askLater: "You've asked us to look again too many times today. Try again tomorrow.",
     liveParts: "A live game can only be sent back for its name, its line, its files, or a change that is waiting.",
     full: "This week's seats are taken. It can get in next week.",

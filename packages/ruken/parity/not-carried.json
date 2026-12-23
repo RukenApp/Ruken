@@ -10,9 +10,5 @@
   {
     "action": "api/make/[game]/playtesters/invite#POST",
     "why": "A friend is picked by face and name from the maker's own friends, and the command line already invites with the link (ruken playtesters invite)."
-  },
-  {
-    "action": "api/make/[game]/look-again#POST",
-    "why": "Only a game our AI sent back can be asked about here, and production has no AI yet. Asking about any decision, with its own command, comes with look again."
   }
 ]

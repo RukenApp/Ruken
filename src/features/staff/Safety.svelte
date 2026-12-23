@@ -10,13 +10,14 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import AskCard, { type Sample as AskSample } from "./AskCard.svelte";
+  import LookAgainRow from "./LookAgainRow.svelte";
   import { accountAddress } from "./rooms/find.browser.ts";
   import type { SafetyRow, SafetyView } from "./rooms/safety.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf } from "./views.ts";
 
   type Sample = { answer?: AskSample; ended?: boolean };
-  let { view, sample, onback }: { view: SafetyView; /** For the catalogue. Its answer is to the first ask. */ sample?: Sample; onback?: () => void } = $props();
+  let { view, again = 0, sample, onback }: { view: SafetyView; /** How many asks to look again wait. */ again?: number; /** For the catalogue. Its answer is to the first ask. */ sample?: Sample; onback?: () => void } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.safety, { reasons } = words.standing;
   let asks = $derived(view.asks), held = $derived(view.held);
@@ -47,6 +48,7 @@
 </script>
 
 <StaffPage title={words.rooms.safety} room="safety" back="/staff/desk" phase={empty && !asks.length ? "empty" : "ready"} {onback} blocked={!!open}>
+  {#if again}<LookAgainRow n={again} />{/if}
   <div class="list" tabindex="-1" bind:this={list}>
     {#if asks.length}
       <h2>{words.secondYes.title}</h2>

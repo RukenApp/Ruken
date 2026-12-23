@@ -191,6 +191,13 @@ export async function decideHiddenReview(tx: Tx, by: Decider, kind: PostKind, id
   return { writer: post.userId };
 }
 
+/** Shows a review or an answer that was taken down, in the transaction of the second look, which holds its row. */
+export async function undoHidden(tx: Tx, kind: PostKind, reviewId: string) {
+  const data = { hiddenAt: null, hiddenById: null, hiddenReason: null };
+  if (kind === "answer") await tx.reviewAnswer.update({ where: { reviewId }, data });
+  else await tx.playerReview.update({ where: { id: reviewId }, data });
+}
+
 /** One person's reports on a post. A review taken down closes those on its answer too, so for a review they count. */
 export async function whoseReview(kind: PostKind, id: string, db: Tx = prisma()): Promise<Whose> {
   const onAnswer = kind === "answer";

@@ -6,6 +6,7 @@ export * from "./rooms/held.browser.ts";
 export * from "./rooms/child-safety.browser.ts";
 export * from "./rooms/safety.browser.ts";
 export * from "./rooms/asks.browser.ts";
+export * from "./rooms/appeals.browser.ts";
 export * from "./rooms/record.browser.ts";
 export * from "./rooms/find.browser.ts";
 export * from "./rooms/desk.browser.ts";

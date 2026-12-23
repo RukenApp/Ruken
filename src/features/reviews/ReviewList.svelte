@@ -2,7 +2,7 @@
 <script lang="ts">
   import { SvelteMap } from "svelte/reactivity";
   import { onDestroy } from "svelte";
-  import { loadPostReport } from "../actions/actions.browser.ts";
+  import { loadLookAgain, loadPostReport } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import Button from "../../lib/ui/Button.svelte";
   import ReviewCard from "../../lib/ui/ReviewCard.svelte";
@@ -90,6 +90,8 @@
       maker={w.maker} answer={answer ? { who: answer.name, text: answer.words, when: answer.hidden ? w.takenDown : when(answer) } : undefined}
       onanswer={!data.maker && !answer?.hidden ? () => flag("answer", row.id) : undefined} />
     {#if status[row.id] === "failed"}<p role="alert">{w.failed}</p>{/if}
+    {#if row.hidden && row.mine}{#await loadLookAgain() then LookAgain}<LookAgain kind="review" id={row.id} />{/await}{/if}
+    {#if answer?.hidden}{#await loadLookAgain() then LookAgain}<LookAgain kind="answer" id={row.id} />{/await}{/if}
   {/each}
   {#if phase === "loading"}<Spinner />
   {:else if phase === "failed" || phase === "moreFailed"}

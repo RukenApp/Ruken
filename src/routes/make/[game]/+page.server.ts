@@ -12,6 +12,6 @@ export const load: PageServerLoad = async event => {
     redirect(303, "/make/" + game.slug + "/" + next);
   }
   const checks = createChecks(event.locals.root);
-  const { accepted, reason, waiting, fixes, byAi } = await checks.makerState(userId, game.slug);
-  return { menu: false, game: roomGame(game), accepted, reason, waiting, fixes, byAi };
+  const { accepted, reason, waiting, fixes, byAi, look } = await checks.makerState(userId, game.slug);
+  return { menu: false, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look };
 };

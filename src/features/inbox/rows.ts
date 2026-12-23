@@ -115,7 +115,7 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
       if (!Object.hasOwn(told, about)) return item(w.toldOther, undefined, null, "info");
       const [icon, link] = told[about], more = w.toldMore[about as keyof typeof w.toldMore];
       return item((extra.banner ? w.toldBanner[about as keyof typeof w.toldBanner] : undefined) ?? w.told[about],
-        [extra.reason && whyOf(about, extra.reason, w, own), more].filter(Boolean).join(" ") || undefined, link, icon);
+        [about === "appeal_changed" ? extra.reason && w.pickAgain : extra.reason && whyOf(about, extra.reason, w, own), more].filter(Boolean).join(" ") || undefined, link, icon);
     }
     case "parent_answer": return extra.answer === "yes"
       ? item(w.parentAgreed, w.learns, "/me/feed", "check")

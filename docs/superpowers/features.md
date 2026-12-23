@@ -471,6 +471,13 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - Someone nobody else could answer closes an account alone, and an answer whose reply was lost is finished by the same button: `tests/stories/bans.pw.ts`.
 - On a short sideways phone the card's buttons stay clear of Close, and what a gamepad types shows: `tests/stories/pad.pw.ts`.
 - A game open since before the pause stops counting play: `tests/features/play/sessions.pg.ts`.
+- `tests/features/staff/look-again.pg.ts` holds Ask us to look again: one ask for each decision about a person's own thing, who may answer it, that whoever decided first can't unless nobody else could, and that what is undone, its line and what the person is told are one change. A suspension for harming a child answers like one that isn't there.
+- `tests/journeys/staff/look-again.pw.ts` › `a different person looks again`
+- `tests/features/staff/look-again-games.pg.ts` holds the same for a maker's game: one ask each time it is sent back or taken down. A game that was sent back waits again in To check, where whoever sent it back can't answer, and its next decision is the answer. A game that was taken down is in the list of asks, and a changed call puts it back.
+- A maker asks from the CLI and MCP too: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- `tests/journeys/staff/look-again.pw.ts` › `a maker asks once about a sent-back game`
+- `tests/journeys/staff/page-down.pw.ts` › `the owner sees why and asks once to be looked at again`
+- An ask or a second look whose answer was lost can be sent again and counts once, and the focus lands on what happened: `tests/stories/look-again.pw.ts`.
 
 ### G. Look up and the account page
 
