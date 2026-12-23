@@ -508,3 +508,11 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 ### L. The refund rule
 
 ### M. Privacy and closeout
+
+## Public pages
+
+The frame is in the catalogue only, and nothing draws the new Home yet. No address opens either, so there is no journey here, and `/` is still "The landing (slice 6)".
+
+- Which game Home picks on which day, and what it does when that game is gone, slow or can't be read: `tests/features/pages/picks.test.ts`.
+- What a visitor may be shown by name, with a paused maker's games left out, and what a game plays with: `tests/features/feed/shown.pg.ts` and `tests/features/feed/service.test.ts`.
+- Ruken's own eight games: `tests/features/games/ruken-games.test.ts`.
