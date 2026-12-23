@@ -15,7 +15,7 @@ export const takeStanding = (userId: string): Promise<RateLimitResult> =>
 
 export type AskTx = Prisma.TransactionClient;
 /** What an ask is about, or null when its kind says it all, like the one AI limit. */
-export type Subject = { kind: string; id: string } | null;
+type Subject = { kind: string; id: string } | null;
 /** An ask. `about` is its subject's id, or empty. `payload` is what its kind needs to do what was asked. It holds codes and ids, and nothing personal. */
 export type Ask = { id: string; kind: string; subject: Subject; about: string; why: string; payload: Record<string, unknown>; askedById: string; askedAt: Date };
 const COLUMNS = { id: true, kind: true, subjectKind: true, subjectId: true, why: true, payload: true, askedById: true, askedAt: true } as const;
@@ -47,7 +47,7 @@ export async function namesOf(ids: (string | null)[]): Promise<(id: string | nul
 }
 
 const line = (tx: AskTx, { staff, press }: By, at: Date, about: Subject, rest: { action: string; room: string; detail?: Detail }) =>
-  appendRecord(tx, { actor: "person", ...press, actorId: staff.userId, at, subjectKind: about?.kind, subjectId: about?.id, ...rest });
+  appendRecord(tx, { actor: "person", ...press, actorId: staff.userId, at, ...about && { subjectKind: about.kind, subjectId: about.id }, ...rest });
 type By = { staff: Presser; press: Press };
 
 /**
