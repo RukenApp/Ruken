@@ -133,7 +133,7 @@ it("starts nothing for someone who may not buy, or for what isn't on sale", asyn
     expect(await press(who, id, held)).toEqual({ state });
     expect(await checkouts(who.userId)).toEqual([]);
   }
-  await db.game.update({ where: { id: extra.gameId }, data: { ageRating: "age_18" } });
+  await db.game.update({ where: { id: extra.gameId }, data: { ageRating: "age_18", contentMarks: ["gore"] } });
   expect(await press(await person({ ageVerified: false }), extra.id, held)).toEqual({ state: "age-check" });
   expect(held.asked).toEqual([]);
 });
