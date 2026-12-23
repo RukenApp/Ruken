@@ -70,7 +70,7 @@
     checker: ["desk", "find", ...cases, "ai", ...own], help: ["desk", "find", ...own], money: ["desk", "find", ...own], read_only: ["desk", ...own],
   } as const;
   const shell = (job: Shell["job"], name = "Ava", firstWeek = false): Shell =>
-    ({ name, job, firstWeek, unreported: null, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
+    ({ name, job, firstWeek, ticked: false, unreported: null, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
   const reply = { ...answer, kind: "reply" as const, words: "Jump earlier!" };
   const calm: DeskView = { now: queue.now, rows: [], asks: [], rest: null, away: null, watch: null, solo: false };
   const due = (id: DeskView["rows"][number]["id"], n: number, since: string | null = null, of?: number) => ({ id, href: "#" + id, n, since, of });

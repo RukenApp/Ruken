@@ -24,7 +24,7 @@ function access({ locals, params }: Event, power: Power) {
   const { slug } = params;
   if (slug !== undefined && slugProblem(slug)) throw missing();
   return {
-    staff, viewer, power, userId: staff.userId, slug: slug ?? "", checks: createChecks(locals.root), ai: locals.root.ai,
+    staff, viewer, power, userId: staff.userId, slug: slug ?? "", checks: createChecks(locals.root), ai: locals.root.ai, pictures: locals.root.pictures,
     /** Stops here unless this person also has `power`, over the account the press is about when it has one. */
     needs(power: Power, on?: Subject) {
       if (!may(staff.job, staff.ticks, power, on)) throw missing();
@@ -72,7 +72,7 @@ export const shellOf = (pages: readonly string[]) => async ({ staff, viewer }: A
   const waiting = may(staff.job, staff.ticks, ROOMS.child_safety) ? await safetyRows().waiting() : null;
   const first = (id: Room) => Number(!!waiting && id === "child_safety");
   return {
-    name: viewer.name, job: staff.job, firstWeek: staff.firstWeek, unreported: waiting && { ...waiting, now: systemClock.epochMs() },
+    name: viewer.name, job: staff.job, firstWeek: staff.firstWeek, ticked: !!staff.ticks.length, unreported: waiting && { ...waiting, now: systemClock.epochMs() },
     // A first week is over once they work alone. Its addresses still open, for a page that was kept.
     rooms: roomsOf(staff.job, staff.ticks).filter(id => staff.firstWeek || id !== "first_week" && id !== "practice").map(id => ({ id, href: roomAddress(id) })).filter(({ href }) => pages.includes(href))
       .sort((a, b) => first(b.id) - first(a.id)),

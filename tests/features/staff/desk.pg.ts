@@ -106,7 +106,12 @@ it("counts the calls of a first week that nobody looked over", async () => {
   await db.staffRecord.create({ data: { at: new Date(), actor: "person", actorId: "job-checker", job: "checker", action: "game.look", room: "games" } });
   await db.staffRecord.create({ data: { at: new Date(), actor: "person", actorId: "job-checker", job: "checker", action: "report.post.leave_up", room: "reports", subjectKind: "review", subjectId: REVIEWS[0].id } });
   // Opening a game is no call.
-  expect((await row("lookOver"))!.n).toBe(before + 1);
+  expect(await row("lookOver")).toMatchObject({ n: before + 1, since: expect.any(String) });
+  // The oldest that still waits, and not one that was looked over or that somebody made who works alone.
+  const line = (actorId: string, day: number) => db.staffRecord.create({ data: { at: new Date(Date.UTC(2026, 0, day)), actor: "person", actorId, job: "checker", action: "held.show", room: "held" } });
+  const [old, older] = [await line("job-checker", 3), await line("job-checker", 2), await line("job-owner", 1)];
+  await db.staffLookOver.create({ data: { recordId: older!.id, byId: "job-lead", agreed: true, at: new Date() } });
+  expect(await row("lookOver")).toMatchObject({ n: before + 2, since: old!.at.toISOString() });
   await db.staffMember.update({ where: { userId: "job-checker" }, data: { aloneAt: new Date() } });
   expect((await row("lookOver"))?.n ?? 0).toBe(before);
 });

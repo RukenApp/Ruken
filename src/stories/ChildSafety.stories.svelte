@@ -27,7 +27,7 @@
   const bare: CaseView = { ...view, moving: true, lockedBy: null, sentAt: null, wasUp: false,
     facts: { ...view.facts, handle: null, phone: null, adultOn: null, country: null, region: null, signIns: [] } };
   const up: PutUp[] = [{ kind: "photo", key: "photos/0000000000000001.jpg" }, { kind: "banner", key: "pages/banners/0000000000000001.jpg" }];
-  const shell: Shell = { name: "Ava", job: "owner", firstWeek: false, unreported: { count: 2, since: "2026-12-20T09:00:00Z", now },
+  const shell: Shell = { name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: { count: 2, since: "2026-12-20T09:00:00Z", now },
     rooms: (["desk", "child_safety", "find", "owner", "games", "reports", "held", "record"] as const).map(id => ({ id, href: "#" + id })) };
 </script>
 
