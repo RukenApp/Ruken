@@ -1,6 +1,7 @@
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { standing, STEP_REASONS, STEPS, STRIKE_REASONS, SUSPEND_DAYS, type StandingRefusal } from "../../accounts/accounts.ts";
 import { commandId, empty } from "../../actions/actions.ts";
+import { safetyRows } from "../../childsafety/childsafety.ts";
 import { GameError } from "../../games/games.ts";
 import { blot } from "../../record/record.ts";
 import { systemClock } from "../../../lib/clock.ts";
@@ -102,13 +103,19 @@ async function asked(access: Access, about: string, press: () => Promise<"missin
   return Response.json({ says, standing: await now() }, { status: 409 });
 }
 
-/** Asks for an account to be closed for good. Nothing about the account changes until someone says yes. */
+/**
+ * Asks for an account to be closed for good. Nothing about the account changes until someone says yes. `case` comes from the
+ * Owner's page about a child safety case, and only one that was reported, about something this account sent, is an answer to it.
+ */
 export const askForGood: PressRun = async (access, fields) => {
-  const { kind, account: about, reason: code, why: typed } = fields, { needs, userId, staff } = access;
+  const { kind, account: about, reason: code, why: typed, case: from } = fields, { needs, userId, staff } = access;
   needs("ban_ask", { own: about === userId, job: null });
+  if (from !== undefined) needs("owner");
   const reason = STRIKE_REASONS.find(one => one === code), why = typedIn(typed, ASK_WHY_LONGEST);
-  if (!only(fields, "kind", "account", "reason", "why") || kind !== "ban" || typeof about !== "string" || !/^[\w-]{1,64}$/.test(about) || !reason || !why) return empty(400);
+  if (!only(fields, "kind", "account", "reason", "why", ...from === undefined ? [] : ["case"]) || kind !== "ban" || typeof about !== "string" || !/^[\w-]{1,64}$/.test(about) || !reason || !why) return empty(400);
+  if (from !== undefined && (typeof from !== "string" || !/^[\w-]{1,64}$/.test(from) || reason !== "child_safety")) return empty(400);
   if (!(await takeStanding(userId)).allowed) throw new GameError(words.limited, 429);
+  if (typeof from === "string" && !await safetyRows().reported(from, about)) return empty(404);
   return asked(access, about, () => makeAsk({ staff, press: { ...pressOf(access), why } }, { kind, about, why, room: KINDS.ban.room, detail: { reason } },
     (tx, at) => checkBan(tx, about, at, reason)));
 };

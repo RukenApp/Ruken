@@ -362,6 +362,8 @@ export const words = {
     by: (name: string, age: string) => `Reported by ${name} · ${age}. Kept safe.`, you: "you", numberWas: (number: string) => `Report number ${number}`,
     wrong: "This isn't harm", wrongSure: "Not harm?", wrongLine: "It goes back to Held, and someone decides there as usual.",
     back: "It's back in Held.", kept: "Closed. The page is gone, so the picture stays locked.", closed: (age: string) => `You said it isn't harm · ${age}.`,
+    closeTitle: "The account", closeLine: "If you close it, they read that they broke our rules. Nothing they see says what you reported.",
+    closeWhy: "The second person can't open this case, so say enough for them to answer.",
   },
   safety: {
     title: "Suspended and gone", now: "Now", ended: "Ended", suspended: "Suspended now", gone: "Gone for good",

@@ -88,8 +88,9 @@ async function everything(...but: string[]) {
 
 it("knows for every line a press writes whether it is a call to look over", () => {
   // Work on the team, the door, the record, the queue and the settings. Nobody looks those over. The Owner answers every child
-  // safety lock in its own room, so that is looked over there.
-  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\./, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^child_safety\./, /^refund\.ask$/, /^owner\./];
+  // safety lock in its own room, so that is looked over there. An account is closed for good only once a second person
+  // said yes.
+  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\./, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^child_safety\./, /^account\.ban$/, /^refund\.ask$/, /^owner\./];
   const actions = [...new Set(presses.flatMap(({ lines }) => Object.keys(lines)))];
   expect(actions.filter(action => CALLS.includes(action) === others.some(other => other.test(action)))).toEqual([]);
 });
@@ -235,6 +236,22 @@ it("practises on nothing by someone who is leaving, or under something of theirs
   expect((await cases(kai)).map(({ id }) => id)).toContain(back);
   await db.user.update({ where: { id: makerUserId }, data: { status: "pending_deletion" } });
   try { expect((await cases(kai)).map(({ id }) => id)).not.toContain(back); } finally { await db.user.update({ where: { id: makerUserId }, data: { status: "active" } }); }
+});
+
+it("practises on nothing by someone who is suspended or gone, until they are back", async () => {
+  const kai = await learner(), off = await writer(), open = await talkBy(), seen = async () => (await cases(kai)).map(({ id }) => id);
+  const { makerUserId } = await db.game.findUniqueOrThrow({ where: { id: "seed-game-sentback" } }), fine = await called("reply", await replyBy(open));
+  const theirs = [await called("talk", await talkBy(off)), await called("reply", await replyBy(open, off)), await called("reply", await replyBy(await talkBy(off))),
+    await called("game", "seed-game-sentback", "game.send_back")];
+  const shown = async () => { const now = await seen(); return theirs.map(id => now.includes(id)); };
+  expect(await shown()).toEqual([true, true, true, true]);
+  const hold = { kind: "days", reason: "harassment", fromAt: new Date(), madeById: owner.id } as const, until = new Date(Date.now() + 864e5);
+  await db.accountHold.createMany({ data: [{ ...hold, userId: off, until }, { ...hold, userId: makerUserId, kind: "for_good", until: null }] });
+  try {
+    expect([await shown(), (await seen()).includes(fine)]).toEqual([[false, false, false, false], true]);
+    await db.accountHold.updateMany({ data: { liftedAt: new Date(), liftedById: owner.id } });
+    expect(await shown()).toEqual([true, true, true, true]);
+  } finally { await db.accountHold.deleteMany(); }
 });
 
 it("doesn't teach a call that whoever looked it over didn't agree with, nor the one before it", async () => {

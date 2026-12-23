@@ -15,7 +15,7 @@
   import { STEP_REASONS, STEPS, STRIKE_REASONS, SUSPEND_DAYS } from "../accounts/accounts.browser.ts";
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
-  import { ASK_WHY_LONGEST, sendAsk } from "./rooms/asks.browser.ts";
+  import { ASK_WHY_LONGEST, askToClose } from "./rooms/asks.browser.ts";
   import type { AccountView } from "./rooms/find.browser.ts";
   import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Decided, type Refused, type Standing } from "./rooms/safety.browser.ts";
   import { dayOf } from "./views.ts";
@@ -63,12 +63,8 @@
   /** Asks for the account to be closed for good, and answers it too for someone who is alone. */
   async function ban() {
     phase = "saving";
-    let after: Awaited<ReturnType<typeof sendAsk>> = standing.ask ? {} : await sendAsk(null, { kind: "ban", account: view.id, reason, why: typed.trim() }, words);
-    if (after.now) standing = after.now;
-    if (!after.says && standing.ask?.mine && standing.ask.seat === "alone") {
-      after = await sendAsk(standing.ask.id, { do: "yes" }, words);
-      if (after.now) standing = after.now;
-    }
+    const after = await askToClose(standing, { account: view.id, reason, why: typed.trim() }, words);
+    standing = after.now;
     if (after.says) {
       says = after.says;
       phase = "failed";

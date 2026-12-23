@@ -2,7 +2,7 @@ import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StrikeReason } from "../../accounts/accounts.browser.ts";
 import { send } from "../../actions/actions.browser.ts";
-import type { Asked } from "./safety.browser.ts";
+import type { Asked, Standing } from "./safety.browser.ts";
 
 /** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here. */
 export const ASK_WORDS = { ban: "for_good" } as const;
@@ -37,4 +37,17 @@ export async function sendAsk(id: string | null, body: object, { shell, failed }
     const { status } = response;
     return { says: status === 429 ? shell.limited : status === 404 ? shell.changed : status >= 500 ? failed : shell.nogo };
   } catch { return { says: failed }; }
+}
+
+/**
+ * Asks for an account to be closed for good, and answers it too for someone who is alone. An ask of theirs whose yes was lost
+ * is only answered. `case` is the reported child safety case it is asked from.
+ */
+export async function askToClose(standing: Standing, ask: { account: string; reason: string; why: string; case?: string }, words: StaffWords): Promise<{ now: Standing; says?: string }> {
+  let after: Awaited<ReturnType<typeof sendAsk>> = standing.ask ? {} : await sendAsk(null, { kind: "ban", ...ask }, words), now = after.now ?? standing;
+  if (!after.says && now.ask?.mine && now.ask.seat === "alone") {
+    after = await sendAsk(now.ask.id, { do: "yes" }, words);
+    now = after.now ?? now;
+  }
+  return { now, says: after.says };
 }
