@@ -6,7 +6,7 @@ const floorFifty = "Floor Fifty: racers bouncing up platforms over a city at dus
 export const words = {
   /** Who looks at a game, said two ways as in ../makerpages/en.ts. check.ts picks. */
   looks: {
-    person: "A person looks at every game sent in. Nothing gets in without a person playing it.",
+    person: "A person plays every game that gets in. No game goes out without that.",
     ai: "Our AI looks first and turns down only the obvious noes, such as a game that doesn't start or has ads. A person plays everything else.",
   },
   see: "See the games", join: "Join free", choose: "How we choose", floorFifty,
