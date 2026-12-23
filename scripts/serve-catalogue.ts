@@ -26,7 +26,9 @@ createServer(async (request, response) => {
       response.end(body.subarray(start, end + 1));
       return;
     }
-    response.writeHead(200, { "content-type": type, "accept-ranges": "bytes", "content-length": body.length });
+    // The names in assets/ carry a hash of what is in them, so a page opened again may keep them, as in the product.
+    const keep = path.startsWith("/assets/") ? { "cache-control": "public, max-age=31536000, immutable" } : {};
+    response.writeHead(200, { "content-type": type, "accept-ranges": "bytes", "content-length": body.length, ...keep });
     response.end(body);
   } catch {
     response.writeHead(404).end();
