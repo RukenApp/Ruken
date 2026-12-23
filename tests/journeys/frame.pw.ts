@@ -135,7 +135,7 @@ test("the gamepad's middle button and Gamepad help open the help card, and B or 
 test("a card whose code is still on its way opens when it arrives, and shutting it gives the focus back", async ({ page }) => {
   let arrive = () => {};
   const held = new Promise<void>((done) => (arrive = done));
-  await openApp(page, "/missing");
+  await openApp(page, "/staff/missing");
   await pageHasSettled(page);
   await page.route(/\/_app\/immutable\/.+\.js$/, async (route) => {
     await held;
@@ -153,10 +153,9 @@ test("a card whose code is still on its way opens when it arrives, and shutting 
 });
 
 test("a card whose code doesn't come still answers the press", async ({ page }) => {
-  await openApp(page, "/missing");
+  await openApp(page, "/staff/missing");
   const code = /\/_app\/immutable\/.+\.js$/;
   await page.route(code, (route) => route.abort());
-  // The language card says so, and Try again brings it.
   await page.getByRole("button", { name: words.language.button }).click();
   await expect(page.getByText(words.list.didntLoad)).toBeVisible();
   await page.unroute(code);
@@ -165,8 +164,7 @@ test("a card whose code doesn't come still answers the press", async ({ page }) 
 });
 
 test("signed out, You goes to the sign-in page when its card can't come", async ({ page }) => {
-  // The card is fetched soon after the page is in, so its code is refused from the start: the frame's own is let through.
-  await openApp(page, "/missing");
+  await openApp(page, "/staff/missing");
   await page.route(/\/_app\/immutable\/.+\.js$/, (route) => route.abort());
   await page.getByRole("button", { name: words.menu.you, exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in\?next=(\/|%2F)me$/);

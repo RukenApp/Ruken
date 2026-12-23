@@ -17,6 +17,9 @@ One line per journey: what a person does, and the test that proves it, written `
 - The help card's drawing comes after the page, and the card never waits for it: `tests/journeys/frame.pw.ts` › `the gamepad's help card has its drawing before anyone asks, so it opens whole with no connection`
 - `tests/journeys/frame.pw.ts` › `the gamepad's help card opens at once with its labels while its drawing is still coming`
 - `tests/journeys/frame.pw.ts` › `an open gamepad help card that missed its drawing gets it when the connection returns`
+- Cards few people open come with the press, and the press always gets an answer: `tests/journeys/frame.pw.ts` › `a card whose code is still on its way opens when it arrives, and shutting it gives the focus back`
+- `tests/journeys/frame.pw.ts` › `a card whose code doesn't come still answers the press`
+- `tests/journeys/frame.pw.ts` › `signed out, You goes to the sign-in page when its card can't come`
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
 - `tests/journeys/not-found.pw.ts` › `a wrong address keeps a member in the app, with its menu`
 - `tests/journeys/not-found.pw.ts` › `a form sent to a wrong address gets a 404 too`
