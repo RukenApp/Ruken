@@ -24,11 +24,11 @@ async function open(page: Page, name: string, size = PHONE) {
 }
 /** Answers the case's address, and keeps what was sent to it. */
 async function answers(page: Page) {
-  const at = { status: 200, sent: [] as unknown[] };
+  const at = { status: 200, refused: undefined as object | undefined, sent: [] as unknown[] };
   await page.route("**/api/staff/child-safety/*", (route) => {
     const body = route.request().postDataJSON() as { do: string };
     at.sent.push(body);
-    if (at.status !== 200) return route.fulfill({ status: at.status });
+    if (at.status !== 200) return route.fulfill({ status: at.status, ...at.refused && { json: at.refused } });
     if (body.do === "show") return route.fulfill({ path: "tests/support/sample-game/0.jpg", contentType: "image/jpeg" });
     return body.do === "report" ? route.fulfill({ status: 204 }) : route.fulfill({ json: { result: "back" } });
   });
@@ -84,6 +84,117 @@ test("a report needs its number, asks once, and one that fails keeps the number"
   expect(at.sent).toEqual([{ do: "report", number: "123456789" }, { do: "report", number: "123456789" }]);
 });
 
+test("a reported case asks for its account to be closed for good, and says who answers", async ({ page }) => {
+  const sent: unknown[] = [], tile = page.locator("[data-close-for-good]"), card = page.getByRole("dialog", { name: "Close Sample Person's account for good?" });
+  const none = { next: "warning", onStaff: false, strikes: [], holds: [], hold: null, ask: null, bans: null };
+  const ask = { id: "k".repeat(24), kind: "ban", about: { id: "s".repeat(24), name: "Sample Person" }, by: "Ava", mine: true, reason: "child_safety", why: "Reported today.", at: "2026-12-22T18:00:00Z", seat: "own" };
+  let status = 500;
+  await page.route("**/api/staff/asks", (route) => {
+    sent.push(route.request().postDataJSON());
+    return status === 200 ? route.fulfill({ json: { standing: { ...none, ask } } }) : route.fulfill({ status });
+  });
+  await open(page, "ChildSafety case");
+  await expect(tile).toHaveCount(0);
+  await open(page, "ChildSafety case reported");
+  await tile.getByRole("button", { name: "Gone for good" }).click();
+  await expect(card).toContainText("Nothing they see says what you reported.");
+  const go = card.getByRole("button", { name: "Ask for a second yes" }), why = card.getByRole("textbox", { name: "Say what happened" });
+  await go.click();
+  await expect(card.getByRole("alert")).toBeVisible();
+  expect(sent).toEqual([]);
+  await why.fill("Reported today.");
+  await go.click();
+  await expect(card.getByRole("alert")).toBeVisible();
+  await expect(why).toHaveValue("Reported today.");
+  status = 200;
+  await go.click();
+  await expect(card).toHaveCount(0);
+  await expect(tile.locator("p:focus")).toHaveText("You asked to close this account for good. Someone else has to answer.");
+  const press = { kind: "ban", account: "s".repeat(24), reason: "child_safety", why: "Reported today.", case: "first" };
+  expect(sent).toEqual([press, press]);
+});
+
+test("a wrong call asks about reports first, says what goes in 7 days, and sends what the page showed", async ({ page }) => {
+  const at = await answers(page), sure = page.getByRole("dialog", { name: "Not harm?" });
+  await open(page, "ChildSafety case");
+  await expect(room(page)).toContainText("If you say it isn't harm, we clear it 7 days later.");
+  // A number in the box says it was reported, so the card stays shut.
+  await number(page).fill(" 12345 ");
+  await button(page, "This isn't harm").click();
+  await expect(room(page)).toContainText("You typed a report number. Press Reported, or empty the box if you didn't report it.");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await number(page).fill("");
+  await button(page, "This isn't harm").click();
+  await expect(sure).toContainText("Only if you haven't reported it. If you have, go back and type the number.");
+  await expect(sure).toContainText("It goes back to Held");
+  await expect(sure).toContainText("After 7 days we clear their name, phone number and everything else we copied about them, and then nobody can bring it back.");
+  // One that fails says so, and nothing is sent again by itself.
+  at.status = 409;
+  await sure.getByRole("button", { name: "This isn't harm", exact: true }).click();
+  await expect(room(page)).toContainText("Open it again to see the latest.");
+  await expect(button(page, "This isn't harm")).toBeFocused();
+  // One whose picture was reported in another case says what to do here instead.
+  at.refused = { result: "already" };
+  await button(page, "This isn't harm").click();
+  await sure.getByRole("button", { name: "This isn't harm", exact: true }).click();
+  await expect(room(page)).toContainText("This picture was already reported. Type the same number here.");
+  await expect(room(page)).not.toContainText("Open it again to see the latest.");
+  at.status = 200;
+  await button(page, "This isn't harm").click();
+  await sure.getByRole("button", { name: "This isn't harm", exact: true }).click();
+  await expect(room(page)).toHaveAttribute("data-state", "closed");
+  await expect(room(page).locator("p:focus")).toContainText("It's back in Held.");
+  expect(at.sent).toEqual(Array.from({ length: 3 }, () => ({ do: "not-harm", gone: false })));
+  // Nothing is gone yet.
+  await expect(room(page)).toContainText("+12025550123");
+  // With no page to go back to, the card says so first, and so does what is sent.
+  await open(page, "ChildSafety case not harm, account gone");
+  await expect(sure).toContainText("Their account is gone, so the picture can't go back to Held.");
+  await sure.getByRole("button", { name: "This isn't harm", exact: true }).click();
+  await expect(room(page)).toHaveAttribute("data-state", "closed");
+  expect(at.sent.at(-1)).toEqual({ do: "not-harm", gone: true });
+});
+
+test("a wrong call still takes a report's number until it is cleared, and not after", async ({ page }) => {
+  const at = await answers(page), sure = page.getByRole("dialog", { name: "Is 123456789 right?" });
+  await open(page, "ChildSafety case not cleared yet");
+  await expect(room(page)).toContainText("7 days after you said it isn't harm we clear it, and then nobody can bring it back.");
+  await expect(button(page, "This isn't harm")).toHaveCount(0);
+  await number(page).fill("123456789");
+  at.status = 500;
+  await button(page, "Reported").click();
+  await expect(sure).toContainText("We lock the picture again, wherever it is now.");
+  await sure.getByRole("button", { name: "Reported", exact: true }).click();
+  await expect(room(page)).toContainText("Try again");
+  await expect(button(page, "Reported")).toBeFocused();
+  at.status = 200;
+  await button(page, "Reported").click();
+  await sure.getByRole("button", { name: "Reported", exact: true }).click();
+  await expect(room(page)).toHaveAttribute("data-state", "reported");
+  await expect(room(page).locator("p:focus")).toContainText("Reported by you");
+  await expect(room(page)).toContainText("It stays, even if the account goes.");
+  expect(at.sent).toEqual([{ do: "report", number: "123456789" }, { do: "report", number: "123456789" }]);
+  // One from before cases were cleared keeps everything, and takes no number.
+  await open(page, "ChildSafety case kept from before");
+  await expect(room(page)).toContainText("It stays, even if the account goes.");
+  await expect(number(page)).toHaveCount(0);
+  await open(page, "ChildSafety case closed");
+  await expect(room(page)).toContainText("The lock was a mistake and nothing was reported, so we cleared who they are.");
+  await expect(number(page)).toHaveCount(0);
+  for (const gone of ["+12025550123", "Sample Person", "192.0.2.61"]) await expect(room(page)).not.toContainText(gone);
+});
+
+test("each link in the room says which case or account it opens", async ({ page }) => {
+  await open(page, "ChildSafety list");
+  const names = await room(page).getByRole("link").allTextContents();
+  expect(names).toHaveLength(5);
+  expect(new Set(names).size).toBe(5);
+  await open(page, "ChildSafety case");
+  await expect(room(page).getByRole("link", { name: "Or call the national tip line: 1-800-843-5678", exact: true })).toBeVisible();
+  await open(page, "ChildSafety case reported");
+  await expect(room(page).getByRole("link", { name: "Open the account Sample Person", exact: true })).toBeVisible();
+});
+
 for (const size of SIZES) {
   test(`keys reach every control of a case, clear of the top row, at ${size.width}x${size.height}`, async ({ page }) => {
     await open(page, "ChildSafety case", size);
@@ -130,7 +241,7 @@ for (const size of SIZES) {
     for (let i = 0; i < 6 && !await yes.evaluate((el) => el === document.activeElement); i++) await pressPad(page, PAD.down);
     await pressPad(page, PAD.a);
     await expect(room(page)).toHaveAttribute("data-state", "closed");
-    expect(at.sent).toEqual([{ do: "not-harm" }]);
+    expect(at.sent).toEqual([{ do: "not-harm", gone: false }]);
   });
 }
 
@@ -251,7 +362,7 @@ test("a lock on a reported page takes the picture off what is shown, and asks to
 
 test("what the case says is easy to read", async ({ page }) => {
   const low: string[] = [];
-  for (const name of ["ChildSafety case", "ChildSafety case failed", "ChildSafety case reported", "ChildSafety put up locked", "ChildSafety to report", "AccountPage pictures long", "PageCase pictures"]) {
+  for (const name of ["ChildSafety case", "ChildSafety case failed", "ChildSafety case reported", "ChildSafety case closing", "ChildSafety case asked", "ChildSafety put up locked", "ChildSafety to report", "AccountPage pictures long", "PageCase pictures"]) {
     await open(page, name, { width: 1440, height: 900 });
     const seen = await page.locator(".staff :is(p, a, dt, dd, h1, h2, label, button):visible").evaluateAll((nodes) => nodes.map((node) => {
       const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");

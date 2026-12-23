@@ -4,12 +4,6 @@
      never on top of each other; one that holds typed words asks Leave without saving? before it closes. Its state is
      the Card machine's (src/lib/machines/card.ts). A native modal dialog, so the gamepad layer keeps the ring inside it
      and its Back closes it, as Escape does. Reference: Game Pass (one card, one main action). -->
-<script module lang="ts">
-  // WebKit gives a pressed button no focus, so what opened a card is what was pressed last there.
-  let pressed: Element | null = null;
-  if (typeof document !== "undefined") addEventListener("click", ({ target }) => (pressed = (target as Element).closest("button")), true);
-</script>
-
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
   import Button from "./Button.svelte";
@@ -20,6 +14,7 @@
   import LanguageButton from "./LanguageButton.svelte";
   import { card, type CardState } from "../machines/card.ts";
   import { CONTROLS, PAD_KEYS, type PadKeys } from "../pad/pad-focus.ts";
+  import { last } from "./pressed.ts";
   import { getWords } from "./words.ts";
 
   const words = getWords();
@@ -115,7 +110,9 @@
     open = false;
     onclose?.();
     if (away) void tick().then(() => {
-      if (document.activeElement === document.body) (opener as HTMLElement).focus({ preventScroll: true });
+      // Where the browser found nothing to give it to, it can still be on what was pressed in here, which is hidden now.
+      const holder = document.activeElement;
+      if (holder === document.body || dialog?.contains(holder)) (opener as HTMLElement).focus({ preventScroll: true });
     });
   }
 
@@ -136,7 +133,7 @@
     if (dialog === undefined) return;
     if (open && !dialog.open) {
       const holder = document.activeElement;
-      opener = holder?.contains(pressed) ? pressed : holder;
+      opener = holder?.contains(last.button) ? last.button : holder;
       dialog.showModal();
       // The card itself takes the focus as it opens, so no ring shows until a key or the pad moves it.
       dialog.focus();
@@ -229,6 +226,8 @@
   onpointerdown={startPress}
   onmousedown={startPress}
   onfocusin={(event) => {
+    // WebKit drops the focus a moment after the card opens when nothing has measured the layout since it moved.
+    dialog?.getBoundingClientRect();
     typingInside = (event.target as Element).matches("input, textarea");
     if (typingInside) typedField = event.target as Element;
     if (!pointing) clearOfActions(event.target as Element);

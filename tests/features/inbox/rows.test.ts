@@ -114,6 +114,11 @@ it("gives a kind it doesn't know a plain row, so the rest of the inbox still sho
       title: "There's news from Ruken", line: undefined, href: null, icon: "info" });
 });
 
+it("passes on which strike a notice is about, to ask us to look again", () => {
+  const see = (strike?: string) => view({ kind: "moderation", extra: { told: "strike", reason: "scam", strike } });
+  expect([see("one").strike, see("one").href, see().strike]).toEqual(["one", null, undefined]);
+});
+
 it("says good news and bad apart, and a banner from a photo", () => {
   const see = (told: string, banner?: boolean) => view({ kind: "moderation", extra: { told: told as never, banner } });
   for (const bad of ["page_taken_down", "picture_refused", "link_refused", "post_hidden", "message_taken_down", "strike", "hold", "appeal_kept"])
@@ -141,5 +146,11 @@ it("leads to the page a notice is about, and nowhere for the rest", () => {
   expect(to("link_refused").href).toBe("/make/page/links");
   expect(to("page_report_taken_down")).toMatchObject({ href: null, icon: "flag", title: "We looked at a page you reported", line: "It's down. Thank you." });
   expect(to("hold").line).toBeUndefined();
+  // A picture's file went when it was refused, so a changed call asks for it again. Anything else is simply back.
+  expect(view({ kind: "moderation", extra: { told: "appeal_changed", reason: "pick_again" } }).line).toBe("You can use that picture. Pick it again.");
+  expect([to("appeal_changed").line, to("appeal_kept").line]).toEqual([undefined, "Our call stands."]);
+  // Someone suspended for harming a child is told the plain reason, and an older notice reads the same.
+  const why = (reason: string) => view({ kind: "moderation", extra: { told: "hold", reason } }).line;
+  expect(why("child_safety")).toBe(why("other"));
   expect(decodeCursor(encodeCursor({ at: sample.at, key: "moderation:case1" }))).not.toBeNull();
 });

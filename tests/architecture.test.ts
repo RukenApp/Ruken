@@ -59,6 +59,14 @@ const staticImports = (path: string) =>
     .map(m => m[1] ?? m[2]!);
 
 describe("the layer rule", () => {
+  it("dates come from the Temporal polyfill, as Bun has Temporal built in and the worker doesn't", () => {
+    const wrong = [...new Bun.Glob("src/**/*.{ts,svelte}").scanSync()].filter(path => {
+      const code = readFileSync(path, "utf8");
+      return /\bTemporal\./.test(code) && !code.includes('import { Temporal } from "@js-temporal/polyfill"');
+    });
+    expect(wrong).toEqual([]);
+  });
+
   it("the PRIVATE contract imports only its four files and the Temporal polyfill", () => {
     const contract = new Set([
       "src/lib/clock.ts",
@@ -713,7 +721,7 @@ describe("every staff page and press checks a power", () => {
 
   it("holds in every route", () => {
     const routes = files("src/routes", /^\+(?:server|(?:page|layout)\.server)\.ts$/);
-    const lines = new Map(presses.map(({ press, lines }) => [press, Object.values(lines)]));
+    const lines = new Map(presses.map(({ press, lines, byKind }) => [press, byKind ? ["every_job"] : Object.values(lines)]));
     for (const path of routes) for (const [name, power] of Object.entries(powersOf(path))) {
       const wanted = lines.get(name + " " + addressOf(path))?.filter(known => Object.hasOwn(POWERS, known)) ?? [];
       if (wanted.length) expect(wanted, `${path} ${name} and its row in the press manifest`).toContain(power);

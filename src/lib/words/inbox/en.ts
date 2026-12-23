@@ -44,7 +44,7 @@ export const words = {
     picture_refused: "We couldn't use your new picture", picture_back: "Your new picture is up",
     link_refused: "We couldn't use one of your links", link_back: "Your link is up",
     post_hidden: "We hid something you wrote until a person looks", post_back: "What you wrote is back",
-    message_taken_down: "We took down a message you wrote",
+    message_taken_down: "We took down something you wrote",
     strike: "You got a warning", hold: "Your account was paused", hold_lifted: "Your account is back",
     appeal_changed: "We looked again and changed our call", appeal_kept: "We looked again",
   },
@@ -55,11 +55,13 @@ export const words = {
     page_report_taken_down: "It's down. Thank you.", appeal_kept: "Our call stands.",
     picture_refused: "You can pick another.",
   },
+  // A picture's file goes when it is refused, so a changed call can't put it up by itself.
+  pickAgain: "You can use that picture. Pick it again.",
   why: (reason: string) => `Why: ${reason}`,
   whys: {
     sexual: "sexual content.", hateful: "being mean or hateful.", copied: "copying someone else.",
     scam: "a scam or a bad link.", spam: "spam.", harassment: "going after someone.",
-    child_safety: "harming a child.", fraud: "fraud.", threats: "threats.", not_for_kids: "not OK for kids.",
+    child_safety: "something we don't allow.", fraud: "fraud.", threats: "threats.", not_for_kids: "not OK for kids.",
     private_info: "someone's private info.", other: "something we don't allow.",
   },
   pings: {

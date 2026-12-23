@@ -65,6 +65,9 @@ it("keeps reports private and closes each case with a flat outcome and the chose
         expect(await run()).toEqual({ result: { hidden: down } });
         expect(await db.helpReport.count({ where })).toBe(0);
         expect(await caseForStaff(staff, messageId)).toBeNull();
+        // The maker hears once that it was taken down, and why, and nothing when it stays.
+        expect(await db.moderationNotice.findMany({ where: { userId: maker, kind: "message_taken_down" }, select: { reason: true, studio: true } }))
+          .toEqual(down ? [{ reason: "scam", studio: false }] : []);
         const outcome = down ? "taken_down" : "left_up";
         expect(await db.reportOutcome.count({ where: { userId, kind: "help_answer", outcome } })).toBe(1);
         expect(await db.helpMessage.findUnique({ where: { id: messageId } })).toMatchObject({

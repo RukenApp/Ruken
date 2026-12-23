@@ -87,10 +87,9 @@ async function everything(...but: string[]) {
 }
 
 it("knows for every line a press writes whether it is a call to look over", () => {
-  // Work on the team, the door, the record and the settings. Nobody looks those over.
-  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\./, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^refund\.ask$/, /^owner\./,
-    // Only the Owner sees what is locked, so nobody looks over a lock.
-    /^child_safety\./];
+  // Work on the team, the door, the record, the queue and the settings. Nobody looks those over. An ask waits for a second
+  // person's answer, and that answer is the call. Only the Owner sees what is locked, so nobody looks over a lock.
+  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\.(?:make|take_back)$/, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^child_safety\./, /^refund\.ask$/, /^owner\./];
   const actions = [...new Set(presses.flatMap(({ lines }) => Object.keys(lines)))];
   expect(actions.filter(action => CALLS.includes(action) === others.some(other => other.test(action)))).toEqual([]);
 });
@@ -111,6 +110,26 @@ it("lists each call to look over, and keeps what was said about it once", async 
   const looks = (await myWeek(kai)).calls.map(({ look }) => look);
   expect(looks).toEqual([{ by: "Test Staff Lead", agreed: false, why: expect.stringContaining("Take it down.") }, { by: "Test Staff Owner", agreed: true, why: null }]);
   expect(JSON.stringify(await db.staffLookOver.findMany()) + JSON.stringify(await db.staffRecord.findMany())).not.toContain("kai@example.test");
+});
+
+it("lists a yes and a no to closing an account for good, and leaves out the ask", async () => {
+  const kai = await learner(), about = { subjectKind: "account", subjectId: "seed-member-one" };
+  await callBy(db, kai.id, { action: "ask.make", ...about, detail: { reason: "fraud" }, at: new Date(Date.now() - 3000) });
+  const refused = await callBy(db, kai.id, { action: "ask.refuse", ...about, at: new Date(Date.now() - 2000) });
+  const closed = await callBy(db, kai.id, { action: "account.ban", ...about, detail: { reason: "fraud" }, at: new Date(Date.now() - 1000) });
+  expect((await weekOf(leader, kai.id)).calls.map(({ id, line, look }) => [id, line.action, look])).toEqual([[closed, "account.ban", null], [refused, "ask.refuse", null]]);
+  for (const id of [closed, refused]) expect((await lookOver(leader, id, { agreed: true })).status).toBe(200);
+});
+
+it("lists no lock, as only the Owner sees what is locked", async () => {
+  const kai = await learner();
+  await callBy(db, kai.id, { action: "child_safety.lock", subjectKind: "photo", subjectId: "picturethatwaslocked", detail: { case: "thelockedcase" } });
+  expect((await weekOf(leader, kai.id)).calls).toEqual([]);
+});
+
+it("shows what a hidden post said, when the call was to put it back", async () => {
+  const kai = await learner(), call = await callBy(db, kai.id, { action: "held.put_back", subjectKind: "talk", subjectId: await talkBy() });
+  expect((await weekOf(leader, kai.id)).calls).toMatchObject([{ id: call, post: { kind: "talk" } }]);
 });
 
 it("lets one of two people at once look a call over", async () => {
@@ -238,6 +257,22 @@ it("practises on nothing by someone who is leaving, or under something of theirs
   try { expect((await cases(kai)).map(({ id }) => id)).not.toContain(back); } finally { await db.user.update({ where: { id: makerUserId }, data: { status: "active" } }); }
 });
 
+it("practises on nothing by someone who is suspended or gone, until they are back", async () => {
+  const kai = await learner(), off = await writer(), open = await talkBy(), seen = async () => (await cases(kai)).map(({ id }) => id);
+  const { makerUserId } = await db.game.findUniqueOrThrow({ where: { id: "seed-game-sentback" } }), fine = await called("reply", await replyBy(open));
+  const theirs = [await called("talk", await talkBy(off)), await called("reply", await replyBy(open, off)), await called("reply", await replyBy(await talkBy(off))),
+    await called("game", "seed-game-sentback", "game.send_back")];
+  const shown = async () => { const now = await seen(); return theirs.map(id => now.includes(id)); };
+  expect(await shown()).toEqual([true, true, true, true]);
+  const hold = { kind: "days", reason: "harassment", fromAt: new Date(), madeById: owner.id } as const, until = new Date(Date.now() + 864e5);
+  await db.accountHold.createMany({ data: [{ ...hold, userId: off, until }, { ...hold, userId: makerUserId, kind: "for_good", until: null }] });
+  try {
+    expect([await shown(), (await seen()).includes(fine)]).toEqual([[false, false, false, false], true]);
+    await db.accountHold.updateMany({ data: { liftedAt: new Date(), liftedById: owner.id } });
+    expect(await shown()).toEqual([true, true, true, true]);
+  } finally { await db.accountHold.deleteMany(); }
+});
+
 it("practises on nothing by someone who is suspended or gone for good", async () => {
   const kai = await learner(), at = new Date(Date.now() - 5000), hold = { fromAt: at, reason: "scam", madeById: lead } as const;
   const [days, over, lifted, good] = [await writer(), await writer(), await writer(), await writer()];
@@ -280,12 +315,12 @@ it("shows a game that was let in and one that was sent back in the same way", as
 
 it("practises on no game sent back as unfit to show, and on none its maker has changed since", async () => {
   const kai = await learner(), kept: string[] = [];
-  for (const code of [...new Set(reasons.map(reason => reason.code)), "something_else"]) {
-    const call = await called("game", "seed-game-sentback", "game.send_back", { at: new Date(Date.now() + 2000 + kept.length), detail: { about: code } });
+  for (const { code, parts: [part] } of [...reasons, { code: "something_else", parts: ["about"] }]) {
+    const call = await called("game", "seed-game-sentback", "game.send_back", { at: new Date(Date.now() + 2000 + kept.length), detail: { [part!]: code } });
     if ((await cases(kai)).some(({ id }) => id === call)) kept.push(code);
   }
   // A new reason has to be put on one side or the other.
-  expect(kept.sort()).toEqual(["ads", "breaks", "flashing_lights", "gambling", "languages", "needs_keyboard", "not_good_enough", "not_listed", "not_this_game", "past_limit", "players", "sideways", "too_dark", "wont_start", "wrong_age", "wrong_day", "wrong_facts", "wrong_kind", "wrong_tags"]);
+  expect([...new Set(kept)].sort()).toEqual(["ads", "breaks", "flashing_lights", "gambling", "languages", "needs_keyboard", "not_listed", "not_this_game", "past_limit", "players", "sideways", "too_dark", "wont_start", "wrong_age", "wrong_day", "wrong_facts", "wrong_kind", "wrong_tags"]);
   const live = await called("game", "seed-game-soon", "game.let_in", { at: new Date(Date.now() + 9000) });
   expect((await cases(kai)).map(({ id }) => id)).toContain(live);
   await db.game.update({ where: { id: "seed-game-soon" }, data: { changedAt: new Date() } });
@@ -295,8 +330,10 @@ it("practises on no game sent back as unfit to show, and on none its maker has c
 it("shows whoever looks over a call what was written, and nobody else", async () => {
   const kai = await learner(), hide = hiddenFor("private_info"), down = "report.post.take_down", on = (subjectId: string) => callBy(db, kai.id, { action: down, subjectKind: "talk", subjectId });
   const same = await on(await talkBy(undefined, hide)), changed = await on(await talkBy(undefined, { ...hide, changedAt: new Date(Date.now() + 9000) })), left = await on(await talkBy(await writer("pending_deletion"), hide));
+  // Put back after the AI hid it: a call like any other.
+  const back = await callBy(db, kai.id, { action: "held.put_back", subjectKind: "talk", subjectId: await talkBy(undefined, { body: "Jump late." }) });
   const page = await callBy(db, kai.id), posts = async () => Object.fromEntries((await weekOf(leader, kai.id)).calls.map(({ id, post }) => [id, post]));
-  expect(await posts()).toEqual({ [same]: { kind: "talk", game: GAMES[0].name, title: "Tips?", words: "I live at 5 Example Road" }, [changed]: undefined, [left]: undefined, [page]: undefined });
+  expect(await posts()).toEqual({ [same]: { kind: "talk", game: GAMES[0].name, title: "Tips?", words: "I live at 5 Example Road" }, [back]: { kind: "talk", game: GAMES[0].name, title: "Tips?", words: "Jump late." }, [changed]: undefined, [left]: undefined, [page]: undefined });
   expect(JSON.stringify(await myWeek(kai))).not.toContain("Example Road");
   // Once it is looked over nobody needs it again. Someone who was second gets the page as it is now.
   expect((await lookOver(owner, same, { agreed: true })).status).toBe(200);

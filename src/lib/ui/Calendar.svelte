@@ -80,5 +80,5 @@
   .day { min-height: var(--day); border: 0; border-radius: var(--radius-chip); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); cursor: pointer; }
   .day:disabled { color: var(--past); cursor: default; }
   .run { background: var(--felt-raised); }
-  .on { background: var(--pay); color: var(--felt-deep); }
+  .on { background: var(--pay); color: var(--chalk); }
 </style>

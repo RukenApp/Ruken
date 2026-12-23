@@ -1,0 +1,7 @@
+import type { RequestHandler } from "./$types";
+import { noStore, pressSwitch, staffPress } from "../../../../../features/staff/staff.ts";
+
+export const PUT: RequestHandler = ({ request, url, locals, params }) => {
+  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+  return staffPress({ request, locals, params }, "set_up", pressSwitch);
+};

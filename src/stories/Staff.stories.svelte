@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, StaffShell, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
+  import { Desk, StaffShell, type AskAiSample, type DeskView, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
   import shot from "../../tests/support/sample-game/0.jpg";
@@ -14,7 +14,7 @@
     ],
   };
   const view: Review = {
-    slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample",
+    slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null,
     waiting: true, decided: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
@@ -27,22 +27,22 @@
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };
   const reported: Reported = {
-    name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", own: null, rest: null, canRemove: true, reports: [
+    name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", ai: null, own: null, rest: null, canRemove: true, reports: [
       { reason: "ads", note: "There's an ad between levels.", changedAt: new Date("2026-12-17T10:00Z") },
       { reason: "broken", note: "The second level doesn't start.", changedAt: new Date("2026-12-16T17:33Z") },
     ],
   };
   const post: ReportedPost = {
-    id: "sample", kind: "review", game: { name: "Hop Lab" }, writer: "Pebble", stars: 2,
-    words: "The new level is way too hard.", version: "sample", own: null,
+    id: "sample", kind: "review", game: { name: "Hop Lab" }, writer: "Pebble", account: "/staff/accounts/ck12345678901234567890ab", stars: 2,
+    words: "The new level is way too hard.", version: "sample", ai: null, own: null,
     reports: [{ reason: "hateful", note: "Please check this.", at: "2026-12-17T10:00Z" }],
   };
   const review = { ...post };
   const answer = { ...review, kind: "answer" as const, stars: null, words: "Try the next level." };
   const talk = { ...answer, kind: "talk" as const, title: "Any tips?", words: "I keep falling." };
   const page: ReportedPage = {
-    pictures: [], owner: false, handle: "fastfrog", name: "Fast Frog", oneLine: "The fastest frog on the pond.", photo: shot, banner: null, listed: true, takenDown: false,
-    links: [{ title: "Free gems", url: "https://free-gems.example/fast-frog" }], version: "sample", own: null, reports: [
+    pictures: [], owner: false, account: "/staff/accounts/ck12345678901234567890ab", handle: "fastfrog", name: "Fast Frog", oneLine: "The fastest frog on the pond.", photo: shot, banner: null, listed: true, takenDown: false,
+    links: [{ title: "Free gems", url: "https://free-gems.example/fast-frog" }], version: "sample", ai: null, own: null, reports: [
       { reason: "copied", note: "That's my logo.", changedAt: new Date("2026-12-16T15:00Z") },
       { reason: "scam", note: null, changedAt: new Date("2026-12-15T09:12Z") },
     ],
@@ -59,6 +59,9 @@
     { ...row, kind: "answer", id: "d", title: "Try the next level.", about: "Hop Lab", since: "2026-12-17T17:59:40Z" },
     { ...row, kind: "player", id: "m", title: "You're useless. Give up.", about: "Moss Runner", since: "2026-12-17T17:59:50Z" },
   ] };
+  const found = (state: "sure" | "fairly" | "unsure", verdict: "fine" | "no" | "unsure", saw = "") => ({ state, verdict, saw }) as const;
+  const STATES = ["serious", "look", "lookOver", "fine"] as const;
+  const looked = <T extends object>(rows: T[], all = true) => rows.map((row, i) => ({ ...row, seen: all ? STATES[i % 4] : STATES[i] }));
   const noGames: ReportQueue = { ...reports, rows: reports.rows.slice(1) };
   /** Every room there will be, for each job that sees it (staff spec, section 2.4). */
   const own = ["first_week", "practice", "how", "record"] as const, cases = ["games", "reports", "held", "safety"] as const;
@@ -67,19 +70,40 @@
     checker: ["desk", "find", ...cases, "ai", ...own], help: ["desk", "find", ...own], money: ["desk", "find", ...own], read_only: ["desk", ...own],
   } as const;
   const shell = (job: Shell["job"], name = "Ava", firstWeek = false): Shell =>
-    ({ name, job, firstWeek, unreported: null, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
+    ({ name, job, firstWeek, ticked: false, unreported: null, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
   const reply = { ...answer, kind: "reply" as const, words: "Jump earlier!" };
+  const calm: DeskView = { now: queue.now, rows: [], asks: [], rest: null, away: null, watch: null, solo: false };
+  const due = (id: DeskView["rows"][number]["id"], n: number, since: string | null = null, of?: number) => ({ id, href: "#" + id, n, since, of });
+  const morning = [due("asks", 1, "2026-12-17T10:00Z"), due("games", 3, "2026-12-15T18:00Z"), due("reports", 12, "2026-12-14T18:00Z"), due("held", 5, "2026-12-17T17:10Z"),
+    due("appeals", 2), due("lookOver", 4, "2026-12-16T18:00Z"), due("lostPhones", 1), due("ai", 3, null, 5)];
+  const typed = "How many reports are open?";
+  const refund: DeskView["asks"][number] = { id: "r".repeat(24), kind: "refund", about: { id: "a".repeat(24), name: "Dana Marsh" }, by: "Kai", mine: false,
+    reason: "twice", cents: 999, why: "Charged twice", at: "2026-12-17T10:00Z", seat: "second" };
+  const refunds: DeskView = { ...calm, asks: [refund, { ...refund, id: "s".repeat(24), about: { id: "b".repeat(24), name: "Bartholomew Featherstonehaugh-Cholmondeley" }, by: null, reason: "asked", why: "They asked in a help chat" }] };
 </script>
 
 <Story asChild name="ToCheck ready"><ToCheck onback={() => {}} view={queue} /></Story>
 <Story asChild name="ToCheck empty"><ToCheck onback={() => {}} view={{ ...queue, waiting: [] }} /></Story>
+<Story asChild name="ToCheck sorted"><ToCheck onback={() => {}} view={{ ...queue, waiting: looked(queue.waiting) }} /></Story>
+<Story asChild name="CaseScreen AI sure"><CaseScreen onback={() => {}} view={{ ...view, ai: found("sure", "no", "wont_start") }} /></Story>
+<Story asChild name="CaseScreen asked again"><CaseScreen onback={() => {}} view={{ ...view, ai: found("sure", "no", "ads"), asked: { byAi: true, words: "It has no ads. That sign in level 2 is part of the story." } }} /></Story>
+<Story asChild name="CaseScreen AI resting"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "off" } }} /></Story>
+<Story asChild name="CaseScreen AI at its limit"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "limit" } }} /></Story>
+<Story asChild name="ReportsList sorted"><ReportsList onback={() => {}} view={{ ...reports, rows: looked(reports.rows) }} /></Story>
+<Story asChild name="ReportsList some looked at"><ReportsList onback={() => {}} view={{ ...reports, rows: looked(reports.rows, false) }} /></Story>
+<Story asChild name="PostCase AI sure"><PostCase onback={() => {}} view={{ ...post, ai: found("sure", "fine") }} /></Story>
+<Story asChild name="PageCase AI fairly sure"><PageCase onback={() => {}} view={{ ...page, ai: found("fairly", "no", "copied") }} /></Story>
+<Story asChild name="ReportCase AI not sure"><ReportCase onback={() => {}} view={{ ...reported, ai: found("unsure", "unsure", "copied") }} /></Story>
+<Story asChild name="ReportCase AI hasn't looked"><ReportCase onback={() => {}} view={{ ...reported, ai: { state: "none" } }} /></Story>
 <Story asChild name="CaseScreen ready"><CaseScreen onback={() => {}} {view} /></Story>
 <Story asChild name="CaseScreen decided"><CaseScreen onback={() => {}} view={{ ...view, decided: "Gets in on Friday" }} /></Story>
 <Story asChild name="CaseScreen own"><CaseScreen onback={() => {}} view={{ ...view, own: "yours" }} /></Story>
 <Story asChild name="CaseScreen send back"><CaseScreen onback={() => {}} {view} initial="send-back" /></Story>
 <Story asChild name="CaseScreen reported by them"><CaseScreen onback={() => {}} view={{ ...view, canRemove: false, rest: "down_reported" }} /></Story>
+<Story asChild name="CaseScreen files not copied"><CaseScreen onback={() => {}} view={{ ...view, waiting: false, canRemove: false, rest: "not_copied" }} /></Story>
 <Story asChild name="CaseScreen take down"><CaseScreen onback={() => {}} {view} initial="take-down" /></Story>
 <Story asChild name="ReportsList ready"><ReportsList onback={() => {}} view={reports} /></Story>
+<Story asChild name="ReportsList with asks to look again"><ReportsList onback={() => {}} view={reports} again={2} /></Story>
 <Story asChild name="ReportsList yours"><ReportsList onback={() => {}} view={reports} sample={{ show: "yours" }} /></Story>
 <Story asChild name="ReportsList none yours"><ReportsList onback={() => {}} view={{ ...reports, rows: reports.rows.slice(0, 1) }} sample={{ show: "yours" }} /></Story>
 <Story asChild name="ReportsList picked"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 3 }} /></Story>
@@ -120,7 +144,7 @@
 <Story asChild name="PostCase on their game"><PostCase onback={() => {}} view={{ ...post, own: "on_your_game" }} /></Story>
 <Story asChild name="PostCase part of it theirs"><PostCase onback={() => {}} view={{ ...post, own: "part_yours" }} /></Story>
 <Story asChild name="PostCase take down"><PostCase onback={() => {}} view={post} confirmDown /></Story>
-{#snippet desk(view: Shell)}<StaffShell {view} current="desk"><Desk {view} /></StaffShell>{/snippet}
+{#snippet desk(view: Shell, more: Partial<DeskView> = {}, asked?: AskAiSample)}<StaffShell {view} current="desk"><Desk {view} desk={{ ...calm, ...more }} {asked} /></StaffShell>{/snippet}
 <Story asChild name="StaffShell owner">{@render desk(shell("owner"))}</Story>
 <Story asChild name="StaffShell lead">{@render desk(shell("lead", "Sam"))}</Story>
 <Story asChild name="StaffShell checker">{@render desk(shell("checker", "Rae", true))}</Story>
@@ -128,10 +152,29 @@
 <Story asChild name="StaffShell money">{@render desk(shell("money", "Noor"))}</Story>
 <Story asChild name="StaffShell read only">{@render desk(shell("read_only", "Lena"))}</Story>
 <Story asChild name="StaffShell no rooms yet">{@render desk({ ...shell("help", "Kai"), rooms: [{ id: "desk", href: "#desk" }] })}</Story>
+<Story asChild name="Desk morning">{@render desk({ ...shell("owner"), unreported: { count: 1, since: "2026-12-17T14:00Z", now: queue.now } }, { rows: morning, solo: true })}</Story>
+<Story asChild name="Desk owner away">{@render desk(shell("owner"), { rows: [due("owner", 2)], away: { who: "own", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" }, watch: {
+  signIns: [{ name: "Sam", at: ["2026-12-17T15:02Z", "2026-12-16T21:40Z"] }, { name: null, at: ["2026-12-17T14:00Z"] }], locked: [{ name: "Rae", at: "2026-12-17T16:12Z" }], looks: [{ id: "k", name: "Kai", n: 34 }] } })}</Story>
+<Story asChild name="Desk nobody signed in">{@render desk(shell("owner"), { watch: { signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk cover">{@render desk(shell("lead", "Sam"), { away: { who: "cover", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" } })}</Story>
+<Story asChild name="Desk ask the cover">{@render desk(shell("help", "Kai"), { away: { who: "other", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" } })}</Story>
+<Story asChild name="Desk morning checker">{@render desk(shell("checker", "Theo"), { rows: morning.filter(({ id }) => !["asks", "lookOver", "lostPhones"].includes(id)) })}</Story>
+<Story asChild name="Desk first week">{@render desk(shell("checker", "Rae", true), { now: queue.now + 8 * 3600_000 })}</Story>
+<Story asChild name="Desk ai resting">{@render desk(shell("lead", "Sam"), { rest: "off" })}</Story>
+<Story asChild name="Desk ai limit">{@render desk(shell("lead", "Sam"), { rest: "limit" })}</Story>
+<Story asChild name="Desk asking">{@render desk(shell("lead", "Sam"), {}, { question: typed, asking: true })}</Story>
+<Story asChild name="Desk answered">{@render desk(shell("lead", "Sam"), {}, { question: typed, answer: { state: "answered", words: "12 reports are open. The oldest has waited 3 days.", looked: ["reports", "games"] } })}</Story>
+<Story asChild name="Desk no answer">{@render desk(shell("lead", "Sam"), {}, { question: "How many members are left-handed?", answer: { state: "none" } })}</Story>
+<Story asChild name="Desk not their room">{@render desk(shell("help", "Kai"), {}, { question: typed, answer: { state: "no-role", room: "reports" } })}</Story>
+<Story asChild name="Desk the owner's room">{@render desk(shell("lead", "Sam"), {}, { question: "What did we spend?", answer: { state: "no-role", room: "owner" } })}</Story>
+<Story asChild name="Desk ask failed">{@render desk(shell("lead", "Sam"), {}, { question: typed, says: "No answer came back. Try again." })}</Story>
+<Story asChild name="Desk refund asks"><StaffShell view={shell("money", "Noor")} current="desk"><Desk view={shell("money", "Noor")} desk={refunds} /></StaffShell></Story>
+<Story asChild name="Desk refund asks, read only"><StaffShell view={shell("read_only", "Lena")} current="desk"><Desk view={shell("read_only", "Lena")} desk={refunds} /></StaffShell></Story>
+<Story asChild name="Desk refund yes"><StaffShell view={shell("money", "Noor")} current="desk"><Desk view={shell("money", "Noor")} desk={refunds} sample={{ answer: "yes" }} /></StaffShell></Story>
 <Story asChild name="StaffShell queue"><StaffShell view={shell("checker", "Theo")} current="games"><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
 <Story asChild name="StaffShell case"><StaffShell view={shell("checker", "Theo")} current="games"><CaseScreen onback={() => {}} {view} /></StaffShell></Story>
 <Story asChild name="StaffShell open owner"><StaffShell view={shell("owner")} current="games" sample={{ open: true }}><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
-<Story asChild name="StaffShell open long name"><StaffShell view={shell("checker", "Bartholomew Featherstonehaugh-Cholmondeley", true)} current="first_week" sample={{ open: true }}><Desk view={shell("checker")} /></StaffShell></Story>
-<Story asChild name="MeCard rest"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "rest" }}><Desk view={shell("lead", "Sam")} /></StaffShell></Story>
-<Story asChild name="MeCard busy"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "busy" }}><Desk view={shell("lead", "Sam")} /></StaffShell></Story>
-<Story asChild name="MeCard failed"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "failed" }}><Desk view={shell("lead", "Sam")} /></StaffShell></Story>
+<Story asChild name="StaffShell open long name"><StaffShell view={shell("checker", "Bartholomew Featherstonehaugh-Cholmondeley", true)} current="first_week" sample={{ open: true }}><Desk view={shell("checker")} desk={calm} /></StaffShell></Story>
+<Story asChild name="MeCard rest"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "rest" }}><Desk view={shell("lead", "Sam")} desk={calm} /></StaffShell></Story>
+<Story asChild name="MeCard busy"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "busy" }}><Desk view={shell("lead", "Sam")} desk={calm} /></StaffShell></Story>
+<Story asChild name="MeCard failed"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "failed" }}><Desk view={shell("lead", "Sam")} desk={calm} /></StaffShell></Story>

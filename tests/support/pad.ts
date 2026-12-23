@@ -155,6 +155,9 @@ export async function padReachesEverything(page: Page): Promise<void> {
   const tabbed: string[] = [];
   for (let step = 0; step < 80; step += 1) {
     await page.keyboard.press(tabKey(page));
+    // The first key puts a card's gamepad hints away, which can make room for its text, and the text then lets go of the
+    // focus. A Tab that lands on it before that would end the round early, with the controls after it never listed.
+    if (step === 0) await pageHasSettled(page);
     const id = await page.evaluate((n) => {
       const focused = document.activeElement;
       if (!(focused instanceof HTMLElement) || focused === document.body) return null;

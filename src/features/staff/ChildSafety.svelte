@@ -9,7 +9,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { CaseList } from "./rooms/child-safety.browser.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { waited } from "./views.ts";
+  import { dayOf, timeOf, waited } from "./views.ts";
 
   let { view, onback }: { view: CaseList; onback?: () => void } = $props();
   const { locale } = getWords();
@@ -17,8 +17,9 @@
   const waits = $derived(view.rows.filter(row => !row.reportedAt && !row.notHarmAt));
   const answered = $derived(view.rows.filter(row => !waits.includes(row)));
   function said({ lockedAt, reportedAt, notHarmAt }: CaseList["rows"][number]) {
-    const age = (at: string) => waited(at, view.now, locale);
-    return reportedAt ? w.reported(age(reportedAt)) : notHarmAt ? w.notHarm(age(notHarmAt)) : w.locked(age(lockedAt));
+    const at = reportedAt ?? notHarmAt ?? lockedAt, age = waited(at, view.now, locale);
+    // One person can have two on one day, and each link has to say which it opens.
+    return [reportedAt ? w.reported(age) : notHarmAt ? w.notHarm(age) : w.locked(age), dayOf(at, locale), timeOf(at, locale)].join(" · ");
   }
 </script>
 
@@ -28,7 +29,7 @@
     {#if rows.length}
       <Tile {title}>
         <div>{#each rows as row (row.id)}
-          <Row title={w.kinds[row.kind]} line={w.row(row.name, said(row))} href={resolve("/staff/child-safety/[id=id]", { id: row.id })} />
+          <Row title={w.kinds[row.kind]} line={w.row(row.name ?? w.cleared, said(row))} href={resolve("/staff/child-safety/[id=id]", { id: row.id })} />
         {/each}</div>
       </Tile>
     {/if}

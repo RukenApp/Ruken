@@ -11,6 +11,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
+  import CloseForGood, { type Sample as CloseSample } from "./CloseForGood.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import { REPORT_NUMBER, TIP_LINE, type CaseView } from "./rooms/child-safety.browser.ts";
   import StaffPage from "./StaffPage.svelte";
@@ -18,32 +19,37 @@
 
   type Ask = "report" | "not-harm";
   let { view, onback, sample }: {
-    view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string; ask?: Ask; number?: string; failed?: string };
+    view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string; ask?: Ask; number?: string; failed?: string; close?: CloseSample };
   } = $props();
   const { locale } = getWords();
-  const words = pickStaffWords(locale), w = words.childSafety, { facts } = untrack(() => view);
+  const words = pickStaffWords(locale), w = words.childSafety;
   const start = untrack(() => ({ view, sample }));
-  let picture = $state(start.sample?.picture), number = $state(start.sample?.number ?? ""), wrong = $state(false);
+  let picture = $state(start.sample?.picture), number = $state(start.sample?.number ?? ""), wrong = $state("");
   let ask = $state(start.sample?.ask), busy = $state<Ask | "show" | undefined>(), problem = $state(start.sample?.failed ?? ""), showProblem = $state("");
   /** What this person answered here, before the page is opened again. */
-  let answer = $state<"reported" | "back" | "kept" | undefined>(), opener: HTMLElement | null = null, outcome = $state<HTMLElement>();
+  let closing = $state(false), answer = $state<"reported" | "back" | "kept" | undefined>(), opener: HTMLElement | null = null, outcome = $state<HTMLElement>();
   const age = (at: string) => waited(at, view.now, locale);
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
   // A report needs the second it happened, and in which time zone.
   const moment = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "long", timeZone: "UTC" });
   const at = (when: string) => moment.format(new Date(when));
 
+  const { facts } = $derived(view);
   const known = $derived([
     [w.fact.what, w.kinds[view.kind]], [w.fact.file, view.type], [w.fact.sent, view.sentAt && at(view.sentAt)], [w.fact.seen, view.wasUp ? w.wasUp : w.wasHeld],
-    [w.fact.locked, w.lockedBy(at(view.lockedAt), view.lockedBy ?? words.shell.left)], [w.fact.account, view.uploaderId], [w.fact.name, facts.name],
-    [w.fact.address, facts.handle && words.shell.address(facts.handle)], [w.fact.phone, facts.phone], [w.fact.paidWith, facts.paidWith],
-    [w.fact.adultOn, facts.adultOn && day.format(new Date(facts.adultOn))], [w.fact.place, [facts.country, facts.region].filter(Boolean).join(", ")],
-    [w.fact.joined, at(facts.joined)],
-    ...facts.signIns.map(({ ip, from, at: began, seen }) => [w.fact.signIn, w.signIn(ip ?? w.unknown, from || w.unknown, at(began), at(seen))]),
+    [w.fact.locked, w.lockedBy(at(view.lockedAt), view.lockedBy ?? words.shell.left)], [w.fact.account, view.uploaderId],
+    ...facts ? [
+      [w.fact.name, facts.name], [w.fact.address, facts.handle && words.shell.address(facts.handle)], [w.fact.phone, facts.phone], [w.fact.paidWith, facts.paidWith],
+      [w.fact.adultOn, facts.adultOn && day.format(new Date(facts.adultOn))], [w.fact.place, [facts.country, facts.region].filter(Boolean).join(", ")],
+      [w.fact.joined, at(facts.joined)],
+      ...facts.signIns.map(({ ip, from, at: began, seen }) => [w.fact.signIn, w.signIn(ip ?? w.unknown, from || w.unknown, at(began), at(seen))]),
+    ] : [],
   ].map(([name, value]) => ({ name: name!, value: value || w.unknown })));
   const text = $derived(known.map(({ name, value }) => `${name}: ${value}`).join("\n"));
   const reported = $derived(!!view.reportedAt || answer === "reported");
-  const closed = $derived(!!view.notHarmAt || answer === "back" || answer === "kept");
+  const closed = $derived(!reported && (!!view.notHarmAt || answer === "back" || answer === "kept"));
+  /** A wrong call that isn't cleared yet, so a report can still take its place. */
+  const clears = $derived(closed && !!facts && (!!answer || !!view.clearsAt));
 
   function hide() {
     if (picture) URL.revokeObjectURL(picture);
@@ -54,6 +60,10 @@
   const post = (body: object) => send("/api/staff/child-safety/" + view.id, { method: "POST", body },
     ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
   const said = (status: number) => status === 409 ? words.shell.changed : status === 429 ? words.shell.limited : words.failed;
+
+  /** Whether a wrong call was refused because another case about the same picture was reported. Any other refusal says nothing. */
+  const reportedElsewhere = async (response: Response) =>
+    response.status === 409 && (await response.json().catch(() => null) as { result?: string } | null)?.result === "already";
 
   async function show() {
     if (busy) return;
@@ -70,7 +80,8 @@
   function open(event: MouseEvent, what: Ask) {
     problem = "";
     number = number.trim();
-    wrong = what === "report" && !REPORT_NUMBER.test(number);
+    // A number in the box says that it was reported, whatever is pressed.
+    wrong = what === "not-harm" ? number && w.numberTyped : REPORT_NUMBER.test(number) ? "" : w.numberWrong;
     if (wrong) return;
     opener = event.currentTarget as HTMLElement;
     ask = what;
@@ -86,22 +97,27 @@
     ask = undefined;
     busy = what;
     try {
-      const response = await post(what === "report" ? { do: what, number } : { do: what });
-      if (!response.ok) problem = said(response.status);
+      const response = await post(what === "report" ? { do: what, number } : { do: what, gone: view.pageGone });
+      if (!response.ok) problem = await reportedElsewhere(response) ? w.already : said(response.status);
       else if (what === "report") answer = "reported";
       else ({ result: answer } = await response.json() as { result: "back" | "kept" });
       if (answer && answer !== "reported") hide();
     } catch { problem = words.failed; }
     busy = undefined;
     await tick();
-    (outcome ?? opener)?.focus();
+    (problem ? opener : outcome ?? opener)?.focus();
   }
 </script>
 
 <!-- A browser can keep a left page to show again on Back, so it is left with no picture on it. -->
 <svelte:window onpagehide={hide} />
 
-<StaffPage title={words.rooms.child_safety} room="child_safety" back="/staff/child-safety" phase={reported ? "reported" : closed ? "closed" : "ready"} {onback} blocked={!!ask}>
+{#snippet tipNumber()}
+  <TextField label={w.number} bind:value={number} autocomplete="off" error={wrong || undefined} oninput={() => wrong = ""} />
+  {#if problem}<FieldError text={problem} />{/if}
+  <Button wide state={busy === "report" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "report")}>{w.done}</Button>
+{/snippet}
+<StaffPage title={words.rooms.child_safety} room="child_safety" back="/staff/child-safety" phase={reported ? "reported" : closed ? "closed" : "ready"} {onback} blocked={!!ask || closing}>
   <h1>{w.kinds[view.kind]}</h1>
   <p class="rule">{w.rule}</p>
   {#if view.moving && !closed}<p role="status">{w.moving}</p>{/if}
@@ -118,34 +134,36 @@
     </Tile>
   {/if}
   <Tile title={w.facts}>
-    <p class="hint">{w.factsLine}</p>
+    <p class="hint">{!facts ? w.factsCleared : clears ? w.factsGo : reported || closed ? w.factsLine : w.factsOpen}</p>
     <CopyButton {text} label={w.copy} />
     <dl>{#each known as { name, value }, i (i)}<div><dt>{name}</dt><dd>{value}</dd></div>{/each}</dl>
   </Tile>
   {#snippet side()}
-    <div inert={!!ask}><Tile title={w.report}>
+    <div inert={!!ask || closing}><Tile title={w.report}>
       {#if reported}
         <p bind:this={outcome} tabindex="-1" role="status"><b>{w.by(answer ? w.you : view.reportedBy ?? words.shell.left, age(view.reportedAt ?? new Date(view.now).toISOString()))}</b></p>
         <p>{w.numberWas(view.reportNumber ?? number)}</p>
-        <!-- Unit F2 (bans): closing the account for good goes here, once the case is reported. Its reason is `child_safety`. -->
       {:else if closed}
         <p bind:this={outcome} tabindex="-1" role="status"><b>{answer === "back" ? w.back : answer === "kept" ? w.kept : w.closed(age(view.notHarmAt!))}</b></p>
+        {#if clears}
+          <p>{w.late}</p>
+          {@render tipNumber()}
+        {/if}
       {:else}
         <p>{w.reportLine}</p>
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The tip line's own site. -->
         <a class="go" href={TIP_LINE.address} target="_blank" rel="noopener noreferrer">{w.go}</a>
         <p class="hint">{w.newTab} <a href="tel:+{TIP_LINE.phone.replaceAll("-", "")}">{w.call(TIP_LINE.phone)}</a></p>
-        <TextField label={w.number} bind:value={number} autocomplete="off" error={wrong ? w.numberWrong : undefined} oninput={() => wrong = false} />
-        {#if problem}<FieldError text={problem} />{/if}
-        <Button wide state={busy === "report" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "report")}>{w.done}</Button>
+        {@render tipNumber()}
         <Button wide variant="plain" state={busy === "not-harm" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "not-harm")}>{w.wrong}</Button>
       {/if}
     </Tile></div>
+    {#if reported && view.standing && facts}<CloseForGood id={view.id} account={view.uploaderId} name={facts.name} standing={view.standing} sample={start.sample?.close} bind:asking={closing} />{/if}
   {/snippet}
 </StaffPage>
 {#if ask}
   {@const what = ask}
-  <ReasonCard title={what === "report" ? w.sure(number) : w.wrongSure} lines={[what === "report" ? w.sureLine : w.wrongLine]}
+  <ReasonCard title={what === "report" ? w.sure(number) : w.wrongSure} lines={what === "report" ? [...closed ? [w.sureLate] : [], w.sureLine] : [w.wrongAsk, view.pageGone ? w.wrongGone : w.wrongLine, w.wrongClears]}
     go={what === "report" ? w.done : w.wrong} onclose={close} onpick={() => decide(what)} />
 {/if}
 
