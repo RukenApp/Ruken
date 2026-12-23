@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
-import type { AccountView, RefundView } from "../../../src/features/staff/staff.browser.ts";
+import type { AccountView, DeskView, RefundView } from "../../../src/features/staff/staff.browser.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -16,6 +16,7 @@ beforeAll(async () => {
 }, 60_000);
 beforeEach(async () => {
   await db.rateLimit.deleteMany();
+  await db.staffAsk.deleteMany();
   await db.staffMember.deleteMany();
 });
 afterAll(async () => { await database?.stop(); });
@@ -42,6 +43,27 @@ async function open(staff: Staff, id: string, production = false) {
   const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await load(event(staff, id, production))) });
   return (await response.json() as { view: AccountView }).view.refund;
 }
+/** Answers an ask. What comes back is about the member's payments. */
+async function answer(staff: Staff, id: string, body: object, production = false) {
+  const { PUT } = await import("../../../src/routes/api/staff/asks/[id=id]/+server.ts");
+  const request = new Request(origin, { method: "PUT", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
+  const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => PUT(event(staff, id, production, request)) });
+  const raw = await response.text(), said = (raw ? JSON.parse(raw) : {}) as { refund?: RefundView; standing?: object | null; says?: string };
+  return { status: response.status, raw, ...said };
+}
+/** The asks on someone's Desk. */
+async function desk(staff: Staff) {
+  const { load } = await import("../../../src/routes/staff/desk/+page.server.ts");
+  const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await load(event(staff, "", false))) });
+  return (await response.json() as { desk: DeskView }).desk.asks;
+}
+/** Asks for a second refund, and answers the ask's id. */
+async function asking(staff: Staff, id: string, over: object = {}) {
+  await refunded(id, new Date());
+  const { status, said } = await press(staff, id, order(id, { step: "ask", ...over }));
+  expect(status).toBe(200);
+  return said.waits!.id;
+}
 const kept = async (id: string) => ({
   asks: await db.staffAsk.findMany({ where: { subjectId: id } }),
   lines: await db.staffRecord.findMany({ where: { subjectId: id, action: { startsWith: "refund." } }, orderBy: { at: "asc" } }),
@@ -54,9 +76,9 @@ const refunded = (id: string, at: Date) => db.staffRecord.create({ data: {
 it("lets Help refund one payment alone, and turns the second into an ask for Money", async () => {
   const id = await member(), help = await atWork(db, kai, "help");
   await atWork(db, noor, "money");
-  expect(await open(help, id)).toEqual({ open: true, may: true, last: { id: "pay-2-" + id, at: expect.any(String), cents: 999 }, step: "refund", given: null, ask: null });
+  expect(await open(help, id)).toEqual({ open: true, may: true, last: { id: "pay-2-" + id, at: expect.any(String), cents: 999 }, step: "refund", given: null, ask: null, waits: null });
   const first = await press(help, id, order(id));
-  expect([first.status, first.said]).toEqual([200, { open: true, may: true, last: { id: "pay-1-" + id, at: expect.any(String), cents: 999 }, step: "ask", given: expect.any(String), ask: null }]);
+  expect([first.status, first.said]).toEqual([200, { open: true, may: true, last: { id: "pay-1-" + id, at: expect.any(String), cents: 999 }, step: "ask", given: expect.any(String), ask: null, waits: null }]);
   const line = { actor: "person", actorId: kai, job: "help", room: "find", subjectKind: "account", subjectId: id, doneAlone: false };
   expect((await kept(id)).lines).toMatchObject([{ ...line, action: "refund.done", why: "Charged twice", detail: { cents: 999, why: "twice" } }]);
 
@@ -65,8 +87,11 @@ it("lets Help refund one payment alone, and turns the second into an ask for Mon
   expect([stale.status, stale.said.says]).toEqual([409, "Someone changed this while you had it open. Open it again to see the latest."]);
   const asked = await press(help, id, second(id, { reason: "asked" }));
   expect([asked.status, asked.said.step, asked.said.ask, asked.said.last?.id]).toEqual([200, null, { state: "waiting", by: null }, "pay-1-" + id]);
+  // The asker sees it and can take it back, and their job can't answer it.
+  expect(asked.said.waits).toEqual({ id: expect.any(String), kind: "refund", about: { id, name: "Dana" }, by: "Kai", mine: true, reason: "asked", cents: 999,
+    why: "They asked in a help chat", at: expect.any(String), seat: "own" });
   const { asks, lines } = await kept(id);
-  expect(asks).toMatchObject([{ kind: "refund", subjectKind: "account", why: "They asked in a help chat", payload: { payment: "pay-1-" + id, cents: 999 }, askedById: kai, answer: null, doneAlone: false }]);
+  expect(asks).toMatchObject([{ kind: "refund", subjectKind: "account", why: "They asked in a help chat", payload: { payment: "pay-1-" + id, cents: 999, reason: "asked" }, askedById: kai, answer: null, doneAlone: false }]);
   expect(lines[1]).toMatchObject({ ...line, action: "refund.ask", why: "They asked in a help chat", detail: { cents: 999, why: "asked" } });
   // One ask waits at a time, whoever presses.
   for (const staff of [help, await atWork(db, noor, "money")]) {
@@ -129,6 +154,71 @@ it("marks a second refund done alone when nobody else could answer, and does not
   expect([asks, lines.map(({ action, doneAlone }) => [action, doneAlone])]).toEqual([[], [["refund.done", false], ["refund.done", true]]]);
 });
 
+it("lets Money say yes from the Desk or the account, once, and gives that one payment back", async () => {
+  const id = await member(), help = await atWork(db, kai, "help"), money = await atWork(db, noor, "money"), ask = await asking(help, id);
+  expect(await desk(help)).toEqual([]);
+  const waits = { id: ask, kind: "refund", about: { id, name: "Dana" }, by: "Kai", mine: false, reason: "twice", cents: 999, seat: "second" };
+  expect(await desk(money)).toMatchObject([waits]);
+  expect(await open(money, id)).toMatchObject({ step: null, ask: { state: "waiting" }, waits });
+  // Whoever asked, someone else on Help, and a job with no part in refunds.
+  for (const job of [null, "help", "checker"] as const) {
+    const staff = job ? await atWork(db, theo, job) : help;
+    for (const body of [{ do: "yes" }, { do: "no", why: "No." }]) expect(await answer(staff, ask, body)).toMatchObject({ status: 404, raw: "" });
+    expect(await desk(staff)).toEqual([]);
+  }
+  const off = await answer(money, ask, { do: "yes" }, true);
+  expect([off.status, off.says]).toEqual([409, "Refunds open with paid membership."]);
+  expect((await kept(id)).asks[0]!.answer).toBeNull();
+
+  const both = await Promise.all([answer(money, ask, { do: "yes" }), answer(await atWork(db, theo, "lead"), ask, { do: "yes" })]);
+  expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
+  expect(both.find(({ status }) => status === 409)!.says).toBe("Someone already answered this.");
+  for (const { refund } of both) expect(refund).toMatchObject({ last: { id: "pay-1-" + id }, step: "ask", ask: null, waits: null });
+  // Money can't open strikes, so the answer has none.
+  expect(both[0]!.standing).toBeNull();
+  const { asks, lines } = await kept(id);
+  expect(asks).toMatchObject([{ answer: "yes", doneAlone: false }]);
+  expect(lines.map(({ action }) => action)).toEqual(["refund.done", "refund.ask", "refund.done"]);
+  expect(lines[2]).toMatchObject({ actorId: asks[0]!.answeredById!, room: "find", why: "Charged twice", detail: { cents: 999, why: "twice" }, doneAlone: false });
+  expect(await desk(money)).toEqual([]);
+});
+
+it("lets someone with the Money tick alone answer, though they can't look anyone up", async () => {
+  const id = await member(), help = await atWork(db, kai, "help"), ticked = await atWork(db, theo, "read_only", ["money"]), ask = await asking(help, id);
+  expect((await desk(ticked)).map(one => one.id)).toEqual([ask]);
+  await expect(open(ticked, id)).rejects.toMatchObject({ status: 404 });
+  const { status, refund } = await answer(ticked, ask, { do: "yes" });
+  // It tells them nothing more about the payments.
+  expect([status, refund]).toEqual([200, { open: true, may: false, last: null, step: null, given: null, ask: null, waits: null }]);
+});
+
+it("blocks a second ask only while one is open: a no and a take-back both make room", async () => {
+  const id = await member(), help = await atWork(db, kai, "help"), money = await atWork(db, noor, "money"), again = order(id, { step: "ask" });
+  const first = await asking(help, id);
+  expect((await press(help, id, again)).status).toBe(409);
+  expect((await answer(money, first, { do: "no" })).status).toBe(400);
+  expect((await answer(money, first, { do: "no", why: "They used it all month." })).refund).toMatchObject({ step: "ask", ask: { state: "no", by: "Noor" }, waits: null });
+  const second = (await press(help, id, again)).said.waits!.id;
+  expect((await answer(money, second, { do: "take-back" })).status).toBe(404);
+  expect((await answer(help, second, { do: "take-back" })).refund).toMatchObject({ step: "ask", ask: null, waits: null, last: { id: "pay-2-" + id } });
+  expect((await press(help, id, again)).status).toBe(200);
+  expect((await kept(id)).asks.map(({ answer }) => answer).sort()).toEqual(["no", "taken_back", null].sort());
+});
+
+it("keeps an ask about someone on Money from them, and leaves the last person who could answer alone with it", async () => {
+  const lead = await atWork(db, kai, "lead"), money = await atWork(db, noor, "money");
+  await atWork(db, theo, "owner");
+  // The first of their two payments went back in a test above.
+  const about = await asking(lead, noor, { payment: "pay-1-" + noor });
+  expect([await desk(money), (await open(money, noor)).waits]).toEqual([[], null]);
+  expect((await answer(money, about, { do: "yes" })).status).toBe(404);
+  expect((await answer(lead, about, { do: "yes" })).status).toBe(404);
+  await db.staffMember.update({ where: { userId: theo }, data: { pausedAt: new Date() } });
+  expect((await desk(lead)).map(({ id, seat }) => [id, seat])).toEqual([[about, "alone"]]);
+  expect((await answer(lead, about, { do: "yes" })).status).toBe(200);
+  expect(await db.staffAsk.findUnique({ where: { id: about }, select: { answer: true, doneAlone: true } })).toEqual({ answer: "yes", doneAlone: true });
+});
+
 it("forgets a refund after 12 months, and shows who said no to an ask", async () => {
   const id = await member(), help = await atWork(db, kai, "help"), DAY = 864e5;
   await refunded(id, new Date(Date.now() - 367 * DAY));
@@ -144,7 +234,7 @@ it("forgets a refund after 12 months, and shows who said no to an ask", async ()
 
 it("is off in production: no payments on the page, and a press changes nothing", async () => {
   const id = await member(), help = await atWork(db, kai, "help"), receipts = await db.commandReceipt.count();
-  expect(await open(help, id, true)).toEqual({ open: false, may: true, last: null, step: null, given: null, ask: null });
+  expect(await open(help, id, true)).toEqual({ open: false, may: true, last: null, step: null, given: null, ask: null, waits: null });
   const pressed = await press(help, id, order(id), { production: true });
   expect([pressed.status, pressed.said.says]).toEqual([409, "Refunds open with paid membership."]);
   expect([await kept(id), await db.commandReceipt.count()]).toEqual([nothing, receipts]);
@@ -152,7 +242,7 @@ it("is off in production: no payments on the page, and a press changes nothing",
 
 it("tells a Checker nothing about payments", async () => {
   const id = await member(), checker = await atWork(db, kai, "checker");
-  expect(await open(checker, id)).toEqual({ open: true, may: false, last: null, step: null, given: null, ask: null });
+  expect(await open(checker, id)).toEqual({ open: true, may: false, last: null, step: null, given: null, ask: null, waits: null });
   expect(await press(checker, id, order(id))).toMatchObject({ status: 404, raw: "" });
 });
 

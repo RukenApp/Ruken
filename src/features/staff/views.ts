@@ -75,7 +75,7 @@ export const toReport = ({ count, since, now }: { count: number; since: string; 
 export const dayOf = (at: string, locale: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(at));
 
-/** What the AI costs is in US dollars, wherever staff are. */
+/** What the AI costs and what a member paid are in US dollars, wherever staff are. */
 export const dollars = (cents: number, locale: string) => makeFormat({ language: locale }).price(cents, "USD");
 
 export function visit(path: string) {

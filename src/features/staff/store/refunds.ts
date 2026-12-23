@@ -50,7 +50,7 @@ export const refundPayment = (receipt: Parameters<typeof pressOnce>[0], by: By, 
   const line = (action: string, doneAlone: boolean) => appendRecord(tx, { actor: "person", actorId: by.userId, job: by.job, at, action, room: "find",
     subjectKind: "account", subjectId: about, why, doneAlone, detail: { cents: paid.cents, why: code } });
   if (step === "ask") {
-    await tx.staffAsk.create({ data: { ...askAbout(about), why, payload: { payment: paid.id, cents: paid.cents }, askedById: by.userId, askedAt: at } });
+    await tx.staffAsk.create({ data: { ...askAbout(about), why, payload: { payment: paid.id, cents: paid.cents, reason: code }, askedById: by.userId, askedAt: at } });
     await line("refund.ask", false);
     return null;
   }

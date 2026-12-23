@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { ChildSafety, ChildSafetyCase, Desk, PutUpPictures, StaffPage, StaffShell, type AskRow, type CaseList, type CaseView, type HoldRow, type PutUp, type Shell, type Standing } from "../features/staff/staff.browser.ts";
+  import { ChildSafety, ChildSafetyCase, Desk, PutUpPictures, StaffPage, StaffShell, type BanAsk, type CaseList, type CaseView, type HoldRow, type PutUp, type Shell, type Standing } from "../features/staff/staff.browser.ts";
   // A plain picture of a game stands in for the locked one, everywhere.
   import picture from "../../tests/support/sample-game/0.jpg";
   const { Story } = defineMeta({ title: "Staff" });
@@ -21,7 +21,7 @@
     },
   };
   const told: CaseView = { ...view, reportedAt: "2026-12-22T17:00:00Z", reportedBy: "Ava", reportNumber: "123456789" };
-  const ask: AskRow = { id: "k".repeat(24), kind: "ban", about: { id: view.uploaderId, name: view.name }, by: "Ava", mine: true, reason: "child_safety",
+  const ask: BanAsk = { id: "k".repeat(24), kind: "ban", about: { id: view.uploaderId, name: view.name }, by: "Ava", mine: true, reason: "child_safety",
     why: "I reported it today.", at: "2026-12-22T17:30:00Z", seat: "own" };
   const gone: HoldRow = { id: "h1", reason: "child_safety", at: "2026-12-22T17:45:00Z", until: null, state: "now" };
   const bare: CaseView = { ...view, moving: true, lockedBy: null, sentAt: null, wasUp: false,

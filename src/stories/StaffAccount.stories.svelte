@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { AccountPage, StaffError, type AccountView, type AskRow, type Details, type HoldRow, type RefundView, type Standing } from "../features/staff/staff.browser.ts";
+  import { AccountPage, StaffError, type AccountView, type BanAsk, type Details, type HoldRow, type RefundAsk, type RefundView, type Standing } from "../features/staff/staff.browser.ts";
   // A plain picture of a game stands in for what a person has up.
   import picture from "../../tests/support/sample-game/0.jpg";
   const { Story } = defineMeta({ title: "Staff" });
@@ -15,12 +15,13 @@
   const past: Standing = { ...none, next: "forGood", strikes: [...held.strikes, { ...strike, id: "k3", reason: "copied" }, { ...strike, id: "k4", state: "faded", at: "2025-11-02T10:00Z" },
     { ...strike, id: "k5", reason: "other", note: null, state: "lifted" }], holds: [{ ...hold, state: "lifted" }, { ...hold, id: "h2", state: "ended", until: "2026-11-09T10:00Z" }] };
   const closed: Standing = { ...none, bans: null, holds: [{ ...hold, until: null, reason: "fraud" }], hold: { ...hold, until: null, reason: "fraud" } };
-  const ask: AskRow = { id: "k".repeat(24), kind: "ban", about: { id: "a".repeat(24), name: "Dana Marsh" }, by: "Theo", mine: false, reason: "harassment",
+  const ask: BanAsk = { id: "k".repeat(24), kind: "ban", about: { id: "a".repeat(24), name: "Dana Marsh" }, by: "Theo", mine: false, reason: "harassment",
     why: "They keep going after the same three people, on every new game.", at: "2026-12-17T10:00Z", seat: "second" };
-  const asked = (more: Partial<AskRow> = {}): Standing => ({ ...held, bans: null, ask: { ...ask, ...more } });
-  const refund: RefundView = { open: true, may: true, last: { id: "p2", at: "2026-12-09T12:00Z", cents: 999 }, step: "refund", given: null, ask: null };
+  const asked = (more: Partial<BanAsk> = {}): Standing => ({ ...held, bans: null, ask: { ...ask, ...more } });
+  const refund: RefundView = { open: true, may: true, last: { id: "p2", at: "2026-12-09T12:00Z", cents: 999 }, step: "refund", given: null, ask: null, waits: null };
+  const refundAsk: RefundAsk = { id: "r".repeat(24), kind: "refund", about: ask.about, by: "Kai", mine: false, reason: "twice", cents: 999, why: "Charged twice", at: "2026-12-17T10:00Z", seat: "second" };
   const again: RefundView = { ...refund, last: { id: "p1", at: "2026-11-09T12:00Z", cents: 999 }, step: "ask", given: "2026-12-17T12:00Z" };
-  const waiting: RefundView = { ...again, step: null, ask: { state: "waiting", by: null } };
+  const waiting: RefundView = { ...again, step: null, ask: { state: "waiting", by: null }, waits: { ...refundAsk, by: "Ava", mine: true, seat: "own" } };
   const view: AccountView = {
     refund, standing: second, strikes: true, lifts: true,
     now, id: "a".repeat(24), name: "Dana Marsh", handle: "danamarsh", since: "2026-03-04T12:00Z", state: "maker", reported: true,
@@ -32,6 +33,8 @@
   };
   const fresh: AccountView = { ...view, name: "Pebble", handle: null, state: "member", reported: false, page: null, decide: null, everyones: false, standing: { ...none, bans: null }, refund: { ...refund, last: null, step: null }, strikes: false, lifts: false,
     games: [], reports: [], happened: [], notes: [] };
+  /** Money opens the account a refund was asked for. */
+  const money: AccountView = { ...view, standing: { ...second, bans: null }, strikes: false, lifts: false, decide: null, refund: { ...waiting, waits: refundAsk } };
   const long: AccountView = { ...view, name: "Bartholomew Featherstonehaugh-Cholmondeley", handle: "bartholomew-featherstonehaugh", state: "gone", page: "down", standing: closed, refund: again,
     notes: [{ id: "n1", words: "Averyveryveryveryveryverylongwordwithnospaceinitatallthatmustnotspill\nand a second line.", by: null, at: "2026-12-16T10:00Z" }] };
   const many: AccountView = { ...view, games: Array.from({ length: 40 }, (_, n) => ({ id: "game" + n, name: "Bog Bash " + (n + 1),
@@ -103,6 +106,9 @@
 <Story asChild name="RefundTile ask asking"><AccountPage onback={() => {}} view={{ ...view, refund: again }} refund={{ phase: "asking", reason: "asked" }} /></Story>
 <Story asChild name="RefundTile asked Money"><AccountPage onback={() => {}} view={{ ...view, refund: waiting }} refund={{ phase: "done", says: "We asked Money. The answer shows here." }} /></Story>
 <Story asChild name="RefundTile said no"><AccountPage onback={() => {}} view={{ ...view, refund: { ...again, ask: { state: "no", by: "Noor" } } }} /></Story>
+<Story asChild name="AskCard refund"><AccountPage onback={() => {}} view={money} /></Story>
+<Story asChild name="AskCard refund yes"><AccountPage onback={() => {}} view={money} answer={{ answer: "yes" }} /></Story>
+<Story asChild name="AskCard refund no"><AccountPage onback={() => {}} view={money} answer={{ answer: "no", typed: "They used it all month." }} /></Story>
 <Story asChild name="RefundTile alone asking"><AccountPage onback={() => {}} view={{ ...view, refund: { ...again, step: "alone" } }} refund={{ phase: "asking" }} /></Story>
 <Story asChild name="StaffError gone"><StaffError status={404} account onback={() => {}} /></Story>
 <Story asChild name="StaffError gone, no Look up"><StaffError status={404} account finds={false} onback={() => {}} /></Story>

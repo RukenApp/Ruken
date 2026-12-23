@@ -10,33 +10,30 @@
   import Toast from "../../lib/ui/Toast.svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
-  import { makeFormat } from "../../lib/words/format.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import type { AccountView } from "./rooms/find.browser.ts";
   import { REFUND_REASONS, type RefundView } from "./rooms/refunds.browser.ts";
-  import { dayOf } from "./views.ts";
+  import { dayOf, dollars } from "./views.ts";
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done";
   export interface Sample { phase: Phase; reason?: string; says?: string }
-  let { view, sample, blocked, asking = $bindable(false) }: {
-    view: AccountView; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
+  let { view, refund = $bindable(), sample, blocked, asking = $bindable(false) }: {
+    view: AccountView; /** Its payments, as the last press left them. */ refund: RefundView; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.refund, choices = REFUND_REASONS.map(value => ({ value, title: w.reasons[value] }));
   const first = untrack(() => sample);
   let phase = $state<Phase>(first?.phase ?? "rest"), reason = $state(first?.reason ?? ""), says = $state(first?.says ?? words.shell.nogo);
   let done = $state(first?.says ?? ""), language = $state(false);
-  /** As it came, until a press here changes it. */
-  let refund = $derived(view.refund);
   // The same press sent again keeps its key, so one whose answer was lost is not a second refund.
   let pending: { body: string; key: string } | undefined;
   let tile: HTMLElement, needed = $state<HTMLElement>();
   $effect.pre(() => { asking = phase === "asking" || phase === "saving" || phase === "failed"; });
 
   const saving = $derived(phase === "saving"), last = $derived(refund.last), asks = $derived(refund.step === "ask");
-  const amount = $derived(last ? makeFormat({ language: locale }).price(last.cents, "USD") : "");
+  const amount = $derived(last ? dollars(last.cents, locale) : "");
 
   function close() {
     reason = "";

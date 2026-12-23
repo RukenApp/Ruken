@@ -5,6 +5,7 @@ import { refundsOf, type Refunds } from "../../membership/membership.ts";
 import { may } from "../jobs.ts";
 import { REFUND_STEPS } from "../refunds.ts";
 import { refundPayment, refundsNow, stillHere, type RefundRefusal } from "../repository.ts";
+import { refundAsks } from "./asks.ts";
 import { REFUND_REASONS, type RefundView } from "./refunds.browser.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -16,13 +17,15 @@ const refuse = (no: RefundRefusal): 404 => {
 };
 
 /** The payments part of an account's page. */
-export async function refundRoom({ staff }: Access, about: string, refunds: Refunds): Promise<RefundView> {
-  const open = refunds.name !== "off", allowed = may(staff.job, staff.ticks, "refund");
-  if (!open || !allowed) return { open, may: allowed, last: null, step: null, given: null, ask: null };
+export async function refundRoom(access: Access, about: string, refunds: Refunds): Promise<RefundView> {
+  const { staff } = access, open = refunds.name !== "off", allowed = may(staff.job, staff.ticks, "refund");
+  // Someone with `refund_yes` alone still answers.
+  const [waits = null] = open ? await refundAsks(access, about) : [];
+  if (!open || !allowed) return { open, may: allowed, last: null, step: null, given: null, ask: null, waits };
   const last = (await refunds.payments(about)).sort((a, b) => b.paidAt.getTime() - a.paidAt.getTime())[0];
   const { step, refundedAt, ask } = await refundsNow(staff, about);
   return { open, may: allowed, last: last ? { id: last.id, at: last.paidAt.toISOString(), cents: last.cents } : null,
-    step: last && ask?.state !== "waiting" ? step : null, given: refundedAt?.toISOString() ?? null, ask };
+    step: last && ask?.state !== "waiting" ? step : null, given: refundedAt?.toISOString() ?? null, ask, waits };
 }
 
 /** Refunds one membership payment, or asks Money to when the rule says so. */

@@ -1,9 +1,9 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Appeals, Safety, type AskRow, type LookRow, type LookView, type SafetyRow, type SafetyView } from "../features/staff/staff.browser.ts";
+  import { Appeals, Safety, type BanAsk, type LookRow, type LookView, type SafetyRow, type SafetyView } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const long = "Bartholomew Featherstonehaugh-Cholmondeley";
-  const ask: AskRow = { id: "k".repeat(24), kind: "ban", about: { id: "a".repeat(24), name: "Dana Marsh" }, by: "Theo", mine: false, reason: "harassment",
+  const ask: BanAsk = { id: "k".repeat(24), kind: "ban", about: { id: "a".repeat(24), name: "Dana Marsh" }, by: "Theo", mine: false, reason: "harassment",
     why: "They keep going after the same three people, on every new game.", at: "2026-12-17T10:00Z", seat: "second" };
   const row = (letter: string, name: string, more: Partial<SafetyRow> = {}): SafetyRow =>
     ({ id: "h" + letter, account: letter.repeat(24), name, reason: "scam", at: "2026-12-16T10:00Z", until: "2026-12-23T10:00Z", by: "Theo", lifted: null, yes: null, ...more });

@@ -1,4 +1,5 @@
 import type { RefundStep } from "../refunds.ts";
+import type { RefundAsk } from "./asks.browser.ts";
 
 export const REFUND_REASONS = ["twice", "asked", "mistake", "other"] as const;
 export type RefundReason = (typeof REFUND_REASONS)[number];
@@ -15,4 +16,6 @@ export interface RefundView {
   given: string | null;
   /** `by` is who said no, and null for someone who left. */
   ask: { state: "waiting" | "no"; by: string | null } | null;
+  /** The ask that waits, for someone who may ask or answer. */
+  waits: RefundAsk | null;
 }

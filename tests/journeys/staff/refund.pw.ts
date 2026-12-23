@@ -1,4 +1,6 @@
+import { createHmac } from "node:crypto";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { secret } from "../../support/accounts.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
 import { openApp } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
@@ -13,13 +15,27 @@ const opener = (page: Page) => tile(page).getByRole("button", { name: "Refund la
 async function helper(page: Page, info: TestInfo, area: string) {
   const staff = await settingsFixture(page, info, area), { db, id } = staff;
   await passStaffDoor(db, page.context(), id, { id: staff.sessionId }, "help");
-  const member = "r" + crypto.randomUUID().replaceAll("-", "").slice(0, 23);
+  const mark = crypto.randomUUID().replaceAll("-", "").slice(0, 23), member = "r" + mark, money = "m" + mark, base = info.project.use.baseURL!;
+  const contexts: ReturnType<Page["context"]>[] = [];
   await db.user.create({ data: { id: member, name: "Robin", email: member + "@test.ruken.invalid" } });
-  return { db, id, member,
+  return { db, id, member, money,
+    /** Someone on Money, with a browser of their own. */
+    async onMoney() {
+      const token = crypto.randomUUID();
+      await db.user.create({ data: { id: money, name: "Noor", email: money + "@test.ruken.invalid", adultOn: new Date("2020-01-01"),
+        sessions: { create: { token, expiresAt: new Date(Date.now() + 3600_000) } } } });
+      const context = await page.context().browser()!.newContext({ baseURL: base, viewport: page.viewportSize() });
+      contexts.push(context);
+      await context.addCookies([{ name: "rk_session", url: base, value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")) }]);
+      await passStaffDoor(db, context, money, { token }, "money");
+      return context.newPage();
+    },
     lines: () => db.staffRecord.findMany({ where: { subjectId: member, action: { startsWith: "refund." } }, orderBy: { at: "asc" }, select: { action: true, why: true, doneAlone: true } }),
     async finish() {
+      for (const context of contexts) await context.close();
       await db.staffAsk.deleteMany({ where: { subjectId: member } });
-      await db.user.deleteMany({ where: { id: member } });
+      await takeOffStaff(db, money);
+      await db.user.deleteMany({ where: { id: { in: [member, money] } } });
       await takeOffStaff(db, id);
       await staff.finish();
     },
@@ -67,7 +83,7 @@ test("Help refunds one payment alone", async ({ page }, info) => {
 });
 
 test("a second refund asks Money", async ({ page }, info) => {
-  const { db, id, member, lines, finish } = await helper(page, info, "843");
+  const { db, id, member, money, onMoney, lines, finish } = await helper(page, info, "843");
   const card = page.getByRole("dialog", { name: "Ask Money to refund Robin?" });
   try {
     await db.staffRecord.create({ data: { at: new Date(), actor: "person", actorId: id, job: "help", action: "refund.done", room: "find", subjectKind: "account", subjectId: member } });
@@ -98,6 +114,35 @@ test("a second refund asks Money", async ({ page }, info) => {
     await openApp(page, "/staff/accounts/" + member);
     await expect(tile(page)).toContainText("We asked Money. The answer shows here.");
     await expect(page.locator(".tile", { hasText: "What happened" })).toContainText("asked for a second yes: Robin");
+    const { id: askId } = await db.staffAsk.findFirstOrThrow({ where: { subjectId: member } }), mine = page.locator(`[data-ask="${askId}"]`);
+    await expect(mine).toContainText("You asked for this, so someone else has to answer.");
+    await expect(mine.getByRole("button")).toHaveText(["Take it back"]);
     await checkPage(page);
+
+    // Money has no Safety room, so it waits on their Desk.
+    const second = await onMoney(), theirs = second.locator(`[data-ask="${askId}"]`);
+    await plugInPad(second);
+    await openApp(second, "/staff/desk");
+    await waitForState(second.locator('[data-staff-room="desk"]'), "ready");
+    await expect(theirs).toContainText("refund $9.99 to Robin?");
+    await expect(theirs).toContainText("They asked in a help chat");
+    await pageHasSettled(second);
+    await checkPage(second);
+    await walkTo(second, theirs.getByRole("button", { name: "Yes, refund it" }));
+    await pressPad(second, PAD.a);
+    const sure = second.getByRole("dialog", { name: "Sure?" });
+    await pageHasSettled(second, "dialog[open]");
+    await checkPage(second);
+    await walkTo(second, sure.getByRole("button", { name: "Yes, refund it" }));
+    await pressPad(second, PAD.a);
+    await expect(theirs).toHaveCount(0);
+    await expect(second.getByRole("status")).toHaveText("Refunded $9.99.");
+    expect(await db.staffAsk.findMany({ where: { subjectId: member }, select: { answer: true, answeredById: true } })).toEqual([{ answer: "yes", answeredById: money }]);
+    expect((await lines()).at(-1)).toEqual({ action: "refund.done", why: "They asked in a help chat", doneAlone: false });
+
+    // The ask is gone from the account, which can be refunded again.
+    await openApp(page, "/staff/accounts/" + member);
+    await expect(mine).toHaveCount(0);
+    await expect(opener(page)).toBeVisible();
   } finally { await finish(); }
 });

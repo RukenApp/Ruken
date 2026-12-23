@@ -589,7 +589,7 @@ With the `off` adapter this never happens, and a person sees every game sent in.
 
 ### 7.5 The second yes
 
-One machine, `StaffAsk`, from `map/staff.md`: drafted, asked with why, then approved, refused or taken back. Used in this slice by: gone for good; turning `sign_ups` back on; a refund that needs Money (section 8). The server refuses an answer from the asker, and from a job without the power. The person who made the suspension that runs when gone for good is asked can't answer it either. When neither of them can and nobody else has the power, one of them answers, and the line says `done alone`. An ask and its answer are always two presses to the server and two lines: `ask.make`, then the kind's own line for a yes (`account.ban`, `refund.done`), `ask.refuse` or `ask.take_back`. Each kind is one line of `KINDS` in `rooms/asks.ts`, and `AskCard.svelte` draws it.
+One machine, `StaffAsk`, from `map/staff.md`: drafted, asked with why, then approved, refused or taken back. Used in this slice by: gone for good; turning `sign_ups` back on; a refund that needs Money (section 8). The server refuses an answer from the asker, and from a job without the power. The person who made the suspension that runs when gone for good is asked can't answer it either. When neither of them can and nobody else has the power, one of them answers, and the line says `done alone`. An ask and its answer are always two presses to the server and two lines: `ask.make` (`refund.ask` for a refund, which its own press asks for), then the kind's own line for a yes (`account.ban`, `refund.done`), `ask.refuse` or `ask.take_back`. Each kind is one line of `KINDS` in `rooms/asks.ts`, and `AskCard.svelte` draws it.
 
 ### 7.6 The Staff room and a first week
 
@@ -669,7 +669,8 @@ export interface Refunds {
 - The rule is pure, in `src/features/staff/refunds.ts`: a refund goes through alone when the asker may refund, it is one payment, and that member has no `refund.done` line in the record in the last 12 months. Otherwise it becomes a `StaffAsk` for Money.
 - `key` is an idempotency key, so a press sent twice refunds once.
 - **Who could say yes.** Everyone active on staff with `refund_yes`, by job or by tick, but whoever asks and the member it is about: `aloneWith` counts them, as it does for every other call. `solo` counts only the Owner and Leads, so it would pass over a Money person. When nobody is left, someone who holds `refund_yes` refunds it themselves and the line says `done alone`. Someone without it asks and waits.
-- One ask waits for a member at a time. Its answer is Unit F's press (`PUT /api/staff/asks/[id=id]`), and `payload` holds the payment and its cents.
+- One ask waits for a member at a time. Its answer is Unit F's press (`PUT /api/staff/asks/[id=id]`), and `payload` holds the payment, its cents and the code of the reason. A yes gives back that payment, with the ask's id as the key. A no or a take-back makes room for another ask.
+- **Where Money answers.** On the account page, and on the Desk, which lists the refunds this person can answer. Money has no Safety room, and Read only with the Money tick can't open an account either. Safety lists the asks to close an account alone.
 - States on the account page: `.refundq`, `.refunded`, `.refundask`, `.askedm`.
 
 ## 9. Database migrations, rollback, and the preview database

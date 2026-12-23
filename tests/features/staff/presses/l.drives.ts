@@ -18,4 +18,9 @@ export const drives: Drive[] = [
     await db.staffRecord.create({ data: { at: new Date(), actor: "person", actorId: "job-help", job: "help", action: "refund.done", room, subjectKind: "account", subjectId: id } });
     return made(id, "ask", "refund");
   } },
+  { press: "PUT /api/staff/asks/[id=id]", action: "refund.done", room, limit: "api:staff:standing:", make: async db => {
+    const about = await member(db), { id } = await db.staffAsk.create({ data: { kind: "refund", subjectKind: "account", subjectId: about, why: "Charged twice",
+      payload: { payment: "pay-2-" + about, cents: 999, reason: "twice" }, askedById: "job-help", askedAt: new Date() } });
+    return { params: { id }, body: { do: "yes" }, subject: { kind: "account", id: about }, why: "Charged twice", detail: { cents: 999, why: "twice" } };
+  } },
 ];

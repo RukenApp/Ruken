@@ -3,14 +3,16 @@ import { standing, STEP_REASONS, STEPS, STRIKE_REASONS, SUSPEND_DAYS, type Stand
 import { commandId, empty } from "../../actions/actions.ts";
 import { safetyRows } from "../../childsafety/childsafety.ts";
 import { GameError } from "../../games/games.ts";
+import { refundsOf, type Refunds } from "../../membership/membership.ts";
 import { blot } from "../../record/record.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { may } from "../jobs.ts";
 import { askWith, closedWith, makeAsk, namesOf, settleAsk, stillOnStaff, takeStanding } from "../repository.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
-import { asksFor, checkBan, kindOf, KINDS, seatOf } from "./asks.ts";
+import { banAsks, checkBan, kindOf, KINDS, seatOf } from "./asks.ts";
 import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Asked, type Decided, type Refused, type SafetyRow, type SafetyView, type Standing } from "./safety.browser.ts";
 import { pressOf } from "./record.ts";
+import { refundRoom } from "./refunds.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const { shell: words, account, standing: w, secondYes } = pickStaffWords("en");
@@ -19,7 +21,7 @@ const refusals: Record<Exclude<StandingRefusal, "missing">, string> = {
 };
 
 export async function standingOf(access: Pick<Access, "staff" | "userId">, id: string): Promise<Standing> {
-  const { staff, userId } = access, { strikes, holds, hold, heldById, ...rest } = await standing().of(id), [ask = null] = await asksFor(access, id);
+  const { staff, userId } = access, { strikes, holds, hold, heldById, ...rest } = await standing().of(id), [ask = null] = await banAsks(access, id);
   const open = !ask && !rest.onStaff && (!hold || !!hold.until) && may(staff.job, staff.ticks, KINDS.ban.ask, { own: id === userId, job: null });
   const seat = open && await seatOf(staff, { about: id, askedById: userId, payload: { first: heldById } }, "ban");
   const row = ({ fromAt, until, ...one }: (typeof holds)[number]) => ({ ...one, at: fromAt.toISOString(), until: until?.toISOString() ?? null });
@@ -84,23 +86,24 @@ export async function safetyRoom(access: Access): Promise<SafetyView> {
     return { id, account: userId, name: user.name, reason, at: fromAt.toISOString(), until: until?.toISOString() ?? null, by: name(madeById),
       lifted: liftedAt && { by: name(liftedById), at: liftedAt.toISOString() }, yes: yes ? { why: yes.why, by: name(yes.answeredById), alone: yes.doneAlone } : null };
   };
-  return { now: systemClock.epochMs(), you: access.viewer.name, asks: await asksFor(access), held: on.map(row), ended: over.map(row) };
+  return { now: systemClock.epochMs(), you: access.viewer.name, asks: await banAsks(access), held: on.map(row), ended: over.map(row) };
 }
 
 /** Runs an ask or an answer. A refusal that says why comes with the account as it is now, so the next press is about that. */
-async function asked(access: Access, about: string, press: () => Promise<"missing" | "answered" | "waiting" | null>) {
-  const now = async () => may(access.staff.job, access.staff.ticks, "reports") ? await standingOf(access, about) : null;
+async function asked(access: Access, about: string, press: () => Promise<"missing" | "answered" | "waiting" | null>, refunds?: Refunds) {
+  const now = async (): Promise<Asked> => ({ standing: may(access.staff.job, access.staff.ticks, "reports") ? await standingOf(access, about) : null,
+    ...refunds && { refund: await refundRoom(access, about, refunds) } });
   let says: string;
   try {
     const no = await press();
     if (no === "missing") return empty(404);
-    if (!no) return Response.json({ standing: await now() } satisfies Asked);
+    if (!no) return Response.json(await now());
     says = secondYes[no === "waiting" ? "already" : "answered"];
   } catch (cause) {
     if (!(cause instanceof GameError) || cause.status !== 409) throw cause;
     says = cause.message;
   }
-  return Response.json({ says, standing: await now() }, { status: 409 });
+  return Response.json({ says, ...await now() }, { status: 409 });
 }
 
 /**
@@ -134,8 +137,9 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
     const seat = await seatOf(staff, ask, name, tx);
     return seat === "second" || seat === "alone" ? { doneAlone: seat === "alone" } : null;
   };
-  return asked(access, ask.about, () => settleAsk(ask, by, act === "yes"
+  return asked(access, ask.about, () => settleAsk(ask, act === "yes" && kind.why ? { staff, press: { ...by.press, why: kind.why(ask) } } : by, act === "yes"
     ? { answer: "yes", action: kind.did, room, detail: kind.detail(ask), lock: kind.lock, seat, run: (tx, at) => kind.run(tx, ask, at, locals.root) }
     : act === "no" ? { answer: "no", action: "ask.refuse", room, seat }
-    : { answer: "taken_back", action: "ask.take_back", room, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null }));
+    : { answer: "taken_back", action: "ask.take_back", room, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null }),
+  name === "refund" ? refundsOf(locals.root) : undefined);
 };
