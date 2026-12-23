@@ -2,7 +2,7 @@
      at the foot. From 1000 px wide it always shows; on phones and tablets it slides in from a Rooms button over a Dim.
      The page passes only the rooms this person's job can open. Reference: Xbox Game Pass. -->
 <script lang="ts">
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import CountBadge from "./CountBadge.svelte";
   import Dim from "./Dim.svelte";
   import HintRow from "./HintRow.svelte";
@@ -19,6 +19,10 @@
     who,
     foot,
     title = words.rooms.label,
+    name = words.rooms.label,
+    look = "rooms",
+    head,
+    more,
     opener,
     open = $bindable(false),
     onpick,
@@ -33,6 +37,14 @@
     foot?: Snippet;
     /** What the list is called where it always shows. Slid in, it is called Rooms. */
     title?: string;
+    /** The list's spoken name. */
+    name?: string;
+    /** `site`: the public pages' menu (public.html). Below 1000 px it opens under the page's own top row, whose button closes it. */
+    look?: "rooms" | "site";
+    /** In place of the title. */
+    head?: Snippet;
+    /** A last row that opens more links: under it, or beside the list where the list always shows. */
+    more?: { label: string; open?: boolean; parts: { label: string; links: { label: string; href: string }[] }[] };
     /** The page's own Rooms button, which the focus goes back to; null until it is pressed. Without one the list draws its own. */
     opener?: HTMLElement | null;
     open?: boolean;
@@ -57,9 +69,41 @@
 
   // Opening on a phone or tablet moves the focus into the list, so keys and the gamepad carry on from there.
   $effect(() => {
-    if (open && list !== undefined && getComputedStyle(list).position === "fixed")
-      (list.querySelector<HTMLElement>(".room.on") ?? list.querySelector<HTMLElement>(".room"))?.focus();
+    if (!open) return;
+    // More opens first: a link inside it can't take the focus while it is shut.
+    const parts = fold;
+    if (within && parts) parts.open = true;
+    if (list !== undefined && getComputedStyle(list).position === "fixed")
+      (list.querySelector<HTMLElement>(".on") ?? list.querySelector<HTMLElement>(".room"))?.focus();
+    // Shut again, so a tablet turned on its side doesn't find More standing over the page.
+    return () => { if (parts) parts.open = false; };
   });
+
+  let fold: HTMLDetailsElement | undefined = $state();
+  let unfolded = $state(untrack(() => more?.open ?? false));
+  // More stands open beside the list, over the page. Asked of the page itself, as `toggle` comes a moment after the press.
+  const stands = () => !!fold?.open && !!list && getComputedStyle(list).position === "sticky";
+  let beside = $state(false);
+  const folds = () => { beside = stands(); };
+  function shut(refocus = false) {
+    if (!fold || !stands()) return;
+    const held = refocus && fold.contains(document.activeElement);
+    fold.open = beside = false;
+    if (held) fold.querySelector("summary")?.focus();
+  }
+  // The gamepad's Back presses More from inside it: the focus leaves before what holds it goes.
+  function hold({ currentTarget }: MouseEvent & { currentTarget: HTMLElement }) {
+    if (fold?.querySelector(".parts")?.contains(document.activeElement)) currentTarget.focus();
+  }
+  // What takes the focus never sits under it.
+  function uncover({ target }: FocusEvent) {
+    const panel = fold?.querySelector(".parts")?.getBoundingClientRect();
+    if (!panel || !stands() || !(target instanceof Element) || fold?.contains(target)) return;
+    const { left, right, top, bottom } = target.getBoundingClientRect();
+    if (left < panel.right && right > panel.left && top < panel.bottom && bottom > panel.top) shut();
+  }
+  const lit = (href: string) => href === current;
+  const within = $derived(more?.parts.some(({ links }) => links.some(({ href }) => lit(href) || current?.startsWith(href + "/"))));
 </script>
 
 {#snippet inside(room: (typeof rooms)[number])}
@@ -69,17 +113,20 @@
 {#if opener === undefined}
   <button bind:this={own} class="opener" type="button" inert={open} aria-expanded={open} onclick={() => (open = true)}><Icon name="rooms" size="small" />{words.rooms.open}</button>
 {/if}
-{#if open}<span class="phone-dim"><Dim onclick={close} /></span>{/if}
+{#if open && look === "rooms"}<span class="phone-dim"><Dim onclick={close} /></span>{/if}
 <!-- Escape, and the gamepad's Back (which offers Escape inside a part that holds the focus), close the list. -->
 <svelte:window
   onkeydown={(event) => {
     if (event.key === "Escape") void close();
+    if (event.key === "Escape") shut(true);
   }}
+  onpointerdown={({ target }) => { if (!(target instanceof Node && fold?.contains(target))) shut(); }}
 />
+<svelte:document onfocusin={uncover} />
 <nav
   bind:this={list}
-  class="rooms" class:open aria-label={words.rooms.label} data-state={open ? "open" : "closed"} data-pad-menubar="" data-pad-scope={open ? "" : undefined}>
-  <div class="head"><b class="title">{title}</b><b class="close">{words.rooms.open}</b><span class="close"><IconButton icon="close" size="small" label={words.common.close} onclick={close} /></span></div>
+  class="rooms" class:open class:site={look === "site"} aria-label={name} data-state={open ? "open" : "closed"} data-pad-menubar="" data-pad-column={look === "site" ? "" : undefined} data-pad-scope={open ? "" : undefined}>
+  <div class="head">{#if head}{@render head()}{:else}<b class="title">{title}</b><b class="close">{words.rooms.open}</b><span class="close"><IconButton icon="close" size="small" label={words.common.close} onclick={close} /></span>{/if}</div>
   {#if onlookup}<button class="room look" type="button" onclick={onlookup}><Icon name="search" size="small" />{words.rooms.lookUp}</button>{/if}
   {#each rooms as room (room.id)}
     {@const said = {
@@ -91,6 +138,22 @@
       <a href={room.href} {...said}>{@render inside(room)}</a>
     {:else}<button type="button" {...said}>{@render inside(room)}</button>{/if}
   {/each}
+  {#if more}
+    <details bind:this={fold} bind:open={unfolded} ontoggle={folds}>
+      <summary class="room" data-pad-back={beside ? "" : undefined} onclick={hold}><Icon name="more" size="small" filled /><span class="name">{more.label}</span><Icon name="next" size="small" /></summary>
+      <div class="parts"><div>
+        {#each more.parts as part (part.label)}
+          <div role="group" aria-label={part.label}>
+            <b aria-hidden="true">{part.label}</b>
+            {#each part.links as { href, label } (href)}
+              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The caller supplies the full address. -->
+              <a {href} class={["room", lit(href) && "on"]} aria-current={lit(href) ? "page" : undefined} onclick={() => { shut(); pick(href); }}>{label}</a>
+            {/each}
+          </div>
+        {/each}
+      </div></div>
+    </details>
+  {/if}
   <div class="foot">
     {#if foot}{@render foot()}{:else if who}<p class="who"><b>{who.name}</b><span>{who.job}</span></p>{/if}
     {#if open}<HintRow />{/if}
@@ -123,5 +186,36 @@
     .opener, .phone-dim, .close { display: none; }
     .title { display: block; }
     .rooms { position: sticky; display: flex; width: var(--rooms-width); height: 100vh; z-index: auto; border-right: var(--thin-line) solid var(--wash); }
+  }
+
+  details { flex: none; }
+  summary::-webkit-details-marker { display: none; }
+  .parts b { display: block; padding: 0 var(--space-3) var(--space-1); color: var(--sage); font: var(--weight-strong) var(--text-sm) / var(--line-text) var(--font-text); }
+  .parts > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .site { gap: var(--space-1); }
+  .site .room { padding-inline: var(--space-4); min-height: var(--target); border-radius: var(--radius-field); scroll-margin-block: var(--space-3); }
+  .site .room:hover { background: var(--wash); }
+  .site .room.on, .site [open] > .room { background: var(--felt-raised); box-shadow: none; }
+  .site .room > :global(.icon:first-child) { color: var(--chalk); }
+  .site .parts .room { padding-inline: var(--space-3); min-height: var(--target-small); font-size: var(--text-sm); }
+  @media (max-width: 62.49rem) {
+    /* Under the top row, as wide as the page. */
+    .site { top: var(--site-row); padding: var(--space-3) var(--edge) var(--space-5); overscroll-behavior: contain; }
+    .site.open { display: flex; width: 100%; }
+    .site .head { display: none; }
+    .site .foot { margin-top: var(--space-2); }
+    .site summary > :global(.icon:last-child) { rotate: 90deg; }
+    .site [open] > summary > :global(.icon:last-child) { rotate: -90deg; }
+    .site .parts { padding: var(--space-2) 0; }
+  }
+  @media (min-width: 37.5625rem) and (max-width: 62.49rem) { .site { padding-top: var(--space-4); } .site .parts { padding-left: var(--space-7); } }
+  @media (min-width: 62.5rem) {
+    .site { padding: var(--space-6) var(--space-4) var(--space-4); border-color: var(--site-line); }
+    .site .head { position: static; min-height: 0; padding: 0; margin-bottom: var(--space-4); }
+    .site:has([open]) { z-index: var(--layer-card); }
+    .site .parts { --at: min(14.4rem, 30vh); position: fixed; top: var(--at); left: calc(var(--rooms-width) - var(--space-2)); width: var(--site-more); border-radius: var(--menu-radius); background: var(--felt-raised); box-shadow: var(--play-shadow); }
+    /* This box scrolls, not the fixed one, so the gamepad moves across from the list. */
+    .site .parts > div { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: calc(100vh - var(--at) - var(--space-4)); padding: var(--space-5); overflow-y: auto; }
+    .site .parts .room:is(:hover, .on) { background: var(--felt); }
   }
 </style>

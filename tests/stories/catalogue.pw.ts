@@ -21,7 +21,12 @@ const LAYOUTS = [
 const index = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as {
   entries: Record<string, StoryEntry>;
 };
-const stories = Object.values(index.entries).filter((entry) => entry.type === "story");
+const inOrder = Object.values(index.entries).filter((entry) => entry.type === "story");
+// CI cuts this list into pieces of neighbours, one machine each, and the stories of one screen cost alike: in WebKit the
+// feed's walks take 50 to 100 seconds, so the piece that held them all took twice as long as the lightest. Steps of the
+// golden ratio spread neighbours evenly over the list, however many pieces it is cut into.
+const place = (at: number) => (at * 0.618034) % 1;
+const stories = inOrder.map((story, at) => ({ story, at: place(at) })).sort((a, b) => a.at - b.at).map(({ story }) => story);
 
 for (const story of stories) {
   async function settled(page: Page) {

@@ -199,7 +199,7 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
     if (name === "feed") expect(path).not.toMatch(outsideFeed);
     if (name === "feed") expect(path).not.toStartWith("src/features/playtest/");
     visited.add(path);
-    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(maker|staff|site|legal|help|inbox|gethelp))\//);
+    if (name === "feed") expect(path).not.toMatch(/^src\/(features\/(profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//);
     for (const from of imports(path)) {
       const to = target(path, from);
       expect(PRISMA.test(from) || /(^|\/)repository(\.ts)?$|^src\/lib\/server\//.test(to ?? ""), path + " -> " + from).toBe(false);
@@ -219,7 +219,7 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
   function visit(path: string) {
     if (visited.has(path)) return;
     visited.add(path);
-    expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff))\//);
+    expect(path).not.toMatch(/^src\/(?:features\/(?:sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//);
     expect(path).not.toMatch(outsideFeed);
     for (const from of staticImports(path)) {
       const to = target(path, from);

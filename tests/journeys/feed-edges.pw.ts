@@ -137,6 +137,15 @@ test("a slow first page shows loading, failure and a working retry", async ({ pa
   await page.getByRole("button", { name: "Try again" }).click();
   await waitForState(feed(page), "ready");
 });
+test("leaving while the first page is on its way is not undone", async ({ page }) => {
+  await presetConsent(page);
+  const asked = page.waitForRequest("**/feed/__data.json*");
+  await page.goto("http://localhost:4176/feed", { waitUntil: "commit" });
+  await asked;
+  await page.goto("http://localhost:4176/privacy");
+  await waitForState(page.locator(".long-read"), "ready");
+  await expect(page).toHaveURL("http://localhost:4176/privacy");
+});
 test("failed pagination retries without replacing a shown clip", async ({ page }) => {
   await openApp(page, "/feed");
   await waitForState(feed(page), "ready");
@@ -259,6 +268,9 @@ test("a stuck tab pressed again asks again, and leaves the page behind it alone"
   ];
   for (const path of ["/feed", "/g/test-orbit-hop"]) {
     for (const again of presses) {
+      // Set before the page opens: a busy Chromium page can send a request past a route set just before it.
+      const stuck = Promise.withResolvers<void>();
+      await page.route("**/feed/your-turn/__data.json*", () => stuck.resolve(), { times: 1 });
       await openApp(page, path);
       // Back from a shared game shows the feed, still at the game's address.
       if (path !== "/feed") await page.getByRole("button", { name: "Back", exact: true }).click();
@@ -267,8 +279,6 @@ test("a stuck tab pressed again asks again, and leaves the page behind it alone"
       page.on("request", (request) => {
         if (new URL(request.url()).pathname === path + "/__data.json") loads.push(request.url());
       });
-      const stuck = Promise.withResolvers<void>();
-      await page.route("**/feed/your-turn/__data.json*", () => stuck.resolve(), { times: 1 });
       await turn.click();
       await stuck.promise;
       const answer = await hold(page, "**/feed/your-turn/__data.json*");
