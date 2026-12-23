@@ -117,3 +117,12 @@ test("closing the card of a second look gives the focus back to the button that 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(keep).toBeFocused();
 });
+
+test("closing the card gives the focus back to the button that asked, though the page shut that button away", async ({ page }) => {
+  await open(page, "Cards/Shared cards", "LookAgain, open");
+  const ask = page.getByRole("button", { name: "Ask us to look again" });
+  await ask.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(ask).toBeFocused();
+});
