@@ -2,7 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import type { Refunds } from "../../membership/membership.ts";
-import { appendRecord, lastDone } from "../../record/record.ts";
+import { appendRecord, lastDone, recordLines } from "../../record/record.ts";
 import { may } from "../jobs.ts";
 import { refundStep, type RefundStep } from "../refunds.ts";
 import { aloneWith, pressOnce, type Presser } from "../repository.ts";
@@ -28,21 +28,26 @@ async function stepNow(db: Tx, by: Presser, about: string, now: Date) {
 export async function refundsNow(by: Presser, about: string) {
   const db = prisma(), { step, refundedAt } = await stepNow(db, by, about, new Date(systemClock.epochMs()));
   const last = await db.staffAsk.findFirst({ where: askAbout(about), orderBy: { askedAt: "desc" }, select: { answer: true, answeredById: true, answeredAt: true } });
-  if (last?.answer === null) return { step, refundedAt, ask: { state: "waiting" as const, by: null } };
+  if (last?.answer === null) return { step, refundedAt, ask: { state: "waiting" as const, by: null, why: null } };
   if (last?.answer !== "no" || refundedAt && last.answeredAt && refundedAt > last.answeredAt) return { step, refundedAt, ask: null };
   const who = last.answeredById && await db.user.findUnique({ where: { id: last.answeredById, status: { not: "deleted" } }, select: { name: true } });
-  return { step, refundedAt, ask: { state: "no" as const, by: who ? who.name : null } };
+  // What was said with a no is only in the record.
+  const said = (await recordLines({ see: "every", about: { kind: "account", id: about }, any: { actions: ["ask.refuse"] } }))!.lines.find(({ at }) => at === last.answeredAt?.toISOString());
+  return { step, refundedAt, ask: { state: "no" as const, by: who ? who.name : null, why: said?.why ?? null } };
 }
 
 export type RefundRefusal = "missing" | "asked" | "already" | "changed" | "refused";
 /** `step` is what the screen said would happen. `code` is the reason that was picked, and `why` is how it reads. */
 export type RefundOrder = { about: string; step: RefundStep; paid: { id: string; cents: number } | undefined; code: string; why: string };
 
+/** Whether the member is still here to give anything back to. */
+export const memberThere = async (tx: Tx, id: string) => !!await tx.user.count({ where: { id, status: { not: "deleted" } } });
+
 /** Refunds one payment, or asks Money to. Two presses on one member take turns, so the second one sees the first. */
 export const refundPayment = (receipt: Parameters<typeof pressOnce>[0], by: Presser, order: RefundOrder, refunds: Refunds,
   refuse: (no: RefundRefusal) => 404) => pressOnce(receipt, by, order.about, refuse, async (tx, at): Promise<RefundRefusal | null> => {
   const { about, step, paid, code, why } = order;
-  if (!await tx.user.count({ where: { id: about, status: { not: "deleted" } } })) return "missing";
+  if (!await memberThere(tx, about)) return "missing";
   if (await tx.staffAsk.count({ where: { ...askAbout(about), answer: null } })) return "asked";
   if (!paid) return "already";
   if ((await stepNow(tx, by, about, at)).step !== step) return "changed";

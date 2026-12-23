@@ -10,6 +10,7 @@ import { actionLimit } from "./limits.ts";
 import { clipMarks } from "./marks.ts";
 import { tasteRows, valueOf } from "./taste.ts";
 import { canWishlist } from "./wishlist.ts";
+import type { Whose } from "./own-case.ts";
 import type { ActionRepository, Answer, Change, Mark, Player, Refusal, Result, Undo } from "./ports.ts";
 
 export type Tx = Prisma.TransactionClient;
@@ -272,6 +273,17 @@ export async function undoCommand(viewer: Player, id: string, clock = systemCloc
     return { result };
   });
 }
+
+/**
+ * Holds the accounts a decision about a post may tell. Call it before the post is locked: everyone takes an account first and
+ * then its posts, as deleting an account does. Telling someone names their account, which takes this same lock on it, so taken
+ * after the post it could wait for a deletion that waits for the post. An account on its way out is told nothing about a report.
+ */
+export async function holdTold(tx: Tx, { writer, reporters }: Whose): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ANY(${[writer, ...reporters]}) AND status = 'active' ORDER BY id FOR KEY SHARE`;
+}
+/** Whether someone reported a post after `held` was read and before the post was locked, so nobody holds their account. */
+export const reportedSince = (held: Whose | undefined, now: Whose) => now.reporters.some(id => !held?.reporters.includes(id));
 
 export async function recordOutcomes(tx: Tx, reporterIds: readonly string[], kind: ReportOutcomeKind,
   outcome: ReportOutcomeResult, at: Date, excludeUserId?: string): Promise<void> {

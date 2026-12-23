@@ -25,7 +25,7 @@
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.refund, choices = REFUND_REASONS.map(value => ({ value, title: w.reasons[value] }));
   const first = untrack(() => sample);
-  let phase = $state<Phase>(first?.phase ?? "rest"), reason = $state(first?.reason ?? ""), says = $state(first?.says ?? words.shell.nogo);
+  let phase = $state<Phase>(first?.phase ?? "rest"), reason = $state(first?.reason ?? ""), says = $state(first?.says ?? words.failed);
   let done = $state(first?.says ?? ""), language = $state(false);
   // The same press sent again keeps its key, so one whose answer was lost is not a second refund.
   let pending: { body: string; key: string } | undefined;
@@ -33,6 +33,8 @@
   $effect.pre(() => { asking = phase === "asking" || phase === "saving" || phase === "failed"; });
 
   const saving = $derived(phase === "saving"), last = $derived(refund.last), asks = $derived(refund.step === "ask");
+  /** Somebody else asked, and this person can answer. */
+  const yours = $derived(!!refund.waits && !refund.waits.mine && (refund.waits.seat === "second" || refund.waits.seat === "alone"));
   const amount = $derived(last ? dollars(last.cents, locale) : "");
 
   function close() {
@@ -65,11 +67,12 @@
         close();
         phase = "done";
       } else {
-        says = response.status === 429 ? words.shell.limited : response.status === 409 ? (await response.json() as { says: string }).says : words.shell.nogo;
+        says = response.status === 429 ? words.shell.limited : response.status === 409 ? (await response.json() as { says: string }).says : response.status >= 500 ? words.failed : words.shell.nogo;
         phase = "failed";
       }
     } catch {
-      says = words.shell.nogo;
+      // It may have been kept, so nobody is told that nothing changed.
+      says = words.failed;
       phase = "failed";
     }
   }
@@ -82,7 +85,8 @@
     {:else}
       <p>{last ? w.paid(dayOf(last.at, locale), amount) : w.none}</p>
       {#if refund.given}<p class="hint">{w.given(dayOf(refund.given, locale))}</p>{/if}
-      {#if refund.ask}<p>{refund.ask.state === "waiting" ? w.asked : words.secondYes.no(refund.ask.by ?? words.shell.left)}</p>{/if}
+      {#if refund.ask?.state === "waiting"}<p>{yours ? w.yours(refund.waits!.by ?? words.shell.left) : w.asked}</p>
+      {:else if refund.ask}<p>{words.secondYes.no(refund.ask.by ?? words.shell.left)}</p>{#if refund.ask.why}<p>{words.secondYes.reason(refund.ask.why)}</p>{/if}{/if}
       {#if refund.step}<Button wide variant="quiet" onclick={() => phase = "asking"}>{w.last}</Button>{/if}
     {/if}
   </Tile>

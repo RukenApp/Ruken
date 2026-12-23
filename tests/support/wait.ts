@@ -27,8 +27,8 @@ export async function pageHasSettled(page: Page, root = "[data-state]"): Promise
   });
 }
 
-/** Runs one journey at a time of those that share the seeded rows of this name. The others wait, within the time a test has. */
-export const inTurn = (db: PrismaClient, name: string, run: () => Promise<void>) => db.$transaction(async tx => {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${name}))`;
-  await run();
+/** Runs `work` while no other journey holds `name`, for what the whole site has only one of. A turn may last as long as one test. */
+export const inTurn = <T>(db: PrismaClient, name: string, work: () => Promise<T>): Promise<T> => db.$transaction(async turn => {
+  await turn.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"journey:" + name}, 0))`;
+  return await work();
 }, { maxWait: WAIT_BUDGET_MS * 12, timeout: WAIT_BUDGET_MS * 12 });

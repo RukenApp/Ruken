@@ -16,7 +16,7 @@
     ({ id: letter.repeat(24), kind, who: { id: letter.repeat(24), name }, handle: null, says: "It was a joke between friends.", at: "2026-12-17T10:00Z",
       reason: "hateful", note: null, shown: null, first: { names: ["Theo"], at: "2026-12-16T10:00Z" }, seat: "second", ...more });
   const looks: LookView = { now: Date.parse("2026-12-17T18:00Z"), rows: [
-    look("m", "hold", "Dana Marsh", { note: "Said it to three people.", shown: "2026-12-23T10:00Z" }),
+    look("m", "hold", "Dana Marsh", { strike: true, note: "Said it to three people.", shown: "2026-12-23T10:00Z" }),
     look("n", "page", long, { handle: "marsh-co", reason: "copied", note: "The logo is someone else's.", says: "I drew every picture on my page, and I can send you the drawings." }),
     look("o", "photo", "Fern", { reason: "copied" }),
     look("p", "link", "Pebble", { reason: "scam", shown: "My shop\nhttps://shop.example/a-very-long-address-that-has-to-wrap-somewhere" }),

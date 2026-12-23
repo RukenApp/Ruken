@@ -14,8 +14,8 @@ export interface RefundView {
   step: RefundStep | null;
   /** When this member last had a refund. */
   given: string | null;
-  /** `by` is who said no, and null for someone who left. */
-  ask: { state: "waiting" | "no"; by: string | null } | null;
+  /** `by` is who said no, and null for someone who left. `why` is what they said. */
+  ask: { state: "waiting" | "no"; by: string | null; why: string | null } | null;
   /** The ask that waits, for someone who may ask or answer. */
   waits: RefundAsk | null;
 }

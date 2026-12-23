@@ -6,7 +6,7 @@ import type { RefundReason } from "./refunds.browser.ts";
 import type { Asked, Standing } from "./safety.browser.ts";
 
 /** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here. */
-export const ASK_WORDS = { ban: "for_good", refund: "refund" } as const;
+export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups" } as const;
 export type AskKind = keyof typeof ASK_WORDS;
 /** The longest why of an ask, and of a no to one. Both go in the record. */
 export const ASK_WHY_LONGEST = 500;
@@ -17,7 +17,7 @@ export const ASK_WHY_LONGEST = 500;
  * `job` can't answer this kind.
  */
 export type AskSeat = "second" | "alone" | "own" | "first" | "job";
-/** An ask that waits for a second yes. `mine` can be taken back. */
+/** An ask that waits for a second yes. `mine` can be taken back. The id in `about` is empty when it is about no account. */
 export interface Waiting {
   id: string; about: { id: string; name: string | null }; by: string | null; mine: boolean;
   why: string; at: string; seat: AskSeat;
@@ -25,7 +25,11 @@ export interface Waiting {
 export interface BanAsk extends Waiting { kind: "ban"; reason: StrikeReason }
 /** Its reason is one from the refund card, and its `why` says no more than that. */
 export interface RefundAsk extends Waiting { kind: "refund"; reason: RefundReason; cents: number }
-export type AskRow = BanAsk | RefundAsk;
+/** A higher AI limit, about nobody. */
+export interface LimitAsk extends Waiting { kind: "ai_limit"; cents: number }
+/** New sign-ups, back on. */
+export interface SwitchAsk extends Waiting { kind: "sign_ups" }
+export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk;
 
 /**
  * Sends an ask, or an answer to the ask `id`. `now` is how the account stands after it, which a refusal says too, and

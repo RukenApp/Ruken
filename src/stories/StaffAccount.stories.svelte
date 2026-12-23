@@ -21,7 +21,7 @@
   const refund: RefundView = { open: true, may: true, last: { id: "p2", at: "2026-12-09T12:00Z", cents: 999 }, step: "refund", given: null, ask: null, waits: null };
   const refundAsk: RefundAsk = { id: "r".repeat(24), kind: "refund", about: ask.about, by: "Kai", mine: false, reason: "twice", cents: 999, why: "Charged twice", at: "2026-12-17T10:00Z", seat: "second" };
   const again: RefundView = { ...refund, last: { id: "p1", at: "2026-11-09T12:00Z", cents: 999 }, step: "ask", given: "2026-12-17T12:00Z" };
-  const waiting: RefundView = { ...again, step: null, ask: { state: "waiting", by: null }, waits: { ...refundAsk, by: "Ava", mine: true, seat: "own" } };
+  const waiting: RefundView = { ...again, step: null, ask: { state: "waiting", by: null, why: null }, waits: { ...refundAsk, by: "Ava", mine: true, seat: "own" } };
   const view: AccountView = {
     refund, standing: second, strikes: true, lifts: true,
     now, id: "a".repeat(24), name: "Dana Marsh", handle: "danamarsh", since: "2026-03-04T12:00Z", state: "maker", reported: true,
@@ -52,7 +52,7 @@
 <Story asChild name="AccountPage many games"><AccountPage onback={() => {}} view={many} /></Story>
 <Story asChild name="AccountPage many notes"><AccountPage onback={() => {}} view={notes} /></Story>
 <Story asChild name="AccountPage own"><AccountPage onback={() => {}} view={{ ...view, name: "Ava", handle: "ava", state: "staff", standing: { ...second, bans: null }, refund: { ...refund, step: null }, own: true }} /></Story>
-<Story asChild name="AccountPage own solo"><AccountPage onback={() => {}} view={{ ...view, name: "Ava", handle: "ava", state: "staff", standing: { ...second, bans: null }, own: true, solo: true }} /></Story>
+<Story asChild name="AccountPage own solo"><AccountPage onback={() => {}} view={{ ...view, name: "Ava", handle: "ava", state: "staff", standing: { ...second, bans: null }, refund: { ...refund, step: null }, own: true, solo: true }} /></Story>
 <Story asChild name="AccountPage pictures"><AccountPage onback={() => {}} view={up} lock={{ src: picture }} /></Story>
 <Story asChild name="AccountPage pictures long"><AccountPage onback={() => {}} view={{ ...long, pictures: up.pictures }} lock={{ src: picture, failed: "photo" }} /></Story>
 <Story asChild name="AccountPage pictures lock"><AccountPage onback={() => {}} view={up} lock={{ src: picture, ask: "photo" }} /></Story>
@@ -101,11 +101,12 @@
 <Story asChild name="RefundTile refund asking"><AccountPage onback={() => {}} {view} refund={{ phase: "asking" }} /></Story>
 <Story asChild name="RefundTile refund saving"><AccountPage onback={() => {}} {view} refund={{ phase: "saving", reason: "twice" }} /></Story>
 <Story asChild name="RefundTile refund failed"><AccountPage onback={() => {}} {view} refund={{ phase: "failed", reason: "twice", says: "The refund didn't go through. Nothing changed. Try again." }} /></Story>
+<Story asChild name="RefundTile no answer"><AccountPage onback={() => {}} {view} refund={{ phase: "failed", reason: "twice" }} /></Story>
 <Story asChild name="RefundTile no reason"><AccountPage onback={() => {}} {view} refund={{ phase: "failed", says: "Pick a reason first." }} /></Story>
 <Story asChild name="RefundTile refunded"><AccountPage onback={() => {}} view={{ ...view, refund: again }} refund={{ phase: "done", says: "Refunded $9.99." }} /></Story>
 <Story asChild name="RefundTile ask asking"><AccountPage onback={() => {}} view={{ ...view, refund: again }} refund={{ phase: "asking", reason: "asked" }} /></Story>
 <Story asChild name="RefundTile asked Money"><AccountPage onback={() => {}} view={{ ...view, refund: waiting }} refund={{ phase: "done", says: "We asked Money. The answer shows here." }} /></Story>
-<Story asChild name="RefundTile said no"><AccountPage onback={() => {}} view={{ ...view, refund: { ...again, ask: { state: "no", by: "Noor" } } }} /></Story>
+<Story asChild name="RefundTile said no"><AccountPage onback={() => {}} view={{ ...view, refund: { ...again, ask: { state: "no", by: "Noor", why: "They used it all month." } } }} /></Story>
 <Story asChild name="AskCard refund"><AccountPage onback={() => {}} view={money} /></Story>
 <Story asChild name="AskCard refund yes"><AccountPage onback={() => {}} view={money} answer={{ answer: "yes" }} /></Story>
 <Story asChild name="AskCard refund no"><AccountPage onback={() => {}} view={money} answer={{ answer: "no", typed: "They used it all month." }} /></Story>

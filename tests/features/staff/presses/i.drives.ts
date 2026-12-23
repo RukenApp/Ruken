@@ -23,6 +23,12 @@ export const drives: Drive[] = [hidden("held.keep_hidden", "keep-hidden", "scam"
     const { id } = await db.aiCall.findFirstOrThrow({ where: { id: { startsWith: "seedmodcall" }, spotCheck: { is: null } }, orderBy: { id: "asc" } });
     return { params: { id }, body: { agreed: false, why: "It was a joke." }, why: "It was a joke.", detail: { agreed: false }, aiCallId: id };
   } },
+  // One ask waits at a time, so any other goes first.
+  { press: "POST /api/staff/ai/limit", action: "ask.make", room: "ai", make: async db => {
+    await db.staffAsk.deleteMany({ where: { kind: "ai_limit" } });
+    const { limitMicros } = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), was = Number(limitMicros) / 10_000, cents = was + 100;
+    return { params: {}, body: { cents, was, why: "It ran out." }, stale: { cents, was: was - 1, why: "It ran out." }, why: "It ran out.", detail: { cents, was } };
+  } },
   { press: "PUT /api/staff/ai/limit", action: "ai.limit", room: "ai", make: async db => {
     const { limitMicros } = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), was = Number(limitMicros) / 10_000, cents = was + 100;
     return { params: {}, body: { cents, was }, stale: { cents, was: was + 1 }, detail: { cents, was } };

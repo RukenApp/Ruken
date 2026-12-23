@@ -26,7 +26,7 @@
     { id: "ben", name: "Ben" },
     { id: "sam", name: "Sam" },
   ];
-  const pick = pickSendWords().pick, { rooms, checks: { askOnce } } = pickMakerWords("en");
+  const pick = pickSendWords().pick, { rooms, checks: { askOnce, long } } = pickMakerWords("en");
   const people = friends.map(({ id, name }) => ({ handle: id, name, photoKey: null }));
   const talkShare = { name: "How do I get across the water?", talk: "jump", link: "https://ruken.io/g/moss-runner/talks/jump", signedIn: true, onway: () => {} };
   const gameShare = { name: "Moss Runner", game: "moss-runner", signedIn: true, onway: () => {} };
@@ -126,8 +126,9 @@
 <Story asChild name="AppealCard, didn't send"><Stage><AppealCard open value="The blood is only in the Uncensored version." now="failed" /></Stage></Story>
 <Story asChild name="AppealCard, asked"><Stage><AppealCard open now="asked" /></Stage></Story>
 <Story asChild name="LookAgain, open"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="open" />{/await}</Stage></Story>
-<Story asChild name="LookAgain, too many"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="open" sample={{ open: true, typed: "I drew it myself.", now: "failed", problem: "You've asked us to look again too many times today. Try again tomorrow." }} />{/await}</Stage></Story>
-<Story asChild name="LookAgain, asked before"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="game" known="open" to={async () => ({ status: 409, problem: askOnce })} sample={{ open: true, typed: "It has no ads.", now: "failed", problem: askOnce }} />{/await}</Stage></Story>
+<Story asChild name="LookAgain, too many"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="open" sample={{ open: true, typed: "I drew it myself.", now: "failed", problem: "You've asked us to look again too many times today. Try again tomorrow.", stuck: true }} />{/await}</Stage></Story>
+<Story asChild name="LookAgain, asked before"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="game" known="open" to={async () => ({ status: 409, problem: askOnce })} sample={{ open: true, typed: "It has no ads.", now: "failed", problem: askOnce, stuck: true }} />{/await}</Stage></Story>
+<Story asChild name="LookAgain, too long"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="game" known="open" to={async () => ({ status: 400, problem: long })} sample={{ open: true, typed: "It has no ads.", now: "failed", problem: long }} />{/await}</Stage></Story>
 <Story asChild name="LookAgain, asked" tags={["display"]}><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="asked" />{/await}</Stage></Story>
 <Story asChild name="LookAgain, kept" tags={["display"]}><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="kept" />{/await}</Stage></Story>
 <Story asChild name="AppealCard, about our AI"><Stage><AppealCard open line={rooms.askLine} askedLine={rooms.askedLine} /></Stage></Story>

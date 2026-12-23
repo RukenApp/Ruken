@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import type { AccountView, DeskView, RefundView } from "../../../src/features/staff/staff.browser.ts";
+import { rolesOf } from "../../../src/features/staff/jobs.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -12,7 +15,8 @@ let database: TestDatabase, db: TestDatabase["prisma"], made = 0;
 beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
-  for (const [id, name] of [[kai, "Kai"], [noor, "Noor"], [theo, "Theo"]] as const) await db.user.create({ data: { id, name, email: name + "@example.test" } });
+  for (const [id, name] of [[kai, "Kai"], [noor, "Noor"], [theo, "Theo"]] as const)
+    await db.user.create({ data: { id, name, email: name + "@example.test", staffAssignments: { create: rolesOf("lead").map(role => ({ role })) } } });
 }, 60_000);
 beforeEach(async () => {
   await db.rateLimit.deleteMany();
@@ -29,7 +33,7 @@ const member = async (more: object = {}) => {
 const order = (id: string, over: object = {}) => ({ payment: "pay-2-" + id, reason: "twice", step: "refund", ...over });
 const second = (id: string, over: object = {}) => order(id, { payment: "pay-1-" + id, step: "ask", ...over });
 const event = (staff: Staff, id: string, production: boolean, request?: Request) => ({ request, url: new URL(origin), params: { id }, locals: {
-  root: { auth: { baseURL: origin, secret: "test", production } }, viewer: { userId: staff.userId, name: "Kai" }, staff } }) as never;
+  root: { auth: { baseURL: origin, secret: "test", production }, ai: { decisions: createOffDecisions(), writer: createOffWriter() } }, viewer: { userId: staff.userId, name: "Kai" }, staff } }) as never;
 async function press(staff: Staff, id: string, body: object, { key = crypto.randomUUID() as string, from = origin, production = false } = {}) {
   const { POST } = await import("../../../src/routes/api/staff/accounts/[id=id]/refund/+server.ts");
   const request = new Request(origin, { method: "POST", body: JSON.stringify(body), headers: { origin: from, "content-type": "application/json", "Idempotency-Key": key } });
@@ -86,7 +90,7 @@ it("lets Help refund one payment alone, and turns the second into an ask for Mon
   const stale = await press(help, id, second(id, { step: "refund" }));
   expect([stale.status, stale.said.says]).toEqual([409, "Someone changed this while you had it open. Open it again to see the latest."]);
   const asked = await press(help, id, second(id, { reason: "asked" }));
-  expect([asked.status, asked.said.step, asked.said.ask, asked.said.last?.id]).toEqual([200, null, { state: "waiting", by: null }, "pay-1-" + id]);
+  expect([asked.status, asked.said.step, asked.said.ask, asked.said.last?.id]).toEqual([200, null, { state: "waiting", by: null, why: null }, "pay-1-" + id]);
   // The asker sees it and can take it back, and their job can't answer it.
   expect(asked.said.waits).toEqual({ id: expect.any(String), kind: "refund", about: { id, name: "Dana" }, by: "Kai", mine: true, reason: "asked", cents: 999,
     why: "They asked in a help chat", at: expect.any(String), seat: "own" });
@@ -183,6 +187,16 @@ it("lets Money say yes from the Desk or the account, once, and gives that one pa
   expect(await desk(money)).toEqual([]);
 });
 
+it("gives nothing back on a yes when the member's account was deleted since", async () => {
+  const id = await member(), help = await atWork(db, kai, "help"), money = await atWork(db, noor, "money"), ask = await asking(help, id);
+  await db.user.update({ where: { id }, data: { status: "deleted" } });
+  const before = await kept(id), yes = await answer(money, ask, { do: "yes" });
+  expect([yes.status, yes.says]).toEqual([409, "That account was deleted, so there's nothing to refund."]);
+  expect(await kept(id)).toEqual(before);
+  // It can still be answered no, so it doesn't wait for ever.
+  expect((await answer(money, ask, { do: "no", why: "They left." })).status).toBe(200);
+});
+
 it("lets someone with the Money tick alone answer, though they can't look anyone up", async () => {
   const id = await member(), help = await atWork(db, kai, "help"), ticked = await atWork(db, theo, "read_only", ["money"]), ask = await asking(help, id);
   expect((await desk(ticked)).map(one => one.id)).toEqual([ask]);
@@ -197,7 +211,7 @@ it("blocks a second ask only while one is open: a no and a take-back both make r
   const first = await asking(help, id);
   expect((await press(help, id, again)).status).toBe(409);
   expect((await answer(money, first, { do: "no" })).status).toBe(400);
-  expect((await answer(money, first, { do: "no", why: "They used it all month." })).refund).toMatchObject({ step: "alone", ask: { state: "no", by: "Noor" }, waits: null });
+  expect((await answer(money, first, { do: "no", why: "They used it all month." })).refund).toMatchObject({ step: "alone", ask: { state: "no", by: "Noor", why: "They used it all month." }, waits: null });
   const second = (await press(help, id, again)).said.waits!.id;
   expect((await answer(money, second, { do: "take-back" })).status).toBe(404);
   expect((await answer(help, second, { do: "take-back" })).refund).toMatchObject({ step: "ask", ask: null, waits: null, last: { id: "pay-2-" + id } });

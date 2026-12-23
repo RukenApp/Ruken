@@ -89,10 +89,10 @@ export async function safetyRoom(access: Access): Promise<SafetyView> {
   return { now: systemClock.epochMs(), you: access.viewer.name, asks: await banAsks(access), held: on.map(row), ended: over.map(row) };
 }
 
-/** Runs an ask or an answer. A refusal that says why comes with the account as it is now, so the next press is about that. */
-async function asked(access: Access, about: string, press: () => Promise<"missing" | "answered" | "waiting" | null>, refunds?: Refunds) {
-  const now = async (): Promise<Asked> => ({ standing: may(access.staff.job, access.staff.ticks, "reports") ? await standingOf(access, about) : null,
-    ...refunds && { refund: await refundRoom(access, about, refunds) } });
+/** Runs an ask or an answer. A refusal that says why comes with the account it is about as it is now, so the next press is about that. */
+async function asked(access: Access, about: string | null, press: () => Promise<"missing" | "answered" | "waiting" | null>, refunds?: Refunds) {
+  const now = async (): Promise<Asked> => ({ standing: about && may(access.staff.job, access.staff.ticks, "reports") ? await standingOf(access, about) : null,
+    ...about && refunds && { refund: await refundRoom(access, about, refunds) } });
   let says: string;
   try {
     const no = await press();
@@ -119,7 +119,7 @@ export const askForGood: PressRun = async (access, fields) => {
   if (from !== undefined && (typeof from !== "string" || !/^[\w-]{1,64}$/.test(from) || reason !== "child_safety")) return empty(400);
   if (!(await takeStanding(userId)).allowed) throw new GameError(words.limited, 429);
   if (typeof from === "string" && !await safetyRows().reported(from, about)) return empty(404);
-  return asked(access, about, () => makeAsk({ staff, press: { ...pressOf(access), why } }, { kind, about, why, room: KINDS.ban.room, detail: { reason } },
+  return asked(access, about, () => makeAsk({ staff, press: { ...pressOf(access), why } }, { kind, subject: { kind: "account", id: about }, why, room: KINDS.ban.room, detail: { reason } },
     (tx, at) => checkBan(tx, about, at, reason)));
 };
 
@@ -137,9 +137,11 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
     const seat = await seatOf(staff, ask, name, tx);
     return seat === "second" || seat === "alone" ? { doneAlone: seat === "alone" } : null;
   };
-  return asked(access, ask.about, () => settleAsk(ask, act === "yes" && kind.why ? { staff, press: { ...by.press, why: kind.why(ask) } } : by, act === "yes"
-    ? { answer: "yes", action: kind.did, room, detail: kind.detail(ask), lock: kind.lock, seat, run: (tx, at) => kind.run(tx, ask, at, locals.root) }
-    : act === "no" ? { answer: "no", action: "ask.refuse", room, seat }
-    : { answer: "taken_back", action: "ask.take_back", room, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null }),
+  // What a no or a take-back was about is in the line when no account is.
+  const detail = ask.subject ? undefined : kind.detail?.(ask);
+  return asked(access, ask.subject?.kind === "account" ? ask.about : null, () => settleAsk(ask, act === "yes" && kind.why ? { staff, press: { ...by.press, why: kind.why(ask) } } : by, act === "yes"
+    ? { answer: "yes", action: kind.did, room, detail: kind.detail?.(ask), lock: kind.lock, seat, run: (tx, at) => kind.run(tx, ask, at, locals.root, userId) }
+    : act === "no" ? { answer: "no", action: "ask.refuse", room, detail, seat }
+    : { answer: "taken_back", action: "ask.take_back", room, detail, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null }),
   name === "refund" ? refundsOf(locals.root) : undefined);
 };

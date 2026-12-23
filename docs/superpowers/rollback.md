@@ -32,6 +32,24 @@ Removing `routes` from `wrangler.jsonc` does **not** release `ruken.io`. Keep me
 1. Explicitly reattach `ruken.io` to `ruken-offline` with `PUT /accounts/{account_id}/workers/domains` and `"override_existing_origin": true`, or deploy `ruken-offline` with the Custom Domain route.
 2. Revert the `ruken.io` route in `wrangler.jsonc` **before any subsequent `ruken` deploy**. Otherwise the next deploy silently reclaims the domain. Verify the apex still serves Back soon (503) after the revert deploy.
 
+### Going back past Slice 8 (Staff)
+
+An older version ignores what newer tables say, and the tables stay. **Fix forward first.** If the Worker does go back past one of these, tell the owner within the hour. Going back past a row also brings everything in the rows above it.
+
+| Back past | What the older version does |
+|---|---|
+| #276, Set up | Ignores every switch: anything turned off, such as joining or sending games, is open again |
+| #264, gone for good | Lets a banned phone number join again |
+| #254, suspensions | Stops enforcing them, for sign-ins and for computer keys. Every suspended account is back |
+| #255, child safety | Knows nothing of a locked picture. One whose file has not finished moving is served to anyone with its address. First check that no `ChildSafetyCase` has an empty `settledAt` |
+| #247, page take-downs | Lets an owner put a page back up that Ruken took down |
+| #238, held pictures | Serves a held picture to anyone with its address |
+| #227, the staff door | Opens `/staff` to a member session with a staff role, with no code |
+
+**The SQL files are not the way back on live data.** `tests/scripts/rollback/slice8_*.sql` run newest first: `was_up`, `child_safety`, `desk`, `moderation`, `record`, `staff_access`. Each refuses while its tables or columns hold anything, and on the live database they do. Emptying them to get past that deletes the Record and the suspensions, so it needs the owner's word (Gate 4).
+
+**Changing `BETTER_AUTH_SECRET`** resets every staff code app, so each person sets theirs up again after a reset, the Owner by [Owner lost their phone](owner-lost-phone.md). It also makes every banned phone number unknown again, for good: only the scrambled copy is kept.
+
 ### Historical preview measurement (2026-12-12)
 
 Done on `ruken-preview` (never production) from a cloud session with the scoped Cloudflare token, wrangler 4.173.1, timed with `date`:

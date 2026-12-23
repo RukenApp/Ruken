@@ -4,7 +4,6 @@ import { REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
 import { codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import { pickProfileWords } from "../../../src/lib/words/profiles/index.ts";
-import { NOT_BUILT } from "./presses/row.ts";
 import { presses } from "./presses.ts";
 
 const w = pickStaffWords();
@@ -17,7 +16,7 @@ const cells = (file: string) => file.replace(/^\uFEFF/, "").trimEnd().split("\r\
   .map(row => [...row.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g)].map(([, cell]) => cell!.replaceAll('""', '"')));
 
 it("has a sentence for every line a press writes today", () => {
-  const actions = presses.filter(({ state }) => state !== NOT_BUILT).flatMap(({ lines }) => Object.keys(lines));
+  const actions = presses.flatMap(({ lines }) => Object.keys(lines));
   expect(actions.filter(action => !Object.hasOwn(DID, action))).toEqual([]);
 });
 
@@ -58,6 +57,15 @@ it.each([
   [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: true }, "Theo agreed with the call of Sam"],
   [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: false }, "Theo disagreed with the call of Sam"],
   [{ action: "ai.limit", about: null, cents: 40_050 }, "Theo set the AI limit to $400.50"],
+  [{ action: "switch.off", about: { kind: "switch", name: "sign_ups" } }, "Theo turned off: New sign-ups"],
+  [{ action: "switch.on", about: { kind: "switch", name: "ai_send_back" } }, "Theo turned on: The AI sends back games with a plain problem"],
+  [{ action: "switch.off", about: { kind: "switch", name: "gone_since" } }, "Theo turned off: a switch"],
+  [{ action: "ask.make", about: { kind: "switch", name: "sign_ups" } }, "Theo asked for a second yes: New sign-ups"],
+  [{ action: "ask.refuse", about: { kind: "account", name: "Dana" } }, "Theo said no: Dana"],
+  [{ action: "refund.done", about: { kind: "account", name: "Dana" } }, "Theo refunded Dana"],
+  [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],
+  [{ action: "owner.away", about: null, agreed: false }, "Theo came back"],
+  [{ action: "ask.make", about: null, cents: 60_000 }, "Theo asked for a second yes: an AI limit of $600.00"],
   [{ action: "account.open", about: { kind: "account", name: null } }, "Theo opened the account of someone who left"],
   [{ action: "account.details", about: { kind: "account", name: null } }, "Theo looked at the details of someone who left"],
   [{ action: "account.ban", about: { kind: "account", name: "Dana" } }, "Theo closed the account of Dana for good"],

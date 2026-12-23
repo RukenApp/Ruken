@@ -340,6 +340,15 @@ it("takes an ask about a strike once its suspension has ended, and lifts that st
   expect(await state(id, { kind: "strike", id: before.id })).toBe("open");
 });
 
+it("says whether a strike goes with the suspension", async () => {
+  for (const [days, struck] of [[7, true], [7, false], [null, true], [null, false]] as const) {
+    const { id } = await person(), strike = struck ? await strikeOn(id) : undefined;
+    await hold(id, { days, strikeId: strike?.id });
+    expect((await ask(id, { kind: "hold" }))[0]).toBe(200);
+    expect((await room("ava")).find(({ who }) => who.id === id)).toMatchObject({ kind: "hold", strike: struck });
+  }
+});
+
 it("says a warning was one", async () => {
   const { about, owner } = await thing("strike");
   await ask(owner, about);

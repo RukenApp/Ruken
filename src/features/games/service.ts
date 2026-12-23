@@ -19,7 +19,7 @@ import { ownGameOr404 } from "./own-game.ts";
 import type { Changes, GamesRepository, GameStore, MakerGame, State } from "./ports.ts";
 import { firstUnanswered, type Part } from "./questions.ts";
 import { releaseAt } from "./release.ts";
-import { gamesRepository, ladderRepository } from "./repository.ts";
+import { gamesRepository, ladderRepository, type StillOpen } from "./repository.ts";
 
 const words = pickMakerWords("en");
 
@@ -233,8 +233,8 @@ async function changeField(store: GameStore, game: MakerGame, key: SingleField, 
 
 export function createGames(repository: GamesRepository = gamesRepository(), clock: Clock = systemClock,
   random = () => crypto.getRandomValues(new Uint8Array(10))) {
-  function own<T>(slug: string, userId: string, work: (store: GameStore, game: MakerGame) => Promise<T>) {
-    return repository.locked(slug, userId, async store => work(store, await ownGameOr404(store, slug, userId)));
+  function own<T>(slug: string, userId: string, work: (store: GameStore, game: MakerGame, tx: Parameters<StillOpen>[0]) => Promise<T>) {
+    return repository.locked(slug, userId, async (store, tx) => work(store, await ownGameOr404(store, slug, userId), tx));
   }
   async function submit(slug: string, userId: string, live: boolean, files?: FileStore) {
     if (files) await recordClips(files, (await ownGameOr404(repository, slug, userId)).id, ladderRepository(clock));
@@ -242,7 +242,9 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
   }
   return {
     gameForMaker: repository.gameForMaker,
-    async saveLook(owner: MakerGame, request: Request, files: FileStore, banner = false, keyOf = randomKey) {
+    /** Keeps how a game's page looks. With `stillOpen` the bytes are a new picture for it, which goes to a person once that has been asked. */
+    async saveLook(owner: MakerGame, request: Request, files: FileStore, stillOpen?: StillOpen, keyOf = randomKey) {
+      const banner = !!stillOpen;
       if (owner.state !== "live") throw new GameError(w.missing, 404);
       const bytes = await uploadBytes(request, banner ? PICTURE_MAX_BYTES : 1024,
         banner ? words.media.largePicture : () => words.look.invalid);
@@ -251,10 +253,11 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       try { draft = input === null ? undefined : JSON.parse(input); }
       catch { throw new GameError(words.look.invalid); }
       const look = draft === undefined ? undefined : readLook(draft);
-      const save = (key?: string) => own(owner.slug, owner.makerUserId, async (store, game) => {
+      const save = (key?: string) => own(owner.slug, owner.makerUserId, async (store, game, tx) => {
         if (game.id !== owner.id || game.state !== "live") throw new GameError(w.missing, 404);
         const data: Changes = { look };
         if (key) {
+          await stillOpen?.(tx);
           const toFix = game.toFix.filter(part => part !== "page_look");
           if (toFix.length || game.pullProblem || !game.livePullId) throw new GameError(w.fix);
           Object.assign(data, { heldBannerKey: key, toFix, changedAt: changed(game, clock),

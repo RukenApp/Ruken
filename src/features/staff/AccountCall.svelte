@@ -102,13 +102,14 @@
         close();
         phase = "done";
       } else {
-        says = response.status === 429 ? words.shell.limited : words.shell.nogo;
+        says = response.status === 429 ? words.shell.limited : response.status >= 500 ? words.failed : words.shell.nogo;
         // The card then shows how the account stands now, so the next press is about that.
         if (response.status === 409) ({ says, standing } = await response.json() as Refused);
         phase = "failed";
       }
     } catch {
-      says = words.shell.nogo;
+      // It may have been kept, so nobody is told that nothing changed.
+      says = words.failed;
       phase = "failed";
     }
   }

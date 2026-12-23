@@ -4,12 +4,14 @@ import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { createChecks } from "../../checks/checks.ts";
+import { GameError } from "../../games/games.ts";
 import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, spotChecks, unanswered, type AiAbout, type SpotCheck } from "../../record/record.ts";
 import { decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Said, type Seen } from "../finding.ts";
 import { may } from "../jobs.ts";
-import { hiddenPosts, inTurn, isOn, judgedThings, keepCheck, keepFinding, keepNoAnswer, keepLimit, lastChanges, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
+import { hiddenPosts, inTurn, isOn, judgedThings, keepCheck, keepFinding, keepLimit, keepNoAnswer, lastChanges, limitIs, makeAsk, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
 import { MOST_CENTS, type Answers, type OurAiView, type Spot } from "./ai.browser.ts";
+import { KINDS, limitAsks } from "./asks.ts";
 import type { HiddenPost } from "./held.browser.ts";
 import { whyIn } from "./people.ts";
 import { ownFor, pressOf, tooMany } from "./record.ts";
@@ -29,9 +31,9 @@ async function saidOf(abouts: About[]) {
   };
 }
 
-/** Why the AI answers nothing now: no service, or this month's limit. Null when it answers. */
-export async function resting({ ai }: Ai, now = new Date(systemClock.epochMs())): Promise<"off" | "limit" | null> {
-  if (ai.decisions.name === "off") return "off";
+/** Why the AI answers nothing now: no service, or this month's limit. Null when it answers. `port` is what would be asked. */
+export async function resting({ ai }: Ai, now = new Date(systemClock.epochMs()), port: "decisions" | "writer" = "decisions"): Promise<"off" | "limit" | null> {
+  if (ai[port].name === "off") return "off";
   return (await aiBudget(now)).reached ? "limit" : null;
 }
 
@@ -78,6 +80,7 @@ async function look(root: Root, clock: typeof systemClock): Promise<number> {
   const failed: unknown[] = [];
   let asked = 0;
   while (asked < fresh.length && !(await aiBudget(now())).reached) {
+    if (!await isOn("ai_game_check")) fresh.push(...fresh.splice(asked).filter(({ purpose }) => purpose !== "game"));
     const few = fresh.slice(asked, asked + AT_ONCE);
     const found = await Promise.all(few.map(async open => {
       // A phone number, an email or a birth date a member wrote never leaves Ruken.
@@ -119,27 +122,34 @@ async function spotOf(access: Access, call: SpotCheck, things: Map<string, Thing
     thing: thing ? { kind: thing.kind, name: thing.name, words: thing.words, changed: !!changedAt && changedAt.toISOString() > at, href: hrefOf(sent, thing) } : null };
 }
 
+/** How many of the week's five calls nobody has checked. */
+export async function spotsLeft(now: Date): Promise<{ n: number; of: number }> {
+  const calls = await spotChecks(SEED, now);
+  return { n: calls.filter(({ agreed }) => agreed === null).length, of: calls.length };
+}
+
 /** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */
 export async function ourAi(access: Access): Promise<OurAiView> {
-  const { staff, ai } = access, now = new Date(systemClock.epochMs()), calls = await spotChecks(SEED, now), things = await judgedThings(calls);
+  const { staff, ai, pictures } = access, now = new Date(systemClock.epochMs()), calls = await spotChecks(SEED, now), things = await judgedThings(calls);
   const changes = await lastChanges(calls.flatMap(({ subjectKind, subjectId }) => subjectKind && subjectId ? [{ kind: subjectKind, id: subjectId }] : []));
   const spots = await Promise.all(calls.map(call => spotOf(access, call, things, changes)));
   if (!may(staff.job, staff.ticks, "set_up")) return { spots, rest: null };
   const { limitMicros, spentMicros, reached } = await aiBudget(now);
   const answers = ({ name }: { name: string }): Answers => name === "off" || reached ? "resting" : name === "fake" ? "practice" : "working";
+  const owner = may(staff.job, staff.ticks, "owner");
   return { spots, rest: {
-    owner: may(staff.job, staff.ticks, "owner"), limit: Math.floor(limitMicros / MICROS_IN_A_CENT), spent: Math.round(spentMicros / MICROS_IN_A_CENT),
+    owner, asks: owner ? [] : await limitAsks(access), now: now.getTime(), limit: Math.floor(limitMicros / MICROS_IN_A_CENT), spent: Math.round(spentMicros / MICROS_IN_A_CENT),
     state: !limitMicros ? "none" : reached ? "reached" : spentMicros >= limitMicros * CLOSE ? "close" : "fine",
-    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) },
+    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) }, pictures: pictures.name !== "off",
   } };
 }
 
-const { fresh } = pickStaffWords("en").shell;
+const { shell: { fresh }, secondYes } = pickStaffWords("en");
 /** The room as it is after a press. One refused because the page was old gets it too. */
-async function roomNow(access: Access, status: number) {
+async function roomNow(access: Access, status: number, says = fresh) {
   if (status === 404 || !await stillHere(access.staff)) return empty(404);
   const now = await ourAi(access);
-  return status === 409 ? Response.json({ says: fresh, now }, { status }) : Response.json(now);
+  return status === 409 ? Response.json({ says, now }, { status }) : Response.json(now);
 }
 
 /** Says whether this person would have done the same as one of the week's five calls, and what they would have said if not. */
@@ -157,4 +167,21 @@ const isCents = (cents: unknown): cents is number => typeof cents === "number" &
 export const setLimit: PressRun = async (access, { cents, was, ...rest }) => {
   if (!isCents(cents) || !isCents(was) || cents === was || Object.keys(rest).length) return empty(400);
   return await tooMany(access) ?? roomNow(access, await keepLimit(access.staff, { cents, was, at: new Date(systemClock.epochMs()) }));
+};
+/** Asks the Owner for a higher limit. Nothing changes until they say yes. */
+export const askForLimit: PressRun = async (access, { cents, was, why: typed, ...rest }) => {
+  const why = whyIn(typed);
+  if (!isCents(cents) || !isCents(was) || cents <= was || !why || Object.keys(rest).length) return empty(400);
+  const limited = await tooMany(access), detail = { cents, was };
+  if (limited) return limited;
+  try {
+    const no = await makeAsk({ staff: access.staff, press: { ...pressOf(access), why } }, { kind: "ai_limit", subject: null, why, room: KINDS.ai_limit.room, detail }, async (tx, at) => {
+      if (!await limitIs(tx, was, at)) throw new GameError(fresh, 409);
+      return detail;
+    });
+    return roomNow(access, no === "missing" ? 404 : no ? 409 : 200, no ? secondYes.already : undefined);
+  } catch (cause) {
+    if (!(cause instanceof GameError) || cause.status !== 409) throw cause;
+    return roomNow(access, 409);
+  }
 };
