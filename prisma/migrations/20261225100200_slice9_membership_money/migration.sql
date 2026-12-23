@@ -37,6 +37,9 @@ CREATE TABLE "MembershipRefund" (
 
 CREATE UNIQUE INDEX "MembershipCharge_providerPaymentId_key" ON "MembershipCharge"("providerPaymentId");
 
+-- For a refund's foreign key to point at.
+CREATE UNIQUE INDEX "MembershipCharge_id_userId_cents_key" ON "MembershipCharge"("id", "userId", "cents");
+
 CREATE INDEX "MembershipCharge_userId_paidAt_idx" ON "MembershipCharge"("userId", "paidAt");
 
 CREATE UNIQUE INDEX "MembershipRefundIntent_chargeId_key" ON "MembershipRefundIntent"("chargeId");
@@ -49,7 +52,8 @@ ALTER TABLE "MembershipCharge" ADD CONSTRAINT "MembershipCharge_userId_fkey" FOR
 
 ALTER TABLE "MembershipRefundIntent" ADD CONSTRAINT "MembershipRefundIntent_chargeId_fkey" FOREIGN KEY ("chargeId") REFERENCES "MembershipCharge"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
-ALTER TABLE "MembershipRefund" ADD CONSTRAINT "MembershipRefund_chargeId_fkey" FOREIGN KEY ("chargeId") REFERENCES "MembershipCharge"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+-- A refund gives back the whole of one payment, to the person who paid it.
+ALTER TABLE "MembershipRefund" ADD CONSTRAINT "MembershipRefund_chargeId_userId_cents_fkey" FOREIGN KEY ("chargeId", "userId", "cents") REFERENCES "MembershipCharge"("id", "userId", "cents") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "MembershipRefund" ADD CONSTRAINT "MembershipRefund_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
@@ -58,6 +62,9 @@ ALTER TABLE "MembershipCharge" ADD CONSTRAINT "MembershipCharge_provider_check"
 
 ALTER TABLE "MembershipCharge" ADD CONSTRAINT "MembershipCharge_cents_check"
     CHECK ("cents" > 0);
+
+ALTER TABLE "MembershipCharge" ADD CONSTRAINT "MembershipCharge_period_check"
+    CHECK ("periodEnd" > "periodStart");
 
 ALTER TABLE "MembershipRefund" ADD CONSTRAINT "MembershipRefund_cents_check"
     CHECK ("cents" > 0);

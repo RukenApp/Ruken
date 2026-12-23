@@ -71,6 +71,7 @@ CREATE TABLE "ExtraPurchase" (
     "userId" TEXT NOT NULL,
     "extraId" TEXT NOT NULL,
     "gameId" TEXT NOT NULL,
+    "makerUserId" TEXT NOT NULL,
     "checkoutId" TEXT NOT NULL,
     "provider" TEXT NOT NULL,
     "providerPaymentId" TEXT NOT NULL,
@@ -109,6 +110,9 @@ CREATE INDEX "GameExtra_gameId_position_idx" ON "GameExtra"("gameId", "position"
 
 CREATE UNIQUE INDEX "GameExtra_gameId_code_key" ON "GameExtra"("gameId", "code");
 
+-- This one and the one on ExtraCheckout's four columns are for a sale's foreign keys to point at.
+CREATE UNIQUE INDEX "GameExtra_id_gameId_key" ON "GameExtra"("id", "gameId");
+
 CREATE UNIQUE INDEX "ExtraDraft_extraId_key" ON "ExtraDraft"("extraId");
 
 CREATE UNIQUE INDEX "ExtraDraft_gameId_code_key" ON "ExtraDraft"("gameId", "code");
@@ -116,6 +120,8 @@ CREATE UNIQUE INDEX "ExtraDraft_gameId_code_key" ON "ExtraDraft"("gameId", "code
 CREATE UNIQUE INDEX "ExtraCheckout_providerSessionId_key" ON "ExtraCheckout"("providerSessionId");
 
 CREATE INDEX "ExtraCheckout_userId_idx" ON "ExtraCheckout"("userId");
+
+CREATE UNIQUE INDEX "ExtraCheckout_id_userId_extraId_priceCents_key" ON "ExtraCheckout"("id", "userId", "extraId", "priceCents");
 
 -- A person has one started purchase of an extra at a time.
 CREATE UNIQUE INDEX "ExtraCheckout_started_key" ON "ExtraCheckout"("userId", "extraId") WHERE "state" IN ('open', 'paying');
@@ -142,11 +148,14 @@ ALTER TABLE "ExtraCheckout" ADD CONSTRAINT "ExtraCheckout_extraId_fkey" FOREIGN 
 
 ALTER TABLE "ExtraPurchase" ADD CONSTRAINT "ExtraPurchase_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
-ALTER TABLE "ExtraPurchase" ADD CONSTRAINT "ExtraPurchase_extraId_fkey" FOREIGN KEY ("extraId") REFERENCES "GameExtra"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "ExtraPurchase" ADD CONSTRAINT "ExtraPurchase_makerUserId_fkey" FOREIGN KEY ("makerUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- A sale can't say another game than its extra's, or another buyer, extra or price than its checkout's.
+ALTER TABLE "ExtraPurchase" ADD CONSTRAINT "ExtraPurchase_extraId_gameId_fkey" FOREIGN KEY ("extraId", "gameId") REFERENCES "GameExtra"("id", "gameId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "ExtraPurchase" ADD CONSTRAINT "ExtraPurchase_gameId_fkey" FOREIGN KEY ("gameId") REFERENCES "Game"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
-ALTER TABLE "ExtraPurchase" ADD CONSTRAINT "ExtraPurchase_checkoutId_fkey" FOREIGN KEY ("checkoutId") REFERENCES "ExtraCheckout"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "ExtraPurchase" ADD CONSTRAINT "ExtraPurchase_checkoutId_userId_extraId_priceCents_fkey" FOREIGN KEY ("checkoutId", "userId", "extraId", "priceCents") REFERENCES "ExtraCheckout"("id", "userId", "extraId", "priceCents") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 ALTER TABLE "ListingCheck" ADD CONSTRAINT "ListingCheck_gameId_fkey" FOREIGN KEY ("gameId") REFERENCES "Game"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
