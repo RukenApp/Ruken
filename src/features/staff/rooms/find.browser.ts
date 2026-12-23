@@ -1,4 +1,5 @@
 import { match } from "../../../params/id.ts";
+import type { RefundView } from "./refunds.browser.ts";
 import type { Standing } from "./safety.browser.ts";
 
 export { default as Find } from "../Find.svelte";
@@ -38,6 +39,7 @@ export interface AccountView extends PersonFound {
   strikes: boolean;
   /** May lift a suspension. */
   lifts: boolean;
+  refund: RefundView;
   /** Where those are decided, for someone who may. */
   decide: string | null;
   happened: { id: string; action: string; by: string | null; at: string }[];

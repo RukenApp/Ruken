@@ -8,13 +8,14 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { AccountView, GameState } from "./rooms/find.browser.ts";
   import AccountCall, { type Sample as CallSample } from "./AccountCall.svelte";
+  import RefundTile, { type Sample as RefundSample } from "./RefundTile.svelte";
   import StaffNote, { type Sample as NoteSample } from "./StaffNote.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, visit, waited } from "./views.ts";
   import WhyGate, { type Sample as WhySample } from "./WhyGate.svelte";
 
-  let { view, onback, why, note, call }: {
-    view: AccountView; onback?: () => void; /** For the catalogue. */ why?: WhySample; note?: NoteSample; call?: CallSample;
+  let { view, onback, why, note, call, refund }: {
+    view: AccountView; onback?: () => void; /** For the catalogue. */ why?: WhySample; note?: NoteSample; call?: CallSample; refund?: RefundSample;
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.account, { state: games } = pickMakerWords(locale).studio;
@@ -22,8 +23,8 @@
     draft: games.draft, waiting: games.waiting, live: games.live, sent_back: games.sentBack, taken_off: games.off, taken_down: games.refused,
   };
   /** Which card is over the page. Everything under one takes no press. */
-  let whying = $state(false), noting = $state(false), calling = $state(false);
-  const blocked = $derived(whying || noting || calling);
+  let whying = $state(false), noting = $state(false), calling = $state(false), refunding = $state(false);
+  const blocked = $derived(whying || noting || calling || refunding);
   /** As it came, until a press here changes it. */
   let standing = $derived(view.standing);
   const s = words.standing, hold = $derived(standing.hold), counted = $derived(standing.strikes.filter(({ state }) => state === "counts").length);
@@ -34,7 +35,7 @@
   /** The sentence for each line there is about an account itself. The Record room has every other kind. */
   const did = words.record.did;
   const sentences: Record<string, (who: string, about: string) => string> = {
-    "account.note": did.note, "account.strike": did.strike, "account.hold": did.suspended, "account.lift": did.lifted, "account.refund": did.refund,
+    "account.note": did.note, "account.strike": did.strike, "account.hold": did.suspended, "account.lift": did.lifted, "refund.done": did.refund, "refund.ask": did.asked,
   };
   const happened = $derived(view.happened.flatMap(({ id, action, by, at }) =>
     sentences[action] ? [{ id, at, title: sentences[action](by ?? words.shell.left, view.name) }] : []));
@@ -46,6 +47,7 @@
     <p>{[view.handle && words.shell.address(view.handle), w.since(since)].filter(Boolean).join(" · ")}</p>
     <p>{[words.find.states[stands], view.reported && words.find.reported, view.own && w.own].filter(Boolean).join(" · ")}</p>
   </Tile>
+  <RefundTile {view} sample={refund} {blocked} bind:asking={refunding} />
   <Tile title={w.pages}>
     {#if view.page && view.handle}
       <Row title={w.page[view.page]} line={words.shell.address(view.handle)} href={view.page === "up" ? "/@" + view.handle : undefined} />

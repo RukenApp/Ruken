@@ -3,10 +3,12 @@ import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { accountsOf, shownAs, typedNumber, type Viewer } from "../../accounts/accounts.ts";
 import { empty, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
+import type { Refunds } from "../../membership/membership.ts";
 import { recordLines } from "../../record/record.ts";
 import { may, roomAddress } from "../jobs.ts";
 import { findByPhone, findByWords, keepNote, openAccount, takeLook, takePhone, takeWhy, underWhy } from "../repository.ts";
 import { NOTE_LONGEST, PHONE_SIGNS, WHYS, type AccountView, type Details, type FindView, type Found, type Note } from "./find.browser.ts";
+import { refundRoom } from "./refunds.ts";
 import { standingOf } from "./safety.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -58,7 +60,7 @@ export const lookFor: PressRun = async (access, { q }) => {
 const lawful = ({ staff }: Access) => staff.job === "owner" || staff.job === "lead";
 
 /** Opens an account, which is a look and is written down. */
-export async function accountRoom(access: Access, id: string): Promise<AccountView> {
+export async function accountRoom(access: Access, id: string, refunds: Refunds): Promise<AccountView> {
   await look(access);
   const { staff, userId } = access, can = (power: Parameters<typeof may>[2]) => may(staff.job, staff.ticks, power);
   const account = await openAccount(id, staff);
@@ -71,6 +73,7 @@ export async function accountRoom(access: Access, id: string): Promise<AccountVi
       // The case screen has no page for a game nobody has sent, or one that was taken down.
       href: checks && state !== "draft" && state !== "taken_down" ? `${roomAddress("games")}/${slug}` : state === "live" ? "/g/" + slug : null })),
     standing: await standingOf(id), strikes: can("reports"), lifts: can("lift"),
+    refund: await refundRoom(access, id, refunds),
     decide: can("reports") ? roomAddress("reports") : null,
     happened: record!.lines.map(({ id, action, actorName, at }) => ({ id, action, by: actorName, at })),
   };
