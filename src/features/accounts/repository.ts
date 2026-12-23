@@ -11,9 +11,9 @@ import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
 import { appendRecord, tell, type Press } from "../record/record.ts";
-import { ageBand, isAdultOn } from "./age.ts";
+import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
-import { countryOf } from "./countries.ts";
+import { countryOf, minAgeIn } from "./countries.ts";
 import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
 import { DAYS_OFF, daysAfter, fadesAfter, nextStep, saidReason, strikeState, type Step, type StrikeReason } from "./standing.ts";
 
@@ -188,8 +188,13 @@ export function repository(db: AccountDatabase, clock: Clock) {
 
     async savePlace(id: string, countryCode: string, regionCode: string | null) {
       const country = countryOf(countryCode);
-      if (!country || (country.subdivisionKind ? !country.subdivisions?.some(r => r.code === regionCode) : regionCode !== null)) return false;
-      return !!(await db.user.updateMany({ where: { id, status: "active" }, data: { countryCode, regionCode } })).count;
+      if (!country || (country.subdivisionKind ? !country.subdivisions?.some(r => r.code === regionCode) : regionCode !== null)) return "failed";
+      // Someone too young for the new place keeps their account and the place they had. An unknown age is not refused:
+      // nobody can say that person is too young.
+      const adultOn = (await birthdayOf(db, id))?.adultOn;
+      if (adultOn && !hasTurned(minAgeIn(countryCode, regionCode), adultOn, clock)) return "too-young";
+      const { count } = await db.user.updateMany({ where: { id, status: "active" }, data: { countryCode, regionCode } });
+      return count ? "saved" : "failed";
     },
 
     async waitlist(countryCode: string, phoneNumber: string) {
@@ -236,7 +241,7 @@ export function recordBirthday(db: AccountDatabase, id: string, adultOn: Date) {
 }
 
 export function birthdayOf(db: AccountDatabase, id: string) {
-  return db.user.findUnique({ where: { id }, select: { adultOn: true } });
+  return db.user.findUnique({ where: { id }, select: { adultOn: true, countryCode: true, regionCode: true } });
 }
 
 /**

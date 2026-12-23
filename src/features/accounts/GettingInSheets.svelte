@@ -18,7 +18,7 @@
   import { dialedNumber, rejectedCode } from "./getting-in.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { resolve } from "$app/paths";
-  import { COUNTRIES } from "./countries.ts";
+  import { COUNTRIES, minAgeIn, regionSetsAge } from "./countries.ts";
   import { validHandle } from "./handle.ts";
 
   const formId = $props.id();
@@ -52,6 +52,8 @@
   let selected = $state(untrack(() => COUNTRIES.find(c => c.code === country && (sample || c.open)) ?? COUNTRIES[0]!));
   let subdivision = $state(untrack(() => selected.subdivisions?.find(r => r.code === region)?.code ?? ""));
   const regions = $derived(selected.subdivisions?.map(r => ({ value: r.code, label: r.name })) ?? []);
+  const asksRegion = $derived(sheet === "about" ? !!selected.subdivisionKind : sheet === "signup" && regionSetsAge(selected));
+  const minAge = $derived(minAgeIn(selected.code, subdivision));
   const places = $derived(COUNTRIES.filter(c => sheet !== "about" || c.open).map(c => ({
     value: c.code, label: c.name, aside: sheet === "about" ? undefined : c.open ? c.dialing : c.dialing + " · " + w.closed,
   })));
@@ -149,6 +151,7 @@
     if ((sheet === "signin" || sheet === "forgot") && !selected.open) { reason = "nophone"; return; }
     if (sheet === "signup" && !selected.open) return turn("nocountry");
     if (sheet === "signup" && !(day && year && month)) { reason = "nobday"; return; }
+    if (sheet === "signup" && asksRegion && !subdivision) { reason = "noprovince"; return; }
     if (!resend && fresh && (password.length < 8 || password.length > 128)) { reason = "short"; return; }
     if (sheet === "name" && (!validHandle(handle) || handle.includes("-"))) { reason = "badaddr"; return; }
     const step = resend ? (sheet === "newpw" ? "forgot" : sheet === "code" ? "signup" : "parent") : sheet;
@@ -165,7 +168,7 @@
     const payload = step === "name" ? { step, name, handle } :
       step === "about" ? { step, country: selected.code, region: subdivision } :
       step === "nocountry" ? { country: selected.code, phone: number.replace(/[^+0-9]/g, "") } :
-      step === "signup" ? { step, ...fields, password, day, month, year } :
+      step === "signup" ? { step, ...fields, ...(regionSetsAge(selected) && { region: subdivision }), password, day, month, year } :
       step === "signin" || step === "newpw" ? { step, ...fields, password, code: digits } :
       step === "code" ? { step, ...fields, code: digits } : { step, ...fields };
     const route = step === "nocountry" ? "country-waitlist" : step === "parent" ? "parent-ask" : "getting-in";
@@ -197,7 +200,7 @@
       switch (outcome) {
         case "signed-in": ondone?.(); break;
         case "country-closed": turn("nocountry"); break;
-        case "too-young": turn("young"); break;
+        case "too-young": if (step === "about") reason = outcome; else turn("young"); break;
         case "sent":
           if (resend) {
             digits = "";
@@ -241,8 +244,14 @@
     sheet === "signup" ? !phone || (!password && selected.open) :
     sheet === "forgot" || sheet === "parent" ? !phone :
     checking ? digits.length !== 6 || (sheet === "newpw" && !password) || codeState === "tooMany" :
-    sheet === "name" ? !name.trim() || !handle : sheet === "about" && !!selected.subdivisionKind && !subdivision);
+    sheet === "name" ? !name.trim() || !handle : asksRegion && !subdivision);
 </script>
+
+{#snippet regionPick()}
+  {@const missing = reason === "noprovince"}
+  <div class="region" class:field={sheet === "signup"}>{labels.region}<ListPick label={labels.region} choices={regions} value={subdivision} onopen={() => list("region", regions)}
+    describedby={missing ? `${formId}-region` : undefined} />{#if missing}<FieldError id="{formId}-region" text={w.noprovince} />{/if}</div>
+{/snippet}
 
 {#if picker}
   <Card open look="solid" title={labels[picker.part]} onlanguage={() => (language = true)} onclose={() => (picker = null)} onback={() => (picker = null)}>
@@ -252,7 +261,7 @@
   </Card>
 {:else}
   {#key sheet}
-    <Card open look="solid" title={reason === "told" ? w.told : w.title[sheet]} onclose={close} onlanguage={() => (language = true)}>
+    <Card open look="solid" title={reason === "told" ? w.told : sheet === "young" ? w.title.young(minAge) : w.title[sheet]} onclose={close} onlanguage={() => (language = true)}>
       <form id={formId} class="fields" data-sheet={sheet} data-state={drawn} inert={busy} oninput={edit}
         onsubmit={(event) => { event.preventDefault(); if (!disabled) void submit(); }}>
         {#if sheet === "forgot"}<p>{w.forgot}</p>{/if}
@@ -272,7 +281,8 @@
         {/if}
         {#if sheet === "signup"}
           <BirthdayField label={w.birthday} {years} bind:day bind:month bind:year onlist={list} error={reason === "nobday" ? w.nobday : undefined} />
-          {#if !reason || reason === "blank"}<p class="explain">{w.hint}</p>{/if}
+          {#if asksRegion}{@render regionPick()}{/if}
+          {#if !reason || reason === "blank"}<p class="explain">{w.hint(minAge)}</p>{/if}
         {:else if sheet === "name"}
           <TextField label={w.display} bind:value={name} most={40} />
           <AddressField label={w.address} bind:value={handle} taken={reason === "taken"} {suggestions}
@@ -281,9 +291,7 @@
         {:else if sheet === "about"}
           <p>{w.guessed}</p>
           <div>{w.country}<ListPick label={w.country} choices={places} value={selected.code} onopen={() => list("country", places)} /></div>
-          {#if selected.subdivisionKind}
-            <div>{labels.region}<ListPick label={labels.region} choices={regions} value={subdivision} onopen={() => list("region", regions)} /></div>
-          {/if}
+          {#if asksRegion}{@render regionPick()}{/if}
           <p>{w.birthday} <strong>{birthday}</strong></p><p>{w.placeHint}</p>
         {:else if sheet === "parent"}<p>{w.skipHint}</p>
         {:else if sheet === "parentsent"}<p>{w.parentSent(number)}</p>{#if reason === "resent"}<p>{w.again}</p>{/if}
@@ -292,6 +300,7 @@
         {#if reason === "noconn" || (reason === "many" && !checking)}
           <FieldError text={w[reason]} />
         {:else if reason === "joining-closed"}<FieldError text={closed} />
+        {:else if reason === "too-young" && sheet === "about"}<FieldError text={w.title.young(minAge)} />
         {:else if reason === "failed"}<FieldError text={sheet === "parent" ? w.parentFailed : w.failed} />
         {:else if reason === "badphone" && sheet === "nocountry"}<FieldError text={words.field.phoneTooShort} />{/if}
       </form>
@@ -341,6 +350,8 @@
   .buttons p :global(.button) { display: inline; padding: 0; font-size: inherit; min-height: 0; text-decoration: underline; }
   .about { display: grid; place-items: center; min-height: var(--target-small); grid-column: 1 / -1; }
   a, strong { color: var(--chalk); }
+  /* Beside the phone number and the birthday, it looks as they do. */
+  .region.field { display: grid; gap: var(--space-2); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
   .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
   :global(dialog.card:has([data-sheet]) .actions) { position: static; }
   :global(dialog.card:has([data-sheet])) { scroll-padding-block: var(--space-3); }

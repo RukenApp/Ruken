@@ -67,6 +67,16 @@ describe("setBirthDate", () => {
     expect(await adultOnOf(userId)).toBeNull();
   });
 
+  it("refuses 13 for an account in Quebec, and accepts 14", async () => {
+    const userId = await newUser();
+    await db().user.update({ where: { id: userId }, data: { countryCode: "CA", regionCode: "QC" } });
+    await expect(
+      setBirthDate(db(), clock, { userId, date: { year: 2012, month: 10, day: 15 } }),
+    ).rejects.toThrow(new AgeError("AGE_NOT_ALLOWED"));
+    expect(await adultOnOf(userId)).toBeNull();
+    expect(await setBirthDate(db(), clock, { userId, date: { year: 2012, month: 10, day: 14 } })).toEqual({ minor: true });
+  });
+
   it("refuses an impossible or future date and writes nothing", async () => {
     const userId = await newUser();
     await expect(

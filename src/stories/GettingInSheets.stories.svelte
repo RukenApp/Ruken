@@ -24,11 +24,14 @@
 <Story asChild name="signup yrpick"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "yrpick"}} /></Stage></Story>
 <Story asChild name="signup sending"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "sending"}} /></Stage></Story>
 <Story asChild name="signup nobday"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "nobday"}} /></Stage></Story>
+<Story asChild name="signup noprovince"><Stage clip><GettingInSheets start="signup" country="CA" sample={{...filled, state: "noprovince"}} /></Stage></Story>
 <Story asChild name="signup badphone"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "badphone"}} /></Stage></Story>
 <Story asChild name="signup short"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "short"}} /></Stage></Story>
 <Story asChild name="signup taken"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "taken"}} /></Stage></Story>
 <Story asChild name="signup noconn"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "noconn"}} /></Stage></Story>
 <Story asChild name="signup closed"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "joining-closed", says: "Joining is closed for a bit. Try again later."}} /></Stage></Story>
+<Story asChild name="signup canada"><Stage clip><GettingInSheets start="signup" country="CA" sample={{...filled, state: "blank"}} /></Stage></Story>
+<Story asChild name="signup quebec"><Stage clip><GettingInSheets start="signup" country="CA" region="QC" sample={{...filled, state: "blank"}} /></Stage></Story>
 <Story asChild name="code waiting"><Stage clip><GettingInSheets start="code" sample={{...phone, state: "waiting"}} /></Stage></Story>
 <Story asChild name="code checking"><Stage clip><GettingInSheets start="code" sample={{...challenge, state: "checking"}} /></Stage></Story>
 <Story asChild name="code wrong"><Stage clip><GettingInSheets start="code" sample={{...challenge, state: "wrong"}} /></Stage></Story>
@@ -49,6 +52,7 @@
 <Story asChild name="about pickc"><Stage clip><GettingInSheets start="about" region="TX" sample={{...phone, state: "pickc"}} /></Stage></Story>
 <Story asChild name="about pick"><Stage clip><GettingInSheets start="about" region="TX" sample={{...phone, state: "pick"}} /></Stage></Story>
 <Story asChild name="about saving"><Stage clip><GettingInSheets start="about" region="TX" sample={{...phone, state: "saving"}} /></Stage></Story>
+<Story asChild name="about too-young"><Stage clip><GettingInSheets start="about" country="CA" region="QC" sample={{...phone, state: "too-young"}} /></Stage></Story>
 <Story asChild name="about failed"><Stage clip><GettingInSheets start="about" region="TX" sample={{...phone, state: "failed"}} /></Stage></Story>
 <Story asChild name="parent blank"><Stage clip><GettingInSheets start="parent" sample={{state: "blank"}} /></Stage></Story>
 <Story asChild name="parent sending"><Stage clip><GettingInSheets start="parent" sample={{...phone, state: "sending"}} /></Stage></Story>
@@ -72,5 +76,6 @@
 <Story asChild name="newpw short"><Stage clip><GettingInSheets start="newpw" sample={{...challenge, state: "short"}} /></Stage></Story>
 <Story asChild name="newpw noconn"><Stage clip><GettingInSheets start="newpw" sample={{...challenge, state: "noconn"}} /></Stage></Story>
 <Story asChild name="young too-young"><Stage clip><GettingInSheets start="young" sample={{...phone, state: "too-young"}} /></Stage></Story>
+<Story asChild name="young quebec"><Stage clip><GettingInSheets start="young" country="CA" region="QC" sample={{...phone, state: "too-young"}} /></Stage></Story>
 <Story asChild name="nocountry country-closed"><Stage clip><GettingInSheets start="nocountry" sample={{...phone, state: "country-closed"}} /></Stage></Story>
 <Story asChild name="nocountry told"><Stage clip><GettingInSheets start="nocountry" sample={{...phone, state: "told"}} /></Stage></Story>

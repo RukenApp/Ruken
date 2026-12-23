@@ -4,6 +4,7 @@ import { systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
+import { whole } from "../../../lib/server/whole.ts";
 import { appendRecord, type NewLine, type StaffJob } from "../../record/record.ts";
 import { rolesOf, type Tick } from "../jobs.ts";
 import { open, seal } from "../seal.ts";
@@ -118,8 +119,8 @@ export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma
       const row = await db.staffSession.findFirst({ where: mine, select: { id: true, user: { select: {
         staffMember: { select: { job: true, aloneAt: true } }, staffTicks: { select: { room: true } },
       } } } });
-      const staff = row?.user.staffMember;
-      if (!row || !staff) return null;
+      if (!whole(row, "user") || !row.user.staffMember) return null;
+      const staff = row.user.staffMember;
       if (use) await db.staffSession.updateMany({ where: { ...mine, id: row.id }, data: { seenAt: at } });
       const seconds = await db.staffMember.count({
         where: { ...active, job: { in: ["owner", "lead"] }, userId: { not: member.userId } },

@@ -16,6 +16,7 @@
   import type { AccountView } from "./rooms/find.browser.ts";
   import { REFUND_REASONS, type RefundView } from "./rooms/refunds.browser.ts";
   import { dayOf, dollars } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done";
   export interface Sample { phase: Phase; reason?: string; says?: string }
@@ -41,7 +42,7 @@
     reason = "";
     phase = "rest";
     // The button goes with the last payment, or while Money has the ask.
-    void tick().then(() => (tile?.querySelector("button") ?? tile)?.focus({ preventScroll: true }));
+    void tick().then(() => giveFocus(tile?.querySelector("button") ?? tile, { preventScroll: true }));
   }
 
   async function press() {
