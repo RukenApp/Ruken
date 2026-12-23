@@ -80,7 +80,7 @@ function fixture() {
       body: typeof input === "string" ? input : JSON.stringify(input),
       headers: { "content-type": type, origin: from, "Idempotency-Key": key } });
     const event = { url, request, params: { slug, thread, message: thread }, locals: { viewer: signedIn ? { userId: "one", ageBand: "adult" } : null,
-      staff: signedIn && options.staff ? { userId: "one", job: "checker", ticks: [] } : null } } as never;
+      staff: signedIn && options.staff ? { userId: "one", job: "checker", ticks: [] } : null, root: {} } } as never;
     const response = await handle({ event, resolve: async () => handler(event) });
     expect(response.status).toBe(status);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
