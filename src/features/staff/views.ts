@@ -1,3 +1,5 @@
+import { pickProfileWords } from "../../lib/words/profiles/index.ts";
+import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
 
@@ -48,9 +50,9 @@ export function age(since: string, now: number, locale: string) {
   return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(Math.floor(minutes / size));
 }
 
-const PAGE_REASONS = ["sexual", "hateful", "copied", "scam", "other"] as const;
-/** The reasons a page can be reported and taken down for, in the words every report has. */
-export const pageReasons = (words: Record<(typeof PAGE_REASONS)[number], string>) => PAGE_REASONS.map(value => ({ value, title: words[value] }));
+/** The reasons a page can be reported and taken down for, as its reporter read them. Its owner reads the same ones back. */
+export const pageReasons = (locale: string): Record<string, string> => ({ ...pickProfileWords(locale).pageReport.reasons, other: pickStaffWords(locale).reasons.other });
+export const choicesOf = (reasons: Record<string, string>) => Object.entries(reasons).map(([value, title]) => ({ value, title }));
 
 export function visit(path: string) {
   location.assign(path);

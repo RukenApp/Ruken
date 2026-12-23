@@ -99,12 +99,12 @@ test("a reported page is taken down and the reporter hears", async ({ page, brow
     await expect(go).toBeDisabled();
     await checkPage(page);
     await checkShort(page, card);
-    await card.getByRole("radio", { name: "Copied from someone else" }).click();
+    await card.getByRole("radio", { name: "It's pretending to be someone else" }).click();
     await card.getByRole("textbox").fill("Same logo. sam@example.test told us.");
     await go.click();
     await waitForState(room, "done");
     await expect(room.getByRole("status")).toBeFocused();
-    await expect(room.getByRole("status")).toHaveText("Taken down. We told its owner and the people who reported it.");
+    await expect(room.getByRole("status")).toHaveText("Taken down. Its owner sees your reason.");
     await check(page);
     expect(await moss.lines()).toEqual([{ action: "report.page.take_down", actorId: id }]);
     expect(await moss.heard()).toEqual([{ kind: "page_report_taken_down", reason: null }]);
@@ -145,7 +145,7 @@ test("a page left up tells the reporter", async ({ page }, info) => {
     await checkPage(page);
     await card.getByRole("button", { name: "Leave it up", exact: true }).click();
     await waitForState(room, "done");
-    await expect(room.getByRole("status")).toHaveText("Left up. We told the people who reported it.");
+    await expect(room.getByRole("status")).toHaveText("Left up. The reports are closed.");
     expect(await moss.lines()).toEqual([{ action: "report.page.leave_up", actorId: id }]);
     expect(await moss.heard()).toEqual([{ kind: "page_report_left_up", reason: null }]);
     expect(await moss.told()).toEqual([]);
@@ -186,7 +186,7 @@ test("many reports are decided at once", async ({ page }, info) => {
 
     // Taken first, they are under Yours, for this person and nobody else.
     await room.getByRole("button", { name: "I'll take it" }).click();
-    await said("It's yours.");
+    await said("3 are yours.");
     await room.getByRole("radio", { name: "Yours" }).click();
     await expect(room.locator("[data-report-row]")).toHaveCount(3);
     await expect(row(all[0]!)).toContainText("It's yours.");
@@ -198,13 +198,13 @@ test("many reports are decided at once", async ({ page }, info) => {
     const down = room.getByRole("button", { name: "Take them all down" }), why = page.getByRole("dialog", { name: "Why take it down?" });
     await keys(down);
     await page.keyboard.press("Enter");
-    await expect(why).toContainText("Each one gets its own line in the record.");
+    for (const line of ["A page's owner sees your reason.", "Each one gets its own line in the record."]) await expect(why).toContainText(line);
     await pressPad(page, PAD.b);
     await expect(why).toHaveCount(0);
     await expect(down).toBeFocused();
     await pressPad(page, PAD.a);
     await checkPage(page);
-    await why.getByRole("radio", { name: "Copied from someone else" }).click();
+    await why.getByRole("radio", { name: "It's pretending to be someone else" }).click();
     await why.getByRole("button", { name: "Take them all down" }).click();
     await said("2 taken down. 1 didn't go through. It's still in the list.");
     for (const i of [0, 2]) {

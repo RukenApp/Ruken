@@ -12,7 +12,7 @@ test("an owner whose page was taken down sees why, and can't put it back", async
   const { id: takedown } = await db.pageTakedown.create({ data: { pageUserId: id, reason: "copied", note: "Only for staff.", byId: "seed-staff-one", at: new Date() } });
   const listed = async () => (await db.makerPage.findUniqueOrThrow({ where: { userId: id } })).listed;
   try {
-    const down = page.locator("[data-page-down]"), says = ["Ruken took your page down", "It pretended to be someone else.", "Nobody else can see it."];
+    const down = page.locator("[data-page-down]"), says = ["Ruken took your page down", "It pretended to be someone else.", "Nobody else can see your page."];
     await openApp(page, "/@" + handle);
     for (const text of says) await expect(down).toContainText(text);
     expect(await page.content()).not.toContain("Only for staff.");

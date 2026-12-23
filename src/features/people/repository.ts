@@ -29,7 +29,8 @@ export async function setLimit(tx: Prisma.TransactionClient, input: Write) {
   const page = await tx.makerPage.findFirst({
     where: {
       ...("handle" in input ? { handle: input.handle } : { userId: input.otherId }),
-      listed: on ? true : undefined,
+      // Asked by its address, a page that is down answers as one that was never there.
+      listed: on || "handle" in input ? true : undefined,
       user: { status: "active", id: { notIn: [userId, "ruken-custodian"] },
         limitsGiven: { none: { otherId: userId, kind: "block" } } },
     },

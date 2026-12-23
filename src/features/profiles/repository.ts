@@ -97,16 +97,25 @@ async function heldLinks(db: Prisma.TransactionClient, ids: string[]) {
   return new Map(rows.map(row => [row.key, heldBack(row)]));
 }
 
+/** Whose page this picture is on, when Ruken has that page down. A picture from before the checks has no row of its own. */
+async function pictureOfDownPage(key: string) {
+  const row = await prisma().pageTakedown.findFirst({
+    where: { liftedAt: null, page: { makerPage: { is: { OR: [{ photoKey: key }, { extra: { is: { bannerKey: key } } }] } } } },
+    select: { pageUserId: true } });
+  return row?.pageUserId;
+}
+
 /**
- * Who may have a photo or banner by its key. `private` is one that isn't up, for its owner and a staff session, and is
- * never kept by a cache. Null is a missing key, for everyone else.
+ * Who may have a photo or banner by its key. `private` is one that isn't up, or is on a page Ruken took down, for its owner
+ * and a staff session, and is never kept by a cache. Null is a missing key, for everyone else.
  */
 export async function mediaAccess(key: string, viewerId: string | null, isStaffSession: boolean): Promise<"public" | "private" | null> {
-  const check = await prisma().mediaCheck.findUnique({
+  const [check, downFor] = await Promise.all([prisma().mediaCheck.findUnique({
     where: { kind_key: { kind: isPhotoKey(key) ? "photo" : "banner", key } }, select: { ownerId: true, state: true },
-  });
-  if (!check || check.state === "shown") return "public";
-  return isStaffSession || check.ownerId === viewerId ? "private" : null;
+  }), pictureOfDownPage(key)]);
+  const ownerId = downFor ?? (check?.state === "shown" ? undefined : check?.ownerId);
+  if (!ownerId) return "public";
+  return isStaffSession || ownerId === viewerId ? "private" : null;
 }
 
 /** The key and owner of a picture that waits. Null for a link, which has no file, and for anything that no longer waits. */
