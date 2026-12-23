@@ -3,8 +3,9 @@ import { systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { APPEAL_KINDS, APPEAL_LONGEST, appealLimit, APPEALS_BY_ID, empty, fieldsOf, LOOK_KINDS, noStore, type LookKind } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
+import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
-import { answerAppeal, appealState, appealsWaiting, askAbout, lookSeat, namesOf, openAppeals, takeSecondLook } from "../repository.ts";
+import { answerAppeal, appealState, appealsWaiting, askAbout, lookSeat, openAppeals, takeSecondLook } from "../repository.ts";
 import { LOOK_WHY_LONGEST, type LookRow, type LookView } from "./appeals.browser.ts";
 import { pressOf } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -59,7 +60,6 @@ const reader = ({ staff, userId }: Access) => ({ id: userId, owner: may(staff.jo
 /** How many asks wait for this person's job, for the rooms that link to the list of them. */
 export const looksWaiting = (access: Access) => appealsWaiting(kindsFor(access), reader(access));
 
-/** Every ask to look again that this person's job answers, the longest wait first. */
 /** The asks that wait for this person's job, the longest wait first, each with what they can do with it. */
 async function seated(access: Access) {
   const asks = await openAppeals(kindsFor(access), reader(access));
@@ -72,6 +72,7 @@ async function seated(access: Access) {
 /** How many of them this person can answer. One about a call of their own waits for someone else, unless nobody else could. */
 export const looksToAnswer = async (access: Access) => (await seated(access)).filter(({ seat }) => seat !== "first").length;
 
+/** Every ask to look again that this person's job answers, the longest wait first. */
 export async function lookAgainRoom(access: Access): Promise<LookView> {
   const asks = await seated(access);
   const name = await namesOf(asks.flatMap(({ userId, decision }) => [userId, ...decision.first]));

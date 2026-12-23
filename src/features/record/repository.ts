@@ -4,7 +4,7 @@ import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
-import type { AiAbout, AiBudget, AiCallLine, AiFinding, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordAsk, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
+import type { AiAbout, AiBudget, AiCallLine, AiFinding, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
 
 type Tx = Prisma.TransactionClient;
 
@@ -86,14 +86,8 @@ function ownerOf(see: See) {
   return see.own;
 }
 
-/** Matches what was typed as it is: Prisma leaves LIKE's own signs in it. */
-function holding(search: string | undefined) {
-  const typed = search?.trim().replace(/[\\%_]/g, "\\$&");
-  return typed ? { contains: typed, mode: "insensitive" as const } : null;
-}
-
 /** The names of the members among these ids. Someone who left has none. */
-async function namesOf(ids: (string | null)[]) {
+export async function namesOf(ids: (string | null)[]) {
   const people = await prisma().user.findMany({
     where: { id: { in: [...new Set(ids.filter(id => id !== null))] }, status: { not: "deleted" } }, select: { id: true, name: true },
   });
@@ -146,23 +140,6 @@ async function callLines(rows: Prisma.AiCallGetPayload<object>[]) {
     verdict: row.verdict, sure: row.sure, costMicros: Number(row.costMicros),
     askedById: row.askedById, askedByName: name(row.askedById), question: row.question, answer: row.answer,
   }));
-}
-
-/** AI calls, newest first, 50 at a time. A person's own are the ones they asked for. */
-export async function aiCalls({ see, search, cursor = null }: RecordAsk) {
-  const own = ownerOf(see);
-  const place = cursor === null ? null : decode(cursor);
-  if (cursor !== null && !place) return null;
-  const held = holding(search);
-  const rows = await prisma().aiCall.findMany({
-    where: { AND: [
-      own === null ? {} : { askedById: own }, older(place),
-      held ? { OR: [{ purpose: held }, { subjectKind: held }, { subjectId: held }] } : {},
-    ] },
-    orderBy: newest, take: PAGE + 1,
-  });
-  const page = rows.slice(0, PAGE);
-  return { calls: await callLines(page), next: rows.length > PAGE ? encode(page.at(-1)!) : null };
 }
 
 const VERDICTS: readonly string[] = ["fine", "no", "unsure"] satisfies AiFinding["verdict"][];
