@@ -10,7 +10,7 @@ import type { PrismaClient } from "../tests/support/generated/prisma/client.ts";
 export const storeId = (name: string) => ("seedstore" + name).padEnd(24, "x");
 
 const frog = "seed-store-frog", lap = "seed-store-lap";
-const buyer = storeId("buyer"), leaver = storeId("leaver"), refunded = storeId("refunded");
+const maker = storeId("maker"), buyer = storeId("buyer"), leaver = storeId("leaver"), refunded = storeId("refunded");
 const on = (day: number) => new Date(Date.UTC(2026, 11, day, 12));
 const LAST = new Date("2099-12-31T00:00:00Z");
 /** A picture the frog game shows on its page, so anyone may load it. The media route knows nothing of extras yet. */
@@ -76,8 +76,8 @@ export async function seedStore(db: PrismaClient, players: readonly { id: string
         providerSessionId: `fake:${id}:${priceCents}`, state: "paid", openedAt: on(day), paidAt: on(day),
       } });
       await tx.extraPurchase.create({ data: {
-        id: storeId("own" + extra.code.replace("-", "")), userId: buyer, extraId: extra.id, gameId: extra.gameId, checkoutId: id,
-        provider: "fake", providerPaymentId: `fake:payment:${id}:1`, priceCents, boughtAt: on(day),
+        id: storeId("own" + extra.code.replace("-", "")), userId: buyer, extraId: extra.id, gameId: extra.gameId, makerUserId: maker,
+        checkoutId: id, provider: "fake", providerPaymentId: `fake:payment:${id}:1`, priceCents, boughtAt: on(day),
       } });
     }
 

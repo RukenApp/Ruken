@@ -545,11 +545,12 @@ describe("the preview seed, on Postgres", () => {
     expect((await db.query(`SELECT c.decision::text FROM "ListingCheck" c JOIN "ExtraDraft" d ON d.id=c."listingId" AND d.version=c.version
       WHERE d.state='sent_back'`)).rows).toEqual([{ decision: "sent_back" }]);
     expect((await db.query(`SELECT code, state::text FROM "AchievementDraft"`)).rows).toEqual([{ code: "dry-feet", state: "waiting" }]);
-    expect((await db.query(`SELECT p."userId", e.code, p."priceCents" = e."priceCents" AND c."priceCents" = e."priceCents" AS price, c.state::text
-      FROM "ExtraPurchase" p JOIN "GameExtra" e ON e.id=p."extraId" AND e."gameId"=p."gameId"
+    expect((await db.query(`SELECT p."userId", e.code, p."priceCents" = e."priceCents" AND c."priceCents" = e."priceCents" AS price,
+      p."makerUserId" = g."makerUserId" AS maker, c.state::text
+      FROM "ExtraPurchase" p JOIN "GameExtra" e ON e.id=p."extraId" AND e."gameId"=p."gameId" JOIN "Game" g ON g.id=p."gameId"
       JOIN "ExtraCheckout" c ON c.id=p."checkoutId" AND c."userId"=p."userId" AND c."extraId"=e.id ORDER BY p."boughtAt"`)).rows).toEqual([
-      { userId: STORE_PEOPLE[1]!.id, code: "night-track", price: true, state: "paid" },
-      { userId: STORE_PEOPLE[1]!.id, code: "frog-island", price: true, state: "paid" },
+      { userId: STORE_PEOPLE[1]!.id, code: "night-track", price: true, maker: true, state: "paid" },
+      { userId: STORE_PEOPLE[1]!.id, code: "frog-island", price: true, maker: true, state: "paid" },
     ]);
     expect((await db.query(`SELECT s.kind::text, count(DISTINCT t."userId")::int AS stats, count(DISTINCT e."userId")::int AS events
       FROM "GameSignal" s LEFT JOIN "PlayerStat" t ON t."signalId"=s.id LEFT JOIN "PlayerEvent" e ON e."signalId"=s.id
