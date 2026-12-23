@@ -1,9 +1,12 @@
 import { expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { clipLength } from "../../../src/features/games/clip-length.ts";
-import { clipFormat, pictureInfo } from "../../../src/features/games/games.ts";
+import { clipFormat, pictureInfo, storePicture } from "../../../src/features/games/games.ts";
 import { uploadBytes } from "../../../src/features/games/media.ts";
+import type { MakerGame } from "../../../src/features/games/ports.ts";
 import { POST as job } from "../../../src/routes/jobs/encode-clips/+server.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { JFIF, join, jpegFile, segment } from "../../support/picture-files.ts";
 
 it("measures the real MP4 track, enforces both ends and falls back to a fragment duration", () => {
   const bytes = readFileSync("src/stories/clips/tall.mp4");
@@ -57,8 +60,22 @@ it("reads PNG, JPEG and WebP headers and refuses small, malformed or oversized i
     "524946461600000057454250565038580a000000000000007f0200ff0200",
   ]) expect(pictureInfo(Buffer.from(hex, "hex"))).toMatchObject({ width: 640, height: 768 });
   expect(() => pictureInfo(readFileSync("src/stories/clips/ladder/tall/poster.jpg"))).toThrow("640");
-  expect(() => pictureInfo(new Uint8Array(5_000_001))).toThrow("5 MB");
   expect(() => pictureInfo(new Uint8Array(24))).toThrow("PNG");
+});
+
+it("stores no picture or banner over 5 MB, and reads its size where no words can hold a false one", async () => {
+  const files = new MemoryFileStore(), stored: unknown[] = [];
+  const store = (bytes: Uint8Array, banner = false) => storePicture(files, { publicId: "abcdefghij" } as MakerGame, bytes, () => "0123456789abcdef",
+    async row => { stored.push(row); }, banner);
+  for (const banner of [false, true]) await expect(store(new Uint8Array(5_000_001), banner)).rejects.toThrow("5 MB");
+  // A mark that isn't a part, and then a comment with a second size in it.
+  const says = (width: number, height: number, real: { width: number; height: number }) => jpegFile({ ...real, before: [JFIF, [0xff, 0xd0, 0, 8],
+    segment(0xfe, join([1, 2], segment(0xc0, [8, height >> 8, height & 255, width >> 8, width & 255, 1, 1, 0x11, 0])))] });
+  await expect(store(says(1280, 720, { width: 100, height: 100 }))).rejects.toThrow("640");
+  await expect(store(says(1280, 720, { width: 640, height: 640 }), true)).rejects.toThrow("1200");
+  expect(stored).toEqual([]);
+  await store(says(100, 100, { width: 1280, height: 720 }));
+  expect(stored).toMatchObject([{ width: 1280, height: 720, bytes: jpegFile().length }]);
 });
 
 it("refuses absent or excessive lengths without consuming either upload body", async () => {

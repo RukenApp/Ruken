@@ -4,6 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { whole } from "../../lib/whole.ts";
 import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
 import { actionLimit, decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
@@ -461,7 +462,7 @@ export async function whosePosts(posts: { kind: "talk" | "reply"; id: string }[]
   const reports = { select: { userId: true } }, game = { select: { makerUserId: true } }, each = { id: true, userId: true, reports } as const;
   const under = { where: { reports: { some: {} } }, select: { userId: true, reports } } as const;
   const talks = await db.talk.findMany({ where: ids("talk"), select: { ...each, game, replies: under } });
-  const replies = await db.talkReply.findMany({ where: ids("reply"), select: { ...each, talk: { select: { game } }, children: under } });
+  const replies = (await db.talkReply.findMany({ where: ids("reply"), select: { ...each, talk: { select: { game } }, children: under } })).filter(row => whole(row, "talk"));
   const whose = ({ userId: writer, reports }: typeof talks[number] | typeof replies[number], below: typeof talks[number]["replies"], maker: string): Whose =>
     ({ writer, reporters: [...reports, ...below.flatMap(reply => reply.reports)].map(({ userId }) => userId), maker, under: below.map(({ userId }) => userId) });
   return new Map([...talks.map(talk => ["talk " + talk.id, whose(talk, talk.replies, talk.game.makerUserId)] as const),
@@ -487,7 +488,7 @@ export async function postCase(userId: string, post: Post) {
   }
   const row = await prisma().talkReply.findFirst({ where: { id: post.replyId, ...replyInView, talk: visible },
     select: { ...select, words: true, talk: { select: { game: from } } } });
-  if (!row?.reports.length) return null;
+  if (!whole(row, "talk") || !row.reports.length) return null;
   return { ...row, game: row.talk.game, version: row.changedAt.toISOString() };
 }
 
@@ -500,8 +501,8 @@ export async function reportedTalks(userId: string) {
     select: { userId: true, reports: { where: { userId }, select: { userId: true } } } };
   const each = { id: true, userId: true, changedAt: true, reports: { where: { user: active }, select: { userId: true, madeAt: true } } };
   const talks = await prisma().talk.findMany({ where: { ...visible, ...reported }, select: { ...each, title: true, game, replies: under } });
-  const replies = await prisma().talkReply.findMany({ where: { ...replyInView, talk: visible, ...reported },
-    select: { ...each, words: true, talk: { select: { game } }, children: under } });
+  const replies = (await prisma().talkReply.findMany({ where: { ...replyInView, talk: visible, ...reported },
+    select: { ...each, words: true, talk: { select: { game } }, children: under } })).filter(row => whole(row, "talk"));
   const row = (kind: "talk" | "reply", { id, userId: writer, changedAt, reports }: typeof talks[number] | typeof replies[number],
     words: string, { makerUserId, ...game }: typeof talks[number]["game"], below: typeof talks[number]["replies"]) => ({
     kind, id, words, game, ...waitingSince(reports), version: changedAt.toISOString(),

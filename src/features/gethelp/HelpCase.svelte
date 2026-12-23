@@ -14,6 +14,7 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { reasons, type AnswerCase } from "./rules.ts";
   import { Refused, retryableSend } from "./request.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "ready" | "confirming" | "deciding" | "decided" | "conflict" | "failed";
   let { view, initial = "ready", onback, buttons, finding }: {
@@ -44,7 +45,7 @@
       if (phase === "conflict") taking = false;
     }
     await tick();
-    result?.focus();
+    giveFocus(result);
   }
 </script>
 

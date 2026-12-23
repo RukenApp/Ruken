@@ -27,6 +27,7 @@
   import { readConsent, type Choices } from "./consent.ts";
   import { SERVICES } from "./services.ts";
   import { capture, startTelemetry, type ServiceState, type Telemetry } from "./telemetry.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { children, account, signingIn = false }: { children: Snippet; account?: Snippet; signingIn?: boolean } = $props();
 
@@ -44,7 +45,7 @@
   function closeAsk() {
     ask = false;
     const { pad, way } = document.documentElement.dataset;
-    if (pad === "on" || way !== "pointer") opener?.focus({ preventScroll: true });
+    if (pad === "on" || way !== "pointer") giveFocus(opener, { preventScroll: true });
     else {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       opener?.blur();
@@ -138,7 +139,7 @@
     // WebKit can leave focus on Save until the closed dialog leaves the DOM.
     await tick();
     if (document.activeElement === document.body) {
-      document.querySelector<HTMLElement>(".content :is([role=tab][aria-selected=true], main [data-pad-first], main button:enabled, main input)")?.focus({ preventScroll: true });
+      giveFocus(document.querySelector<HTMLElement>(".content :is([role=tab][aria-selected=true], main [data-pad-first], main button:enabled, main input)"), { preventScroll: true });
     }
   }
 

@@ -22,6 +22,7 @@
   import { pressTeam, WHY_LONGEST } from "./rooms/people.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, dollars, pageReasons, serviceLine, visit } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   /** `limit`, `ask` for a higher one, or the id of the call somebody disagrees with. */
   interface Sample { asking?: string; typed?: string; saving?: string; says?: string; wrong?: string; said?: string }
@@ -82,7 +83,7 @@
     if (asking) return;
     await tick();
     // The buttons are gone once there is an answer, so the answer takes the focus.
-    document.querySelector<HTMLElement>(`[data-spot="${id}"] :is([role="status"], button[data-agree])`)?.focus();
+    giveFocus(document.querySelector<HTMLElement>(`[data-spot="${id}"] :is([role="status"], button[data-agree])`));
   }
 
   async function setLimit() {
@@ -96,7 +97,7 @@
   }
   const toLimit = async () => {
     await tick();
-    document.querySelector<HTMLElement>("[data-limit]")?.focus();
+    giveFocus(document.querySelector<HTMLElement>("[data-limit]"));
   };
 
   async function tryAgain(what: Stopped) {

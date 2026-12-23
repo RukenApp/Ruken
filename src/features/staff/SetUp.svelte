@@ -17,6 +17,7 @@
   import { OFF_CODES, SERVICES, type SetUpView, type SwitchKey, type SwitchRow } from "./rooms/set-up.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, serviceLine, timeOf, visit } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   interface Sample { checking?: boolean; asking?: SwitchKey; reason?: string; typed?: string; saving?: boolean; says?: string; said?: string }
   let { view, closed, onback, onagain, sample }: {
@@ -44,7 +45,7 @@
     checking = true;
     try { await onagain(); } finally { checking = false; }
   }
-  const focus = (selector: string) => tick().then(() => document.querySelector<HTMLElement>(selector)?.focus());
+  const focus = (selector: string) => tick().then(() => giveFocus(document.querySelector<HTMLElement>(selector)));
   function open(name: SwitchKey) {
     // It is asked for already, and the ask is right above.
     if (name === "sign_ups" && now.ask) return void focus("[data-ask] button");
