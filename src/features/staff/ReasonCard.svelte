@@ -43,6 +43,8 @@
 <style>
   /* Reasons past the foot fade out there, so a person sees that more follow. The last one has the same room under it. */
   :global(.card .body:has(.reasons)) { padding-bottom: var(--space-5); scroll-padding-bottom: var(--space-5); mask-image: linear-gradient(to top, transparent, var(--chalk) var(--space-5)); }
+  /* On a short sideways phone a box to type in is one line, so the reasons keep the height. */
+  @media (max-height: 25rem) { :global(.card .body:has(.reasons) textarea) { height: var(--field-height); min-height: var(--field-height); } }
   /* Beside the list, wide enough that the warning and the gamepad's hints stay under Close and inside the card. */
   :global(.card.beside:has(.reasons)) { --card-beside-actions: 18.75rem; }
   p[id] { margin: 0; color: var(--coral); font: var(--weight-strong) var(--text-md) / var(--line-text) var(--font-text); }

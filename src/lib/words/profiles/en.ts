@@ -57,7 +57,7 @@ export const words = {
   },
   // Said to a page's owner while Ruken has it down. The keys are the reasons staff can give.
   takenDown: {
-    title: "Ruken took your page down", line: "Nobody else can see it.",
+    title: "Ruken took your page down", line: "Nobody else can see your page.",
     reasons: {
       sexual: "It wasn't OK for kids.", hateful: "It was mean or hateful.", copied: "It pretended to be someone else.",
       scam: "A link went somewhere bad.", other: "It had something we don't allow.",

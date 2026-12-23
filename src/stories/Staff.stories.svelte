@@ -84,6 +84,7 @@
 <Story asChild name="ReportsList leave all"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 3, ask: "leave" }} /></Story>
 <Story asChild name="ReportsList take all down"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 1, ask: "down" }} /></Story>
 <Story asChild name="ReportsList some failed"><ReportsList onback={() => {}} view={reports} sample={{ results: ["failed", "gone", "changed", "limited"], said: "3 left up. 4 didn't go through. They're still in the list." }} /></Story>
+<Story asChild name="ReportsList picked again after some failed"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 2, results: ["failed", "limited"], said: "1 taken down. We couldn't confirm 1. Try again." }} /></Story>
 <Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ now: queue.now, rows: [] }} /></Story>
 <Story asChild name="PageCase ready"><PageCase onback={() => {}} view={page} /></Story>
 <Story asChild name="PageCase leave up"><PageCase onback={() => {}} view={page} sample={{ ask: "leave-up" }} /></Story>
@@ -94,6 +95,7 @@
 <Story asChild name="PageCase changed"><PageCase onback={() => {}} view={page} sample={{ phase: "changed" }} /></Story>
 <Story asChild name="PageCase own"><PageCase onback={() => {}} view={{ ...page, own: "reported" }} /></Story>
 <Story asChild name="PageCase down already"><PageCase onback={() => {}} view={{ ...page, reports: [], listed: false, takenDown: true }} /></Story>
+<Story asChild name="PageCase owner took it down"><PageCase onback={() => {}} view={{ ...page, listed: false, banner: shot }} /></Story>
 <Story asChild name="PageCase no reports"><PageCase onback={() => {}} view={{ ...page, reports: [], photo: null, banner: null, oneLine: "", links: [] }} /></Story>
 <Story asChild name="ReportCase ready"><ReportCase onback={() => {}} view={reported} /></Story>
 <Story asChild name="ReportCase own"><ReportCase onback={() => {}} view={{ ...reported, own: "reported" }} /></Story>

@@ -14,7 +14,7 @@
   import { send } from "../actions/actions.browser.ts";
   import ReasonCard from "./ReasonCard.svelte";
   import StaffPage from "./StaffPage.svelte";
-  import { age, pageReasons, visit, type ReportQueue, type ReportRow } from "./views.ts";
+  import { age, choicesOf, pageReasons, visit, type ReportQueue, type ReportRow } from "./views.ts";
 
   type Go = "take" | "leave" | "down";
   type Result = "done" | "gone" | "changed" | "limited" | "failed";
@@ -24,7 +24,7 @@
     sample?: { show?: Show; picked?: number; ask?: "leave" | "down"; results?: Result[]; said?: string };
   } = $props();
   const uid = $props.id();
-  const { locale, moderation } = getWords();
+  const { locale } = getWords();
   const staff = pickStaffWords(locale), { queue: w, shell } = staff, help = pickGetHelpWords(locale).report.reasons;
   const notes = { done: "", gone: staff.held.gone, changed: w.again, limited: shell.limited, failed: staff.failed };
   const keyOf = ({ kind, id }: Pick<ReportRow, "kind" | "id">) => kind + "/" + id;
@@ -34,7 +34,7 @@
   let picked = $state(start.view.rows.filter(({ own }) => !own).slice(0, start.sample?.picked ?? 0).map(keyOf));
   let results = $state<Record<string, Result>>(Object.fromEntries((start.sample?.results ?? []).map((result, i) => [keyOf(start.view.rows[i]!), result])));
   let ask = $state<"leave" | "down" | undefined>(start.sample?.ask), going = $state<Go | undefined>();
-  let toast = $state.raw<{ message: string; kind: "plain" | "note" | "failed"; retry?: () => void } | undefined>(start.sample?.said ? { message: start.sample.said, kind: "plain" } : undefined);
+  let toast = $state.raw<{ message: string; kind: "plain" | "note" | "failed"; retry?: () => void } | undefined>(start.sample?.said ? { message: start.sample.said, kind: start.sample.results?.includes("failed") ? "failed" : "plain" } : undefined);
   let list: HTMLElement | undefined = $state(), barHeight = $state(0);
   let opener: HTMLElement | null = null;
 
@@ -42,6 +42,7 @@
   const chosen = $derived(rows.filter(row => picked.includes(keyOf(row))));
   const games = $derived(chosen.some(({ kind }) => kind === "game"));
   const reasons = $derived(sharedReasons(chosen));
+  const leaveWord = $derived(chosen.length === 1 ? staff.leave : w.leaveAll), downWord = $derived(chosen.length === 1 ? staff.down : w.downAll);
   const barState = (go?: Go) => !going ? "rest" : going === go ? "busy" : "disabled";
 
   // The row of buttons comes up over the list, so a pick box that had the focus there moves clear of it.
@@ -50,11 +51,10 @@
     if (barHeight && focused !== list && list?.contains(focused)) focused?.scrollIntoView({ block: "nearest" });
   });
 
-  /** The reasons that fit every one of these. Each kind keeps a list of its own, and a game's is typed. */
+  /** The reasons that say the same for every one of these. Each kind keeps a list of its own, and a game's is typed. */
   function sharedReasons(about: ReportRow[]) {
-    const lists = about.map(({ kind }) => kind === "page" ? pageReasons(moderation.reasons)
-      : Object.entries(kind === "maker" ? help : staff.reasons).map(([value, title]) => ({ value, title })));
-    return (lists[0] ?? []).filter(({ value }) => lists.every(list => list.some(reason => reason.value === value)));
+    const lists = about.map(({ kind }) => choicesOf(kind === "page" ? pageReasons(locale) : kind === "maker" ? help : staff.reasons));
+    return (lists[0] ?? []).filter(({ value, title }) => lists.every(list => list.some(reason => reason.value === value && reason.title === title)));
   }
   const title = ({ title }: ReportRow) => typeof title === "string" ? title : staff.stars(title.stars);
   function line(row: ReportRow) {
@@ -81,6 +81,12 @@
 
   /** WebKit gives a clicked button no focus, so the one pressed is remembered and not the one focused. */
   const press = (event: MouseEvent) => { opener = event.currentTarget as HTMLElement; };
+  /** Back to the last one picked, near where the person was. */
+  function clear() {
+    const last = picked.at(-1);
+    picked = [];
+    list?.querySelector<HTMLElement>(`[data-report-row="${last}"] button`)?.focus();
+  }
   async function close() {
     ask = undefined;
     // The page behind the card is shut away until then.
@@ -104,7 +110,7 @@
     picked = [];
     going = undefined;
     const unsure = how("failed").length, not = how("gone", "changed", "limited").length, again = how("failed", "limited");
-    const all = go === "take" ? () => w.taken : go === "leave" ? w.allLeft : w.allDown;
+    const all = go === "take" ? w.allTaken : go === "leave" ? w.allLeft : w.allDown;
     const message = [done.length && all(done.length), unsure && staff.held.unsure(unsure), not && w.someFailed(not)].filter(Boolean).join(" ");
     toast = again.length ? { message, kind: "failed", retry: () => run(go, again, reason) } : { message, kind: not ? "note" : "plain" };
     await tick();
@@ -146,27 +152,28 @@
   {#if chosen.length}
     <div class="bar" bind:offsetHeight={barHeight}>
       <b role="status">{w.picked(chosen.length)}</b>
-      <Button variant="plain" state={barState()} onclick={() => { picked = []; list?.querySelector("button")?.focus(); }}>{shell.clear}</Button>
+      <Button variant="plain" state={barState()} onclick={clear}>{shell.clear}</Button>
       <Button variant="quiet" state={barState("take")} busyWord={shell.saving} onclick={event => { press(event); run("take", chosen); }}>{w.take}</Button>
-      <Button variant={games ? "main" : "quiet"} state={barState("leave")} busyWord={shell.saving} onclick={event => { press(event); ask = "leave"; }}>{w.leaveAll}</Button>
+      <Button state={barState("leave")} busyWord={shell.saving} onclick={event => { press(event); ask = "leave"; }}>{leaveWord}</Button>
       {#if games}<small>{w.gameAlone}</small>
-      {:else}<Button state={barState("down")} busyWord={shell.saving} onclick={event => { press(event); ask = "down"; }}>{w.downAll}</Button>{/if}
+      {:else}<Button variant="quiet" state={barState("down")} busyWord={shell.saving} onclick={event => { press(event); ask = "down"; }}>{downWord}</Button>{/if}
     </div>
   {/if}
 </StaffPage>
 {#if ask}
   {@const go = ask}
   <ReasonCard title={go === "leave" ? shell.sure : staff.reason} onclose={close} onpick={reason => run(go, chosen, reason)}
-    lines={[w.picked(chosen.length), w.eachLine]} go={go === "leave" ? w.leaveAll : w.downAll} reasons={go === "down" ? reasons : undefined} />
+    lines={[w.picked(chosen.length), ...go === "down" && chosen.some(({ kind }) => kind === "page") ? [w.ownersSee] : [], w.eachLine]} go={go === "leave" ? leaveWord : downWord} reasons={go === "down" ? reasons : undefined} />
 {/if}
-{#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place="bottom" onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}
+{#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place={chosen.length ? "top" : "bottom"} onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}
 
 <style>
   .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); outline: none; }
   /* A control that takes the focus stays clear of the top row and of the row of buttons under it. */
   .list :global(button) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) calc(var(--bar-height, 0rem) + var(--space-2)); }
-  /* Room to scroll the last rows out from under a message at the foot, while it shows. */
-  :global(body:has(.toast)) .list { padding-bottom: calc(var(--toast-bottom) + 2 * var(--target)); }
+  /* Room to scroll the last rows out from under a message at the foot, while it shows, and what takes the focus with them. */
+  :global(body:has(.toast:not(.top))) .list :global(button) { scroll-margin-bottom: calc(var(--toast-bottom) + 2 * var(--target)); }
+  :global(body:has(.toast:not(.top))) .list { padding-bottom: calc(var(--toast-bottom) + 2 * var(--target)); }
   article { display: flex; align-items: center; padding: var(--space-1) var(--space-2); border-radius: var(--radius-field); background: var(--felt-raised); }
   article > div { flex: 1; min-width: 0; }
   article :global(.row) { border-top: 0; }
@@ -179,7 +186,9 @@
   .bar small { flex: 1 1 10rem; }
   .bar :global(button) { flex: none; padding-inline: var(--space-3); font-size: var(--text-md); line-height: var(--line-tight); }
   /* On a short sideways phone it is one row, so the list keeps most of the height. */
+  /* There a message sits at the foot too, or no whole row fits between it and the top row. No menu bar needs the room. */
   @media (max-height: 25rem) and (min-width: 37.501rem) {
+    :global(body:has([data-staff-room="reports"])) { --toast-bottom: var(--space-3); }
     .bar { flex-wrap: nowrap; padding: var(--space-2) 0; }
   }
   @media (max-width: 37.5rem) {

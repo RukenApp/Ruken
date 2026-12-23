@@ -13,12 +13,12 @@
   import ReasonCard from "./ReasonCard.svelte";
   import ReportRows from "./ReportRows.svelte";
   import StaffPage from "./StaffPage.svelte";
-  import { pageReasons, visit, type ReportedPage } from "./views.ts";
+  import { choicesOf, pageReasons, visit, type ReportedPage } from "./views.ts";
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done" | "changed";
   type Go = "leave-up" | "take-down";
   let { view, onback, sample }: { view: ReportedPage; onback?: () => void; sample?: { phase?: Phase; ask?: Go } } = $props();
-  const { locale, moderation } = getWords();
+  const { locale } = getWords(), reasons = pageReasons(locale);
   const staff = pickStaffWords(locale), { pageCase: w, shell } = staff;
   // svelte-ignore state_referenced_locally
   let phase = $state<Phase>(sample?.phase ?? (sample?.ask ? "asking" : "rest")), ask = $state<Go | undefined>(sample?.ask);
@@ -29,6 +29,7 @@
   let said = $state<HTMLElement>();
   let opener: HTMLElement | null = null;
   const saving = $derived(phase === "saving"), over = $derived(phase === "done" || phase === "changed");
+  const byRuken = $derived(view.takenDown || (phase === "done" && decided === "take-down"));
 
   /** WebKit gives a clicked button no focus, so the one pressed is remembered and not the one focused. */
   function open(event: MouseEvent, go: Go) {
@@ -63,8 +64,9 @@
 
 <StaffPage {onback} title={staff.reports} room="reports" back="/staff/reports" {phase} blocked={!!ask}>
   <h1>{shell.address(view.handle)}</h1>
-  <Tile title={w.visitor}>
-    {#if view.banner}<img src={view.banner} alt="" />{/if}
+  <Tile title={byRuken || !view.listed ? w.page : w.visitor}>
+    {#if byRuken || !view.listed}<p>{byRuken ? w.isDown : w.ownerDown}</p>{/if}
+    {#if view.banner}<img src={view.banner} alt={staff.held.banner(view.name)} />{/if}
     <div class="who"><Face size="big" src={view.photo ?? undefined} name={view.name} /><b>{view.name}</b></div>
     {#if view.oneLine}<p>{view.oneLine}</p>{/if}
     <!-- The address is for reading. A reported link can be a bad one, so nothing here opens it. -->
@@ -73,20 +75,20 @@
   {#if view.reports.length}
     <Tile title={w.by(view.reports.length)}>
       <p>{w.noNames}</p>
-      <ReportRows reports={view.reports} />
+      <ReportRows reports={view.reports} {reasons} />
     </Tile>
   {/if}
   {#snippet side()}
     <div inert={!!ask}>
       <Tile title={view.own && !over ? staff.notCall : staff.call}>
         {#if over}
-          <p role="status" tabindex="-1" bind:this={said}>{phase === "changed" ? staff.queue.again : decided === "take-down" ? w.downed : w.left}</p>
+          <p role="status" tabindex="-1" bind:this={said}>{phase === "changed" ? w.changed : decided === "take-down" ? w.downed : w.left}</p>
           {#if phase === "changed"}<Button wide onclick={() => location.reload()}>{staff.queue.reopen}</Button>{/if}
           <Button wide variant={phase === "changed" ? "quiet" : "main"} onclick={() => visit("/staff/reports")}>{staff.reports}</Button>
         {:else if !view.reports.length}
-          <p>{view.takenDown ? w.isDown : w.none}</p>
+          <p>{w.none}</p>
           <Button wide onclick={() => visit("/staff/reports")}>{staff.reports}</Button>
-        {:else if view.own}<p>{staff.own[view.own]}</p>
+        {:else if view.own}<p>{view.own === "reported" ? w.reported : staff.own[view.own]}</p>
         {:else}
           <Button wide onclick={event => open(event, "leave-up")}>{w.leave}</Button>
           <Button wide variant="quiet" onclick={event => open(event, "take-down")}>{w.down}</Button>
@@ -97,7 +99,7 @@
     {#if ask}
       {@const go = ask}
       {@const down = go === "take-down"}
-      <ReasonCard title={down ? w.downing : w.leaving} lines={[down ? w.downLine : w.leaveLine]} go={down ? w.down : w.leave} reasons={down ? pageReasons(moderation.reasons) : undefined}
+      <ReasonCard title={down ? w.downing : w.leaving} lines={[down ? w.downLine : w.leaveLine]} go={down ? w.down : w.leave} reasons={down ? choicesOf(reasons) : undefined}
         busyWord={saving ? shell.saving : undefined} problem={phase === "failed" ? staff.failed : undefined} onclose={close} onpick={reason => decide(go, reason)}>
         {#snippet more()}<TextArea label={staff.standing.note} bind:value={why} most={NOTE_LETTERS} rows={2} />{/snippet}
       </ReasonCard>

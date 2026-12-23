@@ -76,8 +76,36 @@ test("closing the question goes back to the button that asked it", async ({ page
   }
   await button(page, "Clear").click();
   await expect(page.locator(".bar")).toHaveCount(0);
-  await expect(page.locator("[data-report-row] button").first()).toBeFocused();
+  // Back to the last one picked, near where the person was.
+  await expect(pick(page, ANSWER)).toBeFocused();
 });
+
+for (const size of [PHONE, ...SIDEWAYS]) {
+  test(`a message leaves the row of buttons free for whoever picks again at ${size.width}x${size.height}`, async ({ page }) => {
+    await open(page, "ReportsList picked again after some failed", size);
+    await expect(button(page, "Try again")).toBeVisible();
+    const message = (await page.locator(".toast").boundingBox())!, bar = (await page.locator(".bar").boundingBox())!;
+    expect(message.y + message.height).toBeLessThanOrEqual(bar.y);
+    // A tap where Clear is clears, and sends nothing again.
+    const { x, y, width, height } = (await button(page, "Clear").boundingBox())!;
+    await page.mouse.click(x + width / 2, y + height / 2);
+    await expect(page.locator(".bar")).toHaveCount(0);
+  });
+
+  test(`the pad finds no control of a row behind a message at ${size.width}x${size.height}`, async ({ page }) => {
+    await plugInPad(page);
+    await open(page, "ReportsList some failed", size);
+    await page.locator("[data-report-row] button").first().focus();
+    for (const way of [PAD.down, PAD.up]) for (let i = 0; i < 8; i++) {
+      const under = await page.evaluate(() => {
+        const at = document.activeElement!, box = at.getBoundingClientRect(), message = document.querySelector(".toast")!.getBoundingClientRect();
+        return at.closest("[data-report-row]") ? Math.max(0, Math.round(box.bottom - message.top)) : 0;
+      });
+      expect(under).toBe(0);
+      await pressPad(page, way);
+    }
+  });
+}
 
 test("one that fails loses no other's answer, and only it is sent again", async ({ page }) => {
   const { answer } = await holdPresses(page);
@@ -102,8 +130,8 @@ test("the list is nowhere to stay, and a control a person moved to is", async ({
   await open(page, "ReportsList ready");
   for (const [key, moved] of [[REVIEW, false], [ANSWER, true]] as const) {
     await pick(page, key).click();
-    await button(page, "Leave them all up").click();
-    await button(page.getByRole("dialog"), "Leave them all up").click();
+    await button(page, "Leave it up").click();
+    await button(page.getByRole("dialog"), "Leave it up").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // WebKit gives a clicked button no focus: it goes to the list the button is in.
     const to = moved ? row(page, PAGE).locator("button").last() : page.locator('.list[tabindex="-1"]');
@@ -175,5 +203,5 @@ for (const size of [PHONE, SIDEWAYS[0]!, SIDEWAYS[1]!])
     await answer(200);
     await expect(card).toHaveCount(0);
     await expect(page.locator(".staff [role=status]")).toBeFocused();
-    await expect(page.locator(".staff [role=status]")).toHaveText("Taken down. We told its owner and the people who reported it.");
+    await expect(page.locator(".staff [role=status]")).toHaveText("Taken down. Its owner sees your reason.");
   });
