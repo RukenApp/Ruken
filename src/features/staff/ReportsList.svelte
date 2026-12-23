@@ -130,7 +130,13 @@
     const at = document.activeElement;
     if (at && at !== document.body && at !== list) return;
     const left = [...list?.querySelectorAll<HTMLElement>("[data-report-row]") ?? []];
-    ((left[place] ?? left.at(-1))?.querySelector<HTMLElement>("button") ?? list)?.focus();
+    const button = (left[place] ?? left.at(-1))?.querySelector<HTMLElement>("button");
+    (button ?? list)?.focus();
+    // Two frames on, the row of buttons and the message have their places. WebKit's own scroll comes too soon for them, and
+    // left the button half hidden.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (button && document.activeElement === button) button.scrollIntoView({ block: "nearest" });
+    }));
   }
 </script>
 

@@ -311,8 +311,8 @@ export const words = {
     gone: "This one isn't waiting any more. Someone decided it, or its owner changed it.",
     own: "This is yours, so someone else on staff has to look.",
     noFile: "This upload never finished, so there's no picture to show. You can keep it out.",
-    // Its answer was lost, so it may have been decided.
-    unsure: (n: number) => `We couldn't confirm ${n}. Try again.`,
+    // Its answer was lost, so it may have been decided. "Try again" is the button beside it.
+    unsure: (n: number) => `We couldn't confirm ${n}.`,
     showAll: "Let them all show", keepAll: "Keep them all out",
     allShown: (n: number) => n === 1 ? "1 is showing. We told its owner." : `${n} are showing. We told their owners.`,
     allKept: (n: number) => n === 1 ? "1 kept out. We told its owner why." : `${n} kept out. We told their owners why.`,

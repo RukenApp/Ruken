@@ -311,7 +311,7 @@ test("a lost answer is never called a decision that didn't go through", async ({
     for (const row of [lost, refused, fine]) await card(row).getByRole("button", { name: "Pick" }).click();
     await room.getByRole("button", { name: "Let them all show" }).click();
     await page.getByRole("dialog", { name: "Sure?" }).getByRole("button", { name: "Let them all show" }).click();
-    await said("1 is showing. We told its owner. We couldn't confirm 1. Try again. 1 didn't go through. It's still in the list.");
+    await said("1 is showing. We told its owner. We couldn't confirm 1. 1 didn't go through. It's still in the list.");
     expect(await line(lost)).toHaveLength(1);
     await expect(card(lost).getByRole("alert")).toBeVisible();
     await expect(card(refused).getByRole("alert")).toContainText("This upload never finished");
