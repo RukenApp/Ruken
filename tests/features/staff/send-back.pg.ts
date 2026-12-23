@@ -21,9 +21,9 @@ let database: TestDatabase, db: TestDatabase["prisma"], clock: TestClock;
 const root = (decisions: Decisions) => ({ ai: { decisions, writer: createOffWriter() }, files: new MemoryFileStore(),
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } });
 
-async function inside<T>(work: () => Promise<T>): Promise<T> {
+async function inside<T>(work: () => Promise<T>, client: unknown = db): Promise<T> {
   let answer: T;
-  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
+  await databasePerRequest(() => client as typeof db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
   return answer!;
 }
 const look = (decisions: Decisions = createFakeDecisions()) => inside(() => lookAtCases(root(decisions), clock));
@@ -110,6 +110,40 @@ it("leaves the game to a person when any one thing is missing, and never lets on
   await db.staffAssignment.deleteMany();
   await look();
   await stays();
+});
+
+it("waits for a person who is just opening the game, and then leaves it to them", async () => {
+  // What else the preview has waiting is looked at first.
+  await look();
+  await sendIn();
+  let opened!: () => void, go!: () => void;
+  const written = new Promise<void>(resolve => { opened = resolve; }), end = new Promise<void>(resolve => { go = resolve; });
+  // The person's line is written, and their press isn't over yet.
+  const slowly = db.$extends({ query: { staffRecord: { async create({ args, query }) { const line = await query(args); opened(); await end; return line; } } } });
+  const opening = inside(async () => {
+    const c = createChecks(root(createFakeDecisions()), clock);
+    return c.look(pressBy(rae), await c.gameForReview(rae, waiting.slug));
+  }, slowly);
+  await written;
+  let done = false;
+  const looking = look().finally(() => { done = true; });
+  for (const until = Date.now() + 3000; !done && Date.now() < until;) {
+    const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if (row!.n) break;
+    await Bun.sleep(10);
+  }
+  go();
+  await opening;
+  expect(await looking).toBe(1);
+  expect(await sentBack()).toBe(0);
+});
+
+it("tells a person about a decision the AI made without calling it theirs", async () => {
+  await sendIn();
+  await look();
+  const game = await checks(c => c.gameForReview(rae, waiting.slug));
+  await expect(checks(c => c.decide(pressBy(rae), game, { do: "accept", seen: game.changedAt?.toISOString() })))
+    .rejects.toMatchObject({ status: 409, message: expect.stringMatching(/^There's already a decision on .+\. It goes out on .+\.$/) });
 });
 
 it("sends new files for a game that is out back at once, and leaves its live version and a change of words alone", async () => {

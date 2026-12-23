@@ -199,8 +199,9 @@ export function checksRepository(clock: Clock, db = prisma()) {
       await sendAsIs(store, game, clock);
     })),
     whoseGame: (slug: string) => whoseGame(db, { slug }),
-    /** A pass to play what waits, made with its line. */
+    /** A pass to play what waits, made with its line. It holds the game, so the AI's own call on it sees that a person opened it. */
     look: (by: Decider | null, lineFor: (press: Press | null) => NewLine, ...[play, userId, game, pull, at]: Parameters<typeof reviewLook>) => db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${game.id} FOR UPDATE`;
       const line = lineFor(by && await pressOn(tx, by, game.id, false));
       const url = await reviewLook(play, userId, game, pull, at, playRepository(tx as PrismaClient));
       if (url) await appendRecord(tx, line);

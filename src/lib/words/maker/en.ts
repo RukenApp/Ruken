@@ -158,7 +158,7 @@ export const words = {
     askLater: "You've asked us to look again too many times today. Try again tomorrow.",
     liveParts: "A live game can only be sent back for its name, its line, its files, or a change that is waiting.",
     full: "This week's seats are taken. It can get in next week.",
-    decided: (name: string, day: string) => `You already decided on ${name}. It goes out on ${day}.`,
+    decided: (name: string, day: string) => `There's already a decision on ${name}. It goes out on ${day}.`,
     changed: "It changed since you looked. Look again.",
     sent: (day: string, yes: number, back: number) => `${day} went out: ${yes} got in, ${back} went back.`,
     nothing: "Nothing to send out.",
