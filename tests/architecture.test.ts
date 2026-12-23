@@ -59,6 +59,14 @@ const staticImports = (path: string) =>
     .map(m => m[1] ?? m[2]!);
 
 describe("the layer rule", () => {
+  it("dates come from the Temporal polyfill, as Bun has Temporal built in and the worker doesn't", () => {
+    const wrong = [...new Bun.Glob("src/**/*.{ts,svelte}").scanSync()].filter(path => {
+      const code = readFileSync(path, "utf8");
+      return /\bTemporal\./.test(code) && !code.includes('import { Temporal } from "@js-temporal/polyfill"');
+    });
+    expect(wrong).toEqual([]);
+  });
+
   it("the PRIVATE contract imports only its four files and the Temporal polyfill", () => {
     const contract = new Set([
       "src/lib/clock.ts",

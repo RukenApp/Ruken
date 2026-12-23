@@ -1,3 +1,4 @@
+import { Temporal } from "@js-temporal/polyfill";
 import { CALENDAR_ZONE } from "./clock.ts";
 
 // Beside clock.ts, which stays as V1 has it.
