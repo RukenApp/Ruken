@@ -150,7 +150,6 @@
 </script>
 
 <StaffPage title={w.title} room="held" back="/staff/desk" phase={phase === "empty" && posts.length ? "ready" : phase} {onback} blocked={!!ask}>
-  {#if show !== "posts"}<p>{w.line}</p>{/if}
   <Chips label={w.title} chips={shows} bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => load()} />
   <div class="list" tabindex="-1" bind:this={list} onfocusin={clearOfBar} style:--bar-height={cards.length ? `${barHeight / 16}rem` : undefined}>
     {#if posts.length && phase !== "loading" && phase !== "failed"}<HiddenPosts {posts} {now} />{/if}
@@ -159,6 +158,7 @@
     {:else if phase === "empty" && posts.length}<!-- The posts above are what waits. -->
     {:else if phase === "empty"}<EmptyState icon="check" title={queue.done} line={show === "everything" || show === "posts" ? w.none : undefined} />
     {:else}
+      <p class="line">{w.line}</p>
       <div class="cards">
         {#each rows as row, i (row.id)}
           <HeldCard {row} {now} picked={picked.includes(row.id)} clear={start.sample?.clear && !i} gone={results[row.id] === "gone"} harm={harmOf(row)} note={notes[results[row.id] ?? "done"]}
@@ -195,6 +195,7 @@
 
 <style>
   .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); outline: none; }
+  .line { margin: 0; }
   /* A control that takes the focus stays clear of the top row and of the row of buttons under it. */
   .list :global(:is(button, a)) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) calc(var(--bar-height, 0rem) + var(--space-2)); }
   /* Room to scroll the last buttons out from under a message at the foot, while it shows. */
