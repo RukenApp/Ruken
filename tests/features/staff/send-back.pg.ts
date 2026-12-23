@@ -179,12 +179,11 @@ it("refuses an ask with no words, a second one about a call, one about somebody 
   const game = await checks(c => c.gameForReview(kim, live.slug));
   clock.advance(1000);
   await checks(c => c.decide(pressBy(kim), game, { do: "send-back", parts: [{ part: "files", reason: "ads" }], seen: game.changedAt?.toISOString() }));
-  const back = live;
-  await expect(ask(back.slug, "  ")).rejects.toMatchObject({ status: 400 });
-  await expect(ask(back.slug, "a".repeat(501))).rejects.toMatchObject({ status: 400 });
-  await expect(ask(back.slug, "Why?", rae)).rejects.toMatchObject({ status: 404 });
-  await ask(back.slug);
-  for (let i = 0; i < 4; i++) await expect(ask(back.slug)).rejects.toMatchObject({ status: 409 });
-  await expect(ask(back.slug)).rejects.toMatchObject({ status: 429 });
+  await expect(ask(live.slug, "  ")).rejects.toMatchObject({ status: 400 });
+  await expect(ask(live.slug, "a".repeat(501))).rejects.toMatchObject({ status: 400 });
+  await expect(ask(live.slug, "Why?", rae)).rejects.toMatchObject({ status: 404 });
+  await ask(live.slug);
+  for (let i = 0; i < 4; i++) await expect(ask(live.slug)).rejects.toMatchObject({ status: 409 });
+  await expect(ask(live.slug)).rejects.toMatchObject({ status: 429 });
   expect(await db.appeal.findMany({ where: { subjectKind: "game" } })).toMatchObject([{ userId: maker, firstCallById: kim }]);
 });
