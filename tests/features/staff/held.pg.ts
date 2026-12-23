@@ -256,3 +256,14 @@ it("pages through 10,000 that wait from the index, without reading or sorting th
     }
   } finally { await client.end(); }
 });
+
+it("leaves out a row whose owner's account is deleted for good while the page is read", async () => {
+  await held("photo", "leo");
+  const kept = await held("photo", "mia");
+  // Prisma reads the rows first and their owners after. This is what it answers when an owner goes in between.
+  const racing = db.$extends({ query: { mediaCheck: { async findMany({ args, query }) {
+    const rows = await query(args);
+    return rows.map(row => row.ownerId === "leo" ? { ...row, owner: null } : row) as never;
+  } } } });
+  expect((await inside(() => queue(), () => racing as never)).rows.map(({ id }) => id)).toEqual([kept.id]);
+});
