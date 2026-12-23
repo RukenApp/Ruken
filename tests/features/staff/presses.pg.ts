@@ -82,9 +82,9 @@ describe("a staff press", () => {
   }
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {
-    const { press, action, make, again, alone, room, limit, status = 200 } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
+    const { press, action, make, again, alone, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
     const { params, body, stale, subject, why, detail, aiCallId } = await make(db, {});
-    const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = allowed.at(-1)!, actorId = "job-" + who;
+    const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = by ?? allowed.at(-1)!, actorId = "job-" + who;
 
     for (const job of [null, ...jobs.filter(job => !allowed.includes(job))])
       expect((await send(drive, params, job, body)).status, String(job)).toBe(404);
@@ -133,8 +133,8 @@ describe("a staff press", () => {
     "loses their tick": userId => db.staffTick.deleteMany({ where: { userId } }),
   };
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes no " + drive.action, drive })))("$n $name when who presses loses their place half way through", async ({ drive }) => {
-    const { press, action, make, status = 200 } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
-    const byJob: [StaffJob, Tick[]] = [jobs.filter(job => may(job, [], power)).at(-1)!, []], byTick = TICKED[power];
+    const { press, action, make, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
+    const byJob: [StaffJob, Tick[]] = [by ?? jobs.filter(job => may(job, [], power)).at(-1)!, []], byTick = TICKED[power];
     const { params, body } = await make(db, {}), bytes = new TextEncoder().encode(JSON.stringify(body)), half = bytes.length >> 1;
     /** Sends half a body, runs `meanwhile` once the server has asked for the rest, then sends that. */
     const halves = async (job: StaffJob, ticks: Tick[], meanwhile: (userId: string) => Promise<unknown>) => {

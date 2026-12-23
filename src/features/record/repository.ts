@@ -102,7 +102,7 @@ const matching = ({ actions = [], kinds = [], actors = [], subjects = [] }: Soug
 ];
 
 /** Lines, newest first, 50 at a time. Null for a cursor this did not make. */
-export async function recordLines({ see, show, about, any, cursor = null }: LineAsk) {
+export async function recordLines({ see, show, about, any, ids, cursor = null }: LineAsk) {
   const own = ownerOf(see);
   if (about && !(about.kind && about.id)) throw new Error("What the lines are about is missing");
   const place = cursor === null ? null : decode(cursor);
@@ -113,7 +113,7 @@ export async function recordLines({ see, show, about, any, cursor = null }: Line
     where: { AND: [
       own === null ? {} : { actorId: own }, show ? shown[show] : {}, older(place),
       about ? { subjectKind: about.kind, subjectId: about.id } : {},
-      either ? { OR: either } : {},
+      either ? { OR: either } : {}, ids ? { id: { in: ids } } : {},
     ] },
     orderBy: newest, take: PAGE + 1,
   });

@@ -4,6 +4,7 @@
   import { tick as shown, untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
+  import Row from "../../lib/ui/Row.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
@@ -105,6 +106,7 @@
   <div>{#each facts as fact (fact)}<p>{fact}</p>{/each}</div>
   {#if now.shut}<p>{w[now.job === "owner" ? "owner" : now.shut]}</p>{/if}
   {#if now.shut === "own" && now.job === "owner"}<p>{w.ownPhone}</p>{/if}
+  {#if now.firstWeek && !left}<Tile title={words.jobs.firstWeek(job)}><Row title={words.firstWeek.of(now.name)} line={words.desk.rows.lookOver} href="/staff/people/{now.id}/first-week" /></Tile>{/if}
   {#if changes}<Button wide variant="quiet" data-do="job" onclick={() => open({ do: "job" })}>{w.change}</Button>{/if}
   {#if !left}
     <Tile title={w.can}>

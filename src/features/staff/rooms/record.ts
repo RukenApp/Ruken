@@ -50,12 +50,13 @@ async function reader(access: Access, { show, search = "" }: Ask) {
   return (cursor: string | null) => recordLines({ see, show, cursor, any });
 }
 
-async function shown(lines: RecordLine[]): Promise<RoomLine[]> {
+/** The lines as a screen reads them. */
+export async function roomLines(lines: RecordLine[]): Promise<RoomLine[]> {
   const games = await gamesOf(lines);
   return lines.map(({ id, at, actor, actorName, job, action, room, why, doneAlone, subjectKind, subjectId, subjectName, detail }) => ({
     id, at, actor, actorName, job, action, room, why, doneAlone,
     about: subjectKind && { kind: subjectKind, name: subjectName ?? games.get(subjectId!) ?? null },
-    ...action === "ai.spot_check" && { agreed: detail?.agreed === true },
+    ...(action === "ai.spot_check" || action === "staff.look_over") && { agreed: detail?.agreed === true },
     ...action === "ai.limit" && { cents: Number(detail?.cents) },
     ...action.startsWith("staff.") && { gave: detail?.tick ?? detail?.job },
     reasons: action === "game.send_back" ? Object.entries(detail ?? {}).map(([part, code]) => ({ part, code: String(code) }))
@@ -66,7 +67,7 @@ async function shown(lines: RecordLine[]): Promise<RoomLine[]> {
 /** The room as it opens. `?show=` picks a filter, so another room can link to one. */
 export async function recordRoom(access: Access, show: string | null): Promise<RecordView> {
   const ask = { show: showOf(show) }, page = (await (await reader(access, ask))(null))!;
-  return { all: seesAll(access), show: ask.show ?? null, today: chicagoDayOf(systemClock.epochMs()), lines: await shown(page.lines), next: page.next };
+  return { all: seesAll(access), show: ask.show ?? null, today: chicagoDayOf(systemClock.epochMs()), lines: await roomLines(page.lines), next: page.next };
 }
 
 /**
@@ -83,7 +84,7 @@ export async function recordMore(access: Access, { url, request }: { url: URL; r
   }
   const read = await reader(access, { show: showOf(url.searchParams.get("show")), search });
   const page = await read(url.searchParams.get("cursor"));
-  return page ? Response.json({ lines: await shown(page.lines), next: page.next }, { headers: noStore }) : empty(400);
+  return page ? Response.json({ lines: await roomLines(page.lines), next: page.next }, { headers: noStore }) : empty(400);
 }
 
 const PAGES = MOST_SAVED / 50 + 5;
@@ -108,7 +109,7 @@ export const saveRecord: PressRun = async (access, { show, search = "", first, l
     if (!cursor) break;
   }
   if (lines[count - 1]?.id !== last) throw new GameError(w.record.moved, 409);
-  const file = fileOf(await shown(lines.slice(0, count)), w), at = new Date(systemClock.epochMs());
+  const file = fileOf(await roomLines(lines.slice(0, count)), w), at = new Date(systemClock.epochMs());
   // What was searched for can be a name, so the line says only that there was a search.
   const kept = await keepSaved(access.staff, { actor: "person", ...byline(access), at, action: "record.save", room: "record",
     detail: { lines: count, searched: !!ask.search, ...(ask.show && { show: ask.show }) } });
