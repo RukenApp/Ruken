@@ -328,6 +328,12 @@ The Studio inbox is carried by `packages/ruken/parity/inbox.json`, whose three r
 - The ask is `AppealCard` with a box of at most 500 characters. On a page, on `/held` and in a notice it is `POST /api/appeals`. The asker is `locals.viewer`, or `locals.held` when there is no viewer, which is always so on `/held`. For `locals.held` the handler takes one subject only: that person's active hold, or the strike it came from. Any other subject is `404`, so a held account can ask about nothing else. In Studio it is a form action on `/make/[game]/check` (Gate 5), with its twin `POST /api/v1/games/[game]/appeal`, the command `ruken look-again <game> "<words>"` and the MCP tool `ask_look_again`. `packages/ruken/parity/` gains the row, so the parity test passes with nothing in `not-carried.json`; `v1-golden.json` does not change, since no V1 command changes its words.
 - The case shows `.appeal` in its queue. The server refuses the person who made the first call; while solo it allows the Owner, with `Sure?` and `done alone`.
 - The answer is `Change the call` or `Keep the call`, with why; the person is told either way.
+- **A maker's ask waits in one place.** Its subject is `game` and the id of the `GameReview` it is about.
+  - A game that was sent back is sent again as it is, and waits in To check with the maker's words. The next decision that takes effect is the answer: let in is changed, anything else is kept. It is never in the list of asks.
+  - A game that was taken down waits in the list of asks at `/staff/reports/look-again`. A changed call puts it live again, or gives it back to its maker off Ruken when it has no files out.
+- **How this joins section 6.3.1.** A game the AI sent back is asked about in the same way, with the same table, the same limit and the same form action.
+  - Nobody made that first call, so the ask is kept with `firstCallById` null and any Checker may answer it.
+  - One `askAgain` in `checks` serves both. The form action on `/make/[game]/check` and `POST /api/v1/games/[game]/appeal` are the only two ways in, so there is no `POST /api/make/[game]/look-again` and no row for it in `not-carried.json`.
 
 ### 4.4 What a person is told
 
