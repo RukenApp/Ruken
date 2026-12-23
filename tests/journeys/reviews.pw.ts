@@ -58,7 +58,7 @@ test("a player who played 15 minutes writes a review with stars, changes it, and
     await button(page, "Save changes").click();
     await expect(mine).toContainText(reviewText);
     await expect(mine).toContainText("changed");
-    const { db } = accountFixture(page, info, "685");
+    const { db } = accountFixture(page, info, "922");
     try {
       await db.playerReview.update({
         where: { gameId_userId: { gameId: "seed-game-tide", userId: member.userId } },
