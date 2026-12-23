@@ -661,6 +661,16 @@ async function checkSheet(page: Page, name: string, height: number) {
   }
   if (["signin locked", "parent blank", "code waiting", "signup blank"].includes(name)) expect(look.overflow).toBe(0);
   if (name === "signup blank") expect(look.oneLine).toBe(true);
+  // Only Canada asks for the province before the text, and only Quebec says 14.
+  const age = card.getByText(/You need to be \d+ or older\./);
+  if (name === "signup blank" || name === "young too-young") await expect(age).toContainText("13 or older");
+  if (["signup quebec", "young quebec", "about too-young"].includes(name)) await expect(age).toContainText("14 or older");
+  if (name === "signup blank") await expect(card.getByRole("button", { name: /^(State|Province)/ })).toHaveCount(0);
+  if (name === "signup canada" || name === "signup quebec") {
+    const picked = name === "signup quebec";
+    await expect(card.getByRole("button", { name: picked ? "Province, Quebec" : "Province", exact: true })).toBeVisible();
+    await expect(card.locator(".main")).toBeEnabled({ enabled: picked });
+  }
   if (name === "signin locked") {
     await expect(card.getByRole("alert")).toHaveCount(1);
     await expect(card.getByRole("alert")).toContainText("Text me the code");
