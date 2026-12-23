@@ -1,18 +1,29 @@
-<!-- Xbox Game Pass, studio.html#sentback -->
+<!-- Xbox Game Pass, studio.html#sentback. A game our AI sent back says so, and its maker can ask a person to look. -->
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import AppealCard from "../../lib/ui/AppealCard.svelte";
+  import Button from "../../lib/ui/Button.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import GameAction from "./GameAction.svelte";
   import SendButton from "./SendButton.svelte";
+  import { post } from "./answers.ts";
   import { editPath, type Fix, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, fixes }: { game: Game; fixes: Fix[] } = $props();
+  let { game, fixes, byAi = false }: { game: Game; fixes: Fix[]; byAi?: boolean } = $props();
   const { studio: w, rooms: r, checks } = pickMakerWords(getWords().locale);
   const left = $derived(fixes.filter(f => !f.fixed).length);
-  let status = $state("rest");
+  const { appeal } = getWords();
+  let status = $state("rest"), asking = $state(false), why = $state(""), ask = $state<"rest" | "sending" | "failed" | "asked">("rest");
+  async function send() {
+    ask = "sending";
+    try {
+      await post("/api/make/" + game.slug + "/look-again", { why }, w.mediaFailed);
+      ask = "asked";
+    } catch { ask = "failed"; }
+  }
 </script>
 
 <section id="sentback" class="studio rooms rk-solid" data-state={status === "sending" ? status : left ? "to-fix" : "all-fixed"}>
@@ -23,6 +34,10 @@
       <h1>{left ? r.fixes(game.name, left) : r.all}</h1>
       {#if left}<p>{r.fixHelp}</p>{/if}
       <SendButton slug={game.slug} label={r.again} disabled={!!left} bind:status />
+      {#if byAi}
+        <p>{r.byAi}</p>
+        <Button wide variant="quiet" inert={asking} onclick={() => asking = true}>{appeal.title}</Button>
+      {/if}
     </div>
     <div class="panel sheet">
       {#each fixes as fix (fix.part)}
@@ -38,3 +53,7 @@
   {#if !game.everLive}<GameAction {game} action="throw-away" />{/if}
   {#if game.state === "live"}<GameAction {game} action="take-off" />{/if}
 </section>
+{#if byAi}
+  <AppealCard bind:open={asking} bind:value={why} now={ask} line={r.askLine} askedLine={r.askedLine} onsend={send}
+    onclose={() => { if (ask === "asked") location.assign("/make/" + game.slug); }} />
+{/if}

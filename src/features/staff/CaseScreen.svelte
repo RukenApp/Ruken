@@ -96,6 +96,7 @@
   {/if}
   {#snippet side()}
     <div class="side">
+    {#if view.asked}<div data-asked><Tile title={w.asked}><p class="asked">{view.asked}</p></Tile></div>{/if}
     {#if view.ai}<AIFinding view={view.ai} would="game" {reasons} />{/if}
     <Tile title={w.maker}>
       <b>{view.maker}</b><p>{w.admitted(view.admitted)}</p>
@@ -123,6 +124,7 @@
 
 <style>
   .side { display: grid; gap: var(--space-4); min-width: 0; }
+  .asked { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   img { width: 100%; display: block; border-radius: var(--radius-field); }
   .file, header { display: flex; gap: var(--space-3); justify-content: space-between; align-items: center; }
   .file small, header :global(button) { flex: none; }

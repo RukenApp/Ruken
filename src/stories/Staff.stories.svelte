@@ -14,7 +14,7 @@
     ],
   };
   const view: Review = {
-    slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null,
+    slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null,
     waiting: true, decided: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
@@ -75,6 +75,7 @@
 <Story asChild name="ToCheck empty"><ToCheck onback={() => {}} view={{ ...queue, waiting: [] }} /></Story>
 <Story asChild name="ToCheck sorted"><ToCheck onback={() => {}} view={{ ...queue, waiting: looked(queue.waiting) }} /></Story>
 <Story asChild name="CaseScreen AI sure"><CaseScreen onback={() => {}} view={{ ...view, ai: found("sure", "no", "wont_start") }} /></Story>
+<Story asChild name="CaseScreen asked again"><CaseScreen onback={() => {}} view={{ ...view, asked: "It has no ads. That sign in level 2 is part of the story." }} /></Story>
 <Story asChild name="CaseScreen AI resting"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "off" } }} /></Story>
 <Story asChild name="CaseScreen AI at its limit"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "limit" } }} /></Story>
 <Story asChild name="ReportsList sorted"><ReportsList onback={() => {}} view={{ ...reports, rows: looked(reports.rows) }} /></Story>

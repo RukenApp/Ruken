@@ -4,6 +4,7 @@ import { test } from "../people/member-test.ts";
 import { openApp } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
+import { completeGame, studio } from "../../support/studio.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
@@ -72,4 +73,31 @@ test("a person puts a hidden post back", async ({ page }, info) => {
     await look();
     expect(await hidden()).toBe(false);
   } finally { await finish(); }
+});
+
+test("a maker asks a person to look again at new files the AI sent back", async ({ page }, info) => {
+  const fixture = await studio(page, info, "896"), { db, slug, button } = fixture;
+  try {
+    const { base, pull: { gameId } } = await completeGame(page, fixture);
+    const at = new Date("2001-02-03T04:05:06Z");
+    const { id: newFiles } = await db.gamePull.create({ data: { gameId, commitSha: "c".repeat(40), fileCount: 1, totalBytes: 3, connectHosts: [], pulledAt: new Date() } });
+    await db.game.update({ where: { slug }, data: { about: "Jump over the pond. [clearly bad: ads]", pendingPullId: newFiles, pendingSince: at } });
+    expect((await page.request.post("/jobs/staff-ai", { headers: { authorization: "Bearer local-journeys-only" } })).status()).toBe(200);
+    await openApp(page, base);
+    await waitForState(page.locator("#sentback"), "to-fix");
+    await expect(page.getByText("A machine looked at this, not a person.", { exact: false })).toBeVisible();
+    await checkPage(page);
+    await button("Ask us to look again").click();
+    const card = page.getByRole("dialog");
+    await waitForState(card.locator(".appeal"), "empty");
+    await card.getByRole("textbox").fill("It has no ads.");
+    await card.getByRole("button", { name: "Send", exact: true }).click();
+    await waitForState(card.locator("p[data-state]"), "asked");
+    await card.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(page.locator("#sentback")).toHaveCount(0);
+    expect(await db.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({ state: "live", pendingPullId: newFiles, toFix: [] });
+    // It is a person's now, whatever the AI thinks of it.
+    expect((await page.request.post("/jobs/staff-ai", { headers: { authorization: "Bearer local-journeys-only" } })).status()).toBe(200);
+    expect((await db.game.findUniqueOrThrow({ where: { slug } })).pendingSince).not.toBeNull();
+  } finally { await fixture.finish(); }
 });

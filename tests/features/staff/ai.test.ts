@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { reasonsFor } from "../../../src/features/checks/checks.ts";
+import { isReasonFor, OBVIOUS_NOES, reasonsFor } from "../../../src/features/checks/checks.ts";
 import { askOf, decide } from "../../../src/features/staff/ai/decisions.ts";
 import { write, WRITE_BUDGET_MS } from "../../../src/features/staff/ai/writer.ts";
-import { bySeen, hidesFor, seenAs, sortedBy, viewOf, type Seen } from "../../../src/features/staff/finding.ts";
+import { bySeen, hidesFor, seenAs, sortedBy, turnsDownFor, viewOf, type Seen } from "../../../src/features/staff/finding.ts";
 import type { Clock } from "../../../src/lib/machines/budget.ts";
 import type { Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createFakeWriter, createOffWriter, SEEDED_QUESTIONS, type Writer } from "../../../src/lib/server/ai-writer.ts";
@@ -75,6 +75,17 @@ describe("hiding a post alone", () => {
     expect(hidesFor("post", { ...bad, saw: "seeded_clearly_bad" })).toBe("other");
     for (const [purpose, said] of [["report", bad], ["game", bad], ["post", { ...bad, sure: 94 }], ["post", { ...bad, verdict: "unsure" }], ["post", { ...bad, verdict: "fine" }]] as const)
       expect(hidesFor(purpose, said)).toBeNull();
+  });
+});
+
+describe("sending a game back alone", () => {
+  it("needs a game, a no, 95 or more, and a reason that is plain to see", () => {
+    const no = { verdict: "no", sure: 95, saw: "ads" } as const;
+    expect(OBVIOUS_NOES.map(saw => turnsDownFor("game", { ...no, saw }))).toEqual([...OBVIOUS_NOES]);
+    for (const reason of OBVIOUS_NOES) expect(isReasonFor("files", reason)).toBe(true);
+    for (const saw of ["not_good_enough", "something_else", "seeded_clearly_bad", ""]) expect(turnsDownFor("game", { ...no, saw })).toBeNull();
+    for (const [purpose, said] of [["report", no], ["post", no], ["game", { ...no, sure: 94 }], ["game", { ...no, verdict: "unsure" }], ["game", { ...no, verdict: "fine" }]] as const)
+      expect(turnsDownFor(purpose, said)).toBeNull();
   });
 });
 

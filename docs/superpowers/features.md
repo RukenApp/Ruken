@@ -487,6 +487,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - Each case in To check, Reports and Held shows what it found, how sure it is and what it would do. A person presses every button. To check and Reports put the most serious first once it has looked.
 - It hides a reported review, answer, topic or reply that it is sure is bad, and tells whoever wrote it: `tests/journeys/staff/ai.pw.ts` › `a clearly bad reported post is hidden until a person looks`. Each thing that must hold is in `tests/features/staff/hide.pg.ts`.
 - Only a person can put one back: `tests/journeys/staff/ai.pw.ts` › `a person puts a hidden post back`
+- It sends a game back when it is sure of one of six plain reasons, such as ads or a game that doesn't start. It never lets one in. Its maker reads that a machine looked and can ask a person to: `tests/journeys/staff/ai.pw.ts` › `a maker asks a person to look again at new files the AI sent back`. Each thing that must hold is in `tests/features/staff/send-back.pg.ts`.
 
 ### J. The Desk, the Owner room and Set up
 

@@ -1,4 +1,5 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, type Decision } from "../games/games.ts";
@@ -11,7 +12,7 @@ import { checksRepository } from "./repository.ts";
 import { heldParts, lookAnswer, standing, type Case } from "./review.ts";
 import type { ReviewOrder } from "./review-order.ts";
 import { dayWords, decisionDaysDue, nextDecisionDay } from "./seats.ts";
-import { makerWords, noteProblem, partsProblem } from "./send-back.ts";
+import { makerWords, noteProblem, NOTE_LETTERS, type ObviousNo, partsProblem } from "./send-back.ts";
 import { mayCheck, mayReadReports, ownerPhone } from "./staff.ts";
 
 const words = pickMakerWords("en").checks;
@@ -149,7 +150,8 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return commit(by.actorId, by, before, call);
   }
 
-  async function commit(userId: string, by: Decider | null, before: ReviewSnapshot, call: Call | Resolution, reports?: { slug: string; version: string }) {
+  async function commit(userId: string, by: Decider | null, before: ReviewSnapshot, call: Call | Resolution, reports?: { slug: string; version: string },
+    ai?: { tx: Prisma.TransactionClient; aiCallId: string }) {
     const { says, removed } = await rows.locked(async tx => {
       if (!await tx.lock(before.id)) throw conflict();
       const game = await tx.game(before.id);
@@ -157,7 +159,8 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
       const who = named(by, by && await tx.pressOn(by, game.id, !!reports || call.do === "take-down"));
       const decidedAt = new Date(Math.max(clock.epochMs(), Number(game.changedAt)));
       const record = (detail?: NewLine["detail"]) => tx.record({
-        ...who, at: now(), action: (reports ? "report.game." : "game.") + ACTIONS[call.do], room: reports ? "reports" : "games",
+        // The maker is told a machine looked by finding the AI's line at the moment of the decision.
+        ...who, at: ai ? decidedAt : now(), aiCallId: ai?.aiCallId, action: (reports ? "report.game." : "game.") + ACTIONS[call.do], room: reports ? "reports" : "games",
         subjectKind: "game", subjectId: game.id, detail, ...(call.do === "take-down" && { why: call.reason.trim() }),
       });
       let closed = 0;
@@ -195,12 +198,38 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
         : next ? words.accepted(game.name, dayWords(next.day), taken + 1, next.seats)
         : words.live(game.name, kind === "update");
       return { says, removed };
-    });
+    }, ai?.tx);
     for (const key of removed) {
       if (key.endsWith("/")) await root.files.deleteAll(key);
       else await root.files.delete(key);
     }
     return { says };
+  }
+
+  /**
+   * The staff AI's one call on a game (staff spec, section 6.3.1): an obvious no goes back, in the transaction that keeps what
+   * the AI said. It has no way to let one in. It answers false, and changes nothing, for a game that changed after `read`,
+   * that is decided, that a person has opened or been asked about, or whose files a person already let in.
+   */
+  async function turnDown(tx: Prisma.TransactionClient, id: string, read: Date, reason: ObviousNo, aiCallId: string) {
+    return rows.locked(async store => {
+      const game = await store.lock(id) && await store.game(id);
+      if (!game?.pendingSince || !game.pendingPull || game.pullProblem || !["waiting", "live"].includes(game.state) || standing(game).day ||
+          game.pendingPullId === game.livePullId || game.pendingSince > read || game.changedAt && game.changedAt > read) return false;
+      const userId = await store.nobodys(id, game.pendingSince);
+      if (!userId) return false;
+      await commit(userId, null, game, { do: "send-back", parts: [{ part: "files", reason }], seen: game.changedAt?.toISOString() }, undefined, { tx, aiCallId });
+      return true;
+    }, tx);
+  }
+
+  /** A maker asks a person to look at a game the AI sent back. */
+  async function askAgain(userId: string, slug: string, said: unknown) {
+    const why = typeof said === "string" ? said.trim() : "";
+    if (!why || why.includes("\0")) throw new GameError(words.askWhy);
+    if ([...why].length > NOTE_LETTERS) throw new GameError(words.long);
+    if (!(await rows.askLimit(userId)).allowed) throw new GameError(words.askLater, 429);
+    await rows.askAgain(userId, slug, why);
   }
 
   async function review(order: ReviewOrder) {
@@ -243,12 +272,13 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     const waiting = pending ? words.waiting(first ? dayWords(nextDecisionDay(now())!.day) : null) : null;
     const fixes = !pending && newest?.decision === "sent_back" && ["live", "sent_back"].includes(game.state)
       ? newest.parts.map(p => ({ part: p.part, reason: makerWords(p.part, p.reason, p.note, game.name), fixed: !game.toFix.includes(p.part) })) : [];
-    return { state: game.state, reason: game.stateReason, releasedAt: game.releasedAt, accepted, waiting, fixes };
+    const byAi = fixes.length > 0 && await rows.byAi(game.id, newest!.decidedAt);
+    return { state: game.state, reason: game.stateReason, releasedAt: game.releasedAt, accepted, waiting, fixes, byAi };
   }
 
   return {
-    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, review, sendOutDecisionDays, makerState,
-    markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit,
+    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, review, sendOutDecisionDays, makerState, turnDown, askAgain,
+    markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit, asked: rows.asked,
     acceptance: async () => acceptanceWords(await rows.acceptance()),
     grantFirstOwner: (phone: string) => rows.grantFirstOwner(ownerPhone(phone)),
   };

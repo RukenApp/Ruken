@@ -28,7 +28,7 @@ async function inside<T>(work: () => Promise<T>): Promise<T> {
   await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
   return answer!;
 }
-const look = (decisions = listening()) => inside(() => lookAtCases({ ai: { decisions, writer: createOffWriter() } }));
+const look = (decisions = listening()) => inside(() => lookAtCases({ ai: { decisions, writer: createOffWriter() }, files: new MemoryFileStore(), play: {} as never }));
 async function open(path: string, params: object = {}, decisions: Decisions = createFakeDecisions()) {
   const { load } = await import(`../../../src/routes/staff/${path}/+page.server.ts`);
   const root = { files: new MemoryFileStore(), ai: { decisions, writer: createOffWriter() },

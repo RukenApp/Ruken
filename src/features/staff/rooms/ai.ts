@@ -1,5 +1,6 @@
 import { systemClock } from "../../../lib/clock.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
+import { createChecks } from "../../checks/checks.ts";
 import { aiBudget, blot, findingsOf, findingsOn, type AiAbout } from "../../record/record.ts";
 import { decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Seen } from "../finding.ts";
@@ -55,8 +56,10 @@ const AN_HOUR = 50, AT_ONCE = 5;
  * Asks the AI about what waits and it hasn't seen as it is now, the longest wait first, and answers how many it asked about.
  * With no service it asks nothing and writes nothing.
  */
-export async function lookAtCases({ ai: { decisions } }: Ai, clock = systemClock): Promise<number> {
+export async function lookAtCases(root: Pick<AppRoot, "ai" | "play" | "files">, clock = systemClock): Promise<number> {
+  const { decisions } = root.ai;
   if (decisions.name === "off") return 0;
+  const checks = createChecks(root, clock);
   // A finding is as old as the words it is about, so one changed while this runs is asked about again.
   const now = () => new Date(clock.epochMs()), read = now(), cases = await openCases({ games: await isOn("ai_game_check") });
   const said = await saidOf(cases), fresh = cases.filter(open => !said(open)).slice(0, AN_HOUR);
@@ -69,7 +72,7 @@ export async function lookAtCases({ ai: { decisions } }: Ai, clock = systemClock
       return { open, finding: await decide(decisions, { ...open, words }) };
     }));
     // One at a time: a request has one connection to the database.
-    for (const { open, finding } of found) await keepFinding(open, decisions.name, finding, read);
+    for (const { open, finding } of found) await keepFinding(open, decisions.name, finding, read, checks);
     asked += few.length;
   }
   return asked;

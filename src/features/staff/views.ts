@@ -23,6 +23,8 @@ export interface Review {
   files: { path: string; bytes: number }[];
   /** What the AI found. Null when nothing is waiting to be judged. */
   ai: AiView | null;
+  /** Why the maker says our AI got it wrong, when a person has to look again. */
+  asked: string | null;
 }
 export type Report = { reason: string; note: string | null; changedAt: Date };
 /** One reported thing. `id` is what its address needs. `about` is its game, or the address of a page. */

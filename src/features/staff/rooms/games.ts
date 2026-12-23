@@ -27,7 +27,7 @@ export async function review(access: Access) {
   const rest = can.waiting && view.canRemove ? restOf(down) : can.canRemove && view.waiting && letIn ? "let_in" as const : null;
   const { id, pendingSince, changedAt } = game;
   const ai = pendingSince && !view.decided ? await findingFor(access, { purpose: "game", kind: "game", id, since: sentAt({ pendingSince, changedAt }) }) : null;
-  return { ...view, ...can, rest, ai, own: can.waiting || can.canRemove ? null : letIn ?? down };
+  return { ...view, ...can, rest, ai, asked: pendingSince && !view.decided ? await checks.asked(id) : null, own: can.waiting || can.canRemove ? null : letIn ?? down };
 }
 
 function fixes(parts: unknown) {
