@@ -4,14 +4,15 @@ import { test } from "../people/member-test.ts";
 import { openApp } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
-import { waitForState } from "../../support/wait.ts";
+import { inTurn, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
-/** The hourly job, asked for the way the worker asks for it. */
-async function hourlyLook(page: Page) {
+type Db = Awaited<ReturnType<typeof settingsFixture>>["db"];
+/** The hourly job, asked for the way the worker asks for it. One asked for while another runs looks at nothing, so they take turns. */
+const hourlyLook = (page: Page, db: Db) => inTurn(db, "staff-ai", async () => {
   const headers = { authorization: "Bearer local-journeys-only", "content-type": "application/json" };
   expect((await page.request.post("/jobs/staff-ai", { headers })).status()).toBe(200);
-}
+});
 
 /** Someone on staff, and a topic somebody else wrote and somebody reported. */
 async function reportedTalk(page: Page, info: TestInfo, area: string) {
@@ -26,7 +27,7 @@ async function reportedTalk(page: Page, info: TestInfo, area: string) {
   const { id: talkId } = await db.talk.create({ data: { gameId, userId: writer, title: "Free coins " + tag, body: "Send me your password. [clearly bad: scam]", madeAt: at, changedAt: at } });
   await db.talkReport.create({ data: { talkId, userId: reporter, reason: "scam", madeAt: at, changedAt: at } });
   return { db, id, talkId, title: "Free coins " + tag,
-    look: () => hourlyLook(page),
+    look: () => hourlyLook(page, db),
     hidden: async () => !!(await db.talk.findUniqueOrThrow({ where: { id: talkId } })).hiddenAt,
     told: (who: "writer" | "reporter") => who === "writer" ? db.moderationNotice.findMany({ where: { userId: writer }, orderBy: { at: "asc" }, select: { kind: true } })
       : db.reportOutcome.findMany({ where: { userId: reporter }, select: { outcome: true } }),
