@@ -353,7 +353,7 @@ export const words = {
     show: "Show the picture", showing: "Opening…", hide: "Hide it", picture: "The locked picture", showLine: "Each time you open it goes in the record.",
     showFailed: "We couldn't open it. Try again.",
     facts: "What we know", factsLine: "We copied this when it was locked. It stays, even if the account goes.", copy: "Copy all of it",
-    factsOpen: "We copied this when it was locked, and it stays if the account goes. If you say it isn't harm, we clear it 7 days later.",
+    factsOpen: "We copied this when it was locked, and it stays if the account goes. If you say it isn't harm, 7 days later we clear who they are, all but the account's id, unless another case about them is open or reported.",
     factsGo: "We copied this when it was locked. 7 days after you said it isn't harm we clear who they are, all but the account's id, and then nobody can bring it back. We keep it while another case about them is open, and for good if one is reported.",
     cleared: "Details cleared", factsCleared: "The lock was a mistake and nothing was reported, so we cleared their name, phone number and the rest about them. The account's id stays.",
     fact: {

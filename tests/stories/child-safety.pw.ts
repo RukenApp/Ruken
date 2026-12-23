@@ -117,7 +117,7 @@ test("a reported case asks for its account to be closed for good, and says who a
 test("a wrong call asks about reports first, says what goes in 7 days, and sends what the page showed", async ({ page }) => {
   const at = await answers(page), sure = page.getByRole("dialog", { name: "Not harm?" });
   await open(page, "ChildSafety case");
-  await expect(room(page)).toContainText("If you say it isn't harm, we clear it 7 days later.");
+  await expect(room(page)).toContainText("If you say it isn't harm, 7 days later we clear who they are, all but the account's id, unless another case about them is open or reported.");
   // A number in the box says it was reported, so the card stays shut.
   await number(page).fill(" 12345 ");
   await button(page, "This isn't harm").click();
