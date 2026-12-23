@@ -113,7 +113,7 @@ test("the blue button of How we choose and For makers is on the first screen at 
     await page.setViewportSize(own);
     await openApp(page, path);
     await pageHasSettled(page);
-    const main = page.locator("[data-pad-first]");
+    const main = body(page).locator("[data-pad-first]");
     await expect(main).toHaveCount(1);
     await expect(main).toHaveCSS("background-color", "rgb(0, 110, 184)");
     await expect(main).toBeInViewport({ ratio: 1 });
