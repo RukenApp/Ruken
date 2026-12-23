@@ -9,6 +9,7 @@ import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
 import { GET } from "../../../src/routes/api/staff/held/+server.ts";
 import { POST } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
 import { load } from "../../../src/routes/staff/held/+page.server.ts";
+import { empty } from "../../support/empty.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -68,9 +69,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
-  await db.$executeRaw`ALTER TABLE "StaffRecord" DISABLE TRIGGER USER`;
-  await db.$executeRaw`TRUNCATE "User", "StaffRecord", "RateLimit" CASCADE`;
-  await db.$executeRaw`ALTER TABLE "StaffRecord" ENABLE TRIGGER USER`;
+  await empty(db, "User", "StaffRecord", "RateLimit");
   files = new MemoryFileStore();
   for (const id of ["leo", "mia", "rae", "ava"]) await db.user.create({ data: { id, name: "Name of " + id, email: id + "@example.test",
     phoneNumber: "+1312555010" + id.length + id.charCodeAt(0), makerPage: { create: { handle: id, name: "Name of " + id, listed: true } } } });

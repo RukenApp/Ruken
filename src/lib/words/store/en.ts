@@ -9,7 +9,7 @@ const keeps = "Everything you bought stays yours.";
 export const words = {
   title: "Store", pass: "Season pass", extra: "Extra",
   tile: {
-    from: (maker: string) => `Extras from ${maker}`, all: (count: number) => count === 1 ? "All 1 extra" : `All ${count} extras`,
+    from: (maker: string) => `Extras from ${maker}`, all: (count: number) => count === 1 ? "1 extra" : `All ${count} extras`,
     none: "No extras yet", noneLine: (maker: string) => `${maker} hasn't added any.`,
   },
   buy: (price: string) => `Buy · ${price}`, buyPass: (name: string, price: string) => `Buy ${name} · ${price}`,

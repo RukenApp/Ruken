@@ -29,6 +29,7 @@ import { load as account } from "../../../src/routes/staff/accounts/[id=id]/+pag
 import { load as reportedPageCase } from "../../../src/routes/staff/reports/page/[handle]/+page.server.ts";
 import { load as list } from "../../../src/routes/staff/child-safety/+page.server.ts";
 import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
+import { empty } from "../../support/empty.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork, pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -197,9 +198,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
-  for (const table of ["StaffRecord", "ChildSafetyCase", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER USER`);
-  await db.$executeRaw`TRUNCATE "User", "StaffRecord", "ChildSafetyCase", "AiCall", "RateLimit" CASCADE`;
-  for (const table of ["StaffRecord", "ChildSafetyCase", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
+  await empty(db, "User", "StaffRecord", "ChildSafetyCase", "AiCall", "RateLimit");
   files = new MemoryFileStore();
   for (const [n, id] of ["leo", "mia", "rae", "lena", "ava"].entries()) await db.user.create({ data: { id, name: "Name of " + id, email: id + "@example.test",
     phoneNumber: "+1312555010" + n, adultOn: new Date("2010-03-04"), countryCode: "US", regionCode: "IL", paperEmail: id + "@paper.test",

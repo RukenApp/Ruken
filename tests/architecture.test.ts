@@ -636,7 +636,8 @@ describe("the store and the kit", () => {
 
   /** Each place that names one of these tables, by its Prisma name or in a string, and what it asks of it. */
   function uses([path, source]: Source, tables: string[]) {
-    const own = new RegExp(`^(?:${tables.join("|")})s?$`), written = new RegExp(`\\b(?:${tables.join("|")})s?\\b`, "i");
+    // A second relation to one table is the plural and more, as `extraPurchasesAsMaker` is.
+    const own = new RegExp(`^(?:${tables.join("|")})(?:s\\w*)?$`), written = new RegExp(`\\b(?:${tables.join("|")})(?:s\\w*)?\\b`, "i");
     const found: { asks: string; text: string; home: string }[] = [];
     // Most files name none of them, and parsing all of src/ is slow.
     if (written.test(source ?? readFileSync(path, "utf8"))) (function visit(node: ts.Node) {
@@ -691,6 +692,7 @@ describe("the store and the kit", () => {
       [players, "tx.extraPurchase.update({})"], [players, 'tx["extraPurchase"].deleteMany({})'], [players, "const { extraPurchase } = tx; extraPurchase.delete({});"], [players, "tx.listingCheck.upsert({})"],
       [players, "tx.membershipCharge.updateMany({})"], ["src/features/membership/repository.ts", "tx.membershipRefund.delete({})"],
       [players, "tx.gameExtra.update({ data: { extraPurchases: { deleteMany: {} } } })"],
+      [players, "tx.user.update({ data: { extraPurchasesAsMaker: { deleteMany: {} } } })"],
       [players, 'tx.$executeRaw`DELETE FROM "ExtraPurchase" WHERE id = ${id}`'],
     ], [
       [players, "tx.extraPurchase.create({ data })"], [players, "tx.extraPurchase.findMany({ where: { userId } })"],

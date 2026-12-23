@@ -51,6 +51,24 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 
 **Changing `BETTER_AUTH_SECRET`** resets every staff code app, so each person sets theirs up again after a reset, the Owner by [Owner lost their phone](owner-lost-phone.md). It also makes every banned phone number unknown again, for good: only the scrambled copy is kept.
 
+### If a migration stops on its lock
+
+Every migration since Slice 8 waits 5 seconds for a table that is in use and then gives up. The deploy stops there and the Worker isn't touched. Prisma's log doesn't name the cause: it says `current transaction is aborted, commands ignored until end of transaction block`. Rehearsed on a local Postgres with Slice 9's files on 2026-12-23.
+
+**Nothing of that file is in the database**, because each file is one transaction. Files before it in the same deploy are in, and stay. But Prisma keeps the file as failed, and every later deploy refuses until someone says it was undone.
+
+1. Check that none of the tables the file creates is there. If one is, stop: something else went wrong.
+2. See what held the lock, in `pg_stat_activity`. Wait for it to end. Accounts are deleted at 09:17 UTC each day and other jobs run on the hour, so keep away from both.
+3. With the owner's word, because it writes to the live database, run this from the commit that was being deployed:
+
+   ```sh
+   pnpm exec prisma migrate resolve --rolled-back "$MIGRATION_FOLDER"
+   ```
+
+4. Run the deploy again. It starts with that file and goes on with those after it.
+
+Never mark the file as applied, and never run its rollback file: there is nothing to roll back.
+
 ### Historical preview measurement (2026-12-12)
 
 Done on `ruken-preview` (never production) from a cloud session with the scoped Cloudflare token, wrangler 4.173.1, timed with `date`:
