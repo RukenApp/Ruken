@@ -166,7 +166,8 @@ it("shows what it found on a waiting game and on a help answer, and says when it
   expect((await game()).ai).toEqual({ state: "limit" });
   await setLimit(5_000_000n);
   await checkGames(true);
-  await look(listening({ verdict: "no", sure: 97, saw: "wont_start" }));
+  // At 95 it would send the game back by itself, and nothing would be waiting.
+  await look(listening({ verdict: "no", sure: 94, saw: "wont_start" }));
   expect((await game()).ai).toEqual({ state: "sure", verdict: "no", saw: "wont_start" });
   // What it already found stays when it rests.
   expect((await game(createOffDecisions())).ai).toEqual({ state: "sure", verdict: "no", saw: "wont_start" });

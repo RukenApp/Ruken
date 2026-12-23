@@ -14,6 +14,9 @@ import type { DayStore, ReviewSnapshot } from "./ports.ts";
 import { GAME_STAFF_ROLES } from "./staff.ts";
 import type { Fix } from "./send-back.ts";
 
+/** A transaction somebody else opened, for a change that has to be kept with theirs. */
+export type Tx = Prisma.TransactionClient;
+
 const snapshot = {
   id: true, state: true, pendingPullId: true, pendingSince: true, livePullId: true, changedAt: true,
 } as const;
@@ -52,11 +55,11 @@ const details = {
 const reportedSelect = { ...snapshot, slug: true, name: true, reports: {
   orderBy: [{ changedAt: "desc" }, { id: "asc" }], select: { reason: true, note: true, madeAt: true, changedAt: true },
 } } satisfies Prisma.GameSelect;
-function reportCase(db: Prisma.TransactionClient, slug: string) {
+function reportCase(db: Tx, slug: string) {
   return db.game.findFirst({ where: { slug, reports: { some: {} } }, select: reportedSelect });
 }
 /** Every reported game as its case reads it, and what the queue says of it. */
-async function reportCases(db: Prisma.TransactionClient, userId: string) {
+async function reportCases(db: Tx, userId: string) {
   const where = { reports: { some: {} } };
   const about = await db.game.findMany({ where, select: { id: true, makerUserId: true, reports: { select: { userId: true, madeAt: true } } } });
   const games = await db.game.findMany({ where: { ...where, id: { in: about.map(({ id }) => id) } }, select: reportedSelect });
@@ -67,18 +70,18 @@ async function reportCases(db: Prisma.TransactionClient, userId: string) {
 }
 
 /** Whose case a game is: its maker's, and everyone's who reported it. */
-export async function whoseGame(db: Prisma.TransactionClient, where: Prisma.GameWhereUniqueInput): Promise<Whose> {
+export async function whoseGame(db: Tx, where: Prisma.GameWhereUniqueInput): Promise<Whose> {
   const { makerUserId, reports } = await db.game.findUniqueOrThrow({ where, select: { makerUserId: true, reports: { select: { userId: true } } } });
   return { writer: makerUserId, reporters: reports.map(({ userId }) => userId) };
 }
 
 /** Who reported a game counts when its reports are decided, or it is taken down. */
-async function pressOn(tx: Prisma.TransactionClient, by: Decider, id: string, reports: boolean) {
+async function pressOn(tx: Tx, by: Decider, id: string, reports: boolean) {
   const whose = await whoseGame(tx, { id });
   return decided(tx, by, reports ? whose : { ...whose, reporters: [] });
 }
 
-async function taken(db: Prisma.TransactionClient, day: Date) {
+async function taken(db: Tx, day: Date) {
   const yeses = await db.gameReview.findMany({
     where: { goesOutOn: day, decision: "accepted", outcome: null },
     select: { pullId: true, decidedAt: true, game: { select: snapshot } },
@@ -90,20 +93,20 @@ async function taken(db: Prisma.TransactionClient, day: Date) {
  * The ask to look again at one of a game's decisions that no person has answered. Its subject is the review it is about, so
  * there is one for each decision.
  */
-async function openAsk(db: Prisma.TransactionClient, gameId: string) {
+async function openAsk(db: Tx, gameId: string) {
   const reviews = await db.gameReview.findMany({ where: { gameId, decision: "sent_back" }, select: { id: true } });
   return db.appeal.findFirst({ where: { subjectKind: "game", subjectId: { in: reviews.map(({ id }) => id) }, decidedAt: null }, select: { id: true, userId: true, words: true } });
 }
 
 /** A person's decision answers the ask, on the day it goes out. The AI decides nothing while one is open. */
-async function answerAsk(tx: Prisma.TransactionClient, { gameId, staffUserId, decision }: { gameId: string; staffUserId: string; decision: Decision["decision"] }, at: Date) {
+async function answerAsk(tx: Tx, { gameId, staffUserId, decision }: { gameId: string; staffUserId: string; decision: Decision["decision"] }, at: Date) {
   const ask = await openAsk(tx, gameId), changed = decision === "accepted";
   if (!ask) return;
   await tx.appeal.update({ where: { id: ask.id }, data: { decision: changed ? "changed" : "kept", decidedById: staffUserId, decidedAt: at } });
   await tell(tx, { userId: ask.userId, kind: changed ? "appeal_changed" : "appeal_kept", aboutGame: true, at });
 }
 
-async function firstGameStaff(db: Prisma.TransactionClient) {
+async function firstGameStaff(db: Tx) {
   const row = await db.staffAssignment.findFirst({
     where: { role: { in: [...GAME_STAFF_ROLES] } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: { userId: true },
@@ -116,7 +119,7 @@ const ASKS = { max: 5, windowMs: 86_400_000 };
 
 export function checksRepository(clock: Clock, db = prisma()) {
   const now = () => new Date(clock.epochMs());
-  function store(tx: Prisma.TransactionClient) {
+  function store(tx: Tx) {
     const games = gamesRepository(db, tx);
     return {
       async lock(id: string) {
@@ -177,8 +180,8 @@ export function checksRepository(clock: Clock, db = prisma()) {
       return "granted";
     }),
     /** Runs in a transaction of its own, or in `within`. */
-    async locked<T>(work: (rows: ReturnType<typeof store>) => Promise<T>, within?: Prisma.TransactionClient) {
-      const run = async (tx: Prisma.TransactionClient) => {
+    async locked<T>(work: (rows: ReturnType<typeof store>) => Promise<T>, within?: Tx) {
+      const run = async (tx: Tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(7340113)`;
         return work(store(tx));
       };
