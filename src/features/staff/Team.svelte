@@ -9,6 +9,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import AddPerson, { type Sample as AddSample } from "./AddPerson.svelte";
+  import KeepClear from "./KeepClear.svelte";
   import { personAddress, type TeamRow, type TeamView } from "./rooms/people.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf } from "./views.ts";
@@ -36,6 +37,7 @@
   {/each}</div>
 {/snippet}
 
+<KeepClear />
 <StaffPage {onback} title={w.title} room="people" back="/staff/desk" phase={adding ? "adding" : "ready"} blocked={adding}>
   <p>{solo ? w.soloLine : w.line}</p>
   <Button wide onclick={() => { toast = ""; adding = true; }}>{w.add}</Button>

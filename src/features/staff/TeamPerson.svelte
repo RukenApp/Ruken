@@ -11,6 +11,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { StaffJob } from "./jobs.ts";
   import { pressTeam, type PersonView } from "./rooms/people.browser.ts";
+  import KeepClear from "./KeepClear.svelte";
   import StaffPage from "./StaffPage.svelte";
   import TeamAsk, { type Ask, type Picked } from "./TeamAsk.svelte";
   import { dayOf, waited } from "./views.ts";
@@ -95,6 +96,7 @@
   }
 </script>
 
+<KeepClear />
 <StaffPage {onback} title={words.team.title} room="people" back="/staff/people" phase={ask ? "asking" : saving ? "saving" : "ready"} blocked={!!ask}>
   <h1>{now.own ? words.team.you(now.name) : now.name}</h1>
   <div>{#each facts as fact (fact)}<p>{fact}</p>{/each}</div>
@@ -148,10 +150,6 @@
 {#key toast}{#if toast}<Toast message={toast.message} kind={toast.failed ? "note" : "plain"} stays={!!first?.said} ongone={() => toast = undefined} />{/if}{/key}
 
 <style>
-  /* A control that takes the focus stays clear of the top row, and of a message at the foot. */
-  :global([data-staff-room="people"] main button) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) calc(var(--toast-bottom) + 2 * var(--target)); }
-  /* Room to scroll the last buttons out from under that message, while it shows. */
-  :global(body:has(.toast) [data-staff-room="people"] main) { padding-bottom: calc(var(--toast-bottom) + 2 * var(--target)); }
   /* In line with the switches round it, with the tick where they have theirs. */
   .has { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--target-big); padding: var(--space-2) var(--space-3) var(--space-2) 0; line-height: var(--line-tight); }
   .has span { display: grid; gap: var(--space-1); min-width: 0; }
