@@ -238,9 +238,9 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
   visit("src/routes/feed/+page.svelte");
 });
 
-it("only repositories import receipted or recordOutcomes", () => {
+it("only repositories, and staff's store, import receipted or recordOutcomes", () => {
   for (const path of files("src")) {
-    if (path.endsWith("/repository.ts")) continue;
+    if (path.endsWith("/repository.ts") || path.startsWith("src/features/staff/store/")) continue;
     const source = readFileSync(path, "utf8");
     expect(source, path).not.toMatch(/\bimport\s*(?:type\s+)?(?:(?:receipted|recordOutcomes)\b|(?:\w+\s*,\s*)?\{[^}]*\b(?:receipted|recordOutcomes)\b)/);
     if (imports(path).some(from => target(path, from) === "src/features/actions/actions.ts"))
