@@ -127,7 +127,7 @@ test("a wrong call asks about reports first, says what goes in 7 days, and sends
   await button(page, "This isn't harm").click();
   await expect(sure).toContainText("Only if you haven't reported it. If you have, go back and type the number.");
   await expect(sure).toContainText("It goes back to Held");
-  await expect(sure).toContainText("In 7 days we clear their name, phone number and everything else we copied about them, and then nobody can bring it back.");
+  await expect(sure).toContainText("After 7 days we clear their name, phone number and everything else we copied about them, and then nobody can bring it back.");
   // One that fails says so, and nothing is sent again by itself.
   at.status = 409;
   await sure.getByRole("button", { name: "This isn't harm", exact: true }).click();

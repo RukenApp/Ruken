@@ -371,7 +371,7 @@ export const words = {
     by: (name: string, age: string) => `Reported by ${name} · ${age}. Kept safe.`, you: "you", numberWas: (number: string) => `Report number ${number}`,
     wrong: "This isn't harm", wrongSure: "Not harm?", wrongAsk: "Only if you haven't reported it. If you have, go back and type the number.", wrongLine: "It goes back to Held, and someone decides there as usual.",
     wrongGone: "Their account is gone, so the picture can't go back to Held. It stays locked, and we delete it with the details.",
-    wrongClears: "In 7 days we clear their name, phone number and everything else we copied about them, and then nobody can bring it back. We wait while another picture of theirs is locked or was reported.",
+    wrongClears: "After 7 days we clear their name, phone number and everything else we copied about them, and then nobody can bring it back. We wait while another picture of theirs is locked or was reported.",
     back: "It's back in Held.", kept: "Closed. The page is gone, so the picture stays locked until we delete it.", closed: (age: string) => `You said it isn't harm · ${age}.`,
     late: "Did you report it after all? Type the number while the details are still here. We lock the picture again and keep everything.",
     closeTitle: "The account", closeLine: "If you close it, they read that they broke our rules. Nothing they see says what you reported.",
