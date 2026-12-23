@@ -30,7 +30,7 @@ export { purgePreviewAccounts } from "./deletion.ts";
 export { outcomes, type AgeOutcome } from "./age-check.ts";
 export { placeWarning, placeWords, WORDS as COMPUTER_WORDS } from "./computer-keys.ts";
 export { newBrowserValue, PENDING_MS } from "./pending-sign-up.ts";
-export { isAdultOn } from "./age.ts";
+export { isAdultOn, isOldEnough } from "./age.ts";
 export { setBirthDate, isKnownAdult } from "./birthday.ts";
 export { typedNumber, shownAs } from "./phone.ts";
 export type { ParentChoice, ParentPage } from "./parent-asks.ts";

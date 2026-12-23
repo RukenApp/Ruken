@@ -350,7 +350,7 @@ export const words = {
     line: "Anything that could harm a child is locked and kept here. Only you can open it. You report it to the national tip line.",
     none: "Nothing to report", waiting: "Not reported yet", answered: "Reported and closed",
     toReport: (n: number, age: string) => n === 1 ? `1 to report, locked ${age}` : `${n} to report, the first locked ${age}`,
-    kinds: { photo: "A picture on a profile", banner: "A banner on a profile" },
+    kinds: { photo: "A picture on a profile", banner: "A banner on a profile", words: "Words in a post" },
     row: (name: string, said: string) => `${name} · ${said}`,
     locked: (age: string) => `locked ${age}`, reported: (age: string) => `reported ${age}`, notHarm: (age: string) => `not harm, ${age}`,
     putUp: "Pictures on their page", replaced: "This picture isn't the same now. They may have changed it, or someone on staff may have locked it. Open the page again to see what's there.",

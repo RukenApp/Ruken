@@ -182,6 +182,7 @@ it("derives the seal's key and the banned phones' key from the auth secret, each
         const { root } = rootOf("https://ruken.io", production);
         expect(root.staff.sealKey).toEqual(await expected(secret, "ruken-staff-code-app"));
         expect(root.bans.phoneKey).toEqual(await expected(secret, "ruken-banned-phone"));
+        expect(root.looks.saidKey).toEqual(await expected(secret, "ruken-look-fingerprint"));
         expect(root.staff.sealKey).not.toEqual(root.bans.phoneKey);
         expect(root.staff.sealKey).toHaveLength(32);
       }
@@ -205,6 +206,7 @@ it("makes no key from an empty secret, and still builds the rest of the root", a
       expect(root.links.name).toBe("local");
       expect(() => root.staff.sealKey).toThrow("BETTER_AUTH_SECRET");
       expect(() => root.bans.phoneKey).toThrow("BETTER_AUTH_SECRET");
+      expect(() => root.looks.saidKey).toThrow("BETTER_AUTH_SECRET");
     }
   } finally {
     if (before === undefined) delete bindings.BETTER_AUTH_SECRET;

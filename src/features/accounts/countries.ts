@@ -351,6 +351,14 @@ export function minAgeIn(countryCode: string | null, regionCode: string | null):
   return country?.subdivisions?.find(({ code }) => code === regionCode)?.minAge ?? MIN_AGE;
 }
 
+/** As `minAgeIn`, but for someone whose country or region isn't known, it is the highest that it could be. */
+export function strictestAgeIn(countryCode: string | null, regionCode: string | null): number {
+  const country = COUNTRIES.find(({ code }) => code === countryCode);
+  const regions = (country ? [country] : COUNTRIES).flatMap(({ subdivisions }) => subdivisions ?? []);
+  if (country && regions.some(({ code }) => code === regionCode)) return minAgeIn(countryCode, regionCode);
+  return Math.max(MIN_AGE, ...regions.map(({ minAge }) => minAge ?? MIN_AGE));
+}
+
 /** Whether the youngest age depends on the region, so sign-up asks for it before it keeps or texts anything. */
 export function regionSetsAge(country: CountryEntry): boolean {
   return !!country.subdivisions?.some(({ minAge }) => minAge !== undefined);

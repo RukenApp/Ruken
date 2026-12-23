@@ -2,13 +2,14 @@ import { apartOf, apartSql, notApart, relationTo } from "../people/people.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
 import { decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
-import { appendRecord, tell } from "../record/record.ts";
+import { appendRecord, tell, wantLook } from "../record/record.ts";
 import type { PostKind, ReportReason, ReviewChange, ReviewPage, ReviewRepository } from "./ports.ts";
 import { reportLimit } from "./reports.ts";
 import { minimumSeconds } from "./rules.ts";
@@ -23,7 +24,8 @@ const visible = (viewer: Player | null) => ({
   ...live, ageRating: { in: visibleAges(viewer) },
 });
 
-export function reviewRepository(clock = systemClock): ReviewRepository {
+/** What saves words is given the `looker` that will look at them. Without one, nothing is written down to look at. */
+export function reviewRepository(clock = systemClock, looker: Pick<Looker, "name"> = { name: "off" }): ReviewRepository {
   return {
     game: (viewer, slug) => prisma().game.findFirst({ where: { slug, ...visible(viewer) }, select: { id: true } }),
     async save(viewer, id, change) {
@@ -45,7 +47,7 @@ export function reviewRepository(clock = systemClock): ReviewRepository {
       }
       return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, asked), limit }, async (tx, now) => {
         if (!canReport) return 404;
-        if (change.kind !== "review") return onPost(tx, viewer, change, now, muted);
+        if (change.kind !== "review") return onPost(tx, viewer, change, now, muted, looker);
         const { gameId, input } = change;
         const game = await tx.game.findFirst({ where: { id: gameId, ...visible(viewer) }, select: { makerUserId: true } });
         if (!game) return 404;
@@ -54,7 +56,7 @@ export function reviewRepository(clock = systemClock): ReviewRepository {
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
         await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE "gameId" = ${gameId} AND "userId" = ${userId} FOR UPDATE`;
         const where = { gameId_userId: { gameId, userId } };
-        const prior = await tx.playerReview.findUnique({ where, select: { hiddenAt: true, changedAt: true } });
+        const prior = await tx.playerReview.findUnique({ where, select: { hiddenAt: true, changedAt: true, words: true } });
         if (!input) {
           await tx.playerReview.deleteMany({ where: { gameId, userId } });
           return { result: { deleted: true } };
@@ -64,6 +66,8 @@ export function reviewRepository(clock = systemClock): ReviewRepository {
         const data = { ...input, playedSeconds: played.seconds, changedAt: revision(now, prior) };
         const result = await tx.playerReview.upsert({ where, update: data, select: { id: true },
           create: { ...data, userId, gameId, madeAt: now, fromPlaytest: played.playtestOnly } });
+        // Words that were taken out are a change too: an answer about them is thrown away. Stars alone need no look.
+        if (input.words || prior?.words) await wantLook(tx, looker, { kind: "review", thingId: result.id, personId: userId, at: now });
         return { result };
       }, clock);
     },
@@ -74,7 +78,7 @@ function revision(now: Date, prior: { changedAt: Date } | null) {
   return prior && prior.changedAt >= now ? new Date(prior.changedAt.getTime() + 1) : now;
 }
 
-async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { kind: "review" }>, now: Date, muted: string[]): Promise<Effect> {
+async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { kind: "review" }>, now: Date, muted: string[], looker: Pick<Looker, "name">): Promise<Effect> {
   const { userId } = viewer, { reviewId } = change;
   if (change.kind === "moderate-review" && !await staff(tx, userId)) return 404;
   const held = change.kind === "moderate-review" ? await holdPeople(tx, change.post, reviewId) : undefined;
@@ -109,6 +113,7 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
       (answer && (!visibleAnswer || answer.userId !== userId))) return 404;
     const data = { words: change.words, changedAt: revision(now, answer) };
     await tx.reviewAnswer.upsert({ where: { reviewId }, create: { ...data, reviewId, userId, madeAt: now }, update: data });
+    await wantLook(tx, looker, { kind: "answer", thingId: reviewId, personId: userId, at: now });
     return { result: { id: reviewId } };
   }
   const onAnswer = change.post === "answer";
@@ -165,13 +170,16 @@ async function closeReports(tx: Tx, kind: PostKind, reviewId: string, hidden: bo
 /**
  * Hides a reported review or answer until a person looks, and answers who wrote it. It hides nothing, and answers null, once
  * it is hidden already, its words have changed since `changedAt`, or no report on it from before `at`, when the AI read it, is
- * open. A person who left it up closed those, so a newer one is for a person.
+ * open. A person who left it up closed those, so a newer one is for a person. Only possible harm to a child is hidden with no
+ * report (`harm`), and wherever its game or its writer stands by now.
  */
-export async function hideReview(tx: Tx, kind: PostKind, id: string, changedAt: Date, reason: ReportReason, at: Date): Promise<string | null> {
+export async function hideReview(tx: Tx, kind: PostKind, id: string, changedAt: Date, reason: ReportReason, at: Date, harm = false): Promise<string | null> {
   const onAnswer = kind === "answer";
   await holdPeople(tx, kind, id);
   await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
-  const review = await tx.playerReview.findFirst({ where: { id, ...up, game: live, ...onAnswer && { answer: up }, reports: { some: { onAnswer, ...active, madeAt: { lte: at } } } },
+  const shown = { hiddenAt: null }, harmful = onAnswer ? { answer: shown } : shown;
+  const reported = { ...up, game: live, ...onAnswer && { answer: up }, reports: { some: { onAnswer, ...active, madeAt: { lte: at } } } };
+  const review = await tx.playerReview.findFirst({ where: { id, ...harm ? harmful : reported },
     select: { userId: true, changedAt: true, answer: { select: { userId: true, changedAt: true } } } });
   const post = onAnswer ? review?.answer : review;
   if (!post || +post.changedAt !== +changedAt) return null;

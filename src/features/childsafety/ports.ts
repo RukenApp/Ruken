@@ -1,5 +1,5 @@
-/** What a locked thing was. Slice 10a's fan clips add theirs here. */
-export type SafetyKind = "photo" | "banner";
+/** What a locked thing was. `words` is what somebody wrote in a post, kept as a text file. Slice 10a's fan clips add theirs here. */
+export type SafetyKind = "photo" | "banner" | "words";
 
 /** What a report needs that we hold, copied when the thing is locked, because the account may go later. */
 export type SafetyFacts = {

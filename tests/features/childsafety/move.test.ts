@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { bringBack, keepLocked, quarantine } from "../../../src/features/childsafety/move.ts";
+import { bringBack, keepLocked, keepWords, quarantine } from "../../../src/features/childsafety/move.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { cameraNotes, join, jpegFile, segment } from "../../support/picture-files.ts";
 
@@ -52,6 +52,15 @@ it("never writes over a file that is already there, and deletes neither when the
     expect(await both(files)).toEqual([[...other], [...plain]]);
     await expect(move(await store(null, null), place, held)).rejects.toThrow("isn't there");
   }
+});
+
+it("keeps what somebody wrote as it was, and says so when the copy isn't the same", async () => {
+  const files = await store(null, null), words = "Olá, \u{1F319}\nsecond line";
+  await keepWords(files, place.lockedKey, words);
+  expect(await both(files)).toEqual([null, [...new TextEncoder().encode(words)]]);
+  const put = files.put.bind(files);
+  files.put = (to, bytes) => put(to, bytes.slice(1));
+  await expect(keepWords(files, place.lockedKey, words)).rejects.toThrow("isn't the same");
 });
 
 it("leaves a bad copy alone once the case is no longer held", async () => {

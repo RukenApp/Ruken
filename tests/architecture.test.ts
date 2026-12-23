@@ -432,6 +432,15 @@ it("stores a picture a person sends only from the two places that clean it", () 
   ]);
 });
 
+it("every route that saves what people post writes down its look, and has it looked at", () => {
+  // Taking a review away saves no words.
+  const saves = files("src/routes").flatMap(path => [...readFileSync(path, "utf8")
+    .matchAll(/^.*\b(?:saveReview|answerReview|startTalk|editTalk|reply|editReply)\((?:review|talk)Repository\(.*$/gm)]
+    .filter(([line]) => !line.includes("params.slug, null)")).map(([line]) => [path, line.trim()] as const));
+  expect(saves).toHaveLength(8);
+  for (const [path, line] of saves) expect(line, path).toMatch(/\bandLook\(.*Repository\((?:undefined, ){1,2}(?:event\.locals\.|locals\.)?root\.looker\)/);
+});
+
 it("keeps SvelteKit's origin protection for form actions", () => {
   // SvelteKit 3 is configured in vite.config.ts in this app.
   const configs = readdirSync(".").filter(name => /^(vite|svelte)\.config\.[cm]?[jt]s$/.test(name));
@@ -582,6 +591,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     childsafety: "The Owner's cases",
     gamefiles: "Game files only",
     games: "Maker credits remain visible",
+    looks: "What the AI reads of a post, whoever limited whom",
     membership: "Own membership",
     people: "Owns the rule",
     play: "Own sessions",

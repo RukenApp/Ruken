@@ -2,13 +2,14 @@ import { apartOf, apartSql, notApart, restrictedSql } from "../people/people.ts"
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
 import { actionLimit, decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
-import { appendRecord, tell } from "../record/record.ts";
+import { appendRecord, tell, wantLook } from "../record/record.ts";
 import type { Change, Post, Reason, Sort, TalkRepository } from "./ports.ts";
 import { mayPost, pageSize } from "./rules.ts";
 
@@ -85,7 +86,8 @@ async function playedGame(viewer: Player, change: Change) {
   return { gameId: game.id, ...(await playedSecondsOf(viewer.userId, game.id)) };
 }
 
-export function talkRepository(clock = systemClock, nextId?: () => string): TalkRepository {
+/** What saves words is given the `looker` that will look at them. Without one, nothing is written down to look at. */
+export function talkRepository(clock = systemClock, nextId?: () => string, looker: Pick<Looker, "name"> = { name: "off" }): TalkRepository {
   return {
     game: (viewer, slug) => prisma().game.findFirst({ where: { slug, ...live(viewer) }, select: { id: true } }),
     async save(viewer, id, change) {
@@ -103,7 +105,7 @@ export function talkRepository(clock = systemClock, nextId?: () => string): Talk
           if (result.allowed) played = await playedGame(viewer, change);
           return result;
         } },
-      (tx, now) => apply(tx, viewer, change, now, played, user, nextId), clock);
+      (tx, now) => apply(tx, viewer, change, now, played, user, looker, nextId), clock);
     },
   };
 }
@@ -149,13 +151,14 @@ async function mark(tx: Tx, post: Post, talkId: string, data: { hiddenAt?: Date 
 /**
  * Hides a reported topic or reply until a person looks, and answers who wrote it. It hides nothing, and answers null, once it is
  * hidden already, its words have changed since `changedAt`, or no report on it from before `at`, when the AI read it, is open. A
- * person who left it up closed those, so a newer one is for a person.
+ * person who left it up closed those, so a newer one is for a person. Only possible harm to a child is hidden with no report
+ * (`harm`), and wherever its game or its writer stands by now.
  */
-export async function hideTalk(tx: Tx, post: Post, changedAt: Date, reason: Reason, at: Date): Promise<string | null> {
+export async function hideTalk(tx: Tx, post: Post, changedAt: Date, reason: Reason, at: Date, harm = false): Promise<string | null> {
   const talkId = await lockPost(tx, post), select = { userId: true, changedAt: true } as const, reports = { some: { user: active, madeAt: { lte: at } } };
   if (!talkId) return null;
-  const found = "talkId" in post ? await tx.talk.findFirst({ where: { id: talkId, ...visible, reports }, select })
-    : await tx.talkReply.findFirst({ where: { id: post.replyId, ...replyInView, talk: visible, reports }, select });
+  const found = "talkId" in post ? await tx.talk.findFirst({ where: { id: talkId, ...harm ? { hiddenAt: null } : { ...visible, reports } }, select })
+    : await tx.talkReply.findFirst({ where: { id: post.replyId, ...harm ? { hiddenAt: null } : { ...replyInView, talk: visible, reports } }, select });
   if (!found || +found.changedAt !== +changedAt) return null;
   await mark(tx, post, talkId, { hiddenAt: at, hiddenById: null, hiddenReason: reason });
   return found.userId;
@@ -184,8 +187,9 @@ async function recount(tx: Tx, talkId: string) {
 }
 
 async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: Awaited<ReturnType<typeof playedGame>>,
-  user: Prisma.UserWhereInput, nextId?: () => string): Promise<Refusal | { result: Result }> {
+  user: Prisma.UserWhereInput, looker: Pick<Looker, "name">, nextId?: () => string): Promise<Refusal | { result: Result }> {
   const { userId } = viewer;
+  const look = (kind: "talk" | "reply", thingId: string) => wantLook(tx, looker, { kind, thingId, personId: userId, at: now });
   const dates = { madeAt: now, changedAt: now };
   const writer = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR SHARE`;
@@ -194,8 +198,9 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     const game = await tx.game.findFirst({ where: { id: change.gameId, ...live(viewer) }, select: gameFields });
     if (!game) return 404;
     if (!mayPost(game.makerUserId === userId, played?.gameId === game.id ? played.seconds : 0)) return 403;
-    return { result: await tx.talk.create({ data: { id: nextId?.(), gameId: game.id, userId, ...change.topic, ...dates },
-      select: { id: true } }) };
+    const result = await tx.talk.create({ data: { id: nextId?.(), gameId: game.id, userId, ...change.topic, ...dates }, select: { id: true } });
+    await look("talk", result.id);
+    return { result };
   }
 
   // Always lock the talk before a reply, matching account deletion. Recheck visibility after waiting.
@@ -235,6 +240,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     const result = await tx.talkReply.create({ data: { id: nextId?.(), talkId, userId, parentId, words: change.words, ...dates },
       select: { id: true } });
     await recount(tx, talkId);
+    await look("reply", result.id);
     return { result };
   }
 
@@ -298,6 +304,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
   const changedAt = new Date(Math.max(now.getTime(), target.changedAt.getTime() + 1));
   if (change.kind === "edit-talk") await tx.talk.update({ where: { id: talkId }, data: { ...change.topic, changedAt } });
   if (change.kind === "edit-reply") await tx.talkReply.update({ where: { id: change.replyId }, data: { words: change.words, changedAt } });
+  await look(replyId ? "reply" : "talk", replyId ?? talkId);
   return { result: { changed: true } };
 }
 

@@ -3,6 +3,7 @@ import { CALENDAR_ZONE, chicagoDayOf } from "../../lib/clock.ts";
 import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import type { Looker } from "../../lib/server/looker.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
 import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, FreeAiCall, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
 import { stopFor } from "./stops.ts";
@@ -185,6 +186,11 @@ const monthDay = (at: Date) => chicagoDayOf(at.getTime()).slice(0, 8) + "01";
 const monthOf = (at: Date) => dateOf(monthDay(at));
 /** When a day starts in Chicago. */
 const startOf = (day: Temporal.PlainDate) => new Date(day.toZonedDateTime(CALENDAR_ZONE).epochMilliseconds);
+/** The Chicago day that this is in, when it starts, and when the next one does. */
+export function chicagoDay(at: Date) {
+  const day = Temporal.PlainDate.from(chicagoDayOf(at.getTime()));
+  return { day: day.toString(), from: startOf(day), to: startOf(day.add({ days: 1 })) };
+}
 
 /** The last full Chicago week, Monday to Monday. It is over, so no new call can join it. */
 function lastWeek(now: Date) {
@@ -257,10 +263,13 @@ export async function lanesOver(db: Tx = prisma()): Promise<AiLane[]> {
   const off = new Set((await db.staffSwitch.findMany({ where: { name: { in: LANES.map(overName) }, off: true }, select: { name: true } })).map(({ name }) => name));
   return LANES.filter(lane => off.has(overName(lane)));
 }
+async function turnOff(tx: Tx, name: string, why: string, at: Date) {
+  const row = { off: true, why, byId: "system", at };
+  await tx.staffSwitch.upsert({ where: { name }, create: { name, ...row }, update: row });
+}
 /** Stops a lane whose call cost more than was set aside, with a line for each such call. What it says it can cost is wrong, so the limit no longer holds. */
 async function stopLane(tx: Tx, lane: AiLane, aiCallId: string, at: Date) {
-  const row = { off: true, why: "A call cost more than was set aside for it", byId: "system", at };
-  await tx.staffSwitch.upsert({ where: { name: overName(lane) }, create: { name: overName(lane), ...row }, update: row });
+  await turnOff(tx, overName(lane), "A call cost more than was set aside for it", at);
   await appendRecord(tx, { actor: "ai", at, action: "ai.over", room: "ai", aiCallId, detail: { lane } });
 }
 
@@ -282,7 +291,7 @@ export const setAside = ({ lane, micros, at }: { lane: AiLane; micros: number; a
   await lockAiLimit(tx);
   await countLost(tx, at);
   if ((await lanesOver(tx)).includes(lane)) return "over";
-  const month = monthDay(at), today = startOf(Temporal.PlainDate.from(chicagoDayOf(at.getTime())));
+  const month = monthDay(at), today = chicagoDay(at).from;
   // One statement, so a call that ends in this moment is seen as held or as spent, and never as neither.
   const [used] = await tx.$queryRaw<{ limit: bigint; month: bigint; day: bigint }[]>`
     SELECT coalesce((SELECT "limitMicros" FROM "AiBudget" WHERE "month" <= ${month}::date ORDER BY "month" DESC LIMIT 1), 0)::bigint AS "limit",
@@ -309,3 +318,41 @@ export async function settle(tx: Tx, hold: AiHold, call: NewAiCall): Promise<str
   if (call.costMicros > hold.micros) await stopLane(tx, hold.lane, id, call.at);
   return id;
 }
+
+const LOOKS = "ai_looks", LOOK_MESSAGES = "ai_look_messages", LOOK_HIDE = "ai_look_hide", LOOKS_REST = "ai_looks_rest";
+/**
+ * What the AI may do with what people post. All of it starts off: no row means off here, and Slice 8's switches are on with none.
+ * `rests` is a stop that lasts until a person ends it.
+ */
+export async function looksOn(db: Tx = prisma()) {
+  const rows = await db.staffSwitch.findMany({ where: { name: { in: [LOOKS, LOOK_MESSAGES, LOOK_HIDE, LOOKS_REST] } }, select: { name: true, off: true } });
+  const on = (name: string) => rows.some(row => row.name === name && !row.off), looks = on(LOOKS);
+  return { looks, messages: looks && on(LOOK_MESSAGES), hide: looks && on(LOOK_HIDE), rests: rows.some(row => row.name === LOOKS_REST && row.off) };
+}
+/** Stops every look: the company's credit is used up, or it turns our key away. Only taking the row away ends it. */
+export const restLooks = (tx: Tx, why: "money" | "key", at: Date) => turnOff(tx, LOOKS_REST, why, at);
+
+/** The same words need no second look for this long. */
+export const LOOK_LASTS_MS = 30 * 86400_000;
+
+/**
+ * Writes down that a post has new words to look at, in the transaction that saves them. An edit starts the row again: its `round`
+ * goes up, so an answer about the old words is thrown away, and what staff had to decide about those closes. Nothing is written
+ * with no checker or while the looks are off. The post is locked before this, and never after.
+ */
+export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kind: string; thingId: string; personId: string; at: Date }): Promise<void> {
+  if (looker.name === "off") return;
+  const { kind, thingId, personId, at } = post, old = new Date(at.getTime() - LOOK_LASTS_MS);
+  await tx.$executeRaw`
+    INSERT INTO "AiLook" ("kind", "thingId", "personId", "state", "dueAt", "at")
+    SELECT ${kind}::text, ${thingId}::text, ${personId}::text, 'waiting', ${at}::timestamptz, ${at}::timestamptz
+    FROM "StaffSwitch" WHERE "name" = ${LOOKS} AND NOT "off"
+    ON CONFLICT ("kind", "thingId") DO UPDATE SET "personId" = EXCLUDED."personId", "state" = 'waiting', "round" = "AiLook"."round" + 1, "tries" = 0,
+      "dueAt" = EXCLUDED."dueAt", "at" = EXCLUDED."at", "leaseUntil" = NULL, "doneAt" = NULL,
+      "said" = CASE WHEN coalesce("AiLook"."doneAt", "AiLook"."at") > ${old}::timestamptz THEN "AiLook"."said" END`;
+  await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
+}
+
+/** What the newest calls for these purposes came to, the newest first. */
+export const lastCalls = (purposes: string[], take: number) =>
+  prisma().aiCall.findMany({ where: { purpose: { in: purposes } }, orderBy: newest, take, select: { at: true, answer: true } });

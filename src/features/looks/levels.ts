@@ -1,5 +1,5 @@
 // What the numbers mean (AI moderation spec, section 3). It only says so: hiding, listing and locking are done elsewhere.
-import type { Answer, Glanced, Looked } from "../../lib/server/looker.ts";
+import type { Answer, Flag, Glanced, Looked } from "../../lib/server/looker.ts";
 import type { Kind, Word } from "./ports.ts";
 import { isA, rowsFor } from "./questions.ts";
 
@@ -38,3 +38,12 @@ export function judgeFree(kind: Kind, glanced: Extract<Glanced, { got: "flags" |
     if (row.use === "harm" && glanced.flags.some(flag => flag === row.name)) return { say: "unsure", reason: row.reason };
   return { say: "fine" };
 }
+
+/** An answer as it is kept for the same words, with no cost. `flags` is the free checker's. */
+export type Said =
+  | { readonly got: "answers"; readonly answers: Readonly<Record<string, Answer>> }
+  | { readonly got: "flags"; readonly flags: readonly Flag[] }
+  | { readonly got: "refused" | "unread" };
+/** What either checker's answer comes to. */
+export const wordOf = (kind: Kind, wrote: string, said: Said): Word =>
+  said.got === "flags" ? judgeFree(kind, said) : judge(kind, wrote, { ...said, costMicros: 0 });
