@@ -34,7 +34,7 @@ Removing `routes` from `wrangler.jsonc` does **not** release `ruken.io`. Keep me
 
 ### Going back past Slice 8 (Staff)
 
-An older version ignores what newer tables say, and the tables stay. **Fix forward first.** If the Worker does go back past one of these, tell the owner within the hour. Each row adds to the ones under it that were passed too.
+An older version ignores what newer tables say, and the tables stay. **Fix forward first.** If the Worker does go back past one of these, tell the owner within the hour. Going back past a row also brings everything in the rows above it.
 
 | Back past | What the older version does |
 |---|---|
