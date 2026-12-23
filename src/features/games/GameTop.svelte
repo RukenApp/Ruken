@@ -156,10 +156,11 @@
   {#if notes}<div class="notes">{@render notes(onplay)}</div>{/if}
 </section>
 <style>
+  /* What takes the focus stays clear of the top row, or a gamepad skips what is beside it. */
+  section :global(button) { scroll-margin-block-start: calc(var(--top-row-height) + var(--space-2)); }
   .badge { display: inline-flex; vertical-align: middle; color: var(--pg-accent); --icon: var(--space-6); }
   .maker { display: flex; gap: var(--space-2); align-items: center; }
   .maker strong { margin-right: auto; min-width: 0; }
-  .maker :global(button) { scroll-margin-block-start: var(--top-row-height); }
   .maker :global(.follow) { padding-inline: var(--space-3); color: var(--pg-text); }
   .maker :global(.round:not(.rk-glass)), .actions :global(.round:not(.rk-glass)) { background: var(--pg-bg); color: var(--pg-text); }
   .maker :global(.follow.on), .maker :global(.round.on:not(.rk-glass)), .actions :global(.round.on:not(.rk-glass)) { background: var(--pg-text); color: var(--pg-card); box-shadow: none; }
