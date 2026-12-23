@@ -472,6 +472,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/child-safety.pw.ts` › `a picture that could harm a child is locked, reported and kept`
 - `tests/journeys/staff/child-safety.pw.ts` › `a picture on someone's page is locked from their account`
 - `tests/journeys/staff/child-safety.pw.ts` › `a wrong call goes back to Held`
+- `tests/journeys/staff/child-safety.pw.ts` › `a wrong call about a picture with no check goes back to Held`
 - A locked picture is never served or deleted, whatever else is pressed and whenever its account goes: `tests/features/staff/child-safety.pg.ts`. A lock beats every other rule about who may see the file. A picture locked twice keeps when it was sent and that it was up.
 - A move that stops anywhere, in either direction, leaves a whole copy, and the hourly job finishes it without taking the only one: `tests/features/staff/child-safety.pg.ts` and `tests/features/childsafety/move.test.ts`.
 - One case works by keys and gamepad on every size, and drops its picture when the page is left: `tests/stories/child-safety.pw.ts`. So does the lock on the account page, and while its card is up nothing else there takes a press.

@@ -36,6 +36,15 @@ it("never writes over a file that is already there, and deletes neither when the
   }
 });
 
+it("leaves a bad copy alone once the case is no longer held", async () => {
+  for (const [move, key, locked] of [[quarantine, plain, null], [bringBack, null, plain]] as const) {
+    const files = await store(key, locked), put = files.put.bind(files), bad = [...plain.slice(1)];
+    files.put = (to, bytes) => put(to, bytes.slice(1));
+    await expect(move(files, place, lost)).rejects.toThrow("No longer held");
+    expect(await both(files)).toEqual([key ? [...key] : bad, locked ? [...locked] : bad]);
+  }
+});
+
 it("takes a bad copy away, and keeps the file it was made from", async () => {
   for (const [move, key, locked] of [[quarantine, plain, null], [bringBack, null, plain]] as const) {
     const files = await store(key, locked), put = files.put.bind(files);

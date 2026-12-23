@@ -7,7 +7,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
-import { closeCase, everLocked, lastLock, lockEnds, MOVING, openCase, uploaderOf } from "../childsafety/childsafety.ts";
+import { closeCase, everLocked, lastLock, MOVING, openCase, uploaderOf } from "../childsafety/childsafety.ts";
 import { appendRecord, recordAiCall, tell } from "../record/record.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
@@ -101,23 +101,16 @@ async function heldLinks(db: Prisma.TransactionClient, ids: string[]) {
 
 /**
  * Who may have a photo or banner by its key. `private` is one that isn't up, for its owner and a staff session, and is
- * never kept by a cache. Null is a missing key, for everyone else.
+ * never kept by a cache. Null is a missing key, for everyone else. A key with no check was up before there were checks, unless
+ * it was ever locked: a lock takes the check away, so then it is nobody's.
  */
-export async function mediaAccess(key: string, viewerId: string | null, isStaffSession: boolean): Promise<"public" | "private" | null> {
+export async function mediaAccess(key: string, viewerId: string | null, isStaffSession: boolean, wasLocked = false): Promise<"public" | "private" | null> {
   const check = await prisma().mediaCheck.findUnique({
     where: { kind_key: { kind: isPhotoKey(key) ? "photo" : "banner", key } }, select: { ownerId: true, state: true },
   });
-  if (!check || check.state === "shown") return "public";
+  if (!check) return wasLocked ? null : "public";
+  if (check.state === "shown") return "public";
   return isStaffSession || check.ownerId === viewerId ? "private" : null;
-}
-
-/**
- * Whether a lock shuts this key for everyone. A picture found not to be harm has its check again and is read as any other.
- * With no page to go back to it has none, and stays shut.
- */
-export async function shutByLock(key: string, db = prisma()) {
-  const ends = await lockEnds(key);
-  return ends.includes(null) || ends.length > 0 && !await db.mediaCheck.count({ where: { key, kind: { not: "link" } } });
 }
 
 /** The key, kind and owner of a picture that waits. Null for a link, which has no file, and for anything that no longer waits. */
@@ -195,8 +188,9 @@ export function lockMedia(seen: SeenPicture, by: Decider, room: LockRoom, clock:
     if (!isThere) return { result: "gone" };
     // A wrong call takes a picture off the page, and its new check can only say when it was locked, so an earlier case knows better.
     const earlier = await lastLock(key, tx);
-    // One put up before there were checks has none, and nothing says when it was sent.
-    const subjectId = check?.id ?? crypto.randomUUID().replaceAll("-", ""), aiCallId = check?.aiCallId ?? null;
+    // One put up before there were checks has none, and nothing says when it was sent. Its id has to fit the address of a held
+    // thing, for a wrong call, and has no digits, as the record refuses an id that could be a phone number.
+    const subjectId = check?.id ?? crypto.randomUUID().replaceAll("-", "").slice(0, 24).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!), aiCallId = check?.aiCallId ?? null;
     const caseId = await openCase(tx, { kind, subjectId, key, sentAt: earlier ? earlier.sentAt : check?.at ?? null, why: check?.why ?? null, aiCallId,
       wasUp: isUp || !!earlier?.wasUp, uploaderId: ownerId, lockedAt: at, lockedById: press.actorId });
     // Its file is the case's now, so what the swap leaves unused is not deleted.

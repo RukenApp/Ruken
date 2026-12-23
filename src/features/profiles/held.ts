@@ -3,9 +3,9 @@ import { captureException } from "@sentry/sveltekit";
 import type { FileStore } from "../../lib/files/store.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { Decider } from "../actions/actions.ts";
-import { settleCases, startReturn } from "../childsafety/childsafety.ts";
+import { lockEnds, settleCases, startReturn } from "../childsafety/childsafety.ts";
 import type { HeldResult, RefusalReason } from "./ports.ts";
-import { decideMedia, forgetPictures, lockMedia, mediaAccess as accessByCheck, pictureNow, pressOn, returnMedia, shutByLock, waitingPicture, type LockRoom, type SeenPicture } from "./repository.ts";
+import { decideMedia, forgetPictures, lockMedia, mediaAccess as accessByCheck, pictureNow, pressOn, returnMedia, waitingPicture, type LockRoom, type SeenPicture } from "./repository.ts";
 
 /** Lets a waiting picture, banner or link show. Anything but `done` changed nothing. */
 export function showHeld(id: string, by: Decider, files: FileStore, clock: Clock = systemClock) {
@@ -52,11 +52,15 @@ export async function returnLocked(caseId: string, by: Decider, files: FileStore
 
 /**
  * Who may have a photo or banner by its key. A lock beats every other answer, for everyone. It is asked for by the file's own
- * key, never through a page, and last, so one that lands meanwhile counts.
+ * key, never through a page, and after the check, so one that lands meanwhile counts. Once a key was locked, its check is asked
+ * again: the first answer can be from before a wrong call put the check back, when there was none and the picture looked public.
  */
-export async function mediaAccess(...asked: Parameters<typeof accessByCheck>): ReturnType<typeof accessByCheck> {
-  const access = await accessByCheck(...asked);
-  return access && await shutByLock(asked[0]) ? null : access;
+export async function mediaAccess(key: string, viewerId: string | null, isStaffSession: boolean): ReturnType<typeof accessByCheck> {
+  const access = await accessByCheck(key, viewerId, isStaffSession);
+  if (!access) return null;
+  const ends = await lockEnds(key);
+  if (ends.includes(null)) return null;
+  return ends.length ? accessByCheck(key, viewerId, isStaffSession, true) : access;
 }
 
 async function decide(id: string, by: Decider, reason: RefusalReason | null, files: FileStore, clock: Clock): Promise<HeldResult> {

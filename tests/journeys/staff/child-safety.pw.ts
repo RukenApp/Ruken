@@ -167,13 +167,17 @@ test("a picture on someone's page is locked from their account", async ({ page, 
   }
 });
 
-test("a wrong call goes back to Held", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "888"), checker = await staff(page, info, "889"), { db } = checker;
+for (const [name, checked, areas] of [
+  ["a wrong call goes back to Held", true, ["888", "889"]], ["a wrong call about a picture with no check goes back to Held", false, ["892", "893"]],
+] as const) test(name, async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, areas[0]), checker = await staff(page, info, areas[1]), { db } = checker;
   const owner = await ownerOf(browser, info, db), headers = { origin: info.project.use.baseURL! };
   try {
     // This one was already up.
     const held = await fern.photo("unsure"), up = fern.page.locator(`img[src="/media/${held.key}"]`);
     expect((await page.request.post("/api/staff/held/" + held.id, { headers, data: { do: "show" } })).status()).toBe(204);
+    // As every picture is that was put up before there were checks.
+    if (!checked) await db.mediaCheck.delete({ where: { id: held.id } });
     await openApp(fern.page, fern.path);
     await expect(up).toBeVisible();
     const seen = { account: fern.id, kind: "photo", key: held.key, room: "find" };
@@ -181,7 +185,7 @@ test("a wrong call goes back to Held", async ({ page, browser }, info) => {
     await openApp(fern.page, fern.path);
     await expect(up).toHaveCount(0);
     expect((await fern.page.request.get("/media/" + held.key)).status()).toBe(404);
-    const { id } = await db.childSafetyCase.findFirstOrThrow({ where: { key: held.key } });
+    const { id, subjectId } = await db.childSafetyCase.findFirstOrThrow({ where: { key: held.key } });
     await plugInPad(owner.page);
     await openApp(owner.page, "/staff/child-safety/" + id);
     const shown = owner.page.locator('[data-staff-room="child_safety"]'), wrong = press(shown, "This isn't harm");
@@ -206,7 +210,7 @@ test("a wrong call goes back to Held", async ({ page, browser }, info) => {
     // A normal decision follows, and the picture is itself again.
     const back = await db.mediaCheck.findFirstOrThrow({ where: { ownerId: fern.id, kind: "photo", state: "held" } });
     await db.mediaCheck.update({ where: { id: back.id }, data: { at: new Date("2001-02-03T04:05:06Z") } });
-    expect(back.key).toBe(held.key);
+    expect([back.key, back.id]).toEqual([held.key, subjectId]);
     await checker.open();
     await press(checker.card(back), "Let it show").click();
     await checker.said("It's showing. We told them.");

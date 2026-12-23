@@ -97,12 +97,13 @@ export async function closeCase(tx: Tx, id: string, files: FileStore, press: Pre
  * Takes away the locked copy of a wrong call, and answers false when it must wait. The file was back at its old key, whole,
  * before the case could be closed. But a lock that lost its database while the store was deleting the old file can have that
  * delete land after the return, so the file is looked for first, and put back if the picture still waits or shows. A newer
- * lock that is still moving the same file comes first.
+ * lock that is still moving the same file comes first. It takes the check away as it opens its case, so the check is asked for
+ * before the case: a lock that lands between the two is then seen.
  */
 async function dropLocked(tx: Tx, { key, lockedKey }: { key: string; lockedKey: string }, files: FileStore) {
   if (!await files.head(key)) {
-    if (await tx.childSafetyCase.count({ where: { key, notHarmAt: null, settledAt: null } })) return false;
     const wanted = await tx.mediaCheck.count({ where: { key, state: { not: "refused" } } });
+    if (await tx.childSafetyCase.count({ where: { key, notHarmAt: null, settledAt: null } })) return false;
     if (wanted && await files.head(lockedKey)) await bringBack(files, { key, lockedKey }, stillHeld(tx));
   }
   await stillHeld(tx)();
@@ -159,7 +160,8 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
       const found = await tx.childSafetyCase.findUnique({ where: { id }, select: { key: true, lockedKey: true, settledAt: true, notHarmAt: true } });
       if (!found || found.notHarmAt) return "gone";
       await appendRecord(tx, line(by, at(), "child_safety.show", id));
-      return found.settledAt ? [found.lockedKey] : [found.key, found.lockedKey];
+      // The locked copy first: after a return that failed, the one at the old key can be a bad copy of it.
+      return found.settledAt ? [found.lockedKey] : [found.lockedKey, found.key];
     }),
     /** Keeps the tip line's number, once. */
     report: (id: string, reportNumber: string, by: Decider) => db.$transaction(async (tx): Promise<"done" | "gone" | "off"> => {

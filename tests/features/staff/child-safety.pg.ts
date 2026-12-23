@@ -1,14 +1,16 @@
 import { afterAll, beforeAll, beforeEach, expect, it as test, spyOn } from "bun:test";
 import * as sentry from "@sentry/sveltekit";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { settleCases } from "../../../src/features/childsafety/childsafety.ts";
 import { settleCase } from "../../../src/features/childsafety/repository.ts";
-import { pageEditor } from "../../../src/features/profiles/profiles.ts";
-import { editorRepository, forgetPictures } from "../../../src/features/profiles/repository.ts";
+import { pageEditor, returnLocked } from "../../../src/features/profiles/profiles.ts";
+import { editorRepository, forgetPictures, lockMedia } from "../../../src/features/profiles/repository.ts";
 import type { StaffJob } from "../../../src/features/record/record.ts";
 import type { CaseList, CaseView, PutUp } from "../../../src/features/staff/rooms/child-safety.browser.ts";
 import type { AccountView } from "../../../src/features/staff/rooms/find.browser.ts";
 import type { HeldQueue } from "../../../src/features/staff/rooms/held.browser.ts";
 import { putUp, shellOf, type Tick } from "../../../src/features/staff/staff.ts";
+import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createOffPictureChecker, type PictureChecker } from "../../../src/lib/server/picture-check.ts";
@@ -16,13 +18,14 @@ import { GET as queue } from "../../../src/routes/api/staff/held/+server.ts";
 import { POST as decide } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
 import { POST as lockUp } from "../../../src/routes/api/staff/child-safety/+server.ts";
 import { POST as answer } from "../../../src/routes/api/staff/child-safety/[id=id]/+server.ts";
+import { match } from "../../../src/params/id.ts";
 import { POST as sweep } from "../../../src/routes/jobs/sweep-commands/+server.ts";
 import { GET as media, HEAD } from "../../../src/routes/media/[...key]/+server.ts";
 import { load as account } from "../../../src/routes/staff/accounts/[id=id]/+page.server.ts";
 import { load as list } from "../../../src/routes/staff/child-safety/+page.server.ts";
 import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
-import { atWork } from "../../support/press.ts";
+import { atWork, pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -127,6 +130,27 @@ function breaks(name: "get" | "put" | "delete" | "head", keys: RegExp, after = 0
   let calls = 0;
   (files as unknown as Record<string, unknown>)[name] = (key: string, ...rest: unknown[]) =>
     keys.test(key) && calls++ >= after ? Promise.reject(new Error("The store failed on " + key)) : real(key, ...rest);
+  return () => { delete (files as unknown as Record<string, unknown>)[name]; };
+}
+
+/** The same database, where `change` lands right after the first answer from one of these calls on a table. */
+function changedAfter<T extends object>(on: T, table: string, call: string, change: () => Promise<unknown>, once = { done: false }): T {
+  const own = (at: object, name: string | symbol) => {
+    const real = Reflect.get(at, name) as unknown;
+    return typeof real === "function" ? (real as (...args: unknown[]) => unknown).bind(at) : real;
+  };
+  return new Proxy(on, { get: (at, name) => name !== table ? own(at, name) : new Proxy(Reflect.get(at, name) as object, {
+    get: (model, asked) => asked !== call ? own(model, asked) : async (...args: unknown[]) => {
+      const found = await (own(model, asked) as (...args: unknown[]) => Promise<unknown>)(...args);
+      if (!once.done) { once.done = true; await change(); }
+      return found;
+    } }) });
+}
+/** One transaction that may take two seconds, with a store that takes three over one call. */
+const brief = { $transaction: (work: Parameters<typeof db.$transaction>[0]) => db.$transaction(work as never, { timeout: 2000 }) } as never;
+function slow(name: "put" | "head") {
+  const real = files[name].bind(files) as (...args: unknown[]) => Promise<unknown>;
+  (files as unknown as Record<string, unknown>)[name] = async (...args: unknown[]) => { const said = await real(...args); await Bun.sleep(3000); return said; };
   return () => { delete (files as unknown as Record<string, unknown>)[name]; };
 }
 
@@ -547,12 +571,9 @@ it("never deletes the old file once its transaction no longer holds the case", a
   mend();
   quiet.mockRestore();
   const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id } });
-  // The store takes longer than the transaction may.
-  const brief = { $transaction: (work: Parameters<typeof db.$transaction>[0]) => db.$transaction(work as never, { timeout: 2000 }) } as never;
-  const put = files.put.bind(files);
-  files.put = async (to, bytes) => { await put(to, bytes); await Bun.sleep(3000); };
+  const faster = slow("put");
   await expect((async () => { await settleCase(row.id, files, undefined, brief); })()).rejects.toThrow();
-  files.put = put;
+  faster();
   expect([await bytesAt(key), await bytesAt(row.lockedKey), (await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } })).settledAt]).toEqual([[...plain], [...plain], null]);
   await hourly();
   expect([await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([null, [...plain]]);
@@ -699,9 +720,72 @@ it("takes the second copy away when a wrong call stops after the copy back, and 
     mend();
     await hourly();
     await expect(press(answer, ava, row.id, { do: "not-harm" })).rejects.toThrow();
-    expect([await bytesAt(row.lockedKey), await serves(key)]).toEqual([[...plain], [404]]);
+    expect([await bytesAt(row.lockedKey), await bytesAt(key), await serves(key)]).toEqual([[...plain], [...plain.slice(1)], [404]]);
     expect((await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } })).notHarmAt).toBeNull();
+    // The Owner is shown the good one.
+    const shown = await press(answer, ava, row.id, { do: "show" });
+    expect([shown.status, [...new Uint8Array(await shown.arrayBuffer())]]).toEqual([200, [...plain]]);
   } finally { quiet.mockRestore(); }
+});
+
+it("starts a wrong call again when something settles its case meanwhile, so one that stops is still finished", async () => {
+  const { key, row } = await locked();
+  let asked = 0;
+  // The second time is inside the transaction that answers, before it holds the case.
+  const by = { ...pressBy("ava"), still: async () => { if (++asked === 2) await settleCases(files, row.id); return true; } };
+  await db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT nothing_new CHECK (action <> 'child_safety.not_harm') NOT VALID`;
+  try { await expect(returnLocked(row.id, by, files)).rejects.toThrow(); }
+  finally { await db.$executeRaw`ALTER TABLE "StaffRecord" DROP CONSTRAINT nothing_new`; }
+  expect([await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([[...plain], [...plain]]);
+  await hourly();
+  expect([await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([null, [...plain]]);
+});
+
+it("answers no wrong call for someone taken off staff after it began", async () => {
+  const { id, key, row } = await locked();
+  let asked = 0;
+  expect(await returnLocked(row.id, { ...pressBy("ava"), still: async () => ++asked === 1 }, files)).toBe("off");
+  expect([(await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } })).notHarmAt, await lines("child_safety.not_harm"), await db.mediaCheck.count({ where: { id } })])
+    .toEqual([null, [], 0]);
+  await hourly();
+  expect([await bytesAt(key), await bytesAt(row.lockedKey), await serves(key)]).toEqual([null, [...plain], [404]]);
+});
+
+it("gives a picture with no check an id its address and the record both take", async () => {
+  // Cut short and left as it is, this one starts with a digit and reads as a phone number.
+  const pinned = spyOn(crypto, "randomUUID").mockImplementation(() => "74378714-4938-4e56-a13a-cf011fcf8c72");
+  const { key, seen } = await up("photo", false);
+  try { expect(await lockSeen(rae, seen)).toBe(204); } finally { pinned.mockRestore(); }
+  expect(await serves(key)).toEqual([404]);
+  const row = await db.childSafetyCase.findFirstOrThrow({ where: { key } });
+  expect([row.subjectId, match(row.subjectId)]).toEqual([expect.not.stringMatching(/\d/), true]);
+  expect(await (await press(answer, ava, row.id, { do: "not-harm" })).json()).toEqual({ result: "back" });
+  expect(await waits()).toEqual([row.subjectId]);
+  expect(await held(rae, row.subjectId, letShow)).toBe(204);
+  expect(await serves(key)).toEqual([200, 206]);
+});
+
+it("never calls a picture public as a wrong call or a new lock lands", async () => {
+  /** What someone gets at a key when `change` lands as they are answered. */
+  const during = async (key: string, userId: string | null, table: string, call: string, change: () => Promise<unknown>) => {
+    let said!: Response;
+    await databasePerRequest(() => changedAfter(db, table, call, change), () => {})({ event: {} as never, resolve: async () => {
+      said = await media({ params: { key }, locals: locals(null, userId), request: new Request(origin + "/media/" + key) } as never);
+      return said;
+    } });
+    return [said.status, said.headers.get("cache-control")];
+  };
+  for (const [userId, answered] of [[null, [404, "no-store"]], ["leo", [200, "private, no-store"]]] as const) {
+    const { key, row } = await locked();
+    const notHarm = () => press(answer, ava, row.id, { do: "not-harm" });
+    expect(await during(key, userId, "mediaCheck", "findUnique", notHarm)).toEqual([...answered]);
+    expect((await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } })).notHarmAt).not.toBeNull();
+    // It shows again, and is locked just after its earlier lock was seen to have ended.
+    expect(await held(rae, row.subjectId, letShow)).toBe(204);
+    const again = () => lockSeen(rae, { account: "leo", kind: "photo", key, room: "find" });
+    expect(await during(key, userId, "childSafetyCase", "findMany", again)).toEqual([404, "no-store"]);
+    expect(await db.childSafetyCase.count({ where: { key } })).toBe(2);
+  }
 });
 
 it("looks for the picture that went back before it takes the locked copy", async () => {
@@ -738,6 +822,23 @@ it("looks for the picture that went back before it takes the locked copy", async
     await hourly();
     stuck();
     expect([await bytesAt(last.key), await bytesAt(last.row.lockedKey)]).toEqual([null, [...plain]]);
+    // Nor does it go when that lock lands between the job's two questions, whichever it asks first.
+    for (const table of ["mediaCheck", "childSafetyCase"]) {
+      const { key, row } = await wentBack();
+      await files.delete(key);
+      const relock = () => lockMedia({ ownerId: "leo", kind: "photo", key }, pressBy("rae"), "held", systemClock);
+      const between = { $transaction: (work: (tx: object) => Promise<unknown>) => db.$transaction(tx => work(changedAfter(tx, table, "count", relock))) } as never;
+      await settleCase(row.id, files, undefined, between);
+      expect(await db.childSafetyCase.count({ where: { key } }), table).toBe(2);
+      expect((await bytesAt(key)) ?? await bytesAt(row.lockedKey), table).toEqual([...plain]);
+    }
+    // And one whose transaction ran out while the store was asked keeps it for the next run.
+    const timed = await wentBack(), faster = slow("head");
+    await expect((async () => { await settleCase(timed.row.id, files, undefined, brief); })()).rejects.toThrow();
+    faster();
+    expect([await bytesAt(timed.key), await bytesAt(timed.row.lockedKey)]).toEqual([[...plain], [...plain]]);
+    await hourly();
+    expect([await bytesAt(timed.key), await bytesAt(timed.row.lockedKey)]).toEqual([[...plain], null]);
   } finally { quiet.mockRestore(); }
 });
 
