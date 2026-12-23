@@ -7,6 +7,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { Shell } from "./rooms/shell.browser.ts";
   import StaffPage from "./StaffPage.svelte";
+  import { toReport } from "./views.ts";
 
   let { view }: { view: Shell } = $props();
   const w = pickStaffWords(getWords().locale);
@@ -19,7 +20,7 @@
   <p>{rooms.length ? `${job} · ${w.jobs[view.job].line}` : job}</p>
   {#if rooms.length}
     <Tile title={w.shell.rooms}>
-      <div>{#each rooms as { id, href } (id)}<Row title={w.rooms[id]} {href} />{/each}</div>
+      <div>{#each rooms as { id, href } (id)}<Row title={w.rooms[id]} {href} {...id === "child_safety" && view.unreported && { line: toReport(view.unreported, w), fresh: true }} />{/each}</div>
     </Tile>
   {:else}<EmptyState icon="clock" title={w.desk.noRooms.title} line={w.desk.noRooms.line} />{/if}
 </StaffPage>

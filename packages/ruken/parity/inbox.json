@@ -31,5 +31,16 @@
       "api/make/[game]/help/[thread=id]/messages#POST"
     ],
     "built": true
+  },
+  {
+    "id": "help-report",
+    "browser": "Report a player's message",
+    "command": "inbox report",
+    "mcp": "report_message",
+    "endpoint": "POST /api/v1/games/[game]/help/[thread]/messages/[message]/report",
+    "actions": [
+      "api/make/[game]/help/[thread=id]/messages/[message=id]/report#POST"
+    ],
+    "built": true
   }
 ]

@@ -53,6 +53,9 @@ it("offers exactly the parity tools over stdio", () => {
   const answer = specs.find((tool: { name: string }) => tool.name === "answer_help");
   expect(answer.inputSchema.required).toEqual(["game", "thread", "words"]);
   for (const key of answer.inputSchema.required) expect(answer.inputSchema.properties[key]).toEqual({ type: "string" });
+  const report = specs.find((tool: { name: string }) => tool.name === "report_message");
+  expect(report.inputSchema.required).toEqual(["game", "thread", "message", "reason"]);
+  expect(Object.keys(report.inputSchema.properties)).toEqual(["game", "thread", "message", "reason", "note"]);
   const tools = specs.map((tool: { name: string }) => tool.name);
   expect(tools.sort()).toEqual([...new Set(rows.map(row => row.mcp).filter(Boolean))].sort());
   for (const command of ["agree", "throw-away", "page take-down"])
@@ -98,7 +101,7 @@ async function cli(port: number, command: string, input = "") {
   return output;
 }
 
-it("lists, reads and answers private questions through the CLI and MCP", async () => {
+it("lists, reads, answers and reports private questions through the CLI and MCP", async () => {
   const requests: object[] = [];
   const base = "/api/v1/games/pond/help";
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
@@ -106,13 +109,15 @@ it("lists, reads and answers private questions through the CLI and MCP", async (
     const body = request.method === "POST" ? await request.json() : null;
     requests.push({ path, body, method: request.method, keyed: request.headers.has("Idempotency-Key") });
     const row = { id: "abc", player: "\u001b[31mAva", quote: "Lost", state: "open", topic: "save", studio: "Moon",
-      messages: [{ fromMaker: true, words: "Hello" }] };
+      messages: [{ id: "m1", fromMaker: true, words: "Hello" }, { id: "m2", fromMaker: false, words: null }] };
     return body ? Response.json({ message: "def" }, { status: 201 }) : Response.json(path === base ? { threads: [row] } : row);
   } });
   try {
     for (const [command, name, args, suffix, text] of [
       ["inbox pond", "list_help", {}, "", "Ava"],
-      ["inbox read pond abc", "read_help", { thread: "abc" }, "/abc", "Moon"],
+      ["inbox read pond abc", "read_help", { thread: "abc" }, "/abc", "m1 · Moon · Hello\nm2 · Ava · This message was taken down."],
+      ["inbox report pond abc m2 --reason spam", "report_message", { thread: "abc", message: "m2", reason: "spam" }, "/abc/messages/m2/report", "Thanks for telling us."],
+      ["inbox report pond abc m2 --reason scam --note Look", "report_message", { thread: "abc", message: "m2", reason: "scam", note: "Look" }, "/abc/messages/m2/report", "Thanks for telling us."],
       ["inbox answer pond abc --words Hello", "answer_help", { thread: "abc", words: "Hello" }, "/abc/messages", "Answer sent."],
     ] as const) {
       const params = { name, arguments: { game: "pond", ...args } };
@@ -122,8 +127,8 @@ it("lists, reads and answers private questions through the CLI and MCP", async (
       expect(output).toContain(text);
       expect(output).not.toContain("\u001b");
       expect(reply.content[0].text).toBe(output.trim());
-      const keyed = name === "answer_help";
-      const expected = { path: base + suffix, keyed, body: keyed ? { words: "Hello" } : null, method: keyed ? "POST" : "GET" };
+      const body = Object.fromEntries(Object.entries(args).filter(([name]) => name !== "thread" && name !== "message")), keyed = Object.keys(body).length > 0;
+      const expected = { path: base + suffix, keyed, body: keyed ? body : null, method: keyed ? "POST" : "GET" };
       expect(requests.splice(0)).toEqual([expected, expected]);
     }
   } finally { server.stop(true); }

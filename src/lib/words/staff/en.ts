@@ -10,7 +10,7 @@ const sayWhy = "Say why. " + inRecord;
 const back = "Go back";
 
 export const words = {
-  help: "Help answers", answer: "Reported answer", before: "Earlier messages", player: "Player", maker: "Maker", notes: "Notes",
+  help: "Help answers", before: "Earlier messages", player: "Player", maker: "Maker", notes: "Notes",
   reviews: "Reviews", talks: "Talks", reports: "Reports", call: "Your call", notCall: "Not your call",
   kind: { review: "Review", answer: "Maker’s answer", talk: "Talk", reply: "Reply" },
   stars: (n: number) => n === 1 ? "1 star" : `${n} stars`,
@@ -54,7 +54,7 @@ export const words = {
   },
   // One name per room: the room list, the page's title and the Record's Room column all use it.
   rooms: {
-    desk: "Desk", find: "Look up", owner: "Owner", games: "To check", reports: "Reports", held: "Held", safety: "Safety",
+    desk: "Desk", find: "Look up", owner: "Owner", child_safety: "Child safety", games: "To check", reports: "Reports", held: "Held", safety: "Safety",
     set_up: "Set up", ai: "Our AI", people: "Staff", first_week: "My first week", practice: "Practice", how: "How we do it",
     record: "Record", sign_in: "Staff sign-in",
   },
@@ -243,6 +243,7 @@ export const words = {
   },
   messageCase: {
     player: "A player's message", maker: "A maker's answer", playerBy: (name: string) => `${name} wrote this to the maker`,
+    downLine: "The player sees your reason.",
     left: "Left up. We told the maker who reported it.", removed: "Taken down. We told the player why and the maker who reported it.",
   },
   // Strikes and suspensions. The reason keys are the database's StrikeReason.
@@ -304,8 +305,18 @@ export const words = {
       looksLikeUs: "The address looks like ruken.io.", short: "It's a short link, so we can't see where it goes.",
     },
     show: "Let it show", keep: "Keep it out", keeping: "Keep it out?", keepLine: "We tell them why.",
-    harm: "If it shows a child being harmed, stop. Don't press anything. Tell the owner now.",
-    harmOwner: "If it shows a child being harmed, stop. Don't press anything. It must be kept and reported.",
+    // `Keep it out` deletes a picture, so anything that must be kept and reported has its own press.
+    lock: "Lock it: it could harm a child",
+    harm: {
+      card: "Keep it out deletes it. If it could harm a child, press \"Lock it: it could harm a child\" instead.",
+      one: "This deletes it. If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.",
+      many: "This deletes the pictures. If one could harm a child, go back, unpick it and press \"Lock it: it could harm a child\" on it.",
+      link: "If this link could harm a child, don't open it. Send its address to the owner, then keep it out.",
+      linkOwner: "If this link could harm a child, don't open it. Copy its address, keep it out, then report it to the national tip line.",
+    },
+    locking: "Could it harm a child?", lockLine: "We lock it, so nobody but the owner of Ruken can see it. It isn't deleted, and we don't tell the account.",
+    lockNext: "The owner reports it.", lockNextOwner: "You report it from Child safety.", lockYes: "Yes, lock it",
+    locked: "Locked. It's first in the owner's list. Tell them now.", lockedOwner: "Locked. It's in Child safety, ready to report.",
     reasons: {
       sexual: "It shows nudity or sex", violence: "It's too gory", hateful: "It's mean or hateful", copied: "It's someone else's",
       unsafe: "That site isn't safe", scam: "It's a scam or asks for passwords", other: "Something else",
@@ -314,13 +325,42 @@ export const words = {
     gone: "This one isn't waiting any more. Someone decided it, or its owner changed it.",
     own: "This is yours, so someone else on staff has to look.",
     noFile: "This upload never finished, so there's no picture to show. You can keep it out.",
-    // Its answer was lost, so it may have been decided.
-    unsure: (n: number) => `We couldn't confirm ${n}. Try again.`,
+    // Its answer was lost, so it may have been decided. "Try again" is the button beside it.
+    unsure: (n: number) => `We couldn't confirm ${n}.`,
     showAll: "Let them all show", keepAll: "Keep them all out",
     allShown: (n: number) => n === 1 ? "1 is showing. We told its owner." : `${n} are showing. We told their owners.`,
     allKept: (n: number) => n === 1 ? "1 kept out. We told its owner why." : `${n} kept out. We told their owners why.`,
     keepHidden: "Keep it hidden", putBack: "Put it back", hidden: "It stays hidden. We told the people who reported it.", putBackDone: "It's back up. We told them.",
     hiddenBy: "Hidden by our AI until a person looks",
+  },
+  // The Owner's own room. Ruken sends no report: a person makes it.
+  childSafety: {
+    line: "Anything that could harm a child is locked and kept here. Only you can open it. You report it to the national tip line.",
+    none: "Nothing to report", waiting: "Not reported yet", answered: "Reported and closed",
+    toReport: (n: number, age: string) => n === 1 ? `1 to report, locked ${age}` : `${n} to report, the first locked ${age}`,
+    kinds: { photo: "A picture on a profile", banner: "A banner on a profile" },
+    row: (name: string, said: string) => `${name} · ${said}`,
+    locked: (age: string) => `locked ${age}`, reported: (age: string) => `reported ${age}`, notHarm: (age: string) => `not harm, ${age}`,
+    putUp: "Pictures on their page", replaced: "This picture isn't the same now. They may have changed it, or someone on staff may have locked it. Open the page again to see what's there.",
+    rule: "Don't save it or send it to anyone. Don't tell the account.",
+    moving: "Its file is still being moved. Nobody else can see it. We try again every hour.",
+    show: "Show the picture", showing: "Opening…", hide: "Hide it", picture: "The locked picture", showLine: "Each time you open it goes in the record.",
+    showFailed: "We couldn't open it. Try again.",
+    facts: "What we know", factsLine: "We copied this when it was locked. It stays, even if the account goes.", copy: "Copy all of it",
+    fact: {
+      what: "What it is", file: "Type of file", sent: "Sent", seen: "Could others see it", locked: "Locked", account: "Account", name: "Name", address: "Page",
+      phone: "Phone", paidWith: "Email they pay with", adultOn: "Day they turn 18", place: "Country and region", joined: "Joined Ruken", signIn: "Signed in",
+    },
+    wasUp: "Yes, it was on their page", wasHeld: "No, only the account and staff",
+    unknown: "Not known", lockedBy: (when: string, name: string) => `${when}, by ${name}`,
+    signIn: (ip: string, from: string, at: string, seen: string) => `${ip} · ${from} · ${at}, last used ${seen}`,
+    report: "Report it", reportLine: "Ruken doesn't send it for you. Open the tip line, paste in what we know, and say what you saw.",
+    go: "Report it to the national tip line", newTab: "It opens in a new tab.", call: (phone: string) => `Or call ${phone}`,
+    number: "The report number they give you", numberWrong: "Type the number as they gave it: letters, numbers and dashes only.", done: "Reported",
+    sure: (number: string) => `Is ${number} right?`, sureLine: "You can't change it later. The case is kept for good.",
+    by: (name: string, age: string) => `Reported by ${name} · ${age}. Kept safe.`, you: "you", numberWas: (number: string) => `Report number ${number}`,
+    wrong: "This isn't harm", wrongSure: "Not harm?", wrongLine: "It goes back to Held, and someone decides there as usual.",
+    back: "It's back in Held.", kept: "Closed. The page is gone, so the picture stays locked.", closed: (age: string) => `You said it isn't harm · ${age}.`,
   },
   safety: {
     title: "Suspended and gone", now: "Now", ended: "Ended", suspended: "Suspended now", gone: "Gone for good",
@@ -383,8 +423,9 @@ export const words = {
       answer: (game: string | null) => game === null ? "a maker's answer" : `a maker's answer on ${game}`,
       talk: (game: string | null) => game === null ? "a talk" : `a talk about ${game}`,
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
-      message: (game: string | null) => game === null ? "a help answer" : `a help answer about ${game}`,
+      message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
       photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
+      child_safety: (name: string | null) => name ?? "a child safety case",
       other: (name: string | null) => name ?? "something",
     },
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be
@@ -395,6 +436,9 @@ export const words = {
       took: (who: string, about: string) => `${who} started looking at the reports on ${about}`,
       leftUp: (who: string, about: string) => `${who} kept ${about} up`, tookDown: (who: string, about: string) => `${who} took ${about} down`,
       putBack: (who: string, about: string) => `${who} put ${about} back`, keptHidden: (who: string, about: string) => `${who} kept ${about} hidden`,
+      lockedHarm: (who: string, about: string) => `${who} locked ${about}: it could harm a child`,
+      caseOpened: (who: string) => `${who} opened a child safety case`, caseShown: (who: string) => `${who} looked at a locked picture`,
+      caseReported: (who: string) => `${who} reported a child safety case`, caseWrong: (who: string) => `${who} said a locked picture isn't harm`,
       letShow: (who: string, about: string) => `${who} let ${about} show`, keptOut: (who: string, about: string) => `${who} kept ${about} out`,
       strike: (who: string, about: string) => `${who} gave ${about} a strike`, strikeLifted: (who: string, about: string) => `${who} lifted a strike on ${about}`,
       suspended: (who: string, about: string) => `${who} suspended ${about}`, lifted: (who: string, about: string) => `${who} lifted the suspension of ${about}`,
@@ -613,7 +657,7 @@ export const words = {
       ] },
       held: { title: "Held", steps: [
         "Nobody but the owner of a held thing can see it yet. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
-        "For a hidden post, put it back unless it breaks a rule.", "Could it harm a child? Don't save it or send it to anyone. Tell the owner at once.",
+        "For a hidden post, put it back unless it breaks a rule.", "Could it harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
       ] },
       safety: { title: "Safety", steps: [
         "Strikes go in order: a warning, 7 days off, 30 days off, then gone for good.", "Strikes fade after 12 months.",

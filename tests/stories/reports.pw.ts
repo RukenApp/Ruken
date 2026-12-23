@@ -128,6 +128,34 @@ test("one that fails loses no other's answer, and only it is sent again", async 
   await expect(row(page, ANSWER)).toHaveCount(1);
 });
 
+for (const size of [PHONE, ...SIDEWAYS])
+  for (const from of ["top", "foot"])
+    test(`after a good retry, the button with the focus is wholly in view at ${size.width}x${size.height} from the ${from}`, async ({ page }) => {
+      const { answer } = await holdPresses(page);
+      // How much of the button is out of sight, or behind the top row, the row of buttons or the message.
+      const hidden = () => page.evaluate(() => {
+        const at = document.activeElement!, box = at.getBoundingClientRect();
+        if (!at.closest("[data-report-row]")) return "not on a row";
+        const top = Math.max(0, document.querySelector("header")!.getBoundingClientRect().bottom);
+        const foot = Math.min(innerHeight, ...[...document.querySelectorAll(".bar, .toast")].map((over) => over.getBoundingClientRect().top));
+        return Math.max(0, Math.round(top - box.top), Math.round(box.bottom - foot));
+      });
+      await open(page, "ReportsList picked", size);
+      await button(page, "Leave them all up").click();
+      await button(page.getByRole("dialog"), "Leave them all up").click();
+      await answer(200, 200, 500);
+      await expect(page.locator(".bar")).toContainText("2 left up. We couldn't confirm 1.");
+      await expect(page.locator(".bar p")).not.toContainText("Try again");
+      await expect.poll(hidden).toBe(0);
+      // The button stays at the foot of the screen, so a person can press it with that row scrolled away.
+      await page.evaluate((to) => scrollTo(0, to === "top" ? 0 : document.documentElement.scrollHeight), from);
+      await button(page, "Try again").click();
+      await answer(200);
+      await expect(row(page, ANSWER)).toHaveCount(0);
+      await expect(page.locator(".toast")).toBeVisible();
+      await expect.poll(hidden).toBe(0);
+    });
+
 test("the list is nowhere to stay, and a control a person moved to is", async ({ page }) => {
   const { answer } = await holdPresses(page);
   await open(page, "ReportsList ready");

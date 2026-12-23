@@ -23,8 +23,8 @@ it("gives English for a language staff words lack", () => {
 });
 
 it("keeps the words the report cases already show", () => {
-  expect([w.call, w.notCall, w.leave, w.down, w.reason, w.answer, w.before]).toEqual([
-    "Your call", "Not your call", "Leave it up", "Take it down", "Why take it down?", "Reported answer", "Earlier messages",
+  expect([w.call, w.notCall, w.leave, w.down, w.reason, w.before]).toEqual([
+    "Your call", "Not your call", "Leave it up", "Take it down", "Why take it down?", "Earlier messages",
   ]);
   expect(w.kind).toEqual({ review: "Review", answer: "Maker’s answer", talk: "Talk", reply: "Reply" });
   expect(Object.keys(w.reasons)).toEqual(["not_for_kids", "hateful", "scam", "private_info", "other"]);
@@ -33,7 +33,7 @@ it("keeps the words the report cases already show", () => {
 
 it("has a word for every name the server keeps", () => {
   expect(Object.keys(w.rooms).sort()).toEqual([
-    "ai", "desk", "find", "first_week", "games", "held", "how", "owner", "people", "practice", "record", "reports", "safety", "set_up", "sign_in",
+    "ai", "child_safety", "desk", "find", "first_week", "games", "held", "how", "owner", "people", "practice", "record", "reports", "safety", "set_up", "sign_in",
   ]);
   expect(Object.keys(w.jobs)).toEqual(["owner", "lead", "checker", "help", "money", "read_only", "firstWeek"]);
   expect(Object.keys(w.ticks)).toEqual(["to_check", "safety", "help", "money", "record", "set_up"]);

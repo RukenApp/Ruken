@@ -22,12 +22,13 @@ const root = { files: new MemoryFileStore(), auth: { production: false }, play: 
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
-const HELD = "heldpicture0000000000000";
+const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000";
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id;
 
 /** Each address, the jobs it opens for in 2.4's table, and the tick that opens it for someone else. */
 const checkers: Job[] = ["owner", "lead", "checker"];
 const games = { jobs: checkers, tick: "to_check" } as const, reports = { jobs: checkers, tick: "safety" } as const;
+const owner = { jobs: ["owner"] } as const;
 const lookers = { jobs: ["owner", "lead", "checker", "help", "money"], tick: "help" } as const;
 const leads = { jobs: ["owner", "lead"] } as const, worker = "seed-staff-money";
 const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonly Job[]; tick?: Tick; press?: object }> = {
@@ -45,8 +46,12 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/reports": { ...reports, press: { kind: "game", id: slug } },
   "/api/staff/reports/page/[handle]": { params: { handle: MAKERS[0].handle }, ...reports, press: { do: "take-down", reason, version: "any" } },
   "/staff/held": reports,
+  "/staff/child-safety": owner,
+  "/staff/child-safety/[id=id]": { params: { id: CASE }, ...owner },
   "/api/staff/held": reports,
   "/api/staff/held/[id=id]": { params: { id: HELD }, ...reports, press: { do: "keep-out", reason } },
+  "/api/staff/child-safety": { ...reports, press: { account: member, kind: "photo", key: "photos/fedcba9876543210.jpg", room: "find" } },
+  "/api/staff/child-safety/[id=id]": { params: { id: CASE }, ...owner, press: { do: "report", number: "12345" } },
   "/staff/record": { jobs },
   "/api/staff/record": { jobs, press: { first: "any", last: "any", count: 1 } },
   "/staff/people": leads,
@@ -85,6 +90,8 @@ beforeAll(async () => {
   await db.reviewReport.create({ data: { ...by, reviewId: review, onAnswer: false } });
   await db.helpReport.create({ data: { ...by, messageId: answer } });
   await db.mediaCheck.create({ data: { id: HELD, ownerId: "seed-member-one", kind: "photo", key: "photos/0123456789abcdef.jpg", state: "held", at } });
+  await db.childSafetyCase.create({ data: { id: CASE, kind: "photo", subjectId: "gone", key: "photos/fedcba9876543210.jpg", lockedKey: "locked/one.jpg",
+    sentAt: at, wasUp: true, uploaderId: member, facts: { name: "Test", signIns: [], joined: at.toISOString() }, lockedAt: at, lockedById: "job-checker", settledAt: at } });
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 
@@ -135,7 +142,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
   const rows = async () => JSON.stringify([
     await db.game.findMany({ where: { slug: { in: [slug, waiting] } }, orderBy: { id: "asc" }, select: { state: true, changedAt: true } }),
     await db.playerReview.findUnique({ where: { id: review } }), await db.helpMessage.findUnique({ where: { id: answer } }),
-    await db.mediaCheck.findMany(), await db.moderationNotice.count(),
+    await db.mediaCheck.findMany(), await db.childSafetyCase.findMany(), await db.moderationNotice.count(),
     await db.gameReport.count(), await db.pageReport.count(), await db.pageTakedown.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
     await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
   ]);
@@ -172,7 +179,12 @@ it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], [
     expect(staff.job).toBe(job);
 
     // What the room list shows them, against every room that has a page.
-    const pages = Object.keys(ADDRESSES), listed = shellOf(pages)({ staff, viewer: { name: id } } as never).rooms.map(({ href }) => href);
+    const pages = Object.keys(ADDRESSES);
+    let listed: string[] = [];
+    await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
+      listed = (await shellOf(pages)({ staff, viewer: { name: id } } as never)).rooms.map(({ href }) => href);
+      return new Response();
+    } });
     const rooms = (Object.keys(ROOMS) as Room[]).map(roomAddress).filter(address => pages.includes(address));
     expect(rooms).toContain("/staff/games");
     for (const address of rooms) {

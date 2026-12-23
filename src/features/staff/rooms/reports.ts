@@ -11,6 +11,7 @@ import { moderateReview, readDecision, reportedReviews, reviewCase, reviewReposi
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
 import { keepTaken, stillHere } from "../repository.ts";
 import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
+import { putUp } from "./child-safety.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -31,7 +32,7 @@ async function open({ checks, userId }: Access): Promise<Open[]> {
       kind: "page" as const, id: page.handle, subject: page.userId, title: page.name, about: "@" + page.handle })),
     ...[...reviews, ...talks].map(post => ({ ...waiting(post), kind: post.kind, id: post.id, subject: post.id,
       title: post.words || ("stars" in post && post.stars ? { stars: post.stars } : ""), about: post.game.name })),
-    ...help.map(answer => ({ ...waiting({ ...answer, version: "" }), kind: "maker" as const, id: answer.id, subject: answer.id, title: answer.words, about: answer.game })),
+    ...help.map(answer => ({ ...waiting({ ...answer, version: "" }), kind: answer.from, id: answer.id, subject: answer.id, title: answer.words, about: answer.game })),
   ];
   // A thing and its reports are read one after the other, so one decided in between comes with none left.
   return rows.filter(({ count }) => count).sort((a, b) => b.count - a.count || (a.since < b.since ? -1 : a.since > b.since ? 1 : a.id < b.id ? -1 : 1));
@@ -44,13 +45,13 @@ function whoseOf({ checks, userId }: Access, { kind, id, subject }: Open): Promi
     case "page": return whosePage(subject);
     case "talk": return whosePost({ talkId: id });
     case "reply": return whosePost({ replyId: id });
-    case "maker": return whoseAnswer(id);
+    case "maker": case "player": return whoseAnswer(id);
     default: return whoseReview(kind, id);
   }
 }
 
 /** What the record calls a kind of thing. The ones it calls the same as the queue does aren't here. */
-const nameOf = ({ kind, subject }: Pick<Open, "kind" | "subject">) => (kind === "maker" ? "message" : kind) + " " + subject;
+const nameOf = ({ kind, subject }: Pick<Open, "kind" | "subject">) => (kind === "maker" || kind === "player" ? "message" : kind) + " " + subject;
 
 /** Who took each thing last, since its oldest open report. The record keeps it, so an old case that was decided counts for nothing. */
 async function takers(rows: Open[]) {
@@ -97,7 +98,8 @@ export async function pageCase(access: Access, handle: string): Promise<Reported
   const { name, oneLine, photoKey, extra, links, listed, takenDown, version, reports } = page;
   return { handle, name, oneLine, photo: photoUrl(photoKey), banner: bannerUrl(extra?.bannerKey ?? null), listed, takenDown: !!takenDown, version,
     links: links.map(({ title, url }) => ({ title, url })), own: await ownFor(access, await whosePage(page.userId)),
-    reports: reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })) };
+    reports: reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })),
+    pictures: await putUp(access, page.userId), owner: access.staff.job === "owner" };
 }
 
 export const decideReportedPage: PressRun = async (access, { do: action, reason: said, why, version }, { params }) => {

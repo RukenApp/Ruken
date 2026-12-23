@@ -6,6 +6,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
+  import PutUpPictures, { type Sample as LockSample } from "./PutUpPictures.svelte";
   import type { AccountView, GameState } from "./rooms/find.browser.ts";
   import AccountCall, { type Sample as CallSample } from "./AccountCall.svelte";
   import StaffNote, { type Sample as NoteSample } from "./StaffNote.svelte";
@@ -13,8 +14,8 @@
   import { dayOf, visit, waited } from "./views.ts";
   import WhyGate, { type Sample as WhySample } from "./WhyGate.svelte";
 
-  let { view, onback, why, note, call }: {
-    view: AccountView; onback?: () => void; /** For the catalogue. */ why?: WhySample; note?: NoteSample; call?: CallSample;
+  let { view, onback, why, note, call, lock }: {
+    view: AccountView; onback?: () => void; /** For the catalogue. */ why?: WhySample; note?: NoteSample; call?: CallSample; lock?: LockSample;
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.account, { state: games } = pickMakerWords(locale).studio;
@@ -22,8 +23,8 @@
     draft: games.draft, waiting: games.waiting, live: games.live, sent_back: games.sentBack, taken_off: games.off, taken_down: games.refused,
   };
   /** Which card is over the page. Everything under one takes no press. */
-  let whying = $state(false), noting = $state(false), calling = $state(false);
-  const blocked = $derived(whying || noting || calling);
+  let whying = $state(false), noting = $state(false), calling = $state(false), locking = $state(false);
+  const blocked = $derived(whying || noting || calling || locking);
   /** As it came, until a press here changes it. */
   let standing = $derived(view.standing);
   const s = words.standing, hold = $derived(standing.hold), counted = $derived(standing.strikes.filter(({ state }) => state === "counts").length);
@@ -86,6 +87,7 @@
   </Tile>
   {#snippet side()}
     <WhyGate id={view.id} own={view.own} law={view.law} now={view.now} sample={why} {blocked} bind:asking={whying} />
+    <PutUpPictures at={{ room: "find", account: view.id }} name={view.name} pictures={view.pictures} owner={view.owner} sample={lock} {blocked} bind:asking={locking} />
     <StaffNote id={view.id} own={view.own} notes={view.notes} older={view.olderNotes} now={view.now} sample={note} {blocked} bind:asking={noting} />
     <AccountCall {view} bind:standing sample={call} {blocked} bind:asking={calling} />
   {/snippet}

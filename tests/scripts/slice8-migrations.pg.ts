@@ -16,12 +16,14 @@ const access = "20261223090000_slice8_staff_access";
 const record = "20261223090100_slice8_record";
 const moderation = "20261223090200_slice8_moderation";
 const desk = "20261223090300_slice8_desk";
-const units = [access, record, moderation, desk];
+const childSafety = "20261224090000_slice8_child_safety";
+const units = [access, record, moderation, desk, childSafety];
 const tablesOf: Record<string, string[]> = {
   [access]: ["StaffMember", "StaffTick", "StaffCodeApp", "StaffSession"],
   [record]: ["StaffRecord", "AiCall", "AiSpotCheck", "AiBudget"],
   [moderation]: ["AccountStrike", "AccountHold", "BannedPhone", "PageTakedown", "MediaCheck", "HeldPost", "Appeal", "ModerationNotice"],
   [desk]: ["StaffAsk", "StaffSwitch", "StaffNote", "StaffAway", "StaffLookOver", "StaffPractice", "StaffHowTo", "StaffHowToSuggestion"],
+  [childSafety]: ["ChildSafetyCase"],
 };
 const tables = units.flatMap(unit => tablesOf[unit]!);
 const enums: Record<string, string[]> = {
@@ -42,19 +44,20 @@ const enums: Record<string, string[]> = {
   AskAnswer: ["yes", "no", "taken_back"],
   SuggestionState: ["open", "taken", "left"],
 };
-const functions = ["AiCall_append_only", "StaffRecord_append_only"];
-const triggers = ["AiCall_append_only", "AiCall_append_only_truncate", "StaffRecord_append_only", "StaffRecord_append_only_truncate"];
+const functions = ["AiCall_append_only", "ChildSafetyCase_kept", "StaffRecord_append_only"];
+const triggers = ["AiCall_append_only", "AiCall_append_only_truncate", "ChildSafetyCase_kept", "ChildSafetyCase_kept_truncate",
+  "StaffRecord_append_only", "StaffRecord_append_only_truncate"];
 const checks = ["StaffCodeApp_iv_check", "StaffRecord_action_check", "StaffRecord_why_check", "StaffRecord_detail_check",
   "StaffRecord_actor_check", "AiCall_sure_check", "AiCall_question_check", "AiCall_answer_check", "AiCall_costMicros_check",
   "AiBudget_micros_check", "AccountHold_until_check", "Appeal_words_check", "Appeal_decidedById_check",
-  "StaffAsk_answeredById_check", "StaffNote_words_check", "StaffHowTo_body_check"];
+  "StaffAsk_answeredById_check", "StaffNote_words_check", "StaffHowTo_body_check", "ChildSafetyCase_answer_check"];
 const indexes = ["StaffMember_one_owner_key", "StaffSession_tokenHash_key", "StaffSession_userId_expiresAt_idx",
   "StaffRecord_at_idx", "StaffRecord_actorId_at_idx", "StaffRecord_subjectKind_subjectId_at_idx", "StaffRecord_action_at_idx",
   "AiCall_at_idx", "AiCall_subjectKind_subjectId_idx", "AiSpotCheck_week_idx", "AccountStrike_userId_givenAt_idx",
   "AccountHold_userId_until_idx", "PageTakedown_open_key", "MediaCheck_kind_key_key", "MediaCheck_state_at_idx",
   "MediaCheck_ownerId_idx", "HeldPost_open_key", "Appeal_subjectKind_subjectId_key", "ModerationNotice_userId_studio_at_idx",
   "ModerationNotice_at_idx", "StaffAsk_answer_askedAt_idx", "StaffNote_subjectKind_subjectId_at_idx", "StaffHowTo_slug_key",
-  "StaffHowToSuggestion_state_at_idx"];
+  "StaffHowToSuggestion_state_at_idx", "ChildSafetyCase_lockedKey_key", "ChildSafetyCase_key_idx"];
 /** The tables with a foreign key to User, and the column that holds it. */
 const people: Record<string, string> = {
   StaffMember: "userId", StaffTick: "userId", StaffCodeApp: "userId", StaffSession: "userId", AccountStrike: "userId",
@@ -301,6 +304,8 @@ const rows: Record<string, (user: string) => string> = {
   StaffLookOver: () => `INSERT INTO "StaffLookOver" VALUES ('line','owner',true,NULL,now())`,
   StaffPractice: user => `INSERT INTO "StaffPractice" VALUES ('${user}','case','let_in','let_in',now())`,
   StaffHowTo: () => `INSERT INTO "StaffHowTo" VALUES ('howto','safety','reports','Reports','Read it','owner',now())`,
+  ChildSafetyCase: user => `INSERT INTO "ChildSafetyCase" (id,kind,"subjectId",key,"lockedKey","wasUp","uploaderId",facts,"lockedAt","lockedById")
+    VALUES ('case','photo','check','photos/a.jpg','locked/a.jpg',true,'${user}','{"name":"Test"}',now(),'staff')`,
   StaffHowToSuggestion: () => `INSERT INTO "StaffHowToSuggestion" VALUES ('idea','howto','Say more','call','open',now())`,
 };
 /** What a row's foreign key needs first, where that is not a person. */
@@ -398,6 +403,8 @@ async function rulesHold(db: pg.Client) {
     VALUES ('maker','\\x00',decode(repeat('00',${bytes}),'hex'),now());`;
   const note = (length: number) => `INSERT INTO "StaffNote" VALUES ('bad','account','player',repeat('é',${length}),'staff',now());`;
   const howTo = (length: number) => `INSERT INTO "StaffHowTo" VALUES ('bad','help','bad','Bad',repeat('é',${length}),'owner',now());`;
+  const answered = (set: string) => `${rows.ChildSafetyCase!("player")}; UPDATE "ChildSafetyCase" SET ${set};`;
+  const reported = `"reportNumber"='1',"reportedAt"=now(),"reportedById"='owner'`, wrong = `"notHarmAt"=now(),"notHarmById"='owner'`;
   const json = (length: number) => `to_jsonb(repeat('a',${length}))`;
 
   const cases: [constraint: string, bad: string, good: string][] = [
@@ -430,6 +437,9 @@ async function rulesHold(db: pg.Client) {
     ["StaffAsk_answeredById_check", ask("staff", "yes"), ask("staff", "taken_back")],
     ["StaffNote_words_check", note(1001), note(1000)],
     ["StaffHowTo_body_check", howTo(20001), howTo(20000)],
+    ["ChildSafetyCase_answer_check", answered(`"reportedAt"=now()`), answered(reported)],
+    ["ChildSafetyCase_answer_check", answered(`"notHarmAt"=now()`), answered(wrong)],
+    ["ChildSafetyCase_answer_check", answered(`${reported},${wrong}`), answered(reported)],
   ];
   for (const [constraint, bad, good] of cases) {
     await expect(undone(db, bad)).rejects.toMatchObject({ constraint });
@@ -457,6 +467,21 @@ async function appendOnly(db: pg.Client) {
     await expect(db.query(`TRUNCATE "${table}"`)).rejects.toThrow();
     expect(await values(db, `SELECT to_jsonb(t)::text FROM "${table}" t`)).toEqual(before);
   }
+}
+
+/** Step 4 for a case: nothing deletes it, changes what was copied, or changes an answer once there is one. */
+async function kept(db: pg.Client) {
+  const start = `${rows.ChildSafetyCase!("player")};`, reported = `UPDATE "ChildSafetyCase" SET "reportNumber"='1',"reportedAt"=now(),"reportedById"='owner';`;
+  const settled = `UPDATE "ChildSafetyCase" SET "settledAt"=now();`, wrong = `UPDATE "ChildSafetyCase" SET "notHarmAt"=now(),"notHarmById"='owner';`;
+  const gone = [`DELETE FROM "ChildSafetyCase";`, `TRUNCATE "ChildSafetyCase";`, `UPDATE "ChildSafetyCase" SET facts='{}';`,
+    `UPDATE "ChildSafetyCase" SET key='b';`, `UPDATE "ChildSafetyCase" SET "lockedKey"='b',"settledAt"=now();`];
+  await undone(db, start + settled + reported + settled);
+  await undone(db, start + settled + wrong + `UPDATE "ChildSafetyCase" SET "settledAt"=NULL;`);
+  for (const before of [start, start + reported, start + wrong]) for (const change of gone)
+    await expect(undone(db, before + change)).rejects.toThrow("ChildSafetyCase is kept");
+  for (const change of [`UPDATE "ChildSafetyCase" SET "reportNumber"='2';`, `UPDATE "ChildSafetyCase" SET "reportNumber"=NULL,"reportedAt"=NULL,"reportedById"=NULL;`])
+    await expect(undone(db, start + reported + change)).rejects.toThrow("ChildSafetyCase is kept");
+  await expect(undone(db, start + wrong + reported)).rejects.toThrow("ChildSafetyCase is kept");
 }
 
 it("adds only new objects, keeps every line, refuses to drop rows, restores empty tables exactly and applies again", async () => {
@@ -497,6 +522,7 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
     for (const unit of units) await full.query(sql(unit));
     await everythingIsThere(full, before);
     await rulesHold(full);
+    await kept(full);
     for (const table of tables) await full.query(rows[table]!("player"));
     await appendOnly(full);
     expect(await fingerprint(full, tables)).toEqual(before.tables);
@@ -535,7 +561,7 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
     // Step 7, then the Prisma schema against the SQL.
     for (const unit of units) await empty.query(sql(unit));
     expect(await whole(empty)).toEqual(forward);
-    for (const folder of folders) if (folder > desk) await empty.query(sql(folder));
+    for (const folder of folders) if (folder > childSafety) await empty.query(sql(folder));
     execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
       env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address(names[1]), DIRECT_DATABASE_URL: address(names[1]) },
     });

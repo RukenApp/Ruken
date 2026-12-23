@@ -41,12 +41,14 @@
   const answer = { ...review, kind: "answer" as const, stars: null, words: "Try the next level." };
   const talk = { ...answer, kind: "talk" as const, title: "Any tips?", words: "I keep falling." };
   const page: ReportedPage = {
-    handle: "fastfrog", name: "Fast Frog", oneLine: "The fastest frog on the pond.", photo: shot, banner: null, listed: true, takenDown: false,
+    pictures: [], owner: false, handle: "fastfrog", name: "Fast Frog", oneLine: "The fastest frog on the pond.", photo: shot, banner: null, listed: true, takenDown: false,
     links: [{ title: "Free gems", url: "https://free-gems.example/fast-frog" }], version: "sample", own: null, reports: [
       { reason: "copied", note: "That's my logo.", changedAt: new Date("2026-12-16T15:00Z") },
       { reason: "scam", note: null, changedAt: new Date("2026-12-15T09:12Z") },
     ],
   };
+  const withPictures: ReportedPage = { ...page, banner: shot,
+    pictures: [{ kind: "photo", key: "photos/0000000000000001.jpg" }, { kind: "banner", key: "pages/banners/0000000000000001.jpg" }] };
   const row = { count: 1, version: "sample", own: null, taken: null, since: "2026-12-17T13:00Z" };
   const reports: ReportQueue = { now: queue.now, rows: [
     { ...row, kind: "game", id: "bog-bash", title: "Bog Bash", about: null, count: 14, since: "2026-12-15T17:00Z", taken: { you: false, name: "Ava" } },
@@ -55,6 +57,7 @@
     { ...row, kind: "talk", id: "b", title: "Any tips for a very long name of a level that nobody has ever finished before?", about: "Hop Lab", count: 2, own: "yours" },
     { ...row, kind: "maker", id: "c", title: "Send me your password.", about: "Moss Runner", since: "2026-12-17T17:58Z" },
     { ...row, kind: "answer", id: "d", title: "Try the next level.", about: "Hop Lab", since: "2026-12-17T17:59:40Z" },
+    { ...row, kind: "player", id: "m", title: "You're useless. Give up.", about: "Moss Runner", since: "2026-12-17T17:59:50Z" },
   ] };
   const noGames: ReportQueue = { ...reports, rows: reports.rows.slice(1) };
   /** Every room there will be, for each job that sees it (staff spec, section 2.4). */
@@ -64,7 +67,7 @@
     checker: ["desk", "find", ...cases, "ai", ...own], help: ["desk", "find", ...own], money: ["desk", "find", ...own], read_only: ["desk", ...own],
   } as const;
   const shell = (job: Shell["job"], name = "Ava", firstWeek = false): Shell =>
-    ({ name, job, firstWeek, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
+    ({ name, job, firstWeek, unreported: null, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
   const reply = { ...answer, kind: "reply" as const, words: "Jump earlier!" };
 </script>
 
@@ -84,7 +87,7 @@
 <Story asChild name="ReportsList leave all"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 3, ask: "leave" }} /></Story>
 <Story asChild name="ReportsList take all down"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 1, ask: "down" }} /></Story>
 <Story asChild name="ReportsList some failed"><ReportsList onback={() => {}} view={reports} sample={{ results: ["failed", "gone", "changed", "limited"], said: "3 left up. 4 didn't go through. They're still in the list." }} /></Story>
-<Story asChild name="ReportsList picked again after some failed"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 2, results: ["failed", "limited"], said: "1 taken down. We couldn't confirm 1. Try again." }} /></Story>
+<Story asChild name="ReportsList picked again after some failed"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 2, results: ["failed", "limited"], said: "1 taken down. We couldn't confirm 1." }} /></Story>
 <Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ now: queue.now, rows: [] }} /></Story>
 <Story asChild name="PageCase ready"><PageCase onback={() => {}} view={page} /></Story>
 <Story asChild name="PageCase leave up"><PageCase onback={() => {}} view={page} sample={{ ask: "leave-up" }} /></Story>
@@ -96,6 +99,9 @@
 <Story asChild name="PageCase own"><PageCase onback={() => {}} view={{ ...page, own: "reported" }} /></Story>
 <Story asChild name="PageCase down already"><PageCase onback={() => {}} view={{ ...page, reports: [], listed: false, takenDown: true }} /></Story>
 <Story asChild name="PageCase owner took it down"><PageCase onback={() => {}} view={{ ...page, listed: false, banner: shot }} /></Story>
+<Story asChild name="PageCase pictures"><PageCase onback={() => {}} view={withPictures} lock={{ src: shot }} /></Story>
+<Story asChild name="PageCase pictures lock"><PageCase onback={() => {}} view={withPictures} lock={{ src: shot, ask: "photo" }} /></Story>
+<Story asChild name="PageCase pictures down already"><PageCase onback={() => {}} view={{ ...withPictures, reports: [], listed: false, takenDown: true }} lock={{ src: shot }} /></Story>
 <Story asChild name="PageCase no reports"><PageCase onback={() => {}} view={{ ...page, reports: [], photo: null, banner: null, oneLine: "", links: [] }} /></Story>
 <Story asChild name="ReportCase ready"><ReportCase onback={() => {}} view={reported} /></Story>
 <Story asChild name="ReportCase own"><ReportCase onback={() => {}} view={{ ...reported, own: "reported" }} /></Story>
