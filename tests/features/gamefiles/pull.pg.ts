@@ -186,7 +186,21 @@ it("pulls held files on the question and again on send, without blocking flagged
   expect((await post(answer, { ...input, repoFullName: "preview-maker/unfinished" })).status).toBe(400);
   expect((await current()).pullProblem).toContain("index.html");
   expect((await post(answer, { ...input, repoFullName: outsideRepo })).status).toBe(200);
-  const first = (await current()).pendingPullId;
+  const { pendingPullId: first, pendingSince } = await current(), pulls = await database.prisma.gamePull.count(), stored = root.files.keys();
+  // Staff close new games while the files are on their way: nothing is sent, and what was fetched goes.
+  const put = root.files.put.bind(root.files), slow = spyOn(root.files, "put").mockImplementation(async (...file) => {
+    const off = { off: true, why: "Too much at once", byId: userId, at: new Date() };
+    await database.prisma.staffSwitch.upsert({ where: { name: "new_games" }, create: { name: "new_games", ...off }, update: off });
+    return put(...file);
+  });
+  try {
+    const refused = await post(send, {});
+    expect([refused.status, await refused.json()]).toMatchObject([409, { problem: "Sending games is closed for a bit." }]);
+    expect(slow).toHaveBeenCalled();
+  } finally { slow.mockRestore(); }
+  expect(await current()).toMatchObject({ pendingPullId: first, pendingSince });
+  expect([await database.prisma.gamePull.count(), root.files.keys()]).toEqual([pulls, stored]);
+  await database.prisma.staffSwitch.update({ where: { name: "new_games" }, data: { off: false } });
   expect((await post(send, {})).status).toBe(204);
   const after = await current();
   expect(after.pendingPullId).not.toBe(first);

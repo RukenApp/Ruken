@@ -1,11 +1,11 @@
 import { prisma } from "../../lib/server/db.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { createGames, GameError, gamesRepository, pullLanded, pullRefused } from "../games/games.ts";
+import { createGames, GameError, gamesRepository, pullLanded, pullRefused, type StillOpen } from "../games/games.ts";
 import type { GameFilesRepository } from "./ports.ts";
 
 const words = pickMakerWords("en");
 
-export function gameFilesRepository(db = prisma()): GameFilesRepository {
+export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameFilesRepository {
   return {
     connected: async userId => (await db.gitHubInstallation.count({ where: { userId } })) > 0,
     async remember(userId, connections) {
@@ -63,6 +63,8 @@ export function gameFilesRepository(db = prisma()): GameFilesRepository {
               files: { createMany: { data: files } }, scan: { create: { ...scan, scannedAt: pulledAt } },
             } });
             await pullLanded(id, pull.id, clock, games);
+            // New files for a game that waits go to a person as they are.
+            if (target.send || game.pendingSince) await stillOpen?.(tx);
             if (target.send) {
               const service = createGames(games, clock);
               if (game.state === "live") await service.sendLiveChanges(game.slug, makerUserId);

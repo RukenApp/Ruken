@@ -16,6 +16,7 @@ import {
   CLIPS, HELD_CLIP, FIXTURE_PASSWORD, CODE_APP_SECRET, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF,
   STAFF_PEOPLE, MOD_PEOPLE, CASE_PEOPLE, WEEK_PERSON, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
 } from "../../scripts/seed-preview.ts";
+import { fakeRefunds } from "../../src/features/membership/fake-refunds.ts";
 import { open } from "../../src/features/staff/seal.ts";
 import { createFakeDecisions } from "../../src/lib/server/ai-decisions.ts";
 import { bannedPhoneKey, staffSealKey } from "../../src/lib/server/keys.ts";
@@ -494,8 +495,13 @@ describe("the preview seed, on Postgres", () => {
       WHERE month = date_trunc('month', now() AT TIME ZONE 'America/Chicago')::date`)).rows)
       .toEqual([{ changedById: "seed-staff-owner", spent: 0, open: true }]);
     expect((await db.query(`SELECT name, off FROM "StaffSwitch"`)).rows).toEqual([{ name: "ai_game_check", off: false }]);
-    expect((await db.query(`SELECT kind, "subjectId" FROM "StaffAsk" WHERE answer IS NULL`)).rows)
-      .toEqual([{ kind: "ban", subjectId: "seed-mod-held" }]);
+    expect((await db.query(`SELECT kind, "subjectId" FROM "StaffAsk" WHERE answer IS NULL ORDER BY kind`)).rows)
+      .toEqual([{ kind: "ban", subjectId: "seed-mod-held" }, { kind: "refund", subjectId: caseReported }]);
+    // Money's yes sends back a payment the preview's refunds know, and only a second refund asks.
+    const { payload } = (await db.query(`SELECT payload FROM "StaffAsk" WHERE kind='refund'`)).rows[0];
+    expect((await fakeRefunds().payments(caseReported)).map(({ id, cents }) => ({ payment: id, cents, reason: "asked" }))).toContainEqual(payload);
+    expect((await db.query(`SELECT action FROM "StaffRecord" WHERE "subjectId"=$1 ORDER BY at`, [caseReported])).rows)
+      .toEqual([{ action: "refund.done" }, { action: "refund.ask" }]);
     expect((await db.query(`SELECT s.state, c.port FROM "StaffHowToSuggestion" s JOIN "StaffHowTo" p ON p.id=s."pageId"
       JOIN "AiCall" c ON c.id=s."aiCallId"`)).rows).toEqual([{ state: "open", port: "writer" }]);
   });
@@ -704,7 +710,7 @@ describe("the preview seed, on Postgres", () => {
       rows.filter(row => !ids.some(id => row.includes(id)))]));
     // Takes them out as if they had never been there. The record refuses a delete, so its trigger is set aside for this.
     await client.query("SET session_replication_role = replica");
-    for (const [table, column] of [["StaffRecord", "subjectId"], ["StaffNote", "subjectId"], ["AccountHold", "userId"], ["AccountStrike", "userId"],
+    for (const [table, column] of [["StaffRecord", "subjectId"], ["StaffAsk", "subjectId"], ["StaffNote", "subjectId"], ["AccountHold", "userId"], ["AccountStrike", "userId"],
       ["PageReport", "pageUserId"], ["Account", "userId"], ["MakerPage", "userId"], ["User", "id"]])
       await client.query(`DELETE FROM "${table}" WHERE "${column}" = ANY($1)`, [ids]);
     await client.query("SET session_replication_role = DEFAULT");

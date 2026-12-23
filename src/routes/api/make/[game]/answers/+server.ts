@@ -1,5 +1,6 @@
 import { gameFilesOf } from "../../../../../features/gamefiles/gamefiles.ts";
 import { ownGameOr404 } from "../../../../../features/games/games.ts";
+import { newGamesOpen } from "../../../new-games.server.ts";
 import type { RequestHandler } from "./$types";
 import { bodyOf, makerRequest } from "../maker.server.ts";
 
@@ -9,12 +10,14 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   if (!viewer) return new Response(null, { status: 401 });
   const { userId } = viewer;
   const slug = params.game;
-  return makerRequest(slug, userId, async games => {
+  return makerRequest(slug, userId, async (games, was) => {
     const input = await bodyOf(request);
+    // New files for a game that waits go to a person as they are.
+    if (input.question === "files" && was.pendingSince) await newGamesOpen();
     const saved = await games.answers(slug, userId, input);
     if (input.question === "files") {
       const game = await ownGameOr404(games, slug, userId);
-      await gameFilesOf(locals.root).pull(game);
+      await gameFilesOf(locals.root).pull(game, newGamesOpen);
     }
     return saved;
   });

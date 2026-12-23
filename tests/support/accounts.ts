@@ -5,11 +5,22 @@ import { PrismaClient } from "./generated/prisma/client.ts";
 import { waitForState } from "./wait.ts";
 
 export const secret = "ruken-synthetic-preview-accounts-only";
+/**
+ * A made-up number no other journey running now can have. A worker runs one test at a time, so its place among the
+ * workers keeps two journeys apart even when they ask for the same area code. One test's own people need different codes.
+ */
+export function phoneOf(info: Pick<TestInfo, "parallelIndex" | "config" | "project">, area: string) {
+  const { projects } = info.config;
+  const line = info.parallelIndex * projects.length + projects.findIndex(({ name }) => name === info.project.name);
+  // Only 555 0100 to 555 0199 are made-up numbers, so nothing is ever texted to a real person.
+  if (line > 99) throw new Error(`Journeys have made-up numbers for ${Math.floor(100 / projects.length)} workers at most`);
+  return "+1" + area + "55501" + String(line).padStart(2, "0");
+}
 export function accountFixture(page: Page, info: TestInfo, area: string) {
   const connectionString = process.env.TEST_DATABASE_URL;
   if (!connectionString) throw new Error("Missing journey database");
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
-  const phone = "+1" + area + "55501" + (10 + info.config.projects.findIndex(p => p.name === info.project.name));
+  const phone = phoneOf(info, area);
   const numberHash = createHmac("sha256", secret).update("phone:" + phone).digest("hex");
   const text = async () => (await page.request.get("/api/test-sink/texts", { params: { number: phone } })).json();
   async function readCode() {

@@ -37,6 +37,7 @@ export function caseView(game: Case, files: { path: string; bytes: number }[]) {
     title: checks.parts[key as Part][0], value, before: held.has(key as Part) ? current[key as keyof typeof current] : null,
   }));
   const pull = game.pendingPull?.gameId === game.id ? game.pendingPull : null;
+  const open = !!(pull && game.pendingSince && !decided);
   const scan = pull?.scan;
   const findings = scan?.flags.map(flag => {
     if (flag === "offline_mismatch") return gameFiles.mismatch(scan.outsideHosts.join(", "));
@@ -66,7 +67,7 @@ export function caseView(game: Case, files: { path: string; bytes: number }[]) {
     version: revision(game), rows, clips, pictures, updates, changes, findings, files,
     size: pull && checks.files(pull.fileCount, Math.ceil(Number(pull.totalBytes) / 1_000_000)),
     sites: pull && checks.sites(pull.connectHosts), outside: scan?.outsideHosts, canPlay: !!(pull && game.pendingSince),
-    waiting: !!(pull && game.pendingSince && !decided && !game.pullProblem),
+    waiting: open && !game.pullProblem, notCopied: open && !!game.pullProblem,
     canRemove: !decided && (kind !== "game" || game.state === "taken_off"),
     parts: GAME_PARTS.filter(p => game.state !== "live" || ["name", "one_line", "files"].includes(p) || held.has(p)),
   };

@@ -1,6 +1,5 @@
-// The press manifest (staff spec, section 3.2): every staff press there is, or will be in this slice. Each unit keeps
-// its own rows in its own file, so units built side by side never change the same one. tests/staff-rules.test.ts holds
-// the rows to the handlers.
+// The press manifest (staff spec, section 3.2): every staff press there is. Each unit keeps its own rows in its own file.
+// tests/staff-rules.test.ts holds the rows to the handlers.
 import { presses as b } from "./presses/b.ts";
 import { presses as c } from "./presses/c.ts";
 import { presses as d } from "./presses/d.ts";

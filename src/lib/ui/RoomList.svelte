@@ -125,7 +125,7 @@
 <svelte:document onfocusin={uncover} />
 <nav
   bind:this={list}
-  class="rooms" class:open class:site={look === "site"} aria-label={name} data-state={open ? "open" : "closed"} data-pad-menubar="" data-pad-column={look === "site" ? "" : undefined} data-pad-scope={open ? "" : undefined}>
+  class="rooms" class:open class:site={look === "site"} aria-label={name} data-state={open ? "open" : "closed"} data-pad-menubar="" data-pad-column="" data-pad-scope={open ? "" : undefined}>
   <div class="head">{#if head}{@render head()}{:else}<b class="title">{title}</b><b class="close">{words.rooms.open}</b><span class="close"><IconButton icon="close" size="small" label={words.common.close} onclick={close} /></span>{/if}</div>
   {#if onlookup}<button class="room look" type="button" onclick={onlookup}><Icon name="search" size="small" />{words.rooms.lookUp}</button>{/if}
   {#each rooms as room (room.id)}

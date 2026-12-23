@@ -74,7 +74,10 @@
 
 <Story asChild name="HeldPage, paused"><HeldPage {leaving} until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} /></Story>
 <Story asChild name="HeldPage, delete asking"><HeldPage leaving={{ ...leaving, asking: true }} until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} /></Story>
-<Story asChild name="HeldPage, closed"><HeldPage {leaving} until={null} reason="child_safety" onhelp={() => {}} /></Story>
+<Story asChild name="HeldPage, closed"><HeldPage {leaving} until={null} reason="other" onhelp={() => {}} /></Story>
+<Story asChild name="HeldPage, can ask"><HeldPage {leaving} until={new Date("2026-12-29T18:00Z")} reason="scam" look="open" onhelp={() => {}} /></Story>
+<Story asChild name="HeldPage, asked"><HeldPage {leaving} until={new Date("2026-12-29T18:00Z")} reason="scam" look="asked" onhelp={() => {}} /></Story>
+<Story asChild name="HeldPage, closed and looked again"><HeldPage {leaving} until={null} reason="fraud" look="kept" onhelp={() => {}} /></Story>
 
 <Story asChild name="SiteFoot"><Stage><SiteFoot /></Stage></Story>
 <Story asChild name="LongRead, Privacy"><Stage><LongRead {...reading} /></Stage></Story>

@@ -49,7 +49,8 @@ export const roomAddress = (room: Room) => "/staff/" + room.replaceAll("_", "-")
 /** What each tick adds. None gives the Owner room or the Staff room. */
 const TICKS = {
   to_check: ["to_check"],
-  safety: ["reports"],
+  /** A strike is given on the account it is for, so this opens accounts too. */
+  safety: ["reports", "look_up"],
   help: ["look_up", "refund"],
   money: ["refund_yes"],
   record: ["record_all"],

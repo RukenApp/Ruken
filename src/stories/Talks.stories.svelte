@@ -41,6 +41,7 @@
 <Story asChild name="TalkList loadingMore"><TalkList name={game.name} {...tile} slug={game.slug} sort="busy" onsort={noop} list={{ ...list, next: "MjA=" }} phase="loadingMore" /></Story>
 <Story asChild name="TalkList moreFailed"><TalkList name={game.name} {...tile} slug={game.slug} sort="busy" onsort={noop} list={{ ...list, next: "MjA=" }} phase="moreFailed" /></Story>
 <Story asChild name="TalkList end"><TalkList name={game.name} {...tile} slug={game.slug} sort="busy" onsort={noop} list={list} phase="end" /></Story>
+<Story asChild name="TalkList own taken down"><TalkList name={game.name} {...tile} slug={game.slug} sort="busy" onsort={noop} list={{ ...list, talks: [{ ...talk, mine: true, hidden: true, replyCount: 0, lastReplyAt: null }] }} phase="ready" /></Story>
 <Story asChild name="TalkThread ready"><TalkThread {...thread} access="rest" talk={talk} replies={replies} /></Story>
 <Story asChild name="TalkThread closed"><TalkThread {...thread} access="rest" talk={{ ...talk, closedAt: new Date(now) }} replies={replies} /></Story>
 <Story asChild name="TalkThread no-replies"><TalkThread {...thread} access="rest" talk={{ ...talk, replyCount: 0 }} replies={{ replies: [], next: null }} /></Story>
