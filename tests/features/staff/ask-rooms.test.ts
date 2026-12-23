@@ -28,7 +28,7 @@ const services = (names: Record<"decisions" | "writer" | "pictures" | "links", s
 };
 it("says how each part of Ruken is, by the kind of service alone", async () => {
   const live = await services({ decisions: "off", writer: "off", pictures: "off", links: "local" });
-  expect(live.services).toEqual({ site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "resting", links: "rules" });
+  expect(live.services).toEqual({ site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules" });
   expect(JSON.stringify(live)).not.toContain("never shown");
   expect((await services({ decisions: "fake", writer: "vendor", pictures: "fake", links: "vendor" })).services)
     .toMatchObject({ decisions: "practice", writer: "working", pictures: "practice", links: "working" });

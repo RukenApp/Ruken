@@ -130,7 +130,7 @@ export async function spotsLeft(now: Date): Promise<{ n: number; of: number }> {
 
 /** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */
 export async function ourAi(access: Access): Promise<OurAiView> {
-  const { staff, ai } = access, now = new Date(systemClock.epochMs()), calls = await spotChecks(SEED, now), things = await judgedThings(calls);
+  const { staff, ai, pictures } = access, now = new Date(systemClock.epochMs()), calls = await spotChecks(SEED, now), things = await judgedThings(calls);
   const changes = await lastChanges(calls.flatMap(({ subjectKind, subjectId }) => subjectKind && subjectId ? [{ kind: subjectKind, id: subjectId }] : []));
   const spots = await Promise.all(calls.map(call => spotOf(access, call, things, changes)));
   if (!may(staff.job, staff.ticks, "set_up")) return { spots, rest: null };
@@ -140,7 +140,7 @@ export async function ourAi(access: Access): Promise<OurAiView> {
   return { spots, rest: {
     owner, asks: owner ? [] : await limitAsks(access), now: now.getTime(), limit: Math.floor(limitMicros / MICROS_IN_A_CENT), spent: Math.round(spentMicros / MICROS_IN_A_CENT),
     state: !limitMicros ? "none" : reached ? "reached" : spentMicros >= limitMicros * CLOSE ? "close" : "fine",
-    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) },
+    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) }, pictures: pictures.name !== "off",
   } };
 }
 

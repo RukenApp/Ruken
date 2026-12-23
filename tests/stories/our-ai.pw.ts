@@ -20,7 +20,7 @@ const press = (page: Page, name: string) => page.getByRole("button", { name, exa
 const room = ({ agreed = null, limit = 40_000 }: { agreed?: boolean | null; limit?: number } = {}) => ({
   spots: [{ id: B, at: "2026-12-16T18:00:00Z", agreed, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: "Frog Inn", words: "Free coins", changed: false, href: null } }],
-  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, state: "fine", checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" } },
+  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, state: "fine", checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false },
 });
 const hidden = (page: Page) => page.evaluate(() => {
   const at = document.activeElement!;
@@ -132,7 +132,7 @@ test("a Lead asks the owner for a higher limit, and can take it back", async ({ 
   await send.click();
   await expect(card).toHaveCount(0);
   await expect(page.locator(".toast")).toContainText("Asked the owner. It shows on the Owner room.");
-  await expect(page.getByText("Sam asks: raise the AI limit to $600.00 a month?")).toBeVisible();
+  await expect(page.getByText("You asked: raise the AI limit to $600.00 a month?")).toBeVisible();
   await expect(press(page, "Ask the owner to raise it")).toHaveCount(0);
   await press(page, "Take it back").click();
   await page.getByRole("dialog").getByRole("button", { name: "Take it back" }).click();
