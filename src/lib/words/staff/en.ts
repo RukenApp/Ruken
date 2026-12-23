@@ -214,7 +214,7 @@ export const words = {
   },
   queue: {
     yours: "Yours", everything: "Everything", nobodys: "Nobody's", waiting: (age: string) => `Waiting ${age}`,
-    sorted: "Most serious first. The AI looked at each one; you decide.", plain: "Most reported first, then the ones waiting longest.",
+    sorted: "Most serious first. The AI looked at each one; you decide.", some: "Most serious first, as far as our AI has looked. You decide.", plain: "Most reported first, then the ones waiting longest.",
     done: "All done", noReports: "No reports to check.", noGames: "No games need a person.",
     noneYours: "Nothing is yours yet", noneYoursLine: "Look under Everything.", pick: "Pick", picked: (n: number) => `${n} picked`,
     take: "I'll take it", taken: "It's yours.", allTaken: (n: number) => n === 1 ? "It's yours." : `${n} are yours.`, has: (name: string) => `${name} has this one. You can read it, but they answer.`,
@@ -466,7 +466,7 @@ export const words = {
       signedIn: (who: string) => `${who} signed in`, signedOut: (who: string) => `${who} signed out`, wrongCode: (who: string) => `${who} typed a wrong code`,
       locked: (who: string) => `${who} typed too many wrong codes`, lostPhone: (who: string) => `${who} said they lost their phone`,
       setUp: (who: string) => `${who} set up a code app`, ownerReset: "The owner's code app was reset by the reset job",
-      aiHid: (about: string) => `Ruken AI hid ${about} until a person looks`, aiLooked: (about: string) => `Ruken AI looked at ${about}`,
+      aiHid: (who: string, about: string) => `${who} hid ${about} until a person looks`, aiLooked: (who: string, about: string) => `${who} looked at ${about}`,
       aiWrote: "Ruken AI wrote an answer", checked: (about: string) => `Ruken checked ${about}`,
       brokeOff: (about: string) => `Ruken turned off by itself: ${about}`,
     },
@@ -482,20 +482,21 @@ export const words = {
     spot: {
       title: "Check the AI this week", done: (n: number, of: number) => `${n} of ${of} done`,
       line: "A few of its calls, picked at random. Open one, then say if you'd have done the same.", none: "No calls to check this week.",
-      agree: "Agree", disagree: "Disagree", agreed: "You agreed", disagreed: "You disagreed", question: "What would you have said?",
+      agree: "Agree", disagree: "Disagree", agreed: "Agreed", disagreed: "Disagreed", question: "What would you have said?",
       hint: "It counts in \"People disagreed\". " + inRecord, send: "Save", all: "All done this week.",
+      changed: "It was changed after the AI looked.", gone: "It isn't there any more. This is only what the AI said.",
     },
     quick: {
-      title: "Quick calls", games: { title: "Games", line: "Says what it thinks. A person decides on every game." },
+      title: "Quick calls", games: { title: "Games", line: "Says what it thinks. Only a person lets a game in." },
       reports: { title: "Reports", line: "Sorts them by how serious they look. A person decides." },
       media: { title: "Pictures and links", line: "Holds any it isn't sure of. A person looks at those." },
     },
-    alone: { title: "Alone", line: "It may hide a clearly bad reported post until a person looks. It never does anything else by itself." },
+    alone: { title: "Alone", line: "It may hide a clearly bad reported post until a person looks. It may send a game back for a plain reason, like ads, and its maker can ask a person. It never does anything else by itself." },
     writes: {
       title: "Writing", brief: { title: "Desk", line: "The morning brief and the Ask box" },
       how: { title: "How we do it", line: "Suggests changes. The owner says yes or no." },
     },
-    never: { title: "Never", line: "Change anything, move money, ban or give strikes, let a game in, or answer police, courts or lawyers." },
+    never: { title: "Never", line: "Change anything else, move money, ban or give strikes, let a game in, or answer police, courts or lawyers." },
     every: "Every AI answer says how sure it is and is in the record.", see: "See everything it did", switches: "Turn one of its jobs off",
   },
   owner: {
@@ -548,8 +549,8 @@ export const words = {
       },
       ai_game_check: {
         title: "The AI game checker", line: "Off sends every game to a person with no AI look first", ask: "Turn the AI game checker off?",
-        off: "Games come to people with nothing from the AI. A person decides on every game either way.",
-        back: "Turn the AI game checker back on?", on: "The AI looks at new games again. A person still decides.",
+        off: "Games come to people with nothing from the AI. A person decides on every one.",
+        back: "Turn the AI game checker back on?", on: "The AI looks at new games again. Only a person lets one in.",
       },
       ai_auto_hide: {
         title: "The AI hides clearly bad reported posts", line: "Off leaves reported posts up until a person looks", ask: "Turn hiding reported posts off?",

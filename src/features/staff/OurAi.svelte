@@ -1,0 +1,174 @@
+<!-- Our AI (staff.html #ourai and #disq): what it may cost, the five calls people check each week, who answers, and what it does
+     and never does. Reference: Xbox Game Pass tiles, and its one card with one main action. -->
+<script lang="ts">
+  import { tick, untrack } from "svelte";
+  import Button from "../../lib/ui/Button.svelte";
+  import Card from "../../lib/ui/Card.svelte";
+  import FieldError from "../../lib/ui/FieldError.svelte";
+  import ProgressBar from "../../lib/ui/ProgressBar.svelte";
+  import Row from "../../lib/ui/Row.svelte";
+  import TextArea from "../../lib/ui/TextArea.svelte";
+  import TextField from "../../lib/ui/TextField.svelte";
+  import Tile from "../../lib/ui/Tile.svelte";
+  import Toast from "../../lib/ui/Toast.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickStaffWords } from "../../lib/words/staff/index.ts";
+  import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import KeepClear from "./KeepClear.svelte";
+  import { centsIn, type OurAiView, type Spot } from "./rooms/ai.browser.ts";
+  import { pressTeam, WHY_LONGEST } from "./rooms/people.browser.ts";
+  import StaffPage from "./StaffPage.svelte";
+  import { dayOf, dollars, visit } from "./views.ts";
+
+  /** `limit`, or the id of the call somebody disagrees with. */
+  interface Sample { asking?: string; typed?: string; saving?: string; says?: string; wrong?: string; said?: string }
+  let { view, onback, sample }: { view: OurAiView; onback?: () => void; /** For the catalogue. */ sample?: Sample } = $props();
+  const { locale } = getWords(), staff = pickStaffWords(locale), { ai: w, shell } = staff, services = staff.setUp.up;
+  const start = untrack(() => sample);
+  let now = $state.raw(untrack(() => view)), asking = $state(start?.asking), typed = $state(start?.typed ?? ""), language = $state(false);
+  /** Which press is on its way: `limit`, or `yes` or `no` and the call's id. */
+  let saving = $state(start?.saving ?? "");
+  /** Why the last press changed nothing. It shows in the card, or on the call it was about. */
+  let says = $state(start?.says ?? ""), wrong = $state(start?.wrong ?? ""), field = $state(""), toast = $state(start?.said ?? "");
+  const rest = $derived(now.rest), done = $derived(now.spots.filter(({ agreed }) => agreed !== null).length);
+  const about = $derived(now.spots.find(({ id }) => id === asking));
+
+  const nameOf = ({ thing }: Spot) => thing ? staff.queue.kinds[thing.kind] + " · " + thing.name : w.spot.gone;
+  const saidOf = ({ said, would, at }: Spot) =>
+    [staff.finding[would][said.state === "unsure" ? "unsure" : said.verdict], staff.finding[said.state], dayOf(at, locale)].join(" · ");
+  const stateOf = (name: string) => saving === name ? "busy" : saving ? "disabled" : "rest";
+  const inNumbers = (cents: number) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
+
+  function open(what: string, words = "") {
+    if (saving) return;
+    [asking, typed, says, field, wrong, toast] = [what, words, "", "", "", ""];
+  }
+  const close = () => { asking = undefined; };
+
+  /** Sends one press. `isDone` reads the room that comes back, as a press whose answer was lost was kept all the same. */
+  async function press(name: string, path: string, body: object, isDone: (now: OurAiView) => boolean) {
+    if (saving) return false;
+    [saving, says, wrong, toast] = [name, "", "", ""];
+    const answer = await pressTeam<OurAiView>("ai/" + path, "PUT", crypto.randomUUID(), body, staff);
+    saving = "";
+    if (!answer.now) {
+      if (answer.gone) visit("/staff/ai");
+      says = answer.says;
+      return false;
+    }
+    now = answer.now;
+    // The card was about the room as it was.
+    asking = undefined;
+    if (isDone(answer.now)) return true;
+    says = answer.says ?? "";
+    return false;
+  }
+
+  async function check(id: string, agreed: boolean) {
+    const why = typed.trim();
+    if (!agreed && !why) return void (field = shell.noWhy);
+    const kept = await press((agreed ? "yes " : "no ") + id, "spot/" + id, { agreed, ...!agreed && { why } }, ({ spots }) => spots.find(one => one.id === id)?.agreed === agreed);
+    if (!kept) wrong = asking ? "" : id;
+    if (asking) return;
+    await tick();
+    // The buttons are gone once there is an answer, so the answer takes the focus.
+    document.querySelector<HTMLElement>(`[data-spot="${id}"] :is([role="status"], button[data-agree])`)?.focus();
+  }
+
+  async function setLimit() {
+    const cents = centsIn(typed), was = rest!.limit;
+    if (cents === null) return void (field = w.limit.wrong);
+    if (cents === was) return close();
+    const kept = await press("limit", "limit", { cents, was }, ({ rest }) => rest?.limit === cents);
+    if (asking) return;
+    toast = kept ? w.limit.saved : says;
+    await tick();
+    document.querySelector<HTMLElement>("[data-limit]")?.focus();
+  }
+</script>
+
+{#snippet facts(rows: { title: string; line: string }[])}<div>{#each rows as { title, line } (title)}<Row {title} {line} />{/each}</div>{/snippet}
+
+<KeepClear />
+<StaffPage {onback} title={w.title} room="ai" back="/staff/desk" phase={asking ? "asking" : saving ? "saving" : "ready"} blocked={!!asking}>
+  <div class="tiles">
+    {#if rest}
+      <Tile title={w.month}>
+        <p>{w.spent(dollars(rest.spent, locale), dollars(rest.limit, locale))}</p>
+        <ProgressBar label={w.month} value={rest.limit ? rest.spent / rest.limit : 1} />
+        {#if rest.state === "none"}<p>{w.limit.none}</p>
+        {:else if rest.state !== "fine"}<b>{w.limit[rest.state]}</b><p>{w.limit.closeLine}</p>{/if}
+        {#if rest.owner}<Button wide variant="quiet" data-limit onclick={() => open("limit", inNumbers(rest.limit))}>{w.limit.raise}</Button>
+        {:else}<small>{w.limit.ownerOnly}</small>{/if}
+      </Tile>
+    {/if}
+    <Tile title={w.spot.title}>
+      {#if now.spots.length}
+        <p>{done === now.spots.length ? w.spot.all : w.spot.line}</p>
+        <small>{w.spot.done(done, now.spots.length)}</small>
+        {#each now.spots as spot (spot.id)}
+          <article data-spot={spot.id} data-state={spot.agreed === null ? "open" : spot.agreed ? "agreed" : "disagreed"} aria-labelledby="spot-{spot.id}">
+            <b id="spot-{spot.id}">{nameOf(spot)}</b>
+            {#if spot.thing?.words}<p class="words">{spot.thing.words}</p>{/if}
+            {#if spot.thing?.changed}<small>{w.spot.changed}</small>{/if}
+            <small><b>{shell.ai}</b> · {saidOf(spot)}</small>
+            {#if wrong === spot.id}<FieldError text={says} />{/if}
+            {#if spot.agreed !== null}<p role="status" tabindex="-1">{spot.agreed ? w.spot.agreed : w.spot.disagreed}</p>{/if}
+            {#if spot.agreed === null || spot.thing?.href}
+              <div class="buttons">
+                {#if spot.thing?.href}<Button variant="quiet" aria-describedby="spot-{spot.id}" onclick={() => visit(spot.thing!.href!)}>{shell.open}</Button>{/if}
+                {#if spot.agreed === null}
+                  <Button variant="quiet" data-agree aria-describedby="spot-{spot.id}" state={stateOf("yes " + spot.id)} busyWord={shell.saving} onclick={() => check(spot.id, true)}>{w.spot.agree}</Button>
+                  <Button variant="quiet" aria-describedby="spot-{spot.id}" state={saving ? "disabled" : "rest"} onclick={() => open(spot.id)}>{w.spot.disagree}</Button>
+                {/if}
+              </div>
+            {/if}
+          </article>
+        {/each}
+      {:else}<p>{w.spot.none}</p>{/if}
+      {#if rest}<p data-disagreed>{rest.checked ? w.disagreed(rest.disagreed, rest.checked) : w.noChecks}</p>{/if}
+    </Tile>
+    {#if rest}
+      <Tile title={w.now}>{@render facts((["decisions", "writer"] as const).map(name => ({ title: services[name], line: services[rest.answers[name]] })))}</Tile>
+      <Tile title={w.quick.title}>{@render facts([w.quick.games, w.quick.reports, w.quick.media])}</Tile>
+      <Tile title={w.alone.title}><p>{w.alone.line}</p></Tile>
+      <Tile title={w.writes.title}>{@render facts([w.writes.brief, w.writes.how])}</Tile>
+      <Tile title={w.never.title} more={w.see} onmore={() => visit("/staff/record?show=ai")}><p>{w.never.line}</p><p>{w.every}</p></Tile>
+    {/if}
+  </div>
+</StaffPage>
+{#if asking}
+  <Card open scrolls look="solid" title={about ? w.spot.disagree : w.limit.raise} busy={!!saving} holdsWords={!!about && !!typed.trim()} onlanguage={() => language = true} onclose={close}>
+    {#if about}
+      <p><b>{nameOf(about)}</b><br />{saidOf(about)}</p>
+      <div data-typing-field><TextArea label={w.spot.question} hint={w.spot.hint} rows={3} most={WHY_LONGEST} disabled={!!saving} bind:value={typed} oninput={() => field = ""} error={field || undefined} /></div>
+    {:else}
+      <p>{w.limit.closeLine}</p>
+      <div data-typing-field><TextField label={w.limit.label} inputmode="decimal" autocomplete="off" disabled={!!saving} bind:value={typed} oninput={() => field = ""} error={field || undefined} /></div>
+    {/if}
+    {#snippet actions()}
+      {#if says}<FieldError text={says} />{/if}
+      <Button wide state={saving ? "busy" : "rest"} busyWord={shell.saving} onclick={() => about ? check(about.id, false) : setLimit()}>{about ? w.spot.send : w.limit.save}</Button>
+    {/snippet}
+  </Card>
+{/if}
+{#if language}<LanguagePicker bind:open={language} />{/if}
+{#if toast}<Toast message={toast} kind={toast === w.limit.saved ? "plain" : "note"} stays={!!start?.said} ongone={() => toast = ""} />{/if}
+
+<style>
+  .tiles { display: grid; gap: var(--space-4); min-width: 0; }
+  /* A control that takes the focus stays clear of the top row, and of a message at the foot while one shows. */
+  .tiles :global(:is(button, a, [role="status"])) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) var(--space-3); }
+  :global(body:has(.toast)) .tiles { padding-bottom: calc(var(--toast-bottom) + 2 * var(--target)); }
+  :global(body:has(.toast)) .tiles :global(:is(button, a)) { scroll-margin-bottom: calc(var(--toast-bottom) + 2 * var(--target)); }
+  /* A sideways phone has little room between the two, so the message sits right at the foot. */
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    :global(body:has([data-staff-room="ai"])) { --toast-bottom: var(--space-3); }
+    :global(body:has(.toast)) .tiles :global(:is(button, a)) { scroll-margin-bottom: calc(var(--toast-bottom) + var(--target) + var(--space-2)); }
+  }
+  article { display: grid; gap: var(--space-2); min-width: 0; padding-top: var(--space-3); border-top: var(--thin-line) solid var(--wash); overflow-wrap: anywhere; }
+  b { font-weight: var(--weight-strong); }
+  .words { white-space: pre-wrap; }
+  .buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  [role="status"]:focus { outline: none; }
+</style>

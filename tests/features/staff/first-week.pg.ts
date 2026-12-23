@@ -87,8 +87,9 @@ async function everything(...but: string[]) {
 }
 
 it("knows for every line a press writes whether it is a call to look over", () => {
-  // Work on the team, the door, the record and the settings. Nobody looks those over.
-  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\./, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^refund\.ask$/, /^owner\./];
+  // Work on the team, the door, the record, the queue and the settings. Nobody looks those over. The Owner answers every child
+  // safety lock in its own room, so that is looked over there.
+  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\./, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^child_safety\./, /^refund\.ask$/, /^owner\./];
   const actions = [...new Set(presses.flatMap(({ lines }) => Object.keys(lines)))];
   expect(actions.filter(action => CALLS.includes(action) === others.some(other => other.test(action)))).toEqual([]);
 });

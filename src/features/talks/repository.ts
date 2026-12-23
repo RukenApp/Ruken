@@ -4,12 +4,12 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
-import { actionLimit, decided, fingerprint, ownOf, receipted, recordOutcomes, waitingSince, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
+import { actionLimit, decided, fingerprint, ownOf, receipted, recordOutcomes, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
 import { appendRecord } from "../record/record.ts";
-import type { Change, Post, Sort, TalkRepository } from "./ports.ts";
+import type { Change, Post, Reason, Sort, TalkRepository } from "./ports.ts";
 import { mayPost, pageSize } from "./rules.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -106,6 +106,67 @@ export function talkRepository(clock = systemClock, nextId?: () => string): Talk
       (tx, now) => apply(tx, viewer, change, now, played, user, nextId), clock);
     },
   };
+}
+
+/** Closes a post's reports, tells who made them, and answers how many. One taken down closes those on the replies under it too. */
+async function closeReports(tx: Tx, post: Post, down: boolean, writer: string, now: Date) {
+  const replyId = "replyId" in post ? post.replyId : null;
+  const where = down ? { OR: [post, { reply: "talkId" in post ? post : { parentId: replyId } }] } : post;
+  const reports = await tx.talkReport.findMany({ where, select: { userId: true, replyId: true, reply: { select: { userId: true } } } });
+  const primary = new Set(reports.filter(r => r.replyId === replyId).map(r => r.userId));
+  await recordOutcomes(tx, [...primary], replyId ? "reply" : "talk", down ? "taken_down" : "left_up", now, writer);
+  if (down) {
+    const others = reports.filter(r => r.replyId && !primary.has(r.userId) && r.userId !== r.reply?.userId);
+    await recordOutcomes(tx, others.map(r => r.userId), "reply", "taken_down", now);
+  }
+  return (await tx.talkReport.deleteMany({ where })).count;
+}
+
+/** Locks a post, its talk first as everywhere here, and answers the talk's id. */
+async function lockPost(tx: Tx, post: Post) {
+  const talkId = "talkId" in post ? post.talkId : (await tx.talkReply.findUnique({ where: { id: post.replyId }, select: { talkId: true } }))?.talkId;
+  if (!talkId) return null;
+  await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${talkId} FOR UPDATE`;
+  if ("replyId" in post) await tx.$queryRaw`SELECT id FROM "TalkReply" WHERE id = ${post.replyId} FOR UPDATE`;
+  return talkId;
+}
+
+/** Marks a post hidden, or not. A talk counts the replies that show. */
+async function mark(tx: Tx, post: Post, talkId: string, data: { hiddenAt?: Date | null; hiddenById?: string | null; hiddenReason?: Reason | null }) {
+  if ("talkId" in post) return void await tx.talk.update({ where: { id: talkId }, data });
+  await tx.talkReply.update({ where: { id: post.replyId }, data });
+  await recount(tx, talkId);
+}
+
+/**
+ * Hides a reported topic or reply until a person looks, and answers who wrote it. It hides nothing, and answers null, once it is
+ * hidden already, its words have changed since `changedAt`, or no report on it is open.
+ */
+export async function hideTalk(tx: Tx, post: Post, changedAt: Date, reason: Reason, at: Date): Promise<string | null> {
+  const talkId = await lockPost(tx, post), select = { userId: true, changedAt: true } as const, reports = { some: { user: active } };
+  if (!talkId) return null;
+  const found = "talkId" in post ? await tx.talk.findFirst({ where: { id: talkId, ...visible, reports }, select })
+    : await tx.talkReply.findFirst({ where: { id: post.replyId, ...replyInView, talk: visible, reports }, select });
+  if (!found || +found.changedAt !== +changedAt) return null;
+  await mark(tx, post, talkId, { hiddenAt: at, hiddenById: null, hiddenReason: reason });
+  return found.userId;
+}
+
+/**
+ * A person's decision on a post nobody but the AI has hidden: it stays hidden, as if they had taken it down, or it shows again.
+ * Either way its reports close. The caller holds its open row in Held, and nothing else may call this. Answers who wrote it.
+ */
+export async function decideHiddenTalk(tx: Tx, by: Decider, post: Post, keep: boolean, at: Date): Promise<HiddenResult> {
+  const talkId = await lockPost(tx, post), select = { userId: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
+  const found = talkId && ("talkId" in post ? await tx.talk.findUnique({ where: { id: talkId }, select }) : await tx.talkReply.findUnique({ where: { id: post.replyId }, select }));
+  if (!talkId || !found || !found.hiddenAt || found.hiddenById) return "gone";
+  const press = await decided(tx, by, await whosePost(post, tx));
+  if (!press) return "own";
+  await mark(tx, post, talkId, keep ? { hiddenById: by.actorId } : { hiddenAt: null, hiddenReason: null });
+  const reports = await closeReports(tx, post, keep, found.userId, at);
+  await appendRecord(tx, { actor: "person", ...press, at, action: keep ? "held.keep_hidden" : "held.put_back", room: "held",
+    subjectKind: "talkId" in post ? "talk" : "reply", subjectId: "talkId" in post ? talkId : post.replyId, detail: { reports, ...keep && { reason: found.hiddenReason! } } });
+  return { writer: found.userId };
 }
 
 async function recount(tx: Tx, talkId: string) {
@@ -209,18 +270,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
         await recount(tx, talkId);
       } else await tx.talk.update({ where: { id: talkId }, data });
     }
-    const descendants = replyId ? { parentId: replyId } : { talkId };
-    const where = down ? { OR: [change.post, { reply: descendants }] } : change.post;
-    const reports = await tx.talkReport.findMany({ where, select: {
-      userId: true, talkId: true, replyId: true, reply: { select: { userId: true } },
-    } });
-    const primary = new Set(reports.filter(r => replyId ? r.replyId === replyId : r.talkId === talkId).map(r => r.userId));
-    await recordOutcomes(tx, [...primary], replyId ? "reply" : "talk", down ? "taken_down" : "left_up", now, target.userId);
-    if (down) {
-      const others = reports.filter(r => r.replyId && !primary.has(r.userId) && r.userId !== r.reply?.userId);
-      await recordOutcomes(tx, others.map(r => r.userId), "reply", "taken_down", now);
-    }
-    const { count } = await tx.talkReport.deleteMany({ where });
+    const count = await closeReports(tx, change.post, down, target.userId, now);
     await appendRecord(tx, { actor: "person", ...press, at: now, action: down ? "report.post.take_down" : "report.post.leave_up",
       room: "reports", subjectKind: replyId ? "reply" : "talk", subjectId: replyId ?? talkId,
       detail: { reports: count, ...(decision.reason && { reason: decision.reason }) } });

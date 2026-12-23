@@ -13,6 +13,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import HeldCard from "./HeldCard.svelte";
+  import HiddenPosts from "./HiddenPosts.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import type { HeldQueue, HeldRow, HeldShow } from "./rooms/held.browser.ts";
   import StaffPage from "./StaffPage.svelte";
@@ -29,11 +30,13 @@
   const { held: w, queue, shell, secondYes, failed: unsure } = pickStaffWords(getWords().locale);
   const shows = [
     { value: "everything", label: w.filters.everything }, { value: "pictures", label: w.filters.pictures }, { value: "links", label: w.filters.links },
+    { value: "posts", label: w.filters.posts },
   ] satisfies { value: HeldShow; label: string }[];
   const notes = { done: "", gone: w.gone, own: w.own, no_file: w.noFile, limited: shell.limited, failed: unsure };
 
   const harmOf = ({ kind }: HeldRow) => kind !== "link" ? w.harm.card : view.owner ? w.harm.linkOwner : w.harm.link;
   const start = untrack(() => ({ view, sample }));
+  let posts = $state.raw(start.view.posts);
   let { rows, next, now } = $state(start.view), show = $state<string>(start.view.show);
   let phase = $state<Phase>(start.sample?.phase ?? (start.view.rows.length ? "ready" : "empty"));
   let picked = $state(start.view.rows.slice(0, start.sample?.picked ?? 0).map(({ id }) => id));
@@ -75,6 +78,7 @@
       // One decided since this was read, or while it was on its way, isn't waiting any more.
       const waits = page.rows.filter(({ id }) => results[id] !== "done" && !(more && rows.some(row => row.id === id)));
       rows = more ? [...rows, ...waits] : waits;
+      if (!more) posts = page.posts;
       ({ next, now } = page);
       if (!rows.length && next) return await load(true);
       phase = rows.length ? "ready" : "empty";
@@ -145,13 +149,15 @@
   }
 </script>
 
-<StaffPage title={w.title} room="held" back="/staff/desk" {phase} {onback} blocked={!!ask}>
-  <p>{w.line}</p>
+<StaffPage title={w.title} room="held" back="/staff/desk" phase={phase === "empty" && posts.length ? "ready" : phase} {onback} blocked={!!ask}>
+  {#if show !== "posts"}<p>{w.line}</p>{/if}
   <Chips label={w.title} chips={shows} bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => load()} />
   <div class="list" tabindex="-1" bind:this={list} onfocusin={clearOfBar} style:--bar-height={cards.length ? `${barHeight / 16}rem` : undefined}>
+    {#if posts.length && phase !== "loading" && phase !== "failed"}<HiddenPosts {posts} {now} />{/if}
     {#if phase === "loading"}<Skeleton />
     {:else if phase === "failed"}<FailedState onretry={() => load()} />
-    {:else if phase === "empty"}<EmptyState icon="check" title={queue.done} line={show === "everything" ? w.none : undefined} />
+    {:else if phase === "empty" && posts.length}<!-- The posts above are what waits. -->
+    {:else if phase === "empty"}<EmptyState icon="check" title={queue.done} line={show === "everything" || show === "posts" ? w.none : undefined} />
     {:else}
       <div class="cards">
         {#each rows as row, i (row.id)}

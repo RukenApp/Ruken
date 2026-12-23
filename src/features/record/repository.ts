@@ -4,7 +4,7 @@ import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
-import type { AiBudget, AiCallLine, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordAsk, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
+import type { AiAbout, AiBudget, AiCallLine, AiFinding, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordAsk, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
 
 type Tx = Prisma.TransactionClient;
 
@@ -30,6 +30,14 @@ export async function recordAiCall(tx: Tx, call: NewAiCall): Promise<string> {
   }
   return id;
 }
+
+/** Whether somebody opened a game to play it since then, so it is theirs to decide. */
+export const openedSince = async (db: Tx, gameId: string, since: Date) =>
+  !!await db.staffRecord.count({ where: { action: "game.look", subjectKind: "game", subjectId: gameId, at: { gte: since } } });
+
+/** Whether the send-back made at this moment was Ruken AI's own. */
+export const sentBackByAi = async (db: Tx, gameId: string, at: Date) =>
+  !!await db.staffRecord.count({ where: { action: "game.send_back", subjectKind: "game", subjectId: gameId, at, aiCallId: { not: null } } });
 
 /** Tells one person one thing, in the transaction of the press it is about. */
 export async function tell(tx: Tx, notice: NewNotice): Promise<void> {
@@ -143,6 +151,31 @@ export async function aiCalls({ see, search, cursor = null }: RecordAsk) {
   return { calls: await callLines(page), next: rows.length > PAGE ? encode(page.at(-1)!) : null };
 }
 
+const VERDICTS: readonly string[] = ["fine", "no", "unsure"] satisfies AiFinding["verdict"][];
+const found = { id: true, at: true, subjectKind: true, subjectId: true, purpose: true, verdict: true, sure: true, answer: true } as const;
+/** The calls that gave an answer about one thing, as every one but the writer's does. */
+const findingsIn = (rows: Prisma.AiCallGetPayload<{ select: typeof found }>[]) => rows.flatMap(
+  ({ id, at, subjectKind, subjectId, purpose, verdict, sure, answer }): AiFinding[] =>
+    subjectKind === null || subjectId === null || verdict === null || !VERDICTS.includes(verdict) ? []
+      : [{ callId: id, at, kind: subjectKind, id: subjectId, purpose, verdict: verdict as AiFinding["verdict"], sure: sure ?? 0, saw: answer ?? "" }]);
+
+/** What the AI's last quick call on each of these answered. One it was never asked about has none. */
+export async function findingsOn(abouts: AiAbout[]): Promise<AiFinding[]> {
+  if (!abouts.length) return [];
+  const kinds = [...new Set(abouts.map(({ kind }) => kind))];
+  const rows = await prisma().aiCall.findMany({
+    where: { port: "decisions", OR: kinds.map(subjectKind => ({
+      subjectKind, subjectId: { in: abouts.filter(({ kind }) => kind === subjectKind).map(({ id }) => id) } })) },
+    orderBy: newest, distinct: ["subjectKind", "subjectId", "purpose"], select: found,
+  });
+  return findingsIn(rows);
+}
+
+/** What these calls answered, by their ids. One that asked nobody answered nothing. */
+export async function findingsOf(callIds: string[]): Promise<AiFinding[]> {
+  return callIds.length ? findingsIn(await prisma().aiCall.findMany({ where: { id: { in: callIds }, adapter: { not: "off" } }, select: found })) : [];
+}
+
 const A_WEEK = 5;
 const LAST_CHECKED = 60;
 const dateOf = (day: string) => new Date(day + "T00:00:00Z");
@@ -194,9 +227,9 @@ export async function disagreeRate() {
 }
 
 /** The newest limit set, this month or before, and what this month has spent. At the limit every port answers as `off` does. */
-export async function aiBudget(now: Date): Promise<AiBudget> {
+export async function aiBudget(now: Date, db: Tx = prisma()): Promise<AiBudget> {
   const month = monthOf(now);
-  const row = await prisma().aiBudget.findFirst({ where: { month: { lte: month } }, orderBy: { month: "desc" } });
+  const row = await db.aiBudget.findFirst({ where: { month: { lte: month } }, orderBy: { month: "desc" } });
   const limitMicros = Number(row?.limitMicros ?? 0);
   const spentMicros = row?.month.getTime() === month.getTime() ? Number(row.spentMicros) : 0;
   return { limitMicros, spentMicros, reached: spentMicros >= limitMicros };

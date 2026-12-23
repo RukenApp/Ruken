@@ -15,7 +15,11 @@
   import { retryableSend } from "./request.ts";
 
   type Phase = "ready" | "confirming" | "deciding" | "decided" | "failed";
-  let { view, initial = "ready", onback, buttons }: { view: AnswerCase; initial?: Phase; onback?: () => void; buttons?: Snippet } = $props();
+  let { view, initial = "ready", onback, buttons, finding }: {
+    view: AnswerCase; initial?: Phase; onback?: () => void; buttons?: Snippet;
+    /** What the staff AI found, which staff hands in. */
+    finding?: Snippet;
+  } = $props();
   const { locale } = getWords(), w = pickStaffWords(locale), help = pickGetHelpWords(locale);
   const choices = reasons.map(value => ({ value, title: help.report.reasons[value] }));
   const said = w.messageCase, done = $derived(view.from === "player" ? said : w);
@@ -66,6 +70,7 @@
         {/if}
       </div>
       <aside>
+        {@render finding?.()}
         <Tile title={view.own ? w.notCall : w.call}>
           {#if phase === "decided"}
             <p role="status" tabindex="-1" bind:this={result}>{hidden ? done.removed : done.left}</p>
@@ -96,7 +101,7 @@
 
 <style>
   .staff { min-height: 100dvh; background: var(--felt); color: var(--chalk); overflow-wrap: anywhere; }
-  main, main > div, .help-reasons { display: grid; gap: var(--space-4); min-width: 0; align-items: start; }
+  main, main > div, aside, .help-reasons { display: grid; gap: var(--space-4); min-width: 0; align-items: start; }
   main { max-width: var(--game-width); margin: auto; padding: var(--space-3) var(--edge) var(--space-7); }
   p, h1 { margin: 0; white-space: pre-wrap; }
   h1 { font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }

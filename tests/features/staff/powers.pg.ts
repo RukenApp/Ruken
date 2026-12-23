@@ -7,6 +7,8 @@ import { shellOf } from "../../../src/features/staff/staff.ts";
 import { accessRows } from "../../../src/features/staff/repository.ts";
 import { codeAt } from "../../../src/features/staff/totp.ts";
 import { TestClock } from "../../support/test-clock.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -19,7 +21,8 @@ type Job = (typeof jobs)[number];
 type Person = { id: string; job: Job; ticks: Tick[] };
 const origin = "https://example.test", reason = "other" as const;
 const root = { files: new MemoryFileStore(), auth: { production: false }, play: {
-  siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
+  siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
 const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000";
@@ -52,6 +55,9 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/held/[id=id]": { params: { id: HELD }, ...reports, press: { do: "keep-out", reason } },
   "/api/staff/child-safety": { ...reports, press: { account: member, kind: "photo", key: "photos/fedcba9876543210.jpg", room: "find" } },
   "/api/staff/child-safety/[id=id]": { params: { id: CASE }, ...owner, press: { do: "report", number: "12345" } },
+  "/staff/ai": { jobs: checkers },
+  "/api/staff/ai/spot/[id=id]": { params: { id: "seedmodcall0xxxxxxxxxxxx" }, jobs: checkers, press: { agreed: true } },
+  "/api/staff/ai/limit": { jobs: ["owner"], press: { cents: 100_000, was: 500 } },
   "/staff/record": { jobs },
   "/api/staff/record": { jobs, press: { first: "any", last: "any", count: 1 } },
   "/staff/people": leads,
@@ -150,6 +156,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.mediaCheck.findMany(), await db.childSafetyCase.findMany(), await db.moderationNotice.count(),
     await db.gameReport.count(), await db.pageReport.count(), await db.pageTakedown.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
     await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
+    await db.aiSpotCheck.count(), Number((await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).limitMicros),
   ]);
   const before = await rows();
   for (const [address, { press, jobs: open, tick }] of Object.entries(ADDRESSES)) {

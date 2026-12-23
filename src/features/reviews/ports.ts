@@ -6,6 +6,7 @@ import type { readVote } from "./votes.ts";
 export type ReviewInput = NonNullable<ReturnType<typeof readReview>>;
 export type ReviewPage = NonNullable<ReturnType<typeof readPage>>;
 export type PostKind = "review" | "answer";
+export type ReportReason = NonNullable<ReturnType<typeof readPostReport>>["reason"];
 export type ReviewChange =
   | { kind: "review"; gameId: string; input: ReviewInput | null }
   | { kind: "helpful"; reviewId: string; vote: NonNullable<ReturnType<typeof readVote>>["vote"] }

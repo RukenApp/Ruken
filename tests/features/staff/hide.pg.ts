@@ -1,0 +1,226 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, setDefaultTimeout } from "bun:test";
+import { GAMES, MEMBERS, REVIEWS, seed } from "../../../scripts/seed-preview.ts";
+import { rolesOf } from "../../../src/features/staff/jobs.ts";
+import { decideHidden } from "../../../src/features/staff/repository.ts";
+import type { HeldQueue } from "../../../src/features/staff/rooms/held.browser.ts";
+import { heldQueue, lookAtCases, staffLoad } from "../../../src/features/staff/staff.ts";
+import { moderateReview, reviewRepository } from "../../../src/features/reviews/reviews.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { createFakeDecisions, createOffDecisions, type Decisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
+import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork, pressBy } from "../../support/press.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+// The one thing the AI does alone to a post: it hides a clearly bad one that somebody reported, until a person looks (staff
+// spec, section 6.3).
+setDefaultTimeout(60_000);
+const rae = "rae", { id: review } = REVIEWS[0], { id: gameId } = GAMES[0], writer = MEMBERS[0].id, reporter = MEMBERS[1].id;
+const BAD = "Free coins. [clearly bad: scam]";
+const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+let database: TestDatabase, db: TestDatabase["prisma"];
+
+async function inside<T>(work: () => Promise<T>): Promise<T> {
+  let answer: T;
+  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
+  return answer!;
+}
+const look = (decisions: Decisions = createFakeDecisions()) => inside(() => lookAtCases({ ai: { decisions, writer: createOffWriter() }, files: new MemoryFileStore(), play: {} as never }));
+const reported = { userId: reporter, reason: "other" as const, madeAt: ago(5), changedAt: ago(5) };
+type Kind = "review" | "answer" | "talk" | "reply";
+/** What each kind of post is, and how to report and read it. */
+const POSTS: Record<Kind, { id: string; report: () => Promise<unknown>; read: () => Promise<{ hiddenAt: Date | null; hiddenById: string | null; hiddenReason: string | null }>; say: (words: string, changedAt?: Date) => Promise<unknown>; outcome: string }> = {
+  review: { id: review, outcome: "review", report: () => db.reviewReport.create({ data: { ...reported, reviewId: review, onAnswer: false } }),
+    read: () => db.playerReview.findUniqueOrThrow({ where: { id: review } }), say: (words, changedAt = ago(6)) => db.playerReview.update({ where: { id: review }, data: { words, changedAt } }) },
+  answer: { id: review, outcome: "answer", report: () => db.reviewReport.create({ data: { ...reported, reviewId: review, onAnswer: true } }),
+    read: () => db.reviewAnswer.findUniqueOrThrow({ where: { reviewId: review } }), say: (words, changedAt = ago(6)) => db.reviewAnswer.update({ where: { reviewId: review }, data: { words, changedAt } }) },
+  talk: { id: "hidetalk", outcome: "talk", report: () => db.talkReport.create({ data: { ...reported, talkId: "hidetalk" } }),
+    read: () => db.talk.findUniqueOrThrow({ where: { id: "hidetalk" } }), say: (body, changedAt = ago(6)) => db.talk.update({ where: { id: "hidetalk" }, data: { body, changedAt } }) },
+  reply: { id: "hidereply", outcome: "reply", report: () => db.talkReport.create({ data: { ...reported, replyId: "hidereply" } }),
+    read: () => db.talkReply.findUniqueOrThrow({ where: { id: "hidereply" } }), say: (words, changedAt = ago(6)) => db.talkReply.update({ where: { id: "hidereply" }, data: { words, changedAt } }) },
+};
+const kinds = Object.keys(POSTS) as Kind[];
+const replies = async () => (await db.talk.findUniqueOrThrow({ where: { id: "hidetalk" } })).replyCount;
+const notices = () => db.moderationNotice.findMany({ where: { userId: writer }, orderBy: { at: "asc" }, select: { kind: true, reason: true } });
+const actions = async () => (await db.staffRecord.findMany({ orderBy: { at: "asc" }, select: { action: true } })).map(({ action }) => action).sort();
+const held = () => db.heldPost.findMany({ where: { decidedAt: null } });
+const reports = async () => await db.reviewReport.count() + await db.talkReport.count();
+/** Has the AI hide one, and answers its open row. */
+async function hide(kind: Kind) {
+  await POSTS[kind].say(BAD);
+  await POSTS[kind].report();
+  await look();
+  const rows = await held();
+  expect(rows).toHaveLength(1);
+  return rows[0]!;
+}
+const decide = (id: string, keep: boolean, who = rae) => inside(() => decideHidden(id, pressBy(who), keep, new Date()));
+
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  await seed(db as unknown as PrismaClient);
+  await db.user.create({ data: { id: rae, name: "Rae", email: "rae@example.test", staffAssignments: { create: rolesOf("checker").map(role => ({ role })) } } });
+  await atWork(db, rae, "checker");
+  const dates = { madeAt: ago(9), changedAt: ago(9) };
+  await db.reviewAnswer.deleteMany({ where: { reviewId: review } });
+  await db.reviewAnswer.create({ data: { reviewId: review, userId: writer, words: "Thanks", ...dates } });
+  await db.talk.create({ data: { id: "hidetalk", gameId, userId: writer, title: "Tips", body: "Any?", replyCount: 1, ...dates } });
+  await db.talkReply.create({ data: { id: "hidereply", talkId: "hidetalk", userId: writer, words: "Jump", ...dates } });
+  // Only what these tests report is looked at.
+  await db.staffSwitch.updateMany({ where: { name: "ai_game_check" }, data: { off: true } });
+});
+afterAll(async () => { await database?.stop(); });
+beforeEach(async () => {
+  for (const table of [db.gameReport, db.pageReport, db.reviewReport, db.talkReport, db.helpReport, db.heldPost, db.moderationNotice, db.reportOutcome] as { deleteMany(): Promise<unknown> }[]) await table.deleteMany();
+  for (const name of ["StaffRecord", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${name}" DISABLE TRIGGER USER`);
+  await db.$executeRaw`TRUNCATE "StaffRecord", "AiCall" CASCADE`;
+  for (const name of ["StaffRecord", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${name}" ENABLE TRIGGER USER`);
+  await db.staffSwitch.deleteMany({ where: { name: "ai_auto_hide" } });
+  const shown = { hiddenAt: null, hiddenById: null, hiddenReason: null };
+  await db.playerReview.update({ where: { id: review }, data: shown });
+  await db.reviewAnswer.update({ where: { reviewId: review }, data: shown });
+  await db.talk.update({ where: { id: "hidetalk" }, data: { ...shown, replyCount: 1 } });
+  await db.talkReply.update({ where: { id: "hidereply" }, data: shown });
+  for (const kind of kinds) await POSTS[kind].say("Hello");
+});
+
+describe.each(kinds)("a clearly bad %s somebody reported", kind => {
+  const post = POSTS[kind];
+
+  it("is hidden by nobody, waits in Held, and its writer is told once", async () => {
+    const row = await hide(kind), call = await db.aiCall.findFirstOrThrow();
+    expect(row).toMatchObject({ kind, postId: post.id, aiCallId: call.id, decision: null });
+    expect(await post.read()).toMatchObject({ hiddenAt: row.hiddenAt, hiddenById: null, hiddenReason: "scam" });
+    expect(await notices()).toEqual([{ kind: "post_hidden", reason: "scam" }]);
+    expect(await db.staffRecord.findFirstOrThrow({ where: { action: "post.hide" } }))
+      .toMatchObject({ actor: "system", actorId: null, room: "held", subjectKind: kind, subjectId: post.id, aiCallId: call.id });
+    // Nothing is decided yet, so its report stays open.
+    expect([await reports(), await db.reportOutcome.count()]).toEqual([1, 0]);
+    if (kind === "reply") expect(await replies()).toBe(0);
+    expect(await look()).toBe(0);
+  });
+
+  it("comes back when a person puts it back, and is not hidden again", async () => {
+    const { id } = await hide(kind);
+    expect(await decide(id, false)).toEqual({ writer });
+    expect(await post.read()).toMatchObject({ hiddenAt: null, hiddenById: null, hiddenReason: null });
+    expect(await notices()).toEqual([{ kind: "post_hidden", reason: "scam" }, { kind: "post_back", reason: null }]);
+    expect(await db.reportOutcome.findMany({ select: { userId: true, kind: true, outcome: true } })).toEqual([{ userId: reporter, kind: post.outcome, outcome: "left_up" }] as never);
+    expect(await db.heldPost.findUniqueOrThrow({ where: { id } })).toMatchObject({ decision: "put_back", decidedById: rae, decidedAt: expect.any(Date) });
+    if (kind === "reply") expect(await replies()).toBe(1);
+    // The same words reported again wait for a person.
+    await post.report();
+    await look();
+    expect((await post.read()).hiddenAt).toBeNull();
+    expect(await decide(id, false)).toBe("gone");
+  });
+
+  it("stays hidden when a person keeps it so, as if they took it down", async () => {
+    const { id } = await hide(kind);
+    expect(await decide(id, true)).toEqual({ writer });
+    expect(await post.read()).toMatchObject({ hiddenAt: expect.any(Date), hiddenById: rae, hiddenReason: "scam" });
+    expect(await db.reportOutcome.findMany({ select: { userId: true, kind: true, outcome: true } })).toEqual([{ userId: reporter, kind: post.outcome, outcome: "taken_down" }] as never);
+    expect([await reports(), (await held()).length]).toEqual([0, 0]);
+    expect(await actions()).toEqual(["ai.decide", "held.keep_hidden", "post.hide"]);
+    expect(await decide(id, false)).toBe("gone");
+  });
+});
+
+it("hides nothing when any one thing is missing", async () => {
+  const shows = async () => expect([(await POSTS.review.read()).hiddenAt, (await held()).length, (await notices()).length]).toEqual([null, 0, 0]);
+  await POSTS.review.say(BAD);
+  // Nobody reported it.
+  await look();
+  await shows();
+  await POSTS.review.report();
+  // No AI service.
+  await look(createOffDecisions());
+  await shows();
+  // Turned off.
+  await db.staffSwitch.create({ data: { name: "ai_auto_hide", off: true, why: "Too eager", byId: rae, at: new Date() } });
+  await look();
+  await shows();
+  await db.staffSwitch.deleteMany({ where: { name: "ai_auto_hide" } });
+  // Not sure enough, or not a no.
+  for (const words of ["Hmm [maybe bad: scam]", "Hmm [hard to say]", "Great game"]) {
+    await POSTS.review.say(words, new Date());
+    expect(await look()).toBe(1);
+    await shows();
+  }
+});
+
+it("hides no page, game or help answer, however sure it is", async () => {
+  const { userId: pageUserId } = await db.makerPage.findFirstOrThrow({ where: { listed: true } });
+  await db.pageReport.create({ data: { ...reported, reason: "other", userId: rae, pageUserId } });
+  await db.gameReport.create({ data: { ...reported, gameId } });
+  const before = [await db.makerPage.findMany(), await db.game.findMany()];
+  await look({ name: "fake", decide: async () => ({ verdict: "no", sure: 100, saw: "scam", costMicros: 0 }) });
+  expect(await db.aiCall.count()).toBe(2);
+  expect([await db.makerPage.findMany(), await db.game.findMany()]).toEqual(before);
+  expect(await held()).toEqual([]);
+});
+
+it("leaves a post alone when its words changed, or a person took it down, while the AI was thinking", async () => {
+  const thinking = (meanwhile: () => Promise<unknown>): Decisions => ({ name: "fake", decide: async ask => { await meanwhile(); return createFakeDecisions().decide(ask); } });
+  await POSTS.review.say(BAD);
+  await POSTS.review.report();
+  await look(thinking(() => POSTS.review.say("Sorry, I take it back.", new Date())));
+  expect((await POSTS.review.read()).hiddenAt).toBeNull();
+  await POSTS.review.say(BAD, new Date());
+  await look(thinking(async () => {
+    const { changedAt } = await db.playerReview.findUniqueOrThrow({ where: { id: review } });
+    const decision = { action: "take-down", version: changedAt.toISOString(), reason: "scam" } as const;
+    expect(await moderateReview(reviewRepository(), { userId: rae, ageBand: "adult" } as never, crypto.randomUUID(), "review", review, decision, pressBy(rae))).toMatchObject({ result: { hidden: true } });
+  }));
+  expect(await POSTS.review.read()).toMatchObject({ hiddenById: rae });
+  expect([(await held()).length, await db.reportOutcome.count(), (await notices()).length]).toEqual([0, 1, 0]);
+  expect((await actions()).filter(action => action !== "ai.decide")).toEqual(["report.post.take_down"]);
+});
+
+it("waits for a take-down under way, and then hides nothing", async () => {
+  await POSTS.review.say(BAD);
+  await POSTS.review.report();
+  let looking!: Promise<number>;
+  await db.$transaction(async tx => {
+    await tx.playerReview.update({ where: { id: review }, data: { hiddenAt: new Date(), hiddenById: rae, hiddenReason: "other" } });
+    looking = look();
+    for (const end = Date.now() + 3000; ;) {
+      const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      if (row!.n) break;
+      if (Date.now() > end) throw new Error("nothing waits");
+      await Bun.sleep(10);
+    }
+  });
+  expect(await looking).toBe(1);
+  expect(await POSTS.review.read()).toMatchObject({ hiddenById: rae, hiddenReason: "other" });
+  expect([await held(), await notices(), await actions()]).toEqual([[], [], ["ai.decide"]]);
+});
+
+it("gives two people deciding at once one answer, and puts back nothing a person hid", async () => {
+  const { id } = await hide("review");
+  const both = await Promise.all([decide(id, true), decide(id, false)]);
+  expect(both.filter(result => result === "gone")).toHaveLength(1);
+  expect(await db.reportOutcome.count()).toBe(1);
+  // A post a person took down has no open row, and a row alone is not enough.
+  await db.playerReview.update({ where: { id: review }, data: { hiddenAt: new Date(), hiddenById: rae, hiddenReason: "other" } });
+  await db.heldPost.create({ data: { id: "forged", kind: "review", postId: review, aiCallId: "none", hiddenAt: new Date() } });
+  expect(await decide("forged", false)).toBe("gone");
+  expect(await decide("nothing", false)).toBe("gone");
+  expect((await POSTS.review.read()).hiddenById).toBe(rae);
+});
+
+it("lists them in Held with what the AI found, and leaves out one its writer deleted", async () => {
+  const { id } = await hide("talk");
+  const queue = (query = "") => inside(() => staffLoad({ params: {}, locals: { root: { files: new MemoryFileStore(), play: {} }, viewer: { userId: rae }, staff: { userId: rae, job: "checker", ticks: [] } } } as never, "reports",
+    access => heldQueue(access, new URL("https://example.test/staff/held" + query)))) as Promise<HeldQueue>;
+  const { name } = await db.user.findUniqueOrThrow({ where: { id: writer } });
+  const row = { id, kind: "talk", name, game: GAMES[0].name, title: "Tips", words: BAD, since: expect.any(String), ai: { state: "sure", verdict: "no", saw: "scam" }, own: null };
+  expect((await queue()).posts).toEqual([row] as never);
+  expect(await queue("?show=posts")).toMatchObject({ show: "posts", rows: [], posts: [row] });
+  expect((await queue("?show=links")).posts).toEqual([]);
+  expect(JSON.stringify((await queue()).posts)).not.toContain(reporter);
+  await db.heldPost.update({ where: { id }, data: { postId: "deleted" } });
+  expect((await queue()).posts).toEqual([]);
+});

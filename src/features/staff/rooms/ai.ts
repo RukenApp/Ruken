@@ -1,2 +1,137 @@
-// Unit I fills this in.
-export {};
+import { systemClock } from "../../../lib/clock.ts";
+import type { AppRoot } from "../../../lib/server/root.ts";
+import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+import { empty } from "../../actions/actions.ts";
+import { createChecks } from "../../checks/checks.ts";
+import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, spotChecks, type AiAbout, type SpotCheck } from "../../record/record.ts";
+import { decide } from "../ai/decisions.ts";
+import { bySeen, seenAs, viewOf, type AiView, type Said, type Seen } from "../finding.ts";
+import { may } from "../jobs.ts";
+import { hiddenPosts, isOn, judgedThings, keepCheck, keepFinding, keepLimit, MICROS_IN_A_CENT, openCases, stillHere, whoseHidden } from "../repository.ts";
+import { MOST_CENTS, type Answers, type OurAiView, type Spot } from "./ai.browser.ts";
+import type { HiddenPost } from "./held.browser.ts";
+import { whyIn } from "./people.ts";
+import { ownFor, tooMany } from "./record.ts";
+import type { Access, PressRun } from "./shell.ts";
+
+type Ai = Pick<AppRoot, "ai">;
+/** A case the AI may have looked at. What it said before `since` was about something else. */
+type About = AiAbout & { since: Date };
+const keyOf = ({ kind, id, purpose }: AiAbout) => [kind, id, purpose].join(" ");
+
+/** What the AI last said about each case, as it is now. */
+async function saidOf(abouts: About[]) {
+  const last = new Map((await findingsOn(abouts)).map(found => [keyOf(found), found]));
+  return (about: About) => {
+    const found = last.get(keyOf(about));
+    return found && found.at >= about.since ? found : null;
+  };
+}
+
+/** Why the AI answers nothing now: no service, or this month's limit. Null when it answers. */
+export async function resting({ ai }: Ai, now = new Date(systemClock.epochMs())): Promise<"off" | "limit" | null> {
+  if (ai.decisions.name === "off") return "off";
+  return (await aiBudget(now)).reached ? "limit" : null;
+}
+
+/** What a case says the AI found. */
+export async function findingFor(root: Ai, about: About): Promise<AiView> {
+  const said = (await saidOf([about]))(about);
+  return said ? viewOf(said) : { state: await resting(root) ?? "none" };
+}
+
+/** A list with the most serious first, each row with what the AI made of it. */
+export async function seriousFirst<T extends object>(rows: T[], aboutOf: (row: T) => About): Promise<(T & { seen?: Seen })[]> {
+  const said = await saidOf(rows.map(aboutOf));
+  return bySeen(rows.map(row => {
+    const found = said(aboutOf(row));
+    return found ? { ...row, seen: seenAs(found) } : row;
+  }));
+}
+
+/** What the AI hid until a person looks. */
+export async function hiddenQueue(access: Pick<Access, "staff" | "power">): Promise<HiddenPost[]> {
+  const rows = await hiddenPosts(), found = new Map((await findingsOf(rows.map(({ aiCallId }) => aiCallId))).map(said => [said.callId, viewOf(said)]));
+  return Promise.all(rows.map(async ({ aiCallId, postId, hiddenAt, ...row }) =>
+    ({ ...row, since: hiddenAt.toISOString(), ai: found.get(aiCallId), own: await ownFor(access, await whoseHidden(row.kind, postId)) })));
+}
+
+const AN_HOUR = 50, AT_ONCE = 5;
+/**
+ * Asks the AI about what waits and it hasn't seen as it is now, the longest wait first, and answers how many it asked about.
+ * With no service it asks nothing and writes nothing.
+ */
+export async function lookAtCases(root: Pick<AppRoot, "ai" | "play" | "files">, clock = systemClock): Promise<number> {
+  const { decisions } = root.ai;
+  if (decisions.name === "off") return 0;
+  const checks = createChecks(root, clock);
+  // A finding is as old as the words it is about, so one changed while this runs is asked about again.
+  const now = () => new Date(clock.epochMs()), read = now(), cases = await openCases({ games: await isOn("ai_game_check") });
+  const said = await saidOf(cases), fresh = cases.filter(open => !said(open)).slice(0, AN_HOUR);
+  let asked = 0;
+  while (asked < fresh.length && !(await aiBudget(now())).reached) {
+    const few = fresh.slice(asked, asked + AT_ONCE);
+    const found = await Promise.all(few.map(async open => {
+      // A phone number, an email or a birth date a member wrote never leaves Ruken.
+      const words = Object.fromEntries(Object.entries(open.words).map(([name, text]) => [name, text && blot(text, read)]));
+      return { open, finding: await decide(decisions, { ...open, words }) };
+    }));
+    // One at a time: a request has one connection to the database.
+    for (const { open, finding } of found) await keepFinding(open, decisions.name, finding, read, checks);
+    asked += few.length;
+  }
+  return asked;
+}
+
+/** The five are the week's calls in the order this gives their ids, which are random. It never changes, so neither do they. */
+const SEED = "our-ai";
+/** The limit is close once this much of it is spent. */
+const CLOSE = 0.8;
+/** The states a game sent in has a page in To check for. */
+const OPENS = ["live", "waiting", "taken_off", "sent_back"];
+
+function spotOf({ id, at, purpose, agreed, subjectKind, subjectId, verdict, sure, answer }: SpotCheck, things: Awaited<ReturnType<typeof judgedThings>>): Spot {
+  const thing = things.get(subjectKind + " " + subjectId), sent = purpose === "game";
+  const href = !thing ? null : thing.handle ? "/staff/reports/page/" + thing.handle : !thing.slug || sent && !OPENS.includes(thing.state!) ? null
+    : (sent ? "/staff/games/" : "/staff/reports/") + thing.slug;
+  return { id, at, agreed, would: sent ? "game" : "does",
+    said: viewOf({ verdict: verdict as Said["verdict"], sure: sure ?? 0, saw: answer ?? "" }) as Spot["said"],
+    thing: thing ? { kind: thing.kind, name: thing.name, words: thing.words, changed: !!thing.changedAt && thing.changedAt.toISOString() > at, href } : null };
+}
+
+/** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */
+export async function ourAi({ staff, ai }: Access): Promise<OurAiView> {
+  const now = new Date(systemClock.epochMs()), calls = await spotChecks(SEED, now), things = await judgedThings(calls);
+  const spots = calls.map(call => spotOf(call, things));
+  if (!may(staff.job, staff.ticks, "set_up")) return { spots, rest: null };
+  const { limitMicros, spentMicros, reached } = await aiBudget(now);
+  const answers = ({ name }: { name: string }): Answers => name === "off" || reached ? "resting" : name === "fake" ? "practice" : "working";
+  return { spots, rest: {
+    owner: may(staff.job, staff.ticks, "owner"), limit: Math.floor(limitMicros / MICROS_IN_A_CENT), spent: Math.round(spentMicros / MICROS_IN_A_CENT),
+    state: !limitMicros ? "none" : reached ? "reached" : spentMicros >= limitMicros * CLOSE ? "close" : "fine",
+    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) },
+  } };
+}
+
+const { fresh } = pickStaffWords("en").shell;
+/** The room as it is after a press. One refused because the page was old gets it too. */
+async function roomNow(access: Access, status: number) {
+  if (status === 404 || !await stillHere(access.staff)) return empty(404);
+  const now = await ourAi(access);
+  return status === 409 ? Response.json({ says: fresh, now }, { status }) : Response.json(now);
+}
+
+/** Says whether this person would have done the same as one of the week's five calls, and what they would have said if not. */
+export const checkCall: PressRun = async (access, { agreed, why, ...rest }, { params }) => {
+  const said = why === undefined ? undefined : whyIn(why);
+  if (typeof agreed !== "boolean" || said === null || agreed === !!said || Object.keys(rest).length) return empty(400);
+  return await tooMany(access)
+    ?? roomNow(access, await keepCheck(access.staff, { aiCallId: params.id ?? "", agreed, why: said, seed: SEED, at: new Date(systemClock.epochMs()) }));
+};
+
+const isCents = (cents: unknown): cents is number => typeof cents === "number" && Number.isInteger(cents) && cents >= 0 && cents <= MOST_CENTS;
+/** Sets the monthly limit, in cents. `was` is the one the person saw. */
+export const setLimit: PressRun = async (access, { cents, was, ...rest }) => {
+  if (!isCents(cents) || !isCents(was) || cents === was || Object.keys(rest).length) return empty(400);
+  return await tooMany(access) ?? roomNow(access, await keepLimit(access.staff, { cents, was, at: new Date(systemClock.epochMs()) }));
+};

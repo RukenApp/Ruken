@@ -64,6 +64,9 @@
   { part: "upright_video", reason: "The clip shows a title screen for 20 seconds. Show the game being played.", fixed: false },
   { part: "about", reason: "Tell us what players do in the game.", fixed: false },
 ]} /></Story>
+<Story asChild name="sentback by our AI"><FixList byAi game={{ ...game, state: "sent_back", everLive: false }} fixes={[
+  { part: "files", reason: "Games on Ruken can't have ads. Take them out on GitHub, then send it again.", fixed: false },
+]} /></Story>
 <Story asChild name="golive"><AcceptedScreen {game} count={8} sample /></Story>
 <Story asChild name="live"><GameHome {game} /></Story>
 <Story asChild name="r-page"><GamePageRoom game={{ ...game, parts: ["about"] }} {answers} posts={[post]} /></Story>

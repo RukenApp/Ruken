@@ -11,6 +11,7 @@ import { moderateReview, readDecision, reportedReviews, reviewCase, reviewReposi
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
 import { keepTaken, stillHere } from "../repository.ts";
 import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
+import { findingFor, seriousFirst } from "./ai.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -52,6 +53,17 @@ function whoseOf({ checks, userId }: Access, { kind, id, subject }: Open): Promi
 /** What the record calls a kind of thing. The ones it calls the same as the queue does aren't here. */
 const nameOf = ({ kind, subject }: Pick<Open, "kind" | "subject">) => (kind === "maker" || kind === "player" ? "message" : kind) + " " + subject;
 
+/** What the AI is asked about one thing. An answer from before `since` was about something else. */
+function aboutOf(row: Pick<Open, "kind" | "subject">, since: Date) {
+  const [kind, id] = nameOf(row).split(" ") as [string, string];
+  return { purpose: ["game", "page", "message"].includes(kind) ? "report" : "post", kind, id, since };
+}
+/** A game or a page counts from its oldest report, and a post from when its words last changed, which is its version. A message in a help chat never changes. */
+const judged = ({ kind, since, version }: Open) => new Date(kind === "maker" || kind === "player" ? 0 : kind === "game" || kind === "page" ? since : version);
+/** What the AI found on a page or a game. With no report left there is nothing to judge. */
+const foundOn = async (access: Access, row: Pick<Open, "kind" | "subject">, reports: { madeAt: Date }[]) =>
+  reports.length ? findingFor(access, aboutOf(row, new Date(waitingSince(reports).since))) : null;
+
 /** Who took each thing last, since its oldest open report. The record keeps it, so an old case that was decided counts for nothing. */
 async function takers(rows: Open[]) {
   const last = new Map<string, { actorId: string | null; name: string | null; at: string }>();
@@ -69,7 +81,7 @@ async function takers(rows: Open[]) {
 }
 
 export async function reportList(access: Access): Promise<ReportQueue> {
-  const rows = await open(access), taker = await takers(rows);
+  const rows = await seriousFirst(await open(access), row => aboutOf(row, judged(row))), taker = await takers(rows);
   return { now: systemClock.epochMs(), rows: await Promise.all(rows.map(async ({ subject, ...row }) => {
     const open = { subject, ...row }, take = taker(open);
     // Only for a case of their own does it matter who else could decide it.
@@ -97,6 +109,7 @@ export async function pageCase(access: Access, handle: string): Promise<Reported
   const { name, oneLine, photoKey, extra, links, listed, takenDown, version, reports } = page;
   return { handle, name, oneLine, photo: photoUrl(photoKey), banner: bannerUrl(extra?.bannerKey ?? null), listed, takenDown: !!takenDown, version,
     links: links.map(({ title, url }) => ({ title, url })), own: await ownFor(access, await whosePage(page.userId)),
+    ai: await foundOn(access, { kind: "page", subject: page.userId }, reports),
     reports: reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })) };
 }
 
@@ -115,11 +128,11 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
   const { userId } = access;
   if (kind === "review" || kind === "answer") {
     const row = await reviewCase(userId, kind, id);
-    if (row) return { ...row, own: await ownFor(access, await whoseReview(kind, id)) };
+    if (row) return { ...row, own: await ownFor(access, await whoseReview(kind, id)), ai: await findingFor(access, aboutOf({ kind, subject: id }, new Date(row.version))) };
   } else if (kind === "talk" || kind === "reply") {
     const post = kind === "talk" ? { talkId: id } : { replyId: id }, row = await postCase(userId, post);
     if (row) return {
-      kind, id, version: row.version, own: await ownFor(access, await whosePost(post)), writer: row.user.name, game: row.game,
+      kind, id, version: row.version, own: await ownFor(access, await whosePost(post)), ai: await findingFor(access, aboutOf({ kind, subject: id }, row.changedAt)), writer: row.user.name, game: row.game,
       ...("title" in row ? { title: row.title, words: row.body } : { words: row.words }),
       reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })),
     };
@@ -128,15 +141,15 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
 }
 
 export async function report(access: Access) {
-  const { checks, userId, slug } = access, found = await checks.reported(userId, slug), whose = await checks.whoseGame(userId, slug);
+  const { checks, userId, slug } = access, { id, ...found } = await checks.reported(userId, slug), whose = await checks.whoseGame(userId, slug);
   const own = await ownFor(access, whose), down = await ownFor(access, whose, TAKES_DOWN), up = found.state !== "taken_down";
-  return { ...found, own, rest: up && !own ? restOf(down) : null, canRemove: up && !down };
+  return { ...found, own, ai: await foundOn(access, { kind: "game", subject: id }, found.reports), rest: up && !own ? restOf(down) : null, canRemove: up && !down };
 }
 
 export async function reportedAnswer(access: Access, id: string) {
   const found = await caseForStaff(access.userId, id);
   if (!found) throw new GameError(words.missing, 404);
-  return { ...found, own: await ownFor(access, await whoseAnswer(id)) };
+  return { ...found, own: await ownFor(access, await whoseAnswer(id)), ai: await findingFor(access, aboutOf({ kind: found.from, subject: id }, new Date(0))) };
 }
 
 export const decideGameReports: PressRun = async (access, { version, ...body }) => {

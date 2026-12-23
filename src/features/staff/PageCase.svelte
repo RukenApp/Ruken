@@ -10,6 +10,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import { NOTE_LETTERS } from "../checks/checks.browser.ts";
+  import AIFinding from "./AIFinding.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import ReportRows from "./ReportRows.svelte";
   import StaffPage from "./StaffPage.svelte";
@@ -79,7 +80,8 @@
     </Tile>
   {/if}
   {#snippet side()}
-    <div inert={!!ask}>
+    <div class="side" inert={!!ask}>
+      {#if view.ai}<AIFinding view={view.ai} would="does" {reasons} />{/if}
       <Tile title={view.own && !over ? staff.notCall : staff.call}>
         {#if over}
           <p role="status" tabindex="-1" bind:this={said}>{phase === "changed" ? w.changed : decided === "take-down" ? w.downed : w.left}</p>
@@ -108,6 +110,7 @@
 </StaffPage>
 
 <style>
+  .side { display: grid; gap: var(--space-4); min-width: 0; }
   .who { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
   b { min-width: 0; font-weight: var(--weight-strong); }
   img { display: block; width: 100%; max-height: 12rem; object-fit: contain; border-radius: var(--radius-field); }

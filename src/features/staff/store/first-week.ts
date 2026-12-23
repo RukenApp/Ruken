@@ -14,6 +14,7 @@ type Tx = Prisma.TransactionClient;
 export const CALLS: readonly string[] = [
   "game.let_in", "game.send_back", "game.take_down", "report.game.leave_up", "report.game.take_down", "report.post.leave_up", "report.post.take_down",
   "report.message.leave_up", "report.message.take_down", "report.page.leave_up", "report.page.take_down", "held.show", "held.keep_out",
+  "held.keep_hidden", "held.put_back",
   "account.strike", "account.hold", "account.lift", "appeal.change", "appeal.keep", "refund.done",
 ];
 const MOST_PAGES = 20;
@@ -60,7 +61,7 @@ export async function lookOver(tx: Tx, at: Date, by: Press, call: { id: string; 
 }
 
 /** The address of each of these games that still has a case to open. */
-export async function openCases(ids: string[]): Promise<Map<string, string>> {
+export async function openGameCases(ids: string[]): Promise<Map<string, string>> {
   const games = await prisma().game.findMany({ where: { id: { in: ids }, state: { in: ["live", "waiting", "taken_off", "sent_back"] } }, select: { id: true, slug: true } });
   return new Map(games.map(({ id, slug }) => [id, slug]));
 }
