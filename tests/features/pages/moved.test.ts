@@ -20,6 +20,7 @@ const GUIDE = "/help/get-your-game-on-ruken";
 const shown = { status: 200, url: new URL("https://ruken.io/"), data: {} as Record<string, unknown> };
 Object.assign(globalThis, { shownPage: shown });
 const KIT: Record<string, string> = {
+  "$app/forms": "export const enhance = () => {};",
   "$app/navigation": "export const goto = () => {};",
   "$app/state": "export const page = globalThis.shownPage;",
   "$app/paths": `export const resolve = (id, values = {}) => "/" + id.split("/").filter(part => part && !/^\\(.*\\)$/.test(part))
