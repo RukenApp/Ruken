@@ -16,6 +16,7 @@
   import GamePageScreen from "./GamePageScreen.svelte";
   import { fonts, preview, original, type Editor, type Look } from "./game-theme.ts";
   import type { GamePage } from "./page.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { game, editor, soon, initial = "rest", onclose }: {
     game: GamePage; editor: Editor; soon?: boolean; initial?: EditorState; onclose: () => void;
@@ -58,7 +59,7 @@
     problem = "";
     await tick();
     body.scrollTop = 0;
-    body.querySelector("button")?.focus({ preventScroll: true });
+    giveFocus(body.querySelector("button"), { preventScroll: true });
   }
   function choose(set: number) {
     draft = { set, order: original.order, font: draft.font };

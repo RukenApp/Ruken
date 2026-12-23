@@ -14,6 +14,7 @@
   import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
   import { readWords, type Thread } from "./rules.ts";
   import { destination, send } from "./request.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { thread, now, initial, draft = $bindable(""), onback, onthread, onrefresh }: {
     thread: Thread | null; now: number; initial?: "loading" | "failed" | "writing" | "sending" | "report" | "reported" | "report-failed"; draft?: string;
@@ -33,7 +34,7 @@
   function closeReport() {
     target = undefined;
     reported = false;
-    void tick().then(() => trigger?.focus());
+    void tick().then(() => giveFocus(trigger));
   }
   let writing = $state(start === "writing" || start === "sending");
   let busy = $state(start === "sending"), failure = $state("");
@@ -49,7 +50,7 @@
   }
   const words = $derived(readWords(draft));
   function focusAction() {
-    void tick().then(() => footer?.querySelector("button")?.focus());
+    void tick().then(() => giveFocus(footer?.querySelector("button")));
   }
   function compose(open: boolean) {
     failure = "";

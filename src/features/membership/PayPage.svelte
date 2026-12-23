@@ -15,6 +15,7 @@
   import JoinFrame from "./JoinFrame.svelte";
   import MembershipSummary from "./MembershipSummary.svelte";
   import { fakeCardToken, type Method } from "./payment.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Sample = CryptoState | "loading" | "loadfail" | "blank" | "typing" | "bad" | "filled" | "paying" | "failed" | "offbuy";
   let { next, onback, clips, available = true, sample }: {
@@ -99,7 +100,7 @@
     fill();
     number = expires = code = name = "";
     checked = false;
-    void tick().then(() => fields?.querySelector("input")?.focus());
+    void tick().then(() => giveFocus(fields?.querySelector("input")));
   }
 
   async function pay(method: Method, approved = true) {
@@ -126,7 +127,7 @@
     else if (result.reason === "unavailable") machine = payment.create("formFailed");
     else machine.send(result.reason === "declined" ? "declined" : "offline");
     await tick();
-    action?.querySelector("button")?.focus();
+    giveFocus(action?.querySelector("button"));
   }
 </script>
 
