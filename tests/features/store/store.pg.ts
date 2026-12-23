@@ -36,9 +36,9 @@ const read = (person: Viewer | null = viewer, options: Parameters<typeof storeOf
 const codes = async (person?: Viewer | null) => (await read(person))?.rows.map(row => row.code);
 /** Changes the game for one test and puts it back. */
 async function having(data: Parameters<TestDatabase["prisma"]["game"]["update"]>[0]["data"], work: () => Promise<void>) {
-  const { state, livePullId, ageRating, releasedAt, makerUserId } = await database.prisma.game.findUniqueOrThrow({ where: { id } });
+  const { state, livePullId, ageRating, contentMarks, releasedAt, makerUserId } = await database.prisma.game.findUniqueOrThrow({ where: { id } });
   await database.prisma.game.update({ where: { id }, data });
-  try { await work(); } finally { await database.prisma.game.update({ where: { id }, data: { state, livePullId, ageRating, releasedAt, makerUserId } }); }
+  try { await work(); } finally { await database.prisma.game.update({ where: { id }, data: { state, livePullId, ageRating, contentMarks, releasedAt, makerUserId } }); }
 }
 
 it("reads what a person can buy and has in one query, and nothing its maker took out or hasn't had accepted", () => inside(async () => {
@@ -65,7 +65,7 @@ it("follows the game page's own age rule", () => inside(async () => {
     expect(await read(young)).toBeNull();
     expect(await codes(teen)).toHaveLength(4);
   });
-  await having({ ageRating: "age_18" }, async () => {
+  await having({ ageRating: "age_18", contentMarks: ["gore"] }, async () => {
     for (const person of [null, young, teen]) expect(await read(person)).toBeNull();
     // A grown-up sees the game's page before their check, so they see its store too. Buy asks for the check.
     expect(await read({ ...viewer, ageVerified: false })).toMatchObject({ step: "age-check" });
