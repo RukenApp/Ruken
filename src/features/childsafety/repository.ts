@@ -5,7 +5,7 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Decider } from "../actions/actions.ts";
 import { appendRecord, type Press } from "../record/record.ts";
-import { bringBack, quarantine } from "./move.ts";
+import { bringBack, keepLocked, quarantine } from "./move.ts";
 import type { CaseRow, SafetyCase, SafetyFacts, SafetyKind } from "./ports.ts";
 
 // The cases of what could harm a child (staff spec, section 5.5). Nothing here deletes one, and the database refuses to. What
@@ -93,17 +93,20 @@ export const startReturn = (id: string, by: Decider, db = prisma()) => db.$trans
 });
 
 /**
- * Answers that it isn't harm, while nothing is reported. With somewhere to put the file back, it is there, whole, before this
- * answers. Nothing is cleared and the locked copy stays: `clearCase` takes both once `clearsAt` has passed. `again` is a case that
- * something settled since `startReturn`, which has to come first once more. A file that another case reported never goes back.
+ * Answers that it isn't harm, while nothing is reported. The locked copy is there, whole, before this answers, because a report
+ * can still need it, and so is the file at its old key when there is somewhere to put it back. Nothing is cleared and the locked
+ * copy stays: `clearCase` takes both once `clearsAt` has passed. `again` is a case that something settled since `startReturn`,
+ * which has to come first once more. `already` is a file that another case reported, which never goes back.
  */
 export async function closeCase(tx: Tx, id: string, files: FileStore, press: Press, at: Date, back: boolean) {
   const found = await hold(tx, id);
   if (!found || found.reportedAt || found.notHarmAt) return null;
-  if (await tx.childSafetyCase.count({ where: { key: found.key, reportedAt: { not: null } } })) return null;
+  if (await tx.childSafetyCase.count({ where: { key: found.key, reportedAt: { not: null } } })) return "already";
   if (back && found.settledAt) return "again";
-  if (back) await bringBack(files, found, stillHeld(tx));
-  else if (!found.settledAt) await quarantine(files, found, stillHeld(tx));
+  if (back) {
+    await keepLocked(files, found, stillHeld(tx));
+    await bringBack(files, found, stillHeld(tx));
+  } else await quarantine(files, found, stillHeld(tx));
   await tx.childSafetyCase.update({ where: { id },
     data: { notHarmAt: at, notHarmById: press.actorId, clearsAt: new Date(at.getTime() + CLEARS_AFTER_MS), settledAt: at } });
   await appendRecord(tx, { ...line(press, at, "child_safety.not_harm", id), detail: { back } });
@@ -133,28 +136,56 @@ export const settleCase = (id: string, files: FileStore, clock: Clock = systemCl
   await tx.childSafetyCase.update({ where: { id }, data: { settledAt: new Date(clock.epochMs()) } });
 }, MOVING);
 
+/** Holds a person's page as a lock does, before any case about them, so no picture of theirs is locked or decided meanwhile. */
+const holdPage = (tx: Tx, userId: string) => tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+
 /**
- * Clears what a wrong call copied about the person, and deletes its locked copy, once its 7 days are over. It waits while any
- * other case about the same person or the same file is open or reported. Their page is held first, as a lock holds it, and then
- * their cases, so none is opened or reported meanwhile. A picture that went back is looked for: a lock that lost its database
- * while the store was deleting the old file can have that delete land after the return.
+ * Puts the file of a picture that went back where it belongs when it isn't there. A lock that lost its database while the store
+ * was deleting the old file can have that delete land after the return. One that was refused, removed or locked since stays gone.
  */
-export const clearCase = (id: string, files: FileStore, clock: Clock = systemClock, db = prisma()) => db.$transaction(async tx => {
-  const about = await tx.childSafetyCase.findUnique({ where: { id }, select: { uploaderId: true, key: true } });
-  if (!about) return;
-  await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${about.uploaderId} FOR UPDATE`;
-  await tx.$queryRaw`SELECT id FROM "ChildSafetyCase" WHERE "uploaderId" = ${about.uploaderId} OR key = ${about.key} ORDER BY id FOR UPDATE`;
-  const cases = await tx.childSafetyCase.findMany({ where: { OR: [{ uploaderId: about.uploaderId }, { key: about.key }] } });
-  const found = cases.find(one => one.id === id), at = new Date(clock.epochMs());
-  if (!found?.clearsAt || found.clearsAt > at || !copied(found.facts) || cases.some(other => other.id !== id && !other.notHarmAt)) return;
-  const { key, lockedKey } = found;
-  if (!await files.head(key) && await tx.mediaCheck.count({ where: { key, state: { not: "refused" } } }) && await files.head(lockedKey))
+async function putBackMissing(tx: Tx, files: FileStore, found: { key: string; lockedKey: string }) {
+  if (!await files.head(found.key) && await tx.mediaCheck.count({ where: { key: found.key, state: { not: "refused" } } }) && await files.head(found.lockedKey))
     await bringBack(files, found, stillHeld(tx));
-  await tx.childSafetyCase.update({ where: { id }, data: { facts: {} } });
-  await appendRecord(tx, { actor: "system", at, action: "child_safety.clear", room: "child_safety", subjectKind: "child_safety", subjectId: id });
-  // Last, so whatever stops this before it leaves the file and the details.
-  await files.delete(lockedKey);
+}
+
+/** Looks after the picture of a wrong call that isn't cleared yet: while its locked copy is there, it can still be put back. */
+export const mendReturn = (id: string, files: FileStore, db = prisma()) => db.$transaction(async tx => {
+  const ownerId = await uploaderOf(id, tx);
+  if (!ownerId) return;
+  await holdPage(tx, ownerId);
+  const found = await hold(tx, id);
+  if (found?.clearsAt && copied(found.facts)) await putBackMissing(tx, files, found);
 }, MOVING);
+
+/**
+ * Clears what a wrong call copied about the person once its 7 days are over, by the database's clock, and then deletes its locked
+ * copy. It waits while any other case about the same person or the same file is open or reported. Their page is held first, and
+ * then their cases, so none is opened or reported meanwhile: a case that isn't committed yet can't be seen, only waited for.
+ *
+ * The file goes after the commit, so a case that can still be reported always has it. `settledAt` is empty from that commit until
+ * the file is gone, and doing this again finishes one that stopped between.
+ */
+export async function clearCase(id: string, files: FileStore, clock: Clock = systemClock, db = prisma()) {
+  const lockedKey = await db.$transaction(async tx => {
+    const about = await tx.childSafetyCase.findUnique({ where: { id }, select: { uploaderId: true, key: true } });
+    if (!about) return null;
+    await holdPage(tx, about.uploaderId);
+    const times = await tx.$queryRaw<{ id: string; due: boolean | null }[]>`
+      SELECT id, "clearsAt" <= now() AS due FROM "ChildSafetyCase" WHERE "uploaderId" = ${about.uploaderId} OR key = ${about.key} ORDER BY id FOR UPDATE`;
+    const cases = await tx.childSafetyCase.findMany({ where: { OR: [{ uploaderId: about.uploaderId }, { key: about.key }] } });
+    const found = cases.find(one => one.id === id);
+    if (!found?.clearsAt) return null;
+    if (!copied(found.facts)) return found.settledAt ? null : found.lockedKey;
+    if (!times.find(one => one.id === id)?.due || cases.some(other => other.id !== id && !other.notHarmAt)) return null;
+    await putBackMissing(tx, files, found);
+    await tx.childSafetyCase.update({ where: { id }, data: { facts: {}, settledAt: null } });
+    await appendRecord(tx, { actor: "system", at: new Date(clock.epochMs()), action: "child_safety.clear", room: "child_safety", subjectKind: "child_safety", subjectId: id });
+    return found.lockedKey;
+  }, MOVING);
+  if (!lockedKey) return;
+  await files.delete(lockedKey);
+  await db.childSafetyCase.updateMany({ where: { id, settledAt: null }, data: { settledAt: new Date(clock.epochMs()) } });
+}
 
 const rowOf = { id: true, kind: true, facts: true, lockedAt: true, reportedAt: true, notHarmAt: true } as const;
 type Row = Prisma.ChildSafetyCaseGetPayload<{ select: typeof rowOf }>;
@@ -180,11 +211,33 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
     },
     /** Those `settleCase` has something to do for. */
     unsettled: async () => (await db.childSafetyCase.findMany({ where: { settledAt: null, notHarmAt: null }, select: { id: true } })).map(({ id }) => id),
-    /** Those `clearCase` has something to do for, the longest due first. */
-    due: async () => (await db.$queryRaw<{ id: string }[]>`
-      SELECT id FROM "ChildSafetyCase" c WHERE "clearsAt" <= ${at()} AND facts <> '{}'::jsonb AND NOT EXISTS (
-        SELECT FROM "ChildSafetyCase" other WHERE other.id <> c.id AND other."notHarmAt" IS NULL AND (other."uploaderId" = c."uploaderId" OR other.key = c.key))
-      ORDER BY "clearsAt", id LIMIT ${CLEARS_A_RUN}`).map(({ id }) => id),
+    /** Wrong calls that aren't cleared yet and whose picture went back and is still up or waiting, for `mendReturn`. */
+    returned: () => db.$queryRaw<{ id: string; key: string }[]>`
+      SELECT c.id, c.key FROM "ChildSafetyCase" c JOIN "MediaCheck" m ON m.key = c.key AND m.kind::text = c.kind AND m.state <> 'refused'
+      WHERE c."clearsAt" IS NOT NULL AND c.facts <> '{}'::jsonb`,
+    /** Those `clearCase` cleared and whose locked copy it didn't see gone. */
+    halfCleared: async () => (await db.childSafetyCase.findMany({
+      where: { clearsAt: { not: null }, facts: { equals: {} }, settledAt: null }, select: { id: true } })).map(({ id }) => id),
+    /**
+     * Those `clearCase` has something to do for, the longest due first. Every one that is due gets the time of this run, and those
+     * it answers a moment later, before they are tried. So one that fails goes behind the others, and one that waits for another
+     * case takes nobody's place. The job is hourly, so one still two hours overdue had no run at all: the Worker was rolled back,
+     * and nobody could type its report's number, or the job was down. It gets its 7 days again.
+     */
+    due: () => db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "ChildSafetyCase" WHERE "clearsAt" <= now() AND facts <> '{}'::jsonb ORDER BY id FOR UPDATE`;
+      const rows = await tx.$queryRaw<{ id: string; missed: boolean; waits: boolean }[]>`
+        SELECT id, "clearsAt" < now() - INTERVAL '2 hours' AS missed, EXISTS (
+          SELECT FROM "ChildSafetyCase" other WHERE other.id <> c.id AND other."notHarmAt" IS NULL AND (other."uploaderId" = c."uploaderId" OR other.key = c.key)) AS waits
+        FROM "ChildSafetyCase" c WHERE "clearsAt" <= now() AND facts <> '{}'::jsonb ORDER BY "clearsAt", id`;
+      const missed = rows.filter(row => row.missed).map(({ id }) => id);
+      const next = rows.filter(row => !row.missed && !row.waits).slice(0, CLEARS_A_RUN).map(({ id }) => id);
+      await tx.$executeRaw`UPDATE "ChildSafetyCase" SET "clearsAt" = CASE
+          WHEN id = ANY(${missed}::text[]) THEN now() + INTERVAL '168 hours'
+          WHEN id = ANY(${next}::text[]) THEN clock_timestamp() ELSE now() END
+        WHERE id = ANY(${rows.map(({ id }) => id)}::text[]) AND "clearsAt" <= now()`;
+      return next;
+    }, MOVING),
     /** Writes down that the case was opened, and only then reads it. */
     async open(id: string, press: Press): Promise<SafetyCase | null> {
       if (!await db.childSafetyCase.count({ where: { id } })) return null;

@@ -696,6 +696,9 @@ it("clears a wrong call after 7 days and lets a report take its place until then
     const theirs = other("player", "photos/b.jpg"), sameFile = other("someone", "photos/a.jpg"), apart = other("someone", "photos/b.jpg");
     for (const good of [
       set(wrong) + set(`"settledAt"=now()`), set(`${wrong},"settledAt"=now()`), due + set(empty), due + set(empty) + set(`"settledAt"=now()`),
+      due + set(`${empty},"settledAt"=NULL`) + set(`"settledAt"=now()`),
+      // The hourly job moves the time of one it leaves, or gives one it missed its 7 days again.
+      due + set(`"clearsAt"=now()`) + set(empty), due + set(week) + set(late), set(wrong) + set(`"clearsAt"="clearsAt"+interval '1 day'`),
       set(wrong) + set(late), set(wrong) + set(`${late},"settledAt"=NULL`) + set(`"settledAt"=now()`), due + set(late),
       due + apart + set(empty), due + apart + set(report, "other") + set(empty), due + theirs + set(wrong, "other") + set(empty), due + sameFile + set(old, "other") + set(empty),
       // What the version before this one writes.
@@ -712,6 +715,8 @@ it("clears a wrong call after 7 days and lets a report take its place until then
       // A shorter wait, or a wrong call dated in the past, can't be asked for.
       set(`${old},"clearsAt"=now()`), set(`${old},"clearsAt"=now()+interval '167 hours'`), set(`"notHarmAt"=now()-interval '8 days',"notHarmById"='owner',"clearsAt"=now()-interval '1 day'`),
       set(wrong) + set(`"clearsAt"=now()`), set(wrong) + set(`"clearsAt"=NULL`), set(wrong) + set(`"notHarmAt"=now()-interval '8 days'`), due + set(`"clearsAt"=now(),${empty}`),
+      // It moves later only, and then the new time counts.
+      due + set(`"clearsAt"="clearsAt"-interval '1 second'`), due + set(week) + set(empty), due + set(week) + set(`"clearsAt"=now()`), due + set(empty) + set(week),
       // One from an older version has no time to be cleared, and gets none.
       set(old) + set(empty), set(old) + set(week), set(old) + set(late), set(old) + off(set(`"notHarmAt"=now()-interval '30 days'`)) + set(empty),
       // While another case of the same person, or of the same file, is open or reported.
@@ -719,7 +724,7 @@ it("clears a wrong call after 7 days and lets a report take its place until then
       // Emptied to anything but nothing, or filled again.
       ...[`'{"name":"Other"}'`, `'{"name":null}'`, `'[]'`, `'null'`, "NULL"].map(facts => due + set(`facts=${facts}`)), due + set(empty) + set(`facts='{"name":"Test"}'`),
       // Everything else about the case, with the clearing, after it, and with a late report.
-      ...others.flatMap(change => [due + set(`${empty},${change}`), due + set(empty) + set(change), set(wrong) + set(`${late},${change}`)]),
+      ...others.flatMap(change => [due + set(`${empty},${change}`), due + set(empty) + set(change), set(wrong) + set(`${late},${change}`), due + set(`${week},${change}`)]),
       due + set(`${empty},"notHarmById"='b'`), due + set(empty) + set(noAnswer), due + set(empty) + set(late), due + set(empty) + set(`"clearsAt"=NULL`),
       due + set(`${late},${empty}`), set(wrong) + set(noAnswer), set(wrong) + set(`${noAnswer},"clearsAt"=NULL`), set(wrong) + set(`${report},${noAnswer}`),
       // A late report is a report like any other.

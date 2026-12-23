@@ -61,6 +61,10 @@
     ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
   const said = (status: number) => status === 409 ? words.shell.changed : status === 429 ? words.shell.limited : words.failed;
 
+  /** Whether a wrong call was refused because another case about the same picture was reported. Any other refusal says nothing. */
+  const reportedElsewhere = async (response: Response) =>
+    response.status === 409 && (await response.json().catch(() => null) as { result?: string } | null)?.result === "already";
+
   async function show() {
     if (busy) return;
     busy = "show";
@@ -94,7 +98,7 @@
     busy = what;
     try {
       const response = await post(what === "report" ? { do: what, number } : { do: what, gone: view.pageGone });
-      if (!response.ok) problem = said(response.status);
+      if (!response.ok) problem = await reportedElsewhere(response) ? w.already : said(response.status);
       else if (what === "report") answer = "reported";
       else ({ result: answer } = await response.json() as { result: "back" | "kept" });
       if (answer && answer !== "reported") hide();

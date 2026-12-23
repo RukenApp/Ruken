@@ -1,6 +1,6 @@
 import { captureException } from "@sentry/sveltekit";
 import type { FileStore } from "../../lib/files/store.ts";
-import { clearCase, safetyRows, settleCase } from "./repository.ts";
+import { clearCase, mendReturn, safetyRows, settleCase } from "./repository.ts";
 
 export type * from "./ports.ts";
 export { closeCase, everLocked, lastLock, lockedAmong, lockEnds, MOVING, openCase, reportCase, safetyRows, startReturn, uploaderOf } from "./repository.ts";
@@ -17,9 +17,22 @@ export async function settleCases(files: FileStore, only?: string) {
   }
 }
 
-/** Clears the wrong calls whose 7 days are over, some at a time. The hourly job alone does it, never a press or an opened case. */
+/** Puts back each picture that went back after a wrong call and isn't there any more, while the case still has a copy of it. */
+export async function mendReturns(files: FileStore) {
+  for (const { id, key } of await safetyRows().returned()) {
+    try {
+      if (!await files.head(key)) await mendReturn(id, files);
+    } catch { captureException(new Error("A picture that went back may be missing")); }
+  }
+}
+
+/**
+ * Clears the wrong calls whose 7 days are over, some at a time, once those that stopped halfway are finished. The hourly job alone
+ * does it, never a press or an opened case.
+ */
 export async function clearCases(files: FileStore) {
-  for (const id of await safetyRows().due()) {
+  const rows = safetyRows();
+  for (const id of [...await rows.halfCleared(), ...await rows.due()]) {
     try {
       await clearCase(id, files);
     } catch { captureException(new Error("A wrong call isn't cleared")); }

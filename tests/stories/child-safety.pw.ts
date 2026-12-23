@@ -24,11 +24,11 @@ async function open(page: Page, name: string, size = PHONE) {
 }
 /** Answers the case's address, and keeps what was sent to it. */
 async function answers(page: Page) {
-  const at = { status: 200, sent: [] as unknown[] };
+  const at = { status: 200, refused: undefined as object | undefined, sent: [] as unknown[] };
   await page.route("**/api/staff/child-safety/*", (route) => {
     const body = route.request().postDataJSON() as { do: string };
     at.sent.push(body);
-    if (at.status !== 200) return route.fulfill({ status: at.status });
+    if (at.status !== 200) return route.fulfill({ status: at.status, ...at.refused && { json: at.refused } });
     if (body.do === "show") return route.fulfill({ path: "tests/support/sample-game/0.jpg", contentType: "image/jpeg" });
     return body.do === "report" ? route.fulfill({ status: 204 }) : route.fulfill({ json: { result: "back" } });
   });
@@ -133,12 +133,18 @@ test("a wrong call asks about reports first, says what goes in 7 days, and sends
   await sure.getByRole("button", { name: "This isn't harm", exact: true }).click();
   await expect(room(page)).toContainText("Open it again to see the latest.");
   await expect(button(page, "This isn't harm")).toBeFocused();
+  // One whose picture was reported in another case says what to do here instead.
+  at.refused = { result: "already" };
+  await button(page, "This isn't harm").click();
+  await sure.getByRole("button", { name: "This isn't harm", exact: true }).click();
+  await expect(room(page)).toContainText("This picture was already reported. Type the same number here.");
+  await expect(room(page)).not.toContainText("Open it again to see the latest.");
   at.status = 200;
   await button(page, "This isn't harm").click();
   await sure.getByRole("button", { name: "This isn't harm", exact: true }).click();
   await expect(room(page)).toHaveAttribute("data-state", "closed");
   await expect(room(page).locator("p:focus")).toContainText("It's back in Held.");
-  expect(at.sent).toEqual([{ do: "not-harm", gone: false }, { do: "not-harm", gone: false }]);
+  expect(at.sent).toEqual(Array.from({ length: 3 }, () => ({ do: "not-harm", gone: false })));
   // Nothing is gone yet.
   await expect(room(page)).toContainText("+12025550123");
   // With no page to go back to, the card says so first, and so does what is sent.

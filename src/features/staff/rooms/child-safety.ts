@@ -67,6 +67,7 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   if (action === "report") return empty(STATUS[await reportLocked(id, number as string, by, files)]);
   if (action === "not-harm") {
     const result = await returnLocked(id, gone as boolean, by, files);
+    if (result === "already") return Response.json({ result }, { status: 409 });
     return result === "back" || result === "kept" ? Response.json({ result }) : empty(STATUS[result]);
   }
   const places = await cases.show(id, by);

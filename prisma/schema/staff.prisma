@@ -501,14 +501,15 @@ model ChildSafetyCase {
   facts        Json
   lockedAt     DateTime  @db.Timestamptz
   lockedById   String
-  /// Null while a move of the file is unfinished.
+  /// Null while a move of the file is unfinished, or the locked copy of a cleared case is still to be deleted.
   settledAt    DateTime? @db.Timestamptz
   reportNumber String?
   reportedAt   DateTime? @db.Timestamptz
   reportedById String?
   notHarmAt    DateTime? @db.Timestamptz
   notHarmById  String?
-  /// 7 days after a wrong call, when `facts` may be cleared. Null for one from before this was here, which never is.
+  /// 7 days after a wrong call, when `facts` may be cleared. The hourly job can only make it later. Null for one from before this
+  /// was here, which never is cleared.
   clearsAt     DateTime? @db.Timestamptz
 
   @@index([key])
