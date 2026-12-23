@@ -4,7 +4,7 @@ import { openApp } from "../support/phone.ts";
 import { words } from "../../src/lib/words/en.ts";
 
 const w = words.gettingIn;
-async function pick(page: Page, label: string, choice: string) {
+async function pick(page: Page, label: string | RegExp, choice: string) {
   await page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
   await page.getByRole("searchbox").fill(choice);
   await page.locator(".choice").filter({ hasText: choice }).first().click();
@@ -63,8 +63,9 @@ test("an adult visitor signs up with code, name, handle suggestions, and country
     await expect(page.getByText("March 14, 1990")).toBeVisible();
     await page.reload();
     await expect(page.getByText(w.adult)).toBeVisible();
-    await pick(page, "Country, United States", "Canada");
-    await pick(page, w.province, "Ontario");
+    // The page starts with the place the test computer is really in, which on a shared runner can be Canada already.
+    await pick(page, /^Country, /, "Canada");
+    await pick(page, /^Province/, "Ontario");
     await button(w.done).click();
     await expect(page).toHaveURL("/search?q=orbit");
     const user = await db.user.findUniqueOrThrow({ where: { phoneNumber: phone }, include: { makerPage: true } });
