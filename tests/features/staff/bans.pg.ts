@@ -378,6 +378,9 @@ it("lists who waits, who is suspended or gone and who was, for those who decide 
   await db.accountHold.create({ data: { ...day, userId: out.id } });
   await db.accountHold.create({ data: { ...day, userId: was.id, liftedAt: new Date(), liftedById: staffer("sam") } });
   await send("sam", await asked("theo", gone.id), yes);
+  // They were closed for good before and it was undone, so there is an older yes, and one in between that said no.
+  const old = { kind: "ban", subjectKind: "account", subjectId: gone.id, payload: {}, askedById: staffer("theo"), askedAt: new Date(0), answeredById: staffer("ava") };
+  await db.staffAsk.createMany({ data: [{ ...old, why: "Older.", answer: "yes", answeredAt: new Date(1) }, { ...old, why: "Between.", answer: "no", answeredAt: new Date(2) }] });
   const ask = await asked("theo", waits.id);
   const view = await room("ava"), named = (rows: SafetyView["held"], name: string) => rows.find(one => one.name === name);
   expect([view.you, view.asks.map(({ id, seat }) => [id, seat])]).toEqual(["ava", [[ask, "second"]]]);
