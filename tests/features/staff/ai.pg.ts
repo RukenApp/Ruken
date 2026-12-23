@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MAKERS, MEMBERS, REVIEWS, seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
+import { makerPage } from "../../../src/features/profiles/profiles.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { lookAtCases } from "../../../src/features/staff/staff.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -92,6 +93,79 @@ it("asks about a case once, and again when its words change", async () => {
   expect(await look()).toBe(1);
   expect(asked.at(-1)!.text).toBe("review: Now it says something else.");
   expect(await written()).toEqual([2, 2]);
+});
+
+it("asks again about a page or a game that changed after it was reported, and not for being looked at", async () => {
+  await db.pageReport.create({ data: { ...reported(), pageUserId } });
+  await db.gameReport.create({ data: { ...reported(), gameId } });
+  await db.makerPage.update({ where: { userId: pageUserId }, data: { oneLine: "Free coins [clearly bad: scam]" } });
+  await db.game.update({ where: { id: gameId }, data: { about: "Win coins [clearly bad: scam]" } });
+  const found = async () => [...((await open("reports")).rows as { kind: string; seen?: string }[]).map(({ kind, seen }) => kind + " " + seen).sort(),
+    (await open("reports/page/[handle]", { handle })).ai, (await open("reports/[slug]", { slug })).ai];
+  const bad = { state: "sure", verdict: "no", saw: "scam" }, none = { state: "none" };
+  expect([await look(), await look()]).toEqual([2, 0]);
+  expect(await found()).toEqual(["game serious", "page serious", bad, bad]);
+  // Someone looks at the page.
+  const { views } = await db.makerPage.findUniqueOrThrow({ where: { userId: pageUserId } });
+  expect(await inside(() => makerPage(handle, null))).not.toBeNull();
+  expect((await db.makerPage.findUniqueOrThrow({ where: { userId: pageUserId } })).views).toBe(views + 1);
+  expect(await look()).toBe(0);
+
+  const later = new Date(Date.now() + 1);
+  await db.makerPage.update({ where: { userId: pageUserId }, data: { oneLine: "I make jumping games.", updatedAt: later } });
+  await db.game.update({ where: { id: gameId }, data: { about: "A jumping game.", changedAt: later } });
+  await Bun.sleep(5);
+  expect(await found()).toEqual(["game undefined", "page undefined", none, none]);
+  expect([await look(), await look()]).toEqual([2, 0]);
+  expect(await found()).toEqual(["game fine", "page fine", ...Array(2).fill({ state: "sure", verdict: "fine", saw: "" })]);
+
+  // A changed link counts, and so does a person saying yes to a change that was held.
+  const { id: pageId } = await db.makerPage.findUniqueOrThrow({ where: { userId: pageUserId } });
+  const link = await db.pageLink.create({ data: { pageId, kind: "link", title: "My site", url: "https://example.com/", position: 90 } });
+  const { livePullId } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+  await db.gameReview.create({ data: { gameId, pullId: livePullId!, staffUserId: rae, decision: "accepted", decidedAt: new Date() } });
+  await Bun.sleep(5);
+  expect(await found()).toEqual(["game undefined", "page undefined", none, none]);
+  await db.pageLink.delete({ where: { id: link.id } });
+});
+
+it("keeps no answer that never came, and asks about that case again", async () => {
+  await reportReview();
+  expect(await look({ name: "fake", decide: async () => { throw new Error("down"); } })).toBe(1);
+  expect(await written()).toEqual([0, 0]);
+  expect([await look(), await look()]).toEqual([1, 0]);
+  expect(await written()).toEqual([1, 1]);
+});
+
+it("keeps what it found on the others when one case goes wrong, and then says so", async () => {
+  await reportReview();
+  await db.gameReport.create({ data: { ...reported(ago(4)), gameId } });
+  // The review waits the longest, so it goes first.
+  await db.$executeRaw`ALTER TABLE "AiCall" ADD CONSTRAINT "test_no_review" CHECK ("subjectKind" <> 'review') NOT VALID`;
+  try {
+    await expect(look()).rejects.toThrow("The staff AI's look went wrong for 1 of 2 cases.");
+    expect(await db.aiCall.findMany({ select: { subjectKind: true } })).toEqual([{ subjectKind: "game" }]);
+  } finally {
+    await db.$executeRaw`ALTER TABLE "AiCall" DROP CONSTRAINT "test_no_review"`;
+  }
+  // The next look isn't kept out by the one that went wrong, and asks only about what is still open.
+  expect([await look(), await look()]).toEqual([1, 0]);
+});
+
+it("asks once when two looks run at once, and again after one that broke off", async () => {
+  await reportReview();
+  let second = -1;
+  const during: Decisions = { name: "fake", decide: async ask => { second = await look(); return createFakeDecisions().decide(ask); } };
+  expect(await look(during)).toBe(1);
+  expect([second, asked.length]).toEqual([0, 0]);
+  expect(await written()).toEqual([1, 1]);
+  await say("Now it says something else.", new Date());
+  const left = (minutes: number) => db.rateLimit.create({ data: { id: "turn", key: "api:staff-ai", count: 1, lastRequest: BigInt(Date.now() - minutes * 60_000) } });
+  await left(14);
+  expect(await look()).toBe(0);
+  await db.rateLimit.deleteMany({ where: { key: "api:staff-ai" } });
+  await left(16);
+  expect(await look()).toBe(1);
 });
 
 it("looks at every kind of report, and at games sent in while its switch is on", async () => {

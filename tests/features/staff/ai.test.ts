@@ -6,7 +6,7 @@ import { bySeen, seenAs, sortedBy, viewOf, type Seen } from "../../../src/featur
 import type { Clock } from "../../../src/lib/machines/budget.ts";
 import type { Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createFakeWriter, createOffWriter, SEEDED_QUESTIONS, type Writer } from "../../../src/lib/server/ai-writer.ts";
-import { CHECK_BUDGET_MS } from "../../../src/lib/server/picture-check.ts";
+import { CHECK_BUDGET_MS, noAnswer } from "../../../src/lib/server/picture-check.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 
 // What the staff AI is asked and how its answer reads (staff spec, sections 6.1 to 6.4). tests/features/staff/ai.pg.ts has
@@ -45,7 +45,7 @@ describe("what the AI is asked", () => {
       expect(await decide(answering(odd), post)).toMatchObject(unsure);
     expect(await decide({ name: "fake", decide: async () => { throw new Error("down"); } }, post)).toMatchObject(unsure);
     const { clock, waits } = hurried();
-    expect(await decide({ name: "fake", decide: () => new Promise(() => {}) }, post, clock)).toMatchObject(unsure);
+    expect(await decide({ name: "fake", decide: () => new Promise(() => {}) }, post, clock)).toBe(noAnswer);
     expect(waits).toEqual([CHECK_BUDGET_MS]);
   });
 });

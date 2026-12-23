@@ -1,9 +1,10 @@
 import { systemClock } from "../../../lib/clock.ts";
+import { noAnswer } from "../../../lib/server/picture-check.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
 import { aiBudget, blot, findingsOn, type AiAbout } from "../../record/record.ts";
 import { decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Seen } from "../finding.ts";
-import { isOn, keepFinding, openCases } from "../repository.ts";
+import { inTurn, isOn, keepFinding, openCases } from "../repository.ts";
 
 type Ai = Pick<AppRoot, "ai">;
 /** A case the AI may have looked at. What it said before `since` was about something else. */
@@ -43,13 +44,16 @@ export async function seriousFirst<T extends object>(rows: T[], aboutOf: (row: T
 const AN_HOUR = 50, AT_ONCE = 5;
 /**
  * Asks the AI about what waits and it hasn't seen as it is now, the longest wait first, and answers how many it asked about.
- * With no service it asks nothing and writes nothing.
+ * With no service, or while another look is at it, it asks nothing and writes nothing.
  */
-export async function lookAtCases({ ai: { decisions } }: Ai, clock = systemClock): Promise<number> {
-  if (decisions.name === "off") return 0;
+export const lookAtCases = async ({ ai: { decisions } }: Ai, clock = systemClock): Promise<number> =>
+  decisions.name === "off" ? 0 : await inTurn(clock, () => look(decisions, clock)) ?? 0;
+
+async function look(decisions: Ai["ai"]["decisions"], clock: typeof systemClock): Promise<number> {
   // A finding is as old as the words it is about, so one changed while this runs is asked about again.
   const now = () => new Date(clock.epochMs()), read = now(), cases = await openCases({ games: await isOn("ai_game_check") });
   const said = await saidOf(cases), fresh = cases.filter(open => !said(open)).slice(0, AN_HOUR);
+  const failed: unknown[] = [];
   let asked = 0;
   while (asked < fresh.length && !(await aiBudget(now())).reached) {
     const few = fresh.slice(asked, asked + AT_ONCE);
@@ -59,8 +63,14 @@ export async function lookAtCases({ ai: { decisions } }: Ai, clock = systemClock
       return { open, finding: await decide(decisions, { ...open, words }) };
     }));
     // One at a time: a request has one connection to the database.
-    for (const { open, finding } of found) await keepFinding(open, decisions.name, finding, read);
+    for (const { open, finding } of found) {
+      // A case that got no answer is asked about again next time.
+      if (finding === noAnswer) continue;
+      // One case that goes wrong stops none of the others. The job says so once they are done.
+      await keepFinding(open, decisions.name, finding, read).catch(error => failed.push(error));
+    }
     asked += few.length;
   }
+  if (failed.length) throw new AggregateError(failed, `The staff AI's look went wrong for ${failed.length} of ${asked} cases.`);
   return asked;
 }
