@@ -14,7 +14,7 @@ export const words = {
     gamepad: "Gamepad", touch: "Touch", keyboard: "Keyboard and mouse", size: "Size", released: "Released",
     ages: { age_3: "All Ages", age_7: "All Ages", age_12: "13+", age_16: "16+", age_18: "18+" },
     marks: { gore: "Blood and gore", sex_or_nudity: "Sex or nudity", drugs: "Drugs", none: "None of these" },
-    more: (maker: string) => `More from ${maker}`, out: "Out since", ready: "Ready in", reviews: "Reviews",
+    more: (maker: string) => `More from ${maker}`, out: "Out since", reviews: "Reviews",
     week: "This week", dash: "—",
     achievements: "Achievements", allAchievements: "All achievements", fresh: "New", hidden: "Hidden achievement",
     have: "have it", earned: "Got it", filters: { all: "All", mine: "I have", left: "Still to get" },

@@ -28,8 +28,7 @@
   import Chips from "../../lib/ui/Chips.svelte";
   import PlayButton from "../../lib/ui/PlayButton.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
-  import { knownKbps, readyIn } from "./ready-in.ts";
-  import type { GamePage } from "./page.ts";
+  import { gameSize, type GamePage } from "./page.ts";
 
   let { game, notes, badge, soon, picked, onplay, onshare, ontag, moving, paused,
     handle, own, staff, following, updates = false, wishlisted = false, reposted = false, now,
@@ -79,13 +78,12 @@
     await animation.finished;
   }
   const showPlay = $derived(!picked && (!soon || own || staff));
-  const reportedMbps = () => (navigator as Navigator & { connection?: { downlink?: number } }).connection?.downlink;
   // Keep the server address through hydration. Choose once for each player.
   function itemsFor(short: number) {
     if (!local || !short) return game.media;
     const quality = qualityInput();
-    const mbps = reportedMbps();
-    const kbps = clipRate.read() ?? (mbps ? mbps * 1000 : null);
+    const { connection } = navigator as Navigator & { connection?: { downlink?: number } };
+    const kbps = clipRate.read() ?? (connection?.downlink ? connection.downlink * 1000 : null);
     return game.media.map(item => {
       if (item.kind !== "video" || !item.folder || !item.ladder?.length) return item;
       const size = pickSize({ sizes: item.ladder, boxShortPx: short, pixelRatio: devicePixelRatio, kbps, ...quality });
@@ -95,8 +93,7 @@
   const inline = $derived(itemsFor(local && box ? Math.min(box.clientWidth, box.clientHeight) : 0));
   const full = $derived(itemsFor(viewing ? Math.min(innerWidth, innerHeight) : 0));
   const trailer = $derived(inline.find(item => item.kind === "video"));
-  // The server knows only the size. Every file counts, even those a game loads later, so a time errs long.
-  const ready = $derived(readyIn(game.bytes, local ? knownKbps(clipRate.read(), reportedMbps()) : null, words.locale, copy));
+  const sizeIn = (unitDisplay: "short" | "long") => gameSize(game.bytes, words.locale, copy.under, unitDisplay);
 </script>
 {#if game.media.length}
   <section class="gallery" aria-label={w.media}>
@@ -135,10 +132,7 @@
     <div>{w.reviews}<strong>{mean == null ? pickReviewWords(words.locale).fresh : mean.toFixed(1)}</strong></div>
     {#if game.week !== null}<div>{w.week}<strong>{typeof game.week === "number" ? format.number(game.week) : game.week}</strong></div>{/if}
     <div>{w.out}<strong>{game.released ? format.date(game.released) : w.dash}</strong></div>
-    <div>{ready?.timed ? w.ready : w.size}
-      {#if ready}<strong class="ready" data-room={ready.room}><span aria-hidden="true">{ready.shown}</span><span class="unseen">{ready.spoken}</span></strong>
-      {:else}<strong>{w.dash}</strong>{/if}
-    </div>
+    <div>{w.size}<strong><span aria-hidden="true">{sizeIn("short")}</span><span class="unseen">{sizeIn("long")}</span></strong></div>
   </div>
   {#if release}<strong class="release" class:out={!soon}>{release}</strong>{/if}
   <div class="actions">
@@ -198,10 +192,6 @@
   .numbers div { display: grid; align-content: start; gap: var(--space-1); background: var(--pg-bg); padding: var(--space-3); border-radius: var(--radius-field); color: var(--pg-soft); font-size: var(--text-sm); }
   .numbers div:first-child:nth-last-child(3) { grid-column: 1 / -1; }
   .numbers strong { color: var(--pg-text); font-size: var(--text-lg); }
-  /* A time can take two lines in a narrow box where a size takes one. Keep its room from the first paint. */
-  .ready { display: grid; }
-  .ready::after { content: attr(data-room); visibility: hidden; }
-  .ready::after, .ready [aria-hidden] { grid-area: 1 / 1; }
   .unseen { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
   @media (max-width: 37.5rem), (max-height: 31.25rem) {
     h1 { font-size: var(--title-md); }

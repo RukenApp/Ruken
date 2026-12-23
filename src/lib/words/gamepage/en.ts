@@ -8,7 +8,6 @@ export const words = {
       hours && `${hours} hour${hours === 1 ? "" : "s"}`,
       (minutes || !hours) && `${minutes} minute${minutes === 1 ? "" : "s"}`,
     ].filter(Boolean).join(" "),
-  about: (time: string) => `About ${time}`,
   under: (size: string) => `Under ${size}`,
   outNow: "Out now! It was on your wishlist.",
   report: {

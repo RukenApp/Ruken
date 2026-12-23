@@ -46,30 +46,3 @@ test("Games/Game page / the wide trailer leaves Play in view and one more game k
     }
   }
 });
-
-test("Games/Game page / a time shows only on a known speed and takes the size's place without moving anything", async ({ page }) => {
-  const shown = {
-    "size": ["Size", "88 MB", "88 megabytes"],
-    "speed-at-the-cap": ["Size", "88 MB", "88 megabytes"],
-    "speed-measured": ["Ready in", "About 40 sec", "About 40 seconds"],
-    "speed-reported": ["Ready in", "About 2 min", "About 2 minutes"],
-  };
-  // The last screen is narrow enough for a time to take two lines.
-  const screens = [...Object.values(LAYOUTS).map(layout => layout.viewport), { width: 700, height: 600 }];
-  const places: unknown[] = [];
-  for (const [story, [label, seen, spoken]] of Object.entries(shown)) {
-    await page.goto(storyPath("games-game-page--game-page-screen-" + story));
-    await storyHasSettled(page);
-    const box = page.locator(".numbers > div").last();
-    await expect(box).toContainText(label!);
-    await expect(box.locator("[aria-hidden]")).toHaveText(seen!);
-    await expect(box.locator(".unseen")).toHaveText(spoken!);
-    const place = [];
-    for (const viewport of screens) {
-      await page.setViewportSize(viewport);
-      place.push(await box.boundingBox(), await page.locator(".heading").boundingBox());
-    }
-    places.push(place);
-  }
-  for (const place of places) expect(place).toEqual(places[0]);
-});

@@ -7,7 +7,6 @@
   import { pickGamePageWords } from "../lib/words/gamepage/index.ts";
   import Toast from "../lib/ui/Toast.svelte";
   import PageColours from "../lib/ui/PageColours.svelte";
-  import { clipRate } from "../lib/files/pick-size.ts";
   import { words as copy } from "../lib/words/actions/en.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
@@ -35,17 +34,6 @@
   const look = { set: 263, order: [0, 1, 2, 3], font: "young" as const };
   const custom = { ...game, media: game.media.slice(1), look: previewLook(look, sets), banner };
   const release = new Date(2027, 0, 30, 12);
-  const large = { ...game, bytes: 88_000_000 };
-  /** Holds what this connection is known to do, whatever the browser drawing the story has measured. */
-  const speed = (measuredKbps: number | null, downlink?: number) => () => {
-    const read = clipRate.read;
-    clipRate.read = () => measuredKbps;
-    Object.defineProperty(navigator, "connection", { configurable: true, value: { downlink } });
-    return () => {
-      clipRate.read = read;
-      Reflect.deleteProperty(navigator, "connection");
-    };
-  };
   const soonGame = { ...game, signedIn: true, released: new Date("2027-03-12T18:00Z") };
 </script>
 {#snippet playtest(action: "ask" | "asked" | "play")}
@@ -59,10 +47,6 @@
 <Story asChild name="GamePageScreen asked">{@render playtest("asked")}</Story>
 <Story asChild name="GamePageScreen picked">{@render playtest("play")}</Story>
 <Story asChild name="GamePageScreen ready"><GamePageScreen {game} onback={() => {}} /></Story>
-<Story asChild name="GamePageScreen size" beforeEach={speed(null)}><GamePageScreen game={large} onback={() => {}} /></Story>
-<Story asChild name="GamePageScreen speed measured" beforeEach={speed(17600)}><GamePageScreen game={large} onback={() => {}} /></Story>
-<Story asChild name="GamePageScreen speed reported" beforeEach={speed(null, 5)}><GamePageScreen game={large} onback={() => {}} /></Story>
-<Story asChild name="GamePageScreen speed at the cap" beforeEach={speed(null, 10)}><GamePageScreen game={large} onback={() => {}} /></Story>
 <Story asChild name="GamePageScreen get help">
   <GamePageScreen game={{ ...game, signedIn: true }} onback={() => {}}>
     {#snippet help()}<Button variant="quiet">{pickGamePageWords("en").help(game.maker)}</Button>{/snippet}
