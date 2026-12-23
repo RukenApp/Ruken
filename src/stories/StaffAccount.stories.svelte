@@ -1,11 +1,11 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { AccountPage, StaffError, type AccountView, type Details, type HoldRow, type Standing } from "../features/staff/staff.browser.ts";
+  import { AccountPage, StaffError, type AccountView, type AskRow, type Details, type HoldRow, type Standing } from "../features/staff/staff.browser.ts";
   // A plain picture of a game stands in for what a person has up.
   import picture from "../../tests/support/sample-game/0.jpg";
   const { Story } = defineMeta({ title: "Staff" });
   const now = Date.parse("2026-12-17T18:00Z");
-  const none: Standing = { next: "warning", onStaff: false, strikes: [], holds: [], hold: null };
+  const none: Standing = { next: "warning", onStaff: false, strikes: [], holds: [], hold: null, ask: null, bans: "ask" };
   const strike = { id: "k1", reason: "scam", note: "The link in the game asked for a password.", at: "2026-11-02T10:00Z", fades: "2027-11-02T10:00Z", state: "counts" } as const;
   const hold: HoldRow = { id: "h1", reason: "harassment", at: "2026-12-16T10:00Z", until: "2026-12-23T10:00Z", state: "now" };
   const second: Standing = { ...none, next: "seven", strikes: [strike] };
@@ -14,7 +14,10 @@
   const twice: Standing = { ...held, holds: [hold, { ...hold, id: "h0", reason: "scam", at: "2026-12-14T10:00Z", until: "2027-01-13T10:00Z" }], hold: { ...hold, id: "h0", reason: "scam", at: "2026-12-14T10:00Z", until: "2027-01-13T10:00Z" } };
   const past: Standing = { ...none, next: "forGood", strikes: [...held.strikes, { ...strike, id: "k3", reason: "copied" }, { ...strike, id: "k4", state: "faded", at: "2025-11-02T10:00Z" },
     { ...strike, id: "k5", reason: "other", note: null, state: "lifted" }], holds: [{ ...hold, state: "lifted" }, { ...hold, id: "h2", state: "ended", until: "2026-11-09T10:00Z" }] };
-  const closed: Standing = { ...none, holds: [{ ...hold, until: null, reason: "fraud" }], hold: { ...hold, until: null, reason: "fraud" } };
+  const closed: Standing = { ...none, bans: null, holds: [{ ...hold, until: null, reason: "fraud" }], hold: { ...hold, until: null, reason: "fraud" } };
+  const ask: AskRow = { id: "k".repeat(24), kind: "ban", about: { id: "a".repeat(24), name: "Dana Marsh" }, by: "Theo", mine: false, reason: "harassment",
+    why: "They keep going after the same three people, on every new game.", at: "2026-12-17T10:00Z", seat: "second" };
+  const asked = (more: Partial<AskRow> = {}): Standing => ({ ...held, bans: null, ask: { ...ask, ...more } });
   const view: AccountView = {
     standing: second, strikes: true, lifts: true,
     now, id: "a".repeat(24), name: "Dana Marsh", handle: "danamarsh", since: "2026-03-04T12:00Z", state: "maker", reported: true,
@@ -24,7 +27,7 @@
     happened: [{ id: "l2", action: "account.note", by: "Theo", at: "2026-12-16T10:00Z" }, { id: "l1", action: "account.strike", by: null, at: "2026-11-02T10:00Z" }],
     notes: [{ id: "n1", words: "Answered fast last time we wrote. Probably didn't know the ad tool was in 2.3.", by: "Theo", at: "2026-12-16T10:00Z" }], olderNotes: false,
   };
-  const fresh: AccountView = { ...view, name: "Pebble", handle: null, state: "member", reported: false, page: null, decide: null, everyones: false, standing: none, strikes: false, lifts: false,
+  const fresh: AccountView = { ...view, name: "Pebble", handle: null, state: "member", reported: false, page: null, decide: null, everyones: false, standing: { ...none, bans: null }, strikes: false, lifts: false,
     games: [], reports: [], happened: [], notes: [] };
   const long: AccountView = { ...view, name: "Bartholomew Featherstonehaugh-Cholmondeley", handle: "bartholomew-featherstonehaugh", state: "gone", page: "down", standing: closed,
     notes: [{ id: "n1", words: "Averyveryveryveryveryverylongwordwithnospaceinitatallthatmustnotspill\nand a second line.", by: null, at: "2026-12-16T10:00Z" }] };
@@ -42,8 +45,8 @@
 <Story asChild name="AccountPage long"><AccountPage onback={() => {}} view={long} /></Story>
 <Story asChild name="AccountPage many games"><AccountPage onback={() => {}} view={many} /></Story>
 <Story asChild name="AccountPage many notes"><AccountPage onback={() => {}} view={notes} /></Story>
-<Story asChild name="AccountPage own"><AccountPage onback={() => {}} view={{ ...view, name: "Ava", handle: "ava", state: "staff", own: true }} /></Story>
-<Story asChild name="AccountPage own solo"><AccountPage onback={() => {}} view={{ ...view, name: "Ava", handle: "ava", state: "staff", own: true, solo: true }} /></Story>
+<Story asChild name="AccountPage own"><AccountPage onback={() => {}} view={{ ...view, name: "Ava", handle: "ava", state: "staff", standing: { ...second, bans: null }, own: true }} /></Story>
+<Story asChild name="AccountPage own solo"><AccountPage onback={() => {}} view={{ ...view, name: "Ava", handle: "ava", state: "staff", standing: { ...second, bans: null }, own: true, solo: true }} /></Story>
 <Story asChild name="AccountPage pictures"><AccountPage onback={() => {}} view={up} lock={{ src: picture }} /></Story>
 <Story asChild name="AccountPage pictures long"><AccountPage onback={() => {}} view={{ ...long, pictures: up.pictures }} lock={{ src: picture, failed: "photo" }} /></Story>
 <Story asChild name="AccountPage pictures lock"><AccountPage onback={() => {}} view={up} lock={{ src: picture, ask: "photo" }} /></Story>
@@ -63,7 +66,8 @@
 <Story asChild name="AccountPage suspended, checker"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held, lifts: false }} /></Story>
 <Story asChild name="AccountPage suspended twice"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: twice }} /></Story>
 <Story asChild name="AccountPage three strikes"><AccountPage onback={() => {}} view={{ ...view, standing: past }} /></Story>
-<Story asChild name="AccountPage on staff"><AccountPage onback={() => {}} view={{ ...view, state: "staff", standing: { ...none, onStaff: true } }} /></Story>
+<Story asChild name="AccountPage on staff"><AccountPage onback={() => {}} view={{ ...view, state: "staff", standing: { ...none, onStaff: true, bans: null } }} /></Story>
+<Story asChild name="AccountPage leaving"><AccountPage onback={() => {}} view={{ ...view, state: "leaving" }} /></Story>
 <Story asChild name="AccountCall strike asking"><AccountPage onback={() => {}} {view} call={{ phase: "asking", call: "strike" }} /></Story>
 <Story asChild name="AccountCall strike picked"><AccountPage onback={() => {}} {view} call={{ phase: "asking", call: "strike", reason: "scam", typed: "It asked twice." }} /></Story>
 <Story asChild name="AccountCall strike saving"><AccountPage onback={() => {}} {view} call={{ phase: "saving", call: "strike", reason: "scam" }} /></Story>
@@ -74,6 +78,19 @@
 <Story asChild name="AccountCall lift two"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: twice }} call={{ phase: "asking", call: "lift" }} /></Story>
 <Story asChild name="AccountCall lift no why"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held }} call={{ phase: "failed", call: "lift", says: "Say why first." }} /></Story>
 <Story asChild name="AccountCall done"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: held }} call={{ phase: "done", call: "strike", says: "They're off until December 23, 2026. We told them why." }} /></Story>
+<Story asChild name="AccountCall ban asking"><AccountPage onback={() => {}} {view} call={{ phase: "asking", call: "ban" }} /></Story>
+<Story asChild name="AccountCall ban alone"><AccountPage onback={() => {}} view={{ ...view, standing: { ...second, bans: "alone" } }} call={{ phase: "asking", call: "ban", reason: "threats", typed: "Said where they live." }} /></Story>
+<Story asChild name="AccountCall ban saving"><AccountPage onback={() => {}} {view} call={{ phase: "saving", call: "ban", reason: "threats", typed: "Said where they live." }} /></Story>
+<Story asChild name="AccountCall ban no why"><AccountPage onback={() => {}} {view} call={{ phase: "failed", call: "ban", reason: "threats", says: "Say why first." }} /></Story>
+<Story asChild name="AskCard second"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: asked() }} /></Story>
+<Story asChild name="AskCard alone"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: asked({ mine: true, seat: "alone" }) }} /></Story>
+<Story asChild name="AskCard own"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: asked({ mine: true, seat: "own" }) }} /></Story>
+<Story asChild name="AskCard first call"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: asked({ seat: "first" }) }} /></Story>
+<Story asChild name="AskCard yes"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: asked() }} answer={{ answer: "yes" }} /></Story>
+<Story asChild name="AskCard no"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: asked() }} answer={{ answer: "no", typed: "A strike is enough this time." }} /></Story>
+<Story asChild name="AskCard no why"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: asked() }} answer={{ answer: "no", says: "Say why first." }} /></Story>
+<Story asChild name="AskCard saving"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: asked() }} answer={{ answer: "yes", saving: true }} /></Story>
+<Story asChild name="AskCard take back"><AccountPage onback={() => {}} view={{ ...view, state: "paused", standing: asked({ mine: true, seat: "own" }) }} answer={{ answer: "take-back" }} /></Story>
 <Story asChild name="StaffError gone"><StaffError status={404} account onback={() => {}} /></Story>
 <Story asChild name="StaffError gone, no Look up"><StaffError status={404} account finds={false} onback={() => {}} /></Story>
 <Story asChild name="StaffError limited"><StaffError status={429} account onback={() => {}} /></Story>

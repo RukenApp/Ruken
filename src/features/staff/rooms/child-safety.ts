@@ -6,8 +6,10 @@ import { lockedFile, safetyRows, settleCases } from "../../childsafety/childsafe
 import { GameError } from "../../games/games.ts";
 import { lockPicture, picturesUp, reportedPage, returnLocked } from "../../profiles/profiles.ts";
 import { may } from "../jobs.ts";
+import { namesOf } from "../repository.ts";
 import { REPORT_NUMBER, type CaseList, type CaseView, type PutUp } from "./child-safety.browser.ts";
 import { ownFor, pressOf } from "./record.ts";
+import { standingOf } from "./safety.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 // Child safety (staff spec, section 5.5). The room is the Owner's: its routes ask for the `owner` power, so for anyone else
@@ -46,7 +48,8 @@ export async function openedCase(access: Access, id: string, files: Parameters<t
   await settleCases(files, id);
   const found = await safetyRows().open(id, pressOf(access));
   if (!found) throw new GameError("", 404);
-  return { ...found, now: systemClock.epochMs() };
+  const there = (await namesOf([found.uploaderId]))(found.uploaderId) !== null;
+  return { ...found, now: systemClock.epochMs(), standing: there ? await standingOf(access, found.uploaderId) : null };
 }
 
 /** Shows the picture, keeps the tip line's number, or answers that it isn't harm. */

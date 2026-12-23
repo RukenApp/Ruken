@@ -11,6 +11,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
+  import CloseForGood, { type Sample as CloseSample } from "./CloseForGood.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import { REPORT_NUMBER, TIP_LINE, type CaseView } from "./rooms/child-safety.browser.ts";
   import StaffPage from "./StaffPage.svelte";
@@ -18,7 +19,7 @@
 
   type Ask = "report" | "not-harm";
   let { view, onback, sample }: {
-    view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string; ask?: Ask; number?: string; failed?: string };
+    view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string; ask?: Ask; number?: string; failed?: string; close?: CloseSample };
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.childSafety, { facts } = untrack(() => view);
@@ -26,7 +27,7 @@
   let picture = $state(start.sample?.picture), number = $state(start.sample?.number ?? ""), wrong = $state(false);
   let ask = $state(start.sample?.ask), busy = $state<Ask | "show" | undefined>(), problem = $state(start.sample?.failed ?? ""), showProblem = $state("");
   /** What this person answered here, before the page is opened again. */
-  let answer = $state<"reported" | "back" | "kept" | undefined>(), opener: HTMLElement | null = null, outcome = $state<HTMLElement>();
+  let closing = $state(false), answer = $state<"reported" | "back" | "kept" | undefined>(), opener: HTMLElement | null = null, outcome = $state<HTMLElement>();
   const age = (at: string) => waited(at, view.now, locale);
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
   // A report needs the second it happened, and in which time zone.
@@ -101,7 +102,7 @@
 <!-- A browser can keep a left page to show again on Back, so it is left with no picture on it. -->
 <svelte:window onpagehide={hide} />
 
-<StaffPage title={words.rooms.child_safety} room="child_safety" back="/staff/child-safety" phase={reported ? "reported" : closed ? "closed" : "ready"} {onback} blocked={!!ask}>
+<StaffPage title={words.rooms.child_safety} room="child_safety" back="/staff/child-safety" phase={reported ? "reported" : closed ? "closed" : "ready"} {onback} blocked={!!ask || closing}>
   <h1>{w.kinds[view.kind]}</h1>
   <p class="rule">{w.rule}</p>
   {#if view.moving && !closed}<p role="status">{w.moving}</p>{/if}
@@ -123,11 +124,10 @@
     <dl>{#each known as { name, value }, i (i)}<div><dt>{name}</dt><dd>{value}</dd></div>{/each}</dl>
   </Tile>
   {#snippet side()}
-    <div inert={!!ask}><Tile title={w.report}>
+    <div inert={!!ask || closing}><Tile title={w.report}>
       {#if reported}
         <p bind:this={outcome} tabindex="-1" role="status"><b>{w.by(answer ? w.you : view.reportedBy ?? words.shell.left, age(view.reportedAt ?? new Date(view.now).toISOString()))}</b></p>
         <p>{w.numberWas(view.reportNumber ?? number)}</p>
-        <!-- Unit F2 (bans): closing the account for good goes here, once the case is reported. Its reason is `child_safety`. -->
       {:else if closed}
         <p bind:this={outcome} tabindex="-1" role="status"><b>{answer === "back" ? w.back : answer === "kept" ? w.kept : w.closed(age(view.notHarmAt!))}</b></p>
       {:else}
@@ -141,6 +141,7 @@
         <Button wide variant="plain" state={busy === "not-harm" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "not-harm")}>{w.wrong}</Button>
       {/if}
     </Tile></div>
+    {#if reported && view.standing}<CloseForGood id={view.id} account={view.uploaderId} name={facts.name} standing={view.standing} sample={start.sample?.close} bind:asking={closing} />{/if}
   {/snippet}
 </StaffPage>
 {#if ask}

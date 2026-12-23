@@ -59,7 +59,7 @@ export const words = {
   whys: {
     sexual: "sexual content.", hateful: "being mean or hateful.", copied: "copying someone else.",
     scam: "a scam or a bad link.", spam: "spam.", harassment: "going after someone.",
-    child_safety: "harming a child.", fraud: "fraud.", threats: "threats.", not_for_kids: "not OK for kids.",
+    child_safety: "something we don't allow.", fraud: "fraud.", threats: "threats.", not_for_kids: "not OK for kids.",
     private_info: "someone's private info.", other: "something we don't allow.",
   },
   pings: {

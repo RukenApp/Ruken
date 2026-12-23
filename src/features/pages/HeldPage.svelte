@@ -6,10 +6,10 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickSiteWords } from "../../lib/words/site/index.ts";
   import HeldDelete from "./HeldDelete.svelte";
-  import type { StrikeReason } from "../accounts/accounts.browser.ts";
+  import type { SaidReason } from "../accounts/accounts.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
 
-  let { leaving, until, reason, onhelp }: { /** What "Delete my account" says first. */ leaving: { date: Date; maker: boolean; asking?: boolean }; /** Null when the account is closed for good. */ until: Date | null; reason: StrikeReason; onhelp: () => void } = $props();
+  let { leaving, until, reason, onhelp }: { /** What "Delete my account" says first. */ leaving: { date: Date; maker: boolean; asking?: boolean }; /** Null when the account is closed for good. */ until: Date | null; reason: SaidReason; onhelp: () => void } = $props();
   const words = getWords(), w = pickSiteWords(words.locale).held;
   let language = $state(false);
   const day = $derived(until && new Intl.DateTimeFormat(words.locale, { timeZone: "America/Chicago", dateStyle: "long" }).format(until));

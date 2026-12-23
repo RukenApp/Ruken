@@ -17,6 +17,7 @@ import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createOffPictureChecker, type PictureChecker } from "../../../src/lib/server/picture-check.ts";
 import { GET as queue } from "../../../src/routes/api/staff/held/+server.ts";
 import { POST as decide } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
+import { POST as askToBan } from "../../../src/routes/api/staff/asks/+server.ts";
 import { POST as lockUp } from "../../../src/routes/api/staff/child-safety/+server.ts";
 import { POST as answer } from "../../../src/routes/api/staff/child-safety/[id=id]/+server.ts";
 import { match } from "../../../src/params/id.ts";
@@ -57,7 +58,7 @@ function thrown(cause: { status?: number }) {
   if (!cause.status) throw cause;
   return new Response(null, { status: cause.status });
 }
-function press(route: typeof decide | typeof answer | typeof lockUp, staff: Staff | null, id: string, body: unknown, headers: Record<string, string> = {}) {
+function press(route: typeof decide | typeof answer | typeof lockUp | typeof askToBan, staff: Staff | null, id: string, body: unknown, headers: Record<string, string> = {}) {
   const url = new URL(origin), request = new Request(url, { method: "POST", body: JSON.stringify(body), headers: { origin, "content-type": "application/json", ...headers } });
   return Promise.resolve(route({ request, url, params: { id }, locals: locals(staff) } as never));
 }
@@ -173,6 +174,25 @@ beforeEach(async () => {
     makerPage: { create: { handle: id, name: "Name of " + id, listed: true } },
     sessions: { create: { token: id, expiresAt: new Date("2027-02-01"), ipAddress: "203.0.113." + n, userAgent: "phone|IL, US" } } } });
   for (const { userId, job } of [rae, lena, ava]) await atWork(db, userId, job);
+});
+
+it("asks to close the account behind a case for good, once that case is reported and for no other account", async () => {
+  const { row } = await locked(), wanted = { kind: "ban", account: "leo", reason: "child_safety", why: "Reported today.", case: row.id };
+  const ask = async (staff: Staff, more: object = {}) => (await press(askToBan, staff, "", { ...wanted, ...more })).status, asks = () => db.staffAsk.findMany({ omit: { id: true, askedAt: true } });
+  expect((await openCase(row.id)).standing).toMatchObject({ bans: "ask", ask: null, hold: null });
+  expect(await ask(ava)).toBe(404);
+  expect((await press(answer, ava, row.id, { do: "report", number: "123456789" })).status).toBe(204);
+  // A wrong call was never reported, and nobody but the Owner has a case to ask from.
+  const wrong = await locked("banner");
+  expect((await press(answer, ava, wrong.row.id, { do: "not-harm" })).status).toBe(200);
+  expect([await ask(ava, { case: wrong.row.id }), await ask(ava, { case: "missingcase0000000000000" }), await ask(ava, { account: "mia" }), await ask(lena), await ask(rae)]).toEqual([404, 404, 404, 404, 404]);
+  expect([await ask(ava, { reason: "fraud" }), await ask(ava, { case: 7 }), await ask(ava, { why: " " }), await ask(ava, { more: 1 })]).toEqual([400, 400, 400, 400]);
+  expect(await asks()).toEqual([]);
+  expect(await ask(ava)).toBe(200);
+  expect(await asks()).toMatchObject([{ kind: "ban", subjectId: "leo", why: "Reported today.", askedById: "ava", answer: null, payload: { reason: "child_safety" } }]);
+  // Nobody hears of it before someone says yes.
+  expect([await db.accountHold.count(), await db.moderationNotice.count({ where: { userId: "leo" } })]).toEqual([0, 0]);
+  expect((await openCase(row.id)).standing).toMatchObject({ bans: null, ask: { mine: true, seat: "own", reason: "child_safety" } });
 });
 
 it("locks a picture or a banner for everyone who may decide, tells nobody, and copies what a report needs", async () => {

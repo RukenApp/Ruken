@@ -84,6 +84,36 @@ test("a report needs its number, asks once, and one that fails keeps the number"
   expect(at.sent).toEqual([{ do: "report", number: "123456789" }, { do: "report", number: "123456789" }]);
 });
 
+test("a reported case asks for its account to be closed for good, and says who answers", async ({ page }) => {
+  const sent: unknown[] = [], tile = page.locator("[data-close-for-good]"), card = page.getByRole("dialog", { name: "Close Sample Person's account for good?" });
+  const none = { next: "warning", onStaff: false, strikes: [], holds: [], hold: null, ask: null, bans: null };
+  const ask = { id: "k".repeat(24), kind: "ban", about: { id: "sample-account", name: "Sample Person" }, by: "Ava", mine: true, reason: "child_safety", why: "Reported today.", at: "2026-12-22T18:00:00Z", seat: "own" };
+  let status = 500;
+  await page.route("**/api/staff/asks", (route) => {
+    sent.push(route.request().postDataJSON());
+    return status === 200 ? route.fulfill({ json: { standing: { ...none, ask } } }) : route.fulfill({ status });
+  });
+  await open(page, "ChildSafety case");
+  await expect(tile).toHaveCount(0);
+  await open(page, "ChildSafety case reported");
+  await tile.getByRole("button", { name: "Gone for good" }).click();
+  await expect(card).toContainText("Nothing they see says what you reported.");
+  const go = card.getByRole("button", { name: "Ask for a second yes" }), why = card.getByRole("textbox", { name: "Say what happened" });
+  await go.click();
+  await expect(card.getByRole("alert")).toBeVisible();
+  expect(sent).toEqual([]);
+  await why.fill("Reported today.");
+  await go.click();
+  await expect(card.getByRole("alert")).toBeVisible();
+  await expect(why).toHaveValue("Reported today.");
+  status = 200;
+  await go.click();
+  await expect(card).toHaveCount(0);
+  await expect(tile.locator("p:focus")).toHaveText("You asked for this, so someone else has to answer.");
+  const press = { kind: "ban", account: "sample-account", reason: "child_safety", why: "Reported today.", case: "first" };
+  expect(sent).toEqual([press, press]);
+});
+
 for (const size of SIZES) {
   test(`keys reach every control of a case, clear of the top row, at ${size.width}x${size.height}`, async ({ page }) => {
     await open(page, "ChildSafety case", size);
@@ -251,7 +281,7 @@ test("a lock on a reported page takes the picture off what is shown, and asks to
 
 test("what the case says is easy to read", async ({ page }) => {
   const low: string[] = [];
-  for (const name of ["ChildSafety case", "ChildSafety case failed", "ChildSafety case reported", "ChildSafety put up locked", "ChildSafety to report", "AccountPage pictures long", "PageCase pictures"]) {
+  for (const name of ["ChildSafety case", "ChildSafety case failed", "ChildSafety case reported", "ChildSafety case closing", "ChildSafety case asked", "ChildSafety put up locked", "ChildSafety to report", "AccountPage pictures long", "PageCase pictures"]) {
     await open(page, name, { width: 1440, height: 900 });
     const seen = await page.locator(".staff :is(p, a, dt, dd, h1, h2, label, button):visible").evaluateAll((nodes) => nodes.map((node) => {
       const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
