@@ -55,9 +55,11 @@
     restarting = true;
     retry();
   }
-  function onready() {
-    ready = true;
-    if (muted) frame?.send({ type: "ruken:mute", muted });
+  function onready(sound?: boolean) {
+    // The kit always says whether its game takes sound, and keeps what the game reports until it is answered. A ready
+    // without `sound` comes from a game made without the kit: it takes sound, and is told only what has changed.
+    ready ||= sound ?? true;
+    if (muted || sound !== undefined) frame?.send({ type: "ruken:mute", muted });
     if (now === "paused") frame?.send({ type: "ruken:pause" });
   }
   function mute() {
