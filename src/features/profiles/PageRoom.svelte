@@ -93,6 +93,8 @@
     const remove = button?.dataset.remove !== undefined;
     const body = remove ? undefined : await cropBanner(photo!, size, x, y);
     const response = await fetch(resolve("/api/make/page/banner"), { method: remove ? "DELETE" : "PUT", body, signal });
+    // Signed out or suspended since the page opened: its load sends them where they belong.
+    if (response.status === 401) await invalidateAll();
     if (!response.ok) return { problem: response.status === 400 ? await response.text() : w.failed };
     await invalidateAll();
     if (preview) URL.revokeObjectURL(preview);

@@ -1,6 +1,7 @@
 <!-- Xbox Game Pass tiles, arranged as in staff.html. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import GamepadKeyboard from "../../lib/ui/GamepadKeyboard.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import RoomsButton from "./RoomsButton.svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
@@ -14,7 +15,7 @@
   const list = $derived(!!room && (!back || back === "/staff/desk"));
   /** WebKit doesn't always leave a control's scroll margin by itself. A press by hand moves nothing under the finger. */
   function clear({ target }: FocusEvent) {
-    if (target instanceof Element && target.matches(":focus-visible")) target.scrollIntoView({ block: "nearest" });
+    if (target instanceof Element && target.matches(":focus-visible") && !target.closest("dialog")) target.scrollIntoView({ block: "nearest" });
   }
 </script>
 
@@ -28,18 +29,34 @@
     {#if side}<aside class="column" bind:offsetHeight={sideHeight} style:--side-height={`${sideHeight / 16}rem`}>{@render side()}</aside>{/if}
   </main>
 </div>
+<GamepadKeyboard />
 
 <style>
   .wrap { display: contents; }
   .staff { min-height: 100dvh; background: var(--felt); color: var(--chalk); overflow-wrap: anywhere; font: var(--weight-text) var(--text-md)/var(--line-text) var(--font-text); }
   main, .column { display: grid; gap: var(--space-4); min-width: 0; align-content: start; }
   main { max-width: var(--reading-width); margin: auto; padding: var(--space-3) var(--edge) var(--space-7); }
+  /* A control that keys or the gamepad reach stays clear of the top row. A browser leaves it under there, as "on the screen". */
+  main :global(:is(button, a, input, textarea):not(dialog *)) { scroll-margin-top: calc(var(--top-row-height) + var(--space-2)); }
   .staff :global(p), .staff :global(h1) { margin: 0; white-space: pre-line; }
   .staff :global(h1) { font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
   .unseen { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
   .staff :global([role=status]:focus) { outline: none; }
   .staff :global(small) { font-size: var(--text-sm); color: var(--sage); }
   .staff :global(.tile .quiet) { background: var(--felt); }
+  /* Every staff card with a list beside its button. The list fades out at its foot, so a person sees that more follows,
+     and the last line has the same room under it. */
+  :global(.card.beside .scrolls) { padding-bottom: var(--space-5); scroll-padding-bottom: var(--space-5); mask-image: linear-gradient(to top, transparent, var(--chalk) var(--space-5)); }
+  :global(.card.beside.typing .scrolls) { padding-bottom: var(--space-2); mask-image: none; }
+  /* Wide enough that a warning and the gamepad's hints stay under Close and inside the card. */
+  :global(.card.beside:has(.scrolls)) { --card-beside-actions: 18.75rem; }
+  /* A sideways phone has room for a low box. Under a keyboard it has room for that box and the button beside it. */
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    :global(.card.beside textarea) { height: calc(var(--field-height) * 1.25); min-height: 0; }
+    :global(.card.beside.typing textarea) { height: var(--field-height); }
+    :global(.card.beside.typing :is(.hint, .under)) { display: none; }
+    :global(.card.beside.typing[open]:has(.scrolls)) { display: grid; grid-template: "body actions" minmax(0, 1fr) / minmax(0, 1fr) auto; column-gap: var(--space-4); }
+  }
   @media (min-width: 48rem) {
     .split { max-width: var(--game-width); grid-template-columns: minmax(0, 5fr) minmax(18rem, 3fr); align-items: start; }
     /* One taller than the screen stops once its last button shows, not at its top. */
