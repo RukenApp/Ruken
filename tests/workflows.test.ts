@@ -89,13 +89,13 @@ const heavy = ["postgres", "stories", "journeys"];
 const prTypes = ["opened", "synchronize", "reopened"];
 
 describe("ci.yml: fast PR checks and full main builds", () => {
-  test("only code events run CI and only main pushes run the heavy jobs", () => {
+  test("only code events run CI and only main pushes and runs by hand run the heavy jobs", () => {
     expect(ci.name).toBe("CI");
-    expect(ci.on).toEqual({ pull_request: { types: prTypes }, push: { branches: ["main"] } });
+    expect(ci.on).toEqual({ pull_request: { types: prTypes }, push: { branches: ["main"] }, workflow_dispatch: null } as never);
     expect(ci.permissions).toEqual({ contents: "read" });
     expect(Object.keys(ci.jobs).sort()).toEqual(["actionlint", "fast", ...heavy, "gate"].sort());
     for (const name of heavy) {
-      expect(jobOf(ci, name).if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+      expect(jobOf(ci, name).if).toBe("github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')");
     }
   });
 
@@ -166,9 +166,10 @@ describe("ci.yml: gate", () => {
     expect(check.env?.RESULTS).toBe("${{ toJSON(needs) }}");
   });
 
-  test("accepts only fast green with heavy skipped on PRs and all green on main", () => {
+  test("accepts only fast green with heavy skipped on PRs and all green on main or by hand", () => {
     expect(run("pull_request", pr)).toBe(0);
     expect(run("push", main)).toBe(0);
+    expect(run("workflow_dispatch", "refs/heads/topic")).toBe(0);
     expect(run("push", "refs/heads/topic")).toBe(1);
     expect(run("merge_group", main)).toBe(1);
   });
@@ -179,7 +180,10 @@ describe("ci.yml: gate", () => {
         if (result !== (heavy.includes(name) ? "skipped" : "success")) {
           expect(run("pull_request", pr, { [name]: result })).toBe(1);
         }
-        if (result !== "success") expect(run("push", main, { [name]: result })).toBe(1);
+        if (result !== "success") {
+          expect(run("push", main, { [name]: result })).toBe(1);
+          expect(run("workflow_dispatch", "refs/heads/topic", { [name]: result })).toBe(1);
+        }
       }
     });
   }
