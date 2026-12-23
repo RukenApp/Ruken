@@ -4,6 +4,7 @@ import { told, type RecordView } from "../../../src/features/staff/record-lines.
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import type { Tick } from "../../../src/features/staff/jobs.ts";
 import type { AccountView, Decided, Refused } from "../../../src/features/staff/staff.browser.ts";
+import { stillOnStaff } from "../../../src/features/staff/repository.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { atWork, pressBy } from "../../support/press.ts";
@@ -35,11 +36,17 @@ const event = (id: string, job: Job, ticks: string[], request?: Request) => ({ r
   root: { auth: { baseURL: origin, secret: "test", production: false } }, viewer: { userId: staffer, name: "Kai" },
   staff: { userId: staffer, sessionId: staffer + "-staff", job, ticks, firstWeek: false, solo: false },
 } }) as never;
+/** Puts the presser at work, once for each job and its ticks, so presses made at the same moment share one session. */
+let place = "", placed: ReturnType<typeof atWork>;
+function working(job: Job, ticks: string[] = []) {
+  if (place !== job + ticks) [place, placed] = [job + ticks, atWork(db, staffer, job, ticks as Tick[])];
+  return placed;
+}
 async function press(id: string, body: object, { job = "lead" as Job, ticks = [] as string[], key = crypto.randomUUID() as string, from = origin } = {}) {
   const { POST } = await import("../../../src/routes/api/staff/accounts/[id=id]/standing/+server.ts");
   const request = new Request(origin, { method: "POST", body: JSON.stringify(body),
     headers: { origin: from, "content-type": "application/json", "Idempotency-Key": key } });
-  await atWork(db, staffer, job, ticks as Tick[]);
+  await working(job, ticks);
   const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => POST(event(id, job, ticks, request)) });
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   const raw = await response.text();
@@ -290,6 +297,51 @@ it("never leaves an account both on staff and suspended when both are pressed at
   resolve();
   await add;
   expect([(await pressed).status, await kept(id)]).toEqual([409, nothing]);
+}, 30_000);
+
+/** Waits until something in this database waits for a lock. */
+async function someoneWaits() {
+  for (const end = Date.now() + 5000; ;) {
+    const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if (row!.n) return;
+    if (Date.now() > end) throw new Error("nothing waits");
+    await Bun.sleep(10);
+  }
+}
+
+it("takes turns with a press of the person's own, whose receipt already holds their account", async () => {
+  const id = await person(), go = Promise.withResolvers<void>(), ready = Promise.withResolvers<void>();
+  // What a player's press does: its receipt first, which holds their row a little, and then the row itself.
+  const own = db.$transaction(async tx => {
+    await tx.$executeRaw`INSERT INTO "CommandReceipt" ("userId", id, kind, fingerprint, "madeAt") VALUES (${id}, ${crypto.randomUUID()}, 'review', ${"a".repeat(64)}, now())`;
+    ready.resolve();
+    await go.promise;
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR NO KEY UPDATE`;
+  }, { timeout: 20_000 });
+  await ready.promise;
+  const by = await working("lead"), press = { ...pressBy(staffer), still: async (tx: Parameters<typeof stillOnStaff>[0]) => {
+    const still = await stillOnStaff(tx, by, id);
+    // The person's own press now waits for this one, which must not wait for it.
+    go.resolve();
+    await someoneWaits();
+    return still;
+  } };
+  expect(await standing(db).hold(id, press, { id: crypto.randomUUID(), reason: "scam", days: 7, note: null })).toMatchObject({ until: expect.any(Date) });
+  await own;
+}, 30_000);
+
+it("lets two people on staff press on each other at once, and refuses both", async () => {
+  const other = await person(), one = await working("lead"), two = await atWork(db, other, "checker");
+  for (let round = 0; round < 6; round++) {
+    let arrived = 0;
+    const on = (by: typeof one, about: string) => standing(db).hold(about, { ...pressBy(by.userId), still: async tx => {
+      arrived++;
+      while (arrived < 2) await Bun.sleep(5);
+      return stillOnStaff(tx, by, about);
+    } }, { id: crypto.randomUUID(), reason: "scam", days: 7, note: null });
+    expect(await Promise.all([on(one, other), on(two, staffer)])).toEqual(["staff", "staff"]);
+  }
+  expect([await kept(other), (await kept(staffer)).holds]).toEqual([nothing, []]);
 }, 30_000);
 
 it("changes nothing when its line cannot be written", async () => {
