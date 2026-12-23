@@ -74,31 +74,63 @@ const GAME_CALLS = ["game.let_in", "game.send_back"], POST_CALLS = ["report.post
 /** A past case, with the team's call. The call never goes to a screen before the person has made theirs. */
 export interface PastCase { id: string; team: PracticeCall; line: RecordLine; about: { kind: "game"; slug: string } | PracticePost }
 
-/** What was written, or a game as it was called on, for the cases that are still as the team left them. */
-async function asTheyWere(lines: RecordLine[], userId: string): Promise<PastCase[]> {
+/** The one reason to hide a post that says nothing personal, hateful or unfit for children is in it. */
+const HARMLESS: readonly unknown[] = ["scam"];
+/** What a game is sent back for when something in it isn't fit to show again, or when only a note says what it was. */
+const UNFIT = ["rude", "pornography", "not_allowed", "something_else"];
+
+const post = { userId: true, changedAt: true, hiddenAt: true, hiddenReason: true, user: { select: { status: true } } } as const;
+type Post = Prisma.TalkGetPayload<{ select: typeof post }>;
+interface Written { about: PracticePost; post: Post; /** What it was written under. */ over: Post[]; makerId: string }
+
+/** What was written in each of these calls, as it is now. */
+async function writtenIn(lines: RecordLine[]): Promise<Map<string, Written>> {
   const db = prisma(), of = (...kinds: string[]) => ({ in: lines.flatMap(({ subjectKind, subjectId }) => kinds.includes(subjectKind!) ? [subjectId!] : []) });
-  const game = { select: { name: true, makerUserId: true } }, post = { id: true, userId: true, changedAt: true, hiddenAt: true };
-  const [games, reviews, talks, replies] = await Promise.all([
-    db.game.findMany({ where: { id: of("game"), pendingSince: null, OR: [{ state: "live" }, { state: "sent_back", changedAt: null }] }, select: { id: true, slug: true, state: true, makerUserId: true } }),
-    db.playerReview.findMany({ where: { id: of("review", "answer") }, select: { ...post, stars: true, words: true, game, answer: true } }),
-    db.talk.findMany({ where: { id: of("talk") }, select: { ...post, title: true, body: true, game } }),
-    db.talkReply.findMany({ where: { id: of("reply") }, select: { ...post, words: true, talk: { select: { game } } } }),
+  const game = { select: { name: true, makerUserId: true } };
+  const [reviews, talks, replies] = await Promise.all([
+    db.playerReview.findMany({ where: { id: of("review", "answer") }, select: { ...post, id: true, stars: true, words: true, game, answer: { select: { ...post, words: true } } } }),
+    db.talk.findMany({ where: { id: of("talk") }, select: { ...post, id: true, title: true, body: true, game } }),
+    db.talkReply.findMany({ where: { id: of("reply") }, select: { ...post, id: true, words: true, parent: { select: post }, talk: { select: { ...post, game } } } }),
+  ]);
+  return new Map(lines.flatMap(({ id, subjectKind: kind, subjectId }): [string, Written][] => {
+    const is = (row: { id: string }) => row.id === subjectId, review = reviews.find(is), talk = talks.find(is), reply = replies.find(is);
+    if (kind === "review" && review?.words) return [[id, { about: { kind, game: review.game.name, stars: review.stars, words: review.words }, post: review, over: [], makerId: review.game.makerUserId }]];
+    if (kind === "answer" && review?.answer) return [[id, { about: { kind, game: review.game.name, words: review.answer.words }, post: review.answer, over: [review], makerId: review.game.makerUserId }]];
+    if (kind === "talk" && talk) return [[id, { about: { kind, game: talk.game.name, title: talk.title, words: talk.body ?? "" }, post: talk, over: [], makerId: talk.game.makerUserId }]];
+    if (kind === "reply" && reply) return [[id, { about: { kind, game: reply.talk.game.name, words: reply.words }, post: reply, over: [reply.talk, ...reply.parent ? [reply.parent] : []], makerId: reply.talk.game.makerUserId }]];
+    return [];
+  }));
+}
+/** It says what it said when the call was made, and everyone who wrote it or what it is under is still here. */
+const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.toISOString() <= at && [post, ...over].every(({ user }) => user.status === "active");
+
+/** What was written, for each of these calls that was about a post. Null when it has changed since or its writer is leaving. */
+export async function wordsOf(lines: RecordLine[]): Promise<Map<string, PracticePost | null>> {
+  const calls = lines.filter(({ action }) => POST_CALLS.includes(action)), written = await writtenIn(calls);
+  return new Map(calls.map(line => {
+    const found = written.get(line.id);
+    return [line.id, found && asItWas(found, line) ? found.about : null];
+  }));
+}
+
+/** What was written, or a game as it was called on, for the cases that are still as the team left them and fit to show again. */
+async function asTheyWere(lines: RecordLine[], userId: string): Promise<PastCase[]> {
+  const [games, written] = await Promise.all([
+    prisma().game.findMany({ where: { id: { in: lines.flatMap(({ subjectKind, subjectId }) => subjectKind === "game" ? [subjectId!] : []) },
+      state: { in: ["live", "sent_back"] }, pendingSince: null, changedAt: null, makerUserId: { not: userId }, maker: { status: "active" } }, select: { id: true, slug: true, state: true } }),
+    writtenIn(lines),
   ]);
   return lines.flatMap((line): PastCase[] => {
-    const { id, subjectId, subjectKind: kind } = line, team = TEAM_CALLS[line.action]!, is = (row: { id: string }) => row.id === subjectId;
-    if (kind === "game") {
-      const found = games.find(is);
-      return found && found.makerUserId !== userId && (found.state === "live") === (team === "accept") ? [{ id, team, line, about: { kind, slug: found.slug } }] : [];
+    const { id } = line, team = TEAM_CALLS[line.action]!;
+    if (line.subjectKind === "game") {
+      const found = games.find(row => row.id === line.subjectId);
+      return found && (found.state === "live") === (team === "accept") && !Object.values(line.detail ?? {}).some(code => UNFIT.includes(String(code))) ? [{ id, team, line, about: { kind: "game", slug: found.slug } }] : [];
     }
-    // Changed since, or hidden or put back by someone else: the team's call was about something else.
-    const still = (row: { userId: string; changedAt: Date; hiddenAt: Date | null }, { makerUserId }: { makerUserId: string }) =>
-      row.userId !== userId && makerUserId !== userId && row.changedAt.toISOString() <= line.at && !!row.hiddenAt === (team === "take_down");
-    const review = reviews.find(is), talk = talks.find(is), reply = replies.find(is);
-    const about: PracticePost | null = kind === "review" && review?.words && still(review, review.game) ? { kind, game: review.game.name, stars: review.stars, words: review.words }
-      : kind === "answer" && review?.answer && still(review.answer, review.game) ? { kind, game: review.game.name, words: review.answer.words }
-      : kind === "talk" && talk && still(talk, talk.game) ? { kind, game: talk.game.name, title: talk.title, words: talk.body ?? "" }
-      : kind === "reply" && reply && still(reply, reply.talk.game) ? { kind, game: reply.talk.game.name, words: reply.words } : null;
-    return about ? [{ id, team, line, about }] : [];
+    const found = written.get(id);
+    // Hidden or put back by someone else since: the team's call was about something else.
+    return found && asItWas(found, line) && !!found.post.hiddenAt === (team === "take_down") && found.makerId !== userId
+      && [found.post, ...found.over].every(({ userId: writer, hiddenAt, hiddenReason }) => writer !== userId && (!hiddenAt || HARMLESS.includes(hiddenReason)))
+      ? [{ id, team, line, about: found.about }] : [];
   });
 }
 
@@ -122,7 +154,9 @@ export async function pastCases(userId: string, can: { games: boolean; posts: bo
       seen.add(thing);
       return first;
     });
-    cases.push(...await asTheyWere(last.filter(({ id, actorId }) => actorId && actorId !== userId && !learning.includes(actorId) && !answered.includes(id)), userId));
+    // A call that someone looked over and didn't agree with is not the team's.
+    const wrong = (await prisma().staffLookOver.findMany({ where: { agreed: false, recordId: { in: last.map(({ id }) => id) } }, select: { recordId: true } })).map(one => one.recordId);
+    cases.push(...await asTheyWere(last.filter(({ id, actorId }) => actorId && actorId !== userId && !learning.includes(actorId) && !answered.includes(id) && !wrong.includes(id)), userId));
     cursor = read!.next;
     if (!cursor) break;
   }

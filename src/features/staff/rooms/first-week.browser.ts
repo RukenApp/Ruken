@@ -15,6 +15,8 @@ export interface PracticeScore { done: number; of: number; same: number }
 export interface WeekCall {
   id: string;
   line: RoomLine;
+  /** What was written, for whoever looks over a call about a post. Null when it has changed since or its writer is leaving. */
+  post?: PracticePost | null;
   /** Where the case still opens. What was written has no page once it is decided. */
   href: string | null;
   /** What the person who looked it over said, or null while it waits. */

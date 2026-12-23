@@ -4,6 +4,7 @@
   import { tick as shown, untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
+  import FieldError from "../../lib/ui/FieldError.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
@@ -11,6 +12,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import KeepClear from "./KeepClear.svelte";
+  import PostWords from "./PostWords.svelte";
   import { told } from "./record-lines.ts";
   import { PRACTICE_CALLS, type PracticeAnswer, type PracticeCall, type PracticeView } from "./rooms/first-week.browser.ts";
   import { howAddress } from "./rooms/how.browser.ts";
@@ -71,11 +73,7 @@
         {#each past.rows as { title, value } (title)}<div><small>{title}</small><p>{value}</p></div>{/each}
       </Tile>
     {:else}
-      <Tile title={`${words.kind[past.kind]} · ${past.game}`}>
-        {#if past.stars}<b>{words.stars(past.stars)}</b>{/if}
-        {#if past.title}<b>{past.title}</b>{/if}
-        {#if past.words}<p>{past.words}</p>{/if}
-      </Tile>
+      <PostWords post={past} />
     {/if}
   {:else}
     <h1 tabindex="-1" bind:this={heading}>{now.done ? w.done : w.title}</h1>
@@ -96,7 +94,7 @@
       </div>
     {:else if past}
       <Tile title={words.call}>
-        {#if says}<p role="alert">{says}</p>{/if}
+        {#if says}<FieldError text={says} />{/if}
         {#each calls as one, i (one)}
           <Button wide variant={i ? "quiet" : "main"} data-call={one} state={saving === one ? "busy" : saving ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={() => call(one)}>{w.calls[one]}</Button>
         {/each}
