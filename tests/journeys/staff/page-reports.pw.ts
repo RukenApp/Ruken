@@ -19,6 +19,8 @@ async function checkShort(page: Page, card: Locator) {
   for (const short of [{ width: 844, height: 320 }, { width: 667, height: 330 }]) {
     await page.setViewportSize(short);
     await expect(card.getByRole("button", { name: "Take it down", exact: true })).toBeInViewport({ ratio: 1 });
+    // Turned from upright, a phone fades the card in again.
+    await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
   }
   await page.setViewportSize(size);
