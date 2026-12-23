@@ -82,13 +82,14 @@
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .game { grid-template-columns: minmax(0, 1fr) min(21.25rem, 40%); }
   }
-  /* A phone or a short window: who made it goes beside the name, so Play is on the first screen. */
+  /* A phone or a short window: who made it goes beside the name, or on one line under it, so Play is on the first screen. */
   @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 41.25rem) and (orientation: landscape) {
     h2 { margin-bottom: var(--space-2); font-size: 1.625rem; }
     h3 { font-size: 1.875rem; }
-    .info { grid-template-columns: fit-content(70%) minmax(0, 1fr); align-items: baseline; gap: var(--space-2) var(--space-3); }
-    .by { grid-area: 1 / 2; }
-    .info > :global(a), .info > p:not(.by) { grid-column: 1 / -1; }
+    .info { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); }
+    h3 { order: -2; }
+    .by { order: -1; }
+    .info > :global(a), .info > p:not(.by) { flex: 0 0 100%; }
     .info > :global(a) { min-height: var(--target); margin-block: 0; font-size: 1.1875rem; }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {

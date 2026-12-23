@@ -16,8 +16,10 @@
   }: { checked: boolean; title: string; line?: string; state?: "rest" | "saving" | "failed"; onchange?: (on: boolean) => void } = $props();
 
   function press() {
-    checked = !checked;
-    onchange?.(checked);
+    // A page may hold the switch where it is until the person says yes, so `checked` can't be read back.
+    const on = !checked;
+    checked = on;
+    onchange?.(on);
   }
 </script>
 
