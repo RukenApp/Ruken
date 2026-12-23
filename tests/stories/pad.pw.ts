@@ -400,6 +400,8 @@ test("on a short sideways phone a list's card keeps its buttons clear of Close, 
 test("a card stays where it is as the gamepad keyboard goes, so the next press lands", async ({ page }) => {
   await open(page, "AccountCall lift asking");
   await page.setViewportSize({ width: 360, height: 640 });
+  // On a phone the card opens another way, so the turn to one plays that once.
+  await storyHasSettled(page);
   await page.locator("dialog").getByRole("textbox").focus();
   await pressPad(page, PAD.a);
   await expect(page.getByRole("group", { name: "Keyboard" })).toHaveAttribute("data-state", "letters");

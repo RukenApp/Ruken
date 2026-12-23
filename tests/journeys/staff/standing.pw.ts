@@ -45,7 +45,7 @@ async function forget(db: Awaited<ReturnType<typeof settingsFixture>>["db"], use
 }
 
 test("a second strike pauses the account", async ({ page }, info) => {
-  const { db, member, theirs, finish } = await decider(page, info, "870", "checker");
+  const { db, member, theirs, finish } = await decider(page, info, "215", "checker");
   const card = page.getByRole("dialog", { name: "Give Robin a strike?" }), give = card.getByRole("button", { name: "Give a strike" });
   try {
     await plugInPad(page);
