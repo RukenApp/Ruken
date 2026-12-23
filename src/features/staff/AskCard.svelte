@@ -37,7 +37,7 @@
   const k = $derived(w.asks[ASK_WORDS[ask.kind]]), decides = $derived(ask.seat === "second" || ask.seat === "alone");
   const amount = $derived("cents" in ask ? dollars(ask.cents, locale) : ""), strong = $derived(ask.kind === "ban" ? "danger" : "main");
   const title = $derived.by(() => {
-    const by = ask.by ?? words.shell.left, about = ask.about.name ?? words.shell.left;
+    const by = ask.mine ? w.mine : w.by(ask.by ?? words.shell.left), about = ask.about.name ?? words.shell.left;
     return ask.kind === "refund" ? w.asks.refund.ask(by, amount, about) : ask.kind === "ai_limit" ? w.asks.ai_limit.ask(by, amount) : ask.kind === "sign_ups" ? w.asks.sign_ups.ask(by) : w.asks.for_good.ask(by, about);
   });
   const seat = $derived({ second: w.second, alone: w.solo, own: w.own, first: w.first, job: w.notYours }[ask.seat]);
@@ -63,8 +63,8 @@
     const { now: standing, refund, says: problem = "" } = await sendAsk(about.id, done === "no" ? { do: done, why: typed.trim() } : { do: done }, words);
     saving = false;
     says = problem;
-    // An ask about the limit that can't be a yes now still waits, so its card says why.
-    if (standing === undefined || problem && about.kind === "ai_limit") return;
+    // No answer, or one to try again. Any other refusal is how things are now, so the page is read again.
+    if (standing === undefined) return;
     answer = undefined;
     typed = says = "";
     // The page takes this away with the ask, before the effect above could say the card has gone.
@@ -77,7 +77,8 @@
 <div bind:this={tile} data-ask={ask.id} data-state={saving ? "saving" : answer ? "asking" : "rest"} inert={blocked || !!answer}>
   <Tile {title}>
     <p>{ask.kind === "refund" ? words.refund.reasons[ask.reason] + " · " : ask.kind === "ban" ? words.standing.reasons[ask.reason] + " · " : ""}{waited(ask.at, now, locale)}</p>
-    {#if ask.kind !== "refund"}<p>{w.reason(ask.why)}</p>{/if}
+    <!-- A refund is only ever asked for when they had one lately. -->
+    <p>{ask.kind === "refund" ? words.refund.again : w.reason(ask.why, ask.mine)}</p>
     <p class="hint">{seat}</p>
     {#if decides}
       <Button wide variant={strong} data-answer="yes" onclick={() => answer = "yes"}>{k.yes}</Button>
@@ -92,7 +93,7 @@
     <p>{title}</p>
     {#if card[answer].line}<p>{card[answer].line}</p>{/if}
     {#if answer === "no"}
-      <TextArea label={w.whyNo} most={ASK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />
+      <TextArea label={w.sayWhy} most={ASK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />
     {/if}
     {#snippet actions()}
       {#if answer === "yes"}<p class="hint">{seat}</p>{:else if answer === "no"}<p class="hint">{words.shell.inRecord}</p>{/if}

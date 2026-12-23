@@ -21,12 +21,12 @@ const STATES = { off: "resting", fake: "practice", local: "rules", vendor: "work
 export async function upNow({ askDatabase, ai, pictures, links }: Root): Promise<UpView> {
   const { body } = await healthOf(askDatabase), of = ({ name }: { name: keyof typeof STATES }) => STATES[name];
   return { checkedAt: systemClock.epochMs(), services: { site: "working", database: body.ok ? "working" : "down",
-    decisions: of(ai.decisions), writer: of(ai.writer), pictures: of(pictures), links: of(links) } };
+    decisions: of(ai.decisions), writer: of(ai.writer), pictures: pictures.name === "off" ? "unchecked" : of(pictures), links: of(links) } };
 }
 
 export async function setUpRoom(access: Access, root: Root): Promise<SetUpView> {
   const off = await switchedOff(), [ask = null] = await signUpAsks(access);
-  return { up: await upNow(root), ask, switches: SWITCHES.map(name => {
+  return { up: await upNow(root), ask, solo: access.staff.solo, switches: SWITCHES.map(name => {
     const row = off.find(one => one.name === name);
     return { name, off: row ? { at: row.at, by: row.by, why: row.why } : null };
   }) };

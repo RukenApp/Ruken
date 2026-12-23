@@ -3,6 +3,7 @@ import { createChecks } from "../../../../features/checks/checks.ts";
 import { gameFilesOf } from "../../../../features/gamefiles/gamefiles.ts";
 import { GameError, recordClips, testPlayPullId } from "../../../../features/games/games.ts";
 import { roomGame, summary } from "../../../../features/studio/studio.ts";
+import { newGamesOpen } from "../../../api/new-games.server.ts";
 import { owned } from "../../studio.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -13,7 +14,7 @@ export const actions: Actions = {
     const { userId, game } = await owned(event, event.params.game);
     const form = await event.request.formData();
     try {
-      await createChecks(event.locals.root).askAgain(userId, game.slug, form.get("words"));
+      await createChecks(event.locals.root).askAgain(userId, game.slug, form.get("words"), newGamesOpen);
     } catch (e) {
       if (!(e instanceof GameError)) throw e;
       return fail(e.status, { problem: e.message });

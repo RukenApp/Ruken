@@ -6,6 +6,7 @@ import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
 import type { AiView, Seen } from "./finding.ts";
 import type { PutUp } from "./rooms/child-safety.browser.ts";
+import type { ServiceState } from "./rooms/set-up.browser.ts";
 
 /** The press on a game that someone else makes, and why, when this person still has the others. */
 type Rest = "down_reported" | "down_yours" | "let_in" | "let_in_first" | null;
@@ -75,6 +76,8 @@ export const dayOf = (at: string, locale: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(at));
 
 /** What the AI costs and what a member paid are in US dollars, wherever staff are. */
+/** How a part of Ruken is now. Nobody else does the AI's writing while it rests. */
+export const serviceLine = (name: string, state: ServiceState, up: StaffWords["setUp"]["up"]) => name === "writer" && state === "resting" ? up.rests : up[state];
 export const dollars = (cents: number, locale: string) => makeFormat({ language: locale }).price(cents, "USD");
 
 /** A time of day in Chicago, such as 1:50 PM CST. */

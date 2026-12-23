@@ -6,6 +6,7 @@ import type { OurAiView } from "../../../src/features/staff/rooms/ai.browser.ts"
 import { createFakeDecisions, createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createFakeWriter, createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest, poolOptions } from "../../../src/lib/server/db.ts";
+import { createOffPictureChecker } from "../../../src/lib/server/picture-check.ts";
 import { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
@@ -22,7 +23,7 @@ const fake = () => ({ decisions: createFakeDecisions(), writer: createFakeWriter
 
 /** Each visit has one connection, as a request on the Worker has: a read outside its open transaction would wait for itself. */
 async function visit(job: Job, address: string, { ai = fake(), params = {}, body, method = "PUT" }: { ai?: object; params?: object; body?: object; method?: "PUT" | "POST" } = {}) {
-  const userId = "job-" + job, url = new URL(origin), root = { ai, files: new MemoryFileStore(), play: {} };
+  const userId = "job-" + job, url = new URL(origin), root = { ai, files: new MemoryFileStore(), pictures: createOffPictureChecker(), play: {} };
   const request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);

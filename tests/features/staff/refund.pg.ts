@@ -90,7 +90,7 @@ it("lets Help refund one payment alone, and turns the second into an ask for Mon
   const stale = await press(help, id, second(id, { step: "refund" }));
   expect([stale.status, stale.said.says]).toEqual([409, "Someone changed this while you had it open. Open it again to see the latest."]);
   const asked = await press(help, id, second(id, { reason: "asked" }));
-  expect([asked.status, asked.said.step, asked.said.ask, asked.said.last?.id]).toEqual([200, null, { state: "waiting", by: null }, "pay-1-" + id]);
+  expect([asked.status, asked.said.step, asked.said.ask, asked.said.last?.id]).toEqual([200, null, { state: "waiting", by: null, why: null }, "pay-1-" + id]);
   // The asker sees it and can take it back, and their job can't answer it.
   expect(asked.said.waits).toEqual({ id: expect.any(String), kind: "refund", about: { id, name: "Dana" }, by: "Kai", mine: true, reason: "asked", cents: 999,
     why: "They asked in a help chat", at: expect.any(String), seat: "own" });
@@ -211,7 +211,7 @@ it("blocks a second ask only while one is open: a no and a take-back both make r
   const first = await asking(help, id);
   expect((await press(help, id, again)).status).toBe(409);
   expect((await answer(money, first, { do: "no" })).status).toBe(400);
-  expect((await answer(money, first, { do: "no", why: "They used it all month." })).refund).toMatchObject({ step: "alone", ask: { state: "no", by: "Noor" }, waits: null });
+  expect((await answer(money, first, { do: "no", why: "They used it all month." })).refund).toMatchObject({ step: "alone", ask: { state: "no", by: "Noor", why: "They used it all month." }, waits: null });
   const second = (await press(help, id, again)).said.waits!.id;
   expect((await answer(money, second, { do: "take-back" })).status).toBe(404);
   expect((await answer(help, second, { do: "take-back" })).refund).toMatchObject({ step: "ask", ask: null, waits: null, last: { id: "pay-2-" + id } });

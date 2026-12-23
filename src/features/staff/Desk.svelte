@@ -24,7 +24,7 @@
   const { locale } = getWords(), w = pickStaffWords(locale);
   const rooms = $derived(view.rooms.filter(({ id }) => id !== "desk")), finds = $derived(rooms.some(({ id }) => id === "find"));
   const job = $derived(view.firstWeek ? w.jobs.firstWeek(w.jobs[view.job].name) : w.jobs[view.job].name);
-  let asks = $derived(desk.asks), said = $state("");
+  let asks = $derived(desk.asks), said = $state({ message: "", bad: false });
   /** The ask whose card is open. */
   let open = $state<string>();
   let list: HTMLElement;
@@ -44,7 +44,7 @@
   /** An answered ask goes, and the list takes the focus its button had. */
   const answered: ComponentProps<typeof AskCard>["onanswered"] = after => {
     asks = asks.flatMap(one => one.id !== after.ask.id ? [one] : after.refund?.waits ? [after.refund.waits] : []);
-    said = after.said;
+    said = { message: after.said, bad: !after.done };
     void tick().then(() => list.focus({ preventScroll: true }));
   };
 </script>
@@ -52,7 +52,7 @@
 {#snippet harm()}<Row title={w.rooms.child_safety} href={rooms.find(({ id }) => id === "child_safety")?.href} line={toReport(view.unreported!, w)} fresh />{/snippet}
 {#snippet side()}
   {#if rooms.length}
-    <div inert={!!open}>
+    <div class="rooms" inert={!!open}>
       <Tile title={w.shell.rooms}>
         <div>{#each rooms as { id, href } (id)}{#if id === "child_safety" && view.unreported}{@render harm()}{:else}<Row title={w.rooms[id]} {href} />{/if}{/each}</div>
       </Tile>
@@ -64,11 +64,10 @@
 <StaffPage title={w.rooms.desk} room="desk" phase={rooms.length || asks.length ? "ready" : "empty"} side={rooms.length ? side : undefined}>
   <h2>{hello}</h2>
   <p>{waits ? w.desk.waits(waits) : view.firstWeek ? w.desk.firstDays : w.desk.calm}</p>
-  <small>{rooms.length ? `${job} · ${w.jobs[view.job].line}` : job}</small>
+  <small>{rooms.length && !(view.ticked && view.job === "read_only") ? `${job} · ${w.jobs[view.job].line}` : job}</small>
   <div class="list" tabindex="-1" bind:this={list}>
     {#if !rooms.length && !asks.length}<EmptyState icon="clock" title={w.desk.noRooms.title} line={w.desk.noRooms.line} />{/if}
-    {#if away}<Tile title={w.owner.away.title}><p data-away={desk.away!.who}>{away}</p></Tile>{/if}
-    <AskAi rest={desk.rest} sample={asked} />
+    {#if away}<Tile title={desk.away!.who === "own" ? w.owner.away.title : w.desk.away.title(desk.away!.owner)}><p data-away={desk.away!.who}>{away}</p></Tile>{/if}
     {#if desk.rows.length || view.unreported}
       <Tile title={w.desk.brief.title}>
         <div data-morning>
@@ -85,6 +84,10 @@
           bind:asking={() => open === ask.id, on => { if (on) open = ask.id; else if (open === ask.id) open = undefined; }} onanswered={answered} />
       {/each}
     {/if}
+    {#if view.firstWeek}
+      <Tile title={w.desk.week.title}><p>{w.desk.week.line}</p><Button wide onclick={() => visit("/staff/practice")}>{w.desk.week.go}</Button></Tile>
+    {/if}
+    <AskAi rest={desk.rest} quiet={!!waits || view.firstWeek} sample={asked} />
     {#if desk.watch}
       <Tile title={w.desk.signIns.title} more={w.shell.open} onmore={() => visit("/staff/record?show=sign_ins")}>
         <div data-watch>
@@ -94,21 +97,20 @@
         </div>
       </Tile>
     {/if}
-    {#if view.firstWeek}
-      <Tile title={w.desk.week.title}><p>{w.desk.week.line}</p><Button wide onclick={() => visit("/staff/practice")}>{w.desk.week.go}</Button></Tile>
-    {/if}
     {#if desk.solo && view.job === "owner"}
       <Tile title={w.desk.solo.title}><p>{w.desk.solo.line}</p><Button wide variant="quiet" onclick={() => visit("/staff/people")}>{w.desk.solo.hire}</Button></Tile>
     {/if}
   </div>
 </StaffPage>
-{#if said}<Toast message={said} ongone={() => said = ""} />{/if}
+{#if said.message}<Toast message={said.message} kind={said.bad ? "note" : "plain"} ongone={() => said = { message: "", bad: false }} />{/if}
 
 <style>
   .list { display: grid; gap: var(--space-4); min-width: 0; }
   .list:focus { outline: none; }
   /* The list of rooms can be taller than the screen, and one that sticks would keep its last rows out of reach. */
   :global([data-staff-room="desk"] main aside) { position: static; }
+  /* The list on the left has them from here. */
+  @media (min-width: 62.5rem) { .rooms { display: none; } }
   [data-watch] { display: grid; gap: var(--space-2); }
   b { font-weight: var(--weight-strong); }
   h2 { margin: 0; font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }

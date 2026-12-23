@@ -8,7 +8,7 @@
   const off = { at: "2026-12-17T16:10Z", by: "Theo", why: "Too much at once" }, switches: SwitchRow[] = names.map(name => ({ name, off: null }));
   const stopped = (...which: SwitchRow["name"][]) => switches.map(row => which.includes(row.name) ? { ...row, off } : row);
   const ask: SwitchAsk = { id: "s".repeat(24), kind: "sign_ups", about: { id: "", name: null }, by: "Theo", mine: false, why: "It is quiet again.", at: "2026-12-17T17:40Z", seat: "second" };
-  const view: SetUpView = { switches, ask: null, up: { checkedAt, services: { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "resting", links: "rules" } } };
+  const view: SetUpView = { switches, ask: null, solo: false, up: { checkedAt, services: { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules" } } };
   const down: SetUpView = { ...view, up: { checkedAt, services: { ...view.up.services, database: "down", decisions: "practice", writer: "practice" } } };
 </script>
 
@@ -24,7 +24,8 @@
 <Story asChild name="SetUp turning off failed"><SetUp {closed} {onback} {onagain} {view} sample={{ asking: "ai_game_check", reason: "broken", says: "Something went wrong on our side. Try again." }} /></Story>
 <Story asChild name="SetUp turning on"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("ai_game_check") }} sample={{ asking: "ai_game_check" }} /></Story>
 <Story asChild name="SetUp asking for a second yes"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("sign_ups") }} sample={{ asking: "sign_ups", typed: "It is quiet again." }} /></Story>
+<Story asChild name="SetUp asking with no why"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("sign_ups") }} sample={{ asking: "sign_ups", says: "Say why first." }} /></Story>
 <Story asChild name="SetUp asked"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("sign_ups"), ask: { ...ask, mine: true, seat: "own" } }} /></Story>
 <Story asChild name="SetUp second yes"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("sign_ups"), ask }} /></Story>
-<Story asChild name="SetUp alone"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("sign_ups"), ask: { ...ask, mine: true, seat: "alone" } }} /></Story>
+<Story asChild name="SetUp alone"><SetUp {closed} {onback} {onagain} view={{ ...view, solo: true, switches: stopped("sign_ups"), ask: { ...ask, mine: true, seat: "alone" } }} /></Story>
 <Story asChild name="SetUp turned off"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("new_games") }} sample={{ said: "Off: New games. It's in the record." }} /></Story>

@@ -32,6 +32,8 @@
   let list: HTMLElement, news = $state<HTMLElement>();
 
   const kinds: Record<LookRow["kind"], string> = { ...words.queue.kinds, ...w.kinds };
+  /** A suspension with no end is an account that is closed. */
+  const kind = ({ kind, shown }: LookRow) => kind === "hold" && !shown ? w.closed : kinds[kind];
   const who = (name: string | null) => name ?? shell.left;
   const firsts = ({ first }: LookRow) => first.names.length ? new Intl.ListFormat(locale).format(first.names.map(who)) : shell.system;
   function reason({ kind, reason: code }: LookRow) {
@@ -44,7 +46,8 @@
     : kind === "hold" ? shown ? w.until(dayOf(shown, locale)) : w.forGood
     : kind === "strike" ? shown ? w.wasUntil(dayOf(shown, locale)) : w.warning : shown;
   /** What a changed call does that its button doesn't say. */
-  const does = ({ kind, shown, wasOff }: LookRow) => wasOff ? w.stillOff : kind === "game" ? w.gameToo : kind === "strike" ? w.strikeGone : kind !== "hold" ? "" : shown ? w.strikeToo : w.numberToo;
+  const does = ({ kind, shown, wasOff, strike }: LookRow) => wasOff ? w.stillOff : kind === "game" ? w.gameToo : kind === "strike" ? w.strikeGone
+    : kind !== "hold" ? "" : (shown ? w.opens : w.numberToo) + (strike ? " " + w.strikeToo : "");
 
   function close() {
     const was = open;
@@ -83,13 +86,14 @@
 
 <KeepClear />
 <StaffPage title={w.title} room="reports" back="/staff/reports" phase={rows.length ? "ready" : "empty"} {onback} blocked={!!open}>
-  <p>{w.line}</p>
+  <!-- Not said where it is just them. -->
+  {#if !rows.some(({ seat }) => seat === "alone")}<p>{w.line}</p>{/if}
   {#if said}<p role="status" tabindex="-1" bind:this={news}>{said}</p>{/if}
   <div class="list" bind:this={list}>
     {#each rows as row (row.id)}
       {@const about = shown(row)}
       <article data-look={row.id} data-kind={row.kind} data-state={open?.row.id === row.id ? "asking" : row.seat === "first" ? "yours" : "rest"}>
-        <Tile title={kinds[row.kind] + " · " + who(row.who.name)}>
+        <Tile title={kind(row) + " · " + who(row.who.name)}>
           <dl>
             <dt>{w.says}</dt><dd>{row.says}</dd>
             <dt>{w.why}</dt><dd>{reason(row)}</dd>
@@ -116,7 +120,7 @@
   {@const { row, go } = open}
   <Card open scrolls beside look="solid" title={row.seat === "alone" ? shell.sure : go === "change" ? w.changing : w.keeping} busy={saving} holdsWords={!!typed.trim()}
     onlanguage={() => language = true} onclose={close}>
-    <p>{kinds[row.kind]} · {who(row.who.name)}</p>
+    <p>{kind(row)} · {who(row.who.name)}</p>
     {#if go === "change" && does(row)}<p>{does(row)}</p>{/if}
     {#if go === "change" && row.kind === "game"}<p>{w.gameLost}</p>{/if}
     <TextArea label={w.say} most={LOOK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />

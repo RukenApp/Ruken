@@ -19,6 +19,6 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
       return games.sendLiveChanges(slug, userId, files);
     if (!game.repoFullName && !game.heldAnswers?.files) return games.sendForReview(slug, userId, files);
     if (files) await recordClips(files, game.id);
-    await gameFilesOf(locals.root).pull(game, newGamesOpen);
+    await gameFilesOf(locals.root).pull(game, newGamesOpen, true);
   });
 };

@@ -468,9 +468,22 @@ It is waiting for review.
     const refused = await dispatch(jsonRequest(origin + "/api/v1/games/" + slug + "/" + address, "POST", {}, "Bearer " + key));
     expect([refused.status, await refused.json()]).toEqual([409, { problem: closed }]);
   }
+  const put = (picture: Uint8Array) => dispatch(new Request(origin + "/api/v1/games/" + slug + "/look/banner", { method: "PUT", body: picture as BodyInit,
+    headers: { authorization: "Bearer " + key, "content-length": String(picture.length) } }));
+  const noPicture = await put(readFileSync(picture));
+  expect([noPicture.status, await noPicture.json()]).toEqual([409, { problem: closed }]);
   expect(await state()).toEqual(before);
-  await db.prisma.staffSwitch.update({ where: { name: "new_games" }, data: { off: false } });
+  const turn = (off: boolean) => db.prisma.staffSwitch.update({ where: { name: "new_games" }, data: { off } });
+  await turn(false);
   expect(await cli("update moon-run")).toBe("Sent. Moon Run's new version waits for review. See it with: npx ruken game moon-run\n");
+  // What waits stays as it is too: new files would go to a person in its place.
+  await turn(true);
+  const waiting = await state();
+  expect(await cli("files moon-run preview-maker/sample-game", "", 1)).toContain(closed);
+  const websites = await dispatch(jsonRequest(origin + "/api/v1/games/" + slug, "PATCH", { websites: ["api.example.com"] }, "Bearer " + key));
+  expect([websites.status, await websites.json()]).toMatchObject([409, { problem: closed }]);
+  expect(await state()).toEqual(waiting);
+  await turn(false);
   expect(await state()).toMatchObject({ words: "Live. Your update is waiting for review", oneLine: "Run home" });
   expect(await cli("player-count moon-run on")).toBe("Done. Moon Run shows its player count.\n");
   expect((await state()).playerCount).toBe(true);

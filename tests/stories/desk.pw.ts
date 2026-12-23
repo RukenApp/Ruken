@@ -33,8 +33,10 @@ test("a question whose answer is lost stays typed and can be asked again", async
   await expect(box(page).getByRole("status")).toBeFocused();
   await expect(box(page)).toContainText("Read from: Reports, how we do it.");
   expect(sent).toEqual(Array(3).fill({ question: "How many reports are open?" }));
-  // Typing another question takes the old answer away.
+  // The answer has the one button there is. Typing another question takes the old answer away.
+  await expect(go).toHaveCount(0);
   await field.fill("Why?");
+  await expect(go).toBeVisible();
   await expect(box(page)).toHaveAttribute("data-state", "rest");
 });
 
@@ -54,15 +56,22 @@ for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]]
       seen.add(at.name);
       if (at.hidden || at.low) covered.push(at.name);
     }
-    expect([seen.size > 12, covered]).toEqual([true, []]);
+    // From 1000 pixels the list on the left has the rooms, so the page doesn't say them again.
+    const wide = width >= 1000;
+    await expect(page.locator("main .rooms")).toBeVisible({ visible: !wide });
+    expect([seen.size > (wide ? 5 : 12), covered]).toEqual([true, []]);
   });
 
-test("the Ask box comes before This morning", async ({ page }) => {
+test("the Ask box comes after what waits, and isn't the main button then", async ({ page }) => {
   await open(page, "Desk morning");
   expect(await page.evaluate(() => {
-    const ask = document.querySelector("[data-ask-ai]")!, morning = document.querySelector("[data-morning]")!;
-    return !!(ask.compareDocumentPosition(morning) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const ask = document.querySelector("[data-ask-ai]")!, waits = document.querySelector("[data-morning]")!;
+    return !!(waits.compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING);
   })).toBe(true);
+  const go = box(page).getByRole("button", { name: "Ask", exact: true });
+  await expect(go).toHaveClass(/quiet/);
+  await open(page, "StaffShell lead");
+  await expect(go).toHaveClass(/main/);
 });
 
 for (const [width, height] of [[360, 640], [844, 390], [667, 330]] as const)

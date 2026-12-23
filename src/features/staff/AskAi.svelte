@@ -11,7 +11,7 @@
   import { askAi, QUESTION_LONGEST, type AskAnswer, type DeskView } from "./rooms/desk.browser.ts";
 
   export interface Sample { question?: string; asking?: boolean; answer?: AskAnswer; says?: string }
-  let { rest, sample }: { rest: DeskView["rest"]; /** For the catalogue. */ sample?: Sample } = $props();
+  let { rest, quiet = false, sample }: { rest: DeskView["rest"]; /** The page has other work, so this isn't its main button. */ quiet?: boolean; /** For the catalogue. */ sample?: Sample } = $props();
   const staff = pickStaffWords(getWords().locale), w = staff.ask, start = untrack(() => sample);
   let question = $state(start?.question ?? ""), asking = $state(!!start?.asking), says = $state(start?.says ?? ""), answer = $state.raw(start?.answer);
   let box: HTMLElement;
@@ -53,7 +53,8 @@
       <form onsubmit={ask}>
         <TextField label={w.label} placeholder={w.placeholder} most={QUESTION_LONGEST} autocomplete="off" bind:value={question} error={says || undefined}
           oninput={() => { says = ""; answer = undefined; }} />
-        <Button wide type="submit" state={asking ? "busy" : "rest"} busyWord={w.asking}>{w.send}</Button>
+        <!-- An answer has its own button. Typing the next question brings this one back. -->
+        {#if !answer}<Button wide type="submit" variant={quiet ? "quiet" : "main"} state={asking ? "busy" : "rest"} busyWord={w.asking}>{w.send}</Button>{/if}
       </form>
       {#if answer}
         <div class="answer" data-answer role="status" tabindex="-1">

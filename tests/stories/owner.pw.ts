@@ -24,10 +24,11 @@ test("the owner gives a room to someone, and takes it back", async ({ page }) =>
   await change.click();
   // Whoever has it by their job isn't offered.
   await expect(card.getByRole("radio")).toHaveCount(1);
+  await expect(card).toContainText("Has it now");
   await card.getByRole("radio", { name: "Theo" }).click();
-  await card.getByRole("button", { name: "Take it back" }).click();
+  await card.getByRole("button", { name: "Take it back from Theo" }).click();
   await expect(card.getByRole("alert")).toHaveText("Someone changed this.");
-  await card.getByRole("button", { name: "Take it back" }).click();
+  await card.getByRole("button", { name: "Take it back from Theo" }).click();
   await expect(card).toHaveCount(0);
   await expect(change).toBeFocused();
   await page.locator('[data-room="money"]').getByRole("button", { name: "Change" }).click();
@@ -38,13 +39,14 @@ test("the owner gives a room to someone, and takes it back", async ({ page }) =>
     ["k", { do: "tick", tick: "money", on: true, version: "help" }]]);
 });
 
-test("a yes to a higher limit that came too late says why, and still waits", async ({ page }) => {
+test("a yes to a higher limit that came too late says why", async ({ page }) => {
   await page.route("**/api/staff/asks/*", (route) => route.fulfill({ status: 409, json: { standing: null, says: "The limit changed after they asked." } }));
   await open(page, "Owner asked");
   await page.getByRole("button", { name: "Yes, raise it" }).click();
   const card = page.getByRole("dialog");
   await card.getByRole("button", { name: "Yes, raise it" }).click();
-  await expect(card.getByRole("alert")).toHaveText("The limit changed after they asked.");
+  await expect(card).toHaveCount(0);
+  await expect(page.locator(".toast")).toHaveText("The limit changed after they asked.");
 });
 
 test("time away that starts later says when, and can be cancelled", async ({ page }) => {

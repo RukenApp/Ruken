@@ -4,6 +4,7 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
+  import FieldError from "../../lib/ui/FieldError.svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
 
   let { title, lines, warning, reasons, reason = $bindable(""), go, busyWord, problem, more, holdsWords, onpick, onclose }: {
@@ -34,7 +35,7 @@
   {@render more?.()}
   {#snippet actions()}
     {#if warning}<p id={stop}>{warning}</p>{/if}
-    {#if problem}<p role="alert">{problem}</p>{/if}
+    {#if problem}<FieldError text={problem} />{/if}
     <Button wide aria-describedby={warning && stop} variant={reasons ? "danger" : "main"} state={busyWord ? "busy" : reasons && !reason ? "disabled" : "rest"} {busyWord} onclick={() => onpick(reason)}>{go}</Button>
   {/snippet}
 </Card>

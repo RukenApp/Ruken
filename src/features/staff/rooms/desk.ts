@@ -4,7 +4,7 @@ import { blot } from "../../record/record.ts";
 import { askOf, write } from "../ai/writer.ts";
 import { shutRoom } from "../ask-rooms.ts";
 import { may, roomsOf, type Power } from "../jobs.ts";
-import { askLimit, callsOf, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, ownerAway, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
+import { askLimit, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
 import { resting, spotsLeft } from "./ai.ts";
 import { looksWaiting } from "./appeals.ts";
 import { banAsks, limitAsks, refundAsks, signUpAsks } from "./asks.ts";
@@ -18,7 +18,7 @@ const answers = <T extends { seat: string }>(asks: T[]) => asks.filter(({ seat }
 const mine = async ({ staff, userId }: Access) =>
   (await team()).filter(({ id, job, endedAt }) => !endedAt && may(staff.job, staff.ticks, "staff_room", { own: id === userId, job }));
 
-/** What This morning counts, in the order it shows, each for someone with its power. */
+/** What Waiting now counts, in the order it shows, each for someone with its power. */
 const COUNTS: { id: DeskRow["id"]; power: Power; href: string; count: (access: Access, now: Date) => Promise<Omit<DeskRow, "id" | "href">> }[] = [
   { id: "owner", power: "owner", href: "/staff/owner", count: async access =>
     ({ n: (await limitAsks(access)).length + lostToOwner(await team()).length, since: null }) },
@@ -28,10 +28,8 @@ const COUNTS: { id: DeskRow["id"]; power: Power; href: string; count: (access: A
   { id: "reports", power: "reports", href: "/staff/reports", count: reportsWaiting },
   { id: "held", power: "reports", href: "/staff/held", count: heldWaiting },
   { id: "appeals", power: "reports", href: "/staff/reports/look-again", count: async access => ({ n: await looksWaiting(access), since: null }) },
-  { id: "lookOver", power: "staff_room", href: "/staff/people", count: async access => {
-    const calls = await Promise.all((await mine(access)).filter(({ firstWeek }) => firstWeek).map(({ id }) => callsOf(id)));
-    return countOf(calls.flat().filter(({ look }) => !look).map(({ line }) => line.at));
-  } },
+  { id: "lookOver", power: "staff_room", href: "/staff/people", count: async access =>
+    notLookedOver((await mine(access)).filter(({ firstWeek }) => firstWeek).map(({ id }) => id)) },
   // One that only the Owner can reset is counted with their own things.
   { id: "lostPhones", power: "staff_room", href: "/staff/people", count: async access => {
     const lost = (await mine(access)).filter(({ asked }) => asked), theirs = access.staff.job === "owner" ? lostToOwner(await team()).map(({ id }) => id) : [];

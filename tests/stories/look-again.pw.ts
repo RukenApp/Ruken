@@ -50,22 +50,25 @@ test("an ask that was answered while the page was open says what the answer was"
 });
 
 test("an ask says when it is one too many, and when there is nothing left to ask about", async ({ page }) => {
-  let status = 429;
-  await page.route("**/api/appeals", (route) => route.fulfill({ status }));
-  await open(page, "Cards/Shared cards", "LookAgain, open");
-  await page.setViewportSize({ width: 844, height: 390 });
-  await page.getByRole("button", { name: "Ask us to look again" }).click();
-  const card = page.getByRole("dialog");
-  await card.getByRole("textbox").fill("I drew it myself.");
-  await card.getByRole("button", { name: "Send" }).click();
-  // In sight without scrolling, and the button doesn't say that a second press would help.
-  await expect(card.getByRole("alert")).toBeInViewport({ ratio: 1 });
-  await expect(card.getByRole("button", { name: "Try again" })).toHaveCount(0);
-  await expect(card.getByRole("alert")).toHaveText("You've asked us to look again too many times today. Try again tomorrow.");
-  status = 404;
-  await card.getByRole("button", { name: "Send" }).click();
-  await expect(card.getByRole("alert")).toHaveText("This changed while you were writing. Open this page again to see how it is now.");
-  await expect(card.getByRole("textbox")).toHaveValue("I drew it myself.");
+  for (const [status, said] of [[429, "You've asked us to look again too many times today. Try again tomorrow."],
+    [404, "This changed while you were writing. Open this page again to see how it is now."]] as const) {
+    await page.route("**/api/appeals", (route) => route.fulfill({ status }));
+    await open(page, "Cards/Shared cards", "LookAgain, open");
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.getByRole("button", { name: "Ask us to look again" }).click();
+    const card = page.getByRole("dialog");
+    await card.getByRole("textbox").fill("I drew it myself.");
+    await card.getByRole("button", { name: "Send" }).click();
+    // In sight without scrolling, and there is no second press that could help, whatever the words.
+    await expect(card.getByRole("alert")).toHaveText(said);
+    await expect(card.getByRole("alert")).toBeInViewport({ ratio: 1 });
+    await expect(card.getByRole("button", { name: "Send" })).toBeDisabled();
+    await expect(card.getByRole("textbox")).toHaveValue("I drew it myself.");
+    await expect(card).toBeFocused();
+    await card.getByRole("textbox").fill("I drew every line of it.");
+    await expect(card.getByRole("button", { name: "Send" })).toBeDisabled();
+    await page.unroute("**/api/appeals");
+  }
 });
 
 test("a refusal that says why is shown in its own words, beside the button", async ({ page }) => {
@@ -74,9 +77,17 @@ test("a refusal that says why is shown in its own words, beside the button", asy
   const card = page.getByRole("dialog"), alert = card.getByRole("alert");
   const said = "You can ask us to look again once each time we send a game back or take it down.";
   await expect(alert).toHaveText(said);
-  await card.getByRole("button", { name: "Send" }).click();
-  await expect(alert).toHaveText(said);
   await expect(alert).toBeInViewport({ ratio: 1 });
+  await expect(card.getByRole("button", { name: "Send" })).toBeDisabled();
+});
+
+test("a refusal about the words can be sent again with other words", async ({ page }) => {
+  await open(page, "Cards/Shared cards", "LookAgain, too long");
+  const card = page.getByRole("dialog"), send = card.getByRole("button", { name: "Send" });
+  await card.getByRole("textbox").fill("It has no ads at all.");
+  await send.click();
+  await expect(card.getByRole("alert")).toBeVisible();
+  await expect(send).toBeEnabled();
   await expect(card.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
@@ -95,7 +106,7 @@ test("a second look leaves the list once it is answered, and the focus is on wha
   await expect(asks.last().locator("[data-go]")).toHaveCount(0);
 
   await asks.first().getByRole("button", { name: "Change the call" }).click();
-  await expect(card).toContainText("If a strike paused the account, that strike goes too.");
+  await expect(card).toContainText("Their account opens again. The strike goes too.");
   const change = card.getByRole("button", { name: "Change the call" });
   await change.click();
   await expect(card.getByRole("alert")).toHaveText("Say why first.");
@@ -119,6 +130,19 @@ test("a second look leaves the list once it is answered, and the focus is on wha
   await expect(said).toHaveText("Someone changed this while you had it open. Open it again to see the latest.");
   await expect(said).toBeFocused();
   expect(sent).toEqual([...Array(2).fill('PUT {"do":"change","why":"It was a joke."}'), 'PUT {"do":"keep","why":"Same logo."}']);
+});
+
+test("a closed account is named as one, and nobody else is promised where it is just you", async ({ page }) => {
+  await open(page, "Staff", "Appeals alone");
+  const one = page.locator("[data-look]"), line = page.getByText("A different person looks the second time.");
+  await expect(one).toContainText("A closed account · Marsh Co.");
+  await expect(line).toHaveCount(0);
+  await one.getByRole("button", { name: "Change the call" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Their account opens again, and so does their phone number.");
+  await expect(page.getByRole("dialog")).not.toContainText("The strike goes too.");
+  await open(page, "Staff", "Appeals ready");
+  await expect(line).toBeVisible();
+  await expect(page.locator("[data-look]").first()).toContainText("A suspension · Dana Marsh");
 });
 
 test("closing the card of a second look gives the focus back to the button that opened it", async ({ page }) => {
