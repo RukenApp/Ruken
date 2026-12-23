@@ -89,10 +89,9 @@ async function everything(...but: string[]) {
 }
 
 it("knows for every line a press writes whether it is a call to look over", () => {
-  // Work on the team, the door, the record, the queue and the settings. Nobody looks those over. What is
-  // done with a locked picture is the Owner's alone. An account is closed for good only once a second person
-  // said yes.
-  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\./, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^child_safety\.(?!lock$)/, /^account\.ban$/, /^refund\.ask$/, /^owner\./];
+  // Work on the team, the door, the record, the queue and the settings. Nobody looks those over. An ask waits for a second
+  // person's answer, and that answer is the call. What is done with a locked picture is the Owner's alone.
+  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\.(?:make|take_back)$/, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^child_safety\.(?!lock$)/, /^refund\.ask$/, /^owner\./];
   const actions = [...new Set(presses.flatMap(({ lines }) => Object.keys(lines)))];
   expect(actions.filter(action => CALLS.includes(action) === others.some(other => other.test(action)))).toEqual([]);
 });
@@ -115,7 +114,16 @@ it("lists each call to look over, and keeps what was said about it once", async 
   expect(JSON.stringify(await db.staffLookOver.findMany()) + JSON.stringify(await db.staffRecord.findMany())).not.toContain("kai@example.test");
 });
 
-it("lists a picture someone locked with who and why alone, and nothing that leads to it", async () => {
+it("lists a yes and a no to closing an account for good, and leaves out the ask", async () => {
+  const kai = await learner(), about = { subjectKind: "account", subjectId: "seed-member-one" };
+  await callBy(db, kai.id, { action: "ask.make", ...about, detail: { reason: "fraud" }, at: new Date(Date.now() - 3000) });
+  const refused = await callBy(db, kai.id, { action: "ask.refuse", ...about, at: new Date(Date.now() - 2000) });
+  const closed = await callBy(db, kai.id, { action: "account.ban", ...about, detail: { reason: "fraud" }, at: new Date(Date.now() - 1000) });
+  expect((await weekOf(leader, kai.id)).calls.map(({ id, line, look }) => [id, line.action, look])).toEqual([[closed, "account.ban", null], [refused, "ask.refuse", null]]);
+  for (const id of [closed, refused]) expect((await lookOver(leader, id, { agreed: true })).status).toBe(200);
+});
+
+it("lists a picture someone locked with who locked it alone, and nothing that leads to it", async () => {
   const kai = await learner(), subjectId = "picturethatwaslocked", call = await callBy(db, kai.id, { action: "child_safety.lock", subjectKind: "photo", subjectId, detail: { case: "thelockedcase" } });
   const { calls } = await weekOf(leader, kai.id);
   expect(calls).toMatchObject([{ id: call, href: null, look: null, line: { action: "child_safety.lock", about: { kind: "photo", name: null }, reasons: [] } }]);

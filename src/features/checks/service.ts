@@ -189,7 +189,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
       const removed = next ? [] : await tx.apply(game.id, decision);
       const parts = call.do === "send-back" ? call.parts.map(p => ({ ...p, note: p.note?.trim() || null })) : [];
       await tx.review({ gameId: game.id, staffUserId: userId, pullId: decision.pullId,
-        decision: decision.decision, decidedAt, goesOutOn }, parts);
+        decision: decision.decision, decidedAt, goesOutOn, wasUp: call.do === "take-down" ? game.state === "live" : null }, parts);
       // Each part's reason is a code. Words staff wrote for the maker stay with the review.
       await record(reports ? { reports: closed } : call.do === "send-back"
         ? Object.fromEntries(parts.map(({ part, reason }) => [part, reason])) : undefined);

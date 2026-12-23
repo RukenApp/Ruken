@@ -287,6 +287,8 @@ model PageTakedown {
   at         DateTime     @db.Timestamptz
   liftedAt   DateTime?    @db.Timestamptz
   liftedById String?
+  /// Whether its owner had it up. A changed call puts it back as it was. Null is one from before this was kept, which reads as up.
+  wasUp      Boolean?
 
   page User @relation(fields: [pageUserId], references: [id], onDelete: Restrict)
 }

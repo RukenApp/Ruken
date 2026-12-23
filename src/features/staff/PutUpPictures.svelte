@@ -16,21 +16,17 @@
 
   type Kind = PutUp["kind"];
   export interface Sample { ask?: Kind; locked?: Kind; failed?: Kind; src?: string }
-  let { account, name, pictures, room, owner, blocked = false, asking = $bindable(false), onlocked, sample }: {
-    account: string; name: string; pictures: PutUp[]; /** The room it stands in, for the record. */ room: "find" | "reports";
+  let { at, name, pictures, owner, blocked = false, asking = $bindable(false), onlocked, sample }: {
+    /** The room it stands in, for the record, and whose pictures they are. A reported page never says whose account it is. */
+    at: { room: "find"; account: string } | { room: "reports"; page: string }; name: string; pictures: PutUp[];
     /** The Owner looks, who reports it themselves. */ owner: boolean;
-    /** Another card is over the page. */ blocked?: boolean; /** This one's card is. */ asking?: boolean;
-    /** One was locked, so what else the page shows of it is old. */ onlocked?: () => void; /** For the catalogue. */ sample?: Sample;
+    /** Another card is over the page. */ blocked?: boolean; /** This one's card is. */ asking?: boolean; onlocked?: (kind: Kind) => void; /** For the catalogue. */ sample?: Sample;
   } = $props();
   const words = pickStaffWords(getWords().locale), { held: w, shell } = words;
   const first = untrack(() => sample);
-  const has = (kind?: Kind) => untrack(() => pictures.find(one => one.kind === kind));
-  let ask = $state.raw(has(first?.ask)), busy = $state<Kind | undefined>();
-  /** The ones locked here. They stay, to say so, once the page is read again without them. */
-  let locked = $state.raw([has(first?.locked)].filter(one => !!one)), said = $state<Partial<Record<Kind, string>>>(first?.failed ? { [first.failed]: words.failed } : {});
+  let ask = $state(first?.ask), busy = $state<Kind | undefined>();
+  let locked = $state<Kind[]>(first?.locked ? [first.locked] : []), said = $state<Partial<Record<Kind, string>>>(first?.failed ? { [first.failed]: words.failed } : {});
   let opener: HTMLElement | null = null, tile = $state<HTMLElement>();
-  const isLocked = (key: string) => locked.some(one => one.key === key);
-  const shown = $derived([...locked, ...pictures.filter(({ key }) => !isLocked(key))].sort((a, b) => Number(b.kind === "photo") - Number(a.kind === "photo")));
   $effect.pre(() => { asking = !!ask; });
 
   async function close() {
@@ -39,47 +35,47 @@
     await tick();
     opener?.focus();
   }
-  async function lock(picture: PutUp) {
-    const { kind, key } = picture;
+  async function lock({ kind, key }: PutUp) {
     ask = undefined;
     busy = kind;
     said[kind] = undefined;
     try {
-      const { ok, status } = await send("/api/staff/child-safety", { method: "POST", body: { account, kind, key, room } },
+      const { ok, status } = await send("/api/staff/child-safety", { method: "POST", body: { ...at, kind, key } },
         ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
-      if (ok) locked = [...locked, picture];
+      if (ok) { locked.push(kind); onlocked?.(kind); }
       else said[kind] = status === 409 || status === 422 ? words.childSafety.replaced : status === 429 ? shell.limited : words.failed;
     } catch { said[kind] = words.failed; }
     busy = undefined;
     await tick();
     (tile?.querySelector<HTMLElement>(`[data-locked="${kind}"]`) ?? opener)?.focus();
-    if (isLocked(key)) onlocked?.();
   }
 </script>
 
-{#if shown.length}
+{#if pictures.length}
   <div bind:this={tile} data-put-up inert={blocked || !!ask}>
     <Tile title={words.childSafety.putUp}>
-      {#each shown as picture (picture.key)}
-        {@const { kind, key } = picture}
+      {#each pictures as { kind, key } (kind)}
         <p><b>{w[kind](name)}</b></p>
-        {#if isLocked(key)}<p role="status" tabindex="-1" data-locked={kind}>{owner ? w.lockedOwner : w.locked}</p>
+        {#if locked.includes(kind)}<p role="status" tabindex="-1" data-locked={kind}>{owner ? w.lockedOwner : w.locked}</p>
         {:else}
           <BlurredPicture src={first?.src ?? "/media/" + key} title={w[kind](name)} />
           {#if said[kind]}<FieldError text={said[kind]} />{/if}
           <Button wide variant="remove" state={busy === kind ? "busy" : busy ? "disabled" : "rest"} busyWord={shell.saving}
-            onclick={event => { opener = event.currentTarget as HTMLElement; ask = picture; }}>{w.lock}</Button>
+            onclick={event => { opener = event.currentTarget as HTMLElement; ask = kind; }}>{w.lock}</Button>
         {/if}
       {/each}
     </Tile>
   </div>
 {/if}
 {#if ask}
-  {@const about = ask}
+  {@const about = pictures.find(({ kind }) => kind === ask)!}
   <ReasonCard title={w.locking} lines={[w[about.kind](name), w.lockLine, owner ? w.lockNextOwner : w.lockNext]} go={w.lockYes} onclose={close} onpick={() => lock(about)} />
 {/if}
 
 <style>
+  /* Pictures can make this column taller than any window. Stuck in place, its last button could not be scrolled to. */
+  :global(.staff aside:has([data-put-up])) { position: static; }
+  div :global(button) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) var(--space-2); }
   div :global(.remove) { color: var(--coral-light); line-height: var(--line-tight); }
   b { font-weight: var(--weight-strong); }
   p:focus { outline: none; }

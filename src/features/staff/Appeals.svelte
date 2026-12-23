@@ -35,14 +35,15 @@
   const firsts = ({ first }: LookRow) => new Intl.ListFormat(locale).format(first.names.map(who));
   function reason({ kind, reason: code }: LookRow) {
     if (kind === "game") return code || shell.other;
-    const said: Record<string, string> = kind === "hold" ? words.standing.reasons : kind === "page" ? pageReasons(locale)
+    const said: Record<string, string> = kind === "hold" || kind === "strike" ? words.standing.reasons : kind === "page" ? pageReasons(locale)
       : kind === "photo" || kind === "banner" || kind === "link" ? words.held.reasons : words.reasons;
     return Object.hasOwn(said, code) ? said[code] : shell.other;
   }
   const shown = ({ kind, shown }: LookRow) => kind === "photo" || kind === "banner" ? w.noPicture
-    : kind === "hold" ? shown ? w.until(dayOf(shown, locale)) : w.forGood : shown;
+    : kind === "hold" ? shown ? w.until(dayOf(shown, locale)) : w.forGood
+    : kind === "strike" ? shown ? w.wasUntil(dayOf(shown, locale)) : w.warning : shown;
   /** What a changed call does that its button doesn't say. */
-  const does = ({ kind, shown }: LookRow) => kind === "game" ? w.gameToo : kind !== "hold" ? "" : shown ? w.strikeToo : w.numberToo;
+  const does = ({ kind, shown, wasOff }: LookRow) => wasOff ? w.stillOff : kind === "game" ? w.gameToo : kind === "strike" ? w.strikeGone : kind !== "hold" ? "" : shown ? w.strikeToo : w.numberToo;
 
   function close() {
     const was = open;

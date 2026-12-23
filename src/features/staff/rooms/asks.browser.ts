@@ -18,17 +18,17 @@ export const ASK_WHY_LONGEST = 500;
  */
 export type AskSeat = "second" | "alone" | "own" | "first" | "job";
 /** An ask that waits for a second yes. `mine` can be taken back. The id in `about` is empty when it is about no account. */
-export interface WaitingAsk {
+export interface Waiting {
   id: string; about: { id: string; name: string | null }; by: string | null; mine: boolean;
   why: string; at: string; seat: AskSeat;
 }
-export interface BanAsk extends WaitingAsk { kind: "ban"; reason: StrikeReason }
+export interface BanAsk extends Waiting { kind: "ban"; reason: StrikeReason }
 /** Its reason is one from the refund card, and its `why` says no more than that. */
-export interface RefundAsk extends WaitingAsk { kind: "refund"; reason: RefundReason; cents: number }
+export interface RefundAsk extends Waiting { kind: "refund"; reason: RefundReason; cents: number }
 /** A higher AI limit, about nobody. */
-export interface LimitAsk extends WaitingAsk { kind: "ai_limit"; cents: number }
+export interface LimitAsk extends Waiting { kind: "ai_limit"; cents: number }
 /** New sign-ups, back on. */
-export interface SwitchAsk extends WaitingAsk { kind: "sign_ups" }
+export interface SwitchAsk extends Waiting { kind: "sign_ups" }
 export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk;
 
 /**

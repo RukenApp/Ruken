@@ -501,7 +501,7 @@ It is waiting for review.
   const twice = await askAgain({ words: "Please." });
   expect([twice.status, await twice.json()]).toEqual([409, { problem: "You can ask us to look again once each time we send a game back or take it down." }]);
   await databasePerRequest(() => db.prisma, () => {})({ event: {} as never, resolve: async () => {
-    expect(await undoTakeDown(gameId)).toBe(true);
+    expect(await undoTakeDown(gameId, true)).toBe(true);
     return new Response();
   } });
   expect((await state()).state).toBe("live");

@@ -145,7 +145,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
       owns: games.ownsPull,
       apply: (id: string, decision: Decision) => applyDecision(id, decision, clock, games),
       async review(data: { gameId: string; staffUserId: string; pullId: string; decision: Decision["decision"];
-        decidedAt: Date; goesOutOn: Date | null }, parts: Fix[]) {
+        decidedAt: Date; goesOutOn: Date | null; wasUp: boolean | null }, parts: Fix[]) {
         await tx.gameReview.create({ data: { ...data, parts: { create: parts } } });
         if (!data.goesOutOn) await answerAsk(tx, data, now());
       },

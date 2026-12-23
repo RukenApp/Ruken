@@ -108,10 +108,11 @@ export async function pageCase(access: Access, handle: string): Promise<Reported
   const page = validHandle(handle) ? await reportedPage(handle) : null;
   if (!page) throw new GameError(words.missing, 404);
   const { name, oneLine, photoKey, extra, links, listed, takenDown, version, reports } = page;
-  return { userId: page.userId, pictures: await putUp(access, page.userId), owner: access.staff.job === "owner", handle, name, oneLine, photo: photoUrl(photoKey), banner: bannerUrl(extra?.bannerKey ?? null), listed, takenDown: !!takenDown, version,
+  return { handle, name, oneLine, photo: photoUrl(photoKey), banner: bannerUrl(extra?.bannerKey ?? null), listed, takenDown: !!takenDown, version,
     links: links.map(({ title, url }) => ({ title, url })), own: await ownFor(access, await whosePage(page.userId)),
     ai: await foundOn(access, { kind: "page", subject: page.userId }, reports),
-    reports: reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })) };
+    reports: reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })),
+    pictures: await putUp(access, page.userId), owner: access.staff.job === "owner" };
 }
 
 export const decideReportedPage: PressRun = async (access, { do: action, reason: said, why, version }, { params }) => {
