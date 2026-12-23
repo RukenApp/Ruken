@@ -47,7 +47,7 @@
   };
 </script>
 
-<StaffPage title={words.rooms.safety} room="safety" back="/staff/desk" phase={empty && !asks.length ? "empty" : "ready"} {onback} blocked={!!open}>
+<StaffPage title={words.rooms.safety} room="safety" back="/staff/desk" phase={empty && !asks.length ? "empty" : "ready"} {onback}>
   {#if again}<LookAgainRow n={again} />{/if}
   <div class="list" tabindex="-1" bind:this={list}>
     {#if asks.length}
