@@ -13,6 +13,11 @@ export async function appendRecord(tx: Tx, line: NewLine): Promise<void> {
   await tx.staffRecord.create({ data: lineRow(line) });
 }
 
+/** When this was last done to one subject, or null. It reads in the press's own transaction. */
+export async function lastDone(tx: Tx, action: string, { kind, id }: { kind: string; id: string }): Promise<Date | null> {
+  return (await tx.staffRecord.findFirst({ where: { action, subjectKind: kind, subjectId: id }, orderBy: { at: "desc" }, select: { at: true } }))?.at ?? null;
+}
+
 /** Writes one AI call, counts its cost against the month, and answers its id. */
 export async function recordAiCall(tx: Tx, call: NewAiCall): Promise<string> {
   const { id } = await tx.aiCall.create({ data: aiCallRow(call), select: { id: true } });

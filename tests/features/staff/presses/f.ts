@@ -11,7 +11,7 @@ export const presses: PressRow[] = [
     "account.strike": "reports", "account.hold": "reports", "account.lift": "lift",
   } },
   { press: "POST /api/staff/asks", lines: { "ask.make": "ban_ask" } },
-  { press: "PUT /api/staff/asks/[id=id]", byKind: true, lines: { "account.ban": "ban_yes", "ask.refuse": "ban_yes", "ask.take_back": "ban_ask" } },
+  { press: "PUT /api/staff/asks/[id=id]", byKind: true, lines: { "account.ban": "ban_yes", "refund.done": "refund_yes", "ask.refuse": "ban_yes", "ask.take_back": "ban_ask" } },
   { press: "PUT /api/staff/appeals/[id=id]", byKind: true, lines: { "appeal.change": "reports", "appeal.keep": "reports",
     "child_safety.look_change": "owner", "child_safety.look_keep": "owner" } },
 ];

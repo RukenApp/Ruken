@@ -479,6 +479,8 @@ It is waiting for review.
   expect(await db.prisma.gameClip.count({ where: { gameId, encodedAt: { not: null } } })).toBe(2);
   const again = await staff({ do: "look" });
   expect((await staff({ do: "accept", seen: again.seen })).says).toBe("Moon Run is live.");
+  // A key gets 120 calls in a minute, and a person takes longer over all this than the test does.
+  await db.prisma.rateLimit.deleteMany({ where: { key: "api:v1:" + userId } });
   const askAgain = (body: object) => dispatch(jsonRequest(origin + "/api/v1/games/" + slug + "/appeal", "POST", body, "Bearer " + key));
   expect((await askAgain({ words: "Nobody took it down." })).status).toBe(409);
   await staff({ do: "take-down", reason: "It copies another game." });

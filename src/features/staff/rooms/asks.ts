@@ -3,13 +3,15 @@ import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReason } from "../../accounts/accounts.ts";
 import { ownOf } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
+import { refundsOf } from "../../membership/membership.ts";
 import type { Detail } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, namesOf, openAsks, type Ask, type AskTx } from "../repository.ts";
-import { ASK_WORDS, type AskKind, type AskRow, type AskSeat } from "./asks.browser.ts";
+import type { AskKind, AskSeat, BanAsk, RefundAsk, Waiting } from "./asks.browser.ts";
+import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
-const { account, standing: w, secondYes } = pickStaffWords("en");
+const { account, standing: w, secondYes, refund } = pickStaffWords("en");
 
 /** What a press that needs two people is. */
 interface Kind {
@@ -17,6 +19,8 @@ interface Kind {
   ask: Power; yes: Power;
   /** The room its lines are under, and the line a yes writes. */
   room: string; did: string; detail: (ask: Ask) => Detail;
+  /** The why of that line, when the ask's own says it. */
+  why?: (ask: Ask) => string;
   /** What a yes locks before any account. */
   lock?: (tx: AskTx, about: string) => Promise<void>;
   /** Does what was asked, last in the answer's transaction. It throws a `GameError` that says why when it can't. */
@@ -24,6 +28,7 @@ interface Kind {
 }
 
 const strikeReason = ({ payload }: Pick<Ask, "payload">): StrikeReason => STRIKE_REASONS.find(one => one === payload.reason) ?? "other";
+const refundReason = ({ payload }: Pick<Ask, "payload">): RefundReason => REFUND_REASONS.find(one => one === payload.reason) ?? "other";
 const STOPS = { missing: secondYes.deleted, staff: account.onStaff, gone: w.isGone };
 function stop(refusal: keyof typeof STOPS | null) {
   if (refusal) throw new GameError(STOPS[refusal], 409);
@@ -33,7 +38,14 @@ function stop(refusal: keyof typeof STOPS | null) {
 export const KINDS: Record<AskKind, Kind> = {
   ban: { ask: "ban_ask", yes: "ban_yes", room: "safety", did: "account.ban", detail: ask => ({ reason: strikeReason(ask) }), lock: lockComputers,
     run: async (tx, ask, at, root) => stop(await closeForGood(tx, ask.about, { reason: strikeReason(ask), calledById: ask.askedById, at, phoneKey: root.bans.phoneKey })) },
-  // Unit L's refund goes here: { ask: "refund", yes: "refund_yes", room: "find", did: "refund.done", … }, and `run` gives the money back.
+  refund: { ask: "refund", yes: "refund_yes", room: "find", did: "refund.done", detail: ask => ({ cents: Number(ask.payload.cents), why: refundReason(ask) }), why: ask => ask.why,
+    // The ask's own id is the key, so a yes whose answer was lost gives it back once.
+    run: async (_tx, ask, _at, root) => {
+      const refunds = refundsOf(root);
+      if (refunds.name === "off") throw new GameError(refund.off, 409);
+      const gone = await refunds.refund(String(ask.payload.payment), ask.id);
+      if (gone !== "refunded") throw new GameError(gone === "already" ? refund.already : refund.failed, 409);
+    } },
 };
 export const kindOf = (kind: string) => Object.hasOwn(KINDS, kind) ? kind as AskKind : null;
 
@@ -56,15 +68,15 @@ export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<
   return await aloneWith([yes], whose, tx) ? "alone" : mine ? "own" : "first";
 }
 
-/** The asks that wait, of the kinds this person could ask for or answer: all of them, or those about one account. */
-export async function asksFor({ staff, userId }: Pick<Access, "staff" | "userId">, about?: string): Promise<AskRow[]> {
-  const kinds = (Object.keys(ASK_WORDS) as AskKind[]).filter(kind => [KINDS[kind].ask, KINDS[kind].yes].some(power => may(staff.job, staff.ticks, power)));
-  if (!kinds.length) return [];
+/** The asks of one kind that wait, for someone who could ask for it or answer it: all of them, or those about one account. */
+async function waiting<Row>({ staff, userId }: Who, kind: AskKind, about: string | undefined, more: (row: Waiting, ask: Ask) => Row): Promise<Row[]> {
+  if (![KINDS[kind].ask, KINDS[kind].yes].some(power => may(staff.job, staff.ticks, power))) return [];
   // One about the person themselves is for the others.
-  const asks = (await openAsks(kinds, about)).filter(ask => ask.about !== userId), name = await namesOf(asks.flatMap(ask => [ask.about, ask.askedById]));
-  return Promise.all(asks.map(async ask => {
-    const kind = ask.kind as AskKind;
-    return { id: ask.id, kind, about: { id: ask.about, name: name(ask.about) }, by: name(ask.askedById), mine: ask.askedById === userId,
-      why: ask.why, reason: strikeReason(ask), at: ask.askedAt.toISOString(), seat: await seatOf(staff, ask, kind) };
-  }));
+  const asks = (await openAsks([kind], about)).filter(ask => ask.about !== userId), name = await namesOf(asks.flatMap(ask => [ask.about, ask.askedById]));
+  return Promise.all(asks.map(async ask => more({ id: ask.id, about: { id: ask.about, name: name(ask.about) }, by: name(ask.askedById), mine: ask.askedById === userId,
+    why: ask.why, at: ask.askedAt.toISOString(), seat: await seatOf(staff, ask, kind) }, ask)));
 }
+type Who = Pick<Access, "staff" | "userId">;
+export const banAsks = (who: Who, about?: string) => waiting(who, "ban", about, (row, ask): BanAsk => ({ ...row, kind: "ban", reason: strikeReason(ask) }));
+export const refundAsks = (who: Who, about?: string) =>
+  waiting(who, "refund", about, (row, ask): RefundAsk => ({ ...row, kind: "refund", reason: refundReason(ask), cents: Number(ask.payload.cents) }));

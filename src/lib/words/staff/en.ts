@@ -385,7 +385,8 @@ export const words = {
       for_good: { ask: (name: string, about: string) => `${name} asks: close ${about}'s account for good?`, yes: "Yes, close it", no: "No, keep it open",
         does: "They're signed out everywhere, and their phone number can't be used to join again." },
       sign_ups: { ask: (name: string) => `${name} asks: turn new sign-ups back on?`, yes: "Yes, turn it on", no: "No, keep it off" },
-      refund: { ask: (name: string, amount: string, about: string) => `${name} asks: refund ${amount} to ${about}?`, yes: "Yes, refund it", no: "No, don't refund it" },
+      refund: { ask: (name: string, amount: string, about: string) => `${name} asks: refund ${amount} to ${about}?`, yes: "Yes, refund it", no: "No, don't refund it",
+        does: "The payment goes back the way they paid. Their membership ends now." },
     },
     reason: (why: string) => `Their reason: "${why}"`, second: "You're the second person. " + inRecord,
     already: "Someone already asked for this. It waits for a second yes.",
@@ -399,6 +400,7 @@ export const words = {
   refund: {
     title: "Membership payments", last: "Refund last payment", none: "No payments yet, so there's nothing to refund.",
     off: "Refunds open with paid membership.", paid: (date: string, amount: string) => `${date} · ${amount}`,
+    given: (date: string) => `Last refund: ${date}`,
     question: (amount: string, name: string) => `Refund ${amount} to ${name}?`,
     line: "The payment goes back the way they paid. Their membership ends now. They can join again any time.",
     reasons: { twice: "Charged twice", asked: "They asked in a help chat", mistake: "Our mistake", other: "Something else" },

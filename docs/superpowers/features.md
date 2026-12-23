@@ -541,4 +541,9 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### L. The refund rule
 
+- `tests/journeys/staff/refund.pw.ts` › `Help refunds one payment alone`
+- `tests/journeys/staff/refund.pw.ts` › `a second refund asks Money`
+- `tests/features/staff/refund.pg.ts` holds the rules under them: one refund for each key, nobody's own account, who counts as someone else to ask, and nothing in production. It holds the answer too: a yes gives that one payment back once, a no or a take-back makes room for another ask, and someone with the Money tick alone can answer.
+- A yes on the Desk whose answer was lost can be sent again, and a no shows on the account with who said it: `tests/stories/bans.pw.ts`.
+
 ### M. Privacy and closeout

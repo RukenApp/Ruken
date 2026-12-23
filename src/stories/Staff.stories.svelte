@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, StaffShell, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
+  import { Desk, StaffShell, type DeskView, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
   import shot from "../../tests/support/sample-game/0.jpg";
@@ -72,6 +72,9 @@
   const shell = (job: Shell["job"], name = "Ava", firstWeek = false): Shell =>
     ({ name, job, firstWeek, unreported: null, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
   const reply = { ...answer, kind: "reply" as const, words: "Jump earlier!" };
+  const refund: DeskView["asks"][number] = { id: "r".repeat(24), kind: "refund", about: { id: "a".repeat(24), name: "Dana Marsh" }, by: "Kai", mine: false,
+    reason: "twice", cents: 999, why: "Charged twice", at: "2026-12-17T10:00Z", seat: "second" };
+  const refunds: DeskView = { now: queue.now, asks: [refund, { ...refund, id: "s".repeat(24), about: { id: "b".repeat(24), name: "Bartholomew Featherstonehaugh-Cholmondeley" }, by: null, reason: "asked", why: "They asked in a help chat" }] };
 </script>
 
 <Story asChild name="ToCheck ready"><ToCheck onback={() => {}} view={queue} /></Story>
@@ -143,6 +146,9 @@
 <Story asChild name="StaffShell money">{@render desk(shell("money", "Noor"))}</Story>
 <Story asChild name="StaffShell read only">{@render desk(shell("read_only", "Lena"))}</Story>
 <Story asChild name="StaffShell no rooms yet">{@render desk({ ...shell("help", "Kai"), rooms: [{ id: "desk", href: "#desk" }] })}</Story>
+<Story asChild name="Desk refund asks"><StaffShell view={shell("money", "Noor")} current="desk"><Desk view={shell("money", "Noor")} desk={refunds} /></StaffShell></Story>
+<Story asChild name="Desk refund asks, read only"><StaffShell view={shell("read_only", "Lena")} current="desk"><Desk view={shell("read_only", "Lena")} desk={refunds} /></StaffShell></Story>
+<Story asChild name="Desk refund yes"><StaffShell view={shell("money", "Noor")} current="desk"><Desk view={shell("money", "Noor")} desk={refunds} sample={{ answer: "yes" }} /></StaffShell></Story>
 <Story asChild name="StaffShell queue"><StaffShell view={shell("checker", "Theo")} current="games"><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
 <Story asChild name="StaffShell case"><StaffShell view={shell("checker", "Theo")} current="games"><CaseScreen onback={() => {}} {view} /></StaffShell></Story>
 <Story asChild name="StaffShell open owner"><StaffShell view={shell("owner")} current="games" sample={{ open: true }}><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
