@@ -91,7 +91,7 @@
       </Tile>
       <WhatYouGet />
     {/if}
-    <div class="legal"><a href={resolve("/about")}>{settings.about}</a></div>
+    <div class="legal"><a href={resolve("/(public)/about")}>{settings.about}</a></div>
   </main>
 </JoinFrame>
 

@@ -34,7 +34,7 @@
     </div>
     <h2>{w.often}</h2>
     <AnswerLinks ids={featured} />
-    <a href={resolve("/about")}>{about}</a>
+    <a href={resolve("/(public)/about")}>{about}</a>
   {:else if resultState === "some"}
     <AnswerLinks ids={results} preview />
   {:else}
