@@ -89,6 +89,8 @@
 <Story asChild name="CaseScreen asked again"><CaseScreen onback={() => {}} view={{ ...view, ai: found("sure", "no", "ads"), asked: { byAi: true, words: "It has no ads. That sign in level 2 is part of the story." } }} /></Story>
 <Story asChild name="CaseScreen AI resting"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "off" } }} /></Story>
 <Story asChild name="CaseScreen AI at its limit"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "limit" } }} /></Story>
+<Story asChild name="CaseScreen AI resting until tomorrow"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "day" } }} /></Story>
+<Story asChild name="CaseScreen AI stopped itself"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "over" } }} /></Story>
 <Story asChild name="ReportsList sorted"><ReportsList onback={() => {}} view={{ ...reports, rows: looked(reports.rows) }} /></Story>
 <Story asChild name="ReportsList some looked at"><ReportsList onback={() => {}} view={{ ...reports, rows: looked(reports.rows, false) }} /></Story>
 <Story asChild name="PostCase AI sure"><PostCase onback={() => {}} view={{ ...post, ai: found("sure", "fine") }} /></Story>
@@ -163,6 +165,8 @@
 <Story asChild name="Desk first week">{@render desk(shell("checker", "Rae", true), { now: queue.now + 8 * 3600_000 })}</Story>
 <Story asChild name="Desk ai resting">{@render desk(shell("lead", "Sam"), { rest: "off" })}</Story>
 <Story asChild name="Desk ai limit">{@render desk(shell("lead", "Sam"), { rest: "limit" })}</Story>
+<Story asChild name="Desk ai used up for today">{@render desk(shell("lead", "Sam"), { rest: "day" })}</Story>
+<Story asChild name="Desk ai stopped itself">{@render desk(shell("owner"), { rest: "over", watch: { stopped: ["staff", "rest_money"], signIns: [], locked: [], looks: [] } })}</Story>
 <Story asChild name="Desk asking">{@render desk(shell("lead", "Sam"), {}, { question: typed, asking: true })}</Story>
 <Story asChild name="Desk answered">{@render desk(shell("lead", "Sam"), {}, { question: typed, answer: { state: "answered", words: "12 reports are open. The oldest has waited 3 days.", looked: ["reports", "games"] } })}</Story>
 <Story asChild name="Desk no answer">{@render desk(shell("lead", "Sam"), {}, { question: "How many members are left-handed?", answer: { state: "none" } })}</Story>

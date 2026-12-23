@@ -7,7 +7,7 @@ import { decided, type Decider, type HiddenResult, type Whose } from "../../acti
 import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
 import { whoseAnswer } from "../../gethelp/gethelp.ts";
 import { whosePage } from "../../profiles/profiles.ts";
-import { aiBudget, answerSpotCheck, appendRecord, lockAiLimit, setAiLimit, settle, tell, type AiHold, type SpotCheck } from "../../record/record.ts";
+import { aiBudget, answerSpotCheck, appendRecord, lockAiLimit, setAiLimit, settle, startAgain, tell, type AiHold, type SpotCheck, type Stopped } from "../../record/record.ts";
 import { decideHiddenReview, hideReview, whoseReview, whoseReviews } from "../../reviews/reviews.ts";
 import { decideHiddenTalk, hideTalk, whosePost, whosePosts } from "../../talks/talks.ts";
 import { hidesFor, turnsDownFor } from "../finding.ts";
@@ -185,6 +185,13 @@ export async function changeLimit(tx: Tx, changedById: string, { cents, was, at 
   await setAiLimit(tx, { limitMicros: cents * MICROS_IN_A_CENT, changedById, now: at });
   return true;
 }
+/** Starts again what stopped itself. 409 when it has started already, or stopped for something else since. */
+export const keepAgain = (by: Presser, what: Stopped, at: Date) => prisma().$transaction(async tx => {
+  if (!await stillOnStaff(tx, by)) return 404;
+  if (!await startAgain(tx, what)) return 409;
+  await appendRecord(tx, { ...byline(by), at, action: "ai.again", room: "ai", detail: { what } });
+  return 200;
+});
 /** Sets what the AI may cost in a month. 409 when the limit is no longer the one the person saw. */
 export const keepLimit = (by: Presser, { cents, was, at }: { cents: number; was: number; at: Date }) => prisma().$transaction(async tx => {
   if (!await stillOnStaff(tx, by)) return 404;

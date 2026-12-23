@@ -2,12 +2,12 @@ import { systemClock } from "../../../lib/clock.ts";
 import { mostOf } from "../../../lib/server/ai-cost.ts";
 import type { Written } from "../../../lib/server/ai-writer.ts";
 import { empty } from "../../actions/actions.ts";
-import { blot, lanesOver, setAside, type AiHold } from "../../record/record.ts";
+import { blot, setAside, stoppedNow, type AiHold } from "../../record/record.ts";
 import { askOf, write } from "../ai/writer.ts";
 import { shutRoom } from "../ask-rooms.ts";
 import { may, roomsOf, type Power } from "../jobs.ts";
 import { askLimit, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
-import { resting, spotsLeft } from "./ai.ts";
+import { resting, restOf, spotsLeft } from "./ai.ts";
 import { looksToAnswer } from "./appeals.ts";
 import { banAsks, limitAsks, refundAsks, signUpAsks } from "./asks.ts";
 import { QUESTION_LONGEST, type AskAnswer, type DeskRow, type DeskView } from "./desk.browser.ts";
@@ -55,8 +55,16 @@ async function watchFor({ staff }: Access, now: Date): Promise<DeskView["watch"]
   // The newest line is the first.
   const newest = (action: string) => lines.find(line => line.action === action), why = newest("ai.stopped")?.detail?.why;
   const refused = newest("ai.refused") ? ["refused" as const] : [], shut = why === "key" || why === "money" ? [why] : [];
-  return { stopped: [...await lanesOver(), ...refused, ...shut], signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
+  // With the free checker turned away too, that line says it all.
+  const stopped = (await stoppedNow()).filter(what => !shut.length || !what.startsWith("rest_"));
+  return { stopped: [...stopped, ...refused, ...shut], signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
     looks: (await looksLately(now)).filter(({ n }) => n >= MANY_LOOKS) };
+}
+
+/** Why the Ask box waits. One that can't pay for even the shortest question waits too. */
+async function askRests(access: Access, now: Date) {
+  const { ai: { writer }, staff } = access;
+  return resting(access, now, "writer", writer.name === "vendor" ? mostOf(writer, await askOf("ask", "", roomsOf(staff.job, staff.ticks))) : 0);
 }
 
 /** Everyone on staff has a Desk. Money has no Safety room, and Read only with the Money tick can't open an account either. */
@@ -64,7 +72,7 @@ export async function deskRoom(access: Access): Promise<DeskView> {
   const { staff } = access, now = new Date(systemClock.epochMs());
   const rows = await Promise.all(COUNTS.filter(({ power }) => may(staff.job, staff.ticks, power))
     .map(async ({ id, href, count }): Promise<DeskRow> => ({ id, href, ...await count(access, now) })));
-  return { now: now.getTime(), rows: rows.filter(({ n }) => n), asks: answers([...await signUpAsks(access), ...await refundAsks(access)]), rest: await resting(access, now, "writer"),
+  return { now: now.getTime(), rows: rows.filter(({ n }) => n), asks: answers([...await signUpAsks(access), ...await refundAsks(access)]), rest: await askRests(access, now),
     away: await awayFor(access, now), watch: await watchFor(access, now), solo: staff.solo };
 }
 
@@ -83,7 +91,7 @@ export const askOurAi: PressRun = async (access, { question: typed, ...rest }) =
   let rests = room ? null : await resting(access, at, "writer"), hold: AiHold | null = null, written: Written | null = null;
   if (!room && !rests) {
     const ask = await askOf("ask", question, open), held = await setAside({ lane: "staff", micros: mostOf(ai.writer, ask), at });
-    if (typeof held === "string") rests = "limit";
+    if (typeof held === "string") rests = restOf(held);
     else {
       hold = held;
       written = await write(ai.writer, ask);

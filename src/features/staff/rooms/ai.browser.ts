@@ -1,5 +1,6 @@
 import type { Own } from "../../actions/actions.browser.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
+import type { Stopped } from "../../record/record.browser.ts";
 import type { AiView } from "../finding.ts";
 import type { LimitAsk } from "./asks.browser.ts";
 
@@ -18,8 +19,8 @@ export interface Spot {
   would: "does" | "game";
   said: Extract<AiView, { verdict: unknown }>;
 }
-/** Who answers for the AI now. `practice` is the preview's made-up answers. */
-export type Answers = "resting" | "practice" | "working";
+/** Who answers for the AI now. `practice` is the preview's made-up answers, and `stopped` is one that stopped itself. */
+export type Answers = "resting" | "practice" | "working" | "stopped";
 export interface OurAiView {
   spots: Spot[];
   /** Everything else in the room, for the Owner and a Lead. */
@@ -28,9 +29,12 @@ export interface OurAiView {
     owner: boolean;
     /** What a Lead asked the Owner for. The Owner has it in their own room. */
     asks: LimitAsk[]; now: number;
-    /** In cents. */
-    limit: number; spent: number;
-    state: "none" | "reached" | "close" | "fine";
+    /** In cents. `held` is set aside for calls that aren't over. */
+    limit: number; spent: number; held: number;
+    /** `today`: today's share of the limit is used up. */
+    state: "none" | "reached" | "today" | "close" | "fine";
+    /** What stopped itself and waits for the Owner. */
+    stopped: Stopped[];
     checked: number; disagreed: number;
     answers: { decisions: Answers; writer: Answers };
     /** New pictures are checked. Without a service they show at once. */

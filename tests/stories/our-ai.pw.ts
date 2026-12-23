@@ -16,11 +16,11 @@ async function open(page: Page, name: string, width = 360, height = 640) {
 }
 const spot = (page: Page) => page.locator(`[data-spot="${B}"]`);
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-/** The room with the review answered, or with a limit. */
-const room = ({ agreed = null, limit = 40_000 }: { agreed?: boolean | null; limit?: number } = {}) => ({
+/** The room with the review answered, with a limit, or with what stopped itself. */
+const room = ({ agreed = null, limit = 40_000, stopped = [] }: { agreed?: boolean | null; limit?: number; stopped?: string[] } = {}) => ({
   spots: [{ id: B, at: "2026-12-16T18:00:00Z", agreed, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: "Frog Inn", words: "Free coins", changed: false, href: null } }],
-  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, state: "fine", checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false },
+  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, held: 0, state: "fine", stopped, checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false },
 });
 const hidden = (page: Page) => page.evaluate(() => {
   const at = document.activeElement!;
@@ -112,6 +112,34 @@ test("the owner changes the limit, and an amount nobody can read is asked for ag
   await expect(page.locator(".toast")).toContainText("Saved. It's in the record.");
   await expect(press(page, "Change the limit")).toBeFocused();
   expect(sent).toEqual([{ cents: 50_050, was: 40_000 }]);
+});
+
+test("the owner starts one thing that stopped itself again, and the others wait on", async ({ page }) => {
+  const sent: unknown[] = [], left = ["words", "pictures", "rest_money"];
+  await page.route("**/api/staff/ai/again", async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill(sent.length > 1 ? { json: room({ stopped: left }) } : { status: 500 });
+  });
+  await open(page, "OurAi stopped itself");
+  const staff = page.locator('[data-stopped="staff"]'), again = page.getByRole("button", { name: "Try again", exact: true });
+  await expect(again).toHaveCount(4);
+  await expect(again.nth(2)).toHaveAccessibleDescription(/stopped helping staff/);
+  await again.nth(2).click();
+  await expect(page.locator(".toast")).toContainText("We couldn’t confirm your decision. Try again.");
+  await expect(staff).toBeVisible();
+  await again.nth(2).click();
+  await expect(staff).toHaveCount(0);
+  await expect(again).toHaveCount(3);
+  await expect(page.locator(".toast")).toContainText("Started again. It's in the record.");
+  await expect(press(page, "Change the limit")).toBeFocused();
+  expect(sent).toEqual([{ what: "staff" }, { what: "staff" }]);
+});
+
+test("a Lead reads what stopped itself, and that only the owner can start it again", async ({ page }) => {
+  await open(page, "OurAi stopped itself, lead");
+  await expect(page.locator("[data-stopped]")).toHaveCount(4);
+  await expect(page.getByText("Only the owner can start it again.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
 test("a Lead asks the owner for a higher limit, and can take it back", async ({ page }) => {

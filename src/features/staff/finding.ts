@@ -8,8 +8,10 @@ type Verdict = "fine" | "no" | "unsure";
 export type Said = { verdict: Verdict; sure: number; saw: string };
 export type Sureness = "sure" | "fairly" | "unsure";
 
-/** What a case shows. `none`: the AI hasn't looked yet. `off` and `limit`: it is resting, so it won't. */
-export type AiView = { state: "none" | "off" | "limit" } | { state: Sureness; verdict: Verdict; saw: string };
+/** Why the staff AI answers nothing: no service, this month's limit, today's share of it, or a call that cost too much. */
+export type Rest = "off" | "limit" | "day" | "over";
+/** What a case shows. `none`: the AI hasn't looked yet. While it rests, it won't. */
+export type AiView = { state: "none" | Rest } | { state: Sureness; verdict: Verdict; saw: string };
 
 /** Where a case stands in a list. The keys are the words' own. One the AI hasn't looked at has none. */
 export type Seen = "serious" | "look" | "lookOver" | "fine";

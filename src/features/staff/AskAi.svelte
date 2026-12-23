@@ -7,6 +7,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
+  import type { Rest } from "./finding.ts";
   import type { Room } from "./jobs.ts";
   import { askAi, QUESTION_LONGEST, type AskAnswer, type DeskView } from "./rooms/desk.browser.ts";
 
@@ -16,7 +17,7 @@
   let question = $state(start?.question ?? ""), asking = $state(!!start?.asking), says = $state(start?.says ?? ""), answer = $state.raw(start?.answer);
   let box: HTMLElement;
   /** Why it waits: as the page was read, or as the last question found it. */
-  const rests = $derived(answer?.state === "off" || answer?.state === "limit" ? answer.state : rest);
+  const said = $derived(answer?.state), rests = $derived(said && said in w.rests ? said as Rest : rest);
   const now = $derived(rests ? "off" : asking ? "asking" : answer?.state ?? "rest");
   /** A room by its name, and anything else the AI says it read as it says it. */
   const placeOf = (name: string) => Object.hasOwn(staff.rooms, name) ? staff.rooms[name as Room] : name;
@@ -42,10 +43,10 @@
 
 <div class="ask" data-ask-ai data-state={now} bind:this={box}>
   {#if rests}
-    <Tile title={w[rests].title}>
+    <Tile title={w.resting}>
       <div class="answer" data-answer role={answer ? "status" : undefined} tabindex="-1">
-        {#if rests === "limit"}<b>{w.limit.badge}</b>{/if}
-        <p>{w[rests].line}</p>
+        {#if rests !== "off"}<b>{w.badges[rests]}</b>{/if}
+        <p>{w.rests[rests]}</p>
       </div>
     </Tile>
   {:else}

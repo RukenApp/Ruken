@@ -7,9 +7,9 @@ export { default as SetUp } from "../SetUp.svelte";
 export const SERVICES = ["site", "database", "decisions", "writer", "pictures", "links"] as const;
 /**
  * How one is. `rules` works by rules of Ruken's own, with nobody outside asked, `practice` is the preview's made-up answers, and
- * `unchecked` is no service for pictures, so new ones show with nobody asked.
+ * `unchecked` is no service for pictures, so new ones show with nobody asked. `stopped` is one of the AI's that stopped itself.
  */
-export type ServiceState = "working" | "down" | "resting" | "unchecked" | "rules" | "practice";
+export type ServiceState = "working" | "down" | "resting" | "unchecked" | "rules" | "practice" | "stopped";
 export interface UpView { checkedAt: number; services: Record<(typeof SERVICES)[number], ServiceState> }
 
 /** Why something is turned off. `other` is typed. */

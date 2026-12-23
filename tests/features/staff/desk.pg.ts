@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, TALKS, seed } from "../../../scripts/seed-preview.ts";
-import { appendRecord } from "../../../src/features/record/record.ts";
+import { appendRecord, chicagoDay, restLooks } from "../../../src/features/record/record.ts";
 import { rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
 import { waitingCounts } from "../../../src/features/staff/repository.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
@@ -259,15 +259,33 @@ it("never passes the $25 of a month, however many questions and looks at cases s
   await db.aiBudget.update({ where: { month }, data: { limitMicros: budget.limitMicros, spentMicros: budget.spentMicros } });
 });
 
-it("stops itself when a question costs more than was set aside, and tells the Owner alone until they set the limit again", async () => {
+it("stops itself when a question costs more than was set aside, says so, and tells the Owner alone until they start it again", async () => {
   // The answer costs 1,200.
   const state = async (most = 1_199) => (await (await ask("lead", "Any news?", { port: { ...writer().port, most: () => most } as Writer })).json() as { state: string }).state;
   const { limitMicros } = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), was = Number(limitMicros) / 10_000;
   expect((await desk("owner")).watch!.stopped).toEqual([]);
-  expect([await state(), await state()]).toEqual(["answered", "limit"]);
-  expect([(await desk("owner")).watch!.stopped, (await desk("lead")).watch]).toEqual([["staff"], null]);
+  expect([await state(), await state()]).toEqual(["answered", "over"]);
+  const lead = await desk("lead", { port: writer().port });
+  expect([(await desk("owner")).watch!.stopped, lead.watch, lead.rest]).toEqual([["staff"], null, "over"]);
+  // More money doesn't make a wrong price right.
   expect((await visit("owner", "/api/staff/ai/limit", { method: "PUT", body: { cents: was + 1, was } })).status).toBe(200);
+  expect([(await desk("owner")).watch!.stopped, await state(1_200)]).toEqual([["staff"], "over"]);
+  const again = (job: StaffJob) => visit(job, "/api/staff/ai/again", { body: { what: "staff" } });
+  expect([(await again("lead")).status, (await again("owner")).status, (await again("owner")).status]).toEqual([404, 200, 409]);
   expect([(await desk("owner")).watch!.stopped, await state(1_200)]).toEqual([[], "answered"]);
+});
+
+it("says that today's share is used up, and doesn't offer a question there is no money left for", async () => {
+  const { asked, port } = writer(), budget = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), { month } = budget;
+  const today = Number((await db.aiCall.aggregate({ where: { at: { gte: chicagoDay(new Date()).from } }, _sum: { costMicros: true } }))._sum.costMicros ?? 0);
+  // A day may use a tenth, and the shortest question sets 2,000 aside.
+  const left = async (micros: number) => {
+    await db.aiBudget.update({ where: { month }, data: { limitMicros: (today + micros) * 10, spentMicros: 0 } });
+    return (await desk("lead", { port })).rest;
+  };
+  expect([await left(2_000), await left(1_999)]).toEqual([null, "day"]);
+  expect([await (await ask("lead", "Any news?", { port })).json(), asked]).toEqual([{ state: "day" }, []]);
+  await db.aiBudget.update({ where: { month }, data: { limitMicros: budget.limitMicros, spentMicros: budget.spentMicros } });
 });
 
 it("tells the Owner alone, for a day, that the looks took a break after answers we couldn't use", async () => {
@@ -276,6 +294,14 @@ it("tells the Owner alone, for a day, that the looks took a break after answers 
   expect((await desk("owner")).watch!.stopped).toEqual([]);
   await refused(new Date());
   expect([(await desk("owner")).watch!.stopped, (await desk("lead")).watch]).toEqual([["refused"], null]);
+});
+
+it("tells the Owner alone that the looks rest, and why, until they start them again", async () => {
+  const told = async () => (await desk("owner")).watch!.stopped.filter(one => one !== "refused");
+  await db.$transaction(tx => restLooks(tx, "money", ago(3)));
+  expect([await told(), (await desk("lead")).watch]).toEqual([["rest_money"], null]);
+  expect((await visit("owner", "/api/staff/ai/again", { body: { what: "rest_money" } })).status).toBe(200);
+  expect(await told()).toEqual([]);
 });
 
 it("tells the Owner alone, for a day, that the free checker was turned away too, and the newest reason why", async () => {
@@ -287,4 +313,8 @@ it("tells the Owner alone, for a day, that the free checker was turned away too,
   expect(await told()).toEqual(["money"]);
   await stopped(new Date(), "key");
   expect([await told(), (await desk("lead")).watch]).toEqual([["key"], null]);
+  // That says more than that the paid looks rest.
+  await db.$transaction(tx => restLooks(tx, "key", new Date()));
+  expect(await told()).toEqual(["key"]);
+  await db.staffSwitch.deleteMany({ where: { name: "ai_looks_rest" } });
 });

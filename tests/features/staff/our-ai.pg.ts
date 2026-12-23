@@ -36,6 +36,7 @@ const room = async (job: Job = "lead", ai?: object) => await (await visit(job, "
 const check = (id: string, body: object, job: Job = "checker") => visit(job, "/api/staff/ai/spot/[id=id]", { params: { id }, body });
 const limit = (body: object, job: Job = "owner") => visit(job, "/api/staff/ai/limit", { body });
 const askMore = (body: object, job: Job = "lead") => visit(job, "/api/staff/ai/limit", { body, method: "POST" });
+const again = (body: object, job: Job = "owner") => visit(job, "/api/staff/ai/again", { body, method: "POST" });
 const answer = (id: string, body: object, job: Job = "owner") => visit(job, "/api/staff/asks/[id=id]", { params: { id }, body });
 /** One quick call, a week ago unless it says otherwise. */
 const call = async (more: object = {}) => (await db.aiCall.create({ data: { at: new Date(Date.now() - WEEK), port: "decisions", adapter: "fake", purpose: "post",
@@ -56,7 +57,8 @@ afterAll(async () => { await database?.stop(); });
 /** Nobody can take a line or a call away, so the tables are emptied with their triggers off. */
 async function empty() {
   for (const table of ["StaffRecord", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER USER`);
-  await db.$executeRaw`TRUNCATE "StaffRecord", "AiCall", "AiBudget", "StaffAsk", "RateLimit" CASCADE`;
+  await db.$executeRaw`TRUNCATE "StaffRecord", "AiCall", "AiBudget", "AiHold", "StaffAsk", "RateLimit" CASCADE`;
+  await db.staffSwitch.deleteMany({ where: { name: { startsWith: "ai_" } } });
   for (const table of ["StaffRecord", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
 }
 beforeEach(empty);
@@ -287,6 +289,44 @@ it("says how near the limit is, and that the AI rests at it or with no service",
   await spend(0n);
   expect((await room("lead", { decisions: createOffDecisions(), writer: createOffWriter() })).rest).toMatchObject({ state: "fine", answers: resting });
   expect((await room("lead", { decisions: { ...createFakeDecisions(), name: "vendor", most: () => 1 }, writer: createOffWriter() })).rest!.answers).toEqual({ decisions: "working", writer: "resting" });
+});
+
+it("counts what is set aside, and says when today's share is used up", async () => {
+  await limit({ cents: 40_000, was: 0 });
+  const { month } = await db.aiBudget.findFirstOrThrow();
+  await db.aiBudget.updateMany({ data: { spentMicros: 310_000_000n } });
+  const hold = (micros: bigint, at: Date) => db.aiHold.create({ data: { month, micros, lane: "words", at } });
+  // Set aside three days ago, so it isn't today's.
+  await hold(9_995_000n, new Date(Date.now() - 3 * 86_400_000));
+  expect((await room()).rest).toMatchObject({ state: "fine", spent: 31_000, held: 1_000 });
+  await hold(5_000n, new Date());
+  expect((await room()).rest).toMatchObject({ state: "close", spent: 31_000, held: 1_000, answers: { decisions: "practice" } });
+  await db.aiBudget.updateMany({ data: { spentMicros: 0n } });
+  await hold(40_000_000n, new Date());
+  expect((await room()).rest).toMatchObject({ state: "today", spent: 0, held: 5_000, answers: { decisions: "resting", writer: "resting" } });
+});
+
+it("shows what stopped itself, and lets the Owner alone start each again", async () => {
+  await limit({ cents: 40_000, was: 0 });
+  const stop = (name: string, why: string) => db.staffSwitch.create({ data: { name, off: true, why, byId: "system", at: new Date() } });
+  await stop("ai_over_staff", "It cost more");
+  await stop("ai_looks_rest", "key");
+  const stopped = async (job: Job = "owner") => (await room(job)).rest?.stopped;
+  expect([await stopped(), await stopped("lead"), await stopped("checker")]).toEqual([["staff", "rest_key"], ["staff", "rest_key"], undefined]);
+  expect((await room()).rest).toMatchObject({ state: "fine", answers: { decisions: "stopped", writer: "stopped" } });
+  for (const job of ["lead", "checker"] as const) expect((await again({ what: "staff" }, job)).status, job).toBe(404);
+  for (const body of [{}, { what: "ai_looks" }, { what: ["staff"] }, { what: "staff", why: "Now." }]) expect((await again(body)).status, JSON.stringify(body)).toBe(400);
+  // It rests for the key, so somebody who read that the credit was used up reads it again.
+  const other = await again({ what: "rest_money" });
+  expect([other.status, ((await other.json()) as { now: OurAiView }).now.rest!.stopped]).toEqual([409, ["staff", "rest_key"]]);
+  expect([await stopped(), (await lines()).length]).toEqual([["staff", "rest_key"], 1]);
+  // Two presses at once start it once.
+  const both = await Promise.all([again({ what: "staff" }), again({ what: "staff" })]);
+  expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
+  expect((await room()).rest).toMatchObject({ stopped: ["rest_key"], answers: { decisions: "practice", writer: "practice" } });
+  expect((await again({ what: "rest_key" })).status).toBe(200);
+  expect(await stopped()).toEqual([]);
+  expect((await lines()).slice(1)).toMatchObject(["staff", "rest_key"].map(what => ({ actorId: "job-owner", action: "ai.again", room: "ai", detail: { what } })));
 });
 
 it("never says who wrote or reported what a call was about", async () => {

@@ -12,15 +12,20 @@
     spot("d", { said: { state: "unsure", verdict: "unsure", saw: "" }, thing: { kind: "talk", name: "Rain Cats", words: "Tips?\nHow do I get past the well?", changed: true, href: null } }),
     spot("e", { thing: null }),
   ];
-  const rest: NonNullable<OurAiView["rest"]> = { owner: true, asks: [], now: Date.parse("2026-12-22T15:00:00Z"), limit: 40_000, spent: 12_050, state: "fine", checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false };
+  const rest: NonNullable<OurAiView["rest"]> = { owner: true, asks: [], now: Date.parse("2026-12-22T15:00:00Z"), limit: 40_000, spent: 12_050, held: 0, state: "fine", stopped: [], checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false };
   const view: OurAiView = { spots, rest };
   const long = "Bartholomew Featherstonehaugh-Cholmondeley’s Extraordinarily Long Adventure";
   const with_ = (more: Partial<typeof rest>): OurAiView => ({ spots, rest: { ...rest, ...more } });
+  const stopped = with_({ stopped: ["words", "pictures", "staff", "rest_money"], answers: { decisions: "stopped", writer: "stopped" } });
 </script>
 
 <Story asChild name="OurAi owner"><OurAi {onback} {onagain} {view} /></Story>
 <Story asChild name="OurAi lead close to the limit"><OurAi {onback} {onagain} view={with_({ owner: false, spent: 35_000, state: "close" })} /></Story>
 <Story asChild name="OurAi limit reached"><OurAi {onback} {onagain} view={with_({ spent: 40_000, state: "reached", answers: { decisions: "resting", writer: "resting" } })} /></Story>
+<Story asChild name="OurAi used up for today"><OurAi {onback} {onagain} view={with_({ held: 1_250, state: "today", answers: { decisions: "resting", writer: "resting" } })} /></Story>
+<Story asChild name="OurAi stopped itself"><OurAi {onback} {onagain} view={stopped} /></Story>
+<Story asChild name="OurAi stopped itself, lead"><OurAi {onback} {onagain} view={with_({ ...stopped.rest, owner: false })} /></Story>
+<Story asChild name="OurAi starting again"><OurAi {onback} {onagain} view={stopped} sample={{ saving: "again staff" }} /></Story>
 <Story asChild name="OurAi no limit"><OurAi {onback} {onagain} view={{ spots: [], rest: { ...rest, limit: 0, spent: 0, state: "none", checked: 0, disagreed: 0, answers: { decisions: "resting", writer: "resting" } } }} /></Story>
 <Story asChild name="OurAi checker"><OurAi {onback} {onagain} view={{ spots, rest: null }} /></Story>
 <Story asChild name="OurAi own"><OurAi {onback} {onagain} view={{ spots: spots.map((one, n) => ({ ...one, own: (["yours", "on_your_game", "reported"] as const)[n - 1] ?? null })), rest: null }} /></Story>

@@ -5,7 +5,7 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
-import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, FreeAiCall, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
+import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, FreeAiCall, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck, Stopped } from "./ports.ts";
 import { stopFor } from "./stops.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -236,41 +236,44 @@ export async function disagreeRate() {
   return { checked: last.length, disagreed: last.filter(({ agreed }) => !agreed).length };
 }
 
-/** The newest limit set, this month or before, and what this month has spent. At the limit every port answers as `off` does. */
+/** The newest limit set, this month or before, and what this month has spent. */
 export async function aiBudget(now: Date, db: Tx = prisma()): Promise<AiBudget> {
   const month = monthOf(now);
   const row = await db.aiBudget.findFirst({ where: { month: { lte: month } }, orderBy: { month: "desc" } });
-  const limitMicros = Number(row?.limitMicros ?? 0);
-  const spentMicros = row?.month.getTime() === month.getTime() ? Number(row.spentMicros) : 0;
-  return { limitMicros, spentMicros, reached: spentMicros >= limitMicros };
+  return { limitMicros: Number(row?.limitMicros ?? 0), spentMicros: row?.month.getTime() === month.getTime() ? Number(row.spentMicros) : 0 };
 }
 
-/** Sets the limit from this month on, and leaves what is spent. A lane that stopped itself starts again: the Owner was told why. */
+/** Sets the limit from this month on, and leaves what is spent. What stopped itself stays so: more money doesn't make a wrong price right. */
 export async function setAiLimit(tx: Tx, input: { limitMicros: number; changedById: string; now: Date }): Promise<void> {
   const { limitMicros, changedById, now } = input;
   const month = monthOf(now), update = { limitMicros, changedById, changedAt: now };
   await tx.aiBudget.upsert({ where: { month }, create: { month, ...update }, update });
-  await tx.staffSwitch.deleteMany({ where: { name: { in: LANES.map(overName) } } });
 }
 
 /** Takes a turn at the month's money, so a change to the limit and a call that starts never see half of each other. */
 export const lockAiLimit = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('staff:ai-limit', 0))`;
 
-const LANES: readonly AiLane[] = ["words", "pictures", "staff"];
-/** The switch a lane turns off by itself. It isn't in Set up: only a new limit turns it on again. */
-const overName = (lane: AiLane) => "ai_over_" + lane;
-/** The lanes that stopped themselves, because a call cost more than was set aside for it. */
-export async function lanesOver(db: Tx = prisma()): Promise<AiLane[]> {
-  const off = new Set((await db.staffSwitch.findMany({ where: { name: { in: LANES.map(overName) }, off: true }, select: { name: true } })).map(({ name }) => name));
-  return LANES.filter(lane => off.has(overName(lane)));
+export const STOPS: readonly Stopped[] = ["words", "pictures", "staff", "rest_money", "rest_key"];
+/** The switch each turns off by itself, and why. They aren't in Set up: only `startAgain` turns one on again. */
+const switchOf = (what: Stopped): { name: string; why?: string } => what === "rest_money" ? { name: LOOKS_REST, why: "money" }
+  : what === "rest_key" ? { name: LOOKS_REST, why: "key" } : { name: "ai_over_" + what };
+/** What stopped itself. A lane did because a call cost more than was set aside for it. */
+export async function stoppedNow(db: Tx = prisma()): Promise<Stopped[]> {
+  const off = await db.staffSwitch.findMany({ where: { off: true, name: { in: STOPS.map(what => switchOf(what).name) } }, select: { name: true, why: true } });
+  return STOPS.filter(what => {
+    const { name, why } = switchOf(what);
+    return off.some(row => row.name === name && (!why || row.why === why));
+  });
 }
+/** Lets what stopped itself go on, and answers whether it had stopped for that. */
+export const startAgain = async (tx: Tx, what: Stopped): Promise<boolean> => (await tx.staffSwitch.deleteMany({ where: switchOf(what) })).count > 0;
 async function turnOff(tx: Tx, name: string, why: string, at: Date) {
   const row = { off: true, why, byId: "system", at };
   await tx.staffSwitch.upsert({ where: { name }, create: { name, ...row }, update: row });
 }
 /** Stops a lane whose call cost more than was set aside, with a line for each such call. What it says it can cost is wrong, so the limit no longer holds. */
 async function stopLane(tx: Tx, lane: AiLane, aiCallId: string, at: Date) {
-  await turnOff(tx, overName(lane), "A call cost more than was set aside for it", at);
+  await turnOff(tx, switchOf(lane).name, "A call cost more than was set aside for it", at);
   await appendRecord(tx, { actor: "ai", at, action: "ai.over", room: "ai", aiCallId, detail: { lane } });
 }
 
@@ -284,6 +287,29 @@ async function countLost(tx: Tx, now: Date) {
     await countCall(tx, { at, port: "decisions", adapter: "lost", purpose: lane, costMicros: Number(micros) }, month);
 }
 
+/** The limit, what the month has spent, what is set aside for calls that aren't over, and what the day has used of both. In micros. */
+async function moneyAt(db: Tx, at: Date) {
+  const month = monthDay(at), today = chicagoDay(at).from;
+  // One statement, so a call that ends in this moment is seen as held or as spent, and never as neither.
+  const [used] = await db.$queryRaw<Record<"limit" | "spent" | "held" | "day", bigint>[]>`
+    SELECT coalesce((SELECT "limitMicros" FROM "AiBudget" WHERE "month" <= ${month}::date ORDER BY "month" DESC LIMIT 1), 0)::bigint AS "limit",
+      coalesce((SELECT "spentMicros" FROM "AiBudget" WHERE "month" = ${month}::date), 0)::bigint AS "spent",
+      coalesce((SELECT sum("micros") FROM "AiHold" WHERE "month" = ${month}::date), 0)::bigint AS "held",
+      coalesce((SELECT sum("micros") FROM "AiHold" WHERE "at" >= ${today}::timestamptz), 0)::bigint AS "day"`;
+  // Read after the holds, so here one that ends in between counts twice, and never not at all.
+  const { _sum } = await db.aiCall.aggregate({ where: { at: { gte: today } }, _sum: { costMicros: true } });
+  return { limit: Number(used!.limit), spent: Number(used!.spent), held: Number(used!.held), day: Number(used!.day) + Number(_sum.costMicros ?? 0) };
+}
+/**
+ * What stops each kind of call at this moment, and the money behind it. `short` is about the money alone, and `stopOf` knows of a
+ * lane that stopped itself too. Neither sets anything aside, so `setAside` can still say no to a call that costs more than is left.
+ */
+export async function aiStops(at: Date, db: Tx = prisma()) {
+  const { limit, spent, held, day } = await moneyAt(db, at), stopped = await stoppedNow(db);
+  const short = (lane: AiLane, micros = 0) => stopFor({ limit, month: spent + held, day }, lane, micros);
+  return { limit, spent, held, stopped, short, stopOf: (lane: AiLane, micros = 0): AiStop | null => stopped.includes(lane) ? "over" : short(lane, micros) };
+}
+
 /**
  * Sets aside the most one call can cost, before it is made, or answers what stops it. Every call that costs money starts here
  * and ends in `settle`, so any number at once stay within the limit. It is a transaction of its own: never call it inside another.
@@ -291,17 +317,7 @@ async function countLost(tx: Tx, now: Date) {
 export const setAside = ({ lane, micros, at }: { lane: AiLane; micros: number; at: Date }): Promise<AiHold | AiStop> => prisma().$transaction(async tx => {
   await lockAiLimit(tx);
   await countLost(tx, at);
-  if ((await lanesOver(tx)).includes(lane)) return "over";
-  const month = monthDay(at), today = chicagoDay(at).from;
-  // One statement, so a call that ends in this moment is seen as held or as spent, and never as neither.
-  const [used] = await tx.$queryRaw<{ limit: bigint; month: bigint; day: bigint }[]>`
-    SELECT coalesce((SELECT "limitMicros" FROM "AiBudget" WHERE "month" <= ${month}::date ORDER BY "month" DESC LIMIT 1), 0)::bigint AS "limit",
-      (coalesce((SELECT "spentMicros" FROM "AiBudget" WHERE "month" = ${month}::date), 0)
-        + coalesce((SELECT sum("micros") FROM "AiHold" WHERE "month" = ${month}::date), 0))::bigint AS "month",
-      coalesce((SELECT sum("micros") FROM "AiHold" WHERE "at" >= ${today}::timestamptz), 0)::bigint AS "day"`;
-  // Read after the holds, so here one that ends in between counts twice, and never not at all.
-  const { _sum } = await tx.aiCall.aggregate({ where: { at: { gte: today } }, _sum: { costMicros: true } });
-  const stop = stopFor({ limit: Number(used!.limit), month: Number(used!.month), day: Number(used!.day) + Number(_sum.costMicros ?? 0) }, lane, micros);
+  const month = monthDay(at), stop = (await aiStops(at, tx)).stopOf(lane, micros);
   if (stop) return stop;
   const { id } = await tx.aiHold.create({ data: { month: dateOf(month), micros, lane, at }, select: { id: true } });
   return { id, micros, lane, month };
@@ -330,7 +346,7 @@ export async function looksOn(db: Tx = prisma()) {
   const on = (name: string) => rows.some(row => row.name === name && !row.off), looks = on(LOOKS);
   return { looks, messages: looks && on(LOOK_MESSAGES), hide: looks && on(LOOK_HIDE), rests: rows.some(row => row.name === LOOKS_REST && row.off) };
 }
-/** Stops the paid looks: the company's credit is used up, or it turns our key away. Only taking the row away ends it. */
+/** Stops the paid looks: the company's credit is used up, or it turns our key away. Only `startAgain` ends it. */
 export const restLooks = (tx: Tx, why: "money" | "key", at: Date) => turnOff(tx, LOOKS_REST, why, at);
 
 /**

@@ -14,6 +14,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { reasonsFor } from "../checks/checks.browser.ts";
+  import type { Stopped } from "../record/record.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import AskCard from "./AskCard.svelte";
   import KeepClear from "./KeepClear.svelte";
@@ -28,7 +29,7 @@
   const { locale, moderation } = getWords(), staff = pickStaffWords(locale), { ai: w, shell } = staff, services = staff.setUp.up;
   const start = untrack(() => sample);
   let now = $derived(view), asking = $state(start?.asking), typed = $state(start?.typed ?? ""), amount = $state(""), answering = $state(false), language = $state(false);
-  /** Which press is on its way: `limit`, `ask`, or `yes` or `no` and the call's id. */
+  /** Which press is on its way: `limit`, `ask`, `again` and what stopped, or `yes` or `no` and the call's id. */
   let saving = $state(start?.saving ?? "");
   /** Why the last press changed nothing. It shows in the card, or on the call it was about. */
   let says = $state(start?.says ?? ""), wrong = $state(start?.wrong ?? ""), field = $state(""), toast = $state({ message: start?.said ?? "", bad: false });
@@ -98,6 +99,13 @@
     document.querySelector<HTMLElement>("[data-limit]")?.focus();
   };
 
+  async function tryAgain(what: Stopped) {
+    const kept = await press("again " + what, "again", { what }, ({ rest }) => !!rest && !rest.stopped.includes(what), "POST");
+    toast = { message: kept ? w.stopped.started : says, bad: !kept };
+    // The button is gone once it works.
+    if (kept) await toLimit();
+  }
+
   /** A Lead asks the Owner for more. */
   async function askMore() {
     const cents = centsIn(amount), was = rest!.limit, why = typed.trim();
@@ -116,11 +124,21 @@
 <StaffPage {onback} title={w.title} room="ai" back="/staff/desk" phase={asking || answering ? "asking" : saving ? "saving" : "ready"} blocked={!!asking}>
   <div class="tiles">
     {#if rest}
+      {#if rest.stopped.length}
+        <Tile title={w.stopped.title}>
+          {#each rest.stopped as what (what)}
+            <p id="stopped-{what}" data-stopped={what}>{w.stopped[what]}</p>
+            {#if rest.owner}<Button wide variant="quiet" aria-describedby="stopped-{what}" state={stateOf("again " + what)} busyWord={shell.saving} onclick={() => tryAgain(what)}>{w.stopped.again}</Button>{/if}
+          {/each}
+          {#if !rest.owner}<small>{w.stopped.ownerOnly}</small>{/if}
+        </Tile>
+      {/if}
       <Tile title={w.month}>
         <p>{w.spent(dollars(rest.spent, locale), dollars(rest.limit, locale))}</p>
-        {#if rest.limit}<ProgressBar label={w.month} value={rest.spent / rest.limit} />{/if}
+        {#if rest.held}<small>{w.held(dollars(rest.held, locale))}</small>{/if}
+        {#if rest.limit}<ProgressBar label={w.month} value={(rest.spent + rest.held) / rest.limit} />{/if}
         {#if rest.state === "none"}<p>{w.limit.none}</p>
-        {:else if rest.state !== "fine"}<b>{w.limit[rest.state]}</b><p>{rest.state === "reached" ? w.limit.reachedLine : w.limit.closeLine}</p>{/if}
+        {:else if rest.state !== "fine"}<b>{w.limit[rest.state]}</b><p>{rest.state === "reached" ? w.limit.reachedLine : rest.state === "today" ? w.limit.todayLine : w.limit.closeLine}</p>{/if}
         {#if rest.owner}<Button wide variant="quiet" data-limit onclick={() => open("limit", inNumbers(rest.limit))}>{w.limit.raise}</Button>
         {:else}
           <small>{w.limit.ownerOnly}</small>

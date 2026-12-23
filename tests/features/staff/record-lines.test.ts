@@ -61,6 +61,7 @@ it.each([
   [{ actor: "ai", actorName: null, job: null, action: "ai.refused", room: "ai", about: null }, "Ruken AI gave no answer we could use 5 times in a row"],
   [{ actor: "ai", actorName: null, job: null, action: "ai.stopped", room: "ai", about: null }, "Ruken AI and our free checker were turned away, so nothing checked new posts"],
   [{ action: "ai.limit", about: null, cents: 40_050 }, "Theo set the AI limit to $400.50"],
+  [{ action: "ai.again", room: "ai", about: null }, "Theo started the AI again"],
   [{ action: "switch.off", about: { kind: "switch", name: "sign_ups" } }, "Theo turned off: New sign-ups"],
   [{ action: "switch.on", about: { kind: "switch", name: "ai_send_back" } }, "Theo turned on: The AI sends back games with a plain problem"],
   [{ action: "switch.off", about: { kind: "switch", name: "gone_since" } }, "Theo turned off: a switch"],

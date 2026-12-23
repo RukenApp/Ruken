@@ -8,7 +8,14 @@ const connection = "Check your Wi-Fi or data, then try again.";
 const inRecord = "This goes in the record.";
 const sayWhy = "Say why. " + inRecord;
 const back = "Go back";
-const overCost = "One call cost more than we set aside for it. It starts again when you change the limit in Our AI.";
+// What the AI stopped by itself, on the Desk and in Our AI. The keys are the names the server keeps.
+const overCost = "One call cost more than we set aside for it.";
+const stopped = {
+  words: "Ruken AI stopped its full check of words. " + overCost + " Our free checker goes on.", pictures: "Ruken AI stopped checking pictures and clips. " + overCost,
+  staff: "Ruken AI stopped helping staff. " + overCost, rest_money: "The credit for Ruken AI is used up, so it stopped its full check of posts.",
+  rest_key: "Our key for Ruken AI was turned away, so it stopped its full check of posts.",
+};
+const thenAgain = " When that's sorted out, press Try again in Our AI.";
 
 export const words = {
   help: "Help answers", before: "Earlier messages", player: "Player", maker: "Maker", notes: "Notes",
@@ -147,14 +154,13 @@ export const words = {
       title: "Staff sign-ins since yesterday", none: "Nobody signed in.", line: (name: string, time: string) => `${name} · ${time}`,
       locked: (name: string, time: string) => `${name} typed too many wrong codes at ${time}. That locks their staff sign-in for 15 minutes.`,
     },
-    // The AI stopped a kind of its own work, because one call cost more than was set aside for it. The other three show for a day
-    // after they last happened, so they say what goes on "while" it does, and never that it is over.
+    // The last three show for a day after they last happened, so they say what goes on "while" it does, and never that it is over.
     stopped: {
-      words: "Ruken AI stopped checking words. " + overCost, pictures: "Ruken AI stopped checking pictures and clips. " + overCost,
-      staff: "Ruken AI stopped helping staff. " + overCost,
+      words: stopped.words + thenAgain, pictures: stopped.pictures + thenAgain, staff: stopped.staff + thenAgain,
+      rest_money: stopped.rest_money + thenAgain, rest_key: stopped.rest_key + thenAgain,
       refused: "Ruken AI gave no answer we could use 5 times in a row. While that goes on, it takes breaks of 10 minutes and our free checker looks at new posts.",
-      key: "Our key for Ruken AI was turned away, and our free checker uses the same one. While that goes on, nothing checks new posts. People can still report them.",
-      money: "The credit for Ruken AI is used up, and our free checker was turned away too. While that goes on, nothing checks new posts. People can still report them.",
+      key: "Our key for Ruken AI was turned away, and our free checker uses the same one. While that goes on, nothing checks new posts. People can still report them." + thenAgain,
+      money: "The credit for Ruken AI is used up, and our free checker was turned away too. While that goes on, nothing checks new posts. People can still report them." + thenAgain,
     },
     looks: (name: string, n: number) => `${name} looked at personal details ${n} times in the last hour.`,
     week: { title: "Your first week", line: "Practice on past cases first. Nothing you press in practice is real.", go: "Practice now" },
@@ -172,8 +178,14 @@ export const words = {
     noRole: (room: string) => `That's in ${room}, and your job can't open ${room}. Ask a Lead.`,
     ownerOnly: (room: string) => `That's in the ${room} room, and only the owner can open it.`,
     failed: "No answer came back. Try again.",
-    off: { title: "Ruken AI is resting", line: "People do its work for now. Every game and report goes to a person." },
-    limit: { title: "Ruken AI is resting", badge: "Limit reached", line: "The AI's limit for this month is used up. The Ask box waits, and every game and report goes to a person, until the owner raises it or a new month starts." },
+    // Why it waits. The keys are the names the server keeps.
+    resting: "Ruken AI is resting", badges: { limit: "Limit reached", day: "Used up for today", over: "It stopped itself" },
+    rests: {
+      off: "People do its work for now. Every game and report goes to a person.",
+      limit: "The AI's limit for this month is used up. The Ask box waits, and every game and report goes to a person, until the owner raises it or a new month starts.",
+      day: "The AI used its share for today. The Ask box waits, and every game and report goes to a person, until tomorrow.",
+      over: overCost + " The Ask box waits, and every game and report goes to a person, until the owner starts it again.",
+    },
     empty: "Type a question first.",
   },
   find: {
@@ -221,8 +233,11 @@ export const words = {
     does: { fine: "Leave it up", no: "Take it down", unsure: "Ask a person" },
     game: { fine: "Let it in", no: "Send it back", unsure: "Ask a person" },
     media: { fine: "Let it show", no: "Keep it out", unsure: "Ask a person" },
-    off: "Our AI hasn't looked", offLine: "Ruken AI is resting, so this one is yours to decide.",
-    limitLine: "Ruken AI is resting until the owner raises this month's limit. This one is yours to decide.",
+    off: "Our AI hasn't looked",
+    rests: {
+      off: "Ruken AI is resting, so this one is yours to decide.", limit: "Ruken AI is resting until the owner raises this month's limit. This one is yours to decide.",
+      day: "Ruken AI is resting until tomorrow. This one is yours to decide.", over: "Ruken AI stopped itself until the owner starts it again. This one is yours to decide.",
+    },
   },
   queue: {
     yours: "Yours", everything: "Everything", nobodys: "Nobody's", waiting: (age: string) => `Waiting ${age}`,
@@ -508,14 +523,18 @@ export const words = {
       aiHid: (who: string, about: string) => `${who} hid ${about} until a person looks`, aiLooked: (who: string, about: string) => `${who} looked at ${about}`,
       checked: (about: string) => `Ruken checked ${about}`, aiOver: "Ruken AI cost more than expected, so that work stopped",
       aiRefused: "Ruken AI gave no answer we could use 5 times in a row", aiStopped: "Ruken AI and our free checker were turned away, so nothing checked new posts",
+      startedAi: (who: string) => `${who} started the AI again`,
     },
   },
   ai: {
     title: "Our AI", now: "Who answers now", month: "Spent this month", spent: (spent: string, limit: string) => `${spent} of a ${limit} limit`,
+    held: (amount: string) => `${amount} more is set aside for calls that aren't over.`,
+    stopped: { title: "It stopped itself", ...stopped, again: retry, ownerOnly: "Only the owner can start it again.", started: "Started again. It's in the record." },
     disagreed: (n: number, of: number) => `People disagreed with ${n} of ${of}`, noChecks: "Nobody has checked a call yet.",
     limit: {
       label: "Monthly limit, in US dollars", close: "Close to the limit", closeLine: "When it runs out, the AI's work goes to people until the owner raises it or a new month starts.",
-      reached: "Limit reached", reachedLine: "The AI's work goes to people until the owner raises it or a new month starts.", none: "No limit is set, so the AI rests.", ask: "Ask the owner to raise it", asked: "Asked the owner. It shows on the Owner room.",
+      reached: "Limit reached", reachedLine: "The AI's work goes to people until the owner raises it or a new month starts.",
+      today: "Used up for today", todayLine: "The AI may use a tenth of the limit in one day. Its work goes to people until tomorrow.", none: "No limit is set, so the AI rests.", ask: "Ask the owner to raise it", asked: "Asked the owner. It shows on the Owner room.",
       raise: "Change the limit", save: "Save the limit", saved: "Saved. It's in the record.", wrong: "Type an amount of money, like 50.", ownerOnly: "Only the owner can change the limit.",
       higher: "Type more than the limit is now.", askWhy: "Why more?", moved: "The limit changed after they asked. Say no, or set it yourself in Our AI.",
     },
@@ -568,7 +587,7 @@ export const words = {
       names: {
         cloudflare: "Cloudflare · the site, games and videos", neon: "Neon · where our data lives", twilio: "Twilio · texts", resend: "Resend · emails",
         github: "GitHub · makers' game files", sentry: "Sentry · finding bugs", posthog: "PostHog · counting visits", didit: "Didit · age checks", coinflow: "Coinflow · payments",
-        decisions: "Quick AI calls", writer: "AI writing", pictures: "Picture checks", links: "Link checks", domain: "The ruken.io name",
+        decisions: "Quick AI calls", writer: "AI writing", openai: "OpenAI · checks of new posts", pictures: "Picture checks", links: "Link checks", domain: "The ruken.io name",
       },
     },
   },
@@ -615,7 +634,7 @@ export const words = {
     askOn: "Ask to turn it back on", askedOn: "You asked to turn it back on. Waiting for a Lead or the owner.",
     isOff: (name: string) => `Off: ${name}. It's in the record.`, isOn: (name: string) => `On again: ${name}. It's in the record.`,
     up: {
-      title: "Is everything working?", working: "Working", down: "Not answering", resting: "Resting. People do its work", rests: "Resting", unchecked: "Not switched on. New pictures show at once", rules: "Working, with our own rules", practice: "Practice answers",
+      title: "Is everything working?", working: "Working", down: "Not answering", resting: "Resting. People do its work", rests: "Resting", unchecked: "Not switched on. New pictures show at once", rules: "Working, with our own rules", practice: "Practice answers", stopped: "It stopped itself",
       database: "Our data", site: "Ruken itself", decisions: "Quick AI calls", writer: "AI writing", pictures: "Picture checks", links: "Link checks",
       checked: (time: string) => `Checked ${time}`, again: "Check again", checking: "Checking…",
     },

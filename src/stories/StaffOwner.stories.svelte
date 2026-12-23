@@ -3,8 +3,8 @@
   import { Owner, type OwnerView } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {}, onagain = async () => {}, id = (letter: string) => letter.repeat(24);
-  const names = ["cloudflare", "neon", "twilio", "resend", "github", "sentry", "posthog", "didit", "coinflow", "decisions", "writer", "pictures", "links", "domain"] as const;
-  const free = ["github", "sentry", "posthog", "didit"], unused = ["coinflow", "decisions", "writer", "pictures", "links"];
+  const names = ["cloudflare", "neon", "twilio", "resend", "github", "sentry", "posthog", "didit", "coinflow", "decisions", "writer", "openai", "pictures", "links", "domain"] as const;
+  const free = ["github", "sentry", "posthog", "didit"], unused = ["coinflow", "decisions", "writer", "openai", "pictures", "links"];
   const view: OwnerView = {
     now: Date.parse("2026-12-17T18:00Z"), today: "2026-12-17", asks: [], lost: [], looks: [], away: null, ai: { spent: 12_050, limit: 40_000 },
     people: [{ id: id("s"), name: "Sam", job: "lead", ticks: [], version: "lead" }, { id: id("t"), name: "Theo", job: "checker", ticks: ["help"], version: "checker" }, { id: id("k"), name: "Kai", job: "help", ticks: [], version: "help" }],

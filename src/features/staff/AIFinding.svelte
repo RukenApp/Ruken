@@ -32,10 +32,10 @@
     {#if saw}<p><b>{w.saw}</b><br />{saw}</p>{/if}
     <p><b>{w.would}</b><br />{w[would][view.state === "unsure" ? "unsure" : view.verdict]}</p>
     <small>{w.advice} {w.from}</small>
-  {:else if view.state !== "none"}<p>{view.state === "limit" ? w.limitLine : w.offLine}</p>{/if}
+  {:else if view.state !== "none"}<p>{w.rests[view.state]}</p>{/if}
 {/snippet}
 
-<div class="finding" class:flat data-ai={view.state === "limit" ? "off" : view.state}>
+<div class="finding" class:flat data-ai={"verdict" in view || view.state === "none" ? view.state : "off"}>
   {#if flat}<b>{title}</b>{@render found()}{:else}<Tile {title}>{@render found()}</Tile>{/if}
 </div>
 

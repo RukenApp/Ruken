@@ -20,7 +20,7 @@ const uses = { twilio: true, resend: false, github: true, sentry: true, posthog:
 
 async function visit(job: Job, address: string, body?: object) {
   const userId = "job-" + job, url = new URL(origin), root = { uses, keys: "never shown", ai: { decisions: createOffDecisions(), writer: { ...createOffWriter(), name: "vendor", key: "never shown" } },
-    pictures: { name: "off" }, links: { name: "local" }, files: new MemoryFileStore(), play: {} };
+    pictures: { name: "off" }, links: { name: "local" }, looker: { name: "vendor", key: "never shown" }, files: new MemoryFileStore(), play: {} };
   const request = new Request(url, body && { method: "PUT", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params: {}, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
@@ -70,7 +70,7 @@ it("shows the Owner what waits for them alone, and counts the same on the Desk",
 it("lists who works here, and each service as set up or not, with no key", async () => {
   const view = await room(), use = Object.fromEntries(view.services.map(({ name, use }) => [name, use]));
   expect(view.people.map(({ name, job }) => [name, job])).toEqual([["checker", "checker"], ["help", "help"], ["lead", "lead"]]);
-  expect(use).toMatchObject({ cloudflare: "own", neon: "own", twilio: "own", resend: "notUsed", github: "free", sentry: "free", posthog: "notUsed", didit: "notUsed", decisions: "notUsed", writer: "own", links: "notUsed" });
+  expect(use).toMatchObject({ cloudflare: "own", neon: "own", twilio: "own", resend: "notUsed", github: "free", sentry: "free", posthog: "notUsed", didit: "notUsed", decisions: "notUsed", writer: "own", openai: "own", links: "notUsed" });
   expect(JSON.stringify(view)).not.toContain("never shown");
 });
 
