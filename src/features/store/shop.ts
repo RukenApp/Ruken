@@ -21,10 +21,13 @@ const isOver = ({ lastDay }: Pick<Extra, "lastDay">, now: Date) => lastDay !== n
 export const onSale = (extra: Pick<Extra, "offAt" | "lastDay">, game: Pick<Shelf, "state" | "releasedAt" | "makerUserId" | "storeOff">, now: Date) =>
   sells(game, now) && !game.storeOff && !extra.offAt && !isOver(extra, now);
 
-/** What Buy does for this person. Whoever may play the game may buy its extras, except the one who made it. */
+/**
+ * What Buy does for this person. Whoever may play the game may buy its extras, except the one who made it. Playing it
+ * as a playtester isn't enough: without a membership they are asked to join.
+ */
 export function buyStep(state: Store["state"], game: Shelf, viewer: Viewer | null, now: Date): BuyStep {
   if (state !== "open") return "none";
-  const play = mayPlay(game, viewer, now);
+  const play = mayPlay(game, viewer && { ...viewer, isPlaytester: false }, now);
   if ("refused" in play) return play.refused === "missing" || play.refused === "not-out" ? "none" : play.refused;
   if (play.basis === "own_game") return "none";
   // Playing one of Ruken's own games will need no account. Buying always does.

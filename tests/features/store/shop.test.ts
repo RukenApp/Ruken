@@ -44,6 +44,13 @@ it("gives every answer to what Buy does", () => {
   expect(step({ ageRating: "age_18" }, { ageBand: "under18" })).toBe("none");
   expect(step({ ageRating: "age_16" }, { ageBand: "under16" })).toBe("none");
   expect(step({ makerUserId: "player" })).toBe("none");
+  // Staff may play every game, so they may buy without a membership, and never their own game's extras.
+  expect(step({}, { isStaff: true, isMember: false })).toBe("card");
+  expect(step({ makerUserId: "player" }, { isStaff: true })).toBe("none");
+  // A playtester who isn't a member may play this game, and is asked to join before buying.
+  const playtester = { ...viewer, isMember: false, isPlaytester: true };
+  expect(buyStep("open", game, playtester, now)).toBe("join");
+  expect(buyStep("open", game, { ...playtester, isMember: true } as Viewer, now)).toBe("card");
   expect(step({ state: "taken_down", livePullId: null })).toBe("none");
   expect(step({ releasedAt: new Date(+now + 1) })).toBe("none");
   for (const state of ["paused", "store-off"] as const) expect(step({}, {}, state), state).toBe("none");
