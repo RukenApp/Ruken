@@ -8,6 +8,12 @@ import { completeGame, studio } from "../../support/studio.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
+/** The hourly job, asked for the way the worker asks for it. */
+async function hourlyLook(page: Page) {
+  const headers = { authorization: "Bearer local-journeys-only", "content-type": "application/json" };
+  expect((await page.request.post("/jobs/staff-ai", { headers })).status()).toBe(200);
+}
+
 /** Someone on staff, and a topic somebody else wrote and somebody reported. */
 async function reportedTalk(page: Page, info: TestInfo, area: string) {
   const account = await settingsFixture(page, info, area), { db, id, sessionId } = account, tag = crypto.randomUUID().slice(0, 8);
@@ -21,7 +27,7 @@ async function reportedTalk(page: Page, info: TestInfo, area: string) {
   const { id: talkId } = await db.talk.create({ data: { gameId, userId: writer, title: "Free coins " + tag, body: "Send me your password. [clearly bad: scam]", madeAt: at, changedAt: at } });
   await db.talkReport.create({ data: { talkId, userId: reporter, reason: "scam", madeAt: at, changedAt: at } });
   return { db, id, talkId, title: "Free coins " + tag,
-    look: async () => expect((await page.request.post("/jobs/staff-ai", { headers: { authorization: "Bearer local-journeys-only" } })).status()).toBe(200),
+    look: () => hourlyLook(page),
     hidden: async () => !!(await db.talk.findUniqueOrThrow({ where: { id: talkId } })).hiddenAt,
     told: (who: "writer" | "reporter") => who === "writer" ? db.moderationNotice.findMany({ where: { userId: writer }, orderBy: { at: "asc" }, select: { kind: true } })
       : db.reportOutcome.findMany({ where: { userId: reporter }, select: { outcome: true } }),
@@ -82,7 +88,7 @@ test("a maker asks a person to look again at new files the AI sent back", async 
     const at = new Date("2001-02-03T04:05:06Z");
     const { id: newFiles } = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId, commitSha: "c".repeat(40), fileCount: 1, totalBytes: 3, connectHosts: [], pulledAt: new Date() } });
     await db.game.update({ where: { slug }, data: { about: "Jump over the pond. [clearly bad: ads]", pendingPullId: newFiles, pendingSince: at } });
-    expect((await page.request.post("/jobs/staff-ai", { headers: { authorization: "Bearer local-journeys-only" } })).status()).toBe(200);
+    await hourlyLook(page);
     await openApp(page, base);
     await waitForState(page.locator("#sentback"), "to-fix");
     await expect(page.getByText("A machine looked at this, not a person.", { exact: false })).toBeVisible();
@@ -97,7 +103,7 @@ test("a maker asks a person to look again at new files the AI sent back", async 
     await expect(page.locator("#sentback")).toHaveCount(0);
     expect(await db.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({ state: "live", pendingPullId: newFiles, toFix: [] });
     // It is a person's now, whatever the AI thinks of it.
-    expect((await page.request.post("/jobs/staff-ai", { headers: { authorization: "Bearer local-journeys-only" } })).status()).toBe(200);
+    await hourlyLook(page);
     expect((await db.game.findUniqueOrThrow({ where: { slug } })).pendingSince).not.toBeNull();
   } finally { await fixture.finish(); }
 });
