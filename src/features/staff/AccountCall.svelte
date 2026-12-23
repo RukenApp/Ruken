@@ -168,4 +168,11 @@
   :global(.typing) .ask > :not(.typed) { display: none; }
   /* On a small phone the other steps would push every reason out of sight. */
   @media (max-height: 45rem) { li:not([aria-current]) { display: none; } }
+  /* On a short sideways phone the reasons still show under what happens, so a person sees that they follow. */
+  @media (max-height: 22.5rem) and (orientation: landscape) {
+    .ask { gap: var(--space-2); }
+    li[aria-current] { padding-block: var(--space-1); }
+    ol { gap: 0; }
+    section:has(ol) h3 { display: none; }
+  }
 </style>

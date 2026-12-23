@@ -412,9 +412,15 @@ test("a card stays where it is as the gamepad keyboard goes, so the next press l
 });
 
 for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }]) {
-  test(`the paused page shows both its buttons without a scroll (${size.width}x${size.height})`, async ({ page }) => {
+  test(`the paused page shows its three buttons without a scroll (${size.width}x${size.height})`, async ({ page }) => {
     await open(page, "HeldPage, paused");
     await page.setViewportSize(size);
-    for (const name of ["Get help", "Sign out"]) await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    for (const name of ["Get help", "Sign out", "Delete my account"]) await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+  });
+  test(`the strike card shows that reasons follow (${size.width}x${size.height})`, async ({ page }) => {
+    await open(page, "AccountCall strike asking");
+    await page.setViewportSize(size);
+    await expect(page.getByRole("heading", { name: "Why?" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("radio").first()).toBeInViewport();
   });
 }
