@@ -31,6 +31,7 @@
   import icons from "./library/social-icons.json";
   import PageReportCard from "./PageReport.svelte";
   import type { FollowTab, MakerScreen, PageReport, PersonTab, PersonList } from "./ports.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Sheet = "menu" | "ask" | "report" | null;
   let { profile, initialList = null, viewerHandle = null, languages, onhome, onretry, initial = null, menuState, phase, existing, following, followState, onfollow, feedback, tab, read }: {
@@ -55,7 +56,7 @@
     const opener = counts?.querySelector<HTMLButtonElement>(`[data-list="${list}"]`);
     list = null;
     await tick();
-    if (document.documentElement.dataset.way !== "pointer") opener?.focus();
+    if (document.documentElement.dataset.way !== "pointer") giveFocus(opener);
   }
   let language = $state(false);
   let actions = $state<HTMLElement>();
@@ -93,7 +94,7 @@
     immediate = undefined;
     sheet = null;
     await tick();
-    if (document.documentElement.dataset.way !== "pointer") actions?.querySelector("button")?.focus();
+    if (document.documentElement.dataset.way !== "pointer") giveFocus(actions?.querySelector("button"));
   }
 </script>
 

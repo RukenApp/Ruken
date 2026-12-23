@@ -7,6 +7,7 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import type { ParentChoice, ParentPage } from "../accounts/accounts.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Details = { kind: "ended" } | {
     kind: "open" | "yes" | "no" | "off"; name: string; age: number | null; answeredAt: Date | null;
@@ -36,7 +37,7 @@
     try {
       result = await answer(choice);
       await tick();
-      heading?.focus();
+      giveFocus(heading);
     } catch {
       failed = true;
     } finally {

@@ -18,6 +18,7 @@
   import { howAddress } from "./rooms/how.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { visit } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { view, onback, sample }: { view: PracticeView; onback?: () => void; /** For the catalogue. */ sample?: { answer?: PracticeAnswer; saving?: PracticeCall; says?: string } } = $props();
   const { locale } = getWords();
@@ -48,8 +49,8 @@
     } catch { says = words.failed; }
     saving = undefined;
     await shown();
-    if (answer) result?.focus();
-    else document.querySelector<HTMLElement>(`[data-call="${mine}"]`)?.focus();
+    if (answer) giveFocus(result);
+    else giveFocus(document.querySelector<HTMLElement>(`[data-call="${mine}"]`));
   }
 
   async function next() {
@@ -57,7 +58,7 @@
     answer = undefined;
     await shown();
     scrollTo(0, 0);
-    heading?.focus({ preventScroll: true });
+    giveFocus(heading, { preventScroll: true });
   }
 </script>
 

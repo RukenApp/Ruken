@@ -8,6 +8,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickActionWords } from "../../lib/words/actions/index.ts";
   import { send, type AppealState, type LookKind } from "./actions.browser.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Sample = { open?: boolean; typed?: string; now?: "sending" | "failed"; problem?: string; stuck?: boolean };
   let { kind, id, to, onclose, known, line: over, asked, kept, phase = $bindable("ready"), sample }: {
@@ -66,7 +67,7 @@
     standing = was ?? "asked";
     // The button that had the focus is gone.
     await tick();
-    line?.focus();
+    giveFocus(line);
   }
 </script>
 

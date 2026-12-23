@@ -12,6 +12,7 @@
   import { pickSiteWords } from "../../lib/words/site/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import type { Part } from "./long-read.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   const words = pickSiteWords(getWords().locale);
 
@@ -50,7 +51,7 @@
     open = false;
     void tick().then(() => {
       target.scrollIntoView({ block: "start" });
-      target.focus({ preventScroll: true });
+      giveFocus(target, { preventScroll: true });
     });
   }
 </script>

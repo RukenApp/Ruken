@@ -8,6 +8,7 @@
   import IconButton from "./IconButton.svelte";
   import type { PlayerState } from "../machines/player.ts";
   import { getWords } from "./words.ts";
+  import { giveFocus } from "./give-focus.ts";
 
   const words = getWords();
 
@@ -50,7 +51,7 @@
     at = Math.min(items.length - 1, Math.max(0, at + by));
     // A video control or the last Next button can disappear during this step.
     void tick().then(() => {
-      if (dialog?.open && !dialog.contains(document.activeElement)) dialog.focus();
+      if (dialog?.open && !dialog.contains(document.activeElement)) giveFocus(dialog);
     });
   }
   function keys(event: KeyboardEvent): void {
@@ -85,7 +86,7 @@
   onkeydown={keys}
   onclose={() => {
     open = false;
-    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    giveFocus(opener, { preventScroll: true });
     onclose?.();
   }}
 >

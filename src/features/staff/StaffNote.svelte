@@ -15,6 +15,7 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { NOTE_LONGEST, type Note } from "./rooms/find.browser.ts";
   import { waited } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done";
   export interface Sample { phase: Phase; typed?: string }
@@ -33,7 +34,7 @@
   let tile: HTMLElement;
   $effect.pre(() => { asking = phase === "asking" || phase === "saving" || phase === "failed"; });
   /** The card took the focus, and the button it was opened from could not take it back while the card was up. */
-  const refocus = () => void tick().then(() => tile?.querySelector("button")?.focus({ preventScroll: true }));
+  const refocus = () => void tick().then(() => giveFocus(tile?.querySelector("button"), { preventScroll: true }));
 
   function close() {
     typed = "";
