@@ -1,56 +1,43 @@
 <script module lang="ts">
-  import type { ComponentProps } from "svelte";
   import { defineMeta } from "@storybook/sveltekit";
   import { GamePageScreen, previewLook, type GamePage } from "../features/games/games.browser.ts";
-  import { StorePage, StoreTile } from "../features/store/store.browser.ts";
+  import { failedStore, pageOf, StorePage, StoreTile, tileOf } from "../features/store/store.browser.ts";
   import { words as w } from "../lib/words/store/en.ts";
   import sets from "./game-sets.json";
   import shot from "../../tests/support/sample-game/0.jpg";
 
   const { Story } = defineMeta({ title: "Games/Store" });
   const maker = "Pixel Fern";
-  type View = ComponentProps<typeof StorePage>["store"];
-  type Row = View["extras"][number];
-  /** The server writes these words (rows.ts). A story writes the same ones, a row at a time. */
-  function row(name: string, says: string, state: Row["state"], price = "$2.99", more: Partial<Row> = {}): Row {
-    const pass = more.kind === "pass";
-    return {
-      id: name.replaceAll(" ", "-"), code: "sample", kind: "keep", name, says, priceCents: 299, version: 1, picture: shot, lastDay: null,
-      owned: state === "owned", over: state === "season-over", state, kicker: pass ? w.pass : undefined,
-      action: { buy: pass ? w.buyPass(name, price) : w.buy(price), owned: w.owned, "price-only": price, "season-over": undefined }[state], ...more,
-    };
-  }
+  type Store = Parameters<typeof pageOf>[0];
+  type Row = Store["rows"][number];
+  const row = (name: string, says: string, priceCents = 299, more: Partial<Row> = {}): Row => ({
+    id: name.replaceAll(" ", "-"), code: "sample", kind: "keep", name, says, priceCents, version: 1, picture: shot, lastDay: null, owned: false, over: false, ...more,
+  });
   // The longest name and words an extra may have.
   const longName = "Thunderstorm Lighthouse Adventures Boxes";
   const longSays = "Thirty stormy levels round the lighthouse, with a lantern to carry and a boat to steer. ".repeat(4).slice(0, 300);
-  const pass = (state: Row["state"], name = "Season 2 pass") =>
-    row(name, "Every level added this season, and a gold lily pad.", state, "$4.99", { kind: "pass", note: w.until("January 31, 2027") });
-  const ended = row("Season 1 pass", "Every level added in the first season.", "season-over", "$2.99", { kind: "pass", note: w.over });
-  const extras = (state: Row["state"]) => [
-    row("Frog Island", "Twelve new levels on an island with its own music.", state),
-    row("Party hats", "Six hats for your frog. They change how it looks, not how it jumps.", "owned"),
-    row(longName, longSays, state, "$39.99", { picture: null }),
-    row("Pond songs", "Ten songs to hop to.", state),
+  const pass = row("Season 2 pass", "Every level added this season, and a gold lily pad.", 499, { kind: "pass", lastDay: "2027-01-31" });
+  const ended = row("Season 1 pass", "Every level added in the first season.", 299, { kind: "pass", lastDay: "2026-10-31", over: true });
+  const hats = row("Party hats", "Six hats for your frog. They change how it looks, not how it jumps.", 199, { owned: true });
+  const extras = [
+    row("Frog Island", "Twelve new levels on an island with its own music."), hats,
+    row(longName, longSays, 3999, { picture: null }), row("Pond songs", "Ten songs to hop to."),
   ];
-  const stores: Record<string, Partial<View>> = {
-    ready: { pass: pass("buy"), once: w.page.once, extras: [...extras("buy"), ended] },
-    "extras only": { extras: extras("buy") },
-    "long pass": { pass: { ...pass("buy", longName), says: longSays, picture: null }, once: w.page.once },
-    owned: { pass: pass("owned"), extras: extras("owned") },
-    "season over": { pass: ended, extras: extras("buy").slice(0, 1) },
-    "own game": { pass: pass("price-only"), extras: extras("price-only") },
-    paused: { state: "paused", heading: w.paused, pass: pass("price-only"), extras: extras("price-only") },
-    "store-off": { state: "store-off", heading: w.paused, extras: extras("owned").slice(0, 2) },
-    none: { state: "none", heading: w.tile.none, line: w.tile.noneLine(maker) },
-    failed: { state: "failed", heading: w.page.failed, line: w.page.failedLine },
+  const owned = (rows: Row[]) => rows.map(one => ({ ...one, owned: true }));
+  const store = (rows: Row[], more: Partial<Store> = {}): Store => ({ state: "open", step: "card", rows, ...more });
+  /** What the server reads. The words are written by its own functions, as on the page. */
+  const stores: Record<string, Store> = {
+    ready: store([pass, ...extras, ended]),
+    "extras only": store(extras),
+    "long pass": store([{ ...pass, name: longName, says: longSays, picture: null }]),
+    owned: store(owned([pass, ...extras])),
+    "season over": store([extras[0]!, ended]),
+    "own game": store([pass, ...extras], { step: "none" }),
+    paused: store([pass, ...extras], { state: "paused", step: "none" }),
+    "store-off": store(owned(extras.slice(0, 2)), { state: "store-off", step: "none" }),
+    none: store([]),
   };
-  function view(name: string, tile: boolean): View {
-    const store: View = { state: "ready", title: w.title, extras: [], ...stores[name] };
-    const count = store.extras.length + (store.pass ? 1 : 0);
-    if (tile) return { ...store, line: store.line ?? w.tile.from(maker), more: count ? w.tile.all(count) : undefined,
-      extras: store.extras.filter(one => !one.over).slice(0, 3) };
-    return { ...store, more: store.pass && count > 1 ? w.page.more : undefined, last: count ? w.page.noRefunds : undefined };
-  }
+  const view = (name: string, draw: typeof pageOf | typeof tileOf) => stores[name] ? draw(stores[name], maker, w, "en")! : failedStore(w);
   const game: GamePage = {
     state: "ready", name: "Moss Runner", slug: "moss-runner", maker, signedIn: true, needsCheck: false,
     about: "Run, jump and float through a mossy forest.", age: "age_7", marks: [], tags: ["Arcade"], controls: ["gamepad"],
@@ -62,12 +49,12 @@
 </script>
 {#snippet onGame(name: string, themed = false)}
   <GamePageScreen game={{ ...game, look: themed ? look : null }} onback={() => {}}>
-    {#snippet store()}<StoreTile store={view(name, true)} {retry} />{/snippet}
+    {#snippet store()}<StoreTile store={view(name, tileOf)} {retry} />{/snippet}
   </GamePageScreen>
 {/snippet}
 {#snippet onPage(name: string, themed = false)}
   <GamePageScreen game={{ ...game, look: themed ? look : null }} inner="store" onback={() => {}}>
-    {#snippet store()}<StorePage store={view(name, false)} {retry} />{/snippet}
+    {#snippet store()}<StorePage store={view(name, pageOf)} {retry} />{/snippet}
   </GamePageScreen>
 {/snippet}
 <Story asChild name="tile ready">{@render onGame("ready")}</Story>

@@ -148,6 +148,7 @@
     return () => clearInterval(timer);
   });
 </script>
+{#snippet store()}<StoreSlot />{/snippet}
 {#if data.editor && data.game.state === "ready"}
   {#key data.game.slug}
     {#await loadThemeEditor() then ThemeEditor}
@@ -162,7 +163,7 @@
 {/if}
 {#if !revealed || !data.first}
   {#key data.game.state === "ready" ? data.game.slug : data.game.state}
-    <GamePageScreen game={data.game} result={data.result} ondismiss={dismissResult} onback={back} {visit}
+    <GamePageScreen game={data.game} store={data.storeTile ? store : undefined} result={data.result} ondismiss={dismissResult} onback={back} {visit}
       {now} own={data.actions?.own} handle={data.actions?.handle} staff={data.staff} asking={actions?.commands.asking || !!actions?.card || actions?.signing}
       following={actions?.follow?.on} followState={actions?.follow?.phase} onfollow={actions?.follow?.tap}
       updates={actions?.bell?.on} updatesState={actions?.bell?.phase} onupdates={actions?.bell?.tap}
@@ -193,7 +194,6 @@
       {/snippet}
       {#snippet feedback()}{#if actions}<PageFeedback commands={actions.commands} />{/if}{/snippet}
       {#snippet reviews()}<ReviewsSlot />{/snippet}
-      {#snippet store()}<StoreSlot />{/snippet}
       {#snippet talks()}<TalksSlot />{/snippet}
       {#snippet sendCard(onclose, onsignin)}
         {#if sharing && data.game.state === "ready"}

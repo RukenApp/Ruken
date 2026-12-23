@@ -23,3 +23,27 @@ for (const story of Object.values(entries).filter(entry => entry.title === "Game
       await checkAxe(page);
     }
   });
+
+test("the store goes right across the game page, with three extras side by side", async ({ page }) => {
+  const [tile, whole] = Object.values(entries).filter(entry => entry.title === "Games/Store" && /^(?:tile|page) ready$/.test(entry.name))
+    .sort((a, b) => b.name.localeCompare(a.name));
+  const box = (selector: string) => page.locator(selector).first().evaluate(one => one.getBoundingClientRect().toJSON() as DOMRect);
+  for (const [name, { viewport }] of Object.entries(LAYOUTS)) {
+    await page.setViewportSize(viewport);
+    await page.goto(storyPath(tile!.id));
+    await storyHasSettled(page);
+    const store = await box('[data-store="tile"]'), main = await box("main.bento");
+    expect(main.width - store.width, name).toBeLessThanOrEqual(33);
+    // A phone held upright shows the pass and the way to the rest.
+    const tops = await page.locator(".extras .extra:visible").evaluateAll(all => all.map(one => one.getBoundingClientRect().top));
+    expect([tops.length, new Set(tops).size], name).toEqual(name === "phone" ? [0, 0] : [3, 1]);
+    const pictures = page.locator(".extra .art:visible");
+    for (const ratio of await pictures.evaluateAll(all => all.map(one => one.clientWidth / one.clientHeight))) expect(ratio, name).toBeCloseTo(2, 1);
+
+    await page.goto(storyPath(whole!.id));
+    await storyHasSettled(page);
+    const picture = await box(".big .art"), said = await box(".big .words");
+    expect(picture.width / picture.height, name).toBeCloseTo(16 / 9, 1);
+    expect(said.left >= picture.right, name).toBe(name === "sideways");
+  }
+});

@@ -23,10 +23,11 @@
 
 <style>
   .store, .list { display: grid; gap: var(--space-4); min-width: 0; }
+  .list { padding: var(--space-4); border-radius: var(--radius-tile); background: var(--pg-card); }
+  .list > :global(* + *) { padding-top: var(--space-4); border-top: var(--line) solid var(--wash); }
   h1, h2 { margin: 0; font: var(--pg-title-weight) var(--title-md) / var(--line-tight) var(--pg-font); }
   h2 { font-size: var(--title-sm); }
   section { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-tile); background: var(--pg-card); }
   strong { font-weight: var(--weight-strong); }
   p { margin: 0; color: var(--pg-soft); font-size: var(--text-sm); }
-  @media (min-width: 43rem) and (min-height: 31.3125rem) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

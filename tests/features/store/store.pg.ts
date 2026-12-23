@@ -6,8 +6,9 @@ import { storeId } from "../../../scripts/seed-store.ts";
 import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { gamePage } from "../../../src/features/games/games.ts";
 import { setLimit } from "../../../src/features/people/people.ts";
-import { ownedCodes, storeOf } from "../../../src/features/store/store.ts";
+import { ownedCodes, storeOf, tileOf } from "../../../src/features/store/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { words as w } from "../../../src/lib/words/store/en.ts";
 import { load as gameLoad } from "../../../src/routes/g/[slug]/+page.server.ts";
 import { load as storeLoad } from "../../../src/routes/g/[slug]/store/+page.server.ts";
 import { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -98,8 +99,22 @@ it("shows prices and no Buy while buying is paused, and only what you own while 
   await database.prisma.gameStoreOff.create({ data: { gameId: id, why: "test", byId: "seed-staff-lead", at: new Date(clock.epochMs()) } });
   try {
     expect(await read()).toMatchObject({ state: "store-off", step: "none", rows: [{ code: "frog-island", owned: true }] });
-    expect(await read(null)).toMatchObject({ state: "store-off", rows: [] });
+    expect(tileOf((await read())!, "Test Maker", w, "en")).toMatchObject({ heading: w.paused, more: "1 extra", extras: [{ code: "frog-island", state: "owned" }] });
+    const stranger = (await read(null))!;
+    expect(stranger).toMatchObject({ state: "store-off", rows: [] });
+    expect(tileOf(stranger, "Test Maker", w, "en")).toBeNull();
   } finally { await database.prisma.gameStoreOff.delete({ where: { gameId: id } }); }
+}));
+
+it("still shows an owner the one extra its maker took out, after what is on sale", () => inside(async () => {
+  const where = { gameId_code: { gameId: id, code: "frog-island" } }, extras = database.prisma.gameExtra;
+  await extras.update({ where, data: { offAt: new Date("2026-12-19T12:00:00Z") } });
+  try {
+    const mine = (await read())!;
+    expect(mine.rows.map(({ code, owned }) => [code, owned])).toEqual([["season-2-pass", false], ["party-hats", false], ["frog-island", true], ["season-1-pass", false]]);
+    expect(tileOf(mine, "Test Maker", w, "en")!.extras).toMatchObject([{ code: "party-hats", state: "buy" }, { code: "frog-island", state: "owned", action: "You have this" }]);
+    expect(await codes(null)).toEqual(["season-2-pass", "party-hats", "season-1-pass"]);
+  } finally { await extras.update({ where, data: { offAt: null } }); }
 }));
 
 it("leaves the store out of a game page with nothing in it, but not for someone who owns an extra", () => inside(async () => {
@@ -130,9 +145,10 @@ it("shows no trace of a store while buying is off, and a game is still told what
   const off = await gameLoad(event(true)) as { storeTile: unknown };
   expect(off.storeTile).toBeNull();
   expect(JSON.stringify(off)).not.toMatch(/priceCents|season-2-pass|Frog Island|\$\d/);
-  expect(queries.filter(query => query.includes('"GameExtra"'))).toEqual([]);
   const refused = await Promise.resolve(storeLoad(event(true))).catch((thrown: unknown) => thrown);
   expect(isHttpError(refused, 404)).toBe(true);
+  // Neither page asked for an extra.
+  expect(queries.filter(query => query.includes('"GameExtra"'))).toEqual([]);
   expect(await ownedCodes(buyer, id)).toEqual(["frog-island"]);
 
   queries = [];
