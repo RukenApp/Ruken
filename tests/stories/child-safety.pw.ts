@@ -114,6 +114,26 @@ test("a reported case asks for its account to be closed for good, and says who a
   expect(sent).toEqual([press, press]);
 });
 
+test("a wrong call says what it clears before it is pressed, and takes it off the page", async ({ page }) => {
+  await answers(page);
+  await open(page, "ChildSafety case");
+  await expect(room(page)).toContainText("+12025550123");
+  await button(page, "This isn't harm").click();
+  const sure = page.getByRole("dialog", { name: "Not harm?" });
+  await expect(sure).toContainText("It goes back to Held");
+  await expect(sure).toContainText("We clear their name, phone number and everything else we copied about them. You can't undo this.");
+  await sure.getByRole("button", { name: "This isn't harm", exact: true }).click();
+  await expect(room(page)).toHaveAttribute("data-state", "closed");
+  for (const story of [undefined, "ChildSafety case closed"]) {
+    if (story) await open(page, story);
+    await expect(room(page)).toContainText("The lock was a mistake and nothing was reported, so we cleared who they are.");
+    for (const gone of ["+12025550123", "Sample Person", "192.0.2.61"]) await expect(room(page)).not.toContainText(gone);
+  }
+  // With no page to go back to, the picture is deleted, and the card says so first.
+  await open(page, "ChildSafety case not harm, account gone");
+  await expect(sure).toContainText("Their account is gone, so we delete the picture.");
+});
+
 test("each link in the room says which case or account it opens", async ({ page }) => {
   await open(page, "ChildSafety list");
   const names = await room(page).getByRole("link").allTextContents();

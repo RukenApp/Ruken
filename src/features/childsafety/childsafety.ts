@@ -6,8 +6,9 @@ export type * from "./ports.ts";
 export { closeCase, everLocked, lastLock, lockedAmong, lockEnds, MOVING, openCase, safetyRows, startReturn, uploaderOf } from "./repository.ts";
 
 /**
- * Finishes moving one case's file, or every one that isn't finished. A move that fails is only tried again later: the case
- * is locked and its file unserved without it. What went wrong stays out of the error, which could hold a key.
+ * Finishes one case, or every one that isn't finished: the move of its file, and what a wrong call clears. One that
+ * fails is only tried again later: the file of a case that stands is locked and unserved without it. What went wrong stays
+ * out of the error, which could hold a key.
  */
 export async function settleCases(files: FileStore, only?: string) {
   for (const id of only ? [only] : await safetyRows().unsettled()) {

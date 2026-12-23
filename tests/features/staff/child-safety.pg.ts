@@ -567,12 +567,96 @@ it("keeps the case and its file when the account is deleted, before or while it 
   expect(await db.user.findUniqueOrThrow({ where: { id: "leo" } })).toMatchObject({ phoneNumber: null });
   // What was copied is still there for the report, and so is the picture.
   const view = await openCase(first.row.id);
-  expect([view.facts.phone, view.facts.signIns[0]!.ip, view.name]).toEqual(["+13125550100", "203.0.113.0", "Name of leo"]);
+  expect([view.facts!.phone, view.facts!.signIns[0]!.ip, view.name]).toEqual(["+13125550100", "203.0.113.0", "Name of leo"]);
   expect((await press(answer, ava, view.id, { do: "show" })).status).toBe(200);
-  // With no page to go back to, a wrong call closes the case and the file stays where it is.
-  expect(await (await press(answer, ava, view.id, { do: "not-harm" })).json()).toEqual({ result: "kept" });
-  expect(await bytesAt(first.row.lockedKey)).toEqual([...plain]);
-  expect(await db.mediaCheck.count()).toBe(0);
+});
+
+it("deletes the picture of a wrong call whose page is gone, and never one that was reported or still waits", async () => {
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  const wrong = await locked(), late = await locked("banner"), told = await locked(), unanswered = await locked("banner");
+  expect((await press(answer, ava, told.row.id, { do: "report", number: "123456789" })).status).toBe(204);
+  await requestDeletion(deps, "leo");
+  clock.advance(15 * DAY);
+  expect(await purgeDueAccounts(deps)).toBe(1);
+  const others = () => db.childSafetyCase.findMany({ where: { id: { in: [told.row.id, unanswered.row.id] } }, orderBy: { id: "asc" } }), before = await others();
+  expect(await (await press(answer, ava, wrong.row.id, { do: "not-harm" })).json()).toEqual({ result: "deleted" });
+  expect([await bytesAt(wrong.key), await bytesAt(wrong.row.lockedKey), await db.mediaCheck.count()]).toEqual([null, null, 0]);
+  // One the store couldn't delete is taken by the hourly job.
+  const quiet = spyOn(sentry, "captureException").mockImplementation(() => ""), mend = breaks("delete", /^locked/);
+  expect(await (await press(answer, ava, late.row.id, { do: "not-harm" })).json()).toEqual({ result: "deleted" });
+  mend();
+  quiet.mockRestore();
+  expect(await bytesAt(late.row.lockedKey)).toEqual([...plain]);
+  await hourly();
+  expect(await bytesAt(late.row.lockedKey)).toBeNull();
+  for (const { row } of [wrong, late]) expect(await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } }))
+    .toEqual({ ...row, facts: {}, notHarmAt: expect.any(Date), notHarmById: "ava", settledAt: expect.any(Date) });
+  expect(await others()).toEqual(before);
+  for (const { row } of [told, unanswered]) expect(await bytesAt(row.lockedKey)).toEqual([...plain]);
+});
+
+it("clears what was copied about the person in the same change as a wrong call, and keeps that it was locked, when and by whom", async () => {
+  const { row } = await locked(), other = await locked("banner"), now = (id = row.id) => db.childSafetyCase.findUniqueOrThrow({ where: { id } });
+  // When the answer can't be kept, nothing was cleared.
+  await db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT nothing_new CHECK (action <> 'child_safety.not_harm') NOT VALID`;
+  try { await expect(press(answer, ava, row.id, { do: "not-harm" })).rejects.toThrow(); }
+  finally { await db.$executeRaw`ALTER TABLE "StaffRecord" DROP CONSTRAINT nothing_new`; }
+  expect(await now()).toMatchObject({ facts: row.facts, notHarmAt: null });
+  expect((await press(answer, ava, row.id, { do: "not-harm" })).status).toBe(200);
+  const after = await now();
+  expect(after).toEqual({ ...row, facts: {}, notHarmAt: expect.any(Date), notHarmById: "ava", settledAt: expect.any(Date) });
+  expect(JSON.stringify(after)).not.toMatch(/Name of|\+1312|203\.0|paper\.test|2010-03-04|"IL"/);
+  expect((await lines("child_safety.not_harm")).at(-1)).toMatchObject({ actorId: "ava", subjectId: row.id, detail: { back: true, cleared: true } });
+  expect(await openCase(row.id)).toMatchObject({ name: null, facts: null, uploaderId: "leo", lockedAt: row.lockedAt.toISOString(), lockedBy: "Name of rae" });
+  expect((await cases()).map(({ id, name }) => [id, name])).toEqual([[other.row.id, "Name of leo"], [row.id, null]]);
+  // One that still waits keeps all of it.
+  expect(await now(other.row.id)).toEqual(other.row);
+});
+
+it("clears nothing of a case that waits or was reported, and the database refuses to", async () => {
+  const unanswered = await locked(), told = await locked("banner");
+  expect((await press(answer, ava, told.row.id, { do: "report", number: "123456789" })).status).toBe(204);
+  expect((await press(answer, ava, told.row.id, { do: "not-harm" })).status).toBe(409);
+  await hourly();
+  const both = () => db.childSafetyCase.findMany({ orderBy: { lockedAt: "asc" } }), before = await both(), wrong = { notHarmAt: sent, notHarmById: "ava" };
+  expect(before.map(({ facts }) => facts)).toEqual([unanswered.row.facts, told.row.facts]);
+  const none = { reportNumber: null, reportedAt: null, reportedById: null };
+  for (const [{ row }, data] of [[unanswered, { facts: {} }], [told, { facts: {} }], [told, { ...wrong, facts: {} }], [told, { ...none, ...wrong, facts: {} }],
+    [unanswered, { ...wrong, facts: { name: "Someone" } }], [unanswered, { ...wrong, facts: {}, uploaderId: "mia" }]] as const)
+    await expect((async () => { await db.childSafetyCase.update({ where: { id: row.id }, data }); })(), JSON.stringify(data)).rejects.toThrow();
+  expect(await both()).toEqual(before);
+});
+
+it("answers a wrong call once when it is pressed twice at once, and never both clears and reports a case", async () => {
+  const { key, row } = await locked(), wrong = (id: string) => press(answer, ava, id, { do: "not-harm" });
+  expect((await Promise.all([wrong(row.id), wrong(row.id)])).map(({ status }) => status).sort()).toEqual([200, 409]);
+  expect([(await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } })).facts, await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([{}, [...plain], null]);
+  expect(await lines("child_safety.not_harm")).toHaveLength(1);
+  for (let round = 0; round < 4; round++) {
+    const { row: one } = await locked(), presses = [() => wrong(one.id), () => press(answer, ava, one.id, { do: "report", number: "123456789" })];
+    const said = await Promise.all((round % 2 ? presses : presses.toReversed()).map(go => go()));
+    const { facts, reportNumber, notHarmAt } = await db.childSafetyCase.findUniqueOrThrow({ where: { id: one.id } });
+    expect(said.filter(({ status }) => status === 409)).toHaveLength(1);
+    expect([facts, reportNumber, !!notHarmAt]).toEqual(reportNumber ? [one.facts, "123456789", false] : [{}, null, true]);
+  }
+});
+
+it("finishes the wrong calls from before they cleared anything, and touches no other case", async () => {
+  const back = await locked(), stuck = await locked("banner"), unanswered = await locked(), told = await locked("banner");
+  expect((await press(answer, ava, told.row.id, { do: "report", number: "123456789" })).status).toBe(204);
+  // As the version before left them: one went back to Held, and the file of one whose page was gone stayed locked.
+  await files.put(back.key, plain);
+  await files.delete(back.row.lockedKey);
+  await db.mediaCheck.create({ data: { id: back.id, ownerId: "leo", kind: "photo", key: back.key, state: "held", at: sent } });
+  for (const { row } of [back, stuck]) await db.childSafetyCase.update({ where: { id: row.id }, data: { notHarmAt: sent, notHarmById: "ava", settledAt: sent } });
+  const others = () => db.childSafetyCase.findMany({ where: { id: { in: [unanswered.row.id, told.row.id] } }, orderBy: { id: "asc" } }), before = await others();
+  await hourly();
+  await hourly();
+  for (const { row } of [back, stuck]) expect(await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } }))
+    .toEqual({ ...row, facts: {}, notHarmAt: sent, notHarmById: "ava", settledAt: expect.any(Date) });
+  expect([await bytesAt(back.key), await bytesAt(back.row.lockedKey), await bytesAt(stuck.key), await bytesAt(stuck.row.lockedKey)]).toEqual([[...plain], null, null, null]);
+  expect(await others()).toEqual(before);
+  for (const { row } of [unanswered, told]) expect(await bytesAt(row.lockedKey)).toEqual([...plain]);
 });
 
 it("goes one way when a lock and another press, a removal or the deletion land at once", async () => {

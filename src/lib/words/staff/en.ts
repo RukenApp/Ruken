@@ -355,6 +355,7 @@ export const words = {
     show: "Show the picture", showing: "Opening…", hide: "Hide it", picture: "The locked picture", showLine: "Each time you open it goes in the record.",
     showFailed: "We couldn't open it. Try again.",
     facts: "What we know", factsLine: "We copied this when it was locked. It stays, even if the account goes.", copy: "Copy all of it",
+    cleared: "Details cleared", factsCleared: "The lock was a mistake and nothing was reported, so we cleared who they are.",
     fact: {
       what: "What it is", file: "Type of file", sent: "Sent", seen: "Could others see it", locked: "Locked", account: "Account", name: "Name", address: "Page",
       phone: "Phone", paidWith: "Email they pay with", adultOn: "Day they turn 18", place: "Country and region", joined: "Joined Ruken", signIn: "Signed in",
@@ -368,7 +369,8 @@ export const words = {
     sure: (number: string) => `Is ${number} right?`, sureLine: "You can't change it later. The case is kept for good.",
     by: (name: string, age: string) => `Reported by ${name} · ${age}. Kept safe.`, you: "you", numberWas: (number: string) => `Report number ${number}`,
     wrong: "This isn't harm", wrongSure: "Not harm?", wrongLine: "It goes back to Held, and someone decides there as usual.",
-    back: "It's back in Held.", kept: "Closed. The page is gone, so the picture stays locked.", closed: (age: string) => `You said it isn't harm · ${age}.`,
+    wrongGone: "Their account is gone, so we delete the picture.", wrongClears: "We clear their name, phone number and everything else we copied about them. You can't undo this.",
+    back: "It's back in Held.", deleted: "Closed. The page is gone, so the picture goes too.", closed: (age: string) => `You said it isn't harm · ${age}.`,
     closeTitle: "The account", closeLine: "If you close it, they read that they broke our rules. Nothing they see says what you reported.",
     closeWhy: "The second person can't open this case, so say enough for them to answer.",
   },

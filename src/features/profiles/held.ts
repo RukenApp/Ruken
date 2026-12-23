@@ -39,13 +39,13 @@ export async function lockHeld(id: string, by: Decider, files: FileStore, clock?
   return picture ? lockPicture(picture, by, "held", files, clock) : "gone";
 }
 
-/** Puts a picture that was locked by mistake back in Held, for a decision like any other. */
+/** Puts a picture that was locked by mistake back in Held, for a decision like any other, or deletes it when its page is gone. */
 export async function returnLocked(caseId: string, by: Decider, files: FileStore, clock: Clock = systemClock) {
   for (;;) {
     if (!await startReturn(caseId, by)) return "off";
     const result = await returnMedia(caseId, by, files, clock);
     if (result === "again") continue;
-    if (result === "back") await settleCases(files, caseId);
+    if (result === "back" || result === "deleted") await settleCases(files, caseId);
     return result;
   }
 }

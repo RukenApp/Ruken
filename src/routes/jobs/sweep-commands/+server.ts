@@ -5,7 +5,8 @@ import { hasJobSecret } from "../../../lib/server/job-secret.ts";
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   if (!hasJobSecret(request, locals.root.jobs.secret)) return empty(404);
-  // Moves of locked files that stopped halfway. It deletes no case, and no file without a whole copy.
+  // Moves of locked files that stopped halfway, and wrong calls that aren't finished. It deletes no case, and no file of one that
+  // stands without a whole copy.
   await settleCases(locals.root.files);
   return Response.json({ removed: await sweepCommands() }, { headers: noStore });
 };

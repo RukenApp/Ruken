@@ -8,7 +8,8 @@ import { appendRecord, type Press } from "../record/record.ts";
 import { bringBack, quarantine } from "./move.ts";
 import type { CaseRow, SafetyCase, SafetyFacts, SafetyKind } from "./ports.ts";
 
-// The cases of what could harm a child (staff spec, section 5.5). Nothing here deletes one, and the database refuses to.
+// The cases of what could harm a child (staff spec, section 5.5). Nothing here deletes one, and the database refuses to. What
+// was copied about the person is cleared by a wrong call, and the database refuses that for any other case.
 
 type Tx = Prisma.TransactionClient;
 /** A move reads and writes a whole file inside its transaction. */
@@ -33,6 +34,9 @@ async function factsOf(tx: Tx, userId: string): Promise<SafetyFacts> {
       ip: ipAddress, from: (userAgent ?? "").replace("|", ", "), at: createdAt.toISOString(), seen: updatedAt.toISOString() })),
   };
 }
+
+/** What a case still holds about the person: null once a wrong call cleared it. */
+const copied = (facts: Prisma.JsonValue) => Object.keys(facts as SafetyFacts).length ? facts as SafetyFacts : null;
 
 /** Writes the case, in the transaction that takes the thing out of every other press's reach. */
 export async function openCase(tx: Tx, locked: {
@@ -85,9 +89,10 @@ export const startReturn = (id: string, by: Decider, db = prisma()) => db.$trans
 });
 
 /**
- * Answers that it isn't harm, while nothing is reported. With somewhere to put the file back, it is there, whole, before
- * this answers, and its locked copy goes later. With nowhere, it stays locked. `again` is a case that something settled since
- * `startReturn`, which has to come first once more.
+ * Answers that it isn't harm, while nothing is reported, and clears what was copied about the person in the same change.
+ * With somewhere to put the file back, it is there, whole, before this answers. `settleCase` then takes the locked copy, which
+ * is the only one when there was nowhere. `again` is a case that something settled since `startReturn`, which has to come
+ * first once more.
  */
 export async function closeCase(tx: Tx, id: string, files: FileStore, press: Press, at: Date, back: boolean) {
   const found = await hold(tx, id);
@@ -95,8 +100,8 @@ export async function closeCase(tx: Tx, id: string, files: FileStore, press: Pre
   if (back && found.settledAt) return "again";
   if (back) await bringBack(files, found, stillHeld(tx));
   else if (!found.settledAt) await quarantine(files, found, stillHeld(tx));
-  await tx.childSafetyCase.update({ where: { id }, data: { notHarmAt: at, notHarmById: press.actorId, settledAt: back ? null : found.settledAt ?? at } });
-  await appendRecord(tx, { ...line(press, at, "child_safety.not_harm", id), detail: { back } });
+  await tx.childSafetyCase.update({ where: { id }, data: { notHarmAt: at, notHarmById: press.actorId, settledAt: null, facts: {} } });
+  await appendRecord(tx, { ...line(press, at, "child_safety.not_harm", id), detail: { back, cleared: true } });
   return found;
 }
 
@@ -118,19 +123,22 @@ async function dropLocked(tx: Tx, { key, lockedKey }: { key: string; lockedKey: 
   return true;
 }
 
-/** Finishes the move of a case's file, or of the locked copy a wrong call left. Doing it again changes nothing. */
+/**
+ * Finishes the move of a case's file, or takes the locked copy a wrong call left. A wrong call from before they cleared anything
+ * is finished here too. Doing it again changes nothing.
+ */
 export const settleCase = (id: string, files: FileStore, clock: Clock = systemClock, db = prisma()) => db.$transaction(async tx => {
   const found = await hold(tx, id);
-  if (!found || found.settledAt) return;
+  if (!found || found.settledAt && !(found.notHarmAt && copied(found.facts))) return;
   if (!found.notHarmAt) await quarantine(files, found, stillHeld(tx));
   else if (!await dropLocked(tx, found, files)) return;
-  await tx.childSafetyCase.update({ where: { id }, data: { settledAt: new Date(clock.epochMs()) } });
+  await tx.childSafetyCase.update({ where: { id }, data: { settledAt: new Date(clock.epochMs()), ...found.notHarmAt && { facts: {} } } });
 }, MOVING);
 
 const rowOf = { id: true, kind: true, facts: true, lockedAt: true, reportedAt: true, notHarmAt: true } as const;
 type Row = Prisma.ChildSafetyCaseGetPayload<{ select: typeof rowOf }>;
 const shown = ({ id, kind, facts, lockedAt, reportedAt, notHarmAt }: Row): CaseRow => ({
-  id, kind: kind as SafetyKind, name: (facts as SafetyFacts).name, lockedAt: lockedAt.toISOString(),
+  id, kind: kind as SafetyKind, name: copied(facts)?.name ?? null, lockedAt: lockedAt.toISOString(),
   reportedAt: reportedAt?.toISOString() ?? null, notHarmAt: notHarmAt?.toISOString() ?? null,
 });
 
@@ -149,7 +157,9 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
       const { _count: count, _min: { lockedAt } } = await db.childSafetyCase.aggregate({ where: open, _count: true, _min: { lockedAt: true } });
       return lockedAt && { count, since: lockedAt.toISOString() };
     },
-    unsettled: async () => (await db.childSafetyCase.findMany({ where: { settledAt: null }, select: { id: true } })).map(({ id }) => id),
+    /** Those `settleCase` has something to do for. */
+    unsettled: async () => (await db.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "ChildSafetyCase" WHERE "settledAt" IS NULL OR ("notHarmAt" IS NOT NULL AND facts <> '{}'::jsonb)`).map(({ id }) => id),
     /** Writes down that the case was opened, and only then reads it. */
     async open(id: string, press: Press): Promise<SafetyCase | null> {
       if (!await db.childSafetyCase.count({ where: { id } })) return null;
@@ -157,7 +167,7 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
       const found = await db.childSafetyCase.findUniqueOrThrow({ where: { id } });
       const names = await db.user.findMany({ where: { id: { in: [found.lockedById, found.reportedById ?? found.lockedById] } }, select: { id: true, name: true } });
       const nameOf = (userId: string | null) => names.find(({ id }) => id === userId)?.name ?? null;
-      return { ...shown(found), uploaderId: found.uploaderId, sentAt: found.sentAt?.toISOString() ?? null, wasUp: found.wasUp, facts: found.facts as SafetyFacts,
+      return { ...shown(found), uploaderId: found.uploaderId, sentAt: found.sentAt?.toISOString() ?? null, wasUp: found.wasUp, facts: copied(found.facts),
         type: found.key.split(".").at(-1)!, moving: !found.settledAt, reportNumber: found.reportNumber,
         lockedBy: nameOf(found.lockedById), reportedBy: nameOf(found.reportedById) };
     },

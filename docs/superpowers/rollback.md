@@ -38,6 +38,7 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 
 | Back past | What the older version does |
 |---|---|
+| Wrong locks clear their details (`slice8_wrong_lock_clears`) | Stops clearing them. In the Owner's list a case that was cleared has `undefined` for a name, and its page doesn't open. Every other case opens and can be reported. Leave the migration in place |
 | #276, Set up | Ignores every switch: anything turned off, such as joining or sending games, is open again |
 | #264, gone for good | Lets a banned phone number join again |
 | #254, suspensions | Stops enforcing them, for sign-ins and for computer keys. Every suspended account is back |
@@ -46,7 +47,7 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 | #238, held pictures | Serves a held picture to anyone with its address |
 | #227, the staff door | Opens `/staff` to a member session with a staff role, with no code |
 
-**The SQL files are not the way back on live data.** `tests/scripts/rollback/slice8_*.sql` run newest first: `was_up`, `child_safety`, `desk`, `moderation`, `record`, `staff_access`. Each refuses while its tables or columns hold anything, and on the live database they do. Emptying them to get past that deletes the Record and the suspensions, so it needs the owner's word (Gate 4).
+**The SQL files are not the way back on live data.** `tests/scripts/rollback/slice8_*.sql` run newest first: `wrong_lock_clears`, `was_up`, `child_safety`, `desk`, `moderation`, `record`, `staff_access`. All but the first, which only puts a rule back, refuse while their tables or columns hold anything, and on the live database they do. Emptying them to get past that deletes the Record and the suspensions, so it needs the owner's word (Gate 4).
 
 **Changing `BETTER_AUTH_SECRET`** resets every staff code app, so each person sets theirs up again after a reset, the Owner by [Owner lost their phone](owner-lost-phone.md). It also makes every banned phone number unknown again, for good: only the scrambled copy is kept.
 

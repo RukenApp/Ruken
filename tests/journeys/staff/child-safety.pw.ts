@@ -240,6 +240,8 @@ async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: 
     await pressPad(owner.page, PAD.a);
     await waitForState(shown, "closed");
     await expect(shown).toContainText("It's back in Held.");
+    await expect(shown).toContainText("so we cleared who they are");
+    expect((await db.childSafetyCase.findUniqueOrThrow({ where: { id } })).facts).toEqual({});
     await check(owner.page);
 
     // A normal decision follows, and the picture is itself again.

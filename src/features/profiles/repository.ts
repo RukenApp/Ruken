@@ -231,12 +231,12 @@ export function lockMedia(seen: SeenPicture, by: Decider, room: LockRoom, clock:
 }
 
 /**
- * Puts a picture locked by mistake back among those that wait, with its file. `kept` is one whose page went with its
- * account: it has nowhere to go back to, so its file stays locked. `off` is a press by someone taken off staff meanwhile.
- * `startReturn` comes before it, and `again` asks for that once more.
+ * Puts a picture locked by mistake back among those that wait, with its file. `deleted` is one whose page went with its
+ * account: it has nowhere to go back to, so its file goes too, as their other pictures did. `off` is a press by
+ * someone taken off staff meanwhile. `startReturn` comes before it, and `again` asks for that once more.
  */
 export function returnMedia(caseId: string, by: Decider, files: FileStore, clock: Clock, db = prisma()) {
-  return db.$transaction(async (tx): Promise<"back" | "kept" | "gone" | "off" | "again"> => {
+  return db.$transaction(async (tx): Promise<"back" | "deleted" | "gone" | "off" | "again"> => {
     const ownerId = await uploaderOf(caseId, tx);
     if (!ownerId) return "gone";
     const pageId = await lockAnyPage(tx, ownerId);
@@ -244,7 +244,7 @@ export function returnMedia(caseId: string, by: Decider, files: FileStore, clock
     const closed = await closeCase(tx, caseId, files, by, new Date(clock.epochMs()), !!pageId);
     if (!closed) return "gone";
     if (closed === "again") return "again";
-    if (!pageId) return "kept";
+    if (!pageId) return "deleted";
     const { subjectId: id, kind, key, why, aiCallId, sentAt, lockedAt } = closed;
     await tx.mediaCheck.create({ data: { id, ownerId, kind: kind as PictureKind, key, state: "held", why, aiCallId, at: sentAt ?? lockedAt } });
     return "back";

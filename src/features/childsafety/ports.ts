@@ -9,8 +9,8 @@ export type SafetyFacts = {
   signIns: { ip: string | null; from: string; at: string; seen: string }[];
 };
 
-/** One row of the list. Nothing in it is personal but the name the held queue shows too. */
-export type CaseRow = { id: string; kind: SafetyKind; name: string; lockedAt: string; reportedAt: string | null; notHarmAt: string | null };
+/** One row of the list. Nothing in it is personal but the name the held queue shows too, which is null once it was cleared. */
+export type CaseRow = { id: string; kind: SafetyKind; name: string | null; lockedAt: string; reportedAt: string | null; notHarmAt: string | null };
 
 export type SafetyCase = CaseRow & {
   uploaderId: string;
@@ -18,7 +18,8 @@ export type SafetyCase = CaseRow & {
   sentAt: string | null;
   /** It was on their page when it was locked, so others could have seen it. */
   wasUp: boolean;
-  facts: SafetyFacts;
+  /** Null once a wrong call cleared them. */
+  facts: SafetyFacts | null;
   /** The type of file, such as `jpg`. */
   type: string;
   /** The move of its file isn't finished. It is tried again each time the case is opened, and every hour. */

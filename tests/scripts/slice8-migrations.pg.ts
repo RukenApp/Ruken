@@ -20,6 +20,8 @@ const childSafety = "20261224090000_slice8_child_safety";
 const units = [access, record, moderation, desk, childSafety];
 /** The one file that isn't create-only: two columns that hold nothing for a row that is already there. */
 const wasUp = "20261224100000_slice8_was_up";
+/** The one that changes a rule and no table: a wrong call may empty what a case copied about the person. */
+const clears = "20261224110000_slice8_wrong_lock_clears";
 const tablesOf: Record<string, string[]> = {
   [access]: ["StaffMember", "StaffTick", "StaffCodeApp", "StaffSession"],
   [record]: ["StaffRecord", "AiCall", "AiSpotCheck", "AiBudget"],
@@ -243,6 +245,12 @@ describe("the statement reader", () => {
   it("adds only two empty columns after them, behind the same lock timeout", () => {
     expect(statementsOf(sql(wasUp))).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", `ALTER TABLE "GameReview" ADD COLUMN "wasUp" BOOLEAN`,
       `ALTER TABLE "PageTakedown" ADD COLUMN "wasUp" BOOLEAN`, "COMMIT"]);
+  });
+
+  it.each([["the migration", sql(clears)], ["its rollback", rollback(clears)]])("%s for a wrong call only replaces the rule, behind the same lock timeout", (_, source) => {
+    const [begin, timeout, rule, ...rest] = statementsOf(source);
+    expect([begin, timeout, rest]).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", ["COMMIT"]]);
+    expect(rule).toStartWith('CREATE OR REPLACE FUNCTION "ChildSafetyCase_kept"() RETURNS trigger');
   });
 
   it.each(units)("the rollback of %s locks, checks and drops in one transaction, with no CASCADE and no IF EXISTS on a drop", unit => {
@@ -639,6 +647,69 @@ it("adds what was up to rows that are there with nothing in it, refuses to drop 
     expect(await values(db, columns)).toHaveLength(2);
   } finally {
     await Promise.allSettled(open.map(client => client.end()));
+    await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    await admin.end();
+  }
+}, 90_000);
+
+it("lets a wrong call with no report empty what was copied, refuses every other change, and goes back exactly", async () => {
+  const name = `ruken_slice8_clears_${crypto.randomUUID().replaceAll("-", "")}`, connectionString = new URL("/" + name, database).href;
+  const admin = new pg.Client({ connectionString: database }), db = new pg.Client({ connectionString });
+  let connected = false;
+  await admin.connect();
+  try {
+    await admin.query(`CREATE DATABASE "${name}"`);
+    await db.connect();
+    connected = true;
+    for (const folder of folders) if (folder < clears) await db.query(sql(folder));
+    const start = `${rows.ChildSafetyCase!("player")};`, set = (change: string) => `UPDATE "ChildSafetyCase" SET ${change};`;
+    const wrong = `"notHarmAt"=now(),"notHarmById"='owner'`, report = `"reportNumber"='1',"reportedAt"=now(),"reportedById"='owner'`, empty = `facts='{}'`;
+    // One decided wrong before this keeps what it copied until something clears it: the migration writes no row.
+    await db.query(start + set(wrong));
+    const before = await whole(db);
+    await expect(undone(db, set(empty))).rejects.toThrow("ChildSafetyCase is kept");
+
+    await db.query(sql(clears));
+    const forward = await whole(db);
+    expect({ ...forward, functions: before.functions }).toEqual(before);
+    expect(forward.functions).not.toEqual(before.functions);
+    expect(await oneByOne(db, rollback(clears))).toEqual([]);
+    expect(await whole(db)).toEqual(before);
+    await db.query(sql(clears));
+    expect(await whole(db)).toEqual(forward);
+
+    // The rest starts from an open case, in place of the one above.
+    const fresh = `ALTER TABLE "ChildSafetyCase" DISABLE TRIGGER USER; DELETE FROM "ChildSafetyCase"; ALTER TABLE "ChildSafetyCase" ENABLE TRIGGER USER; ${start}`;
+    for (const good of [
+      set(`${wrong},${empty},"settledAt"=NULL`) + set(`"settledAt"=now()`), set(wrong) + set(`${empty},"settledAt"=now()`), set(wrong) + set(empty) + set(empty),
+      // What the version before this one writes.
+      set(wrong) + set(`"settledAt"=now()`), set(report) + set(`"settledAt"=now()`),
+    ]) await undone(db, fresh + good);
+
+    const noReport = `"reportNumber"=NULL,"reportedAt"=NULL,"reportedById"=NULL`, noAnswer = `"notHarmAt"=NULL,"notHarmById"=NULL`;
+    const others = [`id='b'`, `kind='banner'`, `"subjectId"='b'`, `key='b'`, `"lockedKey"='b'`, `"sentAt"=now()`, `"wasUp"=false`, `why='b'`, `"aiCallId"='b'`,
+      `"uploaderId"='b'`, `"lockedAt"=now()+interval '1 day'`, `"lockedById"='b'`];
+    for (const bad of [
+      // Open, or reported at any time, whatever the same change also says.
+      set(empty), set(`${report},${empty}`), set(report) + set(empty), set(report) + set(`${wrong},${empty}`), set(report) + set(`${noReport},${wrong},${empty}`),
+      set(`${report},${wrong},${empty}`), set(wrong) + set(`${report},${empty}`), set(wrong) + set(`${noAnswer},${empty}`),
+      // Emptied to anything but nothing, or filled again.
+      ...[`'{"name":"Other"}'`, `'{"name":null}'`, `'[]'`, `'null'`, "NULL"].map(facts => set(`${wrong},facts=${facts}`)), set(`${wrong},${empty}`) + set(`facts='{"name":"Test"}'`),
+      // Everything else about the case, with the clearing and after it.
+      ...others.flatMap(change => [set(`${wrong},${empty},${change}`), set(`${wrong},${empty}`) + set(change)]),
+      set(`${wrong},${empty}`) + set(`"notHarmById"='b'`), set(`${wrong},${empty}`) + set(noAnswer), set(`${wrong},${empty}`) + set(report),
+      set(`${wrong},${empty}`) + `DELETE FROM "ChildSafetyCase";`, set(`${wrong},${empty}`) + `TRUNCATE "ChildSafetyCase";`,
+    ]) await expect(undone(db, fresh + bad), bad).rejects.toThrow("ChildSafetyCase is kept");
+    // Half an answer clears nothing either.
+    await expect(undone(db, fresh + set(`"notHarmAt"=now(),${empty}`))).rejects.toMatchObject({ constraint: "ChildSafetyCase_answer_check" });
+
+    // A case that was emptied stays so when the rule goes back, and no other can be.
+    await db.query(set(empty));
+    expect(await oneByOne(db, rollback(clears))).toEqual([]);
+    expect(await values(db, `SELECT facts::text FROM "ChildSafetyCase"`)).toEqual(["{}"]);
+    await expect(undone(db, fresh + set(`${wrong},${empty}`))).rejects.toThrow("ChildSafetyCase is kept");
+  } finally {
+    if (connected) await db.end();
     await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
     await admin.end();
   }
