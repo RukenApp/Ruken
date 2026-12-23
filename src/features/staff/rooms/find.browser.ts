@@ -1,4 +1,5 @@
 import { match } from "../../../params/id.ts";
+import type { Standing } from "./safety.browser.ts";
 
 export { default as Find } from "../Find.svelte";
 export { default as AccountPage } from "../AccountPage.svelte";
@@ -32,6 +33,11 @@ export interface AccountView extends PersonFound {
   page: "up" | "down" | "off" | null;
   games: { id: string; name: string; state: GameState; href: string | null }[];
   reports: { kind: ReportKind; count: number }[];
+  standing: Standing;
+  /** May give a strike and suspend. */
+  strikes: boolean;
+  /** May lift a suspension. */
+  lifts: boolean;
   /** Where those are decided, for someone who may. */
   decide: string | null;
   happened: { id: string; action: string; by: string | null; at: string }[];

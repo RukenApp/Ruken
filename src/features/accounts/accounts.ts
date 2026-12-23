@@ -6,7 +6,7 @@ import { systemClock } from "../../lib/clock.ts";
 import type { AppRoot as Root } from "../../lib/server/root.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
-import { birthdayOf, database, repository } from "./repository.ts";
+import { birthdayOf, database, repository, standingRows } from "./repository.ts";
 import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts } from "./deletion.ts";
 import { createAuth, sessionInfo, CLIENT_IP_HEADER } from "./auth.ts";
 import { cookiePolicy } from "./cookies.ts";
@@ -21,7 +21,7 @@ import { makeAccount, removeHalfMadeAccount } from "./sign-up-account.ts";
 import * as computers from "./computer-keys.ts";
 
 export * from "./accounts.browser.ts";
-export { staffRolesOf } from "./repository.ts";
+export { heldAt, staffRolesOf, type StandingRefusal } from "./repository.ts";
 export * from "./cookies.ts";
 export * from "./forward.ts";
 export { PUBLIC_AUTH_PATHS, CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER } from "./auth.ts";
@@ -33,7 +33,10 @@ export { isAdultOn } from "./age.ts";
 export { setBirthDate, isKnownAdult } from "./birthday.ts";
 export { typedNumber, shownAs } from "./phone.ts";
 export type { ParentChoice, ParentPage } from "./parent-asks.ts";
-export type { WaitingSession } from "./ports.ts";
+export type { HeldSession, WaitingSession } from "./ports.ts";
+
+/** Strikes and suspensions. */
+export const standing = (db = database(), clock = systemClock) => standingRows(db, clock);
 
 async function codeFailure(response: Response) {
   const { code } = await response.json().catch(() => ({}));

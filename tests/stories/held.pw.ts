@@ -1,4 +1,4 @@
-// The staff room Held, where the catalogue test cannot see: what has the focus stays in sight, and comes back to the button
+// The staff rooms, where the catalogue test cannot see: what has the focus stays in sight, and comes back to the button
 // pressed. The addresses it sends to are held open or answered here, as the catalogue has no server.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -40,6 +40,25 @@ for (const size of [PHONE, { width: 360, height: 800 }, COMPUTER])
       for (let i = 0; i < 24; i++) {
         await page.keyboard.press(key);
         const at = await hidden(page);
+        if (at) seen.push(at);
+      }
+      expect(seen.length).toBeGreaterThan(10);
+      expect(seen.filter(({ under }) => under), key).toEqual([]);
+    }
+  });
+
+for (const size of [PHONE, { width: 844, height: 390 }, { width: 844, height: 320 }, COMPUTER])
+  test(`no control of an account is left behind the top row at ${size.width}x${size.height}`, async ({ page }) => {
+    await open(page, "AccountPage suspended twice", size);
+    for (const key of [tabKey(page), tabKey(page).replace("Tab", "Shift+Tab")]) {
+      const seen = [];
+      for (let i = 0; i < 24; i++) {
+        await page.keyboard.press(key);
+        const at = await page.evaluate(() => {
+          const focused = document.activeElement!;
+          return focused.closest("main") && { name: focused.textContent!.trim(),
+            under: Math.max(0, Math.round(document.querySelector("header")!.getBoundingClientRect().bottom - focused.getBoundingClientRect().top)) };
+        });
         if (at) seen.push(at);
       }
       expect(seen.length).toBeGreaterThan(10);

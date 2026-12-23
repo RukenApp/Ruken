@@ -1,7 +1,7 @@
 // A stand-in gamepad for the catalogue test and the journeys, ported from V1 (fc1b05c, tests/browser/support/pad.ts): the page's
 // `navigator.getGamepads` gives one pad in the standard layout, and a test holds and lets go of its buttons as a person
 // would (src/lib/pad/pad-focus.ts reads it on every frame).
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { tabKey } from "./phone.ts";
 import { pageHasSettled } from "./wait.ts";
 
@@ -103,6 +103,24 @@ export async function pressPad(page: Page, button: number, from?: string): Promi
     while (!pad.up(button)) await pad.frames(1);
     await pad.frames(2);
   }, { button, from });
+}
+
+/** Walks the pad's focus to a control the way a person would, towards where it is on the screen. */
+export async function walkTo(page: Page, control: Locator) {
+  for (let step = 0; step < 60; step++) {
+    const ways = await control.evaluate((to: HTMLElement) => {
+      const at = document.activeElement;
+      if (at === to) return null;
+      if (!at || at === document.body || at.matches("dialog")) return ["down" as const];
+      const here = at.getBoundingClientRect(), there = to.getBoundingClientRect();
+      const along = there.top >= here.bottom ? ["down" as const] : there.bottom <= here.top ? ["up" as const] : [];
+      const across = there.left >= here.right ? ["right" as const] : there.right <= here.left ? ["left" as const] : [];
+      return [...along, ...across];
+    });
+    if (!ways) return;
+    await pressPad(page, PAD[ways[step % ways.length] ?? "down"]);
+  }
+  await expect(control).toBeFocused();
 }
 
 /**

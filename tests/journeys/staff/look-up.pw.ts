@@ -1,6 +1,6 @@
-import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { tileTitleOffsets } from "../../support/layout.ts";
-import { PAD, padReachesEverything, plugInPad, pressPad } from "../../support/pad.ts";
+import { PAD, padReachesEverything, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
 import { openApp, pageRoot, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
@@ -9,24 +9,6 @@ import { checkPage } from "../inbox/check-page.ts";
 
 const room = (page: Page) => page.locator('[data-staff-room="find"]');
 const box = (page: Page) => page.getByRole("searchbox", { name: "Look up anyone" });
-
-/** Walks the pad's focus to a control the way a person would, towards where it is on the screen. */
-async function walkTo(page: Page, control: Locator) {
-  for (let step = 0; step < 60; step++) {
-    const ways = await control.evaluate((to: HTMLElement) => {
-      const at = document.activeElement;
-      if (at === to) return null;
-      if (!at || at === document.body || at.matches("dialog")) return ["down" as const];
-      const here = at.getBoundingClientRect(), there = to.getBoundingClientRect();
-      const along = there.top >= here.bottom ? ["down" as const] : there.bottom <= here.top ? ["up" as const] : [];
-      const across = there.left >= here.right ? ["right" as const] : there.right <= here.left ? ["left" as const] : [];
-      return [...along, ...across];
-    });
-    if (!ways) return;
-    await pressPad(page, PAD[ways[step % ways.length] ?? "down"]);
-  }
-  await expect(control).toBeFocused();
-}
 
 /** Someone on Help, and a member for them to find. Real accounts have ids of this shape, and the seeded ones don't. */
 async function helper(page: Page, info: TestInfo, area: string) {
@@ -49,7 +31,7 @@ async function helper(page: Page, info: TestInfo, area: string) {
 }
 
 test("look up finds a member and opens their account", async ({ page }, info) => {
-  const { db, id, member, name, phone, handle, finish } = await helper(page, info, "875");
+  const { db, id, member, name, phone, handle, finish } = await helper(page, info, "209");
   try {
     await plugInPad(page);
     await openApp(page, "/staff/find");
@@ -133,7 +115,7 @@ test("look up finds a member and opens their account", async ({ page }, info) =>
 });
 
 test("personal details wait for a why", async ({ page }, info) => {
-  const { db, id, member, phone, finish } = await helper(page, info, "876");
+  const { db, id, member, phone, finish } = await helper(page, info, "210");
   const gate = page.locator("[data-why-gate]"), number = phone.replace(/^\+1(...)(...)/, "+1 $1 $2 ");
   try {
     await plugInPad(page);
@@ -206,7 +188,7 @@ test("personal details wait for a why", async ({ page }, info) => {
 });
 
 test("a staff note is kept", async ({ page }, info) => {
-  const { db, member, finish } = await helper(page, info, "877");
+  const { db, member, finish } = await helper(page, info, "213");
   const notes = page.locator("[data-staff-notes]"), said = "Wrote to them about the ads.";
   try {
     await openApp(page, "/staff/accounts/" + member);
@@ -239,7 +221,7 @@ test("a staff note is kept", async ({ page }, info) => {
 });
 
 test("an account that is gone and too many looks both say so on a staff page", async ({ page }, info) => {
-  const { db, id, member, finish } = await helper(page, info, "878");
+  const { db, id, member, finish } = await helper(page, info, "214");
   const key = "api:staff:look-up:" + id;
   try {
     await plugInPad(page);
@@ -271,6 +253,14 @@ test("an account that is gone and too many looks both say so on a staff page", a
     await waitForState(room(page), "nogo");
     await expect(room(page)).toContainText("Wait a little");
     await checkPage(page);
+
+    // Read only has no Look up, so its way on is the Desk.
+    await db.staffMember.update({ where: { userId: id }, data: { job: "read_only" } });
+    expect((await page.goto("/staff/accounts/" + member))!.status()).toBe(404);
+    await waitForState(pageRoot(page), "ready");
+    await expect(page.getByRole("button", { name: "Back to Look up" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Go back" }).click();
+    await expect(page).toHaveURL("/staff/desk");
   } finally {
     await db.rateLimit.deleteMany({ where: { key } });
     await finish();

@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import OpeningScreen from "../features/shell/OpeningScreen.svelte";
+  import HeldPage from "../features/pages/HeldPage.svelte";
   import ParentAnswerPage from "../features/pages/ParentAnswerPage.svelte";
   import ConsentDialog from "../features/shell/ConsentDialog.svelte";
   import ChatThread from "../lib/ui/ChatThread.svelte";
@@ -69,6 +70,9 @@
 <Story asChild name="ParentAnswerPage, yes"><ParentAnswerPage details={teen} done={{ kind: "yes", held: true }} {answer} /></Story>
 <Story asChild name="ParentAnswerPage, no"><ParentAnswerPage details={teen} done={{ kind: "no" }} {answer} /></Story>
 <Story asChild name="ParentAnswerPage, gone"><ParentAnswerPage details={{ kind: "ended" }} {answer} /></Story>
+
+<Story asChild name="HeldPage, paused"><HeldPage until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} /></Story>
+<Story asChild name="HeldPage, closed"><HeldPage until={null} reason="child_safety" onhelp={() => {}} /></Story>
 
 <Story asChild name="SiteFoot"><Stage><SiteFoot /></Stage></Story>
 <Story asChild name="LongRead, Privacy"><Stage><LongRead {...reading} /></Stage></Story>

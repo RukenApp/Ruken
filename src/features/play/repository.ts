@@ -54,14 +54,19 @@ export function playRepository(db = prisma()): PlayRepository {
     },
     appendBeat(data, minimumGapMs) {
       return db.$transaction(async (tx) => {
-        // Serialize simultaneous beacons for the same session without updating any history.
-        await tx.$queryRaw`SELECT id FROM "PlaySession" WHERE id = ${data.sessionId} FOR UPDATE`;
+        // Serialize simultaneous beacons for the same session without updating any history. A game can be open from before
+        // its player was suspended, so the same read asks that too, as `heldAt` in accounts does.
+        const [session] = await tx.$queryRaw<{ held: boolean }[]>`
+          SELECT EXISTS (SELECT 1 FROM "AccountHold" h WHERE h."userId" = s."userId" AND h."liftedAt" IS NULL
+            AND (h.until IS NULL OR h.until > ${data.receivedAt})) AS held
+          FROM "PlaySession" s WHERE s.id = ${data.sessionId} FOR UPDATE OF s`;
+        if (session?.held) return "over";
         const last = await tx.playBeat.findFirst({
           where: { sessionId: data.sessionId }, orderBy: { receivedAt: "desc" }, select: { receivedAt: true },
         });
-        if (last && data.receivedAt.getTime() - last.receivedAt.getTime() < minimumGapMs) return false;
+        if (last && data.receivedAt.getTime() - last.receivedAt.getTime() < minimumGapMs) return "too_soon";
         await tx.playBeat.create({ data });
-        return true;
+        return "recorded";
       });
     },
     async reportBroken(viewer, gameId, now) {

@@ -7,13 +7,14 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { AccountView, GameState } from "./rooms/find.browser.ts";
+  import AccountCall, { type Sample as CallSample } from "./AccountCall.svelte";
   import StaffNote, { type Sample as NoteSample } from "./StaffNote.svelte";
   import StaffPage from "./StaffPage.svelte";
-  import { visit, waited } from "./views.ts";
+  import { dayOf, visit, waited } from "./views.ts";
   import WhyGate, { type Sample as WhySample } from "./WhyGate.svelte";
 
-  let { view, onback, why, note }: {
-    view: AccountView; onback?: () => void; /** For the catalogue. */ why?: WhySample; note?: NoteSample;
+  let { view, onback, why, note, call }: {
+    view: AccountView; onback?: () => void; /** For the catalogue. */ why?: WhySample; note?: NoteSample; call?: CallSample;
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.account, { state: games } = pickMakerWords(locale).studio;
@@ -21,8 +22,13 @@
     draft: games.draft, waiting: games.waiting, live: games.live, sent_back: games.sentBack, taken_off: games.off, taken_down: games.refused,
   };
   /** Which card is over the page. Everything under one takes no press. */
-  let whying = $state(false), noting = $state(false);
-  const blocked = $derived(whying || noting);
+  let whying = $state(false), noting = $state(false), calling = $state(false);
+  const blocked = $derived(whying || noting || calling);
+  /** As it came, until a press here changes it. */
+  let standing = $derived(view.standing);
+  const s = words.standing, hold = $derived(standing.hold), counted = $derived(standing.strikes.filter(({ state }) => state === "counts").length);
+  /** What the account is now. A press here can suspend it, or end the suspension it came with. */
+  const stands = $derived(hold ? hold.until ? "paused" : "gone" : view.state !== "paused" ? view.state : view.games.length ? "maker" : "member");
   const since = $derived(new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(view.since)));
 
   /** The sentence for each line there is about an account itself. The Record room has every other kind. */
@@ -38,7 +44,7 @@
   <h1>{view.name}</h1>
   <Tile title={w.about}>
     <p>{[view.handle && words.shell.address(view.handle), w.since(since)].filter(Boolean).join(" · ")}</p>
-    <p>{[words.find.states[view.state], view.reported && words.find.reported, view.own && w.own].filter(Boolean).join(" · ")}</p>
+    <p>{[words.find.states[stands], view.reported && words.find.reported, view.own && w.own].filter(Boolean).join(" · ")}</p>
   </Tile>
   <Tile title={w.pages}>
     {#if view.page && view.handle}
@@ -55,6 +61,23 @@
       <div>{#each view.reports as { kind, count } (kind)}<Row icon="flag" title={words.queue.kinds[kind]} value={words.count(count)} />{/each}</div>
     {:else}<p>{w.noReports}</p>{/if}
   </Tile>
+  <Tile title={w.strikes}>
+    {#each standing.holds.filter(({ state }) => state === "now") as { id, reason, until } (id)}
+      <Row icon="lock" title={until ? s.suspended(dayOf(until, locale)) : s.isGone} line={s.reasons[reason]} />
+    {/each}
+    <p>{s.count(counted)}</p>
+    {#if standing.strikes.length || standing.holds.length}
+      <div>
+        {#each standing.strikes as { id, reason, note, at, fades, state } (id)}
+          <Row title={s.strike(s.reasons[reason], dayOf(at, locale))} line={state === "counts" ? s.fades(dayOf(fades, locale)) : s[state]} below={note ? said : undefined} />
+          {#snippet said()}{note}{/snippet}
+        {/each}
+        {#each standing.holds.filter(one => one.state !== "now") as { id, reason, at, until, state } (id)}
+          <Row title={s.wasSuspended(s.reasons[reason], dayOf(at, locale))} line={state === "lifted" ? s.lifted : words.safety.endedOn(dayOf(until!, locale))} />
+        {/each}
+      </div>
+    {/if}
+  </Tile>
   <Tile title={w.happened}>
     {#if happened.length}
       <div>{#each happened as { id, title, at } (id)}<Row {title} line={waited(at, view.now, locale)} />{/each}</div>
@@ -64,7 +87,7 @@
   {#snippet side()}
     <WhyGate id={view.id} own={view.own} law={view.law} now={view.now} sample={why} {blocked} bind:asking={whying} />
     <StaffNote id={view.id} own={view.own} notes={view.notes} older={view.olderNotes} now={view.now} sample={note} {blocked} bind:asking={noting} />
-    {#if view.own}<Tile title={words.call}><p>{view.solo ? w.ownSolo : w.ownCall}</p></Tile>{/if}
+    <AccountCall {view} bind:standing sample={call} {blocked} bind:asking={calling} />
   {/snippet}
 </StaffPage>
 
