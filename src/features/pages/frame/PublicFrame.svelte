@@ -6,12 +6,12 @@
   import IconButton from "../../../lib/ui/IconButton.svelte";
   import LanguageButton from "../../../lib/ui/LanguageButton.svelte";
   import RoomList from "../../../lib/ui/RoomList.svelte";
-  import TopRow from "../../../lib/ui/TopRow.svelte";
   import Wordmark from "../../../lib/ui/Wordmark.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import { FRAME, type FrameContext } from "../../shell/connection.ts";
   import { publicMenu } from "./menu.ts";
+  import SiteTopRow from "./SiteTopRow.svelte";
 
   const w = pickPublicWords(getWords().locale);
   let { path, signedIn, children, menu = publicMenu(w), sample }: {
@@ -59,9 +59,9 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- The menu's own list holds full addresses, and links.test.ts checks each. -->
 <div class="frame rk-solid" data-public-frame data-state={open ? "open" : "closed"} {@attach clearFocus}>
   <a class="skip" href="#the-page" inert={open}>{w.skip}</a>
-  <TopRow site={{ home: "/", signIn, menubar: !open }} signedOut={!signedIn} onlanguage={language}>
+  <SiteTopRow home="/" {signIn} menubar={!open} onlanguage={language}>
     {#snippet buttons()}<IconButton icon={open ? "close" : "rooms"} label={open ? w.menu.close : w.menu.open} aria-expanded={open} onclick={press} />{/snippet}
-  </TopRow>
+  </SiteTopRow>
   <RoomList look="site" name={w.menu.name} {rooms} current={path} {more} {opener} bind:open>
     {#snippet head()}<a class="mark" href="/"><Wordmark /></a>{/snippet}
     {#snippet foot()}
