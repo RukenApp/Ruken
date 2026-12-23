@@ -93,7 +93,7 @@ test("an under-13 birth date shows the age refusal and stores nothing", async ({
 });
 
 test("a 13-year-old in Quebec sees the age refusal, which says 14, and nothing is stored or texted", async ({ page }, info) => {
-  const { db, phone, numberHash, button, state, text, cleanup } = accountFixture(page, info, "505");
+  const { db, phone, numberHash, button, state, text, cleanup } = accountFixture(page, info, "506");
   try {
     await signup(page, phone);
     await page.getByLabel(w.pickPassword).and(page.locator("input")).fill("eight123");
