@@ -163,12 +163,13 @@
   let padKeys = $state(0);
   let typedField = $state<Element | null>(null);
   let body: HTMLElement | undefined = $state();
-  // Text longer than its room, with no control in it to take the focus: the content takes it, so keys can scroll it.
+  // Text longer than its room, with no control in it but a box to type in, whose arrows move in what is typed: the content
+  // takes the focus, so keys can scroll it.
   let reads = $state(false);
   $effect(() => {
     const box = body;
     if (!scrolls || !box) return;
-    const sizes = new ResizeObserver(() => look()), look = () => (reads = box.scrollHeight > box.clientHeight + 1 && !box.querySelector(CONTROLS));
+    const sizes = new ResizeObserver(() => look()), look = () => (reads = box.scrollHeight > box.clientHeight + 1 && [...box.querySelectorAll(CONTROLS)].every((one) => one.matches("textarea")));
     const watch = () => {
       for (const part of [box, ...box.children]) sizes.observe(part);
       look();
