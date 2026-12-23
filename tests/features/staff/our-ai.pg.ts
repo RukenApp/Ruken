@@ -1,11 +1,12 @@
+import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, MAKERS, MEMBERS, REVIEWS, seed } from "../../../scripts/seed-preview.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { OurAiView } from "../../../src/features/staff/rooms/ai.browser.ts";
 import { createFakeDecisions, createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createFakeWriter, createOffWriter } from "../../../src/lib/server/ai-writer.ts";
-import { databasePerRequest } from "../../../src/lib/server/db.ts";
-import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { databasePerRequest, poolOptions } from "../../../src/lib/server/db.ts";
+import { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -19,12 +20,16 @@ const WEEK = 7 * 86_400_000;
 let database: TestDatabase, db: TestDatabase["prisma"];
 const fake = () => ({ decisions: createFakeDecisions(), writer: createFakeWriter() });
 
+/** Each visit has one connection, as a request on the Worker has: a read outside its open transaction would wait for itself. */
 async function visit(job: Job, address: string, { ai = fake(), params = {}, body }: { ai?: object; params?: object; body?: object } = {}) {
   const userId = "job-" + job, url = new URL(origin), root = { ai, files: new MemoryFileStore(), play: {} };
   const request = new Request(url, body && { method: "PUT", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
-  return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route.PUT(event) : Response.json((await route.load(event)).view) });
+  const one = new PrismaClient({ adapter: new PrismaPg(poolOptions(database.url)) });
+  try {
+    return await databasePerRequest(() => one as never, () => {})({ event: {} as never, resolve: async () => body ? route.PUT(event) : Response.json((await route.load(event)).view) });
+  } finally { await one.$disconnect(); }
 }
 const room = async (job: Job = "lead", ai?: object) => await (await visit(job, "/staff/ai", { ai })).json() as OurAiView;
 const check = (id: string, body: object, job: Job = "checker") => visit(job, "/api/staff/ai/spot/[id=id]", { params: { id }, body });

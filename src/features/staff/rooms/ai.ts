@@ -8,7 +8,7 @@ import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, spotChecks, type 
 import { decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Said, type Seen } from "../finding.ts";
 import { may } from "../jobs.ts";
-import { hiddenPosts, inTurn, isOn, judgedThings, keepCheck, keepFinding, keepLimit, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
+import { hiddenPosts, inTurn, isOn, judgedThings, keepCheck, keepFinding, keepLimit, lastChanges, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
 import { MOST_CENTS, type Answers, type OurAiView, type Spot } from "./ai.browser.ts";
 import type { HiddenPost } from "./held.browser.ts";
 import { whyIn } from "./people.ts";
@@ -109,18 +109,19 @@ function hrefOf(sent: boolean, { handle, slug, state = "", reported }: Thing) {
   return OPENS.includes(state) ? "/staff/games/" + slug : null;
 }
 
-async function spotOf(access: Access, call: SpotCheck, things: Awaited<ReturnType<typeof judgedThings>>): Promise<Spot> {
+async function spotOf(access: Access, call: SpotCheck, things: Map<string, Thing>, changes: Map<string, Date>): Promise<Spot> {
   const { id, at, purpose, agreed, subjectKind, subjectId, verdict, sure, answer } = call;
-  const thing = things.get(subjectKind + " " + subjectId), sent = purpose === "game";
+  const key = subjectKind + " " + subjectId, thing = things.get(key), changedAt = thing?.changedAt ?? changes.get(key), sent = purpose === "game";
   return { id, at, agreed, own: await ownFor(access, thing ? await whoseJudged(call) : NOBODYS), would: sent ? "game" : "does",
     said: viewOf({ verdict: verdict as Said["verdict"], sure: sure ?? 0, saw: answer ?? "" }) as Spot["said"],
-    thing: thing ? { kind: thing.kind, name: thing.name, words: thing.words, changed: !!thing.changedAt && thing.changedAt.toISOString() > at, href: hrefOf(sent, thing) } : null };
+    thing: thing ? { kind: thing.kind, name: thing.name, words: thing.words, changed: !!changedAt && changedAt.toISOString() > at, href: hrefOf(sent, thing) } : null };
 }
 
 /** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */
 export async function ourAi(access: Access): Promise<OurAiView> {
   const { staff, ai } = access, now = new Date(systemClock.epochMs()), calls = await spotChecks(SEED, now), things = await judgedThings(calls);
-  const spots = await Promise.all(calls.map(call => spotOf(access, call, things)));
+  const changes = await lastChanges(calls.flatMap(({ subjectKind, subjectId }) => subjectKind && subjectId ? [{ kind: subjectKind, id: subjectId }] : []));
+  const spots = await Promise.all(calls.map(call => spotOf(access, call, things, changes)));
   if (!may(staff.job, staff.ticks, "set_up")) return { spots, rest: null };
   const { limitMicros, spentMicros, reached } = await aiBudget(now);
   const answers = ({ name }: { name: string }): Answers => name === "off" || reached ? "resting" : name === "fake" ? "practice" : "working";

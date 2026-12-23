@@ -12,7 +12,7 @@ import { decideHiddenTalk, hideTalk, whosePost, whosePosts } from "../../talks/t
 import { hidesFor, turnsDownFor } from "../finding.ts";
 import type { PostKind } from "../views.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
-import { hiddenIds, lastChanges, type OpenCase } from "./reads.ts";
+import { hiddenIds, type OpenCase } from "./reads.ts";
 
 type Tx = Prisma.TransactionClient;
 type Finding = Pick<Extract<NewAiCall, { port: "decisions" | "pictures" | "links" }>, "verdict" | "sure" | "costMicros"> & { saw: string };
@@ -110,7 +110,7 @@ export const decideHidden = (id: string, by: Decider, keep: boolean, at: Date) =
 });
 
 type Judged = Pick<SpotCheck, "purpose" | "subjectKind" | "subjectId">;
-/** What the AI judged, as it is now. `reported` is whether a report on a game is still open. */
+/** What the AI judged, as it is now. When a game or page changed is `lastChanges`' to say. `reported` is whether a report on a game is still open. */
 export type Thing = { kind: "game" | "page" | "maker" | "player" | PostKind; name: string; words: string; changedAt?: Date; slug?: string; state?: string; reported?: boolean; handle?: string };
 const lines = (...said: (string | null)[]) => said.filter(Boolean).join("\n");
 /** The things these calls were about, by kind and id. One that was deleted has none. */
@@ -120,16 +120,15 @@ export async function judgedThings(calls: Judged[], db: Tx = prisma()): Promise<
   const games = await db.game.findMany({ where: { id: ids("game") }, select: { id: true, name: true, slug: true, state: true, oneLine: true, about: true,
     reports: { select: { userId: true }, take: 1 } } });
   const pages = await db.makerPage.findMany({ where: { userId: ids("page") }, select: { userId: true, name: true, handle: true, oneLine: true, links: { select: { title: true, url: true } } } });
-  const changes = await lastChanges(calls.flatMap(({ subjectKind, subjectId }) => subjectKind && subjectId ? [{ kind: subjectKind, id: subjectId }] : []));
   const reviews = await db.playerReview.findMany({ where: { id: ids("review", "answer") }, select: { id: true, ...post, game: on, answer: { select: post } } });
   const talks = await db.talk.findMany({ where: { id: ids("talk") }, select: { id: true, title: true, body: true, changedAt: true, game: on } });
   const replies = await db.talkReply.findMany({ where: { id: ids("reply") }, select: { id: true, ...post, talk: { select: { game: on } } } });
   const messages = await db.helpMessage.findMany({ where: { id: ids("message") }, select: { id: true, words: true, fromMaker: true, thread: { select: { game: on } } } });
   return new Map<string, Thing>([
     ...games.map(({ id, oneLine, about, reports, ...game }): [string, Thing] =>
-      ["game " + id, { kind: "game", words: lines(oneLine, about), changedAt: changes.get("game " + id), reported: !!reports.length, ...game }]),
+      ["game " + id, { kind: "game", words: lines(oneLine, about), reported: !!reports.length, ...game }]),
     ...pages.map(({ userId, oneLine, links, ...page }): [string, Thing] =>
-      ["page " + userId, { kind: "page", words: lines(oneLine, ...links.map(({ title, url }) => title + " " + url)), changedAt: changes.get("page " + userId), ...page }]),
+      ["page " + userId, { kind: "page", words: lines(oneLine, ...links.map(({ title, url }) => title + " " + url)), ...page }]),
     ...reviews.flatMap(({ id, words, changedAt, game: { name }, answer }): [string, Thing][] => [
       ["review " + id, { kind: "review", name, words: words ?? "", changedAt }], ...answer ? [["answer " + id, { kind: "answer", name, ...answer }] as [string, Thing]] : []]),
     ...talks.map(({ id, title, body, changedAt, game: { name } }): [string, Thing] => ["talk " + id, { kind: "talk", name, words: lines(title, body), changedAt }]),
