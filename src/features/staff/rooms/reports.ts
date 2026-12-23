@@ -9,10 +9,12 @@ import { bannerUrl, decidePage, photoUrl, readPageReport, reportedPage, reported
 import { recordLines } from "../../record/record.ts";
 import { moderateReview, readDecision, reportedReviews, reviewCase, reviewRepository, whoseReview } from "../../reviews/reviews.ts";
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
+import { may } from "../jobs.ts";
 import { keepTaken, lastChanges, latest, stillHere } from "../repository.ts";
 import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
 import { putUp } from "./child-safety.ts";
+import { accountAddress } from "./find.browser.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -115,13 +117,16 @@ export const takeReport: PressRun = async (access, { kind, id }) => {
     ? Response.json({ taken: true }) : empty(404);
 };
 
+/** Where the account of whoever wrote a reported thing opens, for someone who may look one up. It is never who reported it. */
+const accountOf = ({ staff }: Access, { writer }: Whose) => may(staff.job, staff.ticks, "look_up") ? accountAddress(writer) ?? null : null;
+
 /** A page and its reports. A page with none left still opens, to say so. */
 export async function pageCase(access: Access, handle: string): Promise<ReportedPage> {
   const page = validHandle(handle) ? await reportedPage(handle) : null;
   if (!page) throw new GameError(words.missing, 404);
-  const { name, oneLine, photoKey, extra, links, listed, takenDown, version, reports } = page;
-  return { handle, name, oneLine, photo: photoUrl(photoKey), banner: bannerUrl(extra?.bannerKey ?? null), listed, takenDown: !!takenDown, version,
-    links: links.map(({ title, url }) => ({ title, url })), own: await ownFor(access, await whosePage(page.userId)),
+  const { name, oneLine, photoKey, extra, links, listed, takenDown, version, reports } = page, whose = await whosePage(page.userId);
+  return { handle, name, account: accountOf(access, whose), oneLine, photo: photoUrl(photoKey), banner: bannerUrl(extra?.bannerKey ?? null), listed, takenDown: !!takenDown, version,
+    links: links.map(({ title, url }) => ({ title, url })), own: await ownFor(access, whose),
     ai: await foundOn(access, { kind: "page", subject: page.userId }, reports),
     reports: reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })),
     pictures: await putUp(access, page.userId), owner: access.staff.job === "owner" };
@@ -141,12 +146,12 @@ export const decideReportedPage: PressRun = async (access, { do: action, reason:
 export async function reportedPost(access: Access, kind: string, id: string): Promise<ReportedPost> {
   const { userId } = access;
   if (kind === "review" || kind === "answer") {
-    const row = await reviewCase(userId, kind, id);
-    if (row) return { ...row, own: await ownFor(access, await whoseReview(kind, id)), ai: await findingFor(access, aboutOf({ kind, subject: id }, new Date(row.version))) };
+    const row = await reviewCase(userId, kind, id), whose = row && await whoseReview(kind, id);
+    if (whose) return { ...row, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, new Date(row.version))) };
   } else if (kind === "talk" || kind === "reply") {
-    const post = kind === "talk" ? { talkId: id } : { replyId: id }, row = await postCase(userId, post);
-    if (row) return {
-      kind, id, version: row.version, own: await ownFor(access, await whosePost(post)), ai: await findingFor(access, aboutOf({ kind, subject: id }, row.changedAt)), writer: row.user.name, game: row.game,
+    const post = kind === "talk" ? { talkId: id } : { replyId: id }, row = await postCase(userId, post), whose = row && await whosePost(post);
+    if (whose) return {
+      kind, id, version: row.version, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, row.changedAt)), writer: row.user.name, game: row.game,
       ...("title" in row ? { title: row.title, words: row.body } : { words: row.words }),
       reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })),
     };
@@ -164,7 +169,8 @@ export async function report(access: Access) {
 export async function reportedAnswer(access: Access, id: string) {
   const found = await caseForStaff(access.userId, id);
   if (!found) throw new GameError(words.missing, 404);
-  return { ...found, own: await ownFor(access, await whoseAnswer(id)), ai: await findingFor(access, aboutOf({ kind: found.from, subject: id }, new Date(0))) };
+  const whose = await whoseAnswer(id);
+  return { ...found, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind: found.from, subject: id }, new Date(0))) };
 }
 
 export const decideGameReports: PressRun = async (access, { version, ...body }) => {

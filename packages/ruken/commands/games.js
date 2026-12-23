@@ -426,7 +426,7 @@ export const games = [
   {
     name: "look-again",
     usage: words.lookAgainUsage,
-    summary: "Ask a different person to look at a game we sent back or took down.",
+    summary: "Ask us to look again at a game we sent back or took down.",
     common: false,
     run: lookAgain,
   },

@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { bringBack, quarantine } from "../../../src/features/childsafety/move.ts";
+import { bringBack, keepLocked, quarantine } from "../../../src/features/childsafety/move.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { cameraNotes, join, jpegFile, segment } from "../../support/picture-files.ts";
 
@@ -37,8 +37,16 @@ it("moves a locked file and brings it back exactly as it was stored, extra data 
   expect(await both(files)).toEqual([[...stored], [...stored]]);
 });
 
+it("makes the locked copy when it is missing, and leaves the file where it is", async () => {
+  for (const [key, locked, isThere] of [[plain, null, true], [plain, plain, true], [null, plain, false]] as const) {
+    const files = await store(key, locked);
+    expect(await keepLocked(files, place, held)).toBe(isThere);
+    expect(await both(files)).toEqual([key && [...key], [...plain]]);
+  }
+});
+
 it("never writes over a file that is already there, and deletes neither when they differ", async () => {
-  for (const move of [quarantine, bringBack]) {
+  for (const move of [quarantine, keepLocked, bringBack]) {
     const files = await store(other, plain);
     await expect(move(files, place, held)).rejects.toThrow("aren't the same");
     expect(await both(files)).toEqual([[...other], [...plain]]);
@@ -47,7 +55,7 @@ it("never writes over a file that is already there, and deletes neither when the
 });
 
 it("leaves a bad copy alone once the case is no longer held", async () => {
-  for (const [move, key, locked] of [[quarantine, plain, null], [bringBack, null, plain]] as const) {
+  for (const [move, key, locked] of [[quarantine, plain, null], [keepLocked, plain, null], [bringBack, null, plain]] as const) {
     const files = await store(key, locked), put = files.put.bind(files), bad = [...plain.slice(1)];
     files.put = (to, bytes) => put(to, bytes.slice(1));
     await expect(move(files, place, lost)).rejects.toThrow("No longer held");
@@ -56,7 +64,7 @@ it("leaves a bad copy alone once the case is no longer held", async () => {
 });
 
 it("takes a bad copy away, and keeps the file it was made from", async () => {
-  for (const [move, key, locked] of [[quarantine, plain, null], [bringBack, null, plain]] as const) {
+  for (const [move, key, locked] of [[quarantine, plain, null], [keepLocked, plain, null], [bringBack, null, plain]] as const) {
     const files = await store(key, locked), put = files.put.bind(files);
     files.put = (to, bytes) => put(to, bytes.slice(1));
     await expect(move(files, place, held)).rejects.toThrow("isn't the same as its file");

@@ -34,9 +34,9 @@ it.each(powers.flatMap(power => TABLE[power].split(" ").map((want, at) => [power
   "%s for %s: %s", (power, job, want) => expect(may(job, [], power)).toBe(want === "yes"));
 
 it.each([
-  ["to_check", ["to_check"]], ["safety", ["reports"]], ["help", ["look_up", "refund"]], ["money", ["refund_yes"]],
+  ["to_check", ["to_check"]], ["safety", ["reports", "look_up"]], ["help", ["look_up", "refund"]], ["money", ["refund_yes"]],
   ["record", ["record_all"]], ["set_up", ["set_up"]],
-] as [Tick, Power[]][])("the %s tick adds its own room and nothing else", (tick, added) => {
+] as [Tick, Power[]][])("the %s tick adds its own powers and nothing else", (tick, added) => {
   for (const job of jobs) for (const power of powers)
     expect(may(job, [tick], power), job + " " + power).toBe(may(job, [], power) || added.includes(power));
 });
@@ -97,6 +97,8 @@ it("lists the rooms each job may open, and what a tick adds", () => {
     checker: [desk, "find", ...cases, "ai", ...own], help: [desk, "find", ...own], money: [desk, "find", ...own], read_only: [desk, ...own] };
   for (const job of jobs) expect(roomsOf(job, []) as string[], job).toEqual(seen[job]);
   expect(roomsOf("read_only", ["to_check", "set_up"]) as string[]).toEqual([desk, "games", "set_up", ...own]);
+  // Strikes are given on the account page, so whoever has Reports and safety can open one.
+  expect(roomsOf("read_only", ["safety"]) as string[]).toEqual([desk, "find", "reports", "held", "safety", ...own]);
   expect([roomAddress("set_up"), roomAddress("desk")]).toEqual(["/staff/set-up", "/staff/desk"]);
 });
 

@@ -33,7 +33,7 @@
     ],
   };
   const post: ReportedPost = {
-    id: "sample", kind: "review", game: { name: "Hop Lab" }, writer: "Pebble", stars: 2,
+    id: "sample", kind: "review", game: { name: "Hop Lab" }, writer: "Pebble", account: "/staff/accounts/ck12345678901234567890ab", stars: 2,
     words: "The new level is way too hard.", version: "sample", ai: null, own: null,
     reports: [{ reason: "hateful", note: "Please check this.", at: "2026-12-17T10:00Z" }],
   };
@@ -41,7 +41,7 @@
   const answer = { ...review, kind: "answer" as const, stars: null, words: "Try the next level." };
   const talk = { ...answer, kind: "talk" as const, title: "Any tips?", words: "I keep falling." };
   const page: ReportedPage = {
-    pictures: [], owner: false, handle: "fastfrog", name: "Fast Frog", oneLine: "The fastest frog on the pond.", photo: shot, banner: null, listed: true, takenDown: false,
+    pictures: [], owner: false, account: "/staff/accounts/ck12345678901234567890ab", handle: "fastfrog", name: "Fast Frog", oneLine: "The fastest frog on the pond.", photo: shot, banner: null, listed: true, takenDown: false,
     links: [{ title: "Free gems", url: "https://free-gems.example/fast-frog" }], version: "sample", ai: null, own: null, reports: [
       { reason: "copied", note: "That's my logo.", changedAt: new Date("2026-12-16T15:00Z") },
       { reason: "scam", note: null, changedAt: new Date("2026-12-15T09:12Z") },
@@ -100,6 +100,7 @@
 <Story asChild name="CaseScreen own"><CaseScreen onback={() => {}} view={{ ...view, own: "yours" }} /></Story>
 <Story asChild name="CaseScreen send back"><CaseScreen onback={() => {}} {view} initial="send-back" /></Story>
 <Story asChild name="CaseScreen reported by them"><CaseScreen onback={() => {}} view={{ ...view, canRemove: false, rest: "down_reported" }} /></Story>
+<Story asChild name="CaseScreen files not copied"><CaseScreen onback={() => {}} view={{ ...view, waiting: false, canRemove: false, rest: "not_copied" }} /></Story>
 <Story asChild name="CaseScreen take down"><CaseScreen onback={() => {}} {view} initial="take-down" /></Story>
 <Story asChild name="ReportsList ready"><ReportsList onback={() => {}} view={reports} /></Story>
 <Story asChild name="ReportsList with asks to look again"><ReportsList onback={() => {}} view={reports} again={2} /></Story>

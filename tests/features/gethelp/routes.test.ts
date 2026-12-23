@@ -37,6 +37,7 @@ function fixture() {
     helpReport: { upsert() {}, findMany: () => [{ userId: "player", user: { status: "active" } }], deleteMany() {} },
     reportOutcome: { createMany() {} },
     staffRecord: { create() {} },
+    moderationNotice: { create() {} },
     staffSession: { findFirst: () => options.staff ? { memberSessionId: "member", user: { staffTicks: [] } } : null },
     user: { count: () => 0, findMany: () => [{ id: "player" }], findUniqueOrThrow: () => row.game.maker },
     computerKey: { findUnique: () => ({ userId: "one", user: { status: "active", holds: [] }, lastUsedAt: new Date() }) },
@@ -67,9 +68,10 @@ function fixture() {
     },
     helpMessage: {
       update() {},
+      findUnique: () => ({ userId: "maker", reports: [] }),
       findFirst: ({ where }: { where: { fromMaker?: boolean; hiddenAt: null; thread?: { userId?: string; game: { makerUserId?: string } } } }) =>
         (where.fromMaker ?? options.fromMaker) === options.fromMaker && where.hiddenAt === null && !options.hidden &&
-          (!where.thread || (options.visible && (where.thread.userId ?? where.thread.game.makerUserId) === options.asker)) ? { id: thread, userId: "maker", fromMaker: options.fromMaker, reports: [] } : null,
+          (!where.thread || (options.visible && (where.thread.userId ?? where.thread.game.makerUserId) === options.asker)) ? { id: thread, userId: "maker", user: { status: "active" }, fromMaker: options.fromMaker, reports: [] } : null,
       create: () => ({ id: "message" }),
       findMany: () => Array.from({ length: options.streak }, () => ({ fromMaker: false })),
     },

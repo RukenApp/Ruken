@@ -516,11 +516,11 @@ export const words = {
   },
   appeal: {
     title: "Ask us to look again",
-    line: "Tell us why you think we got it wrong. A different person looks. You can ask once for each decision.",
+    line: "Tell us why you think we got it wrong. We'll look at it again. You can ask once for each decision.",
     why: "Why do you think we got it wrong?",
     send: "Send",
     asked: "We'll look again",
-    askedLine: "A different person looks. We'll tell you in your inbox.",
+    askedLine: "We'll tell you in your inbox.",
   },
   verifiedInfo: {
     none: "No tick yet",

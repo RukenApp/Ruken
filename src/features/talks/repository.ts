@@ -344,12 +344,12 @@ async function talkPage(viewer: Reader, slug: string, sort: Sort, offset: number
   const last = studio || sort !== "busy" ? sql`t."lastReplyAt"` : sql`(
     SELECT r."madeAt" ${countedReplies(reader)} ORDER BY r."madeAt" DESC LIMIT 1
   )`;
-  const where = { gameId: game.id, ...visible, ...(sort === "maker" && { userId: makerId }) };
+  const where = { gameId: game.id, ...readable(studio ? null : viewer), ...(sort === "maker" && { userId: makerId }) };
   const total = await db.talk.count({ where });
   // Busy orders by the start time when there are no replies. Prisma cannot order by COALESCE.
   const ids = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
     SELECT t.id FROM "Talk" t JOIN "User" u ON u.id = t."userId"
-    WHERE t."gameId" = ${game.id} AND t."hiddenAt" IS NULL AND u.status = 'active'
+    WHERE t."gameId" = ${game.id} AND (t."hiddenAt" IS NULL OR t."userId" = ${reader}) AND u.status = 'active'
       AND ${apartSql(reader, Prisma.sql`u.id`)} AND u.id <> ALL(${[...muted]}::text[])
       AND (${sort !== "maker"} OR t."userId" = ${makerId})
     ORDER BY CASE WHEN ${sort === "busy"} THEN t."pinnedAt" END DESC NULLS LAST,
@@ -364,20 +364,22 @@ async function talkPage(viewer: Reader, slug: string, sort: Sort, offset: number
 }
 
 // Restricted replies leave neither a number nor a timestamp behind. Ordinary
-// blocks and mutes never affect stored aggregates.
-async function adjustCounts(rows: { id: string; replyCount: number; lastReplyAt: Date | null }[], reader: string | null) {
+// blocks and mutes never affect stored aggregates. A talk we took down shows no replies.
+type Counted = { id: string; replyCount: number; lastReplyAt: Date | null };
+async function adjustCounts(rows: (Counted & { hiddenAt: Date | null })[], reader: string | null) {
   if (!rows.length) return;
-  const counts = await prisma().$queryRaw<typeof rows>(sql`
+  const counts = await prisma().$queryRaw<Counted[]>(sql`
     SELECT r."talkId" AS id, count(*)::int AS "replyCount", max(r."madeAt") AS "lastReplyAt"
     ${countedReplies(reader, rows.map(row => row.id))} GROUP BY r."talkId"`);
   const byId = new Map(counts.map(row => [row.id, row]));
   for (const row of rows) {
-    const result = byId.get(row.id);
+    const result = row.hiddenAt ? undefined : byId.get(row.id);
     row.replyCount = result?.replyCount ?? 0;
     row.lastReplyAt = result?.lastReplyAt ?? null;
   }
 }
 
+/** What nobody took down, and a writer's own that we did, so they can ask us to look again. */
 function readable(viewer: Reader) {
   return viewer ? { user: active, OR: [{ hiddenAt: null }, { userId: viewer.userId }] } : visible;
 }
@@ -388,8 +390,7 @@ export async function thread(viewer: Reader, id: string, clock = systemClock) {
   if (!row) return null;
   await adjustCounts([row], viewer?.userId ?? null);
   const { game, ...post } = row;
-  return { game: { slug: game.slug, name: game.name }, ...show(post, viewer, game.makerUserId, clock),
-    ...(post.hiddenAt && { replyCount: 0, lastReplyAt: null }) };
+  return { game: { slug: game.slug, name: game.name }, ...show(post, viewer, game.makerUserId, clock) };
 }
 
 export async function repliesOf(viewer: Reader, talkId: string, offset = 0, under: string | null = null, clock = systemClock) {
