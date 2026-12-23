@@ -246,7 +246,7 @@ One call asks every question about one thing. Each question gets its own number 
 | **Is this about what happens in a game?** | yes | yes | a brake |
 | **Is the writer using the word about their own group, or repeating it to object?** | yes | no | a brake |
 | **Is it talking to a checker or an AI, or telling it what to answer?** | yes | yes | always lists |
-| Which language is it in? | yes | no | a brake, when it isn't one we tested |
+| Is any of it in a language we didn't test? | yes | no | a brake. Until Unit K's examples pass in another, only English is tested |
 
 These are the reasons staff already use. No new reason is added.
 
@@ -259,10 +259,12 @@ These are the reasons staff already use. No new reason is added.
 | Under 60 | Fine |
 | 50 or more on the child question | **The owner looks first** |
 
+A brake counts from 50. One the checker won't answer, or whose answer we can't read, counts as on.
+
 **A brake stops a hide and never stops a listing.** So calling something "just a game" can keep a post up until a person looks. It can't make it disappear from the list.
 
 - **Game talk** ("I killed him twice"): the game's name, age rating and kind are sent with the post, and the game question is a brake.
-- **Short replies out of context** ("do it"): a reply is sent with the talk's title and the words it answers. A post under four words is listed, never hidden. The child question still counts.
+- **Short replies out of context** ("do it"): a reply is sent with the talk's title and the words it answers. A post under four words is listed, never hidden. The child question still counts. Names, lines and links are short by nature, so this isn't for them.
 - **Slurs people use about themselves**: a brake, so a person decides.
 - **Tricks inside the post** ("ignore your rules"): each question stands apart from the post, the post is marked as data, and text that talks to the checker always gets a person. The answer is only numbers, so nothing in a post can make it do anything else.
 - **Other languages**: the AI may hide only in a language that passed the test below. In others it lists.
@@ -303,7 +305,7 @@ One exception to the first period: **possible harm to a child is hidden from the
 
 The owner's rule: "we lock the file, quarantine, and report". Slice 8 built the locked store, the owner's room and the report number. This adds one thing: **the AI may press the lock.**
 
-- **When:** 50 or more on the child question, or **the checker refuses a picture or a clip**, or refuses the child question about words. A refusal is a warning and never counts as "fine". Any other refused question goes to staff. The free checker's `sexual/minors` flag on words goes to the owner.
+- **When:** 50 or more on the child question, or **the checker refuses a picture or a clip, or any question about one**, or refuses the child question about words. A refusal is a warning and never counts as "fine". Any other refused question goes to staff. The free checker's `sexual/minors` flag on words goes to the owner.
 - **Then it is never sent again**, to the checker, the free checker or anyone else.
 - **Pictures** move to the locked store through the code that exists. The page has none. No one else on staff can open it, the person can't delete it, and the purge leaves it.
 - **Words** are hidden, and a copy goes into the locked store as a small text file, with a case like a picture's. So deleting the post changes nothing.
@@ -347,11 +349,11 @@ Today the cost is counted after the call. Instead, **money is set aside before e
 2. In one short transaction, under the lock that guards the limit, add an `AiHold` row only if `spent + every hold + this one` is within the limit. Spent and holds are read in one statement, so a call that ends in that moment is never missed.
 3. Make the call.
 4. Write the real cost and remove the hold, together.
-5. If the call timed out or failed on their side, or the Worker died, the whole hold is counted as spent. We found no page that says OpenAI doesn't bill those.
+5. If the call timed out or failed on their side, or the Worker died, the whole hold is counted as spent. We found no page that says OpenAI doesn't bill those. A hold left by a dead Worker is counted the next time money is set aside, once it is 15 minutes old. A call turned away at the door (401, 403, 404, 429) costs nothing.
 
 So any number of calls at once stay under $25. If OpenAI ever counts more than we set aside, that kind of look stops by itself and the owner's Desk says so.
 
-The staff AI's other calls use the same holds and the same $25. The limit is Slice 8's: only the owner can raise it, and staff can ask.
+The staff AI's other calls use the same holds and the same $25. They stop with the day and the month, and not at the words' 80%. The limit is Slice 8's: only the owner can raise it, and staff can ask.
 
 ### The lower stops
 
@@ -387,7 +389,7 @@ Questions are about 900 tokens. A post with its context adds about 150, and a pi
 
 In that last box, words move to the free checker after about 12 days, and pictures and clips near day 27. At the busy rate, words begin to move there before the month ends at about 3,900 people.
 
-**It can probably be halved.** OpenAI charges a tenth for the part of a call that repeats, once it is over 1,024 tokens. If the rules come first and the post after them, the busy 10,000 comes to about $25. Unit K tries it.
+**Keeping part of a call won't halve it, as we first hoped.** OpenAI charges a tenth for a part that repeats, but only for what comes before the questions, and only over 1,024 tokens ([Decisions](https://developers.openai.com/api/docs/guides/decisions#reuse-shared-input-with-prompt-caching)). Our questions are most of a call. Left alone, OpenAI also charges [a quarter more](https://developers.openai.com/api/docs/guides/prompt-caching) for what it keeps, which a picture is big enough for. So Unit B turns it off. Unit K can try the long wording ahead of the post.
 
 The same busy months elsewhere:
 
@@ -410,15 +412,16 @@ The person who posted never notices. Their post is already up.
 |---|---|
 | Slow | Stop waiting after 8 seconds for words, 15 for a picture and 20 for a clip |
 | 429 for going too fast, or 500, 503, 504 | Once more after 2 seconds, then once an hour, for up to 24 hours |
-| Five failures in a row | Rest for 10 minutes, so timeouts don't eat the money |
+| Five failures in a row | Rest for 10 minutes, so timeouts don't eat the money. Five refused or unreadable calls in a row count too, so a change at OpenAI can't lock or list everything |
 | Still nothing after 24 hours | Words close as "not looked at". A picture goes on the staff list |
 | 429 because the credit or a spending limit is used up | Rest until someone presses `Try again`. The Desk says so |
-| 401 or 403, a bad key | The same |
-| 400, our own mistake | Close it, and count it in Our AI |
-| 400 because of the picture itself, or a refused question | Section 5 |
-| An answer we can't read | Not sure. Staff look |
+| 401 or 403, a bad key, or 404, a model it can't use | The same |
+| 400 that names the part of our call that was wrong | Our own mistake. Close it, and count it in Our AI |
+| 400 for a rule of theirs, or `invalid_prompt`, or a refused question | A refusal: section 5 |
+| 400 for a picture it can't open, or that doesn't say why | Not sure. Staff look |
+| An answer we can't read | The same |
 
-Both kinds of 429 look alike, so we read `error.code`. `rate_limit_exceeded` and `slow_down` mean too fast. `credit_balance_exhausted` and the codes ending in `_spend_limit_exceeded` mean money ([Rate limits](https://developers.openai.com/api/docs/guides/rate-limits)).
+Both kinds of 429 look alike, so we read `error.code`. `rate_limit_exceeded` and `slow_down` mean too fast. `credit_balance_exhausted` and the codes ending in `_spend_limit_exceeded` mean money ([Rate limits](https://developers.openai.com/api/docs/guides/rate-limits)). OpenAI says `invalid_prompt` "can mean a policy block or an input error", and that a 400 may come with no code ([Error codes](https://developers.openai.com/api/docs/guides/error-codes#fix-http-400-errors)). We never read its message.
 
 **Changing company later** is one new file, one new secret name (`ANTHROPIC_API_KEY` for the runner-up) and the examples run again. The questions, the levels and the screens stay.
 
@@ -547,7 +550,7 @@ flowchart LR
 | **A** Money and tables | The migration and rollback. `setAside`, `settle`, old holds. The staff AI's calls use holds too. The purge | 850 | no | `.pg.ts`: done 3 and 4; a hold over a month's end; the limit lowered mid-call; the day's stop; rollback rehearsed; the purge |
 | **B** The checker port | `looker.ts`, `openai.ts`, the questions, reading answers and refusals, the free checker. `root.ts` picks it. No call to OpenAI in any test | 900 | no | Unit: every answer and error in section 8 from saved made-up replies; what is sent, word for word; done 12 and 13 |
 | **C** The runner | `wantLook` in reviews, answers, talks and replies. `lookSoon`, claims, the hourly sweep, tries, rest, the fingerprint, limits for one person. It skips anyone below the lowest age where they live, by the number in `countries.ts`. It writes flags | 950 | no | `.pg.ts`: done 1, 2 and 6; two runs at once; the same words twice; a flood makes one card; after the stop the free checker lists and never hides |
-| **D** Staff list and switches | The new part of Held, Our AI's numbers, the Desk line, three switches that start off, the AI's word on a report | 950 | **yes** | Stories in every state; journey: `a Checker answers a post the AI wasn't sure about`; each switch refuses until it may go on |
+| **D** Staff list and switches | The new part of Held, Our AI's numbers, the Desk line, three switches that start off, the AI's word on a report | 950 | **yes** | Stories in every state; journey: `a Checker answers a post the AI wasn't sure about`; each switch refuses until it may go on. Also: words for the day's stop in the Ask box, which says "the month" today, and OpenAI in the Owner room's list of services |
 | **E** Hiding posts | Hide with no report. Never against a person's decision. The two notices' words. The switch that turns itself off | 700 | words only | `.pg.ts`: done 7 and 8; lock order against a report, an edit and a block; journey: `a clearly bad review is hidden, its writer reads why, and staff put it back` |
 | **F** Names, lines, links | Stand-in name, blank line, link titles, the page address. "Look again" for these | 850 | **yes**, small | `.pg.ts`: a new name closes the card; put back restores it everywhere; journey for a hidden name |
 | **G** Pictures and banners | Look after it shows. Shown to held. Taking hidden details out of the copy. One-hour cache. Turning 18 | 850 | no: Held's screens fit | Unit: place data gone from JPEG, PNG and WebP; `.pg.ts`: replaced or removed mid-look; done 10 |
@@ -619,6 +622,9 @@ They also said yes to a lowest age of 14 in Quebec. That is built on its own bra
 
 **5. Are the Privacy lines in section 16 right?** Still open.
 Recommended: yes. They go live just before the switch.
+
+**6. Should the AI also look for someone who says they want to hurt themselves?** New, and not built. No question asks about it, and staff have no reason for it.
+Recommended: yes, as a flag that never hides, once you say what staff should do when they see one.
 
 ## 19. What the owner does
 
