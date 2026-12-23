@@ -260,13 +260,14 @@ it("never passes the $25 of a month, however many questions and looks at cases s
 });
 
 it("stops itself when a question costs more than was set aside, and tells the Owner alone until they set the limit again", async () => {
-  const state = async () => (await (await ask("lead", "Any news?", { port: { ...writer().port, most: () => 1_199 } as Writer })).json() as { state: string }).state;
+  // The answer costs 1,200.
+  const state = async (most = 1_199) => (await (await ask("lead", "Any news?", { port: { ...writer().port, most: () => most } as Writer })).json() as { state: string }).state;
   const { limitMicros } = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), was = Number(limitMicros) / 10_000;
   expect((await desk("owner")).watch!.stopped).toEqual([]);
   expect([await state(), await state()]).toEqual(["answered", "limit"]);
   expect([(await desk("owner")).watch!.stopped, (await desk("lead")).watch]).toEqual([["staff"], null]);
   expect((await visit("owner", "/api/staff/ai/limit", { method: "PUT", body: { cents: was + 1, was } })).status).toBe(200);
-  expect([(await desk("owner")).watch!.stopped, await state()]).toEqual([[], "answered"]);
+  expect([(await desk("owner")).watch!.stopped, await state(1_200)]).toEqual([[], "answered"]);
 });
 
 it("tells the Owner alone, for a day, that the looks took a break after answers we couldn't use", async () => {
