@@ -18,7 +18,7 @@
 // the pad itself, and only the menu press counts here.
 
 import { pressesAt, type PadMemory, type PadPress, type PadReading } from "./gamepad.ts";
-import { nextBox, type Box, type Way } from "./pad-moves.ts";
+import { inRow, nextBox, type Box, type Way } from "./pad-moves.ts";
 
 /** Sent on the window when the gamepad asks for Ruken's menu over a game. */
 export const PAD_MENU = "rk-pad-menu";
@@ -402,7 +402,14 @@ export function startPad(options: PadOptions): () => void {
             way,
           )
         ];
-      focusOn(further ?? target);
+      // Left and right don't go aslant past a pinned part in this row: from a long page's text, left goes to the list
+      // of its parts beside it, not down to the foot of the page.
+      const past =
+        (way === "left" || way === "right") &&
+        further !== undefined &&
+        !inRow(box, place(further)) &&
+        inRow(box, place(target));
+      focusOn(past ? target : (further ?? target));
       return;
     }
     if (target !== undefined) {
