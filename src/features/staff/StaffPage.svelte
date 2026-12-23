@@ -13,11 +13,6 @@
   let language = $state(false);
   /** A room itself, and not a case in one. The room list beside it says its name, and is the way back. */
   const list = $derived(!!room && (!back || back === "/staff/desk"));
-
-  /** Moves a control that keys or the gamepad reached clear of the top row. Browsers leave it there, because it is "on the screen". */
-  function clearOfTop({ target }: FocusEvent) {
-    if (target instanceof HTMLElement && target.matches(":focus-visible") && !target.closest("dialog")) target.scrollIntoView({ block: "nearest" });
-  }
 </script>
 
 <div class="staff rk-solid" data-plain data-staff-room={room} data-state={phase}>
@@ -25,7 +20,7 @@
     {#snippet buttons()}<RoomsButton />{/snippet}
   </TopRow></div>
   {#if language}<LanguagePicker bind:open={language} />{/if}
-  <main class:split={!!side} onfocusin={clearOfTop}>
+  <main class:split={!!side}>
     <div class="column" inert={blocked}>{#if list}<h1 class="unseen">{title}</h1>{/if}{@render children()}</div>
     {#if side}<aside class="column">{@render side()}</aside>{/if}
   </main>
@@ -37,6 +32,7 @@
   .staff { min-height: 100dvh; background: var(--felt); color: var(--chalk); overflow-wrap: anywhere; font: var(--weight-text) var(--text-md)/var(--line-text) var(--font-text); }
   main, .column { display: grid; gap: var(--space-4); min-width: 0; align-content: start; }
   main { max-width: var(--reading-width); margin: auto; padding: var(--space-3) var(--edge) var(--space-7); }
+  /* A control that keys or the gamepad reach stays clear of the top row. A browser leaves it under there, as "on the screen". */
   main :global(:is(button, a, input, textarea):not(dialog *)) { scroll-margin-top: calc(var(--top-row-height) + var(--space-2)); }
   .staff :global(p), .staff :global(h1) { margin: 0; white-space: pre-line; }
   .staff :global(h1) { font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
