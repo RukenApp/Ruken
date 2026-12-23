@@ -36,8 +36,8 @@ async function person(page: Page, info: TestInfo, area: string) {
 
 test("each job sees only its rooms", async ({ page }, info) => {
   const { as, finish } = await person(page, info, "859");
-  const cases = ["Look up", "To check", "Reports", "Held", "Safety", "Our AI", "Record"], leads = ["Look up", "To check", "Reports", "Held", "Safety", "Set up", "Our AI", "Staff", "Record"], look = ["Look up", "Record"], own = ["Record"];
-  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held", Safety: "/staff/safety", "Set up": "/staff/set-up", "Our AI": "/staff/ai", Staff: "/staff/people", Record: "/staff/record", "Child safety": "/staff/child-safety" };
+  const cases = ["Look up", "To check", "Reports", "Held", "Safety", "Our AI", "How we do it", "Record"], leads = ["Look up", "To check", "Reports", "Held", "Safety", "Set up", "Our AI", "Staff", "How we do it", "Record"], look = ["Look up", "How we do it", "Record"], own = ["How we do it", "Record"];
+  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held", Safety: "/staff/safety", "Set up": "/staff/set-up", "Our AI": "/staff/ai", Staff: "/staff/people", "How we do it": "/staff/how", Record: "/staff/record", "Child safety": "/staff/child-safety" };
   // Child safety is the Owner's alone. Other journeys lock things meanwhile, and one with no report yet moves the room to the
   // top and says so under its name, so only its place is left out here.
   const named = async (links: Locator) => (await links.allInnerTexts()).map(text => text.split("\n")[0]!);

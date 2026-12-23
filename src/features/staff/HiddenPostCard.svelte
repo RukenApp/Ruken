@@ -36,10 +36,10 @@
 
 <article data-hidden-post={post.id} data-state={phase}>
   <Tile title={w.post(post.name)}>
+    <b>{staff.queue.kinds[post.kind]} · {post.game}</b>
+    {#if post.title}<b>{post.title}</b>{/if}
     {#if over}<p role="status" tabindex="-1" bind:this={said}>{over}</p>
     {:else}
-      <b>{staff.queue.kinds[post.kind]} · {post.game}</b>
-      {#if post.title}<b>{post.title}</b>{/if}
       {#if post.words}<p>{post.words}</p>{/if}
       <small>{w.hiddenBy} · <time datetime={post.since}>{waited(post.since, now, locale)}</time></small>
       {#if post.ai}<AIFinding view={post.ai} would="does" flat />{/if}

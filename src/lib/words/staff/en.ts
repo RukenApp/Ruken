@@ -26,6 +26,7 @@ export const words = {
   rest: {
     down_reported: "You reported this game, so someone else takes it down.", down_yours: "This game is yours, so someone else takes it down.",
     let_in: "This game is yours, so someone else lets it in or sends it back.",
+    let_in_first: "You sent this one back, so someone else has to look at it again.",
   },
   // Nobody decides a case of their own, unless nobody else on staff can.
   own: { yours: "This is yours, so someone else decides.", reported: "You reported this, or something under it, so someone else decides.",
@@ -209,7 +210,7 @@ export const words = {
   finding: {
     title: "What our AI found", sure: "Sure", fairly: "Fairly sure", unsure: "Not sure", wasnt: "AI wasn't sure",
     saw: "What it saw", would: "What it would do", advice: "This is advice. You decide.", from: "In the record.",
-    does: { fine: "Leave it", no: "Take it down", unsure: "Ask a person" },
+    does: { fine: "Leave it up", no: "Take it down", unsure: "Ask a person" },
     game: { fine: "Let it in", no: "Send it back", unsure: "Ask a person" },
     media: { fine: "Let it show", no: "Keep it out", unsure: "Ask a person" },
     off: "Our AI hasn't looked", offLine: "Ruken AI is resting, so this one is yours to decide.",
@@ -297,7 +298,7 @@ export const words = {
     changed: "Changed. We told them.", kept: "Kept. We told them.", none: "Nobody is asking us to look again.",
     was: "What it was", until: (day: string) => `Off until ${day}`, warning: "A warning", wasUntil: (day: string) => `A strike that paused them until ${day}`, forGood: "Gone for good", noted: "What we wrote then", say: "Say why",
     noPicture: "We deleted the picture when we said no. If you change the call, they can pick it again.",
-    strikeToo: "If a strike paused the account, that strike goes too.", strikeGone: "The strike goes, so it won't count toward the next one.", gameToo: "The game goes back on Ruken.", stillOff: "It was already off Ruken when we took it down, so it stays off until they put it back.", numberToo: "Their account opens again, and so does their phone number.",
+    strikeToo: "If a strike paused the account, that strike goes too.", strikeGone: "The strike goes, so it won't count toward the next one.", gameToo: "The game goes back on Ruken.", gameLost: "Changes that waited for a check are gone, and it no longer asks for playtesters.", stillOff: "It was already off Ruken when we took it down, so it stays off until they put it back.", numberToo: "Their account opens again, and so does their phone number.",
   },
   held: {
     title: "Held", filters: { everything: "Everything", pictures: "Pictures", links: "Links", posts: "Posts" },
@@ -337,7 +338,7 @@ export const words = {
     showAll: "Let them all show", keepAll: "Keep them all out",
     allShown: (n: number) => n === 1 ? "1 is showing. We told its owner." : `${n} are showing. We told their owners.`,
     allKept: (n: number) => n === 1 ? "1 kept out. We told its owner why." : `${n} kept out. We told their owners why.`,
-    keepHidden: "Keep it hidden", putBack: "Put it back", hidden: "It stays hidden. We told the people who reported it.", putBackDone: "It's back up. We told them.",
+    keepHidden: "Keep it hidden", putBack: "Put it back", hidden: "It stays hidden. We told the people who reported it.", putBackDone: "It's back up. We told the person who wrote it.",
     hiddenBy: "Hidden by our AI until a person looks",
   },
   // The Owner's own room. Ruken sends no report: a person makes it.
@@ -441,6 +442,7 @@ export const words = {
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
       message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
       photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
+      how: (page: string | null) => page ?? "a page",
       child_safety: (name: string | null) => name ?? "a child safety case",
       other: (name: string | null) => name ?? "something",
     },
@@ -491,29 +493,29 @@ export const words = {
     title: "Our AI", now: "Who answers now", month: "Spent this month", spent: (spent: string, limit: string) => `${spent} of a ${limit} limit`,
     disagreed: (n: number, of: number) => `People disagreed with ${n} of ${of}`, noChecks: "Nobody has checked a call yet.",
     limit: {
-      label: "Monthly limit", close: "Close to the limit", closeLine: "When it runs out, the AI's work goes to people until the owner raises it.",
-      reached: "Limit reached", none: "No limit is set, so the AI rests.", ask: "Ask the owner to raise it", asked: "Asked the owner. It shows on the Owner room.",
+      label: "Monthly limit, in US dollars", close: "Close to the limit", closeLine: "When it runs out, the AI's work goes to people until the owner raises it.",
+      reached: "Limit reached", reachedLine: "The AI's work goes to people until the owner raises it.", none: "No limit is set, so the AI rests.", ask: "Ask the owner to raise it", asked: "Asked the owner. It shows on the Owner room.",
       raise: "Change the limit", save: "Save the limit", saved: "Saved. It's in the record.", wrong: "Type an amount of money, like 50.", ownerOnly: "Only the owner can change the limit.",
     },
     spot: {
       title: "Check the AI this week", done: (n: number, of: number) => `${n} of ${of} done`,
-      line: "A few of its calls, picked at random. Open one, then say if you'd have done the same.", none: "No calls to check this week.",
+      line: "A few of its calls, picked at random. Read each one, then say if you'd have said the same.", none: "No calls to check this week.",
       agree: "Agree", disagree: "Disagree", agreed: "Agreed", disagreed: "Disagreed", question: "What would you have said?",
-      hint: "It counts in \"People disagreed\". " + inRecord, send: "Save", all: "All done this week.",
-      changed: "It was changed after the AI looked.", gone: "It isn't there any more. This is only what the AI said.",
+      hint: "This counts as a disagreement. " + inRecord, send: "Save", all: "All done this week.",
+      changed: "It was changed after the AI looked.", gone: "It isn't there any more. This is only what the AI said.", said: "Ruken AI said:",
     },
     quick: {
       title: "Quick calls", games: { title: "Games", line: "Says what it thinks. Only a person lets a game in." },
       reports: { title: "Reports", line: "Sorts them by how serious they look. A person decides." },
       media: { title: "Pictures and links", line: "Holds any it isn't sure of. A person looks at those." },
     },
-    alone: { title: "Alone", line: "It may hide a clearly bad reported post until a person looks. It may send a game back for a plain reason, like ads, and its maker can ask a person. It never does anything else by itself." },
+    alone: { title: "Alone", line: "It may hide a clearly bad reported post until a person looks. It may send a game back for a plain reason, like ads, and its maker can ask a person. It shows pictures and links it finds fine, and holds the rest for a person. It does nothing else by itself." },
     writes: {
       title: "Writing", brief: { title: "Desk", line: "The morning brief and the Ask box" },
       how: { title: "How we do it", line: "Suggests changes. The owner says yes or no." },
     },
     never: { title: "Never", line: "Change anything else, move money, ban or give strikes, let a game in, or answer police, courts or lawyers." },
-    every: "Every AI answer says how sure it is and is in the record.", see: "See everything it did", switches: "Turn one of its jobs off",
+    every: "Every AI answer is in the record. Every call says how sure it is.", see: "See everything it did", switches: "Turn one of its jobs off",
   },
   owner: {
     title: "Owner", line: "What only you can do, and who does everything else.", soloLine: "It's just you, so every job is yours until your first hire.",
@@ -657,10 +659,10 @@ export const words = {
     done: "Practice done", score: (n: number, of: number) => `${n} of ${of} the same as the team.`, back: "Back to my week", none: "No past cases to practise on yet.",
   },
   how: {
-    title: "How we do it", line: "One page for each room. New people read theirs first.", none: "No pages yet.", steps: "Steps",
-    change: "Change", save: "Save", editing: (page: string) => `Change "${page}"`, name: "Title", body: "What to do", saved: "Changed. Everyone on staff sees it. It's in the record.",
-    empty: "Write something first.", last: (date: string, name: string) => `Last changed ${date} by ${name}`, wrong: "If something here is wrong, tell a Lead.",
-    suggested: "Suggested change", by: "Ruken AI suggests", before: "Now", after: "Change to", yes: "Yes, change it", no: "No, leave it", ownerOnly: "The owner says yes or no.",
+    title: "How we do it", line: "One page for each room. New people read theirs first.",
+    change: "Change", save: "Save", editing: (page: string) => `Change "${page}"`, body: "What to do", hint: "One step on each line.", clash: "Someone changed this page meanwhile. Save again to put yours in its place.", saved: "Changed. Everyone on staff sees it. It's in the record.",
+    empty: "Write something first.", last: (date: string, name: string | null) => `Last changed ${date} by ${name ?? "someone who left"}`, wrong: "If something here is wrong, tell a Lead.",
+    suggested: "Suggested change", by: "Ruken AI suggests", before: "Now", after: "Change to", add: "Add", yes: "Yes, change it", no: "No, leave it", ownerOnly: "The owner says yes or no.",
     taken: "Changed. Everyone on staff sees it. It's in the record.", left: "Left as it is. It's in the record.",
     // The first pages. Staff change them from then on.
     first: {
@@ -670,11 +672,12 @@ export const words = {
       ] },
       reports: { title: "Reports", steps: [
         "Start with the most serious one.", "Read what people said, then look at the thing itself.", "Leave it up or take it down, and say why.",
-        "The people who reported it hear what we decided. Never say who reported it.", "Give a strike only when someone broke a rule.",
+        "The people who reported it hear that it was taken down, or that it doesn't break our rules. Never say who reported it.", "Give a strike only when someone broke a rule.",
       ] },
       held: { title: "Held", steps: [
         "Nobody but the owner of a held thing can see it yet. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
-        "For a hidden post, put it back unless it breaks a rule.", "Could it harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
+        "For a hidden post, put it back unless it breaks a rule.", "Could a picture harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
+        "Could a link harm a child? Don't open it. Send its address to the owner, then keep it out.",
       ] },
       safety: { title: "Safety", steps: [
         "Strikes go in order: a warning, 7 days off, 30 days off, then gone for good.", "Strikes fade after 12 months.",

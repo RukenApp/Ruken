@@ -46,10 +46,19 @@ export async function sendAsk(id: string | null, body: object, { shell, failed }
 
 /**
  * Asks for an account to be closed for good, and answers it too for someone who is alone. An ask of theirs whose yes was lost
- * is only answered. `case` is the reported child safety case it is asked from.
+ * is only answered. When they give another reason or other words this time, it is taken back and asked again, so the record
+ * says what they said. `case` is the reported child safety case it is asked from.
  */
 export async function askToClose(standing: Standing, ask: { account: string; reason: string; why: string; case?: string }, words: StaffWords): Promise<{ now: Standing; says?: string }> {
-  let after: Awaited<ReturnType<typeof sendAsk>> = standing.ask ? {} : await sendAsk(null, { kind: "ban", ...ask }, words), now = after.now ?? standing;
+  let after: Awaited<ReturnType<typeof sendAsk>> = {}, now = standing;
+  if (now.ask?.mine && (now.ask.reason !== ask.reason || now.ask.why !== ask.why)) {
+    after = await sendAsk(now.ask.id, { do: "take-back" }, words);
+    now = after.now ?? now;
+  }
+  if (!after.says && !now.ask) {
+    after = await sendAsk(null, { kind: "ban", ...ask }, words);
+    now = after.now ?? now;
+  }
   if (!after.says && now.ask?.mine && now.ask.seat === "alone") {
     after = await sendAsk(now.ask.id, { do: "yes" }, words);
     now = after.now ?? now;

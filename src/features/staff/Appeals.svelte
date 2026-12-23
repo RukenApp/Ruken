@@ -32,7 +32,7 @@
 
   const kinds: Record<LookRow["kind"], string> = { ...words.queue.kinds, ...w.kinds };
   const who = (name: string | null) => name ?? shell.left;
-  const firsts = ({ first }: LookRow) => new Intl.ListFormat(locale).format(first.names.map(who));
+  const firsts = ({ first }: LookRow) => first.names.length ? new Intl.ListFormat(locale).format(first.names.map(who)) : shell.system;
   function reason({ kind, reason: code }: LookRow) {
     if (kind === "game") return code || shell.other;
     const said: Record<string, string> = kind === "hold" || kind === "strike" ? words.standing.reasons : kind === "page" ? pageReasons(locale)
@@ -97,7 +97,7 @@
           <p class="hint">{w.first(firsts(row), dayOf(row.first.at, locale))} · {waited(row.at, view.now, locale)}</p>
           {#if row.seat === "first"}<p class="hint">{w.yours}</p>
           {:else}
-            <p class="hint">{row.seat === "alone" ? w.solo : w.last(firsts(row))}</p>
+            {#if row.first.names.length}<p class="hint">{row.seat === "alone" ? w.solo : w.last(firsts(row))}</p>{/if}
             <Button wide data-go="change" onclick={() => open = { row, go: "change" }}>{w.change}</Button>
             <Button wide variant="quiet" data-go="keep" onclick={() => open = { row, go: "keep" }}>{w.keep}</Button>
           {/if}
@@ -116,6 +116,7 @@
     onlanguage={() => language = true} onclose={close}>
     <p>{kinds[row.kind]} · {who(row.who.name)}</p>
     {#if go === "change" && does(row)}<p>{does(row)}</p>{/if}
+    {#if go === "change" && row.kind === "game"}<p>{w.gameLost}</p>{/if}
     <TextArea label={w.say} most={LOOK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />
     {#snippet actions()}
       <p class="hint">{row.seat === "alone" ? w.solo + " " + w.hint : w.hint}</p>

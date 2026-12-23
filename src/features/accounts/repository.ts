@@ -902,6 +902,8 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
       select: { email: true, phoneNumber: true },
     });
     const posts = await lockPostsOf(tx, userId);
+    // Staff decide about a game with its row locked, and then answer its maker's ask and take its held clips. Keep that order here.
+    await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
     // What staff decided about the person, and their own time on staff. A hold names its strike, so it goes first.
     // BannedPhone, StaffRecord, AiCall, StaffNote, StaffAsk and StaffLookOver stay: they hold opaque ids at most, and
     // the ban and the record must outlive the account.
@@ -1031,8 +1033,6 @@ async function takeGamesOff(
         where: { userId: id }, update: {}, create: { userId: id, name: "Ruken", handle, listed: false },
       });
     }
-    // Staff approval locks the game before the held clips. Keep that order during handoff.
-    await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} AND state = 'live' FOR UPDATE`;
     await tx.gameHeldClip.deleteMany({ where: { game: live } });
     await tx.gameHeldPicture.deleteMany({ where: { game: live } });
     await tx.gameUpdate.deleteMany({ where: { game: live, waiting: true } });

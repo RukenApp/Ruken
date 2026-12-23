@@ -108,7 +108,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return game;
   }
 
-  /** Whose case a game is, for the page. Who reported it counts only for its reports and for taking it down. */
+  /** Whose case a game is, for the page. */
   async function whoseGame(userId: string, slug: string) {
     await requireStaff(userId, true);
     return rows.whoseGame(slug);
@@ -155,7 +155,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
       if (!await tx.lock(before.id)) throw conflict();
       const game = await tx.game(before.id);
       if (!game) throw conflict();
-      const who = named(by, by && await tx.pressOn(by, game.id, !!reports || call.do === "take-down"));
+      const who = named(by, by && await tx.pressOn(by, game.id, reports || call.do === "take-down" ? "down" : "check"));
       const decidedAt = new Date(Math.max(clock.epochMs(), Number(game.changedAt)));
       const record = (detail?: NewLine["detail"]) => tx.record({
         // The maker is told a machine looked by finding the AI's line at the moment of the decision.
