@@ -1,7 +1,8 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { FirstWeek, Practice, type PersonView, type PracticeView, type RoomLine, type WeekCall, type WeekView } from "../features/staff/staff.browser.ts";
+  import { FirstWeek, Practice, type PersonView, type PracticeView, type RecordView, type WeekCall, type WeekView } from "../features/staff/staff.browser.ts";
   import poster from "./clips/ladder/wide/poster.jpg";
+  type RoomLine = RecordView["lines"][number];
   const { Story } = defineMeta({ title: "Staff" });
   const long = "Bartholomew Featherstonehaugh-Cholmondeley";
   const person: PersonView = {

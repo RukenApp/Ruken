@@ -312,7 +312,7 @@
     .beside .scrolls { justify-content: start; }
     /* Taller than its room, as a long name can make it, it starts under Close. */
     .beside .actions { grid-area: actions; position: static; align-self: safe center; margin: 0; padding: 0; }
-    .beside .actions :global(button) { padding-inline: var(--space-3); }
+    .beside .actions :global(button) { padding: var(--space-2) var(--space-3); }
   }
   /* The typing shape comes last, so it wins over each layout's place: at every size the card sits in the part of the
      screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). */

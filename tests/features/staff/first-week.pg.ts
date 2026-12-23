@@ -6,6 +6,7 @@ import type { PracticeAnswer, PracticeView, WeekView } from "../../../src/featur
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { callBy, onStaff, versionOf } from "./presses/k.drives.ts";
 import { presses } from "./presses.ts";
@@ -20,6 +21,7 @@ beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
+  for (const [id, job] of [[lead, "lead"], ["seed-staff-owner", "owner"], [WEEK_PERSON.id, "checker"]] as const) await atWork(db, id, job);
 });
 afterAll(async () => { await database?.stop(); });
 
@@ -27,7 +29,7 @@ type By = { id: string; job: StaffJob; ticks?: Tick[] };
 const leader: By = { id: lead, job: "lead" }, owner: By = { id: "seed-staff-owner", job: "owner" };
 const event = ({ id, job, ticks = [] }: By, method = "GET", params: object = {}, body?: object, key: string = crypto.randomUUID()) => {
   const url = new URL(origin), request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json", "Idempotency-Key": key } });
-  return { request, url, params, locals: { root, viewer: { userId: id, ageBand: "adult" }, staff: { userId: id, job, ticks, firstWeek: false, solo: false } } } as never;
+  return { request, url, params, locals: { root, viewer: { userId: id, ageBand: "adult" }, staff: { userId: id, sessionId: id + "-staff", job, ticks, firstWeek: false, solo: false } } } as never;
 };
 async function inside<T>(work: () => Promise<T>) {
   let answer!: T;
@@ -58,7 +60,11 @@ const answer = async (by: By, body: object) => {
   const { POST } = await import("../../../src/routes/api/staff/practice/+server.ts");
   return inside(async () => POST(event(by, "POST", {}, body)));
 };
-const learner = async (job: StaffJob = "checker", ticks: Tick[] = []): Promise<By> => ({ id: await onStaff(db, job, { ticks }), job, ticks });
+const learner = async (job: StaffJob = "checker", ticks: Tick[] = []): Promise<By> => {
+  const id = await onStaff(db, job, { ticks });
+  await atWork(db, id, job, ticks);
+  return { id, job, ticks };
+};
 const linesAbout = async (subjectId: string) => (await db.staffRecord.findMany({ where: { subjectId, room: "people" }, orderBy: { at: "asc" } })).map(({ action }) => action);
 /** Every row of every table but the ones named. */
 async function everything(...but: string[]) {
@@ -154,6 +160,14 @@ it("practises on the team's past calls, and tells nobody what the call was befor
   // Whoever runs the week sees the answers. The person's own page has the score.
   expect((await weekOf(leader, week.id)).answers.map(({ call, team }) => call + " " + team)).toEqual(["take_down leave", "take_down take_down", "accept accept"]);
   expect((await myWeek(week)).answers).toEqual([]);
+});
+
+it("shows no answer to someone taken off staff who sends their press again", async () => {
+  const kai = await learner(), boss = await learner("lead"), call = await callBy(db, kai.id), key = crypto.randomUUID();
+  const mine = { case: (await practice(kai)).now!.id, call: "leave" };
+  expect([(await lookOver({ ...boss }, call, { agreed: true }, key)).status, (await answer(kai, mine)).status]).toEqual([200, 200]);
+  await db.staffMember.updateMany({ where: { userId: { in: [kai.id, boss.id] } }, data: { endedAt: new Date() } });
+  for (const again of [await lookOver(boss, call, { agreed: true }, key), await answer(kai, mine)]) expect([again.status, await again.text()]).toEqual([404, ""]);
 });
 
 it("leaves out a case that has changed, is someone's own, or was the call of someone still learning", async () => {

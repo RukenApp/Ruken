@@ -363,11 +363,11 @@ it("refuses a Lead whose press waited while the Owner made that person a Lead", 
   await db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = 'kai' FOR UPDATE`;
     // They wrote the version by hand, so it is the one the row will have.
-    pressed = change(lead, "kai", { do: "tick", tick: "money", on: true, version: "lead.-.-.-" });
+    pressed = change(lead, "kai", { do: "tick", tick: "money", on: true, version: "lead.-.-.-.-" });
     await someoneWaits();
     await tx.staffMember.update({ where: { userId: "kai" }, data: { job: "lead" } });
   }, { timeout: 20_000 });
-  expect(await versionOf("kai")).toBe("lead.-.-.-");
+  expect(await versionOf("kai")).toBe("lead.-.-.-.-");
   expect((await pressed).status).toBe(404);
   expect(await linesOf("kai")).toEqual([]);
 });

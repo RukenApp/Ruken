@@ -3,7 +3,7 @@ import { empty, fingerprint, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { caseView } from "../case.ts";
 import { may, type Power } from "../jobs.ts";
-import { answersOf, callOf, callsOf, keepAnswer, linesCalled, lookOver, openCases, pastCases, pressOnce, teamMember, type PastCase, type Standing } from "../repository.ts";
+import { answersOf, callOf, callsOf, keepAnswer, linesCalled, lookOver, openCases, pastCases, pressOnce, stillHere, teamMember, type PastCase, type Standing } from "../repository.ts";
 import { PRACTICE_CALLS, type PracticeAnswer, type PracticeCase, type PracticeView, type WeekView } from "./first-week.browser.ts";
 import { personRoom, refuse, staying, whyIn } from "./people.ts";
 import { roomLines, tooMany } from "./record.ts";
@@ -41,9 +41,9 @@ export const decideLookOver: PressRun = async (access, { agreed, why: typed, ...
   const why = agreed === false ? whyIn(typed) : undefined;
   if (typeof agreed !== "boolean" || why === null || agreed && typed !== undefined || Object.keys(rest).length) return empty(400);
   const kind = "staff-look-over", by = { actorId: userId, job: staff.job, doneAlone: false, why };
-  const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, { call: call.id, agreed, why: why ?? null }) }, refuse(staying),
+  const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, { call: call.id, agreed, why: why ?? null }) }, staff, call.actorId, refuse(staying),
     (tx, at) => lookOver(tx, at, by, call, agreed, touch)));
-  return answer.ok ? Response.json(await weekRoom(access, call.actorId)) : answer;
+  return !answer.ok ? answer : await stillHere(staff) ? Response.json(await weekRoom(access, call.actorId)) : empty(404);
 };
 
 /** A past case as a screen shows it, without the team's call. */
@@ -72,8 +72,9 @@ export const decidePractice: PressRun = async (access, { case: id, call: asked, 
   const { answers, left } = await practiceOf(me(access)), past = left.find(one => one.id === id);
   const calls: readonly string[] = PRACTICE_CALLS[past?.about.kind === "game" ? "game" : "post"];
   if (past && !calls.includes(call)) return empty(400);
-  const kept = past && await keepAnswer({ actorId: userId, job: staff.job, doneAlone: false }, past, call);
-  const mine = kept ? { call, teamCall: past.team } : (past ? await answersOf(userId) : answers).find(({ caseRef }) => caseRef === id);
+  const kept = past && await keepAnswer(staff, past, call);
+  if (kept === 404 || !past && !await stillHere(staff)) return empty(404);
+  const mine = past && kept ? { call, teamCall: past.team } : (past ? await answersOf(userId) : answers).find(({ caseRef }) => caseRef === id);
   if (!mine) throw new GameError(pickStaffWords("en").shell.changed, 409);
   const [line] = await roomLines(past ? [past.line] : await linesCalled([id]));
   const answer: PracticeAnswer = { call: mine.call, team: mine.teamCall as PracticeAnswer["team"], line: line!, next: await practiceRoom(access) };

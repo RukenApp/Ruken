@@ -539,7 +539,7 @@ export const words = {
     saved: "Saved. It's in the record.",
     lead: "Only the owner can pause or take off a Lead.",
     owner: "Nobody can change the owner's job.", own: "This is you. Someone else has to change your job, your ticks or your sign-in.",
-    ownPhone: "Lost your phone? Follow \"Owner lost their phone\" in the guide.",
+    ownPhone: "Lost your phone? Follow \"Owner lost their phone\" in the Ruken guide.",
     change: "Change job", changing: (name: string) => `Change ${name}'s job`, now: "Now", changeLine: "Anything ticked for them is cleared. " + inRecord,
     make: (name: string, job: string) => `Make ${name} ${job}`, made: (name: string, job: string) => `${name} is ${job} now. It's in the record.`,
     signIns: "Signed in on", noSignIns: "Not signed in to the staff pages", lastSeen: (time: string) => `Last here ${time}`,

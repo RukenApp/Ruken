@@ -2,7 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { appendRecord, blot, recordLines, type Press, type RecordLine, type StaffJob } from "../../record/record.ts";
-import { lockStanding, type TeamRefusal } from "../repository.ts";
+import { lockStanding, stillOnStaff, type Presser, type TeamRefusal } from "../repository.ts";
 import type { PracticeCall, PracticePost } from "../rooms/first-week.browser.ts";
 
 // A first week: the calls someone else looks over, and the past cases a new person practises on. The record keeps the
@@ -129,10 +129,14 @@ export async function pastCases(userId: string, can: { games: boolean; posts: bo
   return cases.slice(0, most);
 }
 
-/** Keeps one practice answer and its line, and nothing else. False when this person has answered it before. */
-export const keepAnswer = (by: Press, { id, team }: PastCase, call: PracticeCall) => prisma().$transaction(async tx => {
-  const at = new Date(systemClock.epochMs());
-  const { count } = await tx.staffPractice.createMany({ skipDuplicates: true, data: { userId: by.actorId, caseRef: id, call, teamCall: team, at } });
-  if (count) await appendRecord(tx, { actor: "person", ...by, at, action: "practice.call", room: "practice", detail: { same: call === team } });
+/**
+ * Keeps one practice answer and its line, and nothing else. False when this person has answered it before, and 404 when they
+ * lost their place on staff while the answer came in.
+ */
+export const keepAnswer = (by: Presser, { id, team }: PastCase, call: PracticeCall) => prisma().$transaction(async tx => {
+  if (!await stillOnStaff(tx, by)) return 404;
+  const at = new Date(systemClock.epochMs()), { userId, job } = by;
+  const { count } = await tx.staffPractice.createMany({ skipDuplicates: true, data: { userId, caseRef: id, call, teamCall: team, at } });
+  if (count) await appendRecord(tx, { actor: "person", actorId: userId, job, doneAlone: false, at, action: "practice.call", room: "practice", detail: { same: call === team } });
   return !!count;
 });
