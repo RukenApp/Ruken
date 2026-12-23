@@ -3,8 +3,21 @@ import type { IconName } from "../../lib/ui/icons.ts";
 
 export type InboxFilter = "everything" | "answers" | "games";
 const kinds = ["help_answer", "talk_shared", "talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
-  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome"] as const;
+  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation"] as const;
 export type NoticeKind = typeof kinds[number];
+/** What Ruken decided about them, by the database's own names. The Studio inbox shows the rest. */
+type Told = keyof InboxWordsShape["told"];
+
+// Where each leads: the person's page, where they can see why and change it, or nowhere.
+const page = "/make/page", links = "/make/page/links";
+const told: Record<Told, [icon: IconName, href: string | null]> = {
+  page_report_left_up: ["flag", null], page_report_taken_down: ["flag", null],
+  page_taken_down: ["globe", page], page_back: ["globe", page],
+  picture_refused: ["photo", page], picture_back: ["photo", page], link_refused: ["link", links], link_back: ["link", links],
+  post_hidden: ["chat", null], post_back: ["chat", null], message_taken_down: ["chat", null],
+  strike: ["info", null], hold: ["info", null], hold_lifted: ["check", null],
+  appeal_changed: ["info", null], appeal_kept: ["info", null],
+};
 
 export interface InboxRow {
   key: string;
@@ -26,6 +39,9 @@ export interface InboxRow {
     reply?: boolean;
     via?: "ask" | "invite";
     answer?: "yes" | "no";
+    told?: Told;
+    /** A code, for `whys`. */
+    reason?: string;
   };
 }
 
@@ -59,6 +75,9 @@ export interface InboxPage {
   seenAt: string;
 }
 
+const whyOf = (reason: string, { whys }: InboxWordsShape) =>
+  Object.hasOwn(whys, reason) ? whys[reason as keyof typeof whys] : whys.other;
+
 export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, ago: (ms: number) => string) {
   const { extra, n, href } = row;
   const game = row.game ?? "", name = row.name ?? "";
@@ -81,6 +100,10 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, ago: (ms
     case "wishlist_out": return item(w.out(game), w.wished, base, "games");
     case "game_update": return item(w.update(game), extra.title, base + "/updates", "games");
     case "report_outcome": return item(w.report, w.outcomes[extra.kind!][extra.outcome!], null, "flag");
+    case "moderation": {
+      const about = extra.told!, [icon, link] = told[about];
+      return item(w.told[about], extra.reason ? w.why(whyOf(extra.reason, w)) : w.toldMore[about as keyof typeof w.toldMore], link, icon);
+    }
     case "parent_answer": return extra.answer === "yes"
       ? item(w.parentAgreed, w.learns, "/me/feed", "check")
       : item(w.parentDeclined, w.same, "/me/feed", "bell");

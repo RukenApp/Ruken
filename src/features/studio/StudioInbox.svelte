@@ -16,7 +16,7 @@
   } = $props();
   const { locale } = getWords(), { inbox: w } = pickMakerWords(locale), { ago } = pickTalkWords(locale);
   const chips = Object.entries(w.filters).map(([value, label]) => ({ value, label }));
-  let rows = $derived(inbox?.rows ?? []), next = $derived(inbox?.next);
+  let notices = $derived(inbox?.notices ?? []), rows = $derived(inbox?.rows ?? []), next = $derived(inbox?.next);
   let loading = $state(false), failed = $state(false);
   let request: AbortController | undefined;
   $effect(() => {
@@ -44,15 +44,21 @@
 </script>
 
 <section class="studio social rk-solid" data-studio-inbox
-  data-state={!inbox || failed ? "failed" : rows.length ? "ready" : show === "everything" ? "empty" : "nomatch"}>
+  data-state={!inbox || failed ? "failed" : rows.length || notices.length ? "ready" : show === "everything" ? "empty" : "nomatch"}>
   <div class="group">
     <h1>{w.title}</h1>
     {#if inbox}<p class="hint">{w.hint(inbox.studio)}</p>{/if}
   </div>
   <Chips {chips} value={[show]} label={w.title} onpick={onfilter} />
   {#if inbox}
-    {#if rows.length}
+    {#if rows.length || notices.length}
       <div class="panel group">
+        {#each notices as { id, kind, at, fresh } (id)}
+          <div class="told">
+            <Row title={w.told[kind]} line={ago(Date.parse(inbox.asOf) - Date.parse(at))} {fresh}
+              icon={kind.startsWith("message") ? "flag" : "info"} />
+          </div>
+        {/each}
         {#each rows as row (row.id)}
           {@const needs = row.quote !== null}
           {@const time = ago(Date.parse(inbox.asOf) - Date.parse(row.at))}
@@ -79,7 +85,9 @@
   section { max-height: calc(100dvh - var(--top-row-height) - var(--menu-clear)); overflow: auto; scroll-padding: var(--space-3); }
   .studio a { text-decoration: none; }
   .studio a :global(.row) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); }
-  .studio a :global(.words) { grid-template-columns: minmax(0, 1fr); }
+  .told :global(.mark) { width: var(--face-small); height: var(--face-small); }
+  .told :global(.row) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); }
+  .studio :is(a, .told) :global(.words) { grid-template-columns: minmax(0, 1fr); }
   .studio a :global(.value) { color: var(--pay-light); font-weight: var(--weight-strong); }
   @media (max-width: 37.5rem) {
     .studio a :global(.row) { grid-template-columns: auto minmax(0, 1fr); }

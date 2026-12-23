@@ -1,4 +1,5 @@
 import type { Clock } from "../../lib/clock.ts";
+import type { MakerWordsShape } from "../../lib/words/maker/index.ts";
 import type { Own } from "../actions/actions.browser.ts";
 
 export const topics = ["wont_start", "save", "other"] as const;
@@ -34,7 +35,9 @@ export interface Thread {
 
 export type Show = "everything" | "needs" | "news";
 export type StudioRow = { id: string; at: string; player: string; game: string; quote: string | null };
-export type StudioPage = { rows: StudioRow[]; next: string | null; asOf: string; studio: string };
+/** What Ruken decided about something they reported or asked. It never says who or what it was about. */
+export type StudioNotice = { id: string; at: string; kind: keyof MakerWordsShape["inbox"]["told"]; fresh: boolean };
+export type StudioPage = { notices: StudioNotice[]; rows: StudioRow[]; next: string | null; asOf: string; studio: string };
 export function studioCursor({ at, id }: Pick<StudioRow, "at" | "id">) {
   return btoa(at + "|" + id).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }

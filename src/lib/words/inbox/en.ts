@@ -36,6 +36,28 @@ export const words = {
     game: decision("game"), review: decision("review"), talk: decision("talk"),
     answer: decision("answer"), reply: decision("answer"), help_answer: decision("answer"),
   },
+  // What Ruken decided about them. The keys are the database's ModerationNoticeKind, and `whys` has every reason staff can give.
+  told: {
+    page_report_left_up: "We looked at a page you reported", page_report_taken_down: "We looked at a page you reported",
+    page_taken_down: "Ruken took your page down", page_back: "Your page is back up",
+    picture_refused: "We couldn't use your new picture", picture_back: "Your new picture is up",
+    link_refused: "We couldn't use one of your links", link_back: "Your link is up",
+    post_hidden: "We hid something you wrote until a person looks", post_back: "What you wrote is back",
+    message_taken_down: "We took down a message you wrote",
+    strike: "You got a warning", hold: "Your account was paused", hold_lifted: "Your account is back",
+    appeal_changed: "We looked again and changed our call", appeal_kept: "We looked again",
+  },
+  toldMore: {
+    page_report_left_up: "It stays up. It doesn't break our rules. Thank you for telling us.",
+    page_report_taken_down: "It's down. Thank you.", appeal_kept: "Our call stands.",
+  },
+  why: (reason: string) => `Why: ${reason}.`,
+  whys: {
+    sexual: "sexual content", violence: "something too gory", hateful: "being mean or hateful", copied: "copying someone else",
+    unsafe: "a site that isn't safe", scam: "a scam or a bad link", spam: "spam", harassment: "going after someone",
+    child_safety: "harming a child", fraud: "fraud", threats: "threats", not_for_kids: "not OK for kids",
+    private_info: "someone's private info", other: "something we don't allow",
+  },
   pings: {
     title: "What pings you", hint: "Everything shows in your inbox. Pick what lights up the bell.",
     answers: "Answers to you", answersHint: "To your reviews, talks and questions",

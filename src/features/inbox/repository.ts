@@ -112,6 +112,9 @@ async function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>)
       SELECT 'report_outcome', id, "decidedAt", NULL, NULL, NULL, jsonb_build_object('kind', kind, 'outcome', outcome), 1
       FROM "ReportOutcome" WHERE "userId" = ${me}
       UNION ALL
+      SELECT 'moderation', id, at, NULL, NULL, NULL, jsonb_strip_nulls(jsonb_build_object('told', kind, 'reason', reason)), 1
+      FROM "ModerationNotice" WHERE "userId" = ${me} AND NOT studio
+      UNION ALL
       (SELECT 'parent_answer', id, "answeredAt", NULL, NULL, NULL, jsonb_build_object('answer', answer), 1
        FROM "ParentAsk" WHERE "teenUserId" = ${me} AND "answeredAt" IS NOT NULL AND "revokedAt" IS NULL
        ORDER BY "answeredAt" DESC, id DESC LIMIT 1)
@@ -163,7 +166,7 @@ export async function inboxNew(viewer: Player, { opensAt, clock = systemClock }:
         WHEN kind = 'playtest' THEN playtests
         WHEN kind = 'wishlist_out' THEN wishlist
         WHEN kind = 'game_update' THEN updates
-        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared') THEN true
+        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared', 'moderation') THEN true
         ELSE likes END LIMIT 100
     ) pinging`);
   return Math.min(99, row!.n);

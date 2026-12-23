@@ -273,7 +273,9 @@ export async function recordOutcomes(tx: Tx, reporterIds: readonly string[], kin
 
 export async function sweepCommands(clock = systemClock) {
   const now = clock.epochMs();
-  await prisma().reportOutcome.deleteMany({ where: { decidedAt: { lt: new Date(now - 90 * 86_400_000) } } });
+  const old = { lt: new Date(now - 90 * 86_400_000) };
+  await prisma().reportOutcome.deleteMany({ where: { decidedAt: old } });
+  await prisma().moderationNotice.deleteMany({ where: { at: old } });
   const before = new Date(now - 86_400_000);
   let removed = 0;
   for (;;) {

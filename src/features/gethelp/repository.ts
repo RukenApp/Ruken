@@ -6,7 +6,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { actionLimit, decided, ownOf, recordOutcomes, waitingSince, fingerprint, receipted, type Decider, type Player, type Answer, type Result } from "../actions/actions.ts";
 import { staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
-import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
+import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { appendRecord } from "../record/record.ts";
 
@@ -157,9 +157,20 @@ function studioRows(userId: string, now: Date) {
       (t.state = 'fixed' AND t."fixedAt" BETWEEN ${since} AND ${now}))`;
 }
 
+/** What Ruken told this maker, new or not. The hourly sweep deletes what is older. */
+function studioNotices(userId: string, now: Date) {
+  return sql`
+    SELECT n.id, n.kind, n.at, n.at > coalesce(s."studioSeenAt", 'epoch') AS fresh
+    FROM "ModerationNotice" n LEFT JOIN "InboxState" s ON s."userId" = n."userId"
+    WHERE n."userId" = ${userId} AND n.studio AND n.at BETWEEN ${new Date(now.getTime() - 90 * 24 * hour)} AND ${now}
+    ORDER BY n.at DESC, n.id DESC LIMIT 100`;
+}
+
 export async function studioInboxCount(userId: string, clock = systemClock) {
+  const now = new Date(clock.epochMs());
   const [count] = await prisma().$queryRaw<{ n: number }[]>(sql`
-    SELECT count(*)::int AS n FROM (${studioRows(userId, new Date(clock.epochMs()))}) r
+    SELECT count(*)::int + (SELECT count(*)::int FROM (${studioNotices(userId, now)}) n WHERE fresh) AS n
+    FROM (${studioRows(userId, now)}) r
     LEFT JOIN "InboxState" s ON s."userId" = ${userId}
     WHERE needs OR at > coalesce(s."studioSeenAt", 'epoch')`);
   return count!.n;
@@ -170,15 +181,17 @@ export async function forMaker(userId: string, { show = "everything", cursor, cl
   const now = new Date(clock.epochMs());
   const before = cursor ? sql`AND (at, id) < (${new Date(cursor.at)}, ${cursor.id})` : Prisma.empty;
   type Row = Omit<StudioRow, "at"> & { at: Date };
-  const [maker, records] = await Promise.all([
+  // They are news, and stay above the rows, so only the first page has them.
+  const [maker, records, told] = await Promise.all([
     prisma().user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, makerPage: { select: { name: true } } } }),
     prisma().$queryRaw<Row[]>(sql`
       SELECT id, at, player, game, quote FROM (${studioRows(userId, now)}) r
       WHERE (${show === "everything"} OR needs = ${show === "needs"}) ${before}
       ORDER BY at DESC, id DESC LIMIT 21`),
+    show === "needs" || cursor ? [] : prisma().$queryRaw<(Omit<StudioNotice, "at"> & { at: Date })[]>(studioNotices(userId, now)),
   ]);
   const rows = records.slice(0, 20).map(row => ({ ...row, at: row.at.toISOString() }));
-  return { rows, next: records.length > 20 ? studioCursor(rows[19]!) : null,
+  return { notices: told.map(one => ({ ...one, at: one.at.toISOString() })), rows, next: records.length > 20 ? studioCursor(rows[19]!) : null,
     asOf: now.toISOString(), studio: maker.makerPage?.name ?? maker.name };
 }
 

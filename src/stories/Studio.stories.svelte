@@ -14,10 +14,12 @@
   const game = { ...initial, poster: wide, state: "live", everLive: true, sent: false, soon: null, parts: [], other: false };
   const room = { slug: game.slug, name: game.name };
   const date = new Date("2026-12-17T12:00Z");
-  const inbox = { studio: maker.name, asOf: date.toISOString(), next: null, rows: [
+  const inbox = { studio: maker.name, asOf: date.toISOString(), next: null, notices: [], rows: [
     { id: "a", player: "Ava", game: game.name, at: "2026-12-17T11:00Z", quote: "My save is missing after the update." },
     { id: "b", player: "Sam", game: "Frog Inn", at: "2026-12-17T10:00Z", quote: null },
   ] };
+  const notices = (["message_report_taken_down", "message_report_left_up", "appeal_changed", "appeal_kept"] as const)
+    .map((kind, i) => ({ id: kind, kind, at: new Date(+date - (i + 1) * 5_000_000).toISOString(), fresh: i < 2 }));
   const socialPost = { id: "abc", name: "Sam", madeAt: date, changedAt: date, hidden: false, mine: false };
   const review = { ...socialPost, stars: 4, words: "I love the windy cliffs. Could you add an easy mode?", photo: null,
     yes: 0, no: 0, voted: null, showsPlayed: true, playedSeconds: 900, fromPlaytest: false, tellAFriend: true };
@@ -90,6 +92,8 @@
 
 <Story asChild name="StudioHome inbox"><StudioHome {visit} count={3} inboxCount={2} name={maker.name} /></Story>
 <Story asChild name="StudioInbox ready"><StudioInbox {inbox} show="everything" /></Story>
+<Story asChild name="StudioInbox what Ruken decided"><StudioInbox inbox={{ ...inbox, notices }} show="everything" /></Story>
+<Story asChild name="StudioInbox only what Ruken decided"><StudioInbox inbox={{ ...inbox, notices, rows: [] }} show="news" /></Story>
 <Story asChild name="StudioInbox empty"><StudioInbox inbox={{ ...inbox, rows: [] }} show="everything" /></Story>
 <Story asChild name="StudioInbox nomatch"><StudioInbox inbox={{ ...inbox, rows: [] }} show="needs" /></Story>
 <Story asChild name="StudioInbox failed"><StudioInbox inbox={null} show="everything" /></Story>

@@ -13,6 +13,12 @@ export const words = {
     answer: "Answer", empty: "Nothing new", emptyHint: "Checks, reports, reviews and team news show up here.",
     nomatch: "Try Everything to see the rest of your Studio inbox.", failed: "Your Studio inbox didn't load.",
     more: "Show more", loading: "Loading", retry: "Try again",
+    // What Ruken decided. The keys are the database's ModerationNoticeKind.
+    told: {
+      message_report_left_up: "We looked at a message you reported. It stays up.",
+      message_report_taken_down: "We looked at a message you reported. It's down.",
+      appeal_changed: "We looked again and changed our call.", appeal_kept: "We looked again. Our call stands.",
+    },
   },
   gameReport: {
     title: "Report this game", signedOut: "Sign in to report a game.", own: "You can't report your own game.",

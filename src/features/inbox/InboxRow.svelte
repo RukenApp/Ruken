@@ -45,6 +45,7 @@
     li :global(.pic), li :global(.value) { grid-row: 1 / 3; }
     li :global(.value) { grid-column: 3; }
     li :global(.line) { grid-column: 2; }
+    li :global(.words:not(:has(.line)) .title) { grid-row: 1 / 3; align-self: center; }
     li :global(.below) { grid-column: 2 / -1; }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
