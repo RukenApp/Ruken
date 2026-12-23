@@ -5,12 +5,14 @@ on:
     types: [opened, synchronize, reopened]
   push:
     branches: [main]
+  # Every test, on a branch, before it merges: gh workflow run ci.yml --ref <branch>. Only a push to main ever deploys.
+  workflow_dispatch:
 
 permissions: { contents: read }
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.ref) || github.sha }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   actionlint:
@@ -49,7 +51,7 @@ jobs:
 
   postgres:
     name: postgres
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -86,8 +88,8 @@ jobs:
         run: pnpm test:pg
 
   stories:
-    name: stories (${{ matrix.engine }} ${{ matrix.piece }}/6)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: stories (${{ matrix.engine }} ${{ matrix.piece }})
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -95,8 +97,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # WebKit is slower, so it is cut finer: on a slow machine one of six pieces met the 30 minutes.
         engine: [chromium, webkit]
-        piece: [1, 2, 3, 4, 5, 6]
+        piece: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6, 1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8, 8/8]
+        exclude:
+          - { engine: chromium, piece: 1/8 }
+          - { engine: chromium, piece: 2/8 }
+          - { engine: chromium, piece: 3/8 }
+          - { engine: chromium, piece: 4/8 }
+          - { engine: chromium, piece: 5/8 }
+          - { engine: chromium, piece: 6/8 }
+          - { engine: chromium, piece: 7/8 }
+          - { engine: chromium, piece: 8/8 }
+          - { engine: webkit, piece: 1/6 }
+          - { engine: webkit, piece: 2/6 }
+          - { engine: webkit, piece: 3/6 }
+          - { engine: webkit, piece: 4/6 }
+          - { engine: webkit, piece: 5/6 }
+          - { engine: webkit, piece: 6/6 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -115,18 +133,18 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile
           pnpm build
-          pnpm exec playwright test --project="$ENGINE" --shard="$PIECE/6" --trace off
+          pnpm exec playwright test --project="$ENGINE" --shard="$PIECE" --trace off
       - name: Keep the failure pictures
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: stories-${{ matrix.engine }}-${{ matrix.piece }}
+          name: stories-${{ matrix.engine }}-${{ strategy.job-index }}
           path: test-results/
           retention-days: 7
 
   journeys:
     name: journeys (${{ matrix.engine }} ${{ matrix.piece }}/6)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -199,13 +217,13 @@ jobs:
           const actual = Object.fromEntries(Object.entries(results).map(([job, value]) => [job, value.result]))
           const event = process.env.GITHUB_EVENT_NAME
           const ref = process.env.GITHUB_REF
-          assert.ok(event === 'pull_request' || (event === 'push' && ref === 'refs/heads/main'), `unexpected event ${event} on ${ref}`)
-          const mainOnly = event === 'push' ? 'success' : 'skipped'
+          assert.ok(event === 'pull_request' || event === 'workflow_dispatch' || (event === 'push' && ref === 'refs/heads/main'), `unexpected event ${event} on ${ref}`)
+          const everyTest = event === 'pull_request' ? 'skipped' : 'success'
           assert.deepEqual(actual, {
             actionlint: 'success',
             fast: 'success',
-            postgres: mainOnly,
-            stories: mainOnly,
-            journeys: mainOnly,
+            postgres: everyTest,
+            stories: everyTest,
+            journeys: everyTest,
           })
           NODE

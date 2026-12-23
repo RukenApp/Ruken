@@ -2,7 +2,7 @@ import { setLimit } from "../../../src/features/people/people.ts";
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, MAKERS, MEMBERS, STAFF, seed } from "../../../scripts/seed-preview.ts";
 import { beginDeletion, cancelDeletion } from "../../../src/features/accounts/repository.ts";
-import { deletePost, editReply, editTalk, likePost, makerTalk, moderatePost, postCase, repliesOf,
+import { deletePost, editReply, editTalk, likePost, makerTalk, makerTalks, moderatePost, postCase, repliesOf,
   reply, reportedTalks, reportPost, startTalk, talkRepository, talksOf, thread } from "../../../src/features/talks/talks.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createRateLimiter } from "../../../src/lib/server/rate-limit.ts";
@@ -170,9 +170,25 @@ it("withdraws reports, leaves a talk up, then removes the whole thread and its c
     .toEqual({ result: { hidden: true } });
   expect(await thread(null, id)).toBeNull();
   expect(await thread(one, id)).toMatchObject({ hidden: true, replyCount: 0 });
+  // Its writer finds it in the list, to ask us to look again. Nobody else does, and the maker's own list never has it.
+  const listed = async (read: typeof talksOf, viewer: Parameters<typeof talksOf>[0], sort: Parameters<typeof talksOf>[2] = "newest") => {
+    const { total, talks } = (await read(viewer, game.slug, sort))!;
+    return { total, found: talks.find(talk => talk.id === id) };
+  };
+  const mine = await listed(talksOf, one), others = await listed(talksOf, null);
+  expect(mine.found).toMatchObject({ hidden: true, mine: true, replyCount: 0, lastReplyAt: null });
+  for (const { found } of [others, await listed(talksOf, two), await listed(talksOf, maker), await listed(makerTalks, maker)]) expect(found).toBeUndefined();
   expect(await repliesOf(maker, id)).toBeNull();
   expect(await db().talkReport.count({ where: { OR: [post, { replyId: branch }] } })).toBe(0);
   expect(await deletePost(repo, one, key(), post)).toHaveProperty("result");
+  expect([(await listed(talksOf, one)).total, (await listed(talksOf, null)).total]).toEqual([mine.total - 1, others.total]);
+
+  // A maker sees their own the same way, and still not in the Studio.
+  const own = { talkId: "y".repeat(24) }, at = new Date(clock.epochMs());
+  await db().talk.create({ data: { id: own.talkId, gameId: game.id, userId: maker.userId, ...topic, madeAt: at, changedAt: at, hiddenAt: at, hiddenReason: "other" } });
+  const has = (page: Awaited<ReturnType<typeof talksOf>>) => page!.talks.some(talk => talk.id === own.talkId);
+  expect([has(await talksOf(maker, game.slug, "maker")), has(await talksOf(one, game.slug, "maker")), has(await makerTalks(maker, game.slug, "newest"))]).toEqual([true, false, false]);
+  await db().talk.delete({ where: { id: own.talkId } });
 }));
 
 it("lets staff resolve a reported reply after the game is taken off", () => inside(async () => {

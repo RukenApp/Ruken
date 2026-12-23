@@ -1,6 +1,6 @@
 # Owner lost their phone
 
-How the Owner gets back in to `/staff` when the phone with their code app is gone. Nobody on staff can reset the Owner's code app, so a job does it, run by hand. It resets the Owner's and nobody else's. Anyone else on staff presses **Lost your phone?** on the sign-in page instead.
+How the Owner gets back in to `/staff` when the phone with their code app is gone. Nobody on staff can reset the Owner's code app, so a job does it, run by hand. It resets the Owner's and nobody else's. Anyone else on staff presses **Lost your phone?** on the sign-in page instead. For the Owner's very first time, see [Owner's first sign-in to staff](owner-first-sign-in.md).
 
 **Before you start.** Only the Owner asks for this. If the ask came by message or email, call the Owner back on a number you already had. Running the job is a write to real data, so it needs the Owner's own yes, that time.
 

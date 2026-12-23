@@ -18,7 +18,7 @@
 // the pad itself, and only the menu press counts here.
 
 import { pressesAt, type PadMemory, type PadPress, type PadReading } from "./gamepad.ts";
-import { nextBox, type Way } from "./pad-moves.ts";
+import { nextBox, type Box, type Way } from "./pad-moves.ts";
 
 /** Sent on the window when the gamepad asks for Ruken's menu over a game. */
 export const PAD_MENU = "rk-pad-menu";
@@ -333,10 +333,11 @@ export function startPad(options: PadOptions): () => void {
       if (start !== null) focusOn(start);
       return;
     }
-    const others = controlsIn(where).filter((control) => control !== from);
+    const controls = controlsIn(where);
+    const others = controls.filter((control) => control !== from);
     // A screen that is one row of things (the feed) goes left and right along it: its own controls first, then the rest.
     if (along) {
-      const row = controlsIn(where)
+      const row = controls
         .filter(onScreen)
         .sort((a, b) => Number(line.contains(b)) - Number(line.contains(a)));
       const here = row.indexOf(from);
@@ -354,6 +355,18 @@ export function startPad(options: PadOptions): () => void {
         return;
       }
     }
+    // A card's long text takes the focus itself and holds the box to type in. Down goes from the text into that box, and
+    // up or down to the text goes to its top edge: its whole box lies over the box in it and would be nearer every time.
+    const inside = way === "down" ? others.find((control) => from.contains(control)) : undefined;
+    if (inside !== undefined) {
+      focusOn(inside);
+      return;
+    }
+    const place = (control: HTMLElement): Box => {
+      const { left, top, right, bottom } = control.getBoundingClientRect();
+      const holds = (way === "up" || way === "down") && controls.some((one) => one !== control && control.contains(one));
+      return { left, top, right, bottom: holds ? top : bottom };
+    };
     const layer = pinnedIn(from);
     const shown = others.filter((control) => {
       // One under a message at the foot is next too when scrolling brings it out, so the move doesn't skip it.
@@ -365,7 +378,7 @@ export function startPad(options: PadOptions): () => void {
     const box = from.getBoundingClientRect();
     let index = nextBox(
       box,
-      shown.map((control) => control.getBoundingClientRect()),
+      shown.map(place),
       way,
     );
     const target = shown[index];
@@ -385,7 +398,7 @@ export function startPad(options: PadOptions): () => void {
         rest[
           nextBox(
             box,
-            rest.map((control) => control.getBoundingClientRect()),
+            rest.map(place),
             way,
           )
         ];
@@ -402,7 +415,7 @@ export function startPad(options: PadOptions): () => void {
     const inBox = others.filter((control) => scrollerOf(control) === sameBox && !pinned(control));
     index = nextBox(
       box,
-      inBox.map((control) => control.getBoundingClientRect()),
+      inBox.map(place),
       way,
     );
     const hidden = inBox[index];

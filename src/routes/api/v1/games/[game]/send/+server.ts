@@ -1,5 +1,6 @@
 import { GameError } from "../../../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../../../lib/words/maker/index.ts";
+import { newGamesOpen } from "../../../../new-games.server.ts";
 import { gameProblem, problem } from "../../../api.server.ts";
 import { onGame } from "../../game-call.server.ts";
 import { liveSend, readGame } from "../../game-view.server.ts";
@@ -7,6 +8,7 @@ import { liveSend, readGame } from "../../game-view.server.ts";
 const words = pickMakerWords("en").questions;
 
 export const POST = onGame(async ({ service, game, userId, event }) => {
+  await newGamesOpen();
   try {
     if (game.state === "live") {
       const action = liveSend(await readGame(game.slug, userId));

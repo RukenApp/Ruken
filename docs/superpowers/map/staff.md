@@ -1,8 +1,41 @@
 # The staff portal
 
-Part of the [component and architecture map](README.md). Mockup: `staff.html` (333 states in the gallery, with Ruken's own money). Approved by the owner 2026-12-12 06:41 UTC ("Gold"). Its hashes are listed in the comment at the top of the mockup's `<main>`. Slices: `staff` (roadmap slice 8), `moderation` (from slice 2 onward), `money` for Ruken's own money rooms (slice 10). Proposed address: `/staff`, with one path per room (`/staff/<room>`).
+Part of the [component and architecture map](README.md). Mockup: `staff.html` (333 states in the gallery, with Ruken's own money). Approved by the owner 2026-12-12 06:41 UTC ("Gold"). Its hashes are listed in the comment at the top of the mockup's `<main>`. Slices: `staff` (roadmap slice 8), `money` for Ruken's own money rooms (slice 10). Address: `/staff`, with one path per room (`/staff/<room>`).
 
-A real company's back office for a very small team, which may be one person. The rule on every screen: **the AI reads, sorts, drafts and warns, says how sure it is, and is in the record; a person decides anything about money, a ban for good, or the law. The AI may hold, never release.**
+The mockup draws more than Slice 8 built. [What is built](#what-is-built) says which is which, and the [Slice 8 spec](../specs/2026-12-21-slice-8-staff-design.md) holds the rules. The rest of this page describes the mockup, and says where the build differs.
+
+A real company's back office for a very small team, which may be one person. The rule on every screen: **the AI reads, sorts, drafts and warns, says how sure it is, and is in the record; a person decides anything about money, a ban for good, or the law. The AI may hold, never release.** On a game it may also turn down an obvious no. It never lets one in: a person plays every game that gets in (owner, 2026-12-22).
+
+## What is built
+
+Slice 8 built these rooms. The server asks who may open a room on every read and every press.
+
+| Room | Address | Opens for |
+|---|---|---|
+| Desk | `/staff/desk` | everyone |
+| Look up, and the one account page | `/staff/find`, `/staff/accounts/<id>` | everyone but Read only |
+| Owner | `/staff/owner` | the Owner |
+| Child safety | `/staff/child-safety` | the Owner |
+| To check | `/staff/games` | Owner, Lead, Checker |
+| Reports, with asks to look again | `/staff/reports`, `/staff/reports/look-again` | Owner, Lead, Checker |
+| Held | `/staff/held` | Owner, Lead, Checker |
+| Safety | `/staff/safety` | Owner, Lead, Checker |
+| Set up | `/staff/set-up` | Owner, Lead |
+| Our AI | `/staff/ai` | Owner, Lead, Checker |
+| Staff | `/staff/people` | Owner, Lead |
+| My first week, Practice | `/staff/first-week`, `/staff/practice` | everyone |
+| How we do it | `/staff/how` | everyone reads; Owner and Lead change a page |
+| Record | `/staff/record` | everyone sees their own lines; Owner, Lead and Read only see all |
+
+A tick adds one room's powers to a job: To check, Reports and safety, Help, Money, The whole record, Set up. Reports and safety opens Look up too, because a strike is given on the account. No tick gives the Owner room or the Staff room.
+
+**Drawn, not built yet:** Money, Help, Law, Tell people, Numbers, countries, editing the rule book, fan clips, verified ticks, age checks, AccessCheck, SideBySide, the staff game page beyond the case in To check, the payment page, a text to staff (when they are added, or sign in somewhere new), and the AI's account summaries and drafted answers. Section 14.2 of the spec says where each one goes.
+
+**Built, off on the live site:** the AI (its findings, its hide, its send-backs, the Ask box and the morning brief), refunds, and the place for an outside check of pictures, which has no service behind it. Each waits for its own card or slice. Until then people decide everything. New pictures and banners show at once, and links are checked by Ruken's own rules about the address.
+
+### Locks: accounts first, then the post
+
+A press that decides something and tells people about it writes a row for each of them, and each row holds that person's account. Asking to delete an account holds the account first, then the posts that person wrote, answered, liked or voted on. So a press on a post or a help message holds every account it will tell, then the post (`holdTold` in `src/features/actions/repository.ts`). If a new report lands in between, the press answers `409` and the person looks again. `tests/features/staff/hide.pg.ts` has the two meet. A new press that tells people keeps this order.
 
 ## Components
 
@@ -13,9 +46,9 @@ Only here:
 | Component | What it is | Drawn as |
 |---|---|---|
 | **StaffShell** | the room list on the left from 1000px wide; on a phone or tablet a Rooms button slides it in. Back returns to the page you came from | `.kside`, `.kmenu` |
-| **RoomList** | Desk, Look up, Owner, To check, Help, Games, Money, Safety, Law, Tell people, Numbers, Set up, Staff, Record; a room shows only to a job that may use it | `.kside` |
+| **RoomList** | the mockup draws Desk, Look up, Owner, To check, Help, Games, Money, Safety, Law, Tell people, Numbers, Set up, Staff, Record; the rooms that exist are in [What is built](#what-is-built); a room shows only to a job that may use it | `.kside` |
 | **MeCard** | "You": your job, sign out | `.meq` |
-| **Desk** | the greeting, "This morning" (what needs you, by room), your first week, and "While it's just you" for a solo founder | `#desk` |
+| **Desk** | the greeting, "Waiting now" (what needs you, by room; drawn as "This morning"), your first week, and "While it's just you" for a solo founder | `#desk` |
 | **AskAI** | a box on the Desk and on Numbers: ask Ruken AI a question about Ruken; it answers with where it looked, says when it can't, and rests when it is close to its limit | `.askai`, `.asking`, `.asknone`, `.asknorole`, `.aioff` |
 | **AIFinding** | "What our AI found": what it saw, how sure it is, what it would do | blocks titled "What our AI found", "Ruken AI" |
 | **Queue** | a list of things to decide, with Yours, Everything, and a count; rows can be picked many at once | `#toreview`, `#reports`, `#holdp`, `#fanclips`, `#ticks`, `#helpq`, `#odd` |
@@ -32,7 +65,7 @@ Only here:
 | **MoneyPage** (Ruken's) | money in, what Ruken keeps and why, where the money went, by month or year | `#rmoney` |
 | **MonthClose** | close a month: checked by Ruken AI, then two people | `#mclose` |
 | **CashOut** | cash out Ruken's share: how much, as cash or USDC, asked of a second person | `#rcash` |
-| **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store | `#switches` |
+| **SwitchBoard** | the big off switches: fan clip uploads, new sign-ups, buying, payouts, new games, live streams, the AI helper, the AI game check; and one game or one store. Built: new sign-ups, new games, the AI game checker, the AI's send-backs, the AI's hide | `#switches` |
 | **CountryList** | where Ruken is open, with each country's languages, texts and money | `#countries`, `.onectry` |
 | **RuleBook** | strikes, what always needs a person, and the words we send (reasons for games, fan clips, reports; Help's saved answers) | `#rulesr` |
 | **AIPage** | what the AI may do alone (quick calls), what it drafts, what it never does; its limit; this week's spot checks | `#ourai` |
@@ -54,13 +87,13 @@ One account has one job. The same screens are drawn for each (add the class to a
 |---|---|---|
 | Owner | Ava (no class) | every room; the only one for Owner; any second yes |
 | Lead | Sam (`.vsam`) | every room but Owner; can press the switches; second yes |
-| Checker | Theo (`.vtheo`) | To check, Games, Safety, Look up; no money |
+| Checker | Theo (`.vtheo`) | To check, Reports, Held, Safety, Our AI's weekly checks, Look up; no money |
 | Checker, first week | Rae (`.vrae`) | the same, but every call is looked over by someone else until "work alone" |
-| Money | Noor (`.vnoor`) | Money, Look up; starts payday and cash-outs |
-| Help | Kai (`.vkai`) | Help, Look up; asks Money for a refund |
-| Read only | Lena, the accountant | sees Money and the Record; presses nothing |
+| Money | Noor (`.vnoor`) | Look up; answers an ask for a refund. Money, payday and cash-outs come with slice 10 |
+| Help | Kai (`.vkai`) | Look up; gives back one payment alone, and asks Money for a second. The Help room comes with slice 11 |
+| Read only | Lena, the accountant | sees the whole Record; presses nothing. Money comes with slice 10 |
 
-A solo founder holds every job (`.solo`): a second yes then becomes a wait and a second look by the same person, and the Desk says what that means ("While it's just you").
+A solo founder holds every job (`.solo`), and the Desk says what that means ("While it's just you"). When nobody else on staff may answer a second yes or an ask to look again, the same person may. That is a second press, and the Record says `done alone`. No wait is built.
 
 ## State machines
 
@@ -78,13 +111,16 @@ stateDiagram-v2
   password --> out: "You're not on staff any more" (.out)
 ```
 
+As built: a separate staff sign-in on top of the member's own, 12 hours at most, ended after 30 minutes without use, and ended at once by signing out of Ruken, a reset, a pause or leaving staff. Five wrong codes in 15 minutes lock it for 15 minutes. A Lead or the Owner resets a lost code app, and only the Owner resets a Lead's. Nobody on staff can reset the Owner's: [Owner lost their phone](../owner-lost-phone.md) says how. The Owner's very first time is in [Owner's first sign-in to staff](../owner-first-sign-in.md). The back-up codes the mockup draws for the Owner are not built.
+
 ### A thing to check (a game, a change, a fan clip, a tick, a hidden picture)
 
 ```mermaid
 stateDiagram-v2
   [*] --> aiLooks: sent from Studio
-  aiLooks --> passedByAI: a quick call the AI may make alone
-  aiLooks --> queue: "AI wasn't sure", for grown-ups, a first clip, or an ask to look again
+  aiLooks --> sentBackByAI: a game with an obvious problem, when the AI is on
+  aiLooks --> queue: everything else
+  sentBackByAI --> queue: an ask to look again
   queue --> taken: a checker takes it (.took, .mine)
   taken --> letIn: Let it in (.letin)
   taken --> sentBack: Send it back, with a reason from the rule book (.backp, .sentbk)
@@ -96,11 +132,15 @@ stateDiagram-v2
   sentBack --> [*]
 ```
 
-An ask to look again always goes to a person who did not make the first call. A grown-ups version always needs a person.
+This is a game's path. The mockup lets the AI pass quick calls alone; that is not built, and the owner's rule of 2026-12-22 is that a person plays every game that gets in. With the AI off, as on the live site, every game goes straight to the queue.
+
+A picture or a banner is not in this queue: it shows at once, and waits in Held only when a picture check says no or isn't sure, or when a lock turned out to be wrong. No picture check is switched on. A link that breaks Ruken's own rules waits in Held. A person can lock a picture that could harm a child, and it then leaves Held for Child safety.
+
+An ask to look again goes to a person who did not make the first call, unless nobody else on staff may answer it. It can be asked once for each decision.
 
 ### A report
 
-Queue, then one case: what they said, the AI played or watched it again (or hasn't), then Take it down, Leave it up (with why), Give a strike, Skip, or ask the reporter for more. Many reports can be handled at once (`.actmany`). Strikes lead to a suspension; a ban for good is a person's call with a second yes, and banned phones and faces are kept (`#banned`). A suspension can be lifted (`.liftq`).
+Queue, then one case: what they said, what the AI found (or that it hasn't looked), then Take it down or Leave it up. A strike is given from the person's account, and a reported page, post or help message has `Open their account` for whoever wrote it. Many reports on pages can be decided at once (`.actmany`). Strikes lead to a suspension; a ban for good is a person's call with a second yes. A ban keeps a scrambled copy of the phone number and nothing else, and no face (`#banned`). A Lead or the Owner can lift a suspension (`.liftq`). Skip, on a reported page, goes back to the list and decides nothing. Asking the reporter for more is not built.
 
 ### Second yes (money, a ban for good, the big switches, a notice to everyone)
 
@@ -118,7 +158,7 @@ stateDiagram-v2
   done --> [*]
 ```
 
-Used by: payday (`#payrun`: "Pay $18,931.14 to 471 people?"), letting a held payout go (`#heldpay`), giving money back on a dispute, closing a month, cashing out Ruken's share, closing many accounts for good, turning buying or payouts back on, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
+Used today by: closing an account for good, a refund that needs Money, a higher AI limit, and turning new sign-ups back on. The rest of the drawing waits for its slices: payday (`#payrun`: "Pay $18,931.14 to 471 people?"), letting a held payout go (`#heldpay`), giving money back on a dispute, closing a month, cashing out Ruken's share, closing many accounts for good, turning buying or payouts back on, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
 
 ### A payout that looks wrong
 
@@ -142,28 +182,32 @@ stateDiagram-v2
 
 ### A big switch
 
-On, then "Turn <thing> off?" with a why (ReasonCard), busy, off (and every screen in the members' app that depends on it says so), then turning it back on: asked, second yes, on. Only the owner or a Lead can press one (`.locked` for others). A broken outside service can turn one off by itself and says so on Up now (`.broken`).
+On, then "Turn <thing> off?" with a why (ReasonCard), busy, off (and every screen in the members' app that depends on it says so), then turning it back on: asked, second yes, on. Only the owner or a Lead can press one (`.locked` for others). A broken outside service can turn one off by itself and says so on Up now (`.broken`); that part is not built. Of the switches built, only new sign-ups needs the second yes to come back on. The others take one more press.
 
 ### A staff member
 
-Added (invite sent, `.unsent` if the text failed), first week, working alone, job changed, paused, lost their phone (reset), taken off staff with a why (`.gone`). Leaving hands each of their rooms to someone ("Who takes Law?").
+Added (invite sent, `.unsent` if the text failed), first week, working alone, job changed, paused, lost their phone (reset), taken off staff with a why (`.gone`). Leaving hands each of their rooms to someone ("Who takes Law?"); as built, the Owner gives a room to someone from the Owner room. The text is not built: a new person sees that they are on staff at `/staff/sign-in`.
 
 ### The law desk
 
 Each ask is its own small case: a copy of someone's data (the AI gathers it, a person looks, then it is sent), delete an account, a copyright notice (take down or keep, the other side told), a police ask (answered by the owner only), keep someone's things safe for a while and stop keeping them, and a child safety report (always a person, reported where the law says).
 
+Only the last one is built, as a room of its own, Child safety. The file is locked away, the Owner reports it to the CyberTipline by hand and types the report's number, and the case is kept with no end. When the lock was a mistake and nothing was reported, who they are is cleared from it 7 days later. The other asks reach the Owner through Help on the site and are done by hand until the law desk has its own unit.
+
 ## Page flow
 
 - In: only the staff sign-in. Nothing in the members' app links here.
 - Inside: every name, game and payment anywhere opens its one page (AccountPage, GamePage, PaymentPage); Back returns to where you were. Look up finds people, studios, games, clips and payments by name, phone or a typed question ("96 failed buys on Tuesday").
-- Out: "See it on Ruken" opens the members' app in a new tab; "How we decide, for members" shows the public page on `site.html#decide`.
+- Out: "See it on Ruken" opens the members' app in a new tab; "How we decide, for members" shows the public page on `site.html#decide`. That page is not live, and nothing links to it.
 
 ## What it needs from the server
+
+This list is the mockup's, and its names group the work by job. In the code, `record`, `childsafety` and `staff` are features of their own, reports and strikes live with the things they are about (`reviews`, `talks`, `profiles`, `accounts`), and the Second yes machine is `src/features/staff/rooms/asks.ts`.
 
 `staff`: sign-in with a code app, jobs and what each may do (checked on the server for every read and every press, never only hidden on the screen), the Desk's counts, staff people, access checks, onboarding and practice. `record`: an append-only line for every press, look-up, AI call and sign-in, with who and why; export. `moderation`: queues, take, decide, look over, strikes, suspensions, bans, held pictures. `checks`: the other end of Studio's "Send for a check". `help`: chats, AI drafts, saved answers, hand-offs. `lookup`: search and the three one-pages, with the WhyGate on personal details. `ruken-money`: money in and out, payday with its asks, held payouts, disputes and refunds, who can be paid, month close, cash-out, tax forms. `safety`: the AI's odd-play findings, age checks. `law`: the asks and what is kept safe. `tell`: notices and the texts Ruken sends. `numbers`: charts and Ask AI. `setup`: switches, countries, rules, the AI's limits and spot checks, up now. `approvals`: the one Second yes machine, used by every room above.
 
 ## Not drawn or not settled
 
 - The staff portal's pages draw a person's address as `ruken.io/fastfrog` with no @. The owner picked the @ shape (card, 2026-12-12 06:59 UTC), so these are to be redrawn as `ruken.io/@fastfrog`.
-- Which sign-in the staff host uses (the members' account with a staff job, or a separate staff account) is not said in the mockup. The drawn flow (password, then a code app, never a text) fits either; the builder should pick a separate staff session with a short life, and say so in the slice's spec.
-- The AI's "how sure" is drawn as words (sure, not sure). The numbers behind the words belong to the slice's spec.
+- Settled by Slice 8: the member's own sign-in, then a separate staff session with a short life.
+- Settled by Slice 8: "Sure" is 90 or more out of 100, "Fairly sure" 60 to 89, "Not sure" less. The AI acts alone only from 95. No data is behind these numbers yet; the weekly checks in Our AI are what should move them.

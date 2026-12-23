@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { Decider } from "../../../src/features/actions/actions.ts";
-import { decidePage, makerPage, pageEditor, reportedPage } from "../../../src/features/profiles/profiles.ts";
+import { decidePage, makerPage, pageEditor, reportedPage, undoTakedown } from "../../../src/features/profiles/profiles.ts";
 import { feedRepository } from "../../../src/features/feed/repository.ts";
 import { playtestRepository } from "../../../src/features/playtest/repository.ts";
 import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
@@ -70,7 +70,7 @@ for (const [name, call, kind] of [["leaves it up", leave, "page_report_left_up"]
     ].sort((a, b) => a.userId < b.userId ? -1 : 1) as never);
     expect(await db.reportOutcome.count()).toBe(0);
     expect(await db.pageTakedown.findMany({ omit: { id: true } })).toEqual(gone
-      ? [{ pageUserId: owner, reason: "copied", note: "Call •••", byId: staff, at, liftedAt: null, liftedById: null }] : []);
+      ? [{ pageUserId: owner, reason: "copied", note: "Call •••", byId: staff, at, liftedAt: null, liftedById: null, wasUp: true }] : []);
   });
 }
 
@@ -124,6 +124,36 @@ it("keeps a page Ruken took down from going back up, and tells its owner why", a
   expect(await editor().takeDown("@" + handle)).toBeNull();
   expect(await see(owner)).not.toHaveProperty("takenDown");
   expect(await editor().putBack()).toBeNull();
+});
+
+it("puts a page back as its owner had it, once the call is changed", async () => {
+  const undo = async () => {
+    const { id } = await db.pageTakedown.findFirstOrThrow({ where: { liftedAt: null } });
+    expect([await undoTakedown(db as never, id, "someone-else", new Date()), await undoTakedown(db as never, id, "someone-else", new Date())]).toEqual([true, false]);
+    return (await page()).listed;
+  };
+  const reported = async () => profileRepository(clock, db).save("one", owner, { reason: "scam", note: null });
+  await decide(down);
+  expect(await undo()).toBe(true);
+  // Taken off by its owner first, and then by Ruken.
+  await reported();
+  expect(await editor().takeDown("@" + handle)).toBeNull();
+  expect(await decide(down)).toBe("done");
+  expect(await db.pageTakedown.findFirst({ where: { liftedAt: null }, select: { wasUp: true } })).toEqual({ wasUp: false });
+  expect(await undo()).toBe(false);
+  // Theirs to put back again.
+  expect(await editor().putBack()).toBeNull();
+  // Taken off by its owner while Ruken has it down.
+  await reported();
+  await decide(down);
+  expect(await editor().takeDown("@" + handle)).toBeNull();
+  expect(await undo()).toBe(false);
+  // One from before this was kept was up.
+  expect(await editor().putBack()).toBeNull();
+  await reported();
+  await decide(down);
+  await db.pageTakedown.updateMany({ where: { liftedAt: null }, data: { wasUp: null } });
+  expect(await undo()).toBe(true);
 });
 
 it("keeps the pictures of a page Ruken took down from everyone but its owner and staff", async () => {

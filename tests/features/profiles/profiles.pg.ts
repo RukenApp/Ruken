@@ -68,10 +68,10 @@ it("uses the first upright clip for a tile even when another was uploaded earlie
   expect(game?.poster).toBe("/media/clips/testorbit2/mp4/upright-0123456789abcdef/poster.jpg");
 });
 
-it("only counts visitors and redirects only to public adult links", async () => {
+it("only counts visitors, never calls the page changed for one, and redirects only to public adult links", async () => {
   const db = database.prisma;
   const counts = () => db.makerPage.findUniqueOrThrow({ where: { handle }, select: {
-    views: true, links: { where: { id: "seed-link-link" }, select: { taps: true } },
+    views: true, updatedAt: true, links: { where: { id: "seed-link-link" }, select: { taps: true, updatedAt: true } },
   } });
   const before = await counts();
   const me = { ...visitor, userId: owner };
@@ -80,7 +80,7 @@ it("only counts visitors and redirects only to public adult links", async () => 
   expect(await counts()).toEqual(before);
   expect((await read(null))?.details?.social).toHaveLength(1);
   expect(await tap(null)).toBe("https://pixel.example/");
-  expect(await counts()).toEqual({ views: before.views + 1, links: [{ taps: before.links[0]!.taps + 1 }] });
+  expect(await counts()).toEqual({ ...before, views: before.views + 1, links: [{ ...before.links[0]!, taps: before.links[0]!.taps + 1 }] });
   await db.user.update({ where: { id: owner }, data: { adultOn: new Date("2028-01-01") } });
   expect((await read(visitor))?.details).toBeNull();
   expect(await tap(visitor)).toBeNull();
