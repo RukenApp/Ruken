@@ -996,9 +996,9 @@ const HIDE_CALL = modId("call", 0), SUGGESTION_CALL = modId("call", 5);
 
 /** The Slice 8 rows a person opens by address: posts, asks, held things, record lines and AI calls. */
 export const MOD_ADDRESSED = [
-  HIDDEN_REVIEW, UNSURE_REVIEW, HIDDEN_TALK, PLAYER_MESSAGE, modId("thread"), HELD_LINK, SHOWN_LINK, modId("ask"),
+  HIDDEN_REVIEW, UNSURE_REVIEW, HIDDEN_TALK, PLAYER_MESSAGE, modId("thread"), HELD_LINK, SHOWN_LINK, modId("ask", 0), modId("ask", 1),
   ...[0, 1].map(i => modId("appeal", i)), ...[0, 1, 2, 3, 4].map(i => modId("media", i)), modId("heldpost"),
-  ...[0, 1, 2, 3, 4, 5].map(i => modId("call", i)), ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(i => modId("record", i)),
+  ...[0, 1, 2, 3, 4, 5].map(i => modId("call", i)), ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map(i => modId("record", i)),
 ].map(id => ({ id }));
 
 /**
@@ -1147,6 +1147,21 @@ async function seedFirstWeek(db: Prisma.TransactionClient, now: number) {
   ] });
 }
 
+/** A second refund in 12 months, which waits for Money's yes. It came last, so it has a first line of its own. */
+async function seedRefundAsk(db: Prisma.TransactionClient, now: number) {
+  const ago = (days: number) => new Date(now - days * DAY), subjectId = CASE_PEOPLE[0]!.id, cents = 999;
+  const line = { actor: "person", actorId: helper, job: "help", room: "find", subjectKind: "account", subjectId } as const;
+  await db.staffRecord.createMany({ skipDuplicates: true, data: [
+    { ...line, id: modId("record", 15), at: ago(5), action: "refund.done", why: "Charged twice", detail: { cents, why: "twice" } },
+    { ...line, id: modId("record", 16), at: ago(1), action: "refund.ask", why: "They asked in a help chat", detail: { cents, why: "asked" } },
+  ] });
+  // The payment is the newest that fakeRefunds makes up for every account.
+  await db.staffAsk.createMany({ skipDuplicates: true, data: [
+    { id: modId("ask", 1), kind: "refund", subjectKind: "account", subjectId, why: "They asked in a help chat",
+      payload: { payment: `pay-2-${subjectId}`, cents, reason: "asked" }, askedById: helper, askedAt: ago(1) },
+  ] });
+}
+
 /** The pages as they are first written, as if the Owner had saved each one. */
 const { how: { first: FIRST } } = pickStaffWords("en");
 const HOW_TO = ([["to_check", FIRST.games], ["reports", FIRST.reports], ["held", FIRST.held], ["safety", FIRST.safety], ["set_up", FIRST.set_up]] as const)
@@ -1197,7 +1212,7 @@ async function seedDesk(db: Prisma.TransactionClient, now: number) {
     { id: modId("note", 1), subjectKind: "account", subjectId: struck, words: "They asked how strikes work.", byId: helper, at: ago(3) },
   ] });
   await db.staffAsk.createMany({ skipDuplicates: true, data: [
-    { id: modId("ask"), kind: "ban", subjectKind: "account", subjectId: suspended, why: "They keep doing it.", askedById: lead, askedAt: at },
+    { id: modId("ask", 0), kind: "ban", subjectKind: "account", subjectId: suspended, why: "They keep doing it.", askedById: lead, askedAt: at },
   ] });
   // On again after it was off. No switch is seeded off.
   await db.staffSwitch.createMany({ skipDuplicates: true, data: [
@@ -1264,6 +1279,7 @@ async function seedCases(db: PrismaClient, now: number) {
     }
     if (!await tx.staffRecord.count({ where: { id: modId("record", 8) } })) await seedCasePeople(tx, now);
     if (!await tx.staffRecord.count({ where: { id: modId("record", 10) } })) await seedFirstWeek(tx, now);
+    if (!await tx.staffRecord.count({ where: { id: modId("record", 15) } })) await seedRefundAsk(tx, now);
     await seedCalls(tx, now);
     await renewHold(tx, now);
   }, { timeout: 60_000, maxWait: 10_000 });
