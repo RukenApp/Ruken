@@ -21,7 +21,7 @@ export const shelfWith = (tx: Tx, extraId: string, userId: string) =>
   shelf(tx, Prisma.sql`g.id = (SELECT "gameId" FROM "GameExtra" WHERE id = ${extraId})`, userId);
 
 async function shelf(db: Tx, which: Prisma.Sql, userId: string | null): Promise<Shelf | null> {
-  const [found] = await db.$queryRaw<Shelf[]>`
+  const [found] = await db.$queryRaw<Shelf[]>(Prisma.sql`
     SELECT g.id, g."publicId", g.state::text AS state, g."releasedAt", g."livePullId", g."connectHosts",
       g."ageRating"::text AS "ageRating", g."freeToPlay", g."makerUserId",
       EXISTS (SELECT 1 FROM "GameStoreOff" o WHERE o."gameId" = g.id) AS "storeOff",
@@ -30,7 +30,7 @@ async function shelf(db: Tx, which: Prisma.Sql, userId: string | null): Promise<
           'owned', EXISTS (SELECT 1 FROM "ExtraPurchase" p WHERE p."extraId" = e.id AND p."userId" = ${userId}))
           ORDER BY e.position, e.id)
         FROM "GameExtra" e WHERE e."gameId" = g.id), '[]') AS extras
-    FROM "Game" g WHERE ${which}`;
+    FROM "Game" g WHERE ${which}`);
   return found ?? null;
 }
 
