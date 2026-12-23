@@ -15,7 +15,9 @@ function commit(): string {
 }
 
 export default defineConfig({
-  plugins: [sveltekit({ adapter: cloudflareAdapter(), router: { resolution: "server" }, version: { name: commit() } })],
+  // `relative` is off because the server's answer to a move names the next page's styles, and the browser reads a relative
+  // name from the page it is leaving: from a deeper address it asked for files that aren't there, and drew the page bare.
+  plugins: [sveltekit({ adapter: cloudflareAdapter(), router: { resolution: "server" }, paths: { relative: false }, version: { name: commit() } })],
   // Sentry reports errors only, never timings (free tier, and nothing more than the owner asked for). Without its own
   // build plugin, Sentry's browser timing code also reaches for SvelteKit 2's `$app/stores`, which SvelteKit 3 removed.
   define: { __SENTRY_TRACING__: false },

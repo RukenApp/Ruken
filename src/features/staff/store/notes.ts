@@ -3,6 +3,7 @@ import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
 import { appendRecord, blot, type NewLine, type StaffJob } from "../../record/record.ts";
+import { heldAt } from "../../accounts/accounts.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 import type { AccountView, GameFound, GameState, Note, PersonFound, ReportKind } from "../rooms/find.browser.ts";
 
@@ -75,7 +76,7 @@ async function peopleOf(ids: string[]): Promise<PersonFound[]> {
   const rows = await prisma().user.findMany({ where: { id: { in: ids } }, select: {
     id: true, name: true, status: true, createdAt: true, makerPage: { select: { handle: true } },
     staffMember: { select: { endedAt: true } }, staffAssignments: { select: { id: true }, take: 1 },
-    holds: { where: { liftedAt: null, OR: [{ until: null }, { until: { gt: at } }] }, select: { kind: true } },
+    holds: { where: heldAt(at), select: { kind: true } },
     games: { where: { state: { not: "thrown_away" } }, select: { id: true }, take: 1 },
   } });
   const reported = new Set((await reportsAbout(ids)).map(({ userId }) => userId));
@@ -83,8 +84,9 @@ async function peopleOf(ids: string[]): Promise<PersonFound[]> {
   const onStaff = ({ staffMember, staffAssignments }: (typeof rows)[number]) => staffMember ? !staffMember.endedAt : staffAssignments.length > 0;
   const people = new Map(rows.map(row => [row.id, {
     id: row.id, name: row.name, handle: row.makerPage?.handle ?? null, since: row.createdAt.toISOString(), reported: reported.has(row.id),
-    state: row.holds.some(({ kind }) => kind === "for_good") ? "gone" : row.holds.length ? "paused"
-      : row.status === "pending_deletion" ? "leaving" : onStaff(row) ? "staff"
+    // Nobody can decide about an account that is going, suspended or not, so that comes first, as it does in `lockStanding`.
+    state: row.status === "pending_deletion" ? "leaving" : row.holds.some(({ kind }) => kind === "for_good") ? "gone" : row.holds.length ? "paused"
+      : onStaff(row) ? "staff"
       : row.games.length ? "maker" : "member",
   } satisfies PersonFound]));
   return ids.flatMap(id => people.get(id) ?? []);

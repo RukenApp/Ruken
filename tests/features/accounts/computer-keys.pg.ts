@@ -387,6 +387,41 @@ describe("reading a key", () => {
     expect(await readKey(d, `Bearer ${key}`)).toBeNull();
   });
 
+  it("is refused while the account is suspended, keeps its last use, and works again when the suspension ends", async () => {
+    const d = deps();
+    const userId = await createUser(db());
+    const { key } = await letIn(d, userId);
+    const from = new Date(d.clock.epochMs()), until = new Date(from.getTime() + 7 * 864e5);
+    const strike = await db().accountStrike.create({ data: { userId, reason: "scam", givenById: "lead", givenAt: from, fadesAt: until } });
+    await db().accountHold.create({ data: { userId, kind: "days", reason: "scam", fromAt: from, until, strikeId: strike.id, madeById: "lead" } });
+    const { lastUsedAt } = await db().computerKey.findFirstOrThrow({ where: { userId } });
+    d.clock.advance({ days: 6, hours: 23 });
+    expect(await readKey(d, `Bearer ${key}`)).toBeNull();
+    expect((await db().computerKey.findFirstOrThrow({ where: { userId } })).lastUsedAt).toEqual(lastUsedAt);
+    d.clock.advance({ hours: 1 });
+    expect(await readKey(d, `Bearer ${key}`)).toMatchObject({ userId });
+  });
+
+  it("is not made for a suspended account, from a Yes pressed during the suspension or before it", async () => {
+    const userId = await createUser(db());
+    const d = deps();
+    const start = async () => {
+      const started = await startSignIn(d, { name: "A", startedFrom: LISBON, clientAddress: nextAddress() });
+      if (!started.ok) throw new Error("refused");
+      return started;
+    };
+    const [before, during] = [await start(), await start()];
+    expect(await answerSignIn(d, { code: before.code, userId, yes: true })).toBe("yes");
+    const from = new Date(d.clock.epochMs());
+    const hold = await db().accountHold.create({ data: { userId, kind: "for_good", reason: "fraud", fromAt: from, madeById: "owner" } });
+    for (const yes of [true, false]) expect(await answerSignIn(d, { code: during.code, userId, yes })).toBe("wrong");
+    expect((await finishSignIn(d, before)).status).toBe("gone");
+    expect(await db().computerKey.count({ where: { userId } })).toBe(0);
+    await db().accountHold.update({ where: { id: hold.id }, data: { liftedAt: from, liftedById: "lead" } });
+    expect(await answerSignIn(d, { code: during.code, userId, yes: true })).toBe("yes");
+    expect((await finishSignIn(d, during)).status).toBe("yes");
+  });
+
   it("is not collected after removeAllComputers, even from a Yes pressed before it", async () => {
     const d = deps();
     const userId = await createUser(db());

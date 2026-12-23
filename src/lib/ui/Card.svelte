@@ -79,7 +79,8 @@
       const view = body.getBoundingClientRect();
       // A row standing beside the list hides none of it.
       const limit = under.left < box.right && under.right > box.left ? Math.min(view.bottom, actionsTop) : view.bottom;
-      if (box.bottom + 8 > limit) body.scrollBy({ top: box.bottom + 8 - limit, behavior: "instant" });
+      // Clear of the foot too, where a long list fades out over 20 pixels.
+      if (box.bottom + 20 > limit) body.scrollBy({ top: box.bottom + 20 - limit, behavior: "instant" });
       else if (box.top - 8 < view.top) body.scrollBy({ top: box.top - 8 - view.top, behavior: "instant" });
       return;
     }
@@ -263,9 +264,9 @@
         {#if look !== "solid"}<LanguageButton onCard onclick={onlanguage} />{/if}
         <IconButton icon="close" disabled={busy} label={words.common.close} onclick={askToClose} />
       </div>
-      <!-- Only long text that nothing else could scroll takes the focus. -->
+      <!-- Only long text that nothing else could scroll takes the focus. While a busy card shuts its controls away, Chromium would stop here too. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="body" class:scrolls data-card-body bind:this={body} tabindex={reads ? 0 : undefined} role={reads ? "region" : undefined} aria-label={reads ? title : undefined} class:middle={look === "done" || look === "confirm"}>
+      <div class="body" class:scrolls data-card-body bind:this={body} tabindex={reads ? 0 : busy ? -1 : undefined} role={reads ? "region" : undefined} aria-label={reads ? title : undefined} class:middle={look === "done" || look === "confirm"}>
         {#if look === "done"}<span class="big"><Icon name="check" size="big" /></span>{/if}
         {#if look === "done" || look === "confirm"}<h2>{title}</h2>{/if}
         {#if children}{@render children()}{/if}
@@ -331,8 +332,9 @@
     .beside .actions :global(button) { padding: var(--space-2) var(--space-3); }
   }
   /* The typing shape comes last, so it wins over each layout's place: at every size the card sits in the part of the
-     screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). */
-  .card.typing { top: auto; bottom: var(--keyboard-up); max-height: calc(100dvh - var(--keyboard-up)); animation: none; }
+     screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). Dropping the animation
+     itself would play it again as the keys go, and a press would miss the moving button. */
+  .card.typing { top: auto; bottom: var(--keyboard-up); max-height: calc(100dvh - var(--keyboard-up)); animation-duration: 0s; }
   .typing .top { display: none; }
   .typing .body:has(> :global([data-typing-field])) > :global(:not([data-typing-field])) { display: none; }
   @media not ((max-width: 37.5rem) and (orientation: portrait)) {
