@@ -13,8 +13,8 @@ async function open(page: Page, name: string, width = 360, height = 640) {
 }
 const NAMES = ["sign_ups", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"];
 const off = { at: "2026-12-17T16:10:00Z", by: "Theo", why: "Too much at once" }, own = { id: "ask", kind: "sign_ups", about: { id: "", name: null }, by: "Theo", mine: true, why: "It is quiet again.", at: off.at, seat: "own" };
-const services = { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "resting", links: "rules" };
-const room = (stopped: string[], ask: object | null = null) => ({ up: { checkedAt: Date.parse("2026-12-17T18:00Z"), services }, ask, switches: NAMES.map((name) => ({ name, off: stopped.includes(name) ? off : null })) });
+const services = { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules" };
+const room = (stopped: string[], ask: object | null = null) => ({ up: { checkedAt: Date.parse("2026-12-17T18:00Z"), services }, ask, solo: false, switches: NAMES.map((name) => ({ name, off: stopped.includes(name) ? off : null })) });
 
 /** Answers each press in turn, and keeps what was sent. */
 async function answers(page: Page, ...all: { status?: number; json: object }[]) {

@@ -559,8 +559,9 @@ export const words = {
   },
   // Set up. The keys of `switches` are the names the server keeps.
   setUp: {
-    title: "Set up", tabs: { switches: "Switches", ai: "Our AI", up: "Is everything working" },
-    line: "The owner or a Lead can turn a switch off at once. Turning sign-ups back on needs a second yes.",
+    title: "Set up", tabs: { switches: "Switches", ai: "Our AI", up: "Is everything working?" },
+    line: "You can turn a switch off at once.", lineTwo: "Turning sign-ups back on needs a second yes.",
+    aiRests: "Our AI is resting, so its switches do nothing yet.",
     lockedTitle: "Only the owner or a Lead can press these", lockedLine: "You can see what's on and off. If something needs turning off, ask a Lead.",
     on: "On", off: "Off", offSince: (time: string, name: string, why: string) => `Off since ${time} · by ${name}: "${why}"`,
     brokeSince: (time: string) => `Off since ${time} · Ruken turned it off by itself`,
@@ -601,9 +602,9 @@ export const words = {
     askOn: "Ask to turn it back on", askedOn: "You asked to turn it back on. Waiting for a Lead or the owner.",
     isOff: (name: string) => `Off: ${name}. It's in the record.`, isOn: (name: string) => `On again: ${name}. It's in the record.`,
     up: {
-      title: "Is everything working", working: "Working", down: "Not answering", resting: "Resting. People do its work", rules: "Working, with our own rules", practice: "Practice answers",
+      title: "Is everything working?", working: "Working", down: "Not answering", resting: "Resting. People do its work", rests: "Resting", unchecked: "Not switched on. New pictures show at once", rules: "Working, with our own rules", practice: "Practice answers",
       database: "Our data", site: "Ruken itself", decisions: "Quick AI calls", writer: "AI writing", pictures: "Picture checks", links: "Link checks",
-      checked: (time: string) => `Checked ${time}`, again: "Check again",
+      checked: (time: string) => `Checked ${time}`, again: "Check again", checking: "Checking…",
     },
   },
   team: {

@@ -16,7 +16,7 @@
   import { pressTeam, WHY_LONGEST } from "./rooms/people.browser.ts";
   import { OFF_CODES, SERVICES, type SetUpView, type SwitchKey, type SwitchRow } from "./rooms/set-up.browser.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { dayOf, timeOf, visit } from "./views.ts";
+  import { dayOf, serviceLine, timeOf, visit } from "./views.ts";
 
   interface Sample { checking?: boolean; asking?: SwitchKey; reason?: string; typed?: string; saving?: boolean; says?: string; said?: string }
   let { view, closed, onback, onagain, sample }: {
@@ -27,10 +27,12 @@
   let now = $derived(view), checking = $state(!!start?.checking), answering = $state(false);
   /** The switch whose card is open, and what is filled in there. */
   let asking = $state(start?.asking), reason = $state(start?.reason ?? ""), typed = $state(start?.typed ?? "");
-  let saving = $state(!!start?.saving), says = $state(start?.says ?? ""), noWhy = $state(""), toast = $state({ message: start?.said ?? "", bad: false });
+  let saving = $state(!!start?.saving), says = $state(start?.says ?? ""), toast = $state({ message: start?.said ?? "", bad: false });
   const about = $derived(now.switches.find(({ name }) => name === asking));
   /** New sign-ups come back with a second yes, so that press asks. */
   const asks = $derived(!!about?.off && about.name === "sign_ups");
+  /** What doesn't answer comes first. */
+  const parts = $derived([...SERVICES].sort((a, b) => Number(now.up.services[b] === "down") - Number(now.up.services[a] === "down")));
   const SEES: Partial<Record<SwitchKey, string>> = $derived({ sign_ups: w.theySee.sign_ups(closed.signUps), new_games: w.theySee.new_games(closed.newGames) });
 
   const lineOf = ({ name, off }: SwitchRow) =>
@@ -46,12 +48,16 @@
   function open(name: SwitchKey) {
     // It is asked for already, and the ask is right above.
     if (name === "sign_ups" && now.ask) return void focus("[data-ask] button");
-    [asking, reason, typed, says, noWhy, toast] = [name, "", "", "", "", { message: "", bad: false }];
+    [asking, reason, typed, says, toast] = [name, "", "", "", { message: "", bad: false }];
   }
   async function press() {
     if (saving || !about) return;
     const { name } = about, off = !about.off, asked = asks, why = typed.trim(), writes = asked || reason === "other";
-    if (writes && !why) return void (noWhy = shell.noWhy);
+    if (writes && !why) {
+      says = shell.noWhy;
+      return void focus("dialog textarea");
+    }
+    says = "";
     saving = true;
     const answer = await pressTeam<SetUpView>("switches/" + name, "PUT", crypto.randomUUID(), { off, ...off && { reason }, ...writes && { why } }, staff);
     saving = false;
@@ -82,29 +88,30 @@
     }} />
   {/if}
   <Tile title={w.tabs.switches}>
-    <p>{w.line}</p>
+    <p>{w.line}{now.solo ? "" : " " + w.lineTwo}</p>
+    {#if now.up.services.decisions === "resting"}<p>{w.aiRests}</p>{/if}
     {#each now.switches as row (row.name)}
-      <div data-switch={row.name} data-state={stateOf(row)}>
+      <div data-switch={row.name} data-state={stateOf(row)} class:off={!!row.off}>
         <!-- It moves when the server says so, and not under the finger. -->
         <Switch title={w.switches[row.name].title} line={lineOf(row)} bind:checked={() => !row.off, () => open(row.name)} />
       </div>
     {/each}
   </Tile>
   <Tile title={up.title}>
-    <div data-up>{#each SERVICES as name (name)}<Row title={up[name]} line={up[now.up.services[name]]} />{/each}</div>
+    <div data-up>{#each parts as name (name)}<div class:down={now.up.services[name] === "down"}><Row title={up[name]} line={serviceLine(name, now.up.services[name], up)} /></div>{/each}</div>
     <small role="status">{up.checked(timeOf(now.up.checkedAt, locale))}</small>
-    <Button wide variant="quiet" state={checking ? "busy" : "rest"} busyWord={shell.loading} onclick={again}>{up.again}</Button>
+    <Button wide variant="quiet" state={checking ? "busy" : "rest"} busyWord={up.checking} onclick={again}>{up.again}</Button>
   </Tile>
 </StaffPage>
 {#if about}
   {@const { name, off } = about}{@const k = w.switches[name]}
   <ReasonCard title={off ? k.back : k.ask} bind:reason problem={says} holdsWords={!!typed.trim()} onpick={press} onclose={() => { asking = undefined; }}
-    lines={off ? [k.on, asks ? w.two : w.onlyYours] : [k.off, SEES[name] ?? "", name === "sign_ups" ? w.two : w.one].filter(Boolean)}
+    lines={off ? [k.on, !asks ? w.onlyYours : now.solo ? secondYes.solo : w.two] : [k.off, SEES[name] ?? "", name === "sign_ups" && !now.solo ? w.two : w.one].filter(Boolean)}
     reasons={off ? undefined : OFF_CODES.map(value => ({ value, title: w.reasons[value] }))}
     go={asks ? w.askOn : off ? w.turnOn : w.turnOff} busyWord={saving ? asks ? shell.saving : off ? w.turningOn : w.turningOff : undefined}>
     {#snippet more()}
       {#if asks || reason === "other"}
-        <TextArea label={w.why} hint={shell.inRecord} rows={3} most={WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => noWhy = ""} error={noWhy || undefined} />
+        <TextArea label={w.why} hint={shell.inRecord} rows={3} most={WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />
       {/if}
     {/snippet}
   </ReasonCard>
@@ -112,5 +119,7 @@
 {#if toast.message}<Toast message={toast.message} kind={toast.bad ? "note" : "plain"} stays={!!start?.said} ongone={() => toast = { message: "", bad: false }} />{/if}
 
 <style>
+  .off :global(small), .down :global(.line) { color: var(--wrong); }
+  .down :global(.line) { font-weight: var(--weight-strong); }
   h2 { margin: 0; font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
 </style>
