@@ -46,8 +46,10 @@ export async function namesOf(ids: (string | null)[]): Promise<(id: string | nul
   return id => rows.find(row => row.id === id)?.name ?? null;
 }
 
-const line = (tx: AskTx, { staff, press }: By, at: Date, about: Subject, rest: { action: string; room: string; detail?: Detail }) =>
-  appendRecord(tx, { actor: "person", ...press, actorId: staff.userId, at, ...about && { subjectKind: about.kind, subjectId: about.id }, ...rest });
+const line = (tx: AskTx, { staff, press }: By, at: Date, about: Subject, rest: { action: string; room: string; detail?: Detail }) => {
+  const said = { actor: "person" as const, ...press, actorId: staff.userId, at, ...rest };
+  return appendRecord(tx, about ? { ...said, subjectKind: about.kind, subjectId: about.id } : said);
+};
 type By = { staff: Presser; press: Press };
 
 /**
