@@ -24,6 +24,7 @@
 <Story asChild name="SetUp turning off failed"><SetUp {closed} {onback} {onagain} {view} sample={{ asking: "ai_game_check", reason: "broken", says: "Something went wrong on our side. Try again." }} /></Story>
 <Story asChild name="SetUp turning on"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("ai_game_check") }} sample={{ asking: "ai_game_check" }} /></Story>
 <Story asChild name="SetUp asking for a second yes"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("sign_ups") }} sample={{ asking: "sign_ups", typed: "It is quiet again." }} /></Story>
+<Story asChild name="SetUp asking with no why"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("sign_ups") }} sample={{ asking: "sign_ups", says: "Say why first." }} /></Story>
 <Story asChild name="SetUp asked"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("sign_ups"), ask: { ...ask, mine: true, seat: "own" } }} /></Story>
 <Story asChild name="SetUp second yes"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("sign_ups"), ask }} /></Story>
 <Story asChild name="SetUp alone"><SetUp {closed} {onback} {onagain} view={{ ...view, solo: true, switches: stopped("sign_ups"), ask: { ...ask, mine: true, seat: "alone" } }} /></Story>
