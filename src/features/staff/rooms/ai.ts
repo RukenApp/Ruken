@@ -1,6 +1,5 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { mostOf } from "../../../lib/server/ai-cost.ts";
-import { noAnswer } from "../../../lib/server/picture-check.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
@@ -98,7 +97,7 @@ async function look(root: Root, clock: typeof systemClock): Promise<number> {
     const found = await Promise.all(few.map(async one => ({ ...one, finding: await decide(decisions, one.about) })));
     for (const { open, hold, finding } of found) {
       // One case that goes wrong stops none of the others. The job says so once they are done.
-      await (finding === noAnswer ? keepNoAnswer(open, decisions.name, hold, read) : keepFinding(open, decisions.name, hold, finding, read, checks))
+      await (finding ? keepFinding(open, decisions.name, hold, finding, read, checks) : keepNoAnswer(open, decisions.name, hold, read))
         .catch(error => failed.push(error));
     }
     asked += few.length;

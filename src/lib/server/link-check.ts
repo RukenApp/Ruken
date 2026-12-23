@@ -64,8 +64,8 @@ export function createLocalLinkChecker(): LinkChecker {
     name: "local",
     async check({ url }) {
       const saw = problemOf(url);
-      if (saw === "short_link") return { verdict: "unsure", sure: 0, saw, costMicros: 0 };
-      return { verdict: saw ? "no" : "fine", sure: 100, saw: saw ?? "", costMicros: 0 };
+      if (saw === "short_link") return { verdict: "unsure", sure: 0, saw };
+      return { verdict: saw ? "no" : "fine", sure: 100, saw: saw ?? "" };
     },
   };
 }
@@ -81,7 +81,7 @@ export function createFakeLinkChecker(): LinkChecker {
     async check(link) {
       const found = await local.check(link);
       if (found.verdict !== "fine" || !isOn(new URL(link.url).hostname.replace(/\.+$/, ""), UNSAFE_TEST_HOST)) return found;
-      return { verdict: "no", sure: 100, saw: "unsafe_site", costMicros: 0 };
+      return { verdict: "no", sure: 100, saw: "unsafe_site" };
     },
   };
 }

@@ -90,6 +90,6 @@ export const askOurAi: PressRun = async (access, { question: typed, ...rest }) =
   const answer: AskAnswer = room ? { state: "no-role", room } : rests ? { state: rests } : said ? { state: "answered", words: said.words, looked: said.looked }
     : { state: written && "cannot" in written && written.cannot !== "unsure" ? written.cannot : "none" };
   // With no answer nobody says what it cost, so it counts as all that was set aside.
-  const kept = await keepQuestion(staff, hold, { at, adapter: written ? ai.writer.name : "none", question, answer: said?.words, costMicros: said?.costMicros ?? hold?.micros ?? 0 });
+  const kept = await keepQuestion(staff, { at, adapter: written ? ai.writer.name : "none", question, answer: said?.words }, hold && { hold, costMicros: said?.costMicros ?? hold.micros });
   return kept ? Response.json(answer) : empty(404);
 };

@@ -1,7 +1,7 @@
 import type { Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import type { Finding } from "../../../lib/server/picture-check.ts";
+import type { Decided } from "../../../lib/server/ai-decisions.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { decided, type Decider, type HiddenResult, type Whose } from "../../actions/actions.ts";
 import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
@@ -50,7 +50,7 @@ export const keepNoAnswer = ({ purpose, kind, id }: Pick<OpenCase, "purpose" | "
  * then hidden until a person looks, and a game that is an obvious no goes back to its maker. Either is a step of its own, so
  * the call and its cost stay when it goes wrong, and the case waits for a person. Answers whether it did one.
  */
-export async function keepFinding({ purpose, kind, id, since }: Pick<OpenCase, "purpose" | "kind" | "id" | "since">, adapter: string, hold: AiHold, found: Finding, at: Date,
+export async function keepFinding({ purpose, kind, id, since }: Pick<OpenCase, "purpose" | "kind" | "id" | "since">, adapter: string, hold: AiHold, found: Decided, at: Date,
   { turnDown }: Pick<ReturnType<typeof createChecks>, "turnDown">): Promise<boolean> {
   const { verdict, sure, saw, costMicros } = found, about = { subjectKind: kind, subjectId: id };
   const aiCallId = await prisma().$transaction(async tx => {
