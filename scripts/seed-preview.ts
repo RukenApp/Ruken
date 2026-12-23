@@ -25,6 +25,7 @@ import { CALENDAR_ZONE, chicagoDayOf, systemClock, type Clock } from "../src/lib
 import { bannedPhoneKey, staffSealKey } from "../src/lib/server/keys.ts";
 import { isMadeUpNumber } from "../src/lib/server/text.ts";
 import { seal } from "../src/features/staff/seal.ts";
+import { pickStaffWords } from "../src/lib/words/staff/index.ts";
 import { purgePreviewAccounts } from "../src/features/accounts/accounts.ts";
 import { r2FileStore, type R2Bucket } from "../src/lib/files/r2-store.ts";
 import { servedTypeFor } from "../src/lib/files/content-types.ts";
@@ -1146,13 +1147,10 @@ async function seedFirstWeek(db: Prisma.TransactionClient, now: number) {
   ] });
 }
 
-const HOW_TO = [
-  { room: "to_check", title: "To check", body: "Play the game first. Let it in, or send it back and say what to fix." },
-  { room: "reports", title: "Reports", body: "Look at the page or post yourself. Leave it up or take it down, and say why." },
-  { room: "held", title: "Held", body: "Tap a picture to see it. Let it show, or keep it out with a reason." },
-  { room: "safety", title: "Safety", body: "First a warning, then 7 days off, then 30. Gone for good needs a second person." },
-  { room: "set_up", title: "Set up", body: "One press turns a thing off. Say why, so the team knows." },
-];
+/** The pages as they are first written, as if the Owner had saved each one. */
+const { how: { first: FIRST } } = pickStaffWords("en");
+const HOW_TO = ([["to_check", FIRST.games], ["reports", FIRST.reports], ["held", FIRST.held], ["safety", FIRST.safety], ["set_up", FIRST.set_up]] as const)
+  .map(([room, { title, steps }]) => ({ room, title, body: steps.join("\n") }));
 
 /** What the team wrote down: the record, the AI's calls and this month's limit, notes, asks and the handbook. */
 async function seedDesk(db: Prisma.TransactionClient, now: number) {
@@ -1210,7 +1208,7 @@ async function seedDesk(db: Prisma.TransactionClient, now: number) {
   })) });
   await db.staffHowToSuggestion.createMany({ skipDuplicates: true, data: [
     { id: modId("suggestion"), pageId: modId("howto", 2), state: "open", aiCallId: SUGGESTION_CALL, at,
-      body: "Test suggestion: say who to ask when you are not sure." },
+      body: [...FIRST.held.steps, "Test suggestion: say who to ask when you are not sure."].join("\n") },
   ] });
 }
 

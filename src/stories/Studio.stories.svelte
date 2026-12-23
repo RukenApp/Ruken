@@ -64,6 +64,12 @@
   { part: "upright_video", reason: "The clip shows a title screen for 20 seconds. Show the game being played.", fixed: false },
   { part: "about", reason: "Tell us what players do in the game.", fixed: false },
 ]} /></Story>
+<Story asChild name="sentback can ask"><FixList game={{ ...game, state: "sent_back", everLive: false }} look="open" fixes={[
+  { part: "about", reason: "Tell us what players do in the game.", fixed: false },
+]} /></Story>
+<Story asChild name="waiting asked"><GameHome game={{ ...game, state: "waiting", everLive: false }} waiting="We're looking at it. Come back here to see when it's live." look="asked" /></Story>
+<Story asChild name="down can ask"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="open" /></Story>
+<Story asChild name="down kept"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="kept" /></Story>
 <Story asChild name="golive"><AcceptedScreen {game} count={8} sample /></Story>
 <Story asChild name="live"><GameHome {game} /></Story>
 <Story asChild name="r-page"><GamePageRoom game={{ ...game, parts: ["about"] }} {answers} posts={[post]} /></Story>

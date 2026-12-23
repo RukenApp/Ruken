@@ -45,6 +45,8 @@ export interface InboxRow {
     reason?: string;
     /** The picture is a banner. */
     banner?: boolean;
+    /** The strike it is about, to ask us to look again. */
+    strike?: string;
   };
 }
 
@@ -93,8 +95,8 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
   const base = "/g/" + row.slug;
   const talk = base + "/talks/" + row.targetId;
   const time = ago(Date.parse(asOf) - Date.parse(row.at));
-  function item(title: string, line: string | undefined, link: string | null, icon?: IconName, quote?: string) {
-    return { title, line, href: link, icon, quote, time, name,
+  function item(title: string, line: string | undefined, link: string | null, icon?: IconName, quote?: string, strike?: string) {
+    return { title, line, href: link, icon, quote, time, name, strike,
       photo: row.photoKey ? "/media/" + row.photoKey : undefined };
   }
   switch (row.kind) {
@@ -115,7 +117,7 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
       if (!Object.hasOwn(told, about)) return item(w.toldOther, undefined, null, "info");
       const [icon, link] = told[about], more = w.toldMore[about as keyof typeof w.toldMore];
       return item((extra.banner ? w.toldBanner[about as keyof typeof w.toldBanner] : undefined) ?? w.told[about],
-        [extra.reason && whyOf(about, extra.reason, w, own), more].filter(Boolean).join(" ") || undefined, link, icon);
+        [about === "appeal_changed" ? extra.reason && w.pickAgain : extra.reason && whyOf(about, extra.reason, w, own), more].filter(Boolean).join(" ") || undefined, link, icon, undefined, extra.strike);
     }
     case "parent_answer": return extra.answer === "yes"
       ? item(w.parentAgreed, w.learns, "/me/feed", "check")

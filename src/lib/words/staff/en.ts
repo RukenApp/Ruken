@@ -26,11 +26,13 @@ export const words = {
   rest: {
     down_reported: "You reported this game, so someone else takes it down.", down_yours: "This game is yours, so someone else takes it down.",
     let_in: "This game is yours, so someone else lets it in or sends it back.",
+    let_in_first: "You sent this one back, so someone else has to look at it again.",
   },
   // Nobody decides a case of their own, unless nobody else on staff can.
   own: { yours: "This is yours, so someone else decides.", reported: "You reported this, or something under it, so someone else decides.",
     on_your_game: "This is on your game, so someone else decides.",
-    part_yours: "Something under this is yours, so someone else decides." },
+    part_yours: "Something under this is yours, so someone else decides.",
+    first_call: "You made the first call, so someone else has to look." },
   conflict: "This post changed. Open it again to read the latest version.",
   failed: "We couldn’t confirm your decision. Try again.",
 
@@ -272,13 +274,14 @@ export const words = {
     lift: "Lift it", liftAll: "Lift them all", lifting: (n: number) => n === 1 ? "Lift this suspension?" : `Lift ${n} suspensions?`, liftLine: "They can use their account again right away. Any strike stays.",
     liftWhy: "Say why, for staff. " + inRecord, keep: "Keep it", liftDone: "Lifted. We told them.",
     leadsOnly: "Only a Lead or the owner can lift a suspension.",
-    last: "They have 3 strikes. That's the most we can give.",
+    last: "They have 3 strikes, so the next step is gone for good.",
     changed: "Someone changed this while you had it open. This is how it is now.",
     leaving: "They asked to delete their account, so there's nothing to do here.",
+    leavingBan: "They asked to delete their account. You can still close it for good, so their number can't be used to join again.",
     ban: "Gone for good", banning: (name: string) => `Close ${name}'s account for good?`,
     banLine: "They're signed out everywhere, and their phone number can't be used to join again. A second person must say yes.",
     banSolo: "They're signed out everywhere, and their phone number can't be used to join again. It's just you, so your yes is enough.",
-    askBan: "Ask for a second yes", doBan: "Close it for good", banned: "Gone for good.", isGone: "This account is gone for good.",
+    banWhy: "Say what happened", askBan: "Ask for a second yes", doBan: "Close it for good", banned: "Gone for good.", isGone: "This account is gone for good.",
     no: "Go back",
   },
   // Asks to look again. The keys of `kinds` are the subjects an ask can be about.
@@ -291,6 +294,9 @@ export const words = {
     solo: "You made the first call. It's just you, so look again with fresh eyes.",
     change: "Change the call", keep: "Keep the call", changing: "Change the first call?", keeping: "Keep the first call?", hint: "Say why. We tell them either way. " + inRecord,
     changed: "Changed. We told them.", kept: "Kept. We told them.", none: "Nobody is asking us to look again.",
+    was: "What it was", until: (day: string) => `Off until ${day}`, warning: "A warning", wasUntil: (day: string) => `A strike that paused them until ${day}`, forGood: "Gone for good", noted: "What we wrote then", say: "Say why",
+    noPicture: "We deleted the picture when we said no. If you change the call, they can pick it again.",
+    strikeToo: "If a strike paused the account, that strike goes too.", strikeGone: "The strike goes, so it won't count toward the next one.", gameToo: "The game goes back on Ruken.", gameLost: "Changes that waited for a check are gone, and it no longer asks for playtesters.", stillOff: "It was already off Ruken when we took it down, so it stays off until they put it back.", numberToo: "Their account opens again, and so does their phone number.",
   },
   held: {
     title: "Held", filters: { everything: "Everything", pictures: "Pictures", links: "Links", posts: "Posts" },
@@ -304,7 +310,7 @@ export const words = {
       address: "It isn't a normal website address.", letters: "The address uses letters that can look like other letters.",
       looksLikeUs: "The address looks like ruken.io.", short: "It's a short link, so we can't see where it goes.",
     },
-    show: "Let it show", keep: "Keep it out", keeping: "Keep it out?", keepLine: "We tell them why.",
+    show: "Let it show", keep: "Keep it out", keeping: "Keep it out?", keepLine: "We tell them why. They can ask us once to look again.",
     // `Keep it out` deletes a picture, so anything that must be kept and reported has its own press.
     lock: "Lock it: it could harm a child",
     harm: {
@@ -361,12 +367,15 @@ export const words = {
     by: (name: string, age: string) => `Reported by ${name} · ${age}. Kept safe.`, you: "you", numberWas: (number: string) => `Report number ${number}`,
     wrong: "This isn't harm", wrongSure: "Not harm?", wrongLine: "It goes back to Held, and someone decides there as usual.",
     back: "It's back in Held.", kept: "Closed. The page is gone, so the picture stays locked.", closed: (age: string) => `You said it isn't harm · ${age}.`,
+    closeTitle: "The account", closeLine: "If you close it, they read that they broke our rules. Nothing they see says what you reported.",
+    closeWhy: "The second person can't open this case, so say enough for them to answer.",
   },
   safety: {
     title: "Suspended and gone", now: "Now", ended: "Ended", suspended: "Suspended now", gone: "Gone for good",
     goneLine: "Each needed two people.", goneAlone: "Done alone, before the first hire.",
     none: "Nobody is suspended", noneLine: "Nobody is suspended or gone right now.", noneEnded: "Nothing has ended yet.",
     line: (reason: string, until: string, name: string) => `${reason} · until ${until} · by ${name}`,
+    two: (asked: string, yes: string) => `${asked} asked, ${yes} said yes`, open: "Open the account",
     goneBy: (reason: string, date: string) => `${reason} · ${date}`, endedOn: (date: string) => `Ended ${date}`,
     lifted: (name: string, date: string) => `Lifted by ${name} · ${date}`, asked: "Asked us to look again", why: "See why",
   },
@@ -374,14 +383,17 @@ export const words = {
   secondYes: {
     title: "Needs a second yes", none: "Nobody is asking for a second yes.",
     asks: {
-      for_good: { ask: (name: string, about: string) => `${name} asks: close ${about}'s account for good?`, yes: "Yes, close it", no: "No, keep it open" },
+      for_good: { ask: (name: string, about: string) => `${name} asks: close ${about}'s account for good?`, yes: "Yes, close it", no: "No, keep it open",
+        does: "They're signed out everywhere, and their phone number can't be used to join again." },
       sign_ups: { ask: (name: string) => `${name} asks: turn new sign-ups back on?`, yes: "Yes, turn it on", no: "No, keep it off" },
       refund: { ask: (name: string, amount: string, about: string) => `${name} asks: refund ${amount} to ${about}?`, yes: "Yes, refund it", no: "No, don't refund it" },
     },
     reason: (why: string) => `Their reason: "${why}"`, second: "You're the second person. " + inRecord,
+    already: "Someone already asked for this. It waits for a second yes.",
     waiting: "Waiting for a second person to say yes.", takeBack: "Take it back", takenBack: "Taken back. Nothing changed.",
     yes: (name: string) => `${name} said yes`, no: (name: string) => `${name} said no`, whyNo: "Why not?", refused: "You said no. Nothing changed.",
-    own: "You asked for this, so someone else has to answer.", notYours: "Your job can't answer this one.", answered: "Someone already answered this.",
+    own: "You asked for this, so someone else has to answer.", first: "You suspended them, so someone else has to answer.",
+    deleted: "That account was deleted, so there's nothing to close.", notYours: "Your job can't answer this one.", answered: "Someone already answered this.",
     solo: "It's just you, so your yes is enough. The record marks it \"done alone\".",
   },
   // The refund rule. A refund past the first in 12 months asks Money.
@@ -425,6 +437,7 @@ export const words = {
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
       message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
       photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
+      how: (page: string | null) => page ?? "a page",
       child_safety: (name: string | null) => name ?? "a child safety case",
       other: (name: string | null) => name ?? "something",
     },
@@ -640,10 +653,10 @@ export const words = {
     done: "Practice done", score: (n: number, of: number) => `${n} of ${of} the same as the team.`, back: "Back to my week", none: "No past cases to practise on yet.",
   },
   how: {
-    title: "How we do it", line: "One page for each room. New people read theirs first.", none: "No pages yet.", steps: "Steps",
-    change: "Change", save: "Save", editing: (page: string) => `Change "${page}"`, name: "Title", body: "What to do", saved: "Changed. Everyone on staff sees it. It's in the record.",
-    empty: "Write something first.", last: (date: string, name: string) => `Last changed ${date} by ${name}`, wrong: "If something here is wrong, tell a Lead.",
-    suggested: "Suggested change", by: "Ruken AI suggests", before: "Now", after: "Change to", yes: "Yes, change it", no: "No, leave it", ownerOnly: "The owner says yes or no.",
+    title: "How we do it", line: "One page for each room. New people read theirs first.",
+    change: "Change", save: "Save", editing: (page: string) => `Change "${page}"`, body: "What to do", hint: "One step on each line.", clash: "Someone changed this page meanwhile. Save again to put yours in its place.", saved: "Changed. Everyone on staff sees it. It's in the record.",
+    empty: "Write something first.", last: (date: string, name: string | null) => `Last changed ${date} by ${name ?? "someone who left"}`, wrong: "If something here is wrong, tell a Lead.",
+    suggested: "Suggested change", by: "Ruken AI suggests", before: "Now", after: "Change to", add: "Add", yes: "Yes, change it", no: "No, leave it", ownerOnly: "The owner says yes or no.",
     taken: "Changed. Everyone on staff sees it. It's in the record.", left: "Left as it is. It's in the record.",
     // The first pages. Staff change them from then on.
     first: {
@@ -653,11 +666,12 @@ export const words = {
       ] },
       reports: { title: "Reports", steps: [
         "Start with the most serious one.", "Read what people said, then look at the thing itself.", "Leave it up or take it down, and say why.",
-        "The people who reported it hear what we decided. Never say who reported it.", "Give a strike only when someone broke a rule.",
+        "The people who reported it hear that it was taken down, or that it doesn't break our rules. Never say who reported it.", "Give a strike only when someone broke a rule.",
       ] },
       held: { title: "Held", steps: [
         "Nobody but the owner of a held thing can see it yet. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
-        "For a hidden post, put it back unless it breaks a rule.", "Could it harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
+        "For a hidden post, put it back unless it breaks a rule.", "Could a picture harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
+        "Could a link harm a child? Don't open it. Send its address to the owner, then keep it out.",
       ] },
       safety: { title: "Safety", steps: [
         "Strikes go in order: a warning, 7 days off, 30 days off, then gone for good.", "Strikes fade after 12 months.",

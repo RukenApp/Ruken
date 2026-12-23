@@ -15,7 +15,7 @@
   };
   const view: Review = {
     slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample",
-    waiting: true, decided: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
+    waiting: true, decided: null, asked: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
       { title: "About", value: "Bring the last firefly home before sunrise.", before: "Get home before sunrise." },
@@ -80,6 +80,7 @@
 <Story asChild name="CaseScreen reported by them"><CaseScreen onback={() => {}} view={{ ...view, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="CaseScreen take down"><CaseScreen onback={() => {}} {view} initial="take-down" /></Story>
 <Story asChild name="ReportsList ready"><ReportsList onback={() => {}} view={reports} /></Story>
+<Story asChild name="ReportsList with asks to look again"><ReportsList onback={() => {}} view={reports} again={2} /></Story>
 <Story asChild name="ReportsList yours"><ReportsList onback={() => {}} view={reports} sample={{ show: "yours" }} /></Story>
 <Story asChild name="ReportsList none yours"><ReportsList onback={() => {}} view={{ ...reports, rows: reports.rows.slice(0, 1) }} sample={{ show: "yours" }} /></Story>
 <Story asChild name="ReportsList picked"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 3 }} /></Story>

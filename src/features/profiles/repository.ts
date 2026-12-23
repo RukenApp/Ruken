@@ -475,7 +475,7 @@ export function decidePage(handle: string, by: Decider, version: string, call: P
     if (down) {
       await tx.makerPage.update({ where: { userId: pageUserId }, data: { listed: false } });
       if (!await openTakedown(tx, pageUserId))
-        await tx.pageTakedown.create({ data: { pageUserId, reason: call.reason, note: why, byId: press.actorId, at } });
+        await tx.pageTakedown.create({ data: { pageUserId, reason: call.reason, note: why, byId: press.actorId, at, wasUp: page.listed } });
     }
     const reporters = await tx.user.findMany({
       where: { id: { in: reports.map(({ userId }) => userId), not: pageUserId }, status: "active" }, select: { id: true }, orderBy: { id: "asc" } });
@@ -486,6 +486,28 @@ export function decidePage(handle: string, by: Decider, version: string, call: P
     if (down) await tell(tx, { userId: pageUserId, at, kind: "page_taken_down", reason: call.reason });
     return "done";
   });
+}
+
+/**
+ * Lifts Ruken's take-down of a page, in the transaction of the second look. The page is as its owner had it: up again, or still
+ * off if they had taken it off. False when it was lifted by then.
+ */
+export async function undoTakedown(tx: Prisma.TransactionClient, id: string, by: string, at: Date): Promise<boolean> {
+  const { count } = await tx.pageTakedown.updateMany({ where: { id, liftedAt: null }, data: { liftedAt: at, liftedById: by } });
+  if (count && await tx.pageTakedown.count({ where: { id, OR: [{ wasUp: true }, { wasUp: null }] } }))
+    await tx.makerPage.updateMany({ where: { user: { pageTakedowns: { some: { id } } } }, data: { listed: true } });
+  return count > 0;
+}
+
+/**
+ * Takes back a no to a picture, a banner or a link, in the transaction of the second look. A link shows. A picture's file went
+ * with the no, so its row goes out of use and its owner picks the picture again. False when it was no longer refused.
+ */
+export async function undoRefusal(tx: Prisma.TransactionClient, id: string, by: string, at: Date): Promise<boolean> {
+  const no = { id, state: "refused" as const, decidedById: { not: null } };
+  const { count: links } = await tx.mediaCheck.updateMany({ where: { ...no, kind: "link" }, data: { state: "shown", why: null, decidedAt: at, decidedById: by } });
+  if (links) return true;
+  return (await tx.mediaCheck.updateMany({ where: no, data: { ...retired, decidedAt: null } })).count > 0;
 }
 
 export function editorRepository(userId: string, db = prisma(), clock = systemClock) {
@@ -566,6 +588,8 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       try {
         return await db.$transaction(async tx => {
           const result = await tx.makerPage.updateMany({ where: { userId, handle }, data });
+          // Taken off by its owner while Ruken has it down, it stays off when that is lifted.
+          if (result.count && data.listed === false) await tx.pageTakedown.updateMany({ where: { pageUserId: userId, liftedAt: null }, data: { wasUp: false } });
           if (result.count && data.name) await tx.user.update({ where: { id: userId }, data: { name: data.name } });
           return result.count === 1;
         });

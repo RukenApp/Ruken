@@ -1,21 +1,24 @@
 <!-- One account (staff.html #acct): who they are, their page and games, what was reported and what staff did, with the
      personal details behind a why. Reference: Xbox Game Pass tiles. -->
 <script lang="ts">
+  import { tick, type ComponentProps } from "svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
+  import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import PutUpPictures, { type Sample as LockSample } from "./PutUpPictures.svelte";
   import type { AccountView, GameState } from "./rooms/find.browser.ts";
   import AccountCall, { type Sample as CallSample } from "./AccountCall.svelte";
+  import AskCard, { type Sample as AskSample } from "./AskCard.svelte";
   import StaffNote, { type Sample as NoteSample } from "./StaffNote.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, visit, waited } from "./views.ts";
   import WhyGate, { type Sample as WhySample } from "./WhyGate.svelte";
 
-  let { view, onback, why, note, call, lock }: {
-    view: AccountView; onback?: () => void; /** For the catalogue. */ why?: WhySample; note?: NoteSample; call?: CallSample; lock?: LockSample;
+  let { view, onback, why, note, call, lock, answer }: {
+    view: AccountView; onback?: () => void; /** For the catalogue. */ why?: WhySample; note?: NoteSample; call?: CallSample; lock?: LockSample; answer?: AskSample;
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.account, { state: games } = pickMakerWords(locale).studio;
@@ -23,8 +26,8 @@
     draft: games.draft, waiting: games.waiting, live: games.live, sent_back: games.sentBack, taken_off: games.off, taken_down: games.refused,
   };
   /** Which card is over the page. Everything under one takes no press. */
-  let whying = $state(false), noting = $state(false), calling = $state(false), locking = $state(false);
-  const blocked = $derived(whying || noting || calling || locking);
+  let whying = $state(false), noting = $state(false), calling = $state(false), locking = $state(false), answering = $state(false);
+  const blocked = $derived(whying || noting || calling || locking || answering);
   /** As it came, until a press here changes it. */
   let standing = $derived(view.standing);
   const s = words.standing, hold = $derived(standing.hold), counted = $derived(standing.strikes.filter(({ state }) => state === "counts").length);
@@ -36,9 +39,18 @@
   const did = words.record.did;
   const sentences: Record<string, (who: string, about: string) => string> = {
     "account.note": did.note, "account.strike": did.strike, "account.hold": did.suspended, "account.lift": did.lifted, "account.refund": did.refund,
+    "account.ban": did.gone, "ask.make": did.asked, "ask.refuse": did.saidNo, "ask.take_back": did.tookBack,
   };
   const happened = $derived(view.happened.flatMap(({ id, action, by, at }) =>
     sentences[action] ? [{ id, at, title: sentences[action](by ?? words.shell.left, view.name) }] : []));
+
+  let said = $state("");
+  /** The ask goes with its answer, so the focus moves to what can be done here now. */
+  const answered: ComponentProps<typeof AskCard>["onanswered"] = after => {
+    if (after.standing) standing = after.standing;
+    said = after.said;
+    void tick().then(() => document.querySelector<HTMLElement>("[data-account-call]")?.focus({ preventScroll: true }));
+  };
 </script>
 
 <StaffPage {onback} title={words.rooms.find} room="find" back="/staff/find" phase="ready" {blocked}>
@@ -89,9 +101,11 @@
     <WhyGate id={view.id} own={view.own} law={view.law} now={view.now} sample={why} {blocked} bind:asking={whying} />
     <PutUpPictures at={{ room: "find", account: view.id }} name={view.name} pictures={view.pictures} owner={view.owner} sample={lock} {blocked} bind:asking={locking} />
     <StaffNote id={view.id} own={view.own} notes={view.notes} older={view.olderNotes} now={view.now} sample={note} {blocked} bind:asking={noting} />
+    {#if standing.ask}<AskCard ask={standing.ask} now={view.now} sample={answer} {blocked} bind:asking={answering} onanswered={answered} />{/if}
     <AccountCall {view} bind:standing sample={call} {blocked} bind:asking={calling} />
   {/snippet}
 </StaffPage>
+{#if said}<Toast message={said} ongone={() => said = ""} />{/if}
 
 <style>
   /* Notes can make this column taller than any window. Stuck in place, its last button could not be scrolled to. */

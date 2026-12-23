@@ -2,16 +2,16 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, type Decision } from "../games/games.ts";
-import type { Decider } from "../actions/actions.ts";
+import type { AppealState, Decider } from "../actions/actions.ts";
 import type { NewLine, Press } from "../record/record.ts";
 import { acceptanceWords } from "./acceptance.ts";
 import { sendDay } from "./decision-day.ts";
 import type { Call, ReviewSnapshot } from "./ports.ts";
-import { checksRepository } from "./repository.ts";
+import { askable, checksRepository } from "./repository.ts";
 import { heldParts, lookAnswer, standing, type Case } from "./review.ts";
 import type { ReviewOrder } from "./review-order.ts";
 import { dayWords, decisionDaysDue, nextDecisionDay } from "./seats.ts";
-import { makerWords, noteProblem, partsProblem } from "./send-back.ts";
+import { makerWords, noteProblem, NOTE_LETTERS, partsProblem } from "./send-back.ts";
 import { mayCheck, mayReadReports, ownerPhone } from "./staff.ts";
 
 const words = pickMakerWords("en").checks;
@@ -107,7 +107,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return game;
   }
 
-  /** Whose case a game is, for the page. Who reported it counts only for its reports and for taking it down. */
+  /** Whose case a game is, for the page. */
   async function whoseGame(userId: string, slug: string) {
     await requireStaff(userId, true);
     return rows.whoseGame(slug);
@@ -153,7 +153,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
       if (!await tx.lock(before.id)) throw conflict();
       const game = await tx.game(before.id);
       if (!game) throw conflict();
-      const who = named(by, by && await tx.pressOn(by, game.id, !!reports || call.do === "take-down"));
+      const who = named(by, by && await tx.pressOn(by, game.id, reports || call.do === "take-down" ? "down" : "check"));
       const decidedAt = new Date(Math.max(clock.epochMs(), Number(game.changedAt)));
       const record = (detail?: NewLine["detail"]) => tx.record({
         ...who, at: now(), action: (reports ? "report.game." : "game.") + ACTIONS[call.do], room: reports ? "reports" : "games",
@@ -185,7 +185,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
       const removed = next ? [] : await tx.apply(game.id, decision);
       const parts = call.do === "send-back" ? call.parts.map(p => ({ ...p, note: p.note?.trim() || null })) : [];
       await tx.review({ gameId: game.id, staffUserId: userId, pullId: decision.pullId,
-        decision: decision.decision, decidedAt, goesOutOn }, parts);
+        decision: decision.decision, decidedAt, goesOutOn, wasUp: call.do === "take-down" ? game.state === "live" : null }, parts);
       // Each part's reason is a code. Words staff wrote for the maker stay with the review.
       await record(reports ? { reports: closed } : call.do === "send-back"
         ? Object.fromEntries(parts.map(({ part, reason }) => [part, reason])) : undefined);
@@ -200,6 +200,15 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
       else await root.files.delete(key);
     }
     return { says };
+  }
+
+  /** A maker asks a different person to look at a game staff sent back or took down. */
+  async function askAgain(userId: string, slug: string, said: unknown) {
+    const why = typeof said === "string" ? said.trim() : "";
+    if (!why || why.includes("\0")) throw new GameError(words.askWhy);
+    if ([...why].length > NOTE_LETTERS) throw new GameError(words.long);
+    if (!(await rows.askLimit(userId)).allowed) throw new GameError(words.askLater, 429);
+    await rows.askAgain(userId, slug, why);
   }
 
   async function review(order: ReviewOrder) {
@@ -242,12 +251,13 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     const waiting = pending ? words.waiting(first ? dayWords(nextDecisionDay(now())!.day) : null) : null;
     const fixes = !pending && newest?.decision === "sent_back" && ["live", "sent_back"].includes(game.state)
       ? newest.parts.map(p => ({ part: p.part, reason: makerWords(p.part, p.reason, p.note, game.name), fixed: !game.toFix.includes(p.part) })) : [];
-    return { state: game.state, reason: game.stateReason, releasedAt: game.releasedAt, accepted, waiting, fixes };
+    const look: AppealState | null = !newest ? null : await rows.askOn(newest.id) ?? (askable(game, newest) ? "open" : null);
+    return { state: game.state, reason: game.stateReason, releasedAt: game.releasedAt, accepted, waiting, fixes, look };
   }
 
   return {
-    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, review, sendOutDecisionDays, makerState,
-    markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit,
+    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, review, sendOutDecisionDays, makerState, askAgain,
+    markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit, asked: rows.asked,
     acceptance: async () => acceptanceWords(await rows.acceptance()),
     grantFirstOwner: (phone: string) => rows.grantFirstOwner(ownerPhone(phone)),
   };

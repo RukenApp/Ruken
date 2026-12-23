@@ -8,6 +8,7 @@ import { may, roomAddress } from "../jobs.ts";
 import { findByPhone, findByWords, keepNote, openAccount, takeLook, takePhone, takeWhy, underWhy } from "../repository.ts";
 import { NOTE_LONGEST, PHONE_SIGNS, WHYS, type AccountView, type Details, type FindView, type Found, type Note } from "./find.browser.ts";
 import { putUp } from "./child-safety.ts";
+import { seeing } from "./record.ts";
 import { standingOf } from "./safety.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -65,13 +66,13 @@ export async function accountRoom(access: Access, id: string): Promise<AccountVi
   const account = await openAccount(id, staff);
   if (!account) throw new GameError("", 404);
   const everyones = can("record_all"), checks = can("to_check");
-  const record = await recordLines({ see: everyones ? "every" : { own: userId }, show: "presses", about: { kind: "account", id } });
+  const record = await recordLines({ see: seeing(access), show: "presses", about: { kind: "account", id } });
   return {
     ...account, now: systemClock.epochMs(), own: id === userId, solo: staff.solo, law: lawful(access), everyones,
     games: account.games.map(({ id, name, slug, state }) => ({ id, name, state,
       // The case screen has no page for a game nobody has sent, or one that was taken down.
       href: checks && state !== "draft" && state !== "taken_down" ? `${roomAddress("games")}/${slug}` : state === "live" ? "/g/" + slug : null })),
-    standing: await standingOf(id), strikes: can("reports"), lifts: can("lift"),
+    standing: await standingOf(access, id), strikes: can("reports"), lifts: can("lift"),
     decide: can("reports") ? roomAddress("reports") : null, pictures: await putUp(access, id), owner: staff.job === "owner",
     happened: record!.lines.map(({ id, action, actorName, at }) => ({ id, action, by: actorName, at })),
   };

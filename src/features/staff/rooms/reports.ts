@@ -41,7 +41,7 @@ async function open({ checks, userId }: Access): Promise<Open[]> {
 /** Everyone a case is about, read as its own decision reads them. */
 function whoseOf({ checks, userId }: Access, { kind, id, subject }: Open): Promise<Whose> {
   switch (kind) {
-    case "game": return checks.whoseGame(userId, id);
+    case "game": return checks.whoseGame(userId, id).then(({ down }) => down);
     case "page": return whosePage(subject);
     case "talk": return whosePost({ talkId: id });
     case "reply": return whosePost({ replyId: id });
@@ -130,7 +130,7 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
 }
 
 export async function report(access: Access) {
-  const { checks, userId, slug } = access, found = await checks.reported(userId, slug), whose = await checks.whoseGame(userId, slug);
+  const { checks, userId, slug } = access, found = await checks.reported(userId, slug), { down: whose } = await checks.whoseGame(userId, slug);
   const own = await ownFor(access, whose), down = await ownFor(access, whose, TAKES_DOWN), up = found.state !== "taken_down";
   return { ...found, own, rest: up && !own ? restOf(down) : null, canRemove: up && !down };
 }

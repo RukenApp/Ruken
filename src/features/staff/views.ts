@@ -6,7 +6,7 @@ import type { Part } from "../games/games.browser.ts";
 import type { PutUp } from "./rooms/child-safety.browser.ts";
 
 /** The press on a game that someone else makes, and why, when this person still has the others. */
-type Rest = "down_reported" | "down_yours" | "let_in" | null;
+type Rest = "down_reported" | "down_yours" | "let_in" | "let_in_first" | null;
 type Kind = "game" | "back" | "update";
 export interface Queue {
   now: number;
@@ -16,6 +16,8 @@ export interface Queue {
 export interface Review {
   slug: string; name: string; maker: string; kind: Kind; admitted: number; version: string; own: Own; rest: Rest;
   canPlay: boolean; waiting: boolean; canRemove: boolean; decided: string | null; parts: Part[];
+  /** What the maker wrote when they asked us to look again. */
+  asked: string | null;
   rows: { title: string; value: string | null; before: string | null }[];
   clips: { label: string; src: string; poster: string; held: boolean }[];
   pictures: { src: string; held: boolean }[];

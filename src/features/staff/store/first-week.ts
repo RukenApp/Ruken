@@ -2,6 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { heldAt } from "../../accounts/accounts.ts";
+import { asksForNote, type Fix } from "../../checks/checks.ts";
 import { lockedAmong } from "../../childsafety/childsafety.ts";
 import { appendRecord, blot, recordLines, type Press, type RecordLine, type StaffJob } from "../../record/record.ts";
 import { lockStanding, stillOnStaff, type Presser, type TeamRefusal } from "../repository.ts";
@@ -12,11 +13,11 @@ import type { CallWords, PracticeCall, PracticePost } from "../rooms/first-week.
 
 type Tx = Prisma.TransactionClient;
 
-/** The calls that wait to be looked over in a first week: every decision about a game, a post, a held thing or a member. */
+/** The calls that wait to be looked over in a first week: every decision about a game, a post, a held thing or a member. A lock is none, as only the Owner sees what is locked. */
 export const CALLS: readonly string[] = [
   "game.let_in", "game.send_back", "game.take_down", "report.game.leave_up", "report.game.take_down", "report.post.leave_up", "report.post.take_down",
   "report.message.leave_up", "report.message.take_down", "report.page.leave_up", "report.page.take_down", "held.show", "held.keep_out",
-  "account.strike", "account.hold", "account.lift", "appeal.change", "appeal.keep", "refund.done",
+  "account.strike", "account.hold", "account.lift", "account.ban", "ask.refuse", "appeal.change", "appeal.keep", "refund.done",
 ];
 const MOST_PAGES = 20;
 
@@ -86,8 +87,8 @@ export interface PastCase { id: string; team: PracticeCall; line: RecordLine; ab
 
 /** The one reason to hide a post that says nothing personal, hateful or unfit for children is in it. */
 const HARMLESS: readonly unknown[] = ["scam"];
-/** What a game is sent back for when something in it isn't fit to show again, or when only a note says what it was. */
-const UNFIT = ["rude", "pornography", "not_allowed", "something_else"];
+/** What a game is sent back for when something in it isn't fit to show again. A reason whose note says what it was is left out too. */
+const UNFIT = ["rude", "pornography", "not_allowed"];
 
 const postAt = (at: Date) => ({ userId: true, changedAt: true, hiddenAt: true, hiddenReason: true, user: { select: { status: true, holds: { where: heldAt(at), select: { id: true }, take: 1 } } } }) as const;
 type Post = Prisma.TalkGetPayload<{ select: ReturnType<typeof postAt> }>;
@@ -145,9 +146,9 @@ export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post:
 
 /** What was written, or a game as it was called on, for the cases that are still as the team left them and fit to show again. */
 async function asTheyWere(lines: RecordLine[], userId: string): Promise<PastCase[]> {
-  const [games, written] = await Promise.all([
+  const now = new Date(systemClock.epochMs()), [games, written] = await Promise.all([
     prisma().game.findMany({ where: { id: { in: lines.flatMap(({ subjectKind, subjectId }) => subjectKind === "game" ? [subjectId!] : []) },
-      state: { in: ["live", "sent_back"] }, pendingSince: null, changedAt: null, makerUserId: { not: userId }, maker: { status: "active", holds: { none: heldAt(new Date(systemClock.epochMs())) } } }, select: { id: true, slug: true, state: true, makerUserId: true } }),
+      state: { in: ["live", "sent_back"] }, pendingSince: null, changedAt: null, makerUserId: { not: userId }, maker: { status: "active", holds: { none: heldAt(now) } } }, select: { id: true, slug: true, state: true, makerUserId: true } }),
     writtenIn(lines),
   ]);
   // Nothing locked is taught, nor anything else by someone who put up what is.
@@ -158,7 +159,7 @@ async function asTheyWere(lines: RecordLine[], userId: string): Promise<PastCase
     if (locked.has(line.subjectId!)) return [];
     if (line.subjectKind === "game") {
       const found = games.find(row => row.id === line.subjectId);
-      return found && !locked.has(found.makerUserId) && (found.state === "live") === (team === "accept") && !Object.values(line.detail ?? {}).some(code => UNFIT.includes(String(code))) ? [{ id, team, line, about: { kind: "game", slug: found.slug } }] : [];
+      return found && !locked.has(found.makerUserId) && (found.state === "live") === (team === "accept") && !Object.entries(line.detail ?? {}).some(([part, code]) => UNFIT.includes(String(code)) || asksForNote(part as Fix["part"], String(code))) ? [{ id, team, line, about: { kind: "game", slug: found.slug } }] : [];
     }
     const found = written.get(id);
     // Hidden or put back by someone else since: the team's call was about something else.

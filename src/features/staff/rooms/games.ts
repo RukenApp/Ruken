@@ -18,11 +18,11 @@ export async function review(access: Access) {
   const game = await checks.gameForReview(userId, slug);
   if (!["live", "waiting", "taken_off", "sent_back"].includes(game.state)) throw new GameError(words.missing, 404);
   const view = caseView(game, await checks.files(userId, game)), whose = await checks.whoseGame(userId, slug);
-  // Someone who reported the game may still let it in or send it back, but not take it down.
-  const letIn = await ownFor(access, { ...whose, reporters: [] }), down = await ownFor(access, whose, TAKES_DOWN);
+  // Someone who reported the game may still let it in or send it back, but not take it down. For who sent it back it is the other way round.
+  const letIn = await ownFor(access, whose.check), down = await ownFor(access, whose.down, TAKES_DOWN);
   const can = { canPlay: view.canPlay && !letIn, waiting: view.waiting && !letIn, canRemove: view.canRemove && !down };
-  const rest = can.waiting && view.canRemove ? restOf(down) : can.canRemove && view.waiting && letIn ? "let_in" as const : null;
-  return { ...view, ...can, rest, own: can.waiting || can.canRemove ? null : letIn ?? down };
+  const rest = can.waiting && view.canRemove ? restOf(down) : can.canRemove && view.waiting && letIn ? letIn === "first_call" ? "let_in_first" as const : "let_in" as const : null;
+  return { ...view, ...can, rest, asked: game.pendingSince && !view.decided ? await checks.asked(game.id) : null, own: can.waiting || can.canRemove ? null : letIn ?? down };
 }
 
 function fixes(parts: unknown) {

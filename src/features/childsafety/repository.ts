@@ -170,6 +170,8 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
       // The locked copy first: after a return that failed, the one at the old key can be a bad copy of it.
       return found.settledAt ? [found.lockedKey] : [found.lockedKey, found.key];
     }),
+    /** Whether this case is about something this account sent, and was reported. A report is never taken back. */
+    reported: async (id: string, uploaderId: string) => await db.childSafetyCase.count({ where: { id, uploaderId, reportedAt: { not: null } } }) > 0,
     /** Keeps the tip line's number, once. */
     report: (id: string, reportNumber: string, by: Decider) => db.$transaction(async (tx): Promise<"done" | "gone" | "off"> => {
       if (!await by.still(tx)) return "off";

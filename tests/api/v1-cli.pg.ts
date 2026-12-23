@@ -21,6 +21,7 @@ import { createFakePictureChecker } from "../../src/lib/server/picture-check.ts"
 import { holdingPictures } from "../support/holding-pictures.ts";
 import { finishGitHub, startGitHub } from "../../src/features/gamefiles/gamefiles.ts";
 import { createChecks } from "../../src/features/checks/checks.ts";
+import { undoTakeDown } from "../../src/features/games/games.ts";
 import { POST as review } from "../../src/routes/jobs/review/+server.ts";
 import * as games from "../../src/routes/api/v1/games/+server.ts";
 import * as game from "../../src/routes/api/v1/games/[game]/+server.ts";
@@ -31,6 +32,7 @@ import { POST as send } from "../../src/routes/api/v1/games/[game]/send/+server.
 import { POST as update } from "../../src/routes/api/v1/games/[game]/new-version/+server.ts";
 import { POST as off } from "../../src/routes/api/v1/games/[game]/take-off/+server.ts";
 import { POST as back } from "../../src/routes/api/v1/games/[game]/put-back/+server.ts";
+import { POST as appeal } from "../../src/routes/api/v1/games/[game]/appeal/+server.ts";
 import * as agreement from "../../src/routes/api/v1/agreement/+server.ts";
 import { GET as github } from "../../src/routes/api/v1/github/+server.ts";
 import { GET as repos } from "../../src/routes/api/v1/github/repos/+server.ts";
@@ -84,6 +86,7 @@ const routes = Object.entries({
   "PUT /api/v1/games/:game/videos/:shape": video, "DELETE /api/v1/games/:game/waiting/:part": keep,
   "POST /api/v1/games/:game/send": send, "POST /api/v1/games/:game/new-version": update,
   "POST /api/v1/games/:game/take-off": off, "POST /api/v1/games/:game/put-back": back,
+  "POST /api/v1/games/:game/appeal": appeal,
   "GET /api/v1/agreement": agreement.GET, "POST /api/v1/agreement": agreement.POST,
   "GET /api/v1/github": github, "GET /api/v1/github/repos": repos,
   "GET /api/v1/github/repos/:owner/:repo/branches": branches,
@@ -476,6 +479,23 @@ It is waiting for review.
   expect(await db.prisma.gameClip.count({ where: { gameId, encodedAt: { not: null } } })).toBe(2);
   const again = await staff({ do: "look" });
   expect((await staff({ do: "accept", seen: again.seen })).says).toBe("Moon Run is live.");
+  // A person takes far longer over all this than a minute's worth of commands.
+  await db.prisma.rateLimit.deleteMany({ where: { key: { startsWith: "api:v1:" } } });
+  const askAgain = (body: object) => dispatch(jsonRequest(origin + "/api/v1/games/" + slug + "/appeal", "POST", body, "Bearer " + key));
+  expect((await askAgain({ words: "Nobody took it down." })).status).toBe(409);
+  await staff({ do: "take-down", reason: "It copies another game." });
+  for (const body of [{}, { words: " " }, { words: 7 }]) expect((await askAgain(body)).status).toBe(400);
+  expect(await cli("look-again moon-run I drew it all myself."))
+    .toBe("We'll look at Moon Run again. A different person looks. We'll tell you in your Studio inbox.\n");
+  expect(await db.prisma.appeal.findMany({ select: { userId: true, subjectKind: true, words: true, decision: true } }))
+    .toEqual([{ userId, subjectKind: "game", words: "I drew it all myself.", decision: null }]);
+  const twice = await askAgain({ words: "Please." });
+  expect([twice.status, await twice.json()]).toEqual([409, { problem: "You can ask us to look again once each time we send a game back or take it down." }]);
+  await databasePerRequest(() => db.prisma, () => {})({ event: {} as never, resolve: async () => {
+    expect(await undoTakeDown(gameId, true)).toBe(true);
+    return new Response();
+  } });
+  expect((await state()).state).toBe("live");
   expect(await cli("take-off moon-run", slug)).toBe(takeOff);
   expect(await cli("throw-away moon-run", slug)).toBe("Moon Run is thrown away.\n");
   expect(await cli("games")).toBe('You have no games yet. Start one with: npx ruken new "<name>"\n');

@@ -1,5 +1,5 @@
 <!-- "Ask us to look again" (components.md section 3): empty → typed → sending → asked, or back to typed with a line
-     when it didn't send. Opened from Studio when a game is sent back or didn't get in, a fan clip, or a tick. A
+     when it didn't send or was refused. Opened from Studio when a game is sent back or didn't get in, a fan clip, or a tick. A
      different person looks; the copy never promises a time. -->
 <script lang="ts">
   import Button from "./Button.svelte";
@@ -14,12 +14,20 @@
     open = $bindable(false),
     value = $bindable(""),
     now = "rest",
+    line,
+    askedLine,
+    problem,
     onsend,
     onclose,
   }: {
     open?: boolean;
     value?: string;
     now?: "rest" | "sending" | "failed" | "asked";
+    /** What is said over the box, and once it is sent, when a machine made the first call and any person may look. */
+    line?: string;
+    askedLine?: string;
+    /** Why it was refused, when an answer came. The same press sent again would hear the same, so the button doesn't offer it. */
+    problem?: string;
     onsend?: (why: string) => void;
     onclose?: () => void;
   } = $props();
@@ -30,22 +38,25 @@
 
 {#if now === "asked"}
   <Card bind:open title={a.asked} look="done" {onclose}>
-    <p data-state={shown}>{a.askedLine}</p>
+    <p data-state={shown}>{askedLine ?? a.askedLine}</p>
     {#snippet actions()}<Button wide onclick={() => (open = false)}>{words.common.done}</Button>{/snippet}
   </Card>
 {:else}
   <Card bind:open title={a.title} holdsWords={value.trim() !== ""} {onclose}>
     <div class="appeal" data-state={shown}>
-      <p>{a.line}</p>
-      <TextArea label={a.title} placeholder={a.placeholder} bind:value {most} hint={value === "" ? a.max : a.count(value.length)} />
-      {#if now === "failed"}<FieldError text={words.share.didntSend} />{/if}
+      <p>{line ?? a.line}</p>
+      <TextArea label={a.title} placeholder={a.placeholder} bind:value {most} />
     </div>
     {#snippet actions()}
-      <Button wide state={now === "sending" ? "busy" : now === "failed" ? "failed" : value.trim() === "" ? "disabled" : "rest"} busyWord={words.common.sending} onclick={() => onsend?.(value)}>{a.send}</Button>
+      <!-- Beside the button, so it is in sight on a short window while the box is not. -->
+      {#if now === "failed"}<FieldError text={problem ?? words.share.didntSend} />{/if}
+      <Button wide state={now === "sending" ? "busy" : now === "failed" && !problem ? "failed" : value.trim() === "" ? "disabled" : "rest"} busyWord={words.common.sending} onclick={() => onsend?.(value)}>{a.send}</Button>
     {/snippet}
   </Card>
 {/if}
 
 <style>
   .appeal { display: grid; gap: var(--space-3); }
+  /* A short window holds the whole box over a two-line refusal and the button. */
+  @media (max-height: 31.25rem) and (orientation: landscape) { .appeal :global(textarea) { height: calc(var(--field-height) * 1.25); min-height: 0; } }
 </style>
