@@ -4,6 +4,7 @@ import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { heldAt, undoHold, undoStrike } from "../../accounts/accounts.ts";
 import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type LookKind, type Whose } from "../../actions/actions.ts";
+import { calledByJob } from "../../checks/checks.ts";
 import { gamesRepository, undoTakeDown } from "../../games/games.ts";
 import { undoRefusal, undoTakedown, WAITING } from "../../profiles/profiles.ts";
 import { appendRecord, blot, tell, type Press } from "../../record/record.ts";
@@ -23,8 +24,8 @@ const now = () => new Date(systemClock.epochMs());
 export interface Decision {
   /** Whose thing it was about. */
   owner: string;
-  /** Everyone who made the first call. Closing an account for good takes two. */
-  first: [string, ...string[]];
+  /** Everyone who made the first call. Closing an account for good takes two, and the review job is nobody. */
+  first: string[];
   at: Date;
   /** Its code. For a game, the words the maker was told. */
   reason: string;
@@ -106,7 +107,7 @@ async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise
     const row = await db.gameReview.findFirst({ where: { id, decision: "taken_down", game: { state: "taken_down" } }, select: { staffUserId: true, decidedAt: true, wasUp: true,
       game: { select: { id: true, name: true, makerUserId: true, stateReason: true, reviews: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } } } } });
     if (!row || row.game.reviews[0]?.id !== id) return null;
-    return { owner: row.game.makerUserId, first: [row.staffUserId], at: row.decidedAt, reason: row.game.stateReason ?? "", note: null, power: "reports", room: "games",
+    return { owner: row.game.makerUserId, first: await calledByJob(db, row.game.id) ? [] : [row.staffUserId], at: row.decidedAt, reason: row.game.stateReason ?? "", note: null, power: "reports", room: "games",
       subject: { subjectKind: "game", subjectId: row.game.id }, shown: row.game.name, wasOff: row.wasUp === false };
   }
   if (isPost(kind)) {
@@ -158,7 +159,7 @@ export async function appealState(userId: string, kind: AppealKind, thing: strin
 export async function askAbout(userId: string, kind: AppealKind, thing: string | null, words: string): Promise<"missing" | "asked" | null> {
   const askedAt = now(), found = await decisionAbout(userId, kind, thing, askedAt);
   if (!found) return "missing";
-  return await keepAppeal(prisma(), { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: found.decision.first[0], askedAt }) ? null : "asked";
+  return await keepAppeal(prisma(), { userId, subjectKind: kind, subjectId: found.id, words, firstCallById: found.decision.first[0] ?? null, askedAt }) ? null : "asked";
 }
 
 const COLUMNS = { id: true, userId: true, subjectKind: true, subjectId: true, words: true, askedAt: true } as const;
@@ -169,6 +170,8 @@ const MOST = 50;
 
 /** Who reads the asks, and whether they are the Owner, who alone reads the ones about harm to a child. */
 type Reader = { id: string; owner: boolean };
+/** `postDecision` for a post `p`: it was hidden at the moment the ask names, and not again since. */
+const hiddenThen = Prisma.sql`floor(extract(epoch FROM p."hiddenAt") * 1000)::bigint::text = split_part(a."subjectId", '.', 2)`;
 /** The asks of these kinds that wait and whose decision still stands. Asks about oneself are for the others. */
 const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, at: Date) => Prisma.sql`
   FROM "Appeal" a JOIN "User" u ON u.id = a."userId" AND u.status = 'active'
@@ -180,10 +183,10 @@ const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, a
       AND NOT EXISTS (SELECT 1 FROM "AccountHold" h WHERE h."strikeId" = s.id AND h."liftedAt" IS NULL AND (h.until IS NULL OR h.until > ${at})))
     WHEN a."subjectKind" = 'page' THEN EXISTS (SELECT 1 FROM "PageTakedown" t WHERE t.id = a."subjectId" AND t."liftedAt" IS NULL)
     WHEN a."subjectKind" IN ('photo', 'banner', 'link') THEN EXISTS (SELECT 1 FROM "MediaCheck" c WHERE c.id = a."subjectId" AND c.state = 'refused' AND c."decidedById" IS NOT NULL)
-    WHEN a."subjectKind" = 'review' THEN EXISTS (SELECT 1 FROM "PlayerReview" p WHERE p.id = split_part(a."subjectId", '.', 1) AND p."hiddenAt" IS NOT NULL)
-    WHEN a."subjectKind" = 'answer' THEN EXISTS (SELECT 1 FROM "ReviewAnswer" p WHERE p."reviewId" = split_part(a."subjectId", '.', 1) AND p."hiddenAt" IS NOT NULL)
-    WHEN a."subjectKind" = 'talk' THEN EXISTS (SELECT 1 FROM "Talk" p WHERE p.id = split_part(a."subjectId", '.', 1) AND p."hiddenAt" IS NOT NULL)
-    WHEN a."subjectKind" = 'reply' THEN EXISTS (SELECT 1 FROM "TalkReply" p WHERE p.id = split_part(a."subjectId", '.', 1) AND p."hiddenAt" IS NOT NULL)
+    WHEN a."subjectKind" = 'review' THEN EXISTS (SELECT 1 FROM "PlayerReview" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
+    WHEN a."subjectKind" = 'answer' THEN EXISTS (SELECT 1 FROM "ReviewAnswer" p WHERE p."reviewId" = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
+    WHEN a."subjectKind" = 'talk' THEN EXISTS (SELECT 1 FROM "Talk" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
+    WHEN a."subjectKind" = 'reply' THEN EXISTS (SELECT 1 FROM "TalkReply" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     WHEN a."subjectKind" = 'game' THEN EXISTS (SELECT 1 FROM "GameReview" r JOIN "Game" g ON g.id = r."gameId" WHERE r.id = a."subjectId" AND r.decision = 'taken_down' AND g.state = 'taken_down')
     ELSE false END`;
 
@@ -220,7 +223,7 @@ export async function lookSeat({ userId, job, ticks }: Pick<Presser, "userId" | 
 const LOOKS = { max: 60, windowMs: 3_600_000 };
 export const takeSecondLook = (userId: string) => createRateLimiter(prisma(), systemClock).hit("api:staff:appeal:" + userId, LOOKS);
 
-/** Holds the thing an ask is about, in the order the feature that owns it takes its own rows. An account's row comes with `stillOnStaff`. */
+/** Holds the thing an ask is about, in the order the feature that owns it takes its own rows. The accounts come before it, with `stillOnStaff`. */
 async function lock(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
   const id = postIn(subjectId);
   if (kind === "page" || kind === "photo" || kind === "banner" || kind === "link") await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
@@ -254,8 +257,9 @@ export const answerAppeal = (id: string, { staff, press }: { staff: Presser; pre
   prisma().$transaction(async (tx): Promise<"missing" | "changed" | null> => {
     const ask = await tx.appeal.findUnique({ where: { id }, select: COLUMNS }), kind = LOOK_KINDS.find(one => one === ask?.subjectKind);
     if (!ask || !kind || ask.userId === staff.userId) return "missing";
+    // Deleting an account takes the account first and then what is on it, asks included. Both take turns there.
+    if (!await stillOnStaff(tx, staff, ask.userId)) return "missing";
     await lock(tx, kind, ask.userId, ask.subjectId);
-    if (!await stillOnStaff(tx, staff, kind === "hold" || kind === "strike" ? ask.userId : undefined)) return "missing";
     const at = now(), decision = await decisionOf(tx, kind, ask.subjectId, at);
     // Someone who could never have answered it learns nothing from one that is over.
     if (!decision) return may(staff.job, staff.ticks, await powerOver(tx, kind, ask.subjectId)) ? "changed" : "missing";
