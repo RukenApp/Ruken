@@ -141,7 +141,8 @@ test("a card whose code is still on its way opens when it arrives, and shutting 
     await route.continue();
   });
   const language = page.getByRole("button", { name: words.language.button });
-  await language.click();
+  // With a key: Safari on a Mac gives a button pressed with the mouse no focus, so there would be none to give back.
+  await language.press("Enter");
   const card = page.getByRole("dialog", { name: words.language.button });
   await expect(card).toHaveCount(0);
   arrive();
