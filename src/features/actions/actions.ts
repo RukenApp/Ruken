@@ -10,6 +10,6 @@ export { followGame } from "./game-follows.ts";
 export { wishlist } from "./wishlist.ts";
 export { readTaste, taste } from "./taste.ts";
 export {
-  actionRepository, appealLimit, keepAppeal, receipted, recordOutcomes, undoCommand, sweepCommands, marksOf, markCounts, friendLikesOf,
+  actionRepository, appealLimit, keepAppeal, receipted, holdTold, reportedSince, recordOutcomes, undoCommand, sweepCommands, marksOf, markCounts, friendLikesOf,
   followedAmong, followedMakerIds, gameActions, pageActions, markedGames, wishlistOf, chipsOf, gameTaste,
 } from "./repository.ts";

@@ -4,7 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
-import { decided, fingerprint, ownOf, receipted, recordOutcomes, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
+import { decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
@@ -77,6 +77,7 @@ function revision(now: Date, prior: { changedAt: Date } | null) {
 async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { kind: "review" }>, now: Date, muted: string[]): Promise<Effect> {
   const { userId } = viewer, { reviewId } = change;
   if (change.kind === "moderate-review" && !await staff(tx, userId)) return 404;
+  const held = change.kind === "moderate-review" ? await holdPeople(tx, change.post, reviewId) : undefined;
   await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${reviewId} FOR UPDATE`;
   const review = await tx.playerReview.findFirst({
     where: { id: reviewId, ...up,
@@ -123,9 +124,9 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
     return { result: { reported: !!change.report } };
   }
   const { decision, by } = change;
-  const press = await decided(tx, by, await whoseReview(change.post, reviewId, tx));
+  const whose = await whoseReview(change.post, reviewId, tx), press = await decided(tx, by, whose);
   if (!press) return 404;
-  if (post.changedAt.toISOString() !== decision.version) return 409;
+  if (post.changedAt.toISOString() !== decision.version || reportedSince(held, whose)) return 409;
   if (!await tx.reviewReport.count({ where: { reviewId, onAnswer, ...active } })) return 404;
   const hidden = decision.action === "take-down";
   if (hidden) {
@@ -138,6 +139,13 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
     room: "reports", subjectKind: change.post, subjectId: reviewId,
     detail: { reports: count, ...(decision.reason && { reason: decision.reason }) } });
   return { result: { hidden } };
+}
+
+/** Holds everyone a decision on a review or its answer may tell, before the review is locked, and answers whose it was then. */
+async function holdPeople(tx: Tx, kind: PostKind, id: string) {
+  const whose = (await whoseReviews([{ kind, id }], tx)).get(kind + " " + id);
+  if (whose) await holdTold(tx, whose);
+  return whose;
 }
 
 /** Closes a post's reports, tells who made them, and answers how many. A review taken down closes those on its answer too. */
@@ -160,6 +168,7 @@ async function closeReports(tx: Tx, kind: PostKind, reviewId: string, hidden: bo
  */
 export async function hideReview(tx: Tx, kind: PostKind, id: string, changedAt: Date, reason: ReportReason, at: Date): Promise<string | null> {
   const onAnswer = kind === "answer";
+  await holdPeople(tx, kind, id);
   await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
   const review = await tx.playerReview.findFirst({ where: { id, ...up, game: live, ...onAnswer && { answer: up }, reports: { some: { onAnswer, ...active, madeAt: { lte: at } } } },
     select: { userId: true, changedAt: true, answer: { select: { userId: true, changedAt: true } } } });
@@ -177,6 +186,8 @@ export async function hideReview(tx: Tx, kind: PostKind, id: string, changedAt: 
  */
 export async function decideHiddenReview(tx: Tx, by: Decider, kind: PostKind, id: string, keep: boolean, at: Date): Promise<HiddenResult> {
   const onAnswer = kind === "answer", mark = { userId: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
+  // Nobody can report a hidden post, so these are all of them.
+  await holdPeople(tx, kind, id);
   await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
   const review = await tx.playerReview.findUnique({ where: { id }, select: { ...mark, answer: { select: mark } } });
   const post = onAnswer ? review?.answer : review;

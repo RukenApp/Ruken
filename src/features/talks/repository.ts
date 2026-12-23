@@ -4,7 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
-import { actionLimit, decided, fingerprint, ownOf, receipted, recordOutcomes, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
+import { actionLimit, decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
@@ -122,8 +122,16 @@ async function closeReports(tx: Tx, post: Post, down: boolean, writer: string, n
   return (await tx.talkReport.deleteMany({ where })).count;
 }
 
-/** Locks a post, its talk first as everywhere here, and answers the talk's id. */
+/** Holds everyone a decision on a post may tell, before the post is locked, and answers whose it was then. */
+async function holdPeople(tx: Tx, post: Post) {
+  const [kind, id] = keyOf(post), whose = (await whosePosts([{ kind, id }], tx)).get(kind + " " + id);
+  if (whose) await holdTold(tx, whose);
+  return whose;
+}
+
+/** Locks a post and those it tells, its talk before a reply as everywhere here, and answers the talk's id. */
 async function lockPost(tx: Tx, post: Post) {
+  await holdPeople(tx, post);
   const talkId = "talkId" in post ? post.talkId : (await tx.talkReply.findUnique({ where: { id: post.replyId }, select: { talkId: true } }))?.talkId;
   if (!talkId) return null;
   await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${talkId} FOR UPDATE`;
@@ -197,6 +205,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     where: { id: post.replyId }, select: { talkId: true },
   }))?.talkId;
   if (!talkId) return 404;
+  const held = change.kind === "moderate" ? await holdPeople(tx, change.post) : undefined;
   await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${talkId} FOR UPDATE`;
   const talk = await tx.talk.findFirst({
     where: { id: talkId, user: active, OR: [{ user },
@@ -259,9 +268,9 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
   }
   if (change.kind === "moderate") {
     const { decision, by } = change;
-    const press = await decided(tx, by, await whosePost(change.post, tx));
+    const whose = await whosePost(change.post, tx), press = await decided(tx, by, whose);
     if (!press) return 404;
-    if (target.changedAt.toISOString() !== decision.version) return 409;
+    if (target.changedAt.toISOString() !== decision.version || reportedSince(held, whose)) return 409;
     if (!await tx.talkReport.count({ where: { ...change.post, user: active } })) return 404;
     const down = decision.action === "take-down";
     if (down) {
@@ -449,8 +458,9 @@ export async function whosePosts(posts: { kind: "talk" | "reply"; id: string }[]
   return new Map([...talks.map(talk => ["talk " + talk.id, whose(talk, talk.replies, talk.game.makerUserId)] as const),
     ...replies.map(reply => ["reply " + reply.id, whose(reply, reply.children, reply.talk.game.makerUserId)] as const)]);
 }
+const keyOf = (post: Post) => "talkId" in post ? ["talk", post.talkId] as const : ["reply", post.replyId] as const;
 export async function whosePost(post: Post, db?: Tx): Promise<Whose> {
-  const [kind, id] = "talkId" in post ? ["talk", post.talkId] as const : ["reply", post.replyId] as const;
+  const [kind, id] = keyOf(post);
   const whose = (await whosePosts([{ kind, id }], db)).get(kind + " " + id);
   if (!whose) throw new Error("the " + kind + " is gone");
   return whose;
