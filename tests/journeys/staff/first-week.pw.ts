@@ -45,7 +45,7 @@ async function learning(page: Page, info: TestInfo, area: string) {
 }
 
 test("a first-week call is looked over", async ({ page }, info) => {
-  const { db, member, name, talk, asLearner, asLead, finish } = await learning(page, info, "886");
+  const { db, member, name, talk, asLearner, asLead, finish } = await learning(page, info, "805");
   try {
     await db.talkReport.create({ data: { talkId: talk.id, userId: "seed-member-one", reason: "scam", madeAt: talk.madeAt, changedAt: talk.madeAt } });
     await asLearner();
@@ -118,7 +118,7 @@ test("a first-week call is looked over", async ({ page }, info) => {
 });
 
 test("a practice call changes nothing", async ({ page }, info) => {
-  const { db, member, talk, title, asLearner, finish } = await learning(page, info, "887");
+  const { db, member, talk, title, asLearner, finish } = await learning(page, info, "806");
   try {
     await db.staffRecord.create({ data: { actor: "person", actorId: "seed-staff-lead", job: "lead", room: "reports", at: new Date(), action: "report.post.leave_up", subjectKind: "talk", subjectId: talk.id, why: "It asks for help." } });
     await asLearner();
