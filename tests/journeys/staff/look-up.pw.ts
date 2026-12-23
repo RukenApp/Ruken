@@ -34,7 +34,7 @@ async function helper(page: Page, info: TestInfo, area: string) {
   await passStaffDoor(db, page.context(), id, { id: staff.sessionId }, "help");
   // Letters alone: an address with a phone number's worth of digits is not searched for again after Back.
   const mark = crypto.randomUUID().replaceAll("-", "").slice(0, 12).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!), member = "a" + mark.padEnd(23, "0");
-  const phone = "+1" + area + "55501" + (40 + Number(staff.phone.slice(-2))), name = "Marsh " + mark;
+  const phone = "+1" + area + "556" + staff.phone.slice(-4), name = "Marsh " + mark;
   await db.user.deleteMany({ where: { phoneNumber: phone } });
   await db.user.create({ data: { id: member, name, email: member + "@test.ruken.invalid", phoneNumber: phone, phoneNumberVerified: true,
     makerPage: { create: { handle: "marsh-" + mark, name } } } });
