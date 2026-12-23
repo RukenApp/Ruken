@@ -27,6 +27,14 @@ const lookAgain = async (db: Db) => {
   return { params: { id }, subject: { kind: "page", id: userId } };
 };
 
+/** Someone who asks about their suspension for harming a child. */
+const aboutHarm = async (db: Db) => {
+  const { params, subject } = await member(db), at = new Date(), userId = params.id;
+  const { id: subjectId } = await db.accountHold.create({ data: { userId, kind: "days", reason: "child_safety", fromAt: at, until: new Date(at.getTime() + 864e5), madeById: "job-lead" } });
+  const { id } = await db.appeal.create({ data: { userId, subjectKind: "hold", subjectId, words: "It wasn't me.", askedAt: at, firstCallById: "job-lead" } });
+  return { params: { id }, subject };
+};
+
 /** Unit F's presses. */
 export const drives: Drive[] = [
   { ...standing, action: "account.strike", make: async db => {
@@ -50,4 +58,6 @@ export const drives: Drive[] = [
   { ...answering, action: "ask.take_back", make: async db => ({ ...await asked(db), body: { do: "take-back" } }) },
   { ...looking, action: "appeal.change", make: async db => ({ ...await lookAgain(db), body: { do: "change", why: "It is their own." }, why: "It is their own." }) },
   { ...looking, action: "appeal.keep", make: async db => ({ ...await lookAgain(db), body: { do: "keep", why: "Same logo." }, why: "Same logo." }) },
+  ...(["change", "keep"] as const).map((act): Drive => ({ ...looking, room: "safety", action: "child_safety.look_" + act,
+    make: async db => ({ ...await aboutHarm(db), body: { do: act, why: "I looked again." }, why: "I looked again." }) })),
 ];

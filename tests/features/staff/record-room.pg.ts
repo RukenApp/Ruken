@@ -190,3 +190,29 @@ it("saves nothing when the lines are no longer those on the screen", async () =>
   expect(await db.staffRecord.count()).toBe(before);
   expect((await call(owner, { method: "POST", body: { ...save, count: 3 } })).status).toBe(200);
 });
+
+it("shows that someone asked about harm to a child to the Owner alone, in the room, in more, in a search and in a file", async () => {
+  const account = { subjectKind: "account", subjectId: "asker" }, hidden = ["child_safety.look_change", "child_safety.look_keep"], when = (n: number) => new Date(start + 7200_000 + n * 1000);
+  await db.user.create({ data: { id: "asker", name: "Dana", email: "asker@example.test", makerPage: { create: { handle: "dana", name: "Dana" } } } });
+  // The Checker was the Owner once. Even their own lines are the Owner's now.
+  await db.staffRecord.createMany({ data: Array.from({ length: 55 }, (_, n) => ({ id: "harm-" + String(n).padStart(2, "0"), at: when(n), actor: "person" as const,
+    actorId: "is-checker", job: "checker" as const, room: "safety", action: n % 11 === 5 ? hidden[n % 2]! : "account.lift", ...account })) });
+  const all = await db.staffRecord.findMany({ where: { subjectId: "asker" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, action: true } });
+  const open = all.filter(({ action }) => !hidden.includes(action)).map(({ id }) => id), secret = all.find(({ action }) => hidden.includes(action))!.id;
+  expect([all.length, open.length]).toEqual([55, 50]);
+  expect(ids(await reach(owner, "@dana"))).toEqual(all.map(({ id }) => id));
+  expect(new Set((await reach(owner, "looked again")).map(({ action }) => action))).toEqual(new Set(hidden));
+  for (const person of [{ job: "lead" }, { job: "read_only" }, { job: "checker", ticks: ["record"], id: "ticked" }, { job: "checker" }] as Person[]) {
+    const who = idOf(person), page = await read(person, { search: "@dana" });
+    // Fifty fill the page, so neither a short page nor a next one gives away that there are more.
+    expect([ids(page.lines), page.next], who).toEqual([open, null]);
+    for (const lines of [(await opened(person, "show=presses")).lines, await reach(person), await reach(person, "account"), await reach(person, "looked again")])
+      expect(lines.filter(({ action }) => hidden.includes(action)), who).toEqual([]);
+    const file = (first: string, last: string, count: number) => call(person, { method: "POST", body: { search: "@dana", first, last, count } });
+    const saved = await file(open[0]!, open.at(-1)!, 50);
+    expect([saved.status, (await saved.text()).trimEnd().split("\r\n").length], who).toEqual([200, 51]);
+    expect((await file(secret, secret, 1)).status, who).toBe(409);
+  }
+  const mine = await call(owner, { method: "POST", body: { search: "@dana", first: all[0]!.id, last: all.at(-1)!.id, count: 55 } });
+  expect((await mine.text()).trimEnd().split("\r\n")).toHaveLength(56);
+});

@@ -266,7 +266,7 @@ export const answerAppeal = (id: string, { staff, press }: { staff: Presser; pre
       data: { decision: change ? "changed" : "kept", decidedById: staff.userId, decidedAt: at, why: said, doneAlone } });
     if (!count) return "changed";
     if (change) await undo(tx, kind, ask.subjectId, decision, { by: staff.userId, at, phoneKey });
-    await appendRecord(tx, { actor: "person", ...press, why: said, doneAlone, at, action: change ? "appeal.change" : "appeal.keep", room: decision.room, ...decision.subject });
+    await appendRecord(tx, { actor: "person", ...press, why: said, doneAlone, at, action: (decision.power === "owner" ? "child_safety.look_" : "appeal.") + (change ? "change" : "keep"), room: decision.room, ...decision.subject });
     // A picture's file is gone, so the person hears that they can pick it again.
     const reason = change && (kind === "photo" || kind === "banner") ? "pick_again" : undefined;
     await tell(tx, { userId: ask.userId, at, kind: change ? "appeal_changed" : "appeal_kept", aboutGame: kind === "game", reason });

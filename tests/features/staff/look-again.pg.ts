@@ -5,7 +5,7 @@ import { repository } from "../../../src/features/accounts/repository.ts";
 import { STRIKE_REASONS, type StrikeReason } from "../../../src/features/accounts/standing.ts";
 import { APPEAL_KINDS, type AppealKind } from "../../../src/features/actions/appeals.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
-import type { LookView } from "../../../src/features/staff/staff.browser.ts";
+import type { AccountView, LookView, RecordView } from "../../../src/features/staff/staff.browser.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -85,7 +85,7 @@ async function counted(who: Who) {
 const asks = () => db.appeal.findMany({ orderBy: { askedAt: "asc" } });
 const lastAsk = async () => (await asks()).at(-1)!;
 const told = async (userId: string) => (await db.moderationNotice.findMany({ where: { userId }, orderBy: { at: "asc" } })).map(({ kind, reason, studio }) => ({ kind, reason, studio }));
-const lines = async (subjectId: string) => (await db.staffRecord.findMany({ where: { subjectId, action: { startsWith: "appeal." } } }))
+const lines = async (subjectId: string) => (await db.staffRecord.findMany({ where: { subjectId, OR: [{ action: { startsWith: "appeal." } }, { action: { startsWith: "child_safety.look_" } }] } }))
   .map(({ action, actorId, room, subjectKind, why, doneAlone, detail }) => ({ action, actorId, room, subjectKind, why, doneAlone, detail }));
 
 const hold = (userId: string, more: { reason?: StrikeReason; days?: number | null; strikeId?: string; by?: Who } = {}) => {
@@ -257,7 +257,21 @@ it("lets the Owner look again at their own call about harm to a child, as nobody
   const { id: asked } = await lastAsk();
   expect(await room("ava")).toMatchObject([{ id: asked, seat: "alone" }]);
   expect(await answer("ava", asked, { do: "keep", why: "It stands." })).toBe(200);
-  expect(await lines(id)).toMatchObject([{ action: "appeal.keep", doneAlone: true }]);
+  expect(await lines(id)).toMatchObject([{ action: "child_safety.look_keep", doneAlone: true }]);
+});
+
+it.each(["change", "keep"] as const)("keeps the line of a look again at harm to a child for the Owner's eyes: %s", async act => {
+  const { load } = await import("../../../src/routes/staff/accounts/[id=id]/+page.server.ts"), { load: record } = await import("../../../src/routes/staff/record/+page.server.ts");
+  const { id } = await person(), why = "I looked again, " + act + ".";
+  await hold(id, { reason: "child_safety" });
+  await ask(id, { kind: "hold" });
+  expect(await answer("ava", (await lastAsk()).id, { do: act, why })).toBe(200);
+  expect(await lines(id)).toMatchObject([{ action: "child_safety.look_" + act, actorId: staffer("ava"), room: "safety", subjectKind: "account", why }]);
+  for (const who of ["ava", "sam", "theo", "rae"] as const) {
+    const page = await inside(async () => await load(event(who, { id })) as { view: AccountView }), room = await inside(async () => await record(event(who, {})) as { view: RecordView });
+    expect(page.view.happened.map(({ action }) => action), who).toEqual(who === "ava" ? ["child_safety.look_" + act] : []);
+    expect(room.view.lines.filter(line => line.why === why).length, who).toBe(who === "ava" ? 1 : 0);
+  }
 });
 
 it("answers about a locked picture as about one that never was", async () => {

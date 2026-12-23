@@ -9,6 +9,7 @@ import { may, roomAddress } from "../jobs.ts";
 import { findByPhone, findByWords, keepNote, openAccount, takeLook, takePhone, takeWhy, underWhy } from "../repository.ts";
 import { NOTE_LONGEST, PHONE_SIGNS, WHYS, type AccountView, type Details, type FindView, type Found, type Note } from "./find.browser.ts";
 import { putUp } from "./child-safety.ts";
+import { seeing } from "./record.ts";
 import { refundRoom } from "./refunds.ts";
 import { standingOf } from "./safety.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -67,7 +68,7 @@ export async function accountRoom(access: Access, id: string, refunds: Refunds):
   const account = await openAccount(id, staff);
   if (!account) throw new GameError("", 404);
   const everyones = can("record_all"), checks = can("to_check");
-  const record = await recordLines({ see: everyones ? "every" : { own: userId }, show: "presses", about: { kind: "account", id } });
+  const record = await recordLines({ see: seeing(access), show: "presses", about: { kind: "account", id } });
   return {
     ...account, now: systemClock.epochMs(), own: id === userId, solo: staff.solo, law: lawful(access), everyones,
     games: account.games.map(({ id, name, slug, state }) => ({ id, name, state,
