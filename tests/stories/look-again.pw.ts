@@ -33,7 +33,7 @@ test("an ask whose answer was lost is sent again once, and keeps what was typed"
   await expect(card).toHaveCount(0);
   await expect(ask).toHaveCount(0);
   const line = page.getByRole("status");
-  await expect(line).toHaveText("We'll look again. A different person looks. We'll tell you in your inbox.");
+  await expect(line).toHaveText("We'll look again. We'll tell you in your inbox.");
   await expect(line).toBeFocused();
   expect(sent).toEqual(Array(2).fill('{"kind":"page","words":"I drew it myself."}'));
 });

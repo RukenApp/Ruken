@@ -65,7 +65,7 @@ sending with `set moon-run address new-address`. For online play choose
   Add `--new` to replace it. Use `playtesters yes moon-run handle`, `no` or `remove`.
 
 - If we send a game back or take it down and you think we got it wrong, run
-  `look-again moon-run "Why you think so"`. A different person looks. You can ask once for each decision.
+  `look-again moon-run "Why you think so"`. We'll look at it again. You can ask once for each decision.
 
 ## Edit your page
 

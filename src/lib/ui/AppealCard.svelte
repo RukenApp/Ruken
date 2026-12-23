@@ -1,6 +1,6 @@
 <!-- "Ask us to look again" (components.md section 3): empty → typed → sending → asked, or back to typed with a line
-     when it didn't send or was refused. Opened from Studio when a game is sent back or didn't get in, a fan clip, or a tick. A
-     different person looks; the copy never promises a time. -->
+     when it didn't send or was refused. Opened from Studio when a game is sent back or didn't get in, a fan clip, or a tick. The
+     copy never promises a time, or who looks: with one person on staff it is the same one. -->
 <script lang="ts">
   import Button from "./Button.svelte";
   import Card from "./Card.svelte";
