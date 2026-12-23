@@ -600,6 +600,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - No journey yet: the card that buys comes with E2. Nobody is charged twice, or charged without the extra, or given it unpaid, whatever the provider answers and in which order, with two tabs, a new price, a leaving buyer or maker, and two makers buying from each other at once: `tests/features/store/buying.pg.ts`.
 - No lock is held while the provider is asked, and nothing at all is written while buying is off. The same file.
+- Whatever ends or changes between opening a checkout and starting its payment stops it, and a payment already started is finished. The same file.
 - Who may ask, from where and in what shape, and that no price is taken: `tests/features/store/buy-route.test.ts`.
 
 ### H. What you own

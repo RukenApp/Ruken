@@ -208,14 +208,15 @@ export interface StorePayments {
   /** The provider's session for one checkout. The same checkout always gets the same session. */
   open(checkout: { id: string; cents: number }): Promise<{ sessionId: string }>;
   /**
-   * The same key charges at most once and returns the first result, for as long as the checkout exists.
+   * The same key charges at most once, for as long as the checkout exists. A key asked again answers its first result or
+   * `unsure`, whatever the token, and never `refused` when it may have been paid.
    * `refused` means nothing was taken and nothing will be. Anything less certain is `unsure`.
    */
   pay(sessionId: string, how: Pay, key: string): Promise<{ paid: PaidEvent } | { refused: "declined" | "wallet_no" } | { unsure: true }>;
 }
 ```
 
-`storePaymentsOf(root)` picks by `root.auth.production`, as `providerOf` in `membership.ts` does: `off` in production, `fake` elsewhere. `src/features/store/fake-payments.ts` follows the rules on `main`: a card ending `0002` is declined, and crypto needs `approved`. Its session id is made from the checkout's id and price, since the fake keeps no memory and has to say what was paid, and its payment id and `deliveryId` from the **key**, so two keys are two payments, as at a real provider, and a test can see a second charge. The fake keeps no memory, so E1's tests also use a stand-in provider that remembers each key and counts what it charged. Real providers may forget a key after a while, and a checkout can stay `paying` for longer, so an adapter whose provider forgets must look the payment up before it asks again. **`coinflow` stays a name in the type.** Its adapter is the paid-launch unit's, and nothing in this slice imports `coinflow.ts` for an extra.
+`storePaymentsOf(root)` picks by `root.auth.production`, as `providerOf` in `membership.ts` does: `off` in production, `fake` elsewhere. `src/features/store/fake-payments.ts` follows the rules on `main`: a card ending `0002` is declined, and crypto needs `approved`. Its session id is made from the checkout's id and price, since the fake has to say what was paid, and its payment id and `deliveryId` from the **key**, so two keys are two payments, as at a real provider, and a test can see a second charge. **An adapter returns a key's first result, or `unsure`, whatever the token it is asked with, and never `refused` for a key that may have been paid.** Two tabs can ask with one key and different cards, and a `refused` there would open the checkout again and let a second key pay. So the fake keeps its answer to each key for as long as its process lasts; two processes of one preview don't share it, and no money is behind it. E1's tests also use a stand-in provider that counts what it charged. Real providers may forget a key after a while, and a checkout can stay `paying` for longer, so an adapter whose provider forgets must look the payment up before it asks again. **`coinflow` stays a name in the type.** Its adapter is the paid-launch unit's, and nothing in this slice imports `coinflow.ts` for an extra.
 
 `off` is refused before any row is written.
 
@@ -231,7 +232,7 @@ export interface StorePayments {
    - Use the person's `open` checkout for this version, or make one with `priceCents` copied from the row. An `open` one for an older version is `closed` first. The request never carries a price.
 3. **Get a session**, outside any transaction, when the checkout has none: `open()`, then save `providerSessionId` where it is still null. Two tabs get the same session for the same checkout. An error here, or no answer in time, is `unsure` too: the server can't always tell that nobody was paying, and the retry goes on with the same checkout.
 4. **Start** (one transaction). Lock the `User` row, look again whether the extra is owned (a late payment of an older checkout may have settled during step 3) and answer `yours` if it is, then read the checkout again.
-   - `open`: move it to `paying`.
+   - `open`: apply `onSale` and `buyStep` again and compare the version with today's, as in step 2, whether this press opened the checkout or found it `paying` and another tab's refusal reopened it since. If all still holds, move it to `paying`. If not, pay nothing and answer as step 2 would.
    - `paying`: another tab started it, so go on with it.
    - **`closed` or gone: pay nothing**, and answer `changed` with today's price, or that it isn't on sale.
 
@@ -951,7 +952,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 | **The owner's rule on order** | Starting any Slice 9 unit before Slice 8 has merged (`owner-rules.md` lines 5 and 372) | — | Slice 9 waits |
 | **Gate 1** | None | — | — |
 | **Gate 2** | None | — | — |
-| **Gate 3** | **Paid launch, one card**: a Coinflow merchant account; live keys and the webhook secret; opening `/webhooks/coinflow`; the hosted card form and saved cards; the real fee behind `You get about`; sales tax; the $9.99 membership; the day extras can first be bought; what to do with a person who was charged twice or the wrong amount | **MONEY, SIGN-IN** (Coinflow, Cloudflare secrets) | `fake` in previews, `off` in production |
+| **Gate 3** | **Paid launch, one card**: a Coinflow merchant account; live keys and the webhook secret; opening `/webhooks/coinflow`; the hosted card form and saved cards; the real fee behind `You get about`; sales tax; the $9.99 membership; the day extras can first be bought; what to do with a person who was charged twice or the wrong amount. **Before the first real payment:** the webhook is open, and `WebhookInbox` rows not yet processed are tried again by themselves, so nobody who paid waits for another press; and a check shows that a database error's text carries no id to Sentry | **MONEY, SIGN-IN** (Coinflow, Cloudflare secrets) | `fake` in previews, `off` in production |
 | **Gate 3** | A real membership refund (`coinflow` in `Refunds`), and Ruken turning buying off by itself when Coinflow stops | **MONEY** | `off`; nobody has paid |
 | **Gate 3** | Showing the store and its prices to players before anyone can buy | — (but a price in public) | Hidden while the adapter is `off`; makers see theirs in the Studio |
 | **Gate 4** | (a) Three create-only migrations on the live database. (b) A rollback file once its tables hold rows | — | (a) proceeds; (b) roll back the Worker, or fix forward |

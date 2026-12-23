@@ -82,15 +82,16 @@ export async function buy(viewer: Viewer, extraId: string, ask: BuyAsk, { paymen
   async function finish({ id, priceCents, providerSessionId }: Checkout): Promise<Bought> {
     if (!providerSessionId) await saveSession(id, (await inTime(payments.open({ id, cents: priceCents }), timers)).sessionId);
 
-    // Another tab may have closed, started or paid it since, or the person may have left. Only what is read here is paid.
+    // Another tab may have closed, started, paid or reopened it since, or the person may have left. Only what is read here is paid.
     const started = await inOneGo(async (tx): Promise<Step> => {
       if (!await holdBuyer(tx, userId)) return say("sign-in");
       if (await owns(tx, userId, extraId)) return say("yours");
       const checkout = await checkoutOf(tx, id);
       if (checkout?.state === "paying") return { go: checkout };
-      if (checkout?.state === "open") return { go: await startCheckout(tx, id) };
+      // Nothing is being taken, so it starts only if this person could still buy it at the price on the card.
       const extra = today(await shelfWith(tx, extraId, userId), extraId, viewer, now());
-      return typeof extra === "string" ? say(extra) : changed(extra);
+      if (typeof extra === "string") return say(extra);
+      return checkout?.state === "open" && checkout.extraVersion === extra.version ? { go: await startCheckout(tx, id) } : changed(extra);
     });
     if ("say" in started) return started.say;
 
