@@ -189,6 +189,8 @@ it("keeps a picture private when its owner changes or removes it while the page 
       await db.pageTakedown.updateMany({ data: { liftedAt: null, liftedById: null } });
       // Once the file goes, so does its row.
       await edit(files)[kind](jpeg);
+      expect(files.keys()).not.toContain(key);
+      expect(await db.mediaCheck.findUnique({ where: row })).toBeNull();
       const now = (await db.makerPage.findUniqueOrThrow({ where: { id: pageId }, include: { extra: true } }));
       const next = (kind === "photo" ? now.photoKey : now.extra!.bannerKey)!;
       await edit(files)[kind](upload);
