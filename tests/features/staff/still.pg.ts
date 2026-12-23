@@ -34,6 +34,7 @@ async function someoneWaits() {
 const LOST: Record<string, (tx: Tx) => Promise<unknown>> = {
   "taken off staff": tx => tx.staffMember.update({ where: { userId: "ada" }, data: { endedAt: new Date() } }),
   "without the tick": tx => tx.staffTick.deleteMany({ where: { userId: "ada" } }),
+  "signed out": tx => tx.session.deleteMany({ where: { userId: "ada" } }),
   "with their staff sessions ended": tx => tx.staffSession.updateMany({ where: { userId: "ada" }, data: { endedAt: new Date() } }),
 };
 it.each(Object.entries(LOST))("waits for a change under way, and refuses someone %s by it", async (_, lose) => {
@@ -86,4 +87,7 @@ it("asks for a session of their own that has not run out or gone idle", async ()
     await db.staffSession.update({ where: { id: ada.sessionId }, data });
     expect(await still(db, ada)).toBe(false);
   }
+  await atWork(db, "ada", "lead", ["money"]);
+  await db.session.updateMany({ where: { userId: "ada" }, data: { expiresAt: new Date(Date.now() - 1000) } });
+  expect(await still(db, ada)).toBe(false);
 });

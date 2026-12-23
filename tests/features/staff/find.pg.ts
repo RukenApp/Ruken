@@ -143,6 +143,14 @@ it("stops at 30 phone numbers in an hour, found or not, before the number is rea
   expect((await search("+1 312 555 0142")).status).toBe(200);
 });
 
+it("finds nobody for someone whose job ended while they typed", async () => {
+  await db.staffMember.update({ where: { userId: "looker" }, data: { endedAt: new Date() } });
+  try {
+    const { status, raw } = await search("dana");
+    expect([status, raw]).toEqual([404, ""]);
+  } finally { await db.staffMember.update({ where: { userId: "looker" }, data: { endedAt: null } }); }
+});
+
 it("lists who this person looked at lately, each once, and nobody else's looks", async () => {
   const { appendRecord } = await import("../../../src/features/record/record.ts");
   const look = (actorId: string, subjectId: string, seconds: number) => db.$transaction(tx => appendRecord(tx as never, {

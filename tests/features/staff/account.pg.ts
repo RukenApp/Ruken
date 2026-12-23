@@ -141,8 +141,8 @@ it("reads no detail before the why is written, and writes no why when the read f
   const before = await lines("account.details");
   await withNoRecord(() => expect(press("details", { why: "help" })).rejects.toThrow());
   // The read breaks after the line is written, so the line goes with it.
-  await db.$executeRaw`ALTER TABLE "Session" RENAME TO "SessionAway"`;
-  try { await expect(press("details", { why: "help" })).rejects.toThrow(); } finally { await db.$executeRaw`ALTER TABLE "SessionAway" RENAME TO "Session"`; }
+  await db.$executeRaw`ALTER TABLE "Session" RENAME COLUMN "userAgent" TO away`;
+  try { await expect(press("details", { why: "help" })).rejects.toThrow(); } finally { await db.$executeRaw`ALTER TABLE "Session" RENAME COLUMN away TO "userAgent"`; }
   expect(await lines("account.details")).toEqual(before);
 });
 
@@ -213,7 +213,7 @@ it("takes no note about yourself, and says when an account has older notes than 
 });
 
 it("still opens your own details with a why, and writes the look", async () => {
-  expect((await press("details", { why: "help" }, { id: staffer })).said).toEqual({ phone: null, places: [] });
+  expect((await press("details", { why: "help" }, { id: staffer })).said).toMatchObject({ phone: null, places: [{ id: staffer + "-member" }] });
   expect((await lines("account.details")).at(-1)).toMatchObject({ actorId: staffer, subjectId: staffer, why: "A help chat" });
 });
 
