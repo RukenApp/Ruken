@@ -7,11 +7,14 @@ import type { PendingSignUp } from "./pending-sign-up.ts";
 import type { ParentPage, ParentChoice } from "./parent-asks.ts";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
+import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
+import { appendRecord, tell, type Press } from "../record/record.ts";
 import { ageBand, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf } from "./countries.ts";
 import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
+import { DAYS_OFF, daysAfter, fadesAfter, nextStep, strikeState, type Step, type StrikeReason } from "./standing.ts";
 
 export type AccountDatabase = PrismaClient;
 export const database = prisma;
@@ -21,6 +24,12 @@ export async function hasMoney(db: AccountDatabase, userId: string) {
   return !!await db.billingCustomer.findUnique({ where: { userId }, select: { id: true } }) ||
     await db.journalLine.count({ where: { makerUserId: userId } }) > 0;
 }
+
+/** The suspensions running at `now`: not lifted, and for good or with an end still to come. */
+export const heldAt = (now: Date) => ({ liftedAt: null, OR: [{ until: null }, { until: { gt: now } }] }) satisfies Prisma.AccountHoldWhereInput;
+/** Two can run at once. The first is the one that ends last, which is the one that counts: Postgres puts no end first. */
+const running = (now: Date) => ({ where: heldAt(now), orderBy: { until: "desc" } }) satisfies Prisma.User$holdsArgs;
+const longestHold = (now: Date) => ({ ...running(now), take: 1 }) satisfies Prisma.User$holdsArgs;
 
 export function repository(db: AccountDatabase, clock: Clock) {
   return {
@@ -102,6 +111,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
           staffAssignments: { take: 1, select: { id: true } },
           deletionRequests: { where: { cancelledAt: null, purgedAt: null, purgeAfter: { gt: now } }, select: { purgeAfter: true } },
           premiumMembership: { select: { state: true, currentPeriodEnd: true, isBetaFree: true, pastDueSince: true } },
+          holds: { ...longestHold(now), select: { reason: true, until: true } },
         } } },
       });
       const user = row?.user;
@@ -110,6 +120,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
         const wait = user.deletionRequests[0];
         return user.status === "pending_deletion" && wait ? { userId, sessionId, purgeAfter: wait.purgeAfter } : null;
       }
+      if (user.holds[0]) return { userId, sessionId, held: user.holds[0] };
       return { userId, sessionId, name: user.name, handle: user.makerPage?.handle ?? null,
         ageBand: ageBand(user.adultOn, clock), ageVerified: !!user.ageVerifiedAt,
         membership: user.premiumMembership, isStaff: user.staffAssignments.length > 0 } as const;
@@ -424,7 +435,8 @@ export async function saveComputerAnswer(prisma: AccountDatabase, clock: Clock, 
   input: { userId: string; yes: boolean }, cap: number) {
   return prisma.$transaction(async (tx): Promise<AnswerResult> => {
     await lockComputers(tx, input.userId);
-    if (!await tx.user.count({ where: { id: input.userId, status: "active" } })) return "wrong";
+    const holds = { none: heldAt(new Date(clock.epochMs())) };
+    if (!await tx.user.count({ where: { id: input.userId, status: "active", holds } })) return "wrong";
     if (input.yes && (await computersCounted(tx, input.userId, clock.epochMs())) >= cap) {
       return "too_many_computers";
     }
@@ -458,6 +470,7 @@ export function exchangeComputerKey(db: AccountDatabase, id: string, userId: str
   return db.$transaction(async tx => {
     await lockComputers(tx, userId);
     const now = new Date(clock.epochMs());
+    if (await tx.accountHold.count({ where: { userId, ...heldAt(now) } })) return "gone";
     const taken = await tx.computerSignIn.deleteMany({ where: { id, userId, answer: "yes", expiresAt: { gt: now } } });
     if (!taken.count) return "gone";
     if (await tx.computerKey.count({ where: { userId } }) >= cap) return "full";
@@ -466,10 +479,11 @@ export function exchangeComputerKey(db: AccountDatabase, id: string, userId: str
   });
 }
 
-export function computerByHash(db: AccountDatabase, keyHash: string) {
+export function computerByHash(db: AccountDatabase, keyHash: string, now: Date) {
   return db.computerKey.findUnique({
     where: { keyHash },
-    select: { id: true, userId: true, lastUsedAt: true, user: { select: { status: true } } },
+    select: { id: true, userId: true, lastUsedAt: true,
+      user: { select: { status: true, holds: { ...longestHold(now), select: { id: true } } } } },
   });
 }
 
@@ -507,6 +521,141 @@ export async function removeAllComputers(
     await tx.computerSignIn.deleteMany({ where: { userId } });
   });
 }
+
+/** Why a strike, a suspension or a lift was refused. Nothing changed and nothing was written. */
+export type StandingRefusal =
+  /** No such account, or it was deleted. */
+  | "missing"
+  /** Its owner asked to delete it. */
+  | "leaving"
+  | "staff"
+  | "gone"
+  | "held"
+  /** The next strike would close the account, which one person cannot do. */
+  | "last"
+  /** It is not as the person who pressed saw it. */
+  | "changed";
+/** `until` is when the person can come back, or null when nothing stops them. */
+type Decided = StandingRefusal | { until: Date | null };
+type StandingTx = Prisma.TransactionClient;
+/** `still` answers whether who pressed still has the job their press relies on, and locks both accounts. It is asked first. */
+type StandingPress = Press & { still: (tx: StandingTx) => Promise<boolean> };
+
+/**
+ * Locks the account, then says why it can't be decided about, if it can't. Adding someone to staff takes the same lock
+ * first, so an account is never both on staff and suspended.
+ */
+async function lockStanding(tx: StandingTx, userId: string, now: Date) {
+  // The lock `still` took. A stronger one could wait for a write of the person's own that waits for this press.
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+  const user = await tx.user.findUnique({ where: { id: userId }, select: {
+    status: true, staffMember: { select: { endedAt: true } }, staffAssignments: { take: 1, select: { id: true } },
+    holds: { ...running(now), select: { id: true, kind: true, until: true } },
+  } });
+  const holds = user?.holds ?? [], hold = holds[0] ?? null;
+  const refusal = !user || user.status === "deleted" ? "missing" as const
+    : user.status !== "active" ? "leaving" as const
+    // A role with no `StaffMember` row is someone who has not set up yet.
+    : user.staffMember && !user.staffMember.endedAt || user.staffAssignments.length ? "staff" as const
+    : hold?.kind === "for_good" ? "gone" as const : null;
+  return { refusal, hold, holds };
+}
+
+/** What staff decide about an account. Each press is one transaction with its record line and what the person is told. */
+export function standingRows(db: AccountDatabase, clock: Clock) {
+  const now = () => new Date(clock.epochMs());
+  const line = (userId: string, { actorId, job, why, doneAlone }: Press, at: Date) =>
+    ({ actor: "person", actorId, job, why, doneAlone, at, room: "safety", subjectKind: "account", subjectId: userId }) as const;
+
+  return {
+    /** Every strike and suspension of an account, newest first, and what its next strike does. */
+    async of(userId: string) {
+      const at = now();
+      const [strikes, holds, onStaff] = await Promise.all([
+        db.accountStrike.findMany({ where: { userId }, orderBy: [{ givenAt: "desc" }, { id: "desc" }],
+          select: { id: true, reason: true, note: true, givenAt: true, fadesAt: true, liftedAt: true } }),
+        db.accountHold.findMany({ where: { userId }, orderBy: [{ fromAt: "desc" }, { id: "desc" }],
+          select: { id: true, reason: true, fromAt: true, until: true, liftedAt: true } }),
+        db.user.count({ where: { id: userId, OR: [{ staffMember: { is: { endedAt: null } } }, { staffAssignments: { some: {} } }] } }),
+      ]);
+      const ends = ({ until }: { until: Date | null }) => until?.getTime() ?? Infinity;
+      const states = holds.map(({ liftedAt, ...hold }) => ({ ...hold,
+        state: liftedAt ? "lifted" as const : ends(hold) <= at.getTime() ? "ended" as const : "now" as const }));
+      return {
+        next: nextStep(strikes, at), onStaff: onStaff > 0, holds: states,
+        strikes: strikes.map(({ liftedAt, ...strike }) => ({ ...strike, state: strikeState({ ...strike, liftedAt }, at) })),
+        /** The one that ends last, as `longestHold` picks it. */
+        hold: states.filter(({ state }) => state === "now").reduce<(typeof states)[number] | null>((last, one) => last && ends(last) >= ends(one) ? last : one, null),
+      };
+    },
+
+    /**
+     * Gives a strike and does what its step says. `id` is the press's own key, so the same press sent twice is one strike.
+     * `step` is the one the person saw, and a strike given since then makes it another.
+     */
+    strike: (userId: string, press: StandingPress, input: { id: string; reason: StrikeReason; note: string | null; step: Step }): Promise<Decided> =>
+      db.$transaction(async tx => {
+        if (!await press.still(tx)) return "missing";
+        const at = now(), { id, reason, note, step } = input;
+        const { refusal, hold } = await lockStanding(tx, userId, at);
+        const sent = await tx.accountStrike.findUnique({ where: { id }, select: { userId: true, reason: true, givenById: true, holds: { select: { id: true } } } });
+        if (sent) return sent.userId === userId && sent.reason === reason && sent.givenById === press.actorId
+          ? { until: sent.holds.length ? hold?.until ?? null : null } : "changed";
+        if (refusal) return refusal;
+        const next = nextStep(await tx.accountStrike.findMany({ where: { userId }, select: { fadesAt: true, liftedAt: true } }), at);
+        if (next !== step) return "changed";
+        if (next === "forGood") return "last";
+        const days = DAYS_OFF[next], until = days ? daysAfter(at, days) : null;
+        await tx.accountStrike.create({ data: { id, userId, reason, note, givenById: press.actorId, givenAt: at, fadesAt: fadesAfter(at) } });
+        if (until) await tx.accountHold.create({ data: { userId, kind: "days", reason, fromAt: at, until, strikeId: id, madeById: press.actorId } });
+        await tell(tx, { userId, kind: until ? "hold" : "strike", reason, at });
+        await appendRecord(tx, { ...line(userId, press, at), action: "account.strike", detail: { reason, step: next, days } });
+        // One that was already running can end later than this one.
+        return { until: until && hold?.until && hold.until > until ? hold.until : until };
+      }),
+
+    /**
+     * Suspends an account for some days, with no strike. `id` is the press's own key. A suspension has nowhere of its own
+     * for what staff said about it, so `note` is kept with the account's staff notes.
+     */
+    hold: (userId: string, press: StandingPress, input: { id: string; reason: StrikeReason; days: number; note: string | null }): Promise<Decided> =>
+      db.$transaction(async tx => {
+        if (!await press.still(tx)) return "missing";
+        const at = now(), { id, reason, days, note } = input, until = daysAfter(at, days);
+        const { refusal, hold } = await lockStanding(tx, userId, at);
+        const sent = await tx.accountHold.findUnique({ where: { id }, select: { userId: true, reason: true, madeById: true, fromAt: true, until: true } });
+        if (sent) return sent.userId === userId && sent.reason === reason && sent.madeById === press.actorId
+          && sent.until?.getTime() === daysAfter(sent.fromAt, days).getTime() ? { until: sent.until } : "changed";
+        if (refusal) return refusal;
+        if (hold) return "held";
+        await tx.accountHold.create({ data: { id, userId, kind: "days", reason, fromAt: at, until, madeById: press.actorId } });
+        if (note) await tx.staffNote.create({ data: { subjectKind: "account", subjectId: userId, words: note, byId: press.actorId, at } });
+        await tell(tx, { userId, kind: "hold", reason, at });
+        await appendRecord(tx, { ...line(userId, press, at), action: "account.hold", detail: { reason, days } });
+        return { until };
+      }),
+
+    /**
+     * Ends every suspension that is running, so the person is back at once. `holds` are the ones that were on the screen,
+     * and one that was not there is never lifted unseen.
+     */
+    lift: (userId: string, press: StandingPress, input: { holds: readonly string[] }): Promise<Decided> =>
+      db.$transaction(async tx => {
+        if (!await press.still(tx)) return "missing";
+        const at = now(), { refusal, holds } = await lockStanding(tx, userId, at), seen = new Set(input.holds);
+        const lifted = { liftedAt: at, liftedById: press.actorId };
+        // The same press sent twice finds what it already did.
+        if (!holds.length && await tx.accountHold.count({ where: { id: { in: [...seen] }, userId, liftedById: press.actorId } }) === seen.size) return { until: null };
+        if (refusal) return refusal;
+        if (holds.length !== seen.size || !holds.every(({ id }) => seen.has(id))) return "changed";
+        await tx.accountHold.updateMany({ where: { userId, ...heldAt(at) }, data: lifted });
+        await tell(tx, { userId, kind: "hold_lifted", at });
+        await appendRecord(tx, { ...line(userId, press, at), action: "account.lift" });
+        return { until: null };
+      }),
+  };
+}
+
 /** Prisma's "unique constraint failed" error (P2002). */
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";

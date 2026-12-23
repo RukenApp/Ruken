@@ -79,7 +79,7 @@ describe("a staff press", () => {
   }
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {
-    const { press, action, make, again, alone, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
+    const { press, action, make, again, same, alone, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
     const { params, body, stale, subject, why, detail } = await make(db, {});
     const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = by ?? allowed.at(-1)!, actorId = "job-" + who;
 
@@ -113,7 +113,7 @@ describe("a staff press", () => {
     // Looking or saving again is another press. Anything else sent twice is one, or is refused.
     if (again) return;
     await send(drive, params, who, body, once);
-    expect([404, 409]).toContain((await send(drive, params, who, body)).status);
+    expect(same ? [status] : [404, 409]).toContain((await send(drive, params, who, body)).status);
     expect(await lines()).toHaveLength(1);
     expect(await everything(db)).toEqual(after);
   });
