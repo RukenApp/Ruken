@@ -7,7 +7,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
-import { appendRecord, blot, recordAiCall, tell, type Press } from "../record/record.ts";
+import { appendRecord, blot, recordAiCall, tell } from "../record/record.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
 import { heldBack, WAITING, type CheckState } from "./checks.ts";
 import { MAX_LINKS, moveLink, type LinkInput } from "./links.ts";
