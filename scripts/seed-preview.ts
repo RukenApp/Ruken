@@ -123,9 +123,11 @@ export const CASE_PEOPLE = ["case-reported", "case-struck", "case-held"].map((co
   ...newPerson(code, 128 + i, PUBLIC_PAGES.has(code)), id: ("seed" + code.replace("-", "")).padEnd(24, "x"),
 }));
 export const MOD_PEOPLE = [...OLDER_IDS, ...CASE_PEOPLE];
+/** A Checker in their first week whose page opens, which seed-staff-new's can't: its id isn't of a real account's shape. */
+export const WEEK_PERSON = { ...newPerson("staff-week", 131), id: "seedstaffweek".padEnd(24, "x"), job: "checker", roles: ["curator"] } as const;
 
 /** Staff may act on these, so the seed writes their account and page once and leaves them as they are after. */
-const WRITTEN_ONCE = new Set<string>([...STAFF_PEOPLE, ...MOD_PEOPLE].map(person => person.id));
+const WRITTEN_ONCE = new Set<string>([...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON].map(person => person.id));
 
 // publicId: ten base32 characters (Game_publicId_check). commitSha: forty hex characters (GamePull_commitSha_check).
 export const GAMES = [
@@ -358,7 +360,7 @@ async function seedMembership(db: PrismaClient, userId: string) {
 
 /** A preview's visitor may have signed up with a number the seed needs. They keep the account and lose the number. */
 async function freeNumbers(db: PrismaClient) {
-  const numbers = [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE].map(person => person.phoneNumber);
+  const numbers = [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON].map(person => person.phoneNumber);
   await db.user.updateMany({
     where: { phoneNumber: { in: numbers }, email: { endsWith: VISITORS } },
     data: { phoneNumber: null, phoneNumberVerified: false, phoneConfirmedAt: null },
@@ -367,7 +369,7 @@ async function freeNumbers(db: PrismaClient) {
 
 async function seedAccounts(db: PrismaClient) {
   const { hashPassword } = await import("better-auth/crypto");
-  for (const person of [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, CUSTODIAN]) {
+  for (const person of [...MEMBERS, ...MAKERS, STAFF, ...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, CUSTODIAN]) {
     const { id, name, email, handle, listed, photoKey } = person;
     const login = person.phoneNumber !== null;
     const verified = id === "seed-member-one";
@@ -965,14 +967,14 @@ const modGame = "seed-mod-game";
  */
 async function seedStaff(db: PrismaClient) {
   const one = { ...STAFF, job: "checker" as const, roles: ["curator"] as const };
-  for (const { id: userId, email, job, roles } of [one, ...STAFF_PEOPLE]) {
+  for (const { id: userId, email, job, roles } of [one, ...STAFF_PEOPLE, WEEK_PERSON]) {
     // Someone who left and was purged has no StaffMember row, and gets none back.
     if (!await db.user.count({ where: { id: userId, email } })) continue;
     const ended = userId === "seed-staff-left";
     const sealed = ended || userId === "seed-staff-fresh" ? null : await seal(staffSealKey(authSecret()), userId, CODE_APP_SECRET);
     await db.$transaction(async tx => {
       const { count } = await tx.staffMember.createMany({ skipDuplicates: true, data: [{
-        userId, job, addedAt: START, addedById: owner, aloneAt: userId === newChecker ? null : START,
+        userId, job, addedAt: START, addedById: owner, aloneAt: userId === newChecker || userId === WEEK_PERSON.id ? null : START,
         ...(ended ? { endedAt: new Date("2026-12-08T12:00:00Z"), endedWhy: "Their time here ended." } : {}),
       }] });
       if (!count) return;
@@ -987,15 +989,15 @@ async function seedStaff(db: PrismaClient) {
   }
 }
 
-const HIDDEN_REVIEW = modId("review", 0), UNSURE_REVIEW = modId("review", 1), PLAYER_MESSAGE = modId("message");
+const HIDDEN_REVIEW = modId("review", 0), UNSURE_REVIEW = modId("review", 1), PLAYER_MESSAGE = modId("message"), HIDDEN_TALK = modId("talk");
 const TAKEDOWN = modId("takedown"), HELD_LINK = modId("link", 0), SHOWN_LINK = modId("link", 1);
 const HIDE_CALL = modId("call", 0), SUGGESTION_CALL = modId("call", 5);
 
 /** The Slice 8 rows a person opens by address: posts, asks, held things, record lines and AI calls. */
 export const MOD_ADDRESSED = [
-  HIDDEN_REVIEW, UNSURE_REVIEW, PLAYER_MESSAGE, modId("thread"), HELD_LINK, SHOWN_LINK, modId("ask"),
+  HIDDEN_REVIEW, UNSURE_REVIEW, HIDDEN_TALK, PLAYER_MESSAGE, modId("thread"), HELD_LINK, SHOWN_LINK, modId("ask"),
   ...[0, 1].map(i => modId("appeal", i)), ...[0, 1, 2, 3, 4].map(i => modId("media", i)), modId("heldpost"),
-  ...[0, 1, 2, 3, 4, 5].map(i => modId("call", i)), ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => modId("record", i)),
+  ...[0, 1, 2, 3, 4, 5].map(i => modId("call", i)), ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(i => modId("record", i)),
 ].map(id => ({ id }));
 
 /**
@@ -1120,6 +1122,30 @@ async function seedCasePeople(db: Prisma.TransactionClient, now: number) {
   ] });
 }
 
+/**
+ * A first week to look over, and past calls to practise on. It came after the two steps above, so it has a first line of its
+ * own. Each case is still as the Lead's call left it.
+ */
+async function seedFirstWeek(db: Prisma.TransactionClient, now: number) {
+  const ago = (days: number) => new Date(now - days * DAY), week = WEEK_PERSON.id;
+  const past = { actor: "person", actorId: lead, job: "lead" } as const, call = { actor: "person", actorId: week, job: "checker", room: "reports" } as const;
+  await db.talk.createMany({ skipDuplicates: true, data: [
+    { id: HIDDEN_TALK, gameId: modGame, userId: writer, title: "Free coins here", body: "Type your password on my site and get coins.",
+      madeAt: ago(9), changedAt: ago(9), hiddenAt: ago(3), hiddenReason: "scam", hiddenById: lead },
+  ] });
+  await db.staffRecord.createMany({ skipDuplicates: true, data: [
+    { ...past, id: modId("record", 10), at: ago(4), action: "game.let_in", room: "games", subjectKind: "game", subjectId: modGame },
+    { ...past, id: modId("record", 11), at: ago(3), action: "report.post.take_down", room: "reports", subjectKind: "talk", subjectId: HIDDEN_TALK, detail: { reason: "scam" } },
+    { ...past, id: modId("record", 12), at: ago(3), action: "report.post.leave_up", room: "reports", subjectKind: "review", subjectId: UNSURE_REVIEW,
+      why: "It says what they think." },
+    { ...call, id: modId("record", 13), at: ago(2), action: "report.page.leave_up", subjectKind: "page", subjectId: modMaker, why: "It breaks no rule." },
+    { ...call, id: modId("record", 14), at: ago(1), action: "report.game.leave_up", subjectKind: "game", subjectId: modGame, why: "It plays fine." },
+  ] });
+  await db.staffLookOver.createMany({ skipDuplicates: true, data: [
+    { recordId: modId("record", 13), byId: lead, agreed: false, why: "The page copies another one. Take it down.", at: ago(1) },
+  ] });
+}
+
 const HOW_TO = [
   { room: "to_check", title: "To check", body: "Play the game first. Let it in, or send it back and say what to fix." },
   { room: "reports", title: "Reports", body: "Look at the page or post yourself. Leave it up or take it down, and say why." },
@@ -1239,6 +1265,7 @@ async function seedCases(db: PrismaClient, now: number) {
       await seedDesk(tx, now);
     }
     if (!await tx.staffRecord.count({ where: { id: modId("record", 8) } })) await seedCasePeople(tx, now);
+    if (!await tx.staffRecord.count({ where: { id: modId("record", 10) } })) await seedFirstWeek(tx, now);
     await seedCalls(tx, now);
     await renewHold(tx, now);
   }, { timeout: 60_000, maxWait: 10_000 });
@@ -1332,7 +1359,7 @@ async function main() {
   } else if (!target.local) {
     console.log(`::warning::No CLOUDFLARE_API_TOKEN: the sample rows are written, but no file was put in ${PREVIEW_BUCKET}.`);
   }
-  console.log(`Seeded ${games.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers, ${MEMBERS.length} members, ${STAFF_PEOPLE.length + 1} staff and ${MOD_PEOPLE.length} moderation accounts.`);
+  console.log(`Seeded ${games.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers, ${MEMBERS.length} members, ${STAFF_PEOPLE.length + 2} staff and ${MOD_PEOPLE.length} moderation accounts.`);
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) await main();

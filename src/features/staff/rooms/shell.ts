@@ -73,7 +73,9 @@ export const shellOf = (pages: readonly string[]) => async ({ staff, viewer }: A
   const first = (id: Room) => Number(!!waiting && id === "child_safety");
   return {
     name: viewer.name, job: staff.job, firstWeek: staff.firstWeek, unreported: waiting && { ...waiting, now: systemClock.epochMs() },
-    rooms: roomsOf(staff.job, staff.ticks).map(id => ({ id, href: roomAddress(id) })).filter(({ href }) => pages.includes(href))
+    // A first week is over once they work alone. Its addresses still open, for a page that was kept.
+    rooms: roomsOf(staff.job, staff.ticks).filter(id => staff.firstWeek || id !== "first_week" && id !== "practice")
+      .map(id => ({ id, href: roomAddress(id) })).filter(({ href }) => pages.includes(href))
       .sort((a, b) => first(b.id) - first(a.id)),
   };
 };
