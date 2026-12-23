@@ -137,11 +137,11 @@ export async function judgedThings(calls: Judged[], db: Tx = prisma()): Promise<
   ]);
 }
 
-/** Everyone a call was about, from the feature that keeps the thing. Who reported a game counts only for its reports. */
+/** Everyone a call was about, from the feature that keeps the thing. */
 export async function whoseJudged({ purpose, subjectKind, subjectId: id }: Judged, db: Tx = prisma()): Promise<Whose> {
   if (!id) return NOBODYS;
   switch (subjectKind) {
-    case "game": return { ...await whoseGame(db, { id }), ...purpose === "game" && { reporters: [] } };
+    case "game": return (await whoseGame(db, { id }))[purpose === "game" ? "check" : "down"];
     case "page": return whosePage(id, db);
     case "message": return whoseAnswer(id, db);
     default: return whoseHidden(subjectKind as PostKind, id, db);

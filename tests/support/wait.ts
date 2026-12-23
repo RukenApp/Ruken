@@ -2,6 +2,7 @@
 // about itself (`data-state`), never on a clock, and within the one wait budget the app itself uses.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { WAIT_BUDGET_MS } from "../../src/lib/machines/budget.ts";
+import type { PrismaClient } from "./generated/prisma/client.ts";
 
 export { WAIT_BUDGET_MS };
 
@@ -25,3 +26,9 @@ export async function pageHasSettled(page: Page, root = "[data-state]"): Promise
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   });
 }
+
+/** Runs one journey at a time of those that share the seeded rows of this name. The others wait, within the time a test has. */
+export const inTurn = (db: PrismaClient, name: string, run: () => Promise<void>) => db.$transaction(async tx => {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${name}))`;
+  await run();
+}, { maxWait: WAIT_BUDGET_MS * 12, timeout: WAIT_BUDGET_MS * 12 });

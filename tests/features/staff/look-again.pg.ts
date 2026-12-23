@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { createHmac } from "node:crypto";
 import { seed } from "../../../scripts/seed-preview.ts";
+import { purgeDueAccounts } from "../../../src/features/accounts/deletion.ts";
 import { repository } from "../../../src/features/accounts/repository.ts";
 import { STRIKE_REASONS, type StrikeReason } from "../../../src/features/accounts/standing.ts";
 import { APPEAL_KINDS, type AppealKind } from "../../../src/features/actions/appeals.ts";
@@ -16,7 +17,7 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 // Ask us to look again, and the second look, through their own routes on the real database.
 setDefaultTimeout(60_000);
 const origin = "http://localhost:5173", phoneKey = new Uint8Array(32).fill(7), DAY = 864e5;
-const root = { auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey }, files: new MemoryFileStore() } as unknown as App.Locals["root"];
+const root = { auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey }, files: new MemoryFileStore(), placeOf: () => ({ country: "US", region: null }) } as unknown as App.Locals["root"];
 const crew = { ava: "owner", sam: "lead", theo: "checker", rae: "checker", kai: "help" } as const;
 type Who = keyof typeof crew;
 const staffer = (who: Who) => ("staff" + who).padEnd(24, "0");
@@ -154,7 +155,7 @@ it.each(APPEAL_KINDS.map(kind => ({ kind })))("a person asks once about their $k
   const { about, owner, subject, room: under, back, still, undone, reason = null } = await thing(kind);
   expect(await state(owner, about)).toBe("open");
   expect(await ask(owner, about)).toEqual([200, '{"state":"asked"}']);
-  expect([await state(owner, about), await ask(owner, about)]).toEqual(["asked", [409, ""]]);
+  expect([await state(owner, about), await ask(owner, about)]).toEqual(["asked", [409, '{"state":"asked"}']]);
   const { id, ...row } = await lastAsk();
   expect(row).toMatchObject({ userId: owner, subjectKind: kind, words: "You got this wrong.", firstCallById: staffer("theo"), decision: null });
   expect(await room("sam")).toMatchObject([{ id, kind, who: { id: owner, name: "Dana" }, says: "You got this wrong.", first: { names: ["theo"] }, seat: "second" }]);
@@ -182,17 +183,20 @@ it.each(APPEAL_KINDS.map(kind => ({ kind })))("a call on their $kind that is kep
   expect(await told(owner)).toEqual([{ kind: "appeal_kept", reason: null, studio: false }]);
   expect(await lines(subject.id)).toMatchObject([{ action: "appeal.keep", why: "It breaks our rules." }]);
   // Once for each decision, ever.
-  expect([await state(owner, about), await ask(owner, about), await answer("ava", id)]).toEqual(["kept", [409, ""], 409]);
+  expect([await state(owner, about), await ask(owner, about), await answer("ava", id)]).toEqual(["kept", [409, '{"state":"kept"}'], 409]);
   expect(await asks()).toHaveLength(1);
 });
 
-/** What /held answers someone who is suspended. When it ends differs by the moment it was made, so only whether it does is kept. */
+/**
+ * What /held answers someone who is suspended. When it ends, and the day the account would go if they deleted it now, differ
+ * by the moment they were made, so only whether they are there is kept.
+ */
 async function heldPage(userId: string) {
   const { load } = await import("../../../src/routes/held/+page.server.ts"), token = userId + "-in";
   await db.session.upsert({ where: { id: token }, update: {}, create: { id: token, userId, token, expiresAt: new Date(Date.now() + DAY) } });
   const held = await repository(db as never, systemClock).identity(token, userId);
-  const { held: page, ...rest } = await inside(() => load({ locals: { root, viewer: null, held }, setHeaders() {} } as never)) as { held: { until: Date | null } };
-  return { ...rest, held: { ...page, until: !!page.until } };
+  const { held: page, ...rest } = await inside(() => load({ locals: { root, viewer: null, held }, setHeaders() {} } as never)) as { held: { until: Date | null }; leaving: { date: Date } };
+  return { ...rest, held: { ...page, until: !!page.until }, leaving: { ...rest.leaving, date: !!rest.leaving.date } };
 }
 
 it.each([7, null].flatMap(days => (["change", "keep"] as const).map(act => ({ days, act }))))(
@@ -216,8 +220,8 @@ it.each([7, null].flatMap(days => (["change", "keep"] as const).map(act => ({ da
     const other = await story("other");
     expect(await story("child_safety")).toEqual(other);
     expect(JSON.stringify(other)).not.toContain("child");
-    expect(other.slice(0, 7)).toMatchObject([{ held: { reason: "other", look: "open" } }, "open", [400, ""], [200, '{"state":"asked"}'], [409, ""], { held: { look: "asked" } }, "asked"]);
-    expect(other.slice(-3)).toEqual(act === "keep" ? ["kept", [409, ""], [{ kind: "appeal_kept", reason: null, studio: false }]]
+    expect(other.slice(0, 7)).toMatchObject([{ held: { reason: "other", look: "open" } }, "open", [400, ""], [200, '{"state":"asked"}'], [409, '{"state":"asked"}'], { held: { look: "asked" } }, "asked"]);
+    expect(other.slice(-3)).toEqual(act === "keep" ? ["kept", [409, '{"state":"kept"}'], [{ kind: "appeal_kept", reason: null, studio: false }]]
       : [[404, ""], [404, ""], [{ kind: "appeal_changed", reason: null, studio: false }]]);
   });
 
@@ -248,6 +252,33 @@ it.each(["hold", "strike"] as const)("shows an ask about harming a child to the 
     for (const who of ["sam", "theo", "rae", "kai"] as const) expect([await answer(who, asked), await answer(who, never)], who).toEqual([404, 404]);
   }
   expect([await room("ava"), await counted("ava"), await answer("ava", asked), (await lastAsk()).decision]).toEqual([[], 0, 409, null]);
+});
+
+it("shows a Lead a lifted strike for harming a child as any other lifted strike", async () => {
+  const { load } = await import("../../../src/routes/staff/accounts/[id=id]/+page.server.ts");
+  const seen = async (reason: StrikeReason, lift: (strike: string, person: string) => Promise<unknown>) => {
+    const { id } = await person(), strike = await strikeOn(id, { reason });
+    await hold(id, { reason, strikeId: strike.id });
+    await lift(strike.id, id);
+    const { view } = await inside(async () => await load(event("sam", { id })) as { view: AccountView }), { strikes, holds, hold: now, next, ask: open } = view.standing;
+    expect(JSON.stringify(view)).not.toMatch(/look again|look_|appeal/i);
+    // Everything but whose it is, when it was, and that the reason is its own.
+    const plain = (row: { reason: string }) => ({ ...row, id: "", at: "", fades: "", until: "", reason: row.reason === reason });
+    return { strikes: strikes.map(plain), holds: holds.map(plain), now, next, open, happened: view.happened.length };
+  };
+  const asked = await seen("child_safety", async (_strike, id) => {
+    await ask(id, { kind: "hold" });
+    expect(await answer("ava", (await lastAsk()).id)).toBe(200);
+  });
+  // One that nobody asked about, lifted with its suspension.
+  const plain = await seen("scam", async (strike, id) => {
+    const lifted = { liftedAt: new Date(), liftedById: staffer("ava") };
+    await db.accountStrike.update({ where: { id: strike }, data: lifted });
+    await db.accountHold.updateMany({ where: { userId: id }, data: lifted });
+  });
+  expect(asked).toEqual(plain);
+  expect(asked.strikes).toMatchObject([{ note: "Said it twice.", state: "lifted", reason: true }]);
+  expect([asked.next, asked.happened]).toEqual(["warning", 0]);
 });
 
 it("lets the Owner look again at their own call about harm to a child, as nobody else could, and says so", async () => {
@@ -482,7 +513,37 @@ it("takes an ask off the list once there is nothing left to look at, and never c
     expect(await counted("ava"), kind).toBe(1);
     const { id } = await lastAsk();
     await gone[kind](about);
-    expect([await room("ava"), await answer("ava", id), (await lastAsk()).decision, await told(about.owner)], kind).toEqual([[], 409, null, []]);
+    expect([await room("ava"), await counted("ava"), await answer("ava", id), (await lastAsk()).decision, await told(about.owner)], kind).toEqual([[], 0, 409, null, []]);
+  }
+});
+
+const waitingForLocks = async (n: number) => {
+  for (let i = 0; i < 200; i++) {
+    const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if (row!.n >= n) return;
+    await Bun.sleep(10);
+  }
+  throw new Error(`Fewer than ${n} wait`);
+};
+
+it("takes turns with the deletion of the account that asked", async () => {
+  for (const kind of APPEAL_KINDS) {
+    const { owner, about } = await thing(kind), at = new Date();
+    expect((await ask(owner, about))[0], kind).toBe(200);
+    const { id } = await lastAsk();
+    await db.user.update({ where: { id: owner }, data: { status: "pending_deletion" } });
+    await db.deletionRequest.create({ data: { userId: owner, requestedAt: new Date(at.getTime() - 15 * DAY), purgeAfter: new Date(at.getTime() - DAY) } });
+    let answered!: Promise<number>, purged!: Promise<number>;
+    await db.$transaction(async tx => {
+      // The answer stops half way, at Sam's own row, until the deletion has gone as far as it can.
+      await tx.$queryRaw`SELECT job::text FROM "StaffMember" WHERE "userId" = ${staffer("sam")} FOR UPDATE`;
+      answered = answer("sam", id);
+      await waitingForLocks(1);
+      purged = purgeDueAccounts({ prisma: db, clock: systemClock, files: new MemoryFileStore(), secret: "test" });
+      await waitingForLocks(2);
+    }, { timeout: 20_000 });
+    expect(await Promise.all([answered, purged]), kind).toEqual([200, 1]);
+    expect(await asks(), kind).toEqual([]);
   }
 });
 
