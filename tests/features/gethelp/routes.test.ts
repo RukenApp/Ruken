@@ -37,6 +37,7 @@ function fixture() {
     helpReport: { upsert() {}, findMany: () => [{ userId: "player", user: { status: "active" } }], deleteMany() {} },
     reportOutcome: { createMany() {} },
     staffRecord: { create() {} },
+    moderationNotice: { create() {} },
     staffSession: { findFirst: () => options.staff ? { memberSessionId: "member", user: { staffTicks: [] } } : null },
     user: { count: () => 0, findMany: () => [{ id: "player" }], findUniqueOrThrow: () => row.game.maker },
     computerKey: { findUnique: () => ({ userId: "one", user: { status: "active", holds: [] }, lastUsedAt: new Date() }) },
@@ -67,9 +68,10 @@ function fixture() {
     },
     helpMessage: {
       update() {},
+      findUnique: () => ({ userId: "maker", reports: [] }),
       findFirst: ({ where }: { where: { fromMaker?: boolean; hiddenAt: null; thread?: { userId?: string; game: { makerUserId?: string } } } }) =>
         (where.fromMaker ?? options.fromMaker) === options.fromMaker && where.hiddenAt === null && !options.hidden &&
-          (!where.thread || (options.visible && (where.thread.userId ?? where.thread.game.makerUserId) === options.asker)) ? { id: thread, userId: "maker", fromMaker: options.fromMaker, reports: [] } : null,
+          (!where.thread || (options.visible && (where.thread.userId ?? where.thread.game.makerUserId) === options.asker)) ? { id: thread, userId: "maker", user: { status: "active" }, fromMaker: options.fromMaker, reports: [] } : null,
       create: () => ({ id: "message" }),
       findMany: () => Array.from({ length: options.streak }, () => ({ fromMaker: false })),
     },
@@ -81,7 +83,7 @@ function fixture() {
     const request = new Request(url, { method: handler === change ? "PUT" : "POST",
       body: typeof input === "string" ? input : JSON.stringify(input),
       headers: { "content-type": type, origin: from, "Idempotency-Key": key } });
-    const event = { url, request, params: { slug, thread, message: thread }, locals: { viewer: signedIn ? { userId: "one", ageBand: "adult" } : null,
+    const event = { url, request, params: { slug, thread, message: thread }, locals: { root: {}, viewer: signedIn ? { userId: "one", ageBand: "adult" } : null,
       staff: signedIn && options.staff ? { userId: "one", job: "checker", ticks: [] } : null } } as never;
     const response = await handle({ event, resolve: async () => handler(event) });
     expect(response.status).toBe(status);

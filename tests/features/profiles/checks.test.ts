@@ -1,8 +1,8 @@
 import { expect, it } from "bun:test";
-import { askCheck, CHECK_BUDGET_MS, heldBack, ownPictures, refusalReason, REFUSAL_REASONS, SAW_MAX } from "../../../src/features/profiles/checks.ts";
+import { heldBack, ownPictures, refusalReason, REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
 import { words } from "../../../src/lib/words/profiles/en.ts";
 import { words as staff } from "../../../src/lib/words/staff/en.ts";
-import type { Finding } from "../../../src/lib/server/picture-check.ts";
+import { askCheck, CHECK_BUDGET_MS, SAW_MAX, type Finding } from "../../../src/lib/server/picture-check.ts";
 
 const noAnswer = { verdict: "unsure", sure: 0, saw: "slow", costMicros: 0 };
 

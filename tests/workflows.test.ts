@@ -89,13 +89,13 @@ const heavy = ["postgres", "stories", "journeys"];
 const prTypes = ["opened", "synchronize", "reopened"];
 
 describe("ci.yml: fast PR checks and full main builds", () => {
-  test("only code events run CI and only main pushes run the heavy jobs", () => {
+  test("only code events run CI and only main pushes and runs by hand run the heavy jobs", () => {
     expect(ci.name).toBe("CI");
-    expect(ci.on).toEqual({ pull_request: { types: prTypes }, push: { branches: ["main"] } });
+    expect(ci.on).toEqual({ pull_request: { types: prTypes }, push: { branches: ["main"] }, workflow_dispatch: null } as never);
     expect(ci.permissions).toEqual({ contents: "read" });
     expect(Object.keys(ci.jobs).sort()).toEqual(["actionlint", "fast", ...heavy, "gate"].sort());
     for (const name of heavy) {
-      expect(jobOf(ci, name).if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+      expect(jobOf(ci, name).if).toBe("github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')");
     }
   });
 
@@ -112,18 +112,25 @@ describe("ci.yml: fast PR checks and full main builds", () => {
     }
   });
 
-  test("the stories and the journeys each run both browsers in 6 pieces on Linux", () => {
-    for (const name of ["stories", "journeys"]) {
-      const job = jobOf(ci, name);
-      expect(job.name).toBe(`${name} (\${{ matrix.engine }} \${{ matrix.piece }}/6)`);
-      expect(job["runs-on"]).toBe("ubuntu-latest");
-      expect(job.strategy).toEqual({
-        "fail-fast": false, matrix: { engine: ["chromium", "webkit"], piece: [1, 2, 3, 4, 5, 6] },
-      });
-      expect(step(job, "Keep the failure pictures").with?.name).toBe(`${name}-\${{ matrix.engine }}-\${{ matrix.piece }}`);
-    }
+  test("the stories and the journeys each run both browsers in pieces on Linux, every piece once", () => {
+    const pieces = (of: number) => Array.from({ length: of }, (_, at) => `${at + 1}/${of}`);
+    const { engine, piece, exclude } = (jobOf(ci, "stories").strategy as unknown as { matrix: { engine: string[]; piece: string[]; exclude: { engine: string; piece: string }[] } }).matrix;
+    const runs = (one: string) => piece.filter(at => !exclude.some(out => out.engine === one && out.piece === at));
+    expect(engine).toEqual(["chromium", "webkit"]);
+    expect(runs("chromium")).toEqual(pieces(6));
+    expect(runs("webkit")).toEqual(pieces(8));
+    expect(jobOf(ci, "journeys").strategy).toEqual({
+      "fail-fast": false, matrix: { engine: ["chromium", "webkit"], piece: [1, 2, 3, 4, 5, 6] },
+    });
+    expect((jobOf(ci, "stories").strategy as { "fail-fast": boolean })["fail-fast"]).toBe(false);
+    for (const name of ["stories", "journeys"]) expect(jobOf(ci, name)["runs-on"]).toBe("ubuntu-latest");
+    expect(jobOf(ci, "stories").name).toBe("stories (${{ matrix.engine }} ${{ matrix.piece }})");
+    expect(jobOf(ci, "journeys").name).toBe("journeys (${{ matrix.engine }} ${{ matrix.piece }}/6)");
+    // A file's name may hold no slash.
+    expect(step(jobOf(ci, "stories"), "Keep the failure pictures").with?.name).toBe("stories-${{ matrix.engine }}-${{ strategy.job-index }}");
+    expect(step(jobOf(ci, "journeys"), "Keep the failure pictures").with?.name).toBe("journeys-${{ matrix.engine }}-${{ matrix.piece }}");
     expect(step(jobOf(ci, "stories"), "Build the catalogue and test this piece").run)
-      .toContain('--project="$ENGINE" --shard="$PIECE/6"');
+      .toContain('--project="$ENGINE" --shard="$PIECE"');
     expect(step(jobOf(ci, "journeys"), "Run the journeys").run)
       .toContain('pnpm journeys --project="$ENGINE*" --shard="$PIECE/6"');
   });
@@ -166,9 +173,10 @@ describe("ci.yml: gate", () => {
     expect(check.env?.RESULTS).toBe("${{ toJSON(needs) }}");
   });
 
-  test("accepts only fast green with heavy skipped on PRs and all green on main", () => {
+  test("accepts only fast green with heavy skipped on PRs and all green on main or by hand", () => {
     expect(run("pull_request", pr)).toBe(0);
     expect(run("push", main)).toBe(0);
+    expect(run("workflow_dispatch", "refs/heads/topic")).toBe(0);
     expect(run("push", "refs/heads/topic")).toBe(1);
     expect(run("merge_group", main)).toBe(1);
   });
@@ -179,7 +187,10 @@ describe("ci.yml: gate", () => {
         if (result !== (heavy.includes(name) ? "skipped" : "success")) {
           expect(run("pull_request", pr, { [name]: result })).toBe(1);
         }
-        if (result !== "success") expect(run("push", main, { [name]: result })).toBe(1);
+        if (result !== "success") {
+          expect(run("push", main, { [name]: result })).toBe(1);
+          expect(run("workflow_dispatch", "refs/heads/topic", { [name]: result })).toBe(1);
+        }
       }
     });
   }

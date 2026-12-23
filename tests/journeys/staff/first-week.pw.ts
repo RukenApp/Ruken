@@ -38,6 +38,7 @@ async function learning(page: Page, info: TestInfo, area: string) {
       await db.staffPractice.deleteMany({ where: { userId: member } });
       for (const one of [member, lead.id]) await takeOffStaff(db, one);
       await db.commandReceipt.deleteMany({ where: { userId: { in: [member, lead.id] } } });
+      await db.moderationNotice.deleteMany({ where: { userId: writer } });
       await db.user.deleteMany({ where: { id: { in: [member, writer] } } });
       await lead.finish();
     },

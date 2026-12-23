@@ -87,7 +87,7 @@ it("goes from a warning to 7 days and 30 days, then says a 4th strike needs more
   ].map(line => ({ action: "account.strike", actorId: staffer, room: "safety", subjectKind: "account", doneAlone: false, ...line })));
 
   const fourth = await press(id, strike({ step: "forGood" }));
-  expect([fourth.status, fourth.said.says]).toEqual([409, "They have 3 strikes. That's the most we can give."]);
+  expect([fourth.status, fourth.said.says]).toEqual([409, "They have 3 strikes, so the next step is gone for good."]);
   expect(await kept(id)).toEqual({ strikes, holds, told, lines });
 });
 
@@ -417,7 +417,7 @@ it("shows strikes and suspensions on the account page, and who may do what about
   expect(await open(id)).toMatchObject({ standing: { next: "warning", onStaff: false, strikes: [], holds: [], hold: null }, strikes: true, lifts: true });
   await press(id, strike({ note: "Asked for a password." }));
   const { said } = await press(id, strike({ step: "seven" })), view = await open(id, "help");
-  expect(view).toMatchObject({ state: "paused", strikes: false, lifts: false, standing: said.standing });
+  expect(view).toMatchObject({ state: "paused", strikes: false, lifts: false, standing: { ...said.standing, bans: null } });
   expect(view.standing.strikes.map(({ reason, note, state }) => [reason, note, state])).toEqual([["scam", null, "counts"], ["scam", "Asked for a password.", "counts"]]);
   expect(await open(id, "checker")).toMatchObject({ strikes: true, lifts: false });
 });

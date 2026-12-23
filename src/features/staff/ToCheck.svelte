@@ -5,16 +5,20 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { dayWords } from "../checks/checks.browser.ts";
+  import { pickStaffWords } from "../../lib/words/staff/index.ts";
+  import { sortedBy } from "./finding.ts";
   import StaffPage from "./StaffPage.svelte";
   import { waited, visit, type Queue } from "./views.ts";
   let { onback, view }: { onback?: () => void; view: Queue } = $props();
-  const { staff: w, checks, gameFiles, locale } = pickMakerWords(getWords().locale);
+  const { staff: w, checks, gameFiles, locale } = pickMakerWords(getWords().locale), { queue: q } = pickStaffWords(locale);
+  const by = $derived(sortedBy(view.waiting));
 </script>
 
 <StaffPage {onback} title={w.queue} room="games" back="/staff/desk" phase={view.waiting.length ? "ready" : "empty"}>
   <Tile title={checks.list(view.waiting.length)}>
+    {#if by !== "plain"}<p>{q[by]}</p>{/if}
     {#each view.waiting as item (item.game)}
-      <Row title={item.name} line={[item.maker, w.kind[item.kind], waited(item.since, view.now, locale)].join(" · ")}
+      <Row title={item.name} value={item.seen && q.states[item.seen]} line={[item.maker, w.kind[item.kind], waited(item.since, view.now, locale)].join(" · ")}
         icon={item.flagged ? "flag" : "games"} onclick={() => visit("/staff/games/" + item.game)}>
         {#snippet below()}{#if item.flagged}<b>{gameFiles.flagged}</b>{/if}{/snippet}
       </Row>

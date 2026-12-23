@@ -89,6 +89,8 @@ export interface AppRoot extends Root {
   play: { passSecret: string; gameAddressPattern: string; siteOrigin: string; pathHost: string };
   jobs: { secret?: string };
   parentAsks: { limits?: string };
+  /** Whether this Worker has a key for each outside service it calls. The Owner room says so, and never the key. */
+  uses: Record<"twilio" | "resend" | "github" | "sentry" | "posthog" | "didit" | "coinflow", boolean>;
   /** The staff AI: quick calls and writing. `off` in production until the owner picks a vendor. */
   ai: { decisions: Decisions; writer: Writer };
   /** What looks at a new picture or banner, and at a new link, before anyone else sees it. */
@@ -196,6 +198,10 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       ageCheck: { apiKey: env.DIDIT_API_KEY ?? "", workflowId: env.DIDIT_WORKFLOW_ID ?? "", webhookSecret: env.DIDIT_WEBHOOK_SECRET ?? "" },
       payments: { apiKey: env.COINFLOW_API_KEY ?? "", merchantId: env.COINFLOW_MERCHANT_ID ?? "", webhookSecret: env.COINFLOW_WEBHOOK_SECRET ?? "", environment: env.COINFLOW_ENV ?? "" },
       play: { passSecret: env.PLAY_PASS_SECRET ?? "", gameAddressPattern: env.GAME_ADDRESS_PATTERN ?? "", siteOrigin: env.SITE_ORIGIN || origin, pathHost: env.PATH_HOST ?? "" },
+      uses: {
+        twilio: production && !!env.TWILIO_API_KEY, resend: production && !!env.RESEND_API_KEY, github: production && !!env.GITHUB_APP_PRIVATE_KEY,
+        sentry: !!env.SENTRY_DSN, posthog: !!env.PUBLIC_POSTHOG_KEY, didit: !!env.DIDIT_API_KEY, coinflow: !!env.COINFLOW_API_KEY,
+      },
       jobs: { secret: env.JOBS_SECRET },
       parentAsks: { limits: env.PARENT_ASK_LIMITS },
       ai: production

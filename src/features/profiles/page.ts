@@ -52,7 +52,7 @@ export async function makerPage(handle: string, viewer: Visitor, clock: Clock = 
     ? await rows.activity(page.userId, viewer) : [];
   const sections = activity.length ? order : order.filter(section => section !== "activity");
   const games = sections.includes("games") ? await rows.tiles(page.userId, viewer) : [];
-  if (!own && privacy === "open" && !(await rows.visit(page.id)).count) return null;
+  if (!own && privacy === "open" && !await rows.visit(page.id)) return null;
   const up = { photo: photoUrl(page.photoKey), banner: bannerUrl(extra.bannerKey) };
   const details: MakerPage["details"] = own || adult ? {
     // A picture that isn't up is named to its owner only.
@@ -84,7 +84,7 @@ export async function outgoing(id: string, viewer: Visitor, clock: Clock = syste
   if (limits.blockedMe || limits.blocked) return null;
   const url = cleanLinkUrl(link.url);
   if (!url) return null;
-  if (viewer?.userId !== link.page.userId && !(await rows.tap(id, link.url)).count) return null;
+  if (viewer?.userId !== link.page.userId && !await rows.tap(id, link.url)) return null;
   return url;
 }
 

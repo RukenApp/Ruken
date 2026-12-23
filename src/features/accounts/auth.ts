@@ -4,7 +4,8 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { phoneNumber } from "better-auth/plugins";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { RunInBackground } from "./ports.ts";
-import { type AccountDatabase, accountByPhone, authAdapter, hasMoney } from "./repository.ts";
+import { type AccountDatabase, accountByPhone, authAdapter, hasMoney, isTaken } from "./repository.ts";
+import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import { mailFailureCode, type Mailer } from "../../lib/server/mail.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isMadeUpNumber, TextError, textFailureCode, type Texter } from "../../lib/server/text.ts";
@@ -107,14 +108,13 @@ export function createAuth(options: AuthOptions) {
    * gets no code at all (a code that could never work would be worse than none) and one text that says so instead;
    * the form asks for both the same way, so the answer, its time and its limits are the same (audit 6). Until the
    * carriers approve Ruken's numbers that text does not reach a real United States phone, and the code screen's "No
-   * text?" line is what the person has.
+   * text?" line is what the person has. A banned number is told the same as one with an account.
    */
   async function sendSignUpCode(number: string, code: string): Promise<void> {
-    const account = await accountByPhone(prisma, number);
-    if (account === null) {
-      await texter.sendCode(number, code);
-    } else {
+    if (await isTaken(prisma, number, bannedPhoneKey(options.secret))) {
       await texter.send({ to: number, line: "account", body: alreadyText(options.baseURL) });
+    } else {
+      await texter.sendCode(number, code);
     }
   }
 

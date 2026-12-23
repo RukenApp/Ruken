@@ -5,6 +5,7 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
+  import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -12,10 +13,14 @@
   import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { reasons, type AnswerCase } from "./rules.ts";
-  import { retryableSend } from "./request.ts";
+  import { Refused, retryableSend } from "./request.ts";
 
-  type Phase = "ready" | "confirming" | "deciding" | "decided" | "failed";
-  let { view, initial = "ready", onback, buttons }: { view: AnswerCase; initial?: Phase; onback?: () => void; buttons?: Snippet } = $props();
+  type Phase = "ready" | "confirming" | "deciding" | "decided" | "conflict" | "failed";
+  let { view, initial = "ready", onback, buttons, finding }: {
+    view: AnswerCase; initial?: Phase; onback?: () => void; buttons?: Snippet;
+    /** What the staff AI found, which staff hands in. */
+    finding?: Snippet;
+  } = $props();
   const { locale } = getWords(), w = pickStaffWords(locale), help = pickGetHelpWords(locale);
   const choices = reasons.map(value => ({ value, title: help.report.reasons[value] }));
   const said = w.messageCase, done = $derived(view.from === "player" ? said : w);
@@ -34,7 +39,10 @@
       hidden = (await response.json()).hidden;
       phase = "decided";
       taking = false;
-    } catch { phase = "failed"; }
+    } catch (no) {
+      phase = no instanceof Refused && no.status === 409 ? "conflict" : "failed";
+      if (phase === "conflict") taking = false;
+    }
     await tick();
     result?.focus();
   }
@@ -46,7 +54,8 @@
     <main>
       <div>
         <h1>{said[view.from]} · {view.game.name}</h1>
-        <Tile title={view.from === "player" ? said.playerBy(view.by) : w.by(view.by)}><p>{view.message.words}</p></Tile>
+        <Tile title={view.from === "player" ? said.playerBy(view.by) : w.by(view.by)}><p>{view.message.words}</p>
+          {#if view.account}<div><Row icon="you" title={w.openAccount} href={view.account} /></div>{/if}</Tile>
         {#if view.before.length}
           <Tile title={w.before}>
             {#each view.before as message (message.id)}
@@ -66,9 +75,10 @@
         {/if}
       </div>
       <aside>
+        {@render finding?.()}
         <Tile title={view.own ? w.notCall : w.call}>
-          {#if phase === "decided"}
-            <p role="status" tabindex="-1" bind:this={result}>{hidden ? done.removed : done.left}</p>
+          {#if phase === "decided" || phase === "conflict"}
+            <p role="status" tabindex="-1" bind:this={result}>{phase === "conflict" ? w.conflict : hidden ? done.removed : done.left}</p>
             <a href={resolve("/staff/reports")}>{w.reports}</a>
           {:else if view.own}<p>{w.own[view.own]}</p>
           {:else}
@@ -96,7 +106,7 @@
 
 <style>
   .staff { min-height: 100dvh; background: var(--felt); color: var(--chalk); overflow-wrap: anywhere; }
-  main, main > div, .help-reasons { display: grid; gap: var(--space-4); min-width: 0; align-items: start; }
+  main, main > div, aside, .help-reasons { display: grid; gap: var(--space-4); min-width: 0; align-items: start; }
   main { max-width: var(--game-width); margin: auto; padding: var(--space-3) var(--edge) var(--space-7); }
   p, h1 { margin: 0; white-space: pre-wrap; }
   h1 { font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }

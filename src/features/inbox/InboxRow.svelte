@@ -1,9 +1,11 @@
-<!-- Game Pass activity row. The library Row stays passive inside the one destination. -->
+<!-- Game Pass activity row. The library Row stays passive inside the one destination. A strike has none, and offers to ask us to
+     look again under it. -->
 <script lang="ts">
   import { resolve } from "$app/paths";
   import type { PathnameWithSearchOrHash } from "$app/types";
   import Row from "../../lib/ui/Row.svelte";
   import Face from "../../lib/ui/Face.svelte";
+  import { loadLookAgain } from "../actions/actions.browser.ts";
   import type { notice } from "./rows.ts";
 
   let { item, fresh }: { item: ReturnType<typeof notice>; fresh: boolean } = $props();
@@ -26,6 +28,7 @@
     }}>{@render content()}</a>
   {:else}
     {@render content()}
+    {#if item.strike}{#await loadLookAgain() then LookAgain}<LookAgain kind="strike" id={item.strike} />{/await}{/if}
   {/if}
 </li>
 
@@ -34,6 +37,7 @@
   li { border-top: var(--thin-line) solid var(--wash); }
   a { display: block; text-decoration: none; border-radius: var(--radius-chip); }
   li :global(.row) { padding: var(--space-3) 0; border: 0; line-height: 1.3; }
+  li :global([data-look-again]) { padding: 0 0 var(--space-3) calc(var(--face) + var(--space-3)); }
   li :global(.pic) { align-self: start; }
   li :global(.below) { margin-top: var(--space-1); overflow-wrap: anywhere; font-size: var(--text-sm); line-height: var(--line-text); }
   li :global(.words) { grid-template-columns: minmax(0, 1fr); }

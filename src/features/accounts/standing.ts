@@ -10,6 +10,10 @@ export type StrikeReason = (typeof STRIKE_REASONS)[number];
 const STRAIGHT: readonly StrikeReason[] = ["child_safety", "fraud", "threats"];
 export const STEP_REASONS = STRIKE_REASONS.filter(reason => !STRAIGHT.includes(reason));
 
+/** The reason a person is told. For harming a child they read what "something else" says, and nothing that shows it wasn't. */
+export type SaidReason = Exclude<StrikeReason, "child_safety">;
+export const saidReason = (reason: StrikeReason): SaidReason => reason === "child_safety" ? "other" : reason;
+
 export const STEPS = ["warning", "seven", "thirty", "forGood"] as const;
 export type Step = (typeof STEPS)[number];
 /** The days each step stops an account for. The last step has none: it takes a second person. */

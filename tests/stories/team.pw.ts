@@ -3,7 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { plugInPad } from "../support/pad.ts";
+import { PAD, padReachesEverything, plugInPad, pressPad } from "../support/pad.ts";
 import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
 
 const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> };
@@ -25,7 +25,7 @@ async function open(page: Page, name: string, width: number, height: number) {
 }
 
 for (const name of ["Team ready", "Team added", "TeamPerson ready", "TeamPerson done", "FirstWeek mine", "FirstWeek theirs", "FirstWeek agreed", "Practice game", "Practice review",
-  "Practice same as the team"])
+  "Practice same as the team", "How ready", "How taken"])
   for (const [width, height] of [[360, 640], [844, 320], [667, 330]] as const)
     test(`no control that takes the focus on ${name} is covered at ${width}x${height}`, async ({ page }) => {
       await open(page, name, width, height);
@@ -79,6 +79,23 @@ for (const [name, title] of [["LookOver of a long post", "Look over Rae's call"]
       expect(await toEnd(page)).toMatchObject({ moved: 0, behind: 0 });
     });
   }
+
+// The hint row comes up with the gamepad and takes room from the text, so a name that wraps can leave it a few pixels short.
+for (const name of ["TeamAsk pause for a long name", "LookOver of a long post not agreed"])
+  for (const [width, height] of [[360, 640], [820, 560]] as const)
+    test(`the gamepad goes from the text of ${name} into the box in it and back at ${width}x${height}`, async ({ page }) => {
+      await plugInPad(page);
+      await open(page, name, width, height);
+      const card = page.getByRole("dialog"), text = card.getByRole("region"), box = card.getByRole("textbox"), go = card.locator(".actions button");
+      await pressPad(page, PAD.down);
+      await pressPad(page, PAD.down);
+      await expect(text).toBeFocused();
+      for (const [way, next] of [[PAD.down, box], [PAD.down, go], [PAD.up, box], [PAD.up, text]] as const) {
+        await pressPad(page, way);
+        await expect(next).toBeFocused();
+      }
+      await padReachesEverything(page);
+    });
 
 for (const lost of ["never arrives", "breaks on the way"])
   test(`a press whose answer ${lost} isn't said to have changed nothing`, async ({ page }) => {

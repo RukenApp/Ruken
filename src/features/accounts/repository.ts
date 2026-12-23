@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import type { Viewer } from "./ports.ts";
 import { sessionDetails } from "./session-label.ts";
 import { hashNumber } from "./phone.ts";
@@ -14,7 +15,7 @@ import { ageBand, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf } from "./countries.ts";
 import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
-import { DAYS_OFF, daysAfter, fadesAfter, nextStep, strikeState, type Step, type StrikeReason } from "./standing.ts";
+import { DAYS_OFF, daysAfter, fadesAfter, nextStep, saidReason, strikeState, type Step, type StrikeReason } from "./standing.ts";
 
 export type AccountDatabase = PrismaClient;
 export const database = prisma;
@@ -30,6 +31,18 @@ export const heldAt = (now: Date) => ({ liftedAt: null, OR: [{ until: null }, { 
 /** Two can run at once. The first is the one that ends last, which is the one that counts: Postgres puts no end first. */
 const running = (now: Date) => ({ where: heldAt(now), orderBy: { until: "desc" } }) satisfies Prisma.User$holdsArgs;
 const longestHold = (now: Date) => ({ ...running(now), take: 1 }) satisfies Prisma.User$holdsArgs;
+
+/** A banned number as it is kept: a keyed hash of the whole number, so a copy of the table names nobody. */
+const bannedHash = (phoneNumber: string, key: Uint8Array) => createHmac("sha256", key).update(phoneNumber).digest("hex");
+/**
+ * Whether nobody can join with this number, because an account has it or because it was banned. Nothing says which, so a ban
+ * is never given away.
+ */
+export async function isTaken(db: AccountDatabase, phoneNumber: string, key: Uint8Array) {
+  // Always both, so that how long it takes says nothing either.
+  const found = await Promise.all([db.user.count({ where: { phoneNumber } }), db.bannedPhone.count({ where: { phoneHash: bannedHash(phoneNumber, key) } })]);
+  return found.some(count => count > 0);
+}
 
 export function repository(db: AccountDatabase, clock: Clock) {
   return {
@@ -75,12 +88,16 @@ export function repository(db: AccountDatabase, clock: Clock) {
     async replacePhone(viewer: Viewer, old: string, hash: string, phoneNumber: string) {
       try {
         const now = new Date(clock.epochMs());
-        return !!(await db.user.updateMany({
-          where: { id: viewer.userId, phoneNumber: old, status: "active",
-            accounts: { some: { providerId: "credential", password: hash } },
-            sessions: { some: { id: viewer.sessionId, expiresAt: { gt: now } } } },
-          data: { phoneNumber, phoneNumberVerified: true, phoneConfirmedAt: now },
-        })).count;
+        return await db.$transaction(async tx => {
+          // A ban holds this row until it has kept the number that is on it and ended the session asked for below.
+          await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${viewer.userId} FOR UPDATE`;
+          return !!(await tx.user.updateMany({
+            where: { id: viewer.userId, phoneNumber: old, status: "active",
+              accounts: { some: { providerId: "credential", password: hash } },
+              sessions: { some: { id: viewer.sessionId, expiresAt: { gt: now } } } },
+            data: { phoneNumber, phoneNumberVerified: true, phoneConfirmedAt: now },
+          })).count;
+        });
       } catch (error) {
         if (isUniqueViolation(error)) return false;
         throw error;
@@ -120,7 +137,8 @@ export function repository(db: AccountDatabase, clock: Clock) {
         const wait = user.deletionRequests[0];
         return user.status === "pending_deletion" && wait ? { userId, sessionId, purgeAfter: wait.purgeAfter } : null;
       }
-      if (user.holds[0]) return { userId, sessionId, held: user.holds[0] };
+      const [hold] = user.holds;
+      if (hold) return { userId, sessionId, held: { reason: saidReason(hold.reason), until: hold.until } };
       return { userId, sessionId, name: user.name, handle: user.makerPage?.handle ?? null,
         ageBand: ageBand(user.adultOn, clock), ageVerified: !!user.ageVerifiedAt,
         membership: user.premiumMembership, isStaff: user.staffAssignments.length > 0 } as const;
@@ -140,7 +158,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
     // Only a verified reset clears this device's password attempts. Other limits and devices stay intact.
     clearPasswordAttempts: (numberHash: string, address: string) =>
       db.rateLimit.deleteMany({ where: { key: `api:auth:/sign-in/phone-number:${address}:${numberHash}` } }),
-    hasAccount: async (phoneNumber: string) => !!await db.user.count({ where: { phoneNumber } }),
+    isTaken: (phoneNumber: string, key: Uint8Array) => isTaken(db, phoneNumber, key),
     async whoIs(id: string) {
       const user = await db.user.findUniqueOrThrow({ where: { id }, select: {
         phoneNumber: true, makerPage: { select: { handle: true } },
@@ -550,7 +568,7 @@ async function lockStanding(tx: StandingTx, userId: string, now: Date) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
   const user = await tx.user.findUnique({ where: { id: userId }, select: {
     status: true, staffMember: { select: { endedAt: true } }, staffAssignments: { take: 1, select: { id: true } },
-    holds: { ...running(now), select: { id: true, kind: true, until: true } },
+    holds: { ...running(now), select: { id: true, kind: true, until: true, madeById: true } },
   } });
   const holds = user?.holds ?? [], hold = holds[0] ?? null;
   const refusal = !user || user.status === "deleted" ? "missing" as const
@@ -559,6 +577,55 @@ async function lockStanding(tx: StandingTx, userId: string, now: Date) {
     : user.staffMember && !user.staffMember.endedAt || user.staffAssignments.length ? "staff" as const
     : hold?.kind === "for_good" ? "gone" as const : null;
   return { refusal, hold, holds };
+}
+
+/**
+ * Why an account can't be closed for good, or null when it can, and who made the suspensions that run. It locks the account.
+ * One whose owner asked to delete it can be closed: their number would be free to join with again once it was gone.
+ */
+export async function closable(tx: StandingTx, userId: string, now: Date) {
+  const { refusal, hold, holds } = await lockStanding(tx, userId, now);
+  const no = hold?.kind === "for_good" ? "gone" as const : refusal === "leaving" ? null : refusal;
+  return { refusal: no, heldBy: holds.map(({ madeById }) => madeById) };
+}
+
+/**
+ * Closes an account for good, in the transaction of the yes that does it. That transaction takes `lockComputers` before it
+ * locks any account, the order deleting one takes them in, so a computer that is collecting its key either has it already, and
+ * loses it here, or finds the account held. `calledById` is who asked for it.
+ */
+export async function closeForGood(tx: StandingTx, userId: string, { reason, calledById, at, phoneKey }: {
+  reason: StrikeReason; calledById: string; at: Date; phoneKey: Uint8Array;
+}): Promise<Awaited<ReturnType<typeof closable>>["refusal"]> {
+  const { refusal } = await closable(tx, userId, at);
+  if (refusal) return refusal;
+  const { phoneNumber } = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneNumber: true } });
+  await tx.accountHold.create({ data: { userId, kind: "for_good", reason, fromAt: at, madeById: calledById } });
+  if (phoneNumber) await tx.bannedPhone.createMany({ data: [{ phoneHash: bannedHash(phoneNumber, phoneKey), at }], skipDuplicates: true });
+  await tx.session.deleteMany({ where: { userId } });
+  await tx.computerKey.deleteMany({ where: { userId } });
+  await tx.computerSignIn.deleteMany({ where: { userId } });
+  await tell(tx, { userId, kind: "hold", reason: saidReason(reason), at });
+  return null;
+}
+
+/** Lifts one strike, so the next one isn't harder for it. Answers false when it was lifted by then. */
+export const undoStrike = async (tx: StandingTx, id: string, { by, at }: { by: string; at: Date }) =>
+  (await tx.accountStrike.updateMany({ where: { id, liftedAt: null }, data: { liftedAt: at, liftedById: by } })).count > 0;
+
+/**
+ * Ends one suspension, or opens an account that was closed for good, in the transaction of the second look that says the
+ * first call was wrong. The strike it came from goes too, so the next one isn't harder for it, and a number that was banned
+ * can be used again. Any other suspension runs on. Answers false when this one had ended by then.
+ */
+export async function undoHold(tx: StandingTx, id: string, { by, at, phoneKey }: { by: string; at: Date; phoneKey: Uint8Array }): Promise<boolean> {
+  const hold = await tx.accountHold.findFirst({ where: { id, ...heldAt(at) }, select: { kind: true, strikeId: true, user: { select: { phoneNumber: true } } } });
+  if (!hold) return false;
+  const lifted = { liftedAt: at, liftedById: by }, { phoneNumber } = hold.user;
+  await tx.accountHold.update({ where: { id }, data: lifted });
+  if (hold.strikeId) await undoStrike(tx, hold.strikeId, { by, at });
+  if (hold.kind === "for_good" && phoneNumber) await tx.bannedPhone.deleteMany({ where: { phoneHash: bannedHash(phoneNumber, phoneKey) } });
+  return true;
 }
 
 /** What staff decide about an account. Each press is one transaction with its record line and what the person is told. */
@@ -575,18 +642,32 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
         db.accountStrike.findMany({ where: { userId }, orderBy: [{ givenAt: "desc" }, { id: "desc" }],
           select: { id: true, reason: true, note: true, givenAt: true, fadesAt: true, liftedAt: true } }),
         db.accountHold.findMany({ where: { userId }, orderBy: [{ fromAt: "desc" }, { id: "desc" }],
-          select: { id: true, reason: true, fromAt: true, until: true, liftedAt: true } }),
+          select: { id: true, reason: true, fromAt: true, until: true, liftedAt: true, madeById: true } }),
         db.user.count({ where: { id: userId, OR: [{ staffMember: { is: { endedAt: null } } }, { staffAssignments: { some: {} } }] } }),
       ]);
       const ends = ({ until }: { until: Date | null }) => until?.getTime() ?? Infinity;
-      const states = holds.map(({ liftedAt, ...hold }) => ({ ...hold,
-        state: liftedAt ? "lifted" as const : ends(hold) <= at.getTime() ? "ended" as const : "now" as const }));
+      const states = holds.map(({ id, reason, fromAt, until, liftedAt }) => ({ id, reason, fromAt, until,
+        state: liftedAt ? "lifted" as const : ends({ until }) <= at.getTime() ? "ended" as const : "now" as const }));
+      const hold = states.filter(({ state }) => state === "now").reduce<(typeof states)[number] | null>((last, one) => last && ends(last) >= ends(one) ? last : one, null);
       return {
         next: nextStep(strikes, at), onStaff: onStaff > 0, holds: states,
         strikes: strikes.map(({ liftedAt, ...strike }) => ({ ...strike, state: strikeState({ ...strike, liftedAt }, at) })),
         /** The one that ends last, as `longestHold` picks it. */
-        hold: states.filter(({ state }) => state === "now").reduce<(typeof states)[number] | null>((last, one) => last && ends(last) >= ends(one) ? last : one, null),
+        hold,
+        /** Who made each one that runs. */
+        heldBy: holds.filter((_, n) => states[n]!.state === "now").map(({ madeById }) => madeById),
       };
+    },
+
+    /** Everyone's suspensions, newest first: every one that runs, up to 200, and the last 50 that ended or were lifted. */
+    async everyone() {
+      const at = now(), orderBy = [{ fromAt: "desc" as const }, { id: "desc" as const }];
+      const select = { id: true, userId: true, reason: true, fromAt: true, until: true, liftedAt: true, madeById: true, liftedById: true, user: { select: { name: true } } } as const;
+      const [on, over] = await Promise.all([
+        db.accountHold.findMany({ where: heldAt(at), orderBy, take: 200, select }),
+        db.accountHold.findMany({ where: { OR: [{ liftedAt: { not: null } }, { until: { lte: at } }] }, orderBy, take: 50, select }),
+      ]);
+      return { on, over };
     },
 
     /**
@@ -608,7 +689,7 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
         const days = DAYS_OFF[next], until = days ? daysAfter(at, days) : null;
         await tx.accountStrike.create({ data: { id, userId, reason, note, givenById: press.actorId, givenAt: at, fadesAt: fadesAfter(at) } });
         if (until) await tx.accountHold.create({ data: { userId, kind: "days", reason, fromAt: at, until, strikeId: id, madeById: press.actorId } });
-        await tell(tx, { userId, kind: until ? "hold" : "strike", reason, at });
+        await tell(tx, { userId, kind: until ? "hold" : "strike", reason: saidReason(reason), at });
         await appendRecord(tx, { ...line(userId, press, at), action: "account.strike", detail: { reason, step: next, days } });
         // One that was already running can end later than this one.
         return { until: until && hold?.until && hold.until > until ? hold.until : until };
@@ -630,7 +711,7 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
         if (hold) return "held";
         await tx.accountHold.create({ data: { id, userId, kind: "days", reason, fromAt: at, until, madeById: press.actorId } });
         if (note) await tx.staffNote.create({ data: { subjectKind: "account", subjectId: userId, words: note, byId: press.actorId, at } });
-        await tell(tx, { userId, kind: "hold", reason, at });
+        await tell(tx, { userId, kind: "hold", reason: saidReason(reason), at });
         await appendRecord(tx, { ...line(userId, press, at), action: "account.hold", detail: { reason, days } });
         return { until };
       }),
@@ -671,16 +752,22 @@ function openRequest(db: Pick<AccountDatabase, "deletionRequest">, userId: strin
 
 type PostTransaction = Pick<AccountDatabase, "$queryRaw" | "$executeRaw">;
 
-// Lock in the same order for a wait, a return and a purge. Keep the ids across cascades.
+// Lock in the same order for a wait, a return and a purge. Keep the ids across cascades. The person's own posts are here
+// too: a purge deletes the reports they made and then their posts, and staff who decide on a post hold it and then close its
+// reports. A reply is locked after its talk, everywhere. Staff hold the account before the post as well (`holdTold`).
 async function lockPostsOf(tx: PostTransaction, userId: string) {
   const reviews = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM "PlayerReview" WHERE id IN (
       SELECT "reviewId" FROM "ReviewVote" WHERE "userId" = ${userId}
+      UNION SELECT "reviewId" FROM "ReviewAnswer" WHERE "userId" = ${userId}
+      UNION SELECT id FROM "PlayerReview" WHERE "userId" = ${userId}
     ) ORDER BY id FOR UPDATE`;
   const talks = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM "Talk" WHERE id IN (
       SELECT "talkId" FROM "TalkLike" WHERE "userId" = ${userId}
       UNION SELECT "talkId" FROM "TalkReply" WHERE "userId" = ${userId}
+      UNION SELECT r."talkId" FROM "TalkLike" l JOIN "TalkReply" r ON r.id = l."replyId" WHERE l."userId" = ${userId}
+      UNION SELECT id FROM "Talk" WHERE "userId" = ${userId}
     ) ORDER BY id FOR UPDATE`;
   const replies = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM "TalkReply" WHERE id IN (
@@ -811,6 +898,8 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
       data: { purgedAt: now },
     });
     if (claimed.count === 0) return false;
+    // A ban locks the account and then ends its sessions, which this ends too. So the account comes first here as well.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
     // Every change to a page's pictures and links locks the page before its checks. Keep that order here.
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
 
@@ -819,6 +908,8 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
       select: { email: true, phoneNumber: true },
     });
     const posts = await lockPostsOf(tx, userId);
+    // Staff decide about a game with its row locked, and then answer its maker's ask and take its held clips. Keep that order here.
+    await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
     // What staff decided about the person, and their own time on staff. A hold names its strike, so it goes first.
     // BannedPhone, StaffRecord, AiCall, StaffNote, StaffAsk and StaffLookOver stay: they hold opaque ids at most, and
     // the ban and the record must outlive the account.
@@ -948,8 +1039,6 @@ async function takeGamesOff(
         where: { userId: id }, update: {}, create: { userId: id, name: "Ruken", handle, listed: false },
       });
     }
-    // Staff approval locks the game before the held clips. Keep that order during handoff.
-    await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} AND state = 'live' FOR UPDATE`;
     await tx.gameHeldClip.deleteMany({ where: { game: live } });
     await tx.gameHeldPicture.deleteMany({ where: { game: live } });
     await tx.gameUpdate.deleteMany({ where: { game: live, waiting: true } });
