@@ -14,6 +14,8 @@ import type { DayStore, ReviewSnapshot } from "./ports.ts";
 import { GAME_STAFF_ROLES } from "./staff.ts";
 import type { Fix } from "./send-back.ts";
 
+export type Tx = Prisma.TransactionClient;
+
 const snapshot = {
   id: true, state: true, pendingPullId: true, pendingSince: true, livePullId: true, changedAt: true,
 } as const;
