@@ -95,7 +95,7 @@
     {#if rest}
       <Tile title={w.month}>
         <p>{w.spent(dollars(rest.spent, locale), dollars(rest.limit, locale))}</p>
-        <ProgressBar label={w.month} value={rest.limit ? rest.spent / rest.limit : 1} />
+        {#if rest.limit}<ProgressBar label={w.month} value={rest.spent / rest.limit} />{/if}
         {#if rest.state === "none"}<p>{w.limit.none}</p>
         {:else if rest.state !== "fine"}<b>{w.limit[rest.state]}</b><p>{w.limit.closeLine}</p>{/if}
         {#if rest.owner}<Button wide variant="quiet" data-limit onclick={() => open("limit", inNumbers(rest.limit))}>{w.limit.raise}</Button>

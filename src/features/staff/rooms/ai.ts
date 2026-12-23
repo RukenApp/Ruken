@@ -7,7 +7,7 @@ import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, spotChecks, type 
 import { decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Said, type Seen } from "../finding.ts";
 import { may } from "../jobs.ts";
-import { hiddenPosts, isOn, judgedThings, keepCheck, keepFinding, keepLimit, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseHidden, whoseJudged } from "../repository.ts";
+import { hiddenPosts, isOn, judgedThings, keepCheck, keepFinding, keepLimit, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseHidden, whoseJudged, type Thing } from "../repository.ts";
 import { MOST_CENTS, type Answers, type OurAiView, type Spot } from "./ai.browser.ts";
 import type { HiddenPost } from "./held.browser.ts";
 import { whyIn } from "./people.ts";
@@ -90,14 +90,21 @@ const CLOSE = 0.8;
 /** The states a game sent in has a page in To check for. */
 const OPENS = ["live", "waiting", "taken_off", "sent_back"];
 
+/** Where to open what a call was about. A reported game has a page in Reports only while a report is open. */
+function hrefOf(sent: boolean, { handle, slug, state = "", reported }: Thing) {
+  if (handle) return "/staff/reports/page/" + handle;
+  if (!slug) return null;
+  if (!sent && reported) return "/staff/reports/" + slug;
+  if (!sent && state === "live") return "/g/" + slug;
+  return OPENS.includes(state) ? "/staff/games/" + slug : null;
+}
+
 async function spotOf(access: Access, call: SpotCheck, things: Awaited<ReturnType<typeof judgedThings>>): Promise<Spot> {
   const { id, at, purpose, agreed, subjectKind, subjectId, verdict, sure, answer } = call;
   const thing = things.get(subjectKind + " " + subjectId), sent = purpose === "game";
-  const href = !thing ? null : thing.handle ? "/staff/reports/page/" + thing.handle : !thing.slug || sent && !OPENS.includes(thing.state!) ? null
-    : (sent ? "/staff/games/" : "/staff/reports/") + thing.slug;
   return { id, at, agreed, own: await ownFor(access, thing ? await whoseJudged(call) : NOBODYS), would: sent ? "game" : "does",
     said: viewOf({ verdict: verdict as Said["verdict"], sure: sure ?? 0, saw: answer ?? "" }) as Spot["said"],
-    thing: thing ? { kind: thing.kind, name: thing.name, words: thing.words, changed: !!thing.changedAt && thing.changedAt.toISOString() > at, href } : null };
+    thing: thing ? { kind: thing.kind, name: thing.name, words: thing.words, changed: !!thing.changedAt && thing.changedAt.toISOString() > at, href: hrefOf(sent, thing) } : null };
 }
 
 /** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */

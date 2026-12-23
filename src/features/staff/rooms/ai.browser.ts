@@ -12,7 +12,7 @@ export interface Spot {
   /** Why it isn't this person's to check, or null when it is. */
   own: Own;
   /** Null when what it was about is gone. */
-  thing: { kind: keyof StaffWords["queue"]["kinds"]; name: string; words: string | null; changed: boolean; href: string | null } | null;
+  thing: { kind: keyof StaffWords["queue"]["kinds"]; name: string; words: string; changed: boolean; href: string | null } | null;
   /** The words for what it would do: with a game sent in, or with anything else. */
   would: "does" | "game";
   said: Extract<AiView, { verdict: unknown }>;

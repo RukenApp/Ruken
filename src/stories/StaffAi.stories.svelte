@@ -6,9 +6,9 @@
   const spot = (letter: string, more: Partial<Spot>): Spot => ({ id: letter.repeat(24), at, agreed: null, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: "Frog Inn", words: "Free coins at my site. Just send me your password.", changed: false, href: null }, ...more });
   const spots: Spot[] = [
-    spot("a", { agreed: true, would: "game", said: { state: "sure", verdict: "fine", saw: "" }, thing: { kind: "game", name: "Box Fort", words: null, changed: false, href: "/staff/games/box-fort" } }),
+    spot("a", { agreed: true, would: "game", said: { state: "sure", verdict: "fine", saw: "" }, thing: { kind: "game", name: "Box Fort", words: "Stack boxes before the rain comes.\nBuild a fort alone or with a friend. No ads, no timers.", changed: false, href: "/staff/games/box-fort" } }),
     spot("b", {}),
-    spot("c", { said: { state: "fairly", verdict: "fine", saw: "" }, thing: { kind: "page", name: "Fast Frog", words: null, changed: false, href: "/staff/reports/page/fastfrog" } }),
+    spot("c", { said: { state: "fairly", verdict: "fine", saw: "" }, thing: { kind: "page", name: "Fast Frog", words: "I make small games about frogs.\nMy site https://fastfrog.example/", changed: false, href: "/staff/reports/page/fastfrog" } }),
     spot("d", { said: { state: "unsure", verdict: "unsure", saw: "" }, thing: { kind: "talk", name: "Rain Cats", words: "Tips?\nHow do I get past the well?", changed: true, href: null } }),
     spot("e", { thing: null }),
   ];

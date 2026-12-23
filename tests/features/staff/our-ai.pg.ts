@@ -70,7 +70,15 @@ it("offers five of last week's calls, the same ones all week, and fewer when the
 });
 
 it("shows what each call was about as it is now, what the AI said, and where to open it", async () => {
-  await db.playerReview.update({ where: { id: review }, data: { words: "Free coins", changedAt: new Date(Date.now() - 2 * WEEK) } });
+  const old = new Date(Date.now() - 2 * WEEK);
+  await db.playerReview.update({ where: { id: review }, data: { words: "Free coins", changedAt: old } });
+  await db.gameReview.updateMany({ where: { gameId }, data: { decidedAt: old } });
+  await db.game.update({ where: { id: gameId }, data: { oneLine: "Jump far.", about: "Win coins.", changedAt: old } });
+  const { id: pageId } = await db.makerPage.update({ where: { userId: pageUserId }, data: { oneLine: "I make games.", updatedAt: old } });
+  await db.pageLink.deleteMany({ where: { pageId } });
+  await db.pageLink.create({ data: { pageId, kind: "link", title: "My site", url: "https://example.com/", position: 1, updatedAt: old } });
+  await db.gameReport.deleteMany({ where: { gameId } });
+  await db.gameReport.create({ data: { gameId, userId: MEMBERS[1].id, reason: "other", madeAt: old, changedAt: old } });
   const about = {
     post: await call(), page: await call({ purpose: "report", subjectKind: "page", subjectId: pageUserId, verdict: "fine", sure: 70, answer: null }),
     sent: await call({ purpose: "game", subjectKind: "game", subjectId: gameId, verdict: "unsure", sure: 40, answer: null }),
@@ -79,12 +87,25 @@ it("shows what each call was about as it is now, what the AI said, and where to 
   const spot = async (id: string) => (await room()).spots.find(one => one.id === id)!;
   expect(await spot(about.post)).toEqual({ id: about.post, at: expect.any(String), agreed: null, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: game, words: "Free coins", changed: false, href: null } });
-  expect(await spot(about.page)).toMatchObject({ would: "does", said: { state: "fairly", verdict: "fine" }, thing: { kind: "page", words: null, href: "/staff/reports/page/" + handle } });
-  expect(await spot(about.sent)).toMatchObject({ would: "game", said: { state: "unsure" }, thing: { kind: "game", name: game, href: "/staff/games/" + slug } });
-  expect(await spot(about.reported)).toMatchObject({ would: "does", thing: { href: "/staff/reports/" + slug } });
+  expect(await spot(about.page)).toMatchObject({ would: "does", said: { state: "fairly", verdict: "fine" }, thing: { kind: "page", words: "I make games.\nMy site https://example.com/", changed: false, href: "/staff/reports/page/" + handle } });
+  expect(await spot(about.sent)).toMatchObject({ would: "game", said: { state: "unsure" }, thing: { kind: "game", name: game, words: "Jump far.\nWin coins.", changed: false, href: "/staff/games/" + slug } });
+  expect(await spot(about.reported)).toMatchObject({ would: "does", thing: { words: "Jump far.\nWin coins.", href: "/staff/reports/" + slug } });
   expect((await spot(about.gone)).thing).toBeNull();
   await db.playerReview.update({ where: { id: review }, data: { words: "It is fun", changedAt: new Date() } });
   expect((await spot(about.post)).thing).toMatchObject({ words: "It is fun", changed: true });
+
+  // Once its reports are decided a game has no page in Reports. One that is out opens on its own page, and one taken down nowhere.
+  const opens = async () => [(await spot(about.reported)).thing!.href, (await spot(about.sent)).thing!.href];
+  await db.gameReport.deleteMany({ where: { gameId } });
+  expect(await opens()).toEqual(["/g/" + slug, "/staff/games/" + slug]);
+  await db.game.update({ where: { id: gameId }, data: { state: "taken_off" } });
+  expect(await opens()).toEqual(["/staff/games/" + slug, "/staff/games/" + slug]);
+  await db.game.update({ where: { id: gameId }, data: { state: "taken_down" } });
+  expect(await opens()).toEqual([null, null]);
+  await db.game.update({ where: { id: gameId }, data: { state: "live", oneLine: "Win a prize.", changedAt: new Date() } });
+  expect((await spot(about.sent)).thing).toMatchObject({ words: "Win a prize.\nWin coins.", changed: true });
+  await db.makerPage.update({ where: { userId: pageUserId }, data: { oneLine: "Hello." } });
+  expect((await spot(about.page)).thing).toMatchObject({ changed: true });
 });
 
 it("keeps one answer for each call, with its line, and counts how often people disagreed", async () => {
