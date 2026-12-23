@@ -80,6 +80,7 @@ test("a first-week call is looked over", async ({ page }, info) => {
     await pressPad(page, PAD.a);
     await pageHasSettled(page, "dialog[open]");
     await expect(card(page)).toContainText("It already counts.");
+    await expect(card(page)).toContainText("How do I jump?");
     await checkPage(page);
     await padReachesEverything(page);
     await page.keyboard.press("Escape");
@@ -96,6 +97,7 @@ test("a first-week call is looked over", async ({ page }, info) => {
     await expect(card(page).getByRole("alert")).toHaveText("We couldn’t confirm your decision. Try again.");
     await press(page, "I don't agree").click();
     await expect(card(page)).toHaveCount(0);
+    await expect(page.getByText("Saved. They see what you would have done.")).toBeVisible();
     await expect(page.getByText("No calls to look over.")).toBeVisible();
     await expect(page.locator("[data-calls]")).toBeFocused();
     await expect(room(page)).toContainText(`didn't agree: "It is only a question."`);

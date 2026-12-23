@@ -576,7 +576,7 @@ export const words = {
   lookOver: {
     title: (name: string) => `Look over ${name}'s call`, counts: "It already counts. They see your answer, so they learn from it.",
     yourCalls: "Your calls", lookedOver: "Looked over", agree: "I agree", disagree: "I don't agree", why: "What would you have done?", hint: sayWhy,
-    agreed: "You agreed.", disagreed: "Saved. If a different call is needed, make it from the case.", openCase: "Open the case", none: "No calls to look over.",
+    agreed: "You agreed.", disagreed: "Saved. If a different call is needed, make it from the case.", disagreedOnly: "Saved. They see what you would have done.", postGone: "What was written has changed or is gone.", openCase: "Open the case", none: "No calls to look over.",
     saidYes: (name: string) => `${name} agreed`,
     saidNo: (name: string, why: string) => `${name} didn't agree: "${why}"`, waiting: "Waiting for someone to look it over",
   },

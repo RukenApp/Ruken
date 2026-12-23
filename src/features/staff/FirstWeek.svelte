@@ -42,6 +42,8 @@
       { done: !person.firstWeek, text: w.step.live, more: looked.length ? w.calls(looked.length, changed) : "" },
     ];
   });
+  /** Working alone is the next thing to press only once there is nothing left to do before it. */
+  const finished = $derived(person.setUp && now.practice.done >= now.practice.of && !waiting.length);
   const calls: Record<string, string> = words.practice.calls;
   const said = (call: string) => Object.hasOwn(calls, call) ? calls[call]! : call;
   const thing = ({ about }: WeekView["answers"][number]) => {
@@ -76,8 +78,8 @@
   }
 
   async function lookOver(agreed: boolean, why?: string) {
-    const at = waiting.indexOf(open!);
-    if (!await press<WeekView>("look-over/" + open!.id, { agreed, why }, next => now = next, () => agreed ? words.lookOver.agreed : words.lookOver.disagreed)) return;
+    const at = waiting.indexOf(open!), { href } = open!;
+    if (!await press<WeekView>("look-over/" + open!.id, { agreed, why }, next => now = next, () => agreed ? words.lookOver.agreed : href ? words.lookOver.disagreed : words.lookOver.disagreedOnly)) return;
     open = undefined;
     await shown();
     const rows = list?.querySelectorAll<HTMLElement>("button");
@@ -113,7 +115,7 @@
       {/each}
     </ul>
     {#if own && person.firstWeek && now.practice.done < now.practice.of}<Button wide onclick={() => visit("/staff/practice")}>{now.practice.done ? w.go : words.practice.title}</Button>{/if}
-    {#if runs && !person.left}<Button wide data-do="alone" onclick={() => { toast = undefined; asking = true; }}>{w.alone}</Button>{/if}
+    {#if runs && !person.left}<Button wide variant={finished ? "main" : "quiet"} data-do="alone" onclick={() => { toast = undefined; asking = true; }}>{w.alone}</Button>{/if}
   </Tile>
   {#if own && person.firstWeek}<Tile title={w.stuck}><p>{w.stuckLine}</p></Tile>{/if}
   {#snippet side()}
