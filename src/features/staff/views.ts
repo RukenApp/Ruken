@@ -1,3 +1,4 @@
+import { makeFormat } from "../../lib/words/format.ts";
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
@@ -66,6 +67,9 @@ export const choicesOf = (reasons: Record<string, string>) => Object.entries(rea
 /** A day in full, such as December 29, 2026. Ruken's days are Chicago's. */
 export const dayOf = (at: string, locale: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(at));
+
+/** What the AI costs is in US dollars, wherever staff are. */
+export const dollars = (cents: number, locale: string) => makeFormat({ language: locale }).price(cents, "USD");
 
 export function visit(path: string) {
   location.assign(path);

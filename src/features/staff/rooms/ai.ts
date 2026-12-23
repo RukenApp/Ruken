@@ -1,13 +1,18 @@
 import { systemClock } from "../../../lib/clock.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
+import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+import { empty } from "../../actions/actions.ts";
 import { createChecks } from "../../checks/checks.ts";
-import { aiBudget, blot, findingsOf, findingsOn, type AiAbout } from "../../record/record.ts";
+import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, spotChecks, type AiAbout, type SpotCheck } from "../../record/record.ts";
 import { decide } from "../ai/decisions.ts";
-import { bySeen, seenAs, viewOf, type AiView, type Seen } from "../finding.ts";
-import { hiddenPosts, isOn, keepFinding, openCases, whoseHidden } from "../repository.ts";
+import { bySeen, seenAs, viewOf, type AiView, type Said, type Seen } from "../finding.ts";
+import { may } from "../jobs.ts";
+import { hiddenPosts, isOn, judgedThings, keepCheck, keepFinding, keepLimit, MICROS_IN_A_CENT, openCases, stillHere, whoseHidden } from "../repository.ts";
+import { MOST_CENTS, type Answers, type OurAiView, type Spot } from "./ai.browser.ts";
 import type { HiddenPost } from "./held.browser.ts";
-import { ownFor } from "./record.ts";
-import type { Access } from "./shell.ts";
+import { whyIn } from "./people.ts";
+import { ownFor, tooMany } from "./record.ts";
+import type { Access, PressRun } from "./shell.ts";
 
 type Ai = Pick<AppRoot, "ai">;
 /** A case the AI may have looked at. What it said before `since` was about something else. */
@@ -77,3 +82,56 @@ export async function lookAtCases(root: Pick<AppRoot, "ai" | "play" | "files">, 
   }
   return asked;
 }
+
+/** The five are the week's calls in the order this gives their ids, which are random. It never changes, so neither do they. */
+const SEED = "our-ai";
+/** The limit is close once this much of it is spent. */
+const CLOSE = 0.8;
+/** The states a game sent in has a page in To check for. */
+const OPENS = ["live", "waiting", "taken_off", "sent_back"];
+
+function spotOf({ id, at, purpose, agreed, subjectKind, subjectId, verdict, sure, answer }: SpotCheck, things: Awaited<ReturnType<typeof judgedThings>>): Spot {
+  const thing = things.get(subjectKind + " " + subjectId), sent = purpose === "game";
+  const href = !thing ? null : thing.handle ? "/staff/reports/page/" + thing.handle : !thing.slug || sent && !OPENS.includes(thing.state!) ? null
+    : (sent ? "/staff/games/" : "/staff/reports/") + thing.slug;
+  return { id, at, agreed, would: sent ? "game" : "does",
+    said: viewOf({ verdict: verdict as Said["verdict"], sure: sure ?? 0, saw: answer ?? "" }) as Spot["said"],
+    thing: thing ? { kind: thing.kind, name: thing.name, words: thing.words, changed: !!thing.changedAt && thing.changedAt.toISOString() > at, href } : null };
+}
+
+/** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */
+export async function ourAi({ staff, ai }: Access): Promise<OurAiView> {
+  const now = new Date(systemClock.epochMs()), calls = await spotChecks(SEED, now), things = await judgedThings(calls);
+  const spots = calls.map(call => spotOf(call, things));
+  if (!may(staff.job, staff.ticks, "set_up")) return { spots, rest: null };
+  const { limitMicros, spentMicros, reached } = await aiBudget(now);
+  const answers = ({ name }: { name: string }): Answers => name === "off" || reached ? "resting" : name === "fake" ? "practice" : "working";
+  return { spots, rest: {
+    owner: may(staff.job, staff.ticks, "owner"), limit: Math.floor(limitMicros / MICROS_IN_A_CENT), spent: Math.round(spentMicros / MICROS_IN_A_CENT),
+    state: !limitMicros ? "none" : reached ? "reached" : spentMicros >= limitMicros * CLOSE ? "close" : "fine",
+    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) },
+  } };
+}
+
+const { fresh } = pickStaffWords("en").shell;
+/** The room as it is after a press. One refused because the page was old gets it too. */
+async function roomNow(access: Access, status: number) {
+  if (status === 404 || !await stillHere(access.staff)) return empty(404);
+  const now = await ourAi(access);
+  return status === 409 ? Response.json({ says: fresh, now }, { status }) : Response.json(now);
+}
+
+/** Says whether this person would have done the same as one of the week's five calls, and what they would have said if not. */
+export const checkCall: PressRun = async (access, { agreed, why, ...rest }, { params }) => {
+  const said = why === undefined ? undefined : whyIn(why);
+  if (typeof agreed !== "boolean" || said === null || agreed === !!said || Object.keys(rest).length) return empty(400);
+  return await tooMany(access)
+    ?? roomNow(access, await keepCheck(access.staff, { aiCallId: params.id ?? "", agreed, why: said, seed: SEED, at: new Date(systemClock.epochMs()) }));
+};
+
+const isCents = (cents: unknown): cents is number => typeof cents === "number" && Number.isInteger(cents) && cents >= 0 && cents <= MOST_CENTS;
+/** Sets the monthly limit, in cents. `was` is the one the person saw. */
+export const setLimit: PressRun = async (access, { cents, was, ...rest }) => {
+  if (!isCents(cents) || !isCents(was) || cents === was || Object.keys(rest).length) return empty(400);
+  return await tooMany(access) ?? roomNow(access, await keepLimit(access.staff, { cents, was, at: new Date(systemClock.epochMs()) }));
+};

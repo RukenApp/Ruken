@@ -56,7 +56,7 @@ export const addToStaff: PressRun = async (access, { account, job: asked, ...res
 };
 
 /** What was typed as a why, or null when it is empty, too long or something Postgres can't keep. */
-const whyIn = (typed: unknown) =>
+export const whyIn = (typed: unknown) =>
   typeof typed === "string" && !typed.includes("\0") && typed.trim() && typed.trim().length <= WHY_LONGEST ? typed.trim() : null;
 
 /** The change that was pressed, or null when it is none of them. */

@@ -50,6 +50,9 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/held": reports,
   "/api/staff/held": reports,
   "/api/staff/held/[id=id]": { params: { id: HELD }, ...reports, press: { do: "keep-out", reason } },
+  "/staff/ai": { jobs: checkers },
+  "/api/staff/ai/spot/[id=id]": { params: { id: "seedmodcall0xxxxxxxxxxxx" }, jobs: checkers, press: { agreed: true } },
+  "/api/staff/ai/limit": { jobs: ["owner"], press: { cents: 100_000, was: 500 } },
   "/staff/record": { jobs },
   "/api/staff/record": { jobs, press: { first: "any", last: "any", count: 1 } },
   "/staff/people": leads,
@@ -140,6 +143,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.mediaCheck.findMany(), await db.moderationNotice.count(),
     await db.gameReport.count(), await db.pageReport.count(), await db.pageTakedown.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
     await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(),
+    await db.aiSpotCheck.count(), Number((await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).limitMicros),
   ]);
   const before = await rows();
   for (const [address, { press, jobs: open, tick }] of Object.entries(ADDRESSES)) {

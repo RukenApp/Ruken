@@ -2,7 +2,7 @@
 <script lang="ts">
   /** WebKit doesn't always leave the margins below by itself. A press by hand moves nothing under the finger. */
   function clear({ target }: FocusEvent) {
-    if (target instanceof Element && target.matches('[data-staff-room="people"] main *:focus-visible')) target.scrollIntoView({ block: "nearest" });
+    if (target instanceof Element && target.matches('[data-staff-room] main *:focus-visible')) target.scrollIntoView({ block: "nearest" });
   }
 </script>
 

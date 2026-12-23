@@ -488,6 +488,8 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - It hides a reported review, answer, topic or reply that it is sure is bad, and tells whoever wrote it: `tests/journeys/staff/ai.pw.ts` › `a clearly bad reported post is hidden until a person looks`. Each thing that must hold is in `tests/features/staff/hide.pg.ts`.
 - Only a person can put one back: `tests/journeys/staff/ai.pw.ts` › `a person puts a hidden post back`
 - It sends a game back when it is sure of one of six plain reasons, such as ads or a game that doesn't start. It never lets one in. Its maker reads that a machine looked and can ask a person to: `tests/journeys/staff/ai.pw.ts` › `a maker asks a person to look again at new files the AI sent back`. Each thing that must hold is in `tests/features/staff/send-back.pg.ts`.
+- Staff check five of its calls from the last full week. The five stay the same all week, and a no says what the person would have said: `tests/journeys/staff/ai.pw.ts` › `five calls are checked this week`.
+- Our AI says what it may cost this month, how often people disagreed, who answers now, and what it does and never does. Only the Owner changes the limit, and a Checker sees only the five calls: `tests/features/staff/our-ai.pg.ts`. What a press leaves behind is in `tests/stories/our-ai.pw.ts`.
 
 ### J. The Desk, the Owner room and Set up
 

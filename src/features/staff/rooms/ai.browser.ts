@@ -1,2 +1,41 @@
+import type { StaffWords } from "../../../lib/words/staff/index.ts";
+import type { AiView } from "../finding.ts";
+
 export { default as AIFinding } from "../AIFinding.svelte";
+export { default as OurAi } from "../OurAi.svelte";
 export type { AiView } from "../finding.ts";
+
+/** One of the week's five calls: what it was about as that is now, what the AI said, and whether a person agreed. */
+export interface Spot {
+  id: string; at: string; agreed: boolean | null;
+  /** Null when what it was about is gone. */
+  thing: { kind: keyof StaffWords["queue"]["kinds"]; name: string; words: string | null; changed: boolean; href: string | null } | null;
+  /** The words for what it would do: with a game sent in, or with anything else. */
+  would: "does" | "game";
+  said: Extract<AiView, { verdict: unknown }>;
+}
+/** Who answers for the AI now. `practice` is the preview's made-up answers. */
+export type Answers = "resting" | "practice" | "working";
+export interface OurAiView {
+  spots: Spot[];
+  /** Everything else in the room, for the Owner and a Lead. */
+  rest: {
+    /** The limit can be changed by the person looking. */
+    owner: boolean;
+    /** In cents. */
+    limit: number; spent: number;
+    state: "none" | "reached" | "close" | "fine";
+    checked: number; disagreed: number;
+    answers: { decisions: Answers; writer: Answers };
+  } | null;
+}
+
+/** The most a month's limit can be: a million dollars. */
+export const MOST_CENTS = 100_000_000;
+/** The amount somebody typed, like 50 or $1,200.50, in cents. Null when it is no amount, or too much. */
+export function centsIn(typed: string): number | null {
+  const [, whole, part = ""] = /^\$?\s?(\d{1,3}(?:,\d{3})+|\d{1,7})(?:\.(\d{1,2}))?$/.exec(typed.trim()) ?? [];
+  if (!whole) return null;
+  const cents = Number(whole.replaceAll(",", "")) * 100 + Number(part.padEnd(2, "0"));
+  return cents <= MOST_CENTS ? cents : null;
+}

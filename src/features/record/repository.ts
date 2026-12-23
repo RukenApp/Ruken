@@ -227,9 +227,9 @@ export async function disagreeRate() {
 }
 
 /** The newest limit set, this month or before, and what this month has spent. At the limit every port answers as `off` does. */
-export async function aiBudget(now: Date): Promise<AiBudget> {
+export async function aiBudget(now: Date, db: Tx = prisma()): Promise<AiBudget> {
   const month = monthOf(now);
-  const row = await prisma().aiBudget.findFirst({ where: { month: { lte: month } }, orderBy: { month: "desc" } });
+  const row = await db.aiBudget.findFirst({ where: { month: { lte: month } }, orderBy: { month: "desc" } });
   const limitMicros = Number(row?.limitMicros ?? 0);
   const spentMicros = row?.month.getTime() === month.getTime() ? Number(row.spentMicros) : 0;
   return { limitMicros, spentMicros, reached: spentMicros >= limitMicros };

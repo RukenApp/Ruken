@@ -17,4 +17,14 @@ const hidden = (action: string, go: string, reason?: string): Drive => ({
 });
 
 /** Unit I's presses. */
-export const drives: Drive[] = [hidden("held.keep_hidden", "keep-hidden", "scam"), hidden("held.put_back", "put-back")];
+export const drives: Drive[] = [hidden("held.keep_hidden", "keep-hidden", "scam"), hidden("held.put_back", "put-back"),
+  // The preview brings the week's five calls, and four of them wait. A call can't be made for a test, as it could be a sixth.
+  { press: "PUT /api/staff/ai/spot/[id=id]", action: "ai.spot_check", room: "ai", make: async db => {
+    const { id } = await db.aiCall.findFirstOrThrow({ where: { id: { startsWith: "seedmodcall" }, spotCheck: { is: null } }, orderBy: { id: "asc" } });
+    return { params: { id }, body: { agreed: false, why: "It was a joke." }, why: "It was a joke.", detail: { agreed: false }, aiCallId: id };
+  } },
+  { press: "PUT /api/staff/ai/limit", action: "ai.limit", room: "ai", make: async db => {
+    const { limitMicros } = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), was = Number(limitMicros) / 10_000, cents = was + 100;
+    return { params: {}, body: { cents, was }, stale: { cents, was: was + 1 }, detail: { cents, was } };
+  } },
+];

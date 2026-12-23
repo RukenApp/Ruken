@@ -79,7 +79,7 @@
     saving = name;
     says = "";
     toast = undefined;
-    const answer = await pressTeam<PersonView>("/" + now.id, "PUT", pending.key, body, words);
+    const answer = await pressTeam<PersonView>("people/" + now.id, "PUT", pending.key, body, words);
     saving = "";
     if (!answer.now && answer.gone) return visit("/staff/people/" + now.id);
     if (answer.now) now = answer.now;
