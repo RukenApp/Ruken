@@ -30,7 +30,7 @@ async function ownerOf(browser: Browser, info: TestInfo, db: Parameters<typeof p
 }
 
 test("a picture that could harm a child is locked, reported and kept", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "886"), checker = await staff(page, info, "887"), { db } = checker;
+  const fern = await maker(browser, info, "216"), checker = await staff(page, info, "217"), { db } = checker;
   const owner = await ownerOf(browser, info, db), visitor = await browser.newContext(info.project.use);
   try {
     const held = await fern.photo("unsure");
@@ -114,7 +114,7 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
 });
 
 test("a picture on someone's page is locked from their account", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "898"), checker = await staff(page, info, "891"), { db } = checker;
+  const fern = await maker(browser, info, "898"), checker = await staff(page, info, "218"), { db } = checker;
   const visitor = await browser.newContext(info.project.use), headers = { origin: info.project.use.baseURL! };
   try {
     const held = await fern.photo("unsure"), stranger = await visitor.newPage(), up = stranger.locator(`img[src="/media/${held.key}"]`);
