@@ -47,7 +47,7 @@ it("a staff press refuses what is not a small JSON object, after the power and b
   const press = async (body: string, job = "checker", type = "application/json", handler: typeof decide | typeof resolve = decide) => {
     const request = new Request(url, { method: "POST", body, headers: { origin: url.origin, "content-type": type } });
     const response = await handler({ request, url, params: { slug: "a-game" },
-      locals: { viewer: { userId: "any" }, staff: { userId: "any", job, ticks: [] } } } as never);
+      locals: { viewer: { userId: "any" }, staff: { userId: "any", job, ticks: [] }, root: {} } } as never);
     expect([await response.text(), response.headers.get("cache-control")]).toEqual(["", "private, no-store"]);
     return response.status;
   };
@@ -62,7 +62,7 @@ it("a staff press refuses what is not a small JSON object, after the power and b
 it("answers a page address that can't be one, and a report nobody can take, before opening the database", async () => {
   const press = async (handler: typeof take | typeof onPage, params: object, body: object, job = "checker") => {
     const request = new Request(url, { method: "POST", body: JSON.stringify(body), headers: { origin: url.origin, "content-type": "application/json" } });
-    const response = await handler({ request, url, params, locals: { viewer: { userId: "any" }, staff: { userId: "any", job, ticks: [] } } } as never);
+    const response = await handler({ request, url, params, locals: { viewer: { userId: "any" }, staff: { userId: "any", job, ticks: [] }, root: {} } } as never);
     expect([await response.text(), response.headers.get("cache-control")]).toEqual(["", "private, no-store"]);
     return response.status;
   };
