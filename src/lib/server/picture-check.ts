@@ -1,6 +1,6 @@
 // Every new picture and banner is looked at through the PictureChecker before anyone else sees it, never straight
-// through a vendor, so the service can be picked later without touching a page (staff spec, section 5.2). No vendor
-// is built: production hands out `off`, and a new picture shows at once (owner, 2026-12-22).
+// through a vendor (staff spec, section 5.2). Production hands out `off`, and a new picture shows at once (owner, 2026-12-22).
+// Nothing here can cost money: a service that does goes through the Looker, which sets it aside first.
 import { createHash } from "node:crypto";
 import { realClock, type Clock } from "../machines/budget.ts";
 
@@ -11,7 +11,7 @@ import { realClock, type Clock } from "../machines/budget.ts";
 export type Finding = { verdict: "fine" | "no" | "unsure"; sure: number; saw: string; costMicros: number };
 
 export interface PictureChecker {
-  readonly name: "off" | "fake" | "vendor";
+  readonly name: "off" | "fake";
   /** Ask it through `askCheck`, which reads a throw, or no answer in 5 seconds, as `unsure`. */
   check(picture: { bytes: Uint8Array; contentType: string; kind: "photo" | "banner" }): Promise<Finding>;
 }

@@ -40,7 +40,7 @@ function it(title: string, body: () => Promise<void>) {
 }
 const edit = (pictures: PictureChecker = createFakePictureChecker(), store: FileStore = files) =>
   pageEditor("member", store, { pictures, links: createFakeLinkChecker() }, editorRepository("member", db, clock));
-const checker = (check: PictureChecker["check"]): PictureChecker => ({ name: "vendor", check });
+const checker = (check: PictureChecker["check"]): PictureChecker => ({ name: "fake", check });
 const holds = holdingPictures;
 const page = (viewer: typeof me | null) => makerPage("member", viewer, clock, profileRepository(clock, db));
 const check = (kind: Kind) => db.mediaCheck.findFirstOrThrow({ where: { kind, state: { not: "shown" } }, orderBy: { at: "desc" } });
@@ -313,7 +313,7 @@ it("shows a fine link at once, and keeps a line of the check", async () => {
 });
 
 it("leaves a link that isn't fine off the page for everyone but its owner, and opens it for nobody", async () => {
-  const broken: LinkChecker = { name: "vendor", check: async () => { throw new Error("down"); } };
+  const broken: LinkChecker = { name: "fake", check: async () => { throw new Error("down"); } };
   for (const [url, links] of [[short, fake], [`https://${UNSAFE_TEST_HOST}/`, fake], [good, broken]] as const) {
     const id = await addLink(url, links);
     for (const state of ["held", "checking"] as const) {
@@ -376,7 +376,7 @@ it("never lets a late answer about one address show another", async () => {
   let answer: (found: Finding) => void = () => {};
   let asked = () => {};
   const asking = new Promise<void>(resolve => { asked = resolve; });
-  const late = linkEditor({ name: "vendor", check: () => { asked(); return new Promise(resolve => { answer = resolve; }); } }).link(input("https://example.com/"), id);
+  const late = linkEditor({ name: "fake", check: () => { asked(); return new Promise(resolve => { answer = resolve; }); } }).link(input("https://example.com/"), id);
   await asking;
   expect(await opens(id, null)).toBeNull();
   await linkEditor().link(input(short), id);

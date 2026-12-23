@@ -5,6 +5,7 @@ import {
   type NewAiCall, type NewLine, type Press, type See,
 } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { spendOn } from "../../support/ai-spend.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 let database: TestDatabase;
@@ -27,7 +28,7 @@ const call = (over: object = {}) => ({
 const write = (...lines: NewLine[]) => db.$transaction(async tx => { for (const each of lines) await appendRecord(tx, each); });
 const ask = (...calls: NewAiCall[]) => db.$transaction(async tx => {
   const ids: string[] = [];
-  for (const each of calls) ids.push(await recordAiCall(tx, each));
+  for (const each of calls) ids.push(await spendOn(tx, each));
   return ids;
 });
 const counts = async () => [await db.staffRecord.count(), await db.aiCall.count(), await db.moderationNotice.count(), await db.staffNote.count()];
@@ -69,7 +70,7 @@ it("rolls the press back when its line, its AI call or its notice is refused", a
       detail: Object.fromEntries(Array.from({ length: 40 }, (_, n) => ["k" + n, "a".repeat(60)])) }))],
     ["a person with no id", tx => appendRecord(tx, line({ actorId: undefined }))],
     ["a sure of 101", tx => recordAiCall(tx, call({ sure: 101 }))],
-    ["a cost below 0", tx => recordAiCall(tx, call({ costMicros: -1 }))],
+    ["a cost below 0", tx => spendOn(tx, call({ costMicros: -1 }))],
     ["a question of 2,001", tx => recordAiCall(tx, call({ port: "writer", question: "a".repeat(2001) }))],
     ["an answer of 8,001", tx => recordAiCall(tx, call({ answer: "a".repeat(8001) }))],
     ["a reason that is an id", tx => tell(tx, { userId: "member", kind: "strike", reason: "ck12345678901234567890ab", at: now })],
@@ -219,7 +220,7 @@ it("holds each Chicago month to its own spend, and is 0 until a limit is set", (
   await Promise.all([ask(call({ costMicros: 60 })), ask(call({ costMicros: 30 }))]);
   expect(await aiBudget(now)).toEqual({ limitMicros: 100, spentMicros: 90, reached: false });
   await expect(db.$transaction(async tx => {
-    await recordAiCall(tx, call({ costMicros: 10 }));
+    await spendOn(tx, call({ costMicros: 10 }));
     throw new Error("the call failed");
   })).rejects.toThrow("the call failed");
   expect((await aiBudget(now)).spentMicros).toBe(90);

@@ -74,7 +74,8 @@ export const lookAtCases = async (root: Root, clock = systemClock): Promise<numb
 async function look(root: Root, clock: typeof systemClock): Promise<number> {
   const { decisions } = root.ai, checks = createChecks(root, clock);
   // A finding is as old as the words it is about, so one changed while this runs is asked about again.
-  const now = () => new Date(clock.epochMs()), read = now(), cases = await openCases({ games: await isOn("ai_game_check") });
+  // Its money counts then too, so a run that goes past midnight stays in the day and the month it began in.
+  const read = new Date(clock.epochMs()), cases = await openCases({ games: await isOn("ai_game_check") });
   const said = await saidOf(cases), tries = await unanswered(cases);
   const triedOut = (open: About) => tries.filter(tried => keyOf(tried) === keyOf(open) && tried.at >= open.since).length >= MOST_TRIES;
   const fresh = cases.filter(open => !said(open) && !triedOut(open)).slice(0, AN_HOUR);
@@ -87,7 +88,7 @@ async function look(root: Root, clock: typeof systemClock): Promise<number> {
     for (const open of fresh.slice(asked, asked + AT_ONCE)) {
       // A phone number, an email or a birth date a member wrote never leaves Ruken.
       const words = Object.fromEntries(Object.entries(open.words).map(([name, text]) => [name, text && blot(text, read)]));
-      const about = { ...open, words }, hold = await setAside({ lane: "staff", micros: mostOf(decisions, askOf(about)), at: now() });
+      const about = { ...open, words }, hold = await setAside({ lane: "staff", micros: mostOf(decisions, askOf(about)), at: read });
       if (typeof hold === "string") {
         stopped = true;
         break;

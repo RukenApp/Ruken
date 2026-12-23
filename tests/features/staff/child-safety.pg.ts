@@ -1164,7 +1164,7 @@ it("goes one way when a lock and another press, a removal or the deletion land a
 it("keeps the file of an upload that is still going when it is locked", async () => {
   // The lock lands while the check is asked.
   let id = "";
-  await editor({ name: "vendor", async check() {
+  await editor({ name: "fake", async check() {
     ({ id } = await db.mediaCheck.findFirstOrThrow({ where: { state: "checking" } }));
     expect(await held(rae, id, lock)).toBe(204);
     return { verdict: "fine", sure: 99, saw: "", costMicros: 0 };
