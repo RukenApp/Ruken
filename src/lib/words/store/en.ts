@@ -40,7 +40,7 @@ export const words = {
   own: {
     line: "Only you see this.", count: (extras: number) => extras === 1 ? "1 extra" : `${extras} extras`, none: "None yet",
     bought: (day: string) => `Bought ${day}`, play: "Play", gone: (game: string) => `${game}, not on Ruken any more`,
-    everywhere: "Yours on every phone, tablet and computer you sign in on.",
+    everywhere: "Yours on every phone, tablet and computer you sign in on.", older: "Some things you own are for when you're older.",
   },
   membership: {
     title: "Membership", member: "You're a member",

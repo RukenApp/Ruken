@@ -606,7 +606,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### H. What you own
 
 - `tests/journeys/you/owned.pw.ts` › `what you own lists each extra, also of a game that left`
-- Everything a person bought, for them alone, also when the game, its maker or the extra is gone, when they blocked the maker and while buying is off. A game above their age waits until they are older. Someone who owns nothing sees no trace of it until buying opens: `tests/features/you/owned.pg.ts`.
+- Everything a person bought, for them alone, also when the game, its maker or the extra is gone, when they blocked the maker and while buying is off. A game above their age waits until they are older, and the list says that something does. Someone who owns nothing sees no trace of it until buying opens: `tests/features/you/owned.pg.ts`.
 - Each state, and the list at the four layouts: the stories of `Accounts/Settings/You`, checked by `tests/stories/you.pw.ts` and the catalogue.
 
 ### J. Leaving

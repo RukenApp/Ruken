@@ -404,9 +404,9 @@ As `plan.md` lines 667 and 668 name them, plus what the screens can do:
 
 ### 7.1 What you own
 
-`/me/owned` lists every purchase, newest first: name, `Season pass` or `Extra`, the game, the day it was bought, and Play. For a game that is off Ruken: `Night Lap, not on Ruken any more`, and no Play. Under the list: `Yours on every phone, tablet and computer you sign in on.` It shows a blocked or muted maker's extras too (`owner-rules.md` line 323). A game now above the person's age is left out until they are old enough; they still own it. No sums, no receipts: those come with real money.
+`/me/owned` lists every purchase, newest first: name, `Season pass` or `Extra`, the game, the day it was bought, and Play. For a game that is off Ruken: `Night Lap, not on Ruken any more`, and no Play. Under the list: `Yours on every phone, tablet and computer you sign in on.` It shows a blocked or muted maker's extras too (`owner-rules.md` line 323). A game now above the person's age is left out until they are old enough; they still own it, and the list ends with `Some things you own are for when you're older.` whenever something is left out. No sums, no receipts: those come with real money.
 
-`OwnedScreen.svelte` takes rows; `src/features/you/you.ts` gains `owned(viewer, buying)`, which joins `ownedExtras()` from `store` with `gameCards()`. A row opens its game's page and not its store, because a game may have none; a game that is off Ruken opens nothing, as in the library. `You` says how many a person has, or `None yet`. While buying is `off`, someone who owns nothing has no such row, and `/me/owned` answers `404`. Someone whose only extras are for when they are older is never told they bought nothing.
+`OwnedScreen.svelte` takes rows; `src/features/you/you.ts` gains `owned(viewer, buying)`, which joins `ownedExtras()` from `store` with `gameCards()`. A row opens its game's page and not its store, because a game may have none; a game that is off Ruken opens nothing, as in the library. `You` says how many a person has, or `None yet`. While buying is `off`, someone who owns nothing has no such row, and `/me/owned` answers `404`. Someone whose only extras are for when they are older sees that line and never `Nothing bought yet`, and `You` gives no count.
 
 ### 7.2 Membership in Settings
 

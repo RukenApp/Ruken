@@ -9,5 +9,5 @@ export const load: PageServerLoad = async event => {
   const read = await readScreen(owned(viewer, buying).then(screen => ({ screen })));
   // Nobody can buy yet and they own nothing, so there is no such page.
   if (read && !read.screen) error(404);
-  return { screen: read?.screen ?? { load: "failed" as const, now: new Date(0), rows: [], none: true } };
+  return { screen: read?.screen ?? { load: "failed" as const, now: new Date(0), rows: [], older: false } };
 };

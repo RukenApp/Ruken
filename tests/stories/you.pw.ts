@@ -69,6 +69,7 @@ test("Accounts/Settings/You / what you own names each thing, its game and its da
   await expect(rows.nth(2).getByRole("button")).toHaveCount(0);
   await expect(screen.getByRole("button", { name: /^Play / })).toHaveCount(3);
   await expect(screen).toContainText("Yours on every phone, tablet and computer you sign in on.");
+  await expect(screen).not.toContainText("older");
   // No sums and no receipts.
   await expect(screen).not.toContainText("$");
   for (const [name, { viewport }] of Object.entries(LAYOUTS)) {
@@ -90,6 +91,16 @@ test("Accounts/Settings/You / what you own when it is empty, loading or failed, 
     await open("OwnedScreen " + state);
     await waitForState(page.locator('[data-you="owned"]'), state);
     await expect(page.getByText("Yours on every phone")).toHaveCount(0);
+    await expect(page.getByText("for when you're older")).toHaveCount(0);
+  }
+  // Something is left out for age, and it says so, never that nothing was bought.
+  for (const [name, rows] of [["OwnedScreen some for later", 4], ["OwnedScreen all for later", 0]] as const) {
+    await open(name);
+    const screen = page.locator('[data-you="owned"]');
+    await waitForState(screen, "ready");
+    await expect(screen.locator(".game")).toHaveCount(rows);
+    await expect(screen.getByText("Some things you own are for when you're older.")).toBeVisible();
+    await expect(screen).not.toContainText("Nothing bought yet");
   }
   await open("YouScreen");
   await expect(page.getByRole("button", { name: "What you own" })).toContainText("2 extras");

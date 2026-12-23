@@ -34,7 +34,7 @@ async function having(data: Parameters<TestDatabase["prisma"]["game"]["update"]>
 }
 
 it("lists everything a person bought, newest first, also from a game that left, and no price", () => inside(async () => {
-  expect(await owned(buyer, true, now)).toEqual({ now, none: false, rows: [
+  expect(await owned(buyer, true, now)).toEqual({ now, older: false, rows: [
     { id: storeId("island"), name: "Frog Island", kind: "keep", boughtAt: new Date("2026-12-06T12:00:00Z"), game: { name: "Test Frog Hop", slug: "test-store-frog", poster: null } },
     { id: storeId("track"), name: "Night track", kind: "keep", boughtAt: new Date("2026-12-05T12:00:00Z"), game: { name: "Test Night Lap", slug: null, poster: null } },
   ] });
@@ -42,7 +42,7 @@ it("lists everything a person bought, newest first, also from a game that left, 
 
 it("shows it to its owner alone", () => inside(async () => {
   for (const viewer of [other, { ...buyer, userId: maker }, { ...buyer, userId: "seed-staff-lead", isStaff: true }])
-    expect(await owned(viewer, true, now)).toEqual({ now, rows: [], none: true });
+    expect(await owned(viewer, true, now)).toEqual({ now, rows: [], older: false });
 }));
 
 it("keeps what was bought when the game goes, its maker leaves or the extra is taken out", () => inside(async () => {
@@ -68,21 +68,22 @@ it("shows a blocked or muted maker's extras too, whoever blocked whom", () => in
   }
 }));
 
-it("leaves out a game above the person's age until they are old enough, and never says they bought nothing", () => inside(async () => {
+it("leaves out a game above the person's age until they are old enough, and says so", () => inside(async () => {
   const young: Viewer = { ...buyer, ageBand: "under16", ageVerified: false };
   await having({ ageRating: "age_16" }, async () => {
-    expect(await names(young)).toEqual(["Night track"]);
-    expect(await names()).toEqual(both);
+    expect(await owned(young, true, now)).toMatchObject({ older: true, rows: [{ name: "Night track" }] });
+    expect(await home(young, null, true)).toMatchObject({ owned: { count: 1, older: true } });
+    expect(await owned(buyer, true, now)).toMatchObject({ older: false, rows: [{ name: "Frog Island" }, { name: "Night track" }] });
     const where = { id: "seed-store-lap" }, { ageRating } = await database.prisma.game.findUniqueOrThrow({ where });
     await database.prisma.game.update({ where, data: { ageRating: "age_16" } });
     try {
       for (const buying of [true, false]) {
-        expect(await owned(young, buying, now)).toEqual({ now, rows: [], none: false });
-        expect(await home(young, null, buying)).toMatchObject({ owned: { count: 0, none: false } });
+        expect(await owned(young, buying, now)).toEqual({ now, rows: [], older: true });
+        expect(await home(young, null, buying)).toMatchObject({ owned: { count: 0, older: true } });
       }
     } finally { await database.prisma.game.update({ where, data: { ageRating } }); }
   });
-  expect(await names(young)).toEqual(both);
+  expect(await owned(young, true, now)).toMatchObject({ older: false, rows: [{ name: "Frog Island" }, { name: "Night track" }] });
 }));
 
 it("shows an owner everything while buying is off, and nothing at all to someone who owns nothing", () => inside(async () => {
@@ -92,13 +93,13 @@ it("shows an owner everything while buying is off, and nothing at all to someone
   const refused = (load: () => unknown) => Promise.resolve().then(load).catch((thrown: unknown) => thrown);
   expect(await names(buyer, false)).toEqual(both);
   expect(await owned(other, false, now)).toBeNull();
-  expect(await ownedLoad(event(buyer, true))).toMatchObject({ screen: { none: false, rows: [{ name: "Frog Island" }, { name: "Night track" }] } });
-  expect(await youLoad(event(buyer, true))).toMatchObject({ screen: { owned: { count: 2, none: false } } });
+  expect(await ownedLoad(event(buyer, true))).toMatchObject({ screen: { older: false, rows: [{ name: "Frog Island" }, { name: "Night track" }] } });
+  expect(await youLoad(event(buyer, true))).toMatchObject({ screen: { owned: { count: 2, older: false } } });
   expect(isHttpError(await refused(() => ownedLoad(event(other, true))), 404)).toBe(true);
   expect(await youLoad(event(other, true))).toMatchObject({ screen: { owned: null } });
   // Once anyone can buy, it says there is nothing yet.
-  expect(await ownedLoad(event(other, false))).toMatchObject({ screen: { none: true, rows: [] } });
-  expect(await youLoad(event(other, false))).toMatchObject({ screen: { owned: { count: 0, none: true } } });
+  expect(await ownedLoad(event(other, false))).toMatchObject({ screen: { older: false, rows: [] } });
+  expect(await youLoad(event(other, false))).toMatchObject({ screen: { owned: { count: 0, older: false } } });
   expect(await refused(() => ownedLoad(event(null, true)))).toMatchObject({ status: 303, location: "/sign-in?next=%2Fme%2Fowned" });
 }));
 

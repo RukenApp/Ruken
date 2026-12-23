@@ -15,16 +15,17 @@
   import { visit, words } from "./controls.svelte.ts";
   import { boughtDay } from "./dates.ts";
 
-  let { load, now, rows, none }: {
+  let { load, now, rows, older }: {
     load?: "loading" | "failed";
     now: Date;
     /** A game that is off Ruken has no `slug`. */
     rows: { id: string; name: string; kind: "keep" | "pass"; boughtAt: Date; game: { name: string; slug: string | null; poster: string | null } }[];
-    /** They never bought anything. Without it, no rows means that everything they own is for when they are older. */
-    none: boolean;
+    /** Something they own is left out until they are older. So without rows, only this tells them they did buy something. */
+    older: boolean;
   } = $props();
   let language = $state(false);
   const w = words(), { locale } = getWords(), store = pickStoreWords(locale);
+  const none = $derived(!rows.length && !older);
   let zone = $state("UTC");
   onMount(() => { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; });
 </script>
@@ -55,7 +56,10 @@
           {/if}
         </div>
       {/each}
-      <footer>{store.own.everywhere}</footer>
+      <footer>
+        {#if older}<p>{store.own.older}</p>{/if}
+        <p>{store.own.everywhere}</p>
+      </footer>
     {/if}
   </section>
 </Card>
@@ -71,7 +75,7 @@
   .game :global(.arrow) { display: none; }
   .of { display: block; }
   .kind { white-space: nowrap; }
-  footer { padding-bottom: var(--space-3); color: var(--sage); font-size: var(--text-sm); }
+  footer { display: grid; gap: var(--space-2); padding-bottom: var(--space-3); color: var(--sage); font-size: var(--text-sm); }
   @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
     .play { display: none; }
     img, .art { width: 5rem; }
