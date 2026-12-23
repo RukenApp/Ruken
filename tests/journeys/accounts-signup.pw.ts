@@ -92,6 +92,27 @@ test("an under-13 birth date shows the age refusal and stores nothing", async ({
   } finally { await cleanup(); }
 });
 
+test("a 13-year-old in Quebec sees the age refusal, which says 14, and nothing is stored or texted", async ({ page }, info) => {
+  const { db, phone, numberHash, button, state, text, cleanup } = accountFixture(page, info, "505");
+  try {
+    await signup(page, phone);
+    await page.getByLabel(w.pickPassword).and(page.locator("input")).fill("eight123");
+    await pick(page, words.field.countryCode("+1"), "Canada");
+    await pick(page, /^Province/, "Quebec");
+    // Born on 1 January, so they are 13 for the whole of this year.
+    await pick(page, words.field.month, "January");
+    await pick(page, words.field.day, "1");
+    await pick(page, words.field.year, String(new Date().getFullYear() - 13));
+    await button(w.text).click();
+    await state("young", "too-young");
+    await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(w.title.young(14));
+    expect(await text()).toBeNull();
+    expect(await db.pendingSignUp.count({ where: { numberHash } })).toBe(0);
+    expect(await db.verification.count({ where: { identifier: phone } })).toBe(0);
+    expect(await db.user.count({ where: { phoneNumber: phone } })).toBe(0);
+  } finally { await cleanup(); }
+});
+
 test("a closed country shows Tell me when and records the waitlist request without texting", async ({ page }, info) => {
   const { db, phone, numberHash, button, state, text, cleanup } = accountFixture(page, info, "404");
   try {
