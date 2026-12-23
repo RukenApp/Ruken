@@ -14,6 +14,9 @@ import type { DayStore, ReviewSnapshot } from "./ports.ts";
 import { GAME_STAFF_ROLES } from "./staff.ts";
 import type { Fix } from "./send-back.ts";
 
+/** How long a decision may take, as it waits for the ones before it and a decision day makes many. */
+export const DECISION_MS = 120_000;
+
 /** A transaction somebody else opened, for a change that has to be kept with theirs. */
 export type Tx = Prisma.TransactionClient;
 
@@ -184,7 +187,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(7340113)`;
         return work(store(tx));
       };
-      return within ? run(within) : db.$transaction(run, { timeout: 120_000 });
+      return within ? run(within) : db.$transaction(run, { timeout: DECISION_MS });
     },
     asked: async (gameId: string) => (await openAsk(db, gameId))?.words ?? null,
     askLimit: (userId: string) => createRateLimiter(db, clock).hit("api:appeal:" + userId, ASKS),

@@ -155,12 +155,13 @@ async function closeReports(tx: Tx, kind: PostKind, reviewId: string, hidden: bo
 
 /**
  * Hides a reported review or answer until a person looks, and answers who wrote it. It hides nothing, and answers null, once
- * it is hidden already, its words have changed since `changedAt`, or no report on it is open.
+ * it is hidden already, its words have changed since `changedAt`, or no report on it from before `at`, when the AI read it, is
+ * open. A person who left it up closed those, so a newer one is for a person.
  */
 export async function hideReview(tx: Tx, kind: PostKind, id: string, changedAt: Date, reason: ReportReason, at: Date): Promise<string | null> {
   const onAnswer = kind === "answer";
   await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
-  const review = await tx.playerReview.findFirst({ where: { id, ...up, game: live, ...onAnswer && { answer: up }, reports: { some: { onAnswer, ...active } } },
+  const review = await tx.playerReview.findFirst({ where: { id, ...up, game: live, ...onAnswer && { answer: up }, reports: { some: { onAnswer, ...active, madeAt: { lte: at } } } },
     select: { userId: true, changedAt: true, answer: { select: { userId: true, changedAt: true } } } });
   const post = onAnswer ? review?.answer : review;
   if (!post || +post.changedAt !== +changedAt) return null;
@@ -191,13 +192,21 @@ export async function decideHiddenReview(tx: Tx, by: Decider, kind: PostKind, id
   return { writer: post.userId };
 }
 
-/** One person's reports on a post. A review taken down closes those on its answer too, so for a review they count. */
-export async function whoseReview(kind: PostKind, id: string, db: Tx = prisma()): Promise<Whose> {
-  const onAnswer = kind === "answer";
-  const { userId, game, answer, reports } = await db.playerReview.findUniqueOrThrow({ where: { id }, select: { userId: true,
-    game: { select: { makerUserId: true } }, answer: { select: { userId: true } },
-    reports: { where: { onAnswer: onAnswer || undefined }, select: { userId: true } } } });
-  return { writer: onAnswer ? answer!.userId : userId, reporters: reports.map(report => report.userId), maker: game.makerUserId };
+/**
+ * Everyone each post is about, by its kind and id. One that is gone isn't here. A review taken down closes the reports on its
+ * answer too, so for a review they count.
+ */
+export async function whoseReviews(posts: { kind: PostKind; id: string }[], db: Tx = prisma()): Promise<Map<string, Whose>> {
+  const rows = await db.playerReview.findMany({ where: { id: { in: posts.map(({ id }) => id) } }, select: { id: true, userId: true,
+    game: { select: { makerUserId: true } }, answer: { select: { userId: true } }, reports: { select: { userId: true, onAnswer: true } } } });
+  const of = (reports: { userId: string }[], writer: string, maker: string): Whose => ({ writer, reporters: reports.map(report => report.userId), maker });
+  return new Map(rows.flatMap(({ id, userId, game: { makerUserId }, answer, reports }) => [["review " + id, of(reports, userId, makerUserId)] as const,
+    ...answer ? [["answer " + id, of(reports.filter(({ onAnswer }) => onAnswer), answer.userId, makerUserId)] as const] : []]));
+}
+export async function whoseReview(kind: PostKind, id: string, db?: Tx): Promise<Whose> {
+  const whose = (await whoseReviews([{ kind, id }], db)).get(kind + " " + id);
+  if (!whose) throw new Error("the " + kind + " is gone");
+  return whose;
 }
 
 async function staff(tx: Tx, userId: string) {

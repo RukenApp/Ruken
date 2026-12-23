@@ -138,6 +138,33 @@ it("waits for a person who is just opening the game, and then leaves it to them"
   expect(await sentBack()).toBe(0);
 });
 
+it("keeps the call when the game can't go back, and says the look went wrong", async () => {
+  await look();
+  const calls = () => db.aiCall.count({ where: { subjectId: waiting.id } }), before = await calls();
+  await sendIn();
+  await db.$executeRaw`ALTER TABLE "GameReview" ADD CONSTRAINT "test_no_back" CHECK (decision <> 'sent_back') NOT VALID`;
+  await expect(look()).rejects.toThrow("went wrong for 1 of 1 cases");
+  expect(await calls()).toBe(before + 1);
+  expect((await lines(waiting.id)).filter(({ action }) => action !== "ai.decide")).toEqual([]);
+  expect(await sentBack()).toBe(0);
+  // The game waits for a person.
+  expect(await look()).toBe(0);
+});
+
+it("waits its turn behind a long decision day", async () => {
+  await look();
+  await sendIn();
+  let looking!: Promise<number>;
+  await db.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(7340113)`;
+    looking = look();
+    // Longer than a transaction may take unless it says so.
+    await Bun.sleep(6000);
+  }, { timeout: 30_000 });
+  expect(await looking).toBe(1);
+  expect(await sentBack()).toBe(1);
+});
+
 it("tells a person about a decision the AI made without calling it theirs", async () => {
   await sendIn();
   await look();
