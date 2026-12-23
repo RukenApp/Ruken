@@ -15,7 +15,9 @@ function commit(): string {
 }
 
 export default defineConfig({
-  plugins: [sveltekit({ adapter: cloudflareAdapter(), router: { resolution: "server" }, version: { name: commit() } })],
+  // `relative` is off because the server's answer to a move names the next page's styles, and the browser reads a relative
+  // name from the page it is leaving: from a deeper address it asked for files that aren't there, and drew the page bare.
+  plugins: [sveltekit({ adapter: cloudflareAdapter(), router: { resolution: "server" }, paths: { relative: false }, version: { name: commit() } })],
   // A feature's `.browser.ts` only names what its pages may use. Said here, so a page downloads what it takes from one, not
   // all of it: the feed brought the search page along.
   build: { rolldownOptions: { treeshake: { moduleSideEffects: [{ test: /\.browser\.ts$/, sideEffects: false }] } } },

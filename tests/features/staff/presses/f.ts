@@ -5,7 +5,7 @@ import { NOT_BUILT, type PressRow } from "./row.ts";
  * subject's room.
  */
 export const presses: PressRow[] = [
-  { press: "POST /api/staff/accounts/[id=id]/standing", state: NOT_BUILT, lines: {
+  { press: "POST /api/staff/accounts/[id=id]/standing", lines: {
     "account.strike": "reports", "account.hold": "reports", "account.lift": "lift",
   } },
   { press: "POST /api/staff/asks", lines: { "ask.make": "ask_kind" }, state: NOT_BUILT },

@@ -137,6 +137,34 @@ it("authenticates beacons by token and serializes simultaneous first beats", asy
   });
 });
 
+it("records no more play once the player is suspended, and does again after a lift", async () => {
+  await request(async () => {
+    const started = await playOf(settings).startPlay({ ...input, slug: GAMES[1].slug });
+    if ("refused" in started) throw new Error(started.refused);
+    const { id: session, token } = started.session, clock = new TestClock(new Date(Date.now() + 60_000).toISOString());
+    const send = () => recordBeat(playRepository(), clock, { sessionId: session, token, attentive: true });
+    const hold = (until: Date | null) => db.accountHold.create({ data: { userId: viewer.userId, kind: until ? "days" : "for_good", reason: "scam",
+      fromAt: new Date(clock.epochMs()), until, madeById: "staff" } });
+    const count = () => db.playBeat.count({ where: { sessionId: session } });
+    try {
+      expect(await send()).toBe("recorded");
+      const { id } = await hold(new Date(clock.epochMs() + 60_000));
+      clock.advance(30_000);
+      expect([await send(), await count()]).toEqual(["over", 1]);
+      clock.advance(30_000);
+      expect([await send(), await count()]).toEqual(["recorded", 2]);
+      await db.accountHold.update({ where: { id }, data: { until: new Date(clock.epochMs() + 600_000) } });
+      clock.advance(30_000);
+      expect(await send()).toBe("over");
+      await db.accountHold.update({ where: { id }, data: { liftedAt: new Date(clock.epochMs()) } });
+      expect(await send()).toBe("recorded");
+      await hold(null);
+      clock.advance(30_000);
+      expect([await send(), await count()]).toEqual(["over", 3]);
+    } finally { await db.accountHold.deleteMany({ where: { userId: viewer.userId } }); }
+  });
+});
+
 it("takes the reporter only from locals and updates their one broken-game report", async () => {
   await request(async () => {
     const url = new URL("https://app.test/api/play/load-failed");

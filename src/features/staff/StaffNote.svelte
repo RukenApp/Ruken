@@ -81,12 +81,12 @@
   </Tile>
 </div>
 {#if asking}
-  <Card open look="solid" title={w.add} busy={phase === "saving"} holdsWords={!!typed.trim()} onlanguage={() => language = true}
+  <Card open scrolls beside look="solid" title={w.add} busy={phase === "saving"} holdsWords={!!typed.trim()} onlanguage={() => language = true}
     onclose={() => { if (phase !== "done") close(); }}>
-    <div class="words"><TextArea label={w.label} most={NOTE_LONGEST} bind:value={typed} disabled={phase === "saving"} oninput={() => { if (phase === "failed") phase = "asking"; }}
-      error={phase === "failed" && !typed.trim() ? says : undefined} /></div>
+    <TextArea label={w.label} most={NOTE_LONGEST} bind:value={typed} disabled={phase === "saving"} oninput={() => { if (phase === "failed") phase = "asking"; }}
+      error={phase === "failed" && !typed.trim() ? says : undefined} />
+    <p class="hint">{w.private} {w.hint}</p>
     {#snippet actions()}
-      <p class="hint">{w.private} {w.hint}</p>
       {#if phase === "failed" && typed.trim()}<FieldError text={says} />{/if}
       <Button wide state={phase === "saving" ? "busy" : "rest"} busyWord={words.shell.saving} onclick={save}>{w.save}</Button>
     {/snippet}
@@ -98,9 +98,4 @@
 <style>
   article { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--felt); border-radius: var(--radius-field); }
   .hint { margin: 0; color: var(--sage); font-size: var(--text-sm); }
-  /* A sideways phone has room for the box, the line under it and what the note is for. While its keyboard is up, only for the box. */
-  @media (max-height: 31.25rem) and (orientation: landscape) {
-    .words :global(textarea) { height: calc(var(--field-height) * 1.25); min-height: 0; }
-    :global(.typing) .hint { display: none; }
-  }
 </style>
