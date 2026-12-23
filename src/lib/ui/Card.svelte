@@ -282,6 +282,8 @@
   .big { display: grid; place-items: center; width: var(--done-mark); height: var(--done-mark); border-radius: var(--radius-round); background: var(--felt-raised); color: var(--pay-light); }
   .big :global(.icon) { width: var(--done-icon); height: var(--done-icon); }
   .actions { position: sticky; bottom: calc(var(--space-6) * -1); display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0 var(--space-6); margin-bottom: calc(var(--space-6) * -1); }
+  /* A name with no spaces in it can be longer than the button that says it. */
+  .actions :global(button) { overflow-wrap: anywhere; }
   /* A solid card's row hides what scrolls under it; a glass card is one glass surface, so its row adds none. */
   .card:not(.glass) .actions { background: var(--felt); }
   .glass .actions { box-shadow: none; }
@@ -311,7 +313,9 @@
     /* What scrolls takes the room under the top row, from its first line. */
     .card.beside:not(.typing):has(.scrolls) { grid-template-rows: auto minmax(0, 1fr); }
     .beside .scrolls { justify-content: start; }
-    .beside .actions { grid-area: actions; position: static; align-self: center; margin: 0; padding: 0; }
+    /* Taller than its room, as a long name can make it, it starts under Close. */
+    .beside .actions { grid-area: actions; position: static; align-self: safe center; margin: 0; padding: 0; }
+    .beside .actions :global(button) { padding-inline: var(--space-3); }
   }
   /* The typing shape comes last, so it wins over each layout's place: at every size the card sits in the part of the
      screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). Dropping the animation

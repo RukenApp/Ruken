@@ -34,8 +34,7 @@ export async function heldQueue(access: Access, { searchParams }: URL): Promise<
   const last = rows.at(-1);
   return {
     owner: staff.job === "owner", now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
-    // An account can be deleted for good after its row is read and before its name is. Then the row has no owner, and is gone too.
-    rows: rows.filter(({ owner }) => Boolean(owner)).map(({ id, kind, key, state, why, at, ownerId, owner, link }) => ({
+    rows: rows.map(({ id, kind, key, state, why, at, ownerId, owner, link }) => ({
       id, kind, name: owner.name, handle: owner.makerPage?.handle ?? null, since: at.toISOString(),
       picture: kind === "link" ? null : "/media/" + key, link: link && { title: link.title, url: link.url },
       // A row still in `checking` had no answer. With no code, no check looked, and there is nothing to say.

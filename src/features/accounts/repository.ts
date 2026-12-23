@@ -720,7 +720,7 @@ export async function beginDeletion(prisma: AccountDatabase, userId: string, kee
     return await prisma.$transaction(async (tx) => {
       await lockComputers(tx, userId);
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
-      if ((await tx.staffAssignment.count({ where: { userId } })) > 0) return "staff" as const;
+      if (await tx.user.count({ where: { id: userId, OR: [{ staffMember: { is: { endedAt: null } } }, { staffAssignments: { some: {} } }] } })) return "staff" as const;
       const open = await openRequest(tx, userId);
       if (open !== null) return { purgeAfter: open.purgeAfter };
 
@@ -1007,7 +1007,7 @@ export async function claimPreview(prisma: AccountDatabase, userId: string, now:
   return prisma.$transaction(async tx => {
     await lockComputers(tx, userId);
     const claimed = await tx.user.updateMany({
-      where: { id: userId, ...stale, staffAssignments: { none: {} } }, data: { status: "pending_deletion" },
+      where: { id: userId, ...stale, staffAssignments: { none: {} }, NOT: { staffMember: { is: { endedAt: null } } } }, data: { status: "pending_deletion" },
     });
     if (!claimed.count) return null;
     const open = await tx.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null } });
