@@ -2,6 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { heldAt } from "../../accounts/accounts.ts";
+import { asksForNote, type Fix } from "../../checks/checks.ts";
 import { appendRecord, blot, recordLines, type Press, type RecordLine, type StaffJob } from "../../record/record.ts";
 import { lockStanding, stillOnStaff, type Presser, type TeamRefusal } from "../repository.ts";
 import type { PracticeCall, PracticePost } from "../rooms/first-week.browser.ts";
@@ -81,8 +82,8 @@ export interface PastCase { id: string; team: PracticeCall; line: RecordLine; ab
 
 /** The one reason to hide a post that says nothing personal, hateful or unfit for children is in it. */
 const HARMLESS: readonly unknown[] = ["scam"];
-/** What a game is sent back for when something in it isn't fit to show again, or when only a note says what it was. */
-const UNFIT = ["rude", "pornography", "not_allowed", "something_else"];
+/** What a game is sent back for when something in it isn't fit to show again. A reason whose note says what it was is left out too. */
+const UNFIT = ["rude", "pornography", "not_allowed"];
 
 const post = { userId: true, changedAt: true, hiddenAt: true, hiddenReason: true, user: { select: { status: true } } } as const;
 type Post = Prisma.TalkGetPayload<{ select: typeof post }>;
@@ -132,7 +133,7 @@ async function asTheyWere(lines: RecordLine[], userId: string): Promise<PastCase
     const { id } = line, team = TEAM_CALLS[line.action]!;
     if (line.subjectKind === "game") {
       const found = games.find(row => row.id === line.subjectId);
-      return found && (found.state === "live") === (team === "accept") && !Object.values(line.detail ?? {}).some(code => UNFIT.includes(String(code))) ? [{ id, team, line, about: { kind: "game", slug: found.slug } }] : [];
+      return found && (found.state === "live") === (team === "accept") && !Object.entries(line.detail ?? {}).some(([part, code]) => UNFIT.includes(String(code)) || asksForNote(part as Fix["part"], String(code))) ? [{ id, team, line, about: { kind: "game", slug: found.slug } }] : [];
     }
     const found = written.get(id);
     // Hidden or put back by someone else since: the team's call was about something else.

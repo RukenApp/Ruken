@@ -300,12 +300,12 @@ it("shows a game that was let in and one that was sent back in the same way", as
 
 it("practises on no game sent back as unfit to show, and on none its maker has changed since", async () => {
   const kai = await learner(), kept: string[] = [];
-  for (const code of [...new Set(reasons.map(reason => reason.code)), "something_else"]) {
-    const call = await called("game", "seed-game-sentback", "game.send_back", { at: new Date(Date.now() + 2000 + kept.length), detail: { about: code } });
+  for (const { code, parts: [part] } of [...reasons, { code: "something_else", parts: ["about"] }]) {
+    const call = await called("game", "seed-game-sentback", "game.send_back", { at: new Date(Date.now() + 2000 + kept.length), detail: { [part!]: code } });
     if ((await cases(kai)).some(({ id }) => id === call)) kept.push(code);
   }
   // A new reason has to be put on one side or the other.
-  expect(kept.sort()).toEqual(["ads", "breaks", "flashing_lights", "gambling", "languages", "needs_keyboard", "not_listed", "not_this_game", "past_limit", "players", "sideways", "too_dark", "wont_start", "wrong_age", "wrong_day", "wrong_facts", "wrong_kind", "wrong_tags"]);
+  expect([...new Set(kept)].sort()).toEqual(["ads", "breaks", "flashing_lights", "gambling", "languages", "needs_keyboard", "not_listed", "not_this_game", "past_limit", "players", "sideways", "too_dark", "wont_start", "wrong_age", "wrong_day", "wrong_facts", "wrong_kind", "wrong_tags"]);
   const live = await called("game", "seed-game-soon", "game.let_in", { at: new Date(Date.now() + 9000) });
   expect((await cases(kai)).map(({ id }) => id)).toContain(live);
   await db.game.update({ where: { id: "seed-game-soon" }, data: { changedAt: new Date() } });
