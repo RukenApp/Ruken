@@ -33,6 +33,8 @@ export interface OurAiView {
     state: "none" | "reached" | "close" | "fine";
     checked: number; disagreed: number;
     answers: { decisions: Answers; writer: Answers };
+    /** New pictures are checked. Without a service they show at once. */
+    pictures: boolean;
   } | null;
 }
 

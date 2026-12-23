@@ -21,6 +21,8 @@ export interface LookRow {
   shown: string | null;
   /** The page or the game was already off when we took it down, so a changed call doesn't put it up. */
   wasOff?: boolean;
+  /** A suspension that came from a strike, which goes too when the call is changed. */
+  strike?: boolean;
   /** Nobody is named when the review job made it. */
   first: { names: (string | null)[]; at: string };
   /** `alone` may answer although they made the first call, because nobody else could. `first` leaves it to someone else. */

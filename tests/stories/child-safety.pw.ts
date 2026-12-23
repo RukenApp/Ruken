@@ -109,7 +109,7 @@ test("a reported case asks for its account to be closed for good, and says who a
   status = 200;
   await go.click();
   await expect(card).toHaveCount(0);
-  await expect(tile.locator("p:focus")).toHaveText("You asked for this, so someone else has to answer.");
+  await expect(tile.locator("p:focus")).toHaveText("You asked to close this account for good. Someone else has to answer.");
   const press = { kind: "ban", account: "sample-account", reason: "child_safety", why: "Reported today.", case: "first" };
   expect(sent).toEqual([press, press]);
 });

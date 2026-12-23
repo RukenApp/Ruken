@@ -54,9 +54,9 @@ test("each job sees only its rooms", async ({ page }, info) => {
       await waitForState(desk, "ready");
       await expect(desk).toContainText(said + " · ");
       await expect(desk.getByRole("heading", { name: "Desk", level: 1 })).toHaveCount(1);
-      // What waits this morning and the refunds that wait for a yes are beside the rooms, each with its own link.
+      // What waits and the refunds that wait for a yes are beside the rooms, each with its own link. A wide window has the rooms on the left alone.
       const tiles = await named(desk.locator(".tile", { hasText: "Rooms" }).first().getByRole("link"));
-      expect([others(tiles), tiles.includes("Child safety")]).toEqual([others([...open]), job === "owner"]);
+      expect([others(tiles), tiles.includes("Child safety")]).toEqual(wide(page) ? [[], false] : [others([...open]), job === "owner"]);
       if (!wide(page)) await button(page).click();
       const listed = await named(rooms(page).getByRole("link"));
       expect([others(listed), listed.length]).toEqual([["Desk", ...others([...open])], open.length + 1]);

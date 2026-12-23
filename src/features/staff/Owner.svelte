@@ -26,7 +26,7 @@
     view: OwnerView; onback?: () => void; /** Reads the room again. */ onagain: () => Promise<void>; /** For the catalogue. */ sample?: Sample;
   } = $props();
   const { locale } = getWords(), words = pickStaffWords(locale), w = words.owner, start = untrack(() => sample);
-  let asking = $state(start?.asking), picked = $state(start?.picked ?? ""), saving = $state(!!start?.saving), says = $state(start?.says ?? ""), toast = $state(""), language = $state(false);
+  let asking = $state(start?.asking), picked = $state(start?.picked ?? ""), saving = $state(!!start?.saving), says = $state(start?.says ?? ""), toast = $state({ message: "", bad: false }), language = $state(false);
   let from = $state(start?.from), until = $state(start?.until), shown = $state(untrack(() => (start?.from ?? view.today).slice(0, 7)));
   /** Time away that is set and hasn't started. */
   const later = $derived(!!view.away && Date.parse(view.away.from) > view.now);
@@ -42,7 +42,7 @@
   const dayIn = (day?: string) => day ? dayOf(day + "T18:00:00Z", locale) : "";
 
   function ask(what: "away" | Tick) {
-    [asking, picked, says, toast, from, until, shown] = [what, what === "away" && leads.length === 1 ? leads[0]!.id : "", "", "", undefined, undefined, view.today.slice(0, 7)];
+    [asking, picked, says, toast, from, until, shown] = [what, what === "away" && leads.length === 1 ? leads[0]!.id : "", "", { message: "", bad: false }, undefined, undefined, view.today.slice(0, 7)];
   }
   async function focusOn(name: string) {
     await drawn();
@@ -55,9 +55,9 @@
     const answer = await pressTeam<object>(path, "PUT", crypto.randomUUID(), body, words);
     await onagain();
     saving = false;
-    if (answer.says !== undefined) return void (asking ? says = answer.says : toast = answer.says);
+    if (answer.says !== undefined) return void (asking ? says = answer.says : toast = { message: answer.says, bad: true });
     asking = undefined;
-    toast = said;
+    toast = { message: said, bad: false };
     await focusOn(name);
   }
   const leave = () => {
@@ -77,7 +77,7 @@
   <div class="tiles" data-change="only" tabindex="-1">
     {#each view.asks as one (one.id)}
       <AskCard ask={one} now={view.now} blocked={!!asking || !!open} bind:asking={() => open === one.id, on => { if (on) open = one.id; else if (open === one.id) open = undefined; }}
-        onanswered={async ({ said }) => { toast = said; await onagain(); await focusOn("only"); }} />
+        onanswered={async ({ said, done }) => { toast = { message: said, bad: !done }; await onagain(); await focusOn("only"); }} />
     {/each}
     <Tile title={w.only}>
       <div data-lost>{#each view.lost as { id, name } (id)}<Row title={w.lost(name)} line={w.lostLine} href={personAddress(id)} fresh />{/each}</div>
@@ -94,7 +94,7 @@
         <Button wide data-change="away" state={saving && !asking ? "busy" : "rest"} busyWord={words.shell.saving} onclick={() => press("away", "owner/away", { do: "back" }, w.away.ended)}>{w.away.end}</Button>
       {:else}
         <p data-away="off">{!leads.length ? w.away.noLead : leads.length === 1 ? w.away.line(leads[0]!.name) : w.away.cover}</p>
-        <Button wide variant="quiet" data-change="away" onclick={() => leads.length ? ask("away") : visit("/staff/people")}>{leads.length ? w.away.title : words.desk.solo.hire}</Button>
+        <Button wide variant="quiet" data-change="away" onclick={() => leads.length ? ask("away") : visit("/staff/people")}>{leads.length ? w.away.title : view.people.length ? w.away.addLead : words.desk.solo.hire}</Button>
       {/if}
     </Tile>
     <Tile title={view.people.length ? w.who.title : w.who.solo}>
@@ -132,7 +132,7 @@
         <p>{w.hand.line}</p>
         {#if takers.length}
           <ChoiceList label={w.hand.title(words.ticks[room].name)} bind:value={picked}
-            choices={takers.map(({ id, name, job, ticks }) => ({ value: id, title: name, line: ticks.includes(room) ? w.hand.take : words.jobs[job].name }))} />
+            choices={takers.map(({ id, name, job, ticks }) => ({ value: id, title: name, line: ticks.includes(room) ? w.hand.has : words.jobs[job].name }))} />
         {/if}
         <Button wide variant="quiet" onclick={() => visit("/staff/people")}>{w.hand.add}</Button>
       {:else}
@@ -146,13 +146,13 @@
       {#if says}<FieldError text={says} />{/if}
       {#if !room}<Button wide state={saving ? "busy" : "rest"} busyWord={words.shell.saving} onclick={leave}>{w.away.save}</Button>
       {:else if takers.length}
-        <Button wide state={saving ? "busy" : taker ? "rest" : "disabled"} busyWord={words.shell.saving} onclick={hand}>{takes ? w.hand.take : taker ? w.hand.go(taker.name) : w.who.change}</Button>
+        <Button wide state={saving ? "busy" : taker ? "rest" : "disabled"} busyWord={words.shell.saving} onclick={hand}>{!taker ? w.who.change : takes ? w.hand.take(taker.name) : w.hand.go(taker.name)}</Button>
       {/if}
     {/snippet}
   </Card>
 {/if}
 {#if language}<LanguagePicker bind:open={language} />{/if}
-{#if toast}<Toast message={toast} ongone={() => toast = ""} />{/if}
+{#if toast.message}<Toast message={toast.message} kind={toast.bad ? "note" : "plain"} ongone={() => toast = { message: "", bad: false }} />{/if}
 
 <style>
   .tiles { display: grid; gap: var(--space-4); min-width: 0; }

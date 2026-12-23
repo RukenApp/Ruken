@@ -2,7 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import type { Refunds } from "../../membership/membership.ts";
-import { appendRecord, lastDone } from "../../record/record.ts";
+import { appendRecord, lastDone, recordLines } from "../../record/record.ts";
 import { may } from "../jobs.ts";
 import { refundStep, type RefundStep } from "../refunds.ts";
 import { aloneWith, pressOnce, type Presser } from "../repository.ts";
@@ -28,10 +28,12 @@ async function stepNow(db: Tx, by: Presser, about: string, now: Date) {
 export async function refundsNow(by: Presser, about: string) {
   const db = prisma(), { step, refundedAt } = await stepNow(db, by, about, new Date(systemClock.epochMs()));
   const last = await db.staffAsk.findFirst({ where: askAbout(about), orderBy: { askedAt: "desc" }, select: { answer: true, answeredById: true, answeredAt: true } });
-  if (last?.answer === null) return { step, refundedAt, ask: { state: "waiting" as const, by: null } };
+  if (last?.answer === null) return { step, refundedAt, ask: { state: "waiting" as const, by: null, why: null } };
   if (last?.answer !== "no" || refundedAt && last.answeredAt && refundedAt > last.answeredAt) return { step, refundedAt, ask: null };
   const who = last.answeredById && await db.user.findUnique({ where: { id: last.answeredById, status: { not: "deleted" } }, select: { name: true } });
-  return { step, refundedAt, ask: { state: "no" as const, by: who ? who.name : null } };
+  // What was said with a no is only in the record.
+  const said = (await recordLines({ see: "every", about: { kind: "account", id: about }, any: { actions: ["ask.refuse"] } }))!.lines.find(({ at }) => at === last.answeredAt?.toISOString());
+  return { step, refundedAt, ask: { state: "no" as const, by: who ? who.name : null, why: said?.why ?? null } };
 }
 
 export type RefundRefusal = "missing" | "asked" | "already" | "changed" | "refused";

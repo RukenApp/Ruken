@@ -20,18 +20,18 @@
   import { centsIn, type OurAiView, type Spot } from "./rooms/ai.browser.ts";
   import { pressTeam, WHY_LONGEST } from "./rooms/people.browser.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { dayOf, dollars, pageReasons, visit } from "./views.ts";
+  import { dayOf, dollars, pageReasons, serviceLine, visit } from "./views.ts";
 
   /** `limit`, `ask` for a higher one, or the id of the call somebody disagrees with. */
   interface Sample { asking?: string; typed?: string; saving?: string; says?: string; wrong?: string; said?: string }
-  let { view, onback, sample }: { view: OurAiView; onback?: () => void; /** For the catalogue. */ sample?: Sample } = $props();
+  let { view, onback, onagain, sample }: { view: OurAiView; onback?: () => void; /** Reads the room again. */ onagain: () => Promise<void>; /** For the catalogue. */ sample?: Sample } = $props();
   const { locale, moderation } = getWords(), staff = pickStaffWords(locale), { ai: w, shell } = staff, services = staff.setUp.up;
   const start = untrack(() => sample);
-  let now = $state.raw(untrack(() => view)), asking = $state(start?.asking), typed = $state(start?.typed ?? ""), amount = $state(""), answering = $state(false), language = $state(false);
+  let now = $derived(view), asking = $state(start?.asking), typed = $state(start?.typed ?? ""), amount = $state(""), answering = $state(false), language = $state(false);
   /** Which press is on its way: `limit`, `ask`, or `yes` or `no` and the call's id. */
   let saving = $state(start?.saving ?? "");
   /** Why the last press changed nothing. It shows in the card, or on the call it was about. */
-  let says = $state(start?.says ?? ""), wrong = $state(start?.wrong ?? ""), field = $state(""), toast = $state(start?.said ?? "");
+  let says = $state(start?.says ?? ""), wrong = $state(start?.wrong ?? ""), field = $state(""), toast = $state({ message: start?.said ?? "", bad: false });
   const rest = $derived(now.rest), done = $derived(now.spots.filter(({ agreed }) => agreed !== null).length);
   const about = $derived(now.spots.find(({ id }) => id === asking));
 
@@ -50,14 +50,14 @@
 
   function open(what: string, words = "") {
     if (saving) return;
-    [asking, typed, says, field, wrong, toast] = [what, words, "", "", "", ""];
+    [asking, typed, says, field, wrong, toast] = [what, words, "", "", "", { message: "", bad: false }];
   }
   const close = () => { asking = undefined; };
 
   /** Sends one press. `isDone` reads the room that comes back, as a press whose answer was lost was kept all the same. */
   async function press(name: string, path: string, body: object, isDone: (now: OurAiView) => boolean, method: "PUT" | "POST" = "PUT") {
     if (saving) return false;
-    [saving, says, wrong, toast] = [name, "", "", ""];
+    [saving, says, wrong, toast] = [name, "", "", { message: "", bad: false }];
     const answer = await pressTeam<OurAiView>("ai/" + path, method, crypto.randomUUID(), body, staff);
     saving = "";
     if (!answer.now) {
@@ -90,7 +90,7 @@
     if (cents === was) return close();
     const kept = await press("limit", "limit", { cents, was }, ({ rest }) => rest?.limit === cents);
     if (asking) return;
-    toast = kept ? w.limit.saved : says;
+    toast = { message: kept ? w.limit.saved : says, bad: !kept };
     await toLimit();
   }
   const toLimit = async () => {
@@ -102,10 +102,10 @@
   async function askMore() {
     const cents = centsIn(amount), was = rest!.limit, why = typed.trim();
     if (cents === null || cents <= was) return void (says = cents === null ? w.limit.wrong : w.limit.higher);
-    if (!why) return void (field = shell.noWhy);
+    if (!why) return void (says = shell.noWhy);
     const kept = await press("ask", "limit", { cents, was, why }, ({ rest }) => !!rest?.asks.some(ask => ask.mine && ask.cents === cents), "POST");
     if (asking) return;
-    toast = kept ? w.limit.asked : says;
+    toast = { message: kept ? w.limit.asked : says, bad: !kept };
     await toLimit();
   }
 </script>
@@ -128,9 +128,11 @@
         {/if}
       </Tile>
       {#each rest.asks as ask (ask.id)}
-        <div data-limit tabindex="-1"><AskCard {ask} now={rest.now} blocked={!!asking} bind:asking={answering} onanswered={({ said }) => {
-          now = { ...now, rest: { ...rest, asks: rest.asks.filter(({ id }) => id !== ask.id) } };
-          toast = said;
+        <div data-limit tabindex="-1"><AskCard {ask} now={rest.now} blocked={!!asking} bind:asking={answering} onanswered={async ({ said, done }) => {
+          if (done) now = { ...now, rest: { ...rest, asks: rest.asks.filter(({ id }) => id !== ask.id) } };
+          toast = { message: said, bad: !done };
+          // One that was refused can still wait, and only the room itself says so.
+          await onagain();
           void toLimit();
         }} /></div>
       {/each}
@@ -164,9 +166,9 @@
       {#if rest}<p data-disagreed>{rest.checked ? w.disagreed(rest.disagreed, rest.checked) : w.noChecks}</p>{/if}
     </Tile>
     {#if rest}
-      <Tile title={w.now}>{@render facts((["decisions", "writer"] as const).map(name => ({ title: services[name], line: services[rest.answers[name]] })))}</Tile>
-      <Tile title={w.quick.title}>{@render facts([w.quick.games, w.quick.reports, w.quick.media])}</Tile>
-      <Tile title={w.alone.title} more={w.switches} onmore={() => visit("/staff/set-up")}><p>{w.alone.line}</p></Tile>
+      <Tile title={w.now}>{@render facts((["decisions", "writer"] as const).map(name => ({ title: services[name], line: serviceLine(name, rest.answers[name], services) })))}</Tile>
+      <Tile title={w.quick.title}>{@render facts([w.quick.games, w.quick.reports, rest.pictures ? w.quick.media : { ...w.quick.media, title: w.quick.links }])}</Tile>
+      <Tile title={w.alone.title} more={w.switches} onmore={() => visit("/staff/set-up")}><p>{w.alone.line} {rest.pictures ? w.alone.holds.media : w.alone.holds.links} {w.alone.else}</p></Tile>
       <Tile title={w.writes.title}>{@render facts([w.writes.brief, w.writes.how])}</Tile>
       <Tile title={w.never.title} more={w.see} onmore={() => visit("/staff/record?show=ai")}><p>{w.never.line}</p><p>{w.every}</p></Tile>
     {/if}
@@ -180,7 +182,7 @@
     {:else if asking === "ask"}
       <p>{w.limit.closeLine}</p>
       <TextField label={w.limit.label} inputmode="decimal" autocomplete="off" disabled={!!saving} bind:value={amount} oninput={() => says = ""} />
-      <TextArea label={w.limit.askWhy} hint={shell.inRecord} rows={3} most={WHY_LONGEST} disabled={!!saving} bind:value={typed} oninput={() => field = ""} error={field || undefined} />
+      <TextArea label={w.limit.askWhy} hint={shell.inRecord} rows={3} most={WHY_LONGEST} disabled={!!saving} bind:value={typed} oninput={() => says = ""} />
     {:else}
       <p>{w.limit.closeLine}</p>
       <div data-typing-field><TextField label={w.limit.label} inputmode="decimal" autocomplete="off" disabled={!!saving} bind:value={typed} oninput={() => field = ""} error={field || undefined} /></div>
@@ -192,7 +194,7 @@
   </Card>
 {/if}
 {#if language}<LanguagePicker bind:open={language} />{/if}
-{#if toast}<Toast message={toast} kind={toast === w.limit.saved || toast === w.limit.asked ? "plain" : "note"} stays={!!start?.said} ongone={() => toast = ""} />{/if}
+{#if toast.message}<Toast message={toast.message} kind={toast.bad ? "note" : "plain"} stays={!!start?.said} ongone={() => toast = { message: "", bad: false }} />{/if}
 
 <style>
   .tiles { display: grid; gap: var(--space-4); min-width: 0; }

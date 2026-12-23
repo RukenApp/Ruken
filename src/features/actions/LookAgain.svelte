@@ -9,7 +9,7 @@
   import { pickActionWords } from "../../lib/words/actions/index.ts";
   import { send, type AppealState, type LookKind } from "./actions.browser.ts";
 
-  type Sample = { open?: boolean; typed?: string; now?: "sending" | "failed"; problem?: string };
+  type Sample = { open?: boolean; typed?: string; now?: "sending" | "failed"; problem?: string; stuck?: boolean };
   let { kind, id, to, onclose, known, line: over, asked, kept, phase = $bindable("ready"), sample }: {
     kind: LookKind; /** For a strike, a link or a post, which a person has more than one of. */ id?: string;
     /** Sends the words another way, as the Studio does for a game. It answers with why it was refused in words, when it has them. */
@@ -26,7 +26,7 @@
   const words = getWords(), w = pickActionWords(words.locale).lookAgain;
   const first = untrack(() => ({ known, sample }));
   let standing = $state(first.known ?? null), open = $state(!!first.sample?.open), typed = $state(first.sample?.typed ?? "");
-  let now = $state<"rest" | "sending" | "failed">(first.sample?.now ?? "rest"), problem = $state(first.sample?.problem);
+  let now = $state<"rest" | "sending" | "failed">(first.sample?.now ?? "rest"), problem = $state(first.sample?.problem), stuck = $state(!!first.sample?.stuck);
   let line = $state<HTMLElement>();
   $effect.pre(() => { phase = standing !== "open" ? standing === "asked" ? "asked" : "ready" : now === "failed" ? "failed" : open ? "asking" : "ready"; });
 
@@ -42,6 +42,7 @@
     if (now === "sending") return;
     now = "sending";
     problem = undefined;
+    stuck = false;
     let status = 0, said: string | undefined, was: AppealState | undefined;
     try {
       if (to) ({ status, problem: said } = await to(why));
@@ -54,6 +55,8 @@
     } catch { /* It may have been sent. A second try then answers 409, which is the same news. */ }
     if (said || status !== 200 && status !== 409) {
       problem = said ?? (status === 429 ? w.later : status === 404 ? w.gone : undefined);
+      // A 400 is about the words, so other words may be taken. Every other no stays a no.
+      stuck = !!problem && status !== 400 && status < 500;
       now = "failed";
       return;
     }
@@ -71,12 +74,14 @@
   <div data-look-again={standing}>
     {#if standing === "open"}<Button variant="link" inert={open} onclick={() => open = true}>{words.appeal.title}</Button>
     {:else}<p role="status" tabindex="-1" bind:this={line}>{standing === "asked" ? asked ?? w.asked : kept ?? w.kept}</p>{/if}
-    <AppealCard bind:open bind:value={typed} {now} line={over} askedLine={asked} {problem} onsend={ask} {onclose} />
+    <AppealCard bind:open bind:value={typed} {now} line={over} askedLine={asked} {problem} {stuck} onsend={ask} {onclose} />
   </div>
 {/if}
 
 <style>
   p { margin: 0; outline: none; }
+  /* Its words line up with the text over it, and the button keeps its room to press. */
+  div > :global(.button.link) { margin-inline-start: calc(-1 * var(--space-2)); }
   /* A maker's own colours, as PostReport.svelte takes them. */
   :global([data-themed="true"]) div {
     --felt: var(--pg-bg); --felt-raised: var(--pg-card); --felt-deep: var(--pg-text);

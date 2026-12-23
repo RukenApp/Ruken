@@ -68,7 +68,7 @@ it("uses the drawn words the spec quotes", () => {
   expect([w.team.adding.lead, w.person.lead]).toEqual(["Only the owner can make a Lead", "Only the owner can pause or take off a Lead."]);
   expect([w.firstWeek.aloneAsk("Ada"), w.lookOver.title("Ada")]).toEqual(["Let Ada work alone?", "Look over Ada's call"]);
   expect([w.desk.brief.title, w.desk.solo.title, w.owner.only, w.owner.services.plan]).toEqual([
-    "This morning", "While it's just you", "Only you", "Free plan",
+    "Waiting now", "While it's just you", "Only you", "Free plan",
   ]);
 });
 
