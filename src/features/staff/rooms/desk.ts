@@ -18,7 +18,7 @@ const answers = <T extends { seat: string }>(asks: T[]) => asks.filter(({ seat }
 const mine = async ({ staff, userId }: Access) =>
   (await team()).filter(({ id, job, endedAt }) => !endedAt && may(staff.job, staff.ticks, "staff_room", { own: id === userId, job }));
 
-/** What This morning counts, in the order it shows, each for someone with its power. */
+/** What Waiting now counts, in the order it shows, each for someone with its power. */
 const COUNTS: { id: DeskRow["id"]; power: Power; href: string; count: (access: Access, now: Date) => Promise<Omit<DeskRow, "id" | "href">> }[] = [
   { id: "owner", power: "owner", href: "/staff/owner", count: async access =>
     ({ n: (await limitAsks(access)).length + lostToOwner(await team()).length, since: null }) },

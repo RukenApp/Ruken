@@ -5,7 +5,7 @@ import type { Room } from "../jobs.ts";
 import type { RefundAsk, SwitchAsk } from "./asks.browser.ts";
 import type { Looks } from "./owner.browser.ts";
 
-/** One line of This morning: how many things wait in a room, and since when the oldest has. `of` is what the AI's count is out of. */
+/** One line of Waiting now: how many things wait in a room, and since when the oldest has. `of` is what the AI's count is out of. */
 export interface DeskRow { id: keyof StaffWords["desk"]["rows"]; href: string; n: number; since: string | null; of?: number }
 export interface DeskView {
   now: number;
