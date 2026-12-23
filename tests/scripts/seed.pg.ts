@@ -14,7 +14,7 @@ import { createHmac } from "node:crypto";
 import { verifyPassword } from "better-auth/crypto";
 import {
   CLIPS, HELD_CLIP, FIXTURE_PASSWORD, CODE_APP_SECRET, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF,
-  STAFF_PEOPLE, MOD_PEOPLE, CASE_PEOPLE, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
+  STAFF_PEOPLE, MOD_PEOPLE, CASE_PEOPLE, WEEK_PERSON, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
 } from "../../scripts/seed-preview.ts";
 import { open } from "../../src/features/staff/seal.ts";
 import { createFakeDecisions } from "../../src/lib/server/ai-decisions.ts";
@@ -181,7 +181,7 @@ describe("the preview seed, on Postgres", () => {
       ...MOD_PEOPLE.map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
       { handle: "test-moss", listed: false, photoKey: null },
       { handle: "test-pixel", listed: true, photoKey: PHOTO },
-      ...[...MEMBERS, STAFF, ...STAFF_PEOPLE].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
+      ...[...MEMBERS, STAFF, ...STAFF_PEOPLE, WEEK_PERSON].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
     ]);
   });
 
@@ -190,7 +190,7 @@ describe("the preview seed, on Postgres", () => {
       "adultOn"::text, "ageVerifiedAt", "ageCheckTier", a."providerId", a."accountId", a.password, p.handle
       FROM "User" u JOIN "Account" a ON a."userId"=u.id JOIN "MakerPage" p ON p."userId"=u.id`)).rows;
     const eight = [...MEMBERS.slice(0, 3), ...MAKERS, STAFF, ...MEMBERS.slice(3)];
-    const added = [...STAFF_PEOPLE, ...MOD_PEOPLE];
+    const added = [...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON];
     expect(eight).toHaveLength(8);
     expect(accounts).toHaveLength(eight.length + added.length);
     for (const [index, person] of [...eight, ...added].entries()) {
@@ -249,6 +249,7 @@ describe("the preview seed, on Postgres", () => {
       { userId: "seed-staff-money", role: "finance" }, { userId: "seed-staff-new", role: "curator" },
       { userId: "seed-staff-one", role: "curator" }, { userId: "seed-staff-owner", role: "owner" },
       { userId: "seed-staff-reader", role: "support" },
+      { userId: WEEK_PERSON.id, role: "curator" },
     ]);
     expect((await db.query(`SELECT part FROM "GameReviewPart" p JOIN "GameReview" r ON r.id=p."reviewId" JOIN "Game" g ON g.id=r."gameId"
       WHERE g.id='seed-game-sentback' AND r."staffUserId"='seed-staff-one' AND decision='sent_back'
@@ -392,7 +393,7 @@ describe("the preview seed, on Postgres", () => {
       tells: 1, newer: true, earlier: true }]);
   });
 
-  it("gives each job one account, with only the new Checker's calls looked over", async () => {
+  it("gives each job one account, with only the new Checkers' calls looked over", async () => {
     expect((await db.query(`SELECT "userId", job, "aloneAt" IS NOT NULL AS alone, "endedAt" IS NOT NULL AS ended
       FROM "StaffMember" ORDER BY "userId"`)).rows).toEqual([
       { userId: "seed-staff-fresh", job: "checker", alone: true, ended: false },
@@ -404,10 +405,11 @@ describe("the preview seed, on Postgres", () => {
       { userId: "seed-staff-one", job: "checker", alone: true, ended: false },
       { userId: "seed-staff-owner", job: "owner", alone: true, ended: false },
       { userId: "seed-staff-reader", job: "read_only", alone: true, ended: false },
+      { userId: WEEK_PERSON.id, job: "checker", alone: false, ended: false },
     ]);
     expect((await db.query(`SELECT "userId", room FROM "StaffTick"`)).rows).toEqual([{ userId: "seed-staff-help", room: "record" }]);
-    expect((await db.query(`SELECT l."recordId" IS NOT NULL AS looked FROM "StaffRecord" r
-      LEFT JOIN "StaffLookOver" l ON l."recordId"=r.id WHERE r."actorId"='seed-staff-new' ORDER BY r.at`)).rows)
+    for (const id of ["seed-staff-new", WEEK_PERSON.id]) expect((await db.query(`SELECT l."recordId" IS NOT NULL AS looked FROM "StaffRecord" r
+      LEFT JOIN "StaffLookOver" l ON l."recordId"=r.id WHERE r."actorId"=$1 ORDER BY r.at`, [id])).rows)
       .toEqual([{ looked: true }, { looked: false }]);
     expect((await db.query(`SELECT DISTINCT "userId" FROM "StaffPractice"`)).rows).toEqual([{ userId: "seed-staff-new" }]);
   });
@@ -416,7 +418,7 @@ describe("the preview seed, on Postgres", () => {
     const apps = (await db.query(`SELECT "userId", sealed, iv, "confirmedAt" IS NOT NULL AS confirmed
       FROM "StaffCodeApp" ORDER BY "userId"`)).rows;
     expect(apps.map(app => app.userId)).toEqual(["seed-staff-help", "seed-staff-lead", "seed-staff-money", "seed-staff-new",
-      "seed-staff-one", "seed-staff-owner", "seed-staff-reader"]);
+      "seed-staff-one", "seed-staff-owner", "seed-staff-reader", WEEK_PERSON.id]);
     for (const { userId, sealed, iv, confirmed } of apps) {
       expect(confirmed).toBe(true);
       expect(await open(staffSealKey(PREVIEW_SECRET), userId, { sealed: new Uint8Array(sealed), iv: new Uint8Array(iv) }))
@@ -548,7 +550,7 @@ describe("the preview seed, on Postgres", () => {
     await db.query(`UPDATE "GameClip" SET ladder='{}', width=NULL, height=NULL, "durationMs"=NULL, "encodedAt"=NULL
       WHERE "gameId"='seed-game-orbit'`);
     await db.query(`UPDATE "MakerPage" SET "photoKey"=NULL, listed=true, "themeId"=0, "oneLine"=''
-      WHERE "userId" <> ALL($1)`, [[...STAFF_PEOPLE, ...MOD_PEOPLE].map(person => person.id)]);
+      WHERE "userId" <> ALL($1)`, [[...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON].map(person => person.id)]);
     await db.query(`UPDATE "User" SET "phoneNumber"=NULL, "countryCode"=NULL, "adultOn"=NULL WHERE id='seed-maker-pixel'`);
     await db.query(`UPDATE "Game" SET about=NULL, controls='{gamepad}', "releasedAt"=NULL,
       "serverAreas"='{}', "goodToKnow"='{}', "madeWith"=NULL, "contentAnswers"=NULL, "playsOffline"=NULL,
@@ -590,7 +592,7 @@ describe("the preview seed, on Postgres", () => {
     expect(await people()).toEqual(before.map(row => row.id === "new-number" || row.id === "old-number" ? { ...row, ...freed } : row));
     const numbers = await prisma.user.findMany({ where: { phoneNumber: { in: ["+13125550101", "+13125550123"] } }, orderBy: { id: "asc" } });
     expect(numbers.map(user => user.id)).toEqual(["seed-member-one", "seed-mod-held"]);
-    expect(await prisma.staffMember.count()).toBe(STAFF_PEOPLE.length + 1);
+    expect(await prisma.staffMember.count()).toBe(STAFF_PEOPLE.length + 2);
   }), 120_000);
 
   it("undoes no decision staff made since the last run", () => inOwn(async (prisma, client) => {

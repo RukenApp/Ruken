@@ -13,7 +13,7 @@
   import type { Tick } from "./jobs.ts";
   import { ADDED_JOBS, OFF_REASONS, WHY_LONGEST, type PersonView } from "./rooms/people.browser.ts";
 
-  export type Ask = { do: "job" | "reset" | "pause" | "end" } | { do: "tick"; tick: Tick };
+  export type Ask = { do: "job" | "reset" | "pause" | "end" | "alone" } | { do: "tick"; tick: Tick };
   export interface Picked { job?: string; reason?: string; typed?: string }
   let { ask, view, picked, saving, says, onsend, onclose }: {
     ask: Ask; view: PersonView; /** For the catalogue. */ picked?: Picked; saving: boolean;
@@ -37,6 +37,7 @@
     tick: { title: ask.do === "tick" ? w.tick(words.ticks[ask.tick].name, name) : "", line: w.tickLine, go: w.tickYes },
     reset: { title: w.reset(name), line: w.resetLine, go: w.resetGo },
     pause: { title: w.pausing(name), line: w.pauseLine, go: w.pauseGo(name) },
+    alone: { title: words.firstWeek.aloneAsk(name), line: words.firstWeek.aloneLine, go: words.firstWeek.aloneYes(name) },
     end: { title: w.taking(name), line: w.offLine, go: w.offGo(name) },
   }[ask.do]);
   const writes = $derived(ask.do === "pause" || ask.do === "end" && reason === "other");

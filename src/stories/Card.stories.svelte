@@ -24,6 +24,9 @@
 <Story asChild name="Card, long">
   <Stage><Card open title="What always stays">{#each Array.from({ length: 12 }, (_, at) => at) as at (at)}<p>Signing in, keeping you safe and remembering your language always stay on.</p>{/each}{#snippet actions()}<Button wide>Save</Button>{/snippet}</Card></Stage>
 </Story>
+<Story asChild name="Card, long between its rows">
+  <Stage><Card open scrolls beside title="What always stays">{#each Array.from({ length: 20 }, (_, at) => at) as at (at)}<p>Signing in, keeping you safe and remembering your language always stay on.</p>{/each}{#snippet actions()}<Button wide>Save</Button>{/snippet}</Card></Stage>
+</Story>
 <Story asChild name="Card, done">
   <Stage><Card open look="done" title="Report sent"><p>Thanks. We will look at it soon.</p>{#snippet actions()}<Button wide>Done</Button>{/snippet}</Card></Stage>
 </Story>
