@@ -52,7 +52,10 @@
     // Under the page's own top row, whose buttons change nothing here.
     const page = document.querySelector('[data-staff-room="people"] main')!;
     const at = page.querySelector(`[data-do="${name}"]`) ?? page.querySelector("[data-stop]");
-    (at?.closest("button") ?? at?.querySelector("button") ?? page.querySelector("button"))?.focus({ preventScroll: true });
+    const control = at?.closest("button") ?? at?.querySelector("button") ?? page.querySelector("button");
+    control?.focus({ preventScroll: true });
+    // The page can be longer than it was, as it is for someone put back.
+    control?.scrollIntoView({ block: "nearest" });
   }
 
   function open(next: Ask) {
@@ -145,6 +148,10 @@
 {#key toast}{#if toast}<Toast message={toast.message} kind={toast.failed ? "note" : "plain"} stays={!!first?.said} ongone={() => toast = undefined} />{/if}{/key}
 
 <style>
+  /* A control that takes the focus stays clear of the top row, and of a message at the foot. */
+  :global([data-staff-room="people"] main button) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) calc(var(--toast-bottom) + 2 * var(--target)); }
+  /* Room to scroll the last buttons out from under that message, while it shows. */
+  :global(body:has(.toast) [data-staff-room="people"] main) { padding-bottom: calc(var(--toast-bottom) + 2 * var(--target)); }
   /* In line with the switches round it, with the tick where they have theirs. */
   .has { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--target-big); padding: var(--space-2) var(--space-3) var(--space-2) 0; line-height: var(--line-tight); }
   .has span { display: grid; gap: var(--space-1); min-width: 0; }
