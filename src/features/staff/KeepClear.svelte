@@ -2,7 +2,7 @@
 <script lang="ts">
   /** WebKit doesn't always leave the margins below by itself. A press by hand moves nothing under the finger. */
   function clear({ target }: FocusEvent) {
-    if (target instanceof Element && target.matches('[data-staff-room="people"] main *:focus-visible')) target.scrollIntoView({ block: "nearest" });
+    if (target instanceof Element && target.matches('[data-staff-room] main *:focus-visible')) target.scrollIntoView({ block: "nearest" });
   }
 </script>
 
@@ -17,6 +17,8 @@
      the screen there, and one that sticks would keep its last buttons out of reach. */
   @media (max-height: 31.25rem) and (orientation: landscape) {
     :global(body:has(:is([data-staff-room="people"], [data-staff-room="first_week"], [data-staff-room="practice"]))) { --toast-bottom: var(--space-3); }
+    /* A message is one line high here, and a tall row needs the rest of the room. */
+    :global(body:has(.toast) :is([data-staff-room="people"], [data-staff-room="first_week"], [data-staff-room="practice"]) main :is(button, a)) { scroll-margin-bottom: calc(var(--toast-bottom) + var(--target) + var(--space-2)); }
     :global(:is([data-staff-room="people"], [data-staff-room="first_week"], [data-staff-room="practice"]) main aside) { position: static; }
   }
 </style>
