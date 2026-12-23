@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
-import type { StaffJob } from "../../../src/features/staff/jobs.ts";
+import { rolesOf, type StaffJob } from "../../../src/features/staff/jobs.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
 import type { OwnerView } from "../../../src/features/staff/rooms/owner.browser.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
-import { chicagoDayOf, chicagoStartOf } from "../../../src/lib/clock.ts";
+import { chicagoStartOf } from "../../../src/lib/chicago-day.ts";
+import { chicagoDayOf } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
@@ -36,7 +37,7 @@ beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   for (const job of jobs) {
-    await db.user.create({ data: { id: "job-" + job, name: job, email: job + "@example.test" } });
+    await db.user.create({ data: { id: "job-" + job, name: job, email: job + "@example.test", staffAssignments: { create: rolesOf(job).map(role => ({ role })) } } });
     await atWork(db, "job-" + job, job);
   }
 });
