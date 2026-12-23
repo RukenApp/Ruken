@@ -64,6 +64,9 @@
   { part: "upright_video", reason: "The clip shows a title screen for 20 seconds. Show the game being played.", fixed: false },
   { part: "about", reason: "Tell us what players do in the game.", fixed: false },
 ]} /></Story>
+<Story asChild name="sentback by our AI"><FixList byAi look="open" game={{ ...game, state: "sent_back", everLive: false }} fixes={[
+  { part: "files", reason: "Games on Ruken can't have ads. Take them out on GitHub, then send it again.", fixed: false },
+]} /></Story>
 <Story asChild name="sentback can ask"><FixList game={{ ...game, state: "sent_back", everLive: false }} look="open" fixes={[
   { part: "about", reason: "Tell us what players do in the game.", fixed: false },
 ]} /></Story>

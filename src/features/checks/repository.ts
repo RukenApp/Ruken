@@ -7,12 +7,18 @@ import { staffRolesOf } from "../accounts/accounts.ts";
 import { applyDecision, createReports, GameError, gamesRepository, ownGameOr404, reportRepository, sendAsIs, type Decision } from "../games/games.ts";
 import { actionLimit, appealLimit, decided, keepAppeal, ownOf, waitingSince, recordOutcomes, type AppealState, type Decider, type Whose } from "../actions/actions.ts";
 import { countedMs, playRepository, reviewLook } from "../play/play.ts";
-import { appendRecord, tell, type NewLine, type Press } from "../record/record.ts";
+import { appendRecord, openedSince, sentBackByAi, tell, type NewLine, type Press } from "../record/record.ts";
 import { ACCEPTANCE_DAYS } from "./acceptance.ts";
 import { lapsed } from "./decision-day.ts";
 import type { DayStore, ReviewSnapshot } from "./ports.ts";
 import { GAME_STAFF_ROLES } from "./staff.ts";
 import type { Fix } from "./send-back.ts";
+
+/** How long a decision may take, as it waits for the ones before it and a decision day makes many. */
+export const DECISION_MS = 120_000;
+
+/** A transaction somebody else opened, for a change that has to be kept with theirs. */
+export type Tx = Prisma.TransactionClient;
 
 const snapshot = {
   id: true, state: true, pendingPullId: true, pendingSince: true, livePullId: true, changedAt: true,
@@ -52,11 +58,11 @@ const details = {
 const reportedSelect = { ...snapshot, slug: true, name: true, reports: {
   orderBy: [{ changedAt: "desc" }, { id: "asc" }], select: { reason: true, note: true, madeAt: true, changedAt: true },
 } } satisfies Prisma.GameSelect;
-function reportCase(db: Prisma.TransactionClient, slug: string) {
+function reportCase(db: Tx, slug: string) {
   return db.game.findFirst({ where: { slug, reports: { some: {} } }, select: reportedSelect });
 }
 /** Every reported game as its case reads it, and what the queue says of it. */
-async function reportCases(db: Prisma.TransactionClient, userId: string) {
+async function reportCases(db: Tx, userId: string) {
   const where = { reports: { some: {} } };
   const about = await db.game.findMany({ where, select: { id: true, makerUserId: true, reports: { select: { userId: true, madeAt: true } } } });
   const games = await db.game.findMany({ where: { ...where, id: { in: about.map(({ id }) => id) } }, select: reportedSelect });
@@ -76,7 +82,7 @@ async function openAsk(db: Prisma.TransactionClient, gameId: string) {
     select: { id: true, userId: true, words: true, firstCallById: true } });
 }
 
-/** A person's decision answers the ask, on the day it goes out. */
+/** A person's decision answers the ask, on the day it goes out. The AI decides nothing while one is open. */
 async function answerAsk(tx: Prisma.TransactionClient, { gameId, staffUserId, decision }: { gameId: string; staffUserId: string; decision: Decision["decision"] }, at: Date) {
   const ask = await openAsk(tx, gameId), changed = decision === "accepted";
   if (!ask) return;
@@ -100,12 +106,12 @@ async function whoseGame(db: Prisma.TransactionClient, where: Prisma.GameWhereUn
 }
 
 /** Who reported a game counts when its reports are decided, or it is taken down. */
-async function pressOn(tx: Prisma.TransactionClient, by: Decider, id: string, reports: boolean) {
+async function pressOn(tx: Tx, by: Decider, id: string, reports: boolean) {
   const whose = await whoseGame(tx, { id });
   return decided(tx, by, reports ? whose : { ...whose, reporters: [] });
 }
 
-async function taken(db: Prisma.TransactionClient, day: Date) {
+async function taken(db: Tx, day: Date) {
   const yeses = await db.gameReview.findMany({
     where: { goesOutOn: day, decision: "accepted", outcome: null },
     select: { pullId: true, decidedAt: true, game: { select: snapshot } },
@@ -113,9 +119,17 @@ async function taken(db: Prisma.TransactionClient, day: Date) {
   return yeses.filter(review => !lapsed(review, review.game)).length;
 }
 
+async function firstGameStaff(db: Prisma.TransactionClient) {
+  const row = await db.staffAssignment.findFirst({
+    where: { role: { in: [...GAME_STAFF_ROLES] } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { userId: true },
+  });
+  return row?.userId ?? null;
+}
+
 export function checksRepository(clock: Clock, db = prisma()) {
   const now = () => new Date(clock.epochMs());
-  function store(tx: Prisma.TransactionClient) {
+  function store(tx: Tx) {
     const games = gamesRepository(db, tx);
     return {
       async lock(id: string) {
@@ -141,6 +155,10 @@ export function checksRepository(clock: Clock, db = prisma()) {
         await tx.gameReview.create({ data: { ...data, parts: { create: parts } } });
         if (!data.goesOutOn) await answerAsk(tx, data, now());
       },
+      /** Who stands on a decision no person made, when this game is still nobody's: no person has opened it or been asked about it. */
+      async nobodys(gameId: string, since: Date) {
+        return await openedSince(tx, gameId, since) || await openAsk(tx, gameId) ? null : firstGameStaff(tx);
+      },
       alreadySent: async (day: Date) => !!await tx.decisionDay.count({ where: { day } }),
       due: (day: Date) => tx.gameReview.findMany({
         where: { goesOutOn: day, outcome: null }, orderBy: { decidedAt: "asc" },
@@ -162,13 +180,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
       where: { pullId }, orderBy: { path: "asc" }, select: { path: true, bytes: true },
     }),
     roles: (userId: string) => staffRolesOf(userId, db),
-    async firstGameStaff() {
-      const row = await db.staffAssignment.findFirst({
-        where: { role: { in: [...GAME_STAFF_ROLES] } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: { userId: true },
-      });
-      return row?.userId ?? null;
-    },
+    firstGameStaff: () => firstGameStaff(db),
     grantFirstOwner: (phoneNumber: string | null) => db.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('first-owner', 0))`;
       if (await tx.staffAssignment.count()) return "already_one";
@@ -177,35 +189,40 @@ export function checksRepository(clock: Clock, db = prisma()) {
       await tx.staffAssignment.create({ data: { userId: user.id, role: "owner" } });
       return "granted";
     }),
-    async locked<T>(work: (rows: ReturnType<typeof store>) => Promise<T>) {
-      return db.$transaction(async tx => {
+    /** Runs in a transaction of its own, or in `within`. */
+    async locked<T>(work: (rows: ReturnType<typeof store>) => Promise<T>, within?: Tx) {
+      const run = async (tx: Tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(7340113)`;
         return work(store(tx));
-      }, { timeout: 120_000 });
+      };
+      return within ? run(within) : db.$transaction(run, { timeout: DECISION_MS });
     },
     asked: async (gameId: string) => (await openAsk(db, gameId))?.words ?? null,
     askLimit: (userId: string) => appealLimit(userId, clock, db),
+    byAi: (gameId: string, at: Date) => sentBackByAi(db, gameId, at),
     /** Where the ask about one decision stands, or null when nobody asked or the call was changed. */
     async askOn(subjectId: string): Promise<Exclude<AppealState, "open"> | null> {
       const ask = await db.appeal.findUnique({ where: { subjectKind_subjectId: { subjectKind: "game", subjectId } }, select: { decision: true } });
       return !ask || ask.decision === "changed" ? null : ask.decision ?? "asked";
     },
     /**
-     * Asks a different person to look at the game staff sent back or took down last. One ask for each decision, ever. A game
-     * that was sent back waits again as it is, and a person's decision there is the answer.
+     * Asks a different person to look at the game staff or the AI sent back, or staff took down, last. One ask for each
+     * decision, ever. A game that was sent back waits again as it is, and a person's decision there is the answer.
      */
     askAgain: (userId: string, slug: string, words: string) => db.$transaction(tx => gamesRepository(db, tx).locked(slug, userId, async store => {
       const game = await ownGameOr404(store, slug, userId), refused = () => new GameError(pickMakerWords("en").checks.askOnce, 409);
       const last = await tx.gameReview.findFirst({ where: { gameId: game.id, ...effective }, orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }],
-        select: { id: true, decision: true, staffUserId: true, parts: { select: { part: true } } } });
+        select: { id: true, decision: true, decidedAt: true, staffUserId: true, parts: { select: { part: true } } } });
       if (!last || !askable(game, last)) throw refused();
-      const ask = { userId, subjectKind: "game", subjectId: last.id, words, firstCallById: last.staffUserId, askedAt: now() };
-      if (!await keepAppeal(tx, ask)) throw refused();
+      // Nobody made the AI's call, so any Checker may answer. Its review stands under a person's id, who never saw the game.
+      const firstCallById = await sentBackByAi(tx, game.id, last.decidedAt) ? null : last.staffUserId;
+      if (!await keepAppeal(tx, { userId, subjectKind: "game", subjectId: last.id, words, firstCallById, askedAt: now() })) throw refused();
       if (last.decision === "sent_back") await sendAsIs(store, game, clock);
     })),
     whoseGame: (slug: string) => whoseGame(db, { slug }),
-    /** A pass to play what waits, made with its line. */
+    /** A pass to play what waits, made with its line. It holds the game, so the AI's own call on it sees that a person opened it. */
     look: (by: Decider | null, lineFor: (press: Press | null) => NewLine, ...[play, userId, game, pull, at]: Parameters<typeof reviewLook>) => db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${game.id} FOR UPDATE`;
       const line = lineFor(by && await pressOn(tx, by, game.id, false));
       const url = await reviewLook(play, userId, game, pull, at, playRepository(tx as PrismaClient));
       if (url) await appendRecord(tx, line);
@@ -248,7 +265,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
       where: { makerUserId, slug, state: { not: "thrown_away" } },
       select: { ...snapshot, name: true, acceptedSeenAt: true, toFix: true, releasedAt: true, stateReason: true,
         reviews: { where: effective, orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }], take: 1,
-          select: { id: true, decision: true, goesOutOn: true, parts: { select: { part: true, reason: true, note: true } } } },
+          select: { id: true, decision: true, decidedAt: true, goesOutOn: true, parts: { select: { part: true, reason: true, note: true } } } },
         _count: { select: { reviews: { where: { ...effective, decision: "accepted" } } } } },
     }),
     acceptedCount: (goesOutOn: Date) => db.gameReview.count({

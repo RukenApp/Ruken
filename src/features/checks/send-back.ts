@@ -55,6 +55,10 @@ export function partNoun(part: GamePart) {
   return words.parts[part][1];
 }
 
+/** The reasons a game's files can be sent back for that the staff AI may give by itself. A person gives every other one. */
+export const OBVIOUS_NOES = ["wont_start", "breaks", "past_limit", "pornography", "gambling", "ads"] as const;
+export type ObviousNo = (typeof OBVIOUS_NOES)[number];
+
 export const GAME_PARTS = Object.keys(words.parts) as GamePart[];
 export interface Fix { part: GamePart; reason: string; note?: string | null }
 

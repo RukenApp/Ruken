@@ -31,6 +31,14 @@ export async function recordAiCall(tx: Tx, call: NewAiCall): Promise<string> {
   return id;
 }
 
+/** Whether somebody opened a game to play it since then, so it is theirs to decide. */
+export const openedSince = async (db: Tx, gameId: string, since: Date) =>
+  !!await db.staffRecord.count({ where: { action: "game.look", subjectKind: "game", subjectId: gameId, at: { gte: since } } });
+
+/** Whether the send-back made at this moment was Ruken AI's own. */
+export const sentBackByAi = async (db: Tx, gameId: string, at: Date) =>
+  !!await db.staffRecord.count({ where: { action: "game.send_back", subjectKind: "game", subjectId: gameId, at, aiCallId: { not: null } } });
+
 /** Tells one person one thing, in the transaction of the press it is about. */
 export async function tell(tx: Tx, notice: NewNotice): Promise<void> {
   await tx.moderationNotice.create({ data: noticeRow(notice) });

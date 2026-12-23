@@ -26,7 +26,7 @@ async function inside<T>(work: () => Promise<T>, client: unknown = db): Promise<
   await databasePerRequest(() => client as typeof db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
   return answer!;
 }
-const look = (decisions: Decisions = createFakeDecisions()) => inside(() => lookAtCases({ ai: { decisions, writer: createOffWriter() } }));
+const look = (decisions: Decisions = createFakeDecisions()) => inside(() => lookAtCases({ ai: { decisions, writer: createOffWriter() }, files: new MemoryFileStore(), play: {} as never }));
 const reported = { userId: reporter, reason: "other" as const, madeAt: ago(5), changedAt: ago(5) };
 type Kind = "review" | "answer" | "talk" | "reply";
 /** What each kind of post is, and how to report and read it. */

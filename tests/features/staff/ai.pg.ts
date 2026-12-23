@@ -29,7 +29,7 @@ async function inside<T>(work: () => Promise<T>): Promise<T> {
   await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
   return answer!;
 }
-const look = (decisions = listening()) => inside(() => lookAtCases({ ai: { decisions, writer: createOffWriter() } }));
+const look = (decisions = listening()) => inside(() => lookAtCases({ ai: { decisions, writer: createOffWriter() }, files: new MemoryFileStore(), play: {} as never }));
 async function open(path: string, params: object = {}, decisions: Decisions = createFakeDecisions()) {
   const { load } = await import(`../../../src/routes/staff/${path}/+page.server.ts`);
   const root = { files: new MemoryFileStore(), ai: { decisions, writer: createOffWriter() },
@@ -249,7 +249,7 @@ it("shows what it found on a waiting game and on a help answer, and says when it
   expect((await game()).ai).toEqual({ state: "limit" });
   await setLimit(5_000_000n);
   await checkGames(true);
-  // Any surer and the AI sends it back by itself.
+  // At 95 it would send the game back by itself, and nothing would be waiting.
   await look(listening({ verdict: "no", sure: 94, saw: "wont_start" }));
   expect((await game()).ai).toEqual({ state: "sure", verdict: "no", saw: "wont_start" });
   // What it already found stays when it rests.

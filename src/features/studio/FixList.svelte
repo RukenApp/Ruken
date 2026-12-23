@@ -1,4 +1,4 @@
-<!-- Xbox Game Pass, studio.html#sentback and its .link -->
+<!-- Xbox Game Pass, studio.html#sentback and its .link. A game our AI sent back says so, and any person may look at it again. -->
 <script lang="ts">
   import { resolve } from "$app/paths";
   import Icon from "../../lib/ui/Icon.svelte";
@@ -11,7 +11,7 @@
   import { editPath, type Fix, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, fixes, look }: { game: Game; fixes: Fix[]; /** Where the ask to look again stands. */ look?: AppealState | null } = $props();
+  let { game, fixes, byAi = false, look }: { game: Game; fixes: Fix[]; byAi?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null } = $props();
   const { studio: w, rooms: r, checks } = pickMakerWords(getWords().locale);
   const left = $derived(fixes.filter(f => !f.fixed).length);
   let status = $state("rest");
@@ -25,7 +25,8 @@
       <h1>{left ? r.fixes(game.name, left) : r.all}</h1>
       {#if left}<p>{r.fixHelp}</p>{/if}
       <SendButton slug={game.slug} label={r.again} disabled={!!left} bind:status />
-      {#if look}<AskAgain slug={game.slug} {look} />{/if}
+      {#if byAi}<p>{r.byAi}</p>{/if}
+      {#if look}<AskAgain slug={game.slug} {look} {byAi} />{/if}
     </div>
     <div class="panel sheet">
       {#each fixes as fix (fix.part)}
