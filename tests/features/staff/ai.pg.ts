@@ -33,7 +33,7 @@ async function open(path: string, params: object = {}, decisions: Decisions = cr
   const { load } = await import(`../../../src/routes/staff/${path}/+page.server.ts`);
   const root = { files: new MemoryFileStore(), ai: { decisions, writer: createOffWriter() },
     play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
-  return (await inside(() => load({ url: new URL(origin), params, locals: { root, viewer: { userId: rae, ageBand: "adult" },
+  return (await inside<{ view: Record<string, unknown> }>(() => load({ url: new URL(origin), params, locals: { root, viewer: { userId: rae, ageBand: "adult" },
     staff: { userId: rae, sessionId: "rae-staff", job: "checker", ticks: [], firstWeek: false, solo: false } } }))).view;
 }
 const reported = (madeAt = ago(5)) => ({ userId: reporter, reason: "other" as const, madeAt, changedAt: madeAt });
