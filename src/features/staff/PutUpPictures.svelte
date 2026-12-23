@@ -16,10 +16,11 @@
 
   type Kind = PutUp["kind"];
   export interface Sample { ask?: Kind; locked?: Kind; failed?: Kind; src?: string }
-  let { account, name, pictures, room, owner, blocked = false, asking = $bindable(false), sample }: {
-    account: string; name: string; pictures: PutUp[]; /** The room it stands in, for the record. */ room: "find" | "reports";
+  let { at, name, pictures, owner, blocked = false, asking = $bindable(false), onlocked, sample }: {
+    /** The room it stands in, for the record, and whose pictures they are. A reported page never says whose account it is. */
+    at: { room: "find"; account: string } | { room: "reports"; page: string }; name: string; pictures: PutUp[];
     /** The Owner looks, who reports it themselves. */ owner: boolean;
-    /** Another card is over the page. */ blocked?: boolean; /** This one's card is. */ asking?: boolean; /** For the catalogue. */ sample?: Sample;
+    /** Another card is over the page. */ blocked?: boolean; /** This one's card is. */ asking?: boolean; onlocked?: (kind: Kind) => void; /** For the catalogue. */ sample?: Sample;
   } = $props();
   const words = pickStaffWords(getWords().locale), { held: w, shell } = words;
   const first = untrack(() => sample);
@@ -39,9 +40,9 @@
     busy = kind;
     said[kind] = undefined;
     try {
-      const { ok, status } = await send("/api/staff/child-safety", { method: "POST", body: { account, kind, key, room } },
+      const { ok, status } = await send("/api/staff/child-safety", { method: "POST", body: { ...at, kind, key } },
         ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
-      if (ok) locked.push(kind);
+      if (ok) { locked.push(kind); onlocked?.(kind); }
       else said[kind] = status === 409 || status === 422 ? words.childSafety.replaced : status === 429 ? shell.limited : words.failed;
     } catch { said[kind] = words.failed; }
     busy = undefined;
@@ -72,6 +73,9 @@
 {/if}
 
 <style>
+  /* Pictures can make this column taller than any window. Stuck in place, its last button could not be scrolled to. */
+  :global(.staff aside:has([data-put-up])) { position: static; }
+  div :global(button) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) var(--space-2); }
   div :global(.remove) { color: var(--coral-light); line-height: var(--line-tight); }
   b { font-weight: var(--weight-strong); }
   p:focus { outline: none; }

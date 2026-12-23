@@ -11,14 +11,16 @@
   import { send } from "../actions/actions.browser.ts";
   import { NOTE_LETTERS } from "../checks/checks.browser.ts";
   import AIFinding from "./AIFinding.svelte";
+  import PutUpPictures, { type Sample as LockSample } from "./PutUpPictures.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import ReportRows from "./ReportRows.svelte";
   import StaffPage from "./StaffPage.svelte";
+  import type { PutUp } from "./rooms/child-safety.browser.ts";
   import { choicesOf, pageReasons, visit, type ReportedPage } from "./views.ts";
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done" | "changed";
   type Go = "leave-up" | "take-down";
-  let { view, onback, sample }: { view: ReportedPage; onback?: () => void; sample?: { phase?: Phase; ask?: Go } } = $props();
+  let { view, onback, sample, lock }: { view: ReportedPage; onback?: () => void; sample?: { phase?: Phase; ask?: Go }; lock?: LockSample } = $props();
   const { locale } = getWords(), reasons = pageReasons(locale);
   const staff = pickStaffWords(locale), { pageCase: w, shell } = staff;
   // svelte-ignore state_referenced_locally
@@ -29,6 +31,8 @@
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>();
   let opener: HTMLElement | null = null;
+  /** The card that locks a picture is over the page, and which ones it locked. */
+  let locking = $state(false), locked = $state<PutUp["kind"][]>([]);
   const saving = $derived(phase === "saving"), over = $derived(phase === "done" || phase === "changed");
   const byRuken = $derived(view.takenDown || (phase === "done" && decided === "take-down"));
 
@@ -44,6 +48,12 @@
     // The page behind the card is shut away until then.
     await tick();
     opener?.focus();
+  }
+
+  /** The picture is off the page now, so what was opened isn't what would be decided on. */
+  function gone(kind: PutUp["kind"]) {
+    locked.push(kind);
+    if (!over) phase = "changed";
   }
 
   async function decide(go: Go, reason: string) {
@@ -63,12 +73,12 @@
   }
 </script>
 
-<StaffPage {onback} title={staff.reports} room="reports" back="/staff/reports" {phase} blocked={!!ask}>
+<StaffPage {onback} title={staff.reports} room="reports" back="/staff/reports" {phase} blocked={!!ask || locking}>
   <h1>{shell.address(view.handle)}</h1>
   <Tile title={byRuken || !view.listed ? w.page : w.visitor}>
     {#if byRuken || !view.listed}<p>{byRuken ? w.isDown : w.ownerDown}</p>{/if}
-    {#if view.banner}<img src={view.banner} alt={staff.held.banner(view.name)} />{/if}
-    <div class="who"><Face size="big" src={view.photo ?? undefined} name={view.name} /><b>{view.name}</b></div>
+    {#if view.banner && !locked.includes("banner")}<img src={view.banner} alt={staff.held.banner(view.name)} />{/if}
+    <div class="who"><Face size="big" src={locked.includes("photo") ? undefined : view.photo ?? undefined} name={view.name} /><b>{view.name}</b></div>
     {#if view.oneLine}<p>{view.oneLine}</p>{/if}
     <!-- The address is for reading. A reported link can be a bad one, so nothing here opens it. -->
     {#each view.links as link, i (i)}<p><b>{link.title}</b><br />{link.url}</p>{/each}
@@ -80,7 +90,7 @@
     </Tile>
   {/if}
   {#snippet side()}
-    <div class="side" inert={!!ask}>
+    <div class="side" inert={!!ask || locking}>
       {#if view.ai}<AIFinding view={view.ai} would="does" {reasons} />{/if}
       <Tile title={view.own && !over ? staff.notCall : staff.call}>
         {#if over}
@@ -98,6 +108,7 @@
         {/if}
       </Tile>
     </div>
+    <PutUpPictures at={{ room: "reports", page: view.handle }} name={view.name} pictures={view.pictures} owner={view.owner} sample={lock} blocked={!!ask} bind:asking={locking} onlocked={gone} />
     {#if ask}
       {@const go = ask}
       {@const down = go === "take-down"}

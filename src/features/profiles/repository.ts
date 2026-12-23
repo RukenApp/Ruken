@@ -127,8 +127,8 @@ async function pictureOfDownPage(key: string) {
 /**
  * Who may have a photo or banner by its key. `private` is one that isn't up, or is on a page Ruken took down, for its owner
  * and a staff session, and is never kept by a cache. Null is a missing key, for everyone else. A key with no check was up
- * before there were checks, unless it was ever locked: a lock takes the check away, so then it is nobody's, whatever page it
- * is on.
+ * before there were checks, unless it was ever locked: a lock takes the check away, so then it is nobody's, whatever page
+ * it was on.
  */
 export async function mediaAccess(key: string, viewerId: string | null, isStaffSession: boolean, wasLocked = false): Promise<"public" | "private" | null> {
   const [check, downFor] = await Promise.all([prisma().mediaCheck.findUnique({
@@ -220,7 +220,8 @@ export function lockMedia(seen: SeenPicture, by: Decider, room: LockRoom, clock:
     const subjectId = check?.id ?? crypto.randomUUID().replaceAll("-", "").slice(0, 24).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!), aiCallId = check?.aiCallId ?? null;
     const caseId = await openCase(tx, { kind, subjectId, key, sentAt: earlier ? earlier.sentAt : check?.at ?? null, why: check?.why ?? null, aiCallId,
       wasUp: isUp || !!earlier?.wasUp, uploaderId: ownerId, lockedAt: at, lockedById: press.actorId });
-    // Its file is the case's now, so what the swap leaves unused is not deleted.
+    // Its file is the case's now, so what the swap leaves unused is not deleted. The check goes after the swap, which keeps
+    // a row for the old picture of a page Ruken took down.
     if (isUp) await swapPicture(tx, ownerId, pageId, kind, null);
     await tx.mediaCheck.deleteMany({ where: { kind, key } });
     await appendRecord(tx, { actor: "person", ...press, at, action: "child_safety.lock", room, subjectKind: kind, subjectId,
