@@ -24,6 +24,7 @@
 <Story asChild name="signup yrpick"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "yrpick"}} /></Stage></Story>
 <Story asChild name="signup sending"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "sending"}} /></Stage></Story>
 <Story asChild name="signup nobday"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "nobday"}} /></Stage></Story>
+<Story asChild name="signup noprovince"><Stage clip><GettingInSheets start="signup" country="CA" sample={{...filled, state: "noprovince"}} /></Stage></Story>
 <Story asChild name="signup badphone"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "badphone"}} /></Stage></Story>
 <Story asChild name="signup short"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "short"}} /></Stage></Story>
 <Story asChild name="signup taken"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "taken"}} /></Stage></Story>

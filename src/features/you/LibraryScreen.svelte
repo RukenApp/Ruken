@@ -16,6 +16,7 @@
   import { undo, wishlist as changeWish } from "../actions/actions.browser.ts";
   import PrivateLine from "./PrivateLine.svelte";
   import { saves, visit, words } from "./controls.svelte.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let language = $state(false);
 
@@ -41,7 +42,7 @@
     save.run(id => changeWish(slug, id, false), id => {
       removed.push(slug);
       lastRemoved = { slug, id };
-      void tick().then(() => statusLine?.querySelector("button")?.focus());
+      void tick().then(() => giveFocus(statusLine?.querySelector("button")));
     });
   }
   function restore({ slug, id }: { slug: string; id: string }) {
@@ -49,7 +50,7 @@
       removed = removed.filter(value => value !== slug);
       lastRemoved = null;
       await tick();
-      section?.querySelector<HTMLButtonElement>(`[data-slug="${CSS.escape(slug)}"] button[aria-pressed]`)?.focus();
+      giveFocus(section?.querySelector<HTMLButtonElement>(`[data-slug="${CSS.escape(slug)}"] button[aria-pressed]`));
     }, "undoing");
   }
   const wishes = $derived(wishlist.filter(game => !removed.includes(game.slug)));

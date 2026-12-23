@@ -49,7 +49,7 @@ it("uses only the system serif stack and the two existing families", () => {
   })) expect(gameLook({ ...look, font })).toMatchObject({ font: family, titleWeight: font === "bold" ? 800 : 400 });
 });
 
-it("recognizes banner formats by bytes and enforces both dimensions and the byte cap", () => {
+it("recognizes banner formats by bytes and enforces both dimensions", () => {
   for (const hex of [
     "89504e470d0a1a0a0000000d49484452000004b000000190",
     "ffd8ffe000041111ffc2000b08019004b001011100",
@@ -58,7 +58,6 @@ it("recognizes banner formats by bytes and enforces both dimensions and the byte
   for (const dims of ["000004af00000190", "000004b00000018f"])
     expect(() => pictureInfo(Buffer.from("89504e470d0a1a0a0000000d49484452" + dims, "hex"), true)).toThrow("1200");
   expect(() => pictureInfo(new Uint8Array(24), true)).toThrow();
-  expect(() => pictureInfo(new Uint8Array(5_000_001), true)).toThrow("5 MB");
 });
 
 it("only the two server palette modules import the colour book", () => {

@@ -8,6 +8,8 @@ One line per journey: what a person does, and the test that proves it, written `
 - Back stays inside the app: `tests/journeys/frame.pw.ts` › `Back from an external entry stays in Ruken in any language`
 - The frame fits every layout, including sign-in on a landscape tablet: `tests/journeys/frame.pw.ts` › `nothing spills past the screen and no two controls overlap`
 - Keys reach every control, with the ring only for keys: `tests/journeys/frame.pw.ts` › `Tab reaches every control and the ring shows only for keyboard focus`
+- A card gives the focus back in Safari's first seconds too: `tests/journeys/give-focus.pw.ts` › `a card gives the focus back to the button that opened it while styles are on their way`. After a change to the page the focus goes through `giveFocus`, which `pnpm lint` checks
+- So do the picture viewer and a card over it: `tests/journeys/give-focus.pw.ts` › `a card over the picture viewer, then the viewer, give the focus back while styles are on their way`
 - The gamepad reaches every control: `tests/journeys/frame.pw.ts` › `the stand-in gamepad reaches every control`
 - Leaving while it loads, then coming back: `tests/journeys/frame.pw.ts` › `a page closed while it loads opens ready next time`
 - Fonts come from Ruken itself: `tests/journeys/frame.pw.ts` › `fonts come from the app's own address`
@@ -124,7 +126,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-signup.pw.ts` › `an adult visitor signs up with code, name, handle suggestions, and country then returns to their destination`
 - `tests/journeys/accounts-signup.pw.ts` › `an under-13 birth date shows the age refusal and stores nothing`
 - `tests/journeys/accounts-signup.pw.ts` › `a 13-year-old in Quebec sees the age refusal, which says 14, and nothing is stored or texted`
-- The youngest age is 13, and 14 in Quebec, on the server and at Chicago midnight on the birthday. Canada asks for the province before the text. A 13-year-old's account can't move to Quebec: `tests/features/accounts/accounts.pg.ts` and `tests/features/accounts/age.test.ts`
+- The youngest age is 13, and 14 in Quebec, on the server and at Chicago midnight on the birthday. Canada asks for the province before the text, and a press without one says `Pick your province first.` A 13-year-old's account can't move to Quebec: `tests/features/accounts/accounts.pg.ts` and `tests/features/accounts/age.test.ts`
 - `tests/journeys/accounts-signup.pw.ts` › `a closed country shows Tell me when and records the waitlist request without texting`
 
 - First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`
