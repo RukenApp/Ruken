@@ -82,7 +82,7 @@ it("keeps one call and one line for each case it looks at, and changes nothing a
   expect(await db.staffRecord.findMany()).toMatchObject([{ actor: "ai", actorId: null, action: "ai.decide", room: "reports", subjectKind: "review", subjectId: review, aiCallId: call.id }]);
   expect(await db.playerReview.findUniqueOrThrow({ where: { id: review } })).toEqual(before);
   expect(await db.reviewReport.count()).toBe(1);
-  expect(JSON.stringify([call, await db.staffRecord.findMany()])).not.toContain("password");
+  expect(JSON.stringify([{ ...call, costMicros: Number(call.costMicros) }, await db.staffRecord.findMany()])).not.toContain("password");
 });
 
 it("asks about a case once, and again when its words change", async () => {
@@ -134,6 +134,7 @@ it("stops at the month's limit, and at 50 in one go", async () => {
   expect(asked.map(({ text }) => text)).toEqual([0, 1, 2, 3, 4].map(i => "review: Too hard " + i));
   await setLimit(5_000_000n);
   expect([await look(), await look()]).toEqual([50, 5]);
+  await db.playerReview.deleteMany({ where: { id: { startsWith: "manyreview" } } });
   await db.user.deleteMany({ where: { id: { startsWith: "many" } } });
 });
 
