@@ -1,9 +1,12 @@
 import { systemClock } from "../../../lib/clock.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
-import { aiBudget, blot, findingsOn, type AiAbout } from "../../record/record.ts";
+import { aiBudget, blot, findingsOf, findingsOn, type AiAbout } from "../../record/record.ts";
 import { decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Seen } from "../finding.ts";
-import { isOn, keepFinding, openCases } from "../repository.ts";
+import { hiddenPosts, isOn, keepFinding, openCases, whoseHidden } from "../repository.ts";
+import type { HiddenPost } from "./held.browser.ts";
+import { ownFor } from "./record.ts";
+import type { Access } from "./shell.ts";
 
 type Ai = Pick<AppRoot, "ai">;
 /** A case the AI may have looked at. What it said before `since` was about something else. */
@@ -38,6 +41,13 @@ export async function seriousFirst<T extends object>(rows: T[], aboutOf: (row: T
     const found = said(aboutOf(row));
     return found ? { ...row, seen: seenAs(found) } : row;
   }));
+}
+
+/** What the AI hid until a person looks. */
+export async function hiddenQueue(access: Pick<Access, "staff" | "power">): Promise<HiddenPost[]> {
+  const rows = await hiddenPosts(), found = new Map((await findingsOf(rows.map(({ aiCallId }) => aiCallId))).map(said => [said.callId, viewOf(said)]));
+  return Promise.all(rows.map(async ({ aiCallId, postId, hiddenAt, ...row }) =>
+    ({ ...row, since: hiddenAt.toISOString(), ai: found.get(aiCallId), own: await ownFor(access, await whoseHidden(row.kind, postId)) })));
 }
 
 const AN_HOUR = 50, AT_ONCE = 5;

@@ -23,6 +23,13 @@ export function seenAs(said: Said): Seen {
   return said.verdict === "fine" ? "fine" : sureness === "sure" ? "serious" : "look";
 }
 
+/** How sure the AI has to be before it does anything alone (staff spec, section 6.3). */
+export const ALONE_AT = 95;
+export const REPORT_REASONS = ["not_for_kids", "hateful", "scam", "private_info", "other"] as const;
+/** The reason the AI hides a reported post for, or null when it may not. It gives the code it saw, or `other`. */
+export const hidesFor = (purpose: string, { verdict, sure, saw }: Said) => purpose !== "post" || verdict !== "no" || sure < ALONE_AT ? null
+  : REPORT_REASONS.find(reason => reason === saw) ?? "other";
+
 // One nobody and nothing has looked at could be anything, so it goes before one that looks fine.
 const ORDER = ["serious", "look", "lookOver", undefined, "fine"] as const;
 /** Which line says how a list is sorted. A list the AI saw none of keeps its own order. */

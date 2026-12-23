@@ -72,13 +72,13 @@ it("does nothing at all with no AI service", async () => {
 });
 
 it("keeps one call and one line for each case it looks at, and changes nothing about the case", async () => {
-  await say("Send me your password. [clearly bad: scam]");
+  await say("Send me your password. [maybe bad: scam]");
   await reportReview();
   const before = await db.playerReview.findUniqueOrThrow({ where: { id: review } });
   expect(await look()).toBe(1);
-  expect(asked).toEqual([{ purpose: "post", rule: expect.any(String), text: "review: Send me your password. [clearly bad: scam]" }]);
+  expect(asked).toEqual([{ purpose: "post", rule: expect.any(String), text: "review: Send me your password. [maybe bad: scam]" }]);
   const call = await db.aiCall.findFirstOrThrow();
-  expect(call).toMatchObject({ port: "decisions", adapter: "fake", purpose: "post", subjectKind: "review", subjectId: review, verdict: "no", sure: 97, answer: "scam" });
+  expect(call).toMatchObject({ port: "decisions", adapter: "fake", purpose: "post", subjectKind: "review", subjectId: review, verdict: "no", sure: 75, answer: "scam" });
   expect(await db.staffRecord.findMany()).toMatchObject([{ actor: "ai", actorId: null, action: "ai.decide", room: "reports", subjectKind: "review", subjectId: review, aiCallId: call.id }]);
   expect(await db.playerReview.findUniqueOrThrow({ where: { id: review } })).toEqual(before);
   expect(await db.reviewReport.count()).toBe(1);

@@ -4,12 +4,12 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
-import { decided, fingerprint, ownOf, receipted, recordOutcomes, waitingSince, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
+import { decided, fingerprint, ownOf, receipted, recordOutcomes, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
 import { appendRecord } from "../record/record.ts";
-import type { PostKind, ReviewChange, ReviewPage, ReviewRepository } from "./ports.ts";
+import type { PostKind, ReportReason, ReviewChange, ReviewPage, ReviewRepository } from "./ports.ts";
 import { reportLimit } from "./reports.ts";
 import { minimumSeconds } from "./rules.ts";
 import { reviewScore } from "./score.ts";
@@ -133,19 +133,62 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
     if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId }, data });
     else await tx.playerReview.update({ where: { id: reviewId }, data });
   }
-  const where = { reviewId, onAnswer: hidden && !onAnswer ? undefined : onAnswer };
-  const reports = await tx.reviewReport.findMany({ where, select: { userId: true, onAnswer: true } });
-  const primary = new Set(reports.filter(r => r.onAnswer === onAnswer).map(r => r.userId));
-  await recordOutcomes(tx, [...primary], onAnswer ? "answer" : "review", hidden ? "taken_down" : "left_up", now, post.userId);
-  if (hidden && !onAnswer) {
-    const others = reports.filter(r => r.onAnswer && !primary.has(r.userId));
-    await recordOutcomes(tx, others.map(r => r.userId), "answer", "taken_down", now, answer?.userId);
-  }
-  const { count } = await tx.reviewReport.deleteMany({ where });
+  const count = await closeReports(tx, change.post, reviewId, hidden, { review: review.userId, answer: answer?.userId }, now);
   await appendRecord(tx, { actor: "person", ...press, at: now, action: hidden ? "report.post.take_down" : "report.post.leave_up",
     room: "reports", subjectKind: change.post, subjectId: reviewId,
     detail: { reports: count, ...(decision.reason && { reason: decision.reason }) } });
   return { result: { hidden } };
+}
+
+/** Closes a post's reports, tells who made them, and answers how many. A review taken down closes those on its answer too. */
+async function closeReports(tx: Tx, kind: PostKind, reviewId: string, hidden: boolean, writers: Partial<Record<PostKind, string>>, now: Date) {
+  const onAnswer = kind === "answer", where = { reviewId, onAnswer: hidden && !onAnswer ? undefined : onAnswer };
+  const reports = await tx.reviewReport.findMany({ where, select: { userId: true, onAnswer: true } });
+  const primary = new Set(reports.filter(r => r.onAnswer === onAnswer).map(r => r.userId));
+  await recordOutcomes(tx, [...primary], kind, hidden ? "taken_down" : "left_up", now, writers[kind]);
+  if (hidden && !onAnswer) {
+    const others = reports.filter(r => r.onAnswer && !primary.has(r.userId));
+    await recordOutcomes(tx, others.map(r => r.userId), "answer", "taken_down", now, writers.answer);
+  }
+  return (await tx.reviewReport.deleteMany({ where })).count;
+}
+
+/**
+ * Hides a reported review or answer until a person looks, and answers who wrote it. It hides nothing, and answers null, once
+ * it is hidden already, its words have changed since `changedAt`, or no report on it is open.
+ */
+export async function hideReview(tx: Tx, kind: PostKind, id: string, changedAt: Date, reason: ReportReason, at: Date): Promise<string | null> {
+  const onAnswer = kind === "answer";
+  await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
+  const review = await tx.playerReview.findFirst({ where: { id, ...up, game: live, ...onAnswer && { answer: up }, reports: { some: { onAnswer, ...active } } },
+    select: { userId: true, changedAt: true, answer: { select: { userId: true, changedAt: true } } } });
+  const post = onAnswer ? review?.answer : review;
+  if (!post || +post.changedAt !== +changedAt) return null;
+  const data = { hiddenAt: at, hiddenById: null, hiddenReason: reason };
+  if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId: id }, data });
+  else await tx.playerReview.update({ where: { id }, data });
+  return post.userId;
+}
+
+/**
+ * A person's decision on a post nobody but the AI has hidden: it stays hidden, as if they had taken it down, or it shows again.
+ * Either way its reports close. The caller holds its open row in Held, and nothing else may call this. Answers who wrote it.
+ */
+export async function decideHiddenReview(tx: Tx, by: Decider, kind: PostKind, id: string, keep: boolean, at: Date): Promise<HiddenResult> {
+  const onAnswer = kind === "answer", mark = { userId: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
+  await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
+  const review = await tx.playerReview.findUnique({ where: { id }, select: { ...mark, answer: { select: mark } } });
+  const post = onAnswer ? review?.answer : review;
+  if (!review || !post?.hiddenAt || post.hiddenById) return "gone";
+  const press = await decided(tx, by, await whoseReview(kind, id, tx));
+  if (!press) return "own";
+  const data = keep ? { hiddenById: by.actorId } : { hiddenAt: null, hiddenReason: null };
+  if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId: id }, data });
+  else await tx.playerReview.update({ where: { id }, data });
+  const reports = await closeReports(tx, kind, id, keep, { review: review.userId, answer: review.answer?.userId }, at);
+  await appendRecord(tx, { actor: "person", ...press, at, action: keep ? "held.keep_hidden" : "held.put_back", room: "held", subjectKind: kind, subjectId: id,
+    detail: { reports, ...keep && { reason: post.hiddenReason! } } });
+  return { writer: post.userId };
 }
 
 /** One person's reports on a post. A review taken down closes those on its answer too, so for a review they count. */

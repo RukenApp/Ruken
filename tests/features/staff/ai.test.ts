@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { reasonsFor } from "../../../src/features/checks/checks.ts";
 import { askOf, decide } from "../../../src/features/staff/ai/decisions.ts";
 import { write, WRITE_BUDGET_MS } from "../../../src/features/staff/ai/writer.ts";
-import { bySeen, seenAs, sortedBy, viewOf, type Seen } from "../../../src/features/staff/finding.ts";
+import { bySeen, hidesFor, seenAs, sortedBy, viewOf, type Seen } from "../../../src/features/staff/finding.ts";
 import type { Clock } from "../../../src/lib/machines/budget.ts";
 import type { Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createFakeWriter, createOffWriter, SEEDED_QUESTIONS, type Writer } from "../../../src/lib/server/ai-writer.ts";
@@ -65,6 +65,16 @@ describe("what the AI writes", () => {
     const { clock, waits } = hurried();
     expect(await write({ name: "fake", write: () => new Promise(() => {}) }, ask, clock)).toEqual({ cannot: "unsure" });
     expect(waits).toEqual([WRITE_BUDGET_MS]);
+  });
+});
+
+describe("hiding a post alone", () => {
+  const bad = { verdict: "no", sure: 95, saw: "scam" } as const;
+  it("needs a reported post, a no, and 95 or more", () => {
+    expect(hidesFor("post", bad)).toBe("scam");
+    expect(hidesFor("post", { ...bad, saw: "seeded_clearly_bad" })).toBe("other");
+    for (const [purpose, said] of [["report", bad], ["game", bad], ["post", { ...bad, sure: 94 }], ["post", { ...bad, verdict: "unsure" }], ["post", { ...bad, verdict: "fine" }]] as const)
+      expect(hidesFor(purpose, said)).toBeNull();
   });
 });
 

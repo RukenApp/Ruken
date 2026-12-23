@@ -485,6 +485,8 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 - Once an hour the AI looks at what is reported and at games sent in, and writes what it found. It is asked a rule and the words, with phone numbers, emails and birth dates taken out: `tests/features/staff/ai.pg.ts` and `tests/features/staff/ai.test.ts`. With no AI service it does nothing, which is so in production today.
 - Each case in To check, Reports and Held shows what it found, how sure it is and what it would do. A person presses every button. To check and Reports put the most serious first once it has looked.
+- It hides a reported review, answer, topic or reply that it is sure is bad, and tells whoever wrote it: `tests/journeys/staff/ai.pw.ts` › `a clearly bad reported post is hidden until a person looks`. Each thing that must hold is in `tests/features/staff/hide.pg.ts`.
+- Only a person can put one back: `tests/journeys/staff/ai.pw.ts` › `a person puts a hidden post back`
 
 ### J. The Desk, the Owner room and Set up
 
