@@ -102,6 +102,21 @@ it("shows prices and no Buy while buying is paused, and only what you own while 
   } finally { await database.prisma.gameStoreOff.delete({ where: { gameId: id } }); }
 }));
 
+it("leaves the store out of a game page with nothing in it, but not for someone who owns an extra", () => inside(async () => {
+  const event = async (person: Viewer | null) => {
+    const game = await gamePage(slug, person);
+    return { url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
+      locals: { viewer: person, consent: { analytics: false }, root: { auth: { production: false }, privateFeed: () => null } } } as never;
+  };
+  const offAt = new Date("2026-12-19T12:00:00Z"), extras = database.prisma.gameExtra;
+  await extras.updateMany({ where: { gameId: id, offAt: null }, data: { offAt } });
+  try {
+    expect(await gameLoad(await event(null))).toMatchObject({ storeTile: null });
+    expect(await storeLoad(await event(null))).toMatchObject({ store: { state: "none", heading: "No extras yet" } });
+    expect(await gameLoad(await event(viewer))).toMatchObject({ storeTile: { more: "1 extra", extras: [{ code: "frog-island", state: "owned" }] } });
+  } finally { await extras.updateMany({ where: { gameId: id, offAt }, data: { offAt: null } }); }
+}));
+
 it("shows no trace of a store while buying is off, and a game is still told what its player owns", () => inside(async () => {
   const game = await gamePage(slug, viewer);
   const event = (production: boolean) => ({

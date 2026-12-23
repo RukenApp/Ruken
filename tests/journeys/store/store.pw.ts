@@ -54,10 +54,12 @@ test("a season that ended says so", async ({ page }) => {
   await expect(season.getByRole("button")).toHaveCount(0);
 });
 
-test("a game with nothing to sell says so", async ({ page }) => {
+test("a game with nothing to sell has no store on its page", async ({ page }) => {
   await openApp(page, "/g/test-orbit-hop");
-  const tile = page.locator('[data-store="tile"]');
-  await waitForState(tile, "none");
-  await expect(tile).toContainText("No extras yet");
-  await expect(tile.getByRole("button")).toHaveCount(0);
+  await waitForState(page.locator("[data-game-page]"), "ready");
+  await expect(page.locator("[data-store]")).toHaveCount(0);
+  await openApp(page, "/g/test-orbit-hop/store");
+  const store = page.locator('[data-store="page"]');
+  await waitForState(store, "none");
+  await expect(store).toContainText("No extras yet");
 });

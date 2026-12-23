@@ -72,9 +72,11 @@ function view({ state, step, rows }: Store, maker: string, w: StoreWords, langua
   return state === "open" ? { ...place, state: "ready" as const } : { ...place, state, heading: w.paused };
 }
 
-export function tileOf(store: Store, maker: string, w: StoreWords, language: string): StoreView {
+/** Null when there is nothing in it for this person: the game page leaves the store out (owner, 2026-12-23). */
+export function tileOf(store: Store, maker: string, w: StoreWords, language: string): StoreView | null {
   const all = view(store, maker, w, language), count = store.rows.length;
-  return { line: w.tile.from(maker), ...all, extras: all.extras.filter(row => !row.over).slice(0, 3), more: count ? w.tile.all(count) : undefined };
+  if (!count) return null;
+  return { line: w.tile.from(maker), ...all, extras: all.extras.filter(row => !row.over).slice(0, 3), more: w.tile.all(count) };
 }
 
 export function pageOf(store: Store, maker: string, w: StoreWords, language: string): StoreView {
