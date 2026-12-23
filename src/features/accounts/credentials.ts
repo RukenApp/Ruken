@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
+import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import type { RateLimiter } from "../../lib/server/rate-limit.ts";
 import { CLIENT_IP_HEADER, type Auth } from "./auth.ts";
 import { codesPausedFor, countWrongCode, hitPasswordChangeLimit } from "./auth-limits-plugin.ts";
@@ -85,7 +86,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure 
       if (!countryOf(field("country"))) return { outcome: "shutph" };
       const next = typedNumber(field("country"), field("phone"));
       if (!next || (!production && !isMadeUpNumber(next))) return { outcome: "shortph" };
-      if (await rows.hasAccount(next)) return { outcome: "usedph" };
+      if (await rows.isTaken(next, bannedPhoneKey(secret))) return { outcome: "usedph" };
       if (step === "phone") {
         // Keep signed-in changes separate from the sign-up address budget. The plugin still
         // applies the same per-number and per-address/number limits to both paths.

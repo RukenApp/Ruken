@@ -713,7 +713,7 @@ describe("every staff page and press checks a power", () => {
 
   it("holds in every route", () => {
     const routes = files("src/routes", /^\+(?:server|(?:page|layout)\.server)\.ts$/);
-    const lines = new Map(presses.map(({ press, lines }) => [press, Object.values(lines)]));
+    const lines = new Map(presses.map(({ press, lines, byKind }) => [press, byKind ? ["every_job"] : Object.values(lines)]));
     for (const path of routes) for (const [name, power] of Object.entries(powersOf(path))) {
       const wanted = lines.get(name + " " + addressOf(path))?.filter(known => Object.hasOwn(POWERS, known)) ?? [];
       if (wanted.length) expect(wanted, `${path} ${name} and its row in the press manifest`).toContain(power);

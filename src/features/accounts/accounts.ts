@@ -5,6 +5,7 @@ import { isSignInPausedFor } from "./sign-in-guards.ts";
 import { systemClock } from "../../lib/clock.ts";
 import type { AppRoot as Root } from "../../lib/server/root.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
 import { birthdayOf, database, repository, standingRows } from "./repository.ts";
 import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts } from "./deletion.ts";
@@ -21,7 +22,7 @@ import { makeAccount, removeHalfMadeAccount } from "./sign-up-account.ts";
 import * as computers from "./computer-keys.ts";
 
 export * from "./accounts.browser.ts";
-export { heldAt, staffRolesOf, type StandingRefusal } from "./repository.ts";
+export { closable, closeForGood, heldAt, lockComputers, staffRolesOf, type StandingRefusal } from "./repository.ts";
 export * from "./cookies.ts";
 export * from "./forward.ts";
 export { PUBLIC_AUTH_PATHS, CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER } from "./auth.ts";
@@ -73,7 +74,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   async function checkSignUp(number: string, browser: string, code: string, address: string) {
     if (!(await limiter.hit(`api:signup:${address}`, { max: 10, windowMs: 900_000 })).allowed) return "many" as const;
     const kept = await takePending(pending, { number, browser });
-    if (!kept || await rows.hasAccount(number)) return "old" as const;
+    if (!kept || await rows.isTaken(number, bannedPhoneKey(secret))) return "old" as const;
     const response = await postPhone("verify", address, { phoneNumber: number, code });
     if (!response.ok) return codeFailure(response);
     const { user } = await response.json();
@@ -121,7 +122,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       await keepPending(pending, { number, browser: input.browser, passwordHash, adultOn: new Date(age.adultOn) });
       const response = await postPhone("send-otp", input.address, { phoneNumber: number });
       if (!response.ok) return response.status === 429 ? "too-many" : "not-sent";
-      return await rows.hasAccount(number) ? "taken" : "sent";
+      return await rows.isTaken(number, bannedPhoneKey(secret)) ? "taken" : "sent";
     },
     checkSignUp,
     async finishSignUp(number: string, browser: string, code: string, address: string) {

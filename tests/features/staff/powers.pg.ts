@@ -25,7 +25,7 @@ const root = { files: new MemoryFileStore(), auth: { production: false }, play: 
   ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
-const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000";
+const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000", ASK = "asktoclose00000000000000";
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id;
 
 /** Each address, the jobs it opens for in 2.4's table, and the tick that opens it for someone else. */
@@ -72,6 +72,10 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/find": { ...lookers, press: { q: "+1 312 555 0100" } },
   "/api/staff/accounts/[id=id]/details": { params: { id: member }, ...lookers, press: { why: "help" } },
   "/api/staff/accounts/[id=id]/standing": { params: { id: member }, ...reports, press: { do: "strike", reason, note: "", step: "warning" } },
+  "/staff/safety": reports,
+  "/api/staff/asks": { jobs: checkers, press: { kind: "ban", account: member, reason, why: "Because." } },
+  // Someone who may ask but not answer can still take back what they asked.
+  "/api/staff/asks/[id=id]": { params: { id: ASK }, jobs: checkers, press: { do: "yes" } },
   "/api/staff/notes": { ...lookers, press: { account: member, words: "Because." } },
   "/api/staff/games/[slug]": { params: { slug: waiting }, ...games, press: { do: "take-down", reason: "Because." } },
   "/api/staff/reports/[slug]": { params: { slug }, ...reports, press: { do: "leave-up" } },
@@ -103,6 +107,7 @@ beforeAll(async () => {
   await db.mediaCheck.create({ data: { id: HELD, ownerId: "seed-member-one", kind: "photo", key: "photos/0123456789abcdef.jpg", state: "held", at } });
   await db.childSafetyCase.create({ data: { id: CASE, kind: "photo", subjectId: "gone", key: "photos/fedcba9876543210.jpg", lockedKey: "locked/one.jpg",
     sentAt: at, wasUp: true, uploaderId: member, facts: { name: "Test", signIns: [], joined: at.toISOString() }, lockedAt: at, lockedById: "job-checker", settledAt: at } });
+  await db.staffAsk.create({ data: { id: ASK, kind: "ban", subjectKind: "account", subjectId: member, why: "Because.", askedById: "job-checker", askedAt: at } });
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 
@@ -157,6 +162,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.gameReport.count(), await db.pageReport.count(), await db.pageTakedown.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
     await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
     await db.aiSpotCheck.count(), Number((await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).limitMicros),
+    await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.bannedPhone.count(),
   ]);
   const before = await rows();
   for (const [address, { press, jobs: open, tick }] of Object.entries(ADDRESSES)) {

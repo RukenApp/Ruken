@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import type { Viewer } from "./ports.ts";
 import { sessionDetails } from "./session-label.ts";
 import { hashNumber } from "./phone.ts";
@@ -30,6 +31,15 @@ export const heldAt = (now: Date) => ({ liftedAt: null, OR: [{ until: null }, { 
 /** Two can run at once. The first is the one that ends last, which is the one that counts: Postgres puts no end first. */
 const running = (now: Date) => ({ where: heldAt(now), orderBy: { until: "desc" } }) satisfies Prisma.User$holdsArgs;
 const longestHold = (now: Date) => ({ ...running(now), take: 1 }) satisfies Prisma.User$holdsArgs;
+
+/** A banned number as it is kept: a keyed hash of the whole number, so a copy of the table names nobody. */
+const bannedHash = (phoneNumber: string, key: Uint8Array) => createHmac("sha256", key).update(phoneNumber).digest("hex");
+/**
+ * Whether nobody can join with this number, because an account has it or because it was banned. Nothing says which, so a ban
+ * is never given away.
+ */
+export const isTaken = async (db: AccountDatabase, phoneNumber: string, key: Uint8Array) =>
+  !!await db.user.count({ where: { phoneNumber } }) || !!await db.bannedPhone.count({ where: { phoneHash: bannedHash(phoneNumber, key) } });
 
 export function repository(db: AccountDatabase, clock: Clock) {
   return {
@@ -75,12 +85,16 @@ export function repository(db: AccountDatabase, clock: Clock) {
     async replacePhone(viewer: Viewer, old: string, hash: string, phoneNumber: string) {
       try {
         const now = new Date(clock.epochMs());
-        return !!(await db.user.updateMany({
-          where: { id: viewer.userId, phoneNumber: old, status: "active",
-            accounts: { some: { providerId: "credential", password: hash } },
-            sessions: { some: { id: viewer.sessionId, expiresAt: { gt: now } } } },
-          data: { phoneNumber, phoneNumberVerified: true, phoneConfirmedAt: now },
-        })).count;
+        return await db.$transaction(async tx => {
+          // A ban holds this row until it has kept the number that is on it and ended the session asked for below.
+          await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${viewer.userId} FOR UPDATE`;
+          return !!(await tx.user.updateMany({
+            where: { id: viewer.userId, phoneNumber: old, status: "active",
+              accounts: { some: { providerId: "credential", password: hash } },
+              sessions: { some: { id: viewer.sessionId, expiresAt: { gt: now } } } },
+            data: { phoneNumber, phoneNumberVerified: true, phoneConfirmedAt: now },
+          })).count;
+        });
       } catch (error) {
         if (isUniqueViolation(error)) return false;
         throw error;
@@ -140,7 +154,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
     // Only a verified reset clears this device's password attempts. Other limits and devices stay intact.
     clearPasswordAttempts: (numberHash: string, address: string) =>
       db.rateLimit.deleteMany({ where: { key: `api:auth:/sign-in/phone-number:${address}:${numberHash}` } }),
-    hasAccount: async (phoneNumber: string) => !!await db.user.count({ where: { phoneNumber } }),
+    isTaken: (phoneNumber: string, key: Uint8Array) => isTaken(db, phoneNumber, key),
     async whoIs(id: string) {
       const user = await db.user.findUniqueOrThrow({ where: { id }, select: {
         phoneNumber: true, makerPage: { select: { handle: true } },
@@ -550,7 +564,7 @@ async function lockStanding(tx: StandingTx, userId: string, now: Date) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
   const user = await tx.user.findUnique({ where: { id: userId }, select: {
     status: true, staffMember: { select: { endedAt: true } }, staffAssignments: { take: 1, select: { id: true } },
-    holds: { ...running(now), select: { id: true, kind: true, until: true } },
+    holds: { ...running(now), select: { id: true, kind: true, until: true, madeById: true } },
   } });
   const holds = user?.holds ?? [], hold = holds[0] ?? null;
   const refusal = !user || user.status === "deleted" ? "missing" as const
@@ -559,6 +573,36 @@ async function lockStanding(tx: StandingTx, userId: string, now: Date) {
     : user.staffMember && !user.staffMember.endedAt || user.staffAssignments.length ? "staff" as const
     : hold?.kind === "for_good" ? "gone" as const : null;
   return { refusal, hold, holds };
+}
+
+/**
+ * Why an account can't be closed for good, or null when it can, and who made the suspension that runs. It locks the account.
+ * One whose owner asked to delete it can be closed: their number would be free to join with again once it was gone.
+ */
+export async function closable(tx: StandingTx, userId: string, now: Date) {
+  const { refusal, hold } = await lockStanding(tx, userId, now);
+  const no = hold?.kind === "for_good" ? "gone" as const : refusal === "leaving" ? null : refusal;
+  return { refusal: no, heldById: hold?.madeById ?? null };
+}
+
+/**
+ * Closes an account for good, in the transaction of the yes that does it. That transaction takes `lockComputers` before it
+ * locks any account, the order deleting one takes them in, so a computer that is collecting its key either has it already, and
+ * loses it here, or finds the account held. `calledById` is who asked for it.
+ */
+export async function closeForGood(tx: StandingTx, userId: string, { reason, calledById, at, phoneKey }: {
+  reason: StrikeReason; calledById: string; at: Date; phoneKey: Uint8Array;
+}): Promise<Awaited<ReturnType<typeof closable>>["refusal"]> {
+  const { refusal } = await closable(tx, userId, at);
+  if (refusal) return refusal;
+  const { phoneNumber } = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneNumber: true } });
+  await tx.accountHold.create({ data: { userId, kind: "for_good", reason, fromAt: at, madeById: calledById } });
+  if (phoneNumber) await tx.bannedPhone.createMany({ data: [{ phoneHash: bannedHash(phoneNumber, phoneKey), at }], skipDuplicates: true });
+  await tx.session.deleteMany({ where: { userId } });
+  await tx.computerKey.deleteMany({ where: { userId } });
+  await tx.computerSignIn.deleteMany({ where: { userId } });
+  await tell(tx, { userId, kind: "hold", reason, at });
+  return null;
 }
 
 /** What staff decide about an account. Each press is one transaction with its record line and what the person is told. */
@@ -575,18 +619,30 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
         db.accountStrike.findMany({ where: { userId }, orderBy: [{ givenAt: "desc" }, { id: "desc" }],
           select: { id: true, reason: true, note: true, givenAt: true, fadesAt: true, liftedAt: true } }),
         db.accountHold.findMany({ where: { userId }, orderBy: [{ fromAt: "desc" }, { id: "desc" }],
-          select: { id: true, reason: true, fromAt: true, until: true, liftedAt: true } }),
+          select: { id: true, reason: true, fromAt: true, until: true, liftedAt: true, madeById: true } }),
         db.user.count({ where: { id: userId, OR: [{ staffMember: { is: { endedAt: null } } }, { staffAssignments: { some: {} } }] } }),
       ]);
       const ends = ({ until }: { until: Date | null }) => until?.getTime() ?? Infinity;
-      const states = holds.map(({ liftedAt, ...hold }) => ({ ...hold,
-        state: liftedAt ? "lifted" as const : ends(hold) <= at.getTime() ? "ended" as const : "now" as const }));
+      const states = holds.map(({ id, reason, fromAt, until, liftedAt }) => ({ id, reason, fromAt, until,
+        state: liftedAt ? "lifted" as const : ends({ until }) <= at.getTime() ? "ended" as const : "now" as const }));
+      const hold = states.filter(({ state }) => state === "now").reduce<(typeof states)[number] | null>((last, one) => last && ends(last) >= ends(one) ? last : one, null);
       return {
         next: nextStep(strikes, at), onStaff: onStaff > 0, holds: states,
         strikes: strikes.map(({ liftedAt, ...strike }) => ({ ...strike, state: strikeState({ ...strike, liftedAt }, at) })),
-        /** The one that ends last, as `longestHold` picks it. */
-        hold: states.filter(({ state }) => state === "now").reduce<(typeof states)[number] | null>((last, one) => last && ends(last) >= ends(one) ? last : one, null),
+        /** The one that ends last, as `longestHold` picks it, and who made it. */
+        hold, heldById: holds.find(({ id }) => id === hold?.id)?.madeById ?? null,
       };
+    },
+
+    /** Everyone's suspensions, newest first: every one that runs, up to 200, and the last 50 that ended or were lifted. */
+    async everyone() {
+      const at = now(), orderBy = [{ fromAt: "desc" as const }, { id: "desc" as const }];
+      const select = { id: true, userId: true, reason: true, fromAt: true, until: true, liftedAt: true, madeById: true, liftedById: true, user: { select: { name: true } } } as const;
+      const [on, over] = await Promise.all([
+        db.accountHold.findMany({ where: heldAt(at), orderBy, take: 200, select }),
+        db.accountHold.findMany({ where: { OR: [{ liftedAt: { not: null } }, { until: { lte: at } }] }, orderBy, take: 50, select }),
+      ]);
+      return { on, over };
     },
 
     /**
