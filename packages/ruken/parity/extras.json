@@ -10,7 +10,7 @@
   },
   {
     "id": "extras-add",
-    "browser": "Add an extra. A price is like 2.99. A last day like 2027-03-31 makes it a season pass",
+    "browser": "Add an extra. A price is like 2.99. A last day like 2027-03-31 makes it a season pass. Its code, like frog-island, comes from its name unless you give one",
     "command": "extras add",
     "mcp": "add_extra",
     "endpoint": "POST /api/v1/games/<game>/extras",
@@ -21,7 +21,7 @@
   },
   {
     "id": "extras-change",
-    "browser": "Change an extra. Players keep the one in the store until the change is checked. The last day none makes it something to keep",
+    "browser": "Change an extra. Players keep the one in the store until the change is checked. The last day none makes it something to keep. A new code works until it is first sent for a check",
     "command": "extras change",
     "mcp": "change_extra",
     "endpoint": "PATCH /api/v1/games/<game>/extras/<code>",

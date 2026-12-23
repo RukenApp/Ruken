@@ -20,7 +20,7 @@ import numbers from "../parity/numbers.json" with { type: "json" };
 /** @typedef {{name?:string, arguments?:Record<string,unknown>}} Params */
 /** @type {Record<string, string>} */
 const inputs = {
-  extras: "game", "extras add": "game name --says --price --until", "extras change": "game code --name --says --price --until",
+  extras: "game", "extras add": "game name --code --says --price --until", "extras change": "game code --name --newCode --says --price --until",
   "extras picture": "game code file", "extras take-off": "game code", "extras put-back": "game code", "extras remove": "game code",
   inbox: "game", "inbox read": "game thread", "inbox answer": "game thread --words", "inbox report": "game thread message --reason --note",
   reviews: "game", "reviews answer": "game review words", "reviews report": "game review reason --note",
@@ -107,7 +107,8 @@ async function call(main, ctx, params) {
       argv.push("--tell-followers", value ? "on" : "off");
       continue;
     }
-    if (flag && value !== false) argv.push("--" + key);
+    // `code` already says which extra to change.
+    if (flag && value !== false) argv.push("--" + (key === "newCode" ? "code" : key));
     if (key === "new") continue;
     if (key === "on") argv.push(value ? "on" : "off");
     else if (Array.isArray(value)) argv.push(value.join(",") || "none");

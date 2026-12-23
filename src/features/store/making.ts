@@ -3,7 +3,7 @@ import type { FileStore } from "../../lib/files/store.ts";
 import { makeFormat } from "../../lib/words/format.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
-import { codeFrom, GameError, PICTURE_MAX_BYTES, storePicture, text, uploadBytes, type MakerGame } from "../games/games.ts";
+import { codeFrom, GameError, isCode, PICTURE_MAX_BYTES, storePicture, text, uploadBytes, type MakerGame } from "../games/games.ts";
 import { changingExtras, extrasFor, type ExtraAnswers, type ExtraStore, type Which } from "./selling-repository.ts";
 import { EXTRA_PRICES, takeHome } from "./take-home.ts";
 
@@ -32,9 +32,13 @@ function lastDayFrom(value: unknown, clock: Clock) {
 
 /** What a maker said, checked. Only what they said is in it, and anything Ruken didn't ask is refused. */
 function answersIn(input: Record<string, unknown>, clock: Clock): Partial<ExtraAnswers> {
-  const { kind, lastDay, name, says, priceCents, picture, ...other } = input, said: Partial<ExtraAnswers> = {};
+  const { code, kind, lastDay, name, says, priceCents, picture, ...other } = input, said: Partial<ExtraAnswers> = {};
   // A picture is sent as a file. Here it can only be taken away.
   if (!Object.keys(input).length || Object.keys(other).length || (picture !== undefined && picture !== null)) throw new GameError(w.failed);
+  if (code !== undefined) {
+    if (!isCode(code)) throw new GameError(w.wrong.code);
+    said.code = code;
+  }
   if (kind !== undefined) {
     if (kind !== "keep" && kind !== "pass") throw new GameError(w.wrong.kind);
     said.kind = kind;
@@ -52,9 +56,8 @@ function answersIn(input: Record<string, unknown>, clock: Clock): Partial<ExtraA
   return said;
 }
 
-/** A code made from a name, which no other extra of the game has: accepted or not, on sale or not. */
-async function codeFor(extras: ExtraStore, name: string, mine?: string) {
-  const code = codeFrom(name);
+/** The code its maker gave, or one made from the name. No other extra of the game has it: accepted or not, on sale or not. */
+async function codeFor(extras: ExtraStore, { name = "", code = codeFrom(name) }: Partial<ExtraAnswers>, mine?: string) {
   if (!code) throw new GameError(w.wrong.noCode);
   const { extra, draft } = await extras.extraBy({ code });
   if (extra || (draft && draft.id !== mine)) throw new GameError(w.wrong.codeUsed, 409);
@@ -74,8 +77,11 @@ async function change(extras: ExtraStore, which: Which, said: Partial<ExtraAnswe
   const { extra, draft } = await extras.extraBy(which), was = draft ?? extra;
   if (!was) throw missing();
   dayNeedsPass(said, was.kind);
-  // The code follows the name until the extra is sent. After that the game's own code may use it.
-  const next = said.name && draft && !extra && !draft.version ? { ...said, code: await codeFor(extras, said.name, draft.id) } : said;
+  // Once an extra is sent, the game's own code may use its code. Until then it follows the name, unless the maker gave another.
+  const unsent = draft && !extra && !draft.version;
+  if (said.code && said.code !== was.code && !unsent) throw new GameError(w.wrong.codeSent, 409);
+  const next = unsent && (said.code || (said.name && (!draft.code || draft.code === codeFrom(draft.name ?? ""))))
+    ? { ...said, code: await codeFor(extras, said, draft.id) } : said;
   if (draft) await extras.saveDraft(draft.id, next);
   else if (extra) {
     const { id: extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version } = extra;
@@ -130,13 +136,13 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
 
   return {
     list: async () => view(await extrasFor(owner.id), clock),
-    /** A new extra with whatever its maker has said so far. It has a code once it has a name. */
+    /** A new extra with whatever its maker has said so far. It has a code once it has a name, or its maker gives one. */
     async add(input: Record<string, unknown>) {
-      const said = answersIn(input, clock), { name, kind = "keep" } = said;
+      const said = answersIn(input, clock), { kind = "keep" } = said;
       dayNeedsPass(said, kind);
       return changingExtras(owner, async extras => {
         if (await extras.inStore() >= EXTRAS_MAX) throw new GameError(w.store.full);
-        return read(extras, await extras.addDraft({ ...said, kind, ...(name && { code: await codeFor(extras, name) }) }));
+        return read(extras, await extras.addDraft({ ...said, kind, ...((said.name ?? said.code) && { code: await codeFor(extras, said) }) }));
       });
     },
     change: async (which: Which, input: Record<string, unknown>) => tidy(await save(which, answersIn(input, clock))),

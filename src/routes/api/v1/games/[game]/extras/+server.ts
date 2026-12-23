@@ -8,7 +8,7 @@ export const GET = onGame(async ({ event, game }) =>
 
 export const POST = onGame(async ({ event, game }) => {
   const input = await readJson(event.request) ?? {};
-  // Its code, made from its name, is the only way to say which extra here.
+  // Its code, which its maker gives or its name makes, is the only way to say which extra here.
   if (input.name === undefined) return problem(400, pickSellingWords("en").wrong.name);
   return Response.json(await makingExtras(event.locals.root.files, game).add(input), { status: 201 });
 });

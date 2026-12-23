@@ -933,7 +933,12 @@ it("makes an extra from the terminal, and only for the maker's own game", async 
     expect(await cli(0, "lily-pond")).toBe("Nothing in the store yet.\n");
     expect(await cli(0, "add", "lily-pond", "Frog Island", "--says", "Twelve new levels.", "--price", "2.99"))
       .toBe(`frog-island · ${levels} · No picture · Not finished${says}\n`);
-    expect(await cli(1, "add", "lily-pond", "Frog Island")).toContain("Your game already uses that code. Pick another name.");
+    expect(await cli(1, "add", "lily-pond", "Frog Island")).toContain("Your game already uses that code. Pick another name or code.");
+    expect(await cli(1, "add", "lily-pond", "カエルの島")).toContain("Give it a code yourself, like frog-island.");
+    expect(await cli(1, "add", "lily-pond", "カエルの島", "--code", "Kaeru")).toContain("A code has small letters, numbers and dashes, up to 40.");
+    expect(await cli(0, "add", "lily-pond", "カエルの島", "--code", "kaeru")).toContain("kaeru · カエルの島 · ");
+    expect(await cli(0, "change", "lily-pond", "kaeru", "--code", "kaeru-island")).toContain("kaeru-island · カエルの島 · ");
+    expect(await cli(0, "remove", "lily-pond", "kaeru-island")).toContain("Deleted.");
     expect(await cli(1, "add", "lily-pond", "Hats", "--price", "3")).toContain("Pick one of these prices: $0.99, $1.99");
     expect(await cli(0, "picture", "lily-pond", "frog-island", file)).toContain("Has a picture");
     const { publicId, id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug: "lily-pond" } });

@@ -10,6 +10,7 @@ import { plain } from "./social.js";
  */
 const flags = {
   "--name": name => ({ name }),
+  "--code": code => ({ code }),
   "--says": says => ({ says }),
   // Ruken knows the prices and answers with them, so an old version of this never refuses a new one.
   "--price": price => ({ priceCents: /^\$?\d+\.\d\d$/.test(price) ? Number(price.replace(/[$.]/g, "")) : null }),

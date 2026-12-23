@@ -179,6 +179,9 @@ it("makes extras through the CLI and MCP with the same requests, and sends none 
       ["extras add pond Frog --price three", "add_extra", { name: "Frog", price: "three" }, "POST", base, { name: "Frog", priceCents: null }, shown],
       ["extras change pond frog-island --name Frog --until 2027-03-31", "change_extra", { code, name: "Frog", until: "2027-03-31" }, "PATCH", one,
         { name: "Frog", kind: "pass", lastDay: "2027-03-31" }, shown],
+      // The AI tool says a new code apart from the one that says which extra.
+      ["extras add pond Frog --code pond-frog", "add_extra", { name: "Frog", code: "pond-frog" }, "POST", base, { name: "Frog", code: "pond-frog" }, shown],
+      ["extras change pond frog-island --code pond-frog", "change_extra", { code, newCode: "pond-frog" }, "PATCH", one, { code: "pond-frog" }, shown],
       ["extras change pond frog-island --until none", "change_extra", { code, until: "none" }, "PATCH", one, { kind: "keep" }, shown],
       ["extras picture pond frog-island remove", "set_extra_picture", { code, file: "remove" }, "PATCH", one, { picture: null }, shown],
       ["extras take-off pond frog-island", "take_extra_off", { code }, "POST", one + "/state", { action: "take-off" }, shown],

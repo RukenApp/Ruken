@@ -13,8 +13,8 @@ const said = extra => [extra.name ?? "No name yet",
   extra.picture ? "Has a picture" : "No picture", extra.words].join(" · ") + `\n  ${extra.says ?? "Doesn't say what players get yet"}`;
 
 export const extras = {
-  usage: `${PREFIX} extras <game> | extras add <game> "<name>" [--says "<text>"] [--price <dollars>] [--until <YYYY-MM-DD>] | ` +
-    `extras change <game> <code> [--name "<name>"] [--says "<text>"] [--price <dollars>] [--until <YYYY-MM-DD|none>] | ` +
+  usage: `${PREFIX} extras <game> | extras add <game> "<name>" [--code <code>] [--says "<text>"] [--price <dollars>] [--until <YYYY-MM-DD>] | ` +
+    `extras change <game> <code> [--name "<name>"] [--code <new code>] [--says "<text>"] [--price <dollars>] [--until <YYYY-MM-DD|none>] | ` +
     "extras picture <game> <code> <file|remove> | extras take-off|put-back|remove <game> <code>",
   summary: "List, add or change what players can buy in your game.",
   empty: "Nothing in the store yet.",

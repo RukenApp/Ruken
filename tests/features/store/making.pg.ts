@@ -75,7 +75,8 @@ it("refuses an answer Ruken didn't ask for, in words that say what to do", () =>
     [{ name: " " }, name], [{ name: "a".repeat(41) }, name], [{ says: "a".repeat(301) }, says],
     // A terminal's escape and half a letter.
     ...["\u001b[31m", "\ud83d"].flatMap(bad => [[{ name: "Hats" + bad }, name], [{ says: bad + "Hats" }, says]] as const),
-    ...["★", "カエルの島"].map(other => [{ name: other }, "Its code comes from its name, so the name needs a letter from A to Z or a number."] as const),
+    ...["★", "カエルの島"].map(other => [{ name: other }, "This name has no letter from A to Z and no number to make a code from. Give it a code yourself, like frog-island."] as const),
+    ...["", "Frog", "frog--island", "frog_island", "a".repeat(41), 7, null].map(code => [{ name: "Hats", code }, "A code has small letters, numbers and dashes, up to 40."] as const),
     ...[300, "299", null].map(priceCents => [{ priceCents }, prices] as const),
     ...["2026-12-20", "2027-12-21", "2027-02-30", "soon"].map(lastDay => [{ kind: "pass", lastDay }, "Pick a day from tomorrow to a year from now."] as const),
   ] as const) await expect(making.add(input), JSON.stringify(input)).rejects.toMatchObject({ status: 400, message });
@@ -85,7 +86,7 @@ it("refuses an answer Ruken didn't ask for, in words that say what to do", () =>
 }));
 
 it("gives a code to one extra of a game, whether a draft or an accepted one has it", () => inside(async () => {
-  const { owner, making } = await shop(), used = { status: 409, message: "Your game already uses that code. Pick another name." };
+  const { owner, making } = await shop(), used = { status: 409, message: "Your game already uses that code. Pick another name or code." };
   await accepted(owner, "frog-island", { offAt: new Date(clock.epochMs()) });
   await expect(making.add({ name: "Frog Island" })).rejects.toMatchObject(used);
   // Two at once: the second waits for the first, then finds its code.
@@ -96,6 +97,31 @@ it("gives a code to one extra of a game, whether a draft or an accepted one has 
   expect((await drafts(owner)).map(({ code }) => code).sort()).toEqual(["party-hats", "rain-levels"]);
   // Another game may use the same codes.
   expect(await (await shop()).making.add({ name: "Frog Island" })).toMatchObject({ code: "frog-island" });
+}));
+
+it("takes a code from its maker, which stays when the name changes, until it was sent", () => inside(async () => {
+  const { owner, making } = await shop(), used = { status: 409, message: "Your game already uses that code. Pick another name or code." };
+  const { id } = await making.add({ name: "カエルの島", code: "kaeru" });
+  expect(await making.change({ code: "kaeru" }, { name: "Frog Island" })).toMatchObject({ id, code: "kaeru", name: "Frog Island" });
+  // A given code is checked as one from a name is, and one that came from the name still follows it.
+  await accepted(owner, "party-hats");
+  await making.add({ name: "Rain Levels" });
+  for (const code of ["party-hats", "rain-levels"]) {
+    await expect(making.add({ name: "Snow", code })).rejects.toMatchObject(used);
+    await expect(making.change({ id }, { code })).rejects.toMatchObject(used);
+  }
+  await expect(making.change({ code: "rain-levels" }, { name: "雨" })).rejects.toMatchObject({ status: 400 });
+  expect(await making.change({ code: "rain-levels" }, { name: "雨", code: "ame" })).toMatchObject({ code: "ame", name: "雨" });
+  // Before there is a name, too, as Studio may ask.
+  const early = await making.add({ kind: "keep", code: "early" });
+  expect(await making.change({ id: early.id }, { name: "Snow Levels" })).toMatchObject({ code: "early", name: "Snow Levels" });
+  // Once sent, or accepted, the game may use it.
+  const fixed = { status: 409, message: "Its code can't change after you send it for a check, because your game may use it." };
+  await making.change({ id }, { says: "Ten levels.", priceCents: 299 });
+  await database.prisma.extraDraft.update({ where: { id }, data: { state: "waiting", version: 1, sentAt: new Date(clock.epochMs()) } });
+  for (const code of ["kaeru", "party-hats"]) await expect(making.change({ code }, { code: "new-code" })).rejects.toMatchObject(fixed);
+  expect(await making.change({ code: "kaeru" }, { code: "kaeru", name: "島" })).toMatchObject({ code: "kaeru", name: "島", state: "draft" });
+  expect((await drafts(owner)).map(({ code }) => code).sort()).toEqual(["ame", "early", "kaeru"]);
 }));
 
 it("changes an accepted extra beside it, from its version, and nothing players see", () => inside(async () => {
