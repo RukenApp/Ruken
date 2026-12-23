@@ -1,4 +1,4 @@
-import { actionLimit, decided, fingerprint, ownOf, receipted, type Decider } from "../actions/actions.ts";
+import { actionLimit, decided, fingerprint, receipted, type Decider, type Whose } from "../actions/actions.ts";
 import { activityWindows } from "./activity.ts";
 import { apartSql, friendsSee, relationTo, setFriendsSee, type FriendsSee } from "../people/people.ts";
 import { createHash, createHmac } from "node:crypto";
@@ -40,7 +40,13 @@ async function lockPage(tx: Prisma.TransactionClient, userId: string) {
   return id;
 }
 
-/** Puts a picture on a page the caller has locked, and answers the old one, whose file is deleted after the commit. */
+/** Out of use, by nobody's decision: private until `forgetPictures` is told its file is gone. */
+const retired = { state: "refused", why: null, decidedAt: null, decidedById: null } as const;
+
+/**
+ * Puts a picture on a page the caller has locked, and answers the old one, whose file is deleted after the commit. A key
+ * with no row is served to anyone, so while Ruken has the page down the old one keeps a row, refused by nobody.
+ */
 async function swapPicture(tx: Prisma.TransactionClient, userId: string, pageId: string, kind: PictureKind, key: string | null): Promise<Unused[]> {
   let old: string | null;
   if (kind === "photo") {
@@ -52,8 +58,14 @@ async function swapPicture(tx: Prisma.TransactionClient, userId: string, pageId:
       VALUES (${pageId}, ${key}, NOW()) ON CONFLICT ("pageId")
       DO UPDATE SET "bannerKey" = EXCLUDED."bannerKey", "changedAt" = NOW()`;
   }
-  if (old && old !== key) await tx.mediaCheck.deleteMany({ where: { kind, key: old } });
-  return old && old !== key ? [{ key: old }] : [];
+  if (!old || old === key) return [];
+  if (await openTakedown(tx, userId)) {
+    const { id } = await tx.mediaCheck.upsert({ where: { kind_key: { kind, key: old } },
+      create: { ownerId: userId, kind, key: old, at: new Date(), ...retired }, update: retired, select: { id: true } });
+    return [{ key: old, id }];
+  }
+  await tx.mediaCheck.deleteMany({ where: { kind, key: old } });
+  return [{ key: old }];
 }
 
 /**
@@ -65,7 +77,7 @@ async function retire(tx: Prisma.TransactionClient, ownerId: string, kind: Pictu
   const rows = await tx.mediaCheck.findMany({
     where: { ownerId, kind, state: { not: "shown" }, at: { lt: before } }, select: { id: true, key: true, aiCallId: true } });
   await tx.mediaCheck.updateMany({ where: { id: { in: rows.map(row => row.id) } },
-    data: { state: "refused", why: null, decidedAt: null, decidedById: null } });
+    data: retired });
   return rows.map(({ id, key, aiCallId }) => aiCallId ? { id, key } : { key });
 }
 
@@ -341,6 +353,12 @@ export async function reportedPages(db = prisma()) {
   return pages.map(reportedOf);
 }
 
+/** Whose case a page is: its owner's, and everyone's who reported it. */
+export async function whosePage(pageUserId: string, db: Prisma.TransactionClient = prisma()): Promise<Whose> {
+  const reports = await db.pageReport.findMany({ where: { pageUserId }, select: { userId: true } });
+  return { writer: pageUserId, reporters: reports.map(({ userId }) => userId) };
+}
+
 /** One page as its case shows it, with the links that are up. */
 export async function reportedPage(handle: string, db = prisma()) {
   const found = await db.makerPage.findUnique({ where: { handle }, select: reportedSelect });
@@ -361,7 +379,7 @@ export function decidePage(handle: string, by: Decider, version: string, call: P
     const { userId: pageUserId } = found;
     await tx.$queryRaw`SELECT id FROM "PageReport" WHERE "pageUserId" = ${pageUserId} ORDER BY id FOR UPDATE`;
     const { reports, ...page } = reportedOf(await tx.makerPage.findUniqueOrThrow({ where: { userId: pageUserId }, select: reportedSelect }));
-    const press = await decided(tx, by, ownOf(pageUserId, reports, by.actorId));
+    const press = await decided(tx, by, await whosePage(pageUserId, tx));
     if (!press) return "missing";
     if (!reports.length || page.version !== version) return "changed";
     const at = new Date(clock.epochMs()), down = call.do === "take-down", why = call.why ? blot(call.why, at) : undefined;

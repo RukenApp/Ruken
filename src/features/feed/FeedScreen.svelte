@@ -2,8 +2,8 @@
 <script lang="ts">
   import { feedEvents } from "./feed-events.ts";
   import { getContext, onDestroy, tick, untrack } from "svelte";
-  import { goto, invalidateAll } from "$app/navigation";
-  import { resolve } from "$app/paths";
+  import { goto, invalidate, invalidateAll, preloadData } from "$app/navigation";
+  import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import { loader } from "../../lib/machines/loader.ts";
@@ -92,6 +92,9 @@
   }
   export function restore(saved?: ReturnType<typeof capture>) {
     if (!saved?.items.length || signedIn !== saved.signedIn) return;
+    // A first page still on its way is not for this list.
+    request?.abort();
+    request = undefined;
     list = { ...append(emptyList<FeedClip>(), { clips: saved.items, next: saved.next }), end: saved.end };
     machine = loader.create("ready");
     index = Math.min(Math.max(0, saved.index), saved.items.length - 1);
@@ -137,8 +140,35 @@
     const video = document.querySelector<HTMLVideoElement>("[data-current=true] video");
     if (video) sound.tap(video);
   }
+  // The last thing someone does wins. Kit gives a press its turn only when the server has said which page it is for, so
+  // an early press could take the screen from a later one. So a page loads to one side, and the account sheet gets its
+  // answer, and each goes ahead only if nothing else has moved since.
+  let moves = 0;
+  let picked = $derived(tab);
+  function stay() {
+    picked = tab;
+    return ++moves;
+  }
+  const asked: string[] = [];
+  async function go(path: string, options?: Parameters<typeof goto>[1]) {
+    const mine = stay();
+    try {
+      // Kit keeps an answer nobody went to, and a request that is stuck, for the next time the page is asked for.
+      // Invalidating throws that away. This matches no load, so none runs again, and `true` keeps the page's state.
+      if (asked.includes(path)) await invalidate(() => false, true);
+      if (mine !== moves) return;
+      asked.push(path);
+      await preloadData(path);
+    } catch {
+      if (mine === moves) stay();
+    }
+    if (mine !== moves) return;
+    if (item) sound.leave();
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
+    void goto(path, options);
+  }
   function openGame() {
-    if (item) void goto(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
+    if (item) void go(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
   }
   function remove(slug: string, undoId?: string) {
     if (busy) return;
@@ -179,13 +209,15 @@
     task.tap();
   }
   function press(kind: string, replay = false) {
-    if (kind === "studio") return void goto(resolve("/studio"));
+    // A mark on the clip leaves a tab on its way alone. Anything else opens something that tab would take away.
+    if (!signedIn || !["like", "save", "repost", "follow", "wishlist", "remove"].includes(kind)) stay();
+    if (kind === "studio") return void go(resolve("/studio"));
     if (kind === "inbox" && signedIn) {
-      void goto(resolve("/inbox"));
+      void go(resolve("/inbox"));
       return;
     }
     if (kind === "you" && signedIn) {
-      void goto(resolve("/me"));
+      void go(resolve("/me"));
       return;
     }
     if (kind === "game") return openGame();
@@ -208,7 +240,7 @@
       if (signedIn) {
         const box = document.querySelector("[data-current=true] video")?.getBoundingClientRect();
         const playFrom = box && { left: box.left, top: box.top, width: box.width, height: box.height };
-        void goto(resolve("/play/[slug]", { slug: item.slug }), { state: { playFrom } });
+        void go(resolve("/play/[slug]", { slug: item.slug }), { state: { playFrom } });
         return;
       }
     }
@@ -230,10 +262,13 @@
     if (item) shareVia(key, w.message(item.name), link);
   }
   let sendingAfterSignIn = false;
-  function account(path: "/sign-in" | "/sign-up") {
+  async function account(path: "/sign-in" | "/sign-up") {
+    const mine = stay();
     const address = page.url.pathname + page.url.search;
     const next = sendingAfterSignIn ? address : destination(address);
     close(true);
+    await match(path).catch(() => {});
+    if (mine !== moves) return;
     void goto(resolve(`${path}?next=${encodeURIComponent(next)}`), {
       shallow: true, reset: false, state: { account: true, revealed: page.state.revealed },
     });
@@ -258,10 +293,14 @@
   const make = () => account("/sign-up");
   function choose(value: string) {
     const next = TABS.find((t) => t.key === value);
-    if (next && (next.key !== tab || page.url.pathname !== next.href)) {
-      if (item) sound.leave();
-      void goto(resolve(next.href), { reset: false });
-    }
+    if (!next || (next.key === tab && page.url.pathname === next.href)) return stay();
+    void go(resolve(next.href), { reset: false });
+    picked = next.key;
+  }
+  // The tab list says nothing when the lit tab is pressed. That one stops whatever is on its way, and a stuck tab goes
+  // out here, so the same press asks for it again.
+  function pressLit(event: Event) {
+    if (event.target instanceof Element && event.target.closest("[role=tab][aria-selected=true]")) stay();
   }
   function step(by: 1 | -1 | null) {
     const next = by && tabFrom(tab, by);
@@ -398,6 +437,7 @@
     failed = bad;
   }
   onDestroy(() => {
+    moves++;
     actions.leave();
     request?.abort();
     request = undefined;
@@ -407,7 +447,9 @@
 
 <svelte:window
   ononline={() => { if (offline && item) frame.retry(); }}
-  onclickcapture={rememberOpener}
+  onclickcapture={(event) => { rememberOpener(event); pressLit(event); }}
+  onkeydowncapture={(event) => { if (event.key === "Enter" || event.key === " ") pressLit(event); }}
+  onpopstate={stay}
   onkeydown={key}
   onwheel={swipe}
   ontouchstart={(e) => {
@@ -434,12 +476,12 @@
 <AppShell look="over-clip">
   <div class="feed" data-plain={!item ? "" : undefined} data-feed="" data-state={feedState} data-sound-cue={$sound.cue ? "on" : "off"}>
     <TopRow overClip left={item ? volume : undefined}>
-      {#snippet center()}<Tabs {tabs} value={tab} manual label={w.feeds} overClip onchange={choose} />{/snippet}
+      {#snippet center()}<Tabs {tabs} bind:value={picked} manual label={w.feeds} overClip onchange={choose} />{/snippet}
       {#snippet buttons()}<IconButton
           icon="search"
           label={words.common.search}
           overClip
-          onclick={() => goto(resolve("/search"))}
+          onclick={() => go(resolve("/search"))}
         />{/snippet}
     </TopRow>
     <main data-tab={tab} data-state={tab === "fresh" ? feedState : tabState}>

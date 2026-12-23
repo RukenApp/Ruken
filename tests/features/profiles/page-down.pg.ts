@@ -8,6 +8,9 @@ import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
 import { pageReports } from "../../../src/features/profiles/page-reports.ts";
 import { editorRepository, profileRepository } from "../../../src/features/profiles/repository.ts";
 import type { PageCall } from "../../../src/features/profiles/ports.ts";
+import type { FileStore } from "../../../src/lib/files/store.ts";
+import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
+import { createFakePictureChecker } from "../../../src/lib/server/picture-check.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -154,6 +157,46 @@ it("keeps the pictures of a page Ruken took down from everyone but its owner and
     await db.playtester.deleteMany();
     await db.game.deleteMany({ where: { id: "tested" } });
     await db.pageExtra.deleteMany();
+    await db.makerPage.update({ where: { id: pageId }, data: { photoKey: null } });
+  }
+});
+
+it("keeps a picture private when its owner changes or removes it while the page is down, until its file is gone", async () => {
+  const files = new MemoryFileStore(), { id: pageId } = await page(), jpeg = { bytes: new Uint8Array([255, 216, 255]), contentType: "image/jpeg" };
+  const failing = { put: files.put.bind(files), delete: async () => { throw new Error("The store is down"); } } as unknown as FileStore;
+  const edit = (store: FileStore) => pageEditor(owner, store, { pictures: createFakePictureChecker(), links: createFakeLinkChecker() }, editorRepository(owner, db, clock));
+  const see = async (key: string, viewer: string | null) => inside(async () => (await media({ params: { key }, request: new Request("https://example.test/media/" + key),
+    locals: { root: { files }, viewer: viewer && { userId: viewer }, staff: null } } as never)).status);
+  try {
+    for (const kind of ["photo", "banner"] as const) for (const upload of [jpeg, null]) for (const checked of [true, false]) {
+      await db.pageTakedown.deleteMany();
+      await edit(files)[kind](jpeg);
+      const { photoKey, extra } = await db.makerPage.findUniqueOrThrow({ where: { id: pageId }, include: { extra: true } });
+      const key = (kind === "photo" ? photoKey : extra!.bannerKey)!, row = { kind_key: { kind, key } };
+      // One a person let in, and one from before the checks.
+      if (checked) await db.mediaCheck.update({ where: row, data: { decidedById: staff, decidedAt: new Date() } });
+      else await db.mediaCheck.delete({ where: row });
+      expect(await see(key, null)).toBe(200);
+      await db.pageTakedown.create({ data: { pageUserId: owner, reason: "copied", byId: staff, at: new Date(clock.epochMs()) } });
+      await expect(edit(failing)[kind](upload)).rejects.toThrow("The store is down");
+      expect(files.keys()).toContain(key);
+      expect([await see(key, null), await see(key, "one"), await see(key, owner)]).toEqual([404, 404, 200]);
+      expect(await db.mediaCheck.findUnique({ where: row })).toMatchObject({ ownerId: owner, state: "refused", decidedById: null });
+      // Lifting the page doesn't bring back a picture that is off it.
+      await db.pageTakedown.updateMany({ data: { liftedAt: new Date(), liftedById: staff } });
+      expect(await see(key, null)).toBe(404);
+      await db.pageTakedown.updateMany({ data: { liftedAt: null, liftedById: null } });
+      // Once the file goes, so does its row.
+      await edit(files)[kind](jpeg);
+      const now = (await db.makerPage.findUniqueOrThrow({ where: { id: pageId }, include: { extra: true } }));
+      const next = (kind === "photo" ? now.photoKey : now.extra!.bannerKey)!;
+      await edit(files)[kind](upload);
+      expect(files.keys()).not.toContain(next);
+      expect(await db.mediaCheck.findUnique({ where: { kind_key: { kind, key: next } } })).toBeNull();
+    }
+  } finally {
+    await db.pageExtra.deleteMany();
+    await db.mediaCheck.deleteMany();
     await db.makerPage.update({ where: { id: pageId }, data: { photoKey: null } });
   }
 });

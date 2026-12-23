@@ -41,6 +41,8 @@
   const shown = $derived(show === "yours" ? rows.filter(({ taken }) => taken?.you) : rows);
   const chosen = $derived(rows.filter(row => picked.includes(keyOf(row))));
   const games = $derived(chosen.some(({ kind }) => kind === "game"));
+  /** What went wrong the last time. It waits in the row at the foot until something is picked, over no row of the list. */
+  const failed = $derived(!chosen.length && toast?.kind === "failed" ? toast : undefined);
   const reasons = $derived(sharedReasons(chosen));
   const leaveWord = $derived(chosen.length === 1 ? staff.leave : w.leaveAll), downWord = $derived(chosen.length === 1 ? staff.down : w.downAll);
   const barState = (go?: Go) => !going ? "rest" : going === go ? "busy" : "disabled";
@@ -85,7 +87,13 @@
   function clear() {
     const last = picked.at(-1);
     picked = [];
+    toast = undefined;
     list?.querySelector<HTMLElement>(`[data-report-row="${last}"] button`)?.focus();
+  }
+  /** What failed says so on its own row, so the message goes once something else is being done. */
+  function pick(key: string) {
+    picked = picked.includes(key) ? picked.filter(other => other !== key) : [...picked, key];
+    if (toast?.kind === "failed") toast = undefined;
   }
   async function close() {
     ask = undefined;
@@ -98,7 +106,9 @@
   async function run(go: Go, about: ReportRow[], reason = "") {
     if (going) return;
     const place = shown.findIndex(row => row === about[0]);
-    ask = toast = undefined;
+    ask = undefined;
+    // Trying again keeps the message, with its button busy.
+    if (!failed) toast = undefined;
     going = go;
     const said: Result[] = [];
     for (let i = 0; i < about.length; i += 4)
@@ -127,7 +137,7 @@
   <Chips label={staff.reports} chips={[{ value: "everything", label: w.everything }, { value: "yours", label: w.yours }]}
     bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => { picked = []; }} />
   {#if shown.length}<p>{w.plain}</p>{/if}
-  <div class="list" tabindex="-1" data-view={show} bind:this={list} style:--bar-height={chosen.length ? `${barHeight / 16}rem` : undefined}>
+  <div class="list" tabindex="-1" data-view={show} bind:this={list} style:--bar-height={chosen.length || failed ? `${barHeight / 16}rem` : undefined}>
     {#each shown as row (keyOf(row))}
       {@const key = keyOf(row)}
       {@const on = picked.includes(key)}
@@ -135,7 +145,7 @@
       <article data-report-row={key} data-state={result ?? "rest"}>
         {#if !row.own && result !== "gone" && result !== "changed"}
           <button type="button" class="pick" aria-pressed={on} aria-label={w.pick} aria-describedby={uid + key} disabled={!!going}
-            onclick={() => picked = on ? picked.filter(other => other !== key) : [...picked, key]}>
+            onclick={() => pick(key)}>
             <span>{#if on}<Icon name="check" size="small" />{/if}</span>
           </button>
         {/if}
@@ -149,7 +159,12 @@
       {:else}<EmptyState icon="check" title={w.done} line={w.noReports} />{/if}
     {/each}
   </div>
-  {#if chosen.length}
+  {#if failed}
+    <div class="bar" bind:offsetHeight={barHeight}>
+      <p role="status">{failed.message}</p>
+      <Button variant="quiet" state={going ? "busy" : "rest"} busyWord={shell.saving} onclick={failed.retry}>{shell.retry}</Button>
+    </div>
+  {:else if chosen.length}
     <div class="bar" bind:offsetHeight={barHeight}>
       <b role="status">{w.picked(chosen.length)}</b>
       <Button variant="plain" state={barState()} onclick={clear}>{shell.clear}</Button>
@@ -165,7 +180,7 @@
   <ReasonCard title={go === "leave" ? shell.sure : staff.reason} onclose={close} onpick={reason => run(go, chosen, reason)}
     lines={[w.picked(chosen.length), ...go === "down" && chosen.some(({ kind }) => kind === "page") ? [w.ownersSee] : [], w.eachLine]} go={go === "leave" ? leaveWord : downWord} reasons={go === "down" ? reasons : undefined} />
 {/if}
-{#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place={chosen.length ? "top" : "bottom"} onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}
+{#key toast}{#if toast && toast.kind !== "failed"}<Toast message={toast.message} kind={toast.kind} place={chosen.length ? "top" : "bottom"} stays={!!start.sample?.said} />{/if}{/key}
 
 <style>
   .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); outline: none; }
@@ -182,6 +197,7 @@
   .pick span { display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border: var(--line) solid var(--sage); border-radius: var(--radius-box); }
   .pick[aria-pressed="true"] span { border-color: var(--pay-light); background: var(--felt-deep); color: var(--pay-light); }
   .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; background: var(--felt); }
+  .bar p { flex: 1; min-width: 0; color: var(--wrong); }
   .bar b { flex: 1 0 auto; font-weight: var(--weight-strong); }
   .bar small { flex: 1 1 10rem; }
   .bar :global(button) { flex: none; padding-inline: var(--space-3); font-size: var(--text-md); line-height: var(--line-tight); }
@@ -195,6 +211,6 @@
     .bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .bar :global(button) { padding-inline: var(--space-2); }
     .bar :global(.plain) { justify-self: end; }
-    .bar > :global(:last-child) { grid-column: 1 / -1; }
+    .bar p, .bar > :global(:last-child) { grid-column: 1 / -1; }
   }
 </style>

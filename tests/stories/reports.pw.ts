@@ -81,24 +81,27 @@ test("closing the question goes back to the button that asked it", async ({ page
 });
 
 for (const size of [PHONE, ...SIDEWAYS]) {
-  test(`a message leaves the row of buttons free for whoever picks again at ${size.width}x${size.height}`, async ({ page }) => {
-    await open(page, "ReportsList picked again after some failed", size);
-    await expect(button(page, "Try again")).toBeVisible();
-    const message = (await page.locator(".toast").boundingBox())!, bar = (await page.locator(".bar").boundingBox())!;
-    expect(message.y + message.height).toBeLessThanOrEqual(bar.y);
-    // A tap where Clear is clears, and sends nothing again.
+  test(`what failed waits at the foot until something is picked at ${size.width}x${size.height}`, async ({ page }) => {
+    await open(page, "ReportsList some failed", size);
+    await expect(page.locator(".bar")).toContainText("4 didn't go through.");
+    await expect(button(page, "Try again")).toBeInViewport({ ratio: 1 });
+    if (size === PHONE) expect((await button(page, "Try again").boundingBox())!.width).toBe((await page.locator(".bar").boundingBox())!.width);
+    await pick(page, ANSWER).click();
+    await expect(button(page, "Try again")).toHaveCount(0);
+    await expect(page.locator("[data-report-row] [role=alert]")).toHaveCount(4);
+    // A tap where Clear is clears, and nothing that sends comes up under it.
     const { x, y, width, height } = (await button(page, "Clear").boundingBox())!;
     await page.mouse.click(x + width / 2, y + height / 2);
     await expect(page.locator(".bar")).toHaveCount(0);
   });
 
-  test(`the pad finds no control of a row behind a message at ${size.width}x${size.height}`, async ({ page }) => {
+  test(`the pad finds Try again, and no control of a row behind it, at ${size.width}x${size.height}`, async ({ page }) => {
     await plugInPad(page);
     await open(page, "ReportsList some failed", size);
     await page.locator("[data-report-row] button").first().focus();
     for (const way of [PAD.down, PAD.up]) for (let i = 0; i < 8; i++) {
       const under = await page.evaluate(() => {
-        const at = document.activeElement!, box = at.getBoundingClientRect(), message = document.querySelector(".toast")!.getBoundingClientRect();
+        const at = document.activeElement!, box = at.getBoundingClientRect(), message = document.querySelector(".bar")!.getBoundingClientRect();
         return at.closest("[data-report-row]") ? Math.max(0, Math.round(box.bottom - message.top)) : 0;
       });
       expect(under).toBe(0);

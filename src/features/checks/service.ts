@@ -107,10 +107,10 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return game;
   }
 
-  /** Whether a game is this person's own case, for the page. A report they made counts only for taking it down. */
-  async function ownCase(userId: string, game: Case) {
-    await requireStaff(userId);
-    return rows.ownCase(game.id, userId, true);
+  /** Whose case a game is, for the page. Who reported it counts only for its reports and for taking it down. */
+  async function whoseGame(userId: string, slug: string) {
+    await requireStaff(userId, true);
+    return rows.whoseGame(slug);
   }
 
   async function look(by: Decider, game: Case) {
@@ -132,7 +132,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     await requireStaff(userId, true);
     const game = await rows.reportCase(slug);
     if (!game) throw new GameError(words.missing, 404);
-    return { slug, name: game.name, state: game.state, reports: game.reports, version: await reportVersion(game), own: await rows.ownCase(game.id, userId, true) };
+    return { slug, name: game.name, state: game.state, reports: game.reports, version: await reportVersion(game) };
   }
 
   type Resolution = { do: "leave-up" } | Extract<Call, { do: "take-down" }>;
@@ -246,7 +246,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
   }
 
   return {
-    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, ownCase, look, decide, review, sendOutDecisionDays, makerState,
+    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, review, sendOutDecisionDays, makerState,
     markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit,
     acceptance: async () => acceptanceWords(await rows.acceptance()),
     grantFirstOwner: (phone: string) => rows.grantFirstOwner(ownerPhone(phone)),

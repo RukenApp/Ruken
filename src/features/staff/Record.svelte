@@ -122,7 +122,7 @@
 <StaffPage {onback} title={r.title} room="record" back="/staff/desk" {phase}>
   <div class="room" bind:this={room}>
     <header>
-      <p class="soft">{view.all ? r.line + " " + r.all : r.own}</p>
+      <p class="soft">{view.all ? r.line : r.own}</p>
       <!-- Always here, so the filters under it never move while somebody taps them. -->
       <div class="save">
         <Button variant="quiet" busyWord={r.saving} onclick={save} aria-describedby={listed && tooMany ? uid : undefined}
@@ -160,7 +160,7 @@
           <LoadMore {now} more={w.shell.more} failed={problem === w.shell.limited ? problem : w.shell.moreFailed} onmore={() => read(next)} onretry={() => read(next)} />
         {/if}
       </section>
-      {#if !tooMany}<Note>{r.saveLine}</Note>{/if}
+      <Note>{tooMany ? r.who : r.who + " " + r.saveLine}</Note>
     {/if}
   </div>
   {#if said && "saved" in said}<Toast message={said.saved} stays={!!shown} ongone={() => said = undefined} />{/if}
