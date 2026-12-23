@@ -1,4 +1,4 @@
-<!-- Room round a control on Team that takes the focus: under the top row, and over a message at the foot while one shows. `StaffPage` scrolls it there. -->
+<!-- Keeps a control that takes the focus clear of the top row, and of a message at the foot while one shows. -->
 <style>
   :global([data-staff-room="people"] main :is(button, a)) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) var(--space-3); }
   /* With room to scroll the last buttons out from under the message. */

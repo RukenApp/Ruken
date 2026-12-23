@@ -13,8 +13,7 @@
   let language = $state(false);
   /** A room itself, and not a case in one. The room list beside it says its name, and is the way back. */
   const list = $derived(!!room && (!back || back === "/staff/desk"));
-
-  /** WebKit on Linux doesn't leave a control's scroll margins by itself. A press by hand moves nothing under the finger. */
+  /** WebKit doesn't always leave a control's scroll margin by itself. A press by hand moves nothing under the finger. */
   function clear({ target }: FocusEvent) {
     if (target instanceof Element && target.matches(":focus-visible") && !target.closest("dialog")) target.scrollIntoView({ block: "nearest" });
   }
