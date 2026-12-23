@@ -17,6 +17,16 @@ const asked = async (db: Db) => {
   return { params: { id }, subject };
 };
 
+/** An ask to look again at a page the owner took down, which anyone else in Reports can answer. */
+const looking = { press: "PUT /api/staff/appeals/[id=id]", room: "reports", limit: "api:staff:appeal:" } as const;
+const lookAgain = async (db: Db) => {
+  const { params } = await member(db), at = new Date(), userId = params.id;
+  await db.makerPage.create({ data: { userId, name: "Pebble", handle: "pebble-" + made, listed: false } });
+  const { id: subjectId } = await db.pageTakedown.create({ data: { pageUserId: userId, reason: "copied", byId: "job-owner", at } });
+  const { id } = await db.appeal.create({ data: { userId, subjectKind: "page", subjectId, words: "I drew it.", askedAt: at, firstCallById: "job-owner" } });
+  return { params: { id }, subject: { kind: "page", id: userId } };
+};
+
 /** Unit F's presses. */
 export const drives: Drive[] = [
   { ...standing, action: "account.strike", make: async db => {
@@ -38,4 +48,6 @@ export const drives: Drive[] = [
   { ...answering, action: "account.ban", make: async db => ({ ...await asked(db), body: { do: "yes" }, detail: { reason: "threats" } }) },
   { ...answering, action: "ask.refuse", make: async db => ({ ...await asked(db), body: { do: "no", why: "A strike is enough." }, why: "A strike is enough." }) },
   { ...answering, action: "ask.take_back", make: async db => ({ ...await asked(db), body: { do: "take-back" } }) },
+  { ...looking, action: "appeal.change", make: async db => ({ ...await lookAgain(db), body: { do: "change", why: "It is their own." }, why: "It is their own." }) },
+  { ...looking, action: "appeal.keep", make: async db => ({ ...await lookAgain(db), body: { do: "keep", why: "Same logo." }, why: "Same logo." }) },
 ];
