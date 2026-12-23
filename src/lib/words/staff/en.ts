@@ -10,7 +10,7 @@ const sayWhy = "Say why. " + inRecord;
 const back = "Go back";
 
 export const words = {
-  help: "Help answers", answer: "Reported answer", before: "Earlier messages", player: "Player", maker: "Maker", notes: "Notes",
+  help: "Help answers", before: "Earlier messages", player: "Player", maker: "Maker", notes: "Notes",
   reviews: "Reviews", talks: "Talks", reports: "Reports", call: "Your call", notCall: "Not your call",
   kind: { review: "Review", answer: "Maker’s answer", talk: "Talk", reply: "Reply" },
   stars: (n: number) => n === 1 ? "1 star" : `${n} stars`,
@@ -243,6 +243,7 @@ export const words = {
   },
   messageCase: {
     player: "A player's message", maker: "A maker's answer", playerBy: (name: string) => `${name} wrote this to the maker`,
+    downLine: "The player sees your reason.",
     left: "Left up. We told the maker who reported it.", removed: "Taken down. We told the player why and the maker who reported it.",
   },
   // Strikes and suspensions. The reason keys are the database's StrikeReason.
@@ -311,8 +312,8 @@ export const words = {
     gone: "This one isn't waiting any more. Someone decided it, or its owner changed it.",
     own: "This is yours, so someone else on staff has to look.",
     noFile: "This upload never finished, so there's no picture to show. You can keep it out.",
-    // Its answer was lost, so it may have been decided.
-    unsure: (n: number) => `We couldn't confirm ${n}. Try again.`,
+    // Its answer was lost, so it may have been decided. "Try again" is the button beside it.
+    unsure: (n: number) => `We couldn't confirm ${n}.`,
     showAll: "Let them all show", keepAll: "Keep them all out",
     allShown: (n: number) => n === 1 ? "1 is showing. We told its owner." : `${n} are showing. We told their owners.`,
     allKept: (n: number) => n === 1 ? "1 kept out. We told its owner why." : `${n} kept out. We told their owners why.`,
@@ -380,7 +381,7 @@ export const words = {
       answer: (game: string | null) => game === null ? "a maker's answer" : `a maker's answer on ${game}`,
       talk: (game: string | null) => game === null ? "a talk" : `a talk about ${game}`,
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
-      message: (game: string | null) => game === null ? "a help answer" : `a help answer about ${game}`,
+      message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
       photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
       other: (name: string | null) => name ?? "something",
     },

@@ -1,9 +1,9 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { member } from "../inbox/member.ts";
 
-export async function question(page: Page, info: TestInfo, reader?: Page) {
-  const maker = await member(page, info, reader ? "865" : "864");
-  const player = reader ? await member(reader, info, "866") : null;
+export async function question(page: Page, info: TestInfo, reader?: Page, areas = reader ? ["865", "866"] : ["864"]) {
+  const maker = await member(page, info, areas[0]!);
+  const player = reader ? await member(reader, info, areas[1]!) : null;
   const { db, userId: makerUserId } = maker;
   const userId = player?.userId ?? "seed-member-two";
   const publicId = Array.from(crypto.getRandomValues(new Uint8Array(10)), n => "abcdefghijklmnopqrstuvwxyz234567"[n % 32]).join("");
