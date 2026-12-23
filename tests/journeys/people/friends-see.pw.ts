@@ -42,6 +42,12 @@ test("a friend sees what you are playing and each switch hides its line", async 
     ]);
     await checkPage(reader);
     await plugInPad(page);
+    // Set before the page opens: a busy Chromium page can send a request past a route set just before it.
+    const gate = Promise.withResolvers<void>();
+    await page.route("**/api/people/friends-see", async route => {
+      await gate.promise;
+      await route.fulfill({ status: 429 });
+    }, { times: 1 });
     await openApp(page, "/settings");
     await page.getByRole("button", { name: "What friends see" }).click();
     await waitForState(card, "rest");
@@ -50,11 +56,6 @@ test("a friend sees what you are playing and each switch hides its line", async 
     for (let i = 0; i < 7 && !await first.evaluate(el => el === document.activeElement); i++)
       await page.keyboard.press(tabKey(page));
     await expect(first).toBeFocused();
-    const gate = Promise.withResolvers<void>();
-    await page.route("**/api/people/friends-see", async route => {
-      await gate.promise;
-      await route.fulfill({ status: 429 });
-    }, { times: 1 });
     await page.keyboard.press("Space");
     await waitForState(card, "saving");
     await expect(first).not.toBeChecked();

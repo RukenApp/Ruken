@@ -56,6 +56,13 @@ export const lockEnds = async (key: string, db: Tx = prisma()) =>
 export const lastLock = (key: string, db: Tx) =>
   db.childSafetyCase.findFirst({ where: { key }, orderBy: { lockedAt: "desc" }, select: { wasUp: true, sentAt: true } });
 
+/** Of these ids and keys, those a lock that stands is about: a thing, its file, or whoever put it up. */
+export async function lockedAmong(names: string[], db: Tx = prisma()): Promise<Set<string>> {
+  const any = { in: names }, rows = await db.childSafetyCase.findMany({ select: { subjectId: true, key: true, uploaderId: true },
+    where: { notHarmAt: null, OR: [{ subjectId: any }, { key: any }, { uploaderId: any }] } });
+  return new Set(rows.flatMap(({ subjectId, key, uploaderId }) => [subjectId, key, uploaderId]).filter(name => names.includes(name)));
+}
+
 export const uploaderOf = async (id: string, db: Tx) =>
   (await db.childSafetyCase.findUnique({ where: { id }, select: { uploaderId: true } }))?.uploaderId;
 

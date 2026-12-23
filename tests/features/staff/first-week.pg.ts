@@ -3,10 +3,8 @@ import { GAMES, seed, WEEK_PERSON } from "../../../scripts/seed-preview.ts";
 import type { StaffJob, Tick } from "../../../src/features/staff/jobs.ts";
 import reasons from "../../../src/features/checks/library/send-back-reasons.json" with { type: "json" };
 import { CALLS, pastCases } from "../../../src/features/staff/repository.ts";
-import { told } from "../../../src/features/staff/record-lines.ts";
 import type { PracticeAnswer, PracticeView, WeekView } from "../../../src/features/staff/rooms/first-week.browser.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
-import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
@@ -90,8 +88,8 @@ async function everything(...but: string[]) {
 
 it("knows for every line a press writes whether it is a call to look over", () => {
   // Work on the team, the door, the record, the queue and the settings. Nobody looks those over. An ask waits for a second
-  // person's answer, and that answer is the call. What is done with a locked picture is the Owner's alone.
-  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\.(?:make|take_back)$/, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^child_safety\.(?!lock$)/, /^refund\.ask$/, /^owner\./];
+  // person's answer, and that answer is the call. Only the Owner sees what is locked, so nobody looks over a lock.
+  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\.(?:make|take_back)$/, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^child_safety\./, /^refund\.ask$/, /^owner\./];
   const actions = [...new Set(presses.flatMap(({ lines }) => Object.keys(lines)))];
   expect(actions.filter(action => CALLS.includes(action) === others.some(other => other.test(action)))).toEqual([]);
 });
@@ -123,15 +121,15 @@ it("lists a yes and a no to closing an account for good, and leaves out the ask"
   for (const id of [closed, refused]) expect((await lookOver(leader, id, { agreed: true })).status).toBe(200);
 });
 
-it("lists a picture someone locked with who locked it alone, and nothing that leads to it", async () => {
-  const kai = await learner(), subjectId = "picturethatwaslocked", call = await callBy(db, kai.id, { action: "child_safety.lock", subjectKind: "photo", subjectId, detail: { case: "thelockedcase" } });
-  const { calls } = await weekOf(leader, kai.id);
-  expect(calls).toMatchObject([{ id: call, href: null, look: null, line: { action: "child_safety.lock", about: { kind: "photo", name: null }, reasons: [] } }]);
-  expect(calls[0]!.post).toBeUndefined();
-  expect(told(calls[0]!.line, pickStaffWords("en")).said).toBe("Kai locked a picture: it could harm a child");
-  expect(JSON.stringify(calls)).not.toMatch(/picturethatwaslocked|thelockedcase|media/);
-  expect((await lookOver(leader, call, { agreed: true })).status).toBe(200);
-  expect((await weekOf(leader, kai.id)).calls[0]!.look).toMatchObject({ agreed: true });
+it("lists no lock, as only the Owner sees what is locked", async () => {
+  const kai = await learner();
+  await callBy(db, kai.id, { action: "child_safety.lock", subjectKind: "photo", subjectId: "picturethatwaslocked", detail: { case: "thelockedcase" } });
+  expect((await weekOf(leader, kai.id)).calls).toEqual([]);
+});
+
+it("shows what a hidden post said, when the call was to put it back", async () => {
+  const kai = await learner(), call = await callBy(db, kai.id, { action: "held.put_back", subjectKind: "talk", subjectId: await talkBy() });
+  expect((await weekOf(leader, kai.id)).calls).toMatchObject([{ id: call, post: { kind: "talk" } }]);
 });
 
 it("lets one of two people at once look a call over", async () => {
@@ -275,14 +273,27 @@ it("practises on nothing by someone who is suspended or gone, until they are bac
   } finally { await db.accountHold.deleteMany(); }
 });
 
-it("doesn't teach a call that whoever looked it over didn't agree with, nor the one before it", async () => {
+it("practises on nothing by someone who is suspended or gone for good", async () => {
+  const kai = await learner(), at = new Date(Date.now() - 5000), hold = { fromAt: at, reason: "scam", madeById: lead } as const;
+  const [days, over, lifted, good] = [await writer(), await writer(), await writer(), await writer()];
+  await db.accountHold.createMany({ data: [{ ...hold, id: ref(), userId: days, kind: "days", until: new Date(Date.now() + 86400_000) }, { ...hold, id: ref(), userId: good, kind: "for_good" },
+    { ...hold, id: ref(), userId: over, kind: "days", until: new Date(Date.now() - 1000) }, { ...hold, id: ref(), userId: lifted, kind: "for_good", liftedAt: at, liftedById: lead }] as never });
+  const calls = [await called("talk", await talkBy(days)), await called("reply", await replyBy(await talkBy(good))), await called("talk", await talkBy(over)), await called("talk", await talkBy(lifted))];
+  const seen = (await cases(kai)).map(({ id }) => id);
+  expect(calls.map(id => seen.includes(id))).toEqual([false, false, true, true]);
+});
+
+it("teaches a first-week call only once whoever looked it over agreed, and none before one they didn't agree with", async () => {
   const kai = await learner(), boss = await learner("lead"), talk = await talkBy(), old = await called("talk", talk, undefined, { at: new Date(Date.now() - 5000) });
   const wrong = await callBy(db, boss.id, { action: "report.post.leave_up", subjectKind: "talk", subjectId: talk }), right = await callBy(db, boss.id, { action: "report.post.leave_up", subjectKind: "talk", subjectId: await talkBy() });
+  const unseen = await callBy(db, boss.id, { action: "report.post.leave_up", subjectKind: "talk", subjectId: await talkBy() });
   expect((await lookOver(owner, wrong, { agreed: false, why: "Take it down." })).status).toBe(200);
   expect((await lookOver(owner, right, { agreed: true })).status).toBe(200);
   expect((await alone(owner, boss.id)).status).toBe(200);
+  // One made after that week is the team's at once.
+  const later = await callBy(db, boss.id, { action: "report.post.leave_up", subjectKind: "talk", subjectId: await talkBy(), at: new Date(Date.now() + 1000) });
   const seen = (await cases(kai)).map(({ id }) => id);
-  expect([old, wrong, right].map(id => seen.includes(id))).toEqual([false, false, true]);
+  expect([old, wrong, unseen, right, later].map(id => seen.includes(id))).toEqual([false, false, false, true, true]);
 });
 
 it("shows a game that was let in and one that was sent back in the same way", async () => {
@@ -320,11 +331,104 @@ it("shows whoever looks over a call what was written, and nobody else", async ()
   const kai = await learner(), hide = hiddenFor("private_info"), down = "report.post.take_down", on = (subjectId: string) => callBy(db, kai.id, { action: down, subjectKind: "talk", subjectId });
   const same = await on(await talkBy(undefined, hide)), changed = await on(await talkBy(undefined, { ...hide, changedAt: new Date(Date.now() + 9000) })), left = await on(await talkBy(await writer("pending_deletion"), hide));
   const page = await callBy(db, kai.id), posts = async () => Object.fromEntries((await weekOf(leader, kai.id)).calls.map(({ id, post }) => [id, post]));
-  expect(await posts()).toEqual({ [same]: { kind: "talk", game: GAMES[0].name, title: "Tips?", words: "I live at 5 Example Road" }, [changed]: null, [left]: null, [page]: undefined });
+  expect(await posts()).toEqual({ [same]: { kind: "talk", game: GAMES[0].name, title: "Tips?", words: "I live at 5 Example Road" }, [changed]: undefined, [left]: undefined, [page]: undefined });
   expect(JSON.stringify(await myWeek(kai))).not.toContain("Example Road");
   // Once it is looked over nobody needs it again. Someone who was second gets the page as it is now.
   expect((await lookOver(owner, same, { agreed: true })).status).toBe(200);
   const late = await lookOver(leader, same, { agreed: true }), { says, now } = await late.json() as { says: string; now: WeekView };
   expect([late.status, says, now.calls.find(({ id }) => id === same)!.look?.agreed]).toEqual([409, "Someone changed this while you had it open. This is how it is now.", true]);
   expect(JSON.stringify(now)).not.toContain("Example Road");
+});
+
+it("shows a help message and a link on the card, and the page a picture is still on", async () => {
+  const kai = await learner(), owner = await db.makerPage.findFirstOrThrow({ where: { listed: true, photoKey: { not: null }, user: { status: "active" } } }), at = new Date(Date.now() - 1000);
+  const check = async (kind: string, key: string, state: string, decidedAt = at) => (await db.mediaCheck.upsert({ where: { kind_key: { kind, key } as never }, update: { state, decidedAt } as never,
+    create: { id: ref(), ownerId: owner.userId, kind, key, state, at, decidedAt } as never })).id;
+  const { id: linkId } = await db.pageLink.create({ data: { id: ref(), pageId: owner.id, kind: "link", title: "My site", url: "https://media.example/", position: 90 } as never });
+  const message = await db.helpMessage.findFirstOrThrow({ where: { user: { status: "active" } }, include: { thread: { include: { game: true } } } });
+  const call = (action: string, subjectKind: string, subjectId: string) => callBy(db, kai.id, { action, subjectKind, subjectId, at });
+  const said = await call("report.message.leave_up", "message", message.id), link = await call("held.keep_out", "link", await check("link", linkId, "refused"));
+  const up = await call("held.show", "photo", await check("photo", owner.photoKey!, "shown")), out = await call("held.keep_out", "photo", await check("photo", "photos/" + ref() + ".jpg", "refused"));
+  const again = await call("held.show", "banner", await check("banner", "pages/banners/" + ref() + ".png", "shown", new Date()));
+  const { calls } = await weekOf(leader, kai.id), thing = (id: string) => { const { post, page, href } = calls.find(one => one.id === id)!; return post ?? page ?? href; };
+  expect([said, link, up, out, again].map(thing)).toEqual([{ kind: "message", game: message.thread.game.name, words: message.words },
+    { kind: "link", title: "My site", words: "https://media.example/" }, "/@" + owner.handle, null, null]);
+  const mine = JSON.stringify((await myWeek(kai)).calls);
+  for (const hidden of [message.words, "media.example", "/@" + owner.handle]) expect(mine).not.toContain(hidden);
+});
+
+it("links a call about an account to that account", async () => {
+  const kai = await learner(), about = await writer(), call = await callBy(db, kai.id, { action: "report.page.take_down", subjectKind: "page", subjectId: about });
+  expect((await weekOf(leader, kai.id)).calls.map(({ id, href }) => [id, href])).toEqual([[call, "/staff/accounts/" + about]]);
+});
+
+/** A lock that stands on something, with the thing itself left there, to show that the case alone keeps it out. Call it for a wrong call. */
+const locked = async (about: { subjectId?: string; key?: string; uploaderId?: string }) => {
+  const { id } = await db.childSafetyCase.create({ data: { kind: "photo", subjectId: ref(), key: "photos/" + ref() + ".jpg", lockedKey: "locked/" + ref() + ".jpg", wasUp: true, uploaderId: ref(), facts: {}, lockedAt: new Date(), lockedById: lead, ...about } });
+  return () => db.childSafetyCase.update({ where: { id }, data: { notHarmAt: new Date(), notHarmById: owner.id } });
+};
+/** One of each kind of thing a call can be about, all by one person, and a call about each by `by`. */
+async function oneOfEach(by: string, at = new Date(Date.now() - 1000)) {
+  const ownerId = await writer(), name = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16), [photoKey, bannerKey] = ["photos/" + name() + ".jpg", "pages/banners/" + name() + ".png"], handle = "mo-" + ref().slice(0, 12);
+  const page = await db.makerPage.create({ data: { id: ref(), userId: ownerId, handle, name: "Mo", photoKey, extra: { create: { bannerKey, changedAt: before } } } as never });
+  const { id: linkId } = await db.pageLink.create({ data: { id: ref(), pageId: page.id, kind: "link", title: "My site", url: "https://media.example/", position: 0 } as never });
+  const check = async (kind: string, key: string) => (await db.mediaCheck.create({ data: { id: ref(), ownerId, kind, key, state: "shown", at, decidedAt: at } as never })).id;
+  const review = async (words: string, more: object = {}) => (await db.playerReview.create({ data: { id: ref(), gameId: GAMES[1].id, userId: await writer(), stars: 2, words, playedSeconds: 1200, ...written, ...more } as never })).id;
+  const answered = await review("Fine."), thread = await db.helpThread.findFirstOrThrow();
+  await db.reviewAnswer.create({ data: { reviewId: answered, userId: ownerId, words: "Thanks.", ...written } as never });
+  const things = [["talk", await talkBy(ownerId)], ["reply", await replyBy(await talkBy(), ownerId)], ["review", await review("Slow.", { userId: ownerId })], ["answer", answered],
+    ["message", (await db.helpMessage.create({ data: { id: ref(), threadId: thread.id, userId: ownerId, words: "It won't start.", fromMaker: false, madeAt: at } as never })).id],
+    ["link", await check("link", linkId), linkId], ["photo", await check("photo", photoKey), photoKey], ["banner", await check("banner", bannerKey), bannerKey], ["game", "seed-game-soon"]] as const;
+  const action = (kind: string) => kind === "message" ? "report.message.leave_up" : kind === "game" ? "game.let_in" : ["link", "photo", "banner"].includes(kind) ? "held.show" : "report.post.leave_up";
+  const calls = [];
+  for (const [kind, id, key] of things) calls.push({ kind, id, key, call: await callBy(db, by, { action: action(kind), subjectKind: kind, subjectId: id, at }) });
+  return { ownerId, photoKey, handle, calls };
+}
+
+it("shows nothing of what is locked on the card, and says no more of it than of a thing that is gone", async () => {
+  const kai = await learner(), { calls } = await oneOfEach(kai.id), rows = async () => (await weekOf(leader, kai.id)).calls;
+  const thing = ({ post, page, href }: WeekView["calls"][number]) => post ?? page ?? href, of = (rows: WeekView["calls"], call: string) => rows.find(({ id }) => id === call)!;
+  for (const { kind, id, key, call } of calls) {
+    const before = of(await rows(), call), mine = of((await myWeek(kai)).calls, call);
+    expect([kind, thing(before)]).toEqual([kind, expect.anything()]);
+    for (const about of [{ subjectId: id }, ...key ? [{ key }] : []]) {
+      const wrong = await locked(about), now = of(await rows(), call);
+      // The line, and nothing about what is there or why it isn't. The person's own page, which links a game, says the same.
+      expect([kind, now]).toEqual([kind, { id: call, look: null, line: before.line, href: null }]);
+      expect([kind, of((await myWeek(kai)).calls, call)]).toEqual([kind, now]);
+      await wrong();
+      // One locked by mistake is as it was.
+      expect([kind, of(await rows(), call), of((await myWeek(kai)).calls, call)]).toEqual([kind, before, mine]);
+    }
+  }
+});
+
+it("shows nothing of a picture once the press locks it", async () => {
+  const kai = await learner(), { calls, ownerId, photoKey, handle } = await oneOfEach(kai.id), { call } = calls.find(({ kind }) => kind === "photo")!;
+  const { POST } = await import("../../../src/routes/api/staff/child-safety/+server.ts"), read = async () => (await weekOf(leader, kai.id)).calls.find(({ id }) => id === call)!;
+  await root.files.put(photoKey, new Uint8Array([255, 216, 255]));
+  expect((await read()).page).toBe("/@" + handle);
+  expect((await inside(async () => POST(event(leader, "POST", {}, { room: "find", account: ownerId, kind: "photo", key: photoKey })))).status).toBe(204);
+  const row = await read();
+  expect([row.page, row.post, row.href]).toEqual([undefined, undefined, null]);
+  expect((await myWeek(kai)).calls.find(({ id }) => id === call)).toEqual(row);
+  expect(JSON.stringify(await weekOf(leader, kai.id))).not.toMatch(/child_safety|locked/);
+});
+
+it("teaches nothing that is locked, and nothing by someone who put up what is", async () => {
+  const kai = await learner(), { ownerId, calls } = await oneOfEach(lead, new Date(Date.now() + 20_000)), taught = calls.filter(({ kind }) => ["talk", "reply", "review", "answer", "game"].includes(kind));
+  const under = await called("reply", await replyBy(await talkBy(ownerId))), seen = async () => (await cases(kai)).map(({ id }) => id);
+  expect(await seen()).toEqual(expect.arrayContaining([under, ...taught.map(({ call }) => call)]));
+  for (const { kind, id, call } of taught) {
+    const wrong = await locked({ subjectId: id });
+    expect([kind, (await seen()).includes(call)]).toEqual([kind, false]);
+    await wrong();
+    expect([kind, (await seen()).includes(call)]).toEqual([kind, true]);
+  }
+  const { makerUserId } = await db.game.findUniqueOrThrow({ where: { id: "seed-game-soon" } });
+  await locked({ uploaderId: ownerId });
+  const wrong = await locked({ uploaderId: makerUserId }), left = await seen();
+  expect([under, ...taught.map(({ call }) => call)].filter(id => left.includes(id))).toEqual([]);
+  await wrong();
+  expect(await seen()).toContain(taught.at(-1)!.call);
 });

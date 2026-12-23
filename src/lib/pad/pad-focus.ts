@@ -1,6 +1,7 @@
 // The gamepad on every screen (the owner, 2026-11-27: "everything should be fully navigable using a gamepad"). It drives
 // the same focus the keyboard does, so every control a key can reach a pad can too, with the same ring:
 // - the D-pad or the left stick moves the focus to the nearest control that way (src/lib/pad-moves.ts);
+//   inside a menu down the side (`data-pad-column`) up and down go through all of it before they leave it;
 // - A presses the focused control; B closes what is open, or goes back;
 // - the shoulder buttons pick the tab before or after on a screen's row of tabs (`data-pad-tabs`);
 // - the back triggers pick the place before or after on the menu bar (`data-pad-menubar`), and View jumps the ring to
@@ -39,7 +40,7 @@ export type PadKeys = { height: number; field: HTMLInputElement | HTMLTextAreaEl
 /** How far one push of the right stick scrolls, as a share of the box it scrolls. */
 const SCROLL_SHARE = 0.4;
 
-const CONTROLS =
+export const CONTROLS =
   "a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), " +
   "textarea:not([disabled]), summary, iframe[data-pad-first], [tabindex]";
 
@@ -180,8 +181,15 @@ function scrollsItself(element: Element): boolean {
   return /auto|scroll/.test(look.overflowY) && element.scrollHeight > element.clientHeight + 1;
 }
 
+const page = (): Element => document.scrollingElement ?? document.documentElement;
+
 function scrolling(element: Element): Element {
-  return scrollerOf(element) ?? document.scrollingElement ?? document.documentElement;
+  return scrollerOf(element) ?? page();
+}
+
+/** Whether the box has anything left to show that way. */
+function canScroll(box: Element, by: -1 | 1): boolean {
+  return by < 0 ? box.scrollTop > 0 : box.scrollTop + box.clientHeight < box.scrollHeight - 1;
 }
 
 /**
@@ -335,6 +343,16 @@ export function startPad(options: PadOptions): () => void {
       const next = row[here + (way === "right" ? 1 : -1)];
       if (next !== undefined) focusOn(next);
       return;
+    }
+    // Up and down keep to the menu down the side while it has more that way, though something in the page is nearer.
+    const column = way === "up" || way === "down" ? from.closest("[data-pad-column]") : null;
+    if (column !== null) {
+      const lines = others.filter((control) => column.contains(control));
+      const next = lines[nextBox(from.getBoundingClientRect(), lines.map((control) => control.getBoundingClientRect()), way)];
+      if (next !== undefined) {
+        focusOn(next);
+        return;
+      }
     }
     const layer = pinnedIn(from);
     const shown = others.filter((control) => {
@@ -499,14 +517,14 @@ export function startPad(options: PadOptions): () => void {
   function scroll(by: -1 | 1): void {
     const where = scope();
     const focused = focusedControl(where);
-    // An open card holds the focus itself until a move rings a control in it; the stick still scrolls the card, not
-    // the page behind it.
-    const box =
-      focused !== null
-        ? scrolling(focused)
-        : where instanceof Element
-          ? scrollsItself(where) ? where : scrolling(where)
-          : (document.scrollingElement ?? document.documentElement);
+    const near = focused && scrollerOf(focused);
+    let box = near ?? (where instanceof Element && scrollsItself(where) ? where : where instanceof Element && focused === null ? scrolling(where) : page());
+    // An open card holds the focus itself until a move rings a control in it, and its buttons stand outside the part that
+    // scrolls. The stick still scrolls the card, its content before the whole of it, and never the page behind.
+    if (where instanceof HTMLDialogElement) {
+      const parts = [near === where ? null : near, where.querySelector("[data-card-body]"), where].filter((part) => part !== null);
+      box = parts.find((part) => scrollsItself(part) && canScroll(part, by)) ?? where;
+    }
     box.scrollBy({ top: by * box.clientHeight * SCROLL_SHARE, behavior: "instant" });
   }
 

@@ -42,7 +42,11 @@
 <Story asChild name="FirstWeek agreed"><FirstWeek onback={() => {}} view={week} sample={{ said: "You agreed." }} /></Story>
 <Story asChild name="LookOver ready"><FirstWeek onback={() => {}} view={week} sample={{ open: "1" }} /></Story>
 <Story asChild name="LookOver of a post"><FirstWeek onback={() => {}} view={{ ...week, person: { ...person, name: long } }} sample={{ open: "2" }} /></Story>
-<Story asChild name="LookOver of a post that is gone"><FirstWeek onback={() => {}} view={{ ...week, calls: calls.map(call => call.post ? { ...call, post: null } : call) }} sample={{ open: "2" }} /></Story>
+<Story asChild name="LookOver of a long post"><FirstWeek onback={() => {}} view={{ ...week, calls: calls.map(call => call.post ? { ...call, post: { kind: "talk", game: "Rain Cats", title: "My whole story", words: "I got lost in the rain again.\n".repeat(60) + "The end." } } : call) }} sample={{ open: "2" }} /></Story>
+<Story asChild name="LookOver of a long post not agreed"><FirstWeek onback={() => {}} view={{ ...week, calls: calls.map(call => call.post ? { ...call, post: { kind: "talk", game: "Rain Cats", title: "My whole story", words: "I got lost in the rain again.\n".repeat(60) + "The end." } } : call) }} sample={{ open: "2", not: true, typed: "It is only a story." }} /></Story>
+<Story asChild name="LookOver of a post that is gone"><FirstWeek onback={() => {}} view={{ ...week, calls: calls.map(call => call.post ? { ...call, post: undefined } : call) }} sample={{ open: "2" }} /></Story>
+<Story asChild name="LookOver of a picture"><FirstWeek onback={() => {}} view={{ ...week, calls: [{ id: "5", href: null, page: "/@mo", look: null, line: line("5", "held.show", "photo", "Mo") }] }} sample={{ open: "5" }} /></Story>
+<Story asChild name="LookOver of a link"><FirstWeek onback={() => {}} view={{ ...week, calls: [{ id: "6", href: null, post: { kind: "link", title: "My other page", words: "https://media.example/" + "a".repeat(80) }, look: null, line: line("6", "held.show", "link", "Mo") }] }} sample={{ open: "6" }} /></Story>
 <Story asChild name="LookOver not agreed"><FirstWeek onback={() => {}} view={week} sample={{ open: "1", not: true, typed: "It has ads in it." }} /></Story>
 <Story asChild name="LookOver saving"><FirstWeek onback={() => {}} view={week} sample={{ open: "1", saving: true }} /></Story>
 <Story asChild name="LookOver failed"><FirstWeek onback={() => {}} view={week} sample={{ open: "2", not: true, typed: "It has ads in it.", says: "We couldn’t confirm your decision. Try again." }} /></Story>

@@ -12,7 +12,7 @@
   let { view }: { view: "inbox" | "turn" | "turn-empty" | "turn-out" | "turn-taste" | "turn-removed" | "turn-removing" | "turn-failed" | "dot" | "followed" | "empty" | "end" | "out" | "unfollowed" | "soon" | "wished" | "tapped" |
     "nosave" | "taste" | "less" | "report" | "thanks" } = $props();
   const noop = () => {};
-  setContext<FrameContext>(FRAME, { now: "on", back: noop, retry: noop, capture: noop });
+  setContext<FrameContext>(FRAME, { now: "on", back: noop, retry: noop, language: noop, capture: noop });
   const w = pickActionWords();
   const source = (url: string) => ({ poster: "", files: [{ size: 360, url }] });
   const turn = $derived(view.startsWith("turn"));
