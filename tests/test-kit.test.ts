@@ -19,7 +19,7 @@ function files(dir: string): string[] {
   });
 }
 
-const fixtures = new Set(["settingsFixture", "player", "accountFixture", "studio", "member", "maker"]);
+const fixtures = new Set(["settingsFixture", "player", "accountFixture", "studio", "member", "maker", "helper", "staff", "decider"]);
 
 function areaCollisions(sources: Record<string, string>) {
   const owners = new Map<string, Set<string>>();

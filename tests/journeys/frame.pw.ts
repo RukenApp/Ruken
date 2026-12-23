@@ -63,22 +63,27 @@ test("Tab reaches every control and the ring shows only for keyboard focus", asy
   expect(ringAfterClick).toBe(false);
 });
 
-test("the stand-in gamepad reaches every control", async ({ page }) => {
-  await plugInPad(page);
-  await openApp(page, "/sign-in");
-  await pageHasSettled(page, "[data-sheet=signin]");
-  await padReachesEverything(page);
-  const keyboard = page.getByRole("group", { name: words.keyboard.label });
-  for (const [selector, layout] of [["input[type=tel]", "numbers"], ["input[type=password]", "letters"]] as const) {
-    const field = page.locator("[data-sheet=signin] " + selector);
-    await field.focus();
-    await pressPad(page, PAD.a);
-    await expect(keyboard).toHaveAttribute("data-state", layout);
-    await pressPad(page, PAD.a);
-    await expect(field).toHaveValue(/^.$/);
-    await pressPad(page, PAD.b);
-    await expect(field).toBeFocused();
-  }
+// One pixel to the point: the walk asks only where the focus goes, and at a tablet's double density WebKit on CI spent
+// its two minutes drawing the feed behind the sheet.
+test.describe(() => {
+  test.use({ deviceScaleFactor: 1 });
+  test("the stand-in gamepad reaches every control", async ({ page }) => {
+    await plugInPad(page);
+    await openApp(page, "/sign-in");
+    await pageHasSettled(page, "[data-sheet=signin]");
+    await padReachesEverything(page);
+    const keyboard = page.getByRole("group", { name: words.keyboard.label });
+    for (const [selector, layout] of [["input[type=tel]", "numbers"], ["input[type=password]", "letters"]] as const) {
+      const field = page.locator("[data-sheet=signin] " + selector);
+      await field.focus();
+      await pressPad(page, PAD.a);
+      await expect(keyboard).toHaveAttribute("data-state", layout);
+      await pressPad(page, PAD.a);
+      await expect(field).toHaveValue(/^.$/);
+      await pressPad(page, PAD.b);
+      await expect(field).toBeFocused();
+    }
+  });
 });
 
 test("the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it", async ({ page }) => {
