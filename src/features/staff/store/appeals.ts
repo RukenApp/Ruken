@@ -189,14 +189,14 @@ const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, a
 
 /** How many wait. */
 export async function appealsWaiting(kinds: readonly LookKind[], viewer: Reader): Promise<number> {
-  const [row] = await prisma().$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n ${waitingSql(kinds, viewer, now())}`;
+  const [row] = await prisma().$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n ${waitingSql(kinds, viewer, now())}`);
   return row?.n ?? 0;
 }
 
 /** The ones that waited longest, first. */
 export async function openAppeals(kinds: readonly LookKind[], viewer: Reader): Promise<OpenAppeal[]> {
   const db = prisma(), at = now();
-  const ids = await db.$queryRaw<{ id: string }[]>`SELECT a.id ${waitingSql(kinds, viewer, at)} ORDER BY a."askedAt", a.id LIMIT ${MOST}`;
+  const ids = await db.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT a.id ${waitingSql(kinds, viewer, at)} ORDER BY a."askedAt", a.id LIMIT ${MOST}`);
   const rows = await db.appeal.findMany({ where: { id: { in: ids.map(({ id }) => id) } }, orderBy: [{ askedAt: "asc" }, { id: "asc" }], select: COLUMNS });
   return (await Promise.all(rows.map(async ({ subjectKind, subjectId, ...row }) => {
     const kind = subjectKind as LookKind, decision = await decisionOf(db, kind, subjectId, at);
