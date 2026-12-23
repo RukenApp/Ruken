@@ -165,8 +165,9 @@ export function checksRepository(clock: Clock, db = prisma()) {
         return await openedSince(tx, gameId, since) || await openAsk(tx, gameId) ? null : firstGameStaff(tx);
       },
       alreadySent: async (day: Date) => !!await tx.decisionDay.count({ where: { day } }),
+      // Its games are locked one by one in this order, by id as a deletion locks its maker's, so the two never wait for each other.
       due: (day: Date) => tx.gameReview.findMany({
-        where: { goesOutOn: day, outcome: null }, orderBy: { decidedAt: "asc" },
+        where: { goesOutOn: day, outcome: null }, orderBy: [{ gameId: "asc" }, { decidedAt: "asc" }],
         select: { id: true, gameId: true, decision: true, pullId: true, decidedAt: true, parts: { select: { part: true } } },
       }),
       async recordOutcome(reviewId: string, result: "applied" | "lapsed") {
