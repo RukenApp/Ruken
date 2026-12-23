@@ -113,6 +113,60 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
   }
 });
 
+test("a picture on someone's page is locked from their account", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "890"), checker = await staff(page, info, "891"), { db } = checker;
+  const visitor = await browser.newContext(info.project.use), headers = { origin: info.project.use.baseURL! };
+  try {
+    const held = await fern.photo("unsure"), stranger = await visitor.newPage(), up = stranger.locator(`img[src="/media/${held.key}"]`);
+    expect((await page.request.post("/api/staff/held/" + held.id, { headers, data: { do: "show" } })).status()).toBe(204);
+    await openApp(stranger, fern.path);
+    await expect(up).toBeVisible();
+
+    const account = "/staff/accounts/" + fern.id, tile = page.locator("[data-put-up]"), lock = press(tile, "It could harm a child");
+    await plugInPad(page);
+    await openApp(page, account);
+    await expect(tile).toContainText(fern.name);
+    await expect(tile.locator("[data-blur=on]")).toHaveCount(1);
+    await tile.locator("img").scrollIntoViewIfNeeded();
+    await expect.poll(() => tile.locator("img").evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
+    await check(page);
+    // To the button by keys, and through the card by the pad.
+    await reach(page, lock);
+    await pressPad(page, PAD.a);
+    const sure = page.getByRole("dialog", { name: "Could it harm a child?" }), yes = press(sure, "Yes, lock it");
+    await expect(sure).toContainText("It isn't deleted, and we don't tell the account.");
+    await check(page);
+    await pressPad(page, PAD.b);
+    await expect(lock).toBeFocused();
+    await pressPad(page, PAD.a);
+    for (let i = 0; i < 6 && !await yes.evaluate(el => el === document.activeElement); i++) await pressPad(page, PAD.down);
+    await pressPad(page, PAD.a);
+    await expect(tile.locator("[data-locked=photo]")).toContainText("Locked. The owner has been told.");
+    await expect(tile.locator("[data-locked=photo]")).toBeFocused();
+    await check(page);
+
+    // It is off their page and served to nobody, and the account has nothing left to lock.
+    await openApp(stranger, fern.path);
+    await expect(up).toHaveCount(0);
+    for (const who of [page, fern.page, stranger]) expect((await who.request.get("/media/" + held.key)).status()).toBe(404);
+    await openApp(page, account);
+    await expect(page.locator("[data-why-gate]")).toBeVisible();
+    await expect(tile).toHaveCount(0);
+    const { wasUp } = await db.childSafetyCase.findFirstOrThrow({ where: { key: held.key } });
+    const line = await db.staffRecord.findFirstOrThrow({ where: { subjectId: held.id, action: "child_safety.lock" } });
+    expect([wasUp, line.room, line.actorId]).toEqual([true, "find", checker.id]);
+    // Help opens the same page and is never shown a picture to lock.
+    await checker.as("help", "support");
+    await openApp(page, account);
+    await expect(page.locator("[data-why-gate]")).toBeVisible();
+    await expect(tile).toHaveCount(0);
+  } finally {
+    await visitor.close();
+    await fern.finish();
+    await checker.finish();
+  }
+});
+
 test("a wrong call goes back to Held", async ({ page, browser }, info) => {
   const fern = await maker(browser, info, "888"), checker = await staff(page, info, "889"), { db } = checker;
   const owner = await ownerOf(browser, info, db), headers = { origin: info.project.use.baseURL! };

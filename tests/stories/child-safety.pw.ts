@@ -162,9 +162,65 @@ test("a picture that is up is locked by the key that was seen, after one questio
   expect(sent).toEqual([about, about]);
 });
 
+/** A picture on the account page, and what a press on it sent. */
+async function onAccount(page: Page, size = PHONE) {
+  const sent: unknown[] = [];
+  await page.route("**/api/staff/child-safety", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 204 }); });
+  await open(page, "AccountPage pictures", size);
+  const tile = page.locator("[data-put-up]"), sure = page.getByRole("dialog", { name: "Could it harm a child?" });
+  return { sent, tile, sure, lock: tile.getByRole("button", { name: "It could harm a child", exact: true }).first(),
+    yes: sure.getByRole("button", { name: "Yes, lock it", exact: true }) };
+}
+
+test("while the lock's card is up, nothing else on the account page takes a press", async ({ page }) => {
+  const { sent, tile, sure, lock, yes } = await onAccount(page), whyGate = page.locator("[data-why-gate]");
+  const shutAway = () => page.locator(".staff button:not(dialog *)").evaluateAll((buttons) => buttons.filter((one) => !one.closest("[inert]")).map((one) => one.textContent!.trim()));
+  expect(await shutAway()).not.toEqual([]);
+  await lock.click();
+  await expect(sure).toBeVisible();
+  expect(await shutAway()).toEqual([]);
+  await sure.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(lock).toBeFocused();
+  // And the other way round: the card that asks why shuts the pictures away.
+  await whyGate.getByRole("button").first().click();
+  await expect(page.locator("dialog[open]")).toBeVisible();
+  await expect(tile).toHaveJSProperty("inert", true);
+  await page.locator("dialog[open]").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(tile).toHaveJSProperty("inert", false);
+  await lock.click();
+  await yes.click();
+  await expect(tile.locator("[data-locked=photo]")).toContainText("Locked. The owner has been told.");
+  await expect(tile.locator("[data-locked=photo]")).toBeFocused();
+  expect(sent).toEqual([{ account: "a".repeat(24), kind: "photo", key: "photos/0000000000000001.jpg", room: "find" }]);
+});
+
+for (const size of SIZES) test(`keys and the pad lock a picture from the account page at ${size.width}x${size.height}`, async ({ page }) => {
+  await plugInPad(page);
+  const { sent, tile, sure, lock, yes } = await onAccount(page, size), focused = (one: typeof lock) => one.evaluate((el) => el === document.activeElement);
+  for (let i = 0; i < 40 && !await focused(lock); i++) await page.keyboard.press(tabKey(page));
+  await expect(lock).toBeFocused();
+  // Whole, and clear of the top row, however far down it is.
+  await expect.poll(() => lock.evaluate((el) => {
+    const box = el.getBoundingClientRect(), top = document.querySelector("header")!.getBoundingClientRect();
+    return Math.max(0, Math.round(top.bottom - box.top), Math.round(box.bottom - innerHeight));
+  })).toBe(0);
+  await pressPad(page, PAD.a);
+  await expect(sure).toBeVisible();
+  await expect(yes).toBeInViewport({ ratio: 1 });
+  await pressPad(page, PAD.b);
+  await expect(sure).toHaveCount(0);
+  await expect(lock).toBeFocused();
+  expect(sent).toEqual([]);
+  await pressPad(page, PAD.a);
+  for (let i = 0; i < 6 && !await focused(yes); i++) await pressPad(page, PAD.down);
+  await pressPad(page, PAD.a);
+  await expect(tile.locator("[data-locked=photo]")).toBeFocused();
+  expect(sent).toHaveLength(1);
+});
+
 test("what the case says is easy to read", async ({ page }) => {
   const low: string[] = [];
-  for (const name of ["ChildSafety case", "ChildSafety case failed", "ChildSafety case reported", "ChildSafety put up locked", "ChildSafety to report"]) {
+  for (const name of ["ChildSafety case", "ChildSafety case failed", "ChildSafety case reported", "ChildSafety put up locked", "ChildSafety to report", "AccountPage pictures long"]) {
     await open(page, name, { width: 1440, height: 900 });
     const seen = await page.locator(".staff :is(p, a, dt, dd, h1, h2, label, button):visible").evaluateAll((nodes) => nodes.map((node) => {
       const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");

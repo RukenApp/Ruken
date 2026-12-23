@@ -1,4 +1,5 @@
 import { match } from "../../../params/id.ts";
+import type { PutUp } from "./child-safety.browser.ts";
 
 export { default as Find } from "../Find.svelte";
 export { default as AccountPage } from "../AccountPage.svelte";
@@ -34,6 +35,10 @@ export interface AccountView extends PersonFound {
   reports: { kind: ReportKind; count: number }[];
   /** Where those are decided, for someone who may. */
   decide: string | null;
+  /** What they have up, for someone who may lock it. Empty for anyone else. */
+  pictures: PutUp[];
+  /** The Owner looks, who reports a locked one themselves. */
+  owner: boolean;
   happened: { id: string; action: string; by: string | null; at: string }[];
   /** False when `happened` holds this person's own lines alone. */
   everyones: boolean;

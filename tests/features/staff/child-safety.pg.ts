@@ -5,6 +5,7 @@ import { pageEditor } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository, forgetPictures } from "../../../src/features/profiles/repository.ts";
 import type { StaffJob } from "../../../src/features/record/record.ts";
 import type { CaseList, CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
+import type { AccountView } from "../../../src/features/staff/rooms/find.browser.ts";
 import type { HeldQueue } from "../../../src/features/staff/rooms/held.browser.ts";
 import { putUp, shellOf, type Tick } from "../../../src/features/staff/staff.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -16,6 +17,7 @@ import { POST as lockUp } from "../../../src/routes/api/staff/child-safety/+serv
 import { POST as answer } from "../../../src/routes/api/staff/child-safety/[id=id]/+server.ts";
 import { POST as sweep } from "../../../src/routes/jobs/sweep-commands/+server.ts";
 import { GET as media, HEAD } from "../../../src/routes/media/[...key]/+server.ts";
+import { load as account } from "../../../src/routes/staff/accounts/[id=id]/+page.server.ts";
 import { load as list } from "../../../src/routes/staff/child-safety/+page.server.ts";
 import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -59,6 +61,11 @@ const room = async (staff: Staff | null, id?: string) => {
     const event = { url: new URL(origin), params: id ? { id } : {}, locals: locals(staff) } as never;
     return await (id ? opened(event) : list(event)) as { view: unknown };
   } catch (cause) { return thrown(cause as { status?: number }); }
+};
+/** What the tile on someone's account page is given. */
+const tile = async (staff: Staff, id = "leo") => {
+  const { view } = await account({ url: new URL(origin), params: { id }, locals: locals(staff) } as never) as { view: AccountView };
+  return { pictures: view.pictures, owner: view.owner };
 };
 const openCase = async (id: string) => (await room(ava, id) as { view: CaseView }).view;
 const cases = async () => (await room(ava) as { view: CaseList }).view.rows;
@@ -214,6 +221,55 @@ it("locks only the picture that was seen, for someone who may decide, and never 
   await db.staffMember.updateMany({ where: { userId: { not: "rae" } }, data: { endedAt: sent } });
   expect([await shown(rae, "rae"), await lockSeen(rae, mine.seen)]).toEqual([[{ kind: "banner", key: mine.key }], 204]);
   expect((await lines("child_safety.lock")).at(-1)).toMatchObject({ actorId: "rae", doneAlone: true });
+});
+
+it("shows what is up on the account page to those who may lock it, and takes it from there once it is locked", async () => {
+  const photo = await up(), banner = await up("banner", false), mine = await up("photo", true, "rae");
+  const both = [{ kind: "photo", key: photo.key }, { kind: "banner", key: banner.key }];
+  const ticked: Staff = { userId: "mia", job: "help", ticks: ["safety"] }, money: Staff = { userId: "mia", job: "money", ticks: [] };
+  for (const [staff, owner] of [[rae, false], [lena, false], [ava, true], [ticked, false]] as const) expect(await tile(staff), staff.job).toEqual({ pictures: both, owner });
+  for (const staff of [helper, money]) expect(await tile(staff), staff.job).toEqual({ pictures: [], owner: false });
+  expect([(await tile(rae, "rae")).pictures, (await tile(lena, "rae")).pictures, (await tile(rae, "lena")).pictures]).toEqual([[], [{ kind: "photo", key: mine.key }], []]);
+  // One that only waits is Held's, not this page's.
+  await waiting("photo", { ownerId: "lena" });
+  expect((await tile(rae, "lena")).pictures).toEqual([]);
+  // What the page gave is what the press takes.
+  const [first] = (await tile(rae)).pictures;
+  expect(await lockSeen(rae, { account: "leo", ...first, room: "find" })).toBe(204);
+  expect((await tile(rae)).pictures).toEqual([both[1]]);
+  expect(await lines("child_safety.lock")).toMatchObject([{ actorId: "rae", room: "find", subjectKind: "photo", subjectId: photo.id }]);
+  await db.staffMember.updateMany({ where: { userId: { not: "rae" } }, data: { endedAt: sent } });
+  expect((await tile(rae, "rae")).pictures).toEqual([{ kind: "photo", key: mine.key }]);
+});
+
+it("changes nothing for someone who was taken off staff after they were let in", async () => {
+  const shown = await up(), noFile = await up("banner"), late = await waiting(), none = await waiting("photo", { stored: false }), { row } = await locked("banner");
+  await files.delete(noFile.key);
+  const presses: Record<string, () => Promise<Response>> = {
+    "locks one that is up": () => press(lockUp, rae, "", shown.seen), "locks one that is up with no file": () => press(lockUp, rae, "", noFile.seen),
+    "locks one that waits": () => press(decide, rae, late.id, lock), "locks one that waits with no file": () => press(decide, rae, none.id, lock),
+    "opens the picture": () => press(answer, ava, row.id, { do: "show" }), "reports it": () => press(answer, ava, row.id, { do: "report", number: "123456789" }),
+    "says it isn't harm": () => press(answer, ava, row.id, { do: "not-harm" }),
+  };
+  const everything = async () => JSON.stringify([await db.childSafetyCase.findMany(), await db.mediaCheck.findMany({ orderBy: { id: "asc" } }),
+    await db.staffRecord.findMany({ orderBy: { id: "asc" } }), await db.moderationNotice.findMany(), await page(), files.keys().toSorted()]);
+  const lost: Record<string, () => Promise<unknown>> = {
+    "taken off staff": () => db.staffMember.updateMany({ data: { endedAt: sent } }), "given another job": () => db.staffMember.updateMany({ data: { job: "help" } }),
+    "signed out of staff": () => db.staffSession.updateMany({ data: { endedAt: sent } }),
+  };
+  for (const [how, lose] of Object.entries(lost)) {
+    await lose();
+    const before = await everything();
+    for (const [what, go] of Object.entries(presses)) {
+      const said = await go();
+      expect([said.status, await said.text(), said.headers.get("cache-control")], how + " " + what).toEqual([404, "", "private, no-store"]);
+      expect(await everything(), how + " " + what).toBe(before);
+    }
+    for (const { userId, job } of [rae, lena, ava]) await atWork(db, userId, job);
+  }
+  expect([await bytesAt(shown.key), await bytesAt(late.key), await bytesAt(row.lockedKey)]).toEqual([[...plain], [...plain], [...plain]]);
+  // The same presses by someone still there go through.
+  expect([(await presses["locks one that is up"]!()).status, (await presses["locks one that is up with no file"]!()).status, (await presses["says it isn't harm"]!()).status]).toEqual([204, 422, 200]);
 });
 
 it("goes one way when a picture that is up is locked as its owner replaces it, removes it or is deleted", async () => {

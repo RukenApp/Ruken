@@ -9,7 +9,8 @@ import { waitForState } from "../../support/wait.ts";
 /** Someone with a page, in a browser of their own, and what they sent. */
 export async function maker(browser: Browser, info: TestInfo, area: string) {
   const context = await browser.newContext({ ...info.project.use, extraHTTPHeaders: { "cf-connecting-ip": "198.51.100." + area.slice(1) } });
-  const page = await context.newPage(), account = await settingsFixture(page, info, area), { db, id } = account;
+  // An id of the shape a real account has, which is the only one an account page opens for.
+  const page = await context.newPage(), account = await settingsFixture(page, info, area, "f" + crypto.randomUUID().replaceAll("-", "").slice(0, 23)), { db, id } = account;
   const name = "Fern " + id.slice(0, 8), handle = "fern-" + id.slice(0, 8), origin = info.project.use.baseURL!;
   await db.user.update({ where: { id }, data: { name } });
   const { id: pageId } = await db.makerPage.create({ data: { userId: id, name: "Fern", handle, listed: true } });
