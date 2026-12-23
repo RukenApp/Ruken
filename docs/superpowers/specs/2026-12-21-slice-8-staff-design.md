@@ -228,6 +228,8 @@ One account has one job (`map/staff.md`). Rights are "roles (Checker, Help, Mone
 
 Setting, changing or ending a job writes `StaffMember` and replaces that account's `StaffAssignment` rows in one transaction. `support` and `finance` open nothing in the lower layers today; the row is what makes `isStaff` true.
 
+**A pause removes the roles, and letting the person back in restores them.** Someone paused has no staff power anywhere, so `isStaff` is false for them. Their job and ticks stay in `StaffMember` and `StaffTick`, may still be changed, and decide the roles they get back. Whatever must know that a paused person is on staff, such as deleting an account, reads `StaffMember` with `"endedAt" IS NULL`.
+
 **No backfill.** `StaffMember` starts empty on the live database. An account with `StaffAssignment` rows and no `StaffMember` row gets one when it finishes Set up, by its own action: `owner` becomes Owner, `head_curator` Lead, `curator` or `moderator` Checker, `support` Help, `finance` Money. Set-up adds the roles its job needs and removes none, so a former `moderator` holds `curator` too. The first later change of that person's job, or its end, replaces them all.
 
 ## 3. The record
