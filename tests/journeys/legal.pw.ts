@@ -291,7 +291,7 @@ test("Privacy and Terms say what Ruken keeps when it acts, and what stays after 
     "we keep what we did, when and why. Staff can also write notes about an account.",
     "the message stays in your inbox for 90 days",
     "we keep a scrambled copy of its phone number, so it can't be used to join again",
-    "If we locked it by mistake and reported nothing, we clear those details about the person.",
+    "If we locked it by mistake and reported nothing, we clear those details about the person, and our locked copy of the picture, a week after we find the mistake.",
     "Two things can stay: a scrambled copy of your phone number",
     "What we did about your account and why, and staff notes about it, stay too.",
   ]) await expect(article.getByText(phrase)).toBeVisible();
