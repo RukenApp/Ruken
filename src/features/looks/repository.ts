@@ -4,7 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isOldEnough } from "../accounts/accounts.ts";
-import { holdPage, keepWords, lockWords } from "../childsafety/childsafety.ts";
+import { holdPage, keepWords, lockWords, wasNotHarm } from "../childsafety/childsafety.ts";
 import { appendRecord, chicagoDay, lastDone, lockAiLimit, looksOn, recordAiCall, restLooks, settle, type AiHold, type FreeAiCall } from "../record/record.ts";
 import { hideReview } from "../reviews/reviews.ts";
 import { hideTalk } from "../talks/talks.ts";
@@ -25,9 +25,16 @@ export type Row = {
   kind: PostKind; thingId: string; personId: string; round: number; at: Date;
   /** How often it was taken, this time too. */
   tries: number;
+  said: string | null; scores: Scores | null; aiCallId: string | null;
 };
+/** Which words an answer is about: the post's `changedAt`, and the fingerprint of all that was sent. */
+type About = { changedAt: number; print: string };
+/** An answer as a row has it. `harm` is there while possible harm to a child waits to be acted on, and never after. */
+type Scores = Said & { harm?: About };
 /** What a row keeps of an answer. `said` is the fingerprint of what was sent, or null when the same words must be looked at again. */
-export type Kept = { said: string | null; scores: Said; aiCallId: string | null };
+export type Kept = { said: string | null; scores: Scores; aiCallId: string | null };
+/** Whether a row waits with an answer of possible harm to a child. It is true or false for a row with no answer too. */
+const HARM = Prisma.sql`("scores" -> 'harm') IS NOT NULL`;
 
 const HOUR = 3600_000, DAY = 24 * HOUR;
 /** A day, and an hour for the hourly job to come round. What waited longer with no answer closes as not looked at. */
@@ -36,12 +43,12 @@ const WAITS_MS = 25 * HOUR;
 const LASTS_MS = 30 * DAY;
 /** How long an answer, and a flag that was decided, are kept. */
 const KEPT_MS = 90 * DAY;
-/** How many posts of one person get a paid look in a day. */
-const A_DAY = { max: 60, windowMs: DAY };
+/** How many posts of one person get a paid look in a day. No ordinary day comes near it, so what is past it is a flood. */
+const A_DAY = { max: 200, windowMs: DAY };
 /** What a paid look and a free one are called in the AI's calls. */
 export const PAID = "look", FREE = "look_free";
-/** The answers of a checker that is broken, or that changed. */
-const FAILED = ["later", "refused", "unread", "mistake"], IN_A_ROW = 5, REST_MS = 10 * 60_000;
+/** The answers of a checker that is broken, or that changed, and of one that turns us away. */
+const FAILED = ["later", "refused", "unread", "mistake"], SHUT = ["key", "money"], IN_A_ROW = 5, REST_MS = 10 * 60_000;
 const after = (now: Date, ms: number) => new Date(now.getTime() + ms), before = (now: Date, ms: number) => after(now, -ms);
 /** The row as it was taken: not changed since, and not closed by another run. */
 const still = ({ kind, thingId, round }: { kind: string; thingId: string; round: number }) => ({ kind, thingId, round, state: "waiting" });
@@ -49,18 +56,20 @@ const still = ({ kind, thingId, round }: { kind: string; thingId: string; round:
 /**
  * Takes the row that has waited longest, and never one that another run has. `lateMs` keeps to those that late. It is taken for two
  * minutes, which is longer than a look, and for twice as long each time after, so one that always goes wrong comes round less and
- * less. One that may hold an answer is never too old: that answer can be harm to a child.
+ * less. One that may hold an answer is never too old. One that holds possible harm to a child is free again for each hourly job, and
+ * `harmOnly` takes no other.
  */
-export async function claim(now: Date, { personId = null, lateMs = 0 }: { personId?: string | null; lateMs?: number } = {}): Promise<Row | null> {
+export async function claim(now: Date, { personId = null, lateMs = 0, harmOnly = false }: { personId?: string | null; lateMs?: number; harmOnly?: boolean } = {}): Promise<Row | null> {
   const [row] = await prisma().$queryRaw<Row[]>`
-    UPDATE "AiLook" SET "tries" = "tries" + 1, "leaseUntil" = ${now}::timestamptz + make_interval(mins => (2 ^ least("tries" + 1, 10))::int)
+    UPDATE "AiLook" SET "tries" = "tries" + 1,
+      "leaseUntil" = ${now}::timestamptz + make_interval(mins => least((2 ^ least("tries" + 1, 10))::int, CASE WHEN ${HARM} THEN 50 ELSE 1024 END))
     WHERE ("kind", "thingId") = (
       SELECT "kind", "thingId" FROM "AiLook"
-      WHERE "state" = 'waiting' AND "dueAt" <= ${before(now, lateMs)}::timestamptz AND ("at" > ${before(now, WAITS_MS)}::timestamptz OR "said" IS NOT NULL)
-        AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now}::timestamptz) AND "kind" = ANY(${[...POSTS]}::text[])
+      WHERE "state" = 'waiting' AND "dueAt" <= ${before(now, lateMs)}::timestamptz AND ("at" > ${before(now, WAITS_MS)}::timestamptz OR "said" IS NOT NULL OR ${HARM})
+        AND (${HARM} OR NOT ${harmOnly}::boolean) AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now}::timestamptz) AND "kind" = ANY(${[...POSTS]}::text[])
         AND (${personId}::text IS NULL OR "personId" = ${personId}::text)
       ORDER BY "dueAt" LIMIT 1 FOR UPDATE SKIP LOCKED)
-    RETURNING "kind", "thingId", "personId", "round", "at", "tries"`;
+    RETURNING "kind", "thingId", "personId", "round", "at", "tries", "said", "scores", "aiCallId"`;
   return row ?? null;
 }
 /** Whether a row waited so long that nobody is asked about it any more. */
@@ -124,24 +133,48 @@ export async function read(row: Row, clock: Clock): Promise<{ thing: Thing; wrot
   } };
 }
 
+/** How the name of a locked copy ends. It tells which words the copy is of, even when the copy is gone. */
+const endOf = (print: string) => `-${print}.txt`;
 /**
  * What was said of just these words, on any post, by a call in the last 30 days. The call's own time counts, so saving the words
  * again never makes that longer. `left_up` is when staff once let a post with just these words stay up, or the Owner said that they
- * aren't harm on this very post. On any other post the Owner's word only ends that answer, and the checker is asked again.
+ * aren't harm on this very post, whatever it said in between. On any other post the Owner's word only ends that answer, and the
+ * checker is asked again.
  */
 export async function saidBefore({ kind, thingId }: Row, print: string, now: Date): Promise<Kept | "left_up" | null> {
   const db = prisma();
-  if (await db.aiFlag.count({ where: { said: print, decision: { in: ["left_up", "put_back"] } } })) return "left_up";
+  if (await db.aiFlag.count({ where: { said: print, decision: { in: ["left_up", "put_back"] } } })
+    || await wasNotHarm({ kind, id: thingId }, endOf(print), db)) return "left_up";
   const rows = await db.aiLook.findMany({ where: { said: print }, select: { kind: true, thingId: true, scores: true, aiCallId: true } });
   const ids = rows.flatMap(({ aiCallId }) => aiCallId ?? []);
-  const wrong = await db.childSafetyCase.findMany({ where: { aiCallId: { in: ids }, notHarmAt: { not: null } }, select: { aiCallId: true, subjectId: true } });
-  if (wrong.some(({ subjectId }) => subjectId === thingId)) return "left_up";
+  const wrong = await db.childSafetyCase.findMany({ where: { aiCallId: { in: ids }, notHarmAt: { not: null } }, select: { aiCallId: true } });
   const call = await db.aiCall.findFirst({ where: { id: { in: ids, notIn: wrong.flatMap(({ aiCallId }) => aiCallId ?? []) }, at: { gt: before(now, LASTS_MS) } },
     orderBy: { at: "desc" }, select: { id: true } });
   const found = call && rows.find(({ aiCallId }) => aiCallId === call.id);
   // The fingerprint stays on the row whose look it was.
-  return found ? { said: found.kind === kind && found.thingId === thingId ? print : null, scores: found.scores as unknown as Said, aiCallId: found.aiCallId } : null;
+  return found ? { said: found.kind === kind && found.thingId === thingId ? print : null, scores: { ...found.scores as unknown as Scores, harm: undefined }, aiCallId: found.aiCallId } : null;
 }
+
+/** An answer to act on, and the words it is about. */
+export type Answered = { changedAt: Date; wrote: string; print: string; word: Word; kept: Kept };
+/** What a row that waits is given of an answer. Possible harm to a child is marked, so it can be acted on however much later. */
+const waiting = ({ changedAt, print, word, kept }: Answered) =>
+  ({ ...kept, scores: { ...kept.scores, harm: word.say === "owner" ? { changedAt: changedAt.getTime(), print } : undefined } });
+/** Writes an answer that is known already on a row, before it is acted on. */
+export const keep = (row: Row, answer: Answered) => prisma().aiLook.updateMany({ where: still(row), data: waiting(answer) });
+/**
+ * The possible harm to a child that a row holds, or null when it holds none, the words were changed since, or a person left them
+ * up. Nothing else matters: not how old the answer is, nor what was changed around the words, nor whether the writer is leaving.
+ */
+export async function heldHarm(row: Row): Promise<Answered | null> {
+  const { scores, said, aiCallId } = row, harm = scores?.harm;
+  if (!scores || !harm) return null;
+  const db = prisma(), post = await postOf(db, row.kind, row.thingId);
+  if (post?.changedAt.getTime() !== harm.changedAt || await wasLeftUp(db, row, post.changedAt)) return null;
+  return { changedAt: post.changedAt, wrote: post.wrote, print: harm.print, word: { say: "owner" }, kept: { said, scores: { ...scores, harm: undefined }, aiCallId } };
+}
+/** Takes an answer about other words off a row, which waits on without it. */
+export const drop = (row: Row) => prisma().aiLook.updateMany({ where: still(row), data: { said: null, scores: Prisma.DbNull, aiCallId: null, leaseUntil: null } });
 
 /** Whether this person has a paid look left today. A post counts once, however often it is tried. */
 export async function mayPayFor({ personId, tries }: Row, clock: Clock) {
@@ -177,9 +210,10 @@ const lastPaid = (db: Tx, take: number) => db.$queryRaw<Paid[]>`
   WHERE asked."purpose" = ${PAID} ORDER BY asked."at" DESC, asked."id" DESC LIMIT ${take}`;
 /** What the checker said about a post, and not that it was slow or down. */
 const abouts = (calls: Paid[]) => calls.filter(({ answer }) => answer !== "later");
-/** Five in a row that gave us nothing. What was said about posts counts only for posts by more than one person, so nobody stops the looks alone. */
-const failing = (calls: Paid[]) => calls.length === IN_A_ROW && calls.every(({ answer }) => answer && FAILED.includes(answer))
-  && new Set(abouts(calls).map(({ personId }) => personId)).size !== 1;
+/** Five in a row that gave us nothing. */
+const useless = (calls: Paid[]) => calls.length === IN_A_ROW && calls.every(({ answer }) => answer && FAILED.includes(answer));
+/** The same, when it is enough to rest. What was said about posts counts only for posts by more than one person, so nobody stops the looks alone. */
+const failing = (calls: Paid[]) => useless(calls) && new Set(abouts(calls).map(({ personId }) => personId)).size !== 1;
 /** Whether the paid looks rest: for 10 minutes after the last of five that failed. */
 export async function isResting(now: Date) {
   const last = await lastPaid(prisma(), IN_A_ROW);
@@ -190,23 +224,37 @@ export async function isResting(now: Date) {
 export const close = (row: Row, state: "done" | "gave_up" | "skipped", now: Date) =>
   prisma().aiLook.updateMany({ where: still(row), data: { state, doneAt: now, leaseUntil: null } });
 
+/**
+ * Tells the Owner, whose Desk shows it for a day, and again a day later while it goes on. Five useless answers count once they are
+ * about more than one person's posts. After that anyone's do, until the checker gives a useful one.
+ */
+async function tellOwner(tx: Tx, { at, answer }: FreeAiCall, aiCallId: string, paid: boolean) {
+  const action = paid ? "ai.refused" : "ai.stopped", last = await lastDone(tx, action);
+  if (last && last > before(at, DAY)) return;
+  if (paid) {
+    const five = await lastPaid(tx, IN_A_ROW);
+    const goesOn = last && !await tx.aiCall.count({ where: { purpose: PAID, at: { gt: last }, answer: { notIn: [...FAILED, ...SHUT] } } });
+    if (!useless(five) || !abouts(five).length || !failing(five) && !goesOn) return;
+  }
+  await appendRecord(tx, { actor: "ai", at, action, room: "ai", aiCallId, ...!paid && { detail: { why: answer! } } });
+}
+
 /** Counts a call, and keeps its answer on the row until it is acted on, so a Worker that stops between the two asks nothing twice. */
-export const count = (row: Row, hold: AiHold | null, call: FreeAiCall, costMicros: number, answer?: Pick<Kept, "said" | "scores">) => prisma().$transaction(async tx => {
-  const failed = hold && call.answer && FAILED.includes(call.answer);
+export const count = (row: Row, hold: AiHold | null, call: FreeAiCall, costMicros: number, answer?: Omit<Answered, "kept"> & { kept: Omit<Kept, "aiCallId"> }) => prisma().$transaction(async tx => {
+  // With the free checker turned away too, by the same key or for the same credit, nothing new is looked at.
+  const failed = call.answer && (hold ? FAILED : SHUT).includes(call.answer);
   // Two that fail at once are counted one after the other, so the fifth is always seen as the fifth.
   if (failed) await lockAiLimit(tx);
   const aiCallId = hold ? await settle(tx, hold, { ...call, costMicros }) : await recordAiCall(tx, call);
-  if (answer) await tx.aiLook.updateMany({ where: still(row), data: { ...answer, aiCallId } });
-  const last = failed ? await lastPaid(tx, IN_A_ROW + 1) : [], five = last.slice(0, IN_A_ROW);
-  // The start of a rest, and not one more failure in it. The Owner's Desk tells of it for a day.
-  if (failing(five) && !failing(last.slice(1)) && abouts(five).length) await appendRecord(tx, { actor: "ai", at: call.at, action: "ai.refused", room: "ai", aiCallId });
+  if (answer) await tx.aiLook.updateMany({ where: still(row), data: waiting({ ...answer, kept: { ...answer.kept, aiCallId } }) });
+  if (failed) await tellOwner(tx, call, aiCallId, !!hold);
   return aiCallId;
 });
 
 /** Where the copies of locked words are. No address serves it. */
 const COPIES = "locked/words/";
 /** One place for each look at each version of a post, so trying again never makes a second copy. */
-const copyOf = ({ kind, thingId, round }: Row, changedAt: Date) => `${COPIES}${kind}/${thingId}/${round}-${changedAt.getTime()}.txt`;
+const copyOf = ({ kind, thingId, round }: Row, { changedAt, print }: Answered) => `${COPIES}${kind}/${thingId}/${round}-${changedAt.getTime()}${endOf(print)}`;
 /**
  * Takes away the copies that no case points to, once the look they were made for is over. A case is written in the commit that ends
  * its look, so after that none can still come: that is why the look is read first and the cases after it.
@@ -228,10 +276,11 @@ const TABLE: Record<PostKind, Prisma.Sql> = {
 /**
  * Does what an answer asks for, once it holds every lock, and only when the post is as it was read. An edit, a deletion or a
  * person's decision always wins. What isn't fine gets a card for staff and stays up. Only possible harm to a child is hidden: its
- * words go to the Owner's room, whose alone it is, so it gets no card and its writer isn't told.
+ * words go to the Owner's room, whose alone it is, so it gets no card and its writer isn't told. The switch stops new questions, and
+ * never that. What only needs a card waits for the switch.
  */
-export async function finish(row: Row, files: FileStore, answer: { changedAt: Date; wrote: string; print: string; word: Word; kept: Kept }, at: Date): Promise<void> {
-  const { kind, thingId, personId } = row, { changedAt, wrote, print, word, kept } = answer, harm = word.say === "owner", lockedKey = copyOf(row, changedAt);
+export async function finish(row: Row, files: FileStore, answer: Answered, at: Date): Promise<void> {
+  const { kind, thingId, personId } = row, { changedAt, wrote, print, word, kept } = answer, harm = word.say === "owner", lockedKey = copyOf(row, answer);
   // A store can be slow, so the copy is there, whole, before anything is locked. Until the case points to it, it is only a copy.
   if (harm) await keepWords(files, lockedKey, wrote);
   let locked = false;
@@ -247,7 +296,7 @@ export async function finish(row: Row, files: FileStore, answer: { changedAt: Da
       const post = await postOf(tx, kind, thingId), leftUp = await wasLeftUp(tx, row, changedAt);
       const { count } = await tx.aiLook.updateMany({ where: still(row), data: { ...kept, state: "done", doneAt: at, leaseUntil: null } });
       // The hide above came before anyone could know these, so it goes too.
-      if (!count || leftUp && harm || !(await looksOn(tx)).looks) throw new Undone();
+      if (!count || leftUp && harm || !harm && !(await looksOn(tx)).looks) throw new Undone();
       if (!post || post.changedAt.getTime() !== changedAt.getTime() || leftUp) return false;
       const { aiCallId } = kept;
       if (harm) await lockWords(tx, { kind, id: thingId, lockedKey, sentAt: changedAt, writerId: personId, aiCallId }, at);
@@ -263,14 +312,17 @@ export async function finish(row: Row, files: FileStore, answer: { changedAt: Da
 
 /**
  * Closes what waited too long. Nobody looked at it. One that may hold an answer stays: a run finishes it, or closes it when that
- * answer was about other words. While the looks are off no run does, so it closes after 90 days.
+ * answer was about other words. While the looks are off no run does, so it closes after 90 days. One that holds possible harm to a
+ * child never closes here. `wakeLooks` takes the rows in the same order.
  */
-export const closeOld = (now: Date) => prisma().aiLook.updateMany({
-  where: { state: "waiting", kind: { in: [...POSTS] }, AND: [
-    { OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }] },
-    { OR: [{ said: null, at: { lte: before(now, WAITS_MS) } }, { at: { lte: before(now, KEPT_MS) } }] },
-  ] },
-  data: { state: "gave_up", doneAt: now, leaseUntil: null } });
+export const closeOld = (now: Date) => prisma().$executeRaw`
+  WITH old AS (
+    SELECT "kind", "thingId" FROM "AiLook"
+    WHERE "state" = 'waiting' AND "kind" = ANY(${[...POSTS]}::text[]) AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now}::timestamptz) AND NOT (${HARM})
+      AND ("said" IS NULL AND "at" <= ${before(now, WAITS_MS)}::timestamptz OR "at" <= ${before(now, KEPT_MS)}::timestamptz)
+    ORDER BY "kind", "thingId" FOR UPDATE)
+  UPDATE "AiLook" look SET "state" = 'gave_up', "doneAt" = ${now}::timestamptz, "leaseUntil" = NULL
+  FROM old WHERE look."kind" = old."kind" AND look."thingId" = old."thingId"`;
 
 /** Deletes what is past its 90 days, closes the cards of posts that are gone, and takes away the copies that a look left behind. */
 export async function tidy(files: FileStore, now: Date) {

@@ -19,9 +19,12 @@ setDefaultTimeout(60_000);
 const { id: gameId, slug } = GAMES[0], maker = MAKERS[0].id, writer = "look-writer", TALK = "looktalk", minute = 60_000, hour = 60 * minute;
 const KINDS = ["review", "answer", "talk", "reply"] as const;
 type Kind = (typeof KINDS)[number];
-const made = createFakeLooker();
-if (made.name === "off") throw new Error("The fake one looks");
-const fake = made;
+function faked(shut?: "money" | "key") {
+  const made = createFakeLooker(shut);
+  if (made.name === "off") throw new Error("The fake one looks");
+  return made;
+}
+const fake = faked();
 let database: TestDatabase, db: TestDatabase["prisma"], clock: TestClock, files: MemoryFileStore;
 let asked: Look[], glanced: Look[], waits: number[], tasks: (() => Promise<void>)[], people = 0;
 
@@ -32,9 +35,9 @@ async function inside<T>(work: () => Promise<T>): Promise<T> {
 }
 const now = () => new Date(clock.epochMs());
 /** The fake, which keeps what it was sent. `meanwhile` happens while it looks. */
-const watched = (meanwhile: () => Promise<unknown> = () => Promise.resolve()): Looker => ({ ...fake,
-  look: async look => { asked.push(look); await meanwhile(); return fake.look(look); },
-  glance: look => { glanced.push(look); return fake.glance(look); } });
+const watched = (meanwhile: () => Promise<unknown> = () => Promise.resolve(), from = fake): Looker => ({ ...from,
+  look: async look => { asked.push(look); await meanwhile(); return from.look(look); },
+  glance: look => { glanced.push(look); return from.glance(look); } });
 const rootWith = (looker: Looker, store = files) => ({ looker, files: store, looks: { saidKey: new Uint8Array(32) },
   runInBackground: (task: () => Promise<void>) => { tasks.push(task); } });
 const wait = (ms: number) => { waits.push(ms); return Promise.resolve(); };
@@ -230,23 +233,68 @@ describe("while the AI looks", () => {
     expect((await row(id)).state).not.toBe("waiting");
   });
 
-  it("the switch going off wins, and an answer waits for it, however long", async () => {
-    const listed = await post("[scam 97] Win free coins today"), off = watched(() => turn("ai_looks", true));
+  it("the switch going off holds back a card, however long, and never possible harm to a child", async () => {
+    const harm = await post("[child 90] Meet me", { by: await person() }), off = watched(() => turn("ai_looks", true));
     await sweep(off);
+    expect([(await hiddenOf("reply", harm))?.hiddenAt, (await row(harm)).state]).toEqual([now(), "done"]);
+    expect(files.keys()).toEqual((await cases(harm)).map(({ lockedKey }) => lockedKey));
     await turn("ai_looks", false);
-    const harm = await post("[child 90] Meet me", { by: await person() });
-    clock.advance(1);
+    const listed = await post("[scam 97] Win free coins today");
     await sweep(off);
     for (const wait of [0, 30 * hour]) {
       clock.advance(wait);
-      await sweep();
-      expect([await flags(), await cases(harm), (await hiddenOf("reply", harm))?.hiddenAt]).toEqual([[], [], null]);
-      expect([(await row(listed)).state, (await row(harm)).state]).toEqual(["waiting", "waiting"]);
+      expect([await sweep(), await flags(), (await row(listed)).state]).toEqual([0, [], "waiting"]);
     }
     await turn("ai_looks", false);
     await sweep();
-    expect([asked.length, (await flags()).map(({ thingId }) => thingId), (await hiddenOf("reply", harm))?.hiddenAt]).toEqual([2, [listed], now()]);
-    expect(files.keys()).toEqual((await cases(harm)).map(({ lockedKey }) => lockedKey));
+    expect([asked.length, (await flags()).map(({ thingId }) => thingId)]).toEqual([2, [listed]]);
+  });
+
+  /** Runs `then` after a look found possible harm to a child in this post, while the store was down and the switch went off. */
+  async function withHarmHeld(id: string, then: (mend: () => void) => Promise<void>) {
+    const quiet = spyOn(sentry, "captureException").mockImplementation(() => ""), put = files.put.bind(files);
+    files.put = () => Promise.reject(new Error("The store is down"));
+    try {
+      await sweep(watched(() => turn("ai_looks", true)));
+      expect([(await row(id)).state, await cases(id)]).toEqual(["waiting", []]);
+      await then(() => { files.put = put; });
+    } finally { quiet.mockRestore(); }
+  }
+
+  it("possible harm to a child that we know of is tried each hour and never lost, whatever changes around the words", async () => {
+    const id = await post("[child 90] Meet me"), { name } = await db.game.findUniqueOrThrow({ where: { id: gameId } }), tried: number[] = [];
+    try {
+      await withHarmHeld(id, async mend => {
+        await db.game.update({ where: { id: gameId }, data: { name: "Another name" } });
+        for (let n = 1; n <= 8; n++) {
+          clock.advance(hour);
+          if (await sweep()) tried.push(n);
+        }
+        clock.advance(31 * 24 * hour);
+        mend();
+        // Even with the key taken away.
+        expect(await sweep(createOffLooker())).toBe(1);
+      });
+    } finally { await db.game.update({ where: { id: gameId }, data: { name } }); }
+    expect([tried, asked.length, glanced.length]).toEqual([[1, 2, 3, 4, 5, 6, 7, 8], 1, 0]);
+    expect([(await hiddenOf("reply", id))?.hiddenAt, (await cases(id)).length, await flags()]).toEqual([now(), 1, []]);
+    expect(await row(id)).toMatchObject({ state: "done", scores: { got: "answers" } });
+    expect((await row(id)).scores).not.toHaveProperty("harm");
+  });
+
+  it("possible harm to a child in words that were changed while the looks are off is let go", async () => {
+    const id = await post("[child 90] Meet me", { kind: "talk", by: maker });
+    await withHarmHeld(id, async mend => {
+      mend();
+      clock.advance(hour);
+      await inside(() => editTalk(repo(), pixel, key(), id, { title: "All good now", body: null }));
+      expect([await sweep(), await sweep(), (await hiddenOf("talk", id))?.hiddenAt, await cases(id), files.keys()]).toEqual([1, 0, null, [], []]);
+      expect(await row(id)).toMatchObject({ state: "waiting", said: null, scores: null });
+    });
+    // The new words get their own look once the looks are on again.
+    await turn("ai_looks", false);
+    await sweep();
+    expect([asked.at(-1)?.wrote, (await row(id)).state]).toEqual(["All good now", "done"]);
   });
 
   it("two runs at once look once", async () => {
@@ -287,29 +335,39 @@ it("never locks words again on a post where the Owner said they aren't harm, and
   await wantAgain(id);
   await sweep();
   expect([asked.length, (await hiddenOf("reply", id))?.hiddenAt, (await cases(id)).length, (await row(id)).state]).toEqual([1, null, 1, "done"]);
+  // Nor when its writer says something else in between.
+  for (const said of ["Meet me nowhere", words]) {
+    clock.advance(minute);
+    await db.talkReply.update({ where: { id }, data: { words: said, changedAt: now() } });
+    await wantAgain(id);
+    await sweep();
+  }
+  expect([asked.length, (await hiddenOf("reply", id))?.hiddenAt, (await cases(id)).length, (await row(id)).state]).toEqual([2, null, 1, "done"]);
   const other = await post(words, { by: await person() });
   await sweep();
-  expect([asked.length, (await hiddenOf("reply", other))?.hiddenAt, (await cases(other)).length]).toEqual([2, now(), 1]);
+  expect([asked.length, (await hiddenOf("reply", other))?.hiddenAt, (await cases(other)).length]).toEqual([3, now(), 1]);
 });
 
-it("gives one person 60 paid looks a day and the free checker for the rest, at once, and staff one card", async () => {
-  for (let n = 0; n < 124; n++) await post("Post number " + n);
+it("gives one person 200 paid looks a day and the free checker for the rest, at once, and staff one card", async () => {
+  // They had 197 of them.
+  await db.rateLimit.create({ data: { id: "looks-of-today", key: "api:look:2026-12-23:" + writer, count: 197, lastRequest: BigInt(clock.epochMs()) } });
+  for (let n = 0; n < 5; n++) await post("Post number " + n);
   clock.advance(1);
   const last = await post("[child 90] Meet me");
   await sweep();
   const card = { kind: "person", thingId: writer, personId: writer, reason: "flood", wouldHide: false, aiCallId: null };
-  expect([asked.length, glanced.length, await flags(), await db.aiLook.count({ where: { state: "waiting" } })]).toMatchObject([60, 65, [card], 0]);
+  expect([asked.length, glanced.length, await flags(), await db.aiLook.count({ where: { state: "waiting" } })]).toMatchObject([3, 3, [card], 0]);
   expect([(await hiddenOf("reply", last))?.hiddenAt, (await cases(last)).length]).toEqual([now(), 1]);
   // Deciding on it brings no second one the same day.
   await db.aiFlag.updateMany({ data: { decision: "left_up", decidedAt: now() } });
   await post("One more");
   await post("Hello from somebody else", { by: await person() });
   await sweep();
-  expect([asked.length, glanced.length, (await flags()).length]).toEqual([61, 66, 1]);
+  expect([asked.length, glanced.length, (await flags()).length]).toEqual([4, 4, 1]);
   clock.set("2026-12-24T06:00:00Z");
   await post("A new day");
   await sweep();
-  expect([asked.length, glanced.length]).toEqual([62, 66]);
+  expect([asked.length, glanced.length]).toEqual([5, 4]);
 });
 
 it("looks at a post skipped because its writer was leaving, once they stay", async () => {
@@ -396,7 +454,7 @@ describe("when the money stops", () => {
 });
 
 describe("when the checker fails", () => {
-  const told = () => db.staffRecord.count({ where: { action: "ai.refused", actor: "ai", room: "ai" } });
+  const told = (action = "ai.refused") => db.staffRecord.count({ where: { action, actor: "ai", room: "ai" } });
   it("asks the free checker for ten minutes after five useless answers in a row about more than one person, and tells the Owner once", async () => {
     const other = await person(), counts = async () => { await sweep(); return [asked.length, glanced.length, await told()]; };
     for (let n = 0; n < 7; n++) await post(`[checker unread] Number ${n}`, { by: n % 2 ? other : writer });
@@ -419,6 +477,19 @@ describe("when the checker fails", () => {
     for (let n = 0; n < 7; n++) await post(`[checker unread] Number ${n}`);
     await sweep();
     expect([asked.length, glanced.length, await told()]).toEqual([7, 0, 0]);
+  });
+
+  it("tells the Owner again a day later while it goes on, also when one person posts alone, and not after a useful answer", async () => {
+    const other = await person(), later = async (ms: number, words: string) => { clock.advance(ms); await post(words); await sweep(); };
+    for (let n = 0; n < 5; n++) await post(`[checker unread] Number ${n}`, { by: n % 2 ? other : writer });
+    await sweep();
+    for (let n = 1; n <= 23; n++) await later(hour, `[checker unread] Hour ${n}`);
+    expect(await told()).toBe(1);
+    await later(hour, "[checker unread] A day later");
+    expect([asked.length, await told()]).toEqual([29, 2]);
+    await later(hour, "Hello again");
+    for (let n = 0; n < 6; n++) await later(25 * hour, `[checker unread] Again ${n}`);
+    expect(await told()).toBe(2);
   });
 
   it("rests while the checker is down too, and that isn't a refusal", async () => {
@@ -445,6 +516,17 @@ describe("when the checker fails", () => {
     await post("[scam 97] Win free coins today");
     await sweep();
     expect([asked.length, (await flags()).length]).toEqual([2, 1]);
+  });
+
+  it.each(["money", "key"] as const)("tells the Owner once a day while the free checker is turned away for %s too", async why => {
+    const id = await post("[child 90] Meet me"), shut = watched(undefined, faked(why)), lines: number[] = [];
+    for (let n = 0; n <= 26; n++, clock.advance(hour)) {
+      await sweep(shut);
+      lines.push(await told("ai.stopped"));
+    }
+    expect(lines).toEqual([...Array(24).fill(1), 2, 2, 2]);
+    expect([asked.length, (await row(id)).state, await told()]).toEqual([1, "gave_up", 0]);
+    expect(await db.staffRecord.findFirst({ where: { action: "ai.stopped" }, select: { detail: true, subjectId: true } })).toEqual({ detail: { why }, subjectId: null });
   });
 
   it("closes a call that we made wrong, and never tries it again", async () => {

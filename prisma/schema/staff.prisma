@@ -534,6 +534,7 @@ model AiLook {
   leaseUntil DateTime? @db.Timestamptz
   /// A fingerprint of what was sent. It can't be turned back into words.
   said       String?
+  /// What the AI answered, and `harm` with it while possible harm to a child waits to be acted on.
   scores     Json?
   aiCallId   String?
   at         DateTime  @db.Timestamptz

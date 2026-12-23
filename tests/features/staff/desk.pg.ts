@@ -276,3 +276,14 @@ it("tells the Owner alone, for a day, that the looks took a break after answers 
   await refused(new Date());
   expect([(await desk("owner")).watch!.stopped, (await desk("lead")).watch]).toEqual([["refused"], null]);
 });
+
+it("tells the Owner alone, for a day, that the free checker was turned away too, and the newest reason why", async () => {
+  const stopped = (at: Date, why: string) => db.$transaction(tx => appendRecord(tx, { actor: "ai", at, action: "ai.stopped", room: "ai", detail: { why } }));
+  const told = async () => (await desk("owner")).watch!.stopped.filter(one => one !== "refused");
+  await stopped(ago(1.1), "money");
+  expect(await told()).toEqual([]);
+  await stopped(ago(0.5), "money");
+  expect(await told()).toEqual(["money"]);
+  await stopped(new Date(), "key");
+  expect([await told(), (await desk("lead")).watch]).toEqual([["key"], null]);
+});

@@ -15,9 +15,10 @@ export async function appendRecord(tx: Tx, line: NewLine): Promise<void> {
   await tx.staffRecord.create({ data: lineRow(line) });
 }
 
-/** When this was last done to one subject, or null. It reads in the press's own transaction. */
-export async function lastDone(tx: Tx, action: string, { kind, id }: { kind: string; id: string }): Promise<Date | null> {
-  return (await tx.staffRecord.findFirst({ where: { action, subjectKind: kind, subjectId: id }, orderBy: { at: "desc" }, select: { at: true } }))?.at ?? null;
+/** When this was last done, to one subject or at all, or null. It reads in the press's own transaction. */
+export async function lastDone(tx: Tx, action: string, about?: { kind: string; id: string }): Promise<Date | null> {
+  const where = { action, ...about && { subjectKind: about.kind, subjectId: about.id } };
+  return (await tx.staffRecord.findFirst({ where, orderBy: { at: "desc" }, select: { at: true } }))?.at ?? null;
 }
 /** Which lines about these actions these people have, and when: enough to count them without reading what they say. */
 export const linesBy = (people: string[], actions: readonly string[]) =>
@@ -334,8 +335,9 @@ export const restLooks = (tx: Tx, why: "money" | "key", at: Date) => turnOff(tx,
 
 /**
  * Writes down that a post has new words to look at, in the transaction that saves them. An edit starts the row again: its `round`
- * goes up, so an answer about the old words is thrown away, and what staff had to decide about those closes. Nothing is written
- * with no checker or while the looks are off. The post is locked before this, and never after.
+ * goes up, so an answer about the old words is thrown away, and what staff had to decide about those closes. `harm`, the mark of
+ * possible harm to a child that waits to be acted on, goes with the old words too. Nothing is written with no checker or while the
+ * looks are off. The post is locked before this, and never after.
  */
 export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kind: string; thingId: string; personId: string; at: Date }): Promise<void> {
   if (looker.name === "off") return;
@@ -345,12 +347,18 @@ export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kin
     SELECT ${kind}::text, ${thingId}::text, ${personId}::text, 'waiting', ${at}::timestamptz, ${at}::timestamptz
     FROM "StaffSwitch" WHERE "name" = ${LOOKS} AND NOT "off"
     ON CONFLICT ("kind", "thingId") DO UPDATE SET "personId" = EXCLUDED."personId", "state" = 'waiting', "round" = "AiLook"."round" + 1, "tries" = 0,
-      "dueAt" = EXCLUDED."dueAt", "at" = EXCLUDED."at", "leaseUntil" = NULL, "doneAt" = NULL`;
+      "scores" = "AiLook"."scores" - 'harm', "dueAt" = EXCLUDED."dueAt", "at" = EXCLUDED."at", "leaseUntil" = NULL, "doneAt" = NULL`;
   await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
 }
 
-/** Someone who was leaving stays, so what was skipped meanwhile waits for a look again. One being skipped right now is read again. */
+/**
+ * Someone who was leaving stays, so what was skipped meanwhile waits for a look again. One being skipped right now is read again.
+ * The rows are taken in the order the hourly job takes them in to close them, so neither can hold one that the other waits for.
+ */
 export const wakeLooks = (tx: Pick<Tx, "$executeRaw">, personId: string, at: Date) => tx.$executeRaw`
-  UPDATE "AiLook" SET "state" = 'waiting', "round" = "round" + 1, "tries" = 0, "dueAt" = ${at}::timestamptz, "at" = ${at}::timestamptz,
+  WITH theirs AS (
+    SELECT "kind", "thingId" FROM "AiLook" WHERE "personId" = ${personId} AND "state" IN ('skipped', 'waiting')
+    ORDER BY "kind", "thingId" FOR UPDATE)
+  UPDATE "AiLook" look SET "state" = 'waiting', "round" = look."round" + 1, "tries" = 0, "dueAt" = ${at}::timestamptz, "at" = ${at}::timestamptz,
     "leaseUntil" = NULL, "doneAt" = NULL
-  WHERE "personId" = ${personId} AND "state" IN ('skipped', 'waiting')`;
+  FROM theirs WHERE look."kind" = theirs."kind" AND look."thingId" = theirs."thingId"`;

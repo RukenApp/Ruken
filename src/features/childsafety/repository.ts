@@ -60,6 +60,8 @@ export async function openCase(tx: Tx, locked: {
   return id;
 }
 
+const wordsKey = ({ kind, id }: { kind: string; id: string }) => `words/${kind}/${id}.txt`;
+
 /**
  * Locks what somebody wrote in a post, in the transaction that hides it. Only the AI does. `keepWords` put the copy at `lockedKey`
  * before that began, so a post hidden as possible harm to a child always has one, and deleting the post or the account leaves it.
@@ -69,11 +71,15 @@ export async function lockWords(tx: Tx, post: {
   kind: string; id: string; lockedKey: string; sentAt: Date; writerId: string; aiCallId: string | null;
 }, at: Date): Promise<void> {
   const { kind, id: subjectId, lockedKey, sentAt, writerId, aiCallId } = post;
-  const id = await openCase(tx, { kind: "words", subjectId, key: `words/${kind}/${subjectId}.txt`, lockedKey, sentAt, why: null, aiCallId, wasUp: true,
+  const id = await openCase(tx, { kind: "words", subjectId, key: wordsKey(post), lockedKey, sentAt, why: null, aiCallId, wasUp: true,
     uploaderId: writerId, lockedAt: at, lockedById: "ai", settledAt: at });
   await appendRecord(tx, { actor: "ai", at, action: "child_safety.lock", room: "child_safety", subjectKind: kind, subjectId,
     ...aiCallId && { aiCallId }, detail: { case: id } });
 }
+
+/** Whether the Owner said of a copy of this post's words, one whose name ends so, that it isn't harm. A case keeps that name for good. */
+export const wasNotHarm = async (post: { kind: string; id: string }, ending: string, db = prisma()) =>
+  await db.childSafetyCase.count({ where: { key: wordsKey(post), lockedKey: { endsWith: ending }, notHarmAt: { not: null } } }) > 0;
 
 /** Whether the check with this id was ever locked. */
 export const everLocked = async (subjectId: string, db: Tx) => await db.childSafetyCase.count({ where: { subjectId } }) > 0;

@@ -49,11 +49,13 @@ async function awayFor({ userId }: Access, now: Date): Promise<DeskView["away"]>
 
 async function watchFor({ staff }: Access, now: Date): Promise<DeskView["watch"]> {
   if (!may(staff.job, staff.ticks, "owner")) return null;
-  const lines = await linesSince(["sign_in", "sign_in.locked", "ai.refused"], new Date(now.getTime() - 86_400_000)), people = new Map<string | null, { name: string | null; at: string[] }>();
+  const lines = await linesSince(["sign_in", "sign_in.locked", "ai.refused", "ai.stopped"], new Date(now.getTime() - 86_400_000)), people = new Map<string | null, { name: string | null; at: string[] }>();
   for (const { action, actorId, actorName, at } of lines)
     if (action === "sign_in") people.set(actorId, { name: actorName, at: [...people.get(actorId)?.at ?? [], at] });
-  const refused = lines.some(({ action }) => action === "ai.refused") ? ["refused" as const] : [];
-  return { stopped: [...await lanesOver(), ...refused], signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
+  // The newest line is the first.
+  const newest = (action: string) => lines.find(line => line.action === action), why = newest("ai.stopped")?.detail?.why;
+  const refused = newest("ai.refused") ? ["refused" as const] : [], shut = why === "key" || why === "money" ? [why] : [];
+  return { stopped: [...await lanesOver(), ...refused, ...shut], signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
     looks: (await looksLately(now)).filter(({ n }) => n >= MANY_LOOKS) };
 }
 
