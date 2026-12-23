@@ -3,7 +3,7 @@ export const words = {
   skip: "Skip to the page",
   menu: {
     name: "Main", open: "Menu", close: "Close the menu",
-    explore: "Explore", home: "Home", more: "More",
+    explore: "Explore", home: "Home", choose: "How we choose", makers: "For makers", more: "More",
     help: "Help", makerHelp: "Help for makers",
     smallPrint: "The small print", terms: "Terms", privacy: "Privacy", cookies: "Cookies", agreement: "Maker agreement",
   },

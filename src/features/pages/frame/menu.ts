@@ -13,6 +13,8 @@ export function publicMenu({ menu: w }: PublicWordsShape): PublicMenu {
     lines: [
       { icon: "compass", label: w.explore, href: "/feed" },
       { icon: "home", label: w.home, href: "/" },
+      { icon: "check", label: w.choose, href: "/how-we-choose" },
+      { icon: "code", label: w.makers, href: "/for-makers" },
     ],
     more: [
       { label: w.help, links: [

@@ -508,3 +508,18 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 ### L. The refund rule
 
 ### M. Privacy and closeout
+
+## Public pages
+
+- The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.
+- How we choose and For makers: `src/features/pages/makerpages/`, with their words in `src/lib/words/makerpages/`. Every public page to read shares `PageTop`, `Idea`, `Steps`, `Ticks`, `PlayNote`, `Ways` and `Close` in `src/features/pages/`.
+- `tests/journeys/maker-pages.pw.ts` › `a stranger reads how a game gets in, and why one is sent back`
+- `tests/journeys/maker-pages.pw.ts` › `a maker goes from For makers to the guide`
+- `tests/journeys/maker-pages.pw.ts` › `keys reach every link on both pages, and none hides under a bar`
+- `tests/journeys/maker-pages.pw.ts` › `a gamepad's first press lands on the blue button, and Choose opens it`
+- `tests/journeys/maker-pages.pw.ts` › `the blue button of How we choose and For makers is on the first screen at every size`
+- `tests/journeys/maker-pages.pw.ts` › `a member reads both pages and goes back to the feed`
+- `tests/journeys/maker-pages.pw.ts` › `every link on How we choose and For makers goes somewhere`
+- `tests/journeys/maker-pages.pw.ts` › `How we choose and For makers still fit a phone with words at twice their size`
+- The notes makers get come from the list staff choose from, and nothing untrue today is said: `tests/features/pages/makerpages.test.ts`.
+- Both pages also stand ready for the day the AI looks first: `tests/stories/maker-pages.pw.ts`.
