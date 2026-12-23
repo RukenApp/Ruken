@@ -167,30 +167,37 @@ test("a picture on someone's page is locked from their account", async ({ page, 
   }
 });
 
-test("a picture is locked from a report on its page, and the report is decided right after", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "844"), checker = await staff(page, info, "850"), { db } = checker, headers = { origin: info.project.use.baseURL! };
-  const tag = crypto.randomUUID().slice(0, 8), reporter = await db.user.create({ data: { name: "Reporter " + tag, email: "reporter-" + tag + "@test.ruken.invalid" } });
+test("a picture on a reported page is locked from its report", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "816"), checker = await staff(page, info, "817"), { db } = checker;
+  const reporter = await db.user.create({ data: { name: "Moss", email: crypto.randomUUID() + "@test.ruken.invalid" } });
+  const headers = { origin: info.project.use.baseURL! };
   try {
     const held = await fern.photo("unsure"), at = new Date();
     expect((await page.request.post("/api/staff/held/" + held.id, { headers, data: { do: "show" } })).status()).toBe(204);
-    await db.pageReport.create({ data: { userId: reporter.id, pageUserId: fern.id, reason: "copied", madeAt: at, changedAt: at } });
-    await openApp(page, "/staff/reports/page/" + fern.path.slice(2));
-    const room = page.locator('[data-staff-room="reports"]'), tile = page.locator("[data-put-up]"), shown = room.locator(`img[src="/media/${held.key}"]`);
+    await db.pageReport.create({ data: { userId: reporter.id, pageUserId: fern.id, reason: "sexual", madeAt: at, changedAt: at } });
+    const report = "/staff/reports/page/" + fern.path.slice(2), room = page.locator('[data-staff-room="reports"]'), tile = page.locator("[data-put-up]");
+    await openApp(page, report);
     await waitForState(room, "rest");
-    await expect(shown).not.toHaveCount(0);
-    await press(tile, "Lock it: it could harm a child").click();
-    await press(page.getByRole("dialog", { name: "Could it harm a child?" }), "Yes, lock it").click();
-    // The page reads the case again by itself. It still says what was locked, and has the focus there.
-    await expect(shown).toHaveCount(0);
-    await expect(tile.locator("[data-locked=photo]")).toContainText("Locked. It's first in the owner's list. Tell them now.");
-    await expect(tile.locator("[data-locked=photo]")).toBeFocused();
+    await expect(tile).toContainText("Fern");
+    expect(await page.content()).not.toContain(fern.id);
     await check(page);
-    await press(room, "Leave it up").click();
-    await press(page.getByRole("dialog"), "Leave it up").click();
-    await waitForState(room, "done");
+    await press(tile, "Lock it: it could harm a child").click();
+    const sure = page.getByRole("dialog", { name: "Could it harm a child?" });
+    await check(page);
+    await press(sure, "Yes, lock it").click();
+    await expect(tile.locator("[data-locked=photo]")).toBeFocused();
+    await waitForState(room, "changed");
+    await check(page);
+    for (const who of [page, fern.page]) expect((await who.request.get("/media/" + held.key)).status()).toBe(404);
+    const { room: from, actorId } = await db.staffRecord.findFirstOrThrow({ where: { subjectId: held.id, action: "child_safety.lock" } });
+    expect([from, actorId]).toEqual(["reports", checker.id]);
+    // Opened again, the page has no picture left to lock.
+    await press(room, "Open it again").click();
+    await waitForState(room, "rest");
+    await expect(room.getByRole("heading", { name: "@" + fern.path.slice(2) })).toBeVisible();
+    await expect(tile).toHaveCount(0);
   } finally {
-    await db.moderationNotice.deleteMany({ where: { userId: reporter.id } });
-    await db.pageReport.deleteMany({ where: { userId: reporter.id } });
+    await db.pageReport.deleteMany({ where: { pageUserId: fern.id } });
     await db.user.delete({ where: { id: reporter.id } });
     await fern.finish();
     await checker.finish();
@@ -250,5 +257,5 @@ async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: 
     await checker.finish();
   }
 }
-test("a wrong call goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, true, ["888", "889"]));
-test("a wrong call about a picture with no check goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, false, ["892", "893"]));
+test("a wrong call goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, true, ["818", "819"]));
+test("a wrong call about a picture with no check goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, false, ["812", "813"]));

@@ -1,9 +1,10 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { servedTypeFor } from "../../../lib/files/content-types.ts";
+import { validHandle } from "../../accounts/accounts.ts";
 import { empty, respond } from "../../actions/actions.ts";
 import { lockedFile, safetyRows, settleCases } from "../../childsafety/childsafety.ts";
 import { GameError } from "../../games/games.ts";
-import { lockPicture, picturesUp, returnLocked } from "../../profiles/profiles.ts";
+import { lockPicture, picturesUp, reportedPage, returnLocked } from "../../profiles/profiles.ts";
 import { may } from "../jobs.ts";
 import { namesOf } from "../repository.ts";
 import { REPORT_NUMBER, type CaseList, type CaseView, type PutUp } from "./child-safety.browser.ts";
@@ -24,13 +25,18 @@ export async function putUp(access: Pick<Access, "staff" | "power">, account: st
 
 const STATUS = { done: 204, gone: 409, own: 404, off: 404, no_file: 422 } as const;
 
-/** Locks the photo or banner this person saw, wherever they saw it. One that was replaced since is `409`. */
-export const lockPutUp: PressRun = async (access, { account, kind, key, room, ...rest }, { locals }) => {
-  if (Object.keys(rest).length || typeof account !== "string" || typeof key !== "string" || kind !== "photo" && kind !== "banner" ||
-    room !== "find" && room !== "reports") return empty(400);
+/**
+ * Locks the photo or banner this person saw, wherever they saw it. One that was replaced since is `409`. An account page says
+ * whose it is by the account, and a reported page, which never says whose account it is, by its address.
+ */
+export const lockPutUp: PressRun = async (access, { account, page, kind, key, room, ...rest }, { locals }) => {
+  if (Object.keys(rest).length || typeof key !== "string" || kind !== "photo" && kind !== "banner" || room !== "find" && room !== "reports") return empty(400);
+  const [whose, other] = room === "find" ? [account, page] : [page, account];
+  if (typeof whose !== "string" || other !== undefined) return empty(400);
   const limit = await safetyRows().limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
-  return empty(STATUS[await lockPicture({ ownerId: account, kind, key }, pressOf(access), room, locals.root.files)]);
+  const ownerId = room === "find" ? whose : validHandle(whose) ? (await reportedPage(whose))?.userId : undefined;
+  return empty(STATUS[ownerId === undefined ? "gone" : await lockPicture({ ownerId, kind, key }, pressOf(access), room, locals.root.files)]);
 };
 
 export async function caseList(): Promise<CaseList> {

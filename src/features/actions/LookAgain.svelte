@@ -11,7 +11,7 @@
 
   type Sample = { open?: boolean; typed?: string; now?: "sending" | "failed"; problem?: string };
   let { kind, id, to, known, line: over, asked, kept, phase = $bindable("ready"), sample }: {
-    kind: LookKind; /** For a link or a post, which a person has more than one of. */ id?: string;
+    kind: LookKind; /** For a strike, a link or a post, which a person has more than one of. */ id?: string;
     /** Sends the words another way, as the Studio does for a game. It answers with what went wrong in words, when it has them. */
     to?: (words: string) => Promise<{ status: number; problem?: string }>;
     /** Where the ask stands, when the page knows already. Left out, it is asked for. Null is nothing to ask about. */

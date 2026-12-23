@@ -24,6 +24,7 @@
     look("q", "reply", null, { reason: "other", shown: "Under the mat.", seat: "first", first: { names: ["Ava"], at: "2026-12-16T10:00Z" } }),
   ] };
   const banned: LookView = { ...looks, rows: [look("r", "hold", "Marsh Co.", { reason: "fraud", note: "Three stolen cards.", seat: "alone", first: { names: ["Ava", "Sam"], at: "2026-12-16T10:00Z" } })] };
+  const strikes: LookView = { ...looks, rows: [look("t", "strike", "Dana Marsh", { note: "Said it to three people.", shown: "2026-12-10T10:00Z" }), look("u", "strike", "Pebble", { reason: "scam" })] };
   const none: SafetyView = { ...view, asks: [], held: [], ended: [] };
 </script>
 
@@ -38,6 +39,7 @@
 
 <Story asChild name="Appeals ready"><Appeals onback={() => {}} view={looks} /></Story>
 <Story asChild name="Appeals alone"><Appeals onback={() => {}} view={banned} /></Story>
+<Story asChild name="Appeals about strikes"><Appeals onback={() => {}} view={strikes} sample={{ go: "change" }} /></Story>
 <Story asChild name="Appeals empty"><Appeals onback={() => {}} view={{ ...looks, rows: [] }} /></Story>
 <Story asChild name="Appeals changing"><Appeals onback={() => {}} view={looks} sample={{ go: "change" }} /></Story>
 <Story asChild name="Appeals keeping"><Appeals onback={() => {}} view={looks} sample={{ go: "keep", typed: "It breaks our rules.", saving: true }} /></Story>

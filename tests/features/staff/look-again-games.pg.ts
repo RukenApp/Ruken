@@ -186,6 +186,28 @@ it("gives a game that has no files out back to its maker, still off Ruken", asyn
   expect(await gameOf(off.id)).toMatchObject({ state: "taken_off", stateReason: null, livePullId: null });
 });
 
+it("leaves a game its maker had taken off Ruken off, and its maker puts it back", async () => {
+  await db.game.update({ where: { id: live.id }, data: { state: "taken_off" } });
+  const before = await gameOf(live.id);
+  expect(await takeDown("theo")).toBe(200);
+  expect(await db.gameReview.findFirst({ where: { gameId: live.id, decision: "taken_down" }, select: { wasUp: true } })).toEqual({ wasUp: false });
+  expect(await ask(live.slug)).toEqual([200, null]);
+  expect(await room("rae")).toMatchObject([{ kind: "game", wasOff: true }]);
+  expect(await answer("rae", (await lastAsk()).id, "change")).toBe(200);
+  expect(await gameOf(live.id)).toMatchObject({ state: "taken_off", stateReason: null, livePullId: before.livePullId });
+});
+
+it("puts back a game that was taken down before Ruken kept whether it was live", async () => {
+  expect(await takeDown("theo")).toBe(200);
+  const review = await db.gameReview.findFirstOrThrow({ where: { gameId: live.id, decision: "taken_down", wasUp: true }, omit: { id: true, wasUp: true } });
+  // A review is never changed, so an older one is one more, and the newest is the one that counts.
+  await db.gameReview.create({ data: { ...review, createdAt: new Date(review.createdAt.getTime() + 1000) } });
+  expect(await ask(live.slug)).toEqual([200, null]);
+  expect(await room("rae")).toMatchObject([{ kind: "game", wasOff: false }]);
+  expect(await answer("rae", (await lastAsk()).id, "change")).toBe(200);
+  expect((await gameOf(live.id)).state).toBe("live");
+});
+
 it("answers an open ask about a send-back when the game is taken down instead", async () => {
   await sendNewFiles();
   await sendBack("theo");

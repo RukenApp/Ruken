@@ -26,7 +26,7 @@ async function meet(page: Page, browser: Browser, info: TestInfo, areas: [string
 }
 
 test("a maker reports a player's message", async ({ page, browser }, info) => {
-  const { db, thread, message, maker, writer, reader, moderator, finish } = await meet(page, browser, info, ["893", "894", "895"]);
+  const { db, thread, message, maker, writer, reader, moderator, finish } = await meet(page, browser, info, ["820", "821", "822"]);
   const dialog = page.getByRole("dialog"), answer = page.locator("[data-help-answer]");
   try {
     await openApp(page, "/make/inbox/help/" + thread.id);
@@ -97,7 +97,7 @@ test("a maker reports a player's message", async ({ page, browser }, info) => {
 });
 
 test("the maker hears in the Studio inbox", async ({ page, browser }, info) => {
-  const { db, message, maker, reader, moderator, finish } = await meet(page, browser, info, ["896", "897", "898"]);
+  const { db, message, maker, reader, moderator, finish } = await meet(page, browser, info, ["823", "824", "825"]);
   try {
     const at = new Date();
     await db.helpReport.create({ data: { userId: maker, messageId: message, reason: "spam", madeAt: at, changedAt: at } });

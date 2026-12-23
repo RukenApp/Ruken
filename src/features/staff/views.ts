@@ -39,14 +39,10 @@ export type ReportRow = Waiting & {
   seen?: Seen;
 };
 export interface ReportQueue { now: number; rows: ReportRow[] }
-/** A reported page as a visitor sees it. `takenDown`: Ruken did it, and not its owner. */
+/** A reported page as a visitor sees it. `takenDown`: Ruken did it, and not its owner. `pictures`: what this person may lock on it. */
 export interface ReportedPage {
-  /** Whose page it is, and what they have up, for someone who may lock it. */
-  userId: string; pictures: PutUp[];
-  /** The Owner looks, who reports a locked one themselves. */
-  owner: boolean;
   handle: string; name: string; oneLine: string; photo: string | null; banner: string | null; links: { title: string; url: string }[];
-  listed: boolean; takenDown: boolean; version: string; own: Own; ai: AiView | null; reports: Report[];
+  listed: boolean; takenDown: boolean; version: string; own: Own; ai: AiView | null; reports: Report[]; pictures: PutUp[]; /** The Owner looks. */ owner: boolean;
 }
 export interface Reported {
   slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; ai: AiView | null; reports: Report[];

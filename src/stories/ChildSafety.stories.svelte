@@ -48,7 +48,7 @@
 {#snippet putUp(sample?: { ask?: PutUp["kind"]; locked?: PutUp["kind"]; failed?: PutUp["kind"] }, owner = false)}
   <StaffPage title="Look up" room="find" back="/staff/find" phase="ready" {onback} blocked={!!sample?.ask}>
     <p>Sample Person</p>
-    {#snippet side()}<PutUpPictures account="sample-account" name="Sample Person" room="find" {owner} pictures={up} sample={{ ...sample, src: picture }} />{/snippet}
+    {#snippet side()}<PutUpPictures at={{ room: "find", account: "sample-account" }} name="Sample Person" {owner} pictures={up} sample={{ ...sample, src: picture }} />{/snippet}
   </StaffPage>
 {/snippet}
 <Story asChild name="ChildSafety put up">{@render putUp()}</Story>

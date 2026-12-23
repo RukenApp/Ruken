@@ -18,6 +18,8 @@ const moderation = "20261223090200_slice8_moderation";
 const desk = "20261223090300_slice8_desk";
 const childSafety = "20261224090000_slice8_child_safety";
 const units = [access, record, moderation, desk, childSafety];
+/** The one file that isn't create-only: two columns that hold nothing for a row that is already there. */
+const wasUp = "20261224100000_slice8_was_up";
 const tablesOf: Record<string, string[]> = {
   [access]: ["StaffMember", "StaffTick", "StaffCodeApp", "StaffSession"],
   [record]: ["StaffRecord", "AiCall", "AiSpotCheck", "AiBudget"],
@@ -157,6 +159,13 @@ function audit(source: string) {
   }
 }
 
+/** A row on each of the two tables that `wasUp` adds a column to. */
+const takenDown = `
+  INSERT INTO "GamePull" (id,"gameId","commitSha","fileCount","totalBytes","connectHosts","pulledAt") VALUES ('pull','g',repeat('a',40),1,1,'{}',now());
+  INSERT INTO "GameReview" (id,"gameId","pullId","staffUserId",decision,"decidedAt") VALUES ('review','g','pull','staff','taken_down',now());
+  INSERT INTO "PageTakedown" (id,"pageUserId",reason,"byId",at) VALUES ('down','maker','scam','staff',now());
+`;
+
 describe("the statement reader", () => {
   const body = `CREATE FUNCTION "f"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM 1; UPDATE "User" SET name = ''; RETURN NEW; END $$`;
 
@@ -229,6 +238,11 @@ describe("the statement reader", () => {
 
   it.each(units)("passes %s", unit => {
     expect(() => audit(sql(unit))).not.toThrow();
+  });
+
+  it("adds only two empty columns after them, behind the same lock timeout", () => {
+    expect(statementsOf(sql(wasUp))).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", `ALTER TABLE "GameReview" ADD COLUMN "wasUp" BOOLEAN`,
+      `ALTER TABLE "PageTakedown" ADD COLUMN "wasUp" BOOLEAN`, "COMMIT"]);
   });
 
   it.each(units)("the rollback of %s locks, checks and drops in one transaction, with no CASCADE and no IF EXISTS on a drop", unit => {
@@ -568,6 +582,64 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
   } finally {
     await Promise.allSettled(open.map(client => client.end()));
     for (const name of names) await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    await admin.end();
+  }
+}, 90_000);
+
+it("adds what was up to rows that are there with nothing in it, refuses to drop a value, and goes back exactly", async () => {
+  const name = `ruken_slice8_was_up_${crypto.randomUUID().replaceAll("-", "")}`, connectionString = new URL("/" + name, database).href;
+  const admin = new pg.Client({ connectionString: database }), db = new pg.Client({ connectionString }), second = new pg.Client({ connectionString });
+  const open: pg.Client[] = [];
+  await admin.connect();
+  try {
+    await admin.query(`CREATE DATABASE "${name}"`);
+    for (const client of [db, second]) {
+      await client.connect();
+      open.push(client);
+    }
+    for (const folder of folders) if (folder < wasUp) await db.query(sql(folder));
+    await db.query(existing + takenDown);
+    const before = await whole(db), columns = `SELECT table_name || ' ' || data_type || ' ' || is_nullable || ' ' || coalesce(column_default, 'none')
+      FROM information_schema.columns WHERE table_schema='public' AND column_name='wasUp' AND table_name <> 'ChildSafetyCase' ORDER BY 1`;
+    expect(await values(db, columns)).toEqual([]);
+
+    await db.query(sql(wasUp));
+    expect(await values(db, columns)).toEqual(["GameReview boolean YES none", "PageTakedown boolean YES none"]);
+    expect(await values(db, `SELECT "wasUp" FROM "GameReview" UNION ALL SELECT "wasUp" FROM "PageTakedown"`)).toEqual([null, null] as never);
+    expect(await fingerprint(db, ["GameReview", "PageTakedown"])).toEqual(before.tables.filter(({ tablename }) => tablename !== "GameReview" && tablename !== "PageTakedown"));
+    // What the Worker of one version back writes still goes in, and a review is still never changed.
+    await undone(db, takenDown.replaceAll("'pull'", "'pull2'").replace("'review'", "'review2'").replace("'down','maker'", "'down2','player'"));
+    await expect(undone(db, `UPDATE "GameReview" SET "wasUp"=true`)).rejects.toThrow("append-only");
+
+    // A value is refused, as one query and as `psql -f` sends it.
+    const forward = await whole(db);
+    for (const [table, value] of [
+      ["GameReview", `INSERT INTO "GameReview" (id,"gameId","pullId","staffUserId",decision,"decidedAt","wasUp") VALUES ('kept','g','pull','staff','taken_down',now(),false)`],
+      ["PageTakedown", `UPDATE "PageTakedown" SET "wasUp"=false`],
+    ] as const)
+      await expect(undone(db, `${value};${rollback(wasUp)}`)).rejects.toThrow(`slice8 rollback refused: "${table}" holds what was up`);
+    expect(await whole(db)).toEqual(forward);
+    await db.query(`UPDATE "PageTakedown" SET "wasUp"=true`);
+    const held = await whole(db);
+    expect((await oneByOne(db, rollback(wasUp)))[0]).toStartWith("slice8 rollback refused");
+    expect(await whole(db)).toEqual(held);
+    await db.query(`UPDATE "PageTakedown" SET "wasUp"=NULL`);
+
+    // Once the check has passed, no value can arrive before the drops.
+    const statements = statementsOf(rollback(wasUp));
+    for (const statement of statements.slice(0, 1 + statements.findIndex(text => text.startsWith("DO")))) await db.query(statement);
+    await second.query("SET lock_timeout = '100ms'");
+    await expect(second.query(`UPDATE "PageTakedown" SET "wasUp"=true`)).rejects.toMatchObject({ code: "55P03" });
+    await db.query("ROLLBACK");
+
+    expect(await oneByOne(db, rollback(wasUp))).toEqual([]);
+    expect(await whole(db)).toEqual(before);
+    // It can go in again.
+    await db.query(sql(wasUp));
+    expect(await values(db, columns)).toHaveLength(2);
+  } finally {
+    await Promise.allSettled(open.map(client => client.end()));
+    await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
     await admin.end();
   }
 }, 90_000);

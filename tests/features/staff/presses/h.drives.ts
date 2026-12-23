@@ -37,6 +37,11 @@ const locks: Drive[] = [
     await files.put(old, new Uint8Array([255, 216, 255]));
     return { params: {}, body, stale: { ...body, key: old }, subject, detail: itsCase };
   } },
+  // From a report on their page, which names the page and never the account.
+  { press: "POST /api/staff/child-safety", action: "child_safety.lock", room: "reports", limit: "api:staff:child-safety:", status: 204, make: async db => {
+    const { key, ownerId, subject } = await picture(db, "shown"), { handle: page } = await db.makerPage.findUniqueOrThrow({ where: { userId: ownerId } });
+    return { params: {}, body: { room: "reports", page, kind: "photo", key }, subject, detail: itsCase };
+  } },
 ];
 /**
  * The Owner's answer to a case that is open. Its move isn't marked as finished: a wrong call marks that first, in a commit of its
