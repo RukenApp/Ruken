@@ -355,6 +355,7 @@ export const words = {
     noneOwn: "You have no lines for that. Type a game's whole name, a member's @address, or what you did, like \"took down\".",
     empty: "Nothing in the record yet.", emptyShow: "No lines like this yet.", emptyOwn: "You have no lines yet.",
     today: "Today", earlier: "Earlier", why: (why: string) => `Reason: ${why}`, onPart: (reason: string, part: string) => `${reason} (${part})`, sure: (sure: string) => `Our AI: ${sure}`,
+    gave: (said: string, thing: string) => `${said}: ${thing}`,
     save: "Save as a file", saveLine: "The file has the lines you see here. Saving is in the record too.", saving: "Making your file…",
     saved: (file: string) => `File saved: ${file}. Saving is in the record too.`, file: (date: string) => `record-${date}.csv`,
     columns: { at: "When", who: "Who", job: "Job", action: "What", room: "Room", about: "About", why: "Why", alone: "Done alone" },
@@ -519,6 +520,8 @@ export const words = {
       lead: "Only the owner can make a Lead", hint: "You can tick more for them after they join. They set up a code app on their phone first. " + inRecord,
       go: "Add them", added: (name: string) => `${name} is on staff. Tell them to sign in at ruken.io/staff/sign-in.`,
       already: "They're already on staff.", held: "This account is suspended or gone, so it can't join staff.",
+      was: "They were on staff before. Open them under Left staff, then put them back.",
+      leaving: "They asked to delete their account, so they can't join staff.",
     },
   },
   person: {
@@ -545,7 +548,7 @@ export const words = {
     offGo: (name: string) => `Take ${name} off`, keep: (name: string) => `Keep ${name}`, isOff: (name: string) => `${name} is off staff. It's in the record.`,
     offSince: (date: string, name: string, why: string) => `Left staff ${date} · taken off by ${name} · "${why}"`,
     putBack: "Put them back", putBackDone: (name: string) => `${name} is back on staff. It's in the record.`,
-    held: "This account is suspended or gone, so it can't be on staff.", back,
+    held: "This account is suspended or gone, so it can't be on staff.", leaving: "They asked to delete their account, so they can't be on staff.", back,
   },
   firstWeek: {
     mine: (name: string) => `Your first week, ${name}`, mineLine: "Practice first. Nothing you press in practice is real.", steps: "Steps", yours: "Your steps",

@@ -35,6 +35,10 @@ export function waited(since: string, now: number, locale: string) {
   return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-count, unit);
 }
 
+/** A day in full, such as December 29, 2026. Ruken's days are Chicago's. */
+export const dayOf = (at: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(at));
+
 export function visit(path: string) {
   location.assign(path);
 }
