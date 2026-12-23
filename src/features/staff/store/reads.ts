@@ -137,7 +137,7 @@ async function waitingGames(): Promise<OpenCase[]> {
 }
 
 /** Everything the AI can be asked about, the longest wait first. `games` is whether it checks games sent in. */
-export async function openCases({ games }: { games: boolean }): Promise<OpenCase[]> {
+export async function aiCases({ games }: { games: boolean }): Promise<OpenCase[]> {
   const found = await Promise.all([reviews(), talks(), replies(), messages(), pages(), reportedGames(), games ? waitingGames() : []]);
   return found.flat().sort((a, b) => a.waitingSince.getTime() - b.waitingSince.getTime() || (a.id < b.id ? -1 : 1));
 }
