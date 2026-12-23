@@ -1,6 +1,6 @@
 # AI moderation: design and plan
 
-Status: written 2026-12-23 UTC, and widened the same day to compare companies. For the owner to read. Nothing here is built, and nothing here is on.
+Status: written 2026-12-23 UTC, widened the same day to compare companies, and agreed by the owner the same day (section 18). Nothing here is on.
 
 The owner, 2026-12-23: "can all posted text, picture, and video go through AI moderating? I thought we discussed that", then "yes to Gemini, $25 a month is fine, we're using decisions api with it right?"
 
@@ -8,9 +8,9 @@ It builds on the [Slice 8 staff spec](2026-12-21-slice-8-staff-design.md) (secti
 
 ## Read this first: Google's rules don't let us. OpenAI's do
 
-The owner said yes to Gemini. Then we read its rules, and compared the others on 2026-12-23.
+The owner said yes to Gemini. Then we read its rules and compared the others on 2026-12-23, and the owner said yes to OpenAI.
 
-**Use OpenAI.** It has the same kind of "decisions" API at the same price, and, as we read them, its terms allow sites with teens. The runner-up is Claude Haiku 5.5. Nothing else in the owner's outline changes.
+**We use OpenAI.** It has the same kind of "decisions" API at the same price, and, as we read them, its terms allow sites with teens. The runner-up is Claude Haiku 5.5. Nothing else in the owner's outline changes.
 
 ### Google's rule, word for word
 
@@ -38,8 +38,8 @@ This is about minors **using OpenAI**, not about a site they visit. OpenAI also 
 
 Two things to know:
 
-- **Our reading is good, not certain.** OpenAI calls anyone "who uses Customer Applications" an End User, and Ruken would be such an application. So we ask OpenAI too (question 1).
-- **There is an age below which we may not send.** "You should not use OpenAI services to process any personal data of children under 13 or the applicable age of digital consent without first implementing zero data retention". Ruken is open in the United States and Canada. In the United States that age is [13](https://www.law.cornell.edu/cfr/text/16/312.2). In Quebec the law speaks of ["a minor under 14"](https://www.publicationsduquebec.gouv.qc.ca/fileadmin/Fichiers_client/lois_et_reglements/LoisAnnuelles/en/2021/2021C25A.PDF). We didn't read the other provinces' laws. So **nothing by a 13-year-old in Quebec is sent**, and a new country can't open until its age is written down. In Europe it is [16 unless a country lowers it](https://gdpr-info.eu/art-8-gdpr/). OpenAI's "zero data retention" would lift this, but it needs their approval.
+- **Our reading is good, not certain.** OpenAI calls anyone "who uses Customer Applications" an End User, and Ruken would be such an application. So we ask OpenAI too. The message is on the [owner's page](../owner-ai-moderation.md).
+- **There is an age below which we may not send.** "You should not use OpenAI services to process any personal data of children under 13 or the applicable age of digital consent without first implementing zero data retention". Ruken is open in the United States and Canada. In the United States that age is [13](https://www.law.cornell.edu/cfr/text/16/312.2). In Quebec the law speaks of ["a minor under 14"](https://www.publicationsduquebec.gouv.qc.ca/fileadmin/Fichiers_client/lois_et_reglements/LoisAnnuelles/en/2021/2021C25A.PDF). We didn't read the other provinces' laws. **Joining from Quebec now starts at 14**, so nobody new is below the age. Someone who joined there at 13 before that rule is skipped until they turn 14. A new country can't open until its lowest age is written down. In Europe it is [16 unless a country lowers it](https://gdpr-info.eu/art-8-gdpr/). OpenAI's "zero data retention" would lift this, but it needs their approval.
 
 ### The comparison
 
@@ -75,7 +75,7 @@ Every fact is from the company's own page, read on 2026-12-23. "No rule found" m
 1. **OpenAI, one company and one key.** Its Decisions API does the looking. It has been in general release since October 22, 2026. Google's is still a preview.
 2. **Video works without a video model.** The encoder cuts one still picture a second and saves the sound. The sound becomes words (section 6).
 3. **The free checker is the net.** When the money for words runs out, words and pictures still get a free, simpler look.
-4. **OpenAI also has a free tool for pictures that may show child abuse**, for "approved organizations". We should apply (question 4).
+4. **OpenAI also has a free tool for pictures that may show child abuse**, for "approved organizations". The owner applies.
 5. **Runner-up: Claude Haiku 5.5**, with the same questions. It can't hear, so people would listen to clips.
 
 **What is judgement.** The facts above are quoted. These are opinions: that OpenAI's words allow us, that one still a second is good enough, and that a tool with no question about scams or children is too weak for Ruken. Nobody has tested any of these tools on our examples. Unit K does.
@@ -99,7 +99,7 @@ The AI never bans, deletes, gives a strike, or changes anyone's words. It can on
 
 | Gate | What it holds back |
 |---|---|
-| 3: vendor, secret, spend | The key, the $25, and the owner's yes to OpenAI. One new secret, `OPENAI_API_KEY`, for `root.ts` alone |
+| 3: vendor, secret, spend | The key. The owner said yes to OpenAI and the $25. One new secret, `OPENAI_API_KEY`, for `root.ts` alone |
 | 6: legal words | The Privacy lines in section 16. They go live before the switch is pressed |
 | 5: screens | Units D, F and H need a mockup and the owner's yes first |
 | 2: Cloudflare account | Nothing. No new binding, cron, queue or bucket |
@@ -186,7 +186,7 @@ The Gemini cost in this document uses the higher number each time.
 | A link's title and address | In, 18 and up | Public. We send the text of the address and never open it. Our own rules still check it first, as today |
 | A photo or banner | In, 18 and up | Public. Under 18 nobody else sees it, so it isn't sent. It is looked at when they turn 18 |
 | A page's address (`@name`) | In, lists only | Public. The AI can't change it, as links to the page would break |
-| Help messages between a player and a maker | **The owner's choice** | Private. Question 2 |
+| Help messages between a player and a maker | In, for two things only | Private. The owner said yes, for harm to a child and scams |
 | A game's clips and pictures | In, as advice | A person sees them before players do. The AI's word sits beside them. Possible harm to a child is locked before anyone opens it |
 | Fan clips and their words | In, with Slice 10a | Public, and checked before they show |
 | A game's name, line, description, updates and content note | Out | A person reads them before players do |
@@ -197,7 +197,7 @@ The Gemini cost in this document uses the higher number each time.
 | The first name a teen types to ask a parent | Out | One parent gets it, inside our own sentence |
 | The name of a computer that is signed in | Out | Only its owner sees it |
 | What players type inside a game | Out | Ruken never receives it |
-| Anything by a 13-year-old in Quebec | Out | The rule on age, at the top. Reports cover it |
+| Anything by someone below the lowest age where they live | Out | Only those who joined from Quebec at 13, before 14 was the rule. Reports cover it |
 
 ## 2. How a look starts
 
@@ -290,7 +290,7 @@ One exception to the first period: **possible harm to a child is hidden from the
 | Link | Off the page, in Held | A flag. It stays up |
 | Name | Swapped for "Player" and four digits (proposed). The old name is kept for staff | A flag |
 | One line | Blank. The old line is kept for staff | A flag |
-| Help message, if the owner says yes | Hidden. Then staff see that one message | Nothing. No flag |
+| Help message | Hidden. Then staff see that one message | Nothing. No flag |
 | Page address | A flag | A flag |
 
 - **The person is told at once**, in their inbox, with the reason. The notice today says "We hid something you wrote until a person looks". It changes to "We hid something of yours until a person looks", so it is true for pictures and names too. "What you wrote is back" becomes "It's back up".
@@ -458,7 +458,7 @@ To make it work, public pictures would need a second storage bucket behind Cloud
 
 **A third kind of tool finds new pictures, not known ones.** OpenAI has a [classifier](https://developers.openai.com/api/docs/guides/csam-classifier) for images "that may contain child sexual abuse material". It is free, and only for "approved organizations". It gives a signal, not proof, and "doesn't automatically report content to authorities". With approval, every new picture could go to it first. It doesn't replace a matching service.
 
-This is a small unit of its own once a service says yes (question 4). It isn't in the units below.
+This is a small unit of its own once a service says yes. The owner applies to all three. It isn't in the units below.
 
 ## 11. What staff see
 
@@ -471,7 +471,7 @@ This is a small unit of its own once a service says yes (question 4). It isn't i
 | Switch | What it does | Can't go on until |
 |---|---|---|
 | `ai_looks` "Check new posts" | Looks at everything marked "in". Lists. Locks possible harm to a child | There is a key and a limit, and the Privacy lines are live |
-| `ai_look_messages` "Check help messages" | Adds the private messages | The owner says yes, and its Privacy line is live |
+| `ai_look_messages` "Check help messages" | Adds the private messages | `ai_looks` is on, and its Privacy line is live |
 | `ai_look_hide` "Hide clearly bad posts" | Allows the hide | `ai_looks` is on |
 
 Slice 8's own switches for games and reports count as on when they have no row. So **the new key goes to a new port and never to the old one.** Otherwise adding it would start sending games back that same minute.
@@ -486,7 +486,6 @@ Slice 8's own switches for games and reports count as on when they have no row. 
 |---|---|
 | `src/lib/server/looker.ts` | The port, with `off` and a `fake` that reads marker words |
 | `src/lib/server/openai.ts` | The only file that calls OpenAI: decisions, the free checker, transcripts |
-| `countries.ts` | The age below which nothing is sent, for each open country and region |
 | `cloudflare/encoder/` | One still a second and a sound file, in the run that exists |
 | `src/features/record/` | `wantLook` (the to-do row), `setAside` and `settle` (money). Low down, so every feature can use them |
 | `src/features/looks/` | The questions, the levels and the runner. It sits above reviews, talks, help, profiles, games and childsafety, and below staff |
@@ -512,7 +511,7 @@ It follows Slice 8's rules: a lock timeout, creates only, and a rollback file th
 7. A post a person put back is never hidden again while its words stay the same.
 8. With the hide switch off, only possible harm to a child is hidden.
 9. A refusal is never "fine", and a picture under suspicion is never sent again.
-10. No picture, banner or link of someone under 18 is sent, and nothing at all by a 13-year-old in Quebec. No account, phone, address or `@name` is sent, for any kind.
+10. No picture, banner or link of someone under 18 is sent, and nothing at all by someone below the lowest age where they live. No account, phone, address or `@name` is sent, for any kind.
 11. Nothing on the list of what logs must not hold reaches Sentry.
 12. With no key, production makes no call and writes no row, and Slice 8's own AI stays off when the key is added.
 13. Only `openai.ts` names OpenAI's address. Only `root.ts` reads the key.
@@ -546,14 +545,14 @@ flowchart LR
 | Unit | What | Lines | Design? | Tests that must pass |
 |---|---|---|---|---|
 | **A** Money and tables | The migration and rollback. `setAside`, `settle`, old holds. The staff AI's calls use holds too. The purge | 850 | no | `.pg.ts`: done 3 and 4; a hold over a month's end; the limit lowered mid-call; the day's stop; rollback rehearsed; the purge |
-| **B** The checker port | `looker.ts`, `openai.ts`, the questions, reading answers and refusals, the free checker, the age for each place. `root.ts` picks it. No call to OpenAI in any test | 900 | no | Unit: every answer and error in section 8 from saved made-up replies; what is sent, word for word; done 12 and 13; a 13-year-old in Quebec sends nothing |
-| **C** The runner | `wantLook` in reviews, answers, talks and replies. `lookSoon`, claims, the hourly sweep, tries, rest, the fingerprint, limits for one person. It writes flags | 950 | no | `.pg.ts`: done 1, 2 and 6; two runs at once; the same words twice; a flood makes one card; after the stop the free checker lists and never hides |
+| **B** The checker port | `looker.ts`, `openai.ts`, the questions, reading answers and refusals, the free checker. `root.ts` picks it. No call to OpenAI in any test | 900 | no | Unit: every answer and error in section 8 from saved made-up replies; what is sent, word for word; done 12 and 13 |
+| **C** The runner | `wantLook` in reviews, answers, talks and replies. `lookSoon`, claims, the hourly sweep, tries, rest, the fingerprint, limits for one person. It skips anyone below the lowest age where they live, by the number in `countries.ts`. It writes flags | 950 | no | `.pg.ts`: done 1, 2 and 6; two runs at once; the same words twice; a flood makes one card; after the stop the free checker lists and never hides |
 | **D** Staff list and switches | The new part of Held, Our AI's numbers, the Desk line, three switches that start off, the AI's word on a report | 950 | **yes** | Stories in every state; journey: `a Checker answers a post the AI wasn't sure about`; each switch refuses until it may go on |
 | **E** Hiding posts | Hide with no report. Never against a person's decision. The two notices' words. The switch that turns itself off | 700 | words only | `.pg.ts`: done 7 and 8; lock order against a report, an edit and a block; journey: `a clearly bad review is hidden, its writer reads why, and staff put it back` |
 | **F** Names, lines, links | Stand-in name, blank line, link titles, the page address. "Look again" for these | 850 | **yes**, small | `.pg.ts`: a new name closes the card; put back restores it everywhere; journey for a hidden name |
 | **G** Pictures and banners | Look after it shows. Shown to held. Taking hidden details out of the copy. One-hour cache. Turning 18 | 850 | no: Held's screens fit | Unit: place data gone from JPEG, PNG and WebP; `.pg.ts`: replaced or removed mid-look; done 10 |
 | **H** Harm to a child | After `t3/wrong-lock-clears`. The AI's lock for pictures. Words in a case. Refusals. The owner's Desk | 850 | **yes**, small | `.pg.ts`: locked against a delete, a purge and a staff press; only the owner can open it; a mistake goes to Held, and is cleared after 7 days |
-| **I** Help messages | Only if the owner says yes. Hide one message. "Look again" for it | 550 | no | `.pg.ts`: with the switch off nothing is sent; an unsure answer leaves no card |
+| **I** Help messages | Hide one message. "Look again" for it | 550 | no | `.pg.ts`: with the switch off nothing is sent; an unsure answer leaves no card |
 | **J1** Stills and speech | The encoder's stills and sound file. The transcript. They are deleted after the look | 450 | no | Encoder: a tall, a wide and a silent clip; one still a second; no place or device left in them. Unit: a clip with no speech |
 | **J2** Game clips and pictures | A look when the sizes are recorded, the word beside the game's check, the clip lock | 750 | words only | `.pg.ts`: a game can be decided with no answer; a locked clip and all its sizes answer 404; a big file is moved in pieces, as today's move holds two whole copies in memory |
 | **K** The examples | About 400 made-up ones, and the script that runs them by hand | 600 | no | The script refuses to run in CI, and stops at $1 |
@@ -563,7 +562,7 @@ flowchart LR
 
 **Fan clips are Slice 10a's**, in its Unit C2 and the card that opens uploads. It uses this port for its `ClipJudge`, and adds that slice's two other questions: is the music fine, and is it the right game. About 300 lines, after J2. The music question waits for a person (section 6).
 
-**Turning it on:** the owner's yes to OpenAI → the owner makes the key (section 19) → run the examples → the Privacy lines go live → `ai_looks` → at least 28 days → `ai_look_hide`.
+**Turning it on:** OpenAI's answer → the owner makes the key (section 19) → run the examples → the Privacy lines go live → `ai_looks` → at least 28 days → `ai_look_hide`.
 
 ## 15. Risks
 
@@ -588,9 +587,8 @@ They replace "Pictures and banners" and "Links" on `t3/legal-words-slice8`. They
 - **Clips.** While we get a new clip ready, OpenAI's AI looks at still pictures from it and turns what is said into words. If it can't, a person at Ruken looks instead.
 - **What the AI can't do.** It never closes an account, deletes anything or gives a warning. A person decides. When we hide something we tell you why, unless a child could be in danger. The AI doesn't see everything, so please report what looks wrong.
 - **What is kept.** OpenAI keeps what we send for up to 30 days, to stop misuse. It can keep it longer if the law asks or to protect someone from harm. It doesn't use it to improve its AI. We keep what the AI answered, with a code for the post.
-- **If you're 13 and live in Quebec**, we send nothing of yours to OpenAI.
 - **Who we share with** gets one more: "OpenAI's AI checks new posts, pictures and clips."
-- **Questions to a maker**, only if the owner says yes to question 2: "OpenAI's AI reads each message for two things: harm to a child, and scams. We don't say who wrote it. Ruken staff read a message only if you or the maker report it, or if the AI hides it."
+- **Questions to a maker**, live before `ai_look_messages`: "OpenAI's AI reads each message for two things: harm to a child, and scams. We don't say who wrote it. Ruken staff read a message only if you or the maker report it, or if the AI hides it."
 
 The clip line covers makers' clips now, and fan clips once they open.
 
@@ -603,53 +601,25 @@ The clip line covers makers' clips now, and fan clips once they open.
 5. $5 of the $25 is kept for pictures and clips, and no day may use more than $2.50.
 6. Slice 8's AI for games and reports stays off. It can use the same key and the same $25 later, on its own card.
 7. After the money stops, the free checker goes on looking at words and pictures. It only lists.
-8. Nothing by a 13-year-old in Quebec is sent, and no new country opens before its age is written down.
+8. Nothing by someone below the lowest age where they live is sent, and no new country opens before that age is written down.
 9. We don't ask OpenAI for "zero data retention" now. It needs their approval, and 30 days is shorter than Google's 55. We ask when a country with a higher age is about to open.
 
 ## 18. Questions for the owner
 
-**1. You said yes to Gemini, but Google's rules don't allow a site that under-18s are likely to use. May we use OpenAI instead?**
-Recommended: yes. Same kind of API, same price, same $25. Ask OpenAI the question below now, and build meanwhile. If it says no, use Claude Haiku 5.5. If no answer comes before the switch, going ahead on our reading is your call. If you would rather wait for Google, send Google the same words, and nothing is sent until it says yes.
+The owner answered "Yes to all" on 2026-12-23. Questions 1 to 4 are closed.
 
-> "We run a games website for people aged 13 and up. We want to use your API only on our own servers, to check posts, pictures and stills from clips against our safety rules. No user can use it or see its answers. Do your terms allow this without asking each teen's parent? Is it allowed to send pictures that members uploaded, before we know what they show? Please answer in writing."
+| Question | Answer |
+|---|---|
+| **1.** You said yes to Gemini, but Google's rules don't allow a site that under-18s are likely to use. May we use OpenAI instead? | **Yes**, with the same $25. We still ask OpenAI in writing. If it says no, Claude Haiku 5.5 is next |
+| **2.** Help messages between a player and a maker are private. Should the AI read them? | **Yes**, for two things only: harm to a child, and scams. Staff see a message only if the AI hides it. It has its own switch, and its own Privacy line first |
+| **3.** Is it fine that the AI only lists for its first 28 days, and hides nothing but possible harm to a child? | **Yes** |
+| **4.** Should we apply to a service that knows child-abuse pictures already on record? | **Yes.** The owner sends the applications |
 
-**2. Help messages between a player and a maker are private. Should the AI read them?**
-Today we promise that staff read them only after a report. But this is the one place on Ruken where a grown-up can write to a teen alone.
-Recommended: yes, for two things only: harm to a child, and scams. Staff see a message only if the AI hides it. It has its own switch, and its own Privacy line first.
+They also said yes to a lowest age of 14 in Quebec. That is built on its own branch.
 
-**3. Is it fine that the AI only lists for its first 28 days, and hides nothing but possible harm to a child?**
-Recommended: yes. Your outline has it hiding from the start. This shows us how often it is right before it can hide anyone's post.
+**5. Are the Privacy lines in section 16 right?** Still open.
+Recommended: yes. They go live just before the switch.
 
-**4. Should we apply to a service that knows child-abuse pictures already on record?**
-The AI can't do this job, and Cloudflare's tool can't see our pictures.
-Recommended: yes. Apply to Microsoft PhotoDNA and IWF Image Intercept now. Both can be free, both take time, and fan clips can't open without one. In the same week, ask OpenAI for its free child-abuse image classifier. It looks for new pictures, so it adds to a matching service and doesn't replace one.
+## 19. What the owner does
 
-**5. Are the Privacy lines in section 16 right?**
-Recommended: yes, once question 1 is settled. They go live just before the switch.
-
-## 19. Making the key
-
-Settle question 1 first. Never paste the key into a chat, a file, GitHub or a screenshot.
-
-### OpenAI (recommended)
-
-1. **Make a new OpenAI API account just for this**, at [platform.openai.com](https://platform.openai.com), with two-step sign-in. If it is ever closed, nothing else of ours goes with it.
-2. In [Billing](https://platform.openai.com/settings/organization/billing/overview), buy $25 of credit, plus any tax. **Turn off "Use auto-reload"** before you confirm. It is on by default. Credit lasts one year and isn't refunded.
-3. Open the project selector and press **Create project**. Use it for nothing else.
-4. In that project's settings, open **Limits**, then **Edit spend limit**. Set $25 and turn on **Enforce a hard limit**. It can run over a little, so our own stop stays the real one.
-5. In [Data controls](https://platform.openai.com/settings/organization/data-controls), check that sharing data with OpenAI is off.
-6. In [API keys](https://platform.openai.com/api-keys), press **Create new secret key** in that project. Choose **Restricted**, not **All**. Allow only the three things we call, decisions, moderations and audio transcriptions, under the names the page gives them. Leave the rest on **None**. Under **Monthly spend limit**, set a hard limit of $25.
-7. In Cloudflare, open **Workers & Pages**, **ruken**, **Settings**, **Variables and Secrets**. Add a **Secret** named `OPENAI_API_KEY` and paste the key there. Then close the page that showed it.
-8. In Ruken, open Our AI and set the limit to $25. The Owner room will show that the service has a key.
-9. If the key ever leaks, delete it on the API keys page, make a new one, and do step 7 again.
-
-### Google (only with its written yes)
-
-1. Make a new Google account just for this, with a birthday that is 18 or over and two-step sign-in. Don't use the one for the Play Store.
-2. At [aistudio.google.com/projects](https://aistudio.google.com/projects), create a project. Use it for nothing else.
-3. Press **Set up billing** and pick **Prepay**. Buy $25 of credit and leave auto-reload off. Check that the project says **paid**: on the free tier Google may use what we send.
-4. On the [Spend](https://aistudio.google.com/spend) page, press **Edit spend cap** and set $25. On the [Logs](https://aistudio.google.com/logs) page, turn logging off.
-5. On the [API keys](https://aistudio.google.com/apikey) page, create a key in that project. In the Google Cloud console, under **APIs & Services**, **Credentials**, check that it is limited to **Generative Language API**.
-6. Do steps 7 to 9 above, with the name `GEMINI_API_KEY`.
-
-Nothing starts when a key is added. Checks begin only when `ai_looks` is pressed.
+[Owner's steps for AI moderation](../owner-ai-moderation.md) has the message to OpenAI, the three applications with ready answers, and the steps to make the key.
