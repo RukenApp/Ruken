@@ -24,7 +24,7 @@ const sample: InboxRow = {
   photoKey: null, href: null, game: "Moss Runner", slug: "moss", targetId: "jump", n: 1, extra: {},
 };
 function view(row: Partial<InboxRow>) {
-  return notice({ ...sample, ...row }, "2026-12-20T12:00:00.000Z", pickInboxWords(), pickTalkWords().ago);
+  return notice({ ...sample, ...row }, "2026-12-20T12:00:00.000Z", pickInboxWords(), pickProfileWords(), pickTalkWords().ago);
 }
 
 it("uses the server's follower destination and the read time", () => {
@@ -103,11 +103,20 @@ it("has words for every kind of notice, in the inbox it lands in", () => {
 
 it("has words for every reason staff can give, and says the plain one for a reason it doesn't know", () => {
   const { whys } = pickInboxWords(), why = (reason: string) => view({ kind: "moderation", extra: { told: "strike", reason } }).line;
-  const given = [REFUSAL_REASONS, Object.keys(pickProfileWords().takenDown.reasons),
-    ...[HelpReportReason, PostReportReason, StrikeReason].map(reasons => Object.values(reasons))].flat();
-  for (const reason of given) expect(whys).toHaveProperty(reason);
+  for (const reason of [HelpReportReason, PostReportReason, StrikeReason].flatMap(reasons => Object.values(reasons))) expect(whys).toHaveProperty(reason);
   expect(why("hateful")).toBe("Why: being mean or hateful.");
   for (const odd of ["new_reason", "constructor"]) expect(why(odd)).toBe("Why: something we don't allow.");
+});
+
+// The notice leads to that page, so the two may never give two reasons for one decision.
+it("says why a page, a picture or a link went in the words on the person's own page", () => {
+  const { takenDown, checks } = pickProfileWords();
+  for (const [told, reasons, given] of [["page_taken_down", takenDown.reasons, Object.keys(takenDown.reasons)],
+    ["picture_refused", checks.pictureReasons, REFUSAL_REASONS], ["link_refused", checks.linkReasons, REFUSAL_REASONS]] as const) {
+    for (const reason of given) expect(view({ kind: "moderation", extra: { told, reason } }).line).toBe(reasons[reason as "other"]);
+    expect(view({ kind: "moderation", extra: { told, reason: "new_reason" } }).line).toBe(reasons.other);
+    expect(Object.keys(reasons)).toEqual(expect.arrayContaining([...given]));
+  }
 });
 
 it("leads to the page a notice is about, and nowhere for the rest", () => {

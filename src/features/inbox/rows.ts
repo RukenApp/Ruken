@@ -1,4 +1,5 @@
 import type { InboxWordsShape } from "../../lib/words/inbox/index.ts";
+import type { ProfileWords } from "../../lib/words/profiles/index.ts";
 import type { IconName } from "../../lib/ui/icons.ts";
 
 export type InboxFilter = "everything" | "answers" | "games";
@@ -75,10 +76,18 @@ export interface InboxPage {
   seenAt: string;
 }
 
-const whyOf = (reason: string, { whys }: InboxWordsShape) =>
-  Object.hasOwn(whys, reason) ? whys[reason as keyof typeof whys] : whys.other;
+const said = (reasons: { other: string }, reason: string) =>
+  Object.hasOwn(reasons, reason) ? reasons[reason as "other"] : reasons.other;
 
-export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, ago: (ms: number) => string) {
+/** Why, in the very words the person's own page says it in, where it says it. */
+function whyOf(about: Told, reason: string, w: InboxWordsShape, { takenDown, checks }: ProfileWords) {
+  if (about === "page_taken_down") return said(takenDown.reasons, reason);
+  if (about === "picture_refused") return said(checks.pictureReasons, reason);
+  if (about === "link_refused") return said(checks.linkReasons, reason);
+  return w.why(said(w.whys, reason));
+}
+
+export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: ProfileWords, ago: (ms: number) => string) {
   const { extra, n, href } = row;
   const game = row.game ?? "", name = row.name ?? "";
   const base = "/g/" + row.slug;
@@ -102,7 +111,7 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, ago: (ms
     case "report_outcome": return item(w.report, w.outcomes[extra.kind!][extra.outcome!], null, "flag");
     case "moderation": {
       const about = extra.told!, [icon, link] = told[about];
-      return item(w.told[about], extra.reason ? w.why(whyOf(extra.reason, w)) : w.toldMore[about as keyof typeof w.toldMore], link, icon);
+      return item(w.told[about], extra.reason ? whyOf(about, extra.reason, w, own) : w.toldMore[about as keyof typeof w.toldMore], link, icon);
     }
     case "parent_answer": return extra.answer === "yes"
       ? item(w.parentAgreed, w.learns, "/me/feed", "check")

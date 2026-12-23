@@ -203,5 +203,5 @@ for (const size of [PHONE, SIDEWAYS[0]!, SIDEWAYS[1]!])
     await answer(200);
     await expect(card).toHaveCount(0);
     await expect(page.locator(".staff [role=status]")).toBeFocused();
-    await expect(page.locator(".staff [role=status]")).toHaveText("Taken down. Its owner sees your reason.");
+    await expect(page.locator(".staff [role=status]")).toHaveText("Taken down. We told its owner and the people who reported it.");
   });

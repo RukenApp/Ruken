@@ -36,7 +36,8 @@ export const words = {
     game: decision("game"), review: decision("review"), talk: decision("talk"),
     answer: decision("answer"), reply: decision("answer"), help_answer: decision("answer"),
   },
-  // What Ruken decided about them. The keys are the database's ModerationNoticeKind, and `whys` has every reason staff can give.
+  // What Ruken decided about them. The keys are the database's ModerationNoticeKind. `whys` is for what isn't on
+  // their page: the profile words say why a page, a picture or a link went.
   told: {
     page_report_left_up: "We looked at a page you reported", page_report_taken_down: "We looked at a page you reported",
     page_taken_down: "Ruken took your page down", page_back: "Your page is back up",
@@ -53,8 +54,8 @@ export const words = {
   },
   why: (reason: string) => `Why: ${reason}.`,
   whys: {
-    sexual: "sexual content", violence: "something too gory", hateful: "being mean or hateful", copied: "copying someone else",
-    unsafe: "a site that isn't safe", scam: "a scam or a bad link", spam: "spam", harassment: "going after someone",
+    sexual: "sexual content", hateful: "being mean or hateful", copied: "copying someone else",
+    scam: "a scam or a bad link", spam: "spam", harassment: "going after someone",
     child_safety: "harming a child", fraud: "fraud", threats: "threats", not_for_kids: "not OK for kids",
     private_info: "someone's private info", other: "something we don't allow",
   },

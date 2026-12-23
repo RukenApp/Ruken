@@ -46,7 +46,7 @@ test("a member reads what Ruken decided about them", async ({ page, browser, bas
     await checkPage(page);
 
     const mine = rows.filter({ hasText: "Ruken took your page down" }).getByRole("link");
-    await expect(mine).toContainText("Why: copying someone else.");
+    await expect(mine).toContainText("It pretended to be someone else.");
     await mine.focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/make/page");
