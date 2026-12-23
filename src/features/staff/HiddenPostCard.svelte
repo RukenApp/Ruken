@@ -55,7 +55,7 @@
 
 <style>
   article { display: grid; min-width: 0; overflow-wrap: anywhere; }
-  article :global(:is(button, [role="status"])) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) var(--space-2); }
+  [role="status"] { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) calc(var(--bar-height, 0rem) + var(--space-2)); }
   p { margin: 0; white-space: pre-wrap; }
   b { font-weight: var(--weight-strong); }
   [role="status"]:focus { outline: none; }

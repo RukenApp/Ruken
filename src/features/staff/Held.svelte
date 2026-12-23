@@ -151,8 +151,8 @@
 <StaffPage title={w.title} room="held" back="/staff/desk" phase={phase === "empty" && posts.length ? "ready" : phase} {onback} blocked={!!ask}>
   {#if show !== "posts"}<p>{w.line}</p>{/if}
   <Chips label={w.title} chips={shows} bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => load()} />
-  {#if posts.length && phase !== "loading" && phase !== "failed"}<HiddenPosts {posts} {now} />{/if}
   <div class="list" tabindex="-1" bind:this={list} onfocusin={clearOfBar} style:--bar-height={cards.length ? `${barHeight / 16}rem` : undefined}>
+    {#if posts.length && phase !== "loading" && phase !== "failed"}<HiddenPosts {posts} {now} />{/if}
     {#if phase === "loading"}<Skeleton />
     {:else if phase === "failed"}<FailedState onretry={() => load()} />
     {:else if phase === "empty" && posts.length}<!-- The posts above are what waits. -->
