@@ -1,7 +1,7 @@
 // Reports: a reported page, and many reports at once (staff spec, sections 7.5 and 7.8). Notices are read from their rows here.
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { test } from "../people/member-test.ts";
-import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
+import { PAD, padTo, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
@@ -172,18 +172,10 @@ test("many reports are decided at once", async ({ page }, info) => {
       for (let i = 0; i < 160 && !await isFocused(target); i++) await page.keyboard.press(tabKey(page));
       await expect(target).toBeFocused();
     };
-    const pad = async (target: Locator) => {
-      for (let i = 0; i < 40 && !await isFocused(target); i++) await pressPad(page, await target.evaluate((el, way) => {
-        const to = el.getBoundingClientRect(), from = document.activeElement!.getBoundingClientRect();
-        if (to.top < from.bottom && to.bottom > from.top) return to.left < from.left ? way.left : way.right;
-        return to.top < from.top ? way.up : way.down;
-      }, PAD));
-      await expect(target).toBeFocused();
-    };
     await keys(pick(0));
     await page.keyboard.press("Space");
     for (const i of [1, 2]) {
-      await pad(pick(i));
+      await padTo(page, pick(i));
       await pressPad(page, PAD.a);
     }
     for (const i of [0, 1, 2]) await expect(pick(i)).toHaveAttribute("aria-pressed", "true");
