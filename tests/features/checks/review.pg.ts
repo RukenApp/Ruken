@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { staffRolesOf } from "../../../src/features/accounts/accounts.ts";
 import { createChecks, checksRepository } from "../../../src/features/checks/checks.ts";
 import { checkPass } from "../../../src/features/play/pass.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { POST as review } from "../../../src/routes/jobs/review/+server.ts";
 import { POST as owner } from "../../../src/routes/jobs/first-owner/+server.ts";
@@ -21,7 +23,7 @@ let checks: ReturnType<typeof createChecks>;
 const start = "2026-11-20T16:00:00.000Z";
 const root = {
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
-  files: new MemoryFileStore(), jobs: { secret: "example" },
+  files: new MemoryFileStore(), jobs: { secret: "example" }, ai: { decisions: createOffDecisions(), writer: createOffWriter() },
 };
 
 beforeEach(async () => {
