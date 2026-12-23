@@ -31,12 +31,12 @@ describe.each([["local", createLocalLinkChecker], ["fake", createFakeLinkChecker
 
   it.each(rules)("answers %s with %s", async (saw, verdict, urls) => {
     for (const url of urls)
-      expect({ url, ...await create().check({ url }) }).toEqual({ url, verdict, sure: verdict === "no" ? 100 : 0, saw, costMicros: 0 });
+      expect({ url, ...await create().check({ url }) }).toEqual({ url, verdict, sure: verdict === "no" ? 100 : 0, saw });
   });
 
   it("lets every other address through", async () => {
     for (const url of fine)
-      expect({ url, ...await create().check({ url }) }).toEqual({ url, verdict: "fine", sure: 100, saw: "", costMicros: 0 });
+      expect({ url, ...await create().check({ url }) }).toEqual({ url, verdict: "fine", sure: 100, saw: "" });
   });
 });
 

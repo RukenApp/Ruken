@@ -4,7 +4,7 @@ import { words } from "../../../src/lib/words/profiles/en.ts";
 import { words as staff } from "../../../src/lib/words/staff/en.ts";
 import { askCheck, CHECK_BUDGET_MS, SAW_MAX, type Finding } from "../../../src/lib/server/picture-check.ts";
 
-const noAnswer = { verdict: "unsure", sure: 0, saw: "slow", costMicros: 0 };
+const noAnswer = { verdict: "unsure", sure: 0, saw: "slow" };
 
 it("reads no check and a shown one as nothing to say, and a check left open as held", () => {
   expect(heldBack(undefined)).toBeNull();
@@ -26,18 +26,20 @@ it("shows the owner the new picture while it waits, and the old one once it is r
 });
 
 it("passes on a real answer and reads a throw or a wrong shape as unsure", async () => {
-  const fine: Finding = { verdict: "fine", sure: 97, saw: "", costMicros: 12 };
+  const fine: Finding = { verdict: "fine", sure: 97, saw: "" };
   expect(await askCheck(async () => fine)).toEqual(fine);
+  // @ts-expect-error A check that costs money goes through `setAside`, so it doesn't fit here.
+  expect(await askCheck(async () => ({ ...fine, costMicros: 12 }))).toEqual(fine);
   expect(await askCheck(async () => { throw new Error("down"); })).toEqual(noAnswer as Finding);
   expect(await askCheck(() => { throw new Error("down at once"); })).toEqual(noAnswer as Finding);
-  for (const wrong of [null, {}, { ...fine, verdict: "yes" }, { ...fine, sure: 101 }, { ...fine, sure: 0.5 }, { ...fine, costMicros: -1 },
+  for (const wrong of [null, {}, { ...fine, verdict: "yes" }, { ...fine, sure: 101 }, { ...fine, sure: 0.5 },
     { ...fine, saw: undefined }, { ...fine, saw: null }, { ...fine, saw: 7 }, { ...fine, saw: { words: "a" } }]) {
     expect(await askCheck(async () => wrong as Finding)).toEqual(noAnswer as Finding);
   }
 });
 
 it("keeps what a check saw as Postgres can: no NUL, no half character, and at most 8,000", async () => {
-  const saw = async (text: string) => (await askCheck(async () => ({ verdict: "no", sure: 1, saw: text, costMicros: 0 }))).saw;
+  const saw = async (text: string) => (await askCheck(async () => ({ verdict: "no", sure: 1, saw: text }))).saw;
   expect(SAW_MAX).toBe(8_000);
   expect(await saw("a\0b\0")).toBe("ab");
   expect(await saw("a\ud83d")).toBe("a\ufffd");
@@ -57,8 +59,8 @@ it("stops waiting at 5 seconds, ignores the late answer and leaves no timer behi
   let late: (found: Finding) => void = () => {};
   const asked = askCheck(() => new Promise<Finding>(resolve => { late = resolve; }), clock);
   timers.get(1)!();
-  late({ verdict: "fine", sure: 97, saw: "", costMicros: 0 });
+  late({ verdict: "fine", sure: 97, saw: "" });
   expect(await asked).toEqual(noAnswer as Finding);
-  await askCheck(async () => ({ verdict: "fine", sure: 97, saw: "", costMicros: 0 }), clock);
+  await askCheck(async () => ({ verdict: "fine", sure: 97, saw: "" }), clock);
   expect(timers.size).toBe(0);
 });

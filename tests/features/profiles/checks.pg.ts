@@ -28,7 +28,7 @@ const press: Decider = { ...pressBy("checker"), why: "Looked" };
 const me = { userId: "member", ageBand: "adult" } as const;
 const jpeg = { bytes: new Uint8Array([255, 216, 255]), contentType: "image/jpeg" };
 const seeded = (name: string) => ({ bytes: new Uint8Array(readFileSync(`tests/support/pictures/${name}.png`)), contentType: "image/png" });
-const fine: Finding = { verdict: "fine", sure: 97, saw: "", costMicros: 0 };
+const fine: Finding = { verdict: "fine", sure: 97, saw: "" };
 const kinds = ["photo", "banner"] as const;
 type Kind = typeof kinds[number];
 

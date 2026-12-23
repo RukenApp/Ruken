@@ -2,7 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter, type RateLimitResult } from "../../../lib/server/rate-limit.ts";
 import { WAITING } from "../../profiles/profiles.ts";
-import { appendRecord, recordAiCall, recordLines, settle, type AiHold, type NewAiCall, type RecordLine } from "../../record/record.ts";
+import { appendRecord, recordAiCall, recordLines, settle, type AiHold, type FreeAiCall, type RecordLine } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 import { hiddenPosts } from "./ai.ts";
 
@@ -44,13 +44,13 @@ export const askLimit = (userId: string): Promise<RateLimitResult> =>
 
 /**
  * Keeps a question and its answer, with its line. Answers false for someone who left staff meanwhile: their words are not
- * kept, but a call that was made still counts towards the month. `hold` is what was set aside for it, or null when nobody was asked.
+ * kept, but a call that was made still counts towards the month. `paid` is what was set aside for it and what it cost, or null when nobody was asked.
  */
-export const keepQuestion = (by: Presser, hold: AiHold | null, call: { at: Date; adapter: string; question: string; answer?: string; costMicros: number }) => prisma().$transaction(async tx => {
+export const keepQuestion = (by: Presser, call: { at: Date; adapter: string; question: string; answer?: string }, paid: { hold: AiHold; costMicros: number } | null) => prisma().$transaction(async tx => {
   const writer = { port: "writer", purpose: "ask", askedById: by.userId } as const;
-  const keep = (row: NewAiCall) => hold ? settle(tx, hold, row) : recordAiCall(tx, row);
+  const keep = (row: FreeAiCall) => paid ? settle(tx, paid.hold, { ...row, costMicros: paid.costMicros }) : recordAiCall(tx, row);
   if (!await stillOnStaff(tx, by)) {
-    if (hold) await keep({ ...writer, at: call.at, adapter: call.adapter, costMicros: call.costMicros });
+    if (paid) await keep({ ...writer, at: call.at, adapter: call.adapter });
     return false;
   }
   const aiCallId = await keep({ ...writer, ...call });

@@ -1,6 +1,6 @@
 import type { Clock } from "../../../lib/machines/budget.ts";
-import type { Decisions } from "../../../lib/server/ai-decisions.ts";
-import { askCheck, type Finding } from "../../../lib/server/picture-check.ts";
+import type { Decided, Decisions } from "../../../lib/server/ai-decisions.ts";
+import { askCheck, noAnswer } from "../../../lib/server/picture-check.ts";
 import type { OpenCase } from "../store/reads.ts";
 
 // What the staff AI is asked for a quick yes or no, and how (staff spec, section 6). It is told a rule and handed what a member
@@ -28,6 +28,14 @@ export function askOf({ purpose, words }: Pick<OpenCase, "purpose" | "words">): 
   return { purpose, rule: RULES[purpose] + DATA, text: said.map(([name, text]) => name + ": " + text).join("\n") };
 }
 
-/** Asks about one case. No answer in time, or one of the wrong shape, is unsure. */
-export const decide = (decisions: Decisions, about: Pick<OpenCase, "purpose" | "words">, clock?: Clock): Promise<Finding> =>
-  askCheck(() => decisions.decide(askOf(about)), clock);
+/** Asks about one case. No answer in time, or one of the wrong shape, is null: nobody said what it cost. */
+export async function decide(decisions: Decisions, about: Pick<OpenCase, "purpose" | "words">, clock?: Clock): Promise<Decided | null> {
+  let cost = 0;
+  const found = await askCheck(async () => {
+    const { costMicros, ...said } = await decisions.decide(askOf(about));
+    if (!Number.isSafeInteger(costMicros) || costMicros < 0) throw new Error("It didn't say what it cost.");
+    cost = costMicros;
+    return said;
+  }, clock);
+  return found === noAnswer ? null : { ...found, costMicros: cost };
+}
