@@ -470,6 +470,8 @@ stateDiagram-v2
 
 **Closing the account for good** is beside the report once there is one. It is the ask of section 4.2 with the reason `child_safety` and a typed why, sent as `POST /api/staff/asks` with the case it came from. Only the Owner can name a case, and one that isn't reported, or is about another account, is `404`. What the person is told never says what it was: they read what "something else" says.
 
+**With no case, `child_safety` is an ordinary reason.** Harm to a child can be in words, with no picture to lock, so anyone who may ask for gone for good, a Checker too, may ask with it from the account, as section 4.2 says. Like any such ask it needs a second yes and changes nothing until then. Only an ask that names a case needs the Owner and a reported case about that account.
+
 ## 6. The staff AI
 
 "Google's Gemini Decisions API makes the quick yes/no calls with a how-sure score (games, fan clips, pictures and links, sorting reports); the Claude API writes (morning brief, Ask box, account summaries, drafted answers). Read only: it never changes anything; people press every button and every question is recorded. It acts alone only in the safe direction: it may hide a clearly bad post until a person looks" (roadmap line 157).

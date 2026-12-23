@@ -123,6 +123,19 @@ it("closes an account once a second person says yes, and nothing before that", a
   expect((await send("ava", said.standing.ask!.id, no)).said.says).toBe("Someone already answered this.");
 });
 
+it("takes harm to a child as a reason from a Checker with no case, waits for a second yes, and never tells the person", async () => {
+  // It can be in words, with no picture to lock.
+  const { id } = await person(), over = { reason: "child_safety", why: "Asked a child to meet." };
+  // Naming a case is the Owner's alone.
+  for (const who of ["theo", "sam"] as const) expect(await send(who, null, wanted(id, { ...over, case: "somecase0000000000000000" }))).toMatchObject({ status: 404, raw: "" });
+  expect((await kept(id)).asks).toEqual([]);
+  const ask = await asked("theo", id, over);
+  expect(await send("theo", ask, yes)).toMatchObject({ status: 404, raw: "" });
+  expect(await kept(id)).toMatchObject({ asks: [{ askedById: staffer("theo"), answer: null }], holds: [], told: [] });
+  expect((await send("sam", ask, yes)).status).toBe(200);
+  expect(await kept(id)).toMatchObject({ holds: [{ kind: "for_good", reason: "child_safety" }], told: [{ kind: "hold", reason: "other" }] });
+});
+
 it("lets neither the person who asked nor the one who suspended them first say yes", async () => {
   const { id } = await person();
   await db.accountHold.create({ data: { userId: id, kind: "days", reason: "scam", fromAt: new Date(), until: new Date(Date.now() + DAY), madeById: staffer("sam") } });
