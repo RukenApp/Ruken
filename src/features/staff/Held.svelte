@@ -17,6 +17,7 @@
   import ReasonCard from "./ReasonCard.svelte";
   import type { HeldQueue, HeldRow, HeldShow } from "./rooms/held.browser.ts";
   import StaffPage from "./StaffPage.svelte";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "loading" | "ready" | "empty" | "failed" | "more" | "more-failed";
   type Go = "show" | "keep-out" | "lock";
@@ -62,7 +63,7 @@
   async function focusCard(at: number) {
     await tick();
     const all = [...list?.querySelectorAll<HTMLElement>("[data-held]") ?? []];
-    ((all[at] ?? all.at(-1))?.querySelector<HTMLElement>("button, a") ?? list)?.focus();
+    giveFocus((all[at] ?? all.at(-1))?.querySelector<HTMLElement>("button, a") ?? list);
   }
 
   async function load(more = false) {
@@ -98,7 +99,7 @@
     ask = undefined;
     // The page behind the card is shut away until then.
     await tick();
-    opener?.focus();
+    giveFocus(opener);
   }
 
   async function post(row: HeldRow, go: Go, reason: string): Promise<Result> {
@@ -144,7 +145,7 @@
     const at = document.activeElement, card = at?.closest<HTMLElement>("[data-held]")?.dataset.held;
     if (at && at !== document.body && at !== list && !about.some(({ id }) => id === card)) return;
     // Back to the button pressed, when it is still there to press again.
-    if (opener?.isConnected) opener.focus();
+    if (opener?.isConnected) giveFocus(opener);
     else await focusCard(place);
   }
 </script>

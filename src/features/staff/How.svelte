@@ -17,6 +17,7 @@
   import { pressTeam } from "./rooms/people.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, visit } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Act = "edit" | "take" | "leave";
   export interface Sample { typed?: string; empty?: boolean; clash?: boolean; saving?: Act; says?: string; said?: string }
@@ -54,7 +55,7 @@
       if (answer.gone) visit(location.pathname);
       says = answer.says;
       await shown();
-      if (act !== "edit") document.querySelector<HTMLElement>(`[data-do="${act}"]`)?.focus();
+      if (act !== "edit") giveFocus(document.querySelector<HTMLElement>(`[data-do="${act}"]`));
       return;
     }
     now = answer.now;
@@ -66,8 +67,8 @@
     toast = answer.says === undefined ? { message: { edit: w.saved, take: w.taken, leave: w.left }[act] } : { message: answer.says, failed: true };
     editing = false;
     await shown();
-    if (act === "edit") document.querySelector<HTMLElement>('[data-do="edit"]')?.focus();
-    else heading?.focus();
+    if (act === "edit") giveFocus(document.querySelector<HTMLElement>('[data-do="edit"]'));
+    else giveFocus(heading);
   }
 
   const since = $derived(page.changed?.at ?? null);
@@ -86,7 +87,7 @@
     editing = false;
     says = "";
     await shown();
-    document.querySelector<HTMLElement>('[data-do="edit"]')?.focus();
+    giveFocus(document.querySelector<HTMLElement>('[data-do="edit"]'));
   }
 </script>
 

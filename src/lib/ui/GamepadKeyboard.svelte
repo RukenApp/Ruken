@@ -15,6 +15,7 @@
   import { LETTERS, NUMBERS, NUMBERS_AND_BACK, pressKey, type Key, type Typed } from "../pad/keyboard.ts";
   import { PAD_DONE, PAD_ERASE, PAD_KEYS, PAD_TYPE, type PadKeys } from "../pad/pad-focus.ts";
   import { getWords } from "./words.ts";
+  import { giveFocus } from "./give-focus.ts";
 
   const words = getWords();
 
@@ -55,7 +56,7 @@
     await tick();
     tell(host.offsetHeight);
     to.scrollIntoView({ block: "nearest" });
-    host.querySelector<HTMLElement>(numbers ? ".k" : ".r .k:nth-child(3)")?.focus({ focusVisible: true });
+    giveFocus(host.querySelector<HTMLElement>(numbers ? ".k" : ".r .k:nth-child(3)"), { focusVisible: true });
   }
 
   /** The field after this one in its card or page, else the next control there (the main button). */
@@ -95,7 +96,7 @@
       layout = now.layout;
       // The keys are drawn again: the ring goes to the key that turns them back.
       await tick();
-      host?.querySelector<HTMLElement>("[data-job=letters], [data-job=numbers]")?.focus({ focusVisible: true });
+      giveFocus(host?.querySelector<HTMLElement>("[data-job=letters], [data-job=numbers]"), { focusVisible: true });
     }
   }
 

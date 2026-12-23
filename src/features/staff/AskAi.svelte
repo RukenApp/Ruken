@@ -9,6 +9,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { Room } from "./jobs.ts";
   import { askAi, QUESTION_LONGEST, type AskAnswer, type DeskView } from "./rooms/desk.browser.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   export interface Sample { question?: string; asking?: boolean; answer?: AskAnswer; says?: string }
   let { rest, quiet = false, sample }: { rest: DeskView["rest"]; /** The page has other work, so this isn't its main button. */ quiet?: boolean; /** For the catalogue. */ sample?: Sample } = $props();
@@ -32,7 +33,7 @@
     const got = await askAi(typed, staff);
     [asking, answer, says] = [false, got.answer, got.says ?? ""];
     await tick();
-    if (got.answer) box.querySelector<HTMLElement>("[data-answer]")?.focus();
+    if (got.answer) giveFocus(box.querySelector<HTMLElement>("[data-answer]"));
   }
   function again() {
     [question, answer] = ["", undefined];
