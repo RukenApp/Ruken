@@ -197,7 +197,7 @@ it("blocks a second ask only while one is open: a no and a take-back both make r
   const first = await asking(help, id);
   expect((await press(help, id, again)).status).toBe(409);
   expect((await answer(money, first, { do: "no" })).status).toBe(400);
-  expect((await answer(money, first, { do: "no", why: "They used it all month." })).refund).toMatchObject({ step: "ask", ask: { state: "no", by: "Noor" }, waits: null });
+  expect((await answer(money, first, { do: "no", why: "They used it all month." })).refund).toMatchObject({ step: "alone", ask: { state: "no", by: "Noor" }, waits: null });
   const second = (await press(help, id, again)).said.waits!.id;
   expect((await answer(money, second, { do: "take-back" })).status).toBe(404);
   expect((await answer(help, second, { do: "take-back" })).refund).toMatchObject({ step: "ask", ask: null, waits: null, last: { id: "pay-2-" + id } });
