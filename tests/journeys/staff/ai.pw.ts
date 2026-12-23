@@ -46,7 +46,7 @@ async function reportedTalk(page: Page, info: TestInfo, area: string) {
 const card = (page: Page, title: string) => page.locator("[data-hidden-post]", { hasText: title });
 
 test("a clearly bad reported post is hidden until a person looks", async ({ page }, info) => {
-  const { look, hidden, told, title, finish } = await reportedTalk(page, info, "893");
+  const { look, hidden, told, title, finish } = await reportedTalk(page, info, "941");
   try {
     await look();
     expect(await hidden()).toBe(true);
@@ -66,7 +66,7 @@ test("a clearly bad reported post is hidden until a person looks", async ({ page
 });
 
 test("a person puts a hidden post back", async ({ page }, info) => {
-  const { look, hidden, told, title, finish } = await reportedTalk(page, info, "895");
+  const { look, hidden, told, title, finish } = await reportedTalk(page, info, "942");
   try {
     await look();
     await openApp(page, "/staff/held?show=posts");
