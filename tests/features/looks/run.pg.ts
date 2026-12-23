@@ -379,7 +379,7 @@ describe.each(KINDS)("a %s", kind => {
     expect(await copy()).toBe(words);
     expect(await db.staffRecord.findMany({ select: { actor: true, action: true, subjectKind: true, subjectId: true, detail: true } }))
       .toEqual([{ actor: "ai", action: "child_safety.lock", subjectKind: kind, subjectId: id, detail: { case: locked!.id } }]);
-    await beginDeletion(db, by, null, clock.epochMs(), now());
+    await beginDeletion(db, by, null, clock.epochMs() - 1, now());
     const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: by } });
     await finishDeletion(db, request.id, by, now(), "test");
     expect([await hiddenOf(kind, id), await copy(), (await cases(id)).length, await db.aiLook.count()]).toEqual([null, words, 1, 0]);
