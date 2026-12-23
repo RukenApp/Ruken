@@ -113,11 +113,12 @@
             {#if spot.thing?.changed}<small>{w.spot.changed}</small>{/if}
             <small><b>{shell.ai}</b> · {saidOf(spot)}</small>
             {#if wrong === spot.id}<FieldError text={says} />{/if}
-            {#if spot.agreed !== null}<p role="status" tabindex="-1">{spot.agreed ? w.spot.agreed : w.spot.disagreed}</p>{/if}
-            {#if spot.agreed === null || spot.thing?.href}
+            {#if spot.agreed !== null}<p role="status" tabindex="-1">{spot.agreed ? w.spot.agreed : w.spot.disagreed}</p>
+            {:else if spot.own}<p>{staff.own[spot.own]}</p>{/if}
+            {#if spot.agreed === null && !spot.own || spot.thing?.href}
               <div class="buttons">
                 {#if spot.thing?.href}<Button variant="quiet" aria-describedby="spot-{spot.id}" onclick={() => visit(spot.thing!.href!)}>{shell.open}</Button>{/if}
-                {#if spot.agreed === null}
+                {#if spot.agreed === null && !spot.own}
                   <Button variant="quiet" data-agree aria-describedby="spot-{spot.id}" state={stateOf("yes " + spot.id)} busyWord={shell.saving} onclick={() => check(spot.id, true)}>{w.spot.agree}</Button>
                   <Button variant="quiet" aria-describedby="spot-{spot.id}" state={saving ? "disabled" : "rest"} onclick={() => open(spot.id)}>{w.spot.disagree}</Button>
                 {/if}

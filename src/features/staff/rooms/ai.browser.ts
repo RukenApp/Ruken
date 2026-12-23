@@ -1,3 +1,4 @@
+import type { Own } from "../../actions/actions.browser.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { AiView } from "../finding.ts";
 
@@ -8,6 +9,8 @@ export type { AiView } from "../finding.ts";
 /** One of the week's five calls: what it was about as that is now, what the AI said, and whether a person agreed. */
 export interface Spot {
   id: string; at: string; agreed: boolean | null;
+  /** Why it isn't this person's to check, or null when it is. */
+  own: Own;
   /** Null when what it was about is gone. */
   thing: { kind: keyof StaffWords["queue"]["kinds"]; name: string; words: string | null; changed: boolean; href: string | null } | null;
   /** The words for what it would do: with a game sent in, or with anything else. */

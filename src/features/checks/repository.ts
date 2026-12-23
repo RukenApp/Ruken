@@ -66,7 +66,8 @@ async function reportCases(db: Prisma.TransactionClient, userId: string) {
   });
 }
 
-async function whoseGame(db: Prisma.TransactionClient, where: Prisma.GameWhereUniqueInput): Promise<Whose> {
+/** Whose case a game is: its maker's, and everyone's who reported it. */
+export async function whoseGame(db: Prisma.TransactionClient, where: Prisma.GameWhereUniqueInput): Promise<Whose> {
   const { makerUserId, reports } = await db.game.findUniqueOrThrow({ where, select: { makerUserId: true, reports: { select: { userId: true } } } });
   return { writer: makerUserId, reporters: reports.map(({ userId }) => userId) };
 }

@@ -7,11 +7,11 @@ import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, spotChecks, type 
 import { decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Said, type Seen } from "../finding.ts";
 import { may } from "../jobs.ts";
-import { hiddenPosts, isOn, judgedThings, keepCheck, keepFinding, keepLimit, MICROS_IN_A_CENT, openCases, stillHere, whoseHidden } from "../repository.ts";
+import { hiddenPosts, isOn, judgedThings, keepCheck, keepFinding, keepLimit, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseHidden, whoseJudged } from "../repository.ts";
 import { MOST_CENTS, type Answers, type OurAiView, type Spot } from "./ai.browser.ts";
 import type { HiddenPost } from "./held.browser.ts";
 import { whyIn } from "./people.ts";
-import { ownFor, tooMany } from "./record.ts";
+import { ownFor, pressOf, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 type Ai = Pick<AppRoot, "ai">;
@@ -90,19 +90,20 @@ const CLOSE = 0.8;
 /** The states a game sent in has a page in To check for. */
 const OPENS = ["live", "waiting", "taken_off", "sent_back"];
 
-function spotOf({ id, at, purpose, agreed, subjectKind, subjectId, verdict, sure, answer }: SpotCheck, things: Awaited<ReturnType<typeof judgedThings>>): Spot {
+async function spotOf(access: Access, call: SpotCheck, things: Awaited<ReturnType<typeof judgedThings>>): Promise<Spot> {
+  const { id, at, purpose, agreed, subjectKind, subjectId, verdict, sure, answer } = call;
   const thing = things.get(subjectKind + " " + subjectId), sent = purpose === "game";
   const href = !thing ? null : thing.handle ? "/staff/reports/page/" + thing.handle : !thing.slug || sent && !OPENS.includes(thing.state!) ? null
     : (sent ? "/staff/games/" : "/staff/reports/") + thing.slug;
-  return { id, at, agreed, would: sent ? "game" : "does",
+  return { id, at, agreed, own: await ownFor(access, thing ? await whoseJudged(call) : NOBODYS), would: sent ? "game" : "does",
     said: viewOf({ verdict: verdict as Said["verdict"], sure: sure ?? 0, saw: answer ?? "" }) as Spot["said"],
     thing: thing ? { kind: thing.kind, name: thing.name, words: thing.words, changed: !!thing.changedAt && thing.changedAt.toISOString() > at, href } : null };
 }
 
 /** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */
-export async function ourAi({ staff, ai }: Access): Promise<OurAiView> {
-  const now = new Date(systemClock.epochMs()), calls = await spotChecks(SEED, now), things = await judgedThings(calls);
-  const spots = calls.map(call => spotOf(call, things));
+export async function ourAi(access: Access): Promise<OurAiView> {
+  const { staff, ai } = access, now = new Date(systemClock.epochMs()), calls = await spotChecks(SEED, now), things = await judgedThings(calls);
+  const spots = await Promise.all(calls.map(call => spotOf(access, call, things)));
   if (!may(staff.job, staff.ticks, "set_up")) return { spots, rest: null };
   const { limitMicros, spentMicros, reached } = await aiBudget(now);
   const answers = ({ name }: { name: string }): Answers => name === "off" || reached ? "resting" : name === "fake" ? "practice" : "working";
@@ -125,8 +126,10 @@ async function roomNow(access: Access, status: number) {
 export const checkCall: PressRun = async (access, { agreed, why, ...rest }, { params }) => {
   const said = why === undefined ? undefined : whyIn(why);
   if (typeof agreed !== "boolean" || said === null || agreed === !!said || Object.keys(rest).length) return empty(400);
-  return await tooMany(access)
-    ?? roomNow(access, await keepCheck(access.staff, { aiCallId: params.id ?? "", agreed, why: said, seed: SEED, at: new Date(systemClock.epochMs()) }));
+  const limited = await tooMany(access);
+  if (limited) return limited;
+  const at = new Date(systemClock.epochMs()), call = (await spotChecks(SEED, at)).find(({ id }) => id === params.id);
+  return roomNow(access, call ? await keepCheck(pressOf(access), call, { agreed, why: said, seed: SEED, at }) : 404);
 };
 
 const isCents = (cents: unknown): cents is number => typeof cents === "number" && Number.isInteger(cents) && cents >= 0 && cents <= MOST_CENTS;

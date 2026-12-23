@@ -18,7 +18,7 @@ const spot = (page: Page) => page.locator(`[data-spot="${B}"]`);
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 /** The room with the review answered, or with a limit. */
 const room = ({ agreed = null, limit = 40_000 }: { agreed?: boolean | null; limit?: number }) => ({
-  spots: [{ id: B, at: "2026-12-16T18:00:00Z", agreed, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
+  spots: [{ id: B, at: "2026-12-16T18:00:00Z", agreed, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: "Frog Inn", words: "Free coins", changed: false, href: null } }],
   rest: { owner: true, limit, spent: 12_050, state: "fine", checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" } },
 });

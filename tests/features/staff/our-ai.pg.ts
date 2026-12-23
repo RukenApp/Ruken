@@ -75,7 +75,7 @@ it("shows what each call was about as it is now, what the AI said, and where to 
     reported: await call({ purpose: "report", subjectKind: "game", subjectId: gameId, answer: "copied" }), gone: await call({ subjectId: "deleted" }),
   };
   const spot = async (id: string) => (await room()).spots.find(one => one.id === id)!;
-  expect(await spot(about.post)).toEqual({ id: about.post, at: expect.any(String), agreed: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
+  expect(await spot(about.post)).toEqual({ id: about.post, at: expect.any(String), agreed: null, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: game, words: "Free coins", changed: false, href: null } });
   expect(await spot(about.page)).toMatchObject({ would: "does", said: { state: "fairly", verdict: "fine" }, thing: { kind: "page", words: null, href: "/staff/reports/page/" + handle } });
   expect(await spot(about.sent)).toMatchObject({ would: "game", said: { state: "unsure" }, thing: { kind: "game", name: game, href: "/staff/games/" + slug } });
@@ -109,6 +109,53 @@ it("keeps one answer for each call, with its line, and counts how often people d
   // One that isn't among the week's calls is no address at all.
   for (const id of [three, "a".repeat(24)]) expect((await check(id, { agreed: true })).status).toBe(404);
   expect([await db.aiSpotCheck.count(), (await lines()).length]).toEqual([2, 2]);
+});
+
+it("leaves a call about someone's own post, page or game to somebody else", async () => {
+  const me = "job-checker", dates = { madeAt: new Date(), changedAt: new Date() };
+  const { userId: writer } = await db.playerReview.findUniqueOrThrow({ where: { id: review } }), { makerUserId } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+  const talk = await db.talk.create({ data: { gameId, userId: me, title: "Tips", body: "Any?", ...dates } });
+  await db.makerPage.create({ data: { userId: me, handle: "jobchecker", name: "Checker" } });
+  const about = { review: { subjectId: review }, talk: { subjectKind: "talk", subjectId: talk.id }, page: { purpose: "report", subjectKind: "page", subjectId: me },
+    sent: { purpose: "game", subjectKind: "game", subjectId: gameId }, reported: { purpose: "report", subjectKind: "game", subjectId: gameId } };
+  /** What the Checker's room says of one call, and whether they and then a Lead may answer it. */
+  const own = async (more: object) => {
+    await db.$executeRaw`TRUNCATE "AiCall" CASCADE`;
+    const id = await call(more), theirs = (await room("checker")).spots[0]!.own;
+    expect((await room("lead")).spots[0]!.own).toBeNull();
+    const before = (await lines()).length, mine = (await check(id, { agreed: true })).status, kept = (await lines()).length - before;
+    return [theirs, mine, kept, (await check(id, { agreed: true }, "lead")).status];
+  };
+  try {
+    expect(await own(about.review)).toEqual([null, 200, 1, 409]);
+    for (const thing of ["talk", "page"] as const) expect(await own(about[thing]), thing).toEqual(["yours", 404, 0, 200]);
+    await db.playerReview.update({ where: { id: review }, data: { userId: me } });
+    expect(await own(about.review)).toEqual(["yours", 404, 0, 200]);
+    await db.playerReview.update({ where: { id: review }, data: { userId: writer } });
+    await db.game.update({ where: { id: gameId }, data: { makerUserId: me } });
+    for (const thing of ["sent", "reported"] as const) expect(await own(about[thing]), thing).toEqual(["yours", 404, 0, 200]);
+    expect(await own(about.review)).toEqual(["on_your_game", 404, 0, 200]);
+    await db.game.update({ where: { id: gameId }, data: { makerUserId } });
+    // Who reported a game has no say on its reports, but may still check the call about sending it in.
+    await db.gameReport.create({ data: { gameId, userId: me, reason: "other", ...dates } });
+    expect(await own(about.reported)).toEqual(["reported", 404, 0, 200]);
+    expect(await own(about.sent)).toEqual([null, 200, 1, 409]);
+
+    // With nobody else on staff who could, they may, and the line says so.
+    await db.staffMember.updateMany({ where: { userId: { in: ["job-owner", "job-lead"] } }, data: { pausedAt: new Date() } });
+    await db.$executeRaw`TRUNCATE "AiCall" CASCADE`;
+    const id = await call(about.talk);
+    expect((await room("checker")).spots[0]!.own).toBeNull();
+    expect((await check(id, { agreed: true })).status).toBe(200);
+    expect(await db.staffRecord.findFirstOrThrow({ where: { aiCallId: id } })).toMatchObject({ actorId: me, doneAlone: true });
+  } finally {
+    await db.staffMember.updateMany({ where: { userId: { in: ["job-owner", "job-lead"] } }, data: { pausedAt: null } });
+    await db.playerReview.update({ where: { id: review }, data: { userId: writer } });
+    await db.game.update({ where: { id: gameId }, data: { makerUserId } });
+    await db.gameReport.deleteMany({ where: { gameId, userId: me } });
+    await db.talk.delete({ where: { id: talk.id } });
+    await db.makerPage.delete({ where: { userId: me } });
+  }
 });
 
 it("lets one of two people who answer at once through", async () => {

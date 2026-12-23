@@ -1,8 +1,10 @@
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import type { Decider, HiddenResult, Whose } from "../../actions/actions.ts";
-import type { createChecks } from "../../checks/checks.ts";
-import { aiBudget, answerSpotCheck, appendRecord, recordAiCall, setAiLimit, tell, type NewAiCall } from "../../record/record.ts";
+import { decided, type Decider, type HiddenResult, type Whose } from "../../actions/actions.ts";
+import { whoseGame, type createChecks } from "../../checks/checks.ts";
+import { whoseAnswer } from "../../gethelp/gethelp.ts";
+import { whosePage } from "../../profiles/profiles.ts";
+import { aiBudget, answerSpotCheck, appendRecord, recordAiCall, setAiLimit, tell, type NewAiCall, type SpotCheck } from "../../record/record.ts";
 import { decideHiddenReview, hideReview, whoseReview } from "../../reviews/reviews.ts";
 import { decideHiddenTalk, hideTalk, whosePost } from "../../talks/talks.ts";
 import { hidesFor, turnsDownFor } from "../finding.ts";
@@ -20,8 +22,8 @@ export const isOn = async (name: "ai_game_check" | "ai_auto_hide" | "ai_send_bac
 const isReview = (kind: PostKind) => kind === "review" || kind === "answer";
 const talkOf = (kind: PostKind, id: string) => kind === "talk" ? { talkId: id } : { replyId: id };
 /** Everyone a post is about, from the feature that keeps it. */
-export const whoseHidden = (kind: PostKind, id: string): Promise<Whose> =>
-  isReview(kind) ? whoseReview(kind as "review" | "answer", id) : whosePost(talkOf(kind, id));
+export const whoseHidden = (kind: PostKind, id: string, db?: Tx): Promise<Whose> =>
+  isReview(kind) ? whoseReview(kind as "review" | "answer", id, db) : whosePost(talkOf(kind, id), db);
 
 /**
  * Keeps what the AI answered about one case, with its line. What it was asked is not kept. A reported post it is sure is bad is
@@ -81,12 +83,12 @@ export const decideHidden = (id: string, by: Decider, keep: boolean, at: Date) =
   return result;
 });
 
-type Judged = { subjectKind: string | null; subjectId: string | null };
+type Judged = Pick<SpotCheck, "purpose" | "subjectKind" | "subjectId">;
 /** What the AI judged, as it is now. `words` are a post's or a message's. A game and a page are opened by their address instead. */
 type Thing = { kind: "game" | "page" | "maker" | "player" | PostKind; name: string; words: string | null; changedAt?: Date; slug?: string; state?: string; handle?: string };
 /** The things these calls were about, by kind and id. One that was deleted has none. */
-export async function judgedThings(calls: Judged[]): Promise<Map<string, Thing>> {
-  const db = prisma(), post = { words: true, changedAt: true } as const;
+export async function judgedThings(calls: Judged[], db: Tx = prisma()): Promise<Map<string, Thing>> {
+  const post = { words: true, changedAt: true } as const;
   const ids = (...kinds: string[]) => ({ in: [...new Set(calls.flatMap(({ subjectKind, subjectId }) => subjectId && kinds.includes(subjectKind ?? "") ? [subjectId] : []))] });
   const games = await db.game.findMany({ where: { id: ids("game") }, select: { id: true, name: true, slug: true, state: true } });
   const pages = await db.makerPage.findMany({ where: { userId: ids("page") }, select: { userId: true, name: true, handle: true } });
@@ -105,17 +107,34 @@ export async function judgedThings(calls: Judged[]): Promise<Map<string, Thing>>
   ]);
 }
 
+/** Everyone a call was about, from the feature that keeps the thing. Who reported a game counts only for its reports. */
+export async function whoseJudged({ purpose, subjectKind, subjectId: id }: Judged, db?: Tx): Promise<Whose> {
+  if (!id) return NOBODYS;
+  switch (subjectKind) {
+    case "game": return { ...await whoseGame(db ?? prisma(), { id }), ...purpose === "game" && { reporters: [] } };
+    case "page": return whosePage(id, db);
+    case "message": return whoseAnswer(id, db);
+    default: return whoseHidden(subjectKind as PostKind, id, db);
+  }
+}
+/** Of a thing that was deleted nobody can say whose it was. */
+export const NOBODYS: Whose = { writer: "", reporters: [] };
+
 /** Money in the record is in cents, and the budget is in micros. */
 export const MICROS_IN_A_CENT = 10_000;
 const byline = ({ userId, job }: Presser) => ({ actor: "person" as const, actorId: userId, job });
 
-/** Keeps whether a person agreed with one of the week's five calls. 404 when it is none of them, and 409 when someone has said already. */
-export const keepCheck = (by: Presser, { aiCallId, agreed, why, seed, at }: { aiCallId: string; agreed: boolean; why?: string; seed: string; at: Date }) =>
+/**
+ * Keeps whether a person agreed with one of the week's five calls. 404 when it is none of them or was about something of their
+ * own, and 409 when someone has said already.
+ */
+export const keepCheck = (by: Decider, call: SpotCheck, { agreed, why, seed, at }: { agreed: boolean; why?: string; seed: string; at: Date }) =>
   prisma().$transaction(async tx => {
-    if (!await stillOnStaff(tx, by)) return 404;
-    const result = await answerSpotCheck(tx, { aiCallId, checkedById: by.userId, agreed, seed, now: at });
+    const press = await decided(tx, by, (await judgedThings([call], tx)).size ? await whoseJudged(call, tx) : NOBODYS);
+    if (!press) return 404;
+    const aiCallId = call.id, result = await answerSpotCheck(tx, { aiCallId, checkedById: press.actorId, agreed, seed, now: at });
     if (typeof result === "number") return result;
-    await appendRecord(tx, { ...byline(by), at, action: "ai.spot_check", room: "ai", aiCallId, why, detail: { agreed } });
+    await appendRecord(tx, { actor: "person", ...press, at, action: "ai.spot_check", room: "ai", aiCallId, why, detail: { agreed } });
     return 200;
   });
 

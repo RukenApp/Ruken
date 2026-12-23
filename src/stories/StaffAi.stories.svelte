@@ -3,7 +3,7 @@
   import { OurAi, type OurAiView, type Spot } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const at = "2026-12-16T18:00:00Z", onback = () => {};
-  const spot = (letter: string, more: Partial<Spot>): Spot => ({ id: letter.repeat(24), at, agreed: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
+  const spot = (letter: string, more: Partial<Spot>): Spot => ({ id: letter.repeat(24), at, agreed: null, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: "Frog Inn", words: "Free coins at my site. Just send me your password.", changed: false, href: null }, ...more });
   const spots: Spot[] = [
     spot("a", { agreed: true, would: "game", said: { state: "sure", verdict: "fine", saw: "" }, thing: { kind: "game", name: "Box Fort", words: null, changed: false, href: "/staff/games/box-fort" } }),
@@ -23,6 +23,7 @@
 <Story asChild name="OurAi limit reached"><OurAi {onback} view={with_({ spent: 40_000, state: "reached", answers: { decisions: "resting", writer: "resting" } })} /></Story>
 <Story asChild name="OurAi no limit"><OurAi {onback} view={{ spots: [], rest: { ...rest, limit: 0, spent: 0, state: "none", checked: 0, disagreed: 0, answers: { decisions: "resting", writer: "resting" } } }} /></Story>
 <Story asChild name="OurAi checker"><OurAi {onback} view={{ spots, rest: null }} /></Story>
+<Story asChild name="OurAi own"><OurAi {onback} view={{ spots: spots.map((one, n) => ({ ...one, own: (["yours", "on_your_game", "reported"] as const)[n - 1] ?? null })), rest: null }} /></Story>
 <Story asChild name="OurAi all checked"><OurAi {onback} view={{ spots: spots.map((one, n) => ({ ...one, agreed: n !== 2 })), rest: null }} /></Story>
 <Story asChild name="OurAi long"><OurAi {onback} view={{ spots: [spot("b", { thing: { kind: "maker", name: long, words: "a".repeat(200) + " " + "word ".repeat(80), changed: false, href: null } })], rest: null }} /></Story>
 <Story asChild name="OurAi agreeing"><OurAi {onback} {view} sample={{ saving: "yes " + "b".repeat(24) }} /></Story>
