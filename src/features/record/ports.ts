@@ -56,8 +56,8 @@ type About = { kind: string; id: string };
  * Ruken AI's lines can read the whole record.
  */
 export type Sought = { actions?: string[]; kinds?: string[]; actors?: string[]; subjects?: About[] };
-/** `about` is one subject, matched exactly. */
-export type LineAsk = Omit<RecordAsk, "search"> & { show?: RecordShow; about?: About; any?: Sought };
+/** `about` is one subject, matched exactly, and `ids` are lines to read again. */
+export type LineAsk = Omit<RecordAsk, "search"> & { show?: RecordShow; about?: About; any?: Sought; ids?: string[] };
 
 /** A line as a screen reads it. A name is null when the id is no member's, or is someone's who left. */
 export type RecordLine = {
