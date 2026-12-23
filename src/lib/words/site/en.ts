@@ -54,7 +54,7 @@ export const words = {
     safe: "A person plays every game before it goes out. No clones, no ads, nothing sneaky.",
     protections: [
       "Games run apart from Ruken. A game never sees your sign-in.",
-      "Ruken is for people 13 and up. Games marked 18+ are for adults only.",
+      "Ruken is for people 13 and up, or 14 and up in Quebec. Games marked 18+ are for adults only.",
       "No game may have pornography, gambling or ads.",
       "See something wrong? Report the game, and we'll take a look.",
       "Send a game to a friend. It shows up in their Your turn.",
