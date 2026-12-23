@@ -672,7 +672,9 @@ describe("the store and the kit", () => {
   });
 
   /** The functions that may read a draft, as `path name`: all for the maker, staff or the purge. A unit that writes one adds it here. */
-  const DRAFT_READERS: string[] = [];
+  const DRAFT_READERS = [
+    "src/features/accounts/repository.ts leaveGames", "src/features/accounts/repository.ts heldFiles", "src/features/accounts/repository.ts finishDeletion",
+  ];
   const drafts = (readers: string[]) => (one: Source) => uses(one, ["extraDraft", "achievementDraft"])
     .filter(({ home }) => one[0] === players || !readers.includes(`${one[0]} ${home}`)).map(({ text }) => `${one[0]} reads a draft: ${text}`);
 

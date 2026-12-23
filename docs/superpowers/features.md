@@ -161,6 +161,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Settings changes name, `@handle`, phone, password, language, and cookies: `tests/journeys/settings.pw.ts` › `Settings updates name, handle, phone with old-number notice, password, language, and cookies`
 - Sessions and CLI computers: `tests/journeys/devices-and-cli.pw.ts` › `Where you're signed in manages browser sessions and CLI computers approved through /me/link`
 - Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
+- A deletion whose files can't all be deleted, or that staff's take-down or its undoing meets, leaves no file and no empty game: `tests/features/accounts/purge-leftovers.pg.ts`.
 - `tests/journeys/settings.pw.ts` › `signed-out You in the shared frame restores focus for keys and clears it for taps`
 - `tests/journeys/settings.pw.ts` › `signed-out You in the feed continues to /me after sign-in`
 
@@ -594,3 +595,9 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - What is on sale, what Buy does for each person, and what the tile and the page say: `tests/features/store/shop.test.ts`.
 - Age, a block, a game that left, one query, and no trace of a store while buying is off: `tests/features/store/store.pg.ts`.
 - Every state at the four layouts: the stories of `Games/Store`, checked by `tests/stories/store.pw.ts` and the catalogue.
+
+### J. Leaving
+
+- No journey changes. Of a buyer who leaves, only their sales and what may still be paid are kept, and those name nothing but the emptied account: `tests/features/accounts/store-purge.pg.ts`.
+- A maker who leaves has every extra taken out of the store, and no draft or unaccepted picture is left. Buyers keep what they bought. The same file.
+- A payment, a refusal, a page edit or a yes from staff at the same moment as the deletion waits its turn, and none is lost. The same file.
