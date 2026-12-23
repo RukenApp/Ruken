@@ -31,7 +31,7 @@ async function open({ checks, userId }: Access): Promise<Open[]> {
       kind: "page" as const, id: page.handle, subject: page.userId, title: page.name, about: "@" + page.handle })),
     ...[...reviews, ...talks].map(post => ({ ...waiting(post), kind: post.kind, id: post.id, subject: post.id,
       title: post.words || ("stars" in post && post.stars ? { stars: post.stars } : ""), about: post.game.name })),
-    ...help.map(answer => ({ ...waiting({ ...answer, version: "" }), kind: "maker" as const, id: answer.id, subject: answer.id, title: answer.words, about: answer.game })),
+    ...help.map(answer => ({ ...waiting({ ...answer, version: "" }), kind: answer.from, id: answer.id, subject: answer.id, title: answer.words, about: answer.game })),
   ];
   // A thing and its reports are read one after the other, so one decided in between comes with none left.
   return rows.filter(({ count }) => count).sort((a, b) => b.count - a.count || (a.since < b.since ? -1 : a.since > b.since ? 1 : a.id < b.id ? -1 : 1));
@@ -44,13 +44,13 @@ function whoseOf({ checks, userId }: Access, { kind, id, subject }: Open): Promi
     case "page": return whosePage(subject);
     case "talk": return whosePost({ talkId: id });
     case "reply": return whosePost({ replyId: id });
-    case "maker": return whoseAnswer(id);
+    case "maker": case "player": return whoseAnswer(id);
     default: return whoseReview(kind, id);
   }
 }
 
 /** What the record calls a kind of thing. The ones it calls the same as the queue does aren't here. */
-const nameOf = ({ kind, subject }: Pick<Open, "kind" | "subject">) => (kind === "maker" ? "message" : kind) + " " + subject;
+const nameOf = ({ kind, subject }: Pick<Open, "kind" | "subject">) => (kind === "maker" || kind === "player" ? "message" : kind) + " " + subject;
 
 /** Who took each thing last, since its oldest open report. The record keeps it, so an old case that was decided counts for nothing. */
 async function takers(rows: Open[]) {

@@ -452,6 +452,9 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - Everything Ruken decides reaches one inbox, the person's own or the maker's Studio one, with its reason, never says who reported or what, and is gone after 90 days. A new kind with no row and words fails: `tests/features/inbox/notices.pg.ts` and `tests/features/inbox/rows.test.ts`.
 - `tests/journeys/inbox/notices.pw.ts` › `a member reads what Ruken decided about them`
 - `tests/journeys/studio/studio-inbox.pw.ts` › `a maker reads what Ruken decided in the Studio inbox`
+- A maker reports a player's message in a question about their own game, and no other. Staff decide on it as on an answer, the player hears why it went, and the maker hears in the Studio inbox: `tests/features/gethelp/maker-report.pg.ts`.
+- `tests/journeys/studio/help-report.pw.ts` › `a maker reports a player's message`
+- `tests/journeys/studio/help-report.pw.ts` › `the maker hears in the Studio inbox`
 - What has the focus in that list stays in sight, and one that fails loses no other's answer: `tests/stories/reports.pw.ts`.
 
 ### F. Strikes, suspensions and look again
