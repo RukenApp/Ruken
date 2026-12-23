@@ -1,0 +1,30 @@
+import type { IconName } from "../../../lib/ui/icons.ts";
+import type { PublicWordsShape } from "../../../lib/words/public/index.ts";
+
+export interface MenuLink { label: string; href: `/${string}` }
+export interface PublicMenu {
+  lines: (MenuLink & { icon: IconName })[];
+  more: { label: string; links: MenuLink[] }[];
+}
+
+/** What the public pages' menu lists. A page's PR adds its own line: a line with no page fails links.test.ts. */
+export function publicMenu({ menu: w }: PublicWordsShape): PublicMenu {
+  return {
+    lines: [
+      { icon: "compass", label: w.explore, href: "/feed" },
+      { icon: "home", label: w.home, href: "/" },
+    ],
+    more: [
+      { label: w.help, links: [
+        { label: w.help, href: "/help" },
+        { label: w.makerHelp, href: "/help/get-your-game-on-ruken" },
+      ] },
+      { label: w.smallPrint, links: [
+        { label: w.terms, href: "/terms" },
+        { label: w.privacy, href: "/privacy" },
+        { label: w.cookies, href: "/cookies" },
+        { label: w.agreement, href: "/legal/maker-agreement" },
+      ] },
+    ],
+  };
+}
