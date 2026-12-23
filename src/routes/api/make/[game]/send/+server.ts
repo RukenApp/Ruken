@@ -1,6 +1,7 @@
 import { gameFilesOf } from "../../../../../features/gamefiles/gamefiles.ts";
 import { recordClips } from "../../../../../features/games/games.ts";
 import type { RequestHandler } from "./$types";
+import { newGamesOpen } from "../../../new-games.server.ts";
 import { makerRequest } from "../maker.server.ts";
 
 export const POST: RequestHandler = async ({ request, url, locals, params }) => {
@@ -11,6 +12,7 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   const slug = params.game;
   const files = locals.root?.files;
   return makerRequest(slug, userId, async (games, game) => {
+    await newGamesOpen();
     if (!["draft", "sent_back", "taken_off", "live"].includes(game.state)) return games.sendForReview(slug, userId);
     if (game.state === "live" && !game.heldAnswers?.files && !game.pendingPullId &&
         (game.heldAnswers || game.heldBannerKey || game.hasHeldMedia))

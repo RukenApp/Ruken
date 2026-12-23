@@ -1,10 +1,12 @@
 import { gameFilesOf } from "../../../../../../features/gamefiles/gamefiles.ts";
 import { GameError, recordClips } from "../../../../../../features/games/games.ts";
+import { newGamesOpen } from "../../../../new-games.server.ts";
 import { gameProblem, problem } from "../../../api.server.ts";
 import { onGame } from "../../game-call.server.ts";
 import { liveSend, readGame } from "../../game-view.server.ts";
 
 export const POST = onGame(async ({ game, userId, event }) => {
+  await newGamesOpen();
   const refused = "That game can't be sent right now.";
   if (game.state !== "live") return problem(400, refused);
   const action = liveSend(await readGame(game.slug, userId));

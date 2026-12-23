@@ -1,9 +1,12 @@
 import { gameFilesOf } from "../../../../../../features/gamefiles/gamefiles.ts";
 import { recordClips } from "../../../../../../features/games/games.ts";
+import { newGamesOpen } from "../../../../new-games.server.ts";
 import { onGame } from "../../game-call.server.ts";
 
 export const POST = onGame(async ({ service, game, userId, event }) => {
   if (game.state === "taken_off" && (!game.livePullId || game.changedAt)) {
+    // This one goes to a person again, so it is a game being sent.
+    await newGamesOpen();
     await recordClips(event.locals.root.files, game.id);
     await gameFilesOf(event.locals.root).pull(game, true);
     return;
