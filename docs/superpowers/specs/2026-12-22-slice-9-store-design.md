@@ -142,16 +142,17 @@ Each `api/make` command has a twin under `/api/v1/games/[game]/`, addressed by t
 
 ### 2.1 What a person sees
 
-- **The tile** (`GamePageScreen.svelte`, a new `store` snippet): `Extras from Pixel Fern`, the season pass first with its last day, then up to three extras, then `All 5 extras`. A game with no extras draws `No extras yet` / `Pixel Fern hasn't added any.`
-- **The page** `/g/<game>/store`: the pass on top with `Pay once. It never renews, and it's yours to keep.`; `More extras` under it; each with its picture, name, what players get, price and one button. The last line is `Extras can't be refunded, so check before you buy.`
+- **The tile** (`GamePageScreen.svelte`, a new `store` snippet): `Extras from Pixel Fern`, the season pass first with its last day, then up to three extras, then `All 5 extras`. A phone held upright shows the pass and `All 5 extras` only. The tile leaves out the extras of a season that is over. A game with no extras draws `No extras yet` / `Pixel Fern hasn't added any.`
+- **The page** `/g/<game>/store`: the pass on top with `Pay once. It never renews, and it's yours to keep.`; `More extras` under it; each with its picture, name, what players get, price and one button. When a game has more than one pass, the one still on sale leads, or else the one that ended last, and the others are with the extras. The last line is `Extras can't be refunded, so check before you buy.`
 - **One button each**: `Buy · $2.99`, or `You have this`. A pass past its last day says `This season is over. Everyone who bought it keeps every level.` and has no button; an owner still sees `You have this`.
+- **Buying is off**, by Ruken's own switch or for this game: `Buying is off for a bit.`, and prices with no button. While this game's store is off, people see only what they own.
 - **Failed**: `The store didn't load`, with Try again. The rest of the game page is not affected.
 
 ### 2.2 What is on sale
 
-One function, `onSale(extra, game, now)` in `src/features/store/shop.ts`, decides it, and both the read and the purchase call it: the game is `live` and out; `offAt` is null; the pass's `lastDay` has not ended in Chicago; the game has no `GameStoreOff` row. A read touches `GameExtra`, which holds only what a person at Ruken accepted. A waiting or refused version lives in `ExtraDraft` and is never read for a player.
+One function, `onSale(extra, game, now)` in `src/features/store/shop.ts`, decides it, and both the read and the purchase call it. The read also shows a season that is over, and what the person owns. On sale means the game is `live` and out, and isn't held by `ruken-custodian` (Ruken's own games, and those of a maker who left); `offAt` is null; the pass's `lastDay` has not ended in Chicago; the game has no `GameStoreOff` row. A read touches `GameExtra`, which holds only what a person at Ruken accepted. A waiting or refused version lives in `ExtraDraft` and is never read for a player.
 
-`storeOf(slug, viewer)` answers `null` while the payments adapter is `off`, before any query. Otherwise it gives rows of `{ code, id, kind, name, says, picture, priceCents, version, lastDay, owned }` and one state for the store: `open`, `paused` (Ruken turned buying off), or `store-off` (this game's store). It uses the game page's own age rule: an 18+ game's extras reach only an age-checked grown-up, and a 13 to 15 year old never sees a 16+ game's.
+`storeOf(slug, viewer, { payments, paused })` answers `null` while the payments adapter is `off`, before any query, and for a game that isn't live, isn't out, sells nothing or is hidden from this person by its age. Otherwise it gives `step`, the answer of `buyStep()`, rows of `{ code, id, kind, name, says, picture, priceCents, version, lastDay, owned, over }` and one state for the store: `open`, `paused` (Ruken turned buying off), or `store-off` (this game's store). It uses the game page's own age rule: an 18+ game's extras reach only a grown-up, whose Buy asks for the age check first if they haven't had it, and a 13 to 15 year old never sees a 16+ game's. A block changes nothing here, as on the game page.
 
 The game page adds one query, in the same `Promise.all` as the reviews and talks slots, and none while the adapter is `off`.
 
@@ -558,15 +559,16 @@ src/features/kit/                               new
   reporter.ts      in the browser: send, keep, send again
 src/features/store/                             new
   store.ts, store.browser.ts, ports.ts
-  repository.ts           players: what is on sale, checkouts, purchases
+  repository.ts           players: what is on sale, ownedCodes, checkouts, purchases
   selling-repository.ts   makers and Ruken: drafts, accepted extras, one store off
-  shop.ts          onSale, buyStep, storeOf, ownedCodes, ownedExtras
+  shop.ts          onSale, buyStep, storeOf, ownedExtras
+  rows.ts          what the tile and the page draw, in the person's words: tileOf, pageOf
   buying.ts        open, pay, settle
   payments.ts      storePaymentsOf, and off
   fake-payments.ts
   making.ts        extras: draft, send, take off, put back
   take-home.ts     the twelve prices and what the maker gets
-  StoreTile.svelte, StorePage.svelte, ExtraRow.svelte, BuyFlow.svelte, ExtrasList.svelte
+  StoreTile.svelte, StorePage.svelte, StoreFailed.svelte, ExtraRow.svelte, BuyFlow.svelte, ExtrasList.svelte
 src/features/studio/                            new files
   StoreRoom.svelte, ExtraScreen.svelte, ExtraQuestion.svelte
   AchievementsRoom.svelte, AchievementScreen.svelte, AchievementQuestion.svelte, KitPage.svelte
@@ -576,7 +578,7 @@ src/features/membership/MembershipSettings.svelte                  new
 src/lib/words/store/, src/lib/words/selling/                       new: {en,index,shape}.ts each
 ```
 
-**Every name this slice adds.** The files in the tree above, and the test, story and seed files that sections 9, 10 and 13 name; the thirteen tables and six enums of 9.1; and the functions `onSale`, `buyStep`, `storeOf`, `ownedCodes`, `ownedExtras`, `extraPicture`, `storePaymentsOf`, `settle`, `takeHome`, `provenSession`, `keepPaymentEvent`, `takePaymentEvent`, `acceptExtra`, `acceptAchievement`, `decideListing`, `refundMembership`, `gameBridge().read` and `you.owned`.
+**Every name this slice adds.** The files in the tree above, and the test, story and seed files that sections 9, 10 and 13 name; the thirteen tables and six enums of 9.1; and the functions `onSale`, `buyStep`, `storeOf`, `tileOf`, `pageOf`, `failedStore`, `ownedCodes`, `ownedExtras`, `extraPicture`, `storePaymentsOf`, `settle`, `takeHome`, `provenSession`, `keepPaymentEvent`, `takePaymentEvent`, `acceptExtra`, `acceptAchievement`, `decideListing`, `refundMembership`, `gameBridge().read` and `you.owned`.
 
 **Every name that is Slice 8's** is on `main` now (see the facts above).
 
@@ -653,7 +655,7 @@ Each rule has a mutation that makes it fail.
 | Page | Today | Limit | How |
 |---|---|---|---|
 | `/feed` first load | 152,796 B | 153,600 B (unchanged) | Rule 2. The unit prints the number; the expected change is 0 B |
-| `/g/[slug]` first load | 214,765 B | **218,000 B** | The tile and its words only. The store page is its own route; the buy card loads on the tap |
+| `/g/[slug]` first load | 214,765 B | **218,000 B** | The tile only. The server writes its words, so the store's words file isn't loaded. The store page is its own route; the buy card loads on the tap |
 | `/play/[slug]` first load | 183,331 B | **186,000 B** | The bridge, the note and the reporter only. Extras and the buy card load on the tap |
 | `/kit.js` | — | **2,048 B** gzip | Unit test |
 | Time to a playable game | — | no request added before the frame's address is known | The owned codes are streamed |
@@ -801,7 +803,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | `src/features/kit/signals.ts` | N |
 | `src/features/play/PlayCard.svelte`, `src/features/store/ExtrasList.svelte` | G |
 | `src/routes/api/games/[slug]/extras/` | G, O |
-| `src/features/games/GamePageScreen.svelte`; `src/features/store/StoreTile.svelte`, `StorePage.svelte`, `ExtraRow.svelte` | D |
+| `src/features/games/GamePageScreen.svelte`; `src/features/store/rows.ts`, `StoreTile.svelte`, `StorePage.svelte`, `StoreFailed.svelte`, `ExtraRow.svelte` | D |
 | `src/routes/g/[slug]/` | D, E2, O |
 | `src/features/games/repository.ts` (`gamePage`), `page.ts`, `AchievementsList.svelte`, `src/lib/words/gamepage/` | F |
 | `src/features/store/shop.ts` | D, H |
@@ -871,7 +873,7 @@ Every row is in merge order by the graph, so no two of its units are ever open a
 
 Under `## Store (slice 9)`:
 
-- the store: `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`, `a season that ended says so`
+- the store: `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`, `a season that ended says so`, `a game with nothing to sell says so`
 - buying: `tests/journeys/store/buy.pw.ts` › `a member buys an extra once`, `a declined card takes nothing and can be tried again`, `a signed-out person signs in and comes back to the store`, `an extra is bought with keys alone`, `an extra is bought with a gamepad`
 - playing: `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`, `a game opens the buy card and only the person can pay`
 - the kit: `tests/journeys/store/kit.pw.ts` › `a game loads the kit from Ruken's address and its Sound button works`, `a game that never took sound shows no Sound button`

@@ -24,10 +24,10 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { game, initialReport, editing = false, notes, badge, soon, picked, inner, onback, visit, result, ondismiss,
-    sendCard, help, reviews, talks, feedback, onshare, asking, ...controls }: GameControls & {
-    help?: Snippet; sendCard?: Snippet<[() => void, () => void]>; reviews?: Snippet; talks?: Snippet; feedback?: Snippet; asking?: boolean;
+    sendCard, help, reviews, store, talks, feedback, onshare, asking, ...controls }: GameControls & {
+    help?: Snippet; sendCard?: Snippet<[() => void, () => void]>; reviews?: Snippet; store?: Snippet; talks?: Snippet; feedback?: Snippet; asking?: boolean;
     initialReport?: ReportPreview; editing?: boolean; notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
-    game: GameScreen; inner?: "updates" | "achievements"; onback?: () => void;
+    game: GameScreen; inner?: "updates" | "achievements" | "store"; onback?: () => void;
     visit?: (path: string) => void;
     result?: Gate; ondismiss?: () => void;
   } = $props();
@@ -114,9 +114,12 @@
   {:else if game.state === "ready"}
     {#if inner}
       <main class="inner">
-        <Tile title={w[inner]} more={w.back} onmore={onback}>
-          {#if inner === "updates"}<UpdatesList {game} />{:else}<AchievementsList {game} />{/if}
-        </Tile>
+        {#if inner === "store"}{@render store?.()}
+        {:else}
+          <Tile title={w[inner]} more={w.back} onmore={onback}>
+            {#if inner === "updates"}<UpdatesList {game} />{:else}<AchievementsList {game} />{/if}
+          </Tile>
+        {/if}
       </main>
     {:else}
       <main class="bento" inert={reporting}>
@@ -127,6 +130,7 @@
         <div class="column">
           <Tile title={w.about}><p>{game.about}</p></Tile>
           {@render reviews?.()}
+          {@render store?.()}
           <Tile title={w.updates} more={game.updates.length ? w.allUpdates : undefined} onmore={() => visit?.(path + "/updates")}>
             <UpdatesList {game} preview />
           </Tile>

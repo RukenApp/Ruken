@@ -583,3 +583,14 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Each link in Child safety says what it opens: `tests/stories/child-safety.pw.ts`.
 - A preview has a refund that waits for Money, on Test Case Reported: `tests/scripts/seed.pg.ts`.
 - Privacy, Cookies and Terms keep their words. Gate 6 still needs the owner's reading of the lines Slices 7 and 8 propose, and of the live lines Slice 8 made untrue, before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).
+
+## Store (slice 9)
+
+### D. The store on the game page
+
+- `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`
+- `tests/journeys/store/store.pw.ts` › `a season that ended says so`
+- `tests/journeys/store/store.pw.ts` › `a game with nothing to sell says so`
+- What is on sale, what Buy does for each person, and what the tile and the page say: `tests/features/store/shop.test.ts`.
+- Age, a block, a game that left, one query, and no trace of a store while buying is off: `tests/features/store/store.pg.ts`.
+- Every state at the four layouts: the stories of `Games/Store`, checked by `tests/stories/store.pw.ts` and the catalogue.

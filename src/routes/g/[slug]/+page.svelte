@@ -16,6 +16,7 @@
   import PageFeedback from "../../PageFeedback.svelte";
   import { pageCommands } from "../../page-actions.svelte.ts";
   import ReviewsSlot from "./ReviewsSlot.svelte";
+  import StoreSlot from "./StoreSlot.svelte";
   import TalksSlot from "./TalksSlot.svelte";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
@@ -192,6 +193,7 @@
       {/snippet}
       {#snippet feedback()}{#if actions}<PageFeedback commands={actions.commands} />{/if}{/snippet}
       {#snippet reviews()}<ReviewsSlot />{/snippet}
+      {#snippet store()}<StoreSlot />{/snippet}
       {#snippet talks()}<TalksSlot />{/snippet}
       {#snippet sendCard(onclose, onsignin)}
         {#if sharing && data.game.state === "ready"}
