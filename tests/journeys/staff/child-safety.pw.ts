@@ -30,7 +30,7 @@ async function ownerOf(browser: Browser, info: TestInfo, db: Parameters<typeof p
 }
 
 test("a picture that could harm a child is locked, reported and kept", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "957"), checker = await staff(page, info, "958"), { db } = checker;
+  const fern = await maker(browser, info, "216"), checker = await staff(page, info, "217"), { db } = checker;
   const owner = await ownerOf(browser, info, db), visitor = await browser.newContext(info.project.use);
   try {
     const held = await fern.photo("unsure");
@@ -114,7 +114,7 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
 });
 
 test("a picture on someone's page is locked from their account", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "959"), checker = await staff(page, info, "960"), { db } = checker;
+  const fern = await maker(browser, info, "219"), checker = await staff(page, info, "218"), { db } = checker;
   const visitor = await browser.newContext(info.project.use), headers = { origin: info.project.use.baseURL! };
   try {
     const held = await fern.photo("unsure"), stranger = await visitor.newPage(), up = stranger.locator(`img[src="/media/${held.key}"]`);
@@ -168,7 +168,7 @@ test("a picture on someone's page is locked from their account", async ({ page, 
 });
 
 test("a picture on a reported page is locked from its report", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "961"), checker = await staff(page, info, "962"), { db } = checker;
+  const fern = await maker(browser, info, "220"), checker = await staff(page, info, "221"), { db } = checker;
   const reporter = await db.user.create({ data: { name: "Moss", email: crypto.randomUUID() + "@test.ruken.invalid" } });
   const headers = { origin: info.project.use.baseURL! };
   try {
@@ -257,5 +257,5 @@ async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: 
     await checker.finish();
   }
 }
-test("a wrong call goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, true, ["963", "964"]));
-test("a wrong call about a picture with no check goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, false, ["965", "966"]));
+test("a wrong call goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, true, ["222", "223"]));
+test("a wrong call about a picture with no check goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, false, ["224", "225"]));
