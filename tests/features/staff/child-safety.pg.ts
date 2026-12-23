@@ -30,17 +30,18 @@ import { load as reportedPageCase } from "../../../src/routes/staff/reports/page
 import { load as list } from "../../../src/routes/staff/child-safety/+page.server.ts";
 import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { jpegFile } from "../../support/picture-files.ts";
 import { atWork, pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
-// Child safety (staff spec, section 5.5), pressed through its own addresses. Every picture here is three plain bytes.
+// Child safety (staff spec, section 5.5), pressed through its own addresses. Every picture here is one small plain JPEG.
 const origin = "https://example.test", DAY = 86400_000, sent = new Date("2026-12-22T09:30:00Z");
 type Staff = { userId: string; job: StaffJob; ticks: Tick[] };
 const rae: Staff = { userId: "rae", job: "checker", ticks: [] }, lena: Staff = { userId: "lena", job: "lead", ticks: [] };
 const ava: Staff = { userId: "ava", job: "owner", ticks: [] };
 const helper: Staff = { userId: "mia", job: "help", ticks: ["to_check", "help", "money", "record", "set_up"] };
-const plain = new Uint8Array([255, 216, 255]), other = { bytes: plain, contentType: "image/jpeg" };
+const plain = jpegFile(), other = { bytes: plain, contentType: "image/jpeg" };
 const lock = { do: "lock" }, keepOut = { do: "keep-out", reason: "sexual" }, letShow = { do: "show" };
 let database: TestDatabase, db: TestDatabase["prisma"], files: MemoryFileStore;
 

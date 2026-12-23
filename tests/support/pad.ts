@@ -129,6 +129,23 @@ export async function walkTo(page: Page, control: Locator) {
   await expect(control).toBeFocused();
 }
 
+/** Moves the focus to a control with the pad: up or down until it is level, then across. */
+export async function padTo(page: Page, target: Locator): Promise<void> {
+  let last: number | undefined;
+  for (let i = 0; i < 40; i++) {
+    const at = await target.evaluate((el) => {
+      const to = el.getBoundingClientRect(), from = document.activeElement!.getBoundingClientRect();
+      return { there: el === document.activeElement, level: to.top < from.bottom && to.bottom > from.top, up: to.top < from.top, left: to.left < from.left };
+    });
+    if (at.there) break;
+    const [on, back] = at.up ? [PAD.up, PAD.down] : [PAD.down, PAD.up];
+    // Past it and back again: it lies between two controls of the column beside it, so the way is across.
+    last = at.level || last === back ? (at.left ? PAD.left : PAD.right) : on;
+    await pressPad(page, last);
+  }
+  await expect(target).toBeFocused();
+}
+
 /**
  * Checks the pad reaches every control the Tab key reaches on this screen: it walks Tab once round to list them, then
  * from the first press moves the pad's focus every way from every control it has reached, and fails naming any that

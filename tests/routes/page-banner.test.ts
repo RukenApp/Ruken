@@ -4,6 +4,7 @@ import { createFakeLinkChecker } from "../../src/lib/server/link-check.ts";
 import { createFakePictureChecker } from "../../src/lib/server/picture-check.ts";
 import { PUT, DELETE } from "../../src/routes/api/make/page/banner/+server.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
+import { jpegFile, PLACE, segment } from "../support/picture-files.ts";
 
 const url = new URL("https://example.test/api/make/page/banner");
 const member = { userId: "member", handle: "member" };
@@ -26,7 +27,7 @@ function fixture() {
   } as never), () => {});
 
   async function send(method: "PUT" | "DELETE", status: number, {
-    origin = url.origin, viewer = member as typeof member | null, type = "image/jpeg", body = new Uint8Array([255, 216, 255]),
+    origin = url.origin, viewer = member as typeof member | null, type = "image/jpeg", body = jpegFile(),
   } = {}) {
     const request = new Request(url, { method, headers: { origin, "content-type": type, "content-length": String(body.length) }, body });
     const result = await handler({ event: {} as never, resolve: async () => (method === "PUT" ? PUT : DELETE)({
@@ -48,14 +49,15 @@ it("checks origin, sign-in, type and size before reading picture bytes", async (
   }
   expect((await send("PUT", 415, { type: "image/svg+xml" })).bodyUsed).toBe(false);
   expect((await send("PUT", 413, { body: new Uint8Array(5_000_001) })).bodyUsed).toBe(false);
-  await send("PUT", 400, { body: new TextEncoder().encode("svg") });
+  for (const body of [new TextEncoder().encode("svg"), new Uint8Array([255, 216, 255]), jpegFile().slice(0, 30)]) await send("PUT", 400, { body });
   expect(files.keys()).toEqual([]);
 });
 
 it("sets and clears a banner with private empty responses", async () => {
   const { send, files } = fixture();
-  await send("PUT", 204);
+  await send("PUT", 204, { body: jpegFile({ after: [segment(0xfe, PLACE)] }) });
   expect(files.keys()).toEqual([expect.stringMatching(/^pages\/banners\/[0-9a-f]{16}\.jpg$/)]);
+  expect(new Uint8Array(await new Response((await files.get(files.keys()[0]!))!.body).arrayBuffer())).toEqual(jpegFile());
   await send("DELETE", 204);
   expect(files.keys()).toEqual([]);
 });
