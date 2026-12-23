@@ -15,16 +15,18 @@ import { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
-let database: TestDatabase, logged: PrismaClient, queries: string[] = [];
+/** Says each query it sends. */
+const logging = (connectionString: string) => new PrismaClient({ adapter: new PrismaPg({ connectionString }), log: [{ emit: "event", level: "query" }] });
+let database: TestDatabase, logged: ReturnType<typeof logging>, queries: string[] = [];
 const handle = databasePerRequest(() => logged as unknown as TestDatabase["prisma"], () => {});
-const inside = (work: () => Promise<void>) => handle({
+const inside = async (work: () => Promise<void>) => { await handle({
   event: {} as never,
   resolve: async () => { await work(); return new Response(); },
-});
+}); };
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(database.prisma as unknown as PrismaClient);
-  logged = new PrismaClient({ adapter: new PrismaPg({ connectionString: database.url }), log: [{ emit: "event", level: "query" }] });
+  logged = logging(database.url);
   logged.$on("query", ({ query }) => { queries.push(query); });
 }, 60000);
 afterAll(async () => { await logged?.$disconnect(); await database?.stop(); });
