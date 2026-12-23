@@ -72,6 +72,7 @@ export async function lookAtCases(root: Pick<AppRoot, "ai" | "play" | "files">, 
   const said = await saidOf(cases), fresh = cases.filter(open => !said(open)).slice(0, AN_HOUR);
   let asked = 0;
   while (asked < fresh.length && !(await aiBudget(now())).reached) {
+    if (!await isOn("ai_game_check")) fresh.push(...fresh.splice(asked).filter(({ purpose }) => purpose !== "game"));
     const few = fresh.slice(asked, asked + AT_ONCE);
     const found = await Promise.all(few.map(async open => {
       // A phone number, an email or a birth date a member wrote never leaves Ruken.

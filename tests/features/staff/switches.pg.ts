@@ -31,6 +31,13 @@ const room = async (job: Job = "lead") => (await (await as(job, "/staff/set-up")
 const press = (name: SwitchKey, body: object, job: Job = "lead") => as(job, "/api/staff/switches/[name]", { params: { name }, body });
 const answer = (id: string, body: object, job: Job) => as(job, "/api/staff/asks/[id=id]", { params: { id }, body });
 const join = async (step: "signup" | "code") => await (await visit("/api/accounts/getting-in", "", { method: "POST", body: { step, country: "US", phone: "3125550188", code: "123456", password: "eight123" } })).json() as { outcome: string; says?: string };
+/** One press in Studio, with the status and what its maker reads. */
+async function studio(address: "send" | "state", { slug, makerUserId }: (typeof STUDIO_GAMES)[number], body: object = {}) {
+  const response = await visit("/api/make/[game]/" + address, makerUserId, { method: "POST", params: { game: slug }, body }), said = await response.text();
+  return [response.status, said && (JSON.parse(said) as { problem?: string }).problem];
+}
+const gameIn = (state: string) => STUDIO_GAMES.find(game => game.state === state)!;
+const closed = "Sending games is closed for a bit.";
 const lines = async () => (await db.staffRecord.findMany({ orderBy: { at: "asc" } })).map(({ action, actorId, subjectId, why, doneAlone }) => [action, actorId, subjectId, why, doneAlone]);
 
 beforeAll(async () => {
@@ -117,15 +124,37 @@ it("keeps joining closed after a no, and lets someone alone say yes to their own
 });
 
 it("closes sending a game from Studio, and opens it with one press", async () => {
-  const { slug, makerUserId } = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!;
-  const send = async () => {
-    const response = await visit("/api/make/[game]/send", makerUserId, { method: "POST", params: { game: slug }, body: {} }), said = await response.text();
-    return [response.status, said && (JSON.parse(said) as { problem?: string }).problem];
-  };
-  const closed = "Sending games is closed for a bit.", open = await send();
+  const send = () => studio("send", gameIn("waiting")), open = await send();
   expect(open[1]).not.toBe(closed);
   await press("new_games", { off: true, reason: "flood" });
   expect(await send()).toEqual([409, closed]);
   expect((await press("new_games", { off: false })).status).toBe(200);
   expect(await send()).toEqual(open);
+});
+
+it("puts an unchanged game back while new games are off, and not one that would go to a person again", async () => {
+  const off = gameIn("taken_off"), where = { id: off.id }, state = async () => { const { state, pendingSince } = await db.game.findUniqueOrThrow({ where }); return [state, !!pendingSince]; };
+  const putBack = () => studio("state", off, { action: "put-back" });
+  await db.game.update({ where, data: { livePullId: off.pullId, changedAt: new Date() } });
+  await press("new_games", { off: true, reason: "flood" });
+  expect([await putBack(), await state()]).toEqual([[409, closed], ["taken_off", false]]);
+  await db.game.update({ where, data: { changedAt: null } });
+  expect((await putBack())[1]).toBeFalsy();
+  expect(await state()).toEqual(["live", false]);
+  // Open again, a changed one goes to a person.
+  await db.game.update({ where, data: { state: "taken_off", changedAt: new Date() } });
+  await press("new_games", { off: false });
+  expect((await putBack())[1]).toBeFalsy();
+  expect(await state()).toEqual(["waiting", true]);
+});
+
+it("lets a maker ask us to look again at a sent-back game while new games are off", async () => {
+  const back = gameIn("sent_back");
+  await press("new_games", { off: true, reason: "flood" });
+  const { actions } = await import("../../../src/routes/make/[game]/check/+page.server.ts");
+  const url = new URL(origin), request = new Request(url, { method: "POST", headers: { origin }, body: new URLSearchParams({ words: "It says how to win." }) });
+  const event = { request, url, params: { game: back.slug }, locals: { root, viewer: { userId: back.makerUserId, ageBand: "adult" } }, setHeaders() {} };
+  const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await actions["look-again"]!(event as never)) });
+  expect(await response.json()).toEqual({ asked: true });
+  expect(await db.game.findUniqueOrThrow({ where: { id: back.id } })).toMatchObject({ state: "waiting", pendingSince: expect.any(Date) });
 });

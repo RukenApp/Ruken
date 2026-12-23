@@ -85,6 +85,14 @@ test("new sign-ups are asked for, and stay off until someone else says yes", asy
   expect(sent).toEqual([["sign_ups", { off: false, why: "It is quiet again." }]]);
 });
 
+test("an ask that waits comes before the switches", async ({ page }) => {
+  await open(page, "SetUp asked");
+  expect(await page.evaluate(() => {
+    const ask = document.querySelector("[data-ask]")!, first = document.querySelector("[data-switch]")!;
+    return !!(ask.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING);
+  })).toBe(true);
+});
+
 test("a second yes turns new sign-ups on, and gives the switch the focus", async ({ page }) => {
   await page.route("**/api/staff/asks/*", (route) => route.fulfill({ json: { standing: null } }));
   await open(page, "SetUp second yes");

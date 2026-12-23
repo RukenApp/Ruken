@@ -14,8 +14,8 @@ export type SwitchName = (typeof SWITCHES)[number];
 export const isSwitch = (name: string): name is SwitchName => (SWITCHES as readonly string[]).includes(name);
 
 /** Whether each of them is on. */
-export async function switches(): Promise<Record<SwitchName, boolean>> {
-  const off = await prisma().staffSwitch.findMany({ where: { off: true }, select: { name: true } });
+export async function switches(db: Tx = prisma()): Promise<Record<SwitchName, boolean>> {
+  const off = await db.staffSwitch.findMany({ where: { off: true }, select: { name: true } });
   return Object.fromEntries(SWITCHES.map(name => [name, !off.some(row => row.name === name)])) as Record<SwitchName, boolean>;
 }
 /** Those that are off, with who turned each off, when and why. */

@@ -45,7 +45,7 @@
   }
   const focus = (selector: string) => tick().then(() => document.querySelector<HTMLElement>(selector)?.focus());
   function open(name: SwitchKey) {
-    // It is asked for already, and the ask is right below.
+    // It is asked for already, and the ask is right above.
     if (name === "sign_ups" && now.ask) return void focus("[data-ask] button");
     [asking, reason, typed, says, noWhy, toast] = [name, "", "", "", "", { message: "", bad: false }];
   }
@@ -71,15 +71,6 @@
 
 <KeepClear />
 <StaffPage {onback} title={w.title} room="set_up" back="/staff/desk" phase={checking ? "loading" : asking || answering ? "asking" : "ready"} blocked={!!asking || answering}>
-  <Tile title={w.tabs.switches}>
-    <p>{w.line}</p>
-    {#each now.switches as row (row.name)}
-      <div data-switch={row.name} data-state={stateOf(row)}>
-        <!-- It moves when the server says so, and not under the finger. -->
-        <Switch title={w.switches[row.name].title} line={lineOf(row)} bind:checked={() => !row.off, () => open(row.name)} />
-      </div>
-    {/each}
-  </Tile>
   {#if now.ask}
     <h2>{secondYes.title}</h2>
     <AskCard ask={now.ask} now={now.up.checkedAt} blocked={!!asking} bind:asking={answering} onanswered={({ said, done }) => {
@@ -91,6 +82,15 @@
       if (!done) void again();
     }} />
   {/if}
+  <Tile title={w.tabs.switches}>
+    <p>{w.line}</p>
+    {#each now.switches as row (row.name)}
+      <div data-switch={row.name} data-state={stateOf(row)}>
+        <!-- It moves when the server says so, and not under the finger. -->
+        <Switch title={w.switches[row.name].title} line={lineOf(row)} bind:checked={() => !row.off, () => open(row.name)} />
+      </div>
+    {/each}
+  </Tile>
   <Tile title={up.title}>
     <div data-up>{#each SERVICES as name (name)}<Row title={up[name]} line={up[now.up.services[name]]} />{/each}</div>
     <small role="status">{up.checked(timeOf(now.up.checkedAt, locale))}</small>

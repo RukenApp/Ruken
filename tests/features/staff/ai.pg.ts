@@ -137,6 +137,23 @@ it("stops at the month's limit, and at 50 in one go", async () => {
   await db.user.deleteMany({ where: { id: { startsWith: "many" } } });
 });
 
+it("asks about no more games once their check is turned off while it looks", async () => {
+  await db.user.createMany({ data: Array.from({ length: 5 }, (_, i) => ({ id: "early" + i, name: "Early " + i, email: `early${i}@example.test` })) });
+  await db.playerReview.createMany({ data: Array.from({ length: 5 }, (_, i) => ({ id: "earlyreview" + i, gameId, userId: "early" + i, stars: 1, words: "Too hard " + i, playedSeconds: 1200, madeAt: ago(9), changedAt: ago(9) })) });
+  // They have waited longest, so they are the first five and every game comes after.
+  await db.reviewReport.createMany({ data: Array.from({ length: 5 }, (_, i) => ({ ...reported(new Date(i)), reviewId: "earlyreview" + i, onAnswer: false })) });
+  await reportReview();
+  await checkGames(true);
+  const { decide } = listening();
+  // The later report is still looked at, and no game is.
+  expect(await look({ name: "fake", decide: async ask => { await checkGames(false); return decide(ask); } })).toBe(6);
+  expect(asked.map(({ purpose }) => purpose)).toEqual(Array(6).fill("post"));
+  await checkGames(true);
+  await look();
+  expect(asked.slice(6).map(({ purpose }) => purpose)).toContain("game");
+  await db.user.deleteMany({ where: { id: { startsWith: "early" } } });
+});
+
 it("sorts the reports by what it found, and says so on each case", async () => {
   await reportReview();
   await db.gameReport.create({ data: { ...reported(ago(8)), gameId } });
