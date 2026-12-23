@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // Look up, through its own route, on the real database.
@@ -16,6 +17,7 @@ beforeAll(async () => {
   const game = (id: string, name: string, state: "draft" | "thrown_away" = "draft") =>
     ({ id, publicId: "testgames" + "abc"[games++], slug: id, name, state });
   await person("looker", "Looker", { phoneNumber: "+13125550100" });
+  await atWork(db, "looker", "help");
   await person("dana", "Dana Marsh", { phoneNumber: number, ...page("danamarsh", "Dana Marsh"), games: { create: game("marsh-run", "Marsh Run") } });
   await person("percent", "100% Frog");
   await person("marsh", "Marsh", { status: "pending_deletion", ...page("tomtom", "Marsh") });
@@ -41,7 +43,7 @@ const inside = async <T>(work: () => Promise<T>) => {
   await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
   return answer;
 };
-const locals = { root: {}, viewer: { userId: "looker" }, staff: { userId: "looker", job: "help", ticks: [], firstWeek: false, solo: false } };
+const locals = { root: {}, viewer: { userId: "looker" }, staff: { userId: "looker", sessionId: "looker-staff", job: "help", ticks: [], firstWeek: false, solo: false } };
 async function search(q: unknown) {
   const { POST } = await import("../../../src/routes/api/staff/find/+server.ts");
   const url = new URL(origin + "/api/staff/find");
@@ -139,6 +141,14 @@ it("stops at 30 phone numbers in an hour, found or not, before the number is rea
   expect((await search("+1 312 555 0142")).status).toBe(429);
   await db.rateLimit.updateMany({ data: { lastRequest: BigInt(Date.now() - 3_601_000) } });
   expect((await search("+1 312 555 0142")).status).toBe(200);
+});
+
+it("finds nobody for someone whose job ended while they typed", async () => {
+  await db.staffMember.update({ where: { userId: "looker" }, data: { endedAt: new Date() } });
+  try {
+    const { status, raw } = await search("dana");
+    expect([status, raw]).toEqual([404, ""]);
+  } finally { await db.staffMember.update({ where: { userId: "looker" }, data: { endedAt: null } }); }
 });
 
 it("lists who this person looked at lately, each once, and nobody else's looks", async () => {

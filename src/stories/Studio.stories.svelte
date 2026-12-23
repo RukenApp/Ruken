@@ -94,6 +94,7 @@
 <Story asChild name="StudioInbox ready"><StudioInbox {inbox} show="everything" /></Story>
 <Story asChild name="StudioInbox what Ruken decided"><StudioInbox inbox={{ ...inbox, notices }} show="everything" /></Story>
 <Story asChild name="StudioInbox only what Ruken decided"><StudioInbox inbox={{ ...inbox, notices, rows: [] }} show="news" /></Story>
+<Story asChild name="StudioInbox news it has no words for"><StudioInbox inbox={{ ...inbox, notices: [...["new_kind", "constructor"].map(kind => ({ ...notices[0]!, id: kind, kind: kind as "appeal_kept" })), notices[2]!] }} show="everything" /></Story>
 <Story asChild name="StudioInbox empty"><StudioInbox inbox={{ ...inbox, rows: [] }} show="everything" /></Story>
 <Story asChild name="StudioInbox nomatch"><StudioInbox inbox={{ ...inbox, rows: [] }} show="needs" /></Story>
 <Story asChild name="StudioInbox failed"><StudioInbox inbox={null} show="everything" /></Story>

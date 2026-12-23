@@ -46,11 +46,11 @@ async function person(page: Page, info: TestInfo, area: string) {
 
 test("each job sees only its rooms", async ({ page }, info) => {
   const { as, finish } = await person(page, info, "859");
-  const cases = ["Look up", "To check", "Reports", "Held", "Record"], look = ["Look up", "Record"], own = ["Record"];
-  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held", Record: "/staff/record" };
+  const cases = ["Look up", "To check", "Reports", "Held", "Record"], leads = ["Look up", "To check", "Reports", "Held", "Staff", "Record"], look = ["Look up", "Record"], own = ["Record"];
+  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held", Staff: "/staff/people", Record: "/staff/record" };
   try {
     for (const [job, role, said, open] of [
-      ["owner", "owner", "Owner", cases], ["lead", "head_curator", "Lead", cases], ["checker", "curator", "Checker", cases],
+      ["owner", "owner", "Owner", leads], ["lead", "head_curator", "Lead", leads], ["checker", "curator", "Checker", cases],
       ["help", "support", "Help", look], ["money", "finance", "Money", look], ["read_only", "support", "Read only", own],
     ] as const) {
       await as(job, role);

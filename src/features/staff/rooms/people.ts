@@ -1,2 +1,108 @@
-// Unit K fills this in.
-export {};
+import { systemClock } from "../../../lib/clock.ts";
+import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+import { empty, fingerprint, keyed } from "../../actions/actions.ts";
+import { GameError } from "../../games/games.ts";
+import { inJob, may, POWERS, TICK_ROOMS } from "../jobs.ts";
+import { addPerson, changePerson, pressOnce, stillHere, team, teamDetails, teamMember, type Standing, type TeamChange, type TeamRefusal } from "../repository.ts";
+import { OFF_REASONS, WHY_LONGEST, type PersonView, type TeamRow, type TeamView } from "./people.browser.ts";
+import type { Access, PressRun } from "./shell.ts";
+
+const { shell: words, team: { adding }, person } = pickStaffWords("en");
+const JOBS = POWERS.every_job;
+/** What each refusal says. Someone who isn't there reads as a missing address does. */
+const refusals = (held: string, leaving: string): Record<Exclude<TeamRefusal, "missing">, string> =>
+  ({ held, leaving, already: adding.already, was: adding.was, changed: words.changed });
+const joining = refusals(adding.held, adding.leaving), staying = refusals(person.held, person.leaving);
+const refuse = (says: typeof joining) => (no: TeamRefusal): 404 => {
+  if (no === "missing") return 404;
+  throw new GameError(says[no], 409);
+};
+
+const makesLeads = ({ staff }: Access) => staff.job === "owner";
+const rowOf = ({ userId }: Access, { id, name, job, firstWeek, pausedAt, endedAt, setUp, asked }: Standing): TeamRow =>
+  ({ id, name, own: id === userId, job, firstWeek, paused: !!pausedAt, setUp, asked, left: endedAt?.toISOString() ?? null });
+
+/** Everyone on staff, and who left. */
+export const teamRoom = async (access: Access): Promise<TeamView> =>
+  ({ makesLeads: makesLeads(access), people: (await team()).map(one => rowOf(access, one)) });
+
+/** One person on staff, with what the person looking may change. */
+export async function personRoom(access: Access, id: string): Promise<PersonView> {
+  const { staff, userId } = access, found = await teamMember(id);
+  if (!found) throw new GameError("", 404);
+  const { job, addedAt, pausedAt, endedAt, endedWhy, version } = found, { ticks, lastHere, offBy } = await teamDetails(id);
+  const own = id === userId, open = may(staff.job, staff.ticks, "staff_room", { own, job });
+  return {
+    ...rowOf(access, found), version, now: systemClock.epochMs(), makesLeads: makesLeads(access),
+    shut: open ? null : own ? "own" : job === "owner" ? "owner" : "lead",
+    since: addedAt?.toISOString() ?? null, pausedAt: pausedAt?.toISOString() ?? null, lastHere: lastHere?.toISOString() ?? null,
+    off: endedAt && { by: offBy, why: endedWhy },
+    ticks: TICK_ROOMS.map(room => {
+      const given = ticks.find(one => one.room === room);
+      return { room, state: inJob(job, room) ? "inJob" : given ? "on" : "off", by: given?.by ?? null, at: given?.at.toISOString() ?? null };
+    }),
+  };
+}
+
+/** Puts a member on staff with a job. Only the Owner makes a Lead, and nobody makes an Owner. */
+export const addToStaff: PressRun = async (access, { account, job: asked, ...rest }, { request }) => {
+  const { staff, userId, needs } = access, job = JOBS.find(one => one === asked);
+  if (typeof account !== "string" || !/^[\w-]{1,64}$/.test(account) || !job || Object.keys(rest).length) return empty(400);
+  needs("staff_room", { own: account === userId, job });
+  const kind = "staff-add", by = { actorId: userId, job: staff.job, doneAlone: false };
+  const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, { account, job }) }, staff, account, refuse(joining),
+    (tx, at) => addPerson(tx, at, by, account, job)));
+  return !answer.ok ? answer : await stillHere(staff) ? Response.json(await teamRoom(access)) : empty(404);
+};
+
+/** What was typed as a why, or null when it is empty, too long or something Postgres can't keep. */
+const whyIn = (typed: unknown) =>
+  typeof typed === "string" && !typed.includes("\0") && typed.trim() && typed.trim().length <= WHY_LONGEST ? typed.trim() : null;
+
+/** The change that was pressed, or null when it is none of them. */
+function readChange({ do: act, version, ...rest }: Record<string, unknown>): TeamChange | null {
+  if (typeof version !== "string") return null;
+  const only = (...names: string[]) => Object.keys(rest).length === names.length && names.every(name => Object.hasOwn(rest, name));
+  if ((act === "reset" || act === "let-back" || act === "put-back") && only()) return { do: act, version };
+  if (act === "job" && only("job")) {
+    const job = JOBS.find(one => one === rest.job);
+    return job ? { do: act, version, job } : null;
+  }
+  if (act === "tick" && only("tick", "on")) {
+    const tick = TICK_ROOMS.find(one => one === rest.tick);
+    return tick && typeof rest.on === "boolean" ? { do: act, version, tick, on: rest.on } : null;
+  }
+  if (act === "pause" && only("why")) {
+    const why = whyIn(rest.why);
+    return why ? { do: act, version, why } : null;
+  }
+  if (act === "end") {
+    const code = OFF_REASONS.find(one => one === rest.reason), other = code === "other";
+    const why = code && (other ? whyIn(rest.why) : person.offReasons[code]);
+    return why && only("reason", ...other ? ["why"] : []) ? { do: act, version, code, why } : null;
+  }
+  return null;
+}
+
+/** Changes one person's job, a tick or their access. Who they are to the presser is asked before anything else, and again once they are locked. */
+export const decidePerson: PressRun = async (access, fields, { request, params }) => {
+  const { staff, userId, needs } = access, about = params.id ?? "", own = about === userId;
+  const touch = (job: Standing["job"]) => may(staff.job, staff.ticks, "staff_room", { own, job });
+  const found = await teamMember(about);
+  if (!found) return empty(404);
+  needs("staff_room", { own, job: found.job });
+  const change = readChange(fields);
+  if (!change) return empty(400);
+  if (change.do === "job") needs("staff_room", { own, job: change.job });
+  const kind = "staff-person", by = { actorId: userId, job: staff.job, doneAlone: false };
+  try {
+    const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, { about, ...change }) }, staff, about, refuse(staying),
+      (tx, at) => changePerson(tx, at, by, about, change, touch)));
+    return !answer.ok ? answer : await stillHere(staff) ? Response.json(await personRoom(access, about)) : empty(404);
+  } catch (cause) {
+    if (!(cause instanceof GameError) || cause.status !== 409) throw cause;
+    if (!await stillHere(staff)) return empty(404);
+    // The page was old, so it gets the person as they are now, and the next press is about that.
+    return Response.json({ says: cause.message === words.changed ? words.fresh : cause.message, now: await personRoom(access, about) }, { status: 409 });
+  }
+};

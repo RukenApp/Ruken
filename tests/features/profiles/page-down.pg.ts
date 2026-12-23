@@ -13,6 +13,7 @@ import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createFakePictureChecker } from "../../../src/lib/server/picture-check.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -21,7 +22,7 @@ setDefaultTimeout(60_000);
 const owner = "page-owner", handle = "fast-frog", people = ["one", "two", "gone"] as const, staff = "checker";
 const clock = new TestClock("2026-12-22T12:00:00Z");
 let database: TestDatabase, db: TestDatabase["prisma"];
-const by: Decider = { actorId: staff, job: "checker", doneAlone: false, alone: async () => false };
+const by = pressBy(staff);
 const down: PageCall = { do: "take-down", reason: "copied" }, leave: PageCall = { do: "leave-up" };
 const version = async () => (await reportedPage(handle, db))!.version;
 const decide = async (call: PageCall, seen?: string, who: Decider = by) => decidePage(handle, who, seen ?? await version(), call, clock, db);
@@ -188,6 +189,8 @@ it("keeps a picture private when its owner changes or removes it while the page 
       await db.pageTakedown.updateMany({ data: { liftedAt: null, liftedById: null } });
       // Once the file goes, so does its row.
       await edit(files)[kind](jpeg);
+      expect(files.keys()).not.toContain(key);
+      expect(await db.mediaCheck.findUnique({ where: row })).toBeNull();
       const now = (await db.makerPage.findUniqueOrThrow({ where: { id: pageId }, include: { extra: true } }));
       const next = (kind === "photo" ? now.photoKey : now.extra!.bannerKey)!;
       await edit(files)[kind](upload);

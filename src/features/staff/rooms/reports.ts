@@ -9,7 +9,7 @@ import { bannerUrl, decidePage, photoUrl, readPageReport, reportedPage, reported
 import { recordLines } from "../../record/record.ts";
 import { moderateReview, readDecision, reportedReviews, reviewCase, reviewRepository, whoseReview } from "../../reviews/reviews.ts";
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
-import { keepTaken } from "../repository.ts";
+import { keepTaken, stillHere } from "../repository.ts";
 import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -84,7 +84,7 @@ export const takeReport: PressRun = async (access, { kind, id }) => {
   if (limited) return limited;
   const rows = await open(access), row = rows.find(row => row.kind === kind && row.id === id);
   if (!row) return empty(404);
-  if ((await takers([row]))(row)?.actorId === access.userId) return Response.json({ taken: true });
+  if ((await takers([row]))(row)?.actorId === access.userId) return await stillHere(access.staff) ? Response.json({ taken: true }) : empty(404);
   const [subjectKind, subjectId] = nameOf(row).split(" ") as [string, string];
   return await keepTaken(pressOf(access), await whoseOf(access, row), { at: new Date(systemClock.epochMs()), subjectKind, subjectId })
     ? Response.json({ taken: true }) : empty(404);

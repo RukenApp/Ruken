@@ -18,7 +18,8 @@
     onclick,
   }: {
     title: string;
-    line?: string;
+    /** Words, or a snippet when a part of them has to stand out. */
+    line?: string | Snippet;
     value?: string;
     icon?: IconName;
     /** New since the last look: the small dot before the title. */
@@ -35,7 +36,7 @@
   {#if picture}<span class="pic">{@render picture()}</span>{:else if icon}<span class="pic mark"><Icon name={icon} size="small" /></span>{/if}
   <span class="words">
     <span class="title">{#if fresh}<span class="dot"></span>{/if}{title}</span>
-    {#if line}<span class="line">{line}</span>{/if}
+    {#if line}<span class="line">{#if typeof line === "string"}{line}{:else}{@render line()}{/if}</span>{/if}
     {#if below}<span class="below">{@render below()}</span>{/if}
   </span>
   {#if value}<span class="value">{value}</span>{/if}

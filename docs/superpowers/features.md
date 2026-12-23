@@ -490,6 +490,11 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### K. The team
 
+- `tests/journeys/staff/people.pw.ts` › `the owner adds someone to staff and changes what they can do`
+- `tests/journeys/staff/people.pw.ts` › `a Lead pauses someone, resets their code app and takes them off, with a gamepad`
+- `tests/journeys/staff/people.pw.ts` › `a Lead can't change another Lead, and can't make one`
+- `tests/features/staff/team.pg.ts` holds the rules under them: a job and its roles in one transaction, who may touch whom, and a suspension and a place on staff at once.
+
 ### L. The refund rule
 
 ### M. Privacy and closeout

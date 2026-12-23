@@ -113,7 +113,7 @@ test("the maker hears in the Studio inbox", async ({ page, browser }, info) => {
     const inbox = page.locator("[data-studio-inbox]");
     await waitForState(inbox, "ready");
     expect((await mark).status()).toBe(204);
-    await expect(inbox.locator("[data-news]")).toContainText("We looked at a message you reported. It stays up.");
+    await expect(inbox.locator("[data-news]")).toContainText("We looked at a message you reported. It doesn't break our rules. Thank you for telling us.");
     // The question still needs an answer, and comes first.
     await expect(inbox.getByRole("link")).toContainText("My last level is missing.");
     await checkPage(page);
