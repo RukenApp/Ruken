@@ -98,7 +98,7 @@ async function taken(db: Tx, day: Date) {
  */
 async function openAsk(db: Tx, gameId: string) {
   const reviews = await db.gameReview.findMany({ where: { gameId, decision: "sent_back" }, select: { id: true } });
-  return db.appeal.findFirst({ where: { subjectKind: "game", subjectId: { in: reviews.map(({ id }) => id) }, decidedAt: null }, select: { id: true, userId: true, words: true } });
+  return db.appeal.findFirst({ where: { subjectKind: "game", subjectId: { in: reviews.map(({ id }) => id) }, decidedAt: null }, select: { id: true, userId: true, words: true, subjectId: true } });
 }
 
 /** A person's decision answers the ask, on the day it goes out. The AI decides nothing while one is open. */
@@ -190,7 +190,13 @@ export function checksRepository(clock: Clock, db = prisma()) {
       };
       return within ? run(within) : db.$transaction(run, { timeout: DECISION_MS });
     },
-    asked: async (gameId: string) => (await openAsk(db, gameId))?.words ?? null,
+    /** What a maker says about the send-back they asked about, and whether that was Ruken AI's own. */
+    async asked(gameId: string) {
+      const ask = await openAsk(db, gameId);
+      if (!ask) return null;
+      const { decidedAt } = await db.gameReview.findUniqueOrThrow({ where: { id: ask.subjectId }, select: { decidedAt: true } });
+      return { words: ask.words, byAi: await sentBackByAi(db, gameId, decidedAt) };
+    },
     askLimit: (userId: string) => createRateLimiter(db, clock).hit("api:appeal:" + userId, ASKS),
     byAi: (gameId: string, at: Date) => sentBackByAi(db, gameId, at),
     /** Asks a person to look at the game the AI sent back last. It waits again as it was. One ask for each decision, ever. */

@@ -96,7 +96,7 @@
   {/if}
   {#snippet side()}
     <div class="side">
-    {#if view.asked}<div data-asked><Tile title={w.asked}><p class="asked">{view.asked}</p></Tile></div>{/if}
+    {#if view.asked}<div data-asked><Tile title={w.asked}>{#if view.asked.byAi}<p class="asked">{w.aiSent}</p>{/if}<p class="asked">{view.asked.words}</p></Tile></div>{/if}
     {#if view.ai}<AIFinding view={view.ai} would="game" {reasons} />{/if}
     <Tile title={w.maker}>
       <b>{view.maker}</b><p>{w.admitted(view.admitted)}</p>

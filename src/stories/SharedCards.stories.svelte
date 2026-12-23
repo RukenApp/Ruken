@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import { pickMakerWords } from "../lib/words/maker/index.ts";
   import AppealCard from "../lib/ui/AppealCard.svelte";
   import BuyCard from "../lib/ui/BuyCard.svelte";
   import BuyDemo from "./BuyDemo.svelte";
@@ -15,6 +16,7 @@
 
   // Reference: Game Pass (one card, one main action). Words here are sample data a page would pass.
   const { Story } = defineMeta({ title: "Cards/Shared cards" });
+  const { rooms } = pickMakerWords("en");
   const friends = [
     { id: "ava", name: "Ava" },
     { id: "leo", name: "Leo" },
@@ -123,6 +125,8 @@
 <Story asChild name="AppealCard, sending"><Stage><AppealCard open value="The blood is only in the Uncensored version." now="sending" /></Stage></Story>
 <Story asChild name="AppealCard, didn't send"><Stage><AppealCard open value="The blood is only in the Uncensored version." now="failed" /></Stage></Story>
 <Story asChild name="AppealCard, asked"><Stage><AppealCard open now="asked" /></Stage></Story>
+<Story asChild name="AppealCard, about our AI"><Stage><AppealCard open line={rooms.askLine} askedLine={rooms.askedLine} /></Stage></Story>
+<Story asChild name="AppealCard, asked about our AI"><Stage><AppealCard open now="asked" line={rooms.askLine} askedLine={rooms.askedLine} /></Stage></Story>
 
 <Story asChild name="VerifiedInfoCard, maker tick"><Stage><VerifiedInfoCard open kind="maker" name="Pixel Fern" /></Stage></Story>
 <Story asChild name="VerifiedInfoCard, studio tick"><Stage><VerifiedInfoCard open kind="studio" name="Moss Works" /></Stage></Story>
