@@ -38,7 +38,7 @@
       </div>
       <p class="quiet">{w.pictures}</p>
     </Idea>
-    <Idea title={w.paid} way={{ label: w.agreement, href: "/legal/maker-agreement" }}>
+    <Idea title={w.paid} way={{ label: w.seePaid, href: "/how-makers-are-paid" }}>
       <Ticks lines={w.ways} />
       <p>{w.fees}</p>
     </Idea>

@@ -1,6 +1,8 @@
-// How we choose and For makers in the built app (public pages spec, Unit 2; public.html #choose and #makers), at every layout.
+// How we choose, For makers and How makers are paid in the built app (public pages spec, Units 2 and 3; public.html #choose,
+// #makers and #paid), at every layout.
 import { expect, test, type Page } from "@playwright/test";
 import reasons from "../../src/features/checks/library/send-back-reasons.json" with { type: "json" };
+import { words as makers } from "../../src/lib/words/maker/en.ts";
 import { words as help } from "../../src/lib/words/help/en.ts";
 import { words as frame } from "../../src/lib/words/public/en.ts";
 import { words as w } from "../../src/lib/words/makerpages/en.ts";
@@ -10,7 +12,8 @@ import { openApp, tabKey } from "../support/phone.ts";
 import { player } from "../support/playing.ts";
 import { pageHasSettled } from "../support/wait.ts";
 
-const CHOOSE = "/how-we-choose", MAKERS = "/for-makers";
+const CHOOSE = "/how-we-choose", MAKERS = "/for-makers", PAID = "/how-makers-are-paid";
+const PAGES = [CHOOSE, MAKERS, PAID];
 const body = (page: Page) => page.locator("#the-page");
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 const link = (page: Page, name: string) => body(page).getByRole("link", { name, exact: true });
@@ -71,11 +74,39 @@ test("a maker goes from For makers to the guide", async ({ page }) => {
   await expect(heading(page, help.answers["get-your-game-on-ruken"].title)).toBeVisible();
 });
 
-test("keys reach every link on both pages, and none hides under a bar", async ({ page }) => {
-  for (const path of [CHOOSE, MAKERS]) {
+test("a maker reads how pay works, and opens the maker agreement", async ({ page }) => {
+  const response = await page.request.get(PAID);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toBe("private, no-store");
+  await openApp(page, MAKERS);
+  await link(page, w.makers.seePaid).click();
+  await expect(page).toHaveURL(PAID);
+  await expect(page).toHaveTitle(w.paid.title);
+  await expect(heading(page, w.paid.headline)).toBeVisible();
+  await expect(body(page).locator("h2")).toHaveText([
+    w.paid.extra.title, w.paid.membership.title, w.paid.member.title, w.paid.when.title, w.paid.asked, w.paid.close,
+  ]);
+  await expect(body(page).locator("ul b")).toHaveText(["$7.00", "$3.00", "$5.00", "$5.00", "$3.00", "$1.50", "$0.50"]);
+  for (const today of [w.paid.extra.today, w.paid.membership.today]) await expect(body(page).getByText(today, { exact: true })).toBeVisible();
+  for (const [at, { ask, answer }] of w.paid.questions.entries()) {
+    const said = body(page).locator("details").getByText(answer, { exact: true });
+    if (at > 0) {
+      await expect(said).toBeHidden();
+      await body(page).locator("summary").filter({ hasText: ask }).click();
+    }
+    await expect(said).toBeVisible();
+  }
+  expect(await layoutProblems(page)).toEqual([]);
+  await link(page, w.paid.agreement).click();
+  await expect(page).toHaveURL("/legal/maker-agreement");
+  await expect(heading(page, makers.studio.deal)).toBeVisible();
+});
+
+test("keys reach everything on each maker page, and none hides under a bar", async ({ page }) => {
+  for (const path of PAGES) {
     await openApp(page, path);
     await pageHasSettled(page);
-    const names = (await body(page).locator("a").allTextContents()).map(name => name.trim());
+    const names = (await body(page).locator("a, summary").allTextContents()).map(name => name.trim());
     const stops = await page.locator(":is(a, button, summary):visible").count();
     for (const back of [false, true]) {
       if (back) await page.locator("footer a").last().focus();
@@ -107,9 +138,9 @@ test("a gamepad's first press lands on the blue button, and Choose opens it", as
   await expect(page).toHaveURL("/sign-in?next=%2Fmake");
 });
 
-test("the blue button of How we choose and For makers is on the first screen at every size", async ({ page }) => {
+test("the blue button of each maker page is on the first screen at every size", async ({ page }) => {
   const own = page.viewportSize()!;
-  for (const path of [CHOOSE, MAKERS]) {
+  for (const path of PAGES) {
     await page.setViewportSize(own);
     await openApp(page, path);
     await pageHasSettled(page);
@@ -124,17 +155,19 @@ test("the blue button of How we choose and For makers is on the first screen at 
   }
 });
 
-test("a member reads both pages and goes back to the feed", async ({ page }) => {
+test("a member reads each maker page and goes back to the feed", async ({ page }) => {
   const account = await player(page);
   try {
-    for (const [path, name] of [[CHOOSE, w.choose.headline], [MAKERS, w.makers.headline]] as const) {
+    for (const [path, name] of [[CHOOSE, w.choose.headline], [MAKERS, w.makers.headline], [PAID, w.paid.headline]] as const) {
       await openApp(page, path);
       await expect(heading(page, name)).toBeVisible();
       await expect(page.getByRole("link", { name: frame.join.signIn, exact: true })).toHaveCount(0);
       const menu = page.getByRole("button", { name: frame.menu.open, exact: true });
       if (await menu.isVisible()) await menu.click();
       const here = page.getByRole("navigation", { name: frame.menu.name, exact: true }).locator('[aria-current="page"]');
-      await expect(here).toHaveAttribute("href", path);
+      // How makers are paid has no line in the menu: For makers leads there.
+      if (path === PAID) await expect(here).toHaveCount(0);
+      else await expect(here).toHaveAttribute("href", path);
       await page.getByRole("link", { name: frame.back, exact: true }).click();
       await expect(page).toHaveURL("/feed");
     }
@@ -143,8 +176,8 @@ test("a member reads both pages and goes back to the feed", async ({ page }) => 
   }
 });
 
-test("every link on How we choose and For makers goes somewhere", async ({ page }) => {
-  for (const path of [CHOOSE, MAKERS]) {
+test("every link on each maker page goes somewhere", async ({ page }) => {
+  for (const path of PAGES) {
     await openApp(page, path);
     const links = await body(page).locator("a").evaluateAll(all => all.map(a => a.getAttribute("href")!));
     expect(links.length).toBeGreaterThan(2);
@@ -152,9 +185,9 @@ test("every link on How we choose and For makers goes somewhere", async ({ page 
   }
 });
 
-test("How we choose and For makers still fit a phone with words at twice their size", async ({ page }) => {
+test("each maker page still fits a phone with words at twice their size", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
-  for (const path of [CHOOSE, MAKERS]) {
+  for (const path of PAGES) {
     await openApp(page, path);
     await page.addStyleTag({ content: "html { font-size: 200% !important }" });
     await expect(page.locator("html")).toHaveCSS("font-size", "32px");

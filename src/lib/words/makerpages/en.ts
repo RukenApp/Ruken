@@ -1,4 +1,4 @@
-// How we choose and For makers (docs/mockups/player/public.html). Each sentence is true today: section 7 of the public
+// How we choose, For makers and How makers are paid (docs/mockups/player/public.html). Each sentence is true today: section 7 of the public
 // pages spec says what each waits for. Every `person` and `ai` pair is one thing said two ways, and check.ts picks.
 const personLooks = "A person looks at every game sent in";
 const personPlays = "Nothing gets in without a person playing it.";
@@ -11,6 +11,12 @@ const decided = [
   { title: "It goes out, or it goes back", detail: "If it goes back, the maker gets a note that says why." },
   { title: "Every change is checked too", detail: "Players keep playing the old version while the maker waits." },
 ] as const;
+
+const extrasToday = "Extras aren't open yet.";
+const paysToday = "Nobody pays yet: Ruken is free in the public beta.";
+const feesFirst = "Tax and payment fees come off first.";
+const ownGames = "Ruken's own games take nothing from the makers' pool.";
+const byPlay = "Half of every membership goes to makers, shared by how long people play.";
 
 export const words = {
   looks: {
@@ -66,11 +72,11 @@ export const words = {
     pictures: "The feed, on a computer and on a phone. Your clip fills the screen, and Play is right there. Anyone can watch without signing in.",
     paid: "Two ways to get paid.",
     ways: [
-      "Keep 70% of every extra you sell. Extras aren't open yet.",
-      "Half of every membership goes to makers, shared by how long people play. Nobody pays yet: Ruken is free in the public beta.",
+      `Keep 70% of every extra you sell. ${extrasToday}`,
+      `${byPlay} ${paysToday}`,
     ],
-    fees: "Tax and payment fees come off first. Ruken's own games take nothing from the makers' pool.",
-    agreement: "Read the maker agreement",
+    fees: `${feesFirst} ${ownGames}`,
+    seePaid: "See how makers are paid",
     how: "How to send a game in",
     join: { title: "Join Ruken", detail: "With a US or Canadian phone number. It's free." },
     add: { title: "Add your game", detail: "Open Studio, connect GitHub and choose your game's files. Add clips of it being played." },
@@ -79,5 +85,43 @@ export const words = {
     wait: { title: "Wait to hear", detail: "Studio shows the next decision day." },
     out: { title: "Players find it", detail: "Your clip goes in the feed, and your game gets its own link to share." },
     close: "Made a game?",
+  },
+  /** The amounts beside each example are worked out in features/pages/makerpages/money.ts. */
+  paid: {
+    title: "How makers are paid - Ruken", description: "How makers are paid on Ruken, and when, with examples.",
+    headline: "Makers' pay, in the open.",
+    intro: `You keep 70% of every extra you sell. ${byPlay} ${feesFirst}`,
+    extra: {
+      title: "When someone buys an extra", line: "You get 70% of what's left after tax and payment fees.", today: extrasToday,
+      example: "An example: $10 left after tax and payment fees", parts: ["You, the maker", "Ruken"],
+    },
+    membership: {
+      title: "When someone pays for a membership", line: "Half goes into the makers' pool. The other half runs Ruken.", today: paysToday,
+      example: "An example: $10 from memberships, after tax and payment fees", parts: ["The makers' pool", "Ruken"],
+    },
+    member: {
+      title: "Where a member's part goes", line: "To the games they played that month, by how long they played each one.",
+      example: "An example: $5 in the pool from one member, who played for 10 hours",
+      games: ["Game A", "Game B", "Game C"],
+      played: (game: string, hours: number) => `${game}, played ${hours} ${hours === 1 ? "hour" : "hours"}`,
+      own: ownGames,
+    },
+    when: {
+      title: "When you're paid", line: "From launch, every month.",
+      days: [
+        { day: "The month ends", detail: "We add up what your games earned." },
+        { day: "The 10th", detail: "Your statement is final." },
+        { day: "The 15th", detail: "You're paid, once you're owed $25." },
+      ],
+    },
+    asked: "Questions",
+    questions: [
+      { ask: "Is there money in the pool now?", answer: `No. ${paysToday} This is how it works from launch.` },
+      { ask: "Do Ruken's own games take a share?", answer: `No. ${ownGames} Other makers share all of it.` },
+      { ask: "Can players get refunds on extras?", answer: "No. Extras can't be refunded, so they must work as you say." },
+      { ask: "Can I pay to be seen more?", answer: "No. Nobody can pay to move a game up the feed." },
+    ],
+    close: "It's all written down.", closeLine: "How makers are paid is written down for anyone to read. No secret formula.",
+    agreement: "Read the maker agreement",
   },
 } as const;
