@@ -229,6 +229,8 @@
   onpointerdown={startPress}
   onmousedown={startPress}
   onfocusin={(event) => {
+    // WebKit drops the focus a moment after the card opens when nothing has measured the layout since it moved.
+    dialog?.getBoundingClientRect();
     typingInside = (event.target as Element).matches("input, textarea");
     if (typingInside) typedField = event.target as Element;
     if (!pointing) clearOfActions(event.target as Element);
