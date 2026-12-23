@@ -65,6 +65,8 @@ export const drives: Drive[] = [
   // Someone who reads the record only has no case to practise on.
   { press: "POST /api/staff/practice", action: "practice.call", room: "practice", by: "checker", make: async db => {
     const userId = await member(db), { id: talk } = await db.talk.create({ data: { id: id(), gameId: GAMES[0].id, userId, title: "Tips?", body: "How do I jump?", madeAt: at(), changedAt: at() } });
+    // Nobody practises on the calls of someone who is still learning.
+    await db.staffMember.update({ where: { userId: "job-lead" }, data: { aloneAt: at() } });
     const past = await callBy(db, "job-lead", { action: "report.post.leave_up", subjectKind: "talk", subjectId: talk });
     return { params: {}, body: { case: past, call: "take_down" }, stale: { case: "gone", call: "leave" }, detail: { same: false } };
   } },

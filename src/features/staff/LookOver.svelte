@@ -36,7 +36,7 @@
 </script>
 
 <Card open scrolls beside look="solid" title={w.title(name)} busy={saving} holdsWords={!!typed.trim()} onlanguage={() => language = true} {onclose}>
-  <p class="call">{line.said}{#if line.why}: {line.why}{/if}</p>
+  <b>{line.said}{#if line.why}: {line.why}{/if}</b>
   <p>{w.counts}</p>
   {#if call.href}<Button variant="link" onclick={() => visit(call.href!)}>{w.openCase}</Button>{/if}
   {#if not}<div data-typing-field {@attach takes}><TextArea label={w.why} rows={3} most={WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => noWhy = false} error={noWhy ? words.shell.noWhy : undefined} /></div>{/if}
@@ -49,5 +49,5 @@
 {#if language}<LanguagePicker bind:open={language} />{/if}
 
 <style>
-  .call { color: var(--chalk); font-weight: var(--weight-strong); }
+  b { font-weight: var(--weight-strong); line-height: var(--line-text); }
 </style>

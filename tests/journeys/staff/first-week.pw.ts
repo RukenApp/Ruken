@@ -75,7 +75,7 @@ test("a first-week call is looked over", async ({ page }, info) => {
     await pageHasSettled(page);
     await checkPage(page);
     await padReachesEverything(page);
-    const row = page.getByRole("button", { name: /took a talk on Test Orbit Hop down/ });
+    const row = page.getByRole("button", { name: /took a talk about Test Orbit Hop down/ });
     await row.focus();
     await pressPad(page, PAD.a);
     await pageHasSettled(page, "dialog[open]");
@@ -132,7 +132,7 @@ test("a practice call changes nothing", async ({ page }, info) => {
     }
     await expect(page.getByText(title)).toBeVisible();
     await waitForState(room(page), "ready");
-    await expect(room(page)).not.toContainText("It asks for help.");
+    await expect(room(page)).not.toContainText("It asks for help");
     await checkPage(page);
     await padReachesEverything(page);
     const before = await db.staffPractice.count({ where: { userId: member } });
@@ -140,7 +140,7 @@ test("a practice call changes nothing", async ({ page }, info) => {
     await pressPad(page, PAD.a);
     await waitForState(room(page), "answered");
     await expect(page.getByRole("status")).toContainText("Not the same as the team");
-    await expect(page.getByRole("status")).toContainText("It asks for help.");
+    await expect(page.getByRole("status")).toContainText("It asks for help");
     await expect(page.getByRole("status")).toBeFocused();
     await checkPage(page);
     // The talk is as it was, and no call waits to be looked over.
