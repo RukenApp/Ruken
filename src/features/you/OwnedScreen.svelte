@@ -57,8 +57,8 @@
         </div>
       {/each}
       <footer>
-        {#if older}<p>{store.own.older}</p>{/if}
-        <p>{store.own.everywhere}</p>
+        {#if older}<span>{store.own.older}</span>{/if}
+        <span>{store.own.everywhere}</span>
       </footer>
     {/if}
   </section>
