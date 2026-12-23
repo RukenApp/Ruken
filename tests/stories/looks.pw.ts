@@ -334,6 +334,13 @@ for (const [name, buttons] of [["CaseScreen reported by them", ["Let it in", "Se
     await expect(card).toContainText("You reported this game, so someone else takes it down.");
   });
 
+test("the decision card of a game whose newest files didn't copy has no buttons, and says who has to fix them", async ({ page }) => {
+  await open(page, "CaseScreen files not copied");
+  const card = page.locator(".tile", { hasText: "Your call" });
+  await expect(card).toContainText("The newest files didn't copy. The maker has to fix them first.");
+  await expect(card.getByRole("button")).toHaveCount(0);
+});
+
 for (const name of ["CaseScreen send back", "PostCase take down", "HelpCase confirming"])
   test(`a long card scrolls under its title, with its button in view: ${name}`, async ({ page }) => {
     await open(page, name, { width: 844, height: 390 });

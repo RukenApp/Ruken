@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, TALKS, seed } from "../../../scripts/seed-preview.ts";
 import { rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
+import { waitingCounts } from "../../../src/features/staff/repository.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
 import { createFakeDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter, SEEDED_QUESTIONS, type Writer, type Written } from "../../../src/lib/server/ai-writer.ts";
@@ -70,6 +71,18 @@ it("counts each thing once, as its own room lists it, from the longest wait", as
   const before = (await row("reports"))!.n;
   await db.pageReport.create({ data: { ...report(second, 1), pageUserId: MAKERS[1].id } });
   expect((await row("reports"))!.n).toBe(before);
+});
+
+it("counts no game whose newest files didn't copy, on the Desk, in To check or for the staff AI", async () => {
+  const list = async () => ((await (await visit("owner", "/staff/games")).json()) as { view: { waiting: { game: string }[] } }).view.waiting.map(({ game }) => game);
+  const facts = async () => (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await waitingCounts()) })).json();
+  const counts = async () => ({ desk: (await row("games"))?.n ?? 0, listed: (await list()).length, ai: (await facts()).games as number });
+  const before = await counts(), slug = (await list())[0]!;
+  await db.game.update({ where: { slug }, data: { pullProblem: "Your files need an index.html." } });
+  try {
+    expect(await counts()).toEqual({ desk: before.desk - 1, listed: before.listed - 1, ai: before.ai - 1 });
+    expect(await list()).not.toContain(slug);
+  } finally { await db.game.update({ where: { slug }, data: { pullProblem: null } }); }
 });
 
 it("shows each job only what waits in rooms it may open", async () => {

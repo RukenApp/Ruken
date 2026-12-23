@@ -100,6 +100,7 @@
 <Story asChild name="CaseScreen own"><CaseScreen onback={() => {}} view={{ ...view, own: "yours" }} /></Story>
 <Story asChild name="CaseScreen send back"><CaseScreen onback={() => {}} {view} initial="send-back" /></Story>
 <Story asChild name="CaseScreen reported by them"><CaseScreen onback={() => {}} view={{ ...view, canRemove: false, rest: "down_reported" }} /></Story>
+<Story asChild name="CaseScreen files not copied"><CaseScreen onback={() => {}} view={{ ...view, waiting: false, canRemove: false, rest: "not_copied" }} /></Story>
 <Story asChild name="CaseScreen take down"><CaseScreen onback={() => {}} {view} initial="take-down" /></Story>
 <Story asChild name="ReportsList ready"><ReportsList onback={() => {}} view={reports} /></Story>
 <Story asChild name="ReportsList with asks to look again"><ReportsList onback={() => {}} view={reports} again={2} /></Story>

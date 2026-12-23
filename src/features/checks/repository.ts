@@ -245,8 +245,9 @@ export function checksRepository(clock: Clock, db = prisma()) {
     limit: (userId: string) => actionLimit(createRateLimiter(db, clock), userId),
     sentDays: () => db.decisionDay.findMany({ select: { day: true } }),
     taken: (day: Date) => taken(db, day),
+    /** The games somebody can decide. One whose newest files didn't copy waits for its maker first. */
     waiting: () => db.game.findMany({
-      where: { state: { in: ["waiting", "live"] }, pendingSince: { not: null }, pendingPullId: { not: null } },
+      where: { state: { in: ["waiting", "live"] }, pendingSince: { not: null }, pendingPullId: { not: null }, pullProblem: null },
       orderBy: [{ pendingSince: "asc" }, { id: "asc" }],
       select: { ...standing, maker: { select: { name: true } }, pendingPull: { select: { scan: { select: { flags: true } } } } },
     }),

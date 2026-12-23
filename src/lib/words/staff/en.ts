@@ -22,11 +22,12 @@ export const words = {
     scam: "It's a scam or asks for passwords", private_info: "It shares someone's private info", other: "Something else",
   },
   left: "Left up. The reports are closed.", removed: "Taken down. The reports are closed.",
-  // Under the buttons of a game, when one press on it is someone else's.
+  // Under the buttons of a game, when one press on it is someone else's, or when it can't be let in yet.
   rest: {
     down_reported: "You reported this game, so someone else takes it down.", down_yours: "This game is yours, so someone else takes it down.",
     let_in: "This game is yours, so someone else lets it in or sends it back.",
     let_in_first: "You sent this one back, so someone else has to look at it again.",
+    not_copied: "The newest files didn't copy. The maker has to fix them first.",
   },
   // Nobody decides a case of their own, unless nobody else on staff can.
   own: { yours: "This is yours, so someone else decides.", reported: "You reported this, or something under it, so someone else decides.",
