@@ -10,7 +10,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
-import { appendRecord, tell, type Press } from "../record/record.ts";
+import { appendRecord, tell, wakeLooks, type Press } from "../record/record.ts";
 import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf, minAgeIn } from "./countries.ts";
@@ -846,6 +846,7 @@ export function cancelDeletion(prisma: AccountDatabase, userId: string, now: Dat
     if (cancelled.count === 0) return false;
     await tx.user.update({ where: { id: userId }, data: { status: "active" } });
     await recountPostsOf(tx, await lockPostsOf(tx, userId));
+    await wakeLooks(tx, userId, now);
     return true;
   });
 }

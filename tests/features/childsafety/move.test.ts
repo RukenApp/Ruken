@@ -55,12 +55,15 @@ it("never writes over a file that is already there, and deletes neither when the
 });
 
 it("keeps what somebody wrote as it was, and says so when the copy isn't the same", async () => {
-  const files = await store(null, null), words = "Olá, \u{1F319}\nsecond line";
-  await keepWords(files, place.lockedKey, words);
-  expect(await both(files)).toEqual([null, [...new TextEncoder().encode(words)]]);
-  const put = files.put.bind(files);
+  const files = await store(null, null), words = "Olá, \u{1F319}\nsecond line", put = files.put.bind(files);
   files.put = (to, bytes) => put(to, bytes.slice(1));
   await expect(keepWords(files, place.lockedKey, words)).rejects.toThrow("isn't the same");
+  // Doing it again mends the bad copy, and leaves a whole one alone.
+  files.put = put;
+  await keepWords(files, place.lockedKey, words);
+  files.put = () => Promise.reject(new Error("Written twice"));
+  await keepWords(files, place.lockedKey, words);
+  expect(await both(files)).toEqual([null, [...new TextEncoder().encode(words)]]);
 });
 
 it("leaves a bad copy alone once the case is no longer held", async () => {

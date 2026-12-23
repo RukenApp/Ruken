@@ -58,6 +58,7 @@ it.each([
   [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: true }, "Theo agreed with the call of Sam"],
   [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: false }, "Theo disagreed with the call of Sam"],
   [{ actor: "ai", actorName: null, job: null, action: "ai.over", room: "ai", about: null }, "Ruken AI cost more than expected, so that work stopped"],
+  [{ actor: "ai", actorName: null, job: null, action: "ai.refused", room: "ai", about: null }, "Ruken AI gave no answer we could use 5 times in a row, so it took a break"],
   [{ action: "ai.limit", about: null, cents: 40_050 }, "Theo set the AI limit to $400.50"],
   [{ action: "switch.off", about: { kind: "switch", name: "sign_ups" } }, "Theo turned off: New sign-ups"],
   [{ action: "switch.on", about: { kind: "switch", name: "ai_send_back" } }, "Theo turned on: The AI sends back games with a plain problem"],

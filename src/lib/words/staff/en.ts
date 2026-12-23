@@ -147,10 +147,11 @@ export const words = {
       title: "Staff sign-ins since yesterday", none: "Nobody signed in.", line: (name: string, time: string) => `${name} · ${time}`,
       locked: (name: string, time: string) => `${name} typed too many wrong codes at ${time}. That locks their staff sign-in for 15 minutes.`,
     },
-    // The AI stopped a kind of its own work, because one call cost more than was set aside for it.
+    // The AI stopped a kind of its own work, because one call cost more than was set aside for it. `refused` is over by itself.
     stopped: {
       words: "Ruken AI stopped checking words. " + overCost, pictures: "Ruken AI stopped checking pictures and clips. " + overCost,
       staff: "Ruken AI stopped helping staff. " + overCost,
+      refused: "Ruken AI gave no answer we could use 5 times in a row. It took a 10-minute break, and our free checker went on.",
     },
     looks: (name: string, n: number) => `${name} looked at personal details ${n} times in the last hour.`,
     week: { title: "Your first week", line: "Practice on past cases first. Nothing you press in practice is real.", go: "Practice now" },
@@ -503,6 +504,7 @@ export const words = {
       setUp: (who: string) => `${who} set up a code app`, ownerReset: "The owner's code app was reset by the reset job",
       aiHid: (who: string, about: string) => `${who} hid ${about} until a person looks`, aiLooked: (who: string, about: string) => `${who} looked at ${about}`,
       checked: (about: string) => `Ruken checked ${about}`, aiOver: "Ruken AI cost more than expected, so that work stopped",
+      aiRefused: "Ruken AI gave no answer we could use 5 times in a row, so it took a break",
     },
   },
   ai: {

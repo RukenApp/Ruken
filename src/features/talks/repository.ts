@@ -131,9 +131,9 @@ async function holdPeople(tx: Tx, post: Post) {
   return whose;
 }
 
-/** Locks a post and those it tells, its talk before a reply as everywhere here, and answers the talk's id. */
-async function lockPost(tx: Tx, post: Post) {
-  await holdPeople(tx, post);
+/** Locks a post and those it tells, unless it tells nobody, its talk before a reply as everywhere here, and answers the talk's id. */
+async function lockPost(tx: Tx, post: Post, tells = true) {
+  if (tells) await holdPeople(tx, post);
   const talkId = "talkId" in post ? post.talkId : (await tx.talkReply.findUnique({ where: { id: post.replyId }, select: { talkId: true } }))?.talkId;
   if (!talkId) return null;
   await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${talkId} FOR UPDATE`;
@@ -152,10 +152,10 @@ async function mark(tx: Tx, post: Post, talkId: string, data: { hiddenAt?: Date 
  * Hides a reported topic or reply until a person looks, and answers who wrote it. It hides nothing, and answers null, once it is
  * hidden already, its words have changed since `changedAt`, or no report on it from before `at`, when the AI read it, is open. A
  * person who left it up closed those, so a newer one is for a person. Only possible harm to a child is hidden with no report
- * (`harm`), and wherever its game or its writer stands by now.
+ * (`harm`), and wherever its game or its writer stands by now. That tells nobody, so the caller holds the accounts it needs.
  */
 export async function hideTalk(tx: Tx, post: Post, changedAt: Date, reason: Reason, at: Date, harm = false): Promise<string | null> {
-  const talkId = await lockPost(tx, post), select = { userId: true, changedAt: true } as const, reports = { some: { user: active, madeAt: { lte: at } } };
+  const talkId = await lockPost(tx, post, !harm), select = { userId: true, changedAt: true } as const, reports = { some: { user: active, madeAt: { lte: at } } };
   if (!talkId) return null;
   const found = "talkId" in post ? await tx.talk.findFirst({ where: { id: talkId, ...harm ? { hiddenAt: null } : { ...visible, reports } }, select })
     : await tx.talkReply.findFirst({ where: { id: post.replyId, ...harm ? { hiddenAt: null } : { ...replyInView, talk: visible, reports } }, select });

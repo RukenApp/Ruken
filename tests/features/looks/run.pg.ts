@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, setDefaultTimeout, spyOn } from "bun:test";
 import * as sentry from "@sentry/sveltekit";
 import { GAMES, MAKERS, seed } from "../../../scripts/seed-preview.ts";
-import { beginDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
+import { beginDeletion, cancelDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
 import { lookSoon, sweepLooks } from "../../../src/features/looks/looks.ts";
 import { appendRecord, looksOn, setAiLimit, wantLook } from "../../../src/features/record/record.ts";
 import { deletePost, editTalk, startTalk, talkRepository } from "../../../src/features/talks/talks.ts";
@@ -61,6 +61,8 @@ async function post(words: string, { kind = "reply", by = writer, talkId = TALK,
   await db.$transaction(tx => wantLook(tx, fake, { kind, thingId: id, personId: by, at: now() }));
   return id;
 }
+/** Writes down a look at a reply again, as saving it with the same words does. */
+const wantAgain = async (thingId: string) => db.$transaction(tx => wantLook(tx, fake, { kind: "reply", thingId, personId: writer, at: now() }));
 const row = (thingId: string) => db.aiLook.findFirstOrThrow({ where: { thingId } });
 const flags = () => db.aiFlag.findMany({ orderBy: { at: "asc" } });
 const calls = async () => (await db.aiCall.findMany({ orderBy: [{ at: "asc" }, { id: "asc" }] })).map(({ purpose, answer }) => [purpose, answer]);
@@ -158,17 +160,34 @@ describe("a Worker that stops", () => {
     } finally { seen.mockRestore(); }
   });
 
-  it("after the answer asks nothing twice, and hides nothing without a copy", async () => {
-    const quiet = spyOn(sentry, "captureException").mockImplementation(() => ""), broken = new MemoryFileStore(), id = await post("[child 80] Meet me");
-    broken.put = () => Promise.reject(new Error("The store is down"));
+  it.each<[string, (put: MemoryFileStore["put"]) => MemoryFileStore["put"]]>([
+    ["is down", () => () => Promise.reject(new Error("The store is down"))], ["keeps a bad copy", put => (to, bytes) => put(to, bytes.slice(1))],
+  ])("after the answer asks nothing twice, and hides nothing while the store %s", async (_, breaks) => {
+    const quiet = spyOn(sentry, "captureException").mockImplementation(() => ""), put = files.put.bind(files);
+    const id = await post("[child 80] Meet me"), gone = await post("[child 80] Meet me too");
+    files.put = breaks(put);
     try {
-      await sweep(watched(), broken);
+      await sweep();
       expect([(await row(id)).state, (await hiddenOf("reply", id))?.hiddenAt, await cases(id)]).toEqual(["waiting", null, []]);
+      files.put = put;
+      await db.talkReply.delete({ where: { id: gone } });
       clock.advance(3 * minute);
       await sweep();
-      expect([asked.length, (await row(id)).state, (await cases(id)).length]).toEqual([1, "done", 1]);
-      expect((await hiddenOf("reply", id))?.hiddenAt).toEqual(now());
+      expect([asked.length, (await row(id)).state, (await hiddenOf("reply", id))?.hiddenAt]).toEqual([2, "done", now()]);
+      // The second try used the same place, and nothing is left of the post that went away.
+      const [locked, ...more] = await cases(id);
+      expect([more, files.keys()]).toEqual([[], [locked!.lockedKey]]);
+      expect(await new Response((await files.get(locked!.lockedKey))!.body).text()).toBe("[child 80] Meet me");
     } finally { quiet.mockRestore(); }
+  });
+
+  it("each time is left alone for longer", async () => {
+    const quiet = spyOn(sentry, "captureException").mockImplementation(() => ""), broken = watched(() => Promise.reject(new Error("Down"))), tried: number[] = [];
+    await post("Hello");
+    try {
+      for (let n = 0; n <= 30; n++, clock.advance(minute)) if (await sweep(broken)) tried.push(n);
+    } finally { quiet.mockRestore(); }
+    expect(tried).toEqual([0, 2, 6, 14, 30]);
   });
 });
 
@@ -192,23 +211,42 @@ describe("while the AI looks", () => {
     expect([await row(id), await flags(), await cases(id), files.keys()]).toMatchObject([{ state: "done" }, [], [], []]);
   });
 
+  it("a slow store holds nobody up: an edit goes through, wins, and leaves no copy of the old words", async () => {
+    const id = await post("[child 90] Meet me", { kind: "talk", by: maker }), put = files.put.bind(files);
+    files.put = async (to, bytes) => {
+      expect(await editTalk(repo(), pixel, key(), id, { title: "All good now", body: null })).toEqual({ result: { changed: true } });
+      await put(to, bytes);
+    };
+    await sweep();
+    expect([asked.length, (await hiddenOf("talk", id))?.hiddenAt, await cases(id), files.keys(), (await row(id)).state]).toEqual([2, null, [], [], "done"]);
+  });
+
   it.each(["[scam 97] Win free coins today", "[child 90] Meet me"])("a person who leaves %p up wins", async words => {
     const id = await post(words);
     await sweep(watched(() => leaveUp("reply", id)));
     clock.advance(3 * minute);
     await sweep();
-    expect([asked.length, await flags(), await cases(id), (await hiddenOf("reply", id))?.hiddenAt]).toEqual([1, [], [], null]);
+    expect([asked.length, await flags(), await cases(id), (await hiddenOf("reply", id))?.hiddenAt, files.keys()]).toEqual([1, [], [], null, []]);
     expect((await row(id)).state).not.toBe("waiting");
   });
 
-  it("the switch going off wins, and the answer waits for it", async () => {
-    const id = await post("[scam 97] Win free coins today");
-    await sweep(watched(() => turn("ai_looks", true)));
-    expect([await flags(), (await row(id)).state]).toEqual([[], "waiting"]);
+  it("the switch going off wins, and an answer waits for it, however long", async () => {
+    const listed = await post("[scam 97] Win free coins today"), off = watched(() => turn("ai_looks", true));
+    await sweep(off);
     await turn("ai_looks", false);
-    clock.advance(3 * minute);
+    const harm = await post("[child 90] Meet me", { by: await person() });
+    clock.advance(1);
+    await sweep(off);
+    for (const wait of [0, 30 * hour]) {
+      clock.advance(wait);
+      await sweep();
+      expect([await flags(), await cases(harm), (await hiddenOf("reply", harm))?.hiddenAt]).toEqual([[], [], null]);
+      expect([(await row(listed)).state, (await row(harm)).state]).toEqual(["waiting", "waiting"]);
+    }
+    await turn("ai_looks", false);
     await sweep();
-    expect([asked.length, (await flags()).length]).toEqual([1, 1]);
+    expect([asked.length, (await flags()).map(({ thingId }) => thingId), (await hiddenOf("reply", harm))?.hiddenAt]).toEqual([2, [listed], now()]);
+    expect(files.keys()).toEqual((await cases(harm)).map(({ lockedKey }) => lockedKey));
   });
 
   it("two runs at once look once", async () => {
@@ -230,29 +268,59 @@ it("looks at the same words once in 30 days, and leaves words alone that staff l
   const third = await post(words);
   await sweep();
   expect([asked.length, (await flags()).length, (await row(third)).state]).toEqual([1, 2, "done"]);
-  await post("A plain hello");
-  await sweep();
-  clock.advance(31 * 24 * hour);
-  await post("A plain hello");
-  await sweep();
-  expect(asked).toHaveLength(3);
+  const plain = await post("A plain hello"), again = async (days: number) => {
+    clock.advance(days * 24 * hour);
+    await wantAgain(plain);
+    await sweep();
+    return asked.length;
+  };
+  // Saving the words again on day 20 doesn't make day 20 the first one.
+  expect([await again(0), await again(20), await again(11)]).toEqual([2, 2, 3]);
 });
 
-it("looks at 60 posts of one person in a day, leaves the rest for the next, and gives staff one card", async () => {
-  for (let n = 0; n < 62; n++) await post("Post number " + n);
+it("never locks words again on a post where the Owner said they aren't harm, and asks anew about them anywhere else", async () => {
+  const words = "[child 60] Meet me at the third jump", id = await post(words);
+  await sweep();
+  // What the Owner's undo does to a case, and then to the post.
+  await db.childSafetyCase.updateMany({ where: { subjectId: id }, data: { notHarmAt: now(), notHarmById: "owner" } });
+  await db.talkReply.update({ where: { id }, data: { hiddenAt: null, hiddenReason: null } });
+  await wantAgain(id);
+  await sweep();
+  expect([asked.length, (await hiddenOf("reply", id))?.hiddenAt, (await cases(id)).length, (await row(id)).state]).toEqual([1, null, 1, "done"]);
+  const other = await post(words, { by: await person() });
+  await sweep();
+  expect([asked.length, (await hiddenOf("reply", other))?.hiddenAt, (await cases(other)).length]).toEqual([2, now(), 1]);
+});
+
+it("gives one person 60 paid looks a day and the free checker for the rest, at once, and staff one card", async () => {
+  for (let n = 0; n < 124; n++) await post("Post number " + n);
+  clock.advance(1);
+  const last = await post("[child 90] Meet me");
   await sweep();
   const card = { kind: "person", thingId: writer, personId: writer, reason: "flood", wouldHide: false, aiCallId: null };
-  expect([asked.length, await flags()]).toMatchObject([60, [card]]);
-  expect((await db.aiLook.findMany({ where: { state: "waiting" } })).map(({ dueAt }) => dueAt)).toEqual(Array(2).fill(new Date("2026-12-24T06:00:00Z")));
+  expect([asked.length, glanced.length, await flags(), await db.aiLook.count({ where: { state: "waiting" } })]).toMatchObject([60, 65, [card], 0]);
+  expect([(await hiddenOf("reply", last))?.hiddenAt, (await cases(last)).length]).toEqual([now(), 1]);
   // Deciding on it brings no second one the same day.
   await db.aiFlag.updateMany({ data: { decision: "left_up", decidedAt: now() } });
   await post("One more");
   await post("Hello from somebody else", { by: await person() });
   await sweep();
-  expect([asked.length, (await flags()).length]).toEqual([61, 1]);
+  expect([asked.length, glanced.length, (await flags()).length]).toEqual([61, 66, 1]);
   clock.set("2026-12-24T06:00:00Z");
+  await post("A new day");
   await sweep();
-  expect([asked.length, await db.aiLook.count({ where: { state: "waiting" } })]).toEqual([64, 0]);
+  expect([asked.length, glanced.length]).toEqual([62, 66]);
+});
+
+it("looks at a post skipped because its writer was leaving, once they stay", async () => {
+  const by = await person(), id = await post("[scam 97] Win free coins today", { by });
+  await beginDeletion(db, by, null, clock.epochMs(), new Date(clock.epochMs() + 14 * 24 * hour));
+  await sweep();
+  expect([asked.length, (await row(id)).state]).toEqual([0, "skipped"]);
+  clock.advance(3 * 24 * hour);
+  expect(await cancelDeletion(db, by, now())).toBe(true);
+  await sweep();
+  expect([asked.length, (await flags()).length, (await row(id)).state]).toEqual([1, 1, "done"]);
 });
 
 describe("whose words are sent", () => {
@@ -292,6 +360,17 @@ describe("whose words are sent", () => {
     expect(around()).toMatchObject({ answers: "" });
     expect(JSON.stringify(asked)).not.toMatch(/I am small|My own talk|Something hidden/);
   });
+
+  it("a game's name stays out while its maker is too young", async () => {
+    const { adultOn, countryCode, regionCode } = await db.user.findUniqueOrThrow({ where: { id: maker } });
+    await db.user.update({ where: { id: maker }, data: born(thirteen, "CA", "QC") });
+    try {
+      await post("I like it");
+      await sweep();
+      expect(asked).toMatchObject([{ wrote: "I like it", around: { game: "", talk: "", answers: "" } }]);
+      expect(JSON.stringify(asked)).not.toContain(GAMES[0].name);
+    } finally { await db.user.update({ where: { id: maker }, data: { adultOn, countryCode, regionCode } }); }
+  });
 });
 
 describe("when the money stops", () => {
@@ -317,36 +396,53 @@ describe("when the money stops", () => {
 });
 
 describe("when the checker fails", () => {
-  it("rests for ten minutes after five answers in a row that nobody can read, and then goes on", async () => {
-    for (let n = 0; n < 6; n++) await post(`[checker unread] Number ${n}`);
-    expect([await sweep(), asked.length]).toEqual([5, 5]);
-    expect((await flags()).map(({ reason, wouldHide }) => [reason, wouldHide])).toEqual(Array(5).fill(["other", false]));
+  const told = () => db.staffRecord.count({ where: { action: "ai.refused", actor: "ai", room: "ai" } });
+  it("asks the free checker for ten minutes after five useless answers in a row about more than one person, and tells the Owner once", async () => {
+    const other = await person(), counts = async () => { await sweep(); return [asked.length, glanced.length, await told()]; };
+    for (let n = 0; n < 7; n++) await post(`[checker unread] Number ${n}`, { by: n % 2 ? other : writer });
+    expect(await counts()).toEqual([5, 2, 1]);
+    expect((await flags()).map(({ reason, wouldHide }) => [reason, wouldHide])).toEqual(Array(7).fill(["other", false]));
     clock.advance(9 * minute);
-    expect(await sweep()).toBe(0);
+    const harm = await post("[child 90] Meet me");
+    expect(await counts()).toEqual([5, 3, 1]);
+    expect((await hiddenOf("reply", harm))?.hiddenAt).toEqual(now());
     clock.advance(minute);
-    expect([await sweep(), asked.length]).toEqual([1, 6]);
+    await post("[checker unread] Still");
+    expect(await counts()).toEqual([6, 3, 1]);
+    clock.advance(10 * minute);
+    await post("Hello again");
+    await post("And again");
+    expect(await counts()).toEqual([8, 3, 1]);
   });
 
-  it("tries once more after two seconds, then every hour, and gives up after a day", async () => {
-    const id = await post("[checker later] Hello");
+  it("goes on for everyone when all the useless answers are about one person's posts", async () => {
+    for (let n = 0; n < 7; n++) await post(`[checker unread] Number ${n}`);
     await sweep();
-    expect([asked.length, waits, await row(id)]).toMatchObject([2, [2_000], { state: "waiting", tries: 1, dueAt: new Date(clock.epochMs() + hour) }]);
-    expect(await sweep()).toBe(0);
-    clock.advance(hour);
-    expect([await sweep(), asked.length]).toEqual([1, 4]);
-    clock.advance(24 * hour);
-    expect([await sweep(), asked.length, (await row(id)).state]).toEqual([0, 4, "gave_up"]);
+    expect([asked.length, glanced.length, await told()]).toEqual([7, 0, 0]);
   });
 
-  it.each(["money", "key"])("stops for %s until the stop is taken away", async why => {
+  it("rests while the checker is down too, and that isn't a refusal", async () => {
+    for (let n = 0; n < 4; n++) await post(`[checker later] Number ${n}`);
+    await sweep();
+    expect([asked.length, glanced.length, await told()]).toEqual([6, 2, 0]);
+  });
+
+  it("tries once more after two seconds, then waits longer each time, and gives up after a day", async () => {
+    const id = await post("[checker later] Hello"), tried: number[] = [];
+    for (let n = 0; n <= 26; n++, clock.advance(hour)) if (await sweep()) tried.push(n);
+    expect([tried, asked.length, waits, (await row(id)).state]).toEqual([[0, 1, 3, 7, 15, 24], 12, Array(6).fill(2_000), "gave_up"]);
+  });
+
+  it.each(["money", "key"])("stops paying for %s until that is taken away, and goes on with the free checker", async why => {
     const first = await post(`[checker ${why}] Hello`);
     await sweep();
-    await post("[scam 97] Win free coins today");
-    clock.advance(hour);
-    expect([await sweep(), asked.length, (await row(first)).state]).toEqual([0, 1, "waiting"]);
+    expect([asked.length, glanced.length, await row(first)]).toMatchObject([1, 1, { state: "waiting", dueAt: new Date(clock.epochMs() + 2 * hour) }]);
     expect(await inside(() => looksOn())).toMatchObject({ looks: true, rests: true });
-    await db.aiLook.delete({ where: { kind_thingId: { kind: "reply", thingId: first } } });
+    const harm = await post("[child 90] Meet me");
+    await sweep();
+    expect([asked.length, glanced.length, (await hiddenOf("reply", harm))?.hiddenAt]).toEqual([1, 2, now()]);
     await db.staffSwitch.delete({ where: { name: "ai_looks_rest" } });
+    await post("[scam 97] Win free coins today");
     await sweep();
     expect([asked.length, (await flags()).length]).toEqual([2, 1]);
   });
@@ -379,9 +475,10 @@ describe.each(KINDS)("a %s", kind => {
     expect(await copy()).toBe(words);
     expect(await db.staffRecord.findMany({ select: { actor: true, action: true, subjectKind: true, subjectId: true, detail: true } }))
       .toEqual([{ actor: "ai", action: "child_safety.lock", subjectKind: kind, subjectId: id, detail: { case: locked!.id } }]);
-    await beginDeletion(db, by, null, clock.epochMs(), now());
+    await beginDeletion(db, by, null, clock.epochMs() - 1, now());
     const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: by } });
     await finishDeletion(db, request.id, by, now(), "test");
+    await sweep();
     expect([await hiddenOf(kind, id), await copy(), (await cases(id)).length, await db.aiLook.count()]).toEqual([null, words, 1, 0]);
   });
 });

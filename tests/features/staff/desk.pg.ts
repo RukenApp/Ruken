@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, TALKS, seed } from "../../../scripts/seed-preview.ts";
+import { appendRecord } from "../../../src/features/record/record.ts";
 import { rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
 import { waitingCounts } from "../../../src/features/staff/repository.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
@@ -266,4 +267,12 @@ it("stops itself when a question costs more than was set aside, and tells the Ow
   expect([(await desk("owner")).watch!.stopped, (await desk("lead")).watch]).toEqual([["staff"], null]);
   expect((await visit("owner", "/api/staff/ai/limit", { method: "PUT", body: { cents: was + 1, was } })).status).toBe(200);
   expect([(await desk("owner")).watch!.stopped, await state()]).toEqual([[], "answered"]);
+});
+
+it("tells the Owner alone, for a day, that the looks took a break after answers we couldn't use", async () => {
+  const refused = (at: Date) => db.$transaction(tx => appendRecord(tx, { actor: "ai", at, action: "ai.refused", room: "ai" }));
+  await refused(ago(1.1));
+  expect((await desk("owner")).watch!.stopped).toEqual([]);
+  await refused(new Date());
+  expect([(await desk("owner")).watch!.stopped, (await desk("lead")).watch]).toEqual([["refused"], null]);
 });

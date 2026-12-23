@@ -38,12 +38,16 @@ async function copy(files: Files, from: string, to: string, stillHeld: StillHeld
   throw new Error("A copy isn't the same as its file");
 }
 
-/** Keeps what somebody wrote as a file where no address serves it. It throws unless the file reads back the same. */
+/**
+ * Keeps what somebody wrote as a file where no address serves it. It throws unless the file reads back the same. Doing it again
+ * writes only when the copy isn't there, or isn't whole.
+ */
 export async function keepWords(files: Files, lockedKey: string, words: string) {
   const bytes = new TextEncoder().encode(words);
+  const isThere = async () => { const kept = await read(files, lockedKey); return !!kept && same(kept, bytes); };
+  if (await isThere()) return;
   await files.put(lockedKey, bytes);
-  const kept = await read(files, lockedKey);
-  if (!kept || !same(kept, bytes)) throw new Error("A copy isn't the same as the words");
+  if (!await isThere()) throw new Error("A copy isn't the same as the words");
 }
 
 /** Makes sure the locked copy is there, whole, and answers whether the file is still at its old key too. */

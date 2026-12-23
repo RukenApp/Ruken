@@ -205,31 +205,33 @@ The Gemini cost in this document uses the higher number each time.
 2. The person gets their answer. The post is up.
 3. The route calls `lookSoon(root, personId)`, which runs in `waitUntil`. It takes up to three of that person's waiting rows.
 4. For each row it claims the row, sets money aside, asks, writes the answer and the cost, and then acts. It stops by 25 seconds.
-5. **If the Worker dies anywhere here, the to-do row is still waiting.** Two things pick it up: any later look on the site takes up to three rows that are over five minutes late, and the hourly job takes the rest.
+5. **If the Worker dies anywhere here, the to-do row is still waiting.** Two things pick it up: any later look on the site takes up to three rows that are over five minutes late, and the hourly job takes the rest. A row is left alone for twice as long each time it is taken, so one that always goes wrong comes round less and less.
 
 **Why no queue or faster cron.** Cloudflare suggests a queue for work that can't finish in time, but the row in our own database already keeps it. A cron every few minutes would keep the database awake day and night, and Neon only [sleeps after 5 quiet minutes](https://neon.com/docs/introduction/scale-to-zero). The cost of this choice: on a quiet night, a look that was cut off can wait up to an hour.
 
 ### Two things at once
 
-Locks are always taken in this order: accounts, then the thing, then `AiLook`, then the flag or held row. Money has its own short transaction, never inside another.
+Locks are always taken in this order: accounts, then the writer's page, then the thing, then `AiLook`, then the flag or held row. The purge uses the same order. Money has its own short transaction, never inside another. No file is read or written while anything is locked.
 
 | What happens | What we do |
 |---|---|
-| Two runs reach the same row | The claim is one `UPDATE` with a two-minute lease. One wins |
+| Two runs reach the same row | The claim is one `UPDATE` with a lease of at least two minutes. One wins |
 | An edit while the AI looks | The edit raises the row's `round`. The old answer is counted and thrown away. The new words get their own look |
-| The same words again | A fingerprint finds the earlier answer, from the last 30 days, and uses it for free. If a person has already put those words back, they are left alone |
+| The same words again | A fingerprint finds the earlier answer and uses it for free, for 30 days from the call that gave it. Saving the words again doesn't start the 30 days over. If a person has already put those words back, they are left alone |
+| The owner said words aren't harm to a child | That answer is never used again. The same words are left alone on that post. On any other post the checker is asked anew |
 | Deleted meanwhile | Nothing to hide. The row closes |
 | A person judged it meanwhile | After the locks, we ask whether a person has decided on these same words. If so, the AI does nothing |
 | Reported meanwhile | The report and the AI's flag are one card. One decision closes both |
 | A picture changed or was locked | The key no longer matches. The AI does nothing |
-| The switch goes off mid-look | The switch is read again inside the hiding transaction |
+| The switch goes off mid-look | The switch is read again inside the hiding transaction. The answer waits, for up to 90 days, and is acted on once the switch is back on |
+| The writer is leaving, and then stays | A post skipped meanwhile is looked at once they stay |
 | The account is deleted | The purge takes the rows with it. A locked child-safety case stays, as today |
 
 The fingerprint is an HMAC of everything we would send, made with a key only the Worker has. It can't be turned back into words.
 
 ### Limits for one person
 
-In a day: 60 looks at words, 10 at names, lines and links, 10 at pictures. The limits on posting stay as they are. Past the limit the post still shows, its look waits for the next day, and staff get **one** card: "This person posted 74 things today" (proposed). So a flood costs little and is seen.
+In a day: 60 looks at words, 10 at names, lines and links, 10 at pictures. The limits on posting stay as they are. Past the limit the post still shows, and the free checker looks at its words at once. So posting a lot is no way around the check for harm to a child. Staff get **one** card: "This person posted 74 things today" (proposed). So a flood costs little and is seen. For pictures Unit G decides, because the free checker can't see that kind of harm in one.
 
 ## 3. What the AI is asked
 
@@ -308,10 +310,10 @@ The owner's rule: "we lock the file, quarantine, and report". Slice 8 built the 
 - **When:** 50 or more on the child question, or **the checker refuses a picture or a clip, or any question about one**, or refuses the child question about words. A refusal is a warning and never counts as "fine". Any other refused question goes to staff. The free checker's `sexual/minors` flag on words goes to the owner.
 - **Then it is never sent again**, to the checker, the free checker or anyone else.
 - **Pictures** move to the locked store through the code that exists. The page has none. No one else on staff can open it, the person can't delete it, and the purge leaves it.
-- **Words** are hidden, and a copy goes into the locked store as a small text file, with a case like a picture's. So deleting the post changes nothing.
+- **Words** are hidden, and a copy goes into the locked store as a small text file, with a case like a picture's. So deleting the post changes nothing. The copy is written and read back before anything is locked, in one fixed place for each look. So a slow store holds nobody up, and trying again makes no second copy. A copy that no case points to is taken away once its look is over.
 - **Clips:** the original is locked. If Slice 10a has already deleted it, the largest size is locked instead. Slice 10a says today that the AI "never locks one". For possible harm to a child, this replaces that.
 - **The owner sees it first**, at the top of their Desk. They open it, then report it, or say it was a mistake.
-- **A mistake** goes to Held and stays off the page until someone lets it show. Seven days later our locked copy and our copy of the person's details are cleared, unless another case about them stands. The owner said yes to that on 2026-12-23. It is built on `t3/wrong-lock-clears` and isn't merged yet, so **Unit H waits for it**. An AI will make more of these mistakes than people do.
+- **A mistake** goes to Held and stays off the page until someone lets it show. Words go back up at once, because the owner has read them. Seven days later our locked copy and our copy of the person's details are cleared, unless another case about them stands. The owner said yes to that on 2026-12-23. It is built on `t3/wrong-lock-clears` and isn't merged yet, so **Unit H waits for it**. An AI will make more of these mistakes than people do.
 - **The person isn't told**, as today.
 - **The case says the AI locked it.** Today the room would say that someone who left did.
 
@@ -369,7 +371,7 @@ The staff AI's other calls use the same holds and the same $25. They stop with t
 
 Pictures come last because nobody can search for a bad one, and they can do the most harm.
 
-**After a stop, the free checker goes on.** Words and pictures still get a look at no cost. It knows fewer of our reasons, so it only lists and never hides. A clip waits for a person. The owner's outline said that checking stops at $25. Every check that costs money does.
+**After a stop, the free checker goes on.** Words and pictures still get a look at no cost. It knows fewer of our reasons, so it lists and hides nothing, with one exception: words that may be harm to a child are hidden and locked, as after a paid look. A clip waits for a person. The owner's outline said that checking stops at $25. Every check that costs money does.
 
 When money comes back, looks still waiting from the last 24 hours are done. Older ones close as "not looked at". Staff see the count.
 
@@ -415,10 +417,10 @@ The person who posted never notices. Their post is already up.
 | What OpenAI does | What we do |
 |---|---|
 | Slow | Stop waiting after 8 seconds for words, 15 for a picture and 20 for a clip |
-| 429 for going too fast, or 500, 503, 504 | Once more after 2 seconds, then once an hour, for up to 24 hours |
-| Five failures in a row | Rest for 10 minutes, so timeouts don't eat the money. Five refused or unreadable calls in a row count too, so a change at OpenAI can't lock or list everything |
+| 429 for going too fast, or 500, 503, 504 | Once more after 2 seconds. Then after 1 hour, 2, 4 and 8, and a last time at 24 hours |
+| Five failures in a row | The paid looks rest for 10 minutes, so timeouts don't eat the money, and the free checker goes on. Five refused or unreadable calls in a row count too, so a change at OpenAI can't lock or list everything. Those count only when they are about more than one person's posts, so nobody can stop the looks alone, and the owner's Desk says so for a day |
 | Still nothing after 24 hours | Words close as "not looked at". A picture goes on the staff list |
-| 429 because the credit or a spending limit is used up | Rest until someone presses `Try again`. The Desk says so |
+| 429 because the credit or a spending limit is used up | The paid looks rest until someone presses `Try again`, and the free checker goes on. The Desk says so |
 | 401 or 403, a bad key, or 404, a model it can't use | The same |
 | 400 that names the part of our call that was wrong | Our own mistake. Close it, and count it in Our AI |
 | 400 for a rule of theirs, or `invalid_prompt`, or a refused question | A refusal: section 5 |
@@ -434,7 +436,7 @@ Both kinds of 429 look alike, so we read `error.code`. `rate_limit_exceeded` and
 
 **Sent:** the words, with phone numbers, emails and birth dates blotted out; what kind of post it is; the game's name, age rating and kind; for a reply, the talk's title and the words it answers; a copy of the picture with the hidden details a phone writes (place, time, device) taken out; a clip's stills and its sound.
 
-**Never sent:** anything by someone below the age at the top of this document, who wrote it, their account, `@name`, phone, address, age, internet address, or the file's address. A name goes only when the name itself is what we check. People can still write their own name inside a post or show it in a picture, and we can't catch every one.
+**Never sent:** anything by someone below the age at the top of this document, the name of a game whose maker is below it, who wrote it, their account, `@name`, phone, address, age, internet address, or the file's address. A name goes only when the name itself is what we check. People can still write their own name inside a post or show it in a picture, and we can't catch every one.
 
 | Kept by us | How long |
 |---|---|
@@ -514,12 +516,12 @@ It follows Slice 8's rules: a lock timeout, creates only, and a rollback file th
 2. Killing the Worker at any step between the post and the answer loses no look.
 3. Fifty calls at once, with room for ten, make ten. Spent plus set aside never passes the limit at any moment.
 4. A crash after the call counts the full hold.
-5. At $20 paid looks at words stop and pictures go on. At $25 every paid look stops, and the free checker only lists. Reports, staff and "look again" work.
+5. At $20 paid looks at words stop and pictures go on. At $25 every paid look stops, and the free checker lists, and hides only possible harm to a child. Reports, staff and "look again" work.
 6. An edit, a delete, a person's decision or a lock during a look always wins over the AI.
 7. A post a person put back is never hidden again while its words stay the same.
 8. With the hide switch off, only possible harm to a child is hidden.
 9. A refusal is never "fine", and a picture under suspicion is never sent again.
-10. No picture, banner or link of someone under 18 is sent, and nothing at all by someone below the lowest age where they live. No account, phone, address or `@name` is sent, for any kind.
+10. No picture, banner or link of someone under 18 is sent, and nothing at all by someone below the lowest age where they live. The name of a game made by such a person stays out too. No account, phone, address or `@name` is sent, for any kind.
 11. Nothing on the list of what logs must not hold reaches Sentry.
 12. With no key, production makes no call and writes no row, and Slice 8's own AI stays off when the key is added.
 13. Only `openai.ts` names OpenAI's address. Only `root.ts` reads the key.
@@ -554,12 +556,12 @@ flowchart LR
 |---|---|---|---|---|
 | **A** Money and tables | The migration and rollback. `setAside`, `settle`, old holds. The staff AI's calls use holds too. The purge | 850 | no | `.pg.ts`: done 3 and 4; a hold over a month's end; the limit lowered mid-call; the day's stop; rollback rehearsed; the purge |
 | **B** The checker port | `looker.ts`, `openai.ts`, the questions, reading answers and refusals, the free checker. `root.ts` picks it. No call to OpenAI in any test | 900 | no | Unit: every answer and error in section 8 from saved made-up replies; what is sent, word for word; done 12 and 13 |
-| **C** The runner | `wantLook` in reviews, answers, talks and replies. `lookSoon`, claims, the hourly sweep, tries, rest, the fingerprint, limits for one person. It skips anyone below the lowest age where they live, by the number in `countries.ts`. **That goes for everyone whose words are sent**: a reply carries the talk's title and the words it answers, so it checks the age of each of those writers too, and leaves out the words of any who are below it. It writes flags. It treats `over` from `setAside` as a stop, like the month's. **No caller ships without its switch.** Someone whose country or region isn't known counts as living where the age is highest, and someone whose age isn't known is left out. Possible harm to a child in words is hidden and locked here: a case, and a copy of the words that no address serves. The rest of what isn't fine only gets a card, whatever `ai_look_hide` says, until E. What a picture really costs is measured in G, which has the pictures | 950 | no | `.pg.ts`: done 1, 2 and 6; two runs at once; the same words twice; a flood makes one card; after the stop the free checker lists and never hides; a reply to someone below the lowest age goes without their words |
+| **C** The runner | `wantLook` in reviews, answers, talks and replies. `lookSoon`, claims, the hourly sweep, tries, rest, the fingerprint, limits for one person. It skips anyone below the lowest age where they live, by the number in `countries.ts`. **That goes for everyone whose words are sent**: a reply carries the talk's title and the words it answers, so it checks the age of each of those writers too, and leaves out the words of any who are below it. It writes flags. It treats `over` from `setAside` as a stop, like the month's. **No caller ships without its switch.** Someone whose country or region isn't known counts as living where the age is highest, and someone whose age isn't known is left out. Possible harm to a child in words is hidden and locked here: a case, and a copy of the words that no address serves. The rest of what isn't fine only gets a card, whatever `ai_look_hide` says, until E. What a picture really costs is measured in G, which has the pictures | 950 | no | `.pg.ts`: done 1, 2 and 6; two runs at once; the same words twice; a flood makes one card, and the free checker looks at the rest; after the stop the free checker lists, and hides only possible harm to a child; a reply to someone below the lowest age goes without their words; a look meets an edit, a deletion, a staff decision and a purge at the same moment |
 | **D** Staff list and switches | The new part of Held, Our AI's numbers, the Desk line, three switches that start off, the AI's word on a report | 950 | **yes** | Stories in every state; journey: `a Checker answers a post the AI wasn't sure about`; each switch refuses until it may go on. Also: `resting` on the Desk counts only what is spent this month. It has to count money set aside, the day's share and a kind that stopped itself, so the Ask box doesn't offer what `setAside` will turn down. Words for each of those stops, as the box says "the month" for all of them today. A `Try again` for a kind that stopped itself, which today waits for a new limit, and OpenAI in the Owner room's list of services. Also a `Try again` for the looks, which takes the row `ai_looks_rest` away: they rest when the credit is used up or the key is turned away. And the calls `look` and `look_free` need words before any of them can be in a spot check |
 | **E** Hiding posts | Hide with no report. Never against a person's decision. The two notices' words. The switch that turns itself off | 700 | words only | `.pg.ts`: done 7 and 8; lock order against a report, an edit and a block; journey: `a clearly bad review is hidden, its writer reads why, and staff put it back` |
 | **F** Names, lines, links | Stand-in name, blank line, link titles, the page address. "Look again" for these | 850 | **yes**, small | `.pg.ts`: a new name closes the card; put back restores it everywhere; journey for a hidden name |
 | **G** Pictures and banners | Look after it shows. Shown to held. Taking hidden details out of the copy. One-hour cache. Turning 18 | 850 | no: Held's screens fit | Unit: place data gone from JPEG, PNG and WebP; `.pg.ts`: replaced or removed mid-look; done 10 |
-| **H** Harm to a child | After `t3/wrong-lock-clears`. The AI's lock for pictures. Words in a case: C locks them, and here the owner can read them, say it isn't harm, and see that our AI locked it. **`ai_looks` stays off until then.** Refusals. The owner's Desk | 850 | **yes**, small | `.pg.ts`: locked against a delete, a purge and a staff press; only the owner can open it; a mistake goes to Held, and is cleared after 7 days |
+| **H** Harm to a child | After `t3/wrong-lock-clears`. The AI's lock for pictures. Words in a case: C locks them, and here the owner can read them, say it isn't harm, and see that our AI locked it. **`ai_looks` stays off until then, and until all of this is true too:** when the owner says that words aren't harm, the post shows again, whether or not its writer has a page (with no page there is no page row to hold, so their account is held instead); the words show as text, not as a picture; and the maker can answer that review again. What the writer sees while it is locked, and after, is open: the owner is being asked. Refusals. The owner's Desk | 850 | **yes**, small | `.pg.ts`: locked against a delete, a purge and a staff press; only the owner can open it; a picture locked by mistake goes to Held, and words go back up, for a writer with a page and for one without; both are cleared after 7 days |
 | **I** Help messages | Hide one message. "Look again" for it | 550 | no | `.pg.ts`: with the switch off nothing is sent; an unsure answer leaves no card |
 | **J1** Stills and speech | The encoder's stills and sound file. The transcript. They are deleted after the look | 450 | no | Encoder: a tall, a wide and a silent clip; one still a second; no place or device left in them. Unit: a clip with no speech |
 | **J2** Game clips and pictures | A look when the sizes are recorded, the word beside the game's check, the clip lock | 750 | words only | `.pg.ts`: a game can be decided with no answer; a locked clip and all its sizes answer 404; a big file is moved in pieces, as today's move holds two whole copies in memory |
@@ -608,7 +610,7 @@ The clip line covers makers' clips now, and fan clips once they open.
 4. The AI may press the lock. It only hides the file until the owner looks.
 5. $5 of the $25 is kept for pictures and clips, and no day may use more than $2.50.
 6. Slice 8's AI for games and reports stays off. It can use the same key and the same $25 later, on its own card.
-7. After the money stops, the free checker goes on looking at words and pictures. It only lists.
+7. After the money stops, the free checker goes on looking at words and pictures. It lists, and hides only possible harm to a child in words.
 8. Nothing by someone below the lowest age where they live is sent, and no new country opens before that age is written down.
 9. We don't ask OpenAI for "zero data retention" now. It needs their approval, and 30 days is shorter than Google's 55. We ask when a country with a higher age is about to open.
 

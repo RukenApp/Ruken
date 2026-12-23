@@ -322,18 +322,15 @@ export async function settle(tx: Tx, hold: AiHold, call: NewAiCall): Promise<str
 const LOOKS = "ai_looks", LOOK_MESSAGES = "ai_look_messages", LOOK_HIDE = "ai_look_hide", LOOKS_REST = "ai_looks_rest";
 /**
  * What the AI may do with what people post. All of it starts off: no row means off here, and Slice 8's switches are on with none.
- * `rests` is a stop that lasts until a person ends it.
+ * `rests` stops what costs money until a person ends it.
  */
 export async function looksOn(db: Tx = prisma()) {
   const rows = await db.staffSwitch.findMany({ where: { name: { in: [LOOKS, LOOK_MESSAGES, LOOK_HIDE, LOOKS_REST] } }, select: { name: true, off: true } });
   const on = (name: string) => rows.some(row => row.name === name && !row.off), looks = on(LOOKS);
   return { looks, messages: looks && on(LOOK_MESSAGES), hide: looks && on(LOOK_HIDE), rests: rows.some(row => row.name === LOOKS_REST && row.off) };
 }
-/** Stops every look: the company's credit is used up, or it turns our key away. Only taking the row away ends it. */
+/** Stops the paid looks: the company's credit is used up, or it turns our key away. Only taking the row away ends it. */
 export const restLooks = (tx: Tx, why: "money" | "key", at: Date) => turnOff(tx, LOOKS_REST, why, at);
-
-/** The same words need no second look for this long. */
-export const LOOK_LASTS_MS = 30 * 86400_000;
 
 /**
  * Writes down that a post has new words to look at, in the transaction that saves them. An edit starts the row again: its `round`
@@ -342,17 +339,18 @@ export const LOOK_LASTS_MS = 30 * 86400_000;
  */
 export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kind: string; thingId: string; personId: string; at: Date }): Promise<void> {
   if (looker.name === "off") return;
-  const { kind, thingId, personId, at } = post, old = new Date(at.getTime() - LOOK_LASTS_MS);
+  const { kind, thingId, personId, at } = post;
   await tx.$executeRaw`
     INSERT INTO "AiLook" ("kind", "thingId", "personId", "state", "dueAt", "at")
     SELECT ${kind}::text, ${thingId}::text, ${personId}::text, 'waiting', ${at}::timestamptz, ${at}::timestamptz
     FROM "StaffSwitch" WHERE "name" = ${LOOKS} AND NOT "off"
     ON CONFLICT ("kind", "thingId") DO UPDATE SET "personId" = EXCLUDED."personId", "state" = 'waiting', "round" = "AiLook"."round" + 1, "tries" = 0,
-      "dueAt" = EXCLUDED."dueAt", "at" = EXCLUDED."at", "leaseUntil" = NULL, "doneAt" = NULL,
-      "said" = CASE WHEN coalesce("AiLook"."doneAt", "AiLook"."at") > ${old}::timestamptz THEN "AiLook"."said" END`;
+      "dueAt" = EXCLUDED."dueAt", "at" = EXCLUDED."at", "leaseUntil" = NULL, "doneAt" = NULL`;
   await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
 }
 
-/** What the newest calls for these purposes came to, the newest first. */
-export const lastCalls = (purposes: string[], take: number) =>
-  prisma().aiCall.findMany({ where: { purpose: { in: purposes } }, orderBy: newest, take, select: { at: true, answer: true } });
+/** Someone who was leaving stays, so what was skipped meanwhile waits for a look again. One being skipped right now is read again. */
+export const wakeLooks = (tx: Pick<Tx, "$executeRaw">, personId: string, at: Date) => tx.$executeRaw`
+  UPDATE "AiLook" SET "state" = 'waiting', "round" = "round" + 1, "tries" = 0, "dueAt" = ${at}::timestamptz, "at" = ${at}::timestamptz,
+    "leaseUntil" = NULL, "doneAt" = NULL
+  WHERE "personId" = ${personId} AND "state" IN ('skipped', 'waiting')`;

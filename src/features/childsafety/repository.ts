@@ -5,7 +5,7 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Decider } from "../actions/actions.ts";
 import { appendRecord, type Press } from "../record/record.ts";
-import { bringBack, keepLocked, keepWords, quarantine, type Files } from "./move.ts";
+import { bringBack, keepLocked, quarantine } from "./move.ts";
 import type { CaseRow, SafetyCase, SafetyFacts, SafetyKind } from "./ports.ts";
 
 // The cases of what could harm a child (staff spec, section 5.5). Nothing here deletes one, and the database refuses to. What
@@ -52,27 +52,25 @@ const copied = (facts: Prisma.JsonValue) => Object.keys(facts as SafetyFacts).le
 /** Writes the case, in the transaction that takes the thing out of every other press's reach. */
 export async function openCase(tx: Tx, locked: {
   kind: SafetyKind; subjectId: string; key: string; sentAt: Date | null; why: string | null; aiCallId: string | null; wasUp: boolean; uploaderId: string;
-  lockedAt: Date; lockedById: string;
+  lockedAt: Date; lockedById: string; lockedKey?: string; settledAt?: Date;
 }): Promise<string> {
-  const lockedKey = `locked/${crypto.randomUUID().replaceAll("-", "")}.${locked.key.split(".").at(-1)}`;
+  const lockedKey = locked.lockedKey ?? `locked/${crypto.randomUUID().replaceAll("-", "")}.${locked.key.split(".").at(-1)}`;
   const { id } = await tx.childSafetyCase.create({ select: { id: true },
     data: { ...locked, lockedKey, facts: await factsOf(tx, locked.uploaderId) } });
   return id;
 }
 
 /**
- * Locks what somebody wrote in a post, in the transaction that hides it. Only the AI does. The copy is there and whole before this
- * ends, so a post hidden as possible harm to a child always has one, and deleting the post or the account leaves it.
+ * Locks what somebody wrote in a post, in the transaction that hides it. Only the AI does. `keepWords` put the copy at `lockedKey`
+ * before that began, so a post hidden as possible harm to a child always has one, and deleting the post or the account leaves it.
+ * The writer's page is held (`holdPage`), as for every lock.
  */
-export async function lockWords(tx: Tx, files: Files, post: {
-  kind: string; id: string; words: string; sentAt: Date; writerId: string; aiCallId: string | null;
+export async function lockWords(tx: Tx, post: {
+  kind: string; id: string; lockedKey: string; sentAt: Date; writerId: string; aiCallId: string | null;
 }, at: Date): Promise<void> {
-  const { kind, id: subjectId, words, sentAt, writerId, aiCallId } = post;
-  const id = await openCase(tx, { kind: "words", subjectId, key: `words/${kind}/${subjectId}.txt`, sentAt, why: null, aiCallId, wasUp: true,
-    uploaderId: writerId, lockedAt: at, lockedById: "ai" });
-  const { lockedKey } = await tx.childSafetyCase.findUniqueOrThrow({ where: { id }, select: { lockedKey: true } });
-  await keepWords(files, lockedKey, words);
-  await tx.childSafetyCase.update({ where: { id }, data: { settledAt: at } });
+  const { kind, id: subjectId, lockedKey, sentAt, writerId, aiCallId } = post;
+  const id = await openCase(tx, { kind: "words", subjectId, key: `words/${kind}/${subjectId}.txt`, lockedKey, sentAt, why: null, aiCallId, wasUp: true,
+    uploaderId: writerId, lockedAt: at, lockedById: "ai", settledAt: at });
   await appendRecord(tx, { actor: "ai", at, action: "child_safety.lock", room: "child_safety", subjectKind: kind, subjectId,
     ...aiCallId && { aiCallId }, detail: { case: id } });
 }
@@ -161,7 +159,7 @@ export const settleCase = (id: string, files: FileStore, clock: Clock = systemCl
 }, MOVING);
 
 /** Holds a person's page as a lock does, before any case about them, so no picture of theirs is locked or decided meanwhile. */
-const holdPage = (tx: Tx, userId: string) => tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+export const holdPage = (tx: Tx, userId: string) => tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
 
 /**
  * Puts the file of a picture that went back where it belongs when it isn't there. A lock that lost its database while the store
