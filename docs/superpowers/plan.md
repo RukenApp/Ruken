@@ -154,11 +154,16 @@ The checks below cover the merged implementation and preview flows (spec PR 111)
 PRs #194–#212 and Unit M close Slice 7. At handoff, `main` was green and the live checks for https://ruken.io confirmed the 308 redirect, HSTS, RKN branding and expiry of V1's `rk_consent`. Gate 3 deferred verified ticks, automatic picture, banner and link checks, video banners and the Spotify song. Before Slice 12, Gate 6 needs the owner to read the new Cookies and Privacy lines, then approve one PR to bump both dates in `changed.ts` and update `OWNER_READ` in `signed.ts`.
 
 **Slice 8: Staff** (V1 main design 5.5, roadmap slice 4, AI review)
-- [ ] Admin portal: staff sign-in with an authenticator app, staff roles, one superadmin (the owner; owner, 2026-12-12 04:47 UTC) with Leads who run the team day to day, every staff action recorded. It is the only place the owner signs in for daily work, and every job can be handed to hired staff (owner, 04:44 UTC): an Owner room (only-you items, who does what, away mode, every outside service and its spend), a new hire's first week (practice on past cases, then a second person checks), and How we do it pages kept up by the AI
-- [ ] Review queue on screens; AI plays each game and says yes or no; staff see appeals
-- [ ] Staff AI (owner, 2026-12-12 04:42 UTC): Google's Gemini Decisions API makes the quick yes/no calls with a how-sure score (games, fan clips, pictures and links, sorting reports); the Claude API writes (morning brief, Ask box, account summaries, drafted answers). Read only: it never changes anything; people press every button and every question is recorded. It acts alone only in the safe direction: it may hide a clearly bad post until a person looks (owner cards, 04:41-04:42 UTC). One Help person may refund one membership payment alone (owner card, 04:42 UTC)
-- [ ] Reports queue; take down a game or page, suspend an account, remove a review, each with a reason sent to the maker
-- [ ] Photos, banners and links checked automatically before anyone sees them
+- [x] Admin portal: staff sign-in with an authenticator app, staff roles, one superadmin (the owner; owner, 2026-12-12 04:47 UTC) with Leads who run the team day to day, every staff action recorded. It is the only place the owner signs in for daily work, and every job can be handed to hired staff (owner, 04:44 UTC): an Owner room (only-you items, who does what, away mode, every outside service and the AI's spend), a new hire's first week (practice on past cases, then a second person checks), and How we do it pages, which the Owner and Leads keep up by hand until the writing AI is on
+- [x] Review queue on screens, and asks to look again: once for each decision, answered by someone who didn't make it unless nobody else on staff may
+- [ ] An AI looks at each game first and turns down only the obvious noes; a person plays every game that gets in (owner, 2026-12-22, in place of "AI plays each game and says yes or no"). The finding, the send-back and its switch are built and off on the live site. Nothing plays a game yet: Gate 3
+- [ ] Staff AI (owner, 2026-12-12 04:42 UTC): Google's Gemini Decisions API makes the quick yes/no calls with a how-sure score (games, fan clips, pictures and links, sorting reports); the Claude API writes (morning brief, Ask box, account summaries, drafted answers). Read only: every question is recorded. It acts alone only in the safe direction: it may hide a clearly bad post until a person looks (owner cards, 04:41-04:42 UTC), and send back an obvious no. The ports, the findings, the hide, the limit, the weekly checks and the Ask box are built and off on the live site; each vendor is a Gate 3 card
+- [x] One Help person may refund one membership payment alone, and a second one asks Money (owner card, 2026-12-12 04:42 UTC). The rule and its screens are built; giving money back comes with Slice 9
+- [x] Reports queue; take down a game or page, suspend an account, remove a review, each with a reason sent to the maker
+- [x] Links checked by Ruken's own rules before anyone else sees them; one that breaks a rule waits for a person
+- [ ] Photos and banners looked at by a picture check. They show at once, with no approval (owner, 2026-12-22), anyone can report a page, and staff can lock a picture that could harm a child. The check itself, and an unsafe-sites list for links, are Gate 3 cards
+
+PRs #203 to #276 and Unit M close Slice 8. No vendor is switched on. The AI, picture and link checks have their ports, and Gate 3 has the cards: the quick-call AI, the writing AI, a picture check, an unsafe-sites list, a text on a new staff sign-in, and Didit for verified ticks. The last two are not built. Before Slice 12, Gate 6 needs the owner to read the Privacy lines of Slices 7 and 8 together. The [hand-back list](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner) has the proposed lines, the live lines that are no longer true, and what the How we decide page can't say yet. Then one PR bumps the dates in `changed.ts` and updates `OWNER_READ` in `signed.ts`.
 
 **Public pages** (owner, 2026-12-22: "make it the new landing page, do this at the same time as our plan"; its own track beside Slice 8, in small PRs; [spec](specs/2026-12-22-public-pages-design.md))
 - [ ] Units 1 to 8: one frame for every page read before signing in; How we choose, For makers, How makers are paid, About, News and Press kit; the new Home on `/` as one small last step; the old landing taken away
@@ -235,7 +240,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Mockups of every V1 feature, one page per topic (14 topics, section 3); each topic is done before its slice starts; the screens still to draw are in section 3a | 1 | nothing; runs beside the build | done: all 14 topics drawn; mockup steps 0 to 4 signed off, the last the staff portal and money on 2026-12-12 06:41 UTC |
 | Slice 7: People (player pages, friends' activity, block, mute, restrict, settings) | 3 | slice 6 merged; Social, and You, library and settings mockups approved | merged (#194–#212 and Unit M) |
 | Slice 7 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 7 merged | waiting |
-| Slice 8: Staff (admin portal, authenticator sign-in, AI review and appeals, reports queue, image and link checks) | 3 | slice 7 merged; Staff mockups approved | spec merged in #203, implementation waiting |
+| Slice 8: Staff (admin portal, authenticator sign-in, AI review and appeals, reports queue, image and link checks) | 3 | slice 7 merged; Staff mockups approved | Spec #203. Units: A #216–#220, #223; B #215, #224, #227; C #229, #230; D #241–#243; E #247, #248, #253; F #254, #264–#266; G #233, #236; H #238, #239, #255; I #268–#271; K #244, #258, #267; L #272; then J #274–#276, and M last. |
 | Slice 8 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 8 merged | waiting |
 | Public pages: the new front page and the pages for makers ([spec](specs/2026-12-22-public-pages-design.md)) | 3 | Unit 1: Slice 8 F1 and H4 merged. Unit 2: the owner's rules on who checks a game (`t3/ai-first-look`) merged | spec written; mockup approved 2026-12-22 |
 | Slice 9: Store (DLC and subscriptions on the game page, buy card, Extras while playing, Ruken hooks and achievements, cancel, membership refunds only) | 3 | slice 8 merged; Store mockups approved | waiting |
@@ -304,8 +309,6 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | Show `w.undoFailed` instead of `w.failed` when wishlist Undo fails | `LibraryScreen.svelte` | PR 154 |
 | Check `opener.isConnected &&` before `opener.closest("dialog[open]")` | `GamePageScreen.svelte` | PR 153 |
 | Keep phone portrait sort chips in one sideways-scrolling row with a fade mask instead of wrapping to two rows | `TalkList.svelte` | PR 158 |
-| Replace the `:global(.staff .card:has(...) .body)` scrolling rule with a `Card.svelte` prop | `PostCase.svelte`, `YourCall.svelte` | PR 155 |
-| Quiet buttons inside `<div inert><Tile>` share the tile’s `--felt-raised` background | `StaffPage.svelte` | PR 155 |
 | Add the mockup intro and an empty state with Share or Start a talk as the main action | `SocialRoom.svelte` | PR 159 |
 | Show the invite failure beside the friend whose invite failed | `PlaytestersRoom.svelte` | PR 159 |
 | Add missing state stories and limit wrapper height for standalone `glance *` stories | `Studio.stories.svelte`, `Playtests.stories.svelte`, `Reviews.stories.svelte` | PR 157, PR 159 |
@@ -322,6 +325,7 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | Check the nonbreaking hyphen (U+2011) in Wi‑Fi | `src/lib/words/gethelp/en.ts:8` | Slice 5b |
 | Have `destination()` return `"/inbox"` after sign-in from the feed bell | `src/features/feed/share.ts:22` | Slice 5b |
 | Add a MenuBar story with `current="inbox"` and `inboxNew={3}` | `src/stories/Frame.stories.svelte:36` | Slice 5b |
+| Lock games in one order: decision day takes them by `decidedAt`, and deleting an account takes the same maker's games by id. A maker with two decisions due that day, deleted at that moment, could make the two wait on each other; found by reading, not seen | `src/features/checks/repository.ts:169`, `src/features/accounts/repository.ts:911` | Slice 8 Unit M |
 | Check scrolling at 200% on short screens and leave room for focus rings | `src/features/inbox/AlertsPage.svelte:66,69,74` | Slice 5b |
 | Include `report_outcome` in the shared Ready list | `src/stories/Inbox.stories.svelte:55` | Slice 5b |
 | Review “Share this talk” against the post title in the share sheet | `src/features/talks/TalkThread.svelte:138` | Slice 5b |
@@ -383,7 +387,7 @@ Checked 2026-12-06 21:13 UTC by following every button and link on every page in
 | Studio, Money | See it (tax form) | The tax form and filling it in (drawn 2026-12-12, step 4) | 10 | 10 |
 | Studio, Money | Open (a month) | One month's statement, and asking about a line (drawn 2026-12-12, step 4) | 10 | 10 |
 | Studio, Money | (no link yet) | The public split page; cash out to a bank or as USDC (drawn 2026-12-12, step 4) | 10 | 10 |
-| Studio, the check | (staff side) | Staff review, AI verdicts, appeals, reports queue, take-downs, held pictures and links, the record of staff actions (drawn 2026-12-12, step 4) | 11 | 8 |
+| Studio, the check | (staff side) | Staff review, AI verdicts, appeals, reports queue, take-downs, held pictures and links, the record of staff actions (drawn 2026-12-12, step 4; built) | 11 | 8 |
 | Creator studio, Sent for a check; one fan clip | (inbox) | The creator's inbox notices: a fan clip passed, was sent back, or was hidden because the maker turned fan clips off | 14 | 10a |
 | Studio, Preview | Try it | A try mode for team and playtesters: the game runs without saving, with a "This is a try" bar | 7 | 4 |
 | Studio, Team and AI helpers | Turn it on (two-step sign-in) | Turning on two-step sign-in for an Owner | 4 | 4 |
@@ -391,7 +395,7 @@ Checked 2026-12-06 21:13 UTC by following every button and link on every page in
 | Studio, Files | Short guide (was "2-minute guide") | The short guide to sending a game | 7 | 4 |
 | Studio, Files and Versions | Add a version | As many versions as the maker likes (owner 19:05 UTC 12-11; the Uncensored version is the example drawn); grown-ups-only versions show only to age-checked grown-ups (owner 15:26 UTC 12-11); the version card on the game page is drawn (`game.html#ruken.editions`) | 7 | 4 |
 | Studio, a live game | (inbox) | The release-day line in the Studio inbox ("Moss Runner is out") | 7 | 4 |
-| Studio, a hidden picture or link | (inbox) | The notice when a held picture or link is put back up | 7 | 8 |
+| Studio, a hidden picture or link | (inbox) | The notice when a held picture or link is put back up (built) | 7 | 8 |
 | Creator studio, one fan clip | (staff side) | The list of reasons a fan clip is sent back, each with its plain fix line (music we can't use, not this game, someone else's video, not OK for kids, too blurry) (drawn 2026-12-12, step 4) | 14 | 10a |
 | Creator studio, Your fan clips | (inbox) | A hidden clip coming back when its maker turns fan clips on again ("Back in the feed") | 14 | 10a |
 | Game page, Fan clips and streams | (no button yet) | All fan clips of a game, live streams first | 14 | 10a |
@@ -562,11 +566,11 @@ V1 was read from `RukenApp/RukenAppV1` at `main` (archived): its last roadmap (`
 | Feature | Slice | Mockup |
 |---|---|---|
 | Staff review before a game goes live; decision day, Friday noon New York, with weekly seats (V2 22:16; decision day) | 4 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs (V1 used a command; the admin screens below replace it)) |
-| The admin portal: staff sign-in with an authenticator app, staff roles, one superadmin, the owner, plus Leads (main design 5.5; V1 slice 4; owner, 2026-12-12 04:47 UTC) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs) |
-| AI review: an AI plays each game and says yes or no; staff see only appeals (RukenPrivate AI review) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs (the appeal screens)) |
-| Reports queue; take down a game or page; suspend an account; remove a review, each with a reason (main design 5.5; apps spec) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs) |
-| Photos and banners checked for nudity and violence; links checked against an unsafe-sites list (apps spec) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs (the held states)) |
-| Every staff action recorded; money actions need a second person (main design 5.5) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs) |
+| The admin portal: staff sign-in with an authenticator app, staff roles, one superadmin, the owner, plus Leads (main design 5.5; V1 slice 4; owner, 2026-12-12 04:47 UTC) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs). Built |
+| AI review: an AI plays each game and says yes or no; staff see only appeals (RukenPrivate AI review) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs (the appeal screens)). Built: asks to look again, and the AI's finding, off until Gate 3. Not built: an AI that plays a game. A person plays every game that gets in (owner, 2026-12-22) |
+| Reports queue; take down a game or page; suspend an account; remove a review, each with a reason (main design 5.5; apps spec) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs). Built |
+| Photos and banners checked for nudity and violence; links checked against an unsafe-sites list (apps spec) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs (the held states)). Built: Ruken's own link rules, the Held queue, and locking a picture that could harm a child. Not built, Gate 3: the picture check and the unsafe-sites list. Pictures and banners show at once (owner, 2026-12-22) |
+| Every staff action recorded; money actions need a second person (main design 5.5) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs). Built: the Record, and the second yes for a refund that needs Money. Payouts come with Slice 10 |
 | A deleted maker's games stay up, handed to their studio or to Ruken if nobody takes them (owner 19:29 UTC 12-06) | 3 | Drawn (profile Delete card) |
 
 ### Topic 12: Texts, help and Ruken's own pages

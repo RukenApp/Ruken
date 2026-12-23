@@ -410,7 +410,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Staff (slice 8)
 
-Each unit adds its journeys under its own heading when it lands. A heading with nothing under it has no journey yet.
+Every unit has its journeys under its own heading, with the tests that hold the rules under them.
 
 ### A. Foundations
 
@@ -564,3 +564,10 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - A yes on the Desk whose answer was lost can be sent again, and a no shows on the account with who said it: `tests/stories/bans.pw.ts`.
 
 ### M. Privacy and closeout
+
+- No journey changes. The keys-only and gamepad-only journeys that were still owed are under E.
+- Deciding something that tells people, and one of them asking to delete their account, take their locks in one order: accounts first, then the post. `tests/features/staff/hide.pg.ts` has them meet, for a person's decision, for the AI's hide and for the last step of a deletion.
+- Every press that changes something for staff has a row in the manifest, with no list of exceptions left: `tests/staff-rules.test.ts`, and `tests/features/staff/presses.pg.ts` for what each writes in the Record.
+- Each link in Child safety says what it opens: `tests/stories/child-safety.pw.ts`.
+- A preview has a refund that waits for Money, on Test Case Reported: `tests/scripts/seed.pg.ts`.
+- Privacy, Cookies and Terms keep their words. Gate 6 still needs the owner's reading of the lines Slices 7 and 8 propose, and of the live lines Slice 8 made untrue, before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).
