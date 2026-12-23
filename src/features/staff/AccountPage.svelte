@@ -82,7 +82,7 @@
     {#if happened.length}
       <div>{#each happened as { id, title, at } (id)}<Row {title} line={waited(at, view.now, locale)} />{/each}</div>
     {:else}<p>{view.everyones ? w.nothing : w.ownNothing}</p>{/if}
-    {#if !view.everyones}<p class="hint">{words.record.own}</p>{/if}
+    {#if !view.everyones}<p class="hint">{words.record.own} {words.record.who}</p>{/if}
   </Tile>
   {#snippet side()}
     <WhyGate id={view.id} own={view.own} law={view.law} now={view.now} sample={why} {blocked} bind:asking={whying} />

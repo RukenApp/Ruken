@@ -69,9 +69,9 @@
 <Story asChild name="HelpThread report failed">{@render thread(example("answered"), "report-failed")}</Story>
 <Story asChild name="HelpThread reported">{@render thread(example("answered"), "reported")}</Story>
 
-{#snippet staff(initial: "ready" | "confirming" | "decided" | "failed")}
+{#snippet staff(initial: "ready" | "confirming" | "decided" | "failed", own: "reported" | null = null)}
   <AppShell><HelpCase {initial} onback={() => {}} view={{
-    id: "example", game: { name: "Moss Runner", slug }, studio: maker,
+    id: "example", game: { name: "Moss Runner", slug }, studio: maker, own,
     answer: { words: "Send me your password.", madeAt: question.madeAt }, before: [question],
     reasons: { scam: 1, hateful: 0, spam: 0, other: 0 }, notes: ["They asked for my password."],
   }} /></AppShell>
@@ -80,3 +80,4 @@
 <Story asChild name="HelpCase confirming">{@render staff("confirming")}</Story>
 <Story asChild name="HelpCase decided">{@render staff("decided")}</Story>
 <Story asChild name="HelpCase failed">{@render staff("failed")}</Story>
+<Story asChild name="HelpCase own">{@render staff("ready", "reported")}</Story>

@@ -4,7 +4,7 @@ import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
-import type { AiBudget, AiCallLine, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordAsk, RecordLine, RecordShow, See, SpotCheck } from "./ports.ts";
+import type { AiBudget, AiCallLine, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordAsk, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
 
 type Tx = Prisma.TransactionClient;
 
@@ -88,18 +88,24 @@ const shown: Record<RecordShow, Prisma.StaffRecordWhereInput> = {
   presses: { actor: { not: "ai" }, NOT: [signIns, lookUps] }, ai: { actor: "ai" }, look_ups: lookUps, sign_ins: signIns,
 };
 
+const matching = ({ actions = [], kinds = [], actors = [], subjects = [] }: Sought): Prisma.StaffRecordWhereInput[] => [
+  ...(actions.length ? [{ action: { in: actions } }] : []), ...(kinds.length ? [{ subjectKind: { in: kinds } }] : []),
+  ...(actors.length ? [{ actorId: { in: actors } }] : []), ...subjects.map(({ kind, id }) => ({ subjectKind: kind, subjectId: id })),
+];
+
 /** Lines, newest first, 50 at a time. Null for a cursor this did not make. */
-export async function recordLines({ see, show, about, search, cursor = null }: LineAsk) {
+export async function recordLines({ see, show, about, any, cursor = null }: LineAsk) {
   const own = ownerOf(see);
   if (about && !(about.kind && about.id)) throw new Error("What the lines are about is missing");
   const place = cursor === null ? null : decode(cursor);
   if (cursor !== null && !place) return null;
-  const held = holding(search);
+  const either = any && matching(any);
+  if (either && !either.length) return { lines: [], next: null };
   const rows = await prisma().staffRecord.findMany({
     where: { AND: [
       own === null ? {} : { actorId: own }, show ? shown[show] : {}, older(place),
       about ? { subjectKind: about.kind, subjectId: about.id } : {},
-      held ? { OR: [{ action: held }, { subjectKind: held }, { subjectId: held }] } : {},
+      either ? { OR: either } : {},
     ] },
     orderBy: newest, take: PAGE + 1,
   });

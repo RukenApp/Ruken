@@ -1,4 +1,4 @@
-import type { Answer, Player } from "../actions/actions.ts";
+import type { Answer, Decider, Player } from "../actions/actions.ts";
 import type { readPage, readReview } from "./rules.ts";
 import type { readDecision, readPostReport } from "./reports.ts";
 import type { readVote } from "./votes.ts";
@@ -11,7 +11,7 @@ export type ReviewChange =
   | { kind: "helpful"; reviewId: string; vote: NonNullable<ReturnType<typeof readVote>>["vote"] }
   | { kind: "report-review"; gameId?: string; reviewId: string; post: PostKind; report: ReturnType<typeof readPostReport> }
   | { kind: "answer"; reviewId: string; game: string; words: string }
-  | { kind: "moderate-review"; reviewId: string; post: PostKind; decision: NonNullable<ReturnType<typeof readDecision>> };
+  | { kind: "moderate-review"; reviewId: string; post: PostKind; decision: NonNullable<ReturnType<typeof readDecision>>; by: Decider };
 
 export interface ReviewRepository {
   game(viewer: Player, slug: string): Promise<{ id: string } | null>;

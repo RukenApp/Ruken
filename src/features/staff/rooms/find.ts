@@ -35,7 +35,7 @@ const termIn = (typed: string) =>
 
 /** Who this person looked at lately, newest first and each once. */
 export async function findRoom({ userId }: Access): Promise<FindView> {
-  const looks = await recordLines({ see: { own: userId }, show: "look_ups", search: "account.open" });
+  const looks = await recordLines({ see: { own: userId }, show: "look_ups", any: { actions: ["account.open"] } });
   const lately = new Map<string, FindView["lately"][number]>();
   for (const { subjectId, subjectName, at } of looks?.lines ?? [])
     if (subjectId && subjectName && !lately.has(subjectId)) lately.set(subjectId, { id: subjectId, name: subjectName, at });
