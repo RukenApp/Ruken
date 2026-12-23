@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { afterAll, beforeAll, expect, it, spyOn } from "bun:test";
 import { createGames, gamesRepository, ownGameOr404, type MakerGame } from "../../../src/features/games/games.ts";
 import { EXTRAS_MAX, makingExtras } from "../../../src/features/store/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -20,18 +20,19 @@ const clock = new TestClock("2026-12-20T12:00:00Z"), files = new MemoryFileStore
 const handle = databasePerRequest(() => database.prisma, () => {});
 const inside = (work: () => Promise<void>) => handle({ event: {} as never, resolve: async () => { await work(); return new Response(); } });
 
-/** A new game of a new maker, and what they do to its extras. */
+let games = 0;
+/** A new game of a new maker, and what they do to its extras. Each has a name of its own, because a name gets only so many addresses. */
 async function shop() {
-  const userId = await createUser(database.prisma), games = createGames(gamesRepository(), clock);
-  const { slug } = await games.createGame(userId, "Frog Pond");
+  const userId = await createUser(database.prisma), service = createGames(gamesRepository(), clock);
+  const { slug } = await service.createGame(userId, `Frog Pond ${++games}`);
   // What the table asks of a game that was sent once, so one test can take it down.
   await database.prisma.game.update({ where: { slug }, data: { oneLine: "Jump.", playsOn: "computer_only", repoFullName: "maker/frog", ageRating: "age_3" } });
-  const owner = await ownGameOr404(games, slug, userId);
+  const owner = await ownGameOr404(service, slug, userId);
   return { owner, making: makingExtras(files, owner, clock) };
 }
 const PLAYERS_SEE = { kind: "keep", name: "Frog Island", says: "Twelve new levels.", priceCents: 299 } as const;
 /** An extra a person at Ruken accepted. */
-const accepted = ({ id: gameId }: MakerGame, code: string, data: { version?: number; offAt?: Date; pictureKey?: string } = {}) =>
+const accepted = ({ id: gameId }: MakerGame, code: string, data: { version?: number; offAt?: Date; pictureKey?: string; kind?: "pass"; lastDay?: Date } = {}) =>
   database.prisma.gameExtra.create({ data: { ...PLAYERS_SEE, gameId, code, version: 1, position: 0, acceptedAt: new Date(clock.epochMs()), ...data } });
 const refusals = (both: PromiseSettledResult<unknown>[]) => both.flatMap(one => one.status === "rejected" ? [(one.reason as Error).message] : []);
 const drafts = (owner: MakerGame) => database.prisma.extraDraft.findMany({ where: { gameId: owner.id } });
@@ -40,6 +41,7 @@ const photo = pngFile({ before: [chunk("tEXt", PLACE)] });
 const upload = (bytes: Uint8Array = photo) => new Request("https://ruken.test", { method: "PUT", body: bytes as BodyInit, headers: { "content-length": String(bytes.length) } });
 const load = (address: string, viewer: { userId: string; isStaff: boolean } | null) =>
   media({ request: new Request("https://ruken.test" + address), params: { key: address.slice("/media/".length) }, locals: { viewer, root: { files } } } as never);
+const keyOf = (address: string | null) => address!.slice("/media/".length);
 const stored = ({ publicId }: MakerGame) => files.list(`pictures/${publicId}/`);
 
 it("saves an extra answer by answer, with a code from its name until it was sent", () => inside(async () => {
@@ -64,18 +66,22 @@ it("saves an extra answer by answer, with a code from its name until it was sent
 }));
 
 it("refuses an answer Ruken didn't ask for, in words that say what to do", () => inside(async () => {
-  const { making } = await shop();
+  const { making } = await shop(), name = "Give it a name of 1 to 40 letters.", says = "Say what players get, in up to 300 letters.";
+  const prices = "Pick one of these prices: $0.99, $1.99, $2.99, $3.99, $4.99, $6.99, $9.99, $14.99, $19.99, $24.99, $29.99, $39.99.";
   for (const [input, message] of [
     [{}, "That didn't work. Try again."], [{ name: "Hats", version: 9 }, "That didn't work. Try again."],
     [{ name: "Hats", picture: "pictures/abc/def.png" }, "That didn't work. Try again."],
     [{ name: "Hats", kind: "bundle" }, "Pick what you're selling."], [{ name: "Hats", lastDay: "2027-01-01" }, "Pick what you're selling."],
-    [{ name: " " }, "Give it a name of 1 to 40 letters."], [{ name: "a".repeat(41) }, "Give it a name of 1 to 40 letters."],
-    [{ name: "★" }, "Give it a name of 1 to 40 letters."], [{ says: "a".repeat(301) }, "Say what players get, in up to 300 letters."],
-    [{ priceCents: 300 }, "Pick a price from the list."], [{ priceCents: "299" }, "Pick a price from the list."],
+    [{ name: " " }, name], [{ name: "a".repeat(41) }, name], [{ says: "a".repeat(301) }, says],
+    // A terminal's escape and half a letter.
+    ...["\u001b[31m", "\ud83d"].flatMap(bad => [[{ name: "Hats" + bad }, name], [{ says: bad + "Hats" }, says]] as const),
+    ...["★", "カエルの島"].map(other => [{ name: other }, "Its code comes from its name, so the name needs a letter from A to Z or a number."] as const),
+    ...[300, "299", null].map(priceCents => [{ priceCents }, prices] as const),
     ...["2026-12-20", "2027-12-21", "2027-02-30", "soon"].map(lastDay => [{ kind: "pass", lastDay }, "Pick a day from tomorrow to a year from now."] as const),
   ] as const) await expect(making.add(input), JSON.stringify(input)).rejects.toMatchObject({ status: 400, message });
   for (const lastDay of ["2026-12-21", "2027-12-20"]) expect(await making.add({ kind: "pass", lastDay })).toMatchObject({ lastDay });
   expect(await making.list()).toHaveLength(2);
+  expect(await making.add({ name: "カエルの島 2", says: "Ten levels.\nOne hat." })).toMatchObject({ code: "2", name: "カエルの島 2", says: "Ten levels.\nOne hat." });
 }));
 
 it("gives a code to one extra of a game, whether a draft or an accepted one has it", () => inside(async () => {
@@ -105,7 +111,23 @@ it("changes an accepted extra beside it, from its version, and nothing players s
   await making.remove({ code: "frog-island" });
   expect(await making.list()).toMatchObject([{ id: before.id, change: null }]);
   // What was accepted is taken out of the store, never deleted.
-  await expect(making.remove({ code: "frog-island" })).rejects.toMatchObject({ status: 404 });
+  await expect(making.remove({ code: "frog-island" })).rejects.toMatchObject({ status: 409, message: "There's no change to delete. Use take-off to take this extra out of the store." });
+  await expect(making.remove({ code: "nothing" })).rejects.toMatchObject({ status: 404 });
+}));
+
+it("says when a season is over, and how many people bought each one", () => inside(async () => {
+  const { owner, making } = await shop(), at = new Date(clock.epochMs());
+  const { id: extraId } = await accepted(owner, "autumn-pass", { kind: "pass", lastDay: new Date("2026-12-19") });
+  await accepted(owner, "last-day-pass", { kind: "pass", lastDay: new Date("2026-12-20") });
+  for (let n = 0; n < 2; n++) {
+    const sale = { userId: await createUser(database.prisma), extraId, priceCents: PLAYERS_SEE.priceCents, provider: "fake" };
+    const { id: checkoutId } = await database.prisma.extraCheckout.create({ data: { ...sale, extraVersion: 1, state: "paid", providerSessionId: crypto.randomUUID(), openedAt: at, paidAt: at } });
+    await database.prisma.extraPurchase.create({ data: { ...sale, gameId: owner.id, makerUserId: owner.makerUserId, checkoutId, providerPaymentId: "payment-" + checkoutId, boughtAt: at } });
+  }
+  const rows = await making.list();
+  expect(rows).toHaveLength(2);
+  expect(rows.find(({ code }) => code === "autumn-pass")).toMatchObject({ state: "over", words: "Season over", lastDay: "2026-12-19", sold: 2 });
+  expect(rows.find(({ code }) => code === "last-day-pass")).toMatchObject({ state: "in_store", words: "In the store", sold: 0 });
 }));
 
 it("takes an extra out of the store at once and puts it back as it was, and holds 20 at most", () => inside(async () => {
@@ -187,4 +209,35 @@ it("cleans every picture, shows a waiting one to its maker and staff only, and a
   await database.prisma.game.update({ where: { id: owner.id }, data: { state: "taken_down" } });
   expect((await load(second, null)).status).toBe(404);
   expect((await load(second, own)).headers.get("cache-control")).toBe("private, no-store");
+}));
+
+it("leaves a picture alone that a child-safety case names", () => inside(async () => {
+  const { owner, making } = await shop(), { id } = await making.add({ name: "Frog Island" });
+  const upTo = async () => keyOf((await making.picture({ id }, upload())).picture);
+  const locks = (key: string, lockedKey: string) => database.prisma.childSafetyCase.create({ data: { kind: "picture", subjectId: id, key, lockedKey, wasUp: false,
+    uploaderId: owner.makerUserId, facts: {}, lockedAt: new Date(clock.epochMs()), lockedById: "lead" } });
+  const first = await upTo();
+  await locks(first, `locked/${owner.publicId}.png`);
+  const second = await upTo();
+  await locks(`pictures/${owner.publicId}/gone.png`, second);
+  await making.remove({ id });
+  expect((await stored(owner)).sort()).toEqual([first, second].sort());
+}));
+
+it("keeps what was saved, and says so, when an old picture's file can't be deleted", () => inside(async () => {
+  const { owner } = await shop(), broken = new MemoryFileStore(), making = makingExtras(broken, owner, clock);
+  broken.delete = () => Promise.reject(new TypeError("The bucket is down"));
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const { id } = await making.add({ name: "Frog Island" });
+    const first = keyOf((await making.picture({ id }, upload())).picture), second = keyOf((await making.picture({ id }, upload())).picture);
+    expect(second).not.toBe(first);
+    expect(await drafts(owner)).toMatchObject([{ id, pictureKey: second }]);
+    expect(await making.change({ id }, { picture: null })).toMatchObject({ id, picture: null });
+    const third = keyOf((await making.picture({ id }, upload())).picture);
+    await making.remove({ id });
+    expect(await making.list()).toEqual([]);
+    expect(broken.keys()).toEqual([first, second, third]);
+    expect(log.mock.calls).toEqual([first, second, third].map(key => [`${key} is unused and could not be deleted: TypeError`]));
+  } finally { log.mockRestore(); }
 }));

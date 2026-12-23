@@ -847,11 +847,13 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
     ["POST", base + "help/bad/messages"], ["POST", base + "help/" + "a".repeat(24) + "/messages/bad/report"],
     ["GET", "games/boat%00"], ["DELETE", base + "playtesters/person%00"], ["GET", base + "clips/wide%00"],
     ["DELETE", base + "clips/upright/5"], ["DELETE", base + "pictures/0%00"], ["DELETE", base + "pictures/01"],
-    ["DELETE", base + "updates/bad%00"], ["PATCH", base + "extras/Frog"], ["PUT", base + "extras/frog%00/picture"], ["POST", base + "extras/a--b/state"], ["PATCH", "page/links/invalid"], ["DELETE", "page/links/link%00"],
+    ["DELETE", base + "updates/bad%00"], ["PATCH", "page/links/invalid"], ["DELETE", "page/links/link%00"],
   ] as const) {
     // No key. If the request reaches authentication it would be a 401.
     expect((await dispatch(new Request(apiUrl + path, { method }))).status).toBe(404);
   }
+  for (const [method, path] of [["PATCH", "Frog"], ["DELETE", "a".repeat(41)], ["PUT", "frog%00/picture"], ["POST", "a--b/state"]] as const)
+    await refusal(new Request(apiUrl + base + "extras/" + path, { method }), 404, "A code has small letters, numbers and dashes, up to 40.");
   for (const [method, path, limit] of [
     ["POST", base + "clips/wide", 30_000_000], ["POST", base + "pictures", 5_000_000],
     ["PUT", base + "look/banner", 5_000_000], ["PUT", base + "extras/frog/picture", 5_000_000], ["POST", base + "extras", 20_000], ["PUT", "page/photo", 5_000_000], ["PUT", "page/banner", 5_000_000],
@@ -945,6 +947,7 @@ it("makes an extra from the terminal, and only for the maker's own game", async 
     expect(await cli(0, "change", "lily-pond", "frog-island", "--price", "4.99")).toBe(`frog-island · ${levels} · Has a picture · In the store${says}\n` +
       `  Your change: Frog Island · Something to keep · $4.99 · You get about $3.18 · Has a picture · Not finished${says}\n`);
     expect(await cli(0, "remove", "lily-pond", "frog-island")).toBe("Deleted. What's in the store stays.\n");
+    expect(await cli(1, "remove", "lily-pond", "frog-island")).toContain("There's no change to delete. Use take-off to take this extra out of the store.");
     expect(await cli(0, "take-off", "lily-pond", "frog-island")).toContain("Out of the store");
     expect(await cli(0, "put-back", "lily-pond", "frog-island")).toContain("In the store");
     expect(await cli(1, "send", "lily-pond", "frog-island")).toContain("npx ruken extras");

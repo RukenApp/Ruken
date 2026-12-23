@@ -2,6 +2,7 @@ import { match } from "../../../params/id.ts";
 import type { RequestEvent } from "@sveltejs/kit";
 import { accountsOf, COMPUTER_WORDS, validHandle } from "../../../features/accounts/accounts.ts";
 import { GameError, isCode, slugProblem, uploadBytes, checkedLength } from "../../../features/games/games.ts";
+import { pickSellingWords } from "../../../lib/words/selling/index.ts";
 
 const JSON_MAX_BYTES = 20_000;
 // Both tables use CUID2. The preview seed supplies stable link and post IDs.
@@ -36,9 +37,9 @@ export function api<Event extends RequestEvent>(handler: (event: Event) => Promi
           (thread !== undefined && !match(thread)) ||
           (message !== undefined && !match(message)) ||
           (talk !== undefined && !match(talk)) ||
-          (code !== undefined && !isCode(code)) ||
           (id !== undefined && !itemId.test(id)))
         throw new GameError("We can't find that game.", 404);
+      if (code !== undefined && !isCode(code)) throw new GameError(pickSellingWords("en").wrong.code, 404);
       response = await handler(event);
     } catch (thrown) {
       if (thrown instanceof Answered) response = thrown.response;

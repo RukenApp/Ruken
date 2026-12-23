@@ -3,9 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path/posix";
 import { execFileSync } from "node:child_process";
 import { COMMANDS } from "../../packages/ruken/cli.js";
-import { PRICES } from "../../packages/ruken/words/extras.js";
 import { slashed } from "../../scripts/paths.ts";
-import { EXTRA_PRICES } from "../../src/features/store/take-home.ts";
 
 const directory = "packages/ruken/parity";
 type Row = { id: string; command: string; mcp: string | null; built: boolean; actions: string[] };
@@ -176,6 +174,9 @@ it("makes extras through the CLI and MCP with the same requests, and sends none 
         shown + "\n  Your change: Big Frog · Season pass until 2027-03-31 · No price yet · No picture · Not finished\n  Levels"],
       ["extras add pond Frog --says Levels --price 2.99", "add_extra", { name: "Frog", says: "Levels", price: "2.99" }, "POST", base,
         { name: "Frog", says: "Levels", priceCents: 299 }, shown],
+      // Ruken alone says which prices there are, so both send whatever was typed.
+      ["extras add pond Frog --price $3.00", "add_extra", { name: "Frog", price: "$3.00" }, "POST", base, { name: "Frog", priceCents: 300 }, shown],
+      ["extras add pond Frog --price three", "add_extra", { name: "Frog", price: "three" }, "POST", base, { name: "Frog", priceCents: null }, shown],
       ["extras change pond frog-island --name Frog --until 2027-03-31", "change_extra", { code, name: "Frog", until: "2027-03-31" }, "PATCH", one,
         { name: "Frog", kind: "pass", lastDay: "2027-03-31" }, shown],
       ["extras change pond frog-island --until none", "change_extra", { code, until: "none" }, "PATCH", one, { kind: "keep" }, shown],
@@ -190,10 +191,9 @@ it("makes extras through the CLI and MCP with the same requests, and sends none 
       const expected = { method, path, body };
       expect(requests.splice(0)).toEqual([expected, expected]);
     }
-    for (const [name, args] of [["add_extra", { name: "Frog", price: "3.00" }], ["add_extra", {}], ["change_extra", { code }], ["send_extra", { code }]] as const)
+    for (const [name, args] of [["add_extra", {}], ["change_extra", { code }], ["send_extra", { code }]] as const)
       expect((await call(name, args)).isError, name).toBe(true);
     expect(requests).toEqual([]);
   } finally { server.stop(true); }
-  expect(PRICES).toEqual([...EXTRA_PRICES]);
   expect(rows.filter(({ command }) => command.startsWith("extras")).some(({ command, mcp }) => /send/.test(command + mcp))).toBe(false);
 });

@@ -50,8 +50,10 @@ export const words = {
   },
   wrong: {
     kind: "Pick what you're selling.", lastDay: "Pick a day from tomorrow to a year from now.", name: "Give it a name of 1 to 40 letters.",
-    code: "Use small letters, numbers and dashes, up to 40.", codeUsed: "Your game already uses that code. Pick another name.",
-    says: "Say what players get, in up to 300 letters.", price: "Pick a price from the list.",
+    code: "A code has small letters, numbers and dashes, up to 40.", codeUsed: "Your game already uses that code. Pick another name.",
+    noCode: "Its code comes from its name, so the name needs a letter from A to Z or a number.",
+    says: "Say what players get, in up to 300 letters.", price: (prices: string) => `Pick one of these prices: ${prices}.`,
+    noChange: "There's no change to delete. Use take-off to take this extra out of the store.",
     how: "Say how to earn it, in up to 80 letters.", unfinished: "Answer every question first.", notSent: "Send your game for a check first.",
     changed: "This changed while you were here. Load the page again.",
   },

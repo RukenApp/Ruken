@@ -2,8 +2,6 @@ import { PREFIX } from "./prefix.js";
 
 /** @param {number} cents */
 const money = cents => `$${(cents / 100).toFixed(2)}`;
-/** What an extra can cost, in cents. Ruken takes no other price. */
-export const PRICES = [99, 199, 299, 399, 499, 699, 999, 1499, 1999, 2499, 2999, 3999];
 
 /** @typedef {{ name: string | null, kind: "keep" | "pass", says: string | null, priceCents: number | null, youGetCents: number | null, picture: string | null, lastDay: string | null, words: string }} Said */
 
@@ -21,7 +19,6 @@ export const extras = {
   summary: "List, add or change what players can buy in your game.",
   empty: "Nothing in the store yet.",
   removed: "Deleted. What's in the store stays.",
-  price: `Pick one of these prices: ${PRICES.map(money).join(", ")}.`,
   /** @param {Said & { code: string | null, sold: number, change: Said | null }} extra */
   row: extra => `${extra.code ?? "No code yet"} · ${said(extra)}` + (extra.sold ? `\n  ${extra.sold} sold` : "") +
     (extra.change ? `\n  Your change: ${said(extra.change)}` : ""),

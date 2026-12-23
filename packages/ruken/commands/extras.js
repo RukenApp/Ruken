@@ -1,6 +1,6 @@
 import { askOrTell } from "../lib/ask.js";
 import { Told } from "../lib/told.js";
-import { extras as words, PRICES } from "../words/extras.js";
+import { extras as words } from "../words/extras.js";
 import { segment, upload } from "./media.js";
 import { plain } from "./social.js";
 
@@ -11,11 +11,8 @@ import { plain } from "./social.js";
 const flags = {
   "--name": name => ({ name }),
   "--says": says => ({ says }),
-  "--price": price => {
-    const priceCents = /^\$?\d+\.\d\d$/.test(price) ? Number(price.replace(/[$.]/g, "")) : 0;
-    if (!PRICES.includes(priceCents)) throw new Told(words.price);
-    return { priceCents };
-  },
+  // Ruken knows the prices and answers with them, so an old version of this never refuses a new one.
+  "--price": price => ({ priceCents: /^\$?\d+\.\d\d$/.test(price) ? Number(price.replace(/[$.]/g, "")) : null }),
   "--until": day => day === "none" ? { kind: "keep" } : { kind: "pass", lastDay: day },
 };
 
