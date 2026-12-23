@@ -57,6 +57,7 @@
     { ...row, kind: "talk", id: "b", title: "Any tips for a very long name of a level that nobody has ever finished before?", about: "Hop Lab", count: 2, own: "yours" },
     { ...row, kind: "maker", id: "c", title: "Send me your password.", about: "Moss Runner", since: "2026-12-17T17:58Z" },
     { ...row, kind: "answer", id: "d", title: "Try the next level.", about: "Hop Lab", since: "2026-12-17T17:59:40Z" },
+    { ...row, kind: "player", id: "m", title: "You're useless. Give up.", about: "Moss Runner", since: "2026-12-17T17:59:50Z" },
   ] };
   const noGames: ReportQueue = { ...reports, rows: reports.rows.slice(1) };
   /** Every room there will be, for each job that sees it (staff spec, section 2.4). */
@@ -86,7 +87,7 @@
 <Story asChild name="ReportsList leave all"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 3, ask: "leave" }} /></Story>
 <Story asChild name="ReportsList take all down"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 1, ask: "down" }} /></Story>
 <Story asChild name="ReportsList some failed"><ReportsList onback={() => {}} view={reports} sample={{ results: ["failed", "gone", "changed", "limited"], said: "3 left up. 4 didn't go through. They're still in the list." }} /></Story>
-<Story asChild name="ReportsList picked again after some failed"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 2, results: ["failed", "limited"], said: "1 taken down. We couldn't confirm 1. Try again." }} /></Story>
+<Story asChild name="ReportsList picked again after some failed"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 2, results: ["failed", "limited"], said: "1 taken down. We couldn't confirm 1." }} /></Story>
 <Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ now: queue.now, rows: [] }} /></Story>
 <Story asChild name="PageCase ready"><PageCase onback={() => {}} view={page} /></Story>
 <Story asChild name="PageCase leave up"><PageCase onback={() => {}} view={page} sample={{ ask: "leave-up" }} /></Story>

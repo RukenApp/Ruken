@@ -26,7 +26,7 @@ export interface Review {
 export type Report = { reason: string; note: string | null; changedAt: Date };
 /** One reported thing. `id` is what its address needs. `about` is its game, or the address of a page. */
 export type ReportRow = Waiting & {
-  kind: "game" | "page" | PostKind | "maker"; id: string; title: string | { stars: number }; about: string | null;
+  kind: "game" | "page" | PostKind | "maker" | "player"; id: string; title: string | { stars: number }; about: string | null;
   /** Who said they would look, when somebody did. A name is null when they left. */
   taken: { you: true } | { you: false; name: string | null } | null;
 };

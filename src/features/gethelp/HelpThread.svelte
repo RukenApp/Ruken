@@ -102,7 +102,8 @@
         <article class:mine={!message.fromMaker}>
           {#if message.fromMaker && thread.photo}<Face src={thread.photo} name="" size="small" />{/if}
           <small>{message.fromMaker ? maker : copy.chat.you} · <time datetime={message.madeAt.toISOString()}>{ago(now - message.madeAt.getTime())}</time></small>
-          <p>{message.hidden ? t.hidden : message.words}</p>
+          {#if message.hidden}<p>{message.fromMaker ? t.hidden : t.hiddenMessage}</p>{/if}
+          {#if message.words !== null}<p>{message.words}</p>{/if}
           {#if message.fromMaker && !message.hidden}
             <Button variant="link" onclick={event => openReport(event, message.id)}>{t.report}</Button>
           {/if}
@@ -117,7 +118,8 @@
           <TextArea label={t.write} bind:value={draft} focusNow disabled={busy}
             error={draft.trim() && !words ? copy.field.count([...draft.trim()].length, 1000) : undefined} />
         </div>
-      {:else if thread.state !== "answered"}
+      {:else if thread.state !== "answered" && (thread.state === "fixed" || thread.messages.some(({ hidden }) => !hidden))}
+        <!-- With all they wrote taken down, the maker has nothing to answer, so nothing says they do. -->
         <p role="status">{t[thread.state](maker)}</p>
       {/if}
       {#if failure}<p role="alert">{failure}</p>{/if}
@@ -140,7 +142,7 @@
     {/if}
   </div>
   {#if target}
-    <HelpReport messageId={target} {reported} failed={start === "report-failed"} onclose={closeReport} onsent={() => reported = true} />
+    <HelpReport to="help/messages/{target}/report" title={t.report} sent={w.report.sent} {reported} failed={start === "report-failed"} onclose={closeReport} onsent={() => reported = true} />
   {/if}
 </section>
 
