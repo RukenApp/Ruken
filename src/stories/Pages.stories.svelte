@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import OpeningScreen from "../features/shell/OpeningScreen.svelte";
+  import HeldPage from "../features/pages/HeldPage.svelte";
   import ParentAnswerPage from "../features/pages/ParentAnswerPage.svelte";
   import ConsentDialog from "../features/shell/ConsentDialog.svelte";
   import ChatThread from "../lib/ui/ChatThread.svelte";
@@ -23,6 +24,7 @@
   // Reference: Game Pass (one message, one action). Words here are sample data a page would pass.
   const { Story } = defineMeta({ title: "Pages/Pages" });
   const legal = pickLegalWords("en");
+  const leaving = { date: new Date("2027-01-05T18:00Z"), maker: true };
   const { privacy } = legal;
   const reading = {
     title: privacy.title, short: privacy.short,
@@ -77,6 +79,10 @@
 <Story asChild name="ParentAnswerPage, yes"><ParentAnswerPage details={teen} done={{ kind: "yes", held: true }} {answer} /></Story>
 <Story asChild name="ParentAnswerPage, no"><ParentAnswerPage details={teen} done={{ kind: "no" }} {answer} /></Story>
 <Story asChild name="ParentAnswerPage, gone"><ParentAnswerPage details={{ kind: "ended" }} {answer} /></Story>
+
+<Story asChild name="HeldPage, paused"><HeldPage {leaving} until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} /></Story>
+<Story asChild name="HeldPage, delete asking"><HeldPage leaving={{ ...leaving, asking: true }} until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} /></Story>
+<Story asChild name="HeldPage, closed"><HeldPage {leaving} until={null} reason="child_safety" onhelp={() => {}} /></Story>
 
 <Story asChild name="SiteFoot"><Stage><SiteFoot /></Stage></Story>
 <Story asChild name="LongRead, Privacy"><Stage><LongRead {...reading} /></Stage></Story>

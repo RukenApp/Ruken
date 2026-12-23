@@ -1,5 +1,5 @@
 import type { PlayFrom } from "./features/play/play.browser.ts";
-import type { Viewer, WaitingSession } from "./features/accounts/accounts.ts";
+import type { HeldSession, Viewer, WaitingSession } from "./features/accounts/accounts.ts";
 import type { Staff } from "./features/staff/staff.ts";
 import type { Consent } from "./features/shell/consent.ts";
 // The types SvelteKit gives every request. The Worker's bindings are read only by the composition root
@@ -27,6 +27,8 @@ declare global {
       /** The live staff session, or null. A staff role without one opens nothing. */
       staff: Staff | null;
       pendingDeletion: WaitingSession | null;
+      /** A suspended person. `viewer` is null, so every read and press takes them for a stranger. */
+      held: HeldSession | null;
       consent: Consent;
     }
   }

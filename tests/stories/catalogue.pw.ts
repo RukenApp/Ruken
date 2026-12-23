@@ -386,33 +386,38 @@ for (const story of stories) {
     // press hides it, as it should, so pad.pw.ts drives it with the stand-in pad alone.
     if (story.tags?.includes("pad-only")) return;
 
-    test("keys and the gamepad reach every control, with the ring showing", async ({ page }) => {
-      await plugInPad(page);
-      await page.setViewportSize(LAYOUTS[3]);
-      await page.goto(storyPath(story.id));
-      await settled(page);
-      await page.keyboard.press(tabKey(page));
-      const ring = await page.evaluate(() => {
-        const focused = document.activeElement;
-        if (!(focused instanceof HTMLElement) || focused === document.body) return null;
-        // A field draws its ring on the box around it (`.box:has(input:focus-visible)`), so the ring may sit on the
-        // control or on one of the two boxes that hold it.
-        const holders = [focused, focused.parentElement, focused.parentElement?.parentElement];
-        const drawn = holders.find((el) => el instanceof HTMLElement && getComputedStyle(el).outlineStyle !== "none");
-        return { visible: focused.matches(":focus-visible"), outline: drawn ? "drawn" : "none" };
+    // One pixel to the point: a walk asks only where the focus goes, and at Safari's double density WebKit on CI spends most
+    // of it drawing. The layout test above keeps the double density, where a fraction of a point can show.
+    test.describe(() => {
+      test.use({ deviceScaleFactor: 1 });
+      test("keys and the gamepad reach every control, with the ring showing", async ({ page }) => {
+        await plugInPad(page);
+        await page.setViewportSize(LAYOUTS[3]);
+        await page.goto(storyPath(story.id));
+        await settled(page);
+        await page.keyboard.press(tabKey(page));
+        const ring = await page.evaluate(() => {
+          const focused = document.activeElement;
+          if (!(focused instanceof HTMLElement) || focused === document.body) return null;
+          // A field draws its ring on the box around it (`.box:has(input:focus-visible)`), so the ring may sit on the
+          // control or on one of the two boxes that hold it.
+          const holders = [focused, focused.parentElement, focused.parentElement?.parentElement];
+          const drawn = holders.find((el) => el instanceof HTMLElement && getComputedStyle(el).outlineStyle !== "none");
+          return { visible: focused.matches(":focus-visible"), outline: drawn ? "drawn" : "none" };
+        });
+        expect(ring, "Tab reached nothing").not.toBeNull();
+        expect(ring?.visible).toBe(true);
+        expect(ring?.outline, "the ring is drawn").not.toBe("none");
+        if (story.title === "Play/PlayScreen" && await page.locator("[data-play-card]").count()) {
+          const controls = page.locator("[data-play-card] :is(button, textarea):enabled");
+          await controls.last().press(tabKey(page));
+          await expect(controls.first()).toBeFocused();
+          await checkRing(page, "[data-play-card]");
+          await page.keyboard.press("Shift+" + tabKey(page));
+          await expect(controls.last()).toBeFocused();
+        }
+        await padReachesEverything(page);
       });
-      expect(ring, "Tab reached nothing").not.toBeNull();
-      expect(ring?.visible).toBe(true);
-      expect(ring?.outline, "the ring is drawn").not.toBe("none");
-      if (story.title === "Play/PlayScreen" && await page.locator("[data-play-card]").count()) {
-        const controls = page.locator("[data-play-card] :is(button, textarea):enabled");
-        await controls.last().press(tabKey(page));
-        await expect(controls.first()).toBeFocused();
-        await checkRing(page, "[data-play-card]");
-        await page.keyboard.press("Shift+" + tabKey(page));
-        await expect(controls.last()).toBeFocused();
-      }
-      await padReachesEverything(page);
     });
 
     test("Enter and Space press the control Tab reaches", async ({ page }) => {
