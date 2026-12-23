@@ -5,7 +5,7 @@
   import SignInAskCard from "../../../lib/ui/SignInAskCard.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
-  import LinkButton from "./LinkButton.svelte";
+  import LinkButton from "../LinkButton.svelte";
   import PickClip from "./PickClip.svelte";
   import type { HomePick } from "./picks.ts";
 
