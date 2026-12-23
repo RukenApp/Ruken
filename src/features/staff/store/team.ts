@@ -1,6 +1,7 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { heldAt } from "../../accounts/accounts.ts";
 import { receipted } from "../../actions/actions.ts";
 import { appendRecord, blot, recordLines, type Detail, type Press, type StaffJob } from "../../record/record.ts";
 import { inJob, rolesOf, TICK_ROOMS, type Tick } from "../jobs.ts";
@@ -84,8 +85,6 @@ export async function lockStanding(tx: Tx, id: string) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id} FOR NO KEY UPDATE`;
   return readPerson(tx, id);
 }
-/** A hold that is on at this time. */
-export const heldAt = (at: Date) => ({ liftedAt: null, OR: [{ until: null }, { until: { gt: at } }] });
 /** Why an account can't come onto staff. Call it with the account locked. */
 async function barred(tx: Tx, id: string, at: Date): Promise<TeamRefusal | null> {
   const user = await tx.user.findUnique({ where: { id }, select: { status: true,

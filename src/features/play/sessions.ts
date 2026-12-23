@@ -69,8 +69,7 @@ export async function recordBeat(
   if (expected.length !== 32 || !timingSafeEqual(sha256(input.token), expected)) return "unknown";
   const now = clock.epochMs();
   if (now > session.startedAt.getTime() + PLAY_SESSION_LIFE_MS) return "over";
-  const recorded = await repository.appendBeat({
+  return repository.appendBeat({
     sessionId: input.sessionId, receivedAt: new Date(now), attentive: input.attentive,
   }, BEAT_TOO_SOON_MS);
-  return recorded ? "recorded" : "too_soon";
 }
