@@ -1203,7 +1203,7 @@ Under the overnight directive of `2026-12-21T02:17:42Z` and the rule of 2026-12-
 | **Gate 6** (the owner's words) | The Cookies line for `rk_staff` (Unit B); the Privacy lines (proposed in the [hand-back](#gate-6-hand-back-for-the-owner), not on the page yet); every notice; `/held`; the two switch lines. What shipped left the four legal values unmoved | The owner reads them before Slice 12; then one PR bumps the dates and sets `OWNER_READ` |
 | **Child safety** | Decided on 2026-12-22: "we lock the file, quarantine, and report" (section 5.5). Left: the Privacy page says a deleted account's picture and phone number go, and a locked case keeps both. Unit H3 proposes the sentence; the owner reads it with Gate 6 | The case is kept and the page doesn't say so yet |
 | **How long a browser keeps a photo or banner** | A year today, `immutable`, so a locked one can stay in a browser that showed it (section 5.5). Proposed: one hour for photos and banners, asked again by its tag, which costs one small request an hour for each picture a person sees | A year, as today |
-| **The owner's own first step** | After Unit B, the owner's next visit to `/staff` asks them to set up a code app | Nothing is lost if they wait. If the phone is lost, `POST /jobs/staff-code-reset` |
+| **The owner's own first step** | After Unit B, the owner's next visit to `/staff` asks them to set up a code app | Nothing is lost if they wait. [Owner's first sign-in to staff](../owner-first-sign-in.md) has every step. If the phone is lost, `POST /jobs/staff-code-reset` |
 
 ### Decisions taken at their recommended default
 

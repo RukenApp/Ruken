@@ -111,7 +111,7 @@ stateDiagram-v2
   password --> out: "You're not on staff any more" (.out)
 ```
 
-As built: a separate staff sign-in on top of the member's own, 12 hours at most, ended after 30 minutes without use, and ended at once by signing out of Ruken, a reset, a pause or leaving staff. Five wrong codes in 15 minutes lock it for 15 minutes. A Lead or the Owner resets a lost code app, and only the Owner resets a Lead's. Nobody on staff can reset the Owner's: [Owner lost their phone](../owner-lost-phone.md) says how. The back-up codes the mockup draws for the Owner are not built.
+As built: a separate staff sign-in on top of the member's own, 12 hours at most, ended after 30 minutes without use, and ended at once by signing out of Ruken, a reset, a pause or leaving staff. Five wrong codes in 15 minutes lock it for 15 minutes. A Lead or the Owner resets a lost code app, and only the Owner resets a Lead's. Nobody on staff can reset the Owner's: [Owner lost their phone](../owner-lost-phone.md) says how. The Owner's very first time is in [Owner's first sign-in to staff](../owner-first-sign-in.md). The back-up codes the mockup draws for the Owner are not built.
 
 ### A thing to check (a game, a change, a fan clip, a tick, a hidden picture)
 
