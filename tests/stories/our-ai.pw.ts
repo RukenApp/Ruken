@@ -17,7 +17,7 @@ async function open(page: Page, name: string, width = 360, height = 640) {
 const spot = (page: Page) => page.locator(`[data-spot="${B}"]`);
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 /** The room with the review answered, or with a limit. */
-const room = ({ agreed = null, limit = 40_000 }: { agreed?: boolean | null; limit?: number }) => ({
+const room = ({ agreed = null, limit = 40_000 }: { agreed?: boolean | null; limit?: number } = {}) => ({
   spots: [{ id: B, at: "2026-12-16T18:00:00Z", agreed, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: "Frog Inn", words: "Free coins", changed: false, href: null } }],
   rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, state: "fine", checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" } },

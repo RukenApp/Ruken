@@ -1,4 +1,5 @@
-import { chicagoDayOf, chicagoStartOf, systemClock } from "../../../lib/clock.ts";
+import { chicagoStartOf } from "../../../lib/chicago-day.ts";
+import { chicagoDayOf, systemClock } from "../../../lib/clock.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";

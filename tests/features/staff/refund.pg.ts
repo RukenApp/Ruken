@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import type { AccountView, DeskView, RefundView } from "../../../src/features/staff/staff.browser.ts";
+import { rolesOf } from "../../../src/features/staff/jobs.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -12,7 +15,8 @@ let database: TestDatabase, db: TestDatabase["prisma"], made = 0;
 beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
-  for (const [id, name] of [[kai, "Kai"], [noor, "Noor"], [theo, "Theo"]] as const) await db.user.create({ data: { id, name, email: name + "@example.test" } });
+  for (const [id, name] of [[kai, "Kai"], [noor, "Noor"], [theo, "Theo"]] as const)
+    await db.user.create({ data: { id, name, email: name + "@example.test", staffAssignments: { create: rolesOf("lead").map(role => ({ role })) } } });
 }, 60_000);
 beforeEach(async () => {
   await db.rateLimit.deleteMany();
@@ -29,7 +33,7 @@ const member = async (more: object = {}) => {
 const order = (id: string, over: object = {}) => ({ payment: "pay-2-" + id, reason: "twice", step: "refund", ...over });
 const second = (id: string, over: object = {}) => order(id, { payment: "pay-1-" + id, step: "ask", ...over });
 const event = (staff: Staff, id: string, production: boolean, request?: Request) => ({ request, url: new URL(origin), params: { id }, locals: {
-  root: { auth: { baseURL: origin, secret: "test", production } }, viewer: { userId: staff.userId, name: "Kai" }, staff } }) as never;
+  root: { auth: { baseURL: origin, secret: "test", production }, ai: { decisions: createOffDecisions(), writer: createOffWriter() } }, viewer: { userId: staff.userId, name: "Kai" }, staff } }) as never;
 async function press(staff: Staff, id: string, body: object, { key = crypto.randomUUID() as string, from = origin, production = false } = {}) {
   const { POST } = await import("../../../src/routes/api/staff/accounts/[id=id]/refund/+server.ts");
   const request = new Request(origin, { method: "POST", body: JSON.stringify(body), headers: { origin: from, "content-type": "application/json", "Idempotency-Key": key } });
