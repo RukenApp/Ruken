@@ -442,7 +442,7 @@ it("lets nobody decide on their own picture or link, unless they are the only on
   expect(await db.staffRecord.findMany({ select: { actorId: true, doneAlone: true } })).toEqual(waiting.map(() => ({ actorId: "member", doneAlone: true })));
   // Someone else's needs no such mark.
   await edit(off).photo(jpeg);
-  expect(await showHeld((await check("photo")).id, press, files, clock)).toBe("done");
+  expect(await showHeld((await check("photo")).id, { ...press, doneAlone: false }, files, clock)).toBe("done");
 });
 
 it("says someone's own upload that never finished is their own, before it says it has no file", async () => {
