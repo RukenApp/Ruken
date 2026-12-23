@@ -1,7 +1,7 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import { systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
-import { APPEAL_KINDS, APPEAL_LONGEST, appealLimit, APPEALS_BY_ID, empty, fieldsOf, noStore, type AppealKind } from "../../actions/actions.ts";
+import { APPEAL_KINDS, APPEAL_LONGEST, appealLimit, APPEALS_BY_ID, empty, fieldsOf, LOOK_KINDS, noStore, type LookKind } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { may } from "../jobs.ts";
 import { answerAppeal, appealState, appealsWaiting, askAbout, lookSeat, namesOf, openAppeals, takeLook } from "../repository.ts";
@@ -50,9 +50,9 @@ export async function askLookAgain({ locals, request }: Pick<RequestEvent, "loca
 }
 
 /** The kinds this person could look at again. A suspension is for those who may lift one. */
-function kindsFor({ staff }: Pick<Access, "staff">): readonly AppealKind[] {
+function kindsFor({ staff }: Pick<Access, "staff">): readonly LookKind[] {
   const can = (power: "lift" | "reports") => may(staff.job, staff.ticks, power);
-  return APPEAL_KINDS.filter(kind => can(kind === "hold" ? "lift" : "reports"));
+  return LOOK_KINDS.filter(kind => can(kind === "hold" ? "lift" : "reports"));
 }
 
 /** How many asks wait for this person's job, for the rooms that link to them. */

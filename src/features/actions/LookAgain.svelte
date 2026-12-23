@@ -7,11 +7,13 @@
   import Button from "../../lib/ui/Button.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickActionWords } from "../../lib/words/actions/index.ts";
-  import { send, type AppealKind, type AppealState } from "./actions.browser.ts";
+  import { send, type AppealState, type LookKind } from "./actions.browser.ts";
 
   type Sample = { open?: boolean; typed?: string; now?: "sending" | "failed"; problem?: string };
-  let { kind, id, known, asked, kept, phase = $bindable("ready"), sample }: {
-    kind: AppealKind; /** For a link or a post, which a person has more than one of. */ id?: string;
+  let { kind, id, to, known, asked, kept, phase = $bindable("ready"), sample }: {
+    kind: LookKind; /** For a link or a post, which a person has more than one of. */ id?: string;
+    /** Sends the words another way, as the Studio does for a game. It answers with what went wrong in words, when it has them. */
+    to?: (words: string) => Promise<{ status: number; problem?: string }>;
     /** Where the ask stands, when the page knows already. Left out, it is asked for. Null is nothing to ask about. */
     known?: AppealState | null;
     /** What is said once it is sent and once it was kept, where the usual words don't fit. */
@@ -38,13 +40,14 @@
     if (now === "sending") return;
     now = "sending";
     problem = undefined;
-    let status = 0;
+    let status = 0, said: string | undefined;
     try {
-      ({ status } = await send("/api/appeals", { method: "POST", body: { kind, id, words: why } },
+      if (to) ({ status, problem: said } = await to(why));
+      else ({ status } = await send("/api/appeals", { method: "POST", body: { kind, id, words: why } },
         ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch));
     } catch { /* It may have been kept. A second try then answers 409, which is the same news. */ }
     if (status !== 200 && status !== 409) {
-      problem = status === 429 ? w.later : status === 404 ? w.gone : undefined;
+      problem = status === 429 ? w.later : status === 404 ? w.gone : said;
       now = "failed";
       return;
     }

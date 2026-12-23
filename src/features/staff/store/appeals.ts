@@ -3,7 +3,8 @@ import { prisma } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { heldAt, undoHold } from "../../accounts/accounts.ts";
-import { APPEAL_KINDS, keepAppeal, ownOf, type AppealKind, type AppealState, type Whose } from "../../actions/actions.ts";
+import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type LookKind, type Whose } from "../../actions/actions.ts";
+import { gamesRepository, undoTakeDown } from "../../games/games.ts";
 import { undoRefusal, undoTakedown, WAITING } from "../../profiles/profiles.ts";
 import { appendRecord, blot, tell, type Press } from "../../record/record.ts";
 import { undoHidden } from "../../reviews/reviews.ts";
@@ -12,7 +13,8 @@ import { may, type Power } from "../jobs.ts";
 import { aloneWith, stillOnStaff, type Presser } from "../repository.ts";
 
 // Look again (staff spec, section 4.3): what a player asked about, and the second look at it. An ask names the decision and not
-// the thing. A game's ask waits with the game in To check, and that room answers it, so it is never read here.
+// the thing. A maker's ask is about a `GameReview`. One about a take-down is answered here. One about a game that was sent back
+// waits with the game in To check, and that room answers it, so it is no decision here.
 
 type Tx = Prisma.TransactionClient;
 const now = () => new Date(systemClock.epochMs());
@@ -23,13 +25,15 @@ export interface Decision {
   owner: string;
   /** Everyone who made the first call. Closing an account for good takes two. */
   first: [string, ...string[]];
-  at: Date; reason: string;
+  at: Date;
+  /** Its code. For a game, the words the maker was told. */
+  reason: string;
   /** What staff wrote about it then. */
   note: string | null;
   /** The game a post is on, by its maker, whose own case it is too. */
   maker?: string;
   /** Who may look again, and the room its line is under. */
-  power: Power; room: "safety" | "reports" | "held";
+  power: Power; room: "safety" | "reports" | "held" | "games";
   /** What the line is about: the thing itself, so the record finds it with the first call. */
   subject: { subjectKind: string; subjectId: string };
   /** What it was, as far as Ruken still has it: the words, an address, or a day a suspension ends. */
@@ -39,7 +43,7 @@ export interface Decision {
 
 const POSTS = ["review", "answer", "talk", "reply"] as const;
 type PostKind = (typeof POSTS)[number];
-const isPost = (kind: AppealKind): kind is PostKind => POSTS.some(one => one === kind);
+const isPost = (kind: LookKind): kind is PostKind => POSTS.some(one => one === kind);
 /** A post can be taken down again after it came back, which is another decision. */
 const postDecision = (id: string, hiddenAt: Date) => id + "." + hiddenAt.getTime();
 const postIn = (subjectId: string) => subjectId.split(".")[0]!;
@@ -65,7 +69,7 @@ async function postOf(db: Tx, kind: PostKind, id: string) {
  * asked about, because a person looks at it anyway. A suspension for harming a child, and a picture kept for the police, which
  * has no row, read the same as one that never was.
  */
-async function decisionOf(db: Tx, kind: AppealKind, id: string, at: Date): Promise<Decision | null> {
+async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise<Decision | null> {
   if (kind === "hold") {
     const row = await db.accountHold.findFirst({ where: { id, reason: { not: "child_safety" }, ...heldAt(at) },
       select: { userId: true, kind: true, reason: true, fromAt: true, until: true, madeById: true, strike: { select: { note: true } } } });
@@ -80,6 +84,13 @@ async function decisionOf(db: Tx, kind: AppealKind, id: string, at: Date): Promi
       select: { pageUserId: true, reason: true, note: true, byId: true, at: true, page: { select: { makerPage: { select: { handle: true } } } } } });
     return row && { owner: row.pageUserId, first: [row.byId], at: row.at, reason: row.reason, note: row.note, power: "reports", room: "reports",
       subject: { subjectKind: "page", subjectId: row.pageUserId }, shown: null, handle: row.page.makerPage?.handle };
+  }
+  if (kind === "game") {
+    const row = await db.gameReview.findFirst({ where: { id, decision: "taken_down", game: { state: "taken_down" } }, select: { staffUserId: true, decidedAt: true,
+      game: { select: { id: true, name: true, makerUserId: true, stateReason: true, reviews: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } } } } });
+    if (!row || row.game.reviews[0]?.id !== id) return null;
+    return { owner: row.game.makerUserId, first: [row.staffUserId], at: row.decidedAt, reason: row.game.stateReason ?? "", note: null, power: "reports", room: "games",
+      subject: { subjectKind: "game", subjectId: row.game.id }, shown: row.game.name };
   }
   if (isPost(kind)) {
     const thing = postIn(id), row = await postOf(db, kind, thing);
@@ -130,12 +141,12 @@ export async function askAbout(userId: string, kind: AppealKind, thing: string |
 
 const COLUMNS = { id: true, userId: true, subjectKind: true, subjectId: true, words: true, askedAt: true } as const;
 type Row = Prisma.AppealGetPayload<{ select: typeof COLUMNS }>;
-export type OpenAppeal = Omit<Row, "subjectKind" | "subjectId"> & { kind: AppealKind; decision: Decision };
+export type OpenAppeal = Omit<Row, "subjectKind" | "subjectId"> & { kind: LookKind; decision: Decision };
 /** Each reads its thing again, so a page of them is short. */
 const MOST = 50;
 
 /** The asks of these kinds that wait and whose decision still stands. Asks about oneself are for the others. */
-const waitingSql = (kinds: readonly AppealKind[], viewer: string, at: Date) => Prisma.sql`
+const waitingSql = (kinds: readonly LookKind[], viewer: string, at: Date) => Prisma.sql`
   FROM "Appeal" a JOIN "User" u ON u.id = a."userId" AND u.status = 'active'
   WHERE a."decidedAt" IS NULL AND a."userId" <> ${viewer} AND a."subjectKind" = ANY(${[...kinds]}::text[]) AND CASE
     WHEN a."subjectKind" = 'hold' THEN EXISTS (SELECT 1 FROM "AccountHold" h WHERE h.id = a."subjectId" AND h."liftedAt" IS NULL
@@ -146,21 +157,22 @@ const waitingSql = (kinds: readonly AppealKind[], viewer: string, at: Date) => P
     WHEN a."subjectKind" = 'answer' THEN EXISTS (SELECT 1 FROM "ReviewAnswer" p WHERE p."reviewId" = split_part(a."subjectId", '.', 1) AND p."hiddenAt" IS NOT NULL)
     WHEN a."subjectKind" = 'talk' THEN EXISTS (SELECT 1 FROM "Talk" p WHERE p.id = split_part(a."subjectId", '.', 1) AND p."hiddenAt" IS NOT NULL)
     WHEN a."subjectKind" = 'reply' THEN EXISTS (SELECT 1 FROM "TalkReply" p WHERE p.id = split_part(a."subjectId", '.', 1) AND p."hiddenAt" IS NOT NULL)
+    WHEN a."subjectKind" = 'game' THEN EXISTS (SELECT 1 FROM "GameReview" r JOIN "Game" g ON g.id = r."gameId" WHERE r.id = a."subjectId" AND r.decision = 'taken_down' AND g.state = 'taken_down')
     ELSE false END`;
 
 /** How many wait. */
-export async function appealsWaiting(kinds: readonly AppealKind[], viewer: string): Promise<number> {
+export async function appealsWaiting(kinds: readonly LookKind[], viewer: string): Promise<number> {
   const [row] = await prisma().$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n ${waitingSql(kinds, viewer, now())}`;
   return row?.n ?? 0;
 }
 
 /** The ones that waited longest, first. */
-export async function openAppeals(kinds: readonly AppealKind[], viewer: string): Promise<OpenAppeal[]> {
+export async function openAppeals(kinds: readonly LookKind[], viewer: string): Promise<OpenAppeal[]> {
   const db = prisma(), at = now();
   const ids = await db.$queryRaw<{ id: string }[]>`SELECT a.id ${waitingSql(kinds, viewer, at)} ORDER BY a."askedAt", a.id LIMIT ${MOST}`;
   const rows = await db.appeal.findMany({ where: { id: { in: ids.map(({ id }) => id) } }, orderBy: [{ askedAt: "asc" }, { id: "asc" }], select: COLUMNS });
   return (await Promise.all(rows.map(async ({ subjectKind, subjectId, ...row }) => {
-    const kind = subjectKind as AppealKind, decision = await decisionOf(db, kind, subjectId, at);
+    const kind = subjectKind as LookKind, decision = await decisionOf(db, kind, subjectId, at);
     return decision ? [{ ...row, kind, decision }] : [];
   }))).flat();
 }
@@ -182,9 +194,10 @@ const LOOKS = { max: 60, windowMs: 3_600_000 };
 export const takeLook = (userId: string) => createRateLimiter(prisma(), systemClock).hit("api:staff:appeal:" + userId, LOOKS);
 
 /** Holds the thing an ask is about, in the order the feature that owns it takes its own rows. An account's row comes with `stillOnStaff`. */
-async function lock(tx: Tx, kind: AppealKind, userId: string, subjectId: string) {
+async function lock(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
   const id = postIn(subjectId);
   if (kind === "page" || kind === "photo" || kind === "banner" || kind === "link") await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+  if (kind === "game") await tx.$queryRaw`SELECT id FROM "Game" WHERE id = (SELECT "gameId" FROM "GameReview" WHERE id = ${id}) FOR UPDATE`;
   if (kind === "review" || kind === "answer") await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
   if (kind === "talk") await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${id} FOR UPDATE`;
   if (kind === "reply") {
@@ -195,10 +208,11 @@ async function lock(tx: Tx, kind: AppealKind, userId: string, subjectId: string)
 
 type Undo = { by: string; at: Date; phoneKey: Uint8Array };
 /** Takes the first call back, the way the feature that owns the thing does. */
-async function undo(tx: Tx, kind: AppealKind, subjectId: string, { by, at, phoneKey }: Undo) {
+async function undo(tx: Tx, kind: LookKind, subjectId: string, decision: Decision, { by, at, phoneKey }: Undo) {
   const id = postIn(subjectId);
   if (kind === "hold") await undoHold(tx, id, { by, at, phoneKey });
   else if (kind === "page") await undoTakedown(tx, id, by, at);
+  else if (kind === "game") await undoTakeDown(decision.subject.subjectId, gamesRepository(prisma(), tx));
   else if (kind === "review" || kind === "answer") await undoHidden(tx, kind, id);
   else if (kind === "talk" || kind === "reply") await undoHiddenPost(tx, kind === "talk" ? { talkId: id } : { replyId: id });
   else await undoRefusal(tx, id, by, at);
@@ -210,7 +224,7 @@ async function undo(tx: Tx, kind: AppealKind, subjectId: string, { by, at, phone
  */
 export const answerAppeal = (id: string, { staff, press }: { staff: Presser; press: Press }, { change, why, phoneKey }: { change: boolean; why: string; phoneKey: Uint8Array }) =>
   prisma().$transaction(async (tx): Promise<"missing" | "changed" | null> => {
-    const ask = await tx.appeal.findUnique({ where: { id }, select: COLUMNS }), kind = APPEAL_KINDS.find(one => one === ask?.subjectKind);
+    const ask = await tx.appeal.findUnique({ where: { id }, select: COLUMNS }), kind = LOOK_KINDS.find(one => one === ask?.subjectKind);
     if (!ask || !kind || ask.userId === staff.userId) return "missing";
     await lock(tx, kind, ask.userId, ask.subjectId);
     if (!await stillOnStaff(tx, staff, kind === "hold" ? ask.userId : undefined)) return "missing";
@@ -223,10 +237,10 @@ export const answerAppeal = (id: string, { staff, press }: { staff: Presser; pre
     const { count } = await tx.appeal.updateMany({ where: { id, decidedAt: null },
       data: { decision: change ? "changed" : "kept", decidedById: staff.userId, decidedAt: at, why: said, doneAlone } });
     if (!count) return "changed";
-    if (change) await undo(tx, kind, ask.subjectId, { by: staff.userId, at, phoneKey });
+    if (change) await undo(tx, kind, ask.subjectId, decision, { by: staff.userId, at, phoneKey });
     await appendRecord(tx, { actor: "person", ...press, why: said, doneAlone, at, action: change ? "appeal.change" : "appeal.keep", room: decision.room, ...decision.subject });
     // A picture's file is gone, so the person hears that they can pick it again.
     const reason = change && (kind === "photo" || kind === "banner") ? "pick_again" : undefined;
-    await tell(tx, { userId: ask.userId, at, kind: change ? "appeal_changed" : "appeal_kept", aboutGame: false, reason });
+    await tell(tx, { userId: ask.userId, at, kind: change ? "appeal_changed" : "appeal_kept", aboutGame: kind === "game", reason });
     return null;
   });

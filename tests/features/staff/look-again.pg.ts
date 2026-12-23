@@ -366,8 +366,9 @@ it("lists nobody's ask who is gone, a maker's ask about a game with the games, a
   for (const { owner, about } of [first, second, left]) await ask(owner, about);
   await db.user.update({ where: { id: left.owner }, data: { status: "pending_deletion" } });
   const { id } = await db.appeal.create({ data: { userId: first.owner, subjectKind: "game", subjectId: "a-game-review", words: "Look again.", askedAt: new Date() } });
+  // It waits with its game, in To check.
   expect((await room("ava")).map(({ who }) => who.id)).toEqual([first.owner, second.owner]);
-  expect([await counted("ava"), await answer("ava", id)]).toEqual([2, 404]);
+  expect([await counted("ava"), await answer("ava", id)]).toEqual([2, 409]);
 });
 
 it("needs a why and one of the two answers, sixty an hour, and is for staff with the job", async () => {

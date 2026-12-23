@@ -165,10 +165,13 @@ async function send(store: GameStore, game: MakerGame, clock: Clock, live: boole
   const pendingPullId = game.pendingPullId ?? (live ? game.livePullId : game.newestPullId);
   if (!pendingPullId || !await store.ownsPull(game.id, pendingPullId)) throw new GameError(w.noPull);
   await store.save(game.id, {
-    pendingPullId, pendingSince: now(clock), changedAt: changed(game, clock),
+    pendingPullId, pendingSince: now(clock), changedAt: changed(game, clock), toFix: [],
     ...(!live && { state: "waiting", ...content, ...facts }),
   });
 }
+
+/** Sends a game that was sent back again as it is, with nothing fixed, for a person to look at. */
+export const sendAsIs = (store: GameStore, game: MakerGame, clock: Clock) => send(store, { ...game, toFix: [] }, clock, game.state === "live");
 
 async function leaveLive(store: GameStore, game: MakerGame, state: "taken_off" | "taken_down", reason: string | null) {
   const keys = await store.discardHeld(game.id);
@@ -416,6 +419,18 @@ export function applyDecision(id: string, decision: Decision, clock: Clock = sys
     const unused = live ? await store.promoteMedia(id, at) : [];
     if (game.heldBannerKey && game.bannerKey && game.bannerKey !== game.heldBannerKey) unused.push(game.bannerKey);
     return unused;
+  });
+}
+
+/**
+ * Takes back a take-down, as Put it back does for a game its maker took off: players have it again as it was. One whose files are
+ * gone is off Ruken, and its maker puts it back. False when it isn't down.
+ */
+export function undoTakeDown(id: string, repository = gamesRepository()) {
+  return repository.byId(id, async (store, game) => {
+    if (game.state !== "taken_down") return false;
+    await store.save(id, { state: canPutBack({ ...game, state: "taken_off" }) ? "live" : "taken_off", stateReason: null });
+    return true;
   });
 }
 

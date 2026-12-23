@@ -1,10 +1,26 @@
-import { redirect } from "@sveltejs/kit";
+import { error, fail, redirect } from "@sveltejs/kit";
 import { createChecks } from "../../../../features/checks/checks.ts";
 import { gameFilesOf } from "../../../../features/gamefiles/gamefiles.ts";
-import { recordClips, testPlayPullId } from "../../../../features/games/games.ts";
+import { GameError, recordClips, testPlayPullId } from "../../../../features/games/games.ts";
 import { roomGame, summary } from "../../../../features/studio/studio.ts";
 import { owned } from "../../studio.server.ts";
-import type { PageServerLoad } from "./$types";
+import type { Actions, PageServerLoad } from "./$types";
+
+export const actions: Actions = {
+  /** Asks a different person to look at a game staff sent back or took down. `POST /api/v1/games/[game]/appeal` is its twin. */
+  "look-again": async event => {
+    if (event.request.headers.get("origin") !== event.url.origin) error(403);
+    const { userId, game } = await owned(event, event.params.game);
+    const form = await event.request.formData();
+    try {
+      await createChecks(event.locals.root).askAgain(userId, game.slug, form.get("words"));
+    } catch (e) {
+      if (!(e instanceof GameError)) throw e;
+      return fail(e.status, { problem: e.message });
+    }
+    return { asked: true };
+  },
+};
 
 export const load: PageServerLoad = async event => {
   const owner = await owned(event, event.params.game);

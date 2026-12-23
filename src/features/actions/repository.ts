@@ -24,8 +24,8 @@ interface Receipt {
 
 /** Each person's asks to look again in a day, whatever they are about. Makers and players share it. */
 const APPEALS = { max: 5, windowMs: 86_400_000 };
-export const appealLimit = (userId: string, clock: Clock = systemClock) =>
-  createRateLimiter(prisma(), clock).hit("api:appeal:" + userId, APPEALS);
+export const appealLimit = (userId: string, clock: Clock = systemClock, db = prisma()) =>
+  createRateLimiter(db, clock).hit("api:appeal:" + userId, APPEALS);
 
 /**
  * Keeps an ask to look again at one decision. `subjectId` is the decision's own id, and not the thing's: something taken down

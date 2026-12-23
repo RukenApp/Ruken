@@ -30,7 +30,8 @@ export const words = {
   // Nobody decides a case of their own, unless nobody else on staff can.
   own: { yours: "This is yours, so someone else decides.", reported: "You reported this, or something under it, so someone else decides.",
     on_your_game: "This is on your game, so someone else decides.",
-    part_yours: "Something under this is yours, so someone else decides." },
+    part_yours: "Something under this is yours, so someone else decides.",
+    first_call: "You made the first call, so someone else has to look." },
   conflict: "This post changed. Open it again to read the latest version.",
   failed: "We couldn’t confirm your decision. Try again.",
 
@@ -293,7 +294,7 @@ export const words = {
     changed: "Changed. We told them.", kept: "Kept. We told them.", none: "Nobody is asking us to look again.",
     was: "What it was", until: (day: string) => `Off until ${day}`, forGood: "Gone for good", noted: "What we wrote then", say: "Say why",
     noPicture: "We deleted the picture when we said no. If you change the call, they can pick it again.",
-    strikeToo: "If a strike paused the account, that strike goes too.", numberToo: "Their account opens again, and so does their phone number.",
+    strikeToo: "If a strike paused the account, that strike goes too.", gameToo: "The game goes back on Ruken.", numberToo: "Their account opens again, and so does their phone number.",
   },
   held: {
     title: "Held", filters: { everything: "Everything", pictures: "Pictures", links: "Links", posts: "Posts" },

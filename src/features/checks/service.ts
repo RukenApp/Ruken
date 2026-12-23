@@ -2,16 +2,16 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, type Decision } from "../games/games.ts";
-import type { Decider } from "../actions/actions.ts";
+import type { AppealState, Decider } from "../actions/actions.ts";
 import type { NewLine, Press } from "../record/record.ts";
 import { acceptanceWords } from "./acceptance.ts";
 import { sendDay } from "./decision-day.ts";
 import type { Call, ReviewSnapshot } from "./ports.ts";
-import { checksRepository } from "./repository.ts";
+import { askable, checksRepository } from "./repository.ts";
 import { heldParts, lookAnswer, standing, type Case } from "./review.ts";
 import type { ReviewOrder } from "./review-order.ts";
 import { dayWords, decisionDaysDue, nextDecisionDay } from "./seats.ts";
-import { makerWords, noteProblem, partsProblem } from "./send-back.ts";
+import { makerWords, noteProblem, NOTE_LETTERS, partsProblem } from "./send-back.ts";
 import { mayCheck, mayReadReports, ownerPhone } from "./staff.ts";
 
 const words = pickMakerWords("en").checks;
@@ -202,6 +202,15 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return { says };
   }
 
+  /** A maker asks a different person to look at a game staff sent back or took down. */
+  async function askAgain(userId: string, slug: string, said: unknown) {
+    const why = typeof said === "string" ? said.trim() : "";
+    if (!why || why.includes("\0")) throw new GameError(words.askWhy);
+    if ([...why].length > NOTE_LETTERS) throw new GameError(words.long);
+    if (!(await rows.askLimit(userId)).allowed) throw new GameError(words.askLater, 429);
+    await rows.askAgain(userId, slug, why);
+  }
+
   async function review(order: ReviewOrder) {
     const userId = await rows.firstGameStaff();
     if (!userId) throw new GameError(words.noStaff, 409);
@@ -242,12 +251,13 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     const waiting = pending ? words.waiting(first ? dayWords(nextDecisionDay(now())!.day) : null) : null;
     const fixes = !pending && newest?.decision === "sent_back" && ["live", "sent_back"].includes(game.state)
       ? newest.parts.map(p => ({ part: p.part, reason: makerWords(p.part, p.reason, p.note, game.name), fixed: !game.toFix.includes(p.part) })) : [];
-    return { state: game.state, reason: game.stateReason, releasedAt: game.releasedAt, accepted, waiting, fixes };
+    const look: AppealState | null = !newest ? null : await rows.askOn(newest.id) ?? (askable(game, newest) ? "open" : null);
+    return { state: game.state, reason: game.stateReason, releasedAt: game.releasedAt, accepted, waiting, fixes, look };
   }
 
   return {
-    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, review, sendOutDecisionDays, makerState,
-    markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit,
+    requireStaff, list, files, reports, reportQueue, reported, resolveReports, gameForReview, whoseGame, look, decide, review, sendOutDecisionDays, makerState, askAgain,
+    markAcceptedSeen: rows.markAcceptedSeen, limit: rows.limit, asked: rows.asked,
     acceptance: async () => acceptanceWords(await rows.acceptance()),
     grantFirstOwner: (phone: string) => rows.grantFirstOwner(ownerPhone(phone)),
   };
