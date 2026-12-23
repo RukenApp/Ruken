@@ -268,6 +268,9 @@ test("a stuck tab pressed again asks again, and leaves the page behind it alone"
   ];
   for (const path of ["/feed", "/g/test-orbit-hop"]) {
     for (const again of presses) {
+      // Set before the page opens: a busy Chromium page can send a request past a route set just before it.
+      const stuck = Promise.withResolvers<void>();
+      await page.route("**/feed/your-turn/__data.json*", () => stuck.resolve(), { times: 1 });
       await openApp(page, path);
       // Back from a shared game shows the feed, still at the game's address.
       if (path !== "/feed") await page.getByRole("button", { name: "Back", exact: true }).click();
@@ -276,8 +279,6 @@ test("a stuck tab pressed again asks again, and leaves the page behind it alone"
       page.on("request", (request) => {
         if (new URL(request.url()).pathname === path + "/__data.json") loads.push(request.url());
       });
-      const stuck = Promise.withResolvers<void>();
-      await page.route("**/feed/your-turn/__data.json*", () => stuck.resolve(), { times: 1 });
       await turn.click();
       await stuck.promise;
       const answer = await hold(page, "**/feed/your-turn/__data.json*");
