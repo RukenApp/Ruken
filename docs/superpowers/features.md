@@ -583,3 +583,12 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Each link in Child safety says what it opens: `tests/stories/child-safety.pw.ts`.
 - A preview has a refund that waits for Money, on Test Case Reported: `tests/scripts/seed.pg.ts`.
 - Privacy, Cookies and Terms keep their words. Gate 6 still needs the owner's reading of the lines Slices 7 and 8 propose, and of the live lines Slice 8 made untrue, before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).
+
+## Store (slice 9)
+
+### I. Membership in Settings
+
+- With keys, after a try that fails: `tests/journeys/store/membership.pw.ts` › `a member cancels and joins again`
+- With a gamepad: `tests/journeys/store/membership.pw.ts` › `a paid member keeps their membership`
+- `tests/features/membership/cancel.pg.ts` holds the rules under them: each press twice and two at once, the last millisecond, no day lost or added, no payment touched, and a paid membership past its last day joining again once.
+- A cancel whose answer was lost, a double click that must not reach Keep, and changing your mind: `tests/stories/membership.pw.ts`.

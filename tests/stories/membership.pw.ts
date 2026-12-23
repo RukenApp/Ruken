@@ -1,0 +1,79 @@
+// Membership in Settings, where the journeys can't go: answers that are lost, and presses that come too fast. The catalogue has no
+// server, so its answers are made up here. tests/features/membership/cancel.pg.ts holds what the server does.
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { waitForState } from "../support/wait.ts";
+import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
+
+const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> };
+const canceling = { state: "canceling", until: "2027-01-11T12:00:00Z" };
+const screen = (page: Page) => page.locator("[data-membership]");
+const button = (page: Page, name: string) => page.getByRole("dialog").getByRole("button", { name, exact: true });
+
+/** Opens a story and answers its presses in turn. An answer of null is lost on the way. Gives back what was sent. */
+async function open(page: Page, name: string, answers: (object | number | null)[]) {
+  const sent: string[] = [];
+  await page.route("**/api/membership/*", route => {
+    sent.push(new URL(route.request().url()).pathname.split("/").at(-1)! + " " + route.request().postData());
+    const answer = answers.shift() ?? null;
+    return answer === null ? route.abort() : typeof answer === "number" ? route.fulfill({ status: answer }) : route.fulfill({ json: answer });
+  });
+  const story = Object.values(entries).find(entry => entry.type === "story" && entry.title === "Accounts/Settings" && entry.name === name)!;
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(storyPath(story.id));
+  await storyHasSettled(page);
+  return sent;
+}
+
+test("Keep after a cancel whose answer was lost says what is true now", async ({ page }) => {
+  // The first cancel ended it, and only its answer never came.
+  const sent = await open(page, "smem free", [null, { state: "none", before: true }]);
+  await button(page, "Cancel membership").click();
+  await waitForState(screen(page), "asking-cancel");
+  await button(page, "Cancel membership").click();
+  await waitForState(screen(page), "failed");
+  await expect(page.getByRole("alert")).toContainText("That didn't go through.");
+  await button(page, "Keep my membership").click();
+  await waitForState(screen(page), "none");
+  await expect(page.getByRole("status")).toBeFocused();
+  await expect(button(page, "Join again")).toBeVisible();
+  expect(sent).toEqual(["cancel {}", "keep {}"]);
+});
+
+test("a double click on Cancel asks once, sends once, and never reaches Keep", async ({ page }) => {
+  const sent = await open(page, "smem paid", [canceling]);
+  await button(page, "Cancel membership").dblclick();
+  await waitForState(screen(page), "asking-cancel");
+  expect(sent).toEqual([]);
+  await button(page, "Cancel membership").dblclick();
+  await waitForState(screen(page), "canceling");
+  await expect(page.getByRole("status")).toBeFocused();
+  await expect(button(page, "Keep my membership")).toBeVisible();
+  expect(sent).toEqual(["cancel {}"]);
+});
+
+test("a Keep that fails says so and can be tried again", async ({ page }) => {
+  const sent = await open(page, "smem canceling", [429, { state: "paid", cents: 999, until: canceling.until, renews: true }]);
+  await button(page, "Keep my membership").click();
+  await waitForState(screen(page), "failed");
+  await expect(page.getByRole("alert")).toContainText("That didn't go through.");
+  await expect(page.getByRole("status")).toContainText("You're a member until");
+  await button(page, "Try again").click();
+  await waitForState(screen(page), "paid");
+  await expect(page.getByRole("status")).toBeFocused();
+  await expect(page.getByRole("status")).toContainText("$9.99 a month");
+  expect(sent).toEqual(["keep {}", "keep {}"]);
+});
+
+test("changing your mind sends nothing and goes back to the same place", async ({ page }) => {
+  const sent = await open(page, "smem paid", []);
+  for (const leave of [() => page.keyboard.press("Escape"), () => button(page, "Back").click(), () => button(page, "Keep my membership").click()]) {
+    await button(page, "Cancel membership").click();
+    await waitForState(screen(page), "asking-cancel");
+    await leave();
+    await waitForState(screen(page), "paid");
+    await expect(button(page, "Cancel membership")).toBeFocused();
+  }
+  expect(sent).toEqual([]);
+});
