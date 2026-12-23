@@ -178,7 +178,7 @@ it("runs the CLI from sign-in through review, live changes, removal and sign-out
   const service = accountsOf(root, db.prisma);
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   const origin = "http://localhost:" + server.port;
-  async function cli(command: string, input = "") {
+  async function cli(command: string, input = "", exit = 0) {
     const child = Bun.spawn(["node", "packages/ruken/bin.js", ...command.split(" ")], {
       env: { PATH: process.env.PATH, RUKEN_URL: origin, RUKEN_NO_BROWSER: "1", RUKEN_KEY_FILE: file, RUKEN_POLL_MS: "100" },
       stdin: new TextEncoder().encode(input + "\n"), stdout: "pipe", stderr: "pipe", timeout: 12000,
@@ -203,8 +203,9 @@ it("runs the CLI from sign-in through review, live changes, removal and sign-out
           approved = true;
         }
       }
-      expect(await child.exited, command + " " + await new Response(child.stderr).text()).toBe(0);
-      return out;
+      const wrong = await new Response(child.stderr).text();
+      expect(await child.exited, command + " " + wrong).toBe(exit);
+      return exit ? wrong : out;
     } finally {
       if (child.exitCode === null) child.kill();
     }
@@ -304,7 +305,7 @@ const content = { fighting: "none", scary: "none", language: "none", drugs: "non
   nudity: "none", gambling: "none", jokes: "none", lootBoxes: "none" };
 const png = Buffer.from("89504e470d0a1a0a0000000d494844520000050000000300", "hex");
 
-async function makerJourney(cli: (command: string, input?: string) => Promise<string>, origin: string, key: string, dir: string) {
+async function makerJourney(cli: (command: string, input?: string, exit?: number) => Promise<string>, origin: string, key: string, dir: string) {
   const slug = "moon-run";
   const saved = "Saved. See Moon Run with: npx ruken game moon-run\n";
   const state = async () => {
@@ -459,6 +460,16 @@ It is waiting for review.
   expect(await cli("keep-old moon-run upright")).toBe("Kept the old one. Players of Moon Run still see what they saw.\n");
   expect((await state()).videos.upright.waitsForReview).toBe(false);
   expect(await cli("set moon-run line Race home")).toBe(saved);
+  const closed = "Sending games is closed for a bit.", before = await state();
+  await db.prisma.staffSwitch.create({ data: { name: "new_games", off: true, why: "Too much at once", byId: userId, at: new Date() } });
+  // `send_new_version` asks at the same address as the CLI.
+  expect(await cli("update moon-run", "", 1)).toContain(closed);
+  for (const address of ["send", "new-version"]) {
+    const refused = await dispatch(jsonRequest(origin + "/api/v1/games/" + slug + "/" + address, "POST", {}, "Bearer " + key));
+    expect([refused.status, await refused.json()]).toEqual([409, { problem: closed }]);
+  }
+  expect(await state()).toEqual(before);
+  await db.prisma.staffSwitch.update({ where: { name: "new_games" }, data: { off: false } });
   expect(await cli("update moon-run")).toBe("Sent. Moon Run's new version waits for review. See it with: npx ruken game moon-run\n");
   expect(await state()).toMatchObject({ words: "Live. Your update is waiting for review", oneLine: "Run home" });
   expect(await cli("player-count moon-run on")).toBe("Done. Moon Run shows its player count.\n");

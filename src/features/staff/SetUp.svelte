@@ -100,7 +100,7 @@
 {#if about}
   {@const { name, off } = about}{@const k = w.switches[name]}
   <ReasonCard title={off ? k.back : k.ask} bind:reason problem={says} holdsWords={!!typed.trim()} onpick={press} onclose={() => { asking = undefined; }}
-    lines={off ? [k.on, asks ? w.two : w.onlyYours] : [k.off, ...SEES[name] ? [SEES[name]] : [], name === "sign_ups" ? w.two : w.one]}
+    lines={off ? [k.on, asks ? w.two : w.onlyYours] : [k.off, SEES[name] ?? "", name === "sign_ups" ? w.two : w.one].filter(Boolean)}
     reasons={off ? undefined : OFF_CODES.map(value => ({ value, title: w.reasons[value] }))}
     go={asks ? w.askOn : off ? w.turnOn : w.turnOff} busyWord={saving ? asks ? shell.saving : off ? w.turningOn : w.turningOff : undefined}>
     {#snippet more()}

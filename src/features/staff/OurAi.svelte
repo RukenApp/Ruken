@@ -156,7 +156,7 @@
     {#if rest}
       <Tile title={w.now}>{@render facts((["decisions", "writer"] as const).map(name => ({ title: services[name], line: services[rest.answers[name]] })))}</Tile>
       <Tile title={w.quick.title}>{@render facts([w.quick.games, w.quick.reports, w.quick.media])}</Tile>
-      <Tile title={w.alone.title}><p>{w.alone.line}</p></Tile>
+      <Tile title={w.alone.title} more={w.switches} onmore={() => visit("/staff/set-up")}><p>{w.alone.line}</p></Tile>
       <Tile title={w.writes.title}>{@render facts([w.writes.brief, w.writes.how])}</Tile>
       <Tile title={w.never.title} more={w.see} onmore={() => visit("/staff/record?show=ai")}><p>{w.never.line}</p><p>{w.every}</p></Tile>
     {/if}
