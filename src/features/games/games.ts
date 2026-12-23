@@ -10,6 +10,7 @@ export { visibleAges } from "./page.ts";
 export { createReports, readReport, REASON_WORDS, myGameReport, saveReport, REPORT_LIMITS, REPORT_REASONS, NOTE_MAX } from "./reports.ts";
 export * from "./questions.ts";
 export * from "./fields.ts";
+export * from "./codes.ts";
 export * from "./content.ts";
 export * from "./kinds.ts";
 export * from "./release.ts";

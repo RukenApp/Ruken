@@ -7,6 +7,7 @@ export { default as GrownUpGate } from "./GrownUpGate.svelte";
 export type { GamePage, GameScreen, Gate } from "./page.ts";
 export * from "./questions.ts";
 export * from "./fields.ts";
+export * from "./codes.ts";
 export * from "./content.ts";
 export * from "./kinds.ts";
 export * from "./release.ts";

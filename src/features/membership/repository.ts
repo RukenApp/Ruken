@@ -11,6 +11,31 @@ interface Completed {
   returnTo: string;
 }
 
+export type PaymentEvent = { provider: "coinflow" | "fake"; deliveryId: string; payload: unknown };
+
+/** Keeps a provider's event before anything is done about it. One that is sent again changes nothing. */
+export async function keepPaymentEvent({ provider, deliveryId, payload }: PaymentEvent, receivedAt: Date, db: Prisma.TransactionClient = prisma()) {
+  await db.webhookInbox.createMany({
+    data: [{ provider, deliveryId, payload: payload as Prisma.InputJsonValue, receivedAt }],
+    skipDuplicates: true,
+  });
+}
+
+/**
+ * Holds a kept event until the transaction ends, so two takers of one event take turns. The second sees `done`, and the reason
+ * the first kept in `error` if it could do nothing. `finish` marks it done. Take it before the buyer's `User` row, never after.
+ */
+export async function takePaymentEvent(tx: Prisma.TransactionClient, deliveryId: string) {
+  const [event] = await tx.$queryRaw<{ done: boolean; error: string | null }[]>`
+    SELECT "processedAt" IS NOT NULL AS done, error FROM "WebhookInbox" WHERE "deliveryId" = ${deliveryId} FOR UPDATE`;
+  return event && {
+    ...event,
+    async finish(processedAt: Date, error: string | null = null) {
+      await tx.webhookInbox.update({ where: { deliveryId }, data: { processedAt, error } });
+    },
+  };
+}
+
 export function membershipRepository(db = prisma()) {
   return {
     async complete(input: Completed, now: Date) {
@@ -38,11 +63,7 @@ export function membershipRepository(db = prisma()) {
       });
     },
 
-    async receive(deliveryId: string, payload: unknown, receivedAt: Date) {
-      await db.webhookInbox.createMany({
-        data: [{ provider: "coinflow", deliveryId, payload: payload as Prisma.InputJsonValue, receivedAt }],
-        skipDuplicates: true,
-      });
-    },
+    receive: (deliveryId: string, payload: unknown, receivedAt: Date) =>
+      keepPaymentEvent({ provider: "coinflow", deliveryId, payload }, receivedAt, db),
   };
 }

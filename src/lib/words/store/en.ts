@@ -1,0 +1,64 @@
+// Every word a player reads about extras, and about their own membership in Settings (Slice 9). The makers' are in ../selling.
+// The buy card's own words are `buy` in ../en.ts. Prices, days and percents come in already written for the person's language.
+const retry = "Try again";
+const connection = "Check your Wi-Fi or data, then try again.";
+const failed = "That didn't go through. " + connection;
+const back = "Back to the store";
+const keeps = "Everything you bought stays yours.";
+
+export const words = {
+  title: "Store", pass: "Season pass", extra: "Extra",
+  tile: {
+    from: (maker: string) => `Extras from ${maker}`, all: (count: number) => count === 1 ? "All 1 extra" : `All ${count} extras`,
+    none: "No extras yet", noneLine: (maker: string) => `${maker} hasn't added any.`,
+  },
+  buy: (price: string) => `Buy · ${price}`, buyPass: (name: string, price: string) => `Buy ${name} · ${price}`,
+  owned: "You have this", until: (day: string) => `Until ${day}`,
+  over: "This season is over. Everyone who bought it keeps every level.",
+  page: {
+    more: "More extras", once: "Pay once. It never renews, and it's yours to keep.",
+    noRefunds: "Extras can't be refunded, so check before you buy.", failed: "The store didn't load", failedLine: connection, retry,
+  },
+  paused: "Buying is off for a bit.",
+  // What the buy card says besides its own words.
+  card: {
+    opened: (game: string) => `${game} opened this.`, noRefund: "This can't be refunded.", back,
+    unsure: "We couldn't tell if that went through. Try again: you won't pay twice.", retry,
+    askHelp: "Something went wrong with this payment. Ask Help.",
+    changed: "This extra changed since you opened it. Check it before you pay.", gone: "This isn't in the store any more.",
+    test: "This is a test. Nobody pays.",
+  },
+  // The paused card in a game.
+  playing: {
+    extras: "Extras", failed: "Extras didn't load", failedLine: connection, retry, keep: "Keep playing", whole: "The whole store",
+  },
+  // The small note over a game.
+  note: {
+    bought: (name: string) => `${name} is yours`, achievement: "Achievement", have: (percent: string) => `${percent} of players have it`,
+    fresh: "New", freshLine: "New game, so no numbers yet",
+  },
+  own: {
+    line: "Only you see this.", count: (extras: number) => extras === 1 ? "1 extra" : `${extras} extras`, none: "None yet",
+    bought: (day: string) => `Bought ${day}`, play: "Play", gone: (game: string) => `${game}, not on Ruken any more`,
+    everywhere: "Yours on every phone, tablet and computer you sign in on.",
+  },
+  membership: {
+    title: "Membership", member: "You're a member",
+    free: "Free in the public beta", freeLine: "After launch it's $9.99 a month. Nothing is charged unless you say yes.",
+    paid: (price: string) => `${price} a month`, next: (day: string) => `Next payment ${day}`,
+    until: (day: string) => `You're a member until ${day}`, untilLine: "Nothing more is charged. " + keeps,
+    none: "Join Ruken to play", join: "Join Ruken", again: "Join again",
+    cancel: {
+      go: "Cancel membership", ask: "Cancel your membership?", keep: "Keep my membership", sending: "Cancelling", failed, retry,
+      paid: (day: string) => `You stay a member until ${day}, and nothing more is charged.`, paidLine: keeps + " Join again any time.",
+      free: `Your membership ends now. ${keeps} Join again any time.`,
+    },
+    refund: {
+      go: "Ask for your money back", ask: (price: string) => `Get this month's ${price} back?`,
+      line: "It goes back to how you paid, and your membership ends now. Extras and season passes stay yours, and can't be refunded.",
+      yes: (price: string) => `Get my ${price} back`, sending: "Sending", failed, retry,
+      done: (price: string) => `${price} is on its way back`, doneLine: "Your membership has ended. " + keeps,
+      only: "Only membership can be refunded. Extras and season passes can't.",
+    },
+  },
+};

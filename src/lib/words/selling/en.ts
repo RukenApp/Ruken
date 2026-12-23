@@ -1,0 +1,99 @@
+// Every word a maker reads about extras, achievements and the Ruken kit, and the words of the check on them (Slice 9). The
+// players' are in ../store. Prices, days and percents come in already written for the person's language.
+const retry = "Try again";
+const connection = "Check your Wi-Fi or data, then try again.";
+const copy = "Copy", copied = "Copied", change = "Change";
+const checked = "Changes are checked before players see them.";
+const send = "Send for a check";
+const asked = "We'll tell you in your Studio inbox when it's checked.";
+const letters = (used: number, most: number) => `${used} of ${most} letters.`;
+const step = (now: number, all: number) => `Question ${now} of ${all}`;
+
+export const words = {
+  copy, copied, change, retry, connection, back: "Back", next: "Next", later: "Finish later", send, letters, step,
+  failed: "That didn't work. Try again.", undo: "Undo", missing: "This isn't here.",
+  state: {
+    draft: "Not finished", waiting: "Waiting for a check", sent_back: "Sent back", live: "Live", retired: "Retired",
+    in_store: "In the store", over: "Season over", off: "Out of the store",
+  },
+  goOn: (question: number) => `go on from question ${question}`,
+  store: {
+    title: "Store", add: "Add an extra",
+    line: (game: string) => `Things players can buy for ${game}. You can take one out of the store any time; everyone who bought it keeps it.`,
+    empty: "Nothing in the store yet", emptyLine: "Sell extra levels, a new mode or a season pass. Players buy once and keep it.",
+    tile: (selling: number, waiting: number) => `${selling} in the store${waiting ? ` · ${waiting} waiting for a check` : ""}`,
+    noRefunds: "Players can't get refunds on extras, so we check each one before it goes in the store.",
+    notOpen: "Players will see your store when buying opens.", ruken: "Your store is off while we look at reports.",
+    failed: "Your store didn't load", sold: (count: string) => `${count} sold`, fresh: "new", full: "A game can have 20 extras.",
+    until: (day: string) => `until ${day}`,
+  },
+  kinds: {
+    keep: { name: "Something to keep", line: "Levels, a mode, hats. Bought once, theirs for good." },
+    pass: { name: "A season pass", line: "Everything you add until a day you pick. Bought once, never renews." },
+  },
+  extra: {
+    kind: "What are you selling?", untilWhen: "Until which day?", otherDay: "Another day",
+    passLine: (day: string) => `Everything you add until ${day} is in the pass. After that day, people who bought it keep it all.`,
+    name: "What's it called?", nameHint: "Players see this name in your store.", code: "Its code:",
+    says: "What do players get?", picture: "Add a picture", newPicture: "Change the picture", noPicture: "Remove the picture",
+    price: (name: string) => `How much is ${name}?`, youGet: (cut: string) => `You get about ${cut}`,
+    cut: (cut: string, price: string) =>
+      `You get about ${cut} from each ${price} sale. Card fees and tax come off first, then you keep 70%. You can change the price later.`,
+    last: "Check it, then send", lastLine: "Players can't get refunds on extras, so a person checks it works before it goes in the store.",
+    rows: { kind: "Kind", name: "Name", says: "What players get", picture: "Picture", price: "Price", lastDay: "Last day" },
+    waiting: (name: string) => `${name} is waiting for a check`, asked, toStore: "Back to Store", checked, sentBack: "Why we sent it back",
+    off: "Take it out of the store", offAsk: (name: string) => `Take ${name} out of the store?`, offYes: "Take it out", offNo: "Keep it in",
+    offLine: (count: number) => "Nobody new can buy it. " +
+      (count === 1 ? "The person who bought it keeps it." : `The ${count} people who bought it keep it.`) + " You can put it back any time.",
+    offDone: (name: string) => `${name} is out of the store.`, on: "Put it back in the store",
+    remove: "Delete this extra",
+  },
+  wrong: {
+    kind: "Pick what you're selling.", lastDay: "Pick a day from tomorrow to a year from now.", name: "Give it a name of 1 to 40 letters.",
+    code: "Use small letters, numbers and dashes, up to 40.", codeUsed: "Your game already uses that code. Pick another name.",
+    says: "Say what players get, in up to 300 letters.", price: "Pick a price from the list.",
+    how: "Say how to earn it, in up to 80 letters.", unfinished: "Answer every question first.", notSent: "Send your game for a check first.",
+    changed: "This changed while you were here. Load the page again.",
+  },
+  achievements: {
+    title: "Achievements", add: "Add an achievement", line: "Your game tells Ruken when a player earns one. Copy its code into your game.",
+    empty: "No achievements yet", emptyLine: "Give players something to aim for, like \"Grab 100 coins\". Your game tells Ruken when they get it.",
+    failed: "Your achievements didn't load", have: "have it", fresh: "New", secret: (name: string) => `Secret: ${name}`,
+    secretLine: "Hidden until a player earns it", kept: "Players who have it keep it", how: "How your game tells Ruken",
+    made: "New achievement", name: "What's it called?", code: "Its code:", codeLine: "Your game sends this when a player earns it.",
+    earn: (name: string) => `How does a player earn "${name}"?`, earnHint: "Players see this under the name.",
+    hide: (name: string) => `Keep "${name}" secret until a player earns it?`, hideYes: "Yes, keep it secret",
+    hideYesLine: "Each player sees \"Secret\" until they earn it.", hideNo: "No, show it", hideNoLine: "Players see its name and how to get it.",
+    share: (percent: string) => `${percent} of players have it.`, rows: { name: "Name", how: "How to earn it", secret: "Secret", code: "Code" },
+    isSecret: "Yes, until a player earns it", isShown: "No, players see it", checked, asked, waiting: (name: string) => `${name} is waiting for a check`,
+    retire: "Retire this achievement", retireAsk: (name: string) => `Retire ${name}?`,
+    retireLine: "Players who have it keep it. Nobody new can earn it. You can't bring it back.", retireYes: "Retire it", retireNo: "Keep it",
+  },
+  kit: {
+    title: "Ruken kit", line: "Small pieces your game can use. Add one line, then use what you need.", guide: "Guide",
+    first: "Put it before your game's own script.", setUp: (count: number) => `${count} set up.`,
+    achievements: "Your game sends one line when a player gets one.", card: "The buy card", cardLine: "Opens your store inside the game.",
+    events: "Events for Numbers", eventsLine: "Tell us when a level starts and ends, to see where players stop.",
+    pause: "If your game doesn't stop when Ruken pauses it, it goes on behind the menu.",
+    add: "Add one", stat: "A best score or time", event: "Something that happens", name: "What is it?",
+    lower: "Lower is better", higher: "Higher is better", stop: "Stop it", stopped: "Stopped",
+  },
+  numbers: {
+    most: "Most earned", rarest: "Rarest", stats: "Best scores and times", events: "What happens in your game", few: "few",
+    people: (count: string) => `${count} people`, times: (count: string) => `${count} times`, middle: (value: string) => `The middle one is ${value}`,
+    none: "Nothing yet",
+  },
+  // The check by a person at Ruken, and one game's store turned off.
+  check: {
+    extra: "Extra", achievement: "Achievement", locked: "Locked", unlocked: "Unlocked", now: "In the store now", waiting: "Waiting",
+    play: "Play it with the extra locked, then unlocked.", earn: "Earn it in the game. A note shows when the game sends the code.",
+    accept: "Accept", sendBack: "Send back", why: "Why send it back?", note: "Say more", accepted: "Accepted. It's out now.",
+    returned: "Sent back. We told the maker.", reason: "Pick a reason.", old: "The maker changed this. Look at the new one.",
+  },
+  off: {
+    title: "Store", go: "Turn its store off", ask: (game: string) => `Turn ${game}'s store off?`,
+    line: (game: string, maker: string) => `Nobody can buy ${game}'s extras until it's on again. Players keep what they bought, and the game stays up. ` +
+      `${maker} sees: "Your store is off while we look at reports."`,
+    why: "Why?", by: (who: string, when: string) => `Store off · by ${who} · ${when}. Players keep what they bought.`, on: "Turn its store on",
+  },
+};

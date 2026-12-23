@@ -213,7 +213,7 @@ export interface StorePayments {
 }
 ```
 
-`storePaymentsOf(root)` picks by `root.auth.production`, as `providerOf` in `membership.ts` does: `off` in production, `fake` elsewhere. `src/features/store/fake-payments.ts` follows the rules on `main`: a card ending `0002` is declined, and crypto needs `approved`. Its session id is made from the checkout's id, and its payment id and `deliveryId` from the **key**, so two keys are two payments, as at a real provider, and a test can see a second charge. The fake keeps no memory, so E1's tests also use a stand-in provider that remembers each key and counts what it charged. Real providers may forget a key after a while, and a checkout can stay `paying` for longer, so an adapter whose provider forgets must look the payment up before it asks again. **`coinflow` stays a name in the type.** Its adapter is the paid-launch unit's, and nothing in this slice imports `coinflow.ts` for an extra.
+`storePaymentsOf(root)` picks by `root.auth.production`, as `providerOf` in `membership.ts` does: `off` in production, `fake` elsewhere. `src/features/store/fake-payments.ts` follows the rules on `main`: a card ending `0002` is declined, and crypto needs `approved`. Its session id is made from the checkout's id and price, since the fake keeps no memory and has to say what was paid, and its payment id and `deliveryId` from the **key**, so two keys are two payments, as at a real provider, and a test can see a second charge. The fake keeps no memory, so E1's tests also use a stand-in provider that remembers each key and counts what it charged. Real providers may forget a key after a while, and a checkout can stay `paying` for longer, so an adapter whose provider forgets must look the payment up before it asks again. **`coinflow` stays a name in the type.** Its adapter is the paid-launch unit's, and nothing in this slice imports `coinflow.ts` for an extra.
 
 `off` is refused before any row is written.
 
@@ -251,7 +251,7 @@ The database holds the promise too: `ExtraPurchase` is unique on `(userId, extra
 
 If the person never comes back to an `unsure` card, a real provider's own event settles it. That event is the webhook, which stays shut until paid launch (Gate 3).
 
-`WebhookInbox` belongs to `membership`, so `membership/repository.ts` gains `keepPaymentEvent()` and `takePaymentEvent(tx, …)` (both new, Unit B1), and its own `receive()` calls the first.
+`WebhookInbox` belongs to `membership`, so `membership/repository.ts` gains `keepPaymentEvent()` and `takePaymentEvent(tx, …)` (both new, Unit B1), and its own `receive()` calls the first. What `takePaymentEvent` hands back says whether the event is done and the reason that was kept, and its `finish(at, why?)` marks it done, so no other feature writes that table.
 
 ### 3.5 Owning is the purchase row
 
@@ -572,7 +572,7 @@ src/lib/words/store/, src/lib/words/selling/                       new: {en,inde
 
 ### Layers
 
-B1 writes all four barrels whole, one line for each file of the tree above, and each of those files empty for the unit that fills it, as Slice 8's Unit A did for `staff`. So no later unit changes a barrel.
+B1 writes all four barrels whole, one line for each file of the tree above, and each of those files empty for the unit that fills it, as Slice 8's Unit A did for `staff`. So no later unit changes a barrel. `fake-payments.ts` is on no barrel (rule 5). `BuyFlow.svelte` and `ExtrasList.svelte` are there as `loadBuyFlow` and `loadExtrasList`, which fetch them on the tap that opens them.
 
 `LAYERS` in `tests/architecture.test.ts` gains `src/features/kit` and `src/features/store`, in that order, between `gamefiles` and `checks`. `BARRELS` gains both.
 
@@ -589,11 +589,12 @@ Two areas, so a player's page never loads a maker's words: `src/lib/words/store/
 
 1. "classifies every repository": `kit` and `store` join `exceptions`, as "A person's own reports; makers' totals" and "Own purchases; prices are public". The rule that only repositories reach Prisma, and this one, also name `src/features/store/selling-repository.ts`, by its whole path and no pattern.
 2. Both feed walks refuse `features/kit`, `features/store`, `words/store` and `words/selling`.
-3. `ExtraDraft` and `AchievementDraft` are read only in the function names the test lists, all for the maker, staff or the purge. `store/repository.ts`, the players' file, names neither. A player's read naming a draft table fails. A unit that adds such a function adds its name to the list.
-4. `extraPurchase.create` appears once in `src/`, in `store/repository.ts`, and only `settle` calls the function that holds it. No file calls `update` or `delete` on `extraPurchase`, `listingCheck`, `membershipCharge` or `membershipRefund`.
+3. `ExtraDraft` and `AchievementDraft` are read only in the function names the test lists, all for the maker, staff or the purge. `store/repository.ts`, the players' file, names neither. A player's read naming a draft table fails. A unit that adds such a function adds its name to the list. The relations are named `extraDraft` and `achievementDraft` for this, so a read through a relation is seen as well.
+4. `extraPurchase.create` appears once in `src/`, in `store/repository.ts`, and only `settle` calls the function that holds it. The rule reads relations and SQL too. No file calls `update` or `delete` on `extraPurchase`, `listingCheck`, `membershipCharge` or `membershipRefund`.
 5. `fake-payments.ts` is imported only by `payments.ts`, behind `root.auth.production`; the production-root test asserts `off`.
 6. No `.ts` file under `src/features/store/` calls `fetch` or imports `coinflow.ts`. The Svelte pieces call Ruken's own addresses only.
-7. `kit.js` names no address, cookie or storage, and is at most 2,048 B gzip. `scanFiles` finds nothing in it.
+7. `kit.js` names no address, cookie or storage, and is at most 2,048 B gzip. `scanFiles` finds nothing in it. Unit C adds this one with the file.
+8. `kit` and `store` import only the features in the table above.
 
 Each rule has a mutation that makes it fail.
 
@@ -745,7 +746,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | Unit | What | Merges after | Size; split if larger | Proof |
 |---|---|---|---|---|
 | **A** | Three migrations, `prisma/schema/kit.prisma` and `store.prisma` (new), additions to `membership.prisma`, relation fields, three rollback files, `slice9-migrations.pg.ts`. No code reads any of it | — | 950; rehearsal apart | the nine steps of 9.2 |
-| **B1** | Both feature folders: the four barrels whole and every file they name, empty; `LAYERS`, `BARRELS`, rules 1 to 7; both words areas whole; `ports.ts`, `payments.ts` with `off` and `fake`; `take-home.ts`; `codes.ts`; `keepPaymentEvent` and `takePaymentEvent` in `membership` | A | 950; words apart | an event kept twice is one row, and two takers of one event wait for each other; the twelve take-homes; production's adapter is `off`; two keys give two payments in the fake; each rule under its mutation |
+| **B1** | Both feature folders: the four barrels whole and every file they name, empty; `LAYERS`, `BARRELS`, rules 1 to 6 and 8; both words areas whole; `ports.ts`, `payments.ts` with `off` and `fake`; `take-home.ts`; `codes.ts`; `keepPaymentEvent` and `takePaymentEvent` in `membership` | A | 950; words apart | an event kept twice is one row, and two takers of one event wait for each other; the twelve take-homes; production's adapter is `off`; two keys give two payments in the fake; each rule under its mutation |
 | **B2** | `scripts/seed-store.ts`, its one line in `seed-preview.ts` and its place in the two seed tests | A | 450 | the seed twice gives equal rows; a seeded change has a higher version than its accepted extra; every seeded extra's picture answers a signed-out person; nothing seeded ends before 2099 but the finished season |
 | **C** | `static/kit.js`; `gameBridge().read`; `sound` through `GameFrame.svelte` and the ready lines of `PlayScreen.svelte`; `scan.ts` and the kit's address; the sample game on the kit and `previewFile()`; the three tests that change with them; `store-budget.pw.ts` with `main`'s numbers | — | 750; budget test apart | `kit.js` in a fake window; each refusal of 4.2; ready with `sound` true, false and missing; the script line, and five addresses like it, through `scanFiles`; every play journey still green |
 | **D** | `storeOf`, `onSale`, `buyStep`, `ownedCodes`; the tile and its slot files in `src/routes/g/[slug]/`; the store page with every state of 2.1; nothing at all while `off` | B1, B2 | 800; tile / page | unit test of each clause of `onSale` and each answer of `buyStep`; `.pg.ts` for age, block, take-down and one query; with `off`, the game page's data holds no extra, the store page is `404` and `ownedCodes` still answers; stories at four layouts; axe |
@@ -976,6 +977,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
     - A lost answer: `We couldn't tell if that went through. Try again: you won't pay twice.`
     - A wrong amount: `Something went wrong with this payment. Ask Help.`
     - Test: `This is a test. Nobody pays.`
+    - A change while the card is open: `This extra changed since you opened it. Check it before you pay.` and `This isn't in the store any more.`
     - Free cancel: `Your membership ends now. Everything you bought stays yours. Join again any time.`
     - Privacy: `What you buy. We keep what you bought, when, and what it cost. If you delete your account we keep the sale without your name, so the people who made it can be paid.`
     - Privacy: `Achievements and scores. A game can tell us what you earned and your best scores. Your friends may see what you earned this week.`

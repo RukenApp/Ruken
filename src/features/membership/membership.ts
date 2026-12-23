@@ -12,6 +12,7 @@ export { backFromPaywall, gameSlugOfNext } from "./next.ts";
 export { premiumAccess } from "./access.ts";
 export type { PaymentProvider } from "./payment.ts";
 export type { Refunds } from "./ports.ts";
+export { keepPaymentEvent, takePaymentEvent, type PaymentEvent } from "./repository.ts";
 
 export function providerOf(root: Pick<AppRoot, "auth" | "payments">): PaymentProvider {
   return root.auth.production ? new CoinflowAdapter(root.payments) : new FakeCoinflowAdapter();
