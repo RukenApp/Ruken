@@ -62,7 +62,7 @@ export async function lookOver(tx: Tx, at: Date, by: Press, call: { id: string; 
 }
 
 /** The address of the case each of these calls was about, for those that still open. `accounts`: whether accounts open too. */
-export async function openCases(lines: RecordLine[], accounts: boolean): Promise<Map<string, string>> {
+export async function casesOf(lines: RecordLine[], accounts: boolean): Promise<Map<string, string>> {
   const db = prisma(), about = (...kinds: string[]) => ({ in: lines.flatMap(({ subjectKind, subjectId }) => kinds.includes(subjectKind!) ? [subjectId!] : []) });
   const [games, people] = await Promise.all([
     db.game.findMany({ where: { id: about("game"), state: { in: ["live", "waiting", "taken_off", "sent_back"] } }, select: { id: true, slug: true } }),

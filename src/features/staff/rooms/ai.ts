@@ -4,7 +4,7 @@ import type { AppRoot } from "../../../lib/server/root.ts";
 import { aiBudget, blot, findingsOn, type AiAbout } from "../../record/record.ts";
 import { decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Seen } from "../finding.ts";
-import { inTurn, isOn, keepFinding, aiCases } from "../repository.ts";
+import { inTurn, isOn, keepFinding, openCases } from "../repository.ts";
 
 type Ai = Pick<AppRoot, "ai">;
 /** A case the AI may have looked at. What it said before `since` was about something else. */
@@ -51,7 +51,7 @@ export const lookAtCases = async ({ ai: { decisions } }: Ai, clock = systemClock
 
 async function look(decisions: Ai["ai"]["decisions"], clock: typeof systemClock): Promise<number> {
   // A finding is as old as the words it is about, so one changed while this runs is asked about again.
-  const now = () => new Date(clock.epochMs()), read = now(), cases = await aiCases({ games: await isOn("ai_game_check") });
+  const now = () => new Date(clock.epochMs()), read = now(), cases = await openCases({ games: await isOn("ai_game_check") });
   const said = await saidOf(cases), fresh = cases.filter(open => !said(open)).slice(0, AN_HOUR);
   const failed: unknown[] = [];
   let asked = 0;
