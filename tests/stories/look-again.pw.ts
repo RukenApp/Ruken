@@ -22,13 +22,14 @@ test("an ask whose answer was lost is sent again once, and keeps what was typed"
   });
   await open(page, "Cards/Shared cards", "LookAgain, open");
   const ask = page.getByRole("button", { name: "Ask us to look again" }), card = page.getByRole("dialog", { name: "Ask us to look again" });
-  const send = card.getByRole("button", { name: "Send" });
+  // The button says what a second press does once the first one failed.
+  const again = card.getByRole("button", { name: "Try again" });
   await ask.click();
   await card.getByRole("textbox").fill("I drew it myself.");
-  await send.click();
+  await card.getByRole("button", { name: "Send" }).click();
   await expect(card.getByRole("alert")).toBeVisible();
   await expect(card.getByRole("textbox")).toHaveValue("I drew it myself.");
-  await send.click();
+  await again.click();
   await expect(card).toHaveCount(0);
   await expect(ask).toHaveCount(0);
   const line = page.getByRole("status");
@@ -42,12 +43,12 @@ test("an ask says when it is one too many, and when there is nothing left to ask
   await page.route("**/api/appeals", (route) => route.fulfill({ status }));
   await open(page, "Cards/Shared cards", "LookAgain, open");
   await page.getByRole("button", { name: "Ask us to look again" }).click();
-  const card = page.getByRole("dialog"), send = card.getByRole("button", { name: "Send" });
+  const card = page.getByRole("dialog");
   await card.getByRole("textbox").fill("I drew it myself.");
-  await send.click();
+  await card.getByRole("button", { name: "Send" }).click();
   await expect(card.getByRole("alert")).toHaveText("You've asked us to look again too many times today. Try again tomorrow.");
   status = 404;
-  await send.click();
+  await card.getByRole("button", { name: "Try again" }).click();
   await expect(card.getByRole("alert")).toHaveText("This changed while you were writing. Open this page again to see how it is now.");
   await expect(card.getByRole("textbox")).toHaveValue("I drew it myself.");
 });
