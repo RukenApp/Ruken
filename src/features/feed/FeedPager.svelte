@@ -56,9 +56,12 @@
       behavior: moving ? "smooth" : "instant",
     });
   }
-  // A covered pager has zero height, including when Kit restores its snapshot.
+  // A covered pager has zero height, including when Kit restores its snapshot. On the first run, a pager already moved is
+  // one swiped before this script arrived: keep its place.
+  let early = true;
   $effect(() => {
-    if (!covered) restore(untrack(() => index));
+    if (!covered) untrack(() => early && pager.scrollTop ? scroll() : restore(index));
+    early = false;
   });
   onMount(() => {
     const record = (entries: PerformanceEntry[]) => {

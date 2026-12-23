@@ -1,7 +1,8 @@
 import { expect, it } from "bun:test";
+import { REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
 import { codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
-import { pickWords } from "../../../src/lib/words/index.ts";
+import { pickProfileWords } from "../../../src/lib/words/profiles/index.ts";
 import { NOT_BUILT } from "./presses/row.ts";
 import { presses } from "./presses.ts";
 
@@ -32,6 +33,9 @@ it.each([
   [{ action: "report.page.leave_up", about: { kind: "page", name: null } }, "Theo kept a page up"],
   [{ action: "report.take", about: { kind: "page", name: "Fern" } }, "Theo started looking at the reports on the page of Fern"],
   [{ action: "report.take", about: { kind: "game", name: "Rain Cats" } }, "Theo started looking at the reports on Rain Cats"],
+  [{ action: "held.keep_out", about: { kind: "photo", name: null } }, "Theo kept a picture out"],
+  [{ action: "held.keep_out", about: { kind: "banner", name: null } }, "Theo kept a banner out"],
+  [{ action: "held.show", about: { kind: "link", name: null } }, "Theo let a link show"],
   [{ action: "account.miss", about: null }, "Theo looked for a phone number nobody has"],
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
@@ -52,10 +56,11 @@ it("says why, with the words of the reasons that were picked", () => {
   expect(why({ reasons: [{ code: "scam" }] })).toBe("It's a scam or asks for passwords");
   expect(why({ reasons: [{ code: "spam" }] })).toBe("It's spam");
   // A page's reasons are the ones members pick from.
-  expect(why({ reasons: [{ code: "copied" }] })).toBe(pickWords().moderation.reasons.copied);
+  for (const [code, said] of Object.entries(pickProfileWords().pageReport.reasons)) expect(why({ about: { kind: "page", name: "Fern" }, reasons: [{ code }] })).toBe(said);
   expect(why({ reasons: [{ part: "name", code: "rude" }, { part: "about", code: "something_else" }] })).toBe("It's rude (Name), Something else (About)");
   expect(why({ reasons: [{ part: "name", code: "rude" }] })).not.toBe("rude");
   expect(why({ reasons: [{ code: "toString" }] })).toBe("toString");
+  for (const code of REFUSAL_REASONS) expect(why({ reasons: [{ code }] })).toBe(w.held.reasons[code]);
 });
 
 it("finds the actions and the things that words name, as a code or as a line says it", () => {

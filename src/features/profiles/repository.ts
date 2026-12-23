@@ -1,4 +1,4 @@
-import { actionLimit, decided, fingerprint, ownOf, receipted, type Decider } from "../actions/actions.ts";
+import { actionLimit, decided, fingerprint, receipted, type Decider, type Whose } from "../actions/actions.ts";
 import { activityWindows } from "./activity.ts";
 import { apartSql, friendsSee, relationTo, setFriendsSee, type FriendsSee } from "../people/people.ts";
 import { createHash, createHmac } from "node:crypto";
@@ -341,6 +341,12 @@ export async function reportedPages(db = prisma()) {
   return pages.map(reportedOf);
 }
 
+/** Whose case a page is: its owner's, and everyone's who reported it. */
+export async function whosePage(pageUserId: string, db: Prisma.TransactionClient = prisma()): Promise<Whose> {
+  const reports = await db.pageReport.findMany({ where: { pageUserId }, select: { userId: true } });
+  return { writer: pageUserId, reporters: reports.map(({ userId }) => userId) };
+}
+
 /** One page as its case shows it, with the links that are up. */
 export async function reportedPage(handle: string, db = prisma()) {
   const found = await db.makerPage.findUnique({ where: { handle }, select: reportedSelect });
@@ -361,7 +367,7 @@ export function decidePage(handle: string, by: Decider, version: string, call: P
     const { userId: pageUserId } = found;
     await tx.$queryRaw`SELECT id FROM "PageReport" WHERE "pageUserId" = ${pageUserId} ORDER BY id FOR UPDATE`;
     const { reports, ...page } = reportedOf(await tx.makerPage.findUniqueOrThrow({ where: { userId: pageUserId }, select: reportedSelect }));
-    const press = await decided(tx, by, ownOf(pageUserId, reports, by.actorId));
+    const press = await decided(tx, by, await whosePage(pageUserId, tx));
     if (!press) return "missing";
     if (!reports.length || page.version !== version) return "changed";
     const at = new Date(clock.epochMs()), down = call.do === "take-down", why = call.why ? blot(call.why, at) : undefined;

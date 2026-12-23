@@ -311,12 +311,27 @@ test("the Record's filters stay where they are while lines load", async ({ page 
   expect(new Set(tops).size, String(tops)).toBe(1);
 });
 
+test("a small phone shows a whole line of the Record, and says who sees what under the lines", async ({ page }) => {
+  await open(page, "Record ready", { width: 360, height: 640 });
+  await expect(page.locator("li[data-line]").first()).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("header", { hasText: "Everything staff and the AI did" })).not.toContainText("Leads");
+  await expect(page.locator("section ~ .note")).toContainText("Everyone else sees only their own.");
+});
+
 for (const name of ["CaseScreen own", "ReportCase own", "PostCase own", "HelpCase own"])
   test(`the decision card says it is not theirs: ${name}`, async ({ page }) => {
     await open(page, name);
     const card = page.locator(".tile", { hasText: "so someone else decides." });
     await expect(card.getByRole("heading")).toHaveText("Not your call");
     await expect(card.getByRole("button")).toHaveCount(0);
+  });
+
+for (const [name, buttons] of [["CaseScreen reported by them", ["Let it in", "Send it back"]], ["ReportCase only leave up", ["Leave it up"]]] as const)
+  test(`the decision card says why Take it down is missing: ${name}`, async ({ page }) => {
+    await open(page, name);
+    const card = page.locator(".tile", { hasText: "Your call" });
+    await expect(card.getByRole("button")).toHaveText([...buttons]);
+    await expect(card).toContainText("You reported this game, so someone else takes it down.");
   });
 
 for (const name of ["CaseScreen send back", "PostCase take down", "HelpCase confirming"])

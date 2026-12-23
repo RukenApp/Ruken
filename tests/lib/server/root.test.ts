@@ -101,7 +101,7 @@ it("hands production only off and local, sends nothing, and answers no fake's ma
     expect(await decisions.decide({ purpose: "post", rule: "", text: "[clearly bad]" })).toMatchObject({ verdict: "unsure", sure: 0 });
     expect(await writer.write({ purpose: "ask", question: SEEDED_QUESTIONS.ask, facts: {} })).toEqual({ cannot: "off" });
     const bytes = new Uint8Array(readFileSync("tests/support/pictures/refused.png"));
-    expect(await pictures.check({ bytes, contentType: "image/png", kind: "photo" })).toMatchObject({ verdict: "unsure", sure: 0 });
+    expect(await pictures.check({ bytes, contentType: "image/png", kind: "photo" })).toMatchObject({ verdict: "fine", saw: "not_checked" });
     expect(await links.check({ url: "https://" + UNSAFE_TEST_HOST + "/" })).toMatchObject({ verdict: "fine" });
     expect(sent).not.toHaveBeenCalled();
   } finally {

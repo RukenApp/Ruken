@@ -1,7 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { FeedPage } from "../../src/features/feed/service.ts";
+import { words } from "../../src/lib/words/en.ts";
+import { hold } from "../support/hold.ts";
+import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp, presetConsent } from "../support/phone.ts";
-import { waitForState } from "../support/wait.ts";
+import { pageHasSettled, waitForState } from "../support/wait.ts";
 
 const feed = (page: Page) => page.locator("[data-feed]");
 const ids = (page: Page) => page.locator("[data-id]").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-id")));
@@ -96,6 +99,31 @@ test("leaving during pagination returns to a ready feed", async ({ page }) => {
   await page.goBack();
   await waitForState(feed(page), "ready");
 });
+test("Back keeps the clips someone left, though a first page comes late", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await openApp(page, "/feed");
+  await waitForState(feed(page), "ready");
+  const before = await ids(page);
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  // The answer to Back has no clips yet (-1 is Kit's undefined), so the feed asks again for its first page.
+  const address = "**/feed/__data.json*";
+  const late = await hold(page, address);
+  await page.route(address, async (route) => {
+    const answer = await (await route.fetch()).json();
+    for (const node of answer.nodes) if (node?.data?.[0] && "first" in node.data[0]) node.data[0].first = -1;
+    await route.fulfill({ json: answer });
+  }, { times: 1 });
+  await page.goBack();
+  await late.asked;
+  await waitForState(feed(page), "ready");
+  await late.release();
+  await pageHasSettled(page);
+  await waitForState(feed(page), "ready");
+  expect(errors).toEqual([]);
+  expect((await ids(page)).slice(0, before.length)).toEqual(before);
+});
 test("a slow first page shows loading, failure and a working retry", async ({ page }) => {
   await presetConsent(page);
   await page.goto("http://localhost:4176/feed", { waitUntil: "commit" });
@@ -118,4 +146,179 @@ test("failed pagination retries without replacing a shown clip", async ({ page }
   await waitForState(feed(page), "moreFailed");
   await page.getByRole("button", { name: "Try again" }).click();
   await continued(page, before);
+});
+const signedOut = { Followed: "Sign in to see makers you follow", "Your turn": "Sign in to see games friends send" };
+async function openFollowed(page: Page) {
+  await openApp(page, "/feed");
+  await waitForState(feed(page), "ready");
+  await page.getByRole("tab", { name: "Followed" }).click();
+  await expect(page.getByRole("heading", { name: signedOut.Followed })).toBeVisible();
+}
+test("an account button pressed while a tab is on its way opens at once, and the late tab leaves it alone", async ({ page }) => {
+  const sheet = page.locator("[data-sheet]");
+  const phone = page.getByLabel(words.field.phone, { exact: true });
+  // A tab first asks which page its address is, then for that page's data. A press can land during either.
+  for (const held of ["__route.js", "__data.json*"]) {
+    for (const action of ["Sign in", "Make an account"]) {
+      await openFollowed(page);
+      const tab = await hold(page, "**/feed/your-turn/" + held);
+      await page.getByRole("tab", { name: "Your turn" }).click();
+      await tab.asked;
+      await page.getByRole("button", { name: action, exact: true }).click();
+      await waitForState(sheet, "blank");
+      await phone.fill("555");
+      await tab.release("**/feed/your-turn/__data.json*");
+      await pageHasSettled(page);
+      await expect(phone).toBeFocused();
+      await expect(phone).toHaveValue(/555/);
+      await page.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+      // Back where the button was, and the tab still answers.
+      await expect(page.getByRole("heading", { name: signedOut.Followed })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Followed" })).toHaveAttribute("aria-selected", "true");
+      await page.getByRole("tab", { name: "Your turn" }).click();
+      await expect(page.getByRole("heading", { name: signedOut["Your turn"] })).toBeVisible();
+      await page.unrouteAll();
+    }
+  }
+});
+test("a tab, Search or Back pressed after an account button wins over its late sheet", async ({ page }) => {
+  await plugInPad(page);
+  const fresh = page.getByRole("tab", { name: "Fresh" });
+  const later: [() => Promise<unknown>, string][] = [
+    [() => fresh.click(), "/feed"],
+    [async () => { await fresh.focus(); await page.keyboard.press("Enter"); }, "/feed"],
+    [() => pressPad(page, PAD.lb), "/feed"],
+    [() => page.goBack(), "/feed"],
+    [() => page.getByRole("button", { name: "Search" }).click(), "/search"],
+  ];
+  for (const [press, address] of later) {
+    await openFollowed(page);
+    const sheet = await hold(page, "**/sign-in/__route.js");
+    // Held too, so the sheet's answer comes while the later press is still on its way.
+    const next = await hold(page, "**" + address + "/__data.json*");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await sheet.asked;
+    await press();
+    await next.asked;
+    await sheet.release();
+    await pageHasSettled(page);
+    await expect(page.locator("[data-sheet]")).toHaveCount(0);
+    await next.release();
+    await expect(page).toHaveURL(address);
+    await pageHasSettled(page);
+    await expect(page.locator("[data-sheet]")).toHaveCount(0);
+    await page.unrouteAll();
+  }
+});
+test("Search or Back pressed after a tab wins over the late tab", async ({ page }) => {
+  for (const [press, address] of [
+    [() => page.getByRole("button", { name: "Search" }).click(), "/search"],
+    [() => page.goBack(), "/feed"],
+  ] as const) {
+    await openFollowed(page);
+    const tab = await hold(page, "**/feed/your-turn/__route.js");
+    await page.getByRole("tab", { name: "Your turn" }).click();
+    await tab.asked;
+    await press();
+    await expect(page).toHaveURL(address);
+    await tab.release("**/feed/your-turn/__data.json*");
+    await pageHasSettled(page);
+    await expect(page).toHaveURL(address);
+    await page.unrouteAll();
+  }
+});
+test("a tab pressed after Search or a game wins, though theirs answers first", async ({ page }) => {
+  for (const [press, address] of [
+    [() => page.getByRole("button", { name: "Search" }).click(), "**/search/__data.json*"],
+    [() => page.keyboard.press("i"), "**/g/*/__data.json*"],
+  ] as const) {
+    await openApp(page, "/feed");
+    await waitForState(page.locator("[data-current=true] .clip"), "playing");
+    const first = await hold(page, address);
+    const tab = await hold(page, "**/feed/your-turn/__route.js");
+    await press();
+    await first.asked;
+    await page.getByRole("tab", { name: "Your turn" }).click();
+    await tab.asked;
+    await first.release();
+    await pageHasSettled(page);
+    await expect(page).toHaveURL("/feed");
+    await tab.release();
+    await expect(page.getByRole("heading", { name: signedOut["Your turn"] })).toBeVisible();
+    await expect(page).toHaveURL("/feed/your-turn");
+    await page.unrouteAll();
+  }
+});
+test("a stuck tab pressed again asks again, and leaves the page behind it alone", async ({ page }) => {
+  const turn = page.getByRole("tab", { name: "Your turn" });
+  const presses = [
+    () => turn.click(),
+    async () => { await turn.focus(); await page.keyboard.press("Enter"); },
+    async () => { await page.getByRole("tab", { name: "Fresh" }).click(); await turn.click(); },
+  ];
+  for (const path of ["/feed", "/g/test-orbit-hop"]) {
+    for (const again of presses) {
+      await openApp(page, path);
+      // Back from a shared game shows the feed, still at the game's address.
+      if (path !== "/feed") await page.getByRole("button", { name: "Back", exact: true }).click();
+      await waitForState(page.locator("[data-current=true] .clip"), "playing");
+      const loads: string[] = [];
+      page.on("request", (request) => {
+        if (new URL(request.url()).pathname === path + "/__data.json") loads.push(request.url());
+      });
+      const stuck = Promise.withResolvers<void>();
+      await page.route("**/feed/your-turn/__data.json*", () => stuck.resolve(), { times: 1 });
+      await turn.click();
+      await stuck.promise;
+      const answer = await hold(page, "**/feed/your-turn/__data.json*");
+      await again();
+      await answer.asked;
+      await expect(page.locator("[data-current=true] .clip")).toBeVisible();
+      expect(loads).toEqual([]);
+      await answer.release();
+      await expect(page.getByRole("heading", { name: signedOut["Your turn"] })).toBeVisible();
+      page.removeAllListeners("request");
+      await page.unrouteAll();
+    }
+  }
+});
+test("a tab whose address could not be asked for goes out, and works when pressed again", async ({ page }) => {
+  await openApp(page, "/feed");
+  await waitForState(feed(page), "ready");
+  const address = "**/feed/your-turn/__route.js";
+  await page.route(address, (route) => route.abort());
+  const failed = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/feed/your-turn/__route.js"));
+  const turn = page.getByRole("tab", { name: "Your turn" });
+  await turn.click();
+  await failed;
+  await expect(page.getByRole("tab", { name: "Fresh" })).toHaveAttribute("aria-selected", "true");
+  await page.unroute(address);
+  await turn.click();
+  await expect(page.getByRole("heading", { name: signedOut["Your turn"] })).toBeVisible();
+});
+test("a swipe made before the page's script arrives keeps its place", async ({ page }) => {
+  await presetConsent(page);
+  const release = Promise.withResolvers<void>();
+  await page.route("**/_app/immutable/**/*.js", async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  // A slow server leaves the clips out of its first page.
+  await expect(async () => {
+    const answer = await page.goto("/feed", { waitUntil: "commit" });
+    expect(await answer!.text()).toContain("data-id=");
+  }).toPass();
+  const second = page.locator("[data-id]").nth(1);
+  const id = (await second.getAttribute("data-id"))!;
+  // The styles make it scroll, and they can come after the clips.
+  await expect(page.locator("[data-moving]")).toHaveCSS("overflow-y", "auto");
+  await second.evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+  await expect(second).toBeInViewport({ ratio: 0.9 });
+  // The server's page still says the first clip is the current one.
+  await expect(page.locator("[data-id]").first()).toHaveAttribute("data-current", "true");
+  release.resolve();
+  await expect(page.locator("[data-current=true]")).toHaveAttribute("data-id", id);
+  await waitForState(page.locator("[data-current=true] .clip"), "playing");
+  await expect(second).toBeInViewport({ ratio: 0.9 });
 });

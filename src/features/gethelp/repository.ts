@@ -3,7 +3,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import { actionLimit, decided, ownOf, recordOutcomes, waitingSince, fingerprint, receipted, type Decider, type Player, type Answer, type Result } from "../actions/actions.ts";
+import { actionLimit, decided, ownOf, recordOutcomes, waitingSince, fingerprint, receipted, type Decider, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
 import { staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
@@ -285,16 +285,21 @@ export async function reported(userId: string) {
     select: { id: true, words: true, userId: true, thread: { select: { game: { select: { name: true } } } },
       reports: { where: active, select: { userId: true, madeAt: true } } } });
   return rows.map(({ id, words, userId: writer, thread, reports }) =>
-    ({ id, words: [...words].slice(0, 140).join(""), game: thread.game.name, ...waitingSince(reports), own: ownOf(writer, reports, userId) }));
+    ({ id, words: [...words].slice(0, 140).join(""), game: thread.game.name, ...waitingSince(reports), own: ownOf(whose({ userId: writer, reports }), userId) }));
 }
 
-export async function caseForStaff(userId: string, id: string): Promise<AnswerCase | null> {
+const people = { userId: true, reports: { select: { userId: true } } } as const;
+const whose = ({ userId, reports }: Prisma.HelpMessageGetPayload<{ select: typeof people }>): Whose =>
+  ({ writer: userId, reporters: reports.map(report => report.userId) });
+export const whoseAnswer = async (id: string) => whose(await prisma().helpMessage.findUniqueOrThrow({ where: { id }, select: people }));
+
+export async function caseForStaff(userId: string, id: string): Promise<Omit<AnswerCase, "own"> | null> {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
   const row = await prisma().helpMessage.findFirst({ where: { id, ...pending },
-    select: { words: true, madeAt: true, threadId: true, userId: true,
+    select: { words: true, madeAt: true, threadId: true,
       thread: { select: { game: { select: { name: true, slug: true,
         maker: { select: { name: true, makerPage: { select: { name: true } } } } } } } },
-      reports: { where: active, select: { reason: true, note: true, userId: true } } } });
+      reports: { where: active, select: { reason: true, note: true } } } });
   if (!row?.reports.length) return null;
   const { words, madeAt, threadId, reports, thread: { game: { maker, ...game } } } = row;
   const messages = await prisma().helpMessage.findMany({ where: { threadId,
@@ -307,7 +312,7 @@ export async function caseForStaff(userId: string, id: string): Promise<AnswerCa
     reasons[report.reason]++;
     if (report.note) notes.push(report.note);
   }
-  return { id, own: ownOf(row.userId, reports, userId), game, studio: maker.makerPage?.name ?? maker.name, answer: { words, madeAt }, reasons, notes,
+  return { id, game, studio: maker.makerPage?.name ?? maker.name, answer: { words, madeAt }, reasons, notes,
     before: messages.map(({ hiddenAt, ...message }) => ({ ...message, hidden: hiddenAt !== null })) };
 }
 
@@ -321,9 +326,8 @@ export async function decide(by: Decider, id: string, messageId: string, decisio
   return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, { messageId, decision: input.decision, reason: input.reason ?? null }),
     limit: () => actionLimit(createRateLimiter(prisma(), clock), userId) }, async (tx, now) => {
     await lockAnswer(tx, messageId);
-    const target = await tx.helpMessage.findFirst({ where: { id: messageId, ...pending },
-      select: { userId: true, reports: { where: { userId }, select: { userId: true } } } });
-    const press = target && await decided(tx, by, ownOf(target.userId, target.reports, userId));
+    const target = await tx.helpMessage.findFirst({ where: { id: messageId, ...pending }, select: people });
+    const press = target && await decided(tx, by, whose(target));
     if (!press) return 404;
     const down = input.decision === "take_down";
     if (down) await tx.helpMessage.update({ where: { id: messageId },
