@@ -18,6 +18,7 @@
 </script>
 
 <Story asChild name="Held ready"><Held {onback} view={{ ...view, next: "more" }} /></Story>
+<Story asChild name="Held AI fairly sure"><Held {onback} view={{ ...view, rows: rows.map(row => row.picture ? { ...row, ai: { state: "fairly", verdict: "no", saw: "" } } : row) }} /></Story>
 <Story asChild name="Held shown"><Held {onback} {view} sample={{ clear: true }} /></Story>
 <Story asChild name="Held picture failed"><Held {onback} view={{ ...view, rows: [{ ...rows[1]!, picture: "data:image/png," }, rows[2]!] }} /></Story>
 <Story asChild name="Held picked"><Held {onback} {view} sample={{ picked: 2 }} /></Story>

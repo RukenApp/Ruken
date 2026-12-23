@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import pg from "pg";
 import {
-  aiBudget, aiCalls, answerSpotCheck, appendRecord, disagreeRate, recordAiCall, recordLines, setAiLimit, spotChecks, tell,
+  aiBudget, aiCalls, answerSpotCheck, appendRecord, disagreeRate, findingsOf, findingsOn, recordAiCall, recordLines, setAiLimit, spotChecks, tell,
   type NewAiCall, type NewLine, type Press, type See,
 } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -325,3 +325,15 @@ it("reads a deep page and one subject from their indexes, not every newer line",
     }
   } finally { await client.end(); }
 }, 30_000);
+
+it("answers the newest quick call on each thing, for each purpose, and what any call answered by its id", () => inside(async () => {
+  const [old, last, other] = await ask(call({ at: minutes(-9), sure: 10 }), call({ sure: 97, answer: "scam" }), call({ purpose: "game", verdict: "fine" }));
+  const [picture, off] = await ask(call({ port: "pictures", purpose: "photo", at: minutes(5) }), call({ port: "pictures", adapter: "off", verdict: "unsure", sure: 0 }));
+  const on = (over: object = {}) => ({ kind: "page", id: "member", purpose: "report", ...over });
+  const found = await findingsOn([on(), on({ id: "nobody" })]);
+  expect(found.find(({ purpose }) => purpose === "report")).toEqual({ callId: last!, at: now, ...on(), verdict: "no", sure: 97, saw: "scam" });
+  expect(found.map(({ callId }) => callId).filter(id => [old, picture, off].includes(id))).toEqual([]);
+  expect((await findingsOn([on({ purpose: "game" })])).find(({ purpose }) => purpose === "game")?.callId).toBe(other!);
+  expect((await findingsOf([picture!, off!])).map(({ callId }) => callId)).toEqual([picture!]);
+  expect([await findingsOn([]), await findingsOf([])]).toEqual([[], []]);
+}));

@@ -14,8 +14,8 @@
     ],
   };
   const view: Review = {
-    slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample",
-    waiting: true, decided: null, asked: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
+    slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null,
+    waiting: true, decided: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
       { title: "About", value: "Bring the last firefly home before sunrise.", before: "Get home before sunrise." },
@@ -27,14 +27,14 @@
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };
   const reported: Reported = {
-    name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", own: null, rest: null, canRemove: true, reports: [
+    name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", ai: null, own: null, rest: null, canRemove: true, reports: [
       { reason: "ads", note: "There's an ad between levels.", changedAt: new Date("2026-12-17T10:00Z") },
       { reason: "broken", note: "The second level doesn't start.", changedAt: new Date("2026-12-16T17:33Z") },
     ],
   };
   const post: ReportedPost = {
     id: "sample", kind: "review", game: { name: "Hop Lab" }, writer: "Pebble", stars: 2,
-    words: "The new level is way too hard.", version: "sample", own: null,
+    words: "The new level is way too hard.", version: "sample", ai: null, own: null,
     reports: [{ reason: "hateful", note: "Please check this.", at: "2026-12-17T10:00Z" }],
   };
   const review = { ...post };
@@ -42,7 +42,7 @@
   const talk = { ...answer, kind: "talk" as const, title: "Any tips?", words: "I keep falling." };
   const page: ReportedPage = {
     pictures: [], owner: false, handle: "fastfrog", name: "Fast Frog", oneLine: "The fastest frog on the pond.", photo: shot, banner: null, listed: true, takenDown: false,
-    links: [{ title: "Free gems", url: "https://free-gems.example/fast-frog" }], version: "sample", own: null, reports: [
+    links: [{ title: "Free gems", url: "https://free-gems.example/fast-frog" }], version: "sample", ai: null, own: null, reports: [
       { reason: "copied", note: "That's my logo.", changedAt: new Date("2026-12-16T15:00Z") },
       { reason: "scam", note: null, changedAt: new Date("2026-12-15T09:12Z") },
     ],
@@ -59,6 +59,9 @@
     { ...row, kind: "answer", id: "d", title: "Try the next level.", about: "Hop Lab", since: "2026-12-17T17:59:40Z" },
     { ...row, kind: "player", id: "m", title: "You're useless. Give up.", about: "Moss Runner", since: "2026-12-17T17:59:50Z" },
   ] };
+  const found = (state: "sure" | "fairly" | "unsure", verdict: "fine" | "no" | "unsure", saw = "") => ({ state, verdict, saw }) as const;
+  const STATES = ["serious", "look", "lookOver", "fine"] as const;
+  const looked = <T extends object>(rows: T[], all = true) => rows.map((row, i) => ({ ...row, seen: all ? STATES[i % 4] : STATES[i] }));
   const noGames: ReportQueue = { ...reports, rows: reports.rows.slice(1) };
   /** Every room there will be, for each job that sees it (staff spec, section 2.4). */
   const own = ["first_week", "practice", "how", "record"] as const, cases = ["games", "reports", "held", "safety"] as const;
@@ -73,6 +76,17 @@
 
 <Story asChild name="ToCheck ready"><ToCheck onback={() => {}} view={queue} /></Story>
 <Story asChild name="ToCheck empty"><ToCheck onback={() => {}} view={{ ...queue, waiting: [] }} /></Story>
+<Story asChild name="ToCheck sorted"><ToCheck onback={() => {}} view={{ ...queue, waiting: looked(queue.waiting) }} /></Story>
+<Story asChild name="CaseScreen AI sure"><CaseScreen onback={() => {}} view={{ ...view, ai: found("sure", "no", "wont_start") }} /></Story>
+<Story asChild name="CaseScreen asked again"><CaseScreen onback={() => {}} view={{ ...view, asked: "It has no ads. That sign in level 2 is part of the story." }} /></Story>
+<Story asChild name="CaseScreen AI resting"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "off" } }} /></Story>
+<Story asChild name="CaseScreen AI at its limit"><CaseScreen onback={() => {}} view={{ ...view, ai: { state: "limit" } }} /></Story>
+<Story asChild name="ReportsList sorted"><ReportsList onback={() => {}} view={{ ...reports, rows: looked(reports.rows) }} /></Story>
+<Story asChild name="ReportsList some looked at"><ReportsList onback={() => {}} view={{ ...reports, rows: looked(reports.rows, false) }} /></Story>
+<Story asChild name="PostCase AI sure"><PostCase onback={() => {}} view={{ ...post, ai: found("sure", "fine") }} /></Story>
+<Story asChild name="PageCase AI fairly sure"><PageCase onback={() => {}} view={{ ...page, ai: found("fairly", "no", "copied") }} /></Story>
+<Story asChild name="ReportCase AI not sure"><ReportCase onback={() => {}} view={{ ...reported, ai: found("unsure", "unsure", "copied") }} /></Story>
+<Story asChild name="ReportCase AI hasn't looked"><ReportCase onback={() => {}} view={{ ...reported, ai: { state: "none" } }} /></Story>
 <Story asChild name="CaseScreen ready"><CaseScreen onback={() => {}} {view} /></Story>
 <Story asChild name="CaseScreen decided"><CaseScreen onback={() => {}} view={{ ...view, decided: "Gets in on Friday" }} /></Story>
 <Story asChild name="CaseScreen own"><CaseScreen onback={() => {}} view={{ ...view, own: "yours" }} /></Story>

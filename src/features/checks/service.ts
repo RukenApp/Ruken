@@ -76,7 +76,8 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     await requireStaff(userId);
     const waiting = (await rows.waiting()).map(game => {
       const { kind, decided } = standing(game);
-      return { game: game.slug, name: game.name, kind, decided, since: game.pendingSince!.toISOString(),
+      return { id: game.id, pendingSince: game.pendingSince!, changedAt: game.changedAt,
+        game: game.slug, name: game.name, kind, decided, since: game.pendingSince!.toISOString(),
         maker: game.maker.name, flagged: !!game.pendingPull?.scan?.flags.length };
     });
     const week = nextDecisionDay(now())!;
@@ -132,7 +133,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     await requireStaff(userId, true);
     const game = await rows.reportCase(slug);
     if (!game) throw new GameError(words.missing, 404);
-    return { slug, name: game.name, state: game.state, reports: game.reports, version: await reportVersion(game) };
+    return { id: game.id, slug, name: game.name, state: game.state, reports: game.reports, version: await reportVersion(game) };
   }
 
   type Resolution = { do: "leave-up" } | Extract<Call, { do: "take-down" }>;

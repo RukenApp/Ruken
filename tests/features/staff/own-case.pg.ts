@@ -8,6 +8,8 @@ import { may, rolesOf, type Power, type StaffJob, type Tick } from "../../../src
 import { TAKES_DOWN, pressOf } from "../../../src/features/staff/rooms/record.ts";
 import { aloneWith } from "../../../src/features/staff/repository.ts";
 import type { ReportQueue } from "../../../src/features/staff/views.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { seed } from "../../../scripts/seed-preview.ts";
@@ -21,7 +23,8 @@ import type { Whose } from "./presses/drive.ts";
 // Who else could decide a case of someone's own, and when that is asked (staff spec, section 2.4).
 setDefaultTimeout(60_000);
 const me = "mine", other = "other", third = "third", player = "seed-member-one", origin = "https://example.test";
-const root = { files: new MemoryFileStore(), play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
+const root = { files: new MemoryFileStore(), play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 let database: TestDatabase, db: TestDatabase["prisma"];
 async function inside<T>(work: () => T | Promise<T>): Promise<T> {
   let answer: T;

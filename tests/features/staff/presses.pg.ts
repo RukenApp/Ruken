@@ -4,6 +4,8 @@ import { seed } from "../../../scripts/seed-preview.ts";
 import { may, POWERS, rolesOf, type Power, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
 import { resetCodeApp } from "../../../src/features/staff/repository.ts";
 import { codeAt } from "../../../src/features/staff/totp.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { atWork } from "../../support/press.ts";
@@ -23,7 +25,8 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
 
 const origin = "https://example.test", jobs = POWERS.every_job;
 const root = { files, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
-  siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
+  siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 
 /** Every row of every table, but the counters a limit keeps, which count a refused press too. */
 async function everything(db: TestDatabase["prisma"]) {
@@ -156,7 +159,7 @@ describe("a staff press", () => {
       }
       // A tick more takes nothing away.
       const [job, ticks] = byTick ?? byJob;
-      expect((await halves(job, ticks, userId => atWork(db, userId, job, [...ticks, "money"]))).status).toBe(status);
+      expect((await halves(job, ticks, userId => atWork(db, userId, job, [...new Set<Tick>([...ticks, "money"])]))).status).toBe(status);
     } finally {
       for (const [job] of [byJob, byTick ?? byJob]) {
         const userId = "job-" + job;

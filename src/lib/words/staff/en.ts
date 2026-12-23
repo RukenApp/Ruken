@@ -215,7 +215,7 @@ export const words = {
   },
   queue: {
     yours: "Yours", everything: "Everything", nobodys: "Nobody's", waiting: (age: string) => `Waiting ${age}`,
-    sorted: "Most serious first. The AI looked at each one; you decide.", plain: "Most reported first, then the ones waiting longest.",
+    sorted: "Most serious first. The AI looked at each one; you decide.", some: "Most serious first, as far as our AI has looked. You decide.", plain: "Most reported first, then the ones waiting longest.",
     done: "All done", noReports: "No reports to check.", noGames: "No games need a person.",
     noneYours: "Nothing is yours yet", noneYoursLine: "Look under Everything.", pick: "Pick", picked: (n: number) => `${n} picked`,
     take: "I'll take it", taken: "It's yours.", allTaken: (n: number) => n === 1 ? "It's yours." : `${n} are yours.`, has: (name: string) => `${name} has this one. You can read it, but they answer.`,
@@ -477,7 +477,7 @@ export const words = {
       signedIn: (who: string) => `${who} signed in`, signedOut: (who: string) => `${who} signed out`, wrongCode: (who: string) => `${who} typed a wrong code`,
       locked: (who: string) => `${who} typed too many wrong codes`, lostPhone: (who: string) => `${who} said they lost their phone`,
       setUp: (who: string) => `${who} set up a code app`, ownerReset: "The owner's code app was reset by the reset job",
-      aiHid: (about: string) => `Ruken AI hid ${about} until a person looks`, aiLooked: (about: string) => `Ruken AI looked at ${about}`,
+      aiHid: (who: string, about: string) => `${who} hid ${about} until a person looks`, aiLooked: (who: string, about: string) => `${who} looked at ${about}`,
       aiWrote: "Ruken AI wrote an answer", checked: (about: string) => `Ruken checked ${about}`,
       brokeOff: (about: string) => `Ruken turned off by itself: ${about}`,
     },

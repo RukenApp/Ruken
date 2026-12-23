@@ -63,7 +63,7 @@ export async function lookOver(tx: Tx, at: Date, by: Press, call: { id: string; 
 }
 
 /** The address of the case each of these calls was about, for those that still open. `accounts`: whether accounts open too. */
-export async function openCases(lines: RecordLine[], accounts: boolean): Promise<Map<string, string>> {
+export async function casesOf(lines: RecordLine[], accounts: boolean): Promise<Map<string, string>> {
   const db = prisma(), about = (...kinds: string[]) => ({ in: lines.flatMap(({ subjectKind, subjectId }) => kinds.includes(subjectKind!) ? [subjectId!] : []) });
   const [games, people] = await Promise.all([
     db.game.findMany({ where: { id: about("game"), state: { in: ["live", "waiting", "taken_off", "sent_back"] } }, select: { id: true, slug: true } }),
@@ -121,7 +121,7 @@ const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.
  * each of those, as only the Owner may know that something is locked.
  */
 export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post: CallWords } | { page: string }>> {
-  const posts = lines.filter(({ action }) => POST_CALLS.includes(action)), db = prisma(), owner = { status: "active" } as const;
+  const posts = lines.filter(({ subjectKind }) => ["review", "answer", "talk", "reply"].includes(subjectKind!)), db = prisma(), owner = { status: "active" } as const;
   const about = (...kinds: string[]) => ({ in: lines.flatMap(({ subjectKind, subjectId }) => kinds.includes(subjectKind!) ? [subjectId!] : []) });
   const [written, messages, checks] = await Promise.all([
     writtenIn(posts),

@@ -50,7 +50,7 @@ const details = {
 } satisfies Prisma.GameSelect;
 
 const reportedSelect = { ...snapshot, slug: true, name: true, reports: {
-  orderBy: [{ changedAt: "desc" }, { id: "asc" }], select: { reason: true, note: true, changedAt: true },
+  orderBy: [{ changedAt: "desc" }, { id: "asc" }], select: { reason: true, note: true, madeAt: true, changedAt: true },
 } } satisfies Prisma.GameSelect;
 function reportCase(db: Prisma.TransactionClient, slug: string) {
   return db.game.findFirst({ where: { slug, reports: { some: {} } }, select: reportedSelect });

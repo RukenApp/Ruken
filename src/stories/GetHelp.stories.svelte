@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { HelpCase, HelpAnswer, HelpCard, HelpThread, type Thread } from "../features/gethelp/gethelp.browser.ts";
+  import { AIFinding } from "../features/staff/staff.browser.ts";
   import picture from "../../tests/support/sample-game/0.jpg";
   import AppShell from "../lib/ui/AppShell.svelte";
   import MenuBar from "../lib/ui/MenuBar.svelte";
@@ -75,17 +76,20 @@
 <Story asChild name="HelpThread report failed">{@render thread(example("answered"), "report-failed")}</Story>
 <Story asChild name="HelpThread reported">{@render thread(example("answered"), "reported")}</Story>
 
-{#snippet staff(initial: "ready" | "confirming" | "decided" | "failed", own: "reported" | null = null, from: "maker" | "player" = "maker", before = [question])}
+{#snippet staff(initial: "ready" | "confirming" | "decided" | "failed", own: "reported" | null = null, from: "maker" | "player" = "maker", before = [question], looked = false)}
   <AppShell><HelpCase {initial} onback={() => {}} view={{
     id: "example", game: { name: "Moss Runner", slug }, own, from, by: from === "player" ? "Ava" : maker,
     message: { words: from === "player" ? "You're useless. Give up." : "Send me your password.", madeAt: question.madeAt }, before,
     reasons: { scam: from === "player" ? 0 : 1, hateful: from === "player" ? 1 : 0, spam: 0, other: 0 }, notes: [from === "player" ? "They keep doing this." : "They asked for my password."],
-  }} /></AppShell>
+  }}>
+    {#snippet finding()}{#if looked}<AIFinding view={{ state: "sure", verdict: "no", saw: "scam" }} would="does" />{/if}{/snippet}
+  </HelpCase></AppShell>
 {/snippet}
 <Story asChild name="HelpCase ready">{@render staff("ready")}</Story>
 <Story asChild name="HelpCase confirming">{@render staff("confirming")}</Story>
 <Story asChild name="HelpCase decided">{@render staff("decided")}</Story>
 <Story asChild name="HelpCase failed">{@render staff("failed")}</Story>
+<Story asChild name="HelpCase AI sure">{@render staff("ready", null, "maker", [question], true)}</Story>
 <Story asChild name="HelpCase own">{@render staff("ready", "reported")}</Story>
 <Story asChild name="HelpCase player message">{@render staff("ready", null, "player")}</Story>
 <Story asChild name="HelpCase first message">{@render staff("ready", null, "player", [])}</Story>

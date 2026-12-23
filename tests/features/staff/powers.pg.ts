@@ -7,6 +7,8 @@ import { shellOf } from "../../../src/features/staff/staff.ts";
 import { accessRows } from "../../../src/features/staff/repository.ts";
 import { codeAt } from "../../../src/features/staff/totp.ts";
 import { TestClock } from "../../support/test-clock.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -18,8 +20,9 @@ const jobs = ["owner", "lead", "checker", "help", "money", "read_only"] as const
 type Job = (typeof jobs)[number];
 type Person = { id: string; job: Job; ticks: Tick[] };
 const origin = "https://example.test", reason = "other" as const;
-const root = { files: new MemoryFileStore(), auth: { production: false }, play: {
-  siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
+const root = { files: new MemoryFileStore(), auth: { production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
+  siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
 const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000", ASK = "asktoclose00000000000000", LOOK = "asktolookagain0000000000";
@@ -197,9 +200,10 @@ it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], [
     // What the room list shows them, against every room that has a page.
     const pages = Object.keys(ADDRESSES);
     let listed: string[] = [], alone: string[] = [];
+    const list = async (firstWeek: boolean) => (await shellOf(pages)({ staff: { ...staff, firstWeek }, viewer: { name: id } } as never)).rooms.map(({ href }) => href);
     await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
-      const list = async (firstWeek: boolean) => (await shellOf(pages)({ staff: { ...staff, firstWeek }, viewer: { name: id } } as never)).rooms.map(({ href }) => href);
-      [listed, alone] = [await list(true), await list(false)];
+      listed = await list(true);
+      alone = await list(false);
       return new Response();
     } });
     // They come with a role from before, so they work alone, and the rooms of a first week aren't listed.

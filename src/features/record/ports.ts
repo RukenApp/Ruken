@@ -78,6 +78,13 @@ export type AiCallLine = {
   askedById: string | null; askedByName: string | null; question: string | null; answer: string | null;
 };
 
+/** What one of the AI's quick calls answered. `saw` is a short code, or nothing. */
+export type AiFinding = {
+  callId: string; at: Date; kind: string; id: string; purpose: string; verdict: Finding["verdict"]; sure: number; saw: string;
+};
+/** What a call was about, and what it was asked: a game can be both waiting and reported. */
+export type AiAbout = Pick<AiFinding, "kind" | "id" | "purpose">;
+
 /** `agreed` is null until someone has checked the call. */
 export type SpotCheck = AiCallLine & { agreed: boolean | null };
 export type AiBudget = { limitMicros: number; spentMicros: number; reached: boolean };
