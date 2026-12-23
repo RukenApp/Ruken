@@ -13,8 +13,8 @@
   import { release, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, waiting, reason, look, confirm }: {
-    game: Game; waiting?: string | null; reason?: string | null; /** Where the ask to look again stands. */ look?: AppealState | null; confirm?: "take-off" | "throw-away";
+  let { game, waiting, reason, byAi = false, look, confirm }: {
+    game: Game; waiting?: string | null; reason?: string | null; /** A machine sent it back last, so no person has looked yet. */ byAi?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null; confirm?: "take-off" | "throw-away";
   } = $props();
   let off = $state(untrack(() => confirm === "take-off"));
   let discard = $state(untrack(() => confirm === "throw-away"));
@@ -59,7 +59,7 @@
           {#if game.state === "live"}<h2>{w.state.held}</h2>{/if}
           <p>{waiting}</p>
         </div>
-        {#if look === "asked"}<AskAgain slug={game.slug} {look} />{/if}
+        {#if look === "asked"}<AskAgain slug={game.slug} {look} {byAi} />{/if}
       {/if}
       {#if view === "waiting"}
         <a href={resolve(base + "/check")}>{r.edit}</a>

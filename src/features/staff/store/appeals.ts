@@ -4,7 +4,7 @@ import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { heldAt, undoHold, undoStrike } from "../../accounts/accounts.ts";
 import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type LookKind, type Whose } from "../../actions/actions.ts";
-import { calledByJob } from "../../checks/checks.ts";
+import { calledByNobody } from "../../checks/checks.ts";
 import { gamesRepository, undoTakeDown } from "../../games/games.ts";
 import { undoRefusal, undoTakedown, WAITING } from "../../profiles/profiles.ts";
 import { appendRecord, blot, tell, type Press } from "../../record/record.ts";
@@ -107,7 +107,7 @@ async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise
     const row = await db.gameReview.findFirst({ where: { id, decision: "taken_down", game: { state: "taken_down" } }, select: { staffUserId: true, decidedAt: true, wasUp: true,
       game: { select: { id: true, name: true, makerUserId: true, stateReason: true, reviews: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } } } } });
     if (!row || row.game.reviews[0]?.id !== id) return null;
-    return { owner: row.game.makerUserId, first: await calledByJob(db, row.game.id) ? [] : [row.staffUserId], at: row.decidedAt, reason: row.game.stateReason ?? "", note: null, power: "reports", room: "games",
+    return { owner: row.game.makerUserId, first: await calledByNobody(db, row.game.id) ? [] : [row.staffUserId], at: row.decidedAt, reason: row.game.stateReason ?? "", note: null, power: "reports", room: "games",
       subject: { subjectKind: "game", subjectId: row.game.id }, shown: row.game.name, wasOff: row.wasUp === false };
   }
   if (isPost(kind)) {

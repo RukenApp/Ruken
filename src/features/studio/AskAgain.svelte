@@ -1,10 +1,13 @@
-<!-- "Ask us to look again" about a game staff sent back or took down (studio.html #appealp, .link). -->
+<!-- "Ask us to look again" about a game that was sent back or taken down (studio.html #appealp, .link). -->
 <script lang="ts">
   import { deserialize } from "$app/forms";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { loadLookAgain, type AppealState } from "../actions/actions.browser.ts";
 
-  let { slug, look }: { slug: string; look: AppealState } = $props();
+  let { slug, look, byAi = false }: { slug: string; look: AppealState; /** A machine made the first call, so any person may look. */ byAi?: boolean } = $props();
+  const { rooms: r } = pickMakerWords(getWords().locale);
 
   /** The game moved on while its page was open, so the page is an old one. */
   let old = false;
@@ -23,4 +26,4 @@
   }
 </script>
 
-{#await loadLookAgain() then LookAgain}<LookAgain kind="game" known={look} to={ask} onclose={() => { if (old) reload(); }} />{/await}
+{#await loadLookAgain() then LookAgain}<LookAgain kind="game" known={look} to={ask} line={byAi ? r.askLine : undefined} asked={byAi ? r.askedLine : undefined} onclose={() => { if (old) reload(); }} />{/await}

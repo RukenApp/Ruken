@@ -31,6 +31,8 @@ type Finding = { verdict: "fine" | "no" | "unsure"; sure: number };
 /** One call through a port, its cost in micros (a millionth of a dollar). Only the writer is asked a question: a member's words sent to a checker are never kept. */
 export type NewAiCall = Subject & { at: Date; adapter: string; purpose: string; costMicros: number; answer?: string } & (
   | ({ port: "decisions" | "pictures" | "links" } & Finding)
+  // One that gave no answer we could use. It may have cost something all the same.
+  | { port: "decisions"; verdict?: never; sure?: never }
   | { port: "writer"; askedById?: string; question?: string }
 );
 
@@ -77,6 +79,13 @@ export type AiCallLine = {
   verdict: string | null; sure: number | null; costMicros: number;
   askedById: string | null; askedByName: string | null; question: string | null; answer: string | null;
 };
+
+/** What one of the AI's quick calls answered. `saw` is a short code, or nothing. */
+export type AiFinding = {
+  callId: string; at: Date; kind: string; id: string; purpose: string; verdict: Finding["verdict"]; sure: number; saw: string;
+};
+/** What a call was about, and what it was asked: a game can be both waiting and reported. */
+export type AiAbout = Pick<AiFinding, "kind" | "id" | "purpose">;
 
 /** `agreed` is null until someone has checked the call. */
 export type SpotCheck = AiCallLine & { agreed: boolean | null };

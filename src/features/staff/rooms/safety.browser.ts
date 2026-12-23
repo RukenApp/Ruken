@@ -1,5 +1,6 @@
 import type { Step, StrikeReason } from "../../accounts/accounts.browser.ts";
-import type { AskRow } from "./asks.browser.ts";
+import type { BanAsk } from "./asks.browser.ts";
+import type { RefundView } from "./refunds.browser.ts";
 
 export { default as Safety } from "../Safety.svelte";
 
@@ -21,7 +22,7 @@ export interface Standing {
   /** The running suspension that ends last. A lift ends every one whose state is `now`, and names them all. */
   hold: HoldRow | null;
   /** The ask to close it for good that waits, for someone who may ask or answer. */
-  ask: AskRow | null;
+  ask: BanAsk | null;
   /**
    * What `Gone for good` does for this person: it asks a second person, or their own yes is enough because nobody else could
    * answer. Null when they can't ask now.
@@ -32,8 +33,11 @@ export interface Standing {
 export interface Decided { until: string | null; standing: Standing }
 /** A press that was refused because of how the account stands now. */
 export interface Refused { says: string; standing: Standing }
-/** What an ask or an answer to one answers. `standing` is null for someone who can't open the account's strikes. */
-export interface Asked { standing: Standing | null }
+/**
+ * What an ask or an answer to one answers. `standing` is null for someone who can't open the account's strikes, and `refund`
+ * is there when the ask was about a payment.
+ */
+export interface Asked { standing: Standing | null; refund?: RefundView }
 
 /** One suspension in the Safety room. `until` is null when the account is gone for good. */
 export interface SafetyRow {
@@ -44,4 +48,4 @@ export interface SafetyRow {
   yes: { why: string; by: string | null; alone: boolean } | null;
 }
 /** `you` is the name of the person looking. */
-export interface SafetyView { now: number; you: string; asks: AskRow[]; held: SafetyRow[]; ended: SafetyRow[] }
+export interface SafetyView { now: number; you: string; asks: BanAsk[]; held: SafetyRow[]; ended: SafetyRow[] }

@@ -7,7 +7,8 @@ import { may, type Power } from "../jobs.ts";
  * Whether nobody else on staff could decide this case: someone at work, whose account is active, with one of `powers`, by job or
  * by tick, for whom the case is not their own too. Without that last part, a game of the Owner's that the only Checker reported
  * would stay open for good.
- * `solo` in `locals.staff` is another question: it asks only for a second person who could answer an ask.
+ * A second yes asks the same, with whoever asked as a reporter and the member it is about as the writer.
+ * `solo` in `locals.staff` counts only the Owner and Leads. It chooses words on a page and decides nothing.
  */
 export async function aloneWith(powers: readonly Power[], whose: Whose, db: Prisma.TransactionClient = prisma()): Promise<boolean> {
   const team = await db.staffMember.findMany({ where: { endedAt: null, pausedAt: null, user: { status: "active" } },

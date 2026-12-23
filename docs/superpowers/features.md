@@ -519,6 +519,14 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### I. The staff AI
 
+- Once an hour the AI looks at what is reported and at games sent in, and writes what it found. It is asked a rule and the words, with phone numbers, emails and birth dates taken out: `tests/features/staff/ai.pg.ts` and `tests/features/staff/ai.test.ts`. With no AI service it does nothing, which is so in production today.
+- Each case in To check, Reports and Held shows what it found, how sure it is and what it would do. A person presses every button. To check and Reports put the most serious first once it has looked.
+- It hides a reported review, answer, topic or reply that it is sure is bad, and tells whoever wrote it: `tests/journeys/staff/ai.pw.ts` › `a clearly bad reported post is hidden until a person looks`. Each thing that must hold is in `tests/features/staff/hide.pg.ts`.
+- Only a person can put one back: `tests/journeys/staff/ai.pw.ts` › `a person puts a hidden post back`
+- It sends a game back when it is sure of one of six plain reasons, such as ads or a game that doesn't start. It never lets one in. Its maker reads that a machine looked and can ask a person to: `tests/journeys/staff/ai.pw.ts` › `a maker asks a person to look again at new files the AI sent back`. Each thing that must hold is in `tests/features/staff/send-back.pg.ts`.
+- Staff check five of its calls from the last full week. The five stay the same all week, and a no says what the person would have said: `tests/journeys/staff/ai.pw.ts` › `five calls are checked this week`. Nobody checks a call about their own post, page or game while somebody else on staff can: `tests/features/staff/our-ai.pg.ts`.
+- Our AI says what it may cost this month, how often people disagreed, who answers now, and what it does and never does. Only the Owner changes the limit, and a Checker sees only the five calls: `tests/features/staff/our-ai.pg.ts`. What a press leaves behind is in `tests/stories/our-ai.pw.ts`.
+
 ### J. The Desk, the Owner room and Set up
 
 ### K. The team
@@ -535,5 +543,10 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/features/staff/how.pg.ts` holds the rules under them: who may change a page and who answers a suggestion, two changes at once, and a page nobody has changed yet.
 
 ### L. The refund rule
+
+- `tests/journeys/staff/refund.pw.ts` › `Help refunds one payment alone`
+- `tests/journeys/staff/refund.pw.ts` › `a second refund asks Money`
+- `tests/features/staff/refund.pg.ts` holds the rules under them: one refund for each key, nobody's own account, who counts as someone else to ask, and nothing in production. It holds the answer too: a yes gives that one payment back once, a no or a take-back makes room for another ask, and someone with the Money tick alone can answer.
+- A yes on the Desk whose answer was lost can be sent again, and a no shows on the account with who said it: `tests/stories/bans.pw.ts`.
 
 ### M. Privacy and closeout

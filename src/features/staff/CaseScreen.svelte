@@ -7,13 +7,16 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { reasonsFor } from "../checks/checks.browser.ts";
   import { GameFrame } from "../play/play.browser.ts";
+  import AIFinding from "./AIFinding.svelte";
   import StaffPage from "./StaffPage.svelte";
   import YourCall from "./YourCall.svelte";
   import type { Review } from "./views.ts";
   let { onback, view, initial }: { onback?: () => void; view: Review; initial?: "send-back" | "take-down" } = $props();
   const words = getWords();
   const { staff: w, gameFiles, studio } = pickMakerWords(words.locale);
+  const reasons = Object.fromEntries(reasonsFor("files").map(({ code, staff }) => [code, staff]));
   // svelte-ignore state_referenced_locally
   let action = $state<"send-back" | "take-down" | "leave-up" | undefined>(initial);
   let phase = $state("ready"), expanded = $state(false), viewing = $state(-1);
@@ -93,7 +96,8 @@
   {/if}
   {#snippet side()}
     <div class="side">
-    {#if view.asked}<div data-asked><Tile title={w.asked}><p class="asked">{view.asked}</p></Tile></div>{/if}
+    {#if view.asked}<div data-asked><Tile title={w.asked}>{#if view.asked.byAi}<p class="asked">{w.aiSent}</p>{/if}<p class="asked">{view.asked.words}</p></Tile></div>{/if}
+    {#if view.ai}<AIFinding view={view.ai} would="game" {reasons} />{/if}
     <Tile title={w.maker}>
       <b>{view.maker}</b><p>{w.admitted(view.admitted)}</p>
       <small>{w.kind[view.kind]}</small>

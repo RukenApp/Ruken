@@ -3,6 +3,8 @@ import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { GAME_PARTS, NOTE_LETTERS, type Fix } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
 import { caseView, revision } from "../case.ts";
+import { sentAt } from "../repository.ts";
+import { findingFor, seriousFirst } from "./ai.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -10,7 +12,8 @@ const words = pickMakerWords("en").checks;
 
 export async function queue({ checks, userId }: Access) {
   const { waiting, week } = await checks.list(userId);
-  return { waiting: waiting.filter(game => !game.decided), week, now: systemClock.epochMs() };
+  const rows = await seriousFirst(waiting.filter(game => !game.decided), game => ({ purpose: "game", kind: "game", id: game.id, since: sentAt(game) }));
+  return { waiting: rows.map(({ game, name, maker, kind, since, flagged, seen }) => ({ game, name, maker, kind, since, flagged, seen })), week, now: systemClock.epochMs() };
 }
 
 export async function review(access: Access) {
@@ -22,7 +25,11 @@ export async function review(access: Access) {
   const letIn = await ownFor(access, whose.check), down = await ownFor(access, whose.down, TAKES_DOWN);
   const can = { canPlay: view.canPlay && !letIn, waiting: view.waiting && !letIn, canRemove: view.canRemove && !down };
   const rest = can.waiting && view.canRemove ? restOf(down) : can.canRemove && view.waiting && letIn ? letIn === "first_call" ? "let_in_first" as const : "let_in" as const : null;
-  return { ...view, ...can, rest, asked: game.pendingSince && !view.decided ? await checks.asked(game.id) : null, own: can.waiting || can.canRemove ? null : letIn ?? down };
+  const { id, pendingSince, changedAt } = game;
+  const waits = pendingSince && !view.decided, asked = waits ? await checks.asked(id) : null;
+  // A game somebody asked about waits again as it was, so what the AI found before still holds.
+  const ai = waits ? await findingFor(access, { purpose: "game", kind: "game", id, since: asked ? new Date(0) : sentAt({ pendingSince, changedAt }) }) : null;
+  return { ...view, ...can, rest, ai, asked, own: can.waiting || can.canRemove ? null : letIn ?? down };
 }
 
 function fixes(parts: unknown) {

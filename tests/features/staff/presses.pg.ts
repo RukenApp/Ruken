@@ -4,6 +4,8 @@ import { seed } from "../../../scripts/seed-preview.ts";
 import { may, POWERS, rolesOf, type Power, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
 import { resetCodeApp } from "../../../src/features/staff/repository.ts";
 import { codeAt } from "../../../src/features/staff/totp.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { atWork } from "../../support/press.ts";
@@ -23,7 +25,8 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
 
 const origin = "https://example.test", jobs = POWERS.every_job;
 const root = { files, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
-  siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
+  siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 
 /** Every row of every table, but the counters a limit keeps, which count a refused press too. */
 async function everything(db: TestDatabase["prisma"]) {
@@ -80,7 +83,7 @@ describe("a staff press", () => {
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {
     const { press, action, make, again, same, alone, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
-    const { params, body, stale, subject, why, detail } = await make(db, {});
+    const { params, body, stale, subject, why, detail, aiCallId } = await make(db, {});
     const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = by ?? allowed.at(-1)!, actorId = "job-" + who;
 
     for (const job of [null, ...jobs.filter(job => !allowed.includes(job))])
@@ -105,7 +108,7 @@ describe("a staff press", () => {
     const written = await lines();
     expect(written).toEqual([{
       id: expect.any(String), at: expect.any(Date), actor: "person", actorId, job: who, action, room: room ?? (press.includes("/games/") ? "games" : "reports"),
-      subjectKind: subject?.kind ?? null, subjectId: subject?.id ?? null, why: why ?? null, doneAlone: false, aiCallId: null, detail: detail ?? null,
+      subjectKind: subject?.kind ?? null, subjectId: subject?.id ?? null, why: why ?? null, doneAlone: false, aiCallId: aiCallId ?? null, detail: detail ?? null,
     }]);
     expect(Math.abs(written[0]!.at.getTime() - start)).toBeLessThan(30_000);
     const after = await everything(db);
@@ -120,7 +123,7 @@ describe("a staff press", () => {
 
   /** Someone whose job doesn't have the power, and the tick that gives it or opens more of the room. No tick gives the rest. */
   const TICKED: Partial<Record<Power, [StaffJob, Tick[]]>> = {
-    to_check: ["read_only", ["to_check"]], reports: ["read_only", ["safety"]], look_up: ["read_only", ["help"]], every_job: ["checker", ["record"]] };
+    to_check: ["read_only", ["to_check"]], reports: ["read_only", ["safety"]], look_up: ["read_only", ["help"]], refund: ["read_only", ["help"]], refund_yes: ["read_only", ["money"]], every_job: ["checker", ["record"]] };
   const LOST: Record<string, (userId: string) => Promise<unknown>> = {
     "is taken off staff": userId => db.staffMember.update({ where: { userId }, data: { endedAt: new Date() } }),
     "is paused": userId => db.staffMember.update({ where: { userId }, data: { pausedAt: new Date() } }),
@@ -156,7 +159,7 @@ describe("a staff press", () => {
       }
       // A tick more takes nothing away.
       const [job, ticks] = byTick ?? byJob;
-      expect((await halves(job, ticks, userId => atWork(db, userId, job, [...ticks, "money"]))).status).toBe(status);
+      expect((await halves(job, ticks, userId => atWork(db, userId, job, [...new Set<Tick>([...ticks, "money"])]))).status).toBe(status);
     } finally {
       for (const [job] of [byJob, byTick ?? byJob]) {
         const userId = "job-" + job;

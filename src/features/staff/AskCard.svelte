@@ -1,5 +1,5 @@
 <!-- One ask that waits for a second yes (staff.html #heldpay .yes2): who asks for what and why, then yes or no, or taking
-     back one's own. It is on the account it is about and in the Safety room. Reference: Xbox Game Pass's one card with one
+     back one's own. It is on the account it is about, in the Safety room for a ban, and on the Desk for a refund. Reference: Xbox Game Pass's one card with one
      main action. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
@@ -14,8 +14,9 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { ASK_WHY_LONGEST, ASK_WORDS, sendAsk, type AskRow } from "./rooms/asks.browser.ts";
   import { accountAddress } from "./rooms/find.browser.ts";
+  import type { RefundView } from "./rooms/refunds.browser.ts";
   import type { Standing } from "./rooms/safety.browser.ts";
-  import { waited } from "./views.ts";
+  import { dollars, waited } from "./views.ts";
 
   type Answer = "yes" | "no" | "take-back";
   export interface Sample { answer: Answer; typed?: string; saving?: boolean; says?: string }
@@ -23,7 +24,7 @@
     ask: AskRow; now: number; /** Shows the way to the account, where this isn't its page. */ linked?: boolean;
     /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
     /** The ask was answered, or it changed meanwhile. `said` is what to tell the person. */
-    onanswered: (after: { ask: AskRow; standing: Standing | null; said: string; done: Answer | null }) => void;
+    onanswered: (after: { ask: AskRow; standing: Standing | null; refund?: RefundView; said: string; done: Answer | null }) => void;
   } = $props();
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.secondYes;
@@ -33,6 +34,11 @@
   $effect.pre(() => { asking = !!answer; });
 
   const k = $derived(w.asks[ASK_WORDS[ask.kind]]), decides = $derived(ask.seat === "second" || ask.seat === "alone");
+  const amount = $derived(ask.kind === "refund" ? dollars(ask.cents, locale) : ""), strong = $derived(ask.kind === "ban" ? "danger" : "main");
+  const title = $derived.by(() => {
+    const by = ask.by ?? words.shell.left, about = ask.about.name ?? words.shell.left;
+    return ask.kind === "refund" ? w.asks.refund.ask(by, amount, about) : w.asks.for_good.ask(by, about);
+  });
   const seat = $derived({ second: w.second, alone: w.solo, own: w.own, first: w.first, job: w.notYours }[ask.seat]);
   const card = $derived({
     yes: { title: words.shell.sure, line: k.does, go: k.yes }, no: { title: w.whyNo, line: "", go: k.no },
@@ -53,7 +59,7 @@
     }
     const done = answer, about = ask;
     saving = true;
-    const { now: standing, says: problem = "" } = await sendAsk(about.id, done === "no" ? { do: done, why: typed.trim() } : { do: done }, words);
+    const { now: standing, refund, says: problem = "" } = await sendAsk(about.id, done === "no" ? { do: done, why: typed.trim() } : { do: done }, words);
     saving = false;
     says = problem;
     if (standing === undefined) return;
@@ -61,18 +67,18 @@
     typed = says = "";
     // The page takes this away with the ask, before the effect above could say the card has gone.
     asking = false;
-    onanswered({ ask: about, standing, done: problem ? null : done,
-      said: problem || { yes: words.standing.banned, no: w.refused, "take-back": w.takenBack }[done] });
+    onanswered({ ask: about, standing, refund, done: problem ? null : done,
+      said: problem || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : words.standing.banned, no: w.refused, "take-back": w.takenBack }[done] });
   }
 </script>
 
 <div bind:this={tile} data-ask={ask.id} data-state={saving ? "saving" : answer ? "asking" : "rest"} inert={blocked || !!answer}>
-  <Tile title={k.ask(ask.by ?? words.shell.left, ask.about.name ?? words.shell.left)}>
-    <p>{words.standing.reasons[ask.reason]} · {waited(ask.at, now, locale)}</p>
-    <p>{w.reason(ask.why)}</p>
+  <Tile {title}>
+    <p>{ask.kind === "refund" ? words.refund.reasons[ask.reason] : words.standing.reasons[ask.reason]} · {waited(ask.at, now, locale)}</p>
+    {#if ask.kind === "ban"}<p>{w.reason(ask.why)}</p>{/if}
     <p class="hint">{seat}</p>
     {#if decides}
-      <Button wide variant="danger" data-answer="yes" onclick={() => answer = "yes"}>{k.yes}</Button>
+      <Button wide variant={strong} data-answer="yes" onclick={() => answer = "yes"}>{k.yes}</Button>
       {#if !ask.mine}<Button wide variant="quiet" data-answer="no" onclick={() => answer = "no"}>{k.no}</Button>{/if}
     {/if}
     {#if ask.mine}<Button wide variant="quiet" data-answer="take-back" onclick={() => answer = "take-back"}>{w.takeBack}</Button>{/if}
@@ -81,7 +87,7 @@
 </div>
 {#if answer}
   <Card open scrolls beside look="solid" title={card[answer].title} busy={saving} holdsWords={!!typed.trim()} onlanguage={() => language = true} onclose={close}>
-    <p>{k.ask(ask.by ?? words.shell.left, ask.about.name ?? words.shell.left)}</p>
+    <p>{title}</p>
     {#if card[answer].line}<p>{card[answer].line}</p>{/if}
     {#if answer === "no"}
       <TextArea label={w.whyNo} most={ASK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />
@@ -89,7 +95,7 @@
     {#snippet actions()}
       {#if answer === "yes"}<p class="hint">{seat}</p>{:else if answer === "no"}<p class="hint">{words.shell.inRecord}</p>{/if}
       {#if says}<FieldError text={says} />{/if}
-      <Button wide variant={answer === "yes" ? "danger" : "main"} state={saving ? "busy" : "rest"} busyWord={words.shell.saving} onclick={press}>{card[answer!].go}</Button>
+      <Button wide variant={answer === "yes" ? strong : "main"} state={saving ? "busy" : "rest"} busyWord={words.shell.saving} onclick={press}>{card[answer!].go}</Button>
     {/snippet}
   </Card>
 {/if}

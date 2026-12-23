@@ -4,7 +4,7 @@ import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
-import type { AiBudget, AiCallLine, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordAsk, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
+import type { AiAbout, AiBudget, AiCallLine, AiFinding, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordAsk, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
 
 type Tx = Prisma.TransactionClient;
 
@@ -13,6 +13,10 @@ export async function appendRecord(tx: Tx, line: NewLine): Promise<void> {
   await tx.staffRecord.create({ data: lineRow(line) });
 }
 
+/** When this was last done to one subject, or null. It reads in the press's own transaction. */
+export async function lastDone(tx: Tx, action: string, { kind, id }: { kind: string; id: string }): Promise<Date | null> {
+  return (await tx.staffRecord.findFirst({ where: { action, subjectKind: kind, subjectId: id }, orderBy: { at: "desc" }, select: { at: true } }))?.at ?? null;
+}
 /** Who wrote the newest of these lines about a thing, or null when there is none. */
 export const newestActor = async (db: Tx, subject: { subjectKind: string; subjectId: string }, actions: string[]) =>
   (await db.staffRecord.findFirst({ where: { ...subject, action: { in: actions } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { actor: true } }))?.actor ?? null;
@@ -34,6 +38,14 @@ export async function recordAiCall(tx: Tx, call: NewAiCall): Promise<string> {
   }
   return id;
 }
+
+/** Whether somebody opened a game to play it since then, so it is theirs to decide. */
+export const openedSince = async (db: Tx, gameId: string, since: Date) =>
+  !!await db.staffRecord.count({ where: { action: "game.look", subjectKind: "game", subjectId: gameId, at: { gte: since } } });
+
+/** Whether the send-back made at this moment was Ruken AI's own. */
+export const sentBackByAi = async (db: Tx, gameId: string, at: Date) =>
+  !!await db.staffRecord.count({ where: { action: "game.send_back", subjectKind: "game", subjectId: gameId, at, aiCallId: { not: null } } });
 
 /** Tells one person one thing, in the transaction of the press it is about. */
 export async function tell(tx: Tx, notice: NewNotice): Promise<void> {
@@ -150,6 +162,38 @@ export async function aiCalls({ see, search, cursor = null }: RecordAsk) {
   return { calls: await callLines(page), next: rows.length > PAGE ? encode(page.at(-1)!) : null };
 }
 
+const VERDICTS: readonly string[] = ["fine", "no", "unsure"] satisfies AiFinding["verdict"][];
+const found = { id: true, at: true, subjectKind: true, subjectId: true, purpose: true, verdict: true, sure: true, answer: true } as const;
+/** The calls that gave an answer about one thing, as every one but the writer's does. */
+const findingsIn = (rows: Prisma.AiCallGetPayload<{ select: typeof found }>[]) => rows.flatMap(
+  ({ id, at, subjectKind, subjectId, purpose, verdict, sure, answer }): AiFinding[] =>
+    subjectKind === null || subjectId === null || verdict === null || !VERDICTS.includes(verdict) ? []
+      : [{ callId: id, at, kind: subjectKind, id: subjectId, purpose, verdict: verdict as AiFinding["verdict"], sure: sure ?? 0, saw: answer ?? "" }]);
+
+const quickOn = (abouts: AiAbout[]) => ({ port: "decisions" as const, OR: [...new Set(abouts.map(({ kind }) => kind))].map(subjectKind => ({
+  subjectKind, subjectId: { in: abouts.filter(({ kind }) => kind === subjectKind).map(({ id }) => id) } })) });
+
+/** What the AI's last quick call on each of these answered. One it was never asked about, or never answered, has none. */
+export async function findingsOn(abouts: AiAbout[]): Promise<AiFinding[]> {
+  if (!abouts.length) return [];
+  const rows = await prisma().aiCall.findMany({
+    where: { ...quickOn(abouts), verdict: { not: null } }, orderBy: newest, distinct: ["subjectKind", "subjectId", "purpose"], select: found,
+  });
+  return findingsIn(rows);
+}
+
+/** The quick calls on each of these that gave no answer we could use. */
+export async function unanswered(abouts: AiAbout[]): Promise<(AiAbout & { at: Date })[]> {
+  if (!abouts.length) return [];
+  const rows = await prisma().aiCall.findMany({ where: { ...quickOn(abouts), verdict: null }, select: { at: true, subjectKind: true, subjectId: true, purpose: true } });
+  return rows.map(({ at, subjectKind, subjectId, purpose }) => ({ at, kind: subjectKind!, id: subjectId!, purpose }));
+}
+
+/** What these calls answered, by their ids. One that asked nobody answered nothing. */
+export async function findingsOf(callIds: string[]): Promise<AiFinding[]> {
+  return callIds.length ? findingsIn(await prisma().aiCall.findMany({ where: { id: { in: callIds }, adapter: { not: "off" } }, select: found })) : [];
+}
+
 const A_WEEK = 5;
 const LAST_CHECKED = 60;
 const dateOf = (day: string) => new Date(day + "T00:00:00Z");
@@ -166,12 +210,12 @@ function lastWeek(now: Date) {
 
 /** The ids of the five, in the order the seed gives them. */
 async function picked(db: Tx, seed: string, { from, to }: ReturnType<typeof lastWeek>) {
-  const calls = await db.aiCall.findMany({ where: { port: "decisions", at: { gte: from, lt: to } }, select: { id: true } });
+  const calls = await db.aiCall.findMany({ where: { port: "decisions", verdict: { not: null }, at: { gte: from, lt: to } }, select: { id: true } });
   return calls.map(({ id }) => ({ id, place: seededNumber(seed, id) }))
     .sort((a, b) => a.place - b.place || (a.id < b.id ? -1 : 1)).slice(0, A_WEEK).map(({ id }) => id);
 }
 
-/** Five of last week's `Decisions` calls to check again, or as many as there are. One seed gives the same five all week. */
+/** Five of last week's answered `Decisions` calls to check again, or as many as there are. One seed gives the same five all week. */
 export async function spotChecks(seed: string, now: Date): Promise<SpotCheck[]> {
   const five = await picked(prisma(), seed, lastWeek(now));
   const rows = await prisma().aiCall.findMany({ where: { id: { in: five } }, include: { spotCheck: true } });
@@ -201,9 +245,9 @@ export async function disagreeRate() {
 }
 
 /** The newest limit set, this month or before, and what this month has spent. At the limit every port answers as `off` does. */
-export async function aiBudget(now: Date): Promise<AiBudget> {
+export async function aiBudget(now: Date, db: Tx = prisma()): Promise<AiBudget> {
   const month = monthOf(now);
-  const row = await prisma().aiBudget.findFirst({ where: { month: { lte: month } }, orderBy: { month: "desc" } });
+  const row = await db.aiBudget.findFirst({ where: { month: { lte: month } }, orderBy: { month: "desc" } });
   const limitMicros = Number(row?.limitMicros ?? 0);
   const spentMicros = row?.month.getTime() === month.getTime() ? Number(row.spentMicros) : 0;
   return { limitMicros, spentMicros, reached: spentMicros >= limitMicros };
