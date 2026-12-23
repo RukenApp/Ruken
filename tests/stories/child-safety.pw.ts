@@ -224,25 +224,6 @@ test("while the lock's card is up, nothing else on the account page takes a pres
   expect(sent).toEqual([{ account: "a".repeat(24), kind: "photo", key: "photos/0000000000000001.jpg", room: "find" }]);
 });
 
-test("a picture is locked from a report on its page, and either card shuts the other's button away", async ({ page }) => {
-  const sent: unknown[] = [];
-  await page.route("**/api/staff/child-safety", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 204 }); });
-  await open(page, "PageCase pictures", PHONE);
-  const tile = page.locator("[data-put-up]"), lock = tile.getByRole("button", { name: "Lock it: it could harm a child", exact: true }).first();
-  const down = page.getByRole("button", { name: "Take it down", exact: true }), card = page.getByRole("dialog");
-  await down.click();
-  await expect(card).toBeVisible();
-  await expect(tile).toHaveJSProperty("inert", true);
-  await card.getByRole("button", { name: "Close", exact: true }).click();
-  await lock.click();
-  await expect(page.locator(".side")).toHaveJSProperty("inert", true);
-  await card.getByRole("button", { name: "Yes, lock it", exact: true }).click();
-  await expect(tile.locator("[data-locked=photo]")).toBeFocused();
-  expect(sent).toEqual([{ account: "a".repeat(24), kind: "photo", key: "photos/0000000000000001.jpg", room: "reports" }]);
-  await down.click();
-  await expect(card).toBeVisible();
-});
-
 for (const size of SIZES) test(`keys and the pad lock a picture from the account page at ${size.width}x${size.height}`, async ({ page }) => {
   await plugInPad(page);
   const { sent, tile, sure, lock, yes } = await onAccount(page, size), focused = (one: typeof lock) => one.evaluate((el) => el === document.activeElement);

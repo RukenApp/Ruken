@@ -11,7 +11,6 @@
   import { send } from "../actions/actions.browser.ts";
   import { NOTE_LETTERS } from "../checks/checks.browser.ts";
   import AIFinding from "./AIFinding.svelte";
-  import PutUpPictures, { type Sample as LockSample } from "./PutUpPictures.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import ReportRows from "./ReportRows.svelte";
   import StaffPage from "./StaffPage.svelte";
@@ -19,14 +18,14 @@
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done" | "changed";
   type Go = "leave-up" | "take-down";
-  let { view, onback, sample, lock }: { view: ReportedPage; onback?: () => void; /** For the catalogue. */ sample?: { phase?: Phase; ask?: Go }; lock?: LockSample } = $props();
+  let { view, onback, sample }: { view: ReportedPage; onback?: () => void; sample?: { phase?: Phase; ask?: Go } } = $props();
   const { locale } = getWords(), reasons = pageReasons(locale);
   const staff = pickStaffWords(locale), { pageCase: w, shell } = staff;
   // svelte-ignore state_referenced_locally
   let phase = $state<Phase>(sample?.phase ?? (sample?.ask ? "asking" : "rest")), ask = $state<Go | undefined>(sample?.ask);
   // svelte-ignore state_referenced_locally
   let decided = $state<Go | undefined>(sample?.phase === "done" ? "take-down" : undefined);
-  let why = $state(""), locking = $state(false);
+  let why = $state("");
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>();
   let opener: HTMLElement | null = null;
@@ -64,7 +63,7 @@
   }
 </script>
 
-<StaffPage {onback} title={staff.reports} room="reports" back="/staff/reports" {phase} blocked={!!ask || locking}>
+<StaffPage {onback} title={staff.reports} room="reports" back="/staff/reports" {phase} blocked={!!ask}>
   <h1>{shell.address(view.handle)}</h1>
   <Tile title={byRuken || !view.listed ? w.page : w.visitor}>
     {#if byRuken || !view.listed}<p>{byRuken ? w.isDown : w.ownerDown}</p>{/if}
@@ -81,7 +80,7 @@
     </Tile>
   {/if}
   {#snippet side()}
-    <div class="side" inert={!!ask || locking}>
+    <div class="side" inert={!!ask}>
       {#if view.ai}<AIFinding view={view.ai} would="does" {reasons} />{/if}
       <Tile title={view.own && !over ? staff.notCall : staff.call}>
         {#if over}
@@ -99,7 +98,6 @@
         {/if}
       </Tile>
     </div>
-    <PutUpPictures account={view.userId} name={view.name} pictures={view.pictures} room="reports" owner={view.owner} sample={lock} blocked={!!ask} bind:asking={locking} />
     {#if ask}
       {@const go = ask}
       {@const down = go === "take-down"}

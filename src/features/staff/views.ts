@@ -5,7 +5,6 @@ import type { StaffWords } from "../../lib/words/staff/shape.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
 import type { AiView, Seen } from "./finding.ts";
-import type { PutUp } from "./rooms/child-safety.browser.ts";
 
 /** The press on a game that someone else makes, and why, when this person still has the others. */
 type Rest = "down_reported" | "down_yours" | "let_in" | null;
@@ -41,10 +40,6 @@ export type ReportRow = Waiting & {
 export interface ReportQueue { now: number; rows: ReportRow[] }
 /** A reported page as a visitor sees it. `takenDown`: Ruken did it, and not its owner. */
 export interface ReportedPage {
-  /** Whose page it is, and what they have up, for someone who may lock it. */
-  userId: string; pictures: PutUp[];
-  /** The Owner looks, who reports a locked one themselves. */
-  owner: boolean;
   handle: string; name: string; oneLine: string; photo: string | null; banner: string | null; links: { title: string; url: string }[];
   listed: boolean; takenDown: boolean; version: string; own: Own; ai: AiView | null; reports: Report[];
 }
