@@ -1,5 +1,6 @@
 import { keepForUndo } from "./undo.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { cleanPicture } from "../../lib/files/picture.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
@@ -52,18 +53,26 @@ export function pictureInfo(bytes: Uint8Array, banner = false) {
   return info;
 }
 
+/** Every game picture and banner is stored here, cleaned of extra data first. `insert` writes its row. */
+export async function storePicture<T>(files: FileStore, game: MakerGame, upload: Uint8Array, random: () => string,
+  insert: (stored: Omit<ReturnType<typeof pictureInfo>, "ext"> & { key: string; bytes: number }) => Promise<T>, banner = false) {
+  const { ext, ...info } = pictureInfo(upload, banner);
+  const bytes = cleanPicture(upload);
+  if (!bytes) throw new GameError(w.picture);
+  const key = `pictures/${game.publicId}/${random()}.${ext}`;
+  return storeUpload(files, key, bytes, () => insert({ key, ...info, bytes: bytes.length }));
+}
+
 export function picturesOf(files: FileStore, owner: MakerGame, clock: Clock = systemClock, random = randomKey) {
   const repo = mediaRepository();
   return {
     list: () => repo.forGame(owner.id).pictures(),
     async upload(request: Request) {
       const bytes = await uploadBytes(request, PICTURE_MAX_BYTES, w.largePicture);
-      const { ext, ...info } = pictureInfo(bytes);
-      const key = `pictures/${owner.publicId}/${random()}.${ext}`;
-      return storeUpload(files, key, bytes, () => repo.edit(owner, "pictures", clock, async (store, game) => {
+      return storePicture(files, owner, bytes, random, stored => repo.edit(owner, "pictures", clock, async (store, game) => {
         const position = nextPosition(await store.pictures(), 10, w.picturesFull);
         return store.addPicture(game.state === "live", {
-          key, ...info, bytes: bytes.length, position, alt: w.alt(game.heldAnswers?.name ?? game.name, position + 1),
+          ...stored, position, alt: w.alt(game.heldAnswers?.name ?? game.name, position + 1),
         });
       }));
     },

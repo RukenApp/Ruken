@@ -1,5 +1,5 @@
 import { it, expect } from "bun:test";
-import { safeNext, validHandle, suggestHandles, COUNTRIES } from "../../../src/features/accounts/accounts.browser.ts";
+import { safeNext, validHandle, suggestHandles, COUNTRIES, minAgeIn, regionSetsAge } from "../../../src/features/accounts/accounts.browser.ts";
 import { POST as auth } from "../../../src/routes/api/auth/[...path]/+server.ts";
 import { accountsOf } from "../../../src/features/accounts/accounts.ts";
 import { purgeDueAccounts, purgePreviewAccounts } from "../../../src/features/accounts/deletion.ts";
@@ -63,6 +63,14 @@ it.each([
     const request = new Request(url, { method, headers: origin ? { origin } : {} });
     expect((await handler({ request, locals, url } as never)).status).toBe(403);
   }
+});
+
+it("asks for 14 in Quebec and 13 everywhere else, and asks where in Canada before joining", () => {
+  const older = COUNTRIES.flatMap(country => [null, ...country.subdivisions?.map(region => region.code) ?? []]
+    .map(region => [country.code, region, minAgeIn(country.code, region)] as const)).filter(([, , age]) => age !== 13);
+  expect(older).toEqual([["CA", "QC", 14]]);
+  expect(minAgeIn(null, null)).toBe(13);
+  expect(COUNTRIES.filter(regionSetsAge).map(country => country.code)).toEqual(["CA"]);
 });
 
 it("the US Minor Outlying Islands use the +1 dialing code", () => {
