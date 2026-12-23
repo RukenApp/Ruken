@@ -3,7 +3,7 @@
 // about an address, which the feed asks for only when its first page of clips was slow.
 import { expect, type Page, type Request } from "@playwright/test";
 import { gzipSync } from "node:zlib";
-import { WAIT_BUDGET_MS } from "./wait.ts";
+import { nothingAhead } from "./wait.ts";
 
 /** The most script /feed may bring. Lower it when the feed gets smaller; never raise it. */
 export const FEED_SCRIPT_LIMIT = 125 * 1024;
@@ -31,7 +31,7 @@ export function countScript(page: Page): () => Promise<number> {
   page.on("request", see);
   return async () => {
     // What is fetched ahead waits its turn for longer than the quiet half second (src/lib/ui/ahead.ts), and it counts too.
-    await expect(page.locator("html[data-ahead]")).toHaveCount(0, { timeout: WAIT_BUDGET_MS * 2 });
+    await nothingAhead(page);
     // The page may have been quiet for a while already, with more to ask for now.
     last = Date.now();
     let total = 0;
