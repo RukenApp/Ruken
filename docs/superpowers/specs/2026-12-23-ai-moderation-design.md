@@ -420,7 +420,7 @@ The person who posted never notices. Their post is already up.
 | Still nothing after 24 hours | Words close as "not looked at". A picture goes on the staff list |
 | 429 because the credit or a spending limit is used up | Rest until someone presses `Try again`. The Desk says so |
 | 401 or 403, a bad key, or 404, a model it can't use | The same |
-| 400 that names the part of our call that was wrong | Our own mistake. Close it, and count it in Our AI |
+| 400 that names the part of our call that was wrong | Our own mistake. Close it, and count it in Our AI. With a picture or a clip, a name that starts with `input` is where the picture was, so it is the row for no reason we know |
 | 400 for a rule of theirs, or `invalid_prompt`, or a refused question | A refusal: section 5 |
 | 400 for a picture or a clip, with no reason we know | A refusal too. OpenAI may block a picture and give no code, so the owner sees it before anyone else |
 | 400 for a picture it says it can't open, or for words, with no reason | Not sure. Staff look |
