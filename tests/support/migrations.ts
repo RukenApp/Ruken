@@ -69,7 +69,7 @@ export function statementsOf(source: string, separator: ";" | "," = ";"): string
 export function audit(source: string) {
   const [begin, timeout, ...statements] = statementsOf(source);
   if (begin !== "BEGIN") throw new Error(`The file must open with BEGIN: ${begin}`);
-  if (timeout !== "SET LOCAL lock_timeout = '5s'") throw new Error(`BEGIN must be followed by the lock timeout: ${timeout}`);
+  if (timeout !== "SET LOCAL lock_timeout = '5s'") throw new Error(`BEGIN must be followed by the lock timeout, not by ${timeout}`);
   if (statements.pop() !== "COMMIT") throw new Error("The file must end with COMMIT");
   const created = new Set<string>();
   for (const statement of statements) {
