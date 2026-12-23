@@ -115,6 +115,11 @@ it("counts an ask to look again for those who can answer it, and one about harm 
   // The Lead made this call, so it waits for the Owner alone.
   await askAbout("scam", "job-lead");
   expect(await counts()).toEqual({ owner: owner + 2, lead, checker });
+  // A page of the list is 50, and what they can answer counts behind any number of their own.
+  const own = Array.from({ length: 50 }, (_, i) => ({ id: "own-call-" + i, userId: "seed-member-two", givenAt: ago(9) }));
+  await db.accountStrike.createMany({ data: own.map(one => ({ ...one, reason: "scam" as const, givenById: "job-lead", fadesAt: ago(-100) })) });
+  await db.appeal.createMany({ data: own.map(({ id, userId }) => ({ userId, subjectKind: "strike", subjectId: id, words: "Not me.", firstCallById: "job-lead", askedAt: ago(8) })) });
+  expect(await counts()).toEqual({ owner: owner + 52, lead, checker });
 });
 
 it("counts the calls of a first week that nobody looked over", async () => {

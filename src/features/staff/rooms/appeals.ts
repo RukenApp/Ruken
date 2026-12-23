@@ -5,7 +5,7 @@ import { APPEAL_KINDS, APPEAL_LONGEST, appealLimit, APPEALS_BY_ID, empty, fields
 import { GameError } from "../../games/games.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
-import { answerAppeal, appealState, appealsWaiting, askAbout, lookSeat, openAppeals, takeSecondLook } from "../repository.ts";
+import { answerAppeal, appealState, appealsToAnswer, appealsWaiting, askAbout, lookSeat, openAppeals, takeSecondLook } from "../repository.ts";
 import { LOOK_WHY_LONGEST, type LookRow, type LookView } from "./appeals.browser.ts";
 import { pressOf } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -60,25 +60,19 @@ const reader = ({ staff, userId }: Access) => ({ id: userId, owner: may(staff.jo
 /** How many asks wait for this person's job, for the rooms that link to the list of them. */
 export const looksWaiting = (access: Access) => appealsWaiting(kindsFor(access), reader(access));
 
-/** The asks that wait for this person's job, the longest wait first, each with what they can do with it. */
-async function seated(access: Access) {
-  const asks = await openAppeals(kindsFor(access), reader(access));
-  const seats = await Promise.all(asks.map(({ decision }) => lookSeat(access.staff, decision)));
-  return asks.flatMap((ask, i) => {
-    const seat = seats[i];
-    return seat ? [{ ...ask, seat }] : [];
-  });
-}
-/** How many of them this person can answer. One about a call of their own waits for someone else, unless nobody else could. */
-export const looksToAnswer = async (access: Access) => (await seated(access)).filter(({ seat }) => seat !== "first").length;
+/** How many of them this person can answer now, for their Desk. */
+export const looksToAnswer = (access: Access) => appealsToAnswer(kindsFor(access), reader(access));
 
 /** Every ask to look again that this person's job answers, the longest wait first. */
 export async function lookAgainRoom(access: Access): Promise<LookView> {
-  const asks = await seated(access);
+  const asks = await openAppeals(kindsFor(access), reader(access));
   const name = await namesOf(asks.flatMap(({ userId, decision }) => [userId, ...decision.first]));
-  const rows = asks.map(({ id, kind, userId, words: says, askedAt, decision, seat }): LookRow => ({ id, kind, who: { id: userId, name: name(userId) }, handle: decision.handle ?? null, says, at: askedAt.toISOString(),
-    reason: decision.reason, note: decision.note, shown: decision.shown, wasOff: decision.wasOff, strike: decision.strike, first: { names: decision.first.map(name), at: decision.at.toISOString() }, seat }));
-  return { now: systemClock.epochMs(), rows };
+  const rows = await Promise.all(asks.map(async ({ id, kind, userId, words: says, askedAt, decision }): Promise<LookRow[]> => {
+    const seat = await lookSeat(access.staff, decision);
+    return seat ? [{ id, kind, who: { id: userId, name: name(userId) }, handle: decision.handle ?? null, says, at: askedAt.toISOString(),
+      reason: decision.reason, note: decision.note, shown: decision.shown, wasOff: decision.wasOff, strike: decision.strike, first: { names: decision.first.map(name), at: decision.at.toISOString() }, seat }] : [];
+  }));
+  return { now: systemClock.epochMs(), rows: rows.flat() };
 }
 
 /** Changes the first call or keeps it. Whoever made it can't, unless nobody else could. */
