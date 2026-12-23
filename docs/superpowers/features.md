@@ -460,6 +460,17 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### F. Strikes, suspensions and look again
 
+- `tests/features/staff/standing.pg.ts` holds the steps (a warning, 7 days off, 30 days off), who may give, suspend and lift, that a press sent twice counts once, and that each one is in the record. A 4th strike and the three reasons that close an account wait for the second yes.
+- A suspended account is shut out at every door: `tests/features/staff/gate.pg.ts` for the site, the staff rooms and their sessions, `tests/features/accounts/computer-keys.pg.ts` for linked computers, and `tests/api/v1-cli.pg.ts` for every CLI address.
+- `tests/journeys/staff/standing.pw.ts` › `a second strike pauses the account`
+- `tests/journeys/staff/standing.pw.ts` › `a paused member sees only the paused page`
+- `tests/journeys/staff/standing.pw.ts` › `a paused member deletes their account, and keeping it leaves the pause as it was`
+- `tests/journeys/staff/standing.pw.ts` › `a page open since before the pause goes to the paused page when it is saved`
+- `tests/journeys/staff/standing.pw.ts` › `a card left open shows what someone else did, and the next press is about that`
+- `tests/journeys/staff/standing.pw.ts` › `a hold is lifted`
+- On a short sideways phone the card's buttons stay clear of Close, and what a gamepad types shows: `tests/stories/pad.pw.ts`.
+- A game open since before the pause stops counting play: `tests/features/play/sessions.pg.ts`.
+
 ### G. Look up and the account page
 
 - Who finds whom, and by what, is held by `tests/features/staff/find.pg.ts`: a whole phone number finds its account, a part of one answers what an unknown number does, each one is written down without the number, and 30 in an hour is the most.

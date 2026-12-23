@@ -31,6 +31,9 @@ beforeAll(async () => {
   await person("ended", "Marsh Ended", { staffAssignments: { create: { role: "support" } },
     staffMember: { create: { job: "help", addedAt: at, addedById: "looker", endedAt: at } } });
   await person("paused", "Marsh Paused", hold("days", new Date(at.getTime() + 864e5)));
+  // Suspended or closed, and going: nobody can decide about either.
+  await person("going", "Marsh Going", { status: "pending_deletion", ...hold("days", new Date(at.getTime() + 864e5)) });
+  await person("shut", "Marsh Shut", { status: "pending_deletion", ...hold("for_good", null) });
   await person("back", "Marsh Back", hold("days", new Date(at.getTime() - 1000)));
   await person("banned", "Marsh Banned", hold("for_good", null));
   await db.pageReport.create({ data: { userId: "looker", pageUserId: "marsh", reason: "other", note: "a secret note", changedAt: at } });
@@ -58,7 +61,7 @@ const lines = () => db.staffRecord.findMany({ where: { room: "find" }, orderBy: 
 
 it("finds a member by name or address, the nearest first, and nobody who left", async () => {
   const [nearest, ...others] = await names("  MARSH ");
-  expect([nearest, others.sort()]).toEqual(["Marsh", ["Dana Marsh", "Marsh Back", "Marsh Banned", "Marsh Early", "Marsh Ended", "Marsh Paused", "Marsha"]]);
+  expect([nearest, others.sort()]).toEqual(["Marsh", ["Dana Marsh", "Marsh Back", "Marsh Banned", "Marsh Early", "Marsh Ended", "Marsh Going", "Marsh Paused", "Marsh Shut", "Marsha"]]);
   for (const q of ["danamarsh", "@danamarsh", "ruken.io/@danamarsh", "https://ruken.io/@DanaMarsh?from=x", "dana  marsh"])
     expect(await names(q), q).toEqual(["Dana Marsh"]);
   // The exact address comes first, and the middle of a word is no match.
@@ -73,7 +76,7 @@ it("finds a member by name or address, the nearest first, and nobody who left", 
 it("says what each one is, and whether a report is open", async () => {
   const { found, raw } = await search("marsh");
   expect(Object.fromEntries(found.people.map(({ id, state }: { id: string; state: string }) => [id, state]))).toEqual({
-    marsh: "leaving", dana: "maker", back: "member", banned: "gone", paused: "paused", staffer: "staff", early: "staff", ended: "member",
+    marsh: "leaving", dana: "maker", back: "member", banned: "gone", paused: "paused", going: "leaving", shut: "leaving", staffer: "staff", early: "staff", ended: "member",
   });
   expect(found.people.filter(({ reported }: { reported: boolean }) => reported).map(({ id }: { id: string }) => id)).toEqual(["marsh"]);
   for (const hidden of [number, "3125550142", "@example.test", "looker", "a secret note"]) expect(raw).not.toContain(hidden);
