@@ -19,7 +19,7 @@
   import IconButton from "./IconButton.svelte";
   import LanguageButton from "./LanguageButton.svelte";
   import { card, type CardState } from "../machines/card.ts";
-  import { PAD_KEYS, type PadKeys } from "../pad/pad-focus.ts";
+  import { CONTROLS, PAD_KEYS, type PadKeys } from "../pad/pad-focus.ts";
   import { getWords } from "./words.ts";
 
   const words = getWords();
@@ -77,7 +77,7 @@
   // the person sees the ring, and the gamepad's next move starts from where they see it.
   function clearOfActions(control: Element): void {
     const row = dialog?.querySelector(":scope .actions");
-    if (!dialog || !row || row.contains(control) || !body?.contains(control)) return;
+    if (!dialog || !row || row.contains(control) || control === body || !body?.contains(control)) return;
     const box = control.getBoundingClientRect();
     const under = row.getBoundingClientRect(), actionsTop = under.top;
     if (body.scrollHeight > body.clientHeight && /auto|scroll/.test(getComputedStyle(body).overflowY)) {
@@ -163,6 +163,25 @@
   let padKeys = $state(0);
   let typedField = $state<Element | null>(null);
   let body: HTMLElement | undefined = $state();
+  // Text longer than its room, with no control in it but a box to type in, whose arrows move in what is typed: the content
+  // takes the focus, so keys can scroll it.
+  let reads = $state(false);
+  $effect(() => {
+    const box = body;
+    if (!scrolls || !box) return;
+    const sizes = new ResizeObserver(() => look()), look = () => (reads = box.scrollHeight > box.clientHeight + 1 && [...box.querySelectorAll(CONTROLS)].every((one) => one.matches("textarea")));
+    const watch = () => {
+      for (const part of [box, ...box.children]) sizes.observe(part);
+      look();
+    };
+    const parts = new MutationObserver(watch);
+    parts.observe(box, { childList: true, subtree: true });
+    watch();
+    return () => {
+      sizes.disconnect();
+      parts.disconnect();
+    };
+  });
   $effect(() => {
     const keys = (event: Event) => {
       const { height, field } = (event as CustomEvent<PadKeys>).detail;
@@ -249,7 +268,9 @@
         {#if look !== "solid"}<LanguageButton onCard onclick={onlanguage} />{/if}
         <IconButton icon="close" disabled={busy} label={words.common.close} onclick={askToClose} />
       </div>
-      <div class="body" class:scrolls bind:this={body} class:middle={look === "done" || look === "confirm"}>
+      <!-- Only long text that nothing else could scroll takes the focus. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="body" class:scrolls data-card-body bind:this={body} tabindex={reads ? 0 : undefined} role={reads ? "region" : undefined} aria-label={reads ? title : undefined} class:middle={look === "done" || look === "confirm"}>
         {#if look === "done"}<span class="big"><Icon name="check" size="big" /></span>{/if}
         {#if look === "done" || look === "confirm"}<h2>{title}</h2>{/if}
         {#if children}{@render children()}{/if}
@@ -312,7 +333,7 @@
     .beside .scrolls { justify-content: start; }
     /* Taller than its room, as a long name can make it, it starts under Close. */
     .beside .actions { grid-area: actions; position: static; align-self: safe center; margin: 0; padding: 0; }
-    .beside .actions :global(button) { padding-inline: var(--space-3); }
+    .beside .actions :global(button) { padding: var(--space-2) var(--space-3); }
   }
   /* The typing shape comes last, so it wins over each layout's place: at every size the card sits in the part of the
      screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). */

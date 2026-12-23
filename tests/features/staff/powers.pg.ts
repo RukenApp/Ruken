@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { readdirSync } from "node:fs";
-import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
+import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, STUDIO_GAMES, WEEK_PERSON, seed } from "../../../scripts/seed-preview.ts";
 import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.ts";
 import { roomAddress, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
@@ -59,6 +59,11 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/record": { jobs, press: { first: "any", last: "any", count: 1 } },
   "/staff/people": leads,
   "/staff/people/[id=id]": { params: { id: worker }, ...leads },
+  "/staff/people/[id=id]/first-week": { params: { id: WEEK_PERSON.id }, ...leads },
+  "/staff/first-week": { jobs },
+  "/staff/practice": { jobs },
+  "/api/staff/look-over/[id=id]": { params: { id: "seedmodrecord14xxxxxxxxx" }, ...leads, press: { agreed: true } },
+  "/api/staff/practice": { jobs, press: { case: "any", call: "leave" } },
   "/api/staff/people": { ...leads, press: { account: member, job: "help" } },
   "/api/staff/people/[id=id]": { params: { id: worker }, ...leads, press: { do: "end", reason: "left", version: "any" } },
   "/api/staff/find": { ...lookers, press: { q: "+1 312 555 0100" } },
@@ -182,11 +187,15 @@ it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], [
 
     // What the room list shows them, against every room that has a page.
     const pages = Object.keys(ADDRESSES);
-    let listed: string[] = [];
+    let listed: string[] = [], alone: string[] = [];
     await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
-      listed = (await shellOf(pages)({ staff, viewer: { name: id } } as never)).rooms.map(({ href }) => href);
+      const list = async (firstWeek: boolean) => (await shellOf(pages)({ staff: { ...staff, firstWeek }, viewer: { name: id } } as never)).rooms.map(({ href }) => href);
+      [listed, alone] = [await list(true), await list(false)];
       return new Response();
     } });
+    // They come with a role from before, so they work alone, and the rooms of a first week aren't listed.
+    expect(staff.firstWeek).toBe(false);
+    expect(alone).toEqual(listed.filter(address => address !== "/staff/first-week" && address !== "/staff/practice"));
     const rooms = (Object.keys(ROOMS) as Room[]).map(roomAddress).filter(address => pages.includes(address));
     expect(rooms).toContain("/staff/games");
     for (const address of rooms) {
