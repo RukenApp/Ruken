@@ -82,6 +82,7 @@
 <Story asChild name="player open"><MakerPageScreen profile={member} read={ready} /></Story>
 <Story asChild name="player friends only"><MakerPageScreen profile={{ ...member, details: null, privacy: "friends" }} /></Story>
 <Story asChild name="player hidden"><MakerPageScreen profile={{ ...member, own: true, relation: "self", privacy: "hidden" }} read={ready} /></Story>
+<Story asChild name="own page taken down by Ruken"><MakerPageScreen profile={{ ...member, own: true, relation: "self", privacy: "hidden", takenDown: "copied" }} read={ready} /></Story>
 <Story asChild name="player loading" tags={["display"]}><MakerPageScreen profile={{ state: "loading" }} /></Story>
 <Story asChild name="player failed"><MakerPageScreen profile={{ state: "failed" }} /></Story>
 <Story asChild name="player reposts ready"><MakerPageScreen profile={member} tab="reposts" read={ready} /></Story>

@@ -8,7 +8,7 @@
   const { Story } = defineMeta({ title: "Profiles/PageEditor" });
   const profile: EditorPage = {
     maker: true, sections: ["links", "activity", "reposts", "reviews", "games"], checks: { photo: null, banner: null }, banner: photo,
-    handle: "pixelfern", name: "Pixel Fern", oneLine: "Small games for short breaks.", themeId: 2, photo, views: 127, listed: true,
+    handle: "pixelfern", name: "Pixel Fern", oneLine: "Small games for short breaks.", themeId: 2, photo, views: 127, listed: true, takenDown: null,
     links: [
       { id: "web", title: "My website", url: "https://example.org/", kind: "link", hidden: false, check: null },
       { id: "star", title: "Star Quest", url: "https://store.steampowered.com/app/1", kind: "game_elsewhere", hidden: true, check: null },
@@ -21,6 +21,7 @@
 </script>
 <Story asChild name="rest"><PageEditor {profile} /></Story>
 <Story asChild name="taken down"><PageEditor profile={{ ...profile, listed: false }} /></Story>
+<Story asChild name="taken down by Ruken"><PageEditor profile={{ ...profile, listed: false, takenDown: "scam" }} /></Story>
 <Story asChild name="pictures being checked"><PageEditor profile={held} /></Story>
 <Story asChild name="pictures refused"><PageEditor profile={refused} /></Story>
 <Story asChild name="photo being checked"><PageRoom profile={held} room="photo" /></Story>

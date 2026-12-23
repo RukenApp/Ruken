@@ -275,7 +275,7 @@ Not built: `By money` has nothing to show before Slice 10. The members' numbers 
 
 | Press | What happens | Told |
 |---|---|---|
-| `Leave it up`, with why | the page's `PageReport` rows are deleted; a record line | each reporter: `We looked at a page you reported. It stays up.` |
+| `Leave it up`, with why | the page's `PageReport` rows are deleted; a record line | each reporter: `We looked at a page you reported. It doesn't break our rules. Thank you for telling us.` |
 | `Take it down`, with a reason from the report reasons | a `PageTakedown` row; `MakerPage.listed` set false; the reports deleted; a record line | each reporter: `We looked at a page you reported. It's down.` The owner of the page: the reason, and `Ask us to look again` |
 | `Give a strike` | section 4.2, together with either press above | the person |
 | `Skip` | nothing changes | nobody |
@@ -501,7 +501,7 @@ The map leaves these to this spec. `sure` is 0 to 100.
 | 60 to 89 | `Fairly sure` | sorts the queue; nothing else |
 | 0 to 59 | `Not sure` | the case reads `AI wasn't sure` |
 
-`AIFinding` shows on a case: what it saw, the word, and what it would do. It is advice. On a game, a report and a held picture, **a person presses every button** (decision 6).
+`AIFinding` shows on a case: what it saw, the word, and what it would do. It is advice. On a report and a held picture, **a person presses every button**. On a game the AI may only turn down an obvious no (6.3.1).
 
 ### 6.3 The one thing it does alone
 
@@ -515,12 +515,22 @@ With the `off` adapter this never happens: `off` answers `unsure`. It is built a
 
 The calls are made by `POST /jobs/staff-ai`, added to the hourly list in `cloudflare/worker.ts` beside `/jobs/sweep-commands`. It asks about reported posts and waiting games that have no `AiCall` yet, at most 50 an hour. **While the adapter is `off` the job returns at once**: it makes no call and writes no line. The cron trigger itself does not change (Gate 2).
 
+### 6.3.1 It turns down the obvious noes
+
+"A human plays every accepted game, AI functions like a resume ATS, rejects the obvious no's" (owner, 2026-12-22). So the AI looks at a game first and may send it back alone; it never lets one in. **Every game that gets in was played by a person.**
+
+All of these must hold: the switch `ai_send_back` is on; the game waits and nobody has taken it; `Decisions` answered `no` with `sure` of 95 or more; and the reason is one of these on `files`: `wont_start`, `breaks`, `past_limit`, `pornography`, `gambling`, `ads`. Never for how good the game is (`not_good_enough`), its age, its kind or whether it is a copy: a person says those. The send-back is the ordinary one, by the system, with an `AiCall` line in the same transaction. The maker reads the same words, and that a machine looked. `Ask us to look again` goes to a person, always.
+
+A change to a game that is already out follows the same rule. The version players have stays up.
+
+With the `off` adapter this never happens, and a person sees every game sent in. It is built and proved with the `fake`. The weekly spot check of 6.5 counts these calls too.
+
 ### 6.4 Read only, held by structure
 
 - Everything that talks to an AI port is in `src/features/staff/ai/`. An architecture rule lets those files import `src/lib/`, the staff `ports.ts` and `src/features/staff/store/reads.ts`, and nothing else: no repository, no barrel of this or another feature, no `appendRecord`, no `tell`.
 - **`store/reads.ts` is the one file the AI reads through, and it cannot write.** The rules of section 10 would otherwise leave it nowhere to stand: Prisma is allowed only in `store/`, `store/` may be imported only by `repository.ts`, every feature barrel exports a write, and the AI's folder may import no write. So it is a Prisma file of its own kind, as `src/features/inbox/repository.ts` is: it imports `src/lib/` and the Prisma client only, reads other features' tables directly with `findMany`, `findFirst`, `count`, `groupBy` and `SELECT`, and a static check fails it on `create`, `update`, `upsert`, `delete`, their `Many` forms, `$executeRaw`, `$transaction`, and any raw SQL that is not one `SELECT`. The same check fails it on the names `phoneNumber`, `email`, `paperEmail`, `adultOn` and `ipAddress`, so a personal detail has no way in. It exports counts, queues and one account's summary; the `facts` handed to `Writer` are built from it.
 - **What comes back is words.** They are shown as text, never as markup, and never parsed into a press. Words a member wrote reach the AI as data inside `facts` and `text`, never as instructions.
-- The caller, outside that folder, writes the `AiCall` line and, for 6.3 alone, calls the post's own repository.
+- The caller, outside that folder, writes the `AiCall` line and, for 6.3 and 6.3.1 alone, calls the post's own repository or the checks' service.
 - **Personal details never go in.** `facts` and `text` hold no phone number, email, birth date or address; a unit test builds each ask and fails on those shapes.
 
 ### 6.5 The limit, spot checks and Our AI
@@ -879,7 +889,7 @@ The existing strict-Origin rule covers every new handler with no entry in its `o
 1. **No staff power without a code.** Every `/staff` and `/api/staff` address but sign-in needs `locals.staff`. A member session with a staff role and no staff session opens nothing.
 2. **The server decides.** `may` runs on every read and press. A refused press is a `404` with no body, the same as a missing address.
 3. **Every press has a line, in its transaction.** Nothing changes or deletes a line.
-4. **The AI writes nothing**, except the one hide of 6.3, done by the caller through the post's own repository, and never on a post nobody reported.
+4. **The AI writes nothing**, except the hide of 6.3, done by the caller through the post's own repository, and never on a post nobody reported, and the send-back of 6.3.1, done by the caller through the checks' own service.
 5. **The AI may hold, never release.** No code path lets an AI verdict show a picture, put a post back, let a game in, lift a hold or answer an ask.
 6. **Personal details are behind a why.** A phone number or sign-in place reaches a staff screen only after a reason is recorded. No list, queue, search result or error body holds one.
 7. **Reporters are named to nobody**: not to staff screens, not to the reported person, not in the record, not in a notice.
@@ -1180,7 +1190,7 @@ Under the overnight directive of `2026-12-21T02:17:42Z` and the rule of 2026-12-
 3. **The code app uses Web Crypto and no package.** SHA-1, six digits and 30 seconds are what every code app expects. The seal key is derived from the existing auth secret, so no secret is made; the cost is that rotating that secret makes everyone set up again.
 4. **No step-up code, and the owner's back-up codes are replaced by a job.** V1 asked for "a fresh code" on money actions, which are Slice 10's. **The mockup does draw back-up codes for the owner**: `#lostp` says "Are you the owner? Type one of the back-up codes you saved when you set up" with `Use a back-up code`, and `#person1.me` shows `Backup codes · 8 of 10 left` with `New codes`. This slice builds neither and puts `POST /jobs/staff-code-reset` in their place. Ten codes would be a second set of sign-in secrets to make, seal, show once, count down and replace, for one person, and whoever holds a copy holds the Owner's door. The job needs the jobs secret, which only the owner has and which already made the first owner. A lost phone for anyone else goes to a Lead or the Owner, as drawn. **This departs from an approved picture and is the owner's to overturn**; putting the codes back is one small unit after B, with no migration needed beyond a create-only table.
 5. **No text on a new staff sign-in yet.** It is a real message that costs money. The line is always in the record, and the Desk shows the Owner every staff sign-in from the last day.
-6. **A person presses every button; the AI's word on a game is advice.** Sources differ. V1's roadmap and line 156 say the AI "says yes or no" and staff "see appeals"; the map draws `passedByAI`; the newer card of 2026-12-12 04:42 UTC says "the staff AI is read only ... people press every button", and the map's own rule is "the AI may hold, never release". Recommended: the read-only card holds for games, reports and pictures in this slice. Nothing here can play a game, and letting an unproved verdict release one would be the one mistake that cannot be taken back in front of players. An AI that passes the clear ones alone is a later owner card, with the vendor. **This is the owner's to overturn.**
+6. **A person presses every button; the AI's word on a game is advice.** Sources differ. V1's roadmap and line 156 say the AI "says yes or no" and staff "see appeals"; the map draws `passedByAI`; the newer card of 2026-12-12 04:42 UTC says "the staff AI is read only ... people press every button", and the map's own rule is "the AI may hold, never release". Recommended: the read-only card holds for games, reports and pictures in this slice. Nothing here can play a game, and letting an unproved verdict release one would be the one mistake that cannot be taken back in front of players. An AI that passes the clear ones alone is a later owner card, with the vendor. **This is the owner's to overturn.** **Overturned in part, 2026-12-22:** "A human plays every accepted game, AI functions like a resume ATS, rejects the obvious no's". The AI may turn down an obvious no alone (6.3.1); it still never lets a game in.
 7. **With no picture service, a new picture or banner shows at once.** Decided by the owner on 2026-12-22, against this spec's first default of holding each one for a person (section 5.2).
 8. **Links are checked by local rules, which are real and cost nothing.** They catch the shapes that are never a maker's own site. The unsafe-sites list is the vendor card.
 9. **Outcomes for page reports go in a new table.** `ReportOutcomeKind` gains no `page`: an older Worker reading that value would throw, which would break the Worker rollback the live rules protect.
@@ -1196,7 +1206,7 @@ Under the overnight directive of `2026-12-21T02:17:42Z` and the rule of 2026-12-
     - Privacy (Unit M): `Checks. We check new pictures, banners and links before anyone else sees them. A person at Ruken may look at one.`
     - Privacy: `When Ruken acts. If we take something down or pause an account, we keep what we did, when and why. We keep this record after an account is deleted, with no name, number or other detail of the person.`
     - Privacy: `If we close an account for good, we keep a scrambled copy of its phone number so it can't be used to join again.`
-    - Notices: `We looked at a page you reported. It stays up.` / `It's down.`; `Ruken took your page down.`; `Your page is back up.`; `We couldn't use your new picture.`; `Your picture is up.`; `We couldn't use one of your links.`; `Your link is back.`; `We hid something you wrote until a person looks.`; `What you wrote is back.`; `We took down a message you wrote.`; `You got a warning.`; `Your account is paused until <date>.`; `Your account is back.`; `We looked again and changed our call.`; `We looked again. Our call stands.` In the Studio inbox: `We looked at a message you reported. It stays up.` / `It's down.`
+    - Notices: `We looked at a page you reported. It doesn't break our rules. Thank you for telling us.` / `It's down.`; `Ruken took your page down.`; `Your page is back up.`; `We couldn't use your new picture.`; `Your picture is up.`; `We couldn't use one of your links.`; `Your link is back.`; `We hid something you wrote until a person looks.`; `What you wrote is back.`; `We took down a message you wrote.`; `You got a warning.`; `Your account is paused until <date>.`; `Your account is back.`; `We looked again and changed our call.`; `We looked again. Our call stands.` In the Studio inbox: `We looked at a message you reported. It doesn't break our rules. Thank you for telling us.` / `It's down.`
     - `/held`: `Your account is paused` / `Until <date>.` / the reason / `Ask us to look again` / `We'll tell you soon.` (never a promise of how long: owner, 2026-12-05 16:49 UTC).
     - Switches: the mockup's own lines from `#offq`, used as drawn: `Joining is closed for a bit. Try again later.` and `Sending games is closed for a bit.`
     - The CLI, for a held picture: `Photo: being checked` and `Banner: being checked`.

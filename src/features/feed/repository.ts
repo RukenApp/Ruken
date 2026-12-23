@@ -59,7 +59,7 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository & {
   async function makersOf(userIds: readonly string[]) {
     const rows = await db.$queryRaw<(Maker & { userId: string })[]>`
       SELECT p."userId", p.handle, p.name, p.listed,
-        CASE WHEN u."adultOn" <= (${new Date(clock.epochMs())}::timestamptz AT TIME ZONE ${CALENDAR_ZONE})::date
+        CASE WHEN p.listed AND u."adultOn" <= (${new Date(clock.epochMs())}::timestamptz AT TIME ZONE ${CALENDAR_ZONE})::date
           THEN p."photoKey" END AS "photoKey"
       FROM "MakerPage" p JOIN "User" u ON u.id = p."userId"
       WHERE p."userId" = ANY(${[...userIds]}::text[])`;

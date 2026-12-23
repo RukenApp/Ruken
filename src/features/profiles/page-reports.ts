@@ -26,8 +26,8 @@ export async function pageReports(userId: string, handle: string, rows = profile
         const limit = await rows.limiter.hit(`api:page-report:${name}:${userId}`, rule);
         if (!limit.allowed) return { limited: limit.retryAfterSeconds };
       }
-      await rows.save(userId, pageUserId, input);
-      return null;
+      // Taken down since the page was read.
+      return await rows.save(userId, pageUserId, input) ? null : 404;
     },
   };
 }

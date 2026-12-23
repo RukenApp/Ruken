@@ -10,6 +10,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickInboxWords } from "../../lib/words/inbox/index.ts";
+  import { pickProfileWords } from "../../lib/words/profiles/index.ts";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import InboxRow from "./InboxRow.svelte";
   import { notice, type InboxPage, type InboxFilter } from "./rows.ts";
@@ -26,7 +27,7 @@
     onretry?: () => Promise<void>;
   } = $props();
   const { locale, common } = getWords();
-  const w = pickInboxWords(locale), { ago } = pickTalkWords(locale);
+  const w = pickInboxWords(locale), own = pickProfileWords(locale), { ago } = pickTalkWords(locale);
   const filters = ["everything", "answers", "games"] as const;
   let screen: HTMLElement;
   let pending = $state<InboxFilter>();
@@ -150,7 +151,7 @@
           <Tile title={group.title}>
             <ul>
               {#each group.items as row (row.key)}
-                <InboxRow item={notice(row, inbox.asOf, w, ago)} fresh={group.fresh} />
+                <InboxRow item={notice(row, inbox.asOf, w, own, ago)} fresh={group.fresh} />
               {/each}
             </ul>
           </Tile>

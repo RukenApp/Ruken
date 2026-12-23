@@ -31,6 +31,8 @@ export interface MakerPage {
   kinds: ("member" | "maker")[];
   restricted: boolean;
   privacy: "open" | "friends" | "hidden";
+  /** Only on your own page, while Ruken has it down: why. */
+  takenDown?: string;
   counts: { followers: number; following: number; reviews: number };
   noindex: boolean;
   state: "ready";
@@ -55,6 +57,10 @@ export interface MakerPage {
 export type MakerScreen = MakerPage | { state: "loading" } | { state: "gone" } | { state: "failed" };
 export type PageReason = "sexual" | "hateful" | "copied" | "scam" | "other";
 export interface PageReport { reason: PageReason; note: string | null }
+/** What a person decides on a reported page. `why` is for staff and goes in the record. The owner is told `reason` alone. */
+export type PageCall = { why?: string } & ({ do: "leave-up" } | { do: "take-down"; reason: PageReason });
+/** Only `done` changed anything. `changed`: the page or its reports moved on. `missing`: there is no such page, or it is their own. */
+export type PageResult = "done" | "changed" | "missing";
 
 export type EditorRoom = "banner" | "sections" | "address" | "name" | "about" | "photo" | "colours" | "take-down";
 export type EditorProblem = { problem: string; suggestions?: string[] };
@@ -69,6 +75,8 @@ export interface EditorPage {
   photo: string | null;
   themeId: number;
   listed: boolean;
+  /** Why Ruken took the page down. Its owner can't put it back up while this is set. */
+  takenDown: string | null;
   views: number;
   links: (LinkInput & { id: string; hidden: boolean; check: HeldBack | null })[];
 }

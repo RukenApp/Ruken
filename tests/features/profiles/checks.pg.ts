@@ -622,6 +622,17 @@ it("leaves no file behind when an upload is overtaken while it is being stored",
   }
 });
 
+it("keeps the row of a picture being stored until its own upload ends, however often the picture is removed", async () => {
+  for (const kind of kinds) {
+    const { row, finish, done } = await storing(kind);
+    for (let time = 0; time < 2; time++) await edit()[kind](null);
+    expect((await rowsOf(kind)).map(({ id, state }) => [id, state])).toEqual([[row.id, "refused"]]);
+    finish();
+    await done;
+    expect([await rowsOf(kind), files.keys()]).toEqual([[], []]);
+  }
+});
+
 it("lets the newer of two win, whichever is stored first", async () => {
   for (const kind of kinds) {
     const older = await storing(kind, createFakePictureChecker()), newer = await storing(kind);

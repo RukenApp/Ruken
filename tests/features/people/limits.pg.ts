@@ -61,6 +61,17 @@ it("replays the saved answer, hides missing and ineligible targets and lets a do
   for (const query of ["", "kind=other", "kind=mute&cursor=", "kind=mute&cursor=bad"]) await call(400, { query });
 }));
 
+it("answers a page that is down as a missing one when there is nothing to take back", () => inside(async () => {
+  const where = { userId: "tabs" }, body = '{"on":false}';
+  for (const kind of ["mute", "restrict", "block"]) {
+    expect(await (await call(200, { handle: "tabs", kind, body })).json()).toEqual({ on: false });
+    await db().makerPage.update({ where, data: { listed: false } });
+    const [down, missing] = [await call(404, { handle: "tabs", kind, body }), await call(404, { handle: "missing", kind, body })];
+    expect([await down.text(), [...down.headers]]).toEqual([await missing.text(), [...missing.headers]]);
+    await db().makerPage.update({ where, data: { listed: true } });
+  }
+}));
+
 it("removes held limits even after a reverse block and treats absent rows like missing targets", () => inside(async () => {
   const handle = "third";
   const body = '{"on":false}';

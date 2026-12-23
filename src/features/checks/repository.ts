@@ -4,7 +4,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Clock } from "../../lib/clock.ts";
 import { staffRolesOf } from "../accounts/accounts.ts";
 import { applyDecision, createReports, gamesRepository, reportRepository, type Decision } from "../games/games.ts";
-import { actionLimit, decided, recordOutcomes, type Decider, type Whose } from "../actions/actions.ts";
+import { actionLimit, decided, ownOf, waitingSince, recordOutcomes, type Decider, type Whose } from "../actions/actions.ts";
 import { countedMs, playRepository, reviewLook } from "../play/play.ts";
 import { appendRecord, type NewLine, type Press } from "../record/record.ts";
 import { ACCEPTANCE_DAYS } from "./acceptance.ts";
@@ -48,13 +48,20 @@ const details = {
       heldPictureKey: true, pictureKey: true, waiting: true } },
 } satisfies Prisma.GameSelect;
 
+const reportedSelect = { ...snapshot, slug: true, name: true, reports: {
+  orderBy: [{ changedAt: "desc" }, { id: "asc" }], select: { reason: true, note: true, changedAt: true },
+} } satisfies Prisma.GameSelect;
 function reportCase(db: Prisma.TransactionClient, slug: string) {
-  return db.game.findFirst({
-    where: { slug, reports: { some: {} } },
-    select: { ...snapshot, slug: true, name: true, reports: {
-      orderBy: [{ changedAt: "desc" }, { id: "asc" }],
-      select: { reason: true, note: true, changedAt: true },
-    } },
+  return db.game.findFirst({ where: { slug, reports: { some: {} } }, select: reportedSelect });
+}
+/** Every reported game as its case reads it, and what the queue says of it. */
+async function reportCases(db: Prisma.TransactionClient, userId: string) {
+  const where = { reports: { some: {} } };
+  const about = await db.game.findMany({ where, select: { id: true, makerUserId: true, reports: { select: { userId: true, madeAt: true } } } });
+  const games = await db.game.findMany({ where: { ...where, id: { in: about.map(({ id }) => id) } }, select: reportedSelect });
+  return games.map(game => {
+    const { makerUserId, reports } = about.find(({ id }) => id === game.id)!;
+    return { game, own: ownOf({ writer: makerUserId, reporters: reports.map(report => report.userId) }, userId), ...waitingSince(reports) };
   });
 }
 
@@ -163,6 +170,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
     }),
     game: (slug: string) => db.game.findUnique({ where: { slug }, select: details }),
     reportCase: (slug: string) => reportCase(db, slug),
+    reportCases: (userId: string) => reportCases(db, userId),
     reports: () => createReports(reportRepository(clock, db), clock).forReview(),
     async playedSeconds(gameId: string) {
       const sessions = await db.playSession.findMany({
