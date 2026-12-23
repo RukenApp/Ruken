@@ -5,8 +5,8 @@ import { empty, respond } from "../../actions/actions.ts";
 import { lockedFile, safetyRows, settleCases } from "../../childsafety/childsafety.ts";
 import { GameError } from "../../games/games.ts";
 import { lockPicture, picturesUp, reportedPage, reportLocked, returnLocked } from "../../profiles/profiles.ts";
+import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
-import { namesOf } from "../repository.ts";
 import { REPORT_NUMBER, type CaseList, type CaseView, type PutUp } from "./child-safety.browser.ts";
 import { ownFor, pressOf } from "./record.ts";
 import { standingOf } from "./safety.ts";
@@ -27,7 +27,7 @@ const STATUS = { done: 204, gone: 409, changed: 409, own: 404, off: 404, no_file
 
 /**
  * Locks the photo or banner this person saw, wherever they saw it. One that was replaced since is `409`. An account page says
- * whose it is by the account, and a reported page, which never says whose account it is, by its address.
+ * whose it is by the account, and a reported page by its address.
  */
 export const lockPutUp: PressRun = async (access, { account, page, kind, key, room, ...rest }, { locals }) => {
   if (Object.keys(rest).length || typeof key !== "string" || kind !== "photo" && kind !== "banner" || room !== "find" && room !== "reports") return empty(400);

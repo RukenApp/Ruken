@@ -4,6 +4,7 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
+  import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
@@ -71,6 +72,7 @@
     {#if view.stars}<b>{w.stars(view.stars)}</b>{/if}
     {#if view.title}<b>{view.title}</b>{/if}
     {#if view.words}<p>{view.words}</p>{/if}
+    {#if view.account}<div><Row icon="you" title={w.openAccount} href={view.account} /></div>{/if}
   </Tile>
   <Tile title={w.count(view.reports.length)}>
     {#each view.reports as report, i (i)}

@@ -8,8 +8,10 @@ import type { AiView, Seen } from "./finding.ts";
 import type { PutUp } from "./rooms/child-safety.browser.ts";
 import type { ServiceState } from "./rooms/set-up.browser.ts";
 
-/** The press on a game that someone else makes, and why, when this person still has the others. */
-type Rest = "down_reported" | "down_yours" | "let_in" | "let_in_first" | null;
+/** The press on a game that someone else makes, and why, when this person still has the others. `not_copied`: nobody can let it in yet. */
+type Rest = "down_reported" | "down_yours" | "let_in" | "let_in_first" | "not_copied" | null;
+/** Where the account of whoever wrote a reported thing opens, for someone who may look one up. */
+type Account = string | null;
 type Kind = "game" | "back" | "update";
 export interface Queue {
   now: number;
@@ -43,7 +45,7 @@ export interface ReportQueue { now: number; rows: ReportRow[] }
 /** A reported page as a visitor sees it. `takenDown`: Ruken did it, and not its owner. `pictures`: what this person may lock on it. */
 export interface ReportedPage {
   handle: string; name: string; oneLine: string; photo: string | null; banner: string | null; links: { title: string; url: string }[];
-  listed: boolean; takenDown: boolean; version: string; own: Own; ai: AiView | null; reports: Report[]; pictures: PutUp[]; /** The Owner looks. */ owner: boolean;
+  account: Account; listed: boolean; takenDown: boolean; version: string; own: Own; ai: AiView | null; reports: Report[]; pictures: PutUp[]; /** The Owner looks. */ owner: boolean;
 }
 export interface Reported {
   slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; ai: AiView | null; reports: Report[];
@@ -97,6 +99,6 @@ export function visit(path: string) {
 export type PostKind = "review" | "answer" | "talk" | "reply";
 export type ReportedPost = {
   kind: PostKind; id: string; words: string | null; stars?: number | null; game: { name: string };
-  writer: string; version: string; own: Own; ai: AiView | null; title?: string;
+  writer: string; account: Account; version: string; own: Own; ai: AiView | null; title?: string;
   reports: { reason: "not_for_kids" | "hateful" | "scam" | "private_info" | "other"; note: string | null; at: string }[];
 };

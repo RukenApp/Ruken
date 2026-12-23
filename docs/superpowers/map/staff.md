@@ -27,7 +27,7 @@ Slice 8 built these rooms. The server asks who may open a room on every read and
 | How we do it | `/staff/how` | everyone reads; Owner and Lead change a page |
 | Record | `/staff/record` | everyone sees their own lines; Owner, Lead and Read only see all |
 
-A tick adds one room's powers to a job: To check, Reports and safety, Help, Money, The whole record, Set up. No tick gives the Owner room or the Staff room.
+A tick adds one room's powers to a job: To check, Reports and safety, Help, Money, The whole record, Set up. Reports and safety opens Look up too, because a strike is given on the account. No tick gives the Owner room or the Staff room.
 
 **Drawn, not built yet:** Money, Help, Law, Tell people, Numbers, countries, editing the rule book, fan clips, verified ticks, age checks, AccessCheck, SideBySide, the staff game page beyond the case in To check, the payment page, a text to staff (when they are added, or sign in somewhere new), and the AI's account summaries and drafted answers. Section 14.2 of the spec says where each one goes.
 
@@ -35,7 +35,7 @@ A tick adds one room's powers to a job: To check, Reports and safety, Help, Mone
 
 ### Locks: accounts first, then the post
 
-A press that decides something and tells people about it writes a row for each of them, and each row holds that person's account. Asking to delete an account holds the account first, then the posts that person wrote, answered, liked or voted on. So a press on a post holds every account it will tell, then the post (`holdTold` in `src/features/actions/repository.ts`). If a new report lands in between, the press answers `409` and the person looks again. `tests/features/staff/hide.pg.ts` has the two meet. A new press that tells people keeps this order.
+A press that decides something and tells people about it writes a row for each of them, and each row holds that person's account. Asking to delete an account holds the account first, then the posts that person wrote, answered, liked or voted on. So a press on a post or a help message holds every account it will tell, then the post (`holdTold` in `src/features/actions/repository.ts`). If a new report lands in between, the press answers `409` and the person looks again. `tests/features/staff/hide.pg.ts` has the two meet. A new press that tells people keeps this order.
 
 ## Components
 
@@ -111,7 +111,7 @@ stateDiagram-v2
   password --> out: "You're not on staff any more" (.out)
 ```
 
-As built: a separate staff sign-in on top of the member's own, 12 hours at most, ended after 30 minutes without use, and ended at once by signing out of Ruken, a reset, a pause or leaving staff. Five wrong codes in 15 minutes lock it for 15 minutes. A Lead or the Owner resets a lost code app, and only the Owner resets a Lead's. Nobody on staff can reset the Owner's: [Owner lost their phone](../owner-lost-phone.md) says how. The back-up codes the mockup draws for the Owner are not built.
+As built: a separate staff sign-in on top of the member's own, 12 hours at most, ended after 30 minutes without use, and ended at once by signing out of Ruken, a reset, a pause or leaving staff. Five wrong codes in 15 minutes lock it for 15 minutes. A Lead or the Owner resets a lost code app, and only the Owner resets a Lead's. Nobody on staff can reset the Owner's: [Owner lost their phone](../owner-lost-phone.md) says how. The Owner's very first time is in [Owner's first sign-in to staff](../owner-first-sign-in.md). The back-up codes the mockup draws for the Owner are not built.
 
 ### A thing to check (a game, a change, a fan clip, a tick, a hidden picture)
 
@@ -140,7 +140,7 @@ An ask to look again goes to a person who did not make the first call, unless no
 
 ### A report
 
-Queue, then one case: what they said, what the AI found (or that it hasn't looked), then Take it down or Leave it up. A strike is given from the person's account. Many reports on pages can be decided at once (`.actmany`). Strikes lead to a suspension; a ban for good is a person's call with a second yes. A ban keeps a scrambled copy of the phone number and nothing else, and no face (`#banned`). A Lead or the Owner can lift a suspension (`.liftq`). Skip, on a reported page, goes back to the list and decides nothing. Asking the reporter for more is not built.
+Queue, then one case: what they said, what the AI found (or that it hasn't looked), then Take it down or Leave it up. A strike is given from the person's account, and a reported page, post or help message has `Open their account` for whoever wrote it. Many reports on pages can be decided at once (`.actmany`). Strikes lead to a suspension; a ban for good is a person's call with a second yes. A ban keeps a scrambled copy of the phone number and nothing else, and no face (`#banned`). A Lead or the Owner can lift a suspension (`.liftq`). Skip, on a reported page, goes back to the list and decides nothing. Asking the reporter for more is not built.
 
 ### Second yes (money, a ban for good, the big switches, a notice to everyone)
 
