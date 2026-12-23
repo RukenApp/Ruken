@@ -33,7 +33,7 @@ export const words = {
     on_your_game: "This is on your game, so someone else decides.",
     part_yours: "Something under this is yours, so someone else decides.",
     first_call: "You made the first call, so someone else has to look." },
-  conflict: "This post changed. Open it again to read the latest version.",
+  conflict: "Something changed. Open it again to see the latest.",
   failed: "We couldn’t confirm your decision. Try again.",
 
   locale: "en",
