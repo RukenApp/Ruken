@@ -13,7 +13,7 @@ export const POST = onGame(async ({ game, userId, event }) => {
   if (action !== "new_version") return gameProblem(new GameError(refused), action === "again" ? { next: "send" } : {});
   try {
     await recordClips(event.locals.root.files, game.id);
-    await gameFilesOf(event.locals.root).pull(game, newGamesOpen);
+    await gameFilesOf(event.locals.root).pull(game, newGamesOpen, true);
   } catch (error) {
     const repo = game.heldAnswers?.files?.repoFullName ?? game.repoFullName;
     if (error instanceof GameError && error.status === 403 && repo)

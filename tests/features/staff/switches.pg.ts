@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
+import { sampleRepo } from "../../../src/features/gamefiles/fake-github.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
 import type { SetUpView, SwitchKey } from "../../../src/features/staff/rooms/set-up.browser.ts";
@@ -32,9 +33,27 @@ const press = (name: SwitchKey, body: object, job: Job = "lead") => as(job, "/ap
 const answer = (id: string, body: object, job: Job) => as(job, "/api/staff/asks/[id=id]", { params: { id }, body });
 const join = async (step: "signup" | "code") => await (await visit("/api/accounts/getting-in", "", { method: "POST", body: { step, country: "US", phone: "3125550188", code: "123456", password: "eight123" } })).json() as { outcome: string; says?: string };
 /** One press in Studio, with the status and what its maker reads. */
-async function studio(address: "send" | "state", { slug, makerUserId }: (typeof STUDIO_GAMES)[number], body: object = {}) {
+async function studio(address: "send" | "state" | "answers", { slug, makerUserId }: (typeof STUDIO_GAMES)[number], body: object = {}) {
   const response = await visit("/api/make/[game]/" + address, makerUserId, { method: "POST", params: { game: slug }, body }), said = await response.text();
   return [response.status, said && (JSON.parse(said) as { problem?: string }).problem];
+}
+const png = Buffer.from("89504e470d0a1a0a0000000d49484452000004b000000190", "hex");
+/** A new picture for the game's page, from Studio. */
+async function banner({ slug, makerUserId }: Pick<(typeof STUDIO_GAMES)[number], "slug" | "makerUserId">) {
+  const url = new URL(origin), request = new Request(url, { method: "POST", headers: { origin, "content-length": String(png.length) }, body: new Uint8Array(png) });
+  const { POST } = await import("../../../src/routes/api/make/[game]/look/banner/+server.ts");
+  const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: () => POST({ request, url, params: { game: slug }, locals: { root, viewer: { userId: makerUserId } } } as never) as Promise<Response> });
+  const said = await response.text();
+  return [response.status, said && (JSON.parse(said) as { problem?: string }).problem];
+}
+const newFiles = { question: "files", repoFullName: sampleRepo, repoBranch: "main", repoFolder: "", madeWith: "custom_web", connectHosts: [] };
+/** Asks us to look again at a game, from its page in Studio. */
+async function lookAgain({ slug, makerUserId }: (typeof STUDIO_GAMES)[number]) {
+  const { actions } = await import("../../../src/routes/make/[game]/check/+page.server.ts");
+  const url = new URL(origin), request = new Request(url, { method: "POST", headers: { origin }, body: new URLSearchParams({ words: "It says how to win." }) });
+  const event = { request, url, params: { game: slug }, locals: { root, viewer: { userId: makerUserId, ageBand: "adult" } }, setHeaders() {} };
+  const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await actions["look-again"]!(event as never)) });
+  return response.json();
 }
 const gameIn = (state: string) => STUDIO_GAMES.find(game => game.state === state)!;
 const closed = "Sending games is closed for a bit.";
@@ -150,10 +169,40 @@ it("puts an unchanged game back while new games are off, and not one that would 
 it("lets a maker ask us to look again at a sent-back game while new games are off", async () => {
   const back = gameIn("sent_back");
   await press("new_games", { off: true, reason: "flood" });
-  const { actions } = await import("../../../src/routes/make/[game]/check/+page.server.ts");
-  const url = new URL(origin), request = new Request(url, { method: "POST", headers: { origin }, body: new URLSearchParams({ words: "It says how to win." }) });
-  const event = { request, url, params: { game: back.slug }, locals: { root, viewer: { userId: back.makerUserId, ageBand: "adult" } }, setHeaders() {} };
-  const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await actions["look-again"]!(event as never)) });
-  expect(await response.json()).toEqual({ asked: true });
+  expect(await lookAgain(back)).toEqual({ asked: true });
   expect(await db.game.findUniqueOrThrow({ where: { id: back.id } })).toMatchObject({ state: "waiting", pendingSince: expect.any(Date) });
+});
+
+it("keeps new files and a new picture for a live game out of To check while new games are off", async () => {
+  const live = gameIn("live"), where = { id: live.id }, waits = async () => { const { pendingSince, heldBannerKey } = await db.game.findUniqueOrThrow({ where }); return [!!pendingSince, !!heldBannerKey]; };
+  await press("new_games", { off: true, reason: "flood" });
+  expect([await banner(live), await waits()], "a picture alone").toEqual([[409, closed], [false, false]]);
+  expect((await studio("answers", live, newFiles))[0], "files are kept, and sent to nobody").toBe(200);
+  expect([await banner(live), await waits()], "files, then a picture").toEqual([[409, closed], [false, false]]);
+  await press("new_games", { off: false });
+  expect((await banner(live))[0]).toBe(204);
+  expect(await waits()).toEqual([true, true]);
+});
+
+it("keeps the files of a game that waits as they are while new games are off", async () => {
+  const waiting = gameIn("waiting"), now = () => db.game.findUniqueOrThrow({ where: { id: waiting.id }, include: { pulls: { select: { id: true } } } });
+  await db.game.update({ where: { id: waiting.id }, data: { state: "waiting", pendingSince: new Date(), pendingPullId: waiting.pullId } });
+  await press("new_games", { off: true, reason: "flood" });
+  const before = await now();
+  expect(await studio("answers", waiting, newFiles)).toEqual([409, closed]);
+  expect(await now()).toEqual(before);
+  await press("new_games", { off: false });
+  expect((await studio("answers", waiting, newFiles))[0]).toBe(200);
+  expect((await now()).pendingPullId).not.toBe(before.pendingPullId);
+});
+
+it("sends no changed game through asking us to look again while new games are off", async () => {
+  const back = gameIn("sent_back"), where = { id: back.id };
+  await db.appeal.deleteMany({ where: { userId: back.makerUserId } });
+  await db.game.update({ where, data: { state: "sent_back", pendingSince: null, pendingPullId: null, changedAt: null } });
+  await press("new_games", { off: true, reason: "flood" });
+  expect((await studio("answers", back, newFiles))[0]).toBe(200);
+  expect([await lookAgain(back), await db.appeal.count({ where: { userId: back.makerUserId } }), (await db.game.findUniqueOrThrow({ where })).state]).toEqual([{ status: 409, data: { problem: closed } }, 0, "sent_back"]);
+  await press("new_games", { off: false });
+  expect(await lookAgain(back)).toEqual({ asked: true });
 });
