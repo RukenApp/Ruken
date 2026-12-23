@@ -20,6 +20,12 @@ async function game(db: Db, state: "waiting" | "live", maker = someone) {
     : { state, pendingPullId: slug, pendingSince: at(), changedAt: at() } });
 }
 
+const saved: Drive = { press: "POST /api/staff/record", action: "record.save", room: "record", again: true, alone: true, make: async db => {
+  const { id: first } = await db.staffRecord.create({ data: { at: at(), actor: "system", action: "game.let_in", room: "games" } });
+  const body = { first, last: first, count: 1, show: "presses", search: "let in" };
+  return { params: {}, body, stale: { ...body, first: "gone" }, detail: { lines: 1, searched: true, show: "presses" } };
+} };
+
 const onGame = (action: string, order: object, says: Pick<Made, "why" | "detail"> = {}, state: "waiting" | "live" = "waiting"): Drive => ({
   press: "POST /api/staff/games/[slug]", action, own: action === "game.take_down" ? ["writer", "reporter"] : ["writer"], make: async (db, { writer, reporter }) => {
     const { id, slug } = await game(db, state, writer);
@@ -86,5 +92,5 @@ export const drives: Drive[] = [
   onReports("report.game.leave_up", { do: "leave-up" }),
   onReports("report.game.take_down", { do: "take-down", reason: "Full of ads" }, { why: "Full of ads" }),
   ...kinds.flatMap(kind => [onPost(kind, false), onPost(kind, true)]),
-  onMessage(false), onMessage(true),
+  onMessage(false), onMessage(true), saved,
 ];

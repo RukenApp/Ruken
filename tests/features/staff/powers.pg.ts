@@ -42,6 +42,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/held": reports,
   "/api/staff/held": reports,
   "/api/staff/held/[id=id]": { params: { id: HELD }, ...reports, press: { do: "keep-out", reason } },
+  "/staff/record": { jobs },
+  "/api/staff/record": { jobs, press: { first: "any", last: "any", count: 1 } },
   "/api/staff/find": { ...lookers, press: { q: "+1 312 555 0100" } },
   "/api/staff/accounts/[id=id]/details": { params: { id: member }, ...lookers, press: { why: "help" } },
   "/api/staff/notes": { ...lookers, press: { account: member, words: "Because." } },

@@ -7,17 +7,19 @@
 
   const words = getWords();
 
-  let { now = "ready", onmore, onretry }: { now?: LoaderState; onmore?: () => void; onretry?: () => void } = $props();
+  let { now = "ready", more = words.list.more, failed = words.list.didntLoad, onmore, onretry }: {
+    now?: LoaderState; more?: string; failed?: string; onmore?: () => void; onretry?: () => void;
+  } = $props();
 </script>
 
 <div class="more" data-state={now}>
   {#if now === "end"}
     <p>{words.list.end}</p>
   {:else if now === "moreFailed"}
-    <p class="bad">{words.list.didntLoad}</p>
+    <p class="bad">{failed}</p>
     <Button variant="quiet" wide onclick={onretry}>{words.common.tryAgain}</Button>
   {:else if now === "ready" || now === "loadingMore"}
-    <Button variant="quiet" wide state={now === "loadingMore" ? "busy" : "rest"} busyWord={words.list.loading} onclick={onmore}>{words.list.more}</Button>
+    <Button variant="quiet" wide state={now === "loadingMore" ? "busy" : "rest"} busyWord={words.list.loading} onclick={onmore}>{more}</Button>
   {/if}
 </div>
 

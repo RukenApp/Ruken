@@ -106,7 +106,7 @@ describe("a staff press", () => {
     expect(Math.abs(written[0]!.at.getTime() - start)).toBeLessThan(30_000);
     const after = await everything(db);
     expect(Object.keys(after).filter(table => after[table] !== before[table]).length, "the press changed something beside the record").toBeGreaterThan(alone ? 0 : 1);
-    // Looking again is another look. Anything else sent twice is one press, or is refused.
+    // Looking or saving again is another press. Anything else sent twice is one, or is refused.
     if (again) return;
     await send(drive, params, who, body, once);
     expect([404, 409]).toContain((await send(drive, params, who, body)).status);

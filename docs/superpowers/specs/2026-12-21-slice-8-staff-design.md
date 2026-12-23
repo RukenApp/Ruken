@@ -258,7 +258,7 @@ A line holds: `at`; `actor` (`person`, `ai` or `system`); `actorId` and the job 
 
 ### 3.3 The Record room
 
-`/staff/record` (`#record` with `.bymoney`, `.byai`, `.bylook`, `.signins`, `.found`, `.rnone`, `.rempty`, `.exported`): the lines, newest first, 50 at a time with `LoadMore`; `Chips` for presses, AI, look-ups and sign-ins; a `SearchField` over action and subject; `Save as a file`, which answers a CSV of the filtered lines and writes its own line.
+`/staff/record` (`#record` with `.bymoney`, `.byai`, `.bylook`, `.signins`, `.found`, `.rnone`, `.rempty`, `.exported`): the lines, newest first, 50 at a time with `LoadMore`; `Chips` for presses, AI, look-ups and sign-ins; a `SearchField` that finds a staff member by name, a game by its whole name or address, a member by `@address`, and what was done by its words (`took down`), each through an index; `Save as a file`, which answers a CSV of the lines on the screen and writes its own line. The save sends the first and last line it holds, and answers `409` when the lines between are no longer the same.
 
 "The owner, Leads and Read only see the whole record; everyone else sees only their own lines" (owner's card, 2026-12-12 05:42 UTC). The rule is applied in the repository's `where`, and tested on the response.
 
