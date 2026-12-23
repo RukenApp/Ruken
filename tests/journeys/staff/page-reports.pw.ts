@@ -5,7 +5,7 @@ import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
-import { waitForState } from "../../support/wait.ts";
+import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 /** At the top of the page, where the row of buttons isn't over what has scrolled under it. */
@@ -97,6 +97,8 @@ test("a reported page is taken down and the reporter hears", async ({ page, brow
     await expect(card).toContainText("Its owner sees your reason. Everyone who reported it hears that it's down.");
     await expect(card).not.toContainText("look again");
     await expect(go).toBeDisabled();
+    // From a tablet up the card fades in, and its words have their full contrast only once it has.
+    await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
     await checkShort(page, card);
     await card.getByRole("radio", { name: "It's pretending to be someone else" }).click();
@@ -142,6 +144,7 @@ test("a page left up tells the reporter", async ({ page }, info) => {
     await page.route("**/api/staff/reports/page/*", route => route.abort(), { times: 1 });
     await leave();
     await expect(card.getByRole("alert")).toBeVisible();
+    await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
     await card.getByRole("button", { name: "Leave it up", exact: true }).click();
     await waitForState(room, "done");
@@ -203,6 +206,7 @@ test("many reports are decided at once", async ({ page }, info) => {
     await expect(why).toHaveCount(0);
     await expect(down).toBeFocused();
     await pressPad(page, PAD.a);
+    await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
     await why.getByRole("radio", { name: "It's pretending to be someone else" }).click();
     await why.getByRole("button", { name: "Take them all down" }).click();
