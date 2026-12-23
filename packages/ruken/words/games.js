@@ -119,7 +119,7 @@ export const games = {
   /** @param {string} name @param {string} game */
   putBack: (name, game) => `Put back. ${name} waits for review. See it with: ${PREFIX} game ${game}`,
   /** @param {string} name */
-  askedAgain: (name) => `We'll look at ${name} again. A different person looks. We'll tell you in your Studio inbox.`,
+  askedAgain: (name) => `We'll look at ${name} again. We'll tell you in your Studio inbox.`,
   /** @param {string} name */
   filesDeleted: (name) => `Deleted the files ${name} left behind.`,
   /** @param {string} name */

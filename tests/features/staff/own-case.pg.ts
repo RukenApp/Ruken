@@ -125,6 +125,20 @@ it("lets someone who reported a game let it in, and hides only Take it down", as
   expect(await page()).toMatchObject({ own: null, rest: null, canRemove: true });
 });
 
+it("lets nobody decide a game whose newest files didn't copy, and says why", async () => {
+  await hire("help");
+  const { make, press } = drive("/games/", "game.let_in"), { params, body, subject } = await make(db, {}), page = () => gamePage("games", params);
+  const copied = (pullProblem: string | null, state: "waiting" | "live" = "waiting") => db.game.update({ where: { id: subject!.id }, data: { pullProblem, state } });
+  await copied("Your files need an index.html.");
+  expect(await page()).toMatchObject({ own: null, rest: "not_copied", waiting: false, canRemove: false });
+  expect((await asOwner(press, params, body)).status).toBe(409);
+  expect(await linesOn(subject!.id)).toEqual([]);
+  // The maker fixed them.
+  await copied(null);
+  expect(await page()).toMatchObject({ own: null, rest: null, waiting: true });
+  expect((await asOwner(press, params, body)).status).toBe(200);
+});
+
 const down = [["games", "game.take_down"], ["reports", "report.game.take_down"]] as const;
 
 // Each tick opens one of the two addresses that take a game down.

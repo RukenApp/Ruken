@@ -1,9 +1,8 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { appendRecord, blot, type Press } from "../../record/record.ts";
+import { appendRecord, blot, namesOf, type Press } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
-import { namesOf } from "./asks.ts";
 
 // What staff can turn off for everyone (staff spec, section 7.4). No row means that nobody ever did.
 

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, TALKS, seed } from "../../../scripts/seed-preview.ts";
 import { rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
+import { waitingCounts } from "../../../src/features/staff/repository.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
 import { createFakeDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter, SEEDED_QUESTIONS, type Writer, type Written } from "../../../src/lib/server/ai-writer.ts";
@@ -72,6 +73,18 @@ it("counts each thing once, as its own room lists it, from the longest wait", as
   expect((await row("reports"))!.n).toBe(before);
 });
 
+it("counts no game whose newest files didn't copy, on the Desk, in To check or for the staff AI", async () => {
+  const list = async () => ((await (await visit("owner", "/staff/games")).json()) as { view: { waiting: { game: string }[] } }).view.waiting.map(({ game }) => game);
+  const facts = async () => (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await waitingCounts()) })).json();
+  const counts = async () => ({ desk: (await row("games"))?.n ?? 0, listed: (await list()).length, ai: (await facts()).games as number });
+  const before = await counts(), slug = (await list())[0]!;
+  await db.game.update({ where: { slug }, data: { pullProblem: "Your files need an index.html." } });
+  try {
+    expect(await counts()).toEqual({ desk: before.desk - 1, listed: before.listed - 1, ai: before.ai - 1 });
+    expect(await list()).not.toContain(slug);
+  } finally { await db.game.update({ where: { slug }, data: { pullProblem: null } }); }
+});
+
 it("shows each job only what waits in rooms it may open", async () => {
   await db.staffAsk.create({ data: { kind: "ban", subjectKind: "account", subjectId: "seed-member-two", why: "Because.", payload: { reason: "scam", first: null }, askedById: "job-checker", askedAt: ago(1) } });
   await db.staffCodeApp.create({ data: { userId: "job-help", sealed: new Uint8Array(36), iv: new Uint8Array(12), madeAt: ago(9), confirmedAt: ago(9), lostAskedAt: ago(1) } });
@@ -87,9 +100,9 @@ it("shows each job only what waits in rooms it may open", async () => {
 
 it("counts an ask to look again for those who can answer it, and one about harm to a child for the Owner alone", async () => {
   const of = async (job: StaffJob) => (await row("appeals", job))?.n ?? 0, counts = async () => ({ owner: await of("owner"), lead: await of("lead"), checker: await of("checker") });
-  const askAbout = async (reason: "scam" | "child_safety") => {
-    const { id } = await db.accountStrike.create({ data: { userId: "seed-member-two", reason, givenById: "seed-staff-one", givenAt: ago(2), fadesAt: ago(-100) } });
-    await db.appeal.create({ data: { userId: "seed-member-two", subjectKind: "strike", subjectId: id, words: "That was not me.", firstCallById: "seed-staff-one", askedAt: ago(1) } });
+  const askAbout = async (reason: "scam" | "child_safety", givenById = "seed-staff-one") => {
+    const { id } = await db.accountStrike.create({ data: { userId: "seed-member-two", reason, givenById, givenAt: ago(2), fadesAt: ago(-100) } });
+    await db.appeal.create({ data: { userId: "seed-member-two", subjectKind: "strike", subjectId: id, words: "That was not me.", firstCallById: givenById, askedAt: ago(1) } });
   };
   const before = await counts();
   await askAbout("scam");
@@ -99,6 +112,14 @@ it("counts an ask to look again for those who can answer it, and one about harm 
   await askAbout("child_safety");
   // Nothing on a Lead's Desk moves.
   expect([await counts(), (await desk("lead")).rows]).toEqual([{ owner: owner + 1, lead, checker }, seen]);
+  // The Lead made this call, so it waits for the Owner alone.
+  await askAbout("scam", "job-lead");
+  expect(await counts()).toEqual({ owner: owner + 2, lead, checker });
+  // A page of the list is 50, and what they can answer counts behind any number of their own.
+  const own = Array.from({ length: 50 }, (_, i) => ({ id: "own-call-" + i, userId: "seed-member-two", givenAt: ago(9) }));
+  await db.accountStrike.createMany({ data: own.map(one => ({ ...one, reason: "scam" as const, givenById: "job-lead", fadesAt: ago(-100) })) });
+  await db.appeal.createMany({ data: own.map(({ id, userId }) => ({ userId, subjectKind: "strike", subjectId: id, words: "Not me.", firstCallById: "job-lead", askedAt: ago(8) })) });
+  expect(await counts()).toEqual({ owner: owner + 52, lead, checker });
 });
 
 it("counts the calls of a first week that nobody looked over", async () => {

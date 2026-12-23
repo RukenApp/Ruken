@@ -111,7 +111,7 @@ it("asks for a second look through the CLI and MCP", async () => {
     JSON.stringify({ id: 1, method: "tools/call", params: { name: "ask_look_again", arguments: args } }) + "\n")).result;
   try {
     const output = await cli(server.port!, "look-again pond I drew it.");
-    expect(output).toBe("We'll look at Pond again. A different person looks. We'll tell you in your Studio inbox.\n");
+    expect(output).toBe("We'll look at Pond again. We'll tell you in your Studio inbox.\n");
     const reply = await call({ game: "pond", words: "I drew it." });
     expect([reply.isError, reply.content[0].text]).toEqual([false, output.trim()]);
     const expected = { method: "POST", path: "/api/v1/games/pond/appeal", body: { words: "I drew it." } };

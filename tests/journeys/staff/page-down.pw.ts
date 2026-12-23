@@ -56,7 +56,7 @@ test("the owner sees why and asks once to be looked at again", async ({ page }, 
     await ask.click();
     await card.getByRole("textbox").fill("Reed is my own name.");
     await card.getByRole("button", { name: "Send" }).click();
-    await expect(asked.getByRole("status")).toHaveText("We'll look again. A different person looks. We'll tell you in your inbox.");
+    await expect(asked.getByRole("status")).toHaveText("We'll look again. We'll tell you in your inbox.");
     await checkPage(page);
     expect(await db.appeal.findMany({ where: { userId: id }, select: { subjectKind: true, subjectId: true, words: true, firstCallById: true } }))
       .toEqual([{ subjectKind: "page", subjectId, words: "Reed is my own name.", firstCallById: "seed-staff-one" }]);

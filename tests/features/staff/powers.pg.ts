@@ -28,13 +28,13 @@ const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "t
 const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000", ASK = "asktoclose00000000000000", LOOK = "asktolookagain0000000000";
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id;
 
-/** Each address, the jobs it opens for in 2.4's table, and the tick that opens it for someone else. */
+/** Each address, the jobs it opens for in 2.4's table, and the ticks that open it for someone else. */
 const checkers: Job[] = ["owner", "lead", "checker"];
 const games = { jobs: checkers, tick: "to_check" } as const, reports = { jobs: checkers, tick: "safety" } as const;
 const owner = { jobs: ["owner"] } as const;
-const lookers = { jobs: ["owner", "lead", "checker", "help", "money"], tick: "help" } as const;
+const lookers = { jobs: ["owner", "lead", "checker", "help", "money"], tick: ["help", "safety"] } as const;
 const leads = { jobs: ["owner", "lead"] } as const, worker = "seed-staff-money";
-const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonly Job[]; tick?: Tick; press?: object }> = {
+const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonly Job[]; tick?: Tick | readonly Tick[]; press?: object }> = {
   "/staff": { jobs },
   "/staff/desk": { jobs },
   "/staff/find": lookers,
@@ -125,6 +125,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 
+const ticked = (tick: Tick | readonly Tick[] = [], ticks: readonly Tick[]) => [tick].flat().some(one => ticks.includes(one));
 /** What an address answers someone. Kit turns what a load throws into the answer, and this reads it the same way. */
 async function visit(address: string, person: Person | null, body?: object) {
   const { params = {} } = ADDRESSES[address]!, api = address.startsWith("/api/");
@@ -154,7 +155,7 @@ it("names every staff address on disk but the door", () => {
 
 for (const [address, { jobs: open, tick, press }] of Object.entries(ADDRESSES)) {
   it.each(people)(address + " for $job with $ticks", async person => {
-    const allowed = open.includes(person.job) || !!tick && person.ticks.includes(tick);
+    const allowed = open.includes(person.job) || ticked(tick, person.ticks);
     if (!press || address.endsWith("[slug]")) {
       const { status, headers } = await visit(address, person);
       expect(status).toBe(!allowed ? 404 : address === "/staff" ? 303 : 200);
@@ -182,7 +183,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
   const before = await rows();
   for (const [address, { press, jobs: open, tick }] of Object.entries(ADDRESSES)) {
     if (!press) continue;
-    for (const who of [null, ...people.filter(({ job, ticks }) => !open.includes(job) && !ticks.some(one => one === tick))])
+    for (const who of [null, ...people.filter(({ job, ticks }) => !open.includes(job) && !ticked(tick, ticks))])
       expect((await visit(address, who, press)).status, address + " " + who?.id).toBe(404);
   }
   expect(await rows()).toBe(before);

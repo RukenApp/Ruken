@@ -11,8 +11,13 @@ import { may, type Power } from "../jobs.ts";
  * `solo` in `locals.staff` counts only the Owner and Leads. It chooses words on a page and decides nothing.
  */
 export async function aloneWith(powers: readonly Power[], whose: Whose, db: Prisma.TransactionClient = prisma()): Promise<boolean> {
+  const can = await atWork(db);
+  return !powers.some(power => can(power).some(userId => !ownOf(whose, userId)));
+}
+
+/** Everyone at work with an active account, by what they may do. */
+export async function atWork(db: Prisma.TransactionClient = prisma()): Promise<(power: Power) => string[]> {
   const team = await db.staffMember.findMany({ where: { endedAt: null, pausedAt: null, user: { status: "active" } },
     select: { userId: true, job: true, user: { select: { staffTicks: { select: { room: true } } } } } });
-  return !team.some(({ userId, job, user }) =>
-    !ownOf(whose, userId) && powers.some(power => may(job, user.staffTicks.map(({ room }) => room), power)));
+  return power => team.filter(({ job, user }) => may(job, user.staffTicks.map(({ room }) => room), power)).map(({ userId }) => userId);
 }

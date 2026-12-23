@@ -4,9 +4,9 @@ import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReaso
 import { ownOf } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { refundsOf } from "../../membership/membership.ts";
-import type { Detail } from "../../record/record.ts";
+import { namesOf, type Detail } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
-import { aloneWith, changeLimit, memberThere, namesOf, openAsks, turn, type Ask, type AskTx } from "../repository.ts";
+import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx } from "../repository.ts";
 import type { AskKind, AskSeat, BanAsk, LimitAsk, RefundAsk, SwitchAsk, Waiting } from "./asks.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";

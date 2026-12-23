@@ -7,7 +7,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
-import { closeCase, everLocked, lastLock, MOVING, openCase, uploaderOf } from "../childsafety/childsafety.ts";
+import { closeCase, everLocked, lastLock, MOVING, openCase, reportCase, uploaderOf } from "../childsafety/childsafety.ts";
 import { appendRecord, blot, recordAiCall, tell } from "../record/record.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
@@ -200,6 +200,15 @@ export async function pictureNow({ ownerId, kind, key }: SeenPicture, db: Prisma
 }
 
 /**
+ * Leaves a picture to its case. It comes off the page when it is up, and its file is the case's now, so what the swap leaves
+ * unused is not deleted. The check goes after the swap, which keeps a row for the old picture of a page Ruken took down.
+ */
+async function leaveToCase(tx: Prisma.TransactionClient, { ownerId, kind, key }: SeenPicture, pageId: string, isUp: boolean) {
+  if (isUp) await swapPicture(tx, ownerId, pageId, kind, null);
+  await tx.mediaCheck.deleteMany({ where: { kind, key } });
+}
+
+/**
  * Locks a picture that could harm a child, whether it is up or still waits. It comes off the page, and its check leaves
  * this table for the case, so no other press, late answer, job or purge can find it to change or delete, and nobody is
  * served it. Its owner isn't told.
@@ -220,10 +229,7 @@ export function lockMedia(seen: SeenPicture, by: Decider, room: LockRoom, clock:
     const subjectId = check?.id ?? crypto.randomUUID().replaceAll("-", "").slice(0, 24).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!), aiCallId = check?.aiCallId ?? null;
     const caseId = await openCase(tx, { kind, subjectId, key, sentAt: earlier ? earlier.sentAt : check?.at ?? null, why: check?.why ?? null, aiCallId,
       wasUp: isUp || !!earlier?.wasUp, uploaderId: ownerId, lockedAt: at, lockedById: press.actorId });
-    // Its file is the case's now, so what the swap leaves unused is not deleted. The check goes after the swap, which keeps
-    // a row for the old picture of a page Ruken took down.
-    if (isUp) await swapPicture(tx, ownerId, pageId, kind, null);
-    await tx.mediaCheck.deleteMany({ where: { kind, key } });
+    await leaveToCase(tx, seen, pageId, isUp);
     await appendRecord(tx, { actor: "person", ...press, at, action: "child_safety.lock", room, subjectKind: kind, subjectId,
       ...aiCallId && { aiCallId }, detail: { case: caseId } });
     return { result: "done", caseId };
@@ -232,22 +238,39 @@ export function lockMedia(seen: SeenPicture, by: Decider, room: LockRoom, clock:
 
 /**
  * Puts a picture locked by mistake back among those that wait, with its file. `kept` is one whose page went with its
- * account: it has nowhere to go back to, so its file stays locked. `off` is a press by someone taken off staff meanwhile.
- * `startReturn` comes before it, and `again` asks for that once more.
+ * account: it has nowhere to go back to, so its file stays locked until the case is cleared. `changed` is a page that isn't as
+ * `pageGone` says it was shown. `already` is one whose file another case reported. `off` is a press by someone taken off staff
+ * meanwhile. `startReturn` comes before it, and `again` asks for that once more.
  */
-export function returnMedia(caseId: string, by: Decider, files: FileStore, clock: Clock, db = prisma()) {
-  return db.$transaction(async (tx): Promise<"back" | "kept" | "gone" | "off" | "again"> => {
+export function returnMedia(caseId: string, pageGone: boolean, by: Decider, files: FileStore, clock: Clock, db = prisma()) {
+  return db.$transaction(async (tx): Promise<"back" | "kept" | "changed" | "gone" | "already" | "off" | "again"> => {
     const ownerId = await uploaderOf(caseId, tx);
     if (!ownerId) return "gone";
     const pageId = await lockAnyPage(tx, ownerId);
     if (!await by.still(tx)) return "off";
+    if (pageGone !== !pageId) return "changed";
     const closed = await closeCase(tx, caseId, files, by, new Date(clock.epochMs()), !!pageId);
     if (!closed) return "gone";
-    if (closed === "again") return "again";
+    if (typeof closed === "string") return closed;
     if (!pageId) return "kept";
     const { subjectId: id, kind, key, why, aiCallId, sentAt, lockedAt } = closed;
     await tx.mediaCheck.create({ data: { id, ownerId, kind: kind as PictureKind, key, state: "held", why, aiCallId, at: sentAt ?? lockedAt } });
     return "back";
+  }, MOVING);
+}
+
+/** Keeps the tip line's number. A picture that went back after a wrong call is taken from Held or from the page once more. */
+export function reportMedia(caseId: string, number: string, by: Decider, clock: Clock, db = prisma()) {
+  return db.$transaction(async (tx): Promise<"done" | "gone" | "off"> => {
+    const ownerId = await uploaderOf(caseId, tx);
+    if (!ownerId) return "gone";
+    const pageId = await lockAnyPage(tx, ownerId);
+    if (!await by.still(tx)) return "off";
+    const found = await reportCase(tx, caseId, number, by, new Date(clock.epochMs()));
+    if (!found) return "gone";
+    const seen = { ownerId, kind: found.kind as PictureKind, key: found.key };
+    if (found.late && pageId) await leaveToCase(tx, seen, pageId, (await pictureNow(seen, tx)).isUp);
+    return "done";
   }, MOVING);
 }
 

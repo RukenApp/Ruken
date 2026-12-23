@@ -346,7 +346,14 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | Compare the `Switch` row tile styling with `#sfriends` | What friends see | Slice 7 I |
 | Keep the shared `Card` header in view when scrolling at 360×640 and 844×390 | `FollowsCard` review | Slice 7 J |
 | Remove the checkmark beside Try again after a failed Follow | `PersonRow` | Pre-existing, Slice 7 J |
+| A write that the store finishes only after its transaction ran out can land late. If the picture was kept out meanwhile, its file is back at the old key: nobody is served it, but nothing deletes it. Rare | `putBackMissing` in `src/features/childsafety/repository.ts` | Slice 8, wrong lock clears, third review |
 | Investigate cold starts exceeding Bun's default 5s timeout. Passes with `--timeout 30000` | `tests/lib/words/languages.test.ts` | Pre-existing, Slice 7 |
+| A contact address on Help, so a data copy, a delete, a copyright notice or a police ask can reach us. The owner picks it, before Slice 12 | Help page, Slice 8 spec decision 18 | Slice 8 final review |
+| Deleting an account and joining again with the same number ends a suspension early. Only a ban for good keeps the number | `src/features/accounts/repository.ts` | Slice 8 final review |
+| Decide who on staff may see that a strike or a suspension was for "Harming a child". Today it is everyone who sees strikes | `src/features/staff/rooms/safety.ts`, account page | Slice 8 final review |
+| Count alike for the staff AI and the Desk: the AI is given every report, and the Desk counts each reported thing once | `src/features/staff/store/reads.ts` `waitingCounts`, `store/desk.ts` | Slice 8 final review |
+| Hand over the Owner job. There is one Owner, and no press or job moves it to someone else | `src/features/staff/store/team.ts`, `/jobs/first-owner` | Slice 8 final review |
+| With the first real outside service: when it breaks, turn its switch off by itself, with a line in the Record and on the Desk (`.broken` in the mockup). The words were taken out until then | Set up, the Desk, `src/lib/words/staff/en.ts` | Slice 8 final review |
 
 ## 3. Mockup topics
 

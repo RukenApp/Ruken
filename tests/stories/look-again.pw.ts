@@ -33,7 +33,7 @@ test("an ask whose answer was lost is sent again once, and keeps what was typed"
   await expect(card).toHaveCount(0);
   await expect(ask).toHaveCount(0);
   const line = page.getByRole("status");
-  await expect(line).toHaveText("We'll look again. A different person looks. We'll tell you in your inbox.");
+  await expect(line).toHaveText("We'll look again. We'll tell you in your inbox.");
   await expect(line).toBeFocused();
   expect(sent).toEqual(Array(2).fill('{"kind":"page","words":"I drew it myself."}'));
 });
@@ -134,9 +134,10 @@ test("a second look leaves the list once it is answered, and the focus is on wha
 
 test("a closed account is named as one, and nobody else is promised where it is just you", async ({ page }) => {
   await open(page, "Staff", "Appeals alone");
-  const one = page.locator("[data-look]"), line = page.getByText("A different person looks the second time.");
+  const one = page.locator("[data-look]"), line = page.getByText("Someone else looks the second time, unless it's just you.");
   await expect(one).toContainText("A closed account · Marsh Co.");
-  await expect(line).toHaveCount(0);
+  await expect(line).toBeVisible();
+  await expect(one).toContainText("You made the first call. It's just you, so look again with fresh eyes.");
   await one.getByRole("button", { name: "Change the call" }).click();
   await expect(page.getByRole("dialog")).toContainText("Their account opens again, and so does their phone number.");
   await expect(page.getByRole("dialog")).not.toContainText("The strike goes too.");

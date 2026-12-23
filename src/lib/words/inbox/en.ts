@@ -44,7 +44,7 @@ export const words = {
     picture_refused: "We couldn't use your new picture", picture_back: "Your new picture is up",
     link_refused: "We couldn't use one of your links", link_back: "Your link is up",
     post_hidden: "We hid something you wrote until a person looks", post_back: "What you wrote is back",
-    message_taken_down: "We took down a message you wrote",
+    message_taken_down: "We took down something you wrote",
     strike: "You got a warning", hold: "Your account was paused", hold_lifted: "Your account is back",
     appeal_changed: "We looked again and changed our call", appeal_kept: "We looked again",
   },

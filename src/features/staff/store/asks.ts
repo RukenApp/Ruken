@@ -40,13 +40,6 @@ export const closedWith = (accounts: string[]) => prisma().staffAsk.findMany({
   select: { subjectId: true, why: true, answeredById: true, doneAlone: true },
 });
 
-/** The names of these accounts. One that was deleted has none. */
-export async function namesOf(ids: (string | null)[]): Promise<(id: string | null) => string | null> {
-  const known = [...new Set(ids.filter(id => id !== null))];
-  const rows = await prisma().user.findMany({ where: { id: { in: known }, status: { not: "deleted" } }, select: { id: true, name: true } });
-  return id => rows.find(row => row.id === id)?.name ?? null;
-}
-
 const line = (tx: AskTx, { staff, press }: By, at: Date, about: Subject, rest: { action: string; room: string; detail?: Detail }) => {
   const said = { actor: "person" as const, ...press, actorId: staff.userId, at, ...rest };
   return appendRecord(tx, about ? { ...said, subjectKind: about.kind, subjectId: about.id } : said);

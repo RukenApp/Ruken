@@ -100,7 +100,7 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
     await expect(shown).toContainText("Reported by you");
     await expect(press(shown, "This isn't harm")).toHaveCount(0);
     await check(owner.page);
-    expect((await owner.page.request.post(api, { headers, data: { do: "not-harm" } })).status()).toBe(409);
+    expect((await owner.page.request.post(api, { headers, data: { do: "not-harm", gone: false } })).status()).toBe(409);
     const lines = await db.staffRecord.findMany({ where: { subjectId: id }, select: { action: true } });
     expect(new Set(lines.map(({ action }) => action))).toEqual(new Set(["child_safety.open", "child_safety.show", "child_safety.report"]));
     await openApp(owner.page, room + "/" + id);
@@ -179,7 +179,9 @@ test("a picture on a reported page is locked from its report", async ({ page, br
     await openApp(page, report);
     await waitForState(room, "rest");
     await expect(tile).toContainText("Fern");
-    expect(await page.content()).not.toContain(fern.id);
+    // It opens the account of whose page it is, and never says who reported it.
+    await expect(room.getByRole("link", { name: "Open their account" })).toHaveAttribute("href", "/staff/accounts/" + fern.id);
+    expect(await page.content()).not.toContain(reporter.id);
     await check(page);
     await press(tile, "Lock it: it could harm a child").click();
     const sure = page.getByRole("dialog", { name: "Could it harm a child?" });
@@ -240,6 +242,11 @@ async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: 
     await pressPad(owner.page, PAD.a);
     await waitForState(shown, "closed");
     await expect(shown).toContainText("It's back in Held.");
+    // Nothing about the person is cleared for 7 days, and the number of a report still has its box.
+    await expect(shown).toContainText("7 days after you said it isn't harm we clear it");
+    await expect(shown.getByRole("textbox", { name: "The report number they give you" })).toBeVisible();
+    const { facts, notHarmAt, clearsAt } = await db.childSafetyCase.findUniqueOrThrow({ where: { id } });
+    expect([facts, clearsAt!.getTime() - notHarmAt!.getTime()]).toEqual([expect.objectContaining({ name: fern.name }), 7 * 86400_000]);
     await check(owner.page);
 
     // A normal decision follows, and the picture is itself again.
