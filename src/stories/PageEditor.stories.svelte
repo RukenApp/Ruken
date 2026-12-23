@@ -7,18 +7,28 @@
 
   const { Story } = defineMeta({ title: "Profiles/PageEditor" });
   const profile: EditorPage = {
-    maker: true, sections: ["links", "activity", "reposts", "reviews", "games"], banner: photo,
-    handle: "pixelfern", name: "Pixel Fern", oneLine: "Small games for short breaks.", themeId: 2, photo, views: 127, listed: true,
+    maker: true, sections: ["links", "activity", "reposts", "reviews", "games"], checks: { photo: null, banner: null }, banner: photo,
+    handle: "pixelfern", name: "Pixel Fern", oneLine: "Small games for short breaks.", themeId: 2, photo, views: 127, listed: true, takenDown: null,
     links: [
-      { id: "web", title: "My website", url: "https://example.org/", kind: "link", hidden: false },
-      { id: "star", title: "Star Quest", url: "https://store.steampowered.com/app/1", kind: "game_elsewhere", hidden: true },
-      { id: "videos", title: "Videos", url: "https://youtube.com/@pixelfern", kind: "social", hidden: false },
+      { id: "web", title: "My website", url: "https://example.org/", kind: "link", hidden: false, check: null },
+      { id: "star", title: "Star Quest", url: "https://store.steampowered.com/app/1", kind: "game_elsewhere", hidden: true, check: null },
+      { id: "videos", title: "Videos", url: "https://youtube.com/@pixelfern", kind: "social", hidden: false, check: null },
     ],
   };
   const { makerPage } = pickProfileWords();
+  const held = { ...profile, checks: { photo: { state: "held" }, banner: { state: "held" } } } satisfies EditorPage;
+  const refused = { ...profile, checks: { photo: { state: "refused", reason: "other" }, banner: { state: "refused", reason: "copied" } } } satisfies EditorPage;
 </script>
 <Story asChild name="rest"><PageEditor {profile} /></Story>
 <Story asChild name="taken down"><PageEditor profile={{ ...profile, listed: false }} /></Story>
+<Story asChild name="taken down by Ruken"><PageEditor profile={{ ...profile, listed: false, takenDown: "scam" }} /></Story>
+<Story asChild name="pictures being checked"><PageEditor profile={held} /></Story>
+<Story asChild name="pictures refused"><PageEditor profile={refused} /></Story>
+<Story asChild name="photo being checked"><PageRoom profile={held} room="photo" /></Story>
+<Story asChild name="photo refused"><PageRoom profile={refused} room="photo" /></Story>
+<Story asChild name="photo refused, no old one"><PageRoom profile={{ ...refused, photo: null }} room="photo" /></Story>
+<Story asChild name="banner being checked"><PageRoom profile={held} room="banner" /></Story>
+<Story asChild name="banner refused"><PageRoom profile={refused} room="banner" /></Story>
 <Story asChild name="address"><PageRoom {profile} room="address" /></Story>
 <Story asChild name="address taken"><PageRoom {profile} room="address"
   initial={{ problem: makerPage.taken, suggestions: ["pixelfern1", "pixelfern2", "pixelfern3"] }} /></Story>
@@ -27,6 +37,9 @@
 <Story asChild name="photo CropBox"><PageRoom {profile} room="photo" /></Story>
 <Story asChild name="colours Wada"><PageRoom {profile} room="colours" {themes} /></Story>
 <Story asChild name="links"><LinkRooms links={profile.links} /></Story>
+<Story asChild name="links being checked and refused"><LinkRooms links={[
+  { ...profile.links[0]!, check: { state: "held" } }, { ...profile.links[1]!, check: { state: "refused", reason: "unsafe" } }, profile.links[2]!,
+]} /></Story>
 <Story asChild name="add link"><LinkRooms link={null} /></Story>
 <Story asChild name="add link where"><LinkRooms link={profile.links[0]} where /></Story>
 <Story asChild name="unknown icon"><LinkRooms link={{ ...profile.links[2]!, url: "https://example.org/" }} where initial={{ problem: makerPage.unknown }} /></Story>

@@ -35,7 +35,7 @@ const termIn = (typed: string) =>
 
 /** Who this person looked at lately, newest first and each once. */
 export async function findRoom({ userId }: Access): Promise<FindView> {
-  const looks = await recordLines({ see: { own: userId }, show: "look_ups", search: "account.open" });
+  const looks = await recordLines({ see: { own: userId }, show: "look_ups", any: { actions: ["account.open"] } });
   const lately = new Map<string, FindView["lately"][number]>();
   for (const { subjectId, subjectName, at } of looks?.lines ?? [])
     if (subjectId && subjectName && !lately.has(subjectId)) lately.set(subjectId, { id: subjectId, name: subjectName, at });
@@ -50,10 +50,8 @@ export const lookFor: PressRun = async (access, { q }) => {
   if (!number && !term) return empty(400);
   await look(access);
   if (number && !(await takePhone(access.userId)).allowed) throw new GameError(words.limited, 429);
-  const found: Found = number
-    ? { by: "phone", people: await findByPhone(number, access.staff), games: [] }
-    : { by: "words", ...await findByWords(term) };
-  return Response.json(found);
+  const found = number ? await findByPhone(number, access.staff) : await findByWords(term, access.staff);
+  return found ? Response.json({ by: number ? "phone" : "words", ...found } satisfies Found) : empty(404);
 };
 
 /** May say the law is why. */

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { readdirSync } from "node:fs";
-import { GAMES, HELP_MESSAGES, REVIEWS, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
+import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.ts";
 import { roomAddress, ROOMS, rolesOf, type Room, type Tick } from "../../../src/features/staff/jobs.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
@@ -10,6 +10,7 @@ import { TestClock } from "../../support/test-clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // Every staff address, opened and pressed by every job, against the preview's own people and games.
@@ -21,12 +22,14 @@ const root = { files: new MemoryFileStore(), auth: { production: false }, play: 
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
+const HELD = "heldpicture0000000000000";
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id;
 
 /** Each address, the jobs it opens for in 2.4's table, and the tick that opens it for someone else. */
 const checkers: Job[] = ["owner", "lead", "checker"];
 const games = { jobs: checkers, tick: "to_check" } as const, reports = { jobs: checkers, tick: "safety" } as const;
 const lookers = { jobs: ["owner", "lead", "checker", "help", "money"], tick: "help" } as const;
+const leads = { jobs: ["owner", "lead"] } as const, worker = "seed-staff-money";
 const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonly Job[]; tick?: Tick; press?: object }> = {
   "/staff": { jobs },
   "/staff/desk": { jobs },
@@ -38,6 +41,18 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/reports/[slug]": { params: { slug }, ...reports },
   "/staff/reports/post/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports },
   "/staff/reports/help/[id=id]": { params: { id: answer }, ...reports },
+  "/staff/reports/page/[handle]": { params: { handle: MAKERS[0].handle }, ...reports },
+  "/api/staff/reports": { ...reports, press: { kind: "game", id: slug } },
+  "/api/staff/reports/page/[handle]": { params: { handle: MAKERS[0].handle }, ...reports, press: { do: "take-down", reason, version: "any" } },
+  "/staff/held": reports,
+  "/api/staff/held": reports,
+  "/api/staff/held/[id=id]": { params: { id: HELD }, ...reports, press: { do: "keep-out", reason } },
+  "/staff/record": { jobs },
+  "/api/staff/record": { jobs, press: { first: "any", last: "any", count: 1 } },
+  "/staff/people": leads,
+  "/staff/people/[id=id]": { params: { id: worker }, ...leads },
+  "/api/staff/people": { ...leads, press: { account: member, job: "help" } },
+  "/api/staff/people/[id=id]": { params: { id: worker }, ...leads, press: { do: "end", reason: "left", version: "any" } },
   "/api/staff/find": { ...lookers, press: { q: "+1 312 555 0100" } },
   "/api/staff/accounts/[id=id]/details": { params: { id: member }, ...lookers, press: { why: "help" } },
   "/api/staff/accounts/[id=id]/standing": { params: { id: member }, ...reports, press: { do: "strike", reason, note: "", step: "warning" } },
@@ -66,8 +81,10 @@ beforeAll(async () => {
     staffAssignments: { create: rolesOf(job, ticks).map(role => ({ role })) } } });
   const by = { userId: "job-help", madeAt: at, changedAt: at, reason };
   await db.gameReport.create({ data: { ...by, gameId: GAMES[0].id } });
+  await db.pageReport.create({ data: { ...by, pageUserId: MAKERS[0].id } });
   await db.reviewReport.create({ data: { ...by, reviewId: review, onAnswer: false } });
   await db.helpReport.create({ data: { ...by, messageId: answer } });
+  await db.mediaCheck.create({ data: { id: HELD, ownerId: "seed-member-one", kind: "photo", key: "photos/0123456789abcdef.jpg", state: "held", at } });
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 
@@ -79,10 +96,10 @@ async function visit(address: string, person: Person | null, body?: object) {
   const request = new Request(url, body && { method: "POST", body: JSON.stringify(body),
     headers: { origin, "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() } });
   const event = { request, url, params, locals: { root, viewer: { userId, ageBand: "adult" },
-    staff: person && { userId, job: person.job, ticks: person.ticks, firstWeek: false, solo: false } } };
+    staff: person && { userId, sessionId: userId + "-staff", job: person.job, ticks: person.ticks, firstWeek: false, solo: false } } };
   return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
     try {
-      const said = await (body ? route.POST : route.GET ?? route.load)(event);
+      const said = await (body ? route.POST ?? route.PUT : route.GET ?? route.load)(event);
       return said instanceof Response ? said : Response.json(said);
     } catch (cause) {
       const { status, location } = cause as { status?: number; location?: string };
@@ -118,8 +135,9 @@ it("a press by a job without the power changes nothing, and neither does a membe
   const rows = async () => JSON.stringify([
     await db.game.findMany({ where: { slug: { in: [slug, waiting] } }, orderBy: { id: "asc" }, select: { state: true, changedAt: true } }),
     await db.playerReview.findUnique({ where: { id: review } }), await db.helpMessage.findUnique({ where: { id: answer } }),
-    await db.gameReport.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
-    await db.staffRecord.count(), await db.staffNote.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
+    await db.mediaCheck.findMany(), await db.moderationNotice.count(),
+    await db.gameReport.count(), await db.pageReport.count(), await db.pageTakedown.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
+    await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
   ]);
   const before = await rows();
   for (const [address, { press, jobs: open, tick }] of Object.entries(ADDRESSES)) {
@@ -165,6 +183,7 @@ it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], [
 
 it("sends a game back with a full note on every part", async () => {
   const address = "/api/staff/games/[slug]", checker = people.find(({ id }) => id === "job-checker")!, note = "字".repeat(NOTE_LETTERS);
+  await atWork(db, checker.id, checker.job);
   const { version } = await (await visit(address, checker)).json();
   const sent = await visit(address, checker, { do: "send-back", version, reason: "",
     parts: GAME_PARTS.map(part => ({ part, reason: SOMETHING_ELSE, note })) });

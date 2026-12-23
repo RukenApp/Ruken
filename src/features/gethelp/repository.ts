@@ -3,11 +3,12 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import { actionLimit, recordOutcomes, fingerprint, receipted, type Player, type Answer, type Result } from "../actions/actions.ts";
+import { actionLimit, decided, ownOf, recordOutcomes, waitingSince, fingerprint, receipted, type Decider, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
 import { staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
-import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
+import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
 import { mayReadReports } from "../checks/checks.ts";
+import { appendRecord } from "../record/record.ts";
 
 type Tx = Prisma.TransactionClient;
 const hour = 3600_000;
@@ -156,12 +157,23 @@ function studioRows(userId: string, now: Date) {
       (t.state = 'fixed' AND t."fixedAt" BETWEEN ${since} AND ${now}))`;
 }
 
+/** What Ruken told this maker, new or not. The hourly sweep deletes what is older. */
+function studioNotices(userId: string, now: Date) {
+  return sql`
+    SELECT n.id, n.kind, n.at, n.at > coalesce(s."studioSeenAt", 'epoch') AS fresh
+    FROM "ModerationNotice" n LEFT JOIN "InboxState" s ON s."userId" = n."userId"
+    WHERE n."userId" = ${userId} AND n.studio AND n.at BETWEEN ${new Date(now.getTime() - 90 * 24 * hour)} AND ${now}
+    ORDER BY n.at DESC, n.id DESC LIMIT 100`;
+}
+
 export async function studioInboxCount(userId: string, clock = systemClock) {
+  const now = new Date(clock.epochMs());
   const [count] = await prisma().$queryRaw<{ n: number }[]>(sql`
-    SELECT count(*)::int AS n FROM (${studioRows(userId, new Date(clock.epochMs()))}) r
-    LEFT JOIN "InboxState" s ON s."userId" = ${userId}
-    WHERE needs OR at > coalesce(s."studioSeenAt", 'epoch')`);
-  return count!.n;
+    SELECT (SELECT count(*)::int FROM (${studioNotices(userId, now)}) n WHERE fresh)
+      + (SELECT count(*)::int FROM (${studioRows(userId, now)}) r WHERE needs OR at > coalesce(s."studioSeenAt", 'epoch')) AS n
+    FROM "User" u LEFT JOIN "InboxState" s ON s."userId" = u.id
+    WHERE u.id = ${userId} AND u.status = 'active'`);
+  return count?.n ?? 0;
 }
 
 type ListOptions = { show?: Show; cursor?: Pick<StudioRow, "at" | "id"> | null; clock?: Clock };
@@ -169,15 +181,17 @@ export async function forMaker(userId: string, { show = "everything", cursor, cl
   const now = new Date(clock.epochMs());
   const before = cursor ? sql`AND (at, id) < (${new Date(cursor.at)}, ${cursor.id})` : Prisma.empty;
   type Row = Omit<StudioRow, "at"> & { at: Date };
-  const [maker, records] = await Promise.all([
+  // They are news, in a panel of their own, so only the first page has them.
+  const [maker, records, told] = await Promise.all([
     prisma().user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, makerPage: { select: { name: true } } } }),
     prisma().$queryRaw<Row[]>(sql`
       SELECT id, at, player, game, quote FROM (${studioRows(userId, now)}) r
       WHERE (${show === "everything"} OR needs = ${show === "needs"}) ${before}
       ORDER BY at DESC, id DESC LIMIT 21`),
+    show === "needs" || cursor ? [] : prisma().$queryRaw<(Omit<StudioNotice, "at"> & { at: Date })[]>(studioNotices(userId, now)),
   ]);
   const rows = records.slice(0, 20).map(row => ({ ...row, at: row.at.toISOString() }));
-  return { rows, next: records.length > 20 ? studioCursor(rows[19]!) : null,
+  return { notices: told.map(one => ({ ...one, at: one.at.toISOString() })), rows, next: records.length > 20 ? studioCursor(rows[19]!) : null,
     asOf: now.toISOString(), studio: maker.makerPage?.name ?? maker.name };
 }
 
@@ -281,13 +295,18 @@ const pending = { fromMaker: true, hiddenAt: null, reports: { some: active } };
 export async function reported(userId: string) {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
   const rows = await prisma().helpMessage.findMany({ where: pending, orderBy: latest,
-    select: { id: true, words: true, thread: { select: { game: { select: { name: true } } } },
-      _count: { select: { reports: { where: active } } } } });
-  return rows.map(({ id, words, thread, _count }) =>
-    ({ id, words: [...words].slice(0, 140).join(""), game: thread.game.name, count: _count.reports }));
+    select: { id: true, words: true, userId: true, thread: { select: { game: { select: { name: true } } } },
+      reports: { where: active, select: { userId: true, madeAt: true } } } });
+  return rows.map(({ id, words, userId: writer, thread, reports }) =>
+    ({ id, words: [...words].slice(0, 140).join(""), game: thread.game.name, ...waitingSince(reports), own: ownOf(whose({ userId: writer, reports }), userId) }));
 }
 
-export async function caseForStaff(userId: string, id: string): Promise<AnswerCase | null> {
+const people = { userId: true, reports: { select: { userId: true } } } as const;
+const whose = ({ userId, reports }: Prisma.HelpMessageGetPayload<{ select: typeof people }>): Whose =>
+  ({ writer: userId, reporters: reports.map(report => report.userId) });
+export const whoseAnswer = async (id: string) => whose(await prisma().helpMessage.findUniqueOrThrow({ where: { id }, select: people }));
+
+export async function caseForStaff(userId: string, id: string): Promise<Omit<AnswerCase, "own"> | null> {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
   const row = await prisma().helpMessage.findFirst({ where: { id, ...pending },
     select: { words: true, madeAt: true, threadId: true,
@@ -310,8 +329,9 @@ export async function caseForStaff(userId: string, id: string): Promise<AnswerCa
     before: messages.map(({ hiddenAt, ...message }) => ({ ...message, hidden: hiddenAt !== null })) };
 }
 
-export async function decide(userId: string, id: string, messageId: string, decision: unknown, reason?: unknown,
+export async function decide(by: Decider, id: string, messageId: string, decision: unknown, reason?: unknown,
   clock = systemClock): Promise<Answer | 400> {
+  const userId = by.actorId;
   if (!mayReadReports(await staffRolesOf(userId))) return 404;
   const input = readDecision(reason === undefined ? { decision } : { decision, reason });
   if (!input) return 400;
@@ -319,14 +339,18 @@ export async function decide(userId: string, id: string, messageId: string, deci
   return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, { messageId, decision: input.decision, reason: input.reason ?? null }),
     limit: () => actionLimit(createRateLimiter(prisma(), clock), userId) }, async (tx, now) => {
     await lockAnswer(tx, messageId);
-    const target = await tx.helpMessage.findFirst({ where: { id: messageId, ...pending }, select: { id: true } });
-    if (!target) return 404;
+    const target = await tx.helpMessage.findFirst({ where: { id: messageId, ...pending }, select: people });
+    const press = target && await decided(tx, by, whose(target));
+    if (!press) return 404;
     const down = input.decision === "take_down";
     if (down) await tx.helpMessage.update({ where: { id: messageId },
       data: { hiddenAt: now, hiddenReason: input.reason, hiddenById: userId } });
     const reporters = await tx.helpReport.findMany({ where: { messageId }, select: { userId: true } });
     await recordOutcomes(tx, reporters.map(r => r.userId), "help_answer", down ? "taken_down" : "left_up", now);
     await tx.helpReport.deleteMany({ where: { messageId } });
+    await appendRecord(tx, { actor: "person", ...press, at: now, action: down ? "report.message.take_down" : "report.message.leave_up",
+      room: "reports", subjectKind: "message", subjectId: messageId,
+      detail: { reports: reporters.length, ...(input.reason && { reason: input.reason }) } });
     return { result: { hidden: down } };
   }, clock);
 }

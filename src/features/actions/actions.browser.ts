@@ -1,5 +1,5 @@
 import type { Mark, Taste } from "./ports.ts";
-export type { Mark, Taste, TasteKind, Direction } from "./ports.ts";
+export type { Mark, Own, Taste, TasteKind, Direction, Waiting } from "./ports.ts";
 
 type RequestOptions = { method: "PUT" | "POST" | "PATCH" | "DELETE"; id?: string; body?: object };
 

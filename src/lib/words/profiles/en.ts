@@ -38,6 +38,31 @@ export const words = {
     takeDown: "Take down", putBack: "Put it back", unlisted: "Your page is down.",
     confirm: (handle: string) => `Your games stay up. Type @${handle} to take your page down.`,
   },
+  checks: {
+    held: "Being checked", note: "We check new pictures before players see them.",
+    refused: { photo: "We couldn't use your new picture", banner: "We couldn't use your new banner" },
+    keeps: { photo: "Your old picture stays.", banner: "Your old banner stays." },
+    another: { photo: "Pick another picture", banner: "Pick another banner" },
+    link: "We couldn't use this link",
+    linkReasons: {
+      sexual: "It leads to nudity or sex.", violence: "It leads to something too gory.", hateful: "It leads to something mean or hateful.",
+      copied: "It pretends to be someone else.", unsafe: "That site isn't safe.", scam: "It's a scam or asks for passwords.",
+      other: "It leads to something we don't allow.",
+    },
+    pictureReasons: {
+      sexual: "It showed nudity or sex.", violence: "It was too gory.", hateful: "It was mean or hateful.",
+      copied: "It was someone else's.", unsafe: "It wasn't safe for players.", scam: "It looked like a scam.",
+      other: "It showed something we don't allow.",
+    },
+  },
+  // Said to a page's owner while Ruken has it down. The keys are the reasons staff can give.
+  takenDown: {
+    title: "Ruken took your page down", line: "Nobody else can see your page.",
+    reasons: {
+      sexual: "It wasn't OK for kids.", hateful: "It was mean or hateful.", copied: "It pretended to be someone else.",
+      scam: "A link went somewhere bad.", other: "It had something we don't allow.",
+    },
+  },
   pageReport: {
     title: "Report this page", withdraw: "Take it back", change: "Change report",
     reasons: { sexual: "It's not OK for kids", hateful: "It's mean or hateful",

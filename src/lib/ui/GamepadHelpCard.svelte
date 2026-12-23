@@ -3,9 +3,11 @@
      dot, and a shoulder part with no job on the page is dimmed. It opens on the gamepad's middle button or the
      GamepadHelpButton (`PAD_HELP`). Reference: Game Pass. -->
 <script lang="ts">
+  import { onMount } from "svelte";
   import Card from "./Card.svelte";
   import Button from "./Button.svelte";
-  import art from "./art/gamepad.svg?raw";
+  import { ahead } from "./ahead.ts";
+  import drawing from "./art/gamepad.svg?url";
   import { pad, type PadJob } from "./art/gamepad.ts";
   import { PAD_HELP } from "../pad/pad-focus.ts";
   import { getWords } from "./words.ts";
@@ -29,9 +31,28 @@
     return `left: ${x}%; top: ${y}%; transform: ${a === "c" ? "translate(-50%, -50%)" : "translateY(-50%)"}`;
   };
 
+  // The drawing is 26 KB compressed, on every page, for a card few people open: it comes once the page is in, and the
+  // card opens with its labels whether or not the drawing is here yet.
+  let art = $state.raw("");
+  let coming: Promise<void> | undefined;
+  function fetchArt() {
+    coming ??= fetch(drawing)
+      .then(async (answer) => { if (answer.ok) art = await answer.text(); })
+      .catch(() => {})
+      .finally(() => { if (!art) coming = undefined; });
+  }
+  onMount(() => ahead(fetchArt));
+  // Once opened it stays drawn, so it is there while the card closes.
+  let opened = $state(false);
+  $effect(() => {
+    if (!open) return;
+    opened = true;
+    fetchArt();
+  });
+
   let figure: HTMLElement | undefined = $state();
   $effect(() => {
-    if (figure === undefined) return;
+    if (figure === undefined || !opened || !art) return;
     for (const part of figure.querySelectorAll(".gp-dim")) part.classList.remove("gp-dim");
     for (const part of dimmed.length > 0 ? figure.querySelectorAll(dimmed.join(",")) : []) part.classList.add("gp-dim");
   });
@@ -43,11 +64,12 @@
   });
 </script>
 
+<svelte:window ononline={fetchArt} />
 <Card bind:open beside title={words.pad.helpTitle}>
-  <figure bind:this={figure} class="fig" style="aspect-ratio: {pad.w} / {pad.h}; --pad-ratio: {pad.w / pad.h}" data-state={jobs.length > 0 ? "labelled" : "plain"}>
+  <figure bind:this={figure} class="fig" style="aspect-ratio: {pad.w} / {pad.h}; --pad-ratio: {pad.w / pad.h}" data-state={jobs.length > 0 ? "labelled" : "plain"} data-drawing={art ? "here" : "coming"}>
     <svg class="draw" viewBox="0 0 {pad.w} {pad.h}" aria-hidden="true">
       <!-- eslint-disable-next-line svelte/no-at-html-tags -- the drawing is our own file, made from the approved mockup -->
-      <g class="art">{@html art}</g>
+      <g class="art">{#if opened}{@html art}{/if}</g>
       <g class="lead">{#each jobs as { job } (job)}<path d={pad.jobs[job].d} />{/each}</g>
       <g class="pin">{#each jobs as { job } (job)}{#each pad.jobs[job].dots as [cx, cy], at (at)}<circle {cx} {cy} r="3.4" />{/each}{/each}</g>
     </svg>

@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, StaffShell, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ReportsList, ReportCase, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
+  import { Desk, StaffShell, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
   import shot from "../../tests/support/sample-game/0.jpg";
@@ -15,7 +15,7 @@
   };
   const view: Review = {
     slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample",
-    waiting: true, decided: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
+    waiting: true, decided: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
       { title: "About", value: "Bring the last firefly home before sunrise.", before: "Get home before sunrise." },
@@ -27,19 +27,36 @@
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };
   const reported: Reported = {
-    name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", reports: [
+    name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", own: null, rest: null, canRemove: true, reports: [
       { reason: "ads", note: "There's an ad between levels.", changedAt: new Date("2026-12-17T10:00Z") },
       { reason: "broken", note: "The second level doesn't start.", changedAt: new Date("2026-12-16T17:33Z") },
     ],
   };
   const post: ReportedPost = {
     id: "sample", kind: "review", game: { name: "Hop Lab" }, writer: "Pebble", stars: 2,
-    words: "The new level is way too hard.", version: "sample",
+    words: "The new level is way too hard.", version: "sample", own: null,
     reports: [{ reason: "hateful", note: "Please check this.", at: "2026-12-17T10:00Z" }],
   };
-  const review = { ...post, count: 1 };
+  const review = { ...post };
   const answer = { ...review, kind: "answer" as const, stars: null, words: "Try the next level." };
   const talk = { ...answer, kind: "talk" as const, title: "Any tips?", words: "I keep falling." };
+  const page: ReportedPage = {
+    handle: "fastfrog", name: "Fast Frog", oneLine: "The fastest frog on the pond.", photo: shot, banner: null, listed: true, takenDown: false,
+    links: [{ title: "Free gems", url: "https://free-gems.example/fast-frog" }], version: "sample", own: null, reports: [
+      { reason: "copied", note: "That's my logo.", changedAt: new Date("2026-12-16T15:00Z") },
+      { reason: "scam", note: null, changedAt: new Date("2026-12-15T09:12Z") },
+    ],
+  };
+  const row = { count: 1, version: "sample", own: null, taken: null, since: "2026-12-17T13:00Z" };
+  const reports: ReportQueue = { now: queue.now, rows: [
+    { ...row, kind: "game", id: "bog-bash", title: "Bog Bash", about: null, count: 14, since: "2026-12-15T17:00Z", taken: { you: false, name: "Ava" } },
+    { ...row, kind: "page", id: "fastfrog", title: "Fast Frog", about: "@fastfrog", count: 6, since: "2026-12-16T15:00Z", taken: { you: true } },
+    { ...row, kind: "review", id: "a", title: "The new level is way too hard.", about: "Moss Runner", count: 3 },
+    { ...row, kind: "talk", id: "b", title: "Any tips for a very long name of a level that nobody has ever finished before?", about: "Hop Lab", count: 2, own: "yours" },
+    { ...row, kind: "maker", id: "c", title: "Send me your password.", about: "Moss Runner", since: "2026-12-17T17:58Z" },
+    { ...row, kind: "answer", id: "d", title: "Try the next level.", about: "Hop Lab", since: "2026-12-17T17:59:40Z" },
+  ] };
+  const noGames: ReportQueue = { ...reports, rows: reports.rows.slice(1) };
   /** Every room there will be, for each job that sees it (staff spec, section 2.4). */
   const own = ["first_week", "practice", "how", "record"] as const, cases = ["games", "reports", "held", "safety"] as const;
   const seen = {
@@ -55,16 +72,34 @@
 <Story asChild name="ToCheck empty"><ToCheck onback={() => {}} view={{ ...queue, waiting: [] }} /></Story>
 <Story asChild name="CaseScreen ready"><CaseScreen onback={() => {}} {view} /></Story>
 <Story asChild name="CaseScreen decided"><CaseScreen onback={() => {}} view={{ ...view, decided: "Gets in on Friday" }} /></Story>
+<Story asChild name="CaseScreen own"><CaseScreen onback={() => {}} view={{ ...view, own: "yours" }} /></Story>
 <Story asChild name="CaseScreen send back"><CaseScreen onback={() => {}} {view} initial="send-back" /></Story>
+<Story asChild name="CaseScreen reported by them"><CaseScreen onback={() => {}} view={{ ...view, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="CaseScreen take down"><CaseScreen onback={() => {}} {view} initial="take-down" /></Story>
-<Story asChild name="ReportsList ready"><ReportsList onback={() => {}} view={{
-  help: [{ id: "answer", words: "Send me your password.", game: "Moss Runner", count: 1 }],
-  reviews: [review, answer], talks: [talk, reply],
-  games: [{ game: reported.slug, name: reported.name, count: 2 }, { game: "rain-cats", name: "Rain Cats", count: 1 }],
-  pages: [{ name: "Fast Frog", handle: "fastfrog", reports: [{ reason: "copied", note: "That's my logo.", changedAt: new Date("2026-12-16T15:00Z") }] }],
-}} /></Story>
-<Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ help: [], reviews: [], talks: [], games: [], pages: [] }} /></Story>
+<Story asChild name="ReportsList ready"><ReportsList onback={() => {}} view={reports} /></Story>
+<Story asChild name="ReportsList yours"><ReportsList onback={() => {}} view={reports} sample={{ show: "yours" }} /></Story>
+<Story asChild name="ReportsList none yours"><ReportsList onback={() => {}} view={{ ...reports, rows: reports.rows.slice(0, 1) }} sample={{ show: "yours" }} /></Story>
+<Story asChild name="ReportsList picked"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 3 }} /></Story>
+<Story asChild name="ReportsList picked with a game"><ReportsList onback={() => {}} view={reports} sample={{ picked: 3 }} /></Story>
+<Story asChild name="ReportsList leave all"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 3, ask: "leave" }} /></Story>
+<Story asChild name="ReportsList take all down"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 1, ask: "down" }} /></Story>
+<Story asChild name="ReportsList some failed"><ReportsList onback={() => {}} view={reports} sample={{ results: ["failed", "gone", "changed", "limited"], said: "3 left up. 4 didn't go through. They're still in the list." }} /></Story>
+<Story asChild name="ReportsList picked again after some failed"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 2, results: ["failed", "limited"], said: "1 taken down. We couldn't confirm 1. Try again." }} /></Story>
+<Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ now: queue.now, rows: [] }} /></Story>
+<Story asChild name="PageCase ready"><PageCase onback={() => {}} view={page} /></Story>
+<Story asChild name="PageCase leave up"><PageCase onback={() => {}} view={page} sample={{ ask: "leave-up" }} /></Story>
+<Story asChild name="PageCase take down"><PageCase onback={() => {}} view={page} sample={{ ask: "take-down" }} /></Story>
+<Story asChild name="PageCase saving"><PageCase onback={() => {}} view={page} sample={{ ask: "leave-up", phase: "saving" }} /></Story>
+<Story asChild name="PageCase failed"><PageCase onback={() => {}} view={page} sample={{ ask: "take-down", phase: "failed" }} /></Story>
+<Story asChild name="PageCase done"><PageCase onback={() => {}} view={page} sample={{ phase: "done" }} /></Story>
+<Story asChild name="PageCase changed"><PageCase onback={() => {}} view={page} sample={{ phase: "changed" }} /></Story>
+<Story asChild name="PageCase own"><PageCase onback={() => {}} view={{ ...page, own: "reported" }} /></Story>
+<Story asChild name="PageCase down already"><PageCase onback={() => {}} view={{ ...page, reports: [], listed: false, takenDown: true }} /></Story>
+<Story asChild name="PageCase owner took it down"><PageCase onback={() => {}} view={{ ...page, listed: false, banner: shot }} /></Story>
+<Story asChild name="PageCase no reports"><PageCase onback={() => {}} view={{ ...page, reports: [], photo: null, banner: null, oneLine: "", links: [] }} /></Story>
 <Story asChild name="ReportCase ready"><ReportCase onback={() => {}} view={reported} /></Story>
+<Story asChild name="ReportCase own"><ReportCase onback={() => {}} view={{ ...reported, own: "reported" }} /></Story>
+<Story asChild name="ReportCase only leave up"><ReportCase onback={() => {}} view={{ ...reported, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="ReportCase take down"><ReportCase onback={() => {}} view={reported} initial="take-down" /></Story>
 <Story asChild name="ReportCase leave up"><ReportCase onback={() => {}} view={reported} initial="leave-up" /></Story>
 <Story asChild name="PostCase review ready"><PostCase onback={() => {}} view={review} /></Story>
@@ -75,6 +110,9 @@
 <Story asChild name="PostCase decided"><PostCase onback={() => {}} view={post} initial="decided" /></Story>
 <Story asChild name="PostCase conflict"><PostCase onback={() => {}} view={post} initial="conflict" /></Story>
 <Story asChild name="PostCase failed"><PostCase onback={() => {}} view={post} initial="failed" /></Story>
+<Story asChild name="PostCase own"><PostCase onback={() => {}} view={{ ...post, own: "yours" }} /></Story>
+<Story asChild name="PostCase on their game"><PostCase onback={() => {}} view={{ ...post, own: "on_your_game" }} /></Story>
+<Story asChild name="PostCase part of it theirs"><PostCase onback={() => {}} view={{ ...post, own: "part_yours" }} /></Story>
 <Story asChild name="PostCase take down"><PostCase onback={() => {}} view={post} confirmDown /></Story>
 {#snippet desk(view: Shell)}<StaffShell {view} current="desk"><Desk {view} /></StaffShell>{/snippet}
 <Story asChild name="StaffShell owner">{@render desk(shell("owner"))}</Story>

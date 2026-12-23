@@ -1,0 +1,36 @@
+import type { Press } from "../record/record.ts";
+import type { Own, Waiting } from "./ports.ts";
+import type { Tx } from "./repository.ts";
+
+// Nobody on staff decides about themselves (staff spec, section 2.4).
+
+/**
+ * Everyone a case is about. `maker` is whose game a post is on: what players say about a game is its maker's own case, whoever
+ * wrote it. `under` is who wrote the reported replies under a talk. It never leaves the server, because it names who reported.
+ */
+export type Whose = { writer: string; reporters: string[]; maker?: string; under?: string[] };
+
+/**
+ * Who decides. `still` answers whether they still have the job their press relies on. `alone` answers whether nobody else on
+ * staff could decide this case. `solo` is another question.
+ */
+export type Decider = Press & { still: (tx: Tx) => Promise<boolean>; alone: (whose: Whose, tx: Tx) => Promise<boolean> };
+
+export const ownOf = ({ writer, reporters, maker, under }: Whose, userId: string): Own =>
+  writer === userId ? "yours" : reporters.includes(userId) ? "reported" : maker === userId ? "on_your_game"
+    : under?.includes(userId) ? "part_yours" : null;
+
+/** How many reports wait, and since when. None wait on a thing somebody decided while it was being read. */
+export const waitingSince = (reports: { madeAt: Date }[]): Pick<Waiting, "count" | "since"> =>
+  ({ count: reports.length, since: reports.map(({ madeAt }) => madeAt.toISOString()).sort()[0] ?? "" });
+
+/**
+ * The press as its line names it, or null when this person can't decide: they were taken off staff while the press came in, or
+ * the case is their own. When nobody else can decide their own case, they may, and the line says so. Both are asked in the
+ * decision's own transaction, before it writes anything.
+ */
+export async function decided(tx: Tx, { still, alone, ...press }: Decider, whose: Whose): Promise<Press | null> {
+  if (!await still(tx)) return null;
+  if (!ownOf(whose, press.actorId)) return press;
+  return await alone(whose, tx) ? { ...press, doneAlone: true } : null;
+}

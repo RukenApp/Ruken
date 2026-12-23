@@ -1,0 +1,119 @@
+import { reasonsFor, type Fix } from "../checks/checks.browser.ts";
+import type { StaffWords } from "../../lib/words/staff/index.ts";
+import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pageReasons } from "./views.ts";
+import type { RecordLine, RecordShow } from "../record/record.browser.ts";
+
+// What a line of the record says. The screen and the saved file are both made here, so the file can hold nothing more.
+
+/** A line as the server hands it out. It has names and codes, and no id but its own. */
+export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "job" | "action" | "room" | "why" | "doneAlone"> & {
+  /** `name` is the person or game, or the game a post is on. It is null when that is gone. */
+  about: { kind: string; name: string | null } | null;
+  /** The job or the tick a line about the team gave or took, as its code. */
+  gave?: string;
+  /** The codes picked as reasons, each with the part of a game it is about when it was sent back. */
+  reasons: { code: string; part?: string }[];
+};
+export interface RecordView {
+  /** Whether this person sees everyone's lines or their own. */
+  all: boolean;
+  show: RecordShow | null;
+  /** The Chicago day it is, as 2026-12-22. */
+  today: string;
+  lines: RoomLine[];
+  next: string | null;
+}
+
+/** The most lines one file holds. */
+export const MOST_SAVED = 1000;
+export const LONGEST_SEARCH = 80;
+
+/**
+ * The sentence for each action. The presses still to be built are here when one sentence fits them. The rest join when
+ * their unit says what their line holds, and tests/features/staff/record-lines.test.ts fails until they do.
+ */
+export const DID = {
+  "game.look": "played", "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown",
+  "report.game.leave_up": "leftUp", "report.game.take_down": "tookDown", "report.post.leave_up": "leftUp", "report.post.take_down": "tookDown",
+  "report.message.leave_up": "leftUp", "report.message.take_down": "tookDown", "report.page.leave_up": "leftUp", "report.page.take_down": "tookDown",
+  "report.take": "took", "record.save": "file",
+  sign_in: "signedIn", "sign_in.sign_out": "signedOut", "sign_in.wrong_code": "wrongCode", "sign_in.locked": "locked",
+  "sign_in.lost_phone": "lostPhone", "sign_in.set_up": "setUp", "sign_in.reset": "ownerReset",
+  "account.open": "opened", "account.miss": "missed", "account.details": "looked", "account.note": "note", "account.strike": "strike", "account.hold": "suspended", "account.lift": "lifted",
+  "ask.make": "asked", "ask.approve": "saidYes", "ask.refuse": "saidNo", "ask.take_back": "tookBack",
+  "appeal.change": "changedCall", "appeal.keep": "keptCall", "held.show": "letShow", "held.keep_out": "keptOut",
+  "ai.ask": "asksAi", "ai.limit": "limit", "switch.off": "switchedOff", "switch.on": "switchedOn",
+  "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
+  "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned",
+  "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.ask": "asked",
+} as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
+
+const own = <T>(rows: Record<string, T>, key: string): T | undefined => Object.hasOwn(rows, key) ? rows[key] : undefined;
+
+/** Other words follow a reason, so it goes without its own full stop. */
+const bare = (reason: string) => reason.replace(/[\s.,;:]+$/, "");
+
+function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, kind?: string) {
+  const r = w.record;
+  if (part) {
+    const said = reasonsFor(part as Fix["part"]).find(reason => reason.code === code)?.staff, named = own(pickMakerWords(w.locale).checks.parts, part)?.[0];
+    return said && named && r.onPart(bare(said), named);
+  }
+  // A page has the reasons members pick from, and the same code can say something else about another thing.
+  return (kind === "page" ? own(pageReasons(w.locale), code) : undefined) ?? own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
+}
+
+/** Everything one line says, in words. */
+export function told(line: RoomLine, w: StaffWords) {
+  const r = w.record, { about } = line;
+  const who = line.actor === "person" ? line.actorName ?? w.shell.left : w.shell[line.actor];
+  const subject = !about ? "" : (own(r.about, about.kind) ?? r.about.other)(about.name);
+  const did = own(DID, line.action), sentence = did && r.did[did];
+  // An action with no sentence yet shows its own name, so no line is ever left out.
+  const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, subject);
+  const gave = line.gave && (own<{ name: string }>(w.ticks, line.gave) ?? own<{ name: string }>(w.jobs, line.gave))?.name;
+  return {
+    who, about: subject,
+    said: gave ? r.gave(said, gave) : said,
+    job: line.job ? w.jobs[line.job].name : "",
+    room: own(w.rooms, line.room) ?? line.room,
+    why: [line.why ?? "", ...line.reasons.map(reason => reasonOf(reason, w, about?.kind) ?? reason.code)].map(bare).filter(Boolean).join(", "),
+    alone: line.doneAlone ? w.shell.alone : "",
+  };
+}
+
+/** Text as a search compares it: small letters and single spaces, with one in front, so a match starts where a word does. */
+const plain = (text: string) => " " + text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** The kinds of action and the kinds of thing that typed words name, as a code (`take down`) or as a line says it (`took down`). */
+export function codesFor(typed: string, w: StaffWords) {
+  const { did, about } = w.record, words = plain(typed);
+  // An @address is one member, and signs alone are no words.
+  if (words === " " || typed.startsWith("@")) return { actions: [], kinds: [] };
+  const says = (...texts: string[]) => texts.some(text => plain(text).includes(words));
+  return {
+    actions: Object.entries(DID).filter(([code, key]) => { const said = did[key]; return says(code, typeof said === "string" ? said : said("", "")); }).map(([code]) => code),
+    // Every person is an `account`, and only one who left is called so.
+    kinds: Object.entries(about).filter(([kind, name]) => kind !== "other" && says(kind, kind === "account" ? "" : name(null))).map(([kind]) => kind),
+  };
+}
+
+const FORMULA = /(^|[;,\t])([\s"']*)(?=[=+\-@＝＋－＠])/g;
+/**
+ * One cell. A spreadsheet runs a cell that starts with one of these signs, so each gets an apostrophe before it. That goes
+ * for one after a semicolon or a comma too, because a spreadsheet set up for another language may split there.
+ */
+const cell = (value: string) => '"' + value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(FORMULA, "$1$2'").replaceAll('"', '""') + '"';
+
+/** The lines as a file for a spreadsheet, with the words the screen has. */
+export function fileOf(lines: RoomLine[], w: StaffWords) {
+  const { columns } = w.record, names = Object.keys(columns) as (keyof typeof columns)[];
+  const rows = lines.map(line => {
+    const { said, ...rest } = told(line, w), row = { ...rest, at: line.at, action: said };
+    return names.map(name => row[name]);
+  });
+  // The mark at the start tells Excel the letters are UTF-8.
+  return "\uFEFF" + [names.map(name => columns[name]), ...rows].map(row => row.map(cell).join(",") + "\r\n").join("");
+}

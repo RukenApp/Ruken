@@ -1,10 +1,24 @@
 import type { InboxWordsShape } from "../../lib/words/inbox/index.ts";
+import type { ProfileWords } from "../../lib/words/profiles/index.ts";
 import type { IconName } from "../../lib/ui/icons.ts";
 
 export type InboxFilter = "everything" | "answers" | "games";
 const kinds = ["help_answer", "talk_shared", "talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
-  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome"] as const;
+  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation"] as const;
 export type NoticeKind = typeof kinds[number];
+/** What Ruken decided about them, by the database's own names. The Studio inbox shows the rest. */
+type Told = keyof InboxWordsShape["told"];
+
+// Good news or not, and where each leads: the person's page, where they can see why and change it, or nowhere.
+const page = "/make/page", links = "/make/page/links";
+const told: Record<Told, [icon: IconName, href: string | null]> = {
+  page_report_left_up: ["flag", null], page_report_taken_down: ["flag", null],
+  page_taken_down: ["info", page], page_back: ["check", page],
+  picture_refused: ["info", page], picture_back: ["check", page], link_refused: ["info", links], link_back: ["check", links],
+  post_hidden: ["info", null], post_back: ["check", null], message_taken_down: ["info", null],
+  strike: ["info", null], hold: ["info", null], hold_lifted: ["check", null],
+  appeal_changed: ["check", null], appeal_kept: ["info", null],
+};
 
 export interface InboxRow {
   key: string;
@@ -26,6 +40,11 @@ export interface InboxRow {
     reply?: boolean;
     via?: "ask" | "invite";
     answer?: "yes" | "no";
+    told?: Told;
+    /** A code, for `whys`. */
+    reason?: string;
+    /** The picture is a banner. */
+    banner?: boolean;
   };
 }
 
@@ -59,7 +78,16 @@ export interface InboxPage {
   seenAt: string;
 }
 
-export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, ago: (ms: number) => string) {
+const said = (reasons: { other: string }, reason: string) =>
+  Object.hasOwn(reasons, reason) ? reasons[reason as "other"] : reasons.other;
+
+/** Why, in the very words the person's own page says it in, where it says it. */
+function whyOf(about: Told, reason: string, w: InboxWordsShape, { takenDown, checks }: ProfileWords) {
+  return w.why(said(about === "page_taken_down" ? takenDown.reasons : about === "picture_refused" ? checks.pictureReasons
+    : about === "link_refused" ? checks.linkReasons : w.whys, reason));
+}
+
+export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: ProfileWords, ago: (ms: number) => string) {
   const { extra, n, href } = row;
   const game = row.game ?? "", name = row.name ?? "";
   const base = "/g/" + row.slug;
@@ -81,6 +109,14 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, ago: (ms
     case "wishlist_out": return item(w.out(game), w.wished, base, "games");
     case "game_update": return item(w.update(game), extra.title, base + "/updates", "games");
     case "report_outcome": return item(w.report, w.outcomes[extra.kind!][extra.outcome!], null, "flag");
+    case "moderation": {
+      const about = extra.told!;
+      // One this page has no words for yet says so plainly, and leaves the rest of the inbox alone.
+      if (!Object.hasOwn(told, about)) return item(w.toldOther, undefined, null, "info");
+      const [icon, link] = told[about], more = w.toldMore[about as keyof typeof w.toldMore];
+      return item((extra.banner ? w.toldBanner[about as keyof typeof w.toldBanner] : undefined) ?? w.told[about],
+        [extra.reason && whyOf(about, extra.reason, w, own), more].filter(Boolean).join(" ") || undefined, link, icon);
+    }
     case "parent_answer": return extra.answer === "yes"
       ? item(w.parentAgreed, w.learns, "/me/feed", "check")
       : item(w.parentDeclined, w.same, "/me/feed", "bell");

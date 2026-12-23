@@ -3,6 +3,8 @@ import { repository } from "../../../src/features/accounts/repository.ts";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { makerPage, personItems, outgoing, pageEditor, pageReports, type Visitor } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository, profileRepository } from "../../../src/features/profiles/repository.ts";
+import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
+import { createFakePictureChecker } from "../../../src/lib/server/picture-check.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -18,6 +20,7 @@ function it(title: string, body: () => Promise<void>) {
 }
 
 let database: TestDatabase;
+const checkers = { pictures: createFakePictureChecker(), links: createFakeLinkChecker() };
 const clock = new TestClock("2026-12-20T12:00:00Z");
 const owner = "seed-maker-pixel";
 const handle = "test-pixel";
@@ -114,7 +117,7 @@ it("edits only your page, serializes the last link slot and restores the same pa
   const db = database.prisma;
   const id = "seed-maker-moss";
   const files = new MemoryFileStore();
-  const editor = pageEditor(id, files, editorRepository(id, db));
+  const editor = pageEditor(id, files, checkers, editorRepository(id, db));
   expect((await editor.handle("feed"))?.suggestions).toHaveLength(3);
   expect((await editor.handle(handle))?.suggestions).toHaveLength(3);
   expect(await editor.handle("new.moss")).toBeNull();
@@ -123,7 +126,7 @@ it("edits only your page, serializes the last link slot and restores the same pa
   expect(await editor.theme(2)).toBeNull();
   expect(await editor.theme(999)).toBeTruthy();
   expect(await editor.photo({ bytes: new Uint8Array([255, 216, 255]), contentType: "image/jpeg" })).toBeNull();
-  expect(await editor.putBack()).toBe(true);
+  expect(await editor.putBack()).toBeNull();
   expect(await editor.hidden("seed-link-link", false)).toBeTruthy();
   const input = { title: "A link", kind: "link", url: "https://example.org" } as const;
   const result = await Promise.all(Array.from({ length: 31 }, () => editor.link(input)));
@@ -163,8 +166,8 @@ it("returns only the permitted page and tab fields for each visitor, including a
   const friend = { ...visitor, userId: "seed-member-one" };
   const photoKey = "photos/1234567890abcdef.jpg";
   const bannerKey = "pages/banners/abcdef0123456789.png";
-  await editorRepository(userId, db).banner(bannerKey);
-  await db.makerPage.update({ where: { userId }, data: { photoKey, oneLine: "Private bio",
+  const extra = { bannerKey, changedAt: new Date(clock.epochMs()) };
+  await db.makerPage.update({ where: { userId }, data: { photoKey, oneLine: "Private bio", extra: { upsert: { create: extra, update: extra } },
     links: { create: { id: "private-link", title: "Private site", url: "https://example.test/", kind: "link", position: 0 } } } });
   const views = async () => (await db.makerPage.findUniqueOrThrow({ where: { userId } })).views;
   for (const adultOn of [new Date("2030-01-01"), null, new Date("2000-01-01")]) {
@@ -233,7 +236,7 @@ it("serializes banner swaps and preserves both standing and all-hidden orders", 
   const id = "seed-member-two";
   const files = new MemoryFileStore();
   const store = editorRepository(id, database.prisma);
-  const edit = pageEditor(id, files, store);
+  const edit = pageEditor(id, files, checkers, store);
   const upload = { bytes: new Uint8Array([255, 216, 255]), contentType: "image/jpeg" };
   expect(await edit.banner({ ...upload, contentType: "image/png" })).toBeTruthy();
   expect(files.keys()).toEqual([]);

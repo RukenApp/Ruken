@@ -11,8 +11,11 @@ One line per journey: what a person does, and the test that proves it, written `
 - The gamepad reaches every control: `tests/journeys/frame.pw.ts` › `the stand-in gamepad reaches every control`
 - Leaving while it loads, then coming back: `tests/journeys/frame.pw.ts` › `a page closed while it loads opens ready next time`
 - Fonts come from Ruken itself: `tests/journeys/frame.pw.ts` › `fonts come from the app's own address`
-- The first load stays small: `tests/journeys/frame.pw.ts` › `the app's own script on first load is under 150 KB compressed`
+- The first load stays small: `tests/journeys/frame.pw.ts` › `the app's own script on first load is under 125 KB compressed`
 - The gamepad's help card opens from the middle button and from Gamepad help, and B or Close shuts it: `tests/journeys/frame.pw.ts` › `the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it`
+- The help card's drawing comes after the page, and the card never waits for it: `tests/journeys/frame.pw.ts` › `the gamepad's help card has its drawing before anyone asks, so it opens whole with no connection`
+- `tests/journeys/frame.pw.ts` › `the gamepad's help card opens at once with its labels while its drawing is still coming`
+- `tests/journeys/frame.pw.ts` › `an open gamepad help card that missed its drawing gets it when the connection returns`
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
 
 ## Words per language (slice 1)
@@ -75,8 +78,16 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `prefetch leaves a swipe between clips in place`
 - `tests/journeys/feed-edges.pw.ts` › `going offline keeps clips and retry plays the first new clip`
 - `tests/journeys/feed-edges.pw.ts` › `leaving during pagination returns to a ready feed`
+- `tests/journeys/feed-edges.pw.ts` › `Back keeps the clips someone left, though a first page comes late`
 - `tests/journeys/feed-edges.pw.ts` › `a slow first page shows loading, failure and a working retry`
 - `tests/journeys/feed-edges.pw.ts` › `failed pagination retries without replacing a shown clip`
+- `tests/journeys/feed-edges.pw.ts` › `an account button pressed while a tab is on its way opens at once, and the late tab leaves it alone`
+- `tests/journeys/feed-edges.pw.ts` › `a tab, Search or Back pressed after an account button wins over its late sheet`
+- `tests/journeys/feed-edges.pw.ts` › `Search or Back pressed after a tab wins over the late tab`
+- `tests/journeys/feed-edges.pw.ts` › `a tab pressed after Search or a game wins, though theirs answers first`
+- `tests/journeys/feed-edges.pw.ts` › `a stuck tab pressed again asks again, and leaves the page behind it alone`
+- `tests/journeys/feed-edges.pw.ts` › `a tab whose address could not be asked for goes out, and works when pressed again`
+- `tests/journeys/feed-edges.pw.ts` › `a swipe made before the page's script arrives keeps its place`
 - `tests/journeys/feed.pw.ts` › `keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear`
 - `tests/journeys/feed.pw.ts` › `feed controls fit short portraits and landscape tablets with browser bars`
 - `tests/journeys/feed.pw.ts` › `Fresh prefetches across rounds without moving or replacing earlier clips`
@@ -94,7 +105,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed.pw.ts` › `the gamepad chooses Play first, closes the card and moves to Studio`
 - `tests/journeys/feed.pw.ts` › `tabs wait for Enter and search replacements leave Back inside Ruken`
 - `tests/journeys/feed.pw.ts` › `feed, account cards and search controls have no missing destination`
-- `tests/journeys/site/feed-budget.pw.ts` › `the phone feed stays under 150 KiB and starts within 2.5 seconds on 4G`
+- `tests/journeys/site/feed-budget.pw.ts` › `the phone feed stays under 125 KiB and starts within 2.5 seconds on 4G`
 - `tests/journeys/site/feed-budget.pw.ts` › `on a phone, a vertical finger swipe advances one clip and a sideways swipe opens Followed`
 
 Search coverage is listed above. The supporting checks cover the remaining feed journeys.
@@ -188,7 +199,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ## Staff review and game reports (slice 4)
 
 - `tests/journeys/staff-review.pw.ts` › `staff addresses answer 404 to members, makers, and signed-out visitors`
-- `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back two parts with different reasons`
+- `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back three parts with different reasons`
 - `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
 - `tests/journeys/game-page.pw.ts` › `a player reports a game, changes the reason and takes back the report`
 - `tests/journeys/staff-review.pw.ts` › `a curator sees held changes and plays a waiting game without a player session`
@@ -199,10 +210,12 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A tap made offline goes through when the connection is back: `tests/journeys/feed-actions.pw.ts` › `a like made with no connection waits and is saved once when the connection returns`
 - More or less like this, and Report this game: `tests/journeys/feed-actions.pw.ts` › `the taste card keeps more and less of a game and its maker and reports the game`
 - A signed-out tap asks to sign in: `tests/journeys/feed-actions.pw.ts` › `a signed-out visitor tapping Like is asked to sign in and the like is kept after`
+- `tests/journeys/feed-actions.pw.ts` › `a Like tapped while a tab is on its way is kept after signing in`
 
 ## Follow, Followed, and the tabs (slice 5)
 
 - Follow a maker and see their clips in Followed: `tests/journeys/feed-followed.pw.ts` › `a player follows a maker from a clip, finds their games in Followed, and unfollows with Undo`
+- `tests/journeys/feed-followed.pw.ts` › `Followed left while loading shows a maker followed since`
 - Followed's empty, end, and signed-out states: `tests/journeys/feed-followed.pw.ts` › `Followed shows No makers yet, the end card, and the sign-in card`
 - The tabs swipe sideways and are the same size: `tests/journeys/feed-followed.pw.ts` › `a sideways swipe, the shoulder buttons, and the arrow keys move between three equal tabs`
 
@@ -290,7 +303,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/landing.pw.ts` › `the blue button is on the first screen at every size`
 - `tests/journeys/landing.pw.ts` › `every link on the landing and its foot goes somewhere`
 - `tests/journeys/landing.pw.ts` › `a new visitor is tracked by nothing until they choose`
-- `tests/journeys/site/landing-budget.pw.ts` › `the phone landing stays under 150 KiB and shows its hero within 2.5 seconds on 4G`
+- `tests/journeys/site/landing-budget.pw.ts` › `the phone landing stays under 105 KiB and shows its hero within 2.5 seconds on 4G`
 - `tests/journeys/frame.pw.ts` › `the frame opens Fresh with the top row, tabs and menu`
 
 ## Inbox and notices (slice 5b)
@@ -422,7 +435,24 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### D. The record
 
+- Every press writes one line in its own transaction, and one that is refused or whose line cannot be kept changes nothing: `tests/features/staff/presses.pg.ts`, which makes every press in the manifest and reads every table round it.
+- What staff and the AI did, by filter and by search: `tests/journeys/staff/record.pw.ts` › `every press shows in the Record`
+- `tests/journeys/staff/record.pw.ts` › `a Checker sees only their own lines`. The same rule for every job, on the server's answer: `tests/features/staff/record-room.pg.ts`
+- `tests/journeys/staff/record.pw.ts` › `the Record saves as a file`
+- `tests/journeys/staff/record.pw.ts` › `the focus stays with the lines when a control goes away`
+
 ### E. Reports on pages and people
+
+- A page Ruken took down answers a visitor as one that never was, stays down until that is lifted, and tells its owner the reason and nothing else: `tests/features/profiles/page-down.pg.ts`.
+- `tests/journeys/staff/page-reports.pw.ts` › `a reported page is taken down and the reporter hears`
+- `tests/journeys/staff/page-reports.pw.ts` › `a page left up tells the reporter`
+- `tests/journeys/staff/page-down.pw.ts` › `an owner whose page was taken down sees why, and can't put it back`
+- Every report waits in one list, with how many there are, how long they waited and who took it last. Taking one is a line in the record and stops nobody from deciding: `tests/features/staff/reports-queue.pg.ts`.
+- `tests/journeys/staff/page-reports.pw.ts` › `many reports are decided at once`
+- Everything Ruken decides reaches one inbox, the person's own or the maker's Studio one, with its reason, never says who reported or what, and is gone after 90 days. A new kind with no row and words fails: `tests/features/inbox/notices.pg.ts` and `tests/features/inbox/rows.test.ts`.
+- `tests/journeys/inbox/notices.pw.ts` › `a member reads what Ruken decided about them`
+- `tests/journeys/studio/studio-inbox.pw.ts` › `a maker reads what Ruken decided in the Studio inbox`
+- What has the focus in that list stays in sight, and one that fails loses no other's answer: `tests/stories/reports.pw.ts`.
 
 ### F. Strikes, suspensions and look again
 
@@ -443,11 +473,30 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### H. Pictures, banners and links checked first
 
+- `tests/journeys/people/checks.pw.ts` › `a new picture says it is being checked, and visitors keep seeing the old one`
+- `tests/journeys/people/checks.pw.ts` › `a picture we couldn't use says why and asks for another`
+- `tests/journeys/people/checks.pw.ts` › `a new link is left off the page until it is checked`
+- Everything a check held waits in one room, the longest wait first. Each decision writes its line and its notice with the change: `tests/features/staff/held.pg.ts`.
+- What has the focus in that room stays in sight, comes back to the button pressed, and only that button says it is saving: `tests/stories/held.pw.ts`.
+- `tests/journeys/staff/held.pw.ts` › `a new picture is checked before anyone else sees it`
+- `tests/journeys/staff/held.pw.ts` › `a held picture is blurred until tapped`
+- `tests/journeys/staff/held.pw.ts` › `a refused picture tells its owner`
+- `tests/journeys/staff/held.pw.ts` › `a held link is let in`
+- `tests/journeys/staff/held.pw.ts` › `many held things are decided at once, with keys and a gamepad`
+- `tests/journeys/staff/held.pw.ts` › `Held says so when someone else got there first, or a press never lands`
+- `tests/journeys/staff/held.pw.ts` › `a lost answer is never called a decision that didn't go through`
+- `tests/journeys/staff/held.pw.ts` › `picks and lists hold while a decision is on its way`
+
 ### I. The staff AI
 
 ### J. The Desk, the Owner room and Set up
 
 ### K. The team
+
+- `tests/journeys/staff/people.pw.ts` › `the owner adds someone to staff and changes what they can do`
+- `tests/journeys/staff/people.pw.ts` › `a Lead pauses someone, resets their code app and takes them off, with a gamepad`
+- `tests/journeys/staff/people.pw.ts` › `a Lead can't change another Lead, and can't make one`
+- `tests/features/staff/team.pg.ts` holds the rules under them: a job and its roles in one transaction, who may touch whom, and a suspension and a place on staff at once.
 
 ### L. The refund rule
 

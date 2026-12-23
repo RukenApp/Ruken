@@ -22,7 +22,7 @@ function access({ locals, params }: Event, power: Power) {
   const { slug } = params;
   if (slug !== undefined && slugProblem(slug)) throw missing();
   return {
-    staff, viewer, userId: staff.userId, slug: slug ?? "", checks: createChecks(locals.root),
+    staff, viewer, power, userId: staff.userId, slug: slug ?? "", checks: createChecks(locals.root),
     /** Stops here unless this person also has `power`, over the account the press is about when it has one. */
     needs(power: Power, on?: Subject) {
       if (!may(staff.job, staff.ticks, power, on)) throw missing();

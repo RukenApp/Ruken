@@ -50,8 +50,7 @@
     /** For the catalogue: opens already asking Leave without saving?, as a close with typed words does. */
     asking?: boolean;
     /** Sideways, the action row stands beside the content instead of under it: for a card whose content is one wide
-     *  picture (GamepadHelpCard) or a long list under some words (AccountCall), which a short sideways screen has no
-     *  room for above the row. */
+     *  picture (GamepadHelpCard) or a long list (`scrolls`), which a short sideways screen has no room for above the row. */
     beside?: boolean;
     /** The content scrolls by itself, between a title and an action row that stay put: for a long list of choices. */
     scrolls?: boolean;
@@ -80,10 +79,11 @@
     const row = dialog?.querySelector(":scope .actions");
     if (!dialog || !row || row.contains(control) || !body?.contains(control)) return;
     const box = control.getBoundingClientRect();
-    const actionsTop = row.getBoundingClientRect().top;
+    const under = row.getBoundingClientRect(), actionsTop = under.top;
     if (body.scrollHeight > body.clientHeight && /auto|scroll/.test(getComputedStyle(body).overflowY)) {
       const view = body.getBoundingClientRect();
-      const limit = Math.min(view.bottom, actionsTop);
+      // A row standing beside the list hides none of it.
+      const limit = under.left < box.right && under.right > box.left ? Math.min(view.bottom, actionsTop) : view.bottom;
       if (box.bottom + 8 > limit) body.scrollBy({ top: box.bottom + 8 - limit, behavior: "instant" });
       else if (box.top - 8 < view.top) body.scrollBy({ top: box.top - 8 - view.top, behavior: "instant" });
       return;
@@ -281,6 +281,8 @@
   .big { display: grid; place-items: center; width: var(--done-mark); height: var(--done-mark); border-radius: var(--radius-round); background: var(--felt-raised); color: var(--pay-light); }
   .big :global(.icon) { width: var(--done-icon); height: var(--done-icon); }
   .actions { position: sticky; bottom: calc(var(--space-6) * -1); display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0 var(--space-6); margin-bottom: calc(var(--space-6) * -1); }
+  /* A name with no spaces in it can be longer than the button that says it. */
+  .actions :global(button) { overflow-wrap: anywhere; }
   /* A solid card's row hides what scrolls under it; a glass card is one glass surface, so its row adds none. */
   .card:not(.glass) .actions { background: var(--felt); }
   .glass .actions { box-shadow: none; }
@@ -307,10 +309,12 @@
     .card.beside[open]:not(.typing) { display: grid; }
     .beside .top { grid-area: top; }
     .beside .body { grid-area: body; justify-content: center; }
-    /* What scrolls takes the height the top row leaves, and starts at its top. */
-    .card.beside:has(.scrolls):not(.typing) { grid-template-rows: auto minmax(0, 1fr); }
+    /* What scrolls takes the room under the top row, from its first line. */
+    .card.beside:not(.typing):has(.scrolls) { grid-template-rows: auto minmax(0, 1fr); }
     .beside .scrolls { justify-content: start; }
-    .beside .actions { grid-area: actions; position: static; align-self: center; margin: 0; padding: 0; }
+    /* Taller than its room, as a long name can make it, it starts under Close. */
+    .beside .actions { grid-area: actions; position: static; align-self: safe center; margin: 0; padding: 0; }
+    .beside .actions :global(button) { padding-inline: var(--space-3); }
   }
   /* The typing shape comes last, so it wins over each layout's place: at every size the card sits in the part of the
      screen the keyboard leaves, with only its field and button (game.html body.typing .rpanel). */

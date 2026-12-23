@@ -34,6 +34,8 @@ function fixture() {
     staffAssignment: { findMany: () => options.staff ? [{ role: "moderator" }] : [] },
     helpReport: { upsert() {}, findMany: () => [{ userId: "player" }], deleteMany() {} },
     reportOutcome: { createMany() {} },
+    staffRecord: { create() {} },
+    staffSession: { findFirst: () => options.staff ? { memberSessionId: "member", user: { staffTicks: [] } } : null },
     user: { count: () => 0, findMany: () => [{ id: "player" }], findUniqueOrThrow: () => row.game.maker },
     computerKey: { findUnique: () => ({ userId: "one", user: { status: "active", holds: [] }, lastUsedAt: new Date() }) },
     game: { findFirst: () => options.visible ? { id: "game", helpThreads: [{ ...row, state: "open" }], makerUserId: options.own ? "one" : "maker" } : null },
@@ -48,6 +50,7 @@ function fixture() {
     },
     $queryRaw(query: TemplateStringsArray, uuid: string, key: string, by: number, lastRequest: bigint) {
       if (Array.isArray(query) && query[0]?.includes("RateLimit")) return [{ count: options.limited === key ? 500 : 1, lastRequest }];
+      if (Array.isArray(query) && query[0]?.includes('"Session"')) return [{ id: "member" }];
       if (Array.isArray(query) && query[0]?.includes("INSERT")) return options.existing ? [] : [{ id: thread }];
       return [];
     },
@@ -64,7 +67,7 @@ function fixture() {
       update() {},
       findFirst: ({ where }: { where: { fromMaker: boolean; hiddenAt: null; thread?: { userId: string } } }) =>
         where.fromMaker === options.fromMaker && where.hiddenAt === null && !options.hidden &&
-          (!where.thread || (options.visible && where.thread.userId === options.asker)) ? { id: thread } : null,
+          (!where.thread || (options.visible && where.thread.userId === options.asker)) ? { id: thread, userId: "maker", reports: [] } : null,
       create: () => ({ id: "message" }),
       findMany: () => Array.from({ length: options.streak }, () => ({ fromMaker: false })),
     },

@@ -60,10 +60,17 @@
     "maker": "Games on Ruken can't have ads. Take them out on GitHub, then send it again."
   },
   {
+    "parts": ["files"],
+    "code": "not_good_enough",
+    "staff": "It isn't good enough yet.",
+    "maker": "{name} works, but it isn't good enough for Ruken yet. Change this first:",
+    "asks": true
+  },
+  {
     "parts": ["plays_on"],
     "code": "needs_keyboard",
     "staff": "It needs a keyboard.",
-    "maker": "Your game needs a keyboard, so it can't play on phones. Every game must work on both."
+    "maker": "{name} needs a keyboard. Add touch controls, or take touch off what it plays with."
   },
   {
     "parts": ["upright_video", "wide_video"],

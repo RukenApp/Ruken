@@ -50,8 +50,14 @@ export type NewNotice = { userId: string; at: Date; reason?: string } & (
 export type See = "every" | { own: string };
 export type RecordShow = "presses" | "ai" | "look_ups" | "sign_ins";
 export type RecordAsk = { see: See; search?: string; cursor?: string | null };
+type About = { kind: string; id: string };
+/**
+ * What to look for: a line matches when it has one of these. Each has an index. `ai` in `RecordShow` has none, so asking for
+ * Ruken AI's lines can read the whole record.
+ */
+export type Sought = { actions?: string[]; kinds?: string[]; actors?: string[]; subjects?: About[] };
 /** `about` is one subject, matched exactly. */
-export type LineAsk = RecordAsk & { show?: RecordShow; about?: { kind: string; id: string } };
+export type LineAsk = Omit<RecordAsk, "search"> & { show?: RecordShow; about?: About; any?: Sought };
 
 /** A line as a screen reads it. A name is null when the id is no member's, or is someone's who left. */
 export type RecordLine = {

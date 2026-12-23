@@ -6,8 +6,7 @@ import type { PlayRepository } from "./ports.ts";
 
 export const playLimiter = () => createRateLimiter(prisma(), systemClock);
 
-export function playRepository(): PlayRepository {
-  const db = prisma();
+export function playRepository(db = prisma()): PlayRepository {
   return {
     async gameBySlug(slug) {
       const game = await db.game.findUnique({

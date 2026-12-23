@@ -3,9 +3,11 @@ import {
   isReasonFor,
   makerWords,
   partNoun,
+  partsProblem,
   partTitle,
   reasonsFor,
 } from "../../../src/features/checks/send-back.ts";
+import { lineRow } from "../../../src/features/record/lines.ts";
 import type { Part as GamePart } from "../../../src/features/games/questions.ts";
 
 // Staff send a game back part by part, each with a reason from a short list (spec 11.2). The words the maker reads
@@ -74,10 +76,16 @@ const REASONS: [GamePart, string, string, string][] = [
     "Games on Ruken can't have ads. Take them out on GitHub, then send it again.",
   ],
   [
+    "files",
+    "not_good_enough",
+    "It isn't good enough yet.",
+    "{name} works, but it isn't good enough for Ruken yet. Change this first:",
+  ],
+  [
     "plays_on",
     "needs_keyboard",
     "It needs a keyboard.",
-    "Your game needs a keyboard, so it can't play on phones. Every game must work on both.",
+    "{name} needs a keyboard. Add touch controls, or take touch off what it plays with.",
   ],
   ["upright_video", "sideways", "It's sideways.", "It's sideways. Turn it the right way up."],
   [
@@ -147,6 +155,17 @@ describe("what the maker reads", () => {
     );
   });
 
+  it("for a game that isn't good enough, staff must say what to change, and the maker reads it", () => {
+    const send = (note?: string) => partsProblem([{ part: "files", reason: "not_good_enough", note }]);
+    expect(send()).toBeTruthy();
+    expect(send(" ")).toBeTruthy();
+    expect(send("The first level is too long.")).toBeUndefined();
+    expect(makerWords("files", "not_good_enough", "The first level is too long.", "Floor Fifty")).toBe(
+      "Floor Fifty works, but it isn't good enough for Ruken yet. Change this first: The first level is too long.",
+    );
+    expect(makerWords("files", "breaks", "Only for staff.", "Floor Fifty")).not.toContain("Only for staff.");
+  });
+
   it("keeps every reason short, with a long name filled in", () => {
     for (const [part, code] of REASONS) {
       expect(makerWords(part, code, null, "Floor Fifty").length, `${part} ${code}`).toBeLessThanOrEqual(90);
@@ -181,4 +200,11 @@ describe("the names of the parts", () => {
       "the release day", "the updates", "the page look",
     ]);
   });
+});
+
+it("every part and its reasons fit in a record line, which takes only codes", () => {
+  for (const part of ALL_PARTS) for (const { code } of reasonsFor(part)) {
+    const line = { actor: "system", at: new Date(), action: "game.send_back", room: "games" } as const;
+    expect(lineRow({ ...line, detail: { [part]: code } }).detail).toEqual({ [part]: code });
+  }
 });

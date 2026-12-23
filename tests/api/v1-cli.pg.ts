@@ -15,6 +15,9 @@ import { DELETE as signOut } from "../../src/routes/api/v1/me/key/+server.ts";
 import { createUser } from "../features/accounts/create-user.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
 import { TestClock } from "../support/test-clock.ts";
+import { createFakeLinkChecker } from "../../src/lib/server/link-check.ts";
+import { createFakePictureChecker } from "../../src/lib/server/picture-check.ts";
+import { holdingPictures } from "../support/holding-pictures.ts";
 import { finishGitHub, startGitHub } from "../../src/features/gamefiles/gamefiles.ts";
 import { createChecks } from "../../src/features/checks/checks.ts";
 import { POST as review } from "../../src/routes/jobs/review/+server.ts";
@@ -67,6 +70,7 @@ const root = {
   opensAt: null,
   auth: { production: false, secret: "test-secret", baseURL: "http://localhost" },
   files: new MemoryFileStore(), jobs: { secret: "example" },
+  pictures: createFakePictureChecker(), links: createFakeLinkChecker(),
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   runInBackground: (task: () => Promise<void>) => tasks.push(task),
   placeOf: () => ({ city: null, country: null }),
@@ -214,6 +218,49 @@ it("runs the CLI from sign-in through review, live changes, removal and sign-out
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ problem: COMPUTER_WORDS.signInAgain });
   } finally {
+    await server.stop(true);
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 60000);
+
+it("says a new picture is being checked, and answers the page's old fields as before", async () => {
+  const owner = await createUser(db.prisma);
+  await db.prisma.makerPage.create({ data: { userId: owner, handle: "held-maker", name: "Held Maker" } });
+  const authorization = await computer(owner);
+  const dir = mkdtempSync(join(tmpdir(), "ruken-held-"));
+  const picture = join(dir, "moon.png");
+  writeFileSync(picture, png);
+  writeFileSync(join(dir, "key"), authorization.slice("Bearer ".length));
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
+  const origin = "http://localhost:" + server.port;
+  async function cli(...command: string[]) {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", ...command], {
+      env: { PATH: process.env.PATH, RUKEN_URL: origin, RUKEN_KEY_FILE: join(dir, "key") }, stdout: "pipe", stderr: "pipe", timeout: 12000,
+    });
+    const out = await new Response(child.stdout).text();
+    expect(await child.exited, command + " " + await new Response(child.stderr).text()).toBe(0);
+    return out;
+  }
+  const read = async () => (await dispatch(new Request(apiUrl + "page", { headers: { authorization } }))).json();
+  try {
+    expect(await cli("page", "photo", picture)).toContain("Photo: added");
+    const before = await read();
+    expect(before).toMatchObject({ photo: expect.stringMatching(/^\/media\/photos\//), photoCheck: "none", banner: null, bannerCheck: "none" });
+    root.pictures = holdingPictures;
+    expect(await cli("page", "photo", picture)).toContain("Photo: being checked");
+    expect(await cli("page", "banner", picture)).toContain("Banner: being checked");
+    expect(await cli("page")).toContain("Photo: being checked");
+    expect(await read()).toEqual({ ...before, photoCheck: "held", bannerCheck: "held" });
+    await db.prisma.mediaCheck.updateMany({ where: { ownerId: owner, state: "held" }, data: { state: "refused", why: "other", decidedById: "checker" } });
+    expect(await read()).toEqual({ ...before, photoCheck: "refused", bannerCheck: "refused" });
+    expect(await cli("page")).toContain("Photo: added");
+    const added = await cli("links", "add", "Shop", "https://bit.ly/fern");
+    expect(added).toEndWith(" · Shop · https://bit.ly/fern · link · being checked\n");
+    expect((await read()).links).toEqual([{ id: added.split(" ")[0], title: "Shop", url: "https://bit.ly/fern", kind: "link", hidden: false, check: "held" }]);
+    expect(await cli("links", "add", "Home", "https://example.org")).toEndWith(" · Home · https://example.org/ · link\n");
+    expect((await read()).links[1]).toMatchObject({ title: "Home", check: "none" });
+  } finally {
+    root.pictures = createFakePictureChecker();
     await server.stop(true);
     rmSync(dir, { recursive: true, force: true });
   }
@@ -689,6 +736,10 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
     await db.prisma.makerPage.create({ data: { userId: owner, handle: "sun-maker", name: "Sun Maker" } });
     expect(await call("set_banner", { file: photo })).toContain("Banner: added");
     expect(await call("set_banner", { file: "off" })).toContain("Banner: none");
+    root.pictures = holdingPictures;
+    expect(await call("set_banner", { file: photo })).toContain("Banner: being checked");
+    expect(await call("set_banner", { file: "off" })).toContain("Banner: none");
+    root.pictures = createFakePictureChecker();
     for (const args of [{}, { field: "name" }, { value: "Sun" }])
       expect(await call("set_page", args, true)).toContain("Check the tool's arguments.");
     expect(await call("set_page", { sections: ["reviews", "links"] })).toContain("Sections: reviews, links");

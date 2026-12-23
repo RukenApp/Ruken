@@ -4,6 +4,7 @@ import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
 import { appendRecord, blot, type NewLine, type StaffJob } from "../../record/record.ts";
 import { heldAt } from "../../accounts/accounts.ts";
+import { stillOnStaff, type Presser } from "./access.ts";
 import type { AccountView, GameFound, GameState, Note, PersonFound, ReportKind } from "../rooms/find.browser.ts";
 
 // What Look up and the account page read and write. A phone number is compared by `findByPhone` and answered by
@@ -90,8 +91,12 @@ async function peopleOf(ids: string[]): Promise<PersonFound[]> {
   return ids.flatMap(id => people.get(id) ?? []);
 }
 
-/** Members and games whose address, or a word of whose name, starts with what was typed in small letters. */
-export async function findByWords(term: string): Promise<{ people: PersonFound[]; games: GameFound[] }> {
+/**
+ * Members and games whose address, or a word of whose name, starts with what was typed in small letters. Null for someone taken
+ * off staff while they typed.
+ */
+export async function findByWords(term: string, by: Presser): Promise<{ people: PersonFound[]; games: GameFound[] } | null> {
+  if (!await stillOnStaff(prisma(), by)) return null;
   const { starts, inNames } = patterns(term);
   const people = await prisma().$queryRaw<{ id: string }[]>`
     SELECT u.id FROM "User" u LEFT JOIN "MakerPage" p ON p."userId" = u.id
@@ -110,15 +115,16 @@ export async function findByWords(term: string): Promise<{ people: PersonFound[]
 /**
  * The account with this whole number, or nobody. Either way it is a look, so its line is written with the read. A miss
  * names nobody, and no line says what was typed. The query is the same for every number, so a part of one and a whole one
- * nobody has cannot be told apart.
+ * nobody has cannot be told apart. Null for someone taken off staff meanwhile.
  */
-export async function findByPhone(number: string, by: By): Promise<PersonFound[]> {
+export async function findByPhone(number: string, by: Presser): Promise<{ people: PersonFound[]; games: GameFound[] } | null> {
   const id = await prisma().$transaction(async tx => {
+    if (!await stillOnStaff(tx, by)) return null;
     const found = await tx.user.findUnique({ where: { phoneNumber: number, ...existing }, select: { id: true } });
     await write(tx, by, found?.id ?? null, found ? "account.open" : "account.miss", { detail: { by: "phone" } });
-    return found?.id;
+    return found?.id ?? "";
   });
-  return id ? peopleOf([id]) : [];
+  return id === null ? null : { people: await peopleOf(id ? [id] : []), games: [] };
 }
 
 /** Opens an account and writes that it was opened, or null when there is none. */
@@ -141,11 +147,11 @@ export async function openAccount(id: string, by: By) {
 
 /**
  * Writes why this person is about to see an account's personal details, then lets `read` read them in the same transaction.
- * A line that cannot be written stops the read. Null when there is no account.
+ * A line that cannot be written stops the read. Null when there is no account, or this person was taken off staff meanwhile.
  */
-export const underWhy = <T>(id: string, by: By, why: Pick<NewLine, "why" | "detail">, read: (tx: Tx, phone: string | null) => Promise<T>) =>
+export const underWhy = <T>(id: string, by: Presser, why: Pick<NewLine, "why" | "detail">, read: (tx: Tx, phone: string | null) => Promise<T>) =>
   prisma().$transaction(async tx => {
-    if (!await tx.user.count({ where: { AND: [{ id }, existing] } })) return null;
+    if (!await stillOnStaff(tx, by) || !await tx.user.count({ where: { AND: [{ id }, existing] } })) return null;
     await write(tx, by, id, "account.details", why);
     const { phoneNumber } = await tx.user.findUniqueOrThrow({ where: { id }, select: { phoneNumber: true } });
     return read(tx, phoneNumber);
@@ -167,10 +173,10 @@ async function notesOn(id: string): Promise<{ notes: Note[]; olderNotes: boolean
 /**
  * Keeps a note and its line. Everyone on staff reads a note and it outlives the account, so an email address, a phone number
  * or a birthday in it is blotted out first. `id` is the press's own key, so the same press sent twice is one note. Answers
- * the note as it was kept, 404 for no account, and 409 for a key that already keeps another note.
+ * the note as it was kept, 404 for no account or for someone taken off staff meanwhile, and 409 for a key that already keeps another note.
  */
-export const keepNote = (id: string, about: string, words: string, by: By) => prisma().$transaction(async tx => {
-  if (!await tx.user.count({ where: { AND: [{ id: about }, existing] } })) return 404;
+export const keepNote = (id: string, about: string, words: string, by: Presser) => prisma().$transaction(async tx => {
+  if (!await stillOnStaff(tx, by) || !await tx.user.count({ where: { AND: [{ id: about }, existing] } })) return 404;
   const note = { id, subjectKind: "account", subjectId: about, byId: by.userId }, at = new Date(systemClock.epochMs());
   const { count } = await tx.staffNote.createMany({ data: { ...note, at, words: blot(words, at) }, skipDuplicates: true });
   if (count) await write(tx, by, about, "account.note");

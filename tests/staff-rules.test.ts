@@ -87,10 +87,10 @@ describe("the staff barrels and the store", () => {
     expect(passedOn(staff + "ports.ts", true).sort()).toEqual(services.sort());
   });
 
-  it("only the staff repository imports the store, and the AI imports the store's reads", () => {
+  it("only the staff repository and the store itself import the store, and the AI imports the store's reads", () => {
     const wrong = files("src").flatMap(path => imports(path)
       .filter(from => target(path, from)?.startsWith(staff + "store/"))
-      .filter(from => path !== staff + "repository.ts" && !(path.startsWith(staff + "ai/") && target(path, from) === reads))
+      .filter(from => path !== staff + "repository.ts" && !path.startsWith(staff + "store/") && !(path.startsWith(staff + "ai/") && target(path, from) === reads))
       .map(from => `${path} -> ${from}`));
     expect(wrong).toEqual([]);
   });
@@ -383,15 +383,10 @@ it("hands out the fake checks, AI and refunds only when it is not production", (
 });
 
 /**
- * The presses on `main` that write no record line yet, and the features that decide them. Unit D gives each its line and
- * takes it off. Unit M removes the list.
+ * Presses that write no record line yet, and the features that decide them. Unit D gave the last of them its line, so
+ * none may join. Unit M removes the list.
  */
-const NOT_YET: Record<string, string[]> = {
-  "POST /api/staff/games/[slug]": ["checks"],
-  "POST /api/staff/reports/[slug]": ["checks"],
-  "POST /api/staff/posts/[kind=post]/[id=id]": ["reviews", "talks"],
-  "POST /api/staff/help/[message=id]": ["gethelp"],
-};
+const NOT_YET: Record<string, string[]> = {};
 
 describe("the press manifest", () => {
   /** Every press a route file makes: a mutating handler or a form action, under /staff and /api/staff alike. */

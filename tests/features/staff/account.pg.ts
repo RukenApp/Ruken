@@ -3,12 +3,13 @@ import type { AccountView } from "../../../src/features/staff/staff.browser.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // The account page and its two presses, through their own routes, on the real database.
 const origin = "https://example.test", at = new Date();
-const dana = "d".repeat(24), other = "e".repeat(24), left = "f".repeat(24), staffer = "s".repeat(24);
+const dana = "d".repeat(24), other = "e".repeat(24), left = "f".repeat(24), staffer = "s".repeat(24), birthday = "2001-02-03";
 type Job = "owner" | "lead" | "checker" | "help" | "money" | "read_only";
 let database: TestDatabase, db: TestDatabase["prisma"];
 
@@ -20,7 +21,7 @@ beforeAll(async () => {
   await person(other, "Reporter Rosa");
   await person(left, "Gone", { status: "deleted" });
   await person(dana, "Dana", {
-    phoneNumber: "+13125550142", paperEmail: "paper@example.test", adultOn: new Date("2001-02-03"), countryCode: "US", regionCode: "TX",
+    phoneNumber: "+13125550142", paperEmail: "paper@example.test", adultOn: new Date(birthday), countryCode: "US", regionCode: "TX",
     makerPage: { create: { handle: "dana", name: "Dana" } },
     games: { create: { id: "game", publicId: "testgamesa", slug: "marsh-run", name: "Marsh Run" } },
     sessions: { create: [
@@ -37,7 +38,7 @@ afterAll(async () => { await database?.stop(); });
 
 const event = (job: Job, id: string, request?: Request) => ({ request, url: new URL(origin), params: { id }, locals: {
   root: { auth: { baseURL: origin, secret: "test", production: false } }, viewer: { userId: staffer, name: "Kai" },
-  staff: { userId: staffer, job, ticks: [], firstWeek: false, solo: false },
+  staff: { userId: staffer, sessionId: staffer + "-staff", job, ticks: [], firstWeek: false, solo: false },
 } }) as never;
 async function inside(work: () => unknown) {
   return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
@@ -61,6 +62,7 @@ async function press(path: "details" | "notes", body: object, { id = dana, job =
     : await import("../../../src/routes/api/staff/accounts/[id=id]/details/+server.ts");
   const request = new Request(origin, { method: "POST", body: JSON.stringify(body),
     headers: { origin, "content-type": "application/json", "Idempotency-Key": key } });
+  await atWork(db, staffer, job);
   const response = await inside(() => POST(event(job, id, request)));
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   const raw = await response.text();
@@ -98,7 +100,9 @@ async function withNoRecord(work: () => unknown) {
 it("opens an account with no personal detail anywhere in the first response, and writes the look", async () => {
   const { status, raw, view } = await open();
   expect(status).toBe(200);
-  for (const hidden of ["3125550142", "555-0142", "0142", "mail-", "paper@", "2001", "AUSTIN", "Austin", "203.0.113", "token", "phone", "TX",
+  // The page's own clock value can hold any four digits, so the end of the number counts only when it stands alone.
+  expect(raw).not.toMatch(/(?<!\d)0142(?!\d)/);
+  for (const hidden of ["5550142", "555-0142", "mail-", "paper@", birthday, String(Date.parse(birthday)), "AUSTIN", "Austin", "203.0.113", "token", "phone", "TX",
     "Reporter", other, "a reporter's words", "adult", "region"]) expect(raw, hidden).not.toContain(hidden);
   expect(view).toMatchObject({ id: dana, name: "Dana", handle: "dana", state: "maker", own: false, page: "up", law: false, decide: null,
     games: [{ name: "Marsh Run", state: "draft", href: null }], reports: [{ kind: "game", count: 1 }, { kind: "page", count: 1 }], notes: [] });
@@ -117,7 +121,7 @@ it("answers 404 for no account and for one that left, with no line, and shows no
 it("shows the details after a why, and the why is in the record", async () => {
   const { status, said, raw } = await press("details", { why: "report" });
   expect([status, said]).toEqual([200, { phone: "+1 312 555 0142", places: [{ id: "one", device: "phone", place: "AUSTIN, TX", at: expect.any(String) }] }]);
-  for (const hidden of ["token", "203.0.113", "@example.test", "BOISE", "2001"]) expect(raw).not.toContain(hidden);
+  for (const hidden of ["token", "203.0.113", "@example.test", "BOISE", birthday, String(Date.parse(birthday))]) expect(raw).not.toContain(hidden);
   const [line, ...more] = await lines("account.details");
   expect(more).toEqual([]);
   expect(line).toMatchObject({ actorId: staffer, subjectId: dana, why: "A report", detail: { why: "report" } });
@@ -137,8 +141,8 @@ it("reads no detail before the why is written, and writes no why when the read f
   const before = await lines("account.details");
   await withNoRecord(() => expect(press("details", { why: "help" })).rejects.toThrow());
   // The read breaks after the line is written, so the line goes with it.
-  await db.$executeRaw`ALTER TABLE "Session" RENAME TO "SessionAway"`;
-  try { await expect(press("details", { why: "help" })).rejects.toThrow(); } finally { await db.$executeRaw`ALTER TABLE "SessionAway" RENAME TO "Session"`; }
+  await db.$executeRaw`ALTER TABLE "Session" RENAME COLUMN "userAgent" TO away`;
+  try { await expect(press("details", { why: "help" })).rejects.toThrow(); } finally { await db.$executeRaw`ALTER TABLE "Session" RENAME COLUMN away TO "userAgent"`; }
   expect(await lines("account.details")).toEqual(before);
 });
 
@@ -209,7 +213,7 @@ it("takes no note about yourself, and says when an account has older notes than 
 });
 
 it("still opens your own details with a why, and writes the look", async () => {
-  expect((await press("details", { why: "help" }, { id: staffer })).said).toEqual({ phone: null, places: [] });
+  expect((await press("details", { why: "help" }, { id: staffer })).said).toMatchObject({ phone: null, places: [{ id: staffer + "-member" }] });
   expect((await lines("account.details")).at(-1)).toMatchObject({ actorId: staffer, subjectId: staffer, why: "A help chat" });
 });
 
@@ -233,7 +237,7 @@ it("says when it is your own account, and sends a Checker to the games and repor
 
 it("leaves none of a deleted person's details in the notes that outlive them", async () => {
   const id = "q".repeat(24), number = "+13125550177", email = "quinn@example.test";
-  await db.user.create({ data: { id, name: "Quinn", email, phoneNumber: number, adultOn: new Date("2001-02-03") } });
+  await db.user.create({ data: { id, name: "Quinn", email, phoneNumber: number, adultOn: new Date(birthday) } });
   expect((await press("notes", { account: id, words: `Quinn is ${number} or 312-555-0177, ${email}, 02/03/2001.` })).status).toBe(200);
   const clock = new TestClock(at.toISOString()), deps = { prisma: db, clock, files: new MemoryFileStore(), secret: "test-secret-that-is-long-enough" };
   await requestDeletion(deps, id);
