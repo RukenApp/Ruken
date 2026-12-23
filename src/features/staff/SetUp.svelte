@@ -9,7 +9,6 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  import { pickSiteWords } from "../../lib/words/site/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import AskCard from "./AskCard.svelte";
   import KeepClear from "./KeepClear.svelte";
@@ -20,10 +19,10 @@
   import { dayOf, timeOf, visit } from "./views.ts";
 
   interface Sample { checking?: boolean; asking?: SwitchKey; reason?: string; typed?: string; saving?: boolean; says?: string; said?: string }
-  let { view, onback, onagain, sample }: {
-    view: SetUpView; onback?: () => void; /** Reads the room again. */ onagain: () => Promise<void>; /** For the catalogue. */ sample?: Sample;
+  let { view, closed, onback, onagain, sample }: {
+    view: SetUpView; /** What people read while joining, or sending a game, is off. */ closed: { signUps: string; newGames: string }; onback?: () => void; /** Reads the room again. */ onagain: () => Promise<void>; /** For the catalogue. */ sample?: Sample;
   } = $props();
-  const { locale } = getWords(), staff = pickStaffWords(locale), { setUp: w, shell, secondYes } = staff, { up } = w, { closed } = pickSiteWords(locale);
+  const { locale } = getWords(), staff = pickStaffWords(locale), { setUp: w, shell, secondYes } = staff, { up } = w;
   const start = untrack(() => sample);
   let now = $derived(view), checking = $state(!!start?.checking), answering = $state(false);
   /** The switch whose card is open, and what is filled in there. */
@@ -32,7 +31,7 @@
   const about = $derived(now.switches.find(({ name }) => name === asking));
   /** New sign-ups come back with a second yes, so that press asks. */
   const asks = $derived(!!about?.off && about.name === "sign_ups");
-  const SEES: Partial<Record<SwitchKey, string>> = { sign_ups: w.theySee.sign_ups(closed.signUps), new_games: w.theySee.new_games(closed.newGames) };
+  const SEES: Partial<Record<SwitchKey, string>> = $derived({ sign_ups: w.theySee.sign_ups(closed.signUps), new_games: w.theySee.new_games(closed.newGames) });
 
   const lineOf = ({ name, off }: SwitchRow) =>
     off ? w.offSince(`${dayOf(off.at, locale)}, ${timeOf(off.at, locale)}`, off.by ?? shell.left, off.why) : w.switches[name].line;
