@@ -405,3 +405,4 @@ Every instruction the owner gives, one dated line each, written in the turn it i
 - 2026-12-22 UTC: "100% yes" to sending a game back because it isn't good enough. A person decides that and says what to change.
 - 2026-12-22 UTC: the public pages follow the mockup `docs/mockups/player/public.html`: a side menu, games first, a page for makers. "Replace search with explore (feed link), and players find it should be the feed." Replaces the 2026-12-11 landing order (20:54, 20:55, 21:04).
 - 2026-12-23 UTC: "yes to both", answering two questions about speed. (1) Every test may run on GitHub for a branch before it merges: `gh workflow run ci.yml --ref <branch>`. Pull requests still run only the fast checks by themselves, and only a push to `main` deploys. (2) The public pages wait until Slice 8 is done.
+- 2026-12-23 UTC: "yes" to cutting the WebKit story tests into 8 pieces instead of 6 in `ci.yml`, so a slow machine stays under the 30 minutes.
