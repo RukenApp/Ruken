@@ -39,6 +39,12 @@ describe("wrangler.jsonc", () => {
     expect(JSON.stringify(rest)).not.toMatch(/"routes?"|custom_domain|ruken\.io/);
   });
 
+  it("turns on no Workers Cache, which would keep a picture public for a year after its page is taken down", () => {
+    const files = [...new Bun.Glob("**/*wrangler*.{json,jsonc,toml}").scanSync({ cwd: "cloudflare" })].map((file) => `cloudflare/${file}`);
+    expect(files.length).toBeGreaterThan(2);
+    for (const file of ["wrangler.jsonc", ...files]) expect(JSON.stringify(readJsonc(file))).not.toContain('"cache":');
+  });
+
   it("keeps routes and the live domain out of preview configs and scripts", () => {
     for (const file of readdirSync("cloudflare/preview")) {
       if (!/\.(jsonc|js)$/.test(file)) continue;
