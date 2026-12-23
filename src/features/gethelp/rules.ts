@@ -1,4 +1,5 @@
 import type { Clock } from "../../lib/clock.ts";
+import type { Own } from "../actions/actions.browser.ts";
 
 export const topics = ["wont_start", "save", "other"] as const;
 export type OfferedTopic = typeof topics[number];
@@ -77,6 +78,8 @@ export function readDecision(fields: Record<string, unknown>) {
 
 export interface AnswerCase {
   id: string;
+  /** Why this person may not decide it, or null when they may. */
+  own: Own;
   game: { name: string; slug: string };
   studio: string;
   answer: { words: string; madeAt: Date };

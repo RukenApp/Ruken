@@ -6,6 +6,7 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { POST as review } from "../../../src/routes/jobs/review/+server.ts";
 import { POST as owner } from "../../../src/routes/jobs/first-owner/+server.ts";
 import { POST as day } from "../../../src/routes/jobs/decision-day/+server.ts";
+import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -75,7 +76,7 @@ it("grants just one owner across racing jobs, hides staff operations, and lets m
   await expect(checks.requireStaff(null)).rejects.toMatchObject({ status: 404 });
   await appoint(maker, "moderator");
   await expect(checks.gameForReview(maker, game.slug)).rejects.toMatchObject({ status: 404 });
-  await expect(checks.decide(maker, game, { do: "accept", seen: start })).rejects.toMatchObject({ status: 404 });
+  await expect(checks.decide(pressBy(maker), game, { do: "accept", seen: start })).rejects.toMatchObject({ status: 404 });
   const reported = await checks.reports(maker);
   expect(reported).toMatchObject([{ game: game.slug, count: 1 }]);
   expect(JSON.stringify(reported)).not.toContain(maker);
@@ -108,13 +109,19 @@ it("lists, opens a staff pass, checks seen, holds the yes and send-back and runs
   expect((await post(review, { do: "list" })).body.waiting.map((g: { decided: string }) => g.decided).sort()).toEqual(["sent back", "yes"]);
   expect((await post(day)).status).toBe(200);
   expect((await post(day)).body).toEqual({ says: "Nothing to send out." });
+  // The job's secret says nothing about who ran it, so its lines name nobody. A refused order wrote none.
+  const by = { actor: "system", actorId: null, job: null, room: "games", subjectKind: "game" } as const;
+  expect(await db.staffRecord.findMany({ orderBy: { action: "asc" } })).toMatchObject([
+    { ...by, action: "game.let_in", subjectId: id }, { ...by, action: "game.look", subjectId: id },
+    { ...by, action: "game.send_back", subjectId: second.id, detail: { about: "something_else" } },
+  ]);
 });
 
 it("serializes the last seat, frees it on a change and applies each due day once, oldest first", async () => {
   await appoint();
   const games: Awaited<ReturnType<typeof waiting>>[] = [];
   for (let n = 0; n < 11; n++) games.push(await waiting());
-  const accept = (game: typeof games[number]) => checks.decide(staff, game, { do: "accept", seen: start });
+  const accept = (game: typeof games[number]) => checks.decide(pressBy(staff), game, { do: "accept", seen: start });
   for (const game of games.slice(0, 9)) await accept(game);
   const results = await Promise.allSettled(games.slice(9).map(accept));
   expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
@@ -132,7 +139,7 @@ it("serializes the last seat, frees it on a change and applies each due day once
   await db.game.update({ where: { id: games[1]!.id }, data: { releasedAt: future } });
   clock.set("2026-11-20T17:00Z");
   const another = await waiting();
-  await checks.decide(staff, another, { do: "send-back", parts: [
+  await checks.decide(pressBy(staff), another, { do: "send-back", parts: [
     { part: "kind", reason: "wrong_kind" }, { part: "facts", reason: "something_else", note: "  Show more. " },
   ] });
   expect(await checks.makerState(maker, another.slug)).toMatchObject({ fixes: [], state: "waiting",
@@ -165,8 +172,8 @@ it("applies a returning game and a live update immediately, refusing stale state
     decision: "accepted", decidedAt: new Date("2026-09-01T00:00Z") } });
   expect((await checks.list(staff)).waiting[0]?.kind).toBe("back");
   expect((await checks.makerState(maker, game.slug)).waiting).toBe("We're looking at it. Come back here to see when it's live.");
-  expect(await checks.decide(staff, game, { do: "accept", seen: start })).toEqual({ says: "Waves is live." });
-  await expect(checks.decide(staff, game, { do: "send-back", parts: [{ part: "files", reason: "breaks" }] }))
+  expect(await checks.decide(pressBy(staff), game, { do: "accept", seen: start })).toEqual({ says: "Waves is live." });
+  await expect(checks.decide(pressBy(staff), game, { do: "send-back", parts: [{ part: "files", reason: "breaks" }] }))
     .rejects.toMatchObject({ status: 409 });
   clock.advance(1000);
   const at = new Date(clock.epochMs());
@@ -179,16 +186,16 @@ it("applies a returning game and a live update immediately, refusing stale state
   clock.advance(1000);
   const edited = await db.game.update({ where, data: { heldAnswers: { about: "Two waves." }, changedAt: new Date(clock.epochMs()) } });
   expect((await post(review, accept)).status).toBe(409);
-  await expect(checks.decide(staff, live, { do: "take-down", reason: "Removed." })).rejects.toMatchObject({ status: 409 });
-  await expect(checks.decide(staff, edited, { do: "send-back", parts: [{ part: "age_rating", reason: "wrong_age" }] }))
+  await expect(checks.decide(pressBy(staff), live, { do: "take-down", reason: "Removed." })).rejects.toMatchObject({ status: 409 });
+  await expect(checks.decide(pressBy(staff), edited, { do: "send-back", parts: [{ part: "age_rating", reason: "wrong_age" }] }))
     .rejects.toMatchObject({ status: 400 });
   expect(await db.gameReview.count()).toBe(2);
-  expect(await checks.decide(staff, edited, { do: "accept", seen: edited.changedAt!.toISOString() }))
+  expect(await checks.decide(pressBy(staff), edited, { do: "accept", seen: edited.changedAt!.toISOString() }))
     .toEqual({ says: "Waves's new version is live." });
   expect(await db.game.findUnique({ where })).toMatchObject({ state: "live", about: "Two waves.", heldAnswers: null });
   const again = await db.game.update({ where, data: { pendingSince: at, pendingPullId: game.slug, changedAt: at,
     heldAnswers: { about: "Three waves." } } });
-  await checks.decide(staff, again, { do: "send-back", parts: [{ part: "about", reason: "ads" }] });
+  await checks.decide(pressBy(staff), again, { do: "send-back", parts: [{ part: "about", reason: "ads" }] });
   expect(await checks.makerState(maker, game.slug)).toMatchObject({ state: "live", accepted: null, fixes: [
     { part: "about", reason: "Take the links and ads out of what you wrote about Waves.", fixed: false },
   ] });
@@ -239,7 +246,7 @@ it("keeps earlier days committed when a later day fails and retries just the mis
   await appoint();
   clock.set("2026-11-21T16:00Z");
   const game = await waiting();
-  await checks.decide(staff, game, { do: "accept", seen: game.changedAt!.toISOString() });
+  await checks.decide(pressBy(staff), game, { do: "accept", seen: game.changedAt!.toISOString() });
   await db.$executeRaw`ALTER TABLE "DecisionDay" ADD CONSTRAINT stop_second CHECK (day < '2026-11-27')`;
   clock.set("2026-11-27T17:00Z");
   await expect(checks.sendOutDecisionDays()).rejects.toThrow();

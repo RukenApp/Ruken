@@ -10,6 +10,7 @@
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { NOTE_LETTERS, reasonsFor, SOMETHING_ELSE, partsProblem, noteProblem } from "../checks/checks.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { visit, type Review, type Reported } from "./views.ts";
@@ -19,7 +20,10 @@
     view: Review | Reported; action?: Action; phase?: string;
   } = $props();
   const { staff: w, checks } = pickMakerWords(getWords().locale);
+  const { own, notCall, rest } = pickStaffWords(getWords().locale);
   const titles = { "send-back": w.send, "take-down": w.down, "leave-up": w.leave, accept: w.accept };
+  /** Why someone else decides, while the case is still open. */
+  const theirs = $derived("decided" in view && view.decided ? null : view.own);
   const list = $derived("reports" in view ? "/staff/reports" : "/staff/games");
   let language = $state(false), reason = $state(""), message = $state("");
   // svelte-ignore state_referenced_locally
@@ -52,24 +56,26 @@
   }
 </script>
 
-<div inert={!!action}><Tile title={w.call}>
+<div inert={!!action}><Tile title={theirs ? notCall : w.call}>
   {#if phase === "decided" || phase === "conflict"}
     <p role="status" tabindex="-1" bind:this={said}>{message}</p>
     <Button wide onclick={() => visit(list)}>{list === "/staff/reports" ? w.reports : w.queue}</Button>
   {:else if "decided" in view && view.decided}
     <p>{view.decided}</p>
+  {:else if theirs}<p>{own[theirs]}</p>
   {:else}
     {#if phase === "failed" && !action}<p role="alert">{message}</p>{/if}
     {#if "waiting" in view && view.waiting}
       <Button wide state={busy ? "busy" : "rest"} onclick={() => decide("accept")}>{w.accept}</Button>
       <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => action = "send-back"}>{w.send}</Button>
     {/if}
-    {#if "reports" in view ? view.state !== "taken_down" : view.canRemove}
+    {#if view.canRemove}
       <Button wide variant="danger" state={busy ? "disabled" : "rest"} onclick={() => action = "take-down"}>{w.down}</Button>
     {/if}
     {#if "reports" in view}
       <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => action = "leave-up"}>{w.leave}</Button>
     {/if}
+    {#if view.rest}<p>{rest[view.rest]}</p>{/if}
   {/if}
 </Tile></div>
 {#if action}

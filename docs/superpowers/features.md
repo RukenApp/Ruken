@@ -435,6 +435,8 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### D. The record
 
+- Every press writes one line in its own transaction, and one that is refused or whose line cannot be kept changes nothing: `tests/features/staff/presses.pg.ts`, which makes every press in the manifest and reads every table round it.
+
 ### E. Reports on pages and people
 
 ### F. Strikes, suspensions and look again
