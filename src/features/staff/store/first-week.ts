@@ -13,13 +13,13 @@ type Tx = Prisma.TransactionClient;
 
 /**
  * The calls that wait to be looked over in a first week: every decision about a game, a post, a held thing or a member. A lock
- * of a picture says who locked it and why, as the Record does, and never shows or links to the picture.
+ * of a picture says who locked it, as the Record does, and never shows or links to the picture.
  */
 export const CALLS: readonly string[] = [
   "game.let_in", "game.send_back", "game.take_down", "report.game.leave_up", "report.game.take_down", "report.post.leave_up", "report.post.take_down",
   "report.message.leave_up", "report.message.take_down", "report.page.leave_up", "report.page.take_down", "held.show", "held.keep_out",
   "held.keep_hidden", "held.put_back",
-  "account.strike", "account.hold", "account.lift", "appeal.change", "appeal.keep", "refund.done", "child_safety.lock",
+  "account.strike", "account.hold", "account.lift", "account.ban", "ask.refuse", "appeal.change", "appeal.keep", "refund.done", "child_safety.lock",
 ];
 const MOST_PAGES = 20;
 

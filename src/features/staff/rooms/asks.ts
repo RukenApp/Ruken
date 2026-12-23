@@ -7,7 +7,7 @@ import { refundsOf } from "../../membership/membership.ts";
 import type { Detail } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, memberThere, namesOf, openAsks, type Ask, type AskTx } from "../repository.ts";
-import type { AskKind, AskSeat, BanAsk, RefundAsk, WaitingAsk } from "./asks.browser.ts";
+import type { AskKind, AskSeat, BanAsk, RefundAsk, Waiting } from "./asks.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -51,12 +51,12 @@ export const KINDS: Record<AskKind, Kind> = {
 };
 export const kindOf = (kind: string) => Object.hasOwn(KINDS, kind) ? kind as AskKind : null;
 
-/** Asked before a ban is asked for, with the account locked. Whoever suspended them made the first call, so someone else says yes. */
+/** Asked before a ban is asked for, with the account locked. Everyone whose suspension runs made a first call, so someone else says yes. */
 export async function checkBan(tx: AskTx, about: string, at: Date, reason: StrikeReason) {
-  const { refusal, heldById } = await closable(tx, about, at);
+  const { refusal, heldBy } = await closable(tx, about, at);
   if (refusal === "missing") throw new GameError("", 404);
   stop(refusal);
-  return { reason, first: heldById };
+  return { reason, first: heldBy };
 }
 
 /** What this person can do with an ask. The press asks again, in its own transaction. */
@@ -64,13 +64,14 @@ export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<
   const { yes } = KINDS[kind], mine = ask.askedById === userId, { first } = ask.payload;
   // Nobody answers an ask about themselves, alone or not.
   if (!may(job, ticks, yes, { own: ask.about === userId, job: null })) return mine ? "own" : "job";
-  const whose = { writer: ask.about, reporters: [ask.askedById, ...typeof first === "string" ? [first] : []] };
+  // An older ask names one person, or nobody.
+  const whose = { writer: ask.about, reporters: [ask.askedById, ...[first].flat().filter(id => typeof id === "string")] };
   if (!ownOf(whose, userId)) return "second";
   return await aloneWith([yes], whose, tx) ? "alone" : mine ? "own" : "first";
 }
 
 /** The asks of one kind that wait, for someone who could ask for it or answer it: all of them, or those about one account. */
-async function waiting<Row>({ staff, userId }: Who, kind: AskKind, about: string | undefined, more: (row: WaitingAsk, ask: Ask) => Row): Promise<Row[]> {
+async function waiting<Row>({ staff, userId }: Who, kind: AskKind, about: string | undefined, more: (row: Waiting, ask: Ask) => Row): Promise<Row[]> {
   if (![KINDS[kind].ask, KINDS[kind].yes].some(power => may(staff.job, staff.ticks, power))) return [];
   // One about the person themselves is for the others.
   const asks = (await openAsks([kind], about)).filter(ask => ask.about !== userId), name = await namesOf(asks.flatMap(ask => [ask.about, ask.askedById]));

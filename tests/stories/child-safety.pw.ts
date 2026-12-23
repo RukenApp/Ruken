@@ -192,18 +192,23 @@ test("a picture that is up is locked by the key that was seen, after one questio
   expect(sent).toEqual([about, about]);
 });
 
-/** A picture on the account page, and what a press on it sent. */
-async function onAccount(page: Page, size = PHONE) {
+/** The pages a person's pictures stand on, and how each says whose they are. */
+const PLACES = {
+  "their account": { story: "AccountPage pictures", at: { room: "find", account: "a".repeat(24) } },
+  "a report on their page": { story: "PageCase pictures", at: { room: "reports", page: "fastfrog" } },
+};
+/** A picture on one of them, and what a press on it sent. */
+async function onPage(page: Page, story = PLACES["their account"].story, size = PHONE) {
   const sent: unknown[] = [];
   await page.route("**/api/staff/child-safety", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 204 }); });
-  await open(page, "AccountPage pictures", size);
+  await open(page, story, size);
   const tile = page.locator("[data-put-up]"), sure = page.getByRole("dialog", { name: "Could it harm a child?" });
   return { sent, tile, sure, lock: tile.getByRole("button", { name: "Lock it: it could harm a child", exact: true }).first(),
     yes: sure.getByRole("button", { name: "Yes, lock it", exact: true }) };
 }
 
 test("while the lock's card is up, nothing else on the account page takes a press", async ({ page }) => {
-  const { sent, tile, sure, lock, yes } = await onAccount(page), whyGate = page.locator("[data-why-gate]");
+  const { sent, tile, sure, lock, yes } = await onPage(page), whyGate = page.locator("[data-why-gate]");
   const shutAway = () => page.locator(".staff button:not(dialog *)").evaluateAll((buttons) => buttons.filter((one) => !one.closest("[inert]")).map((one) => one.textContent!.trim()));
   expect(await shutAway()).not.toEqual([]);
   await lock.click();
@@ -224,28 +229,9 @@ test("while the lock's card is up, nothing else on the account page takes a pres
   expect(sent).toEqual([{ account: "a".repeat(24), kind: "photo", key: "photos/0000000000000001.jpg", room: "find" }]);
 });
 
-test("a picture is locked from a report on its page, and either card shuts the other's button away", async ({ page }) => {
-  const sent: unknown[] = [];
-  await page.route("**/api/staff/child-safety", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 204 }); });
-  await open(page, "PageCase pictures", PHONE);
-  const tile = page.locator("[data-put-up]"), lock = tile.getByRole("button", { name: "Lock it: it could harm a child", exact: true }).first();
-  const down = page.getByRole("button", { name: "Take it down", exact: true }), card = page.getByRole("dialog");
-  await down.click();
-  await expect(card).toBeVisible();
-  await expect(tile).toHaveJSProperty("inert", true);
-  await card.getByRole("button", { name: "Close", exact: true }).click();
-  await lock.click();
-  await expect(page.locator(".side")).toHaveJSProperty("inert", true);
-  await card.getByRole("button", { name: "Yes, lock it", exact: true }).click();
-  await expect(tile.locator("[data-locked=photo]")).toBeFocused();
-  expect(sent).toEqual([{ account: "a".repeat(24), kind: "photo", key: "photos/0000000000000001.jpg", room: "reports" }]);
-  await down.click();
-  await expect(card).toBeVisible();
-});
-
-for (const size of SIZES) test(`keys and the pad lock a picture from the account page at ${size.width}x${size.height}`, async ({ page }) => {
+for (const [where, { story, at }] of Object.entries(PLACES)) for (const size of SIZES) test(`keys and the pad lock a picture from ${where} at ${size.width}x${size.height}`, async ({ page }) => {
   await plugInPad(page);
-  const { sent, tile, sure, lock, yes } = await onAccount(page, size), focused = (one: typeof lock) => one.evaluate((el) => el === document.activeElement);
+  const { sent, tile, sure, lock, yes } = await onPage(page, story, size), focused = (one: typeof lock) => one.evaluate((el) => el === document.activeElement);
   for (let i = 0; i < 40 && !await focused(lock); i++) await page.keyboard.press(tabKey(page));
   await expect(lock).toBeFocused();
   // Whole, and clear of the top row, however far down it is.
@@ -264,12 +250,38 @@ for (const size of SIZES) test(`keys and the pad lock a picture from the account
   for (let i = 0; i < 6 && !await focused(yes); i++) await pressPad(page, PAD.down);
   await pressPad(page, PAD.a);
   await expect(tile.locator("[data-locked=photo]")).toBeFocused();
-  expect(sent).toHaveLength(1);
+  expect(sent).toEqual([{ ...at, kind: "photo", key: "photos/0000000000000001.jpg" }]);
+});
+
+test("a lock on a reported page takes the picture off what is shown, and asks to open the page again before anyone decides", async ({ page }) => {
+  const { tile, sure, lock, yes } = await onPage(page, "PageCase pictures"), room = page.locator('[data-staff-room="reports"]');
+  const decide = room.getByRole("button", { name: "Take it down", exact: true }), shown = room.locator("main > .column").first().locator("img");
+  await expect(shown).toHaveCount(2);
+  // Each card shuts away the other's buttons.
+  await lock.click();
+  await expect(sure).toBeVisible();
+  expect(await decide.evaluate((el) => !!el.closest("[inert]"))).toBe(true);
+  await sure.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(lock).toBeFocused();
+  await decide.click();
+  await expect(page.getByRole("dialog", { name: "Take this page down?" })).toBeVisible();
+  await expect(tile).toHaveJSProperty("inert", true);
+  await page.keyboard.press("Escape");
+  await lock.click();
+  await yes.click();
+  await expect(tile.locator("[data-locked=photo]")).toBeFocused();
+  await expect(shown).toHaveCount(1);
+  await expect(room).toHaveAttribute("data-state", "changed");
+  await expect(room).toContainText("This page changed. Open it again to see what's new.");
+  await expect(room.getByRole("button", { name: "Open it again" })).toBeVisible();
+  await expect(decide).toHaveCount(0);
+  // The other picture can still be locked.
+  await expect(lock).toBeEnabled();
 });
 
 test("what the case says is easy to read", async ({ page }) => {
   const low: string[] = [];
-  for (const name of ["ChildSafety case", "ChildSafety case failed", "ChildSafety case reported", "ChildSafety case closing", "ChildSafety case asked", "ChildSafety put up locked", "ChildSafety to report", "AccountPage pictures long"]) {
+  for (const name of ["ChildSafety case", "ChildSafety case failed", "ChildSafety case reported", "ChildSafety case closing", "ChildSafety case asked", "ChildSafety put up locked", "ChildSafety to report", "AccountPage pictures long", "PageCase pictures"]) {
     await open(page, name, { width: 1440, height: 900 });
     const seen = await page.locator(".staff :is(p, a, dt, dd, h1, h2, label, button):visible").evaluateAll((nodes) => nodes.map((node) => {
       const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");

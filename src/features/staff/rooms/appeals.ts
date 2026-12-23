@@ -15,7 +15,7 @@ const typed = (value: unknown, longest: number) => {
   return text && text.length <= longest && !text.includes("\0") ? text : null;
 };
 
-/** Who asks and about what, or null for what isn't theirs to ask about. A suspended person asks about that and nothing else. */
+/** Who asks and about what, or null for what isn't theirs to ask about. A suspended person asks about that and nothing else: its strike goes with it. */
 function asking({ viewer, held }: App.Locals, { kind: named, id }: { kind?: unknown; id?: unknown }) {
   const userId = (held ?? viewer)?.userId, kind = APPEAL_KINDS.find(one => one === named);
   if (!userId || !kind || !!held !== (kind === "hold")) return null;
@@ -49,23 +49,24 @@ export async function askLookAgain({ locals, request }: Pick<RequestEvent, "loca
   return no ? empty(no === "missing" ? 404 : 409) : Response.json({ state: "asked" }, { headers: noStore });
 }
 
-/** The kinds this person could look at again. A suspension is for those who may lift one. */
+/** The kinds this person could look at again. A suspension and a strike are for those who may lift one. */
 function kindsFor({ staff }: Pick<Access, "staff">): readonly LookKind[] {
   const can = (power: "lift" | "reports") => may(staff.job, staff.ticks, power);
-  return LOOK_KINDS.filter(kind => can(kind === "hold" ? "lift" : "reports"));
+  return LOOK_KINDS.filter(kind => can(kind === "hold" || kind === "strike" ? "lift" : "reports"));
 }
+const reader = ({ staff, userId }: Access) => ({ id: userId, owner: may(staff.job, staff.ticks, "owner") });
 
 /** How many asks wait for this person's job, for the rooms that link to them. */
-export const looksWaiting = (access: Access) => appealsWaiting(kindsFor(access), access.userId);
+export const looksWaiting = (access: Access) => appealsWaiting(kindsFor(access), reader(access));
 
 /** Every ask to look again that this person's job answers, the longest wait first. */
 export async function lookAgainRoom(access: Access): Promise<LookView> {
-  const asks = await openAppeals(kindsFor(access), access.userId);
+  const asks = await openAppeals(kindsFor(access), reader(access));
   const name = await namesOf(asks.flatMap(({ userId, decision }) => [userId, ...decision.first]));
   const rows = await Promise.all(asks.map(async ({ id, kind, userId, words: says, askedAt, decision }): Promise<LookRow[]> => {
     const seat = await lookSeat(access.staff, decision);
     return seat ? [{ id, kind, who: { id: userId, name: name(userId) }, handle: decision.handle ?? null, says, at: askedAt.toISOString(),
-      reason: decision.reason, note: decision.note, shown: decision.shown, first: { names: decision.first.map(name), at: decision.at.toISOString() }, seat }] : [];
+      reason: decision.reason, note: decision.note, shown: decision.shown, wasOff: decision.wasOff, first: { names: decision.first.map(name), at: decision.at.toISOString() }, seat }] : [];
   }));
   return { now: systemClock.epochMs(), rows: rows.flat() };
 }
