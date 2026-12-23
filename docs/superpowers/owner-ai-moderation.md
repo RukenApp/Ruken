@@ -95,4 +95,6 @@ Do this once OpenAI has answered, or once you decide to go on without an answer.
 8. In Ruken, open Our AI and set the limit to $25. The Owner room will show that the service has a key.
 9. If the key ever leaks, delete it on the API keys page, make a new one, and do step 7 again.
 
+**One check before the switch goes on.** Our free checker uses the same key. We don't know whether it still answers when the account has no credit. If it doesn't, used-up credit stops both, and nothing checks new posts. So we ask it once, about a made-up sentence, while the account has no credit. The easiest time is before you buy any: do step 2 last, and tell us before you do. We write what we find in the plan.
+
 Nothing starts when a key is added. Checks begin only when `ai_looks` is pressed.

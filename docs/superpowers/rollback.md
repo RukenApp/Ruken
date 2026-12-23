@@ -83,13 +83,15 @@ neonctl is signed in on the owner's computer, and cloud sessions cannot reach Po
 
 1. Pick the moment, in UTC, just before the bad change (the deploy's run time, or the migration's time in `_prisma_migrations`).
 2. Find the production branch's name: `npx neonctl branches list --project-id "$NEON_PROJECT_ID"`.
-3. Set `PRODUCTION_BRANCH` and `RESTORE_UTC` (ISO UTC ending in Z) from steps 1 and 2. Restore in place, keeping the current state as a backup branch:
+3. **Pause the hourly job first.** In Cloudflare, open **Workers & Pages**, **ruken**, **Settings**, and delete the cron trigger `0 * * * *`. Don't deploy until step 5 is done: a deploy puts it back. The job deletes each copy of locked words that no child-safety case points to, and the restored database doesn't have the cases that came after `RESTORE_UTC`. Those copies are evidence, and nothing can bring them back.
+4. Set `PRODUCTION_BRANCH` and `RESTORE_UTC` (ISO UTC ending in Z) from steps 1 and 2. Restore in place, keeping the current state as a backup branch:
 
    ```sh
    npx neonctl branches restore "$PRODUCTION_BRANCH" "^self@$RESTORE_UTC" --preserve-under-name "${PRODUCTION_BRANCH}_before_restore" --project-id "$NEON_PROJECT_ID"
    ```
 
-4. Check: `/health` on the workers.dev address says ok, and the next deploy's own `prisma migrate status` step finds nothing unexpected. If code was rolled back too, its `rollback` job's `/health` check is that check.
-5. Once the restore is confirmed good, the backup branch can be deleted; until then it is the way back from the restore itself.
+5. Copy the `ChildSafetyCase` rows that the backup branch has and the restored one doesn't into the restored one, and count both again. Only then add the cron trigger `0 * * * *` back.
+6. Check: `/health` on the workers.dev address says ok, and the next deploy's own `prisma migrate status` step finds nothing unexpected. If code was rolled back too, its `rollback` job's `/health` check is that check.
+7. Once the restore is confirmed good, the backup branch can be deleted; until then it is the way back from the restore itself.
 
 The preview branch (`preview`, schema only) holds only test data and is never restored: the next preview run migrates and seeds it again (`pnpm seed:preview`, idempotent).
