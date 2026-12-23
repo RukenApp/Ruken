@@ -20,8 +20,9 @@
   const answers: WeekView["answers"] = [
     { id: "a", about: { kind: "game", name: "Moss Maze" }, call: "accept", team: "accept" }, { id: "b", about: { kind: "review", name: null }, call: "leave", team: "take_down" },
   ];
-  const week: WeekView = { person, practice: { done: 12, of: 20, same: 10 }, answers, calls };
-  const own = { ...person, own: true, shut: "own" as const }, mine: WeekView = { ...week, person: own, answers: [] };
+  const week: WeekView = { person, practice: { done: 12, of: 20, same: 10 }, answers, calls, pages: [] };
+  const own = { ...person, own: true, shut: "own" as const }, mine: WeekView = { ...week, person: own, answers: [],
+    pages: [{ slug: "to-check", title: "To check" }, { slug: "reports", title: "Reports" }, { slug: "held", title: "Held" }, { slug: "safety", title: "Safety" }] };
   const over = { person: { ...person, firstWeek: false }, calls: [] };
 
   const game: PracticeView = { done: 11, of: 20, same: 10, now: { id: "a", kind: "game", game: "Bog Bash", maker: "Frogworks", picture: poster, rows: [
@@ -36,7 +37,7 @@
 <Story asChild name="FirstWeek mine with nothing to practise on"><FirstWeek onback={() => {}} view={{ ...mine, practice: { done: 0, of: 0, same: 0 }, calls: calls.slice(0, 1) }} /></Story>
 <Story asChild name="FirstWeek mine is over"><FirstWeek onback={() => {}} view={{ ...mine, person: { ...own, firstWeek: false }, calls: [] }} /></Story>
 <Story asChild name="FirstWeek theirs"><FirstWeek onback={() => {}} view={week} /></Story>
-<Story asChild name="FirstWeek theirs on day one"><FirstWeek onback={() => {}} view={{ person: { ...person, name: long, setUp: false }, practice: { done: 0, of: 20, same: 0 }, answers: [], calls: [] }} /></Story>
+<Story asChild name="FirstWeek theirs on day one"><FirstWeek onback={() => {}} view={{ person: { ...person, name: long, setUp: false }, practice: { done: 0, of: 20, same: 0 }, answers: [], calls: [], pages: [] }} /></Story>
 <Story asChild name="FirstWeek of a Lead for a Lead"><FirstWeek onback={() => {}} view={{ ...week, person: { ...person, job: "lead", shut: "lead" } }} /></Story>
 <Story asChild name="FirstWeek theirs is over"><FirstWeek onback={() => {}} view={{ ...week, ...over }} /></Story>
 <Story asChild name="FirstWeek agreed"><FirstWeek onback={() => {}} view={week} sample={{ said: "You agreed." }} /></Story>

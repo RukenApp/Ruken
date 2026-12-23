@@ -5,6 +5,7 @@ import { caseView } from "../case.ts";
 import { may, type Power } from "../jobs.ts";
 import { answersOf, callOf, callsOf, keepAnswer, linesCalled, lookOver, openCases, pastCases, pressOnce, stillHere, teamMember, type PastCase, type Standing } from "../repository.ts";
 import { PRACTICE_CALLS, type PracticeAnswer, type PracticeCase, type PracticeView, type WeekView } from "./first-week.browser.ts";
+import { pagesFor } from "./how.ts";
 import { personRoom, refuse, staying, whyIn } from "./people.ts";
 import { roomLines, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -26,7 +27,7 @@ export async function weekRoom(access: Access, id: string): Promise<WeekView> {
   const lines = await roomLines(calls.map(({ line }) => line)), slugs = await openCases(calls.flatMap(({ line }) => line.subjectKind === "game" ? [line.subjectId!] : []));
   const cases = person.own ? [] : await linesCalled(answers.map(({ caseRef }) => caseRef)), abouts = await roomLines(cases);
   return {
-    person, practice: score,
+    person, practice: score, pages: person.own ? pagesFor(found) : [],
     answers: person.own ? [] : answers.map(({ caseRef, call, teamCall }) => ({ id: caseRef, call, team: teamCall, about: abouts.find(line => line.id === caseRef)?.about ?? null })),
     calls: calls.map(({ line: { id, subjectId }, look }, i) => ({ id, look, line: lines[i]!, href: slugs.has(subjectId!) ? "/staff/games/" + slugs.get(subjectId!) : null })),
   };

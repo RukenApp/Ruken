@@ -13,6 +13,7 @@
   import LookOver from "./LookOver.svelte";
   import { told } from "./record-lines.ts";
   import type { WeekCall, WeekView } from "./rooms/first-week.browser.ts";
+  import { howAddress } from "./rooms/how.browser.ts";
   import { pressTeam, type PersonView } from "./rooms/people.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import TeamAsk from "./TeamAsk.svelte";
@@ -115,6 +116,7 @@
     {#if own && person.firstWeek && now.practice.done < now.practice.of}<Button wide onclick={() => visit("/staff/practice")}>{now.practice.done ? w.go : words.practice.title}</Button>{/if}
     {#if runs && !person.left}<Button wide data-do="alone" onclick={() => { toast = undefined; asking = true; }}>{w.alone}</Button>{/if}
   </Tile>
+  {#if person.firstWeek && now.pages.length}<Tile title={words.how.title}><div>{#each now.pages as { slug, title } (slug)}<Row title={w.step.read(title)} href={howAddress(slug)} />{/each}</div></Tile>{/if}
   {#if own && person.firstWeek}<Tile title={w.stuck}><p>{w.stuckLine}</p></Tile>{/if}
   {#snippet side()}
     <div class="side" inert={!!open || asking}>
