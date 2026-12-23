@@ -98,7 +98,7 @@ test("a maker asks a person to look again at new files the AI sent back", async 
     await waitForState(card.locator(".appeal"), "empty");
     await card.getByRole("textbox").fill("It has no ads.");
     await card.getByRole("button", { name: "Send", exact: true }).click();
-    await waitForState(card.locator("p[data-state]"), "asked");
+    await expect(card.locator('p[data-state="asked"]')).toBeVisible();
     await card.getByRole("button", { name: "Done", exact: true }).click();
     await expect(page.locator("#sentback")).toHaveCount(0);
     expect(await db.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({ state: "live", pendingPullId: newFiles, toFix: [] });
