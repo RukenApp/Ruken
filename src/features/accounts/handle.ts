@@ -66,6 +66,7 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "new",
   "null",
   "undefined",
+  "how-we-choose", "for-makers", "how-makers-are-paid", "makers", "news", "press", "decide", "how-we-decide",
   "out", "studio", "errors-check", "health", "p",
 ]);
 
