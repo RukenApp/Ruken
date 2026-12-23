@@ -28,9 +28,9 @@ async function saidOf(abouts: About[]) {
   };
 }
 
-/** Why the AI answers nothing now: no service, or this month's limit. Null when it answers. */
-export async function resting({ ai }: Ai, now = new Date(systemClock.epochMs())): Promise<"off" | "limit" | null> {
-  if (ai.decisions.name === "off") return "off";
+/** Why the AI answers nothing now: no service, or this month's limit. Null when it answers. `port` is what would be asked. */
+export async function resting({ ai }: Ai, now = new Date(systemClock.epochMs()), port: "decisions" | "writer" = "decisions"): Promise<"off" | "limit" | null> {
+  if (ai[port].name === "off") return "off";
   return (await aiBudget(now)).reached ? "limit" : null;
 }
 
@@ -97,6 +97,12 @@ function spotOf({ id, at, purpose, agreed, subjectKind, subjectId, verdict, sure
   return { id, at, agreed, would: sent ? "game" : "does",
     said: viewOf({ verdict: verdict as Said["verdict"], sure: sure ?? 0, saw: answer ?? "" }) as Spot["said"],
     thing: thing ? { kind: thing.kind, name: thing.name, words: thing.words, changed: !!thing.changedAt && thing.changedAt.toISOString() > at, href } : null };
+}
+
+/** How many of the week's five calls nobody has checked. */
+export async function spotsLeft(now: Date): Promise<{ n: number; of: number }> {
+  const calls = await spotChecks(SEED, now);
+  return { n: calls.filter(({ agreed }) => agreed === null).length, of: calls.length };
 }
 
 /** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */
