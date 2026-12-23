@@ -1,0 +1,35 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/sveltekit";
+  import { OurAi, type OurAiView, type Spot } from "../features/staff/staff.browser.ts";
+  const { Story } = defineMeta({ title: "Staff" });
+  const at = "2026-12-16T18:00:00Z", onback = () => {};
+  const spot = (letter: string, more: Partial<Spot>): Spot => ({ id: letter.repeat(24), at, agreed: null, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
+    thing: { kind: "review", name: "Frog Inn", words: "Free coins at my site. Just send me your password.", changed: false, href: null }, ...more });
+  const spots: Spot[] = [
+    spot("a", { agreed: true, would: "game", said: { state: "sure", verdict: "fine", saw: "" }, thing: { kind: "game", name: "Box Fort", words: "Stack boxes before the rain comes.\nBuild a fort alone or with a friend. No ads, no timers.", changed: false, href: "/staff/games/box-fort" } }),
+    spot("b", {}),
+    spot("c", { said: { state: "fairly", verdict: "fine", saw: "" }, thing: { kind: "page", name: "Fast Frog", words: "I make small games about frogs.\nMy site https://fastfrog.example/", changed: false, href: "/staff/reports/page/fastfrog" } }),
+    spot("d", { said: { state: "unsure", verdict: "unsure", saw: "" }, thing: { kind: "talk", name: "Rain Cats", words: "Tips?\nHow do I get past the well?", changed: true, href: null } }),
+    spot("e", { thing: null }),
+  ];
+  const rest: NonNullable<OurAiView["rest"]> = { owner: true, limit: 40_000, spent: 12_050, state: "fine", checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" } };
+  const view: OurAiView = { spots, rest };
+  const long = "Bartholomew Featherstonehaugh-Cholmondeley’s Extraordinarily Long Adventure";
+  const with_ = (more: Partial<typeof rest>): OurAiView => ({ spots, rest: { ...rest, ...more } });
+</script>
+
+<Story asChild name="OurAi owner"><OurAi {onback} {view} /></Story>
+<Story asChild name="OurAi lead close to the limit"><OurAi {onback} view={with_({ owner: false, spent: 35_000, state: "close" })} /></Story>
+<Story asChild name="OurAi limit reached"><OurAi {onback} view={with_({ spent: 40_000, state: "reached", answers: { decisions: "resting", writer: "resting" } })} /></Story>
+<Story asChild name="OurAi no limit"><OurAi {onback} view={{ spots: [], rest: { ...rest, limit: 0, spent: 0, state: "none", checked: 0, disagreed: 0, answers: { decisions: "resting", writer: "resting" } } }} /></Story>
+<Story asChild name="OurAi checker"><OurAi {onback} view={{ spots, rest: null }} /></Story>
+<Story asChild name="OurAi own"><OurAi {onback} view={{ spots: spots.map((one, n) => ({ ...one, own: (["yours", "on_your_game", "reported"] as const)[n - 1] ?? null })), rest: null }} /></Story>
+<Story asChild name="OurAi all checked"><OurAi {onback} view={{ spots: spots.map((one, n) => ({ ...one, agreed: n !== 2 })), rest: null }} /></Story>
+<Story asChild name="OurAi long"><OurAi {onback} view={{ spots: [spot("b", { thing: { kind: "maker", name: long, words: "a".repeat(200) + " " + "word ".repeat(80), changed: false, href: null } })], rest: null }} /></Story>
+<Story asChild name="OurAi agreeing"><OurAi {onback} {view} sample={{ saving: "yes " + "b".repeat(24) }} /></Story>
+<Story asChild name="OurAi agree failed"><OurAi {onback} {view} sample={{ wrong: "b".repeat(24), says: "We couldn’t confirm your decision. Try again." }} /></Story>
+<Story asChild name="OurAi disagree"><OurAi {onback} {view} sample={{ asking: "b".repeat(24) }} /></Story>
+<Story asChild name="OurAi disagree saving"><OurAi {onback} {view} sample={{ asking: "b".repeat(24), typed: "It was a joke.", saving: "no " + "b".repeat(24) }} /></Story>
+<Story asChild name="OurAi disagree failed"><OurAi {onback} {view} sample={{ asking: "b".repeat(24), typed: "It was a joke.", says: "We couldn’t confirm your decision. Try again." }} /></Story>
+<Story asChild name="OurAi change the limit"><OurAi {onback} {view} sample={{ asking: "limit", typed: "400" }} /></Story>
+<Story asChild name="OurAi limit saved"><OurAi {onback} {view} sample={{ said: "Saved. It's in the record." }} /></Story>

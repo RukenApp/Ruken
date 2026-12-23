@@ -1,14 +1,19 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { noAnswer } from "../../../lib/server/picture-check.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
+import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+import { empty } from "../../actions/actions.ts";
 import { createChecks } from "../../checks/checks.ts";
-import { aiBudget, blot, findingsOf, findingsOn, type AiAbout } from "../../record/record.ts";
+import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, spotChecks, type AiAbout, type SpotCheck } from "../../record/record.ts";
 import { decide } from "../ai/decisions.ts";
-import { bySeen, seenAs, viewOf, type AiView, type Seen } from "../finding.ts";
-import { hiddenPosts, inTurn, isOn, keepFinding, openCases } from "../repository.ts";
+import { bySeen, seenAs, viewOf, type AiView, type Said, type Seen } from "../finding.ts";
+import { may } from "../jobs.ts";
+import { hiddenPosts, inTurn, isOn, judgedThings, keepCheck, keepFinding, keepLimit, lastChanges, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
+import { MOST_CENTS, type Answers, type OurAiView, type Spot } from "./ai.browser.ts";
 import type { HiddenPost } from "./held.browser.ts";
-import { ownFor } from "./record.ts";
-import type { Access } from "./shell.ts";
+import { whyIn } from "./people.ts";
+import { ownFor, pressOf, tooMany } from "./record.ts";
+import type { Access, PressRun } from "./shell.ts";
 
 type Ai = Pick<AppRoot, "ai">;
 /** A case the AI may have looked at. What it said before `since` was about something else. */
@@ -87,3 +92,67 @@ async function look(root: Root, clock: typeof systemClock): Promise<number> {
   if (failed.length) throw new AggregateError(failed, `The staff AI's look went wrong for ${failed.length} of ${asked} cases.`);
   return asked;
 }
+
+/** The five are the week's calls in the order this gives their ids, which are random. It never changes, so neither do they. */
+const SEED = "our-ai";
+/** The limit is close once this much of it is spent. */
+const CLOSE = 0.8;
+/** The states a game sent in has a page in To check for. */
+const OPENS = ["live", "waiting", "taken_off", "sent_back"];
+
+/** Where to open what a call was about. A reported game has a page in Reports only while a report is open. */
+function hrefOf(sent: boolean, { handle, slug, state = "", reported }: Thing) {
+  if (handle) return "/staff/reports/page/" + handle;
+  if (!slug) return null;
+  if (!sent && reported) return "/staff/reports/" + slug;
+  if (!sent && state === "live") return "/g/" + slug;
+  return OPENS.includes(state) ? "/staff/games/" + slug : null;
+}
+
+async function spotOf(access: Access, call: SpotCheck, things: Map<string, Thing>, changes: Map<string, Date>): Promise<Spot> {
+  const { id, at, purpose, agreed, subjectKind, subjectId, verdict, sure, answer } = call;
+  const key = subjectKind + " " + subjectId, thing = things.get(key), changedAt = thing?.changedAt ?? changes.get(key), sent = purpose === "game";
+  return { id, at, agreed, own: await ownFor(access, thing ? await whoseJudged(call) : NOBODYS), would: sent ? "game" : "does",
+    said: viewOf({ verdict: verdict as Said["verdict"], sure: sure ?? 0, saw: answer ?? "" }) as Spot["said"],
+    thing: thing ? { kind: thing.kind, name: thing.name, words: thing.words, changed: !!changedAt && changedAt.toISOString() > at, href: hrefOf(sent, thing) } : null };
+}
+
+/** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */
+export async function ourAi(access: Access): Promise<OurAiView> {
+  const { staff, ai } = access, now = new Date(systemClock.epochMs()), calls = await spotChecks(SEED, now), things = await judgedThings(calls);
+  const changes = await lastChanges(calls.flatMap(({ subjectKind, subjectId }) => subjectKind && subjectId ? [{ kind: subjectKind, id: subjectId }] : []));
+  const spots = await Promise.all(calls.map(call => spotOf(access, call, things, changes)));
+  if (!may(staff.job, staff.ticks, "set_up")) return { spots, rest: null };
+  const { limitMicros, spentMicros, reached } = await aiBudget(now);
+  const answers = ({ name }: { name: string }): Answers => name === "off" || reached ? "resting" : name === "fake" ? "practice" : "working";
+  return { spots, rest: {
+    owner: may(staff.job, staff.ticks, "owner"), limit: Math.floor(limitMicros / MICROS_IN_A_CENT), spent: Math.round(spentMicros / MICROS_IN_A_CENT),
+    state: !limitMicros ? "none" : reached ? "reached" : spentMicros >= limitMicros * CLOSE ? "close" : "fine",
+    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) },
+  } };
+}
+
+const { fresh } = pickStaffWords("en").shell;
+/** The room as it is after a press. One refused because the page was old gets it too. */
+async function roomNow(access: Access, status: number) {
+  if (status === 404 || !await stillHere(access.staff)) return empty(404);
+  const now = await ourAi(access);
+  return status === 409 ? Response.json({ says: fresh, now }, { status }) : Response.json(now);
+}
+
+/** Says whether this person would have done the same as one of the week's five calls, and what they would have said if not. */
+export const checkCall: PressRun = async (access, { agreed, why, ...rest }, { params }) => {
+  const said = why === undefined ? undefined : whyIn(why);
+  if (typeof agreed !== "boolean" || said === null || agreed === !!said || Object.keys(rest).length) return empty(400);
+  const limited = await tooMany(access);
+  if (limited) return limited;
+  const at = new Date(systemClock.epochMs()), call = (await spotChecks(SEED, at)).find(({ id }) => id === params.id);
+  return roomNow(access, call ? await keepCheck(pressOf(access), call, { agreed, why: said, seed: SEED, at }) : 404);
+};
+
+const isCents = (cents: unknown): cents is number => typeof cents === "number" && Number.isInteger(cents) && cents >= 0 && cents <= MOST_CENTS;
+/** Sets the monthly limit, in cents. `was` is the one the person saw. */
+export const setLimit: PressRun = async (access, { cents, was, ...rest }) => {
+  if (!isCents(cents) || !isCents(was) || cents === was || Object.keys(rest).length) return empty(400);
+  return await tooMany(access) ?? roomNow(access, await keepLimit(access.staff, { cents, was, at: new Date(systemClock.epochMs()) }));
+};

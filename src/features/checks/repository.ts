@@ -100,7 +100,8 @@ export const askable = (game: { state: string; pendingSince: Date | null }, { de
   decision === "taken_down" ? game.state === "taken_down"
     : decision === "sent_back" && !game.pendingSince && ["live", "sent_back"].includes(game.state) && !parts.some(({ part }) => part === "page_look");
 
-async function whoseGame(db: Prisma.TransactionClient, where: Prisma.GameWhereUniqueInput): Promise<Whose> {
+/** Whose case a game is: its maker's, everyone's who reported it, and whoever decided first when the maker asks again. */
+export async function whoseGame(db: Tx, where: Prisma.GameWhereUniqueInput): Promise<Whose> {
   const { id, makerUserId, reports } = await db.game.findUniqueOrThrow({ where, select: { id: true, makerUserId: true, reports: { select: { userId: true } } } });
   return { writer: makerUserId, reporters: reports.map(({ userId }) => userId), first: (await openAsk(db, id))?.firstCallById };
 }

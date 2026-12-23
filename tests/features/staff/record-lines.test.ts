@@ -53,6 +53,11 @@ it.each([
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
   [{ actor: "system", action: "sign_in.reset", about: { kind: "account", name: "Ava" } }, "The owner's code app was reset by the reset job"],
   [{ actor: "ai", actorName: null, job: null, action: "ai.decide", about: { kind: "review", name: "Bog Bash" } }, "Ruken AI looked at a review of Bog Bash"],
+  [{ action: "ai.spot_check", about: null, agreed: true }, "Theo agreed with the AI"],
+  [{ action: "ai.spot_check", about: null, agreed: false }, "Theo disagreed with the AI"],
+  [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: true }, "Theo agreed with the call of Sam"],
+  [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: false }, "Theo disagreed with the call of Sam"],
+  [{ action: "ai.limit", about: null, cents: 40_050 }, "Theo set the AI limit to $400.50"],
   [{ action: "account.open", about: { kind: "account", name: null } }, "Theo opened the account of someone who left"],
   [{ action: "account.details", about: { kind: "account", name: null } }, "Theo looked at the details of someone who left"],
   [{ action: "account.ban", about: { kind: "account", name: "Dana" } }, "Theo closed the account of Dana for good"],
@@ -90,6 +95,7 @@ it("finds the actions and the things that words name, as a code or as a line say
   expect(actions("  Take_DOWN ")).toEqual(down);
   expect(actions("sent back")).toEqual(["game.send_back"]);
   expect(actions("signed in")).toEqual(["sign_in"]);
+  expect([actions("agreed with the AI"), actions("disagreed with the AI")]).toEqual([["ai.spot_check"], ["ai.spot_check"]]);
   expect([kinds("review"), kinds("maker's answer"), kinds("account")]).toEqual([["review"], ["answer"], ["account"]]);
   // A name is no action: a match starts where a word does.
   for (const none of ["Rain", "Rain Cats", "ook down", "@account", "%", "_", ""]) expect(codesFor(none, w), none).toEqual({ actions: [], kinds: [] });

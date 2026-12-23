@@ -58,7 +58,8 @@ export async function roomLines(lines: RecordLine[]): Promise<RoomLine[]> {
   return lines.map(({ id, at, actor, actorName, job, action, room, why, doneAlone, subjectKind, subjectId, subjectName, detail }) => ({
     id, at, actor, actorName, job, action, room, why, doneAlone,
     about: subjectKind && { kind: subjectKind, name: subjectName ?? games.get(subjectId!) ?? null },
-    ...action === "staff.look_over" && { agreed: detail?.agreed === true },
+    ...(action === "staff.look_over" || action === "ai.spot_check") && { agreed: detail?.agreed === true },
+    ...action === "ai.limit" && { cents: Number(detail?.cents) },
     ...action.startsWith("staff.") && { gave: detail?.tick ?? detail?.job },
     reasons: action === "game.send_back" ? Object.entries(detail ?? {}).map(([part, code]) => ({ part, code: String(code) }))
       : typeof detail?.reason === "string" ? [{ code: detail.reason }] : [],

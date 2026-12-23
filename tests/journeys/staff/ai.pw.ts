@@ -108,3 +108,46 @@ test("a maker asks a person to look again at new files the AI sent back", async 
     expect((await db.game.findUniqueOrThrow({ where: { slug } })).pendingSince).not.toBeNull();
   } finally { await fixture.finish(); }
 });
+
+test("five calls are checked this week", async ({ page }, info) => {
+  const account = await settingsFixture(page, info, "802"), { db, id, sessionId } = account;
+  const room = page.locator('[data-staff-room="ai"]'), spots = room.locator("[data-spot]");
+  try {
+    await db.staffAssignment.create({ data: { userId: id, role: "curator" } });
+    await passStaffDoor(db, page.context(), id, { id: sessionId }, "checker");
+    await openApp(page, "/staff/ai");
+    await waitForState(room, "ready");
+    await expect(spots).toHaveCount(5);
+    // A Checker checks calls. The limit isn't theirs to see or set.
+    await expect(room.getByText("Spent this month")).toHaveCount(0);
+    expect((await page.request.put("/api/staff/ai/limit", { headers: { origin: "http://localhost:4173" }, data: { cents: 100, was: 500 } })).status()).toBe(404);
+    await checkPage(page);
+
+    // Every layout shares these five, and a call is answered once. Each gives a call the same answer, so whoever is first,
+    // all of them end the same.
+    // The preview's Lead has answered one already.
+    const five = await spots.evaluateAll(all => all.map(one => one.getAttribute("data-spot")!));
+    const answered = (await db.aiSpotCheck.findMany({ where: { aiCallId: { in: five }, checkedById: "seed-staff-lead" } })).map(({ aiCallId }) => aiCallId);
+    const [yes, no] = five.filter(one => !answered.includes(one)) as [string, string];
+    const spot = (which: string) => room.locator(`[data-spot="${which}"]`);
+    if (await spot(yes).getAttribute("data-state") === "open") await spot(yes).getByRole("button", { name: "Agree", exact: true }).click();
+    await waitForState(spot(yes), "agreed");
+    if (await spot(no).getAttribute("data-state") === "open") {
+      await spot(no).getByRole("button", { name: "Disagree", exact: true }).click();
+      const card = page.getByRole("dialog");
+      await card.getByRole("textbox").fill("It was a joke.");
+      await checkPage(page);
+      await card.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(card).toHaveCount(0);
+    }
+    await waitForState(spot(no), "disagreed");
+    expect((await db.aiSpotCheck.findMany({ where: { aiCallId: { in: [yes, no] } }, orderBy: { agreed: "asc" } })).map(({ aiCallId, agreed }) => [aiCallId, agreed]))
+      .toEqual([[no, false], [yes, true]]);
+    // Still said the next time it opens.
+    await openApp(page, "/staff/ai");
+    await waitForState(spot(no), "disagreed");
+  } finally {
+    await takeOffStaff(db, id);
+    await account.finish();
+  }
+});

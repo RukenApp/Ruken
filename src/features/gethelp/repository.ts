@@ -315,7 +315,7 @@ export async function reported(userId: string) {
 const people = { userId: true, reports: { select: { userId: true } } } as const;
 const whose = ({ userId, reports }: Prisma.HelpMessageGetPayload<{ select: typeof people }>): Whose =>
   ({ writer: userId, reporters: reports.map(report => report.userId) });
-export const whoseAnswer = async (id: string) => whose(await prisma().helpMessage.findUniqueOrThrow({ where: { id }, select: people }));
+export const whoseAnswer = async (id: string, db: Prisma.TransactionClient = prisma()) => whose(await db.helpMessage.findUniqueOrThrow({ where: { id }, select: people }));
 
 export async function caseForStaff(userId: string, id: string): Promise<Omit<AnswerCase, "own"> | null> {
   if (!mayReadReports(await staffRolesOf(userId))) return null;

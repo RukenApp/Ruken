@@ -2,13 +2,16 @@ import type { Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
-import type { Decider, HiddenResult } from "../../actions/actions.ts";
-import { DECISION_MS, type createChecks } from "../../checks/checks.ts";
-import { appendRecord, recordAiCall, tell, type NewAiCall } from "../../record/record.ts";
-import { decideHiddenReview, hideReview, whoseReviews } from "../../reviews/reviews.ts";
-import { decideHiddenTalk, hideTalk, whosePosts } from "../../talks/talks.ts";
+import { decided, type Decider, type HiddenResult, type Whose } from "../../actions/actions.ts";
+import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
+import { whoseAnswer } from "../../gethelp/gethelp.ts";
+import { whosePage } from "../../profiles/profiles.ts";
+import { aiBudget, answerSpotCheck, appendRecord, recordAiCall, setAiLimit, tell, type NewAiCall, type SpotCheck } from "../../record/record.ts";
+import { decideHiddenReview, hideReview, whoseReview, whoseReviews } from "../../reviews/reviews.ts";
+import { decideHiddenTalk, hideTalk, whosePost, whosePosts } from "../../talks/talks.ts";
 import { hidesFor, turnsDownFor } from "../finding.ts";
 import type { PostKind } from "../views.ts";
+import { stillOnStaff, type Presser } from "./access.ts";
 import { hiddenIds, type OpenCase } from "./reads.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -20,6 +23,9 @@ export const isOn = async (name: "ai_game_check" | "ai_auto_hide" | "ai_send_bac
 
 const isReview = (kind: PostKind): kind is "review" | "answer" => kind === "review" || kind === "answer";
 const talkOf = (kind: PostKind, id: string) => kind === "talk" ? { talkId: id } : { replyId: id };
+/** Everyone a post is about, from the feature that keeps it. */
+const whoseHidden = (kind: PostKind, id: string, db: Tx = prisma()): Promise<Whose> =>
+  isReview(kind) ? whoseReview(kind, id, db) : whosePost(talkOf(kind, id), db);
 
 const TURN = "api:staff-ai";
 /**
@@ -101,4 +107,74 @@ export const decideHidden = (id: string, by: Decider, keep: boolean, at: Date) =
   await tx.heldPost.update({ where: { id }, data: { decision: keep ? "kept_hidden" : "put_back", decidedAt: at, decidedById: by.actorId } });
   if (!keep) await tell(tx, { userId: result.writer, kind: "post_back", at });
   return result;
+});
+
+type Judged = Pick<SpotCheck, "purpose" | "subjectKind" | "subjectId">;
+/** What the AI judged, as it is now. When a game or page changed is `lastChanges`' to say. `reported` is whether a report on a game is still open. */
+export type Thing = { kind: "game" | "page" | "maker" | "player" | PostKind; name: string; words: string; changedAt?: Date; slug?: string; state?: string; reported?: boolean; handle?: string };
+const lines = (...said: (string | null)[]) => said.filter(Boolean).join("\n");
+/** The things these calls were about, by kind and id. One that was deleted has none. */
+export async function judgedThings(calls: Judged[], db: Tx = prisma()): Promise<Map<string, Thing>> {
+  const post = { words: true, changedAt: true } as const;
+  const ids = (...kinds: string[]) => ({ in: [...new Set(calls.flatMap(({ subjectKind, subjectId }) => subjectId && kinds.includes(subjectKind ?? "") ? [subjectId] : []))] });
+  const games = await db.game.findMany({ where: { id: ids("game") }, select: { id: true, name: true, slug: true, state: true, oneLine: true, about: true,
+    reports: { select: { userId: true }, take: 1 } } });
+  const pages = await db.makerPage.findMany({ where: { userId: ids("page") }, select: { userId: true, name: true, handle: true, oneLine: true, links: { select: { title: true, url: true } } } });
+  const reviews = await db.playerReview.findMany({ where: { id: ids("review", "answer") }, select: { id: true, ...post, game: on, answer: { select: post } } });
+  const talks = await db.talk.findMany({ where: { id: ids("talk") }, select: { id: true, title: true, body: true, changedAt: true, game: on } });
+  const replies = await db.talkReply.findMany({ where: { id: ids("reply") }, select: { id: true, ...post, talk: { select: { game: on } } } });
+  const messages = await db.helpMessage.findMany({ where: { id: ids("message") }, select: { id: true, words: true, fromMaker: true, thread: { select: { game: on } } } });
+  return new Map<string, Thing>([
+    ...games.map(({ id, oneLine, about, reports, ...game }): [string, Thing] =>
+      ["game " + id, { kind: "game", words: lines(oneLine, about), reported: !!reports.length, ...game }]),
+    ...pages.map(({ userId, oneLine, links, ...page }): [string, Thing] =>
+      ["page " + userId, { kind: "page", words: lines(oneLine, ...links.map(({ title, url }) => title + " " + url)), ...page }]),
+    ...reviews.flatMap(({ id, words, changedAt, game: { name }, answer }): [string, Thing][] => [
+      ["review " + id, { kind: "review", name, words: words ?? "", changedAt }], ...answer ? [["answer " + id, { kind: "answer", name, ...answer }] as [string, Thing]] : []]),
+    ...talks.map(({ id, title, body, changedAt, game: { name } }): [string, Thing] => ["talk " + id, { kind: "talk", name, words: lines(title, body), changedAt }]),
+    ...replies.map(({ id, talk: { game: { name } }, ...reply }): [string, Thing] => ["reply " + id, { kind: "reply", name, ...reply }]),
+    ...messages.map(({ id, words, fromMaker, thread: { game: { name } } }): [string, Thing] => ["message " + id, { kind: fromMaker ? "maker" : "player", name, words }]),
+  ]);
+}
+
+/** Everyone a call was about, from the feature that keeps the thing. Who reported a game counts only for its reports. */
+export async function whoseJudged({ purpose, subjectKind, subjectId: id }: Judged, db: Tx = prisma()): Promise<Whose> {
+  if (!id) return NOBODYS;
+  switch (subjectKind) {
+    case "game": return { ...await whoseGame(db, { id }), ...purpose === "game" && { reporters: [] } };
+    case "page": return whosePage(id, db);
+    case "message": return whoseAnswer(id, db);
+    default: return whoseHidden(subjectKind as PostKind, id, db);
+  }
+}
+/** Of a thing that was deleted nobody can say whose it was. */
+export const NOBODYS: Whose = { writer: "", reporters: [] };
+
+/** Money in the record is in cents, and the budget is in micros. */
+export const MICROS_IN_A_CENT = 10_000;
+const byline = ({ userId, job }: Presser) => ({ actor: "person" as const, actorId: userId, job });
+
+/**
+ * Keeps whether a person agreed with one of the week's five calls. 404 when it is none of them or was about something of their
+ * own, and 409 when someone has said already.
+ */
+export const keepCheck = (by: Decider, call: SpotCheck, { agreed, why, seed, at }: { agreed: boolean; why?: string; seed: string; at: Date }) =>
+  prisma().$transaction(async tx => {
+    const press = await decided(tx, by, (await judgedThings([call], tx)).size ? await whoseJudged(call, tx) : NOBODYS);
+    if (!press) return 404;
+    const aiCallId = call.id, result = await answerSpotCheck(tx, { aiCallId, checkedById: press.actorId, agreed, seed, now: at });
+    if (typeof result === "number") return result;
+    await appendRecord(tx, { actor: "person", ...press, at, action: "ai.spot_check", room: "ai", aiCallId, why, detail: { agreed } });
+    return 200;
+  });
+
+/** Sets what the AI may cost in a month. 409 when the limit is no longer the one the person saw. */
+export const keepLimit = (by: Presser, { cents, was, at }: { cents: number; was: number; at: Date }) => prisma().$transaction(async tx => {
+  if (!await stillOnStaff(tx, by)) return 404;
+  // Two changes at once take turns, so the second sees the first.
+  await tx.$queryRaw`SELECT month FROM "AiBudget" ORDER BY month DESC LIMIT 1 FOR UPDATE`;
+  if ((await aiBudget(at, tx)).limitMicros !== was * MICROS_IN_A_CENT) return 409;
+  await setAiLimit(tx, { limitMicros: cents * MICROS_IN_A_CENT, changedById: by.userId, now: at });
+  await appendRecord(tx, { ...byline(by), at, action: "ai.limit", room: "ai", detail: { cents, was } });
+  return 200;
 });

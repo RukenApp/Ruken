@@ -83,7 +83,7 @@ describe("a staff press", () => {
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {
     const { press, action, make, again, same, alone, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
-    const { params, body, stale, subject, why, detail } = await make(db, {});
+    const { params, body, stale, subject, why, detail, aiCallId } = await make(db, {});
     const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = by ?? allowed.at(-1)!, actorId = "job-" + who;
 
     for (const job of [null, ...jobs.filter(job => !allowed.includes(job))])
@@ -108,7 +108,7 @@ describe("a staff press", () => {
     const written = await lines();
     expect(written).toEqual([{
       id: expect.any(String), at: expect.any(Date), actor: "person", actorId, job: who, action, room: room ?? (press.includes("/games/") ? "games" : "reports"),
-      subjectKind: subject?.kind ?? null, subjectId: subject?.id ?? null, why: why ?? null, doneAlone: false, aiCallId: null, detail: detail ?? null,
+      subjectKind: subject?.kind ?? null, subjectId: subject?.id ?? null, why: why ?? null, doneAlone: false, aiCallId: aiCallId ?? null, detail: detail ?? null,
     }]);
     expect(Math.abs(written[0]!.at.getTime() - start)).toBeLessThan(30_000);
     const after = await everything(db);

@@ -4,4 +4,4 @@ export { standing, heldParts, type Case } from "./review.ts";
 export * from "./staff.ts";
 export * from "./review-order.ts";
 export type * from "./ports.ts";
-export { checksRepository, DECISION_MS } from "./repository.ts";
+export { checksRepository, DECISION_MS, whoseGame } from "./repository.ts";
