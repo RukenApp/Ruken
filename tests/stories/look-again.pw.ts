@@ -68,6 +68,18 @@ test("an ask says when it is one too many, and when there is nothing left to ask
   await expect(card.getByRole("textbox")).toHaveValue("I drew it myself.");
 });
 
+test("a refusal that says why is shown in its own words, beside the button", async ({ page }) => {
+  await open(page, "Cards/Shared cards", "LookAgain, asked before");
+  await page.setViewportSize({ width: 844, height: 390 });
+  const card = page.getByRole("dialog"), alert = card.getByRole("alert");
+  const said = "You can ask us to look again once each time we send a game back or take it down.";
+  await expect(alert).toHaveText(said);
+  await card.getByRole("button", { name: "Send" }).click();
+  await expect(alert).toHaveText(said);
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await expect(card.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
 test("a second look leaves the list once it is answered, and the focus is on what happened", async ({ page }) => {
   const sent: string[] = [];
   let status = 0;
