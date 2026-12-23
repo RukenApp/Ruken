@@ -40,6 +40,7 @@ async function decider(page: Page, info: TestInfo, area: string, job: "lead" | "
 /** A hold and a strike hold on to their account, so they go before it does. */
 async function forget(db: Awaited<ReturnType<typeof settingsFixture>>["db"], userId: string) {
   await db.moderationNotice.deleteMany({ where: { userId } });
+  await db.inboxState.deleteMany({ where: { userId } });
   await db.accountHold.deleteMany({ where: { userId } });
   await db.accountStrike.deleteMany({ where: { userId } });
 }
