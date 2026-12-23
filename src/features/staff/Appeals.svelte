@@ -14,6 +14,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import KeepClear from "./KeepClear.svelte";
   import { LOOK_WHY_LONGEST, type LookRow, type LookView } from "./rooms/appeals.browser.ts";
   import { accountAddress } from "./rooms/find.browser.ts";
   import StaffPage from "./StaffPage.svelte";
@@ -78,6 +79,7 @@
   }
 </script>
 
+<KeepClear />
 <StaffPage title={w.title} room="reports" back="/staff/reports" phase={rows.length ? "ready" : "empty"} {onback} blocked={!!open}>
   <p>{w.line}</p>
   {#if said}<p role="status" tabindex="-1" bind:this={news}>{said}</p>{/if}
