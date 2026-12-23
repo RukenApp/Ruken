@@ -57,7 +57,7 @@ const codes = (rows: { code: string }[]) => rows.map(({ code }) => code);
 
 it("puts a season still on sale first, and up to three extras that can be bought after it", () => {
   const store: Store = { state: "open", step: "card", rows: [pass("old", "2026-12-14", true), row("a"), row("b"), row("c"), row("d"), pass("new", "2027-01-31")] };
-  const tile = tileOf(store, "Pixel Fern", w, "en"), page = pageOf(store, "Pixel Fern", w, "en");
+  const tile = tileOf(store, "Pixel Fern", w, "en")!, page = pageOf(store, "Pixel Fern", w, "en");
   expect(tile).toMatchObject({ state: "ready", line: "Extras from Pixel Fern", more: "All 6 extras", pass: { code: "new", kicker: "Season pass", note: "Until January 31, 2027", action: "Buy new · $2.99" } });
   expect(codes(tile.extras)).toEqual(["a", "b", "c"]);
   expect(tile.extras[0]).toMatchObject({ state: "buy", action: "Buy · $2.99" });
@@ -73,6 +73,14 @@ it("leads with the season that ended last when none is on sale, and an owner sti
   });
 });
 
+it("leaves the store out of the game page while there is nothing in it, and shows a person what they own", () => {
+  for (const state of ["open", "paused", "store-off"] as const) {
+    expect(tileOf({ state, step: "card", rows: [] }, "Fern", w, "en"), state).toBeNull();
+    expect(tileOf({ state, step: "none", rows: [row("a", { owned: true })] }, "Fern", w, "en"), state)
+      .toMatchObject({ more: "1 extra", extras: [{ code: "a", state: "owned", action: "You have this" }] });
+  }
+});
+
 it("says why nothing can be bought, and draws no Buy", () => {
   const rows = [row("a"), row("b", { owned: true })];
   for (const state of ["paused", "store-off"] as const) {
@@ -81,10 +89,8 @@ it("says why nothing can be bought, and draws no Buy", () => {
     expect(page.extras.map(one => [one.state, one.action])).toEqual([["price-only", "$2.99"], ["owned", "You have this"]]);
   }
   const none = { state: "none", heading: "No extras yet", line: "Fern hasn't added any." };
-  for (const state of ["open", "paused"] as const) {
-    expect(tileOf({ state, step: "card", rows: [] }, "Fern", w, "en")).toMatchObject({ ...none, more: undefined });
+  for (const state of ["open", "paused"] as const)
     expect(pageOf({ state, step: "card", rows: [] }, "Fern", w, "en")).toMatchObject({ ...none, last: undefined });
-  }
-  expect(tileOf({ state: "store-off", step: "none", rows: [] }, "Fern", w, "en")).toMatchObject({ state: "store-off", heading: w.paused });
+  expect(pageOf({ state: "store-off", step: "none", rows: [] }, "Fern", w, "en")).toMatchObject({ state: "store-off", heading: w.paused });
   expect(failedStore(w)).toMatchObject({ state: "failed", heading: "The store didn't load", extras: [] });
 });

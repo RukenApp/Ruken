@@ -591,7 +591,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`
 - `tests/journeys/store/store.pw.ts` › `a season that ended says so`
-- `tests/journeys/store/store.pw.ts` › `a game with nothing to sell says so`
+- `tests/journeys/store/store.pw.ts` › `a game with nothing to sell has no store on its page`
 - What is on sale, what Buy does for each person, and what the tile and the page say: `tests/features/store/shop.test.ts`.
 - Age, a block, a game that left, one query, and no trace of a store while buying is off: `tests/features/store/store.pg.ts`.
 - Every state at the four layouts: the stories of `Games/Store`, checked by `tests/stories/store.pw.ts` and the catalogue.

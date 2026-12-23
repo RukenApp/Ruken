@@ -78,7 +78,6 @@
 <Story asChild name="tile season over">{@render onGame("season over")}</Story>
 <Story asChild name="tile paused">{@render onGame("paused")}</Story>
 <Story asChild name="tile store-off">{@render onGame("store-off")}</Story>
-<Story asChild name="tile none">{@render onGame("none")}</Story>
 <Story asChild name="tile failed">{@render onGame("failed")}</Story>
 <Story asChild name="page ready">{@render onPage("ready")}</Story>
 <Story asChild name="page ready Wada">{@render onPage("ready", true)}</Story>

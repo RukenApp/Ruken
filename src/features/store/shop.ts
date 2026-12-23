@@ -41,8 +41,9 @@ export async function storeOf(slug: string, viewer: Viewer | null, { payments, p
   const game = await shelfOf(slug, viewer?.userId ?? null), now = new Date(clock.epochMs());
   if (!game?.ageRating || !sells(game, now) || !visibleAges(viewer).includes(game.ageRating)) return null;
   const state = game.storeOff ? "store-off" : paused ? "paused" : "open";
-  // Besides what is on sale, a season that is over stays, to say so. While this game's store is off, people see only what they own.
-  const shown = game.extras.filter(extra => onSale(extra, game, now) || !extra.offAt && (extra.owned || !game.storeOff && isOver(extra, now)));
+  // After what is on sale comes what this person owns, though it was taken out or the store is off, and a season that is over, to say so.
+  const sold = game.extras.filter(extra => onSale(extra, game, now));
+  const shown = [...sold, ...game.extras.filter(extra => !sold.includes(extra) && (extra.owned || !extra.offAt && !game.storeOff))];
   return {
     state, step: buyStep(state, game, viewer, now),
     rows: shown.map(extra => ({

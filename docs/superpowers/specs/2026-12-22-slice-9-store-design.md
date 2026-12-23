@@ -142,15 +142,15 @@ Each `api/make` command has a twin under `/api/v1/games/[game]/`, addressed by t
 
 ### 2.1 What a person sees
 
-- **The tile** (`GamePageScreen.svelte`, a new `store` snippet): `Extras from Pixel Fern`, the season pass first with its last day, then up to three extras, then `All 5 extras`. A phone held upright shows the pass and `All 5 extras` only. The tile leaves out the extras of a season that is over. A game with no extras draws `No extras yet` / `Pixel Fern hasn't added any.`
-- **The page** `/g/<game>/store`: the pass on top with `Pay once. It never renews, and it's yours to keep.`; `More extras` under it; each with its picture, name, what players get, price and one button. When a game has more than one pass, the one still on sale leads, or else the one that ended last, and the others are with the extras. The last line is `Extras can't be refunded, so check before you buy.`
+- **The tile** (`GamePageScreen.svelte`, a new `store` snippet): `Extras from Pixel Fern`, the season pass first with its last day, then up to three extras, then `All 5 extras`. A phone held upright shows the pass and `All 5 extras` only. The tile leaves out the extras of a season that is over. **While there is nothing in it for this person, the game page has no store at all** (owner, 2026-12-23): no extra on sale, no season to say is over, and nothing they own. Someone who owns an extra still sees it here, also after it was taken out.
+- **The page** `/g/<game>/store`: the pass on top with `Pay once. It never renews, and it's yours to keep.`; `More extras` under it; each with its picture, name, what players get, price and one button. When a game has more than one pass, the one still on sale leads, or else the one that ended last, and the others are with the extras. The last line is `Extras can't be refunded, so check before you buy.` Going straight to the page of a game with nothing in its store shows `No extras yet` / `Pixel Fern hasn't added any.`
 - **One button each**: `Buy · $2.99`, or `You have this`. A pass past its last day says `This season is over. Everyone who bought it keeps every level.` and has no button; an owner still sees `You have this`.
 - **Buying is off**, by Ruken's own switch or for this game: `Buying is off for a bit.`, and prices with no button. While this game's store is off, people see only what they own.
 - **Failed**: `The store didn't load`, with Try again. The rest of the game page is not affected.
 
 ### 2.2 What is on sale
 
-One function, `onSale(extra, game, now)` in `src/features/store/shop.ts`, decides it, and both the read and the purchase call it. The read also shows a season that is over, and what the person owns. On sale means the game is `live` and out, and isn't held by `ruken-custodian` (Ruken's own games, and those of a maker who left); `offAt` is null; the pass's `lastDay` has not ended in Chicago; the game has no `GameStoreOff` row. A read touches `GameExtra`, which holds only what a person at Ruken accepted. A waiting or refused version lives in `ExtraDraft` and is never read for a player.
+One function, `onSale(extra, game, now)` in `src/features/store/shop.ts`, decides it, and both the read and the purchase call it. The read also shows, after those, what the person owns, even if it was taken out, and a season that is over. On sale means the game is `live` and out, and isn't held by `ruken-custodian` (Ruken's own games, and those of a maker who left); `offAt` is null; the pass's `lastDay` has not ended in Chicago; the game has no `GameStoreOff` row. A read touches `GameExtra`, which holds only what a person at Ruken accepted. A waiting or refused version lives in `ExtraDraft` and is never read for a player.
 
 `storeOf(slug, viewer, { payments, paused })` answers `null` while the payments adapter is `off`, before any query, and for a game that isn't live, isn't out, sells nothing or is hidden from this person by its age. Otherwise it gives `step`, the answer of `buyStep()`, rows of `{ code, id, kind, name, says, picture, priceCents, version, lastDay, owned, over }` and one state for the store: `open`, `paused` (Ruken turned buying off), or `store-off` (this game's store). It uses the game page's own age rule: an 18+ game's extras reach only a grown-up, whose Buy asks for the age check first if they haven't had it, and a 13 to 15 year old never sees a 16+ game's. A block changes nothing here, as on the game page.
 
@@ -160,7 +160,7 @@ The game page adds one query, in the same `Promise.all` as the reviews and talks
 
 While the adapter is `off`, which is production until paid launch, a player finds no trace of the store (decision 2):
 
-- The game page draws no tile, not even `No extras yet`, and its data holds no extra and no price.
+- The game page draws no tile, and its data holds no extra and no price.
 - `/g/<game>/store` and `GET /api/games/[slug]/extras` answer `404`.
 - The paused card has no `Extras` button, and a game's `ruken:buy` is ignored.
 - Someone who owns an extra still has it: it is in What you own, and the game is still told.
@@ -635,7 +635,7 @@ Each rule has a mutation that makes it fail.
 
 | Where | States |
 |---|---|
-| `data-store="tile"`, `"page"` | `ready`, `none`, `paused`, `store-off`, `failed`; nothing is drawn while buying is `off` |
+| `data-store="tile"`, `"page"` | `ready`, `none` (the page only), `paused`, `store-off`, `failed`; nothing is drawn while buying is `off`, and no tile while there is nothing in it |
 | `data-extra` (one row) | `buy`, `owned`, `season-over`, `price-only` (paused, or the maker's own game) |
 | `BuyCard` | the payment machine's states |
 | `data-extras` (while playing) | `loading`, `ready`, `failed` |
@@ -875,7 +875,7 @@ Every row is in merge order by the graph, so no two of its units are ever open a
 
 Under `## Store (slice 9)`:
 
-- the store: `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`, `a season that ended says so`, `a game with nothing to sell says so`
+- the store: `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`, `a season that ended says so`, `a game with nothing to sell has no store on its page`
 - buying: `tests/journeys/store/buy.pw.ts` › `a member buys an extra once`, `a declined card takes nothing and can be tried again`, `a signed-out person signs in and comes back to the store`, `an extra is bought with keys alone`, `an extra is bought with a gamepad`
 - playing: `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`, `a game opens the buy card and only the person can pay`
 - the kit: `tests/journeys/store/kit.pw.ts` › `a game loads the kit from Ruken's address and its Sound button works`, `a game that never took sound shows no Sound button`
