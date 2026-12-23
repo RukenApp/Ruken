@@ -159,7 +159,7 @@ test("a gamepad's first press lands on each blue button, and Choose copies the P
     await openApp(page, path);
     await pageHasSettled(page);
     await pressPad(page, PAD.down);
-    await expect(page.locator("[data-pad-first]")).toBeFocused();
+    await expect(body(page).locator("[data-pad-first]")).toBeFocused();
   }
   await pressPad(page, PAD.a);
   await expect(page.locator("body")).toHaveAttribute("data-copied", w.press.paragraph);
@@ -171,7 +171,7 @@ test("the blue button of About, News, a post and the Press kit is on the first s
     await page.setViewportSize(own);
     await openApp(page, path);
     await pageHasSettled(page);
-    const main = page.locator("[data-pad-first]");
+    const main = body(page).locator("[data-pad-first]");
     await expect(main).toHaveCount(1);
     await expect(main).toHaveCSS("background-color", "rgb(0, 110, 184)");
     await expect(main).toBeInViewport({ ratio: 1 });
