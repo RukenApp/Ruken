@@ -14,7 +14,7 @@ import {
   listPreviewKeys,
   shouldUpload,
   lastWeek,
-  CLIPS, HELD_CLIP, TASTES, REVIEWS, TALKS, REPLIES, HELP_THREADS, HELP_MESSAGES, MOD_ADDRESSED, CASE_PEOPLE,
+  CLIPS, HELD_CLIP, TASTES, REVIEWS, TALKS, REPLIES, HELP_THREADS, HELP_MESSAGES, MOD_ADDRESSED, CASE_PEOPLE, WEEK_PERSON,
   GAMES,
   STUDIO_GAMES,
   MAKERS,
@@ -108,8 +108,8 @@ describe("what the seed puts in", () => {
   });
 
   it("gives every route-addressed fixture a fixed id the router accepts", () => {
-    const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES, ...MOD_ADDRESSED, ...CASE_PEOPLE];
-    expect(new Set(rows.map(row => row.id)).size).toBe(69);
+    const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES, ...MOD_ADDRESSED, ...CASE_PEOPLE, WEEK_PERSON];
+    expect(new Set(rows.map(row => row.id)).size).toBe(76);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 
