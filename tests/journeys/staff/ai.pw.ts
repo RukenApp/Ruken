@@ -109,7 +109,7 @@ test("a maker asks a person to look again at new files the AI sent back", async 
 });
 
 test("five calls are checked this week", async ({ page }, info) => {
-  const account = await settingsFixture(page, info, "897"), { db, id, sessionId } = account;
+  const account = await settingsFixture(page, info, "944"), { db, id, sessionId } = account;
   const room = page.locator('[data-staff-room="ai"]'), spots = room.locator("[data-spot]");
   try {
     await db.staffAssignment.create({ data: { userId: id, role: "curator" } });
