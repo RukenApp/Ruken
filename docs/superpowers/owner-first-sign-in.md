@@ -16,7 +16,7 @@ How the Owner gets in to `/staff` the first time. There is one Owner, and a job 
 ```sh
 read -rs JOBS_SECRET
 read -rs OWNER_PHONE
-printf 'authorization: Bearer %s' "$JOBS_SECRET" | curl -sS -w '\n%{http_code}\n' -X POST -H @- -H "content-type: application/json" --data-binary @<(printf '{"phone":"%s"}' "$OWNER_PHONE") "${ACTIVE_ORIGIN:?}/jobs/first-owner"
+printf 'header = "authorization: Bearer %s"\ndata = "{\\"phone\\":\\"%s\\"}"\n' "$JOBS_SECRET" "$OWNER_PHONE" | curl -sS -w '\n%{http_code}\n' -H "content-type: application/json" -K - "${ACTIVE_ORIGIN:?}/jobs/first-owner"
 unset JOBS_SECRET OWNER_PHONE
 ```
 
