@@ -19,6 +19,7 @@ import { TestClock } from "../support/test-clock.ts";
 import { createFakeLinkChecker } from "../../src/lib/server/link-check.ts";
 import { createFakePictureChecker } from "../../src/lib/server/picture-check.ts";
 import { holdingPictures } from "../support/holding-pictures.ts";
+import { chunk, PLACE, pngFile } from "../support/picture-files.ts";
 import { finishGitHub, startGitHub } from "../../src/features/gamefiles/gamefiles.ts";
 import { createChecks } from "../../src/features/checks/checks.ts";
 import { undoTakeDown } from "../../src/features/games/games.ts";
@@ -234,7 +235,7 @@ it("says a new picture is being checked, and answers the page's old fields as be
   const authorization = await computer(owner);
   const dir = mkdtempSync(join(tmpdir(), "ruken-held-"));
   const picture = join(dir, "moon.png");
-  writeFileSync(picture, png);
+  writeFileSync(picture, pngFile({ width: 1280, height: 768, before: [chunk("tEXt", PLACE)] }));
   writeFileSync(join(dir, "key"), authorization.slice("Bearer ".length));
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
   const origin = "http://localhost:" + server.port;
@@ -249,11 +250,13 @@ it("says a new picture is being checked, and answers the page's old fields as be
   const read = async () => (await dispatch(new Request(apiUrl + "page", { headers: { authorization } }))).json();
   try {
     expect(await cli("page", "photo", picture)).toContain("Photo: added");
+    expect(await picturesWith("photos/", PLACE)).toEqual([]);
     const before = await read();
     expect(before).toMatchObject({ photo: expect.stringMatching(/^\/media\/photos\//), photoCheck: "none", banner: null, bannerCheck: "none" });
     root.pictures = holdingPictures;
     expect(await cli("page", "photo", picture)).toContain("Photo: being checked");
     expect(await cli("page", "banner", picture)).toContain("Banner: being checked");
+    expect(await picturesWith("pages/banners/", PLACE)).toEqual([]);
     expect(await cli("page")).toContain("Photo: being checked");
     expect(await read()).toEqual({ ...before, photoCheck: "held", bannerCheck: "held" });
     await db.prisma.mediaCheck.updateMany({ where: { ownerId: owner, state: "held" }, data: { state: "refused", why: "other", decidedById: "checker" } });
@@ -303,7 +306,15 @@ const fields = { about: "A race through space.", kind: "racing", plays: "touch",
   languages: "en", offline: "yes", alsoTrue: "one_hand", madeWith: "godot", release: "now" };
 const content = { fighting: "none", scary: "none", language: "none", drugs: "none",
   nudity: "none", gambling: "none", jokes: "none", lootBoxes: "none" };
-const png = Buffer.from("89504e470d0a1a0a0000000d494844520000050000000300", "hex");
+const png = pngFile({ width: 1280, height: 768 });
+/** The stored pictures that still hold these words, of at least one that is stored. */
+async function picturesWith(folder: string, words: string) {
+  const { files } = root, keys = await files.list(folder), found: string[] = [];
+  expect(keys, folder).not.toEqual([]);
+  for (const key of keys)
+    if (Buffer.from(await new Response((await files.get(key))!.body).arrayBuffer()).includes(words)) found.push(key);
+  return found;
+}
 
 async function makerJourney(cli: (command: string, input?: string, exit?: number) => Promise<string>, origin: string, key: string, dir: string) {
   const slug = "moon-run";
@@ -757,6 +768,7 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
     for (let n = 0; n < 3; n++)
       expect(await call("add_picture", { game, file: photo })).toContain("position " + n);
     expect(await call("list_pictures", { game })).toContain("bytes");
+    expect(await picturesWith("pictures/", secret)).toEqual([]);
     expect(await terminal("agree", "yes")).toContain("You have agreed");
     expect(await call("send_for_review", { game })).toContain("waits for review");
     const waiting = await call("show_game", { game });
@@ -790,6 +802,7 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
     expect(await call("set_page", { sections: ["reviews", "links"] })).toContain("Sections: reviews, links");
     expect(await call("set_page", { sections: [] })).toContain("Sections: none");
     expect(await call("set_banner", { game, file: photo })).toContain("check");
+    expect(await picturesWith("pictures/", secret)).toEqual([]);
     expect(await call("set_banner", { game, file: "remove" })).toContain("Saved");
     await call("set_answer", { game, question: "about", value: "A new race." });
     expect(await call("send_new_version", { game })).toContain("new version waits");

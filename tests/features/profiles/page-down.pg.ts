@@ -13,6 +13,7 @@ import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createFakePictureChecker } from "../../../src/lib/server/picture-check.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { jpegFile } from "../../support/picture-files.ts";
 import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -193,7 +194,7 @@ it("keeps the pictures of a page Ruken took down from everyone but its owner and
 });
 
 it("keeps a picture private when its owner changes or removes it while the page is down, until its file is gone", async () => {
-  const files = new MemoryFileStore(), { id: pageId } = await page(), jpeg = { bytes: new Uint8Array([255, 216, 255]), contentType: "image/jpeg" };
+  const files = new MemoryFileStore(), { id: pageId } = await page(), jpeg = { bytes: jpegFile(), contentType: "image/jpeg" };
   const failing = { put: files.put.bind(files), delete: async () => { throw new Error("The store is down"); } } as unknown as FileStore;
   const edit = (store: FileStore) => pageEditor(owner, store, { pictures: createFakePictureChecker(), links: createFakeLinkChecker() }, editorRepository(owner, db, clock));
   const see = async (key: string, viewer: string | null) => inside(async () => (await media({ params: { key }, request: new Request("https://example.test/media/" + key),

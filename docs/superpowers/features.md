@@ -129,6 +129,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-signin.pw.ts` › `sign in works for existing accounts, pauses after ten wrong tries, and password reset by text signs back in`
 - `tests/journeys/accounts-signup.pw.ts` › `an adult visitor signs up with code, name, handle suggestions, and country then returns to their destination`
 - `tests/journeys/accounts-signup.pw.ts` › `an under-13 birth date shows the age refusal and stores nothing`
+- `tests/journeys/accounts-signup.pw.ts` › `a 13-year-old in Quebec sees the age refusal, which says 14, and nothing is stored or texted`
+- The youngest age is 13, and 14 in Quebec, on the server and at Chicago midnight on the birthday. Canada asks for the province before the text. A 13-year-old's account can't move to Quebec: `tests/features/accounts/accounts.pg.ts` and `tests/features/accounts/age.test.ts`
 - `tests/journeys/accounts-signup.pw.ts` › `a closed country shows Tell me when and records the waitlist request without texting`
 
 - First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`
@@ -491,6 +493,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/people/checks.pw.ts` › `a new picture says it is being checked, and visitors keep seeing the old one`
 - `tests/journeys/people/checks.pw.ts` › `a picture we couldn't use says why and asks for another`
 - `tests/journeys/people/checks.pw.ts` › `a new link is left off the page until it is checked`
+- Every photo, banner and game picture is cleaned of extra data on the server before it is checked or stored, and looks the same: `tests/lib/files/picture.test.ts`, `tests/stories/pictures.pw.ts`. A colour profile keeps its colours and loses its date, its words and the names in it. An Ultra HDR photo keeps the photo and loses the part that makes some screens brighter.
 - Everything a check held waits in one room, the longest wait first. Each decision writes its line and its notice with the change: `tests/features/staff/held.pg.ts`.
 - What has the focus in that room stays in sight, comes back to the button pressed, and only that button says it is saving: `tests/stories/held.pw.ts`.
 - `tests/journeys/staff/held.pw.ts` › `a new picture is checked before anyone else sees it`
