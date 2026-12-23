@@ -2,6 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
+import { whole } from "../../../lib/server/whole.ts";
 import { heldAt, undoHold, undoStrike } from "../../accounts/accounts.ts";
 import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type LookKind, type Whose } from "../../actions/actions.ts";
 import { calledByNobody } from "../../checks/checks.ts";
@@ -68,14 +69,14 @@ async function postOf(db: Tx, kind: PostKind, id: string) {
   if (kind === "review") return db.playerReview.findUnique({ where: { id }, select: { ...hidden, words: true, game } });
   if (kind === "answer") {
     const row = await db.reviewAnswer.findUnique({ where: { reviewId: id }, select: { ...hidden, words: true, review: { select: { game } } } });
-    return row && { ...row, game: row.review.game };
+    return whole(row, "review") ? { ...row, game: row.review.game } : null;
   }
   if (kind === "talk") {
     const row = await db.talk.findUnique({ where: { id }, select: { ...hidden, title: true, body: true, game } });
     return row && { ...row, words: [row.title, row.body].filter(Boolean).join("\n") };
   }
   const row = await db.talkReply.findUnique({ where: { id }, select: { ...hidden, words: true, talk: { select: { game } } } });
-  return row && { ...row, game: row.talk.game };
+  return whole(row, "talk") ? { ...row, game: row.talk.game } : null;
 }
 
 /**
@@ -103,7 +104,8 @@ async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise
   if (kind === "page") {
     const row = await db.pageTakedown.findFirst({ where: { id, liftedAt: null },
       select: { pageUserId: true, reason: true, note: true, byId: true, at: true, wasUp: true, page: { select: { makerPage: { select: { handle: true } } } } } });
-    return row && { owner: row.pageUserId, first: [row.byId], at: row.at, reason: row.reason, note: row.note, power: "reports", room: "reports",
+    if (!whole(row, "page")) return null;
+    return { owner: row.pageUserId, first: [row.byId], at: row.at, reason: row.reason, note: row.note, power: "reports", room: "reports",
       subject: { subjectKind: "page", subjectId: row.pageUserId }, shown: null, handle: row.page.makerPage?.handle, wasOff: row.wasUp === false };
   }
   if (kind === "game") {

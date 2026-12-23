@@ -3,6 +3,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { whole } from "../../lib/server/whole.ts";
 import { actionLimit, decided, holdTold, ownOf, recordOutcomes, reportedSince, waitingSince, fingerprint, receipted, type Decider, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
 import { staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
@@ -307,7 +308,7 @@ export async function reported(userId: string) {
   const rows = await prisma().helpMessage.findMany({ where: pending, orderBy: latest,
     select: { id: true, words: true, userId: true, fromMaker: true, thread: { select: { game: { select: { name: true } } } },
       reports: { where: active, select: { userId: true, madeAt: true } } } });
-  return rows.map(({ id, words, userId: writer, fromMaker, thread, reports }) =>
+  return rows.filter(row => whole(row, "thread")).map(({ id, words, userId: writer, fromMaker, thread, reports }) =>
     ({ id, from: from(fromMaker), words: [...words].slice(0, 140).join(""), game: thread.game.name, ...waitingSince(reports),
       own: ownOf(whose({ userId: writer, reports }), userId) }));
 }
@@ -324,7 +325,7 @@ export async function caseForStaff(userId: string, id: string): Promise<Omit<Ans
       thread: { select: { user: { select: summary.user.select }, game: { select: { name: true, slug: true,
         maker: { select: { name: true, makerPage: { select: { name: true } } } } } } } },
       reports: { where: active, select: { reason: true, note: true } } } });
-  if (!row?.reports.length) return null;
+  if (!whole(row, "thread") || !row.reports.length) return null;
   const { words, madeAt, threadId, reports, fromMaker, thread: { user, game: { maker, ...game } } } = row;
   const messages = await prisma().helpMessage.findMany({ where: { threadId,
     OR: [{ madeAt: { lt: madeAt } }, { madeAt, id: { lt: id } }] },

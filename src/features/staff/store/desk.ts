@@ -1,6 +1,7 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter, type RateLimitResult } from "../../../lib/server/rate-limit.ts";
+import { whole } from "../../../lib/server/whole.ts";
 import { WAITING } from "../../profiles/profiles.ts";
 import { appendRecord, recordAiCall, recordLines, type RecordLine } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
@@ -77,7 +78,7 @@ const LEAD = { job: "lead", endedAt: null, pausedAt: null } as const;
 export async function ownerAway(now: Date) {
   const db = prisma(), row = await db.staffAway.findFirst({
     where: { until: { gt: now }, user: { staffMember: { is: { job: "owner", endedAt: null } } } }, include: { user: { select: { name: true } } } });
-  if (!row) return null;
+  if (!whole(row, "user")) return null;
   const cover = row.coverId && await db.user.findFirst({ where: { id: row.coverId, staffMember: { is: LEAD } }, select: { id: true, name: true } });
   return { userId: row.userId, name: row.user.name, from: row.fromAt, until: row.until, cover: cover || null };
 }

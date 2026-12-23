@@ -6,6 +6,7 @@ import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts
 import { createFakeDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter, SEEDED_QUESTIONS, type Writer, type Written } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { betweenReads } from "../../support/between-reads.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
@@ -23,13 +24,13 @@ function writer(answer: Written = { words: "A few are open.", looked: ["reports"
   const asked: Asked[] = [];
   return { asked, port: { name: "fake", write: async ask => { asked.push(ask); return answer; } } satisfies Writer as Writer };
 }
-async function visit(job: StaffJob, address: string, { port = createOffWriter(), ticks = [], body, userId = "job-" + job, firstWeek = false }:
-  { port?: Writer; ticks?: Tick[]; body?: object; userId?: string; firstWeek?: boolean } = {}) {
+async function visit(job: StaffJob, address: string, { port = createOffWriter(), ticks = [], body, userId = "job-" + job, firstWeek = false, client = db }:
+  { client?: typeof db; port?: Writer; ticks?: Tick[]; body?: object; userId?: string; firstWeek?: boolean } = {}) {
   const url = new URL(origin), root = { ai: { decisions: createFakeDecisions(), writer: port }, files: new MemoryFileStore(), play: {} };
   const request = new Request(url, body && { method: "POST", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params: {}, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks, firstWeek, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
-  return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route.POST(event) : Response.json(await route.load(event)) });
+  return databasePerRequest(() => client, () => {})({ event: {} as never, resolve: async () => body ? route.POST(event) : Response.json(await route.load(event)) });
 }
 const desk = async (job: StaffJob, more = {}) => (await (await visit(job, "/staff/desk", more)).json() as { desk: DeskView }).desk;
 const row = async (id: DeskView["rows"][number]["id"], job: StaffJob = "owner") => (await desk(job)).rows.find(one => one.id === id);
@@ -48,6 +49,19 @@ beforeAll(async () => {
   }
 });
 afterAll(async () => { await database?.stop(); });
+
+it("opens when somebody on staff loses their account while it loads", async () => {
+  const id = "gone-staff", before = await desk("lead");
+  await db.user.create({ data: { id, name: "Gone", email: id + "@example.test" } });
+  await atWork(db, id, "checker");
+  const goes = () => db.$transaction([db.staffSession.deleteMany({ where: { userId: id } }), db.staffTick.deleteMany({ where: { userId: id } }),
+    db.staffMember.deleteMany({ where: { userId: id } }), db.user.delete({ where: { id } })]);
+  // Waiting now asks who is at work, to know which asks this person can answer. This reads the accounts of those it found.
+  const team = /SELECT "public"\."User"\."id" FROM "public"\."User" WHERE "public"\."User"\."id" IN \(\$/;
+  const after = await betweenReads(database.url, team, goes, client => desk("lead", { client }));
+  expect(await db.user.count({ where: { id } })).toBe(0);
+  expect(after.rows).toEqual(before.rows);
+});
 
 it("counts each thing once, as its own room lists it, from the longest wait", async () => {
   const report = (userId: string, days: number) => ({ userId, reason: "other" as const, madeAt: ago(days), changedAt: ago(days) });
