@@ -34,6 +34,7 @@ async function helper(page: Page, info: TestInfo, area: string) {
     async finish() {
       for (const context of contexts) await context.close();
       await db.staffAsk.deleteMany({ where: { subjectId: member } });
+      await db.commandReceipt.deleteMany({ where: { userId: { in: [id, member, money] } } });
       await takeOffStaff(db, money);
       await db.user.deleteMany({ where: { id: { in: [member, money] } } });
       await takeOffStaff(db, id);
