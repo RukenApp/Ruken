@@ -74,7 +74,7 @@ it("counts each thing once, as its own room lists it, from the longest wait", as
 
 it("shows each job only what waits in rooms it may open", async () => {
   await db.staffAsk.create({ data: { kind: "ban", subjectKind: "account", subjectId: "seed-member-two", why: "Because.", payload: { reason: "scam", first: null }, askedById: "job-checker", askedAt: ago(1) } });
-  await db.staffCodeApp.create({ data: { userId: "job-help", sealed: new Uint8Array([1]), iv: new Uint8Array([1]), madeAt: ago(9), confirmedAt: ago(9), lostAskedAt: ago(1) } });
+  await db.staffCodeApp.create({ data: { userId: "job-help", sealed: new Uint8Array(36), iv: new Uint8Array(12), madeAt: ago(9), confirmedAt: ago(9), lostAskedAt: ago(1) } });
   await db.aiCall.create({ data: { at: ago(7), port: "decisions", adapter: "fake", purpose: "post", subjectKind: "review", subjectId: REVIEWS[0].id, verdict: "no", sure: 97, answer: "scam" } });
   const ids = async (job: StaffJob, ticks: Tick[] = []) => (await desk(job, { ticks })).rows.map(({ id }) => id);
   expect(await ids("owner")).toEqual(expect.arrayContaining(["asks", "games", "reports", "held", "lostPhones", "ai"]));
