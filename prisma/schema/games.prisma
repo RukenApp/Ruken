@@ -193,6 +193,15 @@ model Game {
   statementLines StatementLine[]
   helpThreads    HelpThread[]
 
+  // The kit's and the store's tables point at a game; they are declared in kit.prisma and store.prisma.
+  achievementDrafts AchievementDraft[]
+  signals           GameSignal[]
+  extras            GameExtra[]
+  extraDrafts       ExtraDraft[]
+  extraPurchases    ExtraPurchase[]
+  listingChecks     ListingCheck[]
+  storeOff          GameStoreOff?
+
   @@index([makerUserId])
 }
 
@@ -490,6 +499,8 @@ model GameAchievement {
 
   game    Game                @relation(fields: [gameId], references: [id], onDelete: Cascade)
   players PlayerAchievement[]
+  // A change that waits; it is declared in kit.prisma.
+  draft   AchievementDraft?
 
   @@unique([gameId, code])
   @@index([gameId, position])

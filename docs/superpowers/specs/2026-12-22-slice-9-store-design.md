@@ -52,6 +52,15 @@ This spec PR changes one file. It does not edit `plan.md`, `owner-rules.md`, `cu
 
 ## Facts read for this spec (2026-12-22 UTC, read only)
 
+**Checked again when Unit A was built, at `main` `45a7903` (Slice 8 merged).** Where a line below says otherwise, these hold:
+
+- Slice 8's names are all on `main`: `AccountPage.svelte`, `refundsOf` (in `membership.ts`), `fake-refunds.ts`, `switches()` (in `src/features/staff/store/switches.ts`), `/staff/set-up` and `StaffAsk`. The staff's refund is in `src/features/staff/store/refunds.ts`, with its rule in `src/features/staff/refunds.ts`.
+- Slice 8 added three more migrations, `slice8_child_safety`, `slice8_was_up` and `slice8_wrong_lock_clears`, so Slice 9's come after those.
+- `finishDeletion()` already locks the `User` row `FOR NO KEY UPDATE` right after it claims the request. Unit J only adds the store's rows.
+- The staff's refund calls the provider inside the database transaction. Section 7.3 now says how Unit I2 takes it out.
+- Ruken's own games are always free, open with no sign-in, and take nothing from the makers' pool (owner, 2026-12-22). Buying one of their extras still needs a signed-in person (section 3.1).
+- `plan.md` and `owner-rules.md` have grown, so the line numbers here are those of `666abd0`.
+
 **This repository at `main` `666abd0`.** `main` has since moved to `35a63e8`, which adds Slice 8's staff powers (`t3/slice8-c1-powers`) and changes nothing else named here.
 
 - **Slice 8.** Its Units A and B are on `main` (the four migrations, `record`, the staff barrels, the door), and so is the powers half of C: `staffLoad` and `staffPress` in `src/features/staff/rooms/shell.ts`, and `jobs.ts`. `t3/slice8-c2-shell`, `d1-writes`, `g1-lookup`, `g2-account`, `h1-checks` and `h2-queue` are pushed and not merged. No branch is up yet for E, F, I, J, K, L or M. Where this spec names something from those branches it says so.
@@ -161,7 +170,7 @@ The maker sees their extras and prices in the Studio, the terminal and the test 
 
 ### 3.1 Who can buy
 
-A person can buy an extra when `mayPlay()` would let them play its game now and it is not their own game. That one rule brings the sign-in, age, release and membership checks with it, and a free game's extras can be bought by anyone signed in.
+A person can buy an extra when `mayPlay()` would let them play its game now and it is not their own game. That one rule brings the sign-in, age, release and membership checks with it, and a free game's extras can be bought by anyone signed in. Ruken's own games let a person play with no sign-in, so there `buyStep()` itself answers `sign-in` for someone who isn't signed in.
 
 One function, `buyStep()` in `shop.ts`, turns that into an answer: `card`, `sign-in`, `join`, `age-check` or `none`. **It is `none` whenever the store's state is not `open`.** The tile, the store page, Extras while playing, a game's ask and the purchase itself all call it. A Buy button is drawn for every answer but `none`, and only `card` opens the buy card.
 
@@ -422,7 +431,9 @@ A Membership row in Settings opens `/settings/membership`.
 - A member may take back **the payment for the days they are in now, once in 12 months** (decision 15). The button is there only then, so nobody is asked and refused.
 - A member who has cancelled and still has days left is not offered it, as the mockup draws only Keep there, and the server refuses it as well. They can keep the membership and then ask, or ask Help.
 - `POST /api/membership/refund` finds the payment itself: the request names none.
-- One function, `refundMembership({ userId, chargeId, line })` **(new, in `membership.ts`)**, does the work for the member and for Slice 8's staff press alike. It checks under the `User` row's lock that the charge is this person's and not refunded yet; calls the port with a key made from the charge's own id, so two tabs or a retry are one refund; then, in one transaction under that lock again, adds the `MembershipRefund` row and writes `line` to the record. If the Worker stops between the two, the next try gets `already` from the port and finishes the job.
+- One function, `refundMembership({ userId, chargeId, line })` **(new, in `membership.ts`)**, does the work for the member and for Slice 8's staff press alike. It checks under the `User` row's lock that the charge is this person's and not refunded yet; saves a `MembershipRefundIntent` with `line` in that same transaction, one for each charge, so two tabs or a retry find the same one; calls the port **outside any transaction**, with the intent's id as the key, which the server made and no request carries; then, in one transaction under that lock again, adds the `MembershipRefund` row, writes `line` to the record and deletes the intent.
+- **An answer that never came is not a no.** `refused` means nothing was given back, so the intent goes and a new try makes a new key. A thrown error, or a Worker that stopped, leaves the intent. The hourly run that `main` has and the next press both ask again with its key, and the port answers `already` when the first one landed.
+- **The member is told** once the refund is kept, whoever asked for it: Unit I2 adds the inbox line, read from `MembershipRefund`.
 - **It ends the membership only when the charge's period covers now and the current membership is the paid one.** Money can refund an old payment, also for someone who has since rejoined free, and their membership today is left alone.
 - **Each caller holds its own limit** before it calls: the member's is the one above, the staff's is Slice 8's section 8. The function knows neither.
 - The member's own refund passes a `refund.done` line with `actor: "system"`, so Slice 8's rule counts it when Help is asked for a second one. A staff refund passes the presser's line, as Slice 8 has it.
@@ -441,35 +452,39 @@ New record actions: `listing.accept`, `listing.send_back`, `game.store_off`, `ga
 
 ### 9.1 Migrations
 
-Three folders, all in Unit A, after `20261223090300_slice8_desk`. Each opens `BEGIN; SET LOCAL lock_timeout = '5s';` and ends `COMMIT;`. Each only creates.
+Three folders, all in Unit A, dated after every migration on `main`. They are named here without their dates: if another branch's migration merges first, rename the three folders to later dates and change nothing else, because the rehearsal finds them by name. Each opens `BEGIN; SET LOCAL lock_timeout = '5s';` and ends `COMMIT;`. Each only creates.
 
-**`20261224090000_slice9_kit`**
+**`slice9_kit`**
 
 | Table | Columns | Rules in SQL |
 |---|---|---|
-| `AchievementDraft` | `id`, `gameId`, `achievementId?`, `code`, `title`, `description`, `hidden`, `state` (`DraftState`: `draft`, `waiting`, `sent_back`), `version`, `sentAt?`, `createdAt`, `updatedAt` | unique `(gameId, code)`; unique `achievementId`; CHECK lengths and the code's shape; CHECK `sentAt` set unless `draft` |
+| `AchievementDraft` | `id`, `gameId`, `achievementId?`, `code`, `title`, `description?`, `hidden`, `state` (`DraftState`: `draft`, `waiting`, `sent_back`), `version`, `sentAt?`, `createdAt`, `updatedAt` | unique `(gameId, code)`; unique `achievementId`; CHECK lengths and the code's shape; CHECK a sent one has `description` and `sentAt` |
 | `GameSignal` | `id`, `gameId`, `kind` (`SignalKind`: `stat`, `event`), `code`, `name`, `lowerIsBetter`, `stopped`, `createdAt` | unique `(gameId, kind, code)`; CHECK code and name |
 | `PlayerStat` | `signalId`, `userId`, `best`, `at` | primary key `(signalId, userId)`; CHECK `best` in range; index `userId` |
 | `PlayerEvent` | `signalId`, `userId`, `day`, `times` | primary key `(signalId, userId, day)`; CHECK `times > 0`; index `userId` |
 
-**`20261224090100_slice9_store`**
+**`slice9_store`**
 
 | Table | Columns | Rules in SQL |
 |---|---|---|
-| `GameExtra` | `id`, `gameId`, `code`, `kind` (`ExtraKind`: `keep`, `pass`), `name`, `says`, `priceCents`, `pictureKey?`, `lastDay?`, `version`, `position`, `offAt?`, `acceptedAt`, `createdAt`, `updatedAt` | unique `(gameId, code)`; CHECK `priceCents` in the twelve; CHECK `lastDay` set exactly for a `pass`; index `(gameId, position)` |
-| `ExtraDraft` | `id`, `gameId`, `extraId?`, `code`, `kind`, `name`, `says`, `priceCents?`, `pictureKey?`, `lastDay?`, `state`, `version`, `sentAt?`, `createdAt`, `updatedAt` | unique `(gameId, code)`; unique `extraId`; CHECK a sent one has every part |
-| `ExtraCheckout` | `id`, `userId`, `extraId`, `extraVersion`, `priceCents`, `provider`, `providerSessionId?`, `attempt` (starts at 1), `state` (`ExtraCheckoutState`: `open`, `paying`, `paid`, `closed`), `openedAt`, `paidAt?` | unique `providerSessionId`; unique `(userId, extraId)` where `state IN ('open', 'paying')`; CHECK `providerSessionId` set unless `open` or `closed`; CHECK `paidAt` set exactly when `paid`; CHECK `attempt > 0`; CHECK `provider` in `coinflow`, `fake`; index `userId` |
-| `ExtraPurchase` | `id`, `userId`, `extraId`, `gameId`, `checkoutId`, `provider`, `providerPaymentId`, `priceCents`, `boughtAt` | unique `(userId, extraId)`, `checkoutId`, `providerPaymentId`; triggers refuse `UPDATE`, `DELETE` and `TRUNCATE`; index `(gameId, boughtAt)` |
+| `GameExtra` | `id`, `gameId`, `code`, `kind` (`ExtraKind`: `keep`, `pass`), `name`, `says`, `priceCents`, `pictureKey?`, `lastDay?`, `version`, `position`, `offAt?`, `acceptedAt`, `createdAt`, `updatedAt` | unique `(gameId, code)`; CHECK lengths and the code's shape; CHECK `priceCents` in the twelve; CHECK `lastDay` set exactly for a `pass`; index `(gameId, position)` |
+| `ExtraDraft` | `id`, `gameId`, `extraId?`, `code?`, `kind`, `name?`, `says?`, `priceCents?`, `pictureKey?`, `lastDay?`, `state`, `version`, `sentAt?`, `createdAt`, `updatedAt` | unique `(gameId, code)`; unique `extraId`; the same CHECKs on what is there; CHECK a sent one has every part |
+| `ExtraCheckout` | `id`, `userId`, `extraId`, `extraVersion`, `priceCents`, `provider`, `providerSessionId?`, `attempt` (starts at 1), `state` (`ExtraCheckoutState`: `open`, `paying`, `paid`, `closed`), `openedAt`, `paidAt?` | unique `providerSessionId`; unique `(userId, extraId)` where `state IN ('open', 'paying')`; CHECK `providerSessionId` set unless `open` or `closed`; CHECK `paidAt` set exactly when `paid`; CHECK `attempt > 0` and `priceCents > 0`; CHECK `provider` in `coinflow`, `fake`; index `userId` |
+| `ExtraPurchase` | `id`, `userId`, `extraId`, `gameId`, `checkoutId`, `provider`, `providerPaymentId`, `priceCents`, `boughtAt` | unique `(userId, extraId)`, `checkoutId`, `providerPaymentId`; CHECK `provider` and `priceCents > 0`; triggers refuse `UPDATE`, `DELETE` and `TRUNCATE`; index `(gameId, boughtAt)` |
 | `ListingCheck` | `id`, `gameId`, `kind` (`ListingKind`: `extra`, `achievement`), `listingId`, `code`, `version`, `decision` (`ListingDecision`: `accepted`, `sent_back`), `reasons`, `note?`, `byId`, `at` | unique `(listingId, version)`; the same triggers; CHECK `note` 500 |
 | `GameStoreOff` | `gameId`, `why`, `byId`, `at` | primary key `gameId` |
 
-**`20261224090200_slice9_membership_money`**
+**`slice9_membership_money`**
 
 | Table | Columns | Rules in SQL |
 |---|---|---|
-| `MembershipCharge` | `id`, `userId`, `provider`, `providerPaymentId`, `cents`, `periodStart`, `periodEnd`, `paidAt` | unique `providerPaymentId`; triggers; CHECK `cents > 0`; index `(userId, paidAt)` |
-| `MembershipRefund` | `id`, `chargeId`, `userId`, `cents`, `at` | unique `chargeId`; triggers; index `(userId, at)` |
+| `MembershipCharge` | `id`, `userId`, `provider`, `providerPaymentId`, `cents`, `periodStart`, `periodEnd`, `paidAt` | unique `providerPaymentId`; triggers; CHECK `cents > 0` and `provider`; index `(userId, paidAt)` |
+| `MembershipRefundIntent` | `id`, `chargeId`, `line`, `askedAt` | unique `chargeId` |
+| `MembershipRefund` | `id`, `chargeId`, `userId`, `cents`, `at` | unique `chargeId`; triggers; CHECK `cents > 0`; index `(userId, at)` |
 
+- A draft is saved after its maker's first answer, so what they haven't answered yet is null.
+- `MembershipRefundIntent` is a refund that was started and has no kept answer (section 7.3).
+- The triggers call `reject_append_only_change()`, which `main` has. No file here makes a function.
 - Every foreign key is `ON DELETE RESTRICT` and sits on a new table. `ListingCheck.listingId` and the two `byId` columns are plain ids: a draft is deleted when it is accepted, and staff leave.
 - `ExtraPurchase` is what Slice 10's ledger will read, one row for each sale with its price in cents. No split or fee is stored: Slice 10 sets those.
 - `GameExtra` stands apart from `ExtraDraft` so that no read for a player can reach something unchecked, and so that a purchase always points at a row that was accepted. Each has its own unique code, and neither key sees the other, so the check of both tables in section 6.1 is code under the game's lock.
@@ -479,17 +494,17 @@ Three folders, all in Unit A, after `20261223090300_slice8_desk`. Each opens `BE
 
 `tests/scripts/rollback/slice9_membership_money.sql`, `slice9_store.sql` and `slice9_kit.sql`, run in that order. Each is one transaction: `LOCK TABLE … IN ACCESS EXCLUSIVE MODE`, a `DO` block that raises `slice9 rollback refused: "<Table>" holds rows`, then the drops, with no `CASCADE` and no `IF EXISTS`. `slice9_kit` goes last because `ExtraDraft` uses its `DraftState`.
 
-`tests/scripts/slice9-migrations.pg.ts` follows `slice8-migrations.pg.ts` step by step:
+`tests/scripts/slice9-migrations.pg.ts` follows `slice8-migrations.pg.ts` step by step, and both read their files through `tests/support/migrations.ts`:
 
-1. Every migration up to `20261223090300_slice8_desk`, with rows in `User`, `Game`, `GameAchievement`, `PlayerAchievement`, `PremiumMembership` and `WebhookInbox`.
+1. Every migration before `slice9_kit`, with rows in `User`, `Game`, `GameAchievement`, `PlayerAchievement`, `PremiumMembership` and `WebhookInbox`.
 2. The three new files. Every earlier table's columns, constraints and rows are unchanged.
 3. The statement reader (`statementsOf`, `audit`) passes each file: creates only, each on a table the same file makes.
 4. Each CHECK, unique key and partial index refuses what it should: a second `open` or `paying` checkout for one person and extra, a `paying` one with no session, a `paid` one with no `paidAt`.
 5. `UPDATE`, `DELETE` and `TRUNCATE` refused on the four append-only tables.
-6. The Worker at `666abd0`'s own queries still run: a join, a game page, an achievement read.
+6. What the Worker of one version back writes still goes in: a join, an earned achievement, a payment event.
 7. Each rollback refuses with a row in each of its tables in turn, and drops nothing.
 8. Empty, the three rollbacks leave the schema equal to step 1; the migrations then run again.
-9. A held lock on `Game` makes the migration fail within 5 seconds and change nothing.
+9. A held lock on `Game`, or on `User` for the money file, makes each migration give up at its 5 seconds and change nothing.
 
 ### 9.3 Leaving, purge and append-only
 
@@ -502,11 +517,11 @@ Three folders, all in Unit A, after `20261223090300_slice8_desk`. Each opens `BE
 | `GameExtra` | — | stays, and `offAt` is set, so nothing new is sold with nobody to pay (decision 17) |
 | `ExtraDraft`, `AchievementDraft` | — | deleted, for live and removed games |
 | `GameSignal` | — | `stopped` is set |
-| `ListingCheck`, `GameStoreOff`, `MembershipCharge`, `MembershipRefund` | stay | stay |
+| `ListingCheck`, `GameStoreOff`, `MembershipCharge`, `MembershipRefundIntent`, `MembershipRefund` | stay | stay |
 
 Pictures: `accountFiles()` learns the keys on `GameExtra` and `ExtraDraft`, so a waiting picture on a handed-over game goes and an accepted one stays. A change that keeps its picture has the accepted extra's key on its draft, so a draft's key goes only when nothing still up uses it, as `orphanedKeys()` there does for games. A removed game's folder goes whole, as today; What you own shows no picture. Objects are deleted before the rows, as now.
 
-**The purge takes the `User` lock before any checkout**, as buying does: `finishDeletion()` locks the row right after it claims the request, with `FOR NO KEY UPDATE`. Without it, a purge that deletes a checkout and a press that holds the `User` row could each wait for the other. After the claim, because `cancelDeletion()` takes the request before the `User` row. Not `FOR UPDATE`, because that would also stop every insert that names the person, and an edit to their page makes one while it holds the page's lock, which Slice 8's Unit H has the purge take next.
+**The purge takes the `User` lock before any checkout**, as buying does: `finishDeletion()` locks the row right after it claims the request, with `FOR NO KEY UPDATE`, and has done since Slice 8. Without it, a purge that deletes a checkout and a press that holds the `User` row could each wait for the other. After the claim, because `cancelDeletion()` takes the request before the `User` row. Not `FOR UPDATE`, because that would also stop every insert that names the person, and an edit to their page makes one while it holds the page's lock, which Slice 8's Unit H has the purge take next.
 
 The purge ships (Unit J) before any unit that lets a live member or maker write a row it must clean: J merges before E1, K1 and N.
 
@@ -551,9 +566,9 @@ src/features/membership/MembershipSettings.svelte                  new
 src/lib/words/store/, src/lib/words/selling/                       new: {en,index,shape}.ts each
 ```
 
-**Every name this slice adds.** The files in the tree above, and the test, story and seed files that sections 9, 10 and 13 name; the twelve tables and six enums of 9.1; and the functions `onSale`, `buyStep`, `storeOf`, `ownedCodes`, `ownedExtras`, `extraPicture`, `storePaymentsOf`, `settle`, `takeHome`, `provenSession`, `keepPaymentEvent`, `takePaymentEvent`, `acceptExtra`, `acceptAchievement`, `decideListing`, `refundMembership`, `gameBridge().read` and `you.owned`.
+**Every name this slice adds.** The files in the tree above, and the test, story and seed files that sections 9, 10 and 13 name; the thirteen tables and six enums of 9.1; and the functions `onSale`, `buyStep`, `storeOf`, `ownedCodes`, `ownedExtras`, `extraPicture`, `storePaymentsOf`, `settle`, `takeHome`, `provenSession`, `keepPaymentEvent`, `takePaymentEvent`, `acceptExtra`, `acceptAchievement`, `decideListing`, `refundMembership`, `gameBridge().read` and `you.owned`.
 
-**Every name that is Slice 8's and not on `main` yet.** On an open branch: `AccountPage.svelte`. In its spec only: `refundsOf`, `fake-refunds.ts`, `src/features/staff/refunds.ts`, `switches()`, `/staff/set-up` and `tests/features/staff/switches.pg.ts`. If one lands under another name, the unit that uses it follows the code.
+**Every name that is Slice 8's** is on `main` now (see the facts above).
 
 ### Layers
 
@@ -740,7 +755,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **G** | `GET /api/games/[slug]/extras`; `ExtrasList.svelte`, drawing rows it reads or, for M3, is handed; the `extras` panel; the owned codes, by calling `ownedCodes`; `ruken:owned`, `ruken:buy` and `ruken:buy-card`; the 10-second rule | E2, F | 800; list / the game's ask | a game asks and only the card opens; an ask while `off`, `paused` or by someone who may not buy opens nothing; bought in play, told in play; offline; the play budget; keys and pad |
 | **H** | `ownedExtras`; `you.owned`; `OwnedScreen.svelte` with rows | E1 | 350 | `.pg.ts`: a game gone, a blocked maker, an age raised, buying `off`; stories; journey |
 | **I1** | `/settings/membership`; `cancel` and `keep` in `membership`; `complete()` whenever `premiumAccess` is false; the Settings row | B1, B2 | 700; service / screen | `.pg.ts` for each arrow, with two at once and pressed twice; `active`, `canceling` and `past_due` past their days each join again, once; the `past_due` line in `membership.pg.ts` turned round; a free cancel ends now; journeys |
-| **I2** | The refund: `refundMembership`, `fake-refunds.ts` on the two tables, the staff's refund route using it, `POST /api/membership/refund`, the question and its states, the record line | I1 | 500 | the member's rule at 12 months to the day; a cancelled member refused; an old charge refunded after rejoining free leaves today's membership; two at once make one refund; a stop between the port and the row is finished by the next try; extras still owned; Slice 8's staff rule counts it; `off` shows no button |
+| **I2** | The refund: `refundMembership`, `fake-refunds.ts` on the two tables, the staff's refund route using it, `POST /api/membership/refund`, the question and its states, the record line | I1 | 500 | the member's rule at 12 months to the day; a cancelled member refused; an old charge refunded after rejoining free leaves today's membership; two at once make one refund; a stop between the port and the row is finished by the next try or the hourly run, with the same key; no lock held during `refund`; the member is told once; extras still owned; Slice 8's staff rule counts it; `off` shows no button |
 | **J** | The purge of 9.3 and `accountFiles`; its names on rule 3's list | B1 | 350 | `.pg.ts`: a buyer leaves, also with a checkout still `paying`; a purge and a press at once, neither stuck; a purge and an edit to the same person's page at once, neither stuck; a maker leaves with live and removed games, and with a change that kept its picture; nothing left that names either |
 | **K1** | `store/making.ts` and `selling-repository.ts` without `send`; `extraPicture` and its line in the media route; `/api/v1/games/[game]/extras…`; the CLI, MCP and parity rows; `code` in `api.server.ts` | J, D | 850; service / terminal | `.pg.ts`: another's game, 20 extras, a code used by a draft and by an accepted extra, two drafts at once with one code, a change beside the accepted row that starts from its version; a waiting picture private, an accepted one public; the parity and pack tests; no command, route or tool named `send` |
 | **L1** | `kit/making.ts` without `send`; `/api/v1/…/achievements…`; the CLI, MCP and parity rows | K1, F | 650 | `.pg.ts`: change beside the live one; a code in both tables; retire keeps earners; parity |
@@ -757,7 +772,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 
 | File or folder | Units, in order |
 |---|---|
-| `prisma/`, `tests/scripts/rollback/`, `tests/scripts/slice9-migrations.pg.ts` | A |
+| `prisma/`, `tests/scripts/rollback/`, `tests/scripts/slice9-migrations.pg.ts`, `tests/support/migrations.ts` | A |
 | `tests/architecture.test.ts` | B1; then J, K1, L1, M1, M2, K2, L2, M3 (their own names on rule 3's list and nothing else) |
 | The barrels: `src/features/store/store.ts`, `store.browser.ts`, `src/features/kit/kit.ts`, `kit.browser.ts` | B1 |
 | `src/features/store/ports.ts`, `payments.ts`, `fake-payments.ts`, `take-home.ts`; `src/features/games/codes.ts`, `games.ts`, `games.browser.ts` | B1 |
@@ -792,7 +807,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | `packages/ruken/`, `src/routes/api/v1/`, `tests/packages/ruken-parity.test.ts` and its lists, `tests/api/v1-cli.pg.ts` | K1, L1, M2, N |
 | `src/features/studio/`, `src/routes/make/`, `src/routes/api/make/`, `src/features/shell/consent-routes.ts`, `src/params/` | K2, L2, M3 (`[game]/play`), N |
 | `src/features/checks/` | M1 |
-| `src/features/staff/refunds.ts`, `src/routes/api/staff/accounts/[id=id]/refund/` | I2 |
+| `src/features/staff/refunds.ts`, `store/refunds.ts` and `rooms/refunds.ts`, `src/routes/api/staff/accounts/[id=id]/refund/` | I2 |
 | The rest of `src/features/staff/`, `src/routes/staff/` and `src/routes/api/staff/`; `tests/features/staff/presses.ts` and `presses/store.ts` | M1, O |
 | `docs/superpowers/features.md` | each unit, under its own sub-heading |
 | `src/features/pages/legal/` (but `signed.ts`), `src/lib/words/legal/`, `plan.md`, the rest of `map/` | P |
