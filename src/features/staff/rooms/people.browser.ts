@@ -1,6 +1,7 @@
 import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import { match } from "../../../params/id.ts";
 import { send } from "../../actions/actions.browser.ts";
+import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StaffJob, Tick } from "../jobs.ts";
 
 export { default as Team } from "../Team.svelte";
@@ -11,6 +12,8 @@ export interface TeamRow {
   id: string; name: string; own: boolean; job: StaffJob; firstWeek: boolean; paused: boolean;
   /** Has a code app, without which no staff page opens for them. */
   setUp: boolean;
+  /** They said they lost their phone. */
+  asked: boolean;
   /** When they left staff. */
   left: string | null;
 }
@@ -40,21 +43,27 @@ export interface PersonView extends TeamRow {
   since: string | null;
   pausedAt: string | null;
   off: { by: string | null; why: string | null } | null;
-  /** They said they lost their phone. */
-  asked: boolean;
   lastHere: string | null;
   now: number;
   /** One for each thing that can be ticked. `inJob` is there already, with nothing to tick. */
   ticks: { room: Tick; state: "inJob" | "on" | "off"; by: string | null; at: string | null }[];
 }
 
-/** What a press about the team came to: the room as it is now, or why nothing changed. */
-export async function pressTeam<T>(address: string, method: "POST" | "PUT", id: string, body: object, says: { limited: string; nogo: string; changed: string }): Promise<{ now: T } | { says: string }> {
+/**
+ * What a press about the team came to: the room as it is now, or why nothing changed. A press refused because the page was
+ * old has both. When no answer came back, or the server broke, it may have been kept, so nobody is told that nothing changed.
+ */
+export async function pressTeam<T>(address: string, method: "POST" | "PUT", id: string, body: object, { shell: says, failed }: StaffWords): Promise<{ now: T; says?: string } | { now?: undefined; says: string; gone?: boolean }> {
   try {
     const response = await send("/api/staff/people" + address, { method, id, body },
       ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
     if (response.ok) return { now: await response.json() as T };
-    if (response.status === 409) return { says: (await response.json() as { says?: string }).says ?? says.changed };
-    return { says: response.status === 429 ? says.limited : response.status === 404 ? says.changed : says.nogo };
-  } catch { return { says: says.nogo }; }
+    if (response.status === 409) {
+      const { says: why = says.changed, now } = await response.json() as { says?: string; now?: T };
+      return now ? { now, says: why } : { says: why };
+    }
+    // Out of this person's reach since the page was read. Only the page itself says what is there now.
+    if (response.status === 404) return { says: says.changed, gone: true };
+    return { says: response.status === 429 ? says.limited : response.status >= 500 ? failed : says.nogo };
+  } catch { return { says: failed }; }
 }

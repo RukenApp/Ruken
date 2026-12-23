@@ -76,7 +76,7 @@ test("the owner adds someone to staff and changes what they can do", async ({ pa
     // The press arrives and its answer is lost: pressing again adds them once.
     await page.route("**/api/staff/people", async route => { await route.fetch(); await route.abort(); }, { times: 1 });
     await go.click();
-    await expect(card(page).getByRole("alert")).toHaveText("That didn't go through. Nothing changed. Try again.");
+    await expect(card(page).getByRole("alert")).toHaveText("We couldn’t confirm your decision. Try again.");
     await go.click();
     await expect(card(page)).toHaveCount(0);
     await expect(page.getByText(name + " is on staff.")).toBeVisible();
@@ -167,7 +167,7 @@ test("a Lead pauses someone, resets their code app and takes them off, with a ga
     await page.route("**/api/staff/people/*", route => route.abort(), { times: 1 });
     // The gamepad presses only what is on the screen, and the check above left the page at its top.
     await pad(press(page, "Let them back in"));
-    await expect(page.getByText("That didn't go through.")).toBeVisible();
+    await expect(page.getByText("We couldn’t confirm your decision.")).toBeVisible();
     await expect(press(page, "Let them back in")).toBeFocused();
     await pressPad(page, PAD.a);
     await expect(press(page, "Pause for now")).toBeFocused();
@@ -190,10 +190,12 @@ test("a Lead pauses someone, resets their code app and takes them off, with a ga
     await expect(off).toBeDisabled();
     await card(page).getByRole("radio", { name: "Left" }).click();
     await off.click();
-    await expect(card(page).getByRole("alert")).toContainText("Someone changed this while you had it open.");
+    // The page behind the card is theirs as it is now, so the next press goes through.
+    await expect(card(page)).toHaveCount(0);
+    await expect(page.getByText("Someone changed this while you had it open.")).toBeVisible();
+    await expect(room(page)).toContainText("Money · ");
+    await expect(press(page, "Take off staff")).toBeFocused();
     expect(await roles()).toEqual(["support"]);
-    await openApp(page, "/staff/people/" + member);
-    await ready(page);
     await press(page, "Take off staff").click();
     await card(page).getByRole("radio", { name: "Something else" }).click();
     // The box it asks for comes into sight, under a list that can fill the card.
@@ -221,7 +223,7 @@ test("a Lead can't change another Lead, and can't make one", async ({ page }, in
     await onStaff("lead");
     await openApp(page, "/staff/people/" + member);
     await ready(page);
-    await expect(room(page)).toContainText("Only the owner can pause or take off a Lead");
+    await expect(room(page)).toContainText("Only the owner can pause or take off a Lead.");
     await expect(room(page).locator("main").getByRole("button")).toHaveCount(0);
     await expect(page.getByRole("switch")).toHaveCount(0);
     await checkPage(page);

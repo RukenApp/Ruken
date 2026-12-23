@@ -280,6 +280,8 @@
   .big :global(.icon) { width: var(--done-icon); height: var(--done-icon); }
   .actions { position: sticky; bottom: calc(var(--space-6) * -1); display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0 var(--space-6); margin-bottom: calc(var(--space-6) * -1); }
   /* A solid card's row hides what scrolls under it; a glass card is one glass surface, so its row adds none. */
+  /* A name with no spaces in it can be longer than the button that says it. */
+  .actions :global(button) { overflow-wrap: anywhere; }
   .card:not(.glass) .actions { background: var(--felt); }
   .glass .actions { box-shadow: none; }
   @media not ((max-width: 37.5rem) and (orientation: portrait)) {

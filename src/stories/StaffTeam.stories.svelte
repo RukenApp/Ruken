@@ -3,14 +3,14 @@
   import { Team, TeamPerson, type PersonFound, type PersonView, type TeamRow, type TeamView } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const row = (letter: string, name: string, job: TeamRow["job"], more: Partial<TeamRow> = {}): TeamRow =>
-    ({ id: letter.repeat(24), name, own: false, job, firstWeek: false, paused: false, setUp: true, left: null, ...more });
+    ({ id: letter.repeat(24), name, own: false, job, firstWeek: false, paused: false, setUp: true, asked: false, left: null, ...more });
   const ava = row("a", "Ava", "owner", { own: true }), long = "Bartholomew Featherstonehaugh-Cholmondeley";
-  const view: TeamView = { makesLeads: true, people: [ava, row("b", "Kai", "help"), row("c", "Lena", "read_only", { setUp: false }), row("d", "Mo", "help", { left: "2026-10-02T17:00Z" }),
+  const view: TeamView = { makesLeads: true, people: [ava, row("b", "Kai", "help"), row("j", "Jun", "checker", { asked: true }), row("c", "Lena", "read_only", { setUp: false }), row("d", "Mo", "help", { left: "2026-10-02T17:00Z" }),
     row("e", "Noor", "money", { paused: true }), row("f", "Rae", "checker", { firstWeek: true }), row("g", "Sam", "lead"), row("h", long, "checker")] };
   const lead: TeamView = { makesLeads: false, people: view.people.map(one => ({ ...one, own: one.name === "Sam" })) };
   const ivy: PersonFound = { id: "i".repeat(24), name: "Ivy Chen", handle: "ivy", since: "2026-03-04T12:00Z", state: "member", reported: false };
 
-  const kai: PersonView = { ...view.people[1]!, version: "v", shut: null, makesLeads: true, since: "2026-06-04T12:00Z", pausedAt: null, off: null, asked: false,
+  const kai: PersonView = { ...view.people[1]!, version: "v", shut: null, makesLeads: true, since: "2026-06-04T12:00Z", pausedAt: null, off: null,
     lastHere: "2026-12-22T14:00Z", now: Date.parse("2026-12-22T18:00Z"), ticks: [
       { room: "to_check", state: "off", by: null, at: null }, { room: "safety", state: "off", by: null, at: null }, { room: "help", state: "inJob", by: null, at: null },
       { room: "money", state: "on", by: "Ava", at: "2026-12-01T18:00Z" }, { room: "record", state: "off", by: null, at: null }, { room: "set_up", state: "off", by: null, at: null },
@@ -31,7 +31,7 @@
 <Story asChild name="AddPerson left before"><Team onback={() => {}} {view} sample={{ typed: "mo", found: { ...ivy, id: "d".repeat(24), name: "Mo" }, job: "help" }} /></Story>
 <Story asChild name="AddPerson unsure"><Team onback={() => {}} {view} sample={{ typed: "ivy", look: "unsure", says: "This didn't load" }} /></Story>
 <Story asChild name="AddPerson saving"><Team onback={() => {}} {view} sample={{ typed: "ivy", found: ivy, job: "help", saving: true }} /></Story>
-<Story asChild name="AddPerson failed"><Team onback={() => {}} {view} sample={{ typed: "ivy", found: ivy, job: "help", says: "That didn't go through. Nothing changed. Try again." }} /></Story>
+<Story asChild name="AddPerson failed"><Team onback={() => {}} {view} sample={{ typed: "ivy", found: ivy, job: "help", says: "We couldn’t confirm your decision. Try again." }} /></Story>
 <Story asChild name="TeamPerson ready"><TeamPerson onback={() => {}} view={kai} /></Story>
 <Story asChild name="TeamPerson new"><TeamPerson onback={() => {}} view={{ ...kai, name: long, firstWeek: true, setUp: false, lastHere: null }} /></Story>
 <Story asChild name="TeamPerson lost their phone"><TeamPerson onback={() => {}} view={{ ...kai, asked: true }} /></Story>
@@ -46,6 +46,7 @@
 <Story asChild name="TeamAsk tick"><TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "tick", tick: "safety" } }} /></Story>
 <Story asChild name="TeamAsk job"><TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "job" }, picked: { job: "checker" } }} /></Story>
 <Story asChild name="TeamAsk job for a Lead"><TeamPerson onback={() => {}} view={{ ...kai, makesLeads: false }} sample={{ ask: { do: "job" } }} /></Story>
+<Story asChild name="TeamAsk job for a long name"><TeamPerson onback={() => {}} view={{ ...kai, name: "Wolfeschlegelsteinhausenbergerdorff" }} sample={{ ask: { do: "job" }, picked: { job: "read_only" } }} /></Story>
 <Story asChild name="TeamAsk reset"><TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "reset" } }} /></Story>
 <Story asChild name="TeamAsk pause"><TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "pause" }, picked: { typed: "Away until May" } }} /></Story>
 <Story asChild name="TeamAsk off"><TeamPerson onback={() => {}} view={{ ...kai, name: long }} sample={{ ask: { do: "end" }, picked: { reason: "left" } }} /></Story>

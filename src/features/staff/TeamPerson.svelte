@@ -14,7 +14,7 @@
   import KeepClear from "./KeepClear.svelte";
   import StaffPage from "./StaffPage.svelte";
   import TeamAsk, { type Ask, type Picked } from "./TeamAsk.svelte";
-  import { dayOf, waited } from "./views.ts";
+  import { dayOf, visit, waited } from "./views.ts";
 
   export interface Sample { ask?: Ask; picked?: Picked; saving?: string; says?: string; said?: string }
   type Change = { do: string; tick?: string; on?: boolean; job?: string };
@@ -79,9 +79,13 @@
     saving = name;
     says = "";
     toast = undefined;
-    const answer = await pressTeam<PersonView>("/" + now.id, "PUT", pending.key, body, words.shell);
+    const answer = await pressTeam<PersonView>("/" + now.id, "PUT", pending.key, body, words);
     saving = "";
-    if ("says" in answer) {
+    if (!answer.now && answer.gone) return visit("/staff/people/" + now.id);
+    if (answer.now) now = answer.now;
+    if (answer.says !== undefined) {
+      // The card was about the page as it was, so it goes once that is new.
+      if (answer.now) ask = undefined;
       if (ask) says = answer.says;
       else {
         toast = { message: answer.says, failed: true };
@@ -89,7 +93,6 @@
       }
       return;
     }
-    now = answer.now;
     ask = undefined;
     toast = { message: saidOf(change, now) };
     await refocus(name);
@@ -100,12 +103,12 @@
 <StaffPage {onback} title={words.team.title} room="people" back="/staff/people" phase={ask ? "asking" : saving ? "saving" : "ready"} blocked={!!ask}>
   <h1>{now.own ? words.team.you(now.name) : now.name}</h1>
   <div>{#each facts as fact (fact)}<p>{fact}</p>{/each}</div>
-  {#if now.shut}<p>{w[now.shut]}</p>{/if}
+  {#if now.shut}<p>{w[now.job === "owner" ? "owner" : now.shut]}</p>{/if}
   {#if now.shut === "own" && now.job === "owner"}<p>{w.ownPhone}</p>{/if}
   {#if changes}<Button wide variant="quiet" data-do="job" onclick={() => open({ do: "job" })}>{w.change}</Button>{/if}
   {#if !left}
     <Tile title={w.can}>
-      <p class="hint">{now.shut === "lead" ? w.leadLine : w.canLine}</p>
+      <p class="hint">{w.canLine}</p>
       <div>
         {#each changes ? now.ticks : has as one (one.room)}
           {@const { name, line } = words.ticks[one.room]}
@@ -132,7 +135,9 @@
     {#if !now.shut}
       <div data-stop>
         <Tile title={left ? words.team.left : w.stop}>
-          {#if left}<Button wide data-do="put-back" state={saving === "put-back" ? "busy" : "rest"} busyWord={words.shell.saving} onclick={() => press({ do: "put-back" })}>{w.putBack}</Button>
+          {#if left}
+            <p>{w.putBackLine(job)}</p>
+            <Button wide data-do="put-back" state={saving === "put-back" ? "busy" : "rest"} busyWord={words.shell.saving} onclick={() => press({ do: "put-back" })}>{w.putBack}</Button>
           {:else}
             {#if now.paused}<Button wide data-do="let-back" state={saving === "let-back" ? "busy" : "rest"} busyWord={words.shell.saving} onclick={() => press({ do: "let-back" })}>{w.letBack}</Button>
             {:else}<Button wide variant="quiet" data-do="pause" onclick={() => open({ do: "pause" })}>{w.pause}</Button>{/if}
@@ -155,5 +160,7 @@
   .has span { display: grid; gap: var(--space-1); min-width: 0; }
   b { font-weight: var(--weight-strong); }
   .hint { color: var(--sage); font-size: var(--text-sm); }
+  /* The usual coral is hard to read on a tile. */
+  [data-stop] :global(.remove) { color: var(--coral-light); }
   .asked { color: var(--coral-light); font-weight: var(--weight-strong); }
 </style>

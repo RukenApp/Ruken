@@ -176,12 +176,25 @@ it("refuses a change about a page that has moved on, and one that changes nothin
   await door.person("kai", { job: "help", app: true });
   const version = await versionOf("kai");
   expect((await change(lead, "kai", { do: "tick", tick: "money", on: true })).status).toBe(200);
-  expect((await change(owner, "kai", { do: "job", job: "checker", version })).status).toBe(409);
+  const old = await change(owner, "kai", { do: "job", job: "checker", version });
+  expect(old.status).toBe(409);
+  // It comes with the person as they are now, so the next press is about that.
+  expect(await old.json()).toMatchObject({ says: "Someone changed this while you had it open. This is how it is now.", now: { version: await versionOf("kai"), job: "help" } });
   for (const order of [{ do: "job", job: "help" }, { do: "tick", tick: "money", on: true }, { do: "let-back" }, { do: "put-back" }])
     expect((await change(owner, "kai", order)).status, order.do).toBe(409);
   await change(owner, "kai", { do: "end", reason: "left" });
   for (const order of CHANGES.filter(({ do: act }) => act !== "put-back"))
     expect((await change(owner, "kai", order)).status, order.do).toBe(409);
+});
+
+it("shows on the list who lost their phone, until it is reset", async () => {
+  await door.person("kai", { job: "help", app: true });
+  const asked = async () => (await list(lead)).people.filter(one => one.asked).map(({ id }) => id);
+  expect(await asked()).toEqual([]);
+  await db.staffCodeApp.update({ where: { userId: "kai" }, data: { lostAskedAt: new Date() } });
+  expect(await asked()).toEqual(["kai"]);
+  await change(lead, "kai", { do: "reset" });
+  expect(await asked()).toEqual([]);
 });
 
 it("refuses an order that says too little, too much or nonsense", async () => {

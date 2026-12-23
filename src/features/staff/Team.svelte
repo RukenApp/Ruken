@@ -22,17 +22,22 @@
   /** Nobody else could give a second yes, or anything else, today. */
   const solo = $derived(!here.some(({ own, paused }) => !own && !paused));
 
-  function about({ job, firstWeek, paused, setUp, left }: TeamRow) {
+  const dot = " · ";
+  /** What the job is, and what stands out about them: `bad` when they can't get in. */
+  function about({ job, firstWeek, paused, setUp, asked, left }: TeamRow) {
     const { name, line } = words.jobs[job];
-    if (left) return w.leftOn(name, dayOf(left, locale));
-    return [firstWeek ? words.jobs.firstWeek(name) : name, paused ? w.paused : setUp ? line : w.notYet].join(" · ");
+    if (left) return { text: w.leftOn(name, dayOf(left, locale)), marks: [] };
+    const marks = [...asked ? [{ text: w.lost, bad: true }] : [], ...paused ? [{ text: w.paused, bad: true }] : [], ...setUp ? [] : [{ text: w.notYet, bad: false }]];
+    return { text: [firstWeek ? words.jobs.firstWeek(name) : name, ...marks.length ? [] : [line]].join(" · "), marks };
   }
 </script>
 
 {#snippet rows(people: TeamRow[])}
   <div>{#each people as person (person.id)}
-    <Row title={person.own ? w.you(person.name) : person.name} line={about(person)} href={personAddress(person.id)}>
+    {@const { text, marks } = about(person)}
+    <Row title={person.own ? w.you(person.name) : person.name} href={personAddress(person.id)}>
       {#snippet picture()}<span aria-hidden="true"><Face name={person.name} /></span>{/snippet}
+      {#snippet line()}{text}{#each marks as { text, bad } (text)}{dot}<b class:bad>{text}</b>{/each}{/snippet}
     </Row>
   {/each}</div>
 {/snippet}
@@ -49,3 +54,8 @@
   <AddPerson view={now} {sample} onclose={() => adding = false} onadded={(next, name) => { now = next; toast = w.adding.added(name); }} />
 {/if}
 {#if toast}<Toast message={toast} stays={!!said} ongone={() => toast = ""} />{/if}
+
+<style>
+  b { color: var(--chalk); font-weight: var(--weight-strong); }
+  .bad { color: var(--coral-light); }
+</style>

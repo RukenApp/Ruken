@@ -19,8 +19,8 @@ const refuse = (says: typeof joining) => (no: TeamRefusal): 404 => {
 };
 
 const makesLeads = ({ staff }: Access) => staff.job === "owner";
-const rowOf = ({ userId }: Access, { id, name, job, firstWeek, pausedAt, endedAt, setUp }: Standing): TeamRow =>
-  ({ id, name, own: id === userId, job, firstWeek, paused: !!pausedAt, setUp, left: endedAt?.toISOString() ?? null });
+const rowOf = ({ userId }: Access, { id, name, job, firstWeek, pausedAt, endedAt, setUp, asked }: Standing): TeamRow =>
+  ({ id, name, own: id === userId, job, firstWeek, paused: !!pausedAt, setUp, asked, left: endedAt?.toISOString() ?? null });
 
 /** Everyone on staff, and who left. */
 export const teamRoom = async (access: Access): Promise<TeamView> =>
@@ -30,10 +30,10 @@ export const teamRoom = async (access: Access): Promise<TeamView> =>
 export async function personRoom(access: Access, id: string): Promise<PersonView> {
   const { staff, userId } = access, found = await teamMember(id);
   if (!found) throw new GameError("", 404);
-  const { job, addedAt, pausedAt, endedAt, endedWhy, version, asked } = found, { ticks, lastHere, offBy } = await teamDetails(id);
+  const { job, addedAt, pausedAt, endedAt, endedWhy, version } = found, { ticks, lastHere, offBy } = await teamDetails(id);
   const own = id === userId, open = may(staff.job, staff.ticks, "staff_room", { own, job });
   return {
-    ...rowOf(access, found), version, asked, now: systemClock.epochMs(), makesLeads: makesLeads(access),
+    ...rowOf(access, found), version, now: systemClock.epochMs(), makesLeads: makesLeads(access),
     shut: open ? null : own ? "own" : job === "owner" ? "owner" : "lead",
     since: addedAt?.toISOString() ?? null, pausedAt: pausedAt?.toISOString() ?? null, lastHere: lastHere?.toISOString() ?? null,
     off: endedAt && { by: offBy, why: endedWhy },
@@ -95,7 +95,13 @@ export const decidePerson: PressRun = async (access, fields, { request, params }
   if (!change) return empty(400);
   if (change.do === "job") needs("staff_room", { own, job: change.job });
   const kind = "staff-person", by = { actorId: userId, job: staff.job, doneAlone: false };
-  const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, { about, ...change }) }, refuse(staying),
-    (tx, at) => changePerson(tx, at, by, about, change, touch)));
-  return answer.ok ? Response.json(await personRoom(access, about)) : answer;
+  try {
+    const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, { about, ...change }) }, refuse(staying),
+      (tx, at) => changePerson(tx, at, by, about, change, touch)));
+    return answer.ok ? Response.json(await personRoom(access, about)) : answer;
+  } catch (cause) {
+    if (!(cause instanceof GameError) || cause.status !== 409) throw cause;
+    // The page was old, so it gets the person as they are now, and the next press is about that.
+    return Response.json({ says: cause.message === words.changed ? words.fresh : cause.message, now: await personRoom(access, about) }, { status: 409 });
+  }
 };

@@ -81,9 +81,9 @@
     if (pending?.about !== about) pending = { about, key: crypto.randomUUID() };
     saving = true;
     says = "";
-    const answer = await pressTeam<TeamView>("", "POST", pending.key, { account: id, job }, words.shell);
+    const answer = await pressTeam<TeamView>("", "POST", pending.key, { account: id, job }, words);
     saving = false;
-    if ("says" in answer) {
+    if (!answer.now) {
       says = answer.says;
       return;
     }
