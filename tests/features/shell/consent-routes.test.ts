@@ -6,8 +6,9 @@ import { consentRoute } from "../../../src/features/shell/consent-routes.ts";
 
 it("classifies every page and endpoint, including server-only routes", () => {
   const files = readdirSync("src/routes", { recursive: true, encoding: "utf8" }).map(path => slashed(path));
+  // An address as a person types it, without its group.
   const routes = new Set(files.filter((path) => /(^|\/)\+(page|server)\./.test(path))
-    .map((path) => dirname(path) === "." ? "/" : "/" + dirname(path)));
+    .map((path) => ("/" + dirname(path)).replace(/\/(?:\.$|\([^/]+\))/g, "") || "/"));
   expect(consentRoute("/unknown")).toBeUndefined();
   expect(consentRoute("/play/[slug]")).toBe("defer");
   expect(consentRoute("/api/games/[slug]/report")).toBe("machine");
@@ -27,6 +28,15 @@ it("classifies every page and endpoint, including server-only routes", () => {
       : /^\/(api\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|media\/|errors-check$|robots\.txt$|sitemap\.xml$)/.test(id) ? "machine" : "show";
     expect(consentRoute(id), id).toBe(expected);
   }
+});
+
+it.each([
+  ["/(public)", "show"], ["/(public)/about", "show"], ["/(public)/help/topic/[topic=topic]", "show"], ["/(public)/news/[article]", "show"],
+  ["/(public)/how-we-choose", "show"], ["/(public)/for-makers", "show"], ["/(public)/how-makers-are-paid", "show"], ["/(public)/news", "show"],
+  ["/(public)/press", "show"], ["/[...missing]", "show"], ["/(public)/cookies", "defer"], ["/(public)/privacy", "defer"],
+  ["/(public)/unknown", undefined], ["/unknown/(public)", undefined],
+] as const)("answers %s as its address, whatever group it is in", (id, answer) => {
+  expect(consentRoute(id)).toBe(answer);
 });
 
 it.each(["/robots.txt", "/sitemap.xml"])("serves %s to crawlers without consent UI", id => {
