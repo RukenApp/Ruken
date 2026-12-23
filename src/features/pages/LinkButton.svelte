@@ -14,8 +14,8 @@
 <a class={look} {href} {...rest}>{@render children()}</a>
 
 <style>
-  a { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-3); min-height: var(--target); padding: var(--space-2) var(--space-6); border: var(--line) solid transparent; border-radius: var(--radius-button); color: var(--chalk); font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); text-align: center; text-decoration: none; }
+  a { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-3); min-height: var(--target); padding: var(--space-2) var(--space-6); border: var(--line) solid transparent; border-radius: var(--radius-button); color: var(--chalk); font: var(--weight-strong) 1.125rem / var(--line-tight) var(--font-text); text-align: center; text-decoration: none; }
   .main { background: var(--pay); }
   .line { border-color: color-mix(in srgb, var(--sage) 60%, transparent); }
-  .line:hover { background: var(--felt-raised); }
+  .line:hover { background: var(--wash); }
 </style>

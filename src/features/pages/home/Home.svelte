@@ -8,7 +8,7 @@
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import type { RukenGameTile } from "../../games/games.ts";
   import { aiLooksFirst } from "../check.ts";
-  import LinkButton from "./LinkButton.svelte";
+  import LinkButton from "../LinkButton.svelte";
   import PickedGame from "./PickedGame.svelte";
   import type { HomePick } from "./picks.ts";
 
