@@ -66,7 +66,7 @@ This spec PR changes one file. It does not edit `plan.md`, `owner-rules.md`, `cu
 - **Slice 8.** Its Units A and B are on `main` (the four migrations, `record`, the staff barrels, the door), and so is the powers half of C: `staffLoad` and `staffPress` in `src/features/staff/rooms/shell.ts`, and `jobs.ts`. `t3/slice8-c2-shell`, `d1-writes`, `g1-lookup`, `g2-account`, `h1-checks` and `h2-queue` are pushed and not merged. No branch is up yet for E, F, I, J, K, L or M. Where this spec names something from those branches it says so.
 - **`src/features/membership/ports.ts`** has `Refunds { name: "off" | "fake" | "coinflow"; payments(userId); refund(paymentId, key) }`. Unit L of Slice 8 writes `fake-refunds.ts`, `refundsOf(root)` and the rule in `src/features/staff/refunds.ts`: a refund goes through alone when it is one payment and the member has no `refund.done` line in the record in the last 12 months.
 - **`src/features/membership/payment.ts`** has `PaymentProvider`, with `amountCents: 0` and `plan: "monthly"` in its type, so it cannot price an extra. `fakeCardToken` turns a card number ending `0002` into `fake-declined`; `fake-coinflow.ts` takes crypto only with the token `approved`. `coinflow.ts` throws on `createCheckout`. `src/routes/webhooks/coinflow` answers `404` always.
-- **`src/features/membership/repository.ts`** `complete()` locks the payer's `User` row `FOR UPDATE`, finds a completed intent again by `providerSessionId`, and joins again **only when the state is `ended`**. So a paid membership past its last day can never be joined again, whether its row still says `canceling`, `active` or `past_due`: `premiumAccess` is false and `complete()` returns nothing. `tests/features/membership/membership.pg.ts` holds the `past_due` case to that refusal. Nothing writes a paid state yet; Unit I1 changes this before anything does.
+- **`src/features/membership/repository.ts`** `complete()` locks the payer's `User` row `FOR UPDATE`, finds a completed intent again by `providerSessionId`, and joins again **only when the state is `ended`**. So a paid membership past its last day can never be joined again, whether its row still says `canceling`, `active` or `past_due`: `premiumAccess` is false and `complete()` returns nothing. `tests/features/membership/membership.pg.ts` holds the `past_due` case to that refusal. Nothing writes a paid state yet; Unit I1 changed this, and its test, before anything did.
 - **`src/features/membership/access.ts`** `premiumAccess`: a beta member is a member only while `active`; a paid one while `active` or `canceling` and before `currentPeriodEnd`.
 - **`WebhookInbox`** has a unique `deliveryId` and a CHECK allowing `stripe`, `coinflow` and `fake`. `MembershipPayment` needs Stripe ids (`NOT NULL`), so it cannot hold a payment from any other provider.
 - **`src/features/play/`**: `mayPlay()` is the one rule for who may play; it refuses with `missing`, `not-out`, `sign-in`, `age-check` or `join`. `startPlay()` hands the page a session id and a token, and only the token's hash is kept. `recordBeat()` compares it in constant time and ends a session after `PLAY_SESSION_LIFE_MS`. `PlayRepository.session(id)` returns only the hash and the start.
@@ -127,7 +127,7 @@ Only `/feed`, the landing page and the frame have a budget test today.
 | `GET /api/games/[slug]/extras` | — | G |
 | `POST /api/extras/[extra=id]/buy` | `{ method, token?, version }` | E1 |
 | `POST /api/play/report` | `{ session, token, kind, code, value? }` | F, N |
-| `POST /api/membership/cancel`, `/keep`, `/refund` | `{}` | I |
+| `POST /api/membership/cancel`, `/keep`, `/refund` | `{}`, with an `Idempotency-Key` as every `command()` has. `cancel` and `keep` hold 10 presses an hour for one person, and keep no receipt: a press sent again finds what the first one left | I |
 | `POST /api/make/[game]/extras`; `PATCH`, `DELETE /api/make/[game]/extras/[extra=id]`; `PUT …/picture`; `POST …/state` with `take-off`, `put-back`, and `send` | the fields of 6.1 | K2; its `/api/v1` twins K1, `send` there M2 |
 | `POST /api/make/[game]/achievements`; `PATCH`, `DELETE …/[award=id]`; `POST …/state` with `retire`, and `send` | the fields of 6.2 | L2; its `/api/v1` twins L1, `send` there M2 |
 | `POST /api/make/[game]/signals`; `DELETE …/[signal=id]` | `{ kind, code, name, lowerIsBetter? }` | N |
@@ -414,12 +414,15 @@ A Membership row in Settings opens `/settings/membership`.
 |---|---|---|
 | Free member | `You're a member`, `Free in the public beta`, `After launch it's $9.99 a month. Nothing is charged unless you say yes.` | Cancel membership |
 | Paid member (previews only) | `$9.99 a month`, the next payment's day | Ask for your money back; Cancel membership |
-| Cancelled, days left | `You're a member until 11 January`, `Nothing more is charged. Everything you bought stays yours.` | Keep my membership |
+| Cancelled, days left | `You're a member until January 11, 2027`, `Nothing more is charged. Everything you bought stays yours.` | Keep my membership |
 | Not a member: never joined, ended, or a paid one past its last day whatever its row says | `Join Ruken to play` | Join Ruken, or Join again |
 
-- **Cancel** asks once. A paid one goes `canceling` until `currentPeriodEnd`. A free one has no paid days left, so it ends now, and the question says so: `Your membership ends now. Everything you bought stays yours. Join again any time.` (proposed words).
+- **Days** are written whole, with the year, in the person's own time zone, so the day is exact. The mockup leaves the year out.
+- **The Settings row** says only Membership. The mockup's `Free for now` has no word in the store's words.
+- **Cancel** asks once. A paid one goes `canceling` until `currentPeriodEnd`. After a failed payment (`past_due`) it ends on the day access would have paused, so a cancel adds and takes no days; until then that member reads `You're a member until` that day, not a next payment. A free one has no paid days left, so it ends now, and the question says so: `Your membership ends now. Everything you bought stays yours. Join again any time.` (proposed words).
 - **Keep my membership** puts `canceling` back to `active` while the days last.
 - **Join again** is `/join`, as for a new member. `complete()` starts a new membership **whenever `premiumAccess` is false, whatever state is stored**, so a lapsed `active`, `canceling` or `past_due` one can be joined again (the gap in the facts above). A real provider's late renewal is for the paid-launch unit to settle.
+- When an answer is lost, the page can't know whether the press landed. Keep then asks the server, and Back and Close go to Settings, so the next look is a fresh one.
 - `cancel`, `keep` and `complete` all lock the `User` row first. A second press, or one that comes too late, changes nothing and answers the state it finds.
 - Extras, saves, reviews and achievements are untouched by every arrow here.
 
@@ -572,7 +575,7 @@ src/features/studio/                            new files
   AchievementsRoom.svelte, AchievementScreen.svelte, AchievementQuestion.svelte, KitPage.svelte
 src/features/checks/listings.ts, library/listing-reasons.json      new
 src/features/staff/ListingCase.svelte                              new
-src/features/membership/MembershipSettings.svelte                  new
+src/features/membership/MembershipSettings.svelte, mine.ts         new
 src/lib/words/store/, src/lib/words/selling/                       new: {en,index,shape}.ts each
 ```
 
@@ -811,7 +814,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | `src/routes/api/extras/` | E1, O |
 | `src/features/store/BuyFlow.svelte`, `src/lib/ui/BuyCard.svelte`, `src/lib/machines/payment.ts`, `tests/lib/machines/arrows.test.ts`, `map/components.md` section 9 | E2 |
 | `src/features/membership/repository.ts`, `membership.ts` | B1, I1, I2 |
-| `src/features/membership/MembershipSettings.svelte`, `membership.browser.ts`, `fake-refunds.ts`; `src/routes/api/membership/`, `src/routes/settings/`, `src/features/accounts/settings.ts`, `SettingsScreen.svelte` | I1, I2 |
+| `src/features/membership/MembershipSettings.svelte`, `mine.ts`, `membership.browser.ts`, `fake-refunds.ts`; `src/routes/api/membership/`, `src/routes/settings/`, `src/features/accounts/settings.ts`, `SettingsScreen.svelte` | I1, I2 |
 | `src/features/accounts/repository.ts`, `deletion.ts` | J |
 | `src/features/you/`, `src/routes/me/owned/` | H |
 | `src/routes/media/[...key]/` | K1 |

@@ -1,6 +1,9 @@
+import { systemClock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { premiumAccess } from "./access.ts";
+import { writtenBy, type Press } from "./mine.ts";
 import type { PaymentProvider } from "./payment.ts";
 
 interface Completed {
@@ -36,19 +39,26 @@ export async function takePaymentEvent(tx: Prisma.TransactionClient, deliveryId:
   };
 }
 
+/** Holds the person's account until the transaction ends, so two presses or two tabs take turns. False unless it is active. */
+const holdMember = async (tx: Prisma.TransactionClient, userId: string) =>
+  (await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR UPDATE`).length > 0;
+
+const OWN = {
+  state: true, isBetaFree: true, currentPeriodEnd: true, pastDueSince: true,
+  user: { select: { membershipCharges: { orderBy: { paidAt: "desc" }, take: 1, select: { cents: true } } } },
+} satisfies Prisma.PremiumMembershipSelect;
+
 export function membershipRepository(db = prisma()) {
   return {
     async complete(input: Completed, now: Date) {
       const { userId, provider, providerSessionId, providerSubscriptionId, returnTo } = input;
       return db.$transaction(async tx => {
         // Two tabs can submit different keys before either sees the membership.
-        const payer = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR UPDATE`;
-        if (!payer.length) return null;
+        if (!await holdMember(tx, userId)) return null;
         const prior = await tx.checkoutIntent.findUnique({ where: { providerSessionId } });
         if (prior) return prior.userId === userId && prior.state === "completed" ? prior.returnTo : null;
         const membership = await tx.premiumMembership.findUnique({ where: { userId } });
         if (premiumAccess(membership, +now)) return returnTo;
-        if (membership && membership.state !== "ended") return null;
 
         const plan = "monthly";
         const intent = await tx.checkoutIntent.create({ data: {
@@ -62,6 +72,19 @@ export function membershipRepository(db = prisma()) {
         return returnTo;
       });
     },
+
+    own: (userId: string) => db.premiumMembership.findUnique({ where: { userId }, select: OWN }),
+
+    /** Cancels or keeps a membership and answers with it as it is then. Undefined when the account isn't active. */
+    press: (userId: string, press: Press, now: Date) => db.$transaction(async tx => {
+      if (!await holdMember(tx, userId)) return undefined;
+      const where = { userId };
+      const row = await tx.premiumMembership.findUnique({ where, select: OWN });
+      const data = row && writtenBy(press, row, now);
+      return data ? tx.premiumMembership.update({ where, data, select: OWN }) : row;
+    }),
+
+    limit: (userId: string) => createRateLimiter(db, systemClock).hit(`api:membership:${userId}`, { max: 10, windowMs: 60 * 60_000 }),
 
     receive: (deliveryId: string, payload: unknown, receivedAt: Date) =>
       keepPaymentEvent({ provider: "coinflow", deliveryId, payload }, receivedAt, db),

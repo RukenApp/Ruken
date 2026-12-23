@@ -4,6 +4,7 @@ import { safeNext } from "../accounts/accounts.ts";
 import { CoinflowAdapter } from "./coinflow.ts";
 import { FakeCoinflowAdapter } from "./fake-coinflow.ts";
 import { fakeRefunds } from "./fake-refunds.ts";
+import { mineOf, type Press } from "./mine.ts";
 import type { PaymentProvider } from "./payment.ts";
 import type { Refunds } from "./ports.ts";
 import { membershipRepository } from "./repository.ts";
@@ -24,6 +25,17 @@ export const refundsOf = (root: Pick<AppRoot, "auth">): Refunds => root.auth.pro
 
 export function membershipOf(root: Pick<AppRoot, "auth" | "payments">, rows = membershipRepository(), clock = systemClock, makeId = () => crypto.randomUUID()) {
   return {
+    async mine(userId: string) {
+      return mineOf(await rows.own(userId), clock.epochMs());
+    },
+    /** One press on Cancel or Keep. It asks no provider for anything, and the answer is what the person has after it. */
+    async press(userId: string, press: Press) {
+      const limit = await rows.limit(userId);
+      if (!limit.allowed) return { limited: limit.retryAfterSeconds };
+      const now = new Date(clock.epochMs());
+      const row = await rows.press(userId, press, now);
+      return row === undefined ? 404 : { result: mineOf(row, +now) };
+    },
     async joinBeta(userId: string, body: unknown) {
       if (!body || typeof body !== "object" || Array.isArray(body)) return null;
       const { idempotencyKey, next } = body as Record<string, unknown>;
