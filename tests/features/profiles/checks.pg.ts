@@ -11,9 +11,12 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLinkChecker, UNSAFE_TEST_HOST, type LinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createFakePictureChecker, createOffPictureChecker, type Finding, type PictureChecker } from "../../../src/lib/server/picture-check.ts";
 import { load as studio } from "../../../src/routes/make/+page.server.ts";
+import { PUT as sendBanner } from "../../../src/routes/api/make/page/banner/+server.ts";
+import { actions } from "../../../src/routes/make/page/[room]/+page.server.ts";
 import { GET as openLink } from "../../../src/routes/out/[link]/+server.ts";
 import { GET, HEAD } from "../../../src/routes/media/[...key]/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { cameraNotes, JFIF, join, jpegFile, PLACE, segment } from "../../support/picture-files.ts";
 import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -26,7 +29,7 @@ const clock = new TestClock("2026-12-22T12:00:00Z");
 const now = new Date(clock.epochMs());
 const press: Decider = { ...pressBy("checker"), why: "Looked" };
 const me = { userId: "member", ageBand: "adult" } as const;
-const jpeg = { bytes: new Uint8Array([255, 216, 255]), contentType: "image/jpeg" };
+const jpeg = { bytes: jpegFile(), contentType: "image/jpeg" };
 const seeded = (name: string) => ({ bytes: new Uint8Array(readFileSync(`tests/support/pictures/${name}.png`)), contentType: "image/png" });
 const fine: Finding = { verdict: "fine", sure: 97, saw: "", costMicros: 0 };
 const kinds = ["photo", "banner"] as const;
@@ -82,6 +85,37 @@ it("puts a fine picture up in the upload, keeps a line of the check and deletes 
   expect(await db.aiCall.count()).toBe(4);
   expect(await db.moderationNotice.count()).toBe(0);
   expect((await page(me))?.details?.checks).toEqual({ photo: null, banner: null });
+});
+
+it("cleans a photo and a banner sent through the page's own editor, and checks the very file it stores", async () => {
+  const bytes = jpegFile({ before: [JFIF, segment(0xe1, join("Exif\0\0", cameraNotes(1))), segment(0xfe, PLACE)] });
+  const seen: Uint8Array[] = [];
+  const pictures = checker(async picture => {
+    seen.push(picture.bytes);
+    return fine;
+  });
+  const url = new URL("https://example.test/make/page/photo"), headers = { origin: url.origin };
+  const send = (body: Uint8Array<ArrayBuffer>) => {
+    const form = new FormData();
+    form.set("photo", new File([body], "photo.jpg", { type: "image/jpeg" }));
+    const common = { url, params: { room: "photo" }, cookies: { get: () => "en" },
+      locals: { viewer: { userId: "member", handle: "member" }, root: { files, pictures, links: createFakeLinkChecker() } } };
+    return {
+      photo: async () => actions.default!({ ...common, request: new Request(url, { method: "POST", headers, body: form }) } as never),
+      banner: async () => sendBanner({ ...common, request: new Request(url, { method: "PUT", body,
+        headers: { ...headers, "content-type": "image/jpeg", "content-length": String(body.length) } }) } as never),
+    };
+  };
+  // Cut before its pixels.
+  const cut = bytes.slice(0, 60);
+  expect(await send(cut).photo()).toMatchObject({ status: 400, data: { problem: expect.stringContaining("doesn't look like a picture") } });
+  expect((await send(cut).banner()).status).toBe(400);
+  expect([files.keys(), await db.mediaCheck.count(), seen]).toEqual([[], 0, []]);
+  await expect(send(bytes).photo()).rejects.toMatchObject({ status: 303 });
+  expect((await send(bytes).banner()).status).toBe(204);
+  expect(seen).toEqual([jpegFile(), jpegFile()]);
+  for (const kind of kinds)
+    expect(new Uint8Array(await new Response((await files.get((await up(kind))!))!.body).arrayBuffer())).toEqual(jpegFile());
 });
 
 it("puts every picture up at once while there is no picture service", async () => {
