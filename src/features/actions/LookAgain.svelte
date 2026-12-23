@@ -40,12 +40,16 @@
     if (now === "sending") return;
     now = "sending";
     problem = undefined;
-    let status = 0, said: string | undefined;
+    let status = 0, said: string | undefined, was: AppealState | undefined;
     try {
       if (to) ({ status, problem: said } = await to(why));
-      else ({ status } = await send("/api/appeals", { method: "POST", body: { kind, id, words: why } },
-        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch));
-    } catch { /* It may have been kept. A second try then answers 409, which is the same news. */ }
+      else {
+        const response = await send("/api/appeals", { method: "POST", body: { kind, id, words: why } },
+          ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+        ({ status } = response);
+        if (status === 409) ({ state: was } = await response.json() as { state: AppealState });
+      }
+    } catch { /* It may have been sent. A second try then answers 409, which is the same news. */ }
     if (status !== 200 && status !== 409) {
       problem = status === 429 ? w.later : status === 404 ? w.gone : said;
       now = "failed";
@@ -53,7 +57,8 @@
     }
     now = "rest";
     open = false;
-    standing = "asked";
+    // Someone can have answered it while this page was open.
+    standing = was ?? "asked";
     // The button that had the focus is gone.
     await tick();
     line?.focus();

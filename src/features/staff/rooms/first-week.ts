@@ -6,6 +6,7 @@ import { caseView } from "../case.ts";
 import { may, type Power } from "../jobs.ts";
 import { answersOf, callOf, callsOf, keepAnswer, linesCalled, lookOver, openCases, pastCases, pressOnce, stillHere, teamMember, thingsOf, type PastCase, type Standing } from "../repository.ts";
 import { PRACTICE_CALLS, type PracticeAnswer, type PracticeCase, type PracticeView, type WeekView } from "./first-week.browser.ts";
+import { pagesFor } from "./how.ts";
 import { personRoom, refuse, staying, whyIn } from "./people.ts";
 import { roomLines, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -32,7 +33,7 @@ export async function weekRoom(access: Access, id: string): Promise<WeekView> {
   const { staff } = access, looks = person.firstWeek && !person.shut && may(staff.job, staff.ticks, "reports");
   const things = await thingsOf(looks ? calls.flatMap(({ line, look }) => look ? [] : [line]) : []);
   return {
-    person, practice: score,
+    person, practice: score, pages: person.own ? pagesFor(found) : [],
     answers: person.own ? [] : answers.map(({ caseRef, call, teamCall }) => ({ id: caseRef, call, team: teamCall, about: abouts.find(line => line.id === caseRef)?.about ?? null })),
     calls: calls.map(({ line: { id }, look }, i) => ({ id, look, line: lines[i]!, href: cases.get(id) ?? null, ...things.get(id) })),
   };

@@ -38,17 +38,32 @@ test("an ask whose answer was lost is sent again once, and keeps what was typed"
   expect(sent).toEqual(Array(2).fill('{"kind":"page","words":"I drew it myself."}'));
 });
 
-test("an ask says when it is one too many, and when there is nothing left to ask about", async ({ page }) => {
-  let status = 429;
-  await page.route("**/api/appeals", (route) => route.fulfill({ status }));
+test("an ask that was answered while the page was open says what the answer was", async ({ page }) => {
+  await page.route("**/api/appeals", (route) => route.fulfill({ status: 409, json: { state: "kept" } }));
   await open(page, "Cards/Shared cards", "LookAgain, open");
   await page.getByRole("button", { name: "Ask us to look again" }).click();
   const card = page.getByRole("dialog");
   await card.getByRole("textbox").fill("I drew it myself.");
   await card.getByRole("button", { name: "Send" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("We looked again. Our call stands.");
+});
+
+test("an ask says when it is one too many, and when there is nothing left to ask about", async ({ page }) => {
+  let status = 429;
+  await page.route("**/api/appeals", (route) => route.fulfill({ status }));
+  await open(page, "Cards/Shared cards", "LookAgain, open");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.getByRole("button", { name: "Ask us to look again" }).click();
+  const card = page.getByRole("dialog");
+  await card.getByRole("textbox").fill("I drew it myself.");
+  await card.getByRole("button", { name: "Send" }).click();
+  // In sight without scrolling, and the button doesn't say that a second press would help.
+  await expect(card.getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await expect(card.getByRole("button", { name: "Try again" })).toHaveCount(0);
   await expect(card.getByRole("alert")).toHaveText("You've asked us to look again too many times today. Try again tomorrow.");
   status = 404;
-  await card.getByRole("button", { name: "Try again" }).click();
+  await card.getByRole("button", { name: "Send" }).click();
   await expect(card.getByRole("alert")).toHaveText("This changed while you were writing. Open this page again to see how it is now.");
   await expect(card.getByRole("textbox")).toHaveValue("I drew it myself.");
 });

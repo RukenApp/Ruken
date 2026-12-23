@@ -63,10 +63,10 @@ export async function teamDetails(id: string) {
 export type TeamRefusal = "missing" | "held" | "leaving" | "already" | "was" | "changed";
 
 /**
- * Runs one press on `about` in a transaction, once for each key. `refuse` answers or throws what a refusal says, and nothing is
+ * Runs one press in a transaction, once for each key. `about` is the account it changes, if it changes one. `refuse` answers or throws what a refusal says, and nothing is
  * kept. Someone who lost their place while the press came in gets the 404 of a missing address.
  */
-export const pressOnce = (receipt: Parameters<typeof receipted>[0], by: Presser, about: string, refuse: (no: TeamRefusal) => 404,
+export const pressOnce = (receipt: Parameters<typeof receipted>[0], by: Presser, about: string | undefined, refuse: (no: TeamRefusal) => 404,
   run: (tx: Tx, at: Date) => Promise<TeamRefusal | null>) => receipted(receipt, async (tx, at) => {
   if (!await stillOnStaff(tx, by, about)) return 404;
   const no = await run(tx, at);
