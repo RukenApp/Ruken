@@ -1168,7 +1168,7 @@ it("keeps the file of an upload that is still going when it is locked", async ()
   await editor({ name: "fake", async check() {
     ({ id } = await db.mediaCheck.findFirstOrThrow({ where: { state: "checking" } }));
     expect(await held(rae, id, lock)).toBe(204);
-    return { verdict: "fine", sure: 99, saw: "", costMicros: 0 };
+    return { verdict: "fine", sure: 99, saw: "" };
   } }).photo(other);
   const row = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: id } });
   expect([await bytesAt(row.lockedKey), (await page()).photoKey]).toEqual([[...plain], null]);

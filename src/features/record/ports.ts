@@ -28,15 +28,17 @@ export type NewLine = Actor & Subject & {
 };
 
 type Finding = { verdict: "fine" | "no" | "unsure"; sure: number };
-/** One call through a port that costs nothing. Only the writer is asked a question: a member's words sent to a checker are never kept. */
-export type FreeAiCall = Subject & { at: Date; adapter: string; purpose: string; answer?: string } & (
+/** One call through a port. Only the writer is asked a question: a member's words sent to a checker are never kept. */
+type OneAiCall = Subject & { at: Date; adapter: string; purpose: string; answer?: string } & (
   | ({ port: "decisions" | "pictures" | "links" } & Finding)
   // One that gave no answer we could use. It may have cost something all the same.
   | { port: "decisions"; verdict?: never; sure?: never }
   | { port: "writer"; askedById?: string; question?: string }
 );
+/** One that costs nothing. One with a cost doesn't fit here, so it can't be written as free. */
+export type FreeAiCall = OneAiCall & { costMicros?: never };
 /** One that can cost money, in micros (a millionth of a dollar). Only `settle` takes it, so none is made with nothing set aside. */
-export type NewAiCall = FreeAiCall & { costMicros: number };
+export type NewAiCall = OneAiCall & { costMicros: number };
 
 type AppealKind = "appeal_changed" | "appeal_kept";
 export type NoticeKind =
