@@ -158,16 +158,23 @@ const findingsIn = (rows: Prisma.AiCallGetPayload<{ select: typeof found }>[]) =
     subjectKind === null || subjectId === null || verdict === null || !VERDICTS.includes(verdict) ? []
       : [{ callId: id, at, kind: subjectKind, id: subjectId, purpose, verdict: verdict as AiFinding["verdict"], sure: sure ?? 0, saw: answer ?? "" }]);
 
-/** What the AI's last quick call on each of these answered. One it was never asked about has none. */
+const quickOn = (abouts: AiAbout[]) => ({ port: "decisions" as const, OR: [...new Set(abouts.map(({ kind }) => kind))].map(subjectKind => ({
+  subjectKind, subjectId: { in: abouts.filter(({ kind }) => kind === subjectKind).map(({ id }) => id) } })) });
+
+/** What the AI's last quick call on each of these answered. One it was never asked about, or never answered, has none. */
 export async function findingsOn(abouts: AiAbout[]): Promise<AiFinding[]> {
   if (!abouts.length) return [];
-  const kinds = [...new Set(abouts.map(({ kind }) => kind))];
   const rows = await prisma().aiCall.findMany({
-    where: { port: "decisions", OR: kinds.map(subjectKind => ({
-      subjectKind, subjectId: { in: abouts.filter(({ kind }) => kind === subjectKind).map(({ id }) => id) } })) },
-    orderBy: newest, distinct: ["subjectKind", "subjectId", "purpose"], select: found,
+    where: { ...quickOn(abouts), verdict: { not: null } }, orderBy: newest, distinct: ["subjectKind", "subjectId", "purpose"], select: found,
   });
   return findingsIn(rows);
+}
+
+/** The quick calls on each of these that gave no answer we could use. */
+export async function unanswered(abouts: AiAbout[]): Promise<(AiAbout & { at: Date })[]> {
+  if (!abouts.length) return [];
+  const rows = await prisma().aiCall.findMany({ where: { ...quickOn(abouts), verdict: null }, select: { at: true, subjectKind: true, subjectId: true, purpose: true } });
+  return rows.map(({ at, subjectKind, subjectId, purpose }) => ({ at, kind: subjectKind!, id: subjectId!, purpose }));
 }
 
 /** What these calls answered, by their ids. One that asked nobody answered nothing. */
@@ -191,12 +198,12 @@ function lastWeek(now: Date) {
 
 /** The ids of the five, in the order the seed gives them. */
 async function picked(db: Tx, seed: string, { from, to }: ReturnType<typeof lastWeek>) {
-  const calls = await db.aiCall.findMany({ where: { port: "decisions", at: { gte: from, lt: to } }, select: { id: true } });
+  const calls = await db.aiCall.findMany({ where: { port: "decisions", verdict: { not: null }, at: { gte: from, lt: to } }, select: { id: true } });
   return calls.map(({ id }) => ({ id, place: seededNumber(seed, id) }))
     .sort((a, b) => a.place - b.place || (a.id < b.id ? -1 : 1)).slice(0, A_WEEK).map(({ id }) => id);
 }
 
-/** Five of last week's `Decisions` calls to check again, or as many as there are. One seed gives the same five all week. */
+/** Five of last week's answered `Decisions` calls to check again, or as many as there are. One seed gives the same five all week. */
 export async function spotChecks(seed: string, now: Date): Promise<SpotCheck[]> {
   const five = await picked(prisma(), seed, lastWeek(now));
   const rows = await prisma().aiCall.findMany({ where: { id: { in: five } }, include: { spotCheck: true } });

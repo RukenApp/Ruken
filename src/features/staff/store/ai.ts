@@ -1,9 +1,10 @@
 import type { Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import type { Finding } from "../../../lib/server/picture-check.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import type { Decider, HiddenResult } from "../../actions/actions.ts";
-import { appendRecord, recordAiCall, tell, type NewAiCall } from "../../record/record.ts";
+import { appendRecord, recordAiCall, tell } from "../../record/record.ts";
 import { decideHiddenReview, hideReview, whoseReviews } from "../../reviews/reviews.ts";
 import { decideHiddenTalk, hideTalk, whosePosts } from "../../talks/talks.ts";
 import { hidesFor } from "../finding.ts";
@@ -11,7 +12,6 @@ import type { PostKind } from "../views.ts";
 import { hiddenIds, type OpenCase } from "./reads.ts";
 
 type Tx = Prisma.TransactionClient;
-type Finding = Pick<Extract<NewAiCall, { port: "decisions" | "pictures" | "links" }>, "verdict" | "sure" | "costMicros"> & { saw: string };
 
 /** Whether something staff can turn off is on. No row means nobody ever turned it off. */
 export const isOn = async (name: "ai_game_check" | "ai_auto_hide", db: Tx = prisma()) =>
@@ -33,6 +33,10 @@ export async function inTurn<T>(clock: Clock, work: () => Promise<T>): Promise<T
     await prisma().rateLimit.deleteMany({ where: { key: TURN } });
   }
 }
+
+/** Keeps that the AI was asked about one case and gave no answer we could use. */
+export const keepNoAnswer = ({ purpose, kind, id }: Pick<OpenCase, "purpose" | "kind" | "id">, adapter: string, at: Date) =>
+  prisma().$transaction(tx => recordAiCall(tx, { at, port: "decisions", adapter, purpose, subjectKind: kind, subjectId: id, costMicros: 0 }));
 
 /**
  * Keeps what the AI answered about one case, with its line. What it was asked is not kept. A reported post it is sure is bad is
