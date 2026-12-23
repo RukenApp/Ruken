@@ -26,6 +26,8 @@ export async function player(page: Page) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.href }) });
   const id = crypto.randomUUID(), token = crypto.randomUUID().replaceAll("-", "");
   const expiresAt = new Date("2099-01-01");
+  // Players have addresses of their own. Journeys share one, and together start more than its 30 plays a minute.
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: "api:play-start:" } } });
   await db.user.create({ data: {
     id, email: id + "@test.ruken.invalid", name: "Test Player", adultOn: new Date("2000-01-01"),
     sessions: { create: { token, expiresAt } },

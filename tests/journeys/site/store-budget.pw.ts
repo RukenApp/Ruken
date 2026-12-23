@@ -3,10 +3,10 @@ import { countScript } from "../../support/first-load.ts";
 import { player, playing } from "../../support/playing.ts";
 import { waitForState } from "../../support/wait.ts";
 
-// The most script each page may bring once the store and the kit are on it. These two came from the build's import graph.
-// The browser's reading on `main` replaces them: that reading plus 3,300 B and 2,700 B (Slice 9 spec, Budgets).
-const GAME_PAGE_SCRIPT_LIMIT = 218_000;
-const PLAY_SCRIPT_LIMIT = 186_000;
+// The most script each page may bring once the store and the kit are on it: the browser's reading on `main` before Slice 9,
+// 189,889 B and 160,673 B, plus 3,300 B and 2,700 B (Slice 9 spec, Budgets). Lower them when a page gets smaller; never raise them.
+const GAME_PAGE_SCRIPT_LIMIT = 193_189;
+const PLAY_SCRIPT_LIMIT = 163_373;
 
 test("the game page's script stays within its limit", async ({ page }) => {
   const script = countScript(page);
