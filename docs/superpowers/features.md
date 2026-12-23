@@ -535,6 +535,9 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/first-week.pw.ts` › `a first-week call is looked over`
 - `tests/journeys/staff/first-week.pw.ts` › `a practice call changes nothing`
 - `tests/features/staff/first-week.pg.ts` holds the rules under them: which calls are looked over, by whom and once, what a first week's end does, and that a practice case gives nothing away before the call.
+- `tests/journeys/staff/how.pw.ts` › `a suggested handbook change is taken`
+- `tests/journeys/staff/how.pw.ts` › `a Lead changes a page by hand, and a Checker only reads it`
+- `tests/features/staff/how.pg.ts` holds the rules under them: who may change a page and who answers a suggestion, two changes at once, and a page nobody has changed yet.
 
 ### L. The refund rule
 

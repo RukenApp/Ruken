@@ -7,7 +7,7 @@ import type { AiView, Seen } from "./finding.ts";
 import type { PutUp } from "./rooms/child-safety.browser.ts";
 
 /** The press on a game that someone else makes, and why, when this person still has the others. */
-type Rest = "down_reported" | "down_yours" | "let_in" | null;
+type Rest = "down_reported" | "down_yours" | "let_in" | "let_in_first" | null;
 type Kind = "game" | "back" | "update";
 export interface Queue {
   now: number;

@@ -518,8 +518,6 @@ export const words = {
     title: "Ask us to look again",
     line: "Tell us why you think we got it wrong. A different person looks. You can ask once for each decision.",
     placeholder: "Why do you think we got it wrong?",
-    count: (count: number) => `${count} of 500 letters`,
-    max: "Up to 500 letters",
     send: "Send",
     asked: "We'll look again",
     askedLine: "A different person looks. We'll tell you in your inbox.",

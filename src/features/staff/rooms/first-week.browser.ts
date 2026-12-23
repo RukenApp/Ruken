@@ -32,6 +32,8 @@ export interface WeekView {
   answers: { id: string; about: RoomLine["about"]; call: string; team: string }[];
   /** Empty once they work alone. */
   calls: WeekCall[];
+  /** The pages of How we do it about their rooms, for the person whose week it is. */
+  pages: { slug: string; title: string }[];
 }
 
 export interface PracticePost { kind: PostKind; game: string; words: string; title?: string; stars?: number }
