@@ -114,8 +114,14 @@ it("says who covers while the Owner is away, and takes it back", async () => {
 });
 
 it("shows a time away that is still to come only in the Owner's room, and one that is over nowhere", async () => {
-  await away({ do: "away", from: day(3), until: day(5), cover: "job-lead" });
-  expect([!!(await room()).away, (await desk()).away]).toEqual([true, null]);
+  const set = await away({ do: "away", from: day(3), until: day(5), cover: "job-lead" }), seen = await room();
+  // Saved, and not on yet: the room is told both days, so it can say when it starts.
+  expect([set.status, await set.json()]).toEqual([200, { on: false }]);
+  expect(seen.away).toMatchObject({ from: chicagoStartOf(day(3))!.toISOString(), until: chicagoStartOf(day(5))!.toISOString() });
+  expect([Date.parse(seen.away!.from) > seen.now, (await desk()).away, (await desk("lead")).away]).toEqual([true, null, null]);
+  await away({ do: "back" });
+  expect((await room()).away).toBeNull();
+  expect(await (await away({ do: "away", from: day(0), until: day(5), cover: "job-lead" })).json()).toEqual({ on: true });
   await db.staffAway.updateMany({ data: { fromAt: new Date(Date.now() - 9 * HOUR), until: new Date(Date.now() - HOUR) } });
   expect([(await room()).away, (await desk()).away]).toEqual([null, null]);
 });

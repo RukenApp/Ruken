@@ -569,6 +569,8 @@ With the `off` adapter this never happens, and a person sees every game sent in.
 
 `/staff/owner` (`#owner` with `.away`, `.handq`, `.gave`, `.solo`), for the Owner alone: `Only you` items (asks waiting for the Owner, the lost-phone asks, the AI limit); who does what (rooms by job, from `StaffMember`); **away mode** (`StaffAway`: from, until, and the Lead who covers, shown on the Desk); and **every outside service and its spend**: a list kept in code of each service Ruken uses, its plan, and this month's AI spend from `AiCall`. No vendor's billing API is called; a service with no number says `Free plan`. `.spendok`, `.spendno` and `.billfail` need those numbers and are not built.
 
+While the Owner is away, the Lead answers day-to-day questions; child safety, Leads and the AI limit still wait for the Owner. Time away that starts later shows here as `From … until …` with a way to cancel it, and on the Desk only once it starts.
+
 ### 7.4 Set up
 
 `/staff/set-up` (`#switches`, `#upnow`).

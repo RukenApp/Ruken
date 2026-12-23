@@ -20,6 +20,8 @@
 <Story asChild name="Owner solo"><Owner {onback} {onagain} view={{ ...view, people: [] }} /></Story>
 <Story asChild name="Owner away"><Owner {onback} {onagain} view={{ ...view, away }} /></Story>
 <Story asChild name="Owner away, no cover"><Owner {onback} {onagain} view={{ ...view, away: { ...away, cover: null } }} /></Story>
+<Story asChild name="Owner away later"><Owner {onback} {onagain} view={{ ...view, away: { ...away, from: "2026-12-20T06:00Z" } }} /></Story>
+<Story asChild name="Owner away later, no cover"><Owner {onback} {onagain} view={{ ...view, away: { ...away, from: "2026-12-20T06:00Z", cover: null } }} /></Story>
 <Story asChild name="Owner going away"><Owner {onback} {onagain} {view} sample={{ asking: "away", picked: id("s"), from: "2026-12-18", until: "2026-12-28" }} /></Story>
 <Story asChild name="Owner give a room"><Owner {onback} {onagain} {view} sample={{ asking: "money", picked: id("k") }} /></Story>
 <Story asChild name="Owner take a room back"><Owner {onback} {onagain} {view} sample={{ asking: "help", picked: id("t") }} /></Story>

@@ -59,5 +59,5 @@ export const setAway: PressRun = async (access, { do: act, from, until, cover, .
   if (limited) return limited;
   const no = await keepAway(access.staff, act === "back" ? null : { fromAt: fromAt!, until: back!, coverId: cover as string });
   if (no === "cover") throw new GameError(pickStaffWords("en").owner.away.notLead, 409);
-  return no ? empty(404) : Response.json({ on: act === "away" });
+  return no ? empty(404) : Response.json({ on: act === "away" && fromAt!.getTime() <= systemClock.epochMs() });
 };
