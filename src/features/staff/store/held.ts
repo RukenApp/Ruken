@@ -26,7 +26,8 @@ export function heldRows(clock: Clock = systemClock, db: PrismaClient = prisma()
         select: { id: true, kind: true, key: true, state: true, why: true, at: true, ownerId: true,
           owner: { select: { name: true, makerPage: { select: { handle: true } } } } },
       })))).flat().sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : 1));
-      const rows = found.slice(0, HELD_PAGE), more = found.length > HELD_PAGE;
+      // Owners are read just after their rows, so an account deleted in between leaves a row with nobody to show.
+      const rows = found.slice(0, HELD_PAGE).filter(({ owner }) => owner), more = found.length > HELD_PAGE;
       // A link's row has the link's own id as its key.
       const links = await db.pageLink.findMany({
         where: { id: { in: rows.flatMap(({ kind, key }) => kind === "link" ? key : []) } }, select: { id: true, title: true, url: true } });
