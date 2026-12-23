@@ -26,7 +26,7 @@
     { id: "ben", name: "Ben" },
     { id: "sam", name: "Sam" },
   ];
-  const pick = pickSendWords().pick, { askOnce } = pickMakerWords("en").checks;
+  const pick = pickSendWords().pick, { rooms, checks: { askOnce } } = pickMakerWords("en");
   const people = friends.map(({ id, name }) => ({ handle: id, name, photoKey: null }));
   const talkShare = { name: "How do I get across the water?", talk: "jump", link: "https://ruken.io/g/moss-runner/talks/jump", signedIn: true, onway: () => {} };
   const gameShare = { name: "Moss Runner", game: "moss-runner", signedIn: true, onway: () => {} };
@@ -130,6 +130,8 @@
 <Story asChild name="LookAgain, asked before"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="game" known="open" to={async () => ({ status: 409, problem: askOnce })} sample={{ open: true, typed: "It has no ads.", now: "failed", problem: askOnce }} />{/await}</Stage></Story>
 <Story asChild name="LookAgain, asked" tags={["display"]}><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="asked" />{/await}</Stage></Story>
 <Story asChild name="LookAgain, kept" tags={["display"]}><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="kept" />{/await}</Stage></Story>
+<Story asChild name="AppealCard, about our AI"><Stage><AppealCard open line={rooms.askLine} askedLine={rooms.askedLine} /></Stage></Story>
+<Story asChild name="AppealCard, asked about our AI"><Stage><AppealCard open now="asked" line={rooms.askLine} askedLine={rooms.askedLine} /></Stage></Story>
 
 <Story asChild name="VerifiedInfoCard, maker tick"><Stage><VerifiedInfoCard open kind="maker" name="Pixel Fern" /></Stage></Story>
 <Story asChild name="VerifiedInfoCard, studio tick"><Stage><VerifiedInfoCard open kind="studio" name="Moss Works" /></Stage></Story>
