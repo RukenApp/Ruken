@@ -65,5 +65,7 @@ export interface FrameContext {
   readonly now: ConnectionState;
   back(): void;
   retry(): void;
+  /** Opens the app's language card. */
+  language(): void;
   capture(event: "clip viewed" | "Play tapped" | "followed" | "sent", id: string): void;
 }
