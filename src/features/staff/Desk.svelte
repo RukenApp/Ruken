@@ -31,7 +31,7 @@
   };
 </script>
 
-<StaffPage title={w.rooms.desk} room="desk" phase={rooms.length || asks.length ? "ready" : "empty"} blocked={!!open}>
+<StaffPage title={w.rooms.desk} room="desk" phase={rooms.length || asks.length ? "ready" : "empty"}>
   <h2>{view.name}</h2>
   <p>{rooms.length ? `${job} · ${w.jobs[view.job].line}` : job}</p>
   <div class="list" tabindex="-1" bind:this={list}>
