@@ -250,9 +250,10 @@ describe("a decision on a post while an account it is about is being deleted", (
   async function meet<A, B>(id: string, first: () => Promise<A>, second: () => Promise<B>): Promise<[A, B]> {
     let both!: Promise<[A, B]>;
     await db.$transaction(async tx => {
-      // An id is a review's or a talk's.
+      // An id is a review's, a talk's or a help message's.
       await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
       await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM "HelpMessage" WHERE id = ${id} FOR UPDATE`;
       const one = first();
       void one.catch(() => {});
       await waiting(1);
@@ -349,6 +350,19 @@ describe("a decision on a post while an account it is about is being deleted", (
     expect(await pressed).toBe(409);
     expect((await db.helpMessage.findUniqueOrThrow({ where: { id: messageId } })).hiddenAt).toBeNull();
     expect([await db.moderationNotice.count(), await db.reportOutcome.count()]).toEqual([0, 0]);
+  });
+
+  it.each([["writer", writer], ["reporter", reporter]])("a person takes a help answer down and tells its %s, who then leaves", async (_, who) => {
+    const threadId = "hidethread", messageId = "hideanswer", at = ago(9);
+    await db.helpThread.create({ data: { id: threadId, gameId, userId: reporter, topic: "wont_start", state: "open", madeAt: at, lastAt: at,
+      messages: { create: { id: messageId, userId: writer, fromMaker: true, words: BAD, madeAt: at } } } });
+    try {
+      await db.helpReport.create({ data: { ...reported, messageId } });
+      const taken = () => inside(() => decideHelp(pressBy(rae), crypto.randomUUID(), messageId, "take_down", "scam"));
+      expect(await meet(messageId, taken, () => leave(who))).toEqual([{ result: { hidden: true } }, { purgeAfter: expect.any(Date) }]);
+      expect([await notices(), await db.reportOutcome.findMany({ select: { userId: true, outcome: true } }), await status(who)])
+        .toEqual([[{ kind: "message_taken_down", reason: "scam" }], [{ userId: reporter, outcome: "taken_down" }], "pending_deletion"]);
+    } finally { await db.helpThread.delete({ where: { id: threadId } }); }
   });
 
   it("a person keeps a talk hidden while its writer, who reported a reply under it, is purged", async () => {
