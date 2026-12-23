@@ -14,7 +14,7 @@
 
   let { notes, aiFirst = aiLooksFirst }: { notes: SentBackNotes; aiFirst?: boolean } = $props();
   const { choose: w } = pickMakerPagesWords(getWords().locale);
-  const games: MenuLink = { label: w.see, href: "/" };
+  const games: MenuLink = { label: w.see, href: "/feed" };
 </script>
 
 <div class="read" data-state="ready">
