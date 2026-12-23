@@ -299,17 +299,17 @@ export const words = {
     },
     show: "Let it show", keep: "Keep it out", keeping: "Keep it out?", keepLine: "We tell them why.",
     // `Keep it out` deletes a picture, so anything that must be kept and reported has its own press.
-    lock: "It could harm a child",
+    lock: "Lock it: it could harm a child",
     harm: {
-      card: "Keep it out deletes it. If it could harm a child, press \"It could harm a child\" instead.",
-      one: "This deletes it. If it could harm a child, go back and press \"It could harm a child\" instead.",
-      many: "This deletes the pictures. If one could harm a child, go back, unpick it and press \"It could harm a child\" on it.",
+      card: "Keep it out deletes it. If it could harm a child, press \"Lock it: it could harm a child\" instead.",
+      one: "This deletes it. If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.",
+      many: "This deletes the pictures. If one could harm a child, go back, unpick it and press \"Lock it: it could harm a child\" on it.",
       link: "If this link could harm a child, don't open it. Send its address to the owner, then keep it out.",
       linkOwner: "If this link could harm a child, don't open it. Copy its address, keep it out, then report it to the national tip line.",
     },
-    locking: "Could it harm a child?", lockLine: "We lock it, so nobody can see it. It isn't deleted, and we don't tell the account.",
+    locking: "Could it harm a child?", lockLine: "We lock it, so nobody but the owner of Ruken can see it. It isn't deleted, and we don't tell the account.",
     lockNext: "The owner reports it.", lockNextOwner: "You report it from Child safety.", lockYes: "Yes, lock it",
-    locked: "Locked. The owner has been told.", lockedOwner: "Locked. It's in Child safety, ready to report.",
+    locked: "Locked. It's first in the owner's list. Tell them now.", lockedOwner: "Locked. It's in Child safety, ready to report.",
     reasons: {
       sexual: "It shows nudity or sex", violence: "It's too gory", hateful: "It's mean or hateful", copied: "It's someone else's",
       unsafe: "That site isn't safe", scam: "It's a scam or asks for passwords", other: "Something else",
@@ -334,7 +334,7 @@ export const words = {
     kinds: { photo: "A picture on a profile", banner: "A banner on a profile" },
     row: (name: string, said: string) => `${name} · ${said}`,
     locked: (age: string) => `locked ${age}`, reported: (age: string) => `reported ${age}`, notHarm: (age: string) => `not harm, ${age}`,
-    putUp: "Pictures on their page", replaced: "They changed it since you opened this. Open the page again to see what's there now.",
+    putUp: "Pictures on their page", replaced: "This picture isn't the same now. They may have changed it, or someone on staff may have locked it. Open the page again to see what's there.",
     rule: "Don't save it or send it to anyone. Don't tell the account.",
     moving: "Its file is still being moved. Nobody else can see it. We try again every hour.",
     show: "Show the picture", showing: "Opening…", hide: "Hide it", picture: "The locked picture", showLine: "Each time you open it goes in the record.",
@@ -648,7 +648,7 @@ export const words = {
       ] },
       held: { title: "Held", steps: [
         "Nobody but the owner of a held thing can see it yet. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
-        "For a hidden post, put it back unless it breaks a rule.", "Could it harm a child? Press \"It could harm a child\". It's locked, not deleted, and the owner is told. Don't save it or send it to anyone, and don't tell the account.",
+        "For a hidden post, put it back unless it breaks a rule.", "Could it harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
       ] },
       safety: { title: "Safety", steps: [
         "Strikes go in order: a warning, 7 days off, 30 days off, then gone for good.", "Strikes fade after 12 months.",

@@ -3,7 +3,7 @@ import { captureException } from "@sentry/sveltekit";
 import type { FileStore } from "../../lib/files/store.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { Decider } from "../actions/actions.ts";
-import { settleCases } from "../childsafety/childsafety.ts";
+import { settleCases, startReturn } from "../childsafety/childsafety.ts";
 import type { HeldResult, RefusalReason } from "./ports.ts";
 import { decideMedia, forgetPictures, lockMedia, mediaAccess as accessByCheck, pictureNow, pressOn, returnMedia, shutByLock, waitingPicture, type LockRoom, type SeenPicture } from "./repository.ts";
 
@@ -41,9 +41,13 @@ export async function lockHeld(id: string, by: Decider, files: FileStore, clock?
 
 /** Puts a picture that was locked by mistake back in Held, for a decision like any other. */
 export async function returnLocked(caseId: string, by: Decider, files: FileStore, clock: Clock = systemClock) {
-  const result = await returnMedia(caseId, by, files, clock);
-  if (result === "back") await settleCases(files, caseId);
-  return result;
+  for (;;) {
+    if (!await startReturn(caseId, by)) return "off";
+    const result = await returnMedia(caseId, by, files, clock);
+    if (result === "again") continue;
+    if (result === "back") await settleCases(files, caseId);
+    return result;
+  }
 }
 
 /**

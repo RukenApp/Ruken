@@ -139,7 +139,7 @@ test("a picture that is up is locked by the key that was seen, after one questio
   const sent: unknown[] = [];
   await page.route("**/api/staff/child-safety", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status }); });
   await open(page, "ChildSafety put up");
-  const tile = page.locator("[data-put-up]"), locks = tile.getByRole("button", { name: "It could harm a child", exact: true });
+  const tile = page.locator("[data-put-up]"), locks = tile.getByRole("button", { name: "Lock it: it could harm a child", exact: true });
   const sure = page.getByRole("dialog", { name: "Could it harm a child?" }), yes = sure.getByRole("button", { name: "Yes, lock it", exact: true });
   await expect(tile.locator("[data-blur=on]")).toHaveCount(2);
   await locks.last().click();
@@ -149,12 +149,12 @@ test("a picture that is up is locked by the key that was seen, after one questio
   expect(sent).toEqual([]);
   await locks.last().click();
   await yes.click();
-  await expect(tile).toContainText("They changed it since you opened this.");
+  await expect(tile).toContainText("They may have changed it, or someone on staff may have locked it.");
   await expect(locks.last()).toBeFocused();
   status = 204;
   await locks.last().click();
   await yes.click();
-  await expect(tile.locator("[data-locked]")).toContainText("Locked. The owner has been told.");
+  await expect(tile.locator("[data-locked]")).toContainText("Locked. It's first in the owner's list. Tell them now.");
   await expect(tile.locator("[data-locked]")).toBeFocused();
   // The other one is still up, and is locked on its own.
   await expect(locks).toHaveCount(1);
@@ -168,7 +168,7 @@ async function onAccount(page: Page, size = PHONE) {
   await page.route("**/api/staff/child-safety", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 204 }); });
   await open(page, "AccountPage pictures", size);
   const tile = page.locator("[data-put-up]"), sure = page.getByRole("dialog", { name: "Could it harm a child?" });
-  return { sent, tile, sure, lock: tile.getByRole("button", { name: "It could harm a child", exact: true }).first(),
+  return { sent, tile, sure, lock: tile.getByRole("button", { name: "Lock it: it could harm a child", exact: true }).first(),
     yes: sure.getByRole("button", { name: "Yes, lock it", exact: true }) };
 }
 
@@ -189,7 +189,7 @@ test("while the lock's card is up, nothing else on the account page takes a pres
   await expect(tile).toHaveJSProperty("inert", false);
   await lock.click();
   await yes.click();
-  await expect(tile.locator("[data-locked=photo]")).toContainText("Locked. The owner has been told.");
+  await expect(tile.locator("[data-locked=photo]")).toContainText("Locked. It's first in the owner's list. Tell them now.");
   await expect(tile.locator("[data-locked=photo]")).toBeFocused();
   expect(sent).toEqual([{ account: "a".repeat(24), kind: "photo", key: "photos/0000000000000001.jpg", room: "find" }]);
 });

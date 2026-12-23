@@ -65,6 +65,6 @@
   a { display: inline-grid; align-items: center; min-width: var(--target); min-height: var(--target); color: var(--pay-light); }
   .stop { color: var(--coral-light); font-weight: var(--weight-strong); line-height: var(--line-tight); }
   b { font-weight: var(--weight-strong); }
-  article :global(.remove) { color: var(--coral-light); }
+  article :global(.remove) { color: var(--coral-light); line-height: var(--line-tight); }
   article :global(button[aria-pressed="true"]) { background: var(--felt-deep); color: var(--pay-light); box-shadow: inset 0 0 0 var(--line) var(--pay-light); }
 </style>

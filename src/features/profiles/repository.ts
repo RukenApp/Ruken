@@ -7,7 +7,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
-import { closeCase, everLocked, lockEnds, MOVING, openCase, uploaderOf } from "../childsafety/childsafety.ts";
+import { closeCase, everLocked, lastLock, lockEnds, MOVING, openCase, uploaderOf } from "../childsafety/childsafety.ts";
 import { appendRecord, recordAiCall, tell } from "../record/record.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
@@ -193,10 +193,12 @@ export function lockMedia(seen: SeenPicture, by: Decider, room: LockRoom, clock:
     if (!press) return { result: "own" };
     const { check, isUp, isThere } = await pictureNow(seen, tx), at = new Date(clock.epochMs());
     if (!isThere) return { result: "gone" };
+    // A wrong call takes a picture off the page, and its new check can only say when it was locked, so an earlier case knows better.
+    const earlier = await lastLock(key, tx);
     // One put up before there were checks has none, and nothing says when it was sent.
     const subjectId = check?.id ?? crypto.randomUUID().replaceAll("-", ""), aiCallId = check?.aiCallId ?? null;
-    const caseId = await openCase(tx, { kind, subjectId, key, sentAt: check?.at ?? null, why: check?.why ?? null, aiCallId, wasUp: isUp,
-      uploaderId: ownerId, lockedAt: at, lockedById: press.actorId });
+    const caseId = await openCase(tx, { kind, subjectId, key, sentAt: earlier ? earlier.sentAt : check?.at ?? null, why: check?.why ?? null, aiCallId,
+      wasUp: isUp || !!earlier?.wasUp, uploaderId: ownerId, lockedAt: at, lockedById: press.actorId });
     // Its file is the case's now, so what the swap leaves unused is not deleted.
     if (isUp) await swapPicture(tx, ownerId, pageId, kind, null);
     await tx.mediaCheck.deleteMany({ where: { kind, key } });
@@ -209,15 +211,17 @@ export function lockMedia(seen: SeenPicture, by: Decider, room: LockRoom, clock:
 /**
  * Puts a picture locked by mistake back among those that wait, with its file. `kept` is one whose page went with its
  * account: it has nowhere to go back to, so its file stays locked. `off` is a press by someone taken off staff meanwhile.
+ * `startReturn` comes before it, and `again` asks for that once more.
  */
 export function returnMedia(caseId: string, by: Decider, files: FileStore, clock: Clock, db = prisma()) {
-  return db.$transaction(async (tx): Promise<"back" | "kept" | "gone" | "off"> => {
+  return db.$transaction(async (tx): Promise<"back" | "kept" | "gone" | "off" | "again"> => {
     const ownerId = await uploaderOf(caseId, tx);
     if (!ownerId) return "gone";
     const pageId = await lockAnyPage(tx, ownerId);
     if (!await by.still(tx)) return "off";
     const closed = await closeCase(tx, caseId, files, by, new Date(clock.epochMs()), !!pageId);
     if (!closed) return "gone";
+    if (closed === "again") return "again";
     if (!pageId) return "kept";
     const { subjectId: id, kind, key, why, aiCallId, sentAt, lockedAt } = closed;
     await tx.mediaCheck.create({ data: { id, ownerId, kind: kind as PictureKind, key, state: "held", why, aiCallId, at: sentAt ?? lockedAt } });

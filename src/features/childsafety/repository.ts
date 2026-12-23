@@ -52,6 +52,10 @@ export const everLocked = async (subjectId: string, db: Tx) => await db.childSaf
 export const lockEnds = async (key: string, db: Tx = prisma()) =>
   (await db.childSafetyCase.findMany({ where: { key }, select: { notHarmAt: true } })).map(({ notHarmAt }) => notHarmAt);
 
+/** What the newest case about the file at this key says of it from before that lock. Null when it was never locked. */
+export const lastLock = (key: string, db: Tx) =>
+  db.childSafetyCase.findFirst({ where: { key }, orderBy: { lockedAt: "desc" }, select: { wasUp: true, sentAt: true } });
+
 export const uploaderOf = async (id: string, db: Tx) =>
   (await db.childSafetyCase.findUnique({ where: { id }, select: { uploaderId: true } }))?.uploaderId;
 
@@ -64,26 +68,54 @@ async function hold(tx: Tx, id: string) {
 const stillHeld = (tx: Tx) => async () => { await tx.$queryRaw`SELECT 1`; };
 
 /**
+ * Says that an open case's file is on the move, in a commit of its own, before it is copied back. Whatever then stops the
+ * answer, the hourly job finds the case and takes the second copy away. False, and nothing written, for someone taken off staff.
+ */
+export const startReturn = (id: string, by: Decider, db = prisma()) => db.$transaction(async tx => {
+  if (!await by.still(tx)) return false;
+  await tx.childSafetyCase.updateMany({ where: { id, ...open, settledAt: { not: null } }, data: { settledAt: null } });
+  return true;
+});
+
+/**
  * Answers that it isn't harm, while nothing is reported. With somewhere to put the file back, it is there, whole, before
- * this answers, and its locked copy goes later. With nowhere, it stays locked.
+ * this answers, and its locked copy goes later. With nowhere, it stays locked. `again` is a case that something settled since
+ * `startReturn`, which has to come first once more.
  */
 export async function closeCase(tx: Tx, id: string, files: FileStore, press: Press, at: Date, back: boolean) {
   const found = await hold(tx, id);
   if (!found || found.reportedAt || found.notHarmAt) return null;
-  if (back) await bringBack(files, found);
+  if (back && found.settledAt) return "again";
+  if (back) await bringBack(files, found, stillHeld(tx));
   else if (!found.settledAt) await quarantine(files, found, stillHeld(tx));
   await tx.childSafetyCase.update({ where: { id }, data: { notHarmAt: at, notHarmById: press.actorId, settledAt: back ? null : found.settledAt ?? at } });
   await appendRecord(tx, { ...line(press, at, "child_safety.not_harm", id), detail: { back } });
   return found;
 }
 
+/**
+ * Takes away the locked copy of a wrong call, and answers false when it must wait. The file was back at its old key, whole,
+ * before the case could be closed. But a lock that lost its database while the store was deleting the old file can have that
+ * delete land after the return, so the file is looked for first, and put back if the picture still waits or shows. A newer
+ * lock that is still moving the same file comes first.
+ */
+async function dropLocked(tx: Tx, { key, lockedKey }: { key: string; lockedKey: string }, files: FileStore) {
+  if (!await files.head(key)) {
+    if (await tx.childSafetyCase.count({ where: { key, notHarmAt: null, settledAt: null } })) return false;
+    const wanted = await tx.mediaCheck.count({ where: { key, state: { not: "refused" } } });
+    if (wanted && await files.head(lockedKey)) await bringBack(files, { key, lockedKey }, stillHeld(tx));
+  }
+  await stillHeld(tx)();
+  await files.delete(lockedKey);
+  return true;
+}
+
 /** Finishes the move of a case's file, or of the locked copy a wrong call left. Doing it again changes nothing. */
 export const settleCase = (id: string, files: FileStore, clock: Clock = systemClock, db = prisma()) => db.$transaction(async tx => {
   const found = await hold(tx, id);
   if (!found || found.settledAt) return;
-  // It was back at its old key, whole, before the case could be closed.
-  if (found.notHarmAt) await files.delete(found.lockedKey);
-  else await quarantine(files, found, stillHeld(tx));
+  if (!found.notHarmAt) await quarantine(files, found, stillHeld(tx));
+  else if (!await dropLocked(tx, found, files)) return;
   await tx.childSafetyCase.update({ where: { id }, data: { settledAt: new Date(clock.epochMs()) } });
 }, MOVING);
 

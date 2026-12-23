@@ -38,13 +38,16 @@ const locks: Drive[] = [
     return { params: {}, body, stale: { ...body, key: old }, subject, detail: itsCase };
   } },
 ];
-/** The Owner's answer to a case that is open. */
+/**
+ * The Owner's answer to a case that is open. Its move isn't marked as finished: a wrong call marks that first, in a commit of its
+ * own, which would stay when the line can't be kept.
+ */
 const answer = (action: string, body: object, rest: Partial<Drive> = {}, says: Partial<Made> = {}): Drive => ({
   press: "POST /api/staff/child-safety/[id=id]", action, room: "child_safety", limit: "api:staff:child-safety:", ...rest, make: async db => {
     const { id: subjectId, key, ownerId: uploaderId } = await picture(db, "held"), lockedKey = `locked/${subjectId}.jpg`, at = new Date();
     await db.mediaCheck.delete({ where: { id: subjectId } });
     await files.put(lockedKey, new Uint8Array([255, 216, 255]));
-    const { id } = await db.childSafetyCase.create({ data: { kind: "photo", subjectId, key, lockedKey, wasUp: false, uploaderId, facts: {}, lockedAt: at, lockedById: "job-checker", settledAt: at } });
+    const { id } = await db.childSafetyCase.create({ data: { kind: "photo", subjectId, key, lockedKey, wasUp: false, uploaderId, facts: {}, lockedAt: at, lockedById: "job-checker" } });
     return { params: { id }, body, subject: { kind: "child_safety", id }, ...says };
   },
 });

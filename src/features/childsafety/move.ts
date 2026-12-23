@@ -4,33 +4,48 @@ import type { FileStore } from "../../lib/files/store.ts";
 // other one goes. Whatever stops one halfway, a whole copy is left, and doing it again finishes it.
 
 type Place = { key: string; lockedKey: string };
-export type Files = Pick<FileStore, "head" | "get" | "put" | "delete">;
+/** Throws once this press or job no longer holds the case. It is asked before anything is deleted. */
+type StillHeld = () => Promise<void>;
+export type Files = Pick<FileStore, "get" | "put" | "delete">;
 
 async function read(files: Files, key: string) {
   const found = await files.get(key);
   return found && new Uint8Array(await new Response(found.body).arrayBuffer());
 }
+const same = (one: Uint8Array, other: Uint8Array) => one.length === other.length && one.every((byte, i) => byte === other[i]);
 
-/** Answers whether there was a file to copy. No error names a key: errors reach the logs. */
-async function copy(files: Files, from: string, to: string) {
-  const bytes = await read(files, from);
-  if (!bytes) return false;
+/**
+ * Makes sure the whole file is at `to`, and answers whether `from` has it too. A file already at `to` is never written over:
+ * a move can stop in either direction, so when the two differ nothing says which is the real one, and both stay. No error
+ * names a key: errors reach the logs.
+ */
+async function copy(files: Files, from: string, to: string, stillHeld: StillHeld) {
+  const there = await read(files, to), bytes = await read(files, from);
+  if (!bytes) {
+    if (there) return false;
+    throw new Error("A locked file isn't there");
+  }
+  if (there) {
+    if (same(there, bytes)) return true;
+    throw new Error("The two copies of a locked file aren't the same");
+  }
   await files.put(to, bytes);
   const kept = await read(files, to);
-  if (kept?.length !== bytes.length || kept.some((byte, i) => byte !== bytes[i])) throw new Error("A copy isn't the same as its file");
-  return true;
+  if (kept && same(kept, bytes)) return true;
+  // While it is known which one is bad, it goes, so the next try starts from the good one.
+  await stillHeld();
+  await files.delete(to);
+  throw new Error("A copy isn't the same as its file");
 }
 
-/** Puts the file where no address serves it. `stillHeld` is asked before the old one goes. */
-export async function quarantine(files: Files, { key, lockedKey }: Place, stillHeld: () => Promise<void>) {
-  if (await copy(files, key, lockedKey)) {
-    await stillHeld();
-    await files.delete(key);
-  } else if (!await files.head(lockedKey)) throw new Error("A locked file isn't there");
+/** Puts the file where no address serves it. */
+export async function quarantine(files: Files, { key, lockedKey }: Place, stillHeld: StillHeld) {
+  if (!await copy(files, key, lockedKey, stillHeld)) return;
+  await stillHeld();
+  await files.delete(key);
 }
 
-/** Puts the file back where it was, and leaves the locked copy. One whose move never finished can still be there. */
-export async function bringBack(files: Files, { key, lockedKey, settledAt }: Place & { settledAt: Date | null }) {
-  if (!settledAt && await files.head(key)) return;
-  if (!await copy(files, lockedKey, key)) throw new Error("A locked file isn't there");
+/** Puts the file back where it was, and leaves the locked copy. */
+export async function bringBack(files: Files, { key, lockedKey }: Place, stillHeld: StillHeld) {
+  await copy(files, lockedKey, key, stillHeld);
 }

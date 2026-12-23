@@ -296,13 +296,13 @@ test("every card that can be decided says what to do about something that could 
   for (const [name, says] of [["Held ready", "Send its address to the owner"], ["Held keep out owner", "report it to the national tip line"]] as const) {
     await open(page, name);
     for (const id of ["photo", "banner"])
-      await expect(card(page, id)).toContainText("Keep it out deletes it. If it could harm a child, press \"It could harm a child\" instead.");
+      await expect(card(page, id)).toContainText("Keep it out deletes it. If it could harm a child, press \"Lock it: it could harm a child\" instead.");
     await expect(card(page, "link")).toContainText("If this link could harm a child, don't open it.");
     await expect(card(page, "link")).toContainText(says);
   }
   // A link has no file to lock.
-  await expect(page.locator("[data-held]").getByText("It could harm a child", { exact: true })).toHaveCount(2);
-  await expect(card(page, "link").getByText("It could harm a child", { exact: true })).toHaveCount(0);
+  await expect(page.locator("[data-held]").getByText("Lock it: it could harm a child", { exact: true })).toHaveCount(2);
+  await expect(card(page, "link").getByText("Lock it: it could harm a child", { exact: true })).toHaveCount(0);
   await open(page, "Held your own");
   await expect(card(page, "photo")).not.toContainText("harm a child");
 });
@@ -311,7 +311,7 @@ test("locking asks once, tells nobody else, and a press that fails goes back to 
   let status = 500, sent: unknown;
   await page.route("**/api/staff/held/*", (route) => { sent = route.request().postDataJSON(); return route.fulfill({ status }); });
   await open(page, "Held ready");
-  const lock = button(card(page, "photo"), "It could harm a child"), sure = page.getByRole("dialog", { name: "Could it harm a child?" });
+  const lock = button(card(page, "photo"), "Lock it: it could harm a child"), sure = page.getByRole("dialog", { name: "Could it harm a child?" });
   await lock.click();
   await expect(sure).toContainText("It isn't deleted, and we don't tell the account.");
   await expect(sure.getByRole("radio")).toHaveCount(0);
@@ -327,7 +327,7 @@ test("locking asks once, tells nobody else, and a press that fails goes back to 
   await lock.click();
   await button(sure, "Yes, lock it").click();
   await expect(card(page, "photo")).toHaveCount(0);
-  await expect(page.getByText("Locked. The owner has been told.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Locked. It's first in the owner's list. Tell them now.", { exact: true })).toBeVisible();
 });
 
 test("a picture that didn't load offers another try, and never to show it", async ({ page }) => {

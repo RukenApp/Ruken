@@ -72,7 +72,7 @@
 {/if}
 
 <style>
-  div :global(.remove) { color: var(--coral-light); }
+  div :global(.remove) { color: var(--coral-light); line-height: var(--line-tight); }
   b { font-weight: var(--weight-strong); }
   p:focus { outline: none; }
 </style>

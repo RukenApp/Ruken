@@ -35,12 +35,12 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
   try {
     const held = await fern.photo("unsure");
     await checker.open();
-    await press(checker.card(held), "It could harm a child").click();
+    await press(checker.card(held), "Lock it: it could harm a child").click();
     const sure = page.getByRole("dialog", { name: "Could it harm a child?" });
     await expect(sure).toContainText("It isn't deleted, and we don't tell the account.");
     await check(page);
     await press(sure, "Yes, lock it").click();
-    await checker.said("Locked. The owner has been told.");
+    await checker.said("Locked. It's first in the owner's list. Tell them now.");
     await expect(checker.card(held)).toHaveCount(0);
     expect(await checker.line(held)).toEqual([{ action: "child_safety.lock", actorId: checker.id }]);
     expect(await fern.notices()).toEqual([]);
@@ -122,7 +122,7 @@ test("a picture on someone's page is locked from their account", async ({ page, 
     await openApp(stranger, fern.path);
     await expect(up).toBeVisible();
 
-    const account = "/staff/accounts/" + fern.id, tile = page.locator("[data-put-up]"), lock = press(tile, "It could harm a child");
+    const account = "/staff/accounts/" + fern.id, tile = page.locator("[data-put-up]"), lock = press(tile, "Lock it: it could harm a child");
     await plugInPad(page);
     await openApp(page, account);
     await expect(tile).toContainText(fern.name);
@@ -141,7 +141,7 @@ test("a picture on someone's page is locked from their account", async ({ page, 
     await pressPad(page, PAD.a);
     for (let i = 0; i < 6 && !await yes.evaluate(el => el === document.activeElement); i++) await pressPad(page, PAD.down);
     await pressPad(page, PAD.a);
-    await expect(tile.locator("[data-locked=photo]")).toContainText("Locked. The owner has been told.");
+    await expect(tile.locator("[data-locked=photo]")).toContainText("Locked. It's first in the owner's list. Tell them now.");
     await expect(tile.locator("[data-locked=photo]")).toBeFocused();
     await check(page);
 
