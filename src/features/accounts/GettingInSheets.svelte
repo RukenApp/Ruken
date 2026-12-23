@@ -299,7 +299,7 @@
             <Button variant="link" onclick={() => turn("signup")}>{w.make}</Button>
             {#if reason !== "locked"}
               <Button variant="link" onclick={() => turn("forgot")}>{w.title.forgot}</Button>
-              <a class="about" href={resolve("/about")}>{words.settings.about}</a>
+              <a class="about" href={resolve("/(public)/about")}>{words.settings.about}</a>
             {/if}
           {:else if sheet === "signup"}
             <p>{w.terms} <a href={resolve("/(public)/terms")} target="_blank" rel="noopener">{w.termsLink}</a> {w.and} <a href={resolve("/(public)/privacy")} target="_blank" rel="noopener">{w.privacy}</a>.</p>
