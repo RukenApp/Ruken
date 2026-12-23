@@ -6,25 +6,29 @@
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
 
-  let { title, lines, warning, reasons, go, busyWord, problem, more, onpick, onclose }: {
+  let { title, lines, warning, reasons, reason = $bindable(""), go, busyWord, problem, more, holdsWords, onpick, onclose }: {
     title: string; lines: readonly string[]; go: string;
     /** Stays in view beside the button, however long the reasons are. */
     warning?: string;
     /** Left out when the call needs no reason. */
     reasons?: { value: string; title: string }[];
+    /** The one that is picked. */
+    reason?: string;
     /** Given while the answer is on its way, for a call that is sent with the card still open. */
     busyWord?: string;
     /** What went wrong, said over the button. */
     problem?: string;
     /** Anything else to fill in, under the reasons. */
     more?: Snippet;
+    /** Something is typed in there. */
+    holdsWords?: boolean;
     onpick: (reason: string) => void; onclose: () => void;
   } = $props();
   const stop = $props.id();
-  let reason = $state(""), language = $state(false);
+  let language = $state(false);
 </script>
 
-<Card open scrolls beside={!!reasons} look="solid" busy={!!busyWord} {title} {onclose} onlanguage={() => language = true}>
+<Card open scrolls beside={!!reasons} look="solid" busy={!!busyWord} {holdsWords} {title} {onclose} onlanguage={() => language = true}>
   {#each lines as line (line)}<p>{line}</p>{/each}
   {#if reasons}<ChoiceList label={title} choices={reasons} bind:value={reason} />{/if}
   {@render more?.()}

@@ -1,8 +1,19 @@
 import { systemClock } from "../../../lib/clock.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
+import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+import { empty } from "../../actions/actions.ts";
+import { GameError } from "../../games/games.ts";
 import { healthOf } from "../../shell/health.ts";
-import type { ServiceState, SetUpView, UpView } from "./set-up.browser.ts";
+import { isOffNow, isSwitch, keepSwitch, makeAsk, stillHere, SWITCHES, switchedOff } from "../repository.ts";
+import { KINDS, signUpAsks } from "./asks.ts";
+import { whyIn } from "./people.ts";
+import { pressOf, tooMany } from "./record.ts";
+import { OFF_CODES, type ServiceState, type SetUpView, type UpView } from "./set-up.browser.ts";
+import type { Access, PressRun } from "./shell.ts";
 
+export { switches } from "../repository.ts";
+
+const { shell, secondYes, setUp } = pickStaffWords("en");
 type Root = Pick<AppRoot, "askDatabase" | "ai" | "pictures" | "links">;
 const STATES = { off: "resting", fake: "practice", local: "rules", vendor: "working" } as const satisfies Record<string, ServiceState>;
 
@@ -13,4 +24,34 @@ export async function upNow({ askDatabase, ai, pictures, links }: Root): Promise
     decisions: of(ai.decisions), writer: of(ai.writer), pictures: of(pictures), links: of(links) } };
 }
 
-export const setUpRoom = async (root: Root): Promise<SetUpView> => ({ up: await upNow(root) });
+export async function setUpRoom(access: Access, root: Root): Promise<SetUpView> {
+  const off = await switchedOff(), [ask = null] = await signUpAsks(access);
+  return { up: await upNow(root), ask, switches: SWITCHES.map(name => {
+    const row = off.find(one => one.name === name);
+    return { name, off: row ? { at: row.at, by: row.by, why: row.why } : null };
+  }) };
+}
+
+/**
+ * Turns one thing off for everyone, with a reason, or back on. New sign-ups come back only when a second person says yes, so
+ * that press asks, and nothing changes yet. The answer is the room as it is now, and why nothing changed when it didn't.
+ */
+export const pressSwitch: PressRun = async (access, { off, reason, why: typed, ...rest }, { params, locals }) => {
+  const { staff } = access, name = params.name ?? "", code = OFF_CODES.find(one => one === reason), said = whyIn(typed);
+  if (!isSwitch(name)) return empty(404);
+  const asks = off === false && name === "sign_ups", writes = asks || off === true && code === "other";
+  if (typeof off !== "boolean" || off !== !!code || !off && reason !== undefined || writes !== !!said || !writes && typed !== undefined || Object.keys(rest).length) return empty(400);
+  const limited = await tooMany(access), by = { staff, press: pressOf(access) }, why = said ?? (code && setUp.reasons[code]);
+  if (limited) return limited;
+  const no = !asks ? await keepSwitch(by, name, off, why)
+    : await makeAsk({ ...by, press: { ...by.press, why } }, { kind: "sign_ups", subject: { kind: "switch", id: name }, why: why!, room: KINDS.sign_ups.room }, async tx => {
+      if (!await isOffNow(tx, name)) throw new GameError(shell.fresh, 409);
+      return {};
+    }).catch((cause: unknown) => {
+      if (cause instanceof GameError && cause.status === 409) return "changed" as const;
+      throw cause;
+    });
+  if (no === "missing" || !await stillHere(staff)) return empty(404);
+  const now = await setUpRoom(access, locals.root);
+  return no ? Response.json({ says: no === "waiting" ? secondYes.already : shell.fresh, now }, { status: 409 }) : Response.json(now);
+};

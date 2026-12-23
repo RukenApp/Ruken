@@ -56,7 +56,7 @@ export async function roomLines(lines: RecordLine[]): Promise<RoomLine[]> {
   const games = await gamesOf(lines);
   return lines.map(({ id, at, actor, actorName, job, action, room, why, doneAlone, subjectKind, subjectId, subjectName, detail }) => ({
     id, at, actor, actorName, job, action, room, why, doneAlone,
-    about: subjectKind && { kind: subjectKind, name: subjectName ?? games.get(subjectId!) ?? null },
+    about: subjectKind && { kind: subjectKind, name: subjectKind === "switch" ? subjectId : subjectName ?? games.get(subjectId!) ?? null },
     ...(action === "staff.look_over" || action === "ai.spot_check") && { agreed: detail?.agreed === true },
     ...action === "owner.away" && { agreed: detail?.on === true },
     ...room === "ai" && detail?.cents !== undefined && { cents: Number(detail.cents) },

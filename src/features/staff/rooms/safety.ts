@@ -138,9 +138,9 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
     return seat === "second" || seat === "alone" ? { doneAlone: seat === "alone" } : null;
   };
   // What a no or a take-back was about is in the line when no account is.
-  const detail = ask.subject ? undefined : kind.detail(ask);
+  const detail = ask.subject ? undefined : kind.detail?.(ask);
   return asked(access, ask.subject?.kind === "account" ? ask.about : null, () => settleAsk(ask, act === "yes" && kind.why ? { staff, press: { ...by.press, why: kind.why(ask) } } : by, act === "yes"
-    ? { answer: "yes", action: kind.did, room, detail: kind.detail(ask), lock: kind.lock, seat, run: (tx, at) => kind.run(tx, ask, at, locals.root, userId) }
+    ? { answer: "yes", action: kind.did, room, detail: kind.detail?.(ask), lock: kind.lock, seat, run: (tx, at) => kind.run(tx, ask, at, locals.root, userId) }
     : act === "no" ? { answer: "no", action: "ask.refuse", room, detail, seat }
     : { answer: "taken_back", action: "ask.take_back", room, detail, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null }),
   name === "refund" ? refundsOf(locals.root) : undefined);
