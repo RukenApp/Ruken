@@ -14,6 +14,7 @@
   import { NOTE_LETTERS, asksForNote, reasonsFor, partsProblem, noteProblem } from "../checks/checks.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { visit, type Review, type Reported } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Action = "send-back" | "take-down" | "leave-up";
   let { view, action = $bindable(), phase = $bindable("ready") }: {
@@ -52,7 +53,7 @@
       if (phase !== "failed") action = undefined;
     } catch { phase = "failed"; message = w.failed; }
     await tick();
-    said?.focus();
+    giveFocus(said);
   }
 </script>
 

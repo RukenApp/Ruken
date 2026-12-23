@@ -8,6 +8,7 @@
   import IconButton from "./IconButton.svelte";
   import Switch from "./Switch.svelte";
   import { getWords } from "./words.ts";
+  import { giveFocus } from "./give-focus.ts";
 
   const words = getWords();
 
@@ -33,7 +34,7 @@
   export async function turn(next: "choices" | "keep") {
     view = next;
     await tick();
-    notice?.querySelector<HTMLElement>("[data-pad-first]")?.focus();
+    giveFocus(notice?.querySelector<HTMLElement>("[data-pad-first]"));
   }
 </script>
 
