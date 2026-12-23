@@ -531,7 +531,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ### J. The Desk, the Owner room and Set up
 
-- This morning counts what waits in the rooms a person may open, each thing once and from the longest wait, as the room itself lists it: `tests/features/staff/desk.pg.ts`.
+- Waiting now counts what waits in the rooms a person may open, each thing once and from the longest wait, as the room itself lists it: `tests/features/staff/desk.pg.ts`.
 - `tests/journeys/staff/desk.pw.ts` › `the Desk says what needs a person`
 - `tests/journeys/staff/desk.pw.ts` › `the Ask box answers with where it looked`
 - `tests/journeys/staff/desk.pw.ts` › `the Ask box says when the AI is resting`

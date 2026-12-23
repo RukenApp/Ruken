@@ -48,7 +48,7 @@ Only here:
 | **StaffShell** | the room list on the left from 1000px wide; on a phone or tablet a Rooms button slides it in. Back returns to the page you came from | `.kside`, `.kmenu` |
 | **RoomList** | the mockup draws Desk, Look up, Owner, To check, Help, Games, Money, Safety, Law, Tell people, Numbers, Set up, Staff, Record; the rooms that exist are in [What is built](#what-is-built); a room shows only to a job that may use it | `.kside` |
 | **MeCard** | "You": your job, sign out | `.meq` |
-| **Desk** | the greeting, "This morning" (what needs you, by room), your first week, and "While it's just you" for a solo founder | `#desk` |
+| **Desk** | the greeting, "Waiting now" (what needs you, by room; drawn as "This morning"), your first week, and "While it's just you" for a solo founder | `#desk` |
 | **AskAI** | a box on the Desk and on Numbers: ask Ruken AI a question about Ruken; it answers with where it looked, says when it can't, and rests when it is close to its limit | `.askai`, `.asking`, `.asknone`, `.asknorole`, `.aioff` |
 | **AIFinding** | "What our AI found": what it saw, how sure it is, what it would do | blocks titled "What our AI found", "Ruken AI" |
 | **Queue** | a list of things to decide, with Yours, Everything, and a count; rows can be picked many at once | `#toreview`, `#reports`, `#holdp`, `#fanclips`, `#ticks`, `#helpq`, `#odd` |
