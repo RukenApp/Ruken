@@ -2,7 +2,7 @@
 // pictures of tests/support/pictures by their exact bytes, so owners send them as they are.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "../people/member-test.ts";
-import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
+import { PAD, padTo, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkAxe, checkPage } from "../inbox/check-page.ts";
@@ -166,20 +166,11 @@ test("many held things are decided at once, with keys and a gamepad", async ({ p
       for (let i = 0; i < 160 && !await isFocused(target); i++) await page.keyboard.press(tabKey(page));
       await expect(target).toBeFocused();
     };
-    /** Up, down and across, whichever way the control is from here. */
-    const pad = async (target: Locator) => {
-      for (let i = 0; i < 40 && !await isFocused(target); i++) await pressPad(page, await target.evaluate((el, way) => {
-        const to = el.getBoundingClientRect(), from = document.activeElement!.getBoundingClientRect();
-        if (to.top < from.bottom && to.bottom > from.top) return to.left < from.left ? way.left : way.right;
-        return to.top < from.top ? way.up : way.down;
-      }, PAD));
-      await expect(target).toBeFocused();
-    };
     await keys(pick(0));
     await page.keyboard.press("Space");
     await expect(pick(0)).toHaveAttribute("aria-pressed", "true");
     for (const i of [1, 2]) {
-      await pad(pick(i));
+      await padTo(page, pick(i));
       await pressPad(page, PAD.a);
       await expect(pick(i)).toHaveAttribute("aria-pressed", "true");
     }
@@ -197,11 +188,11 @@ test("many held things are decided at once, with keys and a gamepad", async ({ p
     await check(page);
     await seesStop(why, "If this link could harm a child, don't open it. Send its address to the owner, then keep it out.");
     // The reasons are one stop: the pad reaches the first, and goes down them.
-    await pad(why.getByRole("radio").first());
+    await padTo(page, why.getByRole("radio").first());
     await pressPad(page, PAD.down);
     await pressPad(page, PAD.a);
     await expect(why.getByRole("radio").nth(1)).toBeChecked();
-    await pad(why.getByRole("button", { name: "Keep them all out" }));
+    await padTo(page, why.getByRole("button", { name: "Keep them all out" }));
     await pressPad(page, PAD.a);
     await said("3 kept out. We told their owners why.");
     for (const row of held) {

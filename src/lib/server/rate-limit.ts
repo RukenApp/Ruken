@@ -9,10 +9,10 @@ export interface RateLimitRule {
 }
 
 /**
- * How long a counter row may be kept after its window started. Many keys are one-offs (a client
- * address, say), so a cleanup of old rows will want a number. A day is the longest window any rule
- * uses; `hit` refuses a longer rule, because a cleanup could then delete a counter whose window is
- * still open.
+ * How long a counter row is kept after its window started. Many keys are one-offs (a client address,
+ * say), so better-auth deletes the older rows, its own and ours; authLimitsPlugin gives it this number.
+ * A day is the longest window any rule uses; `hit` refuses a longer rule, because its counter could be
+ * deleted while its window is still open.
  */
 export const RATE_LIMIT_ROWS_KEPT_MS = 24 * 60 * 60_000;
 
