@@ -19,6 +19,7 @@
   import { personAddress, pressTeam } from "./rooms/people.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, dollars, visit } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   /** `asking` is the card that is open: away, or the room somebody is about to be given. */
   interface Sample { asking?: "away" | Tick; picked?: string; from?: string; until?: string; saving?: boolean; says?: string }
@@ -46,7 +47,7 @@
   }
   async function focusOn(name: string) {
     await drawn();
-    document.querySelector<HTMLElement>(`[data-change="${name}"]`)?.focus();
+    giveFocus(document.querySelector<HTMLElement>(`[data-change="${name}"]`));
   }
   /** Sends one press. The room is read again whatever came of it, as a press whose answer was lost was kept all the same. */
   async function press(name: string, path: string, body: object, said: string) {

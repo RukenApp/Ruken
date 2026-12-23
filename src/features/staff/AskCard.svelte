@@ -18,6 +18,7 @@
   import type { RefundView } from "./rooms/refunds.browser.ts";
   import type { Standing } from "./rooms/safety.browser.ts";
   import { dollars, waited } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Answer = "yes" | "no" | "take-back";
   export interface Sample { answer: Answer; typed?: string; saving?: boolean; says?: string }
@@ -50,7 +51,7 @@
     const was = answer;
     answer = undefined;
     typed = says = "";
-    void tick().then(() => tile?.querySelector<HTMLElement>(`[data-answer=${was}]`)?.focus({ preventScroll: true }));
+    void tick().then(() => giveFocus(tile?.querySelector<HTMLElement>(`[data-answer=${was}]`), { preventScroll: true }));
   }
   async function press() {
     if (saving || !answer) return;

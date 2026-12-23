@@ -20,6 +20,7 @@
   import { send } from "../actions/actions.browser.ts";
   import { LONGEST_SEARCH, MOST_SAVED, told, type RecordView, type RoomLine } from "./record-lines.ts";
   import StaffPage from "./StaffPage.svelte";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Said = { saved: string } | { failed: string };
   let { view, sample, onback }: {
@@ -58,7 +59,7 @@
   /** When the control that had the focus is gone, the focus goes to `to`. Someone who has moved on is left where they are. */
   async function follow(held: Element | null, to: string) {
     await tick();
-    if (held?.isConnected === false && document.activeElement === document.body) room.querySelector<HTMLElement>(to)?.focus();
+    if (held?.isConnected === false && document.activeElement === document.body) giveFocus(room.querySelector<HTMLElement>(to));
   }
 
   /** Reads the lines after `cursor`, or the first ones. An answer to an older ask is dropped. */

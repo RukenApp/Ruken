@@ -15,6 +15,7 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { WHYS, type Details, type Why } from "./rooms/find.browser.ts";
   import { waited } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "closed" | "asking" | "open" | "failed";
   export interface Sample { phase: Phase; why?: Why; details?: Details; busy?: boolean }
@@ -30,7 +31,7 @@
   let tile: HTMLElement, list = $state<HTMLElement>();
   $effect.pre(() => { asking = phase === "asking" || phase === "failed"; });
   /** The card took the focus, and the button it was opened from could not take it back while the card was up. */
-  const refocus = () => void tick().then(() => tile?.querySelector("button")?.focus({ preventScroll: true }));
+  const refocus = () => void tick().then(() => giveFocus(tile?.querySelector("button"), { preventScroll: true }));
   // Walking down to the button can scroll the pick away on a short screen, so each failure shows what is asked again.
   $effect(() => {
     if (phase === "failed" && !busy) list?.querySelector("[aria-checked=true]")?.scrollIntoView({ block: "nearest" });
