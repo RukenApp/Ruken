@@ -18,6 +18,13 @@ export const MOVING = { maxWait: 10_000, timeout: 60_000 };
 const CLEARS_AFTER_MS = 7 * 86400_000;
 /** How many cases one run of the hourly job clears. Each can move a whole file, and the rest wait an hour. */
 const CLEARS_A_RUN = 20;
+/** The job is hourly, so one that last ran longer ago than this was away: the Worker was rolled back, or the job was down. */
+const AWAY_MS = 2 * 3600_000;
+/**
+ * When the job last ran is one row of `RateLimit`, kept 100 years ahead. Better Auth deletes the rows there whose time is over an
+ * hour ago, which this one's would be at nearly every run.
+ */
+const LAST_RUN = "job:child-safety", AHEAD_MS = 100n * 365n * 86400_000n;
 const open = { reportedAt: null, notHarmAt: null };
 const line = ({ actorId, job, doneAlone }: Press, at: Date, action: string, id: string) =>
   ({ actor: "person" as const, actorId, job, doneAlone, at, action, room: "child_safety", subjectKind: "child_safety", subjectId: id });
@@ -221,20 +228,31 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
     /**
      * Those `clearCase` has something to do for, the longest due first. Every one that is due gets the time of this run, and those
      * it answers a moment later, before they are tried. So one that fails goes behind the others, and one that waits for another
-     * case takes nobody's place. The job is hourly, so one still two hours overdue had no run at all: the Worker was rolled back,
-     * and nobody could type its report's number, or the job was down. It gets its 7 days again.
+     * case takes nobody's place.
+     *
+     * Nobody can type a report's number while the Worker is rolled back. So the first run after the job was away gives every wrong
+     * call that time back, due or not, and clears none. With nothing to say when it last ran, that is 7 days. A second run at the
+     * same moment waits for the row, and then finds that the job was never away.
      */
     due: () => db.$transaction(async tx => {
-      await tx.$queryRaw`SELECT id FROM "ChildSafetyCase" WHERE "clearsAt" <= now() AND facts <> '{}'::jsonb ORDER BY id FOR UPDATE`;
-      const rows = await tx.$queryRaw<{ id: string; missed: boolean; waits: boolean }[]>`
-        SELECT id, "clearsAt" < now() - INTERVAL '2 hours' AS missed, EXISTS (
+      const [run] = await tx.$queryRaw<{ last: bigint; at: bigint }[]>`
+        INSERT INTO "RateLimit" (id, key, count, "lastRequest") VALUES (${crypto.randomUUID()}, ${LAST_RUN}, 1, 0)
+        ON CONFLICT (key) DO UPDATE SET count = 1
+        RETURNING "lastRequest" AS last, floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint AS at`;
+      const { last, at } = run!, away = last ? Number(at + AHEAD_MS - last) : CLEARS_AFTER_MS;
+      await tx.rateLimit.update({ where: { key: LAST_RUN }, data: { lastRequest: at + AHEAD_MS } });
+      await tx.$queryRaw`SELECT id FROM "ChildSafetyCase" WHERE "clearsAt" IS NOT NULL AND facts <> '{}'::jsonb ORDER BY id FOR UPDATE`;
+      if (away > AWAY_MS) {
+        await tx.$executeRaw`UPDATE "ChildSafetyCase" SET "clearsAt" = "clearsAt" + make_interval(secs => ${away / 1000}::float8)
+          WHERE "clearsAt" IS NOT NULL AND facts <> '{}'::jsonb`;
+        return [];
+      }
+      const rows = await tx.$queryRaw<{ id: string; waits: boolean }[]>`
+        SELECT id, EXISTS (
           SELECT FROM "ChildSafetyCase" other WHERE other.id <> c.id AND other."notHarmAt" IS NULL AND (other."uploaderId" = c."uploaderId" OR other.key = c.key)) AS waits
         FROM "ChildSafetyCase" c WHERE "clearsAt" <= now() AND facts <> '{}'::jsonb ORDER BY "clearsAt", id`;
-      const missed = rows.filter(row => row.missed).map(({ id }) => id);
-      const next = rows.filter(row => !row.missed && !row.waits).slice(0, CLEARS_A_RUN).map(({ id }) => id);
-      await tx.$executeRaw`UPDATE "ChildSafetyCase" SET "clearsAt" = CASE
-          WHEN id = ANY(${missed}::text[]) THEN now() + INTERVAL '168 hours'
-          WHEN id = ANY(${next}::text[]) THEN clock_timestamp() ELSE now() END
+      const next = rows.filter(row => !row.waits).slice(0, CLEARS_A_RUN).map(({ id }) => id);
+      await tx.$executeRaw`UPDATE "ChildSafetyCase" SET "clearsAt" = CASE WHEN id = ANY(${next}::text[]) THEN clock_timestamp() ELSE now() END
         WHERE id = ANY(${rows.map(({ id }) => id)}::text[]) AND "clearsAt" <= now()`;
       return next;
     }, MOVING),

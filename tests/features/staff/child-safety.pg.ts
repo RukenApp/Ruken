@@ -35,7 +35,7 @@ import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // Child safety (staff spec, section 5.5), pressed through its own addresses. Every picture here is three plain bytes.
-const origin = "https://example.test", DAY = 86400_000, sent = new Date("2026-12-22T09:30:00Z");
+const origin = "https://example.test", HOUR = 3600_000, DAY = 24 * HOUR, sent = new Date("2026-12-22T09:30:00Z");
 type Staff = { userId: string; job: StaffJob; ticks: Tick[] };
 const rae: Staff = { userId: "rae", job: "checker", ticks: [] }, lena: Staff = { userId: "lena", job: "lead", ticks: [] };
 const ava: Staff = { userId: "ava", job: "owner", ticks: [] };
@@ -97,6 +97,8 @@ async function passes(ms: number, ...ids: string[]) {
     await tx.$executeRaw`ALTER TABLE "ChildSafetyCase" ENABLE TRIGGER USER`;
   });
 }
+/** Makes the hourly job's last run this much older, as if it had been away since. */
+const away = (ms: number) => db.$executeRaw`UPDATE "RateLimit" SET "lastRequest" = "lastRequest" - ${BigInt(ms)} WHERE key = 'job:child-safety'`;
 /** Makes a change's commit fail, and only then: the change itself is let through. The answer puts it back. */
 async function refusesCommit(table: "StaffRecord" | "ChildSafetyCase", on: "INSERT" | "UPDATE", when: string) {
   await db.$executeRaw`CREATE OR REPLACE FUNCTION no_commit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Not committed'; END $$`;
@@ -199,6 +201,8 @@ beforeEach(async () => {
     makerPage: { create: { handle: id, name: "Name of " + id, listed: true } },
     sessions: { create: { token: id, expiresAt: new Date("2027-02-01"), ipAddress: "203.0.113." + n, userAgent: "phone|IL, US" } } } });
   for (const { userId, job } of [rae, lena, ava]) await atWork(db, userId, job);
+  // The hourly job has been running.
+  await inside(() => clearCases(files));
 });
 
 it("asks to close the account behind a case for good, once that case is reported and for no other account", async () => {
@@ -965,26 +969,106 @@ it("keeps the locked copy until the clearing is committed, and finishes one that
   } finally { quiet.mockRestore(); }
 });
 
-it("gives 7 more days to a wrong call that came due while the job didn't run, as after a rollback", async () => {
-  for (const then of ["cleared", "reported"] as const) {
-    const { row } = await locked();
-    expect(await wrongCall(row.id)).toBe(200);
-    await passes(7 * DAY + 3 * 3600_000, row.id);
-    await hourly();
-    const more = await caseOf(row.id);
-    expect(Math.abs(more.clearsAt!.getTime() - Date.now() - 7 * DAY), then).toBeLessThan(60_000);
-    expect([more.facts, await bytesAt(row.lockedKey)], then).toEqual([row.facts, [...plain]]);
-    // Only once: the next runs leave it alone.
-    await hourly();
-    expect(await caseOf(row.id), then).toEqual(more);
-    if (then === "reported") expect(await report(row.id)).toBe(204);
-    else {
-      await passes(7 * DAY, row.id);
-      await hourly();
-      expect([(await caseOf(row.id)).facts, await bytesAt(row.lockedKey)]).toEqual([{}, null]);
-    }
+it("gives every wrong call the time the job was away, so one due around its return isn't cleared at once", async () => {
+  // Due an hour before the return, and half an hour after it.
+  const before = await locked(), after = await locked("banner"), both = [before, after], now = () => Promise.all(both.map(({ row }) => caseOf(row.id)));
+  for (const { row } of both) expect(await wrongCall(row.id)).toBe(200);
+  await passes(7 * DAY + HOUR, before.row.id);
+  await passes(7 * DAY - HOUR / 2, after.row.id);
+  await away(5 * DAY);
+  const was = await now();
+  await hourly();
+  const given = await now();
+  for (const [i, one] of given.entries()) {
+    const more = one.clearsAt!.getTime() - was[i]!.clearsAt!.getTime();
+    expect([more >= 5 * DAY, more < 5 * DAY + 60_000]).toEqual([true, true]);
+    expect({ ...one, clearsAt: null }).toEqual({ ...was[i]!, clearsAt: null });
+    expect(await bytesAt(one.lockedKey)).toEqual([...plain]);
   }
-  expect(await cleared()).toHaveLength(1);
+  // The next runs are on time, so they add nothing, and clear each at its new time.
+  await hourly();
+  expect([await now(), await cleared()]).toEqual([given, []]);
+  await passes(5 * DAY + HOUR, before.row.id, after.row.id);
+  await hourly();
+  expect([(await now()).map(({ facts }) => facts), (await cleared()).length]).toEqual([[{}, {}], 2]);
+});
+
+it("gives that time once when the job runs twice at once, and 7 days when nothing says when it last ran", async () => {
+  const { row } = await locked();
+  expect(await wrongCall(row.id)).toBe(200);
+  await passes(7 * DAY + HOUR, row.id);
+  for (const [days, start] of [[5, () => away(5 * DAY)], [7, () => db.rateLimit.deleteMany({ where: { key: "job:child-safety" } })]] as const) {
+    await start();
+    const was = await caseOf(row.id);
+    await Promise.all([clearCases(files), clearCases(files), clearCases(files)]);
+    const now = await caseOf(row.id), more = now.clearsAt!.getTime() - was.clearsAt!.getTime();
+    expect([more >= days * DAY, more < days * DAY + 60_000], String(days)).toEqual([true, true]);
+    expect([now.facts, await bytesAt(row.lockedKey), await cleared()], String(days)).toEqual([row.facts, [...plain], []]);
+    await passes(days * DAY, row.id);
+  }
+  // It is due again, and the job was there.
+  await hourly();
+  expect(await cleared()).toEqual([row.id]);
+});
+
+it("still knows when the job last ran after the sign-in limits clean up their rows, and adds nothing for a short pause", async () => {
+  const { row } = await locked();
+  expect(await wrongCall(row.id)).toBe(200);
+  await passes(7 * DAY, row.id);
+  await away(1.5 * HOUR);
+  // What Better Auth deletes: every row whose time is longer ago than its longest window, which is an hour.
+  await db.rateLimit.create({ data: { key: "old", count: 1, lastRequest: BigInt(Date.now() - 1.5 * HOUR) } });
+  expect(await db.rateLimit.deleteMany({ where: { lastRequest: { lt: BigInt(Date.now() - HOUR) } } })).toEqual({ count: 1 });
+  await hourly();
+  expect(await cleared()).toEqual([row.id]);
+});
+
+it("finishes what stopped halfway, and the rest of the hourly job, when it can't tell which are due", async () => {
+  const { row } = await locked(), quiet = spyOn(sentry, "captureException").mockImplementation(() => "");
+  try {
+    expect(await wrongCall(row.id)).toBe(200);
+    await passes(7 * DAY, row.id);
+    const mend = breaks("delete", /^locked/);
+    await hourly();
+    mend();
+    expect([await bytesAt(row.lockedKey), await caseOf(row.id)]).toMatchObject([[...plain], { facts: {}, settledAt: null }]);
+    await db.moderationNotice.create({ data: { userId: "leo", kind: "strike", at: new Date(Date.now() - 91 * DAY) } });
+    quiet.mockClear();
+    await db.$executeRaw`ALTER TABLE "RateLimit" ADD CONSTRAINT no_runs CHECK (key <> 'job:child-safety') NOT VALID`;
+    try { await hourly(); } finally { await db.$executeRaw`ALTER TABLE "RateLimit" DROP CONSTRAINT no_runs`; }
+    expect(quiet.mock.calls.map(([cause]) => String(cause))).toEqual(["Error: The wrong calls that are due aren't known"]);
+    expect([await bytesAt(row.lockedKey), await caseOf(row.id)]).toMatchObject([null, { settledAt: expect.any(Date) }]);
+    // What the job sweeps after the cases.
+    expect(await db.moderationNotice.count()).toBe(0);
+  } finally { quiet.mockRestore(); }
+});
+
+it("gives a picture locked again while its cleared copy is being deleted a whole copy of its own", async () => {
+  const { id, key, row } = await locked();
+  expect(await wrongCall(row.id)).toBe(200);
+  await passes(7 * DAY, row.id);
+  let isAsked = () => {}, release = () => {};
+  const asked = new Promise<void>(done => { isAsked = done; }), go = new Promise<void>(done => { release = done; }), remove = files.delete.bind(files);
+  files.delete = async at => {
+    if (at === row.lockedKey) { isAsked(); await go; }
+    await remove(at);
+  };
+  const job = clearCase(row.id, files);
+  try {
+    await Promise.race([asked, job]);
+    expect([await bytesAt(row.lockedKey), (await caseOf(row.id)).facts]).toEqual([[...plain], {}]);
+    expect(await held(rae, id, lock)).toBe(204);
+  } finally {
+    release();
+    await Promise.allSettled([job]);
+    files.delete = remove;
+  }
+  await job;
+  const again = await db.childSafetyCase.findFirstOrThrow({ where: { key, notHarmAt: null } });
+  expect([again.settledAt, await bytesAt(again.lockedKey), await bytesAt(row.lockedKey), await bytesAt(key), await serves(key)]).toEqual([expect.any(Date), [...plain], null, null, [404]]);
+  await hourly();
+  expect([await caseOf(again.id), await bytesAt(again.lockedKey), await cleared()]).toEqual([again, [...plain], [row.id]]);
+  expect(await report(again.id)).toBe(204);
 });
 
 it("clears the others when many fail each time, or wait for another case", async () => {

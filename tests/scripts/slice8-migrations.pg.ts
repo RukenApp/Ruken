@@ -697,7 +697,7 @@ it("clears a wrong call after 7 days and lets a report take its place until then
     for (const good of [
       set(wrong) + set(`"settledAt"=now()`), set(`${wrong},"settledAt"=now()`), due + set(empty), due + set(empty) + set(`"settledAt"=now()`),
       due + set(`${empty},"settledAt"=NULL`) + set(`"settledAt"=now()`),
-      // The hourly job moves the time of one it leaves, or gives one it missed its 7 days again.
+      // The hourly job moves the time of one it leaves, or gives each the time it was away.
       due + set(`"clearsAt"=now()`) + set(empty), due + set(week) + set(late), set(wrong) + set(`"clearsAt"="clearsAt"+interval '1 day'`),
       set(wrong) + set(late), set(wrong) + set(`${late},"settledAt"=NULL`) + set(`"settledAt"=now()`), due + set(late),
       due + apart + set(empty), due + apart + set(report, "other") + set(empty), due + theirs + set(wrong, "other") + set(empty), due + sameFile + set(old, "other") + set(empty),

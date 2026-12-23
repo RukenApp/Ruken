@@ -28,15 +28,22 @@ export async function mendReturns(files: FileStore) {
 
 /**
  * Clears the wrong calls whose 7 days are over, some at a time, once those that stopped halfway are finished. The hourly job alone
- * does it, never a press or an opened case.
+ * does it, never a press or an opened case. When it can't tell which are due, it leaves them for the next run.
  */
 export async function clearCases(files: FileStore) {
-  const rows = safetyRows();
-  for (const id of [...await rows.halfCleared(), ...await rows.due()]) {
-    try {
-      await clearCase(id, files);
-    } catch { captureException(new Error("A wrong call isn't cleared")); }
-  }
+  const rows = safetyRows(), clear = async (ids: string[]) => {
+    for (const id of ids) {
+      try {
+        await clearCase(id, files);
+      } catch { captureException(new Error("A wrong call isn't cleared")); }
+    }
+  };
+  await clear(await rows.halfCleared());
+  let due: string[] = [];
+  try {
+    due = await rows.due();
+  } catch { captureException(new Error("The wrong calls that are due aren't known")); }
+  await clear(due);
 }
 
 /** The file, from the first of these keys that has one. */

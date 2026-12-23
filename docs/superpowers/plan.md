@@ -346,6 +346,7 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | Compare the `Switch` row tile styling with `#sfriends` | What friends see | Slice 7 I |
 | Keep the shared `Card` header in view when scrolling at 360×640 and 844×390 | `FollowsCard` review | Slice 7 J |
 | Remove the checkmark beside Try again after a failed Follow | `PersonRow` | Pre-existing, Slice 7 J |
+| A write that the store finishes only after its transaction ran out can land late. If the picture was kept out meanwhile, its file is back at the old key: nobody is served it, but nothing deletes it. Rare | `putBackMissing` in `src/features/childsafety/repository.ts` | Slice 8, wrong lock clears, third review |
 | Investigate cold starts exceeding Bun's default 5s timeout. Passes with `--timeout 30000` | `tests/lib/words/languages.test.ts` | Pre-existing, Slice 7 |
 
 ## 3. Mockup topics
