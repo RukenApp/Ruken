@@ -4,7 +4,7 @@ import { empty, fingerprint, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { caseView } from "../case.ts";
 import { may, type Power } from "../jobs.ts";
-import { answersOf, callOf, callsOf, keepAnswer, linesCalled, lookOver, openCases, pastCases, pressOnce, stillHere, teamMember, thingsOf, type PastCase, type Standing } from "../repository.ts";
+import { answersOf, callOf, callsOf, casesOf, keepAnswer, linesCalled, lookOver, pastCases, pressOnce, stillHere, teamMember, thingsOf, type PastCase, type Standing } from "../repository.ts";
 import { PRACTICE_CALLS, type PracticeAnswer, type PracticeCase, type PracticeView, type WeekView } from "./first-week.browser.ts";
 import { personRoom, refuse, staying, whyIn } from "./people.ts";
 import { roomLines, tooMany } from "./record.ts";
@@ -26,7 +26,7 @@ async function practiceOf({ id, job, ticks }: Pick<Standing, "id" | "job" | "tic
 export async function weekRoom(access: Access, id: string): Promise<WeekView> {
   const person = await personRoom(access, id), found = (await teamMember(id))!;
   const { answers, score } = await practiceOf(found), calls = person.firstWeek ? await callsOf(id) : [];
-  const lines = await roomLines(calls.map(({ line }) => line)), cases = await openCases(calls.map(({ line }) => line), !person.own && may(access.staff.job, access.staff.ticks, "look_up"));
+  const lines = await roomLines(calls.map(({ line }) => line)), cases = await casesOf(calls.map(({ line }) => line), !person.own && may(access.staff.job, access.staff.ticks, "look_up"));
   const past = person.own ? [] : await linesCalled(answers.map(({ caseRef }) => caseRef)), abouts = await roomLines(past);
   // Whoever looks over a call sees what it was about. The person's own page never repeats it, and nor does one already looked over.
   const { staff } = access, looks = person.firstWeek && !person.shut && may(staff.job, staff.ticks, "reports");
