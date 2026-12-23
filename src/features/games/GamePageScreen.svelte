@@ -21,6 +21,7 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import GoodToKnow from "./GoodToKnow.svelte";
   import type { GameScreen, Gate } from "./page.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { game, initialReport, editing = false, notes, badge, soon, picked, inner, onback, visit, result, ondismiss,
     sendCard, help, reviews, talks, feedback, onshare, asking, ...controls }: GameControls & {
@@ -72,17 +73,10 @@
     if (shouldRestoreFocus())
       void tick().then(() => {
         if (document.querySelector("dialog[open]")) {
-          const opener = viewerOpener;
-          opener?.focus({ preventScroll: true });
-          // WebKit can ignore focus while the nested dialog is closing, even after tick.
-          if (opener && document.activeElement === document.body)
-            requestAnimationFrame(() => {
-              if (document.activeElement === document.body && shouldRestoreFocus() && opener.closest("dialog[open]"))
-                opener.focus({ preventScroll: true });
-            });
+          giveFocus(viewerOpener, { preventScroll: true });
           return;
         }
-        document.querySelector<HTMLElement>("[data-game-page] .actions " + (restoreShare ? "[data-share]" : ".play"))?.focus();
+        giveFocus(document.querySelector<HTMLElement>("[data-game-page] .actions " + (restoreShare ? "[data-share]" : ".play")));
       });
   }
   let restoreShare = false;

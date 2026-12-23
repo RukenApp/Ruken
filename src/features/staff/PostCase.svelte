@@ -14,6 +14,7 @@
   import AIFinding from "./AIFinding.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { visit, type ReportedPost } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "ready" | "deciding" | "decided" | "conflict" | "failed";
   type Action = "take-down" | "leave-up";
@@ -62,7 +63,7 @@
       active = undefined;
     }
     await tick();
-    said?.focus();
+    giveFocus(said);
   }
 </script>
 

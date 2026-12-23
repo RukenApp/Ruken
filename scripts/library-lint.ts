@@ -1,7 +1,8 @@
 // The component library's own lint rules (spec 2026-12-12, criteria 1 and 9), run by `bun lint`:
 // 1. no raw colour, size, radius or glass value anywhere under src/ except the tokens file;
 // 2. no English typed into a block, a route or a feature's screen: every visible word and spoken name comes from the
-//    words files (src/lib/words/<language>.ts) or a prop. Stories are left out: their words are sample data.
+//    words files (src/lib/words/<language>.ts) or a prop. Stories are left out: their words are sample data;
+// 3. a focus that waits for the page to change goes through giveFocus (src/lib/ui/give-focus.ts says why).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { slashed } from "./paths.ts";
@@ -109,6 +110,14 @@ export function readsEnglishDirectly(file: string, text: string): boolean {
   return /(?:from\s+|import\s*\(\s*)["'][^"']*words\/(?:[^"']*\/)?en(\.ts)?["']/.test(text);
 }
 
+/** Each bare `.focus(` that comes after a wait for the page to be drawn, in the same function or value of a component. */
+export function bareFocus(text: string): string[] {
+  const script = /<script lang="ts">([\s\S]*?)<\/script>/.exec(text)?.[1] ?? "";
+  return script.split(/^(?= {2}(?:export )?(?:async function|function|const|let|\$effect|onMount)\b)/m)
+    .flatMap((part) => part.slice(part.search(/\b(?:tick|shown|drawn)\(\)|$/)).split("\n"))
+    .filter((line) => /\.focus\(/.test(line)).map((line) => line.trim());
+}
+
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     if (name === "generated") return [];
@@ -133,11 +142,16 @@ if (process.argv[1]?.endsWith("library-lint.ts")) {
       bad++;
     }
     if (checksWords(file))
+      for (const line of bareFocus(text)) {
+        console.error(`${file}: ${line} can be refused in Safari after a change; use giveFocus (src/lib/ui/give-focus.ts)`);
+        bad++;
+      }
+    if (checksWords(file))
       for (const what of typedWords(text)) {
         console.error(`${file}: ${what} is typed in; take it from the words files (src/lib/words/en.ts first)`);
         bad++;
       }
   }
   if (bad > 0) process.exit(1);
-  console.log("library-lint: no raw values, no typed words");
+  console.log("library-lint: no raw values, no typed words, no bare focus after a change");
 }

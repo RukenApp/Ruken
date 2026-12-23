@@ -243,7 +243,7 @@ async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: 
     await waitForState(shown, "closed");
     await expect(shown).toContainText("It's back in Held.");
     // Nothing about the person is cleared for 7 days, and the number of a report still has its box.
-    await expect(shown).toContainText("7 days after you said it isn't harm we clear it");
+    await expect(shown).toContainText("7 days after you said it isn't harm we clear who they are");
     await expect(shown.getByRole("textbox", { name: "The report number they give you" })).toBeVisible();
     const { facts, notHarmAt, clearsAt } = await db.childSafetyCase.findUniqueOrThrow({ where: { id } });
     expect([facts, clearsAt!.getTime() - notHarmAt!.getTime()]).toEqual([expect.objectContaining({ name: fern.name }), 7 * 86400_000]);

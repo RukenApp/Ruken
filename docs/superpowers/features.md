@@ -8,6 +8,8 @@ One line per journey: what a person does, and the test that proves it, written `
 - Back stays inside the app: `tests/journeys/frame.pw.ts` › `Back from an external entry stays in Ruken in any language`
 - The frame fits every layout, including sign-in on a landscape tablet: `tests/journeys/frame.pw.ts` › `nothing spills past the screen and no two controls overlap`
 - Keys reach every control, with the ring only for keys: `tests/journeys/frame.pw.ts` › `Tab reaches every control and the ring shows only for keyboard focus`
+- A card gives the focus back in Safari's first seconds too: `tests/journeys/give-focus.pw.ts` › `a card gives the focus back to the button that opened it while styles are on their way`. After a change to the page the focus goes through `giveFocus`, which `pnpm lint` checks
+- So do the picture viewer and a card over it: `tests/journeys/give-focus.pw.ts` › `a card over the picture viewer, then the viewer, give the focus back while styles are on their way`
 - The gamepad reaches every control: `tests/journeys/frame.pw.ts` › `the stand-in gamepad reaches every control`
 - Leaving while it loads, then coming back: `tests/journeys/frame.pw.ts` › `a page closed while it loads opens ready next time`
 - Fonts come from Ruken itself: `tests/journeys/frame.pw.ts` › `fonts come from the app's own address`
