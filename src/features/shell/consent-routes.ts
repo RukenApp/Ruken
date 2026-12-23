@@ -1,5 +1,6 @@
 // Match Kit route IDs, including dynamic segments. New page families need an explicit decision.
 const show = new Set([
+  "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/press", "/[...missing]",
   "/about", "/terms", "/help", "/help/[...missing]", "/help/topic/[topic=topic]", "/help/[article=article]", "/[bare=bare]",
   "/make/[game]/reviews", "/make/[game]/talks", "/held",
   "/studio", "/make", "/make/new", "/make/[game]/playtesters", "/make/[game]/[question=question]",
@@ -12,9 +13,12 @@ const show = new Set([
   "/join/pay", "/join/done",
 ]);
 
-export function consentRoute(id: string): "show" | "defer" | "machine" | undefined {
+export function consentRoute(routeId: string): "show" | "defer" | "machine" | undefined {
+  // A group such as (public) is in the id, but not in the address.
+  const id = routeId.replace(/\/\([^/]+\)/g, "") || "/";
   if (id === "/inbox" || id.startsWith("/inbox/") || id === "/make/inbox" || id.startsWith("/make/inbox/")) return "show";
   if (id === "/make/page" || id.startsWith("/make/page/") || id === "/settings" || id.startsWith("/settings/")) return "show";
+  if (id === "/news" || id.startsWith("/news/")) return "show";
   if (id === "/staff" || id.startsWith("/staff/")) return "show";
   if (show.has(id) || id.startsWith("/me/") || id.startsWith("/g/[slug]/")) return "show";
   if (id === "/cookies" || id === "/privacy" || id === "/play/[slug]" || id.startsWith("/parent/")) return "defer";

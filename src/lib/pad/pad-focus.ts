@@ -1,6 +1,7 @@
 // The gamepad on every screen (the owner, 2026-11-27: "everything should be fully navigable using a gamepad"). It drives
 // the same focus the keyboard does, so every control a key can reach a pad can too, with the same ring:
 // - the D-pad or the left stick moves the focus to the nearest control that way (src/lib/pad-moves.ts);
+//   inside a menu down the side (`data-pad-column`) up and down go through all of it before they leave it;
 // - A presses the focused control; B closes what is open, or goes back;
 // - the shoulder buttons pick the tab before or after on a screen's row of tabs (`data-pad-tabs`);
 // - the back triggers pick the place before or after on the menu bar (`data-pad-menubar`), and View jumps the ring to
@@ -335,6 +336,16 @@ export function startPad(options: PadOptions): () => void {
       const next = row[here + (way === "right" ? 1 : -1)];
       if (next !== undefined) focusOn(next);
       return;
+    }
+    // Up and down keep to the menu down the side while it has more that way, though something in the page is nearer.
+    const column = way === "up" || way === "down" ? from.closest("[data-pad-column]") : null;
+    if (column !== null) {
+      const lines = others.filter((control) => column.contains(control));
+      const next = lines[nextBox(from.getBoundingClientRect(), lines.map((control) => control.getBoundingClientRect()), way)];
+      if (next !== undefined) {
+        focusOn(next);
+        return;
+      }
     }
     const layer = pinnedIn(from);
     const shown = others.filter((control) => {
