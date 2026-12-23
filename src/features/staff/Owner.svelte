@@ -28,6 +28,8 @@
   const { locale } = getWords(), words = pickStaffWords(locale), w = words.owner, start = untrack(() => sample);
   let asking = $state(start?.asking), picked = $state(start?.picked ?? ""), saving = $state(!!start?.saving), says = $state(start?.says ?? ""), toast = $state(""), language = $state(false);
   let from = $state(start?.from), until = $state(start?.until), shown = $state(untrack(() => (start?.from ?? view.today).slice(0, 7)));
+  /** Time away that is set and hasn't started. */
+  const later = $derived(!!view.away && Date.parse(view.away.from) > view.now);
   /** The ask whose card is open. */
   let open = $state<string>();
   const leads = $derived(view.people.filter(({ job }) => job === "lead")), room = $derived(asking === "away" ? undefined : asking);
@@ -61,7 +63,7 @@
   const leave = () => {
     if (!from || !until) says = from ? w.away.wrong : w.away.pick;
     else if (!picked) says = w.away.noCover;
-    else void press("away", "owner/away", { do: "away", from, until, cover: picked }, w.away.saved);
+    else void press("away", "owner/away", { do: "away", from, until, cover: picked }, from > view.today ? w.away.savedLater(dayIn(from)) : w.away.saved);
   };
   function hand() {
     if (!taker || !room) return;
@@ -84,7 +86,10 @@
       <small>{w.always}</small>
     </Tile>
     <Tile title={w.away.title}>
-      {#if view.away}
+      {#if view.away && later}
+        <p data-away="later">{w.away.later(dayOf(view.away.from, locale), dayOf(view.away.until, locale))}{view.away.cover ? " · " + w.away.covers(view.away.cover.name) : ". " + words.desk.away.noCover}</p>
+        <Button wide variant="quiet" data-change="away" state={saving && !asking ? "busy" : "rest"} busyWord={words.shell.saving} onclick={() => press("away", "owner/away", { do: "back" }, w.away.cancelled)}>{w.away.cancel}</Button>
+      {:else if view.away}
         <p data-away="on">{view.away.cover ? w.away.on(dayOf(view.away.until, locale), view.away.cover.name) : words.desk.away.own(dayOf(view.away.until, locale)) + ". " + words.desk.away.noCover}</p>
         <Button wide data-change="away" state={saving && !asking ? "busy" : "rest"} busyWord={words.shell.saving} onclick={() => press("away", "owner/away", { do: "back" }, w.away.ended)}>{w.away.end}</Button>
       {:else}

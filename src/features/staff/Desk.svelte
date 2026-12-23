@@ -11,6 +11,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import AskAi, { type Sample as AskAiSample } from "./AskAi.svelte";
   import AskCard, { type Sample as AskSample } from "./AskCard.svelte";
+  import KeepClear from "./KeepClear.svelte";
   import type { DeskRow, DeskView } from "./rooms/desk.browser.ts";
   import type { Shell } from "./rooms/shell.browser.ts";
   import StaffPage from "./StaffPage.svelte";
@@ -59,6 +60,7 @@
   {/if}
 {/snippet}
 
+<KeepClear />
 <StaffPage title={w.rooms.desk} room="desk" phase={rooms.length || asks.length ? "ready" : "empty"} blocked={!!open} side={rooms.length ? side : undefined}>
   <h2>{hello}</h2>
   <p>{waits ? w.desk.waits(waits) : view.firstWeek ? w.desk.firstDays : w.desk.calm}</p>
@@ -66,6 +68,7 @@
   <div class="list" tabindex="-1" bind:this={list}>
     {#if !rooms.length && !asks.length}<EmptyState icon="clock" title={w.desk.noRooms.title} line={w.desk.noRooms.line} />{/if}
     {#if away}<Tile title={w.owner.away.title}><p data-away={desk.away!.who}>{away}</p></Tile>{/if}
+    <AskAi rest={desk.rest} sample={asked} />
     {#if desk.rows.length || view.unreported}
       <Tile title={w.desk.brief.title}>
         <div data-morning>
@@ -94,7 +97,6 @@
     {#if view.firstWeek}
       <Tile title={w.desk.week.title}><p>{w.desk.week.line}</p><Button wide onclick={() => visit("/staff/practice")}>{w.desk.week.go}</Button></Tile>
     {/if}
-    <AskAi rest={desk.rest} sample={asked} />
     {#if desk.solo && view.job === "owner"}
       <Tile title={w.desk.solo.title}><p>{w.desk.solo.line}</p><Button wide variant="quiet" onclick={() => visit("/staff/people")}>{w.desk.solo.hire}</Button></Tile>
     {/if}

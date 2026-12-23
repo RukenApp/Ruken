@@ -42,10 +42,17 @@ export async function heldWaiting(): Promise<Count> {
 export const askLimit = (userId: string): Promise<RateLimitResult> =>
   createRateLimiter(prisma(), systemClock).hit("api:staff:ask:" + userId, { max: 30, windowMs: 3_600_000 });
 
-/** Keeps a question and its answer, with its line. Answers false, with nothing kept, for someone who left staff meanwhile. */
+/**
+ * Keeps a question and its answer, with its line. Answers false for someone who left staff meanwhile: their words are not
+ * kept, but a call that cost money still counts towards the month.
+ */
 export const keepQuestion = (by: Presser, call: { at: Date; adapter: string; question: string; answer?: string; costMicros: number }) => prisma().$transaction(async tx => {
-  if (!await stillOnStaff(tx, by)) return false;
-  const aiCallId = await recordAiCall(tx, { port: "writer", purpose: "ask", askedById: by.userId, ...call });
+  const writer = { port: "writer", purpose: "ask", askedById: by.userId } as const;
+  if (!await stillOnStaff(tx, by)) {
+    if (call.costMicros) await recordAiCall(tx, { ...writer, at: call.at, adapter: call.adapter, costMicros: call.costMicros });
+    return false;
+  }
+  const aiCallId = await recordAiCall(tx, { ...writer, ...call });
   await appendRecord(tx, { actor: "person", actorId: by.userId, job: by.job, at: call.at, action: "ai.ask", room: "desk", aiCallId });
   return true;
 });

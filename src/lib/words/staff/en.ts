@@ -137,10 +137,10 @@ export const words = {
     broken: (thing: string) => `${thing} is off`, brokenLine: (time: string, why: string) => `Ruken turned it off at ${time}. ${why}`,
     offLine: (name: string, time: string, why: string) => `${name} turned it off at ${time}: "${why}"`,
     away: {
-      own: (until: string) => `You're away until ${until}`, ownLine: (cover: string) => `${cover} covers your things. Raising the AI limit still waits for you.`,
+      own: (until: string) => `You're away until ${until}`, ownLine: (cover: string) => `${cover} answers day-to-day questions. Child safety, Leads and the AI limit still wait for you.`,
       noCover: "Nobody covers your things. They wait for you.",
-      cover: (owner: string, until: string) => `${owner} is away until ${until}. You cover their things, except raising the AI limit.`,
-      other: (owner: string, until: string, cover: string) => `${owner} is away until ${until}. Ask ${cover}.`,
+      cover: (owner: string, until: string) => `${owner} is away until ${until}. Answer day-to-day questions. Child safety, Leads and the AI limit still wait for them.`,
+      other: (owner: string, until: string, cover: string) => `${owner} is away until ${until}. ${cover} answers day-to-day questions.`,
     },
     signIns: {
       title: "Staff sign-ins since yesterday", none: "Nobody signed in.", line: (name: string, time: string) => `${name} · ${time}`,
@@ -535,9 +535,12 @@ export const words = {
       took: (room: string, name: string) => `${name} doesn't have ${room} any more. It's in the record.`,
     },
     away: {
-      title: "I'm away", line: (name: string) => `Things only you can do go to ${name}. Their own asks wait for you.`, noLead: "Add a Lead first, so someone can cover.",
+      title: "I'm away", line: (name: string) => `${name} answers day-to-day questions. Child safety, Leads and the AI limit still wait for you.`, noLead: "Add a Lead first, so someone can cover.",
       from: "From", until: "Until", cover: "Who covers?", save: "Turn away on", on: (until: string, name: string) => `On until ${until} · ${name} covers`,
-      end: "I'm back", saved: "Away is on. It shows on the Desk.", ended: "Welcome back. Away is off.", wrong: "Pick a day after the first one.",
+      later: (from: string, until: string) => `From ${from} until ${until}`, covers: (name: string) => `${name} covers`,
+      end: "I'm back", saved: "Away is on. It shows on the Desk.", ended: "Welcome back. Away is off.",
+      savedLater: (from: string) => `Away starts on ${from}. It shows on the Desk then.`, cancel: "Cancel my time away", cancelled: "Your time away is cancelled.",
+      wrong: "Pick a day after the first one.",
       pick: "Tap the first day, then the day you're back.", noCover: "Pick who covers.", notLead: "They aren't a Lead at work any more. Pick someone else.",
     },
     services: {

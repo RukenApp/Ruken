@@ -47,6 +47,24 @@ test("a yes to a higher limit that came too late says why, and still waits", asy
   await expect(card.getByRole("alert")).toHaveText("The limit changed after they asked.");
 });
 
+test("time away that starts later says when, and can be cancelled", async ({ page }) => {
+  const sent: unknown[] = [];
+  await page.route("**/api/staff/owner/away", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { on: false } }); });
+  await open(page, "Owner away later");
+  await expect(page.locator('[data-away="later"]')).toHaveText("From December 20, 2026 until December 28, 2026 · Sam covers");
+  await expect(page.locator('[data-away="on"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "I'm back" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancel my time away" }).click();
+  await expect(page.locator(".toast")).toHaveText("Your time away is cancelled.");
+  await open(page, "Owner going away");
+  await page.getByRole("dialog").getByRole("button", { name: "Turn away on" }).click();
+  await expect(page.locator(".toast")).toHaveText("Away starts on December 18, 2026. It shows on the Desk then.");
+  expect(sent).toEqual([{ do: "back" }, { do: "away", from: "2026-12-18", until: "2026-12-28", cover: "s".repeat(24) }]);
+  // Away that has begun says so, as before.
+  await open(page, "Owner away");
+  await expect(page.locator('[data-away="on"]')).toHaveText("On until December 28, 2026 · Sam covers");
+});
+
 for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]] as const)
   test(`every control in the Owner room can be reached with keys and is seen at ${width}x${height}`, async ({ page }) => {
     await open(page, "Owner asked", width, height);

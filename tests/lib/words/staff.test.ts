@@ -46,6 +46,14 @@ it("has a word for every name the server keeps", () => {
   expect(Object.keys(w.how.first)).toEqual(["games", "reports", "held", "safety", "set_up"]);
 });
 
+it("promises no cover for what waits for the Owner while they are away", () => {
+  const stays = "Child safety, Leads and the AI limit still wait for ";
+  const { away } = w.desk;
+  expect([away.ownLine("Sam"), w.owner.away.line("Sam")]).toEqual(Array(2).fill(`Sam answers day-to-day questions. ${stays}you.`));
+  expect(away.cover("Ava", "January 4")).toBe(`Ava is away until January 4. Answer day-to-day questions. ${stays}them.`);
+  expect(away.other("Ava", "January 4", "Sam")).toBe("Ava is away until January 4. Sam answers day-to-day questions.");
+});
+
 it("uses the drawn words the spec quotes", () => {
   expect(w.signIn.wrong).toBe("Those numbers didn't work. They change every 30 seconds, so type the new ones.");
   expect([w.signIn.out.title, w.signIn.out.go]).toEqual(["You're not on staff any more", "Go to Ruken"]);
