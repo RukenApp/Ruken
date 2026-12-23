@@ -152,8 +152,11 @@ const MODELS = new Map(files("prisma/schema", /\.prisma$/).flatMap(path =>
   [...readFileSync(path, "utf8").matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)].map(([, name, body]) =>
     [name!, new Map([...body!.matchAll(/^\s+(\w+)\s+(\w+)/gm)].map(([, field, type]) => [field!, type!]))] as const)));
 
-/** A phone number, an email, a birthday or a sign-in place. A `Verification` keeps the number it was sent to in `identifier`. */
-const PERSONAL = /\b(?:phoneNumber|email|paperEmail|adultOn|ipAddress|identifier)\b/;
+/**
+ * A phone number, an email, a birthday or a sign-in place. A `Verification` keeps the number it was sent to in `identifier`,
+ * and a child safety case what is known of the account in `facts` and its picture under `lockedKey`.
+ */
+const PERSONAL = /\b(?:phoneNumber|email|paperEmail|adultOn|ipAddress|identifier|facts|lockedKey)\b/;
 const HOLDERS = [...MODELS].filter(([, fields]) => [...fields.keys()].some(field => PERSONAL.test(field))).map(([name]) => name);
 
 /** What the staff AI's folder may load: the library, but on the server side only the ports; the staff types; the reads; and its own files. */

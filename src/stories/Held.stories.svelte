@@ -26,6 +26,8 @@
 <Story asChild name="Held keep out owner"><Held {onback} view={{ ...view, owner: true }} sample={{ ask: "keep-out" }} /></Story>
 <Story asChild name="Held keep many out"><Held {onback} {view} sample={{ ask: "keep-out", picked: 3 }} /></Story>
 <Story asChild name="Held show many"><Held {onback} {view} sample={{ ask: "show", picked: 3 }} /></Story>
+<Story asChild name="Held lock"><Held {onback} {view} sample={{ ask: "lock" }} /></Story>
+<Story asChild name="Held lock owner"><Held {onback} view={{ ...view, owner: true }} sample={{ ask: "lock" }} /></Story>
 <Story asChild name="Held your own"><Held {onback} view={own("other")} /></Story>
 <Story asChild name="Held your own alone"><Held {onback} view={own("alone")} sample={{ ask: "show" }} /></Story>
 <Story asChild name="Held results"><Held {onback} {view} sample={{ results: ["no_file", "gone", "failed"] }} /></Story>

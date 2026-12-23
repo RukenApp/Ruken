@@ -8,11 +8,10 @@ import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
-import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { key, openDoor, type Door } from "./door.ts";
-import type { Drive } from "./presses/drive.ts";
+import { files, type Drive } from "./presses/drive.ts";
 import { NOT_BUILT } from "./presses/row.ts";
 import { presses } from "./presses.ts";
 
@@ -25,7 +24,7 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
   drives.push(...(await import(new URL(file, folder).href)).drives);
 
 const origin = "https://example.test", jobs = POWERS.every_job;
-const root = { files: new MemoryFileStore(), auth: { baseURL: origin, secret: "test", production: false }, play: {
+const root = { files, auth: { baseURL: origin, secret: "test", production: false }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 
