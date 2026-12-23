@@ -135,7 +135,6 @@ export const words = {
       appeals: "Nobody is asking", lookOver: "All looked over", ai: "All checked this week", lostPhones: "Nobody", suggestions: "None",
     },
     checkLeft: (n: number, of: number) => `${n} of ${of} left this week`,
-    broken: (thing: string) => `${thing} is off`, brokenLine: (time: string, why: string) => `Ruken turned it off at ${time}. ${why}`,
     offLine: (name: string, time: string, why: string) => `${name} turned it off at ${time}: "${why}"`,
     away: {
       title: (owner: string) => `${owner} is away`,
@@ -491,8 +490,7 @@ export const words = {
       locked: (who: string) => `${who} typed too many wrong codes`, lostPhone: (who: string) => `${who} said they lost their phone`,
       setUp: (who: string) => `${who} set up a code app`, ownerReset: "The owner's code app was reset by the reset job",
       aiHid: (who: string, about: string) => `${who} hid ${about} until a person looks`, aiLooked: (who: string, about: string) => `${who} looked at ${about}`,
-      aiWrote: "Ruken AI wrote an answer", checked: (about: string) => `Ruken checked ${about}`,
-      brokeOff: (about: string) => `Ruken turned off by itself: ${about}`,
+      checked: (about: string) => `Ruken checked ${about}`,
     },
   },
   ai: {
@@ -564,7 +562,6 @@ export const words = {
     aiRests: "Our AI is resting, so its switches do nothing yet.",
     lockedTitle: "Only the owner or a Lead can press these", lockedLine: "You can see what's on and off. If something needs turning off, ask a Lead.",
     on: "On", off: "Off", offSince: (time: string, name: string, why: string) => `Off since ${time} · by ${name}: "${why}"`,
-    brokeSince: (time: string) => `Off since ${time} · Ruken turned it off by itself`,
     // `off` is what the question card says. `theySee` follows it, with the line members get from the site words.
     theySee: {
       sign_ups: (says: string) => `People who try to join see: "${says}"`, new_games: (says: string) => `Makers see: "${says}"`,
