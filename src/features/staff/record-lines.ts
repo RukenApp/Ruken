@@ -70,8 +70,9 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
     const said = reasonsFor(part as Fix["part"]).find(reason => reason.code === code)?.staff, named = own(pickMakerWords(w.locale).checks.parts, part)?.[0];
     return said && named && r.onPart(bare(said), named);
   }
-  // A page has the reasons members pick from, and the same code can say something else about another thing.
-  return (kind === "page" ? own(pageReasons(w.locale), code) : undefined) ?? own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
+  // A page has the reasons members pick from, and a strike a list of its own. The same code can say something else about another thing.
+  const first = kind === "page" ? pageReasons(w.locale) : kind === "account" ? w.standing.reasons : {};
+  return own<string>(first, code) ?? own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
 }
 
 /** Everything one line says, in words. */

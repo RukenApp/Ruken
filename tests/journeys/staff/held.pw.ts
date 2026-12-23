@@ -4,13 +4,15 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "../people/member-test.ts";
 import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
-import { waitForState } from "../../support/wait.ts";
+import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkAxe, checkPage } from "../inbox/check-page.ts";
 import { maker, staff } from "./held-people.ts";
 
 /** At the top of the page, where the row of buttons isn't over what has scrolled under it. */
 async function check(page: Page) {
   await page.evaluate(() => scrollTo(0, 0));
+  // A card that is still coming in is half see-through.
+  await pageHasSettled(page);
   await checkPage(page);
 }
 /** What to do about something that could harm a child is in view wherever the reasons are scrolled to. */
@@ -191,6 +193,8 @@ test("many held things are decided at once, with keys and a gamepad", async ({ p
     await expect(why).toHaveCount(0);
     await expect(all).toBeFocused();
     await pressPad(page, PAD.a);
+    // From a tablet up the card fades in, and its words have their full contrast only once it has.
+    await pageHasSettled(page, "dialog[open]");
     await check(page);
     await seesStop(why, "If this link could harm a child, don't open it. Send its address to the owner, then keep it out.");
     // The reasons are one stop: the pad reaches the first, and goes down them.
