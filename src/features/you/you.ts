@@ -5,6 +5,7 @@ import { gameCards, makerGameCount } from "../games/games.ts";
 import { playedBy } from "../play/play.ts";
 import { playtestsOf } from "../playtest/playtest.ts";
 import { sentBy } from "../sends/sends.ts";
+import { ownedExtras } from "../store/store.ts";
 
 export async function library(viewer: Player, opensAt: Date | null, now = new Date(systemClock.epochMs())) {
   const [history, wishes, playtests] = await Promise.all([
@@ -22,14 +23,30 @@ export async function library(viewer: Player, opensAt: Date | null, now = new Da
     ({ ...game, poster: cards.get(id)?.poster ?? null })) };
 }
 
-export async function home(viewer: Player, opensAt: Date | null) {
-  const [{ played, wishlist, playtests }, games] = await Promise.all([
-    library(viewer, opensAt), makerGameCount(viewer.userId),
+/**
+ * What a person bought, also from a game or a maker that is gone. A game above their age is left out until they are old enough.
+ * Null is no such page: they never bought anything, and nobody can buy yet.
+ */
+export async function owned(viewer: Player, buying: boolean, now = new Date(systemClock.epochMs())) {
+  const bought = await ownedExtras(viewer.userId);
+  if (!bought.length && !buying) return null;
+  const cards = await gameCards(viewer, [...new Set(bought.map(row => row.gameId))], true);
+  const rows = bought.flatMap(({ gameId, ...row }) => {
+    const game = cards.get(gameId);
+    return game ? [{ ...row, game }] : [];
+  });
+  // Someone whose only extra is left out has bought something, so nothing may tell them they haven't.
+  return { now, rows, none: !bought.length };
+}
+
+export async function home(viewer: Player, opensAt: Date | null, buying: boolean) {
+  const [{ played, wishlist, playtests }, games, mine] = await Promise.all([
+    library(viewer, opensAt), makerGameCount(viewer.userId), owned(viewer, buying),
   ]);
   const recent = played.filter(game => game.slug).slice(0, 6);
   const available = new Set([...played, ...wishlist, ...playtests].flatMap(game => game.slug ? [game.slug] : []));
   const count = available.size + played.filter(game => !game.slug).length;
-  return { recent, count, maker: games > 0 };
+  return { recent, count, maker: games > 0, owned: mine && { count: mine.rows.length, none: mine.none } };
 }
 
 const marks = { saved: "save", liked: "like", reposts: "repost" } as const;

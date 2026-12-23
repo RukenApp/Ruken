@@ -31,7 +31,7 @@ it("counts only the viewer's history, including playtests, and keeps unavailable
   try {
     expect((await library(one, null, now)).played.find(game => game.seconds === 7200)).toMatchObject({ slug: null, poster: null });
     expect((await gameCards(one, [where.id])).size).toBe(0);
-    expect((await home(one, null)).recent.some(game => game.seconds === 7200)).toBe(false);
+    expect((await home(one, null, true)).recent.some(game => game.seconds === 7200)).toBe(false);
   } finally { await database.prisma.game.update({ where, data: { state: "live" } }); }
 }));
 

@@ -602,6 +602,12 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - No lock is held while the provider is asked, and nothing at all is written while buying is off. The same file.
 - Who may ask, from where and in what shape, and that no price is taken: `tests/features/store/buy-route.test.ts`.
 
+### H. What you own
+
+- `tests/journeys/you/owned.pw.ts` › `what you own lists each extra, also of a game that left`
+- Everything a person bought, for them alone, also when the game, its maker or the extra is gone, when they blocked the maker and while buying is off. A game above their age waits until they are older. Someone who owns nothing sees no trace of it until buying opens: `tests/features/you/owned.pg.ts`.
+- Each state, and the list at the four layouts: the stories of `Accounts/Settings/You`, checked by `tests/stories/you.pw.ts` and the catalogue.
+
 ### J. Leaving
 
 - No journey changes. Of a buyer who leaves, only their sales and what may still be paid are kept, and those name nothing but the emptied account: `tests/features/accounts/store-purge.pg.ts`.
