@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
-import { repository as accountRows } from "../../../src/features/accounts/repository.ts";
+import { beginDeletion, repository as accountRows } from "../../../src/features/accounts/repository.ts";
 import { may, rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
 import { addPerson, aloneWith, teamMember } from "../../../src/features/staff/repository.ts";
 import type { PersonView, TeamView } from "../../../src/features/staff/rooms/people.browser.ts";
@@ -315,6 +315,16 @@ it("takes all staff power from someone paused, and gives back what they had", as
   expect(await isStaff()).toBe(false);
   await change(lead, "kai", { do: "let-back" });
   expect([await isStaff(), await rolesNow("kai")]).toEqual([true, ["finance"]]);
+});
+
+it("keeps someone paused from deleting their account until they are off staff", async () => {
+  await door.person("kai", { job: "help" });
+  await change(lead, "kai", { do: "pause", why: "Away" });
+  const ask = () => beginDeletion(db as never, "kai", null, Date.now(), new Date(Date.now() + 864e5));
+  expect(await ask()).toBe("staff");
+  expect((await db.user.findUniqueOrThrow({ where: { id: "kai" } })).status).toBe("active");
+  await change(lead, "kai", { do: "end", reason: "left" });
+  expect(await ask()).toEqual({ purgeAfter: expect.any(Date) });
 });
 
 it("refuses a Lead whose press waited while the Owner made that person a Lead", async () => {

@@ -571,7 +571,7 @@ export async function beginDeletion(prisma: AccountDatabase, userId: string, kee
     return await prisma.$transaction(async (tx) => {
       await lockComputers(tx, userId);
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
-      if ((await tx.staffAssignment.count({ where: { userId } })) > 0) return "staff" as const;
+      if (await tx.user.count({ where: { id: userId, OR: [{ staffMember: { is: { endedAt: null } } }, { staffAssignments: { some: {} } }] } })) return "staff" as const;
       const open = await openRequest(tx, userId);
       if (open !== null) return { purgeAfter: open.purgeAfter };
 
