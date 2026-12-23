@@ -83,6 +83,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `leaving during pagination returns to a ready feed`
 - `tests/journeys/feed-edges.pw.ts` › `Back keeps the clips someone left, though a first page comes late`
 - `tests/journeys/feed-edges.pw.ts` › `a slow first page shows loading, failure and a working retry`
+- `tests/journeys/feed-edges.pw.ts` › `leaving while the first page is on its way is not undone`
 - `tests/journeys/feed-edges.pw.ts` › `failed pagination retries without replacing a shown clip`
 - `tests/journeys/feed-edges.pw.ts` › `an account button pressed while a tab is on its way opens at once, and the late tab leaves it alone`
 - `tests/journeys/feed-edges.pw.ts` › `a tab, Search or Back pressed after an account button wins over its late sheet`
@@ -492,6 +493,9 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/people.pw.ts` › `a Lead pauses someone, resets their code app and takes them off, with a gamepad`
 - `tests/journeys/staff/people.pw.ts` › `a Lead can't change another Lead, and can't make one`
 - `tests/features/staff/team.pg.ts` holds the rules under them: a job and its roles in one transaction, who may touch whom, and a suspension and a place on staff at once.
+- `tests/journeys/staff/first-week.pw.ts` › `a first-week call is looked over`
+- `tests/journeys/staff/first-week.pw.ts` › `a practice call changes nothing`
+- `tests/features/staff/first-week.pg.ts` holds the rules under them: which calls are looked over, by whom and once, what a first week's end does, and that a practice case gives nothing away before the call.
 
 ### L. The refund rule
 
