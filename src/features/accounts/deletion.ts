@@ -106,11 +106,14 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
       data: up.flatMap(({ kind, key }) => key ? { ownerId: userId, kind, key, state: "refused" as const, at: now } : []) });
     await tx.mediaCheck.updateMany({ where: { ownerId: userId, kind: { in: ["photo", "banner"] } }, data: { state: "refused" } });
   });
+  // An extra that waits for staff is taken back, so none can be accepted once its picture is about to go.
+  await prisma.extraDraft.updateMany({ where: { state: "waiting", game: { makerUserId: userId } }, data: { state: "draft" } });
   // Delete these files while the rows still hold their keys. A retry can safely delete a missing file.
-  const { checkedKeys, photoKey, bannerKey, games, orphanedKeys } = await accountFiles(prisma, userId);
+  const { checkedKeys, photoKey, bannerKey, games, draftKeys, orphanedKeys } = await accountFiles(prisma, userId);
   for (const key of checkedKeys) await files.delete(key);
   if (photoKey) await files.delete(photoKey);
   if (bannerKey) await files.delete(bannerKey);
+  for (const key of draftKeys) await files.delete(key);
   for (const { publicId } of games) {
     await files.deleteAll(`files/${publicId}/`);
     for (const mark of await files.list(`clips/${publicId}/hls/`)) {

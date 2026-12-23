@@ -872,21 +872,27 @@ export async function accountFiles(prisma: AccountDatabase, userId: string) {
     game.heldBannerKey, ...game.heldClips.map(c => c.key), ...game.heldPictures.map(p => p.key),
     ...game.updates.flatMap(u => [u.heldPictureKey, u.waiting ? u.pictureKey : null]),
   ]).filter((key): key is string => !!key);
-  // Approval may win the row lock after this read. Keep anything it made public before handoff.
-  async function orphanedKeys() {
-    if (!held.length) return [];
+  const inLive = { in: live.map(g => g.id) };
+  /** Those of these keys that nothing accepted shows. The games are found by id, because a handover changes their maker. */
+  async function unused(keys: string[]) {
+    if (!keys.length) return [];
     const kept = await prisma.game.findMany({
-      where: { id: { in: live.map(g => g.id) } },
+      where: { id: inLive },
       select: { bannerKey: true, clips: { select: { key: true } }, pictures: { select: { key: true } },
-        updates: { select: { pictureKey: true } } },
+        updates: { select: { pictureKey: true } }, extras: { select: { pictureKey: true } } },
     });
-    const used = new Set(kept.flatMap(g => [g.bannerKey, ...g.clips.map(c => c.key),
-      ...g.pictures.map(p => p.key), ...g.updates.map(u => u.pictureKey)]));
-    return held.filter(key => !used.has(key));
+    const used = new Set(kept.flatMap(g => [g.bannerKey, ...g.clips.map(c => c.key), ...g.pictures.map(p => p.key),
+      ...g.updates.map(u => u.pictureKey), ...g.extras.map(e => e.pictureKey)]));
+    return keys.filter(key => !used.has(key));
   }
+  // A change to an extra that keeps its picture has the accepted one's key.
+  const drafts = await prisma.extraDraft.findMany({ where: { gameId: inLive }, select: { pictureKey: true } });
   return {
     checkedKeys: checks.map(check => check.key),
-    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, games, orphanedKeys,
+    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, games,
+    draftKeys: await unused(drafts.flatMap(draft => draft.pictureKey ?? [])),
+    // Approval may win the row lock after this read. Keep anything it made public before handoff.
+    orphanedKeys: () => unused(held),
   };
 }
 
@@ -909,6 +915,8 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     });
     const posts = await lockPostsOf(tx, userId);
     // Staff decide about a game with its row locked, and then answer its maker's ask and take its held clips. Keep that order here.
+    // The last write below changes the account's unique columns, which waits for every row being added that names the person. So
+    // whoever adds a row that names a game and its maker, as a sale does, locks the game first too.
     await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
     // What staff decided about the person, and their own time on staff. A hold names its strike, so it goes first.
     // BannedPhone, StaffRecord, AiCall, StaffNote, StaffAsk and StaffLookOver stay: they hold opaque ids at most, and
@@ -953,6 +961,11 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     await tx.computerSignIn.deleteMany({ where: { userId } });
     await tx.ageCheckAttempt.deleteMany({ where: { userId } });
     await tx.playerAchievement.deleteMany({ where: { userId } });
+    await tx.playerStat.deleteMany({ where: { userId } });
+    await tx.playerEvent.deleteMany({ where: { userId } });
+    // A `paying` one stays, because its payment may still land, and a `paid` one is what its sale points at. Buying moves a
+    // checkout on only while it holds the account, which this has held since the claim.
+    await tx.extraCheckout.deleteMany({ where: { userId, state: { in: ["open", "closed"] } } });
     await tx.gamePicture.deleteMany({ where: { game: removed } });
     await tx.gameClip.deleteMany({ where: { game: removed } });
     await tx.account.deleteMany({ where: { userId } });
@@ -987,6 +1000,12 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     // days of the wait, and goes only here.
     await tx.pageReport.deleteMany({ where: { OR: [{ userId }, { pageUserId: userId }] } });
     await tx.makerPage.deleteMany({ where: { userId } });
+    // Buyers keep what they bought, and nothing new is sold with nobody to pay. This comes before the games change hands.
+    const theirs = { game: { makerUserId: userId } };
+    await tx.extraDraft.deleteMany({ where: theirs });
+    await tx.achievementDraft.deleteMany({ where: theirs });
+    await tx.gameExtra.updateMany({ where: { ...theirs, offAt: null }, data: { offAt: now } });
+    await tx.gameSignal.updateMany({ where: theirs, data: { stopped: true } });
     await takeGamesOff(tx, userId);
     // A code is kept by the number (and, for a password reset, by the number and a suffix), a mail link by address
     // or by the person's id, so every way is cleared. A sign-up kept for the number goes too.

@@ -578,3 +578,11 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Each link in Child safety says what it opens: `tests/stories/child-safety.pw.ts`.
 - A preview has a refund that waits for Money, on Test Case Reported: `tests/scripts/seed.pg.ts`.
 - Privacy, Cookies and Terms keep their words. Gate 6 still needs the owner's reading of the lines Slices 7 and 8 propose, and of the live lines Slice 8 made untrue, before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).
+
+## Store (slice 9)
+
+### J. Leaving
+
+- No journey changes. Of a buyer who leaves, only their sales and what may still be paid are kept, and those name nothing but the emptied account: `tests/features/accounts/store-purge.pg.ts`.
+- A maker who leaves has every extra taken out of the store, and no draft or unaccepted picture is left. Buyers keep what they bought. The same file.
+- A payment, a refusal, a page edit or a yes from staff at the same moment as the deletion waits its turn, and none is lost. The same file.
