@@ -16,8 +16,8 @@ export type ActivityLine = Pick<PersonItem, "slug" | "name" | "poster"> &
 export type RefusalReason = "sexual" | "violence" | "hateful" | "copied" | "unsafe" | "scam" | "other";
 /**
  * What came of a person's decision on something held. Only `done` changed anything. `gone`: it no longer waits.
- * `own`: it is their own, and nobody decides alone on their own unless the press is `doneAlone`. `no_file`: its upload
- * never finished, so there is nothing to show; it can still be kept out.
+ * `own`: it is their own, and nobody decides alone on their own unless the press is `doneAlone`; or who pressed was
+ * taken off staff meanwhile. `no_file`: its upload never finished, so there is nothing to show; it can still be kept out.
  */
 export type HeldResult = "done" | "gone" | "own" | "no_file";
 /** Why something new isn't up, as its owner sees it. An older picture stays until the new one shows. */

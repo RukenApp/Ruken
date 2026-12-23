@@ -1,0 +1,55 @@
+import { expect, it } from "bun:test";
+import { bringBack, quarantine } from "../../../src/features/childsafety/move.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+
+// The move of a locked file, on its own. That a case is held while it runs is proved in tests/features/staff/child-safety.pg.ts.
+const place = { key: "photos/one.jpg", lockedKey: "locked/one.jpg" }, plain = new Uint8Array([255, 216, 255]), other = new Uint8Array([1, 2]);
+const held = () => Promise.resolve(), lost = () => Promise.reject(new Error("No longer held"));
+async function store(key: Uint8Array | null, locked: Uint8Array | null) {
+  const files = new MemoryFileStore();
+  if (key) await files.put(place.key, key);
+  if (locked) await files.put(place.lockedKey, locked);
+  return files;
+}
+async function both(files: MemoryFileStore) {
+  const bytes = async (key: string) => { const found = await files.get(key); return found && [...new Uint8Array(await new Response(found.body).arrayBuffer())]; };
+  return [await bytes(place.key), await bytes(place.lockedKey)];
+}
+
+it("deletes the old file only while the case is still held", async () => {
+  const files = await store(plain, null);
+  await expect(quarantine(files, place, lost)).rejects.toThrow("No longer held");
+  expect(await both(files)).toEqual([[...plain], [...plain]]);
+  await quarantine(files, place, held);
+  expect(await both(files)).toEqual([null, [...plain]]);
+  // Doing it again changes nothing.
+  await quarantine(files, place, lost);
+  expect(await both(files)).toEqual([null, [...plain]]);
+});
+
+it("never writes over a file that is already there, and deletes neither when they differ", async () => {
+  for (const move of [quarantine, bringBack]) {
+    const files = await store(other, plain);
+    await expect(move(files, place, held)).rejects.toThrow("aren't the same");
+    expect(await both(files)).toEqual([[...other], [...plain]]);
+    await expect(move(await store(null, null), place, held)).rejects.toThrow("isn't there");
+  }
+});
+
+it("leaves a bad copy alone once the case is no longer held", async () => {
+  for (const [move, key, locked] of [[quarantine, plain, null], [bringBack, null, plain]] as const) {
+    const files = await store(key, locked), put = files.put.bind(files), bad = [...plain.slice(1)];
+    files.put = (to, bytes) => put(to, bytes.slice(1));
+    await expect(move(files, place, lost)).rejects.toThrow("No longer held");
+    expect(await both(files)).toEqual([key ? [...key] : bad, locked ? [...locked] : bad]);
+  }
+});
+
+it("takes a bad copy away, and keeps the file it was made from", async () => {
+  for (const [move, key, locked] of [[quarantine, plain, null], [bringBack, null, plain]] as const) {
+    const files = await store(key, locked), put = files.put.bind(files);
+    files.put = (to, bytes) => put(to, bytes.slice(1));
+    await expect(move(files, place, held)).rejects.toThrow("isn't the same as its file");
+    expect(await both(files)).toEqual([key && [...key], locked && [...locked]]);
+  }
+});

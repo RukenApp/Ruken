@@ -95,7 +95,8 @@ it("finds a whole phone number however it is typed, writes the look, and answers
   }
   const [line] = await lines();
   expect(line).toMatchObject({ actorId: "looker", job: "help", action: "account.open", subjectKind: "account", subjectId: "dana", detail: { by: "phone" } });
-  expect(JSON.stringify(await lines())).not.toMatch(/555|0142/);
+  // An id or a time can hold those digits by chance.
+  expect(JSON.stringify((await lines()).map(one => ({ ...one, id: "", at: null })))).not.toMatch(/555|0142/);
 });
 
 it("answers and records a part of a phone number as it does a whole one nobody has, and no line holds what was typed", async () => {
