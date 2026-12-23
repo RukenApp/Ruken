@@ -5,6 +5,7 @@ import { recordLines, type Press, type RecordLine, type RecordShow } from "../..
 import { GameError } from "../../games/games.ts";
 import { empty, ownOf, type Decider, type Own, type Whose } from "../../actions/actions.ts";
 import { may, type Power } from "../jobs.ts";
+import { howTitle } from "./how.ts";
 import { codesFor, fileOf, LONGEST_SEARCH, MOST_SAVED, type RecordView, type RoomLine } from "../record-lines.ts";
 import { aloneWith, called, gamesOf, keepSaved, searchLimit, stillOnStaff } from "../repository.ts";
 import { noStore, type Access, type PressRun } from "./shell.ts";
@@ -55,7 +56,7 @@ export async function roomLines(lines: RecordLine[]): Promise<RoomLine[]> {
   const games = await gamesOf(lines);
   return lines.map(({ id, at, actor, actorName, job, action, room, why, doneAlone, subjectKind, subjectId, subjectName, detail }) => ({
     id, at, actor, actorName, job, action, room, why, doneAlone,
-    about: subjectKind && { kind: subjectKind, name: subjectName ?? games.get(subjectId!) ?? null },
+    about: subjectKind && { kind: subjectKind, name: subjectName ?? games.get(subjectId!) ?? (subjectKind === "how" ? howTitle(subjectId!) : null) },
     ...action === "staff.look_over" && { agreed: detail?.agreed === true },
     ...action.startsWith("staff.") && { gave: detail?.tick ?? detail?.job },
     reasons: action === "game.send_back" ? Object.entries(detail ?? {}).map(([part, code]) => ({ part, code: String(code) }))
