@@ -70,11 +70,11 @@
       <Button wide state={busy ? "busy" : "rest"} onclick={() => decide("accept")}>{w.accept}</Button>
       <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => action = "send-back"}>{w.send}</Button>
     {/if}
-    {#if view.canRemove}
-      <Button wide variant="danger" state={busy ? "disabled" : "rest"} onclick={() => action = "take-down"}>{w.down}</Button>
-    {/if}
     {#if "reports" in view}
-      <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => action = "leave-up"}>{w.leave}</Button>
+      <Button wide state={busy ? "disabled" : "rest"} onclick={() => action = "leave-up"}>{w.leave}</Button>
+    {/if}
+    {#if view.canRemove}
+      <Button wide variant={"reports" in view ? "quiet" : "danger"} state={busy ? "disabled" : "rest"} onclick={() => action = "take-down"}>{w.down}</Button>
     {/if}
     {#if view.rest}<p>{rest[view.rest]}</p>{/if}
   {/if}

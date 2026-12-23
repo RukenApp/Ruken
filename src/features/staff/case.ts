@@ -2,6 +2,7 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickWords } from "../../lib/words/index.ts";
 import { GAME_PARTS, heldParts, standing, type Case, type ReviewSnapshot } from "../checks/checks.ts";
 import { ladderFolderOf, languages, mergedAnswers, serverAreas, type HeldAnswers, type Part } from "../games/games.ts";
+import type { Media } from "./views.ts";
 
 const { questions, checks, studio, content, staff, gameFiles } = pickMakerWords("en");
 const page = pickWords("en").gamePage;
@@ -28,6 +29,24 @@ function answers(game: Case) {
   };
 }
 
+const media = (key: string) => "/media/" + key;
+/** One set of what a game shows of itself: what players see, or what waits for a check. The banner is first. */
+function mediaOf(clips: Case["clips"], pictures: Case["pictures"], banner: string | null, held: boolean): Media {
+  return {
+    clips: clips.flatMap(({ key, shape, ladder }) => {
+      const size = ladder.find(n => n >= 720) ?? ladder.at(-1), folder = media(ladderFolderOf(key));
+      return size ? [{ src: folder + size + ".mp4", poster: folder + "poster.jpg", label: shape === "wide" ? studio.wide : studio.upright, held }] : [];
+    }),
+    pictures: [...banner ? [banner] : [], ...pictures.map(({ key }) => key)].map(key => ({ src: media(key), held })),
+  };
+}
+
+/** What players see of a game now. What still waits for a check is in To check. */
+export const shownOf = (game: Case) => ({
+  maker: game.maker.name, oneLine: game.oneLine, about: game.about, href: game.state === "live" ? "/g/" + game.slug : null,
+  ...mediaOf(game.clips, game.pictures, game.bannerKey, false),
+});
+
 export function caseView(game: Case, files: { path: string; bytes: number }[]) {
   const { kind, decided } = standing(game);
   const held = new Set(heldParts(game));
@@ -47,17 +66,8 @@ export function caseView(game: Case, files: { path: string; bytes: number }[]) {
   });
   const changes = GAME_PARTS.filter(part => held.has(part)).map(part => checks.parts[part][0]);
   if (game.livePullId && pull && game.livePullId !== pull.id) changes.push(staff.newFiles);
-  const media = (key: string) => "/media/" + key;
-  const clips = [...game.heldClips, ...game.clips].flatMap(clip => {
-    const size = clip.ladder.find(n => n >= 720) ?? clip.ladder.at(-1);
-    if (!size) return [];
-    const folder = media(ladderFolderOf(clip.key));
-    return [{ src: folder + size + ".mp4", poster: folder + "poster.jpg",
-      label: clip.shape === "wide" ? studio.wide : studio.upright, held: game.heldClips.includes(clip) }];
-  });
-  const pictures = [...game.heldPictures, ...game.pictures].map(p => ({ src: media(p.key), held: game.heldPictures.includes(p) }));
-  if (game.bannerKey) pictures.unshift({ src: media(game.bannerKey), held: false });
-  if (game.heldBannerKey) pictures.unshift({ src: media(game.heldBannerKey), held: true });
+  const waiting = mediaOf(game.heldClips, game.heldPictures, game.heldBannerKey, true), live = mediaOf(game.clips, game.pictures, game.bannerKey, false);
+  const clips = [...waiting.clips, ...live.clips], pictures = [...waiting.pictures, ...live.pictures];
   const updates = game.updates.map(u => {
     const key = u.heldPictureKey ?? u.pictureKey;
     return { title: u.heldTitle ?? u.title, body: u.heldBody ?? u.body, picture: key && media(key) };

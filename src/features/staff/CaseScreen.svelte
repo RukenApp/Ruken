@@ -2,25 +2,24 @@
   import { tick } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
-  import ClipThumb from "../../lib/ui/ClipThumb.svelte";
-  import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { reasonsFor } from "../checks/checks.browser.ts";
   import { GameFrame } from "../play/play.browser.ts";
   import AIFinding from "./AIFinding.svelte";
+  import GameMedia from "./GameMedia.svelte";
   import StaffPage from "./StaffPage.svelte";
   import YourCall from "./YourCall.svelte";
   import type { Review } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   let { onback, view, initial }: { onback?: () => void; view: Review; initial?: "send-back" | "take-down" } = $props();
   const words = getWords();
-  const { staff: w, gameFiles, studio } = pickMakerWords(words.locale);
+  const { staff: w, gameFiles } = pickMakerWords(words.locale);
   const reasons = Object.fromEntries(reasonsFor("files").map(({ code, staff }) => [code, staff]));
   // svelte-ignore state_referenced_locally
   let action = $state<"send-back" | "take-down" | "leave-up" | undefined>(initial);
-  let phase = $state("ready"), expanded = $state(false), viewing = $state(-1);
+  let phase = $state("ready"), expanded = $state(false);
   let frameUrl = $state(""), playState = $state("rest");
   /** The game covers the whole screen, so what is behind it, the room list too, is shut away while it plays. */
   const covering = (dialog: HTMLDialogElement) => dialog.showModal();
@@ -62,25 +61,7 @@
       {#if update.picture}<img src={update.picture} alt={update.title} />{/if}
     {/each}
   </Tile>
-  {#if view.clips.length || view.pictures.length}
-    <Tile title={words.gamePage.media}>
-      {#each view.clips as clip, i (clip.src)}
-        <small>{clip.label} · {i + 1}{clip.held ? " · " + w.pending : ""}</small>
-        {#if viewing === i}
-          <ClipPlayer wide={clip.src} poster={clip.poster} label={clip.label} framed contained fixedWide controls solidSound loop />
-          <Button wide variant="quiet" onclick={() => viewing = -1}>{studio.stop}</Button>
-        {:else}
-          <ClipThumb label={clip.label} onclick={() => viewing = i}>
-            {#snippet picture()}<img src={clip.poster} alt="" />{/snippet}
-          </ClipThumb>
-        {/if}
-      {/each}
-      {#each view.pictures as picture, i (i)}
-        {#if picture.held}<b>{w.pending}</b>{/if}
-        <img src={picture.src} alt={studio.picture(i + 1)} loading="lazy" />
-      {/each}
-    </Tile>
-  {/if}
+  <GameMedia clips={view.clips} pictures={view.pictures} />
   {#if view.size}
     <Tile title={w.files}>
       <b>{view.size}</b><p>{view.sites}</p>

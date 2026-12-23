@@ -326,6 +326,19 @@ for (const name of ["CaseScreen own", "ReportCase own", "PostCase own", "HelpCas
     await expect(card.getByRole("button")).toHaveCount(0);
   });
 
+test("a reported game shows what players see, and leaving it up comes first", async ({ page }) => {
+  await open(page, "ReportCase ready", { width: 360, height: 640 });
+  await expect(page.locator(".tile", { hasText: "What players see" })).toContainText("Everyone jumps in the bog.");
+  await expect(page.getByRole("link", { name: "Open its page and play it" })).toHaveAttribute("href", "#bog-bash");
+  await expect(page.getByRole("img", { name: "Picture 1" })).toBeVisible();
+  const call = page.locator(".tile", { hasText: "Your call" }).getByRole("button");
+  await expect(call).toHaveText(["Leave it up", "Take it down"]);
+  await expect(call.nth(1)).toHaveClass(/quiet/);
+  await open(page, "ReportCase off Ruken");
+  await expect(page.locator(".staff")).toContainText("It isn't on Ruken right now");
+  await expect(page.getByRole("link", { name: "Open its page and play it" })).toHaveCount(0);
+});
+
 for (const [name, buttons] of [["CaseScreen reported by them", ["Let it in", "Send it back"]], ["ReportCase only leave up", ["Leave it up"]]] as const)
   test(`the decision card says why Take it down is missing: ${name}`, async ({ page }) => {
     await open(page, name);

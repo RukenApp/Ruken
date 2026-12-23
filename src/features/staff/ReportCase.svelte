@@ -1,14 +1,17 @@
 <script lang="ts">
+  import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import AIFinding from "./AIFinding.svelte";
+  import GameMedia from "./GameMedia.svelte";
   import StaffPage from "./StaffPage.svelte";
   import ReportRows from "./ReportRows.svelte";
   import YourCall from "./YourCall.svelte";
+  import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { Reported } from "./views.ts";
   let { onback, view, initial }: { onback?: () => void; view: Reported; initial?: "take-down" | "leave-up" } = $props();
-  const words = getWords(), { staff: w } = pickMakerWords(words.locale);
+  const words = getWords(), { staff: w, checks } = pickMakerWords(words.locale), staff = pickStaffWords(words.locale);
   // svelte-ignore state_referenced_locally
   let action = $state<"send-back" | "take-down" | "leave-up" | undefined>(initial);
   let phase = $state("ready");
@@ -16,6 +19,15 @@
 
 <StaffPage {onback} blocked={!!action} title={w.reports} room="reports" back="/staff/reports" {phase}>
   <h1>{view.name}</h1>
+  <Tile title={w.answers}>
+    <p>{staff.by(view.maker)}</p>
+    {#each [[checks.parts.one_line[0], view.oneLine], [checks.parts.about[0], view.about]] as [title, said] (title)}
+      {#if said}<div><small>{title}</small><p>{said}</p></div>{/if}
+    {/each}
+    {#if view.href}<div><Row icon="play" title={staff.gameCase.play} line={staff.gameCase.playLine} href={view.href} /></div>
+    {:else}<p>{staff.gameCase.off}</p>{/if}
+  </Tile>
+  <GameMedia clips={view.clips} pictures={view.pictures} />
   <Tile title={w.count(view.reports.length)}><ReportRows reports={view.reports} /></Tile>
   {#snippet side()}
     <div class="side">

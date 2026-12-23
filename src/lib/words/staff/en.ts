@@ -243,6 +243,10 @@ export const words = {
     isDown: "Ruken took this page down.", ownerDown: "Its owner has taken this page down, so nobody else can see it.",
     changed: "This page changed. Open it again to see what's new.", reported: "You reported this page, so someone else decides.", none: "No reports on this page now.",
   },
+  gameCase: {
+    play: "Open its page and play it", playLine: "As players see it. Come back here to decide.",
+    off: "It isn't on Ruken right now, so there's no page to open.",
+  },
   messageCase: {
     player: "A player's message", maker: "A maker's answer", playerBy: (name: string) => `${name} wrote this to the maker`,
     downLine: "The player sees your reason.",

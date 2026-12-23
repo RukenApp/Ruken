@@ -27,7 +27,8 @@
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };
   const reported: Reported = {
-    name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", ai: null, own: null, rest: null, canRemove: true, reports: [
+    name: "Bog Bash", slug: "bog-bash", state: "live", maker: "Pixel Fern", oneLine: "Everyone jumps in the bog.", about: "A party game for one pond and up to eight frogs.", href: "#bog-bash",
+    clips: [{ src: wide, poster, label: "Wide, for computers", held: false }], pictures: [{ src: shot, held: false }], version: "sample", ai: null, own: null, rest: null, canRemove: true, reports: [
       { reason: "ads", note: "There's an ad between levels.", changedAt: new Date("2026-12-17T10:00Z") },
       { reason: "broken", note: "The second level doesn't start.", changedAt: new Date("2026-12-16T17:33Z") },
     ],
@@ -128,6 +129,7 @@
 <Story asChild name="PageCase pictures down already"><PageCase onback={() => {}} view={{ ...withPictures, reports: [], listed: false, takenDown: true }} lock={{ src: shot }} /></Story>
 <Story asChild name="PageCase no reports"><PageCase onback={() => {}} view={{ ...page, reports: [], photo: null, banner: null, oneLine: "", links: [] }} /></Story>
 <Story asChild name="ReportCase ready"><ReportCase onback={() => {}} view={reported} /></Story>
+<Story asChild name="ReportCase off Ruken"><ReportCase onback={() => {}} view={{ ...reported, state: "taken_off", href: null, clips: [], pictures: [], about: null }} /></Story>
 <Story asChild name="ReportCase own"><ReportCase onback={() => {}} view={{ ...reported, own: "reported" }} /></Story>
 <Story asChild name="ReportCase only leave up"><ReportCase onback={() => {}} view={{ ...reported, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="ReportCase take down"><ReportCase onback={() => {}} view={reported} initial="take-down" /></Story>

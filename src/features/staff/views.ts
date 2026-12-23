@@ -18,14 +18,14 @@ export interface Queue {
   waiting: { game: string; name: string; maker: string; kind: Kind; since: string; flagged: boolean; seen?: Seen }[];
   week: { day: string; taken: number; seats: number };
 }
-export interface Review {
+/** What a game shows of itself. `held`: it waits for a check, so players don't see it yet. */
+export interface Media { clips: { label: string; src: string; poster: string; held: boolean }[]; pictures: { src: string; held: boolean }[] }
+export interface Review extends Media {
   slug: string; name: string; maker: string; kind: Kind; admitted: number; version: string; own: Own; rest: Rest;
   canPlay: boolean; waiting: boolean; canRemove: boolean; decided: string | null; parts: Part[];
   /** Why the maker says the last decision was wrong, when a person has to look again, and whether that decision was our AI's. */
   asked: { words: string; byAi: boolean } | null;
   rows: { title: string; value: string | null; before: string | null }[];
-  clips: { label: string; src: string; poster: string; held: boolean }[];
-  pictures: { src: string; held: boolean }[];
   updates: { title: string; body: string; picture: string | null }[];
   changes: string[]; findings?: string[]; outside?: string[]; sites: string | null; size: string | null;
   files: { path: string; bytes: number }[];
@@ -47,8 +47,10 @@ export interface ReportedPage {
   handle: string; name: string; oneLine: string; photo: string | null; banner: string | null; links: { title: string; url: string }[];
   account: Account; listed: boolean; takenDown: boolean; version: string; own: Own; ai: AiView | null; reports: Report[]; pictures: PutUp[]; /** The Owner looks. */ owner: boolean;
 }
-export interface Reported {
+/** A reported game, with what players see of it now. */
+export interface Reported extends Media {
   slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; ai: AiView | null; reports: Report[];
+  maker: string; oneLine: string | null; about: string | null; /** Its own page, where anyone can play it. Null while it is off Ruken. */ href: string | null;
 }
 
 /** How long ago something was, as in `2 days ago`. From a whole day on it counts days of the calendar, so `yesterday` is the day before. */

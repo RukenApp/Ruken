@@ -131,9 +131,9 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
 
   async function reported(userId: string, slug: string) {
     await requireStaff(userId, true);
-    const game = await rows.reportCase(slug);
-    if (!game) throw new GameError(words.missing, 404);
-    return { id: game.id, slug, name: game.name, state: game.state, reports: game.reports, version: await reportVersion(game) };
+    const [game, page] = await Promise.all([rows.reportCase(slug), rows.game(slug)]);
+    if (!game || !page) throw new GameError(words.missing, 404);
+    return { id: game.id, slug, name: game.name, state: game.state, reports: game.reports, page, version: await reportVersion(game) };
   }
 
   type Resolution = { do: "leave-up" } | Extract<Call, { do: "take-down" }>;
