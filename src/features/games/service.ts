@@ -173,11 +173,18 @@ async function send(store: GameStore, game: MakerGame, clock: Clock, live: boole
 /** Sends a game that was sent back again as it is, with nothing fixed, for a person to look at. */
 export const sendAsIs = (store: GameStore, game: MakerGame, clock: Clock) => send(store, { ...game, toFix: [] }, clock, game.state === "live");
 
-async function leaveLive(store: GameStore, game: MakerGame, state: "taken_off" | "taken_down", reason: string | null) {
+/**
+ * What is new since a person last checked a game that leaves Ruken. A live game keeps what is new apart, and that is thrown
+ * away here. Any other game's own answers are the new ones, so "Put it back" has to know that nobody looked at them.
+ */
+const unchecked = (game: MakerGame, clock: Clock) =>
+  game.state === "live" ? null : game.changedAt ?? (game.state === "taken_off" ? null : now(clock));
+
+async function leaveLive(store: GameStore, game: MakerGame, state: "taken_off" | "taken_down", reason: string | null, clock: Clock) {
   const keys = await store.discardHeld(game.id);
   if (game.heldBannerKey) keys.push(game.heldBannerKey);
   await store.save(game.id, {
-    state, stateReason: reason, ...clearedHeld, changedAt: null, toFix: [], pendingPullId: null, pendingSince: null,
+    state, stateReason: reason, ...clearedHeld, changedAt: unchecked(game, clock), toFix: [], pendingPullId: null, pendingSince: null,
     pullProblem: null, playtestAsking: false,
   });
   return keys;
@@ -321,7 +328,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
     sendLiveChanges: (slug: string, userId: string, files?: FileStore) => submit(slug, userId, true, files),
     takeOff: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
       if (game.state !== "live") throw new GameError(w.live);
-      return leaveLive(store, game, "taken_off", null);
+      return leaveLive(store, game, "taken_off", null, clock);
     }),
     deleteLeftFiles: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
       if (game.state !== "taken_off") throw new GameError(w.off);
@@ -391,7 +398,7 @@ export function applyDecision(id: string, decision: Decision, clock: Clock = sys
       if ((!["live", "taken_off"].includes(game.state) && !game.everLive) ||
           !decision.reason.trim() || [...decision.reason].length > 500 ||
           decision.pullId !== (game.livePullId ?? game.pendingPullId ?? game.newestPullId)) throw conflict();
-      return leaveLive(store, game, "taken_down", decision.reason);
+      return leaveLive(store, game, "taken_down", decision.reason, clock);
     }
     const live = game.state === "live";
     if (!(live || game.state === "waiting") || !game.pendingSince || game.pendingPullId !== decision.pullId ||
