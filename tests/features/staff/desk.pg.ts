@@ -3,7 +3,8 @@ import { GAMES, HELP_MESSAGES, MAKERS, REVIEWS, TALKS, seed } from "../../../scr
 import { rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
 import { waitingCounts } from "../../../src/features/staff/repository.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
-import { createFakeDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { lookAtCases } from "../../../src/features/staff/staff.ts";
+import { createFakeDecisions, type Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter, SEEDED_QUESTIONS, type Writer, type Written } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -21,15 +22,15 @@ type Asked = Parameters<Writer["write"]>[0];
 /** A writer that keeps what it was asked. */
 function writer(answer: Written = { words: "A few are open.", looked: ["reports"], costMicros: 1200 }) {
   const asked: Asked[] = [];
-  return { asked, port: { name: "fake", write: async ask => { asked.push(ask); return answer; } } satisfies Writer as Writer };
+  return { asked, port: { name: "vendor", most: () => 2_000, write: async ask => { asked.push(ask); return answer; } } satisfies Writer as Writer };
 }
-async function visit(job: StaffJob, address: string, { port = createOffWriter(), ticks = [], body, userId = "job-" + job, firstWeek = false }:
-  { port?: Writer; ticks?: Tick[]; body?: object; userId?: string; firstWeek?: boolean } = {}) {
-  const url = new URL(origin), root = { ai: { decisions: createFakeDecisions(), writer: port }, files: new MemoryFileStore(), play: {} };
-  const request = new Request(url, body && { method: "POST", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
+async function visit(job: StaffJob, address: string, { port = createOffWriter(), ticks = [], body, method = "POST", userId = "job-" + job, firstWeek = false }:
+  { port?: Writer; ticks?: Tick[]; body?: object; method?: "POST" | "PUT"; userId?: string; firstWeek?: boolean } = {}) {
+  const url = new URL(origin), root = { ai: { decisions: createFakeDecisions(), writer: port }, pictures: { name: "off" }, files: new MemoryFileStore(), play: {} };
+  const request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params: {}, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks, firstWeek, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
-  return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route.POST(event) : Response.json(await route.load(event)) });
+  return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route[method](event) : Response.json(await route.load(event)) });
 }
 const desk = async (job: StaffJob, more = {}) => (await (await visit(job, "/staff/desk", more)).json() as { desk: DeskView }).desk;
 const row = async (id: DeskView["rows"][number]["id"], job: StaffJob = "owner") => (await desk(job)).rows.find(one => one.id === id);
@@ -143,7 +144,7 @@ it("answers with what it read, and keeps the question with its line", async () =
   expect(await response.json()).toEqual({ state: "answered", words: "A few are open.", looked: ["reports"] });
   expect(asked).toEqual([{ purpose: "ask", question: "How many reports are open?", facts: { waiting: { games: expect.any(Number), reports: expect.any(Number), held: expect.any(Number) } } }]);
   const [call] = await kept(), [line] = await lines();
-  expect(call).toMatchObject({ adapter: "fake", purpose: "ask", askedById: "job-checker", question: "How many reports are open?", answer: "A few are open.", costMicros: 1200n });
+  expect(call).toMatchObject({ adapter: "vendor", purpose: "ask", askedById: "job-checker", question: "How many reports are open?", answer: "A few are open.", costMicros: 1200n });
   expect(line).toMatchObject({ actorId: "job-checker", room: "desk", aiCallId: call!.id, detail: null, why: null });
 });
 
@@ -208,7 +209,7 @@ it("takes one question of up to 500 letters, and 30 in an hour", async () => {
 it("keeps only what it cost for somebody taken off staff while the AI was reading", async () => {
   const spent = async () => (await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).spentMicros;
   const before = [(await kept()).length, (await lines()).length] as const, cost = await spent();
-  const port: Writer = { name: "fake", write: async () => {
+  const port: Writer = { name: "vendor", most: () => 1_300, write: async () => {
     await db.staffMember.update({ where: { userId: "job-read_only" }, data: { endedAt: new Date() } });
     return { words: "Too late.", looked: [], costMicros: 1300 };
   } };
@@ -218,4 +219,51 @@ it("keeps only what it cost for somebody taken off staff while the AI was readin
   expect([(await kept()).length, (await lines()).length]).toEqual([before[0] + 1, before[1]]);
   expect((await kept())[0]).toMatchObject({ askedById: "job-read_only", question: null, answer: null, costMicros: 1300n });
   expect(await spent() - cost).toBe(1300n);
+});
+
+it("never passes the $25 of a month, however many questions and looks at cases start at once", async () => {
+  const limit = 25_000_000, most = 2_000, room = 3, questions = 40, people = [0, 1, 2, 3].map(n => "busy-" + n);
+  const budget = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), { month } = budget;
+  const used = async () => Number((await db.$queryRaw<{ all: bigint }[]>`SELECT ((SELECT "spentMicros" FROM "AiBudget" WHERE "month" = ${month}::date)
+    + coalesce((SELECT sum("micros") FROM "AiHold"), 0))::bigint AS "all"`)[0]!.all);
+  for (const id of people) {
+    await db.user.create({ data: { id, name: id, email: id + "@example.test", staffAssignments: { create: rolesOf("checker").map(role => ({ role })) } } });
+    await atWork(db, id, "checker");
+  }
+  await db.aiBudget.update({ where: { month }, data: { limitMicros: limit, spentMicros: limit - room * most } });
+
+  // Nothing is answered until every question and the look have been told whether there is room, so all of it is out at once.
+  let calls = 0, open = () => {};
+  const answers = new Promise<void>(resolve => { open = resolve; }), told = Array.from({ length: questions + 1 }, () => Promise.withResolvers<void>());
+  const paid = (n: number) => async () => { calls++; told[n]!.resolve(); await answers; };
+  const writer = (n: number): Writer => ({ name: "vendor", most: () => most, write: async () => { await paid(n)(); return { words: "A few.", looked: [], costMicros: most }; } });
+  const decisions: Decisions = { name: "vendor", most: () => most, decide: async () => { await paid(questions)(); return { verdict: "unsure", sure: 0, saw: "", costMicros: most }; } };
+  const asking = Array.from({ length: questions }, async (_, n) => {
+    const { state } = await (await ask("checker", "Any news?", { userId: people[n % people.length], port: writer(n) })).json() as { state: string };
+    told[n]!.resolve();
+    return state;
+  });
+  const looking = Promise.resolve(databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
+    await lookAtCases({ ai: { decisions, writer: createOffWriter() }, files: new MemoryFileStore(), play: {} as never });
+    return new Response();
+  } })).then(() => told[questions]!.resolve());
+  await Promise.all(told.map(({ promise }) => promise));
+  expect([calls, await db.aiHold.count(), await used()]).toEqual([room, room, limit]);
+
+  open();
+  const states = await Promise.all(asking);
+  await looking;
+  expect(new Set(states)).toEqual(new Set(["answered", "limit"]));
+  expect([calls, await db.aiHold.count(), await used()]).toEqual([room, 0, limit]);
+  await db.aiBudget.update({ where: { month }, data: { limitMicros: budget.limitMicros, spentMicros: budget.spentMicros } });
+});
+
+it("stops itself when a question costs more than was set aside, and tells the Owner alone until they set the limit again", async () => {
+  const state = async () => (await (await ask("lead", "Any news?", { port: { ...writer().port, most: () => 1_199 } as Writer })).json() as { state: string }).state;
+  const { limitMicros } = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), was = Number(limitMicros) / 10_000;
+  expect((await desk("owner")).watch!.stopped).toEqual([]);
+  expect([await state(), await state()]).toEqual(["answered", "limit"]);
+  expect([(await desk("owner")).watch!.stopped, (await desk("lead")).watch]).toEqual([["staff"], null]);
+  expect((await visit("owner", "/api/staff/ai/limit", { method: "PUT", body: { cents: was + 1, was } })).status).toBe(200);
+  expect([(await desk("owner")).watch!.stopped, await state()]).toEqual([[], "answered"]);
 });

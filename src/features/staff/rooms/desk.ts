@@ -2,7 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { mostOf } from "../../../lib/server/ai-cost.ts";
 import type { Written } from "../../../lib/server/ai-writer.ts";
 import { empty } from "../../actions/actions.ts";
-import { blot, setAside, type AiHold } from "../../record/record.ts";
+import { blot, lanesOver, setAside, type AiHold } from "../../record/record.ts";
 import { askOf, write } from "../ai/writer.ts";
 import { shutRoom } from "../ask-rooms.ts";
 import { may, roomsOf, type Power } from "../jobs.ts";
@@ -52,7 +52,7 @@ async function watchFor({ staff }: Access, now: Date): Promise<DeskView["watch"]
   const lines = await linesSince(["sign_in", "sign_in.locked"], new Date(now.getTime() - 86_400_000)), people = new Map<string | null, { name: string | null; at: string[] }>();
   for (const { action, actorId, actorName, at } of lines)
     if (action === "sign_in") people.set(actorId, { name: actorName, at: [...people.get(actorId)?.at ?? [], at] });
-  return { signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
+  return { stopped: await lanesOver(), signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
     looks: (await looksLately(now)).filter(({ n }) => n >= MANY_LOOKS) };
 }
 

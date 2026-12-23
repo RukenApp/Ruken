@@ -91,6 +91,7 @@
     {#if desk.watch}
       <Tile title={w.desk.signIns.title} more={w.shell.open} onmore={() => visit("/staff/record?show=sign_ins")}>
         <div data-watch>
+          {#each desk.watch.stopped as lane (lane)}<p><b>{w.desk.stopped[lane]}</b></p>{/each}
           {#each desk.watch.locked as { name, at }, i (i)}<p><b>{w.desk.signIns.locked(nameOf(name), timeOf(at, locale))}</b></p>{/each}
           {#each desk.watch.looks as { id, name, n } (id)}<p><b>{w.desk.looks(nameOf(name), n)}</b></p>{/each}
           {#each desk.watch.signIns as { name, at }, i (i)}<p>{w.desk.signIns.line(nameOf(name), at.map(one => timeOf(one, locale)).join(", "))}</p>{:else}<p>{w.desk.signIns.none}</p>{/each}

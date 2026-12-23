@@ -1,10 +1,10 @@
 // Every new or changed link is looked at through the LinkChecker before anyone else sees it (staff spec, section
 // 5.2). `local` is real and is what production uses: rules about the address alone, with nothing sent anywhere.
-// An unsafe-sites list is a vendor, and none is built.
+// Nothing here can cost money: a service that does goes through the Looker, which sets it aside first.
 import type { Finding } from "./picture-check.ts";
 
 export interface LinkChecker {
-  readonly name: "local" | "fake" | "vendor";
+  readonly name: "local" | "fake";
   /** The caller treats a throw, or no answer in 5 seconds, as `unsure`. */
   check(link: { url: string }): Promise<Finding>;
 }

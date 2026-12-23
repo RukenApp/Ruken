@@ -4,7 +4,7 @@ import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
-import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
+import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, FreeAiCall, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
 import { stopFor } from "./stops.ts";
 
 type Tx = Prisma.TransactionClient;
@@ -25,9 +25,10 @@ export const linesBy = (people: string[], actions: readonly string[]) =>
 export const newestActor = async (db: Tx, subject: { subjectKind: string; subjectId: string }, actions: string[]) =>
   (await db.staffRecord.findFirst({ where: { ...subject, action: { in: actions } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { actor: true } }))?.actor ?? null;
 
-/** Writes one AI call, counts its cost against the month, and answers its id. */
-export const recordAiCall = (tx: Tx, call: NewAiCall): Promise<string> => countCall(tx, call, monthDay(call.at));
+/** Writes one AI call that cost nothing, and answers its id. One that can cost money starts at `setAside` and ends in `settle`. */
+export const recordAiCall = (tx: Tx, call: FreeAiCall): Promise<string> => countCall(tx, { ...call, costMicros: 0 }, monthDay(call.at));
 
+/** Writes one AI call, counts its cost against the month, and answers its id. */
 async function countCall(tx: Tx, call: NewAiCall, month: string): Promise<string> {
   const { id } = await tx.aiCall.create({ data: aiCallRow(call), select: { id: true } });
   if (call.costMicros) {
@@ -237,15 +238,31 @@ export async function aiBudget(now: Date, db: Tx = prisma()): Promise<AiBudget> 
   return { limitMicros, spentMicros, reached: spentMicros >= limitMicros };
 }
 
-/** Sets the limit from this month on, and leaves what is spent. */
+/** Sets the limit from this month on, and leaves what is spent. A lane that stopped itself starts again: the Owner was told why. */
 export async function setAiLimit(tx: Tx, input: { limitMicros: number; changedById: string; now: Date }): Promise<void> {
   const { limitMicros, changedById, now } = input;
   const month = monthOf(now), update = { limitMicros, changedById, changedAt: now };
   await tx.aiBudget.upsert({ where: { month }, create: { month, ...update }, update });
+  await tx.staffSwitch.deleteMany({ where: { name: { in: LANES.map(overName) } } });
 }
 
 /** Takes a turn at the month's money, so a change to the limit and a call that starts never see half of each other. */
 export const lockAiLimit = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('staff:ai-limit', 0))`;
+
+const LANES: readonly AiLane[] = ["words", "pictures", "staff"];
+/** The switch a lane turns off by itself. It isn't in Set up: only a new limit turns it on again. */
+const overName = (lane: AiLane) => "ai_over_" + lane;
+/** The lanes that stopped themselves, because a call cost more than was set aside for it. */
+export async function lanesOver(db: Tx = prisma()): Promise<AiLane[]> {
+  const off = new Set((await db.staffSwitch.findMany({ where: { name: { in: LANES.map(overName) }, off: true }, select: { name: true } })).map(({ name }) => name));
+  return LANES.filter(lane => off.has(overName(lane)));
+}
+/** Stops a lane whose call cost more than was set aside, with a line for each such call. What it says it can cost is wrong, so the limit no longer holds. */
+async function stopLane(tx: Tx, lane: AiLane, aiCallId: string, at: Date) {
+  const row = { off: true, why: "A call cost more than was set aside for it", byId: "system", at };
+  await tx.staffSwitch.upsert({ where: { name: overName(lane) }, create: { name: overName(lane), ...row }, update: row });
+  await appendRecord(tx, { actor: "ai", at, action: "ai.over", room: "ai", aiCallId, detail: { lane } });
+}
 
 /** Every call is over long before this. One that is still held then broke off, and nobody will say what it cost. */
 const LOST_MS = 15 * 60_000;
@@ -264,6 +281,7 @@ async function countLost(tx: Tx, now: Date) {
 export const setAside = ({ lane, micros, at }: { lane: AiLane; micros: number; at: Date }): Promise<AiHold | AiStop> => prisma().$transaction(async tx => {
   await lockAiLimit(tx);
   await countLost(tx, at);
+  if ((await lanesOver(tx)).includes(lane)) return "over";
   const month = monthDay(at), today = startOf(Temporal.PlainDate.from(chicagoDayOf(at.getTime())));
   // One statement, so a call that ends in this moment is seen as held or as spent, and never as neither.
   const [used] = await tx.$queryRaw<{ limit: bigint; month: bigint; day: bigint }[]>`
@@ -276,15 +294,18 @@ export const setAside = ({ lane, micros, at }: { lane: AiLane; micros: number; a
   const stop = stopFor({ limit: Number(used!.limit), month: Number(used!.month), day: Number(used!.day) + Number(_sum.costMicros ?? 0) }, lane, micros);
   if (stop) return stop;
   const { id } = await tx.aiHold.create({ data: { month: dateOf(month), micros, lane, at }, select: { id: true } });
-  return { id, micros };
+  return { id, micros, lane, month };
 });
 
 /**
  * Writes one AI call in place of what was set aside for it, and answers its id. Its cost counts in the month the money was set
  * aside in. Give all of `hold.micros` as the cost of a call that failed or never answered: nobody says that those are free.
+ * One that cost more than was set aside counts in full and stops its lane.
  */
 export async function settle(tx: Tx, hold: AiHold, call: NewAiCall): Promise<string> {
-  const [held] = await tx.$queryRaw<{ month: string }[]>`DELETE FROM "AiHold" WHERE "id" = ${hold.id} RETURNING "month"::text AS "month"`;
-  // One so late that it was counted as lost has cost all of it already.
-  return held ? countCall(tx, call, held.month) : countCall(tx, { ...call, costMicros: 0 }, monthDay(call.at));
+  const { count } = await tx.aiHold.deleteMany({ where: { id: hold.id } });
+  // One so late that it was counted as lost has cost all that was set aside already, so only what is over that is added.
+  const id = await countCall(tx, { ...call, costMicros: count ? call.costMicros : Math.max(0, call.costMicros - hold.micros) }, hold.month);
+  if (call.costMicros > hold.micros) await stopLane(tx, hold.lane, id, call.at);
+  return id;
 }

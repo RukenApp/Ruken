@@ -28,13 +28,15 @@ export type NewLine = Actor & Subject & {
 };
 
 type Finding = { verdict: "fine" | "no" | "unsure"; sure: number };
-/** One call through a port, its cost in micros (a millionth of a dollar). Only the writer is asked a question: a member's words sent to a checker are never kept. */
-export type NewAiCall = Subject & { at: Date; adapter: string; purpose: string; costMicros: number; answer?: string } & (
+/** One call through a port that costs nothing. Only the writer is asked a question: a member's words sent to a checker are never kept. */
+export type FreeAiCall = Subject & { at: Date; adapter: string; purpose: string; answer?: string } & (
   | ({ port: "decisions" | "pictures" | "links" } & Finding)
   // One that gave no answer we could use. It may have cost something all the same.
   | { port: "decisions"; verdict?: never; sure?: never }
   | { port: "writer"; askedById?: string; question?: string }
 );
+/** One that can cost money, in micros (a millionth of a dollar). Only `settle` takes it, so none is made with nothing set aside. */
+export type NewAiCall = FreeAiCall & { costMicros: number };
 
 type AppealKind = "appeal_changed" | "appeal_kept";
 export type NoticeKind =
@@ -92,7 +94,10 @@ export type AiBudget = { limitMicros: number; spentMicros: number; reached: bool
 
 /** What a call is for. `words` and `pictures` look at what people put on Ruken, and `staff` is the staff AI's own work. */
 export type AiLane = "words" | "pictures" | "staff";
-/** Why no money was set aside: this day's share of the limit, the words' share of it, or all of it is used up. */
-export type AiStop = "day" | "words" | "month";
-/** Money set aside for one call, until `settle` counts what the call cost. */
-export type AiHold = { id: string; micros: number };
+/**
+ * Why no money was set aside: this day's share of the limit, the words' share of it, or all of it is used up. `over` is a lane
+ * that stopped itself, because a call of its kind cost more than was set aside for it.
+ */
+export type AiStop = "day" | "words" | "month" | "over";
+/** Money set aside for one call, until `settle` counts what the call cost. `month` is the one it counts in, by its first day. */
+export type AiHold = { id: string; micros: number; lane: AiLane; month: string };

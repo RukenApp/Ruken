@@ -86,7 +86,7 @@ Do this once OpenAI has answered, or once you decide to go on without an answer.
 
 1. **Make a new OpenAI API account just for this**, at [platform.openai.com](https://platform.openai.com), with two-step sign-in. If it is ever closed, nothing else of ours goes with it.
 2. In [Billing](https://platform.openai.com/settings/organization/billing/overview), buy $25 of credit, plus any tax. **Turn off "Use auto-reload"** before you confirm. It is on by default. Credit lasts one year and isn't refunded.
-3. Open the project selector and press **Create project**. Use it for nothing else.
+3. Open the project selector and press **Create project**. Use it for nothing else. If it asks for a region, keep **global** processing: [regional processing costs 10% more](https://developers.openai.com/api/docs/models/gpt-6-luna), and what we set aside doesn't count that.
 4. In that project's settings, open **Limits**, then **Edit spend limit**. Set $25 and turn on **Enforce a hard limit**. It can run over a little, so our own stop stays the real one.
 5. In [Data controls](https://platform.openai.com/settings/organization/data-controls), check that sharing data with OpenAI is off.
 6. In [API keys](https://platform.openai.com/api-keys), press **Create new secret key** in that project. Choose **Restricted**, not **All**. Allow only the three things we call, decisions, moderations and audio transcriptions, under the names the page gives them. Leave the rest on **None**. Under **Monthly spend limit**, set a hard limit of $25.

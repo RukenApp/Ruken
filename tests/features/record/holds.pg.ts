@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import {
-  aiBudget, lockAiLimit, recordAiCall, setAiLimit, setAside, settle, type AiHold, type AiLane, type AiStop, type NewAiCall,
+  aiBudget, lanesOver, lockAiLimit, setAiLimit, setAside, settle, type AiHold, type AiLane, type AiStop, type NewAiCall,
 } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { spendOn } from "../../support/ai-spend.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // Money is set aside before a call and counted after it (AI moderation spec, sections 7 and 13).
@@ -16,7 +17,7 @@ const call = (costMicros: number, at: Date) => ({
   at, port: "decisions", adapter: "vendor", purpose: "post", costMicros, verdict: "fine", sure: 97, subjectKind: "review", subjectId: "one",
 }) satisfies NewAiCall;
 const setLimit = (limitMicros: number) => db.$transaction(tx => setAiLimit(tx, { limitMicros, changedById: "owner", now }));
-const spend = (costMicros: number, at = yesterday) => db.$transaction(tx => recordAiCall(tx, call(costMicros, at)));
+const spend = (costMicros: number, at = yesterday) => db.$transaction(tx => spendOn(tx, call(costMicros, at)));
 const ask = (micros: number, { lane = "pictures", at = now }: { lane?: AiLane; at?: Date } = {}) => setAside({ lane, micros, at });
 const end = (hold: AiHold, costMicros: number, at = now) => db.$transaction(tx => settle(tx, hold, call(costMicros, at)));
 const held = (answers: (AiHold | AiStop)[]) => answers.filter(answer => typeof answer !== "string");
@@ -78,6 +79,44 @@ it("counts all that was set aside for a call that broke off", inside(async () =>
   await end(lost, 9, minutes(17));
   expect([await spent(), await used()]).toEqual([60, 62]);
   expect((await db.aiCall.findFirstOrThrow({ where: { adapter: "vendor" } })).costMicros).toBe(0n);
+}));
+
+it("counts all of a call that cost more than was set aside, and stops its kind until the limit is set again", inside(async () => {
+  await setLimit(1_000);
+  const [first, second, words] = [await hold(20), await hold(20), await hold(5, { lane: "words" })];
+  const id = await end(first, 33);
+  expect([await spent(), await used(), await lanesOver()]).toEqual([33, 58, ["pictures"]]);
+  expect(await db.staffRecord.findMany({ omit: { id: true } })).toMatchObject([{ actor: "ai", action: "ai.over", room: "ai", aiCallId: id, detail: { lane: "pictures" }, at: now }]);
+  // A free call waits too. The others go on, and those that were out already end as they would have.
+  expect([await ask(1), await ask(0)]).toEqual(["over", "over"]);
+  await hold(1, { lane: "words" });
+  await hold(1, { lane: "staff" });
+  await end(second, 20);
+  await end(words, 5);
+  expect([await spent(), await lanesOver()]).toEqual([58, ["pictures"]]);
+  // It outlasts the month.
+  expect(await ask(1, { at: new Date("2027-01-05T12:00:00Z") })).toBe("over");
+  await setLimit(1_001);
+  expect(await lanesOver()).toEqual([]);
+  await hold(1);
+}));
+
+it("adds only what is over when a call that was counted as lost cost more, and stops its kind", inside(async () => {
+  await setLimit(1_000);
+  const lost = await hold(20);
+  await hold(1, { lane: "staff", at: minutes(16) });
+  expect([await spent(), await lanesOver()]).toEqual([20, []]);
+  await end(lost, 33, minutes(17));
+  expect([await spent(), await used(), await lanesOver()]).toEqual([33, 34, ["pictures"]]);
+  expect((await db.aiCall.findMany({ orderBy: { at: "asc" } })).map(({ adapter, costMicros }) => [adapter, costMicros])).toEqual([["lost", 20n], ["vendor", 13n]]);
+}));
+
+it("counts what a late call cost over in the month its money was set aside in", inside(async () => {
+  await setLimit(1_000);
+  const before = new Date("2027-01-01T05:59:00Z"), after = new Date("2027-01-01T06:20:00Z"), lost = await hold(20, { at: before });
+  await hold(1, { lane: "staff", at: after });
+  await end(lost, 33, after);
+  expect([await spent(before), await spent(after)]).toEqual([33, 0]);
 }));
 
 it("counts a call in the month it began in, however late it ends", inside(async () => {

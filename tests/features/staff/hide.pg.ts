@@ -397,7 +397,7 @@ it("keeps the call and what it cost when the hiding goes wrong, and goes on with
   for (const kind of ["review", "talk"] as const) { await POSTS[kind].say(BAD); await POSTS[kind].report(); }
   await db.$executeRaw`ALTER TABLE "HeldPost" ADD CONSTRAINT "test_no_review" CHECK (kind <> 'review') NOT VALID`;
   try {
-    await expect(look({ name: "fake", decide: async ask => ({ ...await createFakeDecisions().decide(ask), costMicros: 7 }) })).rejects.toThrow("went wrong for 1 of 2 cases");
+    await expect(look({ name: "vendor", most: () => 7, decide: async ask => ({ ...await createFakeDecisions().decide(ask), costMicros: 7 }) })).rejects.toThrow("went wrong for 1 of 2 cases");
   } finally {
     await db.$executeRaw`ALTER TABLE "HeldPost" DROP CONSTRAINT "test_no_review"`;
   }
