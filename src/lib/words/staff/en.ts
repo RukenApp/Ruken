@@ -135,7 +135,6 @@ export const words = {
       appeals: "Nobody is asking", lookOver: "All looked over", ai: "All checked this week", lostPhones: "Nobody", suggestions: "None",
     },
     checkLeft: (n: number, of: number) => `${n} of ${of} left this week`,
-    offLine: (name: string, time: string, why: string) => `${name} turned it off at ${time}: "${why}"`,
     away: {
       title: (owner: string) => `${owner} is away`,
       own: (until: string) => `You're away until ${until}`, ownLine: (cover: string) => `${cover} answers day-to-day questions. Child safety, Leads and the AI limit still wait for you.`,
