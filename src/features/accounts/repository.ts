@@ -11,9 +11,9 @@ import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
 import { appendRecord, tell, type Press } from "../record/record.ts";
-import { ageBand, isAdultOn } from "./age.ts";
+import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
-import { countryOf } from "./countries.ts";
+import { countryOf, minAgeIn } from "./countries.ts";
 import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
 import { DAYS_OFF, daysAfter, fadesAfter, nextStep, saidReason, strikeState, type Step, type StrikeReason } from "./standing.ts";
 
@@ -188,8 +188,13 @@ export function repository(db: AccountDatabase, clock: Clock) {
 
     async savePlace(id: string, countryCode: string, regionCode: string | null) {
       const country = countryOf(countryCode);
-      if (!country || (country.subdivisionKind ? !country.subdivisions?.some(r => r.code === regionCode) : regionCode !== null)) return false;
-      return !!(await db.user.updateMany({ where: { id, status: "active" }, data: { countryCode, regionCode } })).count;
+      if (!country || (country.subdivisionKind ? !country.subdivisions?.some(r => r.code === regionCode) : regionCode !== null)) return "failed";
+      // Someone too young for the new place keeps their account and the place they had. An unknown age is not refused:
+      // nobody can say that person is too young.
+      const adultOn = (await birthdayOf(db, id))?.adultOn;
+      if (adultOn && !hasTurned(minAgeIn(countryCode, regionCode), adultOn, clock)) return "too-young";
+      const { count } = await db.user.updateMany({ where: { id, status: "active" }, data: { countryCode, regionCode } });
+      return count ? "saved" : "failed";
     },
 
     async waitlist(countryCode: string, phoneNumber: string) {
@@ -236,7 +241,7 @@ export function recordBirthday(db: AccountDatabase, id: string, adultOn: Date) {
 }
 
 export function birthdayOf(db: AccountDatabase, id: string) {
-  return db.user.findUnique({ where: { id }, select: { adultOn: true } });
+  return db.user.findUnique({ where: { id }, select: { adultOn: true, countryCode: true, regionCode: true } });
 }
 
 /**
@@ -856,47 +861,73 @@ function removedGames(makerUserId: string) {
   return { makerUserId, state: { not: "live" as const } };
 }
 
+/**
+ * Marks this person's games as leaving, under their locks and before any file is deleted, and answers the public id of each that is
+ * off Ruken. One of those has no live files from now on, so taking back its take-down can't put it up again. And nothing that waits
+ * for staff, an extra included, can be let in once its files are about to go.
+ */
+export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
+  // In the order a decision day takes them.
+  await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
+  const removed = removedGames(userId);
+  await tx.game.updateMany({ where: removed, data: { livePullId: null } });
+  await tx.game.updateMany({ where: { makerUserId: userId, pendingSince: { not: null } }, data: { pendingSince: null } });
+  await tx.extraDraft.updateMany({ where: { state: "waiting", game: { makerUserId: userId } }, data: { state: "draft" } });
+  return (await tx.game.findMany({ where: removed, select: { publicId: true } })).map(game => game.publicId);
+}
+
+const keyed = { select: { key: true } };
+const pictured = {
+  id: true, bannerKey: true, heldBannerKey: true, clips: keyed, heldClips: keyed, pictures: keyed, heldPictures: keyed,
+  updates: { select: { waiting: true, pictureKey: true, heldPictureKey: true } }, extras: { select: { pictureKey: true } },
+} satisfies Prisma.GameSelect;
+type Pictured = Prisma.GameGetPayload<{ select: typeof pictured }>;
+type Keys = (string | null)[];
+/** The files a game shows, and those that only wait on it. */
+const shownOn = (game: Pictured): Keys => [game.bannerKey, ...[...game.clips, ...game.pictures].map(row => row.key),
+  ...game.updates.map(update => update.waiting ? null : update.pictureKey), ...game.extras.map(extra => extra.pictureKey)];
+const waitingOn = (game: Pictured): Keys => [game.heldBannerKey, ...[...game.heldClips, ...game.heldPictures].map(row => row.key),
+  ...game.updates.flatMap(update => [update.heldPictureKey, update.waiting ? update.pictureKey : null])];
+
+/**
+ * The files that only wait on this person's live games, and the pictures of those games' extra drafts. None is up, on another game
+ * or in a case of a locked file: a change to an extra that keeps its picture has the accepted one's key.
+ */
+async function heldFiles(prisma: AccountDatabase, makerUserId: string) {
+  const live = await prisma.game.findMany({ where: { makerUserId, state: "live" }, select: pictured });
+  const ids = live.map(game => game.id);
+  const drafts = await prisma.extraDraft.findMany({ where: { gameId: { in: ids } }, select: { pictureKey: true } });
+  const held = [...new Set(live.flatMap(waitingOn))].filter(key => key !== null);
+  const drafted = [...new Set(drafts.map(draft => draft.pictureKey))].filter(key => key !== null);
+  if (!held.length && !drafted.length) return { heldKeys: [], draftKeys: [] };
+  const named = { in: [...held, ...drafted] }, some = { some: { key: named } };
+  const others = await prisma.game.findMany({ select: pictured, where: { id: { notIn: ids }, OR: [
+    { bannerKey: named }, { heldBannerKey: named }, { clips: some }, { heldClips: some }, { pictures: some }, { heldPictures: some },
+    { updates: { some: { OR: [{ pictureKey: named }, { heldPictureKey: named }] } } }, { extras: { some: { pictureKey: named } } },
+  ] } });
+  const otherDrafts = await prisma.extraDraft.findMany({ where: { gameId: { notIn: ids }, pictureKey: named }, select: { pictureKey: true } });
+  const cases = await prisma.childSafetyCase.findMany({
+    where: { OR: [{ key: named }, { lockedKey: named }] }, select: { key: true, lockedKey: true },
+  });
+  const used = new Set([...live.flatMap(shownOn), ...others.flatMap(game => [...shownOn(game), ...waitingOn(game)]),
+    ...otherDrafts.map(draft => draft.pictureKey), ...cases.flatMap(found => [found.key, found.lockedKey])]);
+  return { heldKeys: held.filter(key => !used.has(key)), draftKeys: drafted.filter(key => !used.has(key)) };
+}
+
 export async function accountFiles(prisma: AccountDatabase, userId: string) {
   const page = await prisma.makerPage.findUnique({ where: { userId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
   // A link's key is the link's id and names no object, so only pictures and banners are asked for.
   const checks = await prisma.mediaCheck.findMany({
     where: { ownerId: userId, kind: { in: ["photo", "banner"] } }, select: { key: true },
   });
-  const games = await prisma.game.findMany({ where: removedGames(userId), select: { publicId: true } });
-  const live = await prisma.game.findMany({
-    where: { makerUserId: userId, state: "live" },
-    select: { id: true, heldBannerKey: true, heldClips: { select: { key: true } }, heldPictures: { select: { key: true } },
-      updates: { select: { waiting: true, pictureKey: true, heldPictureKey: true } } },
-  });
-  const held = live.flatMap(game => [
-    game.heldBannerKey, ...game.heldClips.map(c => c.key), ...game.heldPictures.map(p => p.key),
-    ...game.updates.flatMap(u => [u.heldPictureKey, u.waiting ? u.pictureKey : null]),
-  ]).filter((key): key is string => !!key);
-  const inLive = { in: live.map(g => g.id) };
-  /** Those of these keys that nothing accepted shows. The games are found by id, because a handover changes their maker. */
-  async function unused(keys: string[]) {
-    if (!keys.length) return [];
-    const kept = await prisma.game.findMany({
-      where: { id: inLive },
-      select: { bannerKey: true, clips: { select: { key: true } }, pictures: { select: { key: true } },
-        updates: { select: { pictureKey: true } }, extras: { select: { pictureKey: true } } },
-    });
-    const used = new Set(kept.flatMap(g => [g.bannerKey, ...g.clips.map(c => c.key), ...g.pictures.map(p => p.key),
-      ...g.updates.map(u => u.pictureKey), ...g.extras.map(e => e.pictureKey)]));
-    return keys.filter(key => !used.has(key));
-  }
-  // A change to an extra that keeps its picture has the accepted one's key.
-  const drafts = await prisma.extraDraft.findMany({ where: { gameId: inLive }, select: { pictureKey: true } });
   return {
     checkedKeys: checks.map(check => check.key),
-    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, games,
-    draftKeys: await unused(drafts.flatMap(draft => draft.pictureKey ?? [])),
-    // Approval may win the row lock after this read. Keep anything it made public before handoff.
-    orphanedKeys: () => unused(held),
+    photoKey: page?.photoKey, bannerKey: page?.extra?.bannerKey, ...await heldFiles(prisma, userId),
   };
 }
 
-export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string) {
+/** `cleared` is what `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by now. */
+export function finishDeletion(prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string, cleared: readonly string[] = []) {
   const removed = removedGames(userId);
   return prisma.$transaction(async (tx) => {
     const claimed = await tx.deletionRequest.updateMany({
@@ -918,6 +949,9 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
     // The last write below changes the account's unique columns, which waits for every row being added that names the person. So
     // whoever adds a row that names a game and its maker, as a sale does, locks the game first too.
     await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
+    // Staff can take a live game down after the games were marked, and then its files are still there. The next run deletes them.
+    const off = await tx.game.findMany({ where: removed, select: { publicId: true } });
+    if (off.some(({ publicId }) => !cleared.includes(publicId))) throw new Error("A game came off Ruken during its maker's purge");
     // What staff decided about the person, and their own time on staff. A hold names its strike, so it goes first.
     // BannedPhone, StaffRecord, AiCall, StaffNote, StaffAsk and StaffLookOver stay: they hold opaque ids at most, and
     // the ban and the record must outlive the account.

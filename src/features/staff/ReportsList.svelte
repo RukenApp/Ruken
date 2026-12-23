@@ -17,6 +17,7 @@
   import ReasonCard from "./ReasonCard.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { age, choicesOf, pageReasons, visit, type ReportQueue, type ReportRow } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Go = "take" | "leave" | "down";
   type Result = "done" | "gone" | "changed" | "limited" | "failed";
@@ -102,7 +103,7 @@
     ask = undefined;
     // The page behind the card is shut away until then.
     await tick();
-    opener?.focus();
+    giveFocus(opener);
   }
 
   /** Sends one press for each, a few at a time. Each has its own line in the record, and one that fails stops no other. */
@@ -133,7 +134,7 @@
     if (at && at !== document.body && at !== list) return;
     const left = [...list?.querySelectorAll<HTMLElement>("[data-report-row]") ?? []];
     const button = (left[place] ?? left.at(-1))?.querySelector<HTMLElement>("button");
-    (button ?? list)?.focus();
+    giveFocus(button ?? list);
     // Two frames on, the row of buttons and the message have their places. WebKit's own scroll comes too soon for them, and
     // left the button half hidden.
     requestAnimationFrame(() => requestAnimationFrame(() => {

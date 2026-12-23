@@ -311,6 +311,22 @@ describe("a maker leaves", () => {
     expect([await everything(), files.keys()]).toEqual([after, stored]);
   }, 60_000);
 
+  it("keeps a waiting picture that an extra, or another maker's draft, names too", async () => {
+    const maker = await person("maker"), live = await game(maker), others = await game(await person("other"));
+    const alone = await live.picture("alone"), sold = await live.picture("sold"), drafted = await live.picture("drafted"), held = await live.picture("1".repeat(16));
+    const draft = (gameId: string, code: string, pictureKey: string) => db.extraDraft.create({ data: { gameId, ...words(code), pictureKey } });
+    await draft(live.id, "alone", alone);
+    await draft(live.id, "sold", sold);
+    await draft(live.id, "drafted", drafted);
+    await db.gameHeldPicture.create({ data: { gameId: live.id, key: held, position: 0, bytes: 1, alt: "Test", contentType: "image/jpeg" } });
+    await extra(live.id, "held", { pictureKey: held });
+    await extra(others.id, "sold", { pictureKey: sold });
+    await draft(others.id, "drafted", drafted);
+    await due(maker);
+    expect(await purge()).toBe(1);
+    expect(files.keys()).toEqual([sold, drafted, held]);
+  }, 60_000);
+
   /** A leaving maker with one extra that waits for staff. */
   async function waiting() {
     const maker = await person("maker"), { id: gameId, picture } = await game(maker), pictureKey = await picture("new");

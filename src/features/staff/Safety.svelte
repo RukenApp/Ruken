@@ -15,6 +15,7 @@
   import type { SafetyRow, SafetyView } from "./rooms/safety.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Sample = { answer?: AskSample; ended?: boolean };
   let { view, again = 0, sample, onback }: { view: SafetyView; /** How many asks to look again wait. */ again?: number; /** For the catalogue. Its answer is to the first ask. */ sample?: Sample; onback?: () => void } = $props();
@@ -43,7 +44,7 @@
     if (done === "yes" && hold && !hold.until) held = [{ ...hold, account: ask.about.id, name: who(ask.about.name), by: ask.by, lifted: null,
       yes: { why: ask.why, by: view.you, alone: ask.seat === "alone" } }, ...held];
     said = after.said;
-    void tick().then(() => list.focus({ preventScroll: true }));
+    void tick().then(() => giveFocus(list, { preventScroll: true }));
   };
 </script>
 

@@ -59,7 +59,7 @@ it("removes activity from view during the wait, restores it on return and purges
     await beginDeletion(db, userId, null, now, due);
     expect(await countsInView(db)).toEqual(waiting);
     const [request] = await dueDeletions(db, due);
-    expect(await finishDeletion(db, request!.id, userId, due, "test")).toBe(true);
+    expect(await finishDeletion(db, request!.id, userId, due, "test", ["testorbit2"])).toBe(true);
     const purged = await countsInView(db);
     expect(purged.reviews.map(r => r.id)).toEqual(["first", "second"]);
     expect(purged.talks.map(t => t.id)).toEqual([talkId]);
