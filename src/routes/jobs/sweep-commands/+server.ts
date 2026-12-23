@@ -1,8 +1,11 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { empty, noStore, sweepCommands } from "../../../features/actions/actions.ts";
+import { settleCases } from "../../../features/childsafety/childsafety.ts";
 import { hasJobSecret } from "../../../lib/server/job-secret.ts";
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   if (!hasJobSecret(request, locals.root.jobs.secret)) return empty(404);
+  // Moves of locked files that stopped halfway. It deletes no case, and no file without a whole copy.
+  await settleCases(locals.root.files);
   return Response.json({ removed: await sweepCommands() }, { headers: noStore });
 };
