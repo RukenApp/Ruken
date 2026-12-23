@@ -179,7 +179,9 @@ test("a picture on a reported page is locked from its report", async ({ page, br
     await openApp(page, report);
     await waitForState(room, "rest");
     await expect(tile).toContainText("Fern");
-    expect(await page.content()).not.toContain(fern.id);
+    // It opens the account of whose page it is, and never says who reported it.
+    await expect(room.getByRole("link", { name: "Open their account" })).toHaveAttribute("href", "/staff/accounts/" + fern.id);
+    expect(await page.content()).not.toContain(reporter.id);
     await check(page);
     await press(tile, "Lock it: it could harm a child").click();
     const sure = page.getByRole("dialog", { name: "Could it harm a child?" });
