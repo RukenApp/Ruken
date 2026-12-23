@@ -557,7 +557,7 @@ One machine, `StaffAsk`, from `map/staff.md`: drafted, asked with why, then appr
 
 ### 7.7 How we do it
 
-`/staff/how` (`#howto`): the handbook by room. A page is a `StaffHowTo` row. "Kept up by the AI" means suggested changes: `StaffHowToSuggestion`, written through `Writer` with purpose `how_to`, which the Owner accepts or not (`.howok`, `.howno`). With the `off` adapter there are no suggestions, and the Owner and Leads edit a page by hand. Unit K seeds the first pages from this spec's rules: one each for To check, Reports, Held, Safety and Set up.
+`/staff/how` (`#howto`): the handbook by room. A page is a `StaffHowTo` row. "Kept up by the AI" means suggested changes: `StaffHowToSuggestion`, written through `Writer` with purpose `how_to`, which the Owner accepts or not (`.howok`, `.howno`). With the `off` adapter there are no suggestions, and the Owner and Leads edit a page by hand. The first pages are in the words file, made from this spec's rules: one each for To check, Reports, Held, Safety and Set up. A page has no row until someone changes it, so nothing needs to be added to the live database. A page is one step on each line, up to 2,000 letters.
 
 ### 7.8 Presses: the contract
 
@@ -594,7 +594,7 @@ export const POST: RequestHandler = ({ request, url, params, locals }) => {
 | Ask the AI; a spot check; the limit | `POST /api/staff/ai/ask`, `PUT /api/staff/ai/spot/[id=id]`, `PUT /api/staff/ai/limit` | every job; spot checks; Owner |
 | A person's job, tick, reset, pause, end | `POST /api/staff/people`, `PUT /api/staff/people/[id=id]` | staff room |
 | Look over a call; a practice call | `PUT /api/staff/look-over/[id=id]`, `POST /api/staff/practice` | staff room; self |
-| A handbook page or suggestion | `PUT /api/staff/how/[page]` | Owner, Lead |
+| A handbook page; yes or no to a suggestion | `PUT /api/staff/how/[page]` | Owner, Lead; a suggestion, the Owner only |
 | Away mode | `PUT /api/staff/owner/away` | Owner |
 | A refund | `POST /api/staff/accounts/[id=id]/refund` | refund |
 | The four on `main` | `games/[slug]`, `reports/[slug]`, `posts/[kind=post]/[id=id]`, `help/[message=id]` | to check, or reports |

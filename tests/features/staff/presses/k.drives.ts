@@ -43,6 +43,18 @@ const change = (action: string, order: object, says: Pick<Made, "why" | "detail"
   },
 });
 
+/** A press on a page of How we do it. `make` gives what it says beside when the page was last changed. */
+const how = (action: string, since: boolean, make: (db: Db) => Promise<object>): Drive => ({
+  press: "PUT /api/staff/how/[page]", action, room: "how", make: async db => {
+    const { changedAt } = await db.staffHowTo.findUniqueOrThrow({ where: { slug: "safety" } }), body = await make(db);
+    return { params: { page: "safety" }, body: { ...body, ...since && { since: changedAt } }, stale: { ...body, ...since ? { since: at() } : { suggestion: "gone" } }, subject: { kind: "how", id: "safety" } };
+  },
+});
+const suggested = async (db: Db) => {
+  const { id: pageId } = await db.staffHowTo.findUniqueOrThrow({ where: { slug: "safety" } });
+  return (await db.staffHowToSuggestion.create({ data: { pageId, body: "Ask a Lead first.", aiCallId: "call", state: "open", at: at() } })).id;
+};
+
 export const drives: Drive[] = [
   { press: "POST /api/staff/people", action: "staff.add", room: "people", make: async db => {
     const account = await member(db);
@@ -70,4 +82,7 @@ export const drives: Drive[] = [
     const past = await callBy(db, "job-lead", { action: "report.post.leave_up", subjectKind: "talk", subjectId: talk });
     return { params: {}, body: { case: past, call: "take_down" }, stale: { case: "gone", call: "leave" }, detail: { same: false } };
   } },
+  how("how.edit", true, async () => ({ do: "edit", body: "Ask the owner first." })),
+  how("how.take", true, async db => ({ do: "take", suggestion: await suggested(db) })),
+  how("how.leave", false, async db => ({ do: "leave", suggestion: await suggested(db) })),
 ];

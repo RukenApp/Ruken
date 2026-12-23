@@ -24,7 +24,7 @@ async function open(page: Page, name: string, width: number, height: number) {
 }
 
 for (const name of ["Team ready", "Team added", "TeamPerson ready", "TeamPerson done", "FirstWeek mine", "FirstWeek theirs", "FirstWeek agreed", "Practice game", "Practice review",
-  "Practice same as the team"])
+  "Practice same as the team", "How ready", "How taken"])
   for (const [width, height] of [[360, 640], [844, 320], [667, 330]] as const)
     test(`no control that takes the focus on ${name} is covered at ${width}x${height}`, async ({ page }) => {
       await open(page, name, width, height);

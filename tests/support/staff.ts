@@ -1,5 +1,6 @@
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
+import { makeSignature } from "better-auth/crypto";
 import { rolesOf } from "../../src/features/staff/jobs.ts";
 import { seal } from "../../src/features/staff/seal.ts";
 import { staffSealKey } from "../../src/lib/server/keys.ts";
@@ -31,6 +32,22 @@ export async function passStaffDoor(db: PrismaClient, context: BrowserContext, u
   await db.staffSession.create({ data: { userId, memberSessionId, tokenHash: createHash("sha256").update(token).digest("hex"),
     madeAt: at, seenAt: at, expiresAt: new Date(at.getTime() + 3600_000) } });
   await context.addCookies([{ name: "rk_staff", value: token, url: "http://localhost:4173", httpOnly: true, sameSite: "Strict" }]);
+}
+
+/**
+ * Signs a browser in as the Owner, past the staff door, and answers how to end that. There is one Owner at a time, so the
+ * journeys share the seeded one, each with a sign-in of its own.
+ */
+export async function asOwner(db: PrismaClient, context: BrowserContext) {
+  const id = crypto.randomUUID(), userId = "seed-staff-owner", token = crypto.randomUUID();
+  await db.session.create({ data: { id, userId, token, expiresAt: new Date(Date.now() + 3600_000) } });
+  await context.clearCookies({ name: "rk_session" });
+  await context.addCookies([{ name: "rk_session", url: "http://localhost:4173", httpOnly: true, value: encodeURIComponent(token + "." + await makeSignature(token, secret)) }]);
+  await passStaffDoor(db, context, userId, { id }, "owner");
+  return async () => {
+    await db.staffSession.deleteMany({ where: { memberSessionId: id } });
+    await db.session.deleteMany({ where: { id } });
+  };
 }
 
 /** Staff rows hold on to their account, so they go before it does. */

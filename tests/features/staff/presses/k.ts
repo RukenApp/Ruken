@@ -1,4 +1,4 @@
-import { NOT_BUILT, type PressRow } from "./row.ts";
+import type { PressRow } from "./row.ts";
 
 /** Unit K. The team, a first week and How we do it. */
 export const presses: PressRow[] = [
@@ -9,7 +9,5 @@ export const presses: PressRow[] = [
   } },
   { press: "PUT /api/staff/look-over/[id=id]", lines: { "staff.look_over": "staff_room" } },
   { press: "POST /api/staff/practice", lines: { "practice.call": "every_job" } },
-  { press: "PUT /api/staff/how/[page]", state: NOT_BUILT, lines: {
-    "how.edit": "handbook", "how.take": "handbook", "how.leave": "handbook",
-  } },
+  { press: "PUT /api/staff/how/[page]", lines: { "how.edit": "handbook", "how.take": "owner", "how.leave": "owner" } },
 ];
