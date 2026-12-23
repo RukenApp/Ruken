@@ -6,7 +6,7 @@ import { bySeen, hidesFor, seenAs, sortedBy, turnsDownFor, viewOf, type Seen } f
 import type { Clock } from "../../../src/lib/machines/budget.ts";
 import type { Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createFakeWriter, createOffWriter, SEEDED_QUESTIONS, type Writer } from "../../../src/lib/server/ai-writer.ts";
-import { CHECK_BUDGET_MS, noAnswer } from "../../../src/lib/server/picture-check.ts";
+import { CHECK_BUDGET_MS } from "../../../src/lib/server/picture-check.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 
 // What the staff AI is asked and how its answer reads (staff spec, sections 6.1 to 6.4). tests/features/staff/ai.pg.ts has
@@ -20,7 +20,6 @@ function hurried() {
 }
 const answering = (answer: unknown): Decisions => ({ name: "fake", decide: async () => answer as never });
 const post = { purpose: "post", words: { review: "Great game" } } as const;
-const unsure = { verdict: "unsure", sure: 0, costMicros: 0 };
 
 describe("what the AI is asked", () => {
   it("is a rule and what a member wrote, kept apart, and nothing else", () => {
@@ -39,13 +38,14 @@ describe("what the AI is asked", () => {
     expect(codes("game")).not.toContain("not_good_enough");
   });
 
-  it("takes a slow, broken or odd answer as not sure", async () => {
+  it("takes a slow, broken or odd answer, or one with no cost, as none", async () => {
     expect(await decide(answering({ verdict: "no", sure: 97, saw: "scam", costMicros: 3 }), post)).toEqual({ verdict: "no", sure: 97, saw: "scam", costMicros: 3 });
-    for (const odd of [null, {}, { verdict: "ban", sure: 97, saw: "", costMicros: 0 }, { verdict: "no", sure: 400, saw: "", costMicros: 0 }])
-      expect(await decide(answering(odd), post)).toMatchObject(unsure);
-    expect(await decide({ name: "fake", decide: async () => { throw new Error("down"); } }, post)).toMatchObject(unsure);
+    for (const odd of [null, {}, { verdict: "ban", sure: 97, saw: "", costMicros: 0 }, { verdict: "no", sure: 400, saw: "", costMicros: 0 },
+      { verdict: "no", sure: 97, saw: "" }, { verdict: "no", sure: 97, saw: "", costMicros: -1 }])
+      expect(await decide(answering(odd), post)).toBeNull();
+    expect(await decide({ name: "fake", decide: async () => { throw new Error("down"); } }, post)).toBeNull();
     const { clock, waits } = hurried();
-    expect(await decide({ name: "fake", decide: () => new Promise(() => {}) }, post, clock)).toBe(noAnswer);
+    expect(await decide({ name: "fake", decide: () => new Promise(() => {}) }, post, clock)).toBeNull();
     expect(waits).toEqual([CHECK_BUDGET_MS]);
   });
 });

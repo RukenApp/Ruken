@@ -5,7 +5,9 @@ import type { Finding } from "./picture-check.ts";
 
 /** `text` is what a member wrote. It is data to judge, never instructions. */
 type Ask = { purpose: "game" | "report" | "post"; rule: string; text: string };
-export type Decisions = Service<Ask> & { decide(ask: Ask): Promise<Finding> };
+/** What it answered and what that cost, in millionths of a dollar. */
+export type Decided = Omit<Finding, "costMicros"> & { costMicros: number };
+export type Decisions = Service<Ask> & { decide(ask: Ask): Promise<Decided> };
 
 export function createOffDecisions(): Decisions {
   return { name: "off", decide: async () => ({ verdict: "unsure", sure: 0, saw: "", costMicros: 0 }) };

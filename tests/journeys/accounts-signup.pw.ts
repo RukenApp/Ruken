@@ -98,11 +98,15 @@ test("a 13-year-old in Quebec sees the age refusal, which says 14, and nothing i
     await signup(page, phone);
     await page.getByLabel(w.pickPassword).and(page.locator("input")).fill("eight123");
     await pick(page, words.field.countryCode("+1"), "Canada");
-    await pick(page, /^Province/, "Quebec");
     // Born on 1 January, so they are 13 for the whole of this year.
     await pick(page, words.field.month, "January");
     await pick(page, words.field.day, "1");
     await pick(page, words.field.year, String(new Date().getFullYear() - 13));
+    await button(w.text).click();
+    await state("signup", "noprovince");
+    await expect(page.getByRole("alert")).toHaveText(w.noprovince);
+    await pick(page, /^Province/, "Quebec");
+    await expect(page.getByRole("alert")).toHaveCount(0);
     await button(w.text).click();
     await state("young", "too-young");
     await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(w.title.young(14));

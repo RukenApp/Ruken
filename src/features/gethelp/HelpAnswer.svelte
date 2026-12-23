@@ -11,6 +11,7 @@
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import { readWords, type Thread } from "./rules.ts";
   import { send } from "./request.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Conversation = Pick<Thread, "game" | "topic" | "id" | "messages"> & {
     player: string; studio: string; state: "open" | "fixed"; madeAt: Date;
@@ -38,7 +39,7 @@
   async function closeReport() {
     target = undefined;
     await tick();
-    trigger?.focus();
+    giveFocus(trigger);
   }
   async function submit() {
     if (!words || phase === "sending") return;

@@ -4,6 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { whole } from "../../lib/whole.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
 import { decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
@@ -342,7 +343,7 @@ export async function reportedReviews(userId: string) {
     return [
       ...(reviews.length ? [{ kind: "review" as const, id, game, stars, words: words === null ? null : snippet(words),
         ...waitingSince(reviews), version: review.changedAt.toISOString(), own: ownOf({ writer: review.userId, ...by(reports) }, userId) }] : []),
-      ...(answers.length && answer && !answer.hiddenAt && answer.user.status === "active"
+      ...(answers.length && whole(answer, "user") && !answer.hiddenAt && answer.user.status === "active"
         ? [{ kind: "answer" as const, id, game, stars: null, words: snippet(answer.words),
           ...waitingSince(answers), version: answer.changedAt.toISOString(), own: ownOf({ writer: answer.userId, ...by(answers) }, userId) }] : []),
     ];
