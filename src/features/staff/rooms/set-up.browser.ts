@@ -1,3 +1,6 @@
+import type { StaffWords } from "../../../lib/words/staff/index.ts";
+import type { SwitchAsk } from "./asks.browser.ts";
+
 export { default as SetUp } from "../SetUp.svelte";
 
 /** Each thing Is everything working asks after. */
@@ -5,4 +8,13 @@ export const SERVICES = ["site", "database", "decisions", "writer", "pictures", 
 /** How one is. `rules` works by rules of Ruken's own, with nobody outside asked, and `practice` is the preview's made-up answers. */
 export type ServiceState = "working" | "down" | "resting" | "rules" | "practice";
 export interface UpView { checkedAt: number; services: Record<(typeof SERVICES)[number], ServiceState> }
-export interface SetUpView { up: UpView }
+
+/** Why something is turned off. `other` is typed. */
+export const OFF_CODES = ["flood", "broken", "other"] as const;
+export type SwitchKey = keyof StaffWords["setUp"]["switches"];
+export interface SwitchRow { name: SwitchKey; /** Who turned it off, when and why, or null while it is on. */ off: { at: string; by: string | null; why: string } | null }
+export interface SetUpView {
+  up: UpView; switches: SwitchRow[];
+  /** Somebody asks for new sign-ups to come back, which takes a second yes. */
+  ask: SwitchAsk | null;
+}

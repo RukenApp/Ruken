@@ -1,0 +1,128 @@
+// Set up's presses, where the catalogue test cannot see. The catalogue has no server, so its answers are made up here.
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
+
+const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> };
+async function open(page: Page, name: string, width = 360, height = 640) {
+  const story = Object.values(entries).find((entry) => entry.type === "story" && entry.title === "Staff" && entry.name === name)!;
+  await page.setViewportSize({ width, height });
+  await page.goto(storyPath(story.id));
+  await storyHasSettled(page);
+}
+const NAMES = ["sign_ups", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"];
+const off = { at: "2026-12-17T16:10:00Z", by: "Theo", why: "Too much at once" }, own = { id: "ask", kind: "sign_ups", about: { id: "", name: null }, by: "Theo", mine: true, why: "It is quiet again.", at: off.at, seat: "own" };
+const services = { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "resting", links: "rules" };
+const room = (stopped: string[], ask: object | null = null) => ({ up: { checkedAt: Date.parse("2026-12-17T18:00Z"), services }, ask, switches: NAMES.map((name) => ({ name, off: stopped.includes(name) ? off : null })) });
+
+/** Answers each press in turn, and keeps what was sent. */
+async function answers(page: Page, ...all: { status?: number; json: object }[]) {
+  const sent: unknown[] = [];
+  await page.route("**/api/staff/switches/*", async (route) => {
+    const answer = all[sent.length]!;
+    sent.push([new URL(route.request().url()).pathname.split("/").at(-1), route.request().postDataJSON()]);
+    await route.fulfill(answer);
+  });
+  return sent;
+}
+
+test("turning something off takes a reason, says what people see, and moves only when it is done", async ({ page }) => {
+  const sent = await answers(page, { status: 500, json: {} }, { json: room(["new_games"]) });
+  await open(page, "SetUp up now");
+  const row = page.locator('[data-switch="new_games"]'), press = row.getByRole("switch"), card = page.getByRole("dialog");
+  await press.click();
+  await expect(card).toContainText('Makers see: "Sending games is closed for a bit."');
+  await expect(press).toHaveAttribute("aria-checked", "true");
+  const go = card.getByRole("button", { name: "Turn it off" });
+  await expect(go).toBeDisabled();
+  await card.getByRole("radio", { name: "Something else" }).click();
+  await go.click();
+  await expect(card.getByText("Say why first.")).toBeVisible();
+  expect(sent).toEqual([]);
+  await card.getByRole("textbox").fill("A bad file.");
+  await go.click();
+  await expect(card.getByRole("alert")).toBeVisible();
+  await expect(card.getByRole("textbox")).toHaveValue("A bad file.");
+  await go.click();
+  await expect(card).toHaveCount(0);
+  await expect(press).toHaveAttribute("aria-checked", "false");
+  await expect(press).toBeFocused();
+  await expect(page.locator(".toast")).toContainText("Off: New games. It's in the record.");
+  expect(sent).toEqual(Array(2).fill(["new_games", { off: true, reason: "other", why: "A bad file." }]));
+});
+
+test("a press that somebody else made first shows how it is now", async ({ page }) => {
+  await answers(page, { status: 409, json: { says: "Someone changed this while you had it open.", now: room(["ai_auto_hide"]) } });
+  await open(page, "SetUp some off");
+  await page.locator('[data-switch="sign_ups"]').getByRole("switch").click();
+  const card = page.getByRole("dialog");
+  await card.getByRole("textbox").fill("It is quiet again.");
+  await card.getByRole("button", { name: "Ask to turn it back on" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator(".toast")).toContainText("Someone changed this while you had it open.");
+  await expect(page.locator('[data-switch="sign_ups"]')).toHaveAttribute("data-state", "on");
+  await expect(page.locator('[data-switch="ai_auto_hide"]')).toHaveAttribute("data-state", "off");
+});
+
+test("new sign-ups are asked for, and stay off until someone else says yes", async ({ page }) => {
+  const sent = await answers(page, { json: room(["sign_ups"], own) });
+  await open(page, "SetUp some off");
+  const row = page.locator('[data-switch="sign_ups"]'), card = page.getByRole("dialog");
+  await row.getByRole("switch").click();
+  await expect(card).toContainText("Turning it back on needs a second yes.");
+  await card.getByRole("button", { name: "Ask to turn it back on" }).click();
+  await expect(card.getByText("Say why first.")).toBeVisible();
+  await card.getByRole("textbox").fill("It is quiet again.");
+  await card.getByRole("button", { name: "Ask to turn it back on" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(row).toHaveAttribute("data-state", "on-asked");
+  await expect(row.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("button", { name: "Take it back" })).toBeFocused();
+  // The switch leads to the ask, and doesn't ask twice.
+  await row.getByRole("switch").click();
+  await expect(card).toHaveCount(0);
+  expect(sent).toEqual([["sign_ups", { off: false, why: "It is quiet again." }]]);
+});
+
+test("an ask that waits comes before the switches", async ({ page }) => {
+  await open(page, "SetUp asked");
+  expect(await page.evaluate(() => {
+    const ask = document.querySelector("[data-ask]")!, first = document.querySelector("[data-switch]")!;
+    return !!(ask.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING);
+  })).toBe(true);
+});
+
+test("a second yes turns new sign-ups on, and gives the switch the focus", async ({ page }) => {
+  await page.route("**/api/staff/asks/*", (route) => route.fulfill({ json: { standing: null } }));
+  await open(page, "SetUp second yes");
+  await page.getByRole("button", { name: "Yes, turn it on" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Yes, turn it on" }).click();
+  const row = page.locator('[data-switch="sign_ups"]');
+  await expect(row).toHaveAttribute("data-state", "on");
+  await expect(row.getByRole("switch")).toBeFocused();
+  await expect(page.locator("[data-ask]")).toHaveCount(0);
+  await expect(page.locator(".toast")).toContainText("On again: New sign-ups. It's in the record.");
+});
+
+for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]] as const)
+  test(`every control in Set up can be reached with keys and is seen at ${width}x${height}`, async ({ page }) => {
+    await open(page, "SetUp second yes", width, height);
+    const seen = new Set<string>(), covered: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press(tabKey(page));
+      const at = await page.evaluate(() => {
+        const on = document.activeElement!;
+        if (!on.closest("main")) return null;
+        const box = on.getBoundingClientRect(), top = document.querySelector("[data-staff-room] header")!.getBoundingClientRect();
+        return { name: on.textContent!.trim(), low: box.height < 44, hidden: box.top < top.bottom - 1 || box.bottom > innerHeight + 1 };
+      });
+      if (!at) continue;
+      seen.add(at.name);
+      if (at.hidden || at.low) covered.push(at.name);
+    }
+    expect([seen.size, covered]).toEqual([8, []]);
+    await page.locator('[data-switch="ai_send_back"]').getByRole("switch").focus();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("dialog")).toContainText("Turn AI send-backs off?");
+  });

@@ -1,7 +1,8 @@
 import { createChecks } from "../../../../../features/checks/checks.ts";
-import { GameError, setShowsPlayerCount, text, undoRemoval } from "../../../../../features/games/games.ts";
+import { canPutBack, GameError, setShowsPlayerCount, text, undoRemoval } from "../../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import type { RequestHandler } from "./$types";
+import { newGamesOpen } from "../../../new-games.server.ts";
 import { bodyOf, makerRequest } from "../maker.server.ts";
 
 const words = pickMakerWords("en");
@@ -22,7 +23,10 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
         if (typeof show !== "boolean") throw new GameError(words.questions.invalid);
         return setShowsPlayerCount(slug, userId, show);
       case "take-off": keys = await games.takeOff(slug, userId); break;
-      case "put-back": return games.putBack(slug, userId);
+      case "put-back":
+        // One that changed while it was off goes to a person again, so it is a game being sent.
+        if (game.state === "taken_off" && !canPutBack(game)) await newGamesOpen();
+        return games.putBack(slug, userId);
       case "throw-away": keys = await games.throwAway(slug, userId); break;
       case "take-back-held":
         if (part !== undefined && (typeof part !== "string" || !part)) throw new GameError(words.questions.invalid);

@@ -1,30 +1,116 @@
-<!-- Set up (staff.html #switches and #upnow): whether each part of Ruken works. Reference: Xbox Game Pass tiles. -->
+<!-- Set up (staff.html #switches with .offq and .onq, and #upnow): what staff can turn off for everyone, and whether each part of
+     Ruken works. Reference: Xbox Game Pass tiles, and its one card with one main action. -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Row from "../../lib/ui/Row.svelte";
+  import Switch from "../../lib/ui/Switch.svelte";
+  import TextArea from "../../lib/ui/TextArea.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
+  import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { SERVICES, type SetUpView } from "./rooms/set-up.browser.ts";
+  import AskCard from "./AskCard.svelte";
+  import KeepClear from "./KeepClear.svelte";
+  import ReasonCard from "./ReasonCard.svelte";
+  import { pressTeam, WHY_LONGEST } from "./rooms/people.browser.ts";
+  import { OFF_CODES, SERVICES, type SetUpView, type SwitchKey, type SwitchRow } from "./rooms/set-up.browser.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { timeOf } from "./views.ts";
+  import { dayOf, timeOf, visit } from "./views.ts";
 
-  let { view, onback, onagain, sample }: {
-    view: SetUpView; onback?: () => void; /** Reads the room again. */ onagain: () => Promise<void>; /** For the catalogue. */ sample?: { checking?: boolean };
+  interface Sample { checking?: boolean; asking?: SwitchKey; reason?: string; typed?: string; saving?: boolean; says?: string; said?: string }
+  let { view, closed, onback, onagain, sample }: {
+    view: SetUpView; /** What people read while joining, or sending a game, is off. */ closed: { signUps: string; newGames: string }; onback?: () => void; /** Reads the room again. */ onagain: () => Promise<void>; /** For the catalogue. */ sample?: Sample;
   } = $props();
-  const { locale } = getWords(), w = pickStaffWords(locale), { up } = w.setUp;
-  let checking = $state(untrack(() => !!sample?.checking));
+  const { locale } = getWords(), staff = pickStaffWords(locale), { setUp: w, shell, secondYes } = staff, { up } = w;
+  const start = untrack(() => sample);
+  let now = $derived(view), checking = $state(!!start?.checking), answering = $state(false);
+  /** The switch whose card is open, and what is filled in there. */
+  let asking = $state(start?.asking), reason = $state(start?.reason ?? ""), typed = $state(start?.typed ?? "");
+  let saving = $state(!!start?.saving), says = $state(start?.says ?? ""), noWhy = $state(""), toast = $state({ message: start?.said ?? "", bad: false });
+  const about = $derived(now.switches.find(({ name }) => name === asking));
+  /** New sign-ups come back with a second yes, so that press asks. */
+  const asks = $derived(!!about?.off && about.name === "sign_ups");
+  const SEES: Partial<Record<SwitchKey, string>> = $derived({ sign_ups: w.theySee.sign_ups(closed.signUps), new_games: w.theySee.new_games(closed.newGames) });
+
+  const lineOf = ({ name, off }: SwitchRow) =>
+    off ? w.offSince(`${dayOf(off.at, locale)}, ${timeOf(off.at, locale)}`, off.by ?? shell.left, off.why) : w.switches[name].line;
+  const stateOf = ({ name, off }: SwitchRow) =>
+    asking === name ? saving ? "busy" : off ? "on-asking" : "off-asking" : !off ? "on" : name === "sign_ups" && now.ask ? "on-asked" : "off";
+
   async function again() {
     checking = true;
     try { await onagain(); } finally { checking = false; }
   }
+  const focus = (selector: string) => tick().then(() => document.querySelector<HTMLElement>(selector)?.focus());
+  function open(name: SwitchKey) {
+    // It is asked for already, and the ask is right above.
+    if (name === "sign_ups" && now.ask) return void focus("[data-ask] button");
+    [asking, reason, typed, says, noWhy, toast] = [name, "", "", "", "", { message: "", bad: false }];
+  }
+  async function press() {
+    if (saving || !about) return;
+    const { name } = about, off = !about.off, asked = asks, why = typed.trim(), writes = asked || reason === "other";
+    if (writes && !why) return void (noWhy = shell.noWhy);
+    saving = true;
+    const answer = await pressTeam<SetUpView>("switches/" + name, "PUT", crypto.randomUUID(), { off, ...off && { reason }, ...writes && { why } }, staff);
+    saving = false;
+    if (!answer.now) {
+      if (answer.gone) visit("/staff/set-up");
+      return void (says = answer.says);
+    }
+    now = answer.now;
+    asking = undefined;
+    // A press whose answer was lost was kept all the same, so the room says whether it is done.
+    const { title } = w.switches[name], done = asked ? !!now.ask?.mine : now.switches.some(one => one.name === name && !!one.off === off);
+    toast = { message: !done ? answer.says ?? "" : !asked ? (off ? w.isOff : w.isOn)(title) : now.ask!.seat === "alone" ? "" : w.askedOn, bad: !done };
+    await focus(asked && now.ask ? "[data-ask] button" : `[data-switch="${name}"] button`);
+  }
 </script>
 
-<StaffPage {onback} title={w.rooms.set_up} room="set_up" back="/staff/desk" phase={checking ? "loading" : "ready"}>
+<KeepClear />
+<StaffPage {onback} title={w.title} room="set_up" back="/staff/desk" phase={checking ? "loading" : asking || answering ? "asking" : "ready"} blocked={!!asking}>
+  {#if now.ask}
+    <h2>{secondYes.title}</h2>
+    <AskCard ask={now.ask} now={now.up.checkedAt} blocked={!!asking} bind:asking={answering} onanswered={({ said, done }) => {
+      const yes = done === "yes";
+      now = { ...now, ask: null, switches: now.switches.map(row => yes && row.name === "sign_ups" ? { ...row, off: null } : row) };
+      toast = { message: said, bad: !done };
+      void focus('[data-switch="sign_ups"] button');
+      // Somebody else was first, so only the room itself says how it is.
+      if (!done) void again();
+    }} />
+  {/if}
+  <Tile title={w.tabs.switches}>
+    <p>{w.line}</p>
+    {#each now.switches as row (row.name)}
+      <div data-switch={row.name} data-state={stateOf(row)}>
+        <!-- It moves when the server says so, and not under the finger. -->
+        <Switch title={w.switches[row.name].title} line={lineOf(row)} bind:checked={() => !row.off, () => open(row.name)} />
+      </div>
+    {/each}
+  </Tile>
   <Tile title={up.title}>
-    <div data-up>{#each SERVICES as name (name)}<Row title={up[name]} line={up[view.up.services[name]]} />{/each}</div>
-    <small role="status">{up.checked(timeOf(view.up.checkedAt, locale))}</small>
-    <Button wide variant="quiet" state={checking ? "busy" : "rest"} busyWord={w.shell.loading} onclick={again}>{up.again}</Button>
+    <div data-up>{#each SERVICES as name (name)}<Row title={up[name]} line={up[now.up.services[name]]} />{/each}</div>
+    <small role="status">{up.checked(timeOf(now.up.checkedAt, locale))}</small>
+    <Button wide variant="quiet" state={checking ? "busy" : "rest"} busyWord={shell.loading} onclick={again}>{up.again}</Button>
   </Tile>
 </StaffPage>
+{#if about}
+  {@const { name, off } = about}{@const k = w.switches[name]}
+  <ReasonCard title={off ? k.back : k.ask} bind:reason problem={says} holdsWords={!!typed.trim()} onpick={press} onclose={() => { asking = undefined; }}
+    lines={off ? [k.on, asks ? w.two : w.onlyYours] : [k.off, SEES[name] ?? "", name === "sign_ups" ? w.two : w.one].filter(Boolean)}
+    reasons={off ? undefined : OFF_CODES.map(value => ({ value, title: w.reasons[value] }))}
+    go={asks ? w.askOn : off ? w.turnOn : w.turnOff} busyWord={saving ? asks ? shell.saving : off ? w.turningOn : w.turningOff : undefined}>
+    {#snippet more()}
+      {#if asks || reason === "other"}
+        <TextArea label={w.why} hint={shell.inRecord} rows={3} most={WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => noWhy = ""} error={noWhy || undefined} />
+      {/if}
+    {/snippet}
+  </ReasonCard>
+{/if}
+{#if toast.message}<Toast message={toast.message} kind={toast.bad ? "note" : "plain"} stays={!!start?.said} ongone={() => toast = { message: "", bad: false }} />{/if}
+
+<style>
+  h2 { margin: 0; font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
+</style>

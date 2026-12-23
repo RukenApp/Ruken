@@ -6,6 +6,8 @@ export const words = {
     shortVersion: "The short version",
     changed: (day: string) => `Changed on ${day}`,
   },
+  // What Set up's switches tell the people they stop.
+  closed: { signUps: "Joining is closed for a bit. Try again later.", newGames: "Sending games is closed for a bit." },
   draft: "This is a draft. A lawyer has not checked it yet.",
   landing: {
     title: "Ruken - The Everyday Console",

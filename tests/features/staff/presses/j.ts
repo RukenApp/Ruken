@@ -1,10 +1,8 @@
-import { NOT_BUILT, type PressRow } from "./row.ts";
+import type { PressRow } from "./row.ts";
 
 /** Unit J. The Desk, the Owner room and Set up. */
 export const presses: PressRow[] = [
   { press: "POST /api/staff/ai/ask", lines: { "ai.ask": "every_job" } },
-  { press: "PUT /api/staff/switches/[name]", state: NOT_BUILT, lines: {
-    "switch.off": "set_up", "switch.on": "set_up",
-  } },
+  { press: "PUT /api/staff/switches/[name]", lines: { "switch.off": "set_up", "switch.on": "set_up", "ask.make": "set_up" } },
   { press: "PUT /api/staff/owner/away", lines: { "owner.away": "owner" } },
 ];

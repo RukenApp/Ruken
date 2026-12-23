@@ -7,7 +7,7 @@ import { may, roomsOf, type Power } from "../jobs.ts";
 import { askLimit, callsOf, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, ownerAway, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
 import { resting, spotsLeft } from "./ai.ts";
 import { looksWaiting } from "./appeals.ts";
-import { banAsks, limitAsks, refundAsks } from "./asks.ts";
+import { banAsks, limitAsks, refundAsks, signUpAsks } from "./asks.ts";
 import { QUESTION_LONGEST, type AskAnswer, type DeskRow, type DeskView } from "./desk.browser.ts";
 import { looksLately, lostToOwner } from "./owner.ts";
 import { refusal } from "./record.ts";
@@ -61,7 +61,7 @@ export async function deskRoom(access: Access): Promise<DeskView> {
   const { staff } = access, now = new Date(systemClock.epochMs());
   const rows = await Promise.all(COUNTS.filter(({ power }) => may(staff.job, staff.ticks, power))
     .map(async ({ id, href, count }): Promise<DeskRow> => ({ id, href, ...await count(access, now) })));
-  return { now: now.getTime(), rows: rows.filter(({ n }) => n), asks: answers(await refundAsks(access)), rest: await resting(access, now, "writer"),
+  return { now: now.getTime(), rows: rows.filter(({ n }) => n), asks: answers([...await signUpAsks(access), ...await refundAsks(access)]), rest: await resting(access, now, "writer"),
     away: await awayFor(access, now), watch: await watchFor(access, now), solo: staff.solo };
 }
 

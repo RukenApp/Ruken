@@ -9,7 +9,7 @@ import type { RecordLine, RecordShow } from "../record/record.browser.ts";
 
 /** A line as the server hands it out. It has names and codes, and no id but its own. */
 export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "job" | "action" | "room" | "why" | "doneAlone"> & {
-  /** `name` is the person or game, or the game a post is on. It is null when that is gone. */
+  /** `name` is the person or game, the game a post is on, or a switch's key. It is null when that is gone. */
   about: { kind: string; name: string | null } | null;
   /** The job or the tick a line about the team gave or took, as its code. */
   gave?: string;
@@ -79,7 +79,9 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
 export function told(line: RoomLine, w: StaffWords) {
   const r = w.record, { about } = line;
   const who = line.actor === "person" ? line.actorName ?? w.shell.left : w.shell[line.actor];
-  const subject = line.cents !== undefined ? line.action === "ai.limit" ? dollars(line.cents, w.locale) : r.limitOf(dollars(line.cents, w.locale)) : !about ? "" : (own(r.about, about.kind) ?? r.about.other)(about.name);
+  // A switch is named by its key.
+  const name = about?.kind === "switch" ? own<{ title: string }>(w.setUp.switches, about.name ?? "")?.title ?? null : about?.name ?? null;
+  const subject = line.cents !== undefined ? line.action === "ai.limit" ? dollars(line.cents, w.locale) : r.limitOf(dollars(line.cents, w.locale)) : !about ? "" : (own(r.about, about.kind) ?? r.about.other)(name);
   const did = line.agreed === false && DISAGREED[line.action] || own(DID, line.action), sentence = did && r.did[did];
   // An action with no sentence yet shows its own name, so no line is ever left out.
   const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, subject);

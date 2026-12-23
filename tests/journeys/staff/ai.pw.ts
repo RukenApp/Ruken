@@ -5,7 +5,7 @@ import { openApp } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { completeGame, studio } from "../../support/studio.ts";
-import { waitForState } from "../../support/wait.ts";
+import { inTurn, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 /** The hourly job, asked for the way the worker asks for it. */
@@ -88,7 +88,8 @@ test("a maker asks a person to look again at new files the AI sent back", async 
     const at = new Date("2001-02-03T04:05:06Z");
     const { id: newFiles } = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId, commitSha: "c".repeat(40), fileCount: 1, totalBytes: 3, connectHosts: [], pulledAt: new Date() } });
     await db.game.update({ where: { slug }, data: { about: "Jump over the pond. [clearly bad: ads]", pendingPullId: newFiles, pendingSince: at } });
-    await hourlyLook(page);
+    // The Set up journey turns the AI game checker off for a moment, so the two take turns.
+    await inTurn(db, "ai-game-check", () => hourlyLook(page));
     await openApp(page, base);
     await waitForState(page.locator("#sentback"), "to-fix");
     await expect(page.getByText("A machine looked at this, not a person.", { exact: false })).toBeVisible();

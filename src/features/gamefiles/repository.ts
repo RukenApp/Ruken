@@ -1,11 +1,15 @@
 import { prisma } from "../../lib/server/db.ts";
+import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { createGames, GameError, gamesRepository, pullLanded, pullRefused } from "../games/games.ts";
 import type { GameFilesRepository } from "./ports.ts";
 
 const words = pickMakerWords("en");
 
-export function gameFilesRepository(db = prisma()): GameFilesRepository {
+/** Throws, with what the maker reads, when games can't be sent any more. It asks in the transaction that would send this one. */
+export type StillOpen = (tx: Prisma.TransactionClient) => Promise<void>;
+
+export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameFilesRepository {
   return {
     connected: async userId => (await db.gitHubInstallation.count({ where: { userId } })) > 0,
     async remember(userId, connections) {
@@ -64,6 +68,7 @@ export function gameFilesRepository(db = prisma()): GameFilesRepository {
             } });
             await pullLanded(id, pull.id, clock, games);
             if (target.send) {
+              await stillOpen?.(tx);
               const service = createGames(games, clock);
               if (game.state === "live") await service.sendLiveChanges(game.slug, makerUserId);
               else await service.sendForReview(game.slug, makerUserId);

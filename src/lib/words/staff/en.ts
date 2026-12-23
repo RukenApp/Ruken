@@ -386,7 +386,8 @@ export const words = {
     asks: {
       for_good: { ask: (name: string, about: string) => `${name} asks: close ${about}'s account for good?`, yes: "Yes, close it", no: "No, keep it open",
         does: "They're signed out everywhere, and their phone number can't be used to join again." },
-      sign_ups: { ask: (name: string) => `${name} asks: turn new sign-ups back on?`, yes: "Yes, turn it on", no: "No, keep it off" },
+      sign_ups: { ask: (name: string) => `${name} asks: turn new sign-ups back on?`, yes: "Yes, turn it on", no: "No, keep it off",
+        does: "People can join Ruken again." },
       refund: { ask: (name: string, amount: string, about: string) => `${name} asks: refund ${amount} to ${about}?`, yes: "Yes, refund it", no: "No, don't refund it",
         does: "The payment goes back the way they paid. Their membership ends now." },
       ai_limit: { ask: (name: string, amount: string) => `${name} asks: raise the AI limit to ${amount} a month?`, yes: "Yes, raise it", no: "No, keep the limit",
@@ -443,7 +444,7 @@ export const words = {
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
       message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
       photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
-      child_safety: (name: string | null) => name ?? "a child safety case",
+      child_safety: (name: string | null) => name ?? "a child safety case", switch: (name: string | null) => name ?? "a switch",
       other: (name: string | null) => name ?? "something",
     },
     limitOf: (amount: string) => `an AI limit of ${amount}`,
@@ -577,6 +578,11 @@ export const words = {
         title: "The AI game checker", line: "Off sends every game to a person with no AI look first", ask: "Turn the AI game checker off?",
         off: "Games come to people with nothing from the AI. A person decides on every one.",
         back: "Turn the AI game checker back on?", on: "The AI looks at new games again. Only a person lets one in.",
+      },
+      ai_send_back: {
+        title: "The AI sends back games with a plain problem", line: "Off leaves every send-back to a person", ask: "Turn AI send-backs off?",
+        off: "The AI sends no game back. A person decides on every one.",
+        back: "Turn AI send-backs back on?", on: "The AI may send a game back for a plain reason, like ads. Its maker can still ask a person.",
       },
       ai_auto_hide: {
         title: "The AI hides clearly bad reported posts", line: "Off leaves reported posts up until a person looks", ask: "Turn hiding reported posts off?",

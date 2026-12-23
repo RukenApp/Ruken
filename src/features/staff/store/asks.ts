@@ -56,7 +56,7 @@ type By = { staff: Presser; press: Press };
  * Asks for a second yes. `check` locks what it is about, says what the ask has to remember, and throws when it can't be asked. One
  * thing has one open ask of a kind, so the same press sent twice is one ask.
  */
-export const makeAsk = (by: By, ask: { kind: string; subject: Subject; why: string; room: string; detail: Detail },
+export const makeAsk = (by: By, ask: { kind: string; subject: Subject; why: string; room: string; detail?: Detail },
   check: (tx: AskTx, at: Date) => Promise<Prisma.InputJsonObject>) => prisma().$transaction(async tx => {
   const { kind, subject, why, room, detail } = ask, about = { kind, subjectKind: subject?.kind ?? null, subjectId: subject?.id ?? null };
   if (!await stillOnStaff(tx, by.staff, accountOf(subject))) return "missing" as const;

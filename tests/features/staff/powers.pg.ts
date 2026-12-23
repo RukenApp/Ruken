@@ -64,6 +64,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/owner": owner,
   "/api/staff/owner/away": { ...owner, press: { do: "away", from: "2030-01-01", until: "2030-01-08", cover: "job-lead" } },
   "/staff/set-up": { jobs: ["owner", "lead"], tick: "set_up" },
+  "/api/staff/switches/[name]": { params: { name: "new_games" }, ...leads, tick: "set_up", press: { off: true, reason: "flood" } },
   "/staff/record": { jobs },
   "/api/staff/record": { jobs, press: { first: "any", last: "any", count: 1 } },
   "/staff/people": leads,

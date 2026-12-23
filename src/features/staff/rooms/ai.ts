@@ -76,6 +76,7 @@ async function look(root: Root, clock: typeof systemClock): Promise<number> {
   const failed: unknown[] = [];
   let asked = 0;
   while (asked < fresh.length && !(await aiBudget(now())).reached) {
+    if (!await isOn("ai_game_check")) fresh.push(...fresh.splice(asked).filter(({ purpose }) => purpose !== "game"));
     const few = fresh.slice(asked, asked + AT_ONCE);
     const found = await Promise.all(few.map(async open => {
       // A phone number, an email or a birth date a member wrote never leaves Ruken.
