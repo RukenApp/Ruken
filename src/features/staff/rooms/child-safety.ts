@@ -27,7 +27,7 @@ const STATUS = { done: 204, gone: 409, own: 404, off: 404, no_file: 422 } as con
 
 /**
  * Locks the photo or banner this person saw, wherever they saw it. One that was replaced since is `409`. An account page says
- * whose it is by the account, and a reported page, which never says whose account it is, by its address.
+ * whose it is by the account, and a reported page by its address.
  */
 export const lockPutUp: PressRun = async (access, { account, page, kind, key, room, ...rest }, { locals }) => {
   if (Object.keys(rest).length || typeof key !== "string" || kind !== "photo" && kind !== "banner" || room !== "find" && room !== "reports") return empty(400);

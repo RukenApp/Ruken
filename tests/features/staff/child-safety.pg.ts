@@ -527,7 +527,7 @@ it("beats a page Ruken took down, whichever came first, whatever happens to the 
   }
 });
 
-it("gives a report on their page what is up for those who may lock it, and never whose account it is", async () => {
+it("gives a report on their page what is up for those who may lock it, and never who reported it", async () => {
   const photo = await up(), banner = await up("banner", false), at = sent;
   await db.pageReport.create({ data: { userId: "mia", pageUserId: "leo", reason: "sexual", madeAt: at, changedAt: at } });
   const report = async (staff: Staff, handle = "leo") =>
@@ -535,7 +535,9 @@ it("gives a report on their page what is up for those who may lock it, and never
   const both: PutUp[] = [{ kind: "photo", key: photo.key }, { kind: "banner", key: banner.key }];
   for (const [staff, owner] of [[rae, false], [lena, false], [ava, true]] as const) expect(await report(staff), staff.job).toMatchObject({ pictures: both, owner });
   const view = await report(rae);
-  expect(Object.keys(view)).not.toContain("account");
+  // A made-up id has no address to open.
+  expect(view.account).toBeNull();
+  expect(JSON.stringify(view)).not.toContain("mia");
   await up("photo", true, "rae");
   expect((await report(rae, "rae")).pictures).toEqual([]);
   // What the page gave is what the press takes, and what was opened isn't what would be decided on any more.

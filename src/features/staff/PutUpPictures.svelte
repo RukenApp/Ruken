@@ -17,7 +17,7 @@
   type Kind = PutUp["kind"];
   export interface Sample { ask?: Kind; locked?: Kind; failed?: Kind; src?: string }
   let { at, name, pictures, owner, blocked = false, asking = $bindable(false), onlocked, sample }: {
-    /** The room it stands in, for the record, and whose pictures they are. A reported page never says whose account it is. */
+    /** The room it stands in, for the record, and whose pictures they are. */
     at: { room: "find"; account: string } | { room: "reports"; page: string }; name: string; pictures: PutUp[];
     /** The Owner looks, who reports it themselves. */ owner: boolean;
     /** Another card is over the page. */ blocked?: boolean; /** This one's card is. */ asking?: boolean; onlocked?: (kind: Kind) => void; /** For the catalogue. */ sample?: Sample;

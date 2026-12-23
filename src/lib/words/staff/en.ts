@@ -14,7 +14,7 @@ export const words = {
   reviews: "Reviews", talks: "Talks", reports: "Reports", call: "Your call", notCall: "Not your call",
   kind: { review: "Review", answer: "Maker’s answer", talk: "Talk", reply: "Reply" },
   stars: (n: number) => n === 1 ? "1 star" : `${n} stars`,
-  by: (name: string) => `By ${name}`,
+  by: (name: string) => `By ${name}`, openAccount: "Open their account",
   count: (n: number) => n === 1 ? "1 report" : `${n} reports`,
   leave: "Leave it up", down: "Take it down", reason: "Why take it down?",
   reasons: {

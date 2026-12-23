@@ -341,6 +341,12 @@ test("the decision card of a game whose newest files didn't copy has no buttons,
   await expect(card.getByRole("button")).toHaveCount(0);
 });
 
+for (const name of ["PageCase ready", "PostCase review ready", "HelpCase ready"])
+  test(`a reported thing leads to the account of whoever wrote it: ${name}`, async ({ page }) => {
+    await open(page, name);
+    await expect(page.getByRole("link", { name: "Open their account" })).toHaveAttribute("href", /^\/staff\/accounts\/[a-z0-9]{24}$/);
+  });
+
 for (const name of ["CaseScreen send back", "PostCase take down", "HelpCase confirming"])
   test(`a long card scrolls under its title, with its button in view: ${name}`, async ({ page }) => {
     await open(page, name, { width: 844, height: 390 });

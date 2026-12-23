@@ -5,6 +5,7 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
+  import Row from "../../lib/ui/Row.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import TopRow from "../../lib/ui/TopRow.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -50,7 +51,8 @@
     <main>
       <div>
         <h1>{said[view.from]} · {view.game.name}</h1>
-        <Tile title={view.from === "player" ? said.playerBy(view.by) : w.by(view.by)}><p>{view.message.words}</p></Tile>
+        <Tile title={view.from === "player" ? said.playerBy(view.by) : w.by(view.by)}><p>{view.message.words}</p>
+          {#if view.account}<div><Row icon="you" title={w.openAccount} href={view.account} /></div>{/if}</Tile>
         {#if view.before.length}
           <Tile title={w.before}>
             {#each view.before as message (message.id)}

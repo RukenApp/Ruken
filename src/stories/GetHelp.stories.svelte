@@ -78,7 +78,7 @@
 
 {#snippet staff(initial: "ready" | "confirming" | "decided" | "failed", own: "reported" | null = null, from: "maker" | "player" = "maker", before = [question], looked = false)}
   <AppShell><HelpCase {initial} onback={() => {}} view={{
-    id: "example", game: { name: "Moss Runner", slug }, own, from, by: from === "player" ? "Ava" : maker,
+    id: "example", game: { name: "Moss Runner", slug }, own, from, account: "/staff/accounts/ck12345678901234567890ab", by: from === "player" ? "Ava" : maker,
     message: { words: from === "player" ? "You're useless. Give up." : "Send me your password.", madeAt: question.madeAt }, before,
     reasons: { scam: from === "player" ? 0 : 1, hateful: from === "player" ? 1 : 0, spam: 0, other: 0 }, notes: [from === "player" ? "They keep doing this." : "They asked for my password."],
   }}>

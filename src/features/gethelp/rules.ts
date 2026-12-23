@@ -87,6 +87,8 @@ export interface AnswerCase {
   /** Whose message it is, and their name. */
   from: "maker" | "player";
   by: string;
+  /** Where their account opens, for someone who may look one up. */
+  account: string | null;
   message: { words: string; madeAt: Date };
   before: Thread["messages"];
   reasons: Record<HelpReportReason, number>;

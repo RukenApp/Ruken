@@ -3,6 +3,7 @@
   import { tick } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Face from "../../lib/ui/Face.svelte";
+  import Row from "../../lib/ui/Row.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
@@ -82,6 +83,7 @@
     {#if view.oneLine}<p>{view.oneLine}</p>{/if}
     <!-- The address is for reading. A reported link can be a bad one, so nothing here opens it. -->
     {#each view.links as link, i (i)}<p><b>{link.title}</b><br />{link.url}</p>{/each}
+    {#if view.account}<div><Row icon="you" title={staff.openAccount} href={view.account} /></div>{/if}
   </Tile>
   {#if view.reports.length}
     <Tile title={w.by(view.reports.length)}>

@@ -317,7 +317,7 @@ const whose = ({ userId, reports }: Prisma.HelpMessageGetPayload<{ select: typeo
   ({ writer: userId, reporters: reports.map(report => report.userId) });
 export const whoseAnswer = async (id: string, db: Prisma.TransactionClient = prisma()) => whose(await db.helpMessage.findUniqueOrThrow({ where: { id }, select: people }));
 
-export async function caseForStaff(userId: string, id: string): Promise<Omit<AnswerCase, "own"> | null> {
+export async function caseForStaff(userId: string, id: string): Promise<Omit<AnswerCase, "own" | "account"> | null> {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
   const row = await prisma().helpMessage.findFirst({ where: { id, ...pending },
     select: { words: true, madeAt: true, threadId: true, fromMaker: true,
