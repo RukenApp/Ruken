@@ -363,7 +363,7 @@ export const words = {
     unknown: "Not known", lockedBy: (when: string, name: string) => `${when}, by ${name}`,
     signIn: (ip: string, from: string, at: string, seen: string) => `${ip} · ${from} · ${at}, last used ${seen}`,
     report: "Report it", reportLine: "Ruken doesn't send it for you. Open the tip line, paste in what we know, and say what you saw.",
-    go: "Report it to the national tip line", newTab: "It opens in a new tab.", call: (phone: string) => `Or call ${phone}`,
+    go: "Report it to the national tip line", newTab: "It opens in a new tab.", call: (phone: string) => `Or call the national tip line: ${phone}`,
     number: "The report number they give you", numberWrong: "Type the number as they gave it: letters, numbers and dashes only.", done: "Reported",
     sure: (number: string) => `Is ${number} right?`, sureLine: "You can't change it later. The case is kept for good.",
     by: (name: string, age: string) => `Reported by ${name} · ${age}. Kept safe.`, you: "you", numberWas: (number: string) => `Report number ${number}`,

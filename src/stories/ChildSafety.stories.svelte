@@ -8,7 +8,7 @@
   const row = { kind: "photo", name: "Sample Person", lockedAt: "2026-12-22T15:00:00Z", reportedAt: null, notHarmAt: null } as const;
   const list: CaseList = { now, rows: [
     { ...row, id: "first", lockedAt: "2026-12-20T09:00:00Z" }, { ...row, id: "second", kind: "banner", name: "Bartholomew Featherstonehaugh-Cholmondeley" },
-    { ...row, id: "third", reportedAt: "2026-12-19T12:00:00Z" }, { ...row, id: "fourth", notHarmAt: "2026-12-18T12:00:00Z" },
+    { ...row, id: "same-day", lockedAt: "2026-12-20T10:30:00Z" }, { ...row, id: "third", reportedAt: "2026-12-19T12:00:00Z" }, { ...row, id: "fourth", notHarmAt: "2026-12-18T12:00:00Z" },
   ] };
   const signIn = { ip: "192.0.2.61", from: "Phone", at: "2026-12-20T15:58:11Z", seen: "2026-12-22T14:41:09Z" };
   const standing: Standing = { next: "warning", onStaff: false, strikes: [], holds: [], hold: null, ask: null, bans: "ask" };

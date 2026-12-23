@@ -114,6 +114,17 @@ test("a reported case asks for its account to be closed for good, and says who a
   expect(sent).toEqual([press, press]);
 });
 
+test("each link in the room says which case or account it opens", async ({ page }) => {
+  await open(page, "ChildSafety list");
+  const names = await room(page).getByRole("link").allTextContents();
+  expect(names).toHaveLength(5);
+  expect(new Set(names).size).toBe(5);
+  await open(page, "ChildSafety case");
+  await expect(room(page).getByRole("link", { name: "Or call the national tip line: 1-800-843-5678", exact: true })).toBeVisible();
+  await open(page, "ChildSafety case reported");
+  await expect(room(page).getByRole("link", { name: "Open the account Sample Person", exact: true })).toBeVisible();
+});
+
 for (const size of SIZES) {
   test(`keys reach every control of a case, clear of the top row, at ${size.width}x${size.height}`, async ({ page }) => {
     await open(page, "ChildSafety case", size);

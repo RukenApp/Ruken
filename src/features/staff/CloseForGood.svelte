@@ -65,7 +65,7 @@
       <p>{w.closeLine}</p>
       <Button wide variant="remove" onclick={() => open = true}>{s.ban}</Button>
     {/if}
-    <div><Row icon="you" title={words.safety.open} href={accountAddress(account)} /></div>
+    <div><Row icon="you" title={words.safety.open} line={name} href={accountAddress(account)} /></div>
   </Tile>
 </div>
 {#if open}
