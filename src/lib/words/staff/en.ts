@@ -293,9 +293,9 @@ export const words = {
     solo: "You made the first call. It's just you, so look again with fresh eyes.",
     change: "Change the call", keep: "Keep the call", changing: "Change the first call?", keeping: "Keep the first call?", hint: "Say why. We tell them either way. " + inRecord,
     changed: "Changed. We told them.", kept: "Kept. We told them.", none: "Nobody is asking us to look again.",
-    was: "What it was", until: (day: string) => `Off until ${day}`, forGood: "Gone for good", noted: "What we wrote then", say: "Say why",
+    was: "What it was", until: (day: string) => `Off until ${day}`, warning: "A warning", wasUntil: (day: string) => `A strike that paused them until ${day}`, forGood: "Gone for good", noted: "What we wrote then", say: "Say why",
     noPicture: "We deleted the picture when we said no. If you change the call, they can pick it again.",
-    strikeToo: "If a strike paused the account, that strike goes too.", gameToo: "The game goes back on Ruken.", stillOff: "It was already off Ruken when we took it down, so it stays off until they put it back.", numberToo: "Their account opens again, and so does their phone number.",
+    strikeToo: "If a strike paused the account, that strike goes too.", strikeGone: "The strike goes, so it won't count toward the next one.", gameToo: "The game goes back on Ruken.", stillOff: "It was already off Ruken when we took it down, so it stays off until they put it back.", numberToo: "Their account opens again, and so does their phone number.",
   },
   held: {
     title: "Held", filters: { everything: "Everything", pictures: "Pictures", links: "Links", posts: "Posts" },

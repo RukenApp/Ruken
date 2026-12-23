@@ -90,6 +90,15 @@ it("says which picture was a banner", () => inside(async () => {
   expect((await member()).map(({ extra }) => extra as object)).toEqual([{ ...said, banner: true }, said, said]);
 }));
 
+it("carries the strike a notice is about, and never someone else's", () => inside(async () => {
+  const at = (n: number) => new Date(+now - n * 1000), given = (id: string, n: number, userId = "moss") =>
+    ({ id, userId, reason: "scam" as const, givenById: "other", givenAt: at(n), fadesAt: new Date(+now + DAY) });
+  await db.accountStrike.createMany({ data: [given("warning", 1), given("paused", 2), given("theirs", 3, "other"), given("lifting", 4)] });
+  await write({ kind: "strike", reason: "scam", at: at(1) }, { kind: "hold", reason: "scam", at: at(2) }, { kind: "strike", reason: "scam", at: at(3) }, { kind: "hold_lifted", at: at(4) });
+  expect((await member()).map(({ extra }) => extra as object)).toEqual([{ told: "strike", reason: "scam", strike: "warning" }, { told: "hold", reason: "scam", strike: "paused" },
+    { told: "strike", reason: "scam" }, { told: "hold_lifted" }]);
+}));
+
 it("is news in the Studio, on the first page only, and newest first", () => inside(async () => {
   await write({ kind: "message_report_left_up", at: new Date(+now - 1000) }, { kind: "appeal_kept", aboutGame: true },
     { kind: "message_report_taken_down", at: new Date(+now + 1000) });
