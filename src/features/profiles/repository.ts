@@ -1,4 +1,4 @@
-import { actionLimit, fingerprint, receipted } from "../actions/actions.ts";
+import { actionLimit, decided, fingerprint, receipted, type Decider } from "../actions/actions.ts";
 import { activityWindows } from "./activity.ts";
 import { apartSql, friendsSee, relationTo, setFriendsSee, type FriendsSee } from "../people/people.ts";
 import { createHmac } from "node:crypto";
@@ -8,7 +8,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
 import { closeCase, everLocked, lockEnds, MOVING, openCase, uploaderOf } from "../childsafety/childsafety.ts";
-import { appendRecord, recordAiCall, tell, type Press } from "../record/record.ts";
+import { appendRecord, recordAiCall, tell } from "../record/record.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
 import { heldBack, WAITING, type CheckState } from "./checks.ts";
@@ -132,24 +132,24 @@ export async function picturesUp(ownerId: string, db: Prisma.TransactionClient =
   return { photo: page?.photoKey ?? null, banner: page?.extra?.bannerKey ?? null };
 }
 
-/** The check a press is about, with its page locked, or why this person can't decide it. */
-async function toDecide(tx: Prisma.TransactionClient, id: string, press: Press) {
-  const found = await tx.mediaCheck.findUnique({ where: { id }, select: { ownerId: true } });
-  if (!found) return "gone";
-  // The page goes with its account, which can be deleted while this waits for the lock.
-  const pageId = await lockAnyPage(tx, found.ownerId);
-  if (!pageId) return "gone";
-  if (found.ownerId === press.actorId && !press.doneAlone) return "own";
-  const check = await tx.mediaCheck.findFirst({ where: { id, state: waiting } });
-  return check ? { check, pageId } : "gone";
-}
+/** The press as its line names it, or null when it is this person's own and someone else could decide it. */
+export const pressOn = (by: Decider, ownerId: string, db: Prisma.TransactionClient = prisma()) =>
+  decided(db, by, { writer: ownerId, reporters: [] });
 
 /** One person's decision, its line, its notice and the swap, in one transaction, and the files it leaves unused. */
-export function decideMedia(id: string, press: Press, reason: RefusalReason | null, clock: Clock, db = prisma()) {
+export function decideMedia(id: string, by: Decider, reason: RefusalReason | null, clock: Clock, db = prisma()) {
   return db.$transaction(async (tx): Promise<{ result: "done" | "gone" | "own"; unused: Unused[] }> => {
-    const found = await toDecide(tx, id, press);
-    if (typeof found === "string") return { result: found, unused: [] };
-    const { check, pageId } = found, { ownerId: userId, kind, key, aiCallId } = check;
+    const found = await tx.mediaCheck.findUnique({ where: { id }, select: { ownerId: true } });
+    if (!found) return { result: "gone", unused: [] };
+    const { ownerId: userId } = found;
+    // The page goes with its account, which can be deleted while this waits for the lock.
+    const pageId = await lockAnyPage(tx, userId);
+    if (!pageId) return { result: "gone", unused: [] };
+    const press = await pressOn(by, userId, tx);
+    if (!press) return { result: "own", unused: [] };
+    const check = await tx.mediaCheck.findFirst({ where: { id, state: waiting } });
+    if (!check) return { result: "gone", unused: [] };
+    const { kind, key, aiCallId } = check;
     const at = new Date(clock.epochMs());
     await tx.mediaCheck.update({ where: { id },
       data: { state: reason ? "refused" : "shown", why: reason, decidedAt: at, decidedById: press.actorId } });
@@ -184,12 +184,13 @@ export async function pictureNow({ ownerId, kind, key }: SeenPicture, db: Prisma
  * this table for the case, so no other press, late answer, job or purge can find it to change or delete, and nobody is
  * served it. Its owner isn't told.
  */
-export function lockMedia(seen: SeenPicture, press: Press, room: LockRoom, clock: Clock, db = prisma()) {
+export function lockMedia(seen: SeenPicture, by: Decider, room: LockRoom, clock: Clock, db = prisma()) {
   const { ownerId, kind, key } = seen;
   return db.$transaction(async (tx): Promise<{ result: "done"; caseId: string } | { result: "gone" | "own" }> => {
     const pageId = await lockAnyPage(tx, ownerId);
     if (!pageId) return { result: "gone" };
-    if (ownerId === press.actorId && !press.doneAlone) return { result: "own" };
+    const press = await pressOn(by, ownerId, tx);
+    if (!press) return { result: "own" };
     const { check, isUp, isThere } = await pictureNow(seen, tx), at = new Date(clock.epochMs());
     if (!isThere) return { result: "gone" };
     // One put up before there were checks has none, and nothing says when it was sent.
@@ -207,14 +208,15 @@ export function lockMedia(seen: SeenPicture, press: Press, room: LockRoom, clock
 
 /**
  * Puts a picture locked by mistake back among those that wait, with its file. `kept` is one whose page went with its
- * account: it has nowhere to go back to, so its file stays locked.
+ * account: it has nowhere to go back to, so its file stays locked. `off` is a press by someone taken off staff meanwhile.
  */
-export function returnMedia(caseId: string, press: Press, files: FileStore, clock: Clock, db = prisma()) {
-  return db.$transaction(async (tx): Promise<"back" | "kept" | "gone"> => {
+export function returnMedia(caseId: string, by: Decider, files: FileStore, clock: Clock, db = prisma()) {
+  return db.$transaction(async (tx): Promise<"back" | "kept" | "gone" | "off"> => {
     const ownerId = await uploaderOf(caseId, tx);
     if (!ownerId) return "gone";
     const pageId = await lockAnyPage(tx, ownerId);
-    const closed = await closeCase(tx, caseId, files, press, new Date(clock.epochMs()), !!pageId);
+    if (!await by.still(tx)) return "off";
+    const closed = await closeCase(tx, caseId, files, by, new Date(clock.epochMs()), !!pageId);
     if (!closed) return "gone";
     if (!pageId) return "kept";
     const { subjectId: id, kind, key, why, aiCallId, sentAt, lockedAt } = closed;

@@ -2,6 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { appendRecord, type NewLine } from "../../record/record.ts";
+import { stillOnStaff, type Presser } from "./access.ts";
 
 // The Record room's own rows. The lines are src/features/record's. It holds ids, so the names of games are read here.
 
@@ -48,5 +49,9 @@ export async function called(typed: string): Promise<{ people: string[]; games: 
 export const searchLimit = (userId: string) =>
   createRateLimiter(prisma(), systemClock).hit("api:staff:record:" + userId, { max: 120, windowMs: 10 * 60_000 });
 
-/** Writes the line of a saved file. The file goes out only once this has. */
-export const keepSaved = (line: NewLine) => prisma().$transaction(tx => appendRecord(tx, line));
+/** Writes the line of a saved file. The file goes out only once this has, and never to someone taken off staff meanwhile. */
+export const keepSaved = (by: Presser, line: NewLine) => prisma().$transaction(async tx => {
+  if (!await stillOnStaff(tx, by)) return false;
+  await appendRecord(tx, line);
+  return true;
+});

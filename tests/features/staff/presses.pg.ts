@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { readdirSync } from "node:fs";
 import { seed } from "../../../scripts/seed-preview.ts";
-import { may, POWERS, rolesOf, type Power } from "../../../src/features/staff/jobs.ts";
+import { may, POWERS, rolesOf, type Power, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
+import { resetCodeApp } from "../../../src/features/staff/repository.ts";
 import { codeAt } from "../../../src/features/staff/totp.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { key, openDoor, type Door } from "./door.ts";
 import { files, type Drive } from "./presses/drive.ts";
@@ -37,9 +39,9 @@ async function withoutLines(db: TestDatabase["prisma"], work: () => Promise<unkn
   await db.$executeRaw`CREATE TRIGGER no_line BEFORE INSERT ON "StaffRecord" FOR EACH ROW EXECUTE FUNCTION no_line()`;
   try { await work(); } finally { await db.$executeRaw`DROP FUNCTION no_line() CASCADE`; }
 }
-/** Runs some work while everyone else on staff is paused. */
+/** Runs some work while everyone on staff but `job-checker` is paused. */
 async function withNobodyElse<T>(db: TestDatabase["prisma"], work: () => Promise<T>) {
-  const others = { userId: { in: (await db.staffMember.findMany({ where: { endedAt: null, pausedAt: null } })).map(({ userId }) => userId) } };
+  const others = { userId: { in: (await db.staffMember.findMany({ where: { endedAt: null, pausedAt: null, userId: { not: "job-checker" } } })).map(({ userId }) => userId) } };
   await db.staffMember.updateMany({ where: others, data: { pausedAt: new Date() } });
   try { return await work(); } finally { await db.staffMember.updateMany({ where: others, data: { pausedAt: null } }); }
 }
@@ -59,17 +61,20 @@ describe("a staff press", () => {
     await seed(db as unknown as PrismaClient);
     for (const job of jobs) await db.user.create({ data: { id: "job-" + job, name: job, email: job + "@example.test",
       staffAssignments: { create: rolesOf(job).map(role => ({ role })) } } });
+    // There is one Owner at a time, and here it is `job-owner`.
+    await db.staffMember.updateMany({ where: { job: "owner" }, data: { endedAt: new Date() } });
+    for (const job of jobs) await atWork(db, "job-" + job, job);
   });
   afterAll(async () => { await database?.stop(); });
 
-  async function send({ press }: Drive, params: object, job: string | null, body: object, key = crypto.randomUUID(), from = origin) {
+  async function send({ press }: Drive, params: object, job: string | null, body: object, key = crypto.randomUUID(), from = origin, ticks: Tick[] = []) {
     const [method, id] = press.split(" ") as [string, string];
     const route = await import(`../../../src/routes${id}/+server.ts`);
     const url = new URL(origin), userId = job ? "job-" + job : "seed-member-one";
-    const request = new Request(url, { method, body: JSON.stringify(body),
+    const request = new Request(url, { method, body: body instanceof ReadableStream ? body : JSON.stringify(body),
       headers: { origin: from, "content-type": "application/json", "Idempotency-Key": key } });
     const event = { request, url, params, locals: { root, viewer: { userId, ageBand: "adult" },
-      staff: job && { userId, job, ticks: [], firstWeek: false, solo: true } } };
+      staff: job && { userId, sessionId: userId + "-staff", job, ticks, firstWeek: false, solo: true } } };
     return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: () => route[method](event) });
   }
 
@@ -111,6 +116,54 @@ describe("a staff press", () => {
     expect([404, 409]).toContain((await send(drive, params, who, body)).status);
     expect(await lines()).toHaveLength(1);
     expect(await everything(db)).toEqual(after);
+  });
+
+  /** Someone whose job doesn't have the power, and the tick that gives it or opens more of the room. No tick gives the rest. */
+  const TICKED: Partial<Record<Power, [StaffJob, Tick[]]>> = {
+    to_check: ["read_only", ["to_check"]], reports: ["read_only", ["safety"]], look_up: ["read_only", ["help"]], every_job: ["checker", ["record"]] };
+  const LOST: Record<string, (userId: string) => Promise<unknown>> = {
+    "is taken off staff": userId => db.staffMember.update({ where: { userId }, data: { endedAt: new Date() } }),
+    "is paused": userId => db.staffMember.update({ where: { userId }, data: { pausedAt: new Date() } }),
+    "gets another job": userId => db.staffMember.update({ where: { userId }, data: { job: "help" } }),
+    "has their code app reset": userId => db.$transaction(tx => resetCodeApp(tx as never, userId)),
+    "loses their tick": userId => db.staffTick.deleteMany({ where: { userId } }),
+  };
+  it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes no " + drive.action, drive })))("$n $name when who presses loses their place half way through", async ({ drive }) => {
+    const { press, action, make, status = 200 } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
+    const byJob: [StaffJob, Tick[]] = [jobs.filter(job => may(job, [], power)).at(-1)!, []], byTick = TICKED[power];
+    const { params, body } = await make(db, {}), bytes = new TextEncoder().encode(JSON.stringify(body)), half = bytes.length >> 1;
+    /** Sends half a body, runs `meanwhile` once the server has asked for the rest, then sends that. */
+    const halves = async (job: StaffJob, ticks: Tick[], meanwhile: (userId: string) => Promise<unknown>) => {
+      const staff = await atWork(db, "job-" + job, job, ticks);
+      await db.staffAssignment.createMany({ data: rolesOf(job, ticks).map(role => ({ userId: staff.userId, role })), skipDuplicates: true });
+      let parts = 0;
+      return send(drive, params, job, new ReadableStream({ async pull(to) {
+        if (!parts++) return to.enqueue(bytes.slice(0, half));
+        await meanwhile(staff.userId);
+        to.enqueue(bytes.slice(half));
+        to.close();
+      } }, { highWaterMark: 0 }), undefined, undefined, ticks);
+    };
+    try {
+      for (const [what, lose] of Object.entries(LOST)) {
+        const who = what === "loses their tick" ? byTick : byJob;
+        if (!who) continue;
+        let before = {};
+        const refused = await halves(...who, async userId => { await lose(userId); before = await everything(db); });
+        expect([refused.status, await refused.text(), refused.headers.get("cache-control")], what).toEqual([404, "", "private, no-store"]);
+        expect(await everything(db), what).toEqual(before);
+      }
+      // A tick more takes nothing away.
+      const [job, ticks] = byTick ?? byJob;
+      expect((await halves(job, ticks, userId => atWork(db, userId, job, [...ticks, "money"]))).status).toBe(status);
+    } finally {
+      for (const [job] of [byJob, byTick ?? byJob]) {
+        const userId = "job-" + job;
+        await db.staffAssignment.deleteMany({ where: { userId } });
+        await db.staffAssignment.createMany({ data: rolesOf(job).map(role => ({ userId, role })) });
+        await atWork(db, userId, job);
+      }
+    }
   });
 
   const cases = drives.flatMap(drive => (drive.own ?? []).map(whose => ({ drive, whose })));

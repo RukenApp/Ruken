@@ -19,6 +19,7 @@ import { GET as media, HEAD } from "../../../src/routes/media/[...key]/+server.t
 import { load as list } from "../../../src/routes/staff/child-safety/+page.server.ts";
 import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -43,7 +44,7 @@ async function inside(work: () => Promise<void>) {
 }
 const locals = (staff: Staff | null, userId: string | null = staff?.userId ?? "leo") => ({
   root: { files, play: {}, auth: {}, jobs: { secret: "a-secret-for-the-jobs" } }, viewer: userId && { userId, name: "Name of " + userId, ageBand: "adult", isStaff: !!staff },
-  staff: staff && { ...staff, firstWeek: false, solo: false, sessionId: "session" } });
+  staff: staff && { ...staff, firstWeek: false, solo: false, sessionId: staff.userId + "-staff" } });
 function thrown(cause: { status?: number }) {
   if (!cause.status) throw cause;
   return new Response(null, { status: cause.status });
@@ -130,13 +131,14 @@ beforeEach(async () => {
     phoneNumber: "+1312555010" + n, adultOn: new Date("2010-03-04"), countryCode: "US", regionCode: "IL", paperEmail: id + "@paper.test",
     makerPage: { create: { handle: id, name: "Name of " + id, listed: true } },
     sessions: { create: { token: id, expiresAt: new Date("2027-02-01"), ipAddress: "203.0.113." + n, userAgent: "phone|IL, US" } } } });
-  for (const { userId, job } of [rae, lena, ava]) await db.staffMember.create({ data: { userId, job, addedAt: sent, addedById: "ava" } });
+  for (const { userId, job } of [rae, lena, ava]) await atWork(db, userId, job);
 });
 
 it("locks a picture or a banner for everyone who may decide, tells nobody, and copies what a report needs", async () => {
   await files.put("photos/00000000000000aa.jpg", plain);
   await db.makerPage.update({ where: { userId: "leo" }, data: { photoKey: "photos/00000000000000aa.jpg" } });
   const ticked: Staff = { userId: "mia", job: "read_only", ticks: ["safety"] };
+  await atWork(db, "mia", ticked.job, ticked.ticks);
   for (const by of [rae, lena, ava, ticked]) for (const kind of ["photo", "banner"] as const) for (const state of ["held", "checking"] as const) {
     const { id, key } = await waiting(kind, { state });
     expect(await held(by, id, lock)).toBe(204);

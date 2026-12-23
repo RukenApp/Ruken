@@ -3,6 +3,7 @@ import type { FileStore } from "../../lib/files/store.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import type { Decider } from "../actions/actions.ts";
 import { appendRecord, type Press } from "../record/record.ts";
 import { bringBack, quarantine } from "./move.ts";
 import type { CaseRow, SafetyCase, SafetyFacts, SafetyKind } from "./ports.ts";
@@ -13,8 +14,8 @@ type Tx = Prisma.TransactionClient;
 /** A move reads and writes a whole file inside its transaction. */
 export const MOVING = { maxWait: 10_000, timeout: 60_000 };
 const open = { reportedAt: null, notHarmAt: null };
-const line = (press: Press, at: Date, action: string, id: string) =>
-  ({ actor: "person" as const, ...press, at, action, room: "child_safety", subjectKind: "child_safety", subjectId: id });
+const line = ({ actorId, job, doneAlone }: Press, at: Date, action: string, id: string) =>
+  ({ actor: "person" as const, actorId, job, doneAlone, at, action, room: "child_safety", subjectKind: "child_safety", subjectId: id });
 
 /** How many sign-ins a case copies, the newest first. */
 const SIGN_INS = 50;
@@ -93,6 +94,7 @@ const shown = ({ id, kind, facts, lockedAt, reportedAt, notHarmAt }: Row): CaseR
   reportedAt: reportedAt?.toISOString() ?? null, notHarmAt: notHarmAt?.toISOString() ?? null,
 });
 
+/** `off` is a press by someone taken off staff while it came in. It writes nothing. */
 export function safetyRows(clock: Clock = systemClock, db = prisma()) {
   const at = () => new Date(clock.epochMs());
   return {
@@ -119,19 +121,22 @@ export function safetyRows(clock: Clock = systemClock, db = prisma()) {
         type: found.key.split(".").at(-1)!, moving: !found.settledAt, reportNumber: found.reportNumber,
         lockedBy: nameOf(found.lockedById), reportedBy: nameOf(found.reportedById) };
     },
-    /** Writes down that the picture is about to be shown, and answers where it could be. Null once the case is a wrong call. */
-    show: (id: string, press: Press) => db.$transaction(async tx => {
+    /** Writes down that the picture is about to be shown, and answers where it could be. `gone` once the case is a wrong call. */
+    show: (id: string, by: Decider) => db.$transaction(async (tx): Promise<string[] | "gone" | "off"> => {
+      if (!await by.still(tx)) return "off";
       const found = await tx.childSafetyCase.findUnique({ where: { id }, select: { key: true, lockedKey: true, settledAt: true, notHarmAt: true } });
-      if (!found || found.notHarmAt) return null;
-      await appendRecord(tx, line(press, at(), "child_safety.show", id));
+      if (!found || found.notHarmAt) return "gone";
+      await appendRecord(tx, line(by, at(), "child_safety.show", id));
       return found.settledAt ? [found.lockedKey] : [found.key, found.lockedKey];
     }),
     /** Keeps the tip line's number, once. */
-    report: (id: string, reportNumber: string, press: Press) => db.$transaction(async tx => {
+    report: (id: string, reportNumber: string, by: Decider) => db.$transaction(async (tx): Promise<"done" | "gone" | "off"> => {
+      if (!await by.still(tx)) return "off";
       const reportedAt = at();
-      const { count } = await tx.childSafetyCase.updateMany({ where: { id, ...open }, data: { reportNumber, reportedAt, reportedById: press.actorId } });
-      if (count) await appendRecord(tx, line(press, reportedAt, "child_safety.report", id));
-      return count > 0;
+      const { count } = await tx.childSafetyCase.updateMany({ where: { id, ...open }, data: { reportNumber, reportedAt, reportedById: by.actorId } });
+      if (!count) return "gone";
+      await appendRecord(tx, line(by, reportedAt, "child_safety.report", id));
+      return "done";
     }),
     limit: (userId: string) => createRateLimiter(db, clock).hit("api:staff:child-safety:" + userId, { max: 60, windowMs: 60_000 }),
   };
