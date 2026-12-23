@@ -1,4 +1,4 @@
-import type { StrikeReason } from "./standing.ts";
+import type { SaidReason } from "./standing.ts";
 
 export type RunInBackground = (task: () => Promise<void>) => void;
 
@@ -17,7 +17,7 @@ export interface Viewer {
 export interface HeldSession {
   userId: string;
   sessionId: string;
-  held: { reason: StrikeReason; /** Null when the account is gone for good. */ until: Date | null };
+  held: { reason: SaidReason; /** Null when the account is gone for good. */ until: Date | null };
 }
 
 export interface WaitingSession {

@@ -38,11 +38,14 @@ async function copy(files: Files, from: string, to: string, stillHeld: StillHeld
   throw new Error("A copy isn't the same as its file");
 }
 
+/** Makes sure the locked copy is there, whole, and answers whether the file is still at its old key too. */
+export const keepLocked = (files: Files, { key, lockedKey }: Place, stillHeld: StillHeld) => copy(files, key, lockedKey, stillHeld);
+
 /** Puts the file where no address serves it. */
-export async function quarantine(files: Files, { key, lockedKey }: Place, stillHeld: StillHeld) {
-  if (!await copy(files, key, lockedKey, stillHeld)) return;
+export async function quarantine(files: Files, place: Place, stillHeld: StillHeld) {
+  if (!await keepLocked(files, place, stillHeld)) return;
   await stillHeld();
-  await files.delete(key);
+  await files.delete(place.key);
 }
 
 /** Puts the file back where it was, and leaves the locked copy. */

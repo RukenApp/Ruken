@@ -3,6 +3,7 @@ import type { ContentAnswers } from "./content.ts";
 import type { Held, mergedAnswers } from "./held.ts";
 import type { Age, Mark } from "./page.ts";
 import type { Answers, Part } from "./questions.ts";
+import type { StillOpen } from "./repository.ts";
 
 export type State = "draft" | "waiting" | "live" | "sent_back" | "taken_off" | "taken_down" | "thrown_away";
 export interface MakerGame extends Answers, Held {
@@ -70,7 +71,7 @@ export interface GameStore extends AgreementStore {
 }
 
 export interface GamesRepository extends GameStore {
-  locked<T>(slug: string, userId: string, action: (store: GameStore) => Promise<T>): Promise<T>;
+  locked<T>(slug: string, userId: string, action: (store: GameStore, tx: Parameters<StillOpen>[0]) => Promise<T>): Promise<T>;
   byId<T>(id: string, action: (store: GameStore, game: MakerGame) => Promise<T>): Promise<T>;
 }
 

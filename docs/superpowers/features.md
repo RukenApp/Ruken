@@ -410,7 +410,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Staff (slice 8)
 
-Each unit adds its journeys under its own heading when it lands. A heading with nothing under it has no journey yet.
+Every unit has its journeys under its own heading, with the tests that hold the rules under them.
 
 ### A. Foundations
 
@@ -429,7 +429,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 ### C. The shell and jobs
 
 - Each job's powers are one table, `src/features/staff/jobs.ts`, held cell by cell by `tests/features/staff/jobs.test.ts`. `tests/features/staff/powers.pg.ts` opens every staff address as every job.
-- The room list stands on the left from 1000 px wide and slides in from a Rooms button below that. The Desk lists the same rooms until its own unit.
+- The room list stands on the left from 1000 px wide and slides in from a Rooms button below that. The Desk lists the same rooms.
 - A job sees and opens only its rooms: `tests/journeys/staff/rooms.pw.ts` › `each job sees only its rooms`
 - Keys, the gamepad and a press beside it work the slid-in list: `tests/journeys/staff/rooms.pw.ts` › `the room list opens on a phone`
 - Who you are, and Sign out: `tests/journeys/staff/rooms.pw.ts` › `signing out from the room list shuts the staff door`
@@ -449,18 +449,22 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/page-reports.pw.ts` › `a page left up tells the reporter`
 - `tests/journeys/staff/page-down.pw.ts` › `an owner whose page was taken down sees why, and can't put it back`
 - Every report waits in one list, with how many there are, how long they waited and who took it last. Taking one is a line in the record and stops nobody from deciding: `tests/features/staff/reports-queue.pg.ts`.
+- A reported page, post or help message leads to the account of whoever wrote it, for someone who may look one up, and never names who reported it: `tests/features/staff/reports-queue.pg.ts` and `tests/stories/looks.pw.ts`.
+- A maker whose help answer is taken down hears it once, with the reason, and not when it stays up: `tests/features/gethelp/report.pg.ts`.
 - `tests/journeys/staff/page-reports.pw.ts` › `many reports are decided at once`
 - Everything Ruken decides reaches one inbox, the person's own or the maker's Studio one, with its reason, never says who reported or what, and is gone after 90 days. A new kind with no row and words fails: `tests/features/inbox/notices.pg.ts` and `tests/features/inbox/rows.test.ts`.
-- `tests/journeys/inbox/notices.pw.ts` › `a member reads what Ruken decided about them`
+- `tests/journeys/inbox/notices.pw.ts` › `a member reads what Ruken decided about them`, and asks us to look at a strike again from its notice
 - `tests/journeys/studio/studio-inbox.pw.ts` › `a maker reads what Ruken decided in the Studio inbox`
 - A maker reports a player's message in a question about their own game, and no other. Staff decide on it as on an answer, the player hears why it went, and the maker hears in the Studio inbox: `tests/features/gethelp/maker-report.pg.ts`.
 - `tests/journeys/studio/help-report.pw.ts` › `a maker reports a player's message`
 - `tests/journeys/studio/help-report.pw.ts` › `the maker hears in the Studio inbox`
 - What has the focus in that list stays in sight, and one that fails loses no other's answer: `tests/stories/reports.pw.ts`.
+- `tests/journeys/staff/staff-keys.pw.ts` › `a report is decided with keys alone`
+- `tests/journeys/staff/staff-keys.pw.ts` › `a report is decided with a gamepad`
 
 ### F. Strikes, suspensions and look again
 
-- `tests/features/staff/standing.pg.ts` holds the steps (a warning, 7 days off, 30 days off), who may give, suspend and lift, that a press sent twice counts once, and that each one is in the record. A 4th strike and the three reasons that close an account wait for the second yes.
+- `tests/features/staff/standing.pg.ts` holds the steps (a warning, 7 days off, 30 days off), who may give, suspend and lift, that a press sent twice counts once, and that each one is in the record. A 4th strike, fraud, threats and harming a child go to gone for good.
 - A suspended account is shut out at every door: `tests/features/staff/gate.pg.ts` for the site, the staff rooms and their sessions, `tests/features/accounts/computer-keys.pg.ts` for linked computers, and `tests/api/v1-cli.pg.ts` for every CLI address.
 - `tests/journeys/staff/standing.pw.ts` › `a second strike pauses the account`
 - `tests/journeys/staff/standing.pw.ts` › `a paused member sees only the paused page`
@@ -468,8 +472,19 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/standing.pw.ts` › `a page open since before the pause goes to the paused page when it is saved`
 - `tests/journeys/staff/standing.pw.ts` › `a card left open shows what someone else did, and the next press is about that`
 - `tests/journeys/staff/standing.pw.ts` › `a hold is lifted`
+- `tests/features/staff/bans.pg.ts` holds gone for good: who may ask and who may answer, that it signs the person out everywhere, that the number is kept only as a keyed hash, that a banned number is told what one with an account is told, that everyone whose suspension runs is kept from the second yes, and that a deletion doesn't undo it or lock against it.
+- `tests/journeys/staff/ban.pw.ts` › `gone for good waits for a second person`
+- Someone nobody else could answer closes an account alone, and an answer whose reply was lost is finished by the same button: `tests/stories/bans.pw.ts`.
 - On a short sideways phone the card's buttons stay clear of Close, and what a gamepad types shows: `tests/stories/pad.pw.ts`.
 - A game open since before the pause stops counting play: `tests/features/play/sessions.pg.ts`.
+- `tests/features/staff/look-again.pg.ts` holds Ask us to look again: one ask for each decision about a person's own thing, who may answer it, that whoever decided first can't unless nobody else could, and that what is undone, its line and what the person is told are one change. A strike is asked about once its suspension is over. A suspension for harming a child answers the person exactly as "something else" does, and only the Owner sees and answers the ask. A locked picture answers like one that never was.
+- The writer of a talk that was taken down still finds it in the game's talks, to ask us to look again. Nobody else does, and the Studio list never has it: `tests/features/talks/talks.pg.ts`.
+- `tests/journeys/staff/look-again.pw.ts` › `a different person looks again`
+- `tests/features/staff/look-again-games.pg.ts` holds the same for a maker's game: one ask each time it is sent back or taken down. A game that was sent back waits again in To check, where whoever sent it back can't answer, and its next decision is the answer. A game that was taken down is in the list of asks, and a changed call puts it back if it was live then.
+- A maker asks from the CLI and MCP too: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- `tests/journeys/staff/look-again.pw.ts` › `a maker asks once about a sent-back game`
+- `tests/journeys/staff/page-down.pw.ts` › `the owner sees why and asks once to be looked at again`
+- An ask or a second look whose answer was lost can be sent again and counts once, and the focus lands on what happened: `tests/stories/look-again.pw.ts`.
 
 ### G. Look up and the account page
 
@@ -500,15 +515,40 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/child-safety.pw.ts` › `a picture on a reported page is locked from its report`
 - `tests/journeys/staff/child-safety.pw.ts` › `a wrong call goes back to Held`
 - `tests/journeys/staff/child-safety.pw.ts` › `a wrong call about a picture with no check goes back to Held`
-- A locked picture is never served or deleted, whatever else is pressed and whenever its account goes: `tests/features/staff/child-safety.pg.ts`. A lock beats every other rule about who may see the file. A picture locked twice keeps when it was sent and that it was up.
+- A locked picture is never served or deleted, whatever else is pressed and whenever its account goes, unless the Owner says it isn't harm: `tests/features/staff/child-safety.pg.ts`. A lock beats every other rule about who may see the file. A picture locked twice keeps when it was sent and that it was up.
 - A move that stops anywhere, in either direction, leaves a whole copy, and the hourly job finishes it without taking the only one: `tests/features/staff/child-safety.pg.ts` and `tests/features/childsafety/move.test.ts`.
+- 7 days after a wrong call, the hourly job clears what the case copied about the person and deletes the locked copy of the picture, with one line in the Record. The picture is deleted only once the rest is saved, so a case that can still be reported always has it. It waits while another case of theirs, or of the same picture, is open or reported, and one that fails or waits holds up nobody else. When the job was away for over 2 hours, as after a rollback, each gets that time back. Until it is cleared, the Owner can still type a report's number, which locks the picture again for good. Wrong calls from before this are left as they are: `tests/features/staff/child-safety.pg.ts` and `tests/stories/child-safety.pw.ts`. The database refuses the rest by itself: `tests/scripts/slice8-migrations.pg.ts`.
+- `This isn't harm` is taken only once the locked copy is there. Each hour, a picture that went back and lost its file gets it again. One that another case reported can't go back, and says to type the same number: `tests/features/staff/child-safety.pg.ts` and `tests/stories/child-safety.pw.ts`.
+- `This isn't harm` says which page the Owner was shown, there or gone, and an older tab, or one where that has changed, changes nothing: `tests/features/staff/child-safety.pg.ts`.
 - One case works by keys and gamepad on every size, and drops its picture when the page is left: `tests/stories/child-safety.pw.ts`. So does the lock on the account page and on a reported page, and while its card is up nothing else there takes a press.
 - A lock beats a page Ruken took down, whichever came first, and a lock from a report has the page opened again before anyone decides on it: `tests/features/staff/child-safety.pg.ts` and `tests/stories/child-safety.pw.ts`.
 - The account page and a reported page give what is up only to someone who may lock it, and nobody taken off staff meanwhile locks, opens or answers anything: `tests/features/staff/child-safety.pg.ts`.
+- Once a case is reported, the Owner can ask from it for the account to be closed for good. The server takes that ask for a reported case about that account alone: `tests/features/staff/child-safety.pg.ts` and `tests/stories/child-safety.pw.ts`.
 
 ### I. The staff AI
 
+- Once an hour the AI looks at what is reported and at games sent in, and writes what it found. It is asked a rule and the words, with phone numbers, emails and birth dates taken out: `tests/features/staff/ai.pg.ts` and `tests/features/staff/ai.test.ts`. With no AI service it does nothing, which is so in production today.
+- Each case in To check, Reports and Held shows what it found, how sure it is and what it would do. A person presses every button. To check and Reports put the most serious first once it has looked.
+- It hides a reported review, answer, topic or reply that it is sure is bad, and tells whoever wrote it: `tests/journeys/staff/ai.pw.ts` › `a clearly bad reported post is hidden until a person looks`. Each thing that must hold is in `tests/features/staff/hide.pg.ts`.
+- Only a person can put one back: `tests/journeys/staff/ai.pw.ts` › `a person puts a hidden post back`
+- It sends a game back when it is sure of one of six plain reasons, such as ads or a game that doesn't start. It never lets one in. Its maker reads that a machine looked and can ask a person to: `tests/journeys/staff/ai.pw.ts` › `a maker asks a person to look again at new files the AI sent back`. Each thing that must hold is in `tests/features/staff/send-back.pg.ts`.
+- Staff check five of its calls from the last full week. The five stay the same all week, and a no says what the person would have said: `tests/journeys/staff/ai.pw.ts` › `five calls are checked this week`. Nobody checks a call about their own post, page or game while somebody else on staff can: `tests/features/staff/our-ai.pg.ts`.
+- Our AI says what it may cost this month, how often people disagreed, who answers now, and what it does and never does. Only the Owner changes the limit, and a Checker sees only the five calls: `tests/features/staff/our-ai.pg.ts`. What a press leaves behind is in `tests/stories/our-ai.pw.ts`.
+
 ### J. The Desk, the Owner room and Set up
+
+- Waiting now counts what waits in the rooms a person may open, each thing once and from the longest wait, as the room itself lists it: `tests/features/staff/desk.pg.ts`. It leaves out a game whose newest files didn't copy, and an ask to look again that this person can't answer.
+- A game whose newest files didn't copy can't be let in, sent back or refused until its maker fixes them, and its case says so: `tests/features/staff/own-case.pg.ts` and `tests/stories/looks.pw.ts`.
+- `tests/journeys/staff/desk.pw.ts` › `the Desk says what needs a person`
+- `tests/journeys/staff/desk.pw.ts` › `the Ask box answers with where it looked`
+- `tests/journeys/staff/desk.pw.ts` › `the Ask box says when the AI is resting`
+- A question about a room somebody can't open is told so before anything is sent, and what the AI is told is kept to the asker's rooms: `tests/features/staff/desk.pg.ts` and `tests/features/staff/ask-rooms.test.ts`. A lost or refused question can be asked again: `tests/stories/desk.pw.ts`.
+- `tests/journeys/staff/set-up.pw.ts` › `the owner sets away mode`
+- The Owner room is the Owner's alone: a Lead's ask for a higher AI limit, lost phones nobody else can reset, who does what, and each outside service as set up or not, never with its key. The Desk tells the Owner about staff sign-ins, lock-outs and anyone at 30 looks at personal details in an hour: `tests/features/staff/owner.pg.ts`. A Lead's ask is held by `tests/features/staff/our-ai.pg.ts`, and giving a room by `tests/stories/owner.pw.ts`.
+- `tests/journeys/staff/set-up.pw.ts` › `a Lead turns the AI game checker off and on again`
+- Set up turns joining, sending games, the AI game checker, the AI's send-backs and its hiding of reported posts off for everyone with a reason, and back on with one more press. Joining comes back only with a second yes, asked for in Set up and answered there or on the Desk: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
+- With joining off, the sign-up card says so, for someone who has their code too. With new games off, nobody sends a game or a new version from Studio, the API, `npx ruken` or an AI tool, and a send that is still fetching files stops too: `tests/features/staff/switches.pg.ts`, `tests/features/gamefiles/pull.pg.ts` and `tests/api/v1-cli.pg.ts`. An unchanged game can still be put back, and a maker can still ask us to look again.
+- Is everything working says how each part of Ruken is by the kind of service that answers, and never a key: `tests/features/staff/ask-rooms.test.ts`.
 
 ### K. The team
 
@@ -519,7 +559,22 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/first-week.pw.ts` › `a first-week call is looked over`
 - `tests/journeys/staff/first-week.pw.ts` › `a practice call changes nothing`
 - `tests/features/staff/first-week.pg.ts` holds the rules under them: which calls are looked over, by whom and once, what a first week's end does, and that a practice case gives nothing away before the call.
+- `tests/journeys/staff/how.pw.ts` › `a suggested handbook change is taken`
+- `tests/journeys/staff/how.pw.ts` › `a Lead changes a page by hand, and a Checker only reads it`
+- `tests/features/staff/how.pg.ts` holds the rules under them: who may change a page and who answers a suggestion, two changes at once, and a page nobody has changed yet.
 
 ### L. The refund rule
 
+- `tests/journeys/staff/refund.pw.ts` › `Help refunds one payment alone`
+- `tests/journeys/staff/refund.pw.ts` › `a second refund asks Money`
+- `tests/features/staff/refund.pg.ts` holds the rules under them: one refund for each key, nobody's own account, who counts as someone else to ask, and nothing in production. It holds the answer too: a yes gives that one payment back once, a no or a take-back makes room for another ask, and someone with the Money tick alone can answer.
+- A yes on the Desk whose answer was lost can be sent again, and a no shows on the account with who said it: `tests/stories/bans.pw.ts`.
+
 ### M. Privacy and closeout
+
+- No journey changes. The keys-only and gamepad-only journeys that were still owed are under E.
+- Deciding something that tells people, and one of them asking to delete their account, take their locks in one order: accounts first, then the post. `tests/features/staff/hide.pg.ts` has them meet, for a person's decision, for the AI's hide and for the last step of a deletion.
+- Every press that changes something for staff has a row in the manifest, with no list of exceptions left: `tests/staff-rules.test.ts`, and `tests/features/staff/presses.pg.ts` for what each writes in the Record.
+- Each link in Child safety says what it opens: `tests/stories/child-safety.pw.ts`.
+- A preview has a refund that waits for Money, on Test Case Reported: `tests/scripts/seed.pg.ts`.
+- Privacy, Cookies and Terms keep their words. Gate 6 still needs the owner's reading of the lines Slices 7 and 8 propose, and of the live lines Slice 8 made untrue, before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).

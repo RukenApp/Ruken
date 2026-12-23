@@ -98,6 +98,20 @@ it("lists what waits, the longest first, with what each check said and nothing p
   expect(page.view.rows).toEqual(view.rows);
 });
 
+it("says what the AI found on a picture, and nothing where nothing looked", async () => {
+  const call = async (id: string, port: "pictures" | "links", adapter: string, sure: number) => {
+    const { id: aiCallId } = await db.aiCall.create({ data: { at: new Date(now), port, adapter, purpose: "photo", subjectKind: "photo", subjectId: id, verdict: "no", sure, costMicros: 0 } });
+    await db.mediaCheck.update({ where: { id }, data: { aiCallId } });
+  };
+  const seen = await held("photo"), unseen = await held("photo", "mia"), link = await held("link");
+  await call(seen.id, "pictures", "fake", 75);
+  await call(unseen.id, "pictures", "off", 0);
+  await call(link.id, "links", "rules", 100);
+  const { rows } = await queue(), found = (id: string) => rows.find(row => row.id === id)!.ai;
+  expect(found(seen.id)).toEqual({ state: "fairly", verdict: "no", saw: "" });
+  expect([found(unseen.id), found(link.id)]).toEqual([undefined, undefined]);
+});
+
 it("leaves out what belonged to an account deleted while the list was read", async () => {
   await held("photo", "leo");
   const { id } = await held("photo", "mia");

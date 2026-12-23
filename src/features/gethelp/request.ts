@@ -9,6 +9,11 @@ export async function destination(response: Response): Promise<string> {
   return thread;
 }
 
+/** What the server answered when it wasn't a yes. */
+export class Refused extends Error {
+  constructor(readonly status: number) { super(); }
+}
+
 export function retryableSend() {
   let previous: { body: string; key: ReturnType<typeof crypto.randomUUID> } | undefined;
   return async (path: string, payload: object) => {
@@ -16,7 +21,7 @@ export function retryableSend() {
     if (previous?.body !== body) previous = { body, key: crypto.randomUUID() };
     const response = await send(path, payload, previous.key);
     if (response.ok || response.status === 409) previous = undefined;
-    if (!response.ok) throw new Error();
+    if (!response.ok) throw new Refused(response.status);
     return response;
   };
 }

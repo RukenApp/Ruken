@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import pg from "pg";
 import {
-  aiBudget, aiCalls, answerSpotCheck, appendRecord, disagreeRate, recordAiCall, recordLines, setAiLimit, spotChecks, tell,
+  aiBudget, answerSpotCheck, appendRecord, disagreeRate, findingsOf, findingsOn, recordAiCall, recordLines, setAiLimit, spotChecks, tell, unanswered,
   type NewAiCall, type NewLine, type Press, type See,
 } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -87,7 +87,6 @@ it("rolls the press back when its line, its AI call or its notice is refused", a
 it("shows every line to one who may see them all, and only their own to anyone else", () => inside(async () => {
   await write(line(), line({ actorId: "lead", at: minutes(1), subjectKind: "account", subjectId: "checker" }),
     { actor: "system", at: minutes(2), action: "switch.off", room: "set_up", subjectKind: "switch", subjectId: "ai_auto_hide" });
-  await ask(call(), call({ port: "writer", purpose: "ask", askedById: "checker", question: "Who?", answer: "Nobody", at: minutes(1) }));
   const every = await recordLines({ see: "every" });
   expect(every!.lines.map(({ actor, actorId, actorName, subjectName }) => [actor, actorId, actorName, subjectName])).toEqual([
     ["system", null, null, null], ["person", "lead", "Name of lead", "Name of checker"], ["person", "checker", "Name of checker", "Name of member"],
@@ -98,10 +97,6 @@ it("shows every line to one who may see them all, and only their own to anyone e
   }
   expect((await recordLines({ see: { own: "checker" } }))!.lines).toHaveLength(1);
   expect((await recordLines({ see: { own: "member" } }))!.lines).toEqual([]);
-  expect((await aiCalls({ see: "every" }))!.calls).toHaveLength(2);
-  expect((await aiCalls({ see: { own: "checker" } }))!.calls).toMatchObject([
-    { purpose: "ask", askedByName: "Name of checker", question: "Who?", answer: "Nobody", costMicros: 0 },
-  ]);
 }));
 
 it("names nobody who has left, and still shows their lines", () => inside(async () => {
@@ -135,7 +130,6 @@ it("sorts lines into the four chips and finds them by action, person and subject
 
 it("answers 50 at a time, newest first, with no line lost or repeated on a shared moment", () => inside(async () => {
   await write(...Array.from({ length: 120 }, (_, n) => line({ at: minutes(Math.floor(n / 40)) })));
-  await ask(...Array.from({ length: 51 }, () => call()));
   const seen: string[] = [], sizes: number[] = [], times: string[] = [];
   let cursor: string | null = null;
   do {
@@ -148,12 +142,8 @@ it("answers 50 at a time, newest first, with no line lost or repeated on a share
   expect(sizes).toEqual([50, 50, 20]);
   expect(new Set(seen).size).toBe(120);
   expect(times).toEqual([...times].sort().reverse());
-  const first = (await aiCalls({ see: "every" }))!;
-  expect([first.calls.length, (await aiCalls({ see: "every", cursor: first.next }))!.calls.length]).toEqual([50, 1]);
-  for (const bad of ["", "x", "!", first.next + "A", btoa("nope/id")]) {
-    expect(await recordLines({ see: "every", cursor: bad }), bad).toBeNull();
-    expect(await aiCalls({ see: "every", cursor: bad }), bad).toBeNull();
-  }
+  const { next } = (await recordLines({ see: "every" }))!;
+  for (const bad of ["", "x", "!", next + "A", btoa("nope/id")]) expect(await recordLines({ see: "every", cursor: bad }), bad).toBeNull();
 }));
 
 const answer = (aiCallId: string, at: Date, agreed = false) => db.$transaction(tx =>
@@ -162,7 +152,7 @@ const answer = (aiCallId: string, at: Date, agreed = false) => db.$transaction(t
 it("picks five of last week's quick calls by the seed, and new calls change nothing", () => inside(async () => {
   const from = new Date("2026-12-14T06:00:00Z"), last = new Date("2026-12-21T05:59:59.999Z");
   await ask(call({ at: new Date(from.getTime() - 1) }), call({ at: new Date(last.getTime() + 1) }), call(),
-    call({ at: from, port: "pictures" }), call({ at: from, port: "writer", purpose: "ask" }));
+    call({ at: from, port: "pictures" }), call({ at: from, port: "writer", purpose: "ask" }), call({ at: from, verdict: undefined, sure: undefined }));
   expect(await spotChecks("seed", now)).toEqual([]);
   const ids = await ask(call({ at: from }), call({ at: last }));
   expect((await spotChecks("seed", now)).map(({ id }) => id).sort()).toEqual([...ids].sort());
@@ -279,10 +269,8 @@ it("shows one subject's lines, and still only a person's own to them", () => ins
 
 it("shows nobody's lines when whose to show is missing", () => inside(async () => {
   await write(line());
-  await ask(call());
   for (const see of [{ own: undefined }, { own: null }, { own: "" }, {}, undefined, null] as unknown as See[]) {
     await expect(recordLines({ see }), JSON.stringify(see)).rejects.toThrow();
-    await expect(aiCalls({ see }), JSON.stringify(see)).rejects.toThrow();
   }
 }));
 
@@ -290,8 +278,6 @@ it("reads a deep page and one subject from their indexes, not every newer line",
   await db.$executeRaw`INSERT INTO "StaffRecord" (id, at, actor, "actorId", action, room, "subjectKind", "subjectId")
     SELECT 'line' || n, ${now}::timestamptz - n * interval '1 minute', 'person', 'checker', 'account.open', 'find', 'account', 'member' || n % 500
     FROM generate_series(1, 20000) n`;
-  await db.$executeRaw`INSERT INTO "AiCall" (id, at, port, adapter, purpose)
-    SELECT 'call' || n, ${now}::timestamptz - n * interval '1 minute', 'decisions', 'fake', 'report' FROM generate_series(1, 20000) n`;
   await db.$executeRaw`ANALYZE`;
   const seen: { query: string; params: string }[] = [];
   const { PrismaClient } = await import("../../support/generated/prisma/client.ts");
@@ -303,7 +289,6 @@ it("reads a deep page and one subject from their indexes, not every newer line",
   try {
     await databasePerRequest(() => logged as unknown as typeof db, () => {})({ event: {} as never, resolve: async () => {
       expect((await recordLines({ see: "every", cursor }))!.lines[0]!.id).toBe("line19000");
-      expect((await aiCalls({ see: "every", cursor }))!.calls[0]!.id).toBe("call19000");
       expect((await recordLines({ see: "every", about: { kind: "account", id: "member7" } }))!.lines).toHaveLength(40);
       expect((await recordLines({ see: "every", any: { actions: ["game.let_in"], actors: ["nobody"], subjects: [{ kind: "account", id: "member7" }] } }))!.lines).toHaveLength(40);
       // Nothing to look for asks the database nothing.
@@ -311,8 +296,8 @@ it("reads a deep page and one subject from their indexes, not every newer line",
       return new Response();
     } });
   } finally { await logged.$disconnect(); }
-  const reads = seen.filter(({ query }) => /FROM "public"\."(?:StaffRecord|AiCall)"/.test(query));
-  expect(reads).toHaveLength(4);
+  const reads = seen.filter(({ query }) => /FROM "public"\."StaffRecord"/.test(query));
+  expect(reads).toHaveLength(3);
   const client = new pg.Client({ connectionString: database.url });
   await client.connect();
   try {
@@ -325,3 +310,20 @@ it("reads a deep page and one subject from their indexes, not every newer line",
     }
   } finally { await client.end(); }
 }, 30_000);
+
+it("answers the newest quick call on each thing, for each purpose, and what any call answered by its id", () => inside(async () => {
+  const [old, last, other] = await ask(call({ at: minutes(-9), sure: 10 }), call({ sure: 97, answer: "scam" }), call({ purpose: "game", verdict: "fine" }));
+  const [picture, off] = await ask(call({ port: "pictures", purpose: "photo", at: minutes(5) }), call({ port: "pictures", adapter: "off", verdict: "unsure", sure: 0 }));
+  const on = (over: object = {}) => ({ kind: "page", id: "member", purpose: "report", ...over });
+  const found = await findingsOn([on(), on({ id: "nobody" })]);
+  expect(found.find(({ purpose }) => purpose === "report")).toEqual({ callId: last!, at: now, ...on(), verdict: "no", sure: 97, saw: "scam" });
+  expect(found.map(({ callId }) => callId).filter(id => [old, picture, off].includes(id))).toEqual([]);
+  expect((await findingsOn([on({ purpose: "game" })])).find(({ purpose }) => purpose === "game")?.callId).toBe(other!);
+  expect((await findingsOf([picture!, off!])).map(({ callId }) => callId)).toEqual([picture!]);
+  expect([await findingsOn([]), await findingsOf([]), await unanswered([])]).toEqual([[], [], []]);
+  // A later call that got no answer hides none of them.
+  const late = await ask(call({ at: minutes(7), verdict: undefined, sure: undefined }));
+  expect(await findingsOn([on()])).toEqual(found);
+  expect(await findingsOf(late)).toEqual([]);
+  expect(await unanswered([on()])).toEqual([{ at: minutes(7), ...on() }]);
+}));

@@ -49,6 +49,7 @@
 <Story asChild name="TeamAsk job for a long name"><TeamPerson onback={() => {}} view={{ ...kai, name: "Wolfeschlegelsteinhausenbergerdorff" }} sample={{ ask: { do: "job" }, picked: { job: "read_only" } }} /></Story>
 <Story asChild name="TeamAsk reset"><TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "reset" } }} /></Story>
 <Story asChild name="TeamAsk pause"><TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "pause" }, picked: { typed: "Away until May" } }} /></Story>
+<Story asChild name="TeamAsk pause for a long name"><TeamPerson onback={() => {}} view={{ ...kai, name: long }} sample={{ ask: { do: "pause" } }} /></Story>
 <Story asChild name="TeamAsk off"><TeamPerson onback={() => {}} view={{ ...kai, name: long }} sample={{ ask: { do: "end" }, picked: { reason: "left" } }} /></Story>
 <Story asChild name="TeamAsk off other"><TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "end" }, picked: { reason: "other", typed: "Found a new job" } }} /></Story>
 <Story asChild name="TeamAsk saving"><TeamPerson onback={() => {}} view={kai} sample={{ ask: { do: "pause" }, picked: { typed: "Away until May" }, saving: "pause" }} /></Story>

@@ -21,6 +21,7 @@ export type Detail = Record<string, string | number | boolean>;
 /**
  * `action` is a dotted name, such as `report.page.take_down`. Two groups of names decide a chip in the Record room:
  * `sign_in` and `sign_in.*` are sign-ins, and `account.open`, `account.miss` and `account.details` are look-ups.
+ * `child_safety.look_change` and `child_safety.look_keep` are for the Owner alone: they say that someone asked.
  */
 export type NewLine = Actor & Subject & {
   at: Date; action: string; room: string; why?: string; doneAlone?: boolean; aiCallId?: string; detail?: Detail;
@@ -30,6 +31,8 @@ type Finding = { verdict: "fine" | "no" | "unsure"; sure: number };
 /** One call through a port, its cost in micros (a millionth of a dollar). Only the writer is asked a question: a member's words sent to a checker are never kept. */
 export type NewAiCall = Subject & { at: Date; adapter: string; purpose: string; costMicros: number; answer?: string } & (
   | ({ port: "decisions" | "pictures" | "links" } & Finding)
+  // One that gave no answer we could use. It may have cost something all the same.
+  | { port: "decisions"; verdict?: never; sure?: never }
   | { port: "writer"; askedById?: string; question?: string }
 );
 
@@ -46,10 +49,12 @@ export type NewNotice = { userId: string; at: Date; reason?: string } & (
   | { kind: AppealKind; aboutGame: boolean }
 );
 
-/** Whose lines a person may see: the Owner, Leads and Read only see all of them, and anyone else their own. */
-export type See = "every" | { own: string };
+/**
+ * Whose lines a person may see: the Owner sees all of them, Leads and Read only everyone's but the ones for the Owner alone, and
+ * anyone else their own.
+ */
+export type See = "owner" | "every" | { own: string };
 export type RecordShow = "presses" | "ai" | "look_ups" | "sign_ins";
-export type RecordAsk = { see: See; search?: string; cursor?: string | null };
 type About = { kind: string; id: string };
 /**
  * What to look for: a line matches when it has one of these. Each has an index. `ai` in `RecordShow` has none, so asking for
@@ -57,7 +62,7 @@ type About = { kind: string; id: string };
  */
 export type Sought = { actions?: string[]; kinds?: string[]; actors?: string[]; subjects?: About[] };
 /** `about` is one subject, matched exactly, and `ids` are lines to read again. */
-export type LineAsk = Omit<RecordAsk, "search"> & { show?: RecordShow; about?: About; any?: Sought; ids?: string[] };
+export type LineAsk = { see: See; cursor?: string | null; show?: RecordShow; about?: About; any?: Sought; ids?: string[] };
 
 /** A line as a screen reads it. A name is null when the id is no member's, or is someone's who left. */
 export type RecordLine = {
@@ -73,6 +78,13 @@ export type AiCallLine = {
   verdict: string | null; sure: number | null; costMicros: number;
   askedById: string | null; askedByName: string | null; question: string | null; answer: string | null;
 };
+
+/** What one of the AI's quick calls answered. `saw` is a short code, or nothing. */
+export type AiFinding = {
+  callId: string; at: Date; kind: string; id: string; purpose: string; verdict: Finding["verdict"]; sure: number; saw: string;
+};
+/** What a call was about, and what it was asked: a game can be both waiting and reported. */
+export type AiAbout = Pick<AiFinding, "kind" | "id" | "purpose">;
 
 /** `agreed` is null until someone has checked the call. */
 export type SpotCheck = AiCallLine & { agreed: boolean | null };

@@ -19,13 +19,18 @@ const MARKERS = [
   { marker: "[hard to say]", verdict: "unsure", sure: 40, saw: "seeded_hard_to_say" },
 ] as const;
 
+/** `[clearly bad: scam]` says the reason too, as the code a real service would be asked for. */
+const REASON = /\[(clearly bad|maybe bad|hard to say): ([a-z_]{2,32})\]/g;
+
 /** Decides from the marker words alone; text with none is fine. For previews and tests; production never gets it. */
 export function createFakeDecisions(): Decisions {
   return {
     name: "fake",
     async decide({ text }) {
-      const found = MARKERS.find(({ marker }) => text.includes(marker));
-      return { verdict: found?.verdict ?? "fine", sure: found?.sure ?? 97, saw: found?.saw ?? "", costMicros: 0 };
+      const reasons = [...text.matchAll(REASON)].map(([, words, code]) => ({ marker: `[${words}]`, code }));
+      const found = MARKERS.find(({ marker }) => text.includes(marker) || reasons.some(reason => reason.marker === marker));
+      const said = reasons.find(({ marker }) => marker === found?.marker)?.code ?? found?.saw;
+      return { verdict: found?.verdict ?? "fine", sure: found?.sure ?? 97, saw: said ?? "", costMicros: 0 };
     },
   };
 }

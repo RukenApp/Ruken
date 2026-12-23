@@ -1,11 +1,13 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import AppealCard from "../lib/ui/AppealCard.svelte";
+  import { loadLookAgain } from "../features/actions/actions.browser.ts";
   import BuyCard from "../lib/ui/BuyCard.svelte";
   import BuyDemo from "./BuyDemo.svelte";
   import LanguageCard from "../lib/ui/LanguageCard.svelte";
   import ReportCard from "../lib/ui/ReportCard.svelte";
   import { SendCard } from "../features/sends/sends.browser.ts";
+  import { pickMakerWords } from "../lib/words/maker/index.ts";
   import { pickSendWords } from "../lib/words/sends/index.ts";
   import ShareCard from "../lib/ui/ShareCard.svelte";
   import SignInAskCard from "../lib/ui/SignInAskCard.svelte";
@@ -24,7 +26,7 @@
     { id: "ben", name: "Ben" },
     { id: "sam", name: "Sam" },
   ];
-  const pick = pickSendWords().pick;
+  const pick = pickSendWords().pick, { rooms, checks: { askOnce, long } } = pickMakerWords("en");
   const people = friends.map(({ id, name }) => ({ handle: id, name, photoKey: null }));
   const talkShare = { name: "How do I get across the water?", talk: "jump", link: "https://ruken.io/g/moss-runner/talks/jump", signedIn: true, onway: () => {} };
   const gameShare = { name: "Moss Runner", game: "moss-runner", signedIn: true, onway: () => {} };
@@ -123,6 +125,14 @@
 <Story asChild name="AppealCard, sending"><Stage><AppealCard open value="The blood is only in the Uncensored version." now="sending" /></Stage></Story>
 <Story asChild name="AppealCard, didn't send"><Stage><AppealCard open value="The blood is only in the Uncensored version." now="failed" /></Stage></Story>
 <Story asChild name="AppealCard, asked"><Stage><AppealCard open now="asked" /></Stage></Story>
+<Story asChild name="LookAgain, open"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="open" />{/await}</Stage></Story>
+<Story asChild name="LookAgain, too many"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="open" sample={{ open: true, typed: "I drew it myself.", now: "failed", problem: "You've asked us to look again too many times today. Try again tomorrow.", stuck: true }} />{/await}</Stage></Story>
+<Story asChild name="LookAgain, asked before"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="game" known="open" to={async () => ({ status: 409, problem: askOnce })} sample={{ open: true, typed: "It has no ads.", now: "failed", problem: askOnce, stuck: true }} />{/await}</Stage></Story>
+<Story asChild name="LookAgain, too long"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="game" known="open" to={async () => ({ status: 400, problem: long })} sample={{ open: true, typed: "It has no ads.", now: "failed", problem: long }} />{/await}</Stage></Story>
+<Story asChild name="LookAgain, asked" tags={["display"]}><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="asked" />{/await}</Stage></Story>
+<Story asChild name="LookAgain, kept" tags={["display"]}><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="kept" />{/await}</Stage></Story>
+<Story asChild name="AppealCard, about our AI"><Stage><AppealCard open line={rooms.askLine} askedLine={rooms.askedLine} /></Stage></Story>
+<Story asChild name="AppealCard, asked about our AI"><Stage><AppealCard open now="asked" line={rooms.askLine} askedLine={rooms.askedLine} /></Stage></Story>
 
 <Story asChild name="VerifiedInfoCard, maker tick"><Stage><VerifiedInfoCard open kind="maker" name="Pixel Fern" /></Stage></Story>
 <Story asChild name="VerifiedInfoCard, studio tick"><Stage><VerifiedInfoCard open kind="studio" name="Moss Works" /></Stage></Story>
