@@ -21,8 +21,8 @@
   const visit = () => undefined;
   const leave = { onback: visit, onclose: visit, onlanguage: visit, onjoin: visit };
   const until = "2027-01-11T12:00:00Z";
-  const free: Mine = { state: "free" }, paid: Mine = { state: "paid", cents: 999, until, renews: true }, canceling: Mine = { state: "canceling", until };
-  const failing: Mine = { state: "paid", cents: 0, until, renews: false };
+  const free: Mine = { state: "free" }, paid: Mine = { state: "paid", cents: 999, until, renews: true, back: 0 }, refundable: Mine = { ...paid, back: 999 }, canceling: Mine = { state: "canceling", until };
+  const failing: Mine = { state: "paid", cents: 0, until, renews: false, back: 0 };
   const date = new Date("2026-12-19T15:30:00Z");
   const settings: Settings = {
     name: "Pixel Fern", handle: "pixelfern", ending: "0142", count: 3, maker: true,
@@ -78,7 +78,12 @@
 <Story asChild name="smem keep failed"><AppShell><Membership membership={canceling} sample={{ phase: "failed" }} {...leave} /></AppShell></Story>
 <Story asChild name="smem none"><AppShell><Membership membership={{ state: "none", before: false }} {...leave} /></AppShell></Story>
 <Story asChild name="smem ended"><AppShell><Membership membership={{ state: "none", before: true }} {...leave} /></AppShell></Story>
-<Story asChild name="smem cancelq free"><AppShell><Membership membership={free} sample={{ asking: true }} {...leave} /></AppShell></Story>
-<Story asChild name="smem cancelq paid"><AppShell><Membership membership={paid} sample={{ asking: true }} {...leave} /></AppShell></Story>
-<Story asChild name="smem cancelq busy"><AppShell><Membership membership={paid} sample={{ asking: true, phase: "busy" }} {...leave} /></AppShell></Story>
-<Story asChild name="smem cancelq failed"><AppShell><Membership membership={paid} sample={{ asking: true, phase: "failed" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem cancelq free"><AppShell><Membership membership={free} sample={{ asking: "cancel" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem cancelq paid"><AppShell><Membership membership={paid} sample={{ asking: "cancel" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem cancelq busy"><AppShell><Membership membership={paid} sample={{ asking: "cancel", phase: "busy" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem cancelq failed"><AppShell><Membership membership={paid} sample={{ asking: "cancel", phase: "failed" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refund"><AppShell><Membership membership={refundable} {...leave} /></AppShell></Story>
+<Story asChild name="smem refundq"><AppShell><Membership membership={refundable} sample={{ asking: "refund" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refundq busy"><AppShell><Membership membership={refundable} sample={{ asking: "refund", phase: "busy" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refundq failed"><AppShell><Membership membership={refundable} sample={{ asking: "refund", phase: "failed" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refunded"><AppShell><Membership membership={{ state: "refunded", cents: 999 }} {...leave} /></AppShell></Story>

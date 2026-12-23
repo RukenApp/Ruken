@@ -28,7 +28,7 @@
   const first = untrack(() => sample);
   let phase = $state<Phase>(first?.phase ?? "rest"), reason = $state(first?.reason ?? ""), says = $state(first?.says ?? words.failed);
   let done = $state(first?.says ?? ""), language = $state(false);
-  // The same press sent again keeps its key, so one whose answer was lost is not a second refund.
+  // The same press sent again keeps its key, so one whose answer was lost is not a second refund. One that was refused is over.
   let pending: { body: string; key: string } | undefined;
   let tile: HTMLElement, needed = $state<HTMLElement>();
   $effect.pre(() => { asking = phase === "asking" || phase === "saving" || phase === "failed"; });
@@ -68,6 +68,7 @@
         close();
         phase = "done";
       } else {
+        if (response.status === 409) pending = undefined;
         says = response.status === 429 ? words.shell.limited : response.status === 409 ? (await response.json() as { says: string }).says : response.status >= 500 ? words.failed : words.shell.nogo;
         phase = "failed";
       }

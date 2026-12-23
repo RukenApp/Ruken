@@ -139,9 +139,15 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
   };
   // What a no or a take-back was about is in the line when no account is.
   const detail = ask.subject ? undefined : kind.detail?.(ask);
-  return asked(access, ask.subject?.kind === "account" ? ask.about : null, () => settleAsk(ask, act === "yes" && kind.why ? { staff, press: { ...by.press, why: kind.why(ask) } } : by, act === "yes"
-    ? { answer: "yes", action: kind.did, room, detail: kind.detail?.(ask), lock: kind.lock, seat, run: (tx, at) => kind.run(tx, ask, at, locals.root, userId) }
+  const settle = () => settleAsk(ask, act === "yes" && kind.why ? { staff, press: { ...by.press, why: kind.why(ask) } } : by, act === "yes"
+    ? { answer: "yes", action: kind.did, room, detail: kind.detail?.(ask), lock: kind.lock, seat, run: (tx, at, line) => kind.run(tx, ask, at, locals.root, userId, line), lineLater: !!kind.finish }
     : act === "no" ? { answer: "no", action: "ask.refuse", room, detail, seat }
-    : { answer: "taken_back", action: "ask.take_back", room, detail, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null }),
-  name === "refund" ? refundsOf(locals.root) : undefined);
+    : { answer: "taken_back", action: "ask.take_back", room, detail, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null });
+  return asked(access, ask.subject?.kind === "account" ? ask.about : null, async () => {
+    const no = await settle();
+    // A yes that was kept and never finished is finished by the next one, which is then told that it was answered.
+    const failed = act === "yes" && no !== "missing" && await kind.finish?.(ask, locals.root);
+    if (!no && failed) throw new GameError(failed, 409);
+    return no;
+  }, name === "refund" ? refundsOf(locals.root) : undefined);
 };

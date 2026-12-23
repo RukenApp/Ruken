@@ -58,8 +58,10 @@ export const words = {
     refund: {
       go: "Ask for your money back", ask: (price: string) => `Get this month's ${price} back?`,
       line: "It goes back to how you paid, and your membership ends now. Extras and season passes stay yours, and can't be refunded.",
-      yes: (price: string) => `Get my ${price} back`, sending: "Sending", failed, retry,
-      done: (price: string) => `${price} is on its way back`, doneLine: "Your membership has ended. " + keeps,
+      yes: (price: string) => `Get my ${price} back`, sending: "Sending", failed, unsure, retry,
+      // The provider said no. Trying again starts a new one.
+      refused: "Your money couldn't go back, so nothing changed. Try again later, or ask Help.",
+      title: "Money back", done: (price: string) => `${price} is on its way back`, doneLine: "Your membership has ended. " + keeps,
       only: "Only membership can be refunded. Extras and season passes can't.",
     },
   },

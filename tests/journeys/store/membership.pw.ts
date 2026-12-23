@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../../../src/lib/words/en.ts";
+import { words as inbox } from "../../../src/lib/words/inbox/en.ts";
 import { words as store } from "../../../src/lib/words/store/en.ts";
 import { PAD, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
@@ -108,6 +109,64 @@ test("a paid member keeps their membership", async ({ page }, info) => {
     await shows(page, "paid");
     expect(await db.premiumMembership.findUnique({ where })).toMatchObject({ state: "active", currentPeriodEnd: until, cancelAt: null });
     expect(await db.membershipCharge.count({ where })).toBe(1);
+  } finally {
+    await release(person);
+  }
+});
+
+test("a membership payment is refunded and extras stay", async ({ page }, info) => {
+  const person = await settingsFixture(page, info, "349");
+  const { db, id } = person, where = { userId: id };
+  const now = new Date(), until = new Date(+now + 20 * 86400000), price = "$9.99";
+  try {
+    await db.premiumMembership.create({ data: {
+      userId: id, provider: "fake", providerSubscriptionId: id, plan: "monthly", state: "active", currentPeriodEnd: until,
+    } });
+    await db.membershipCharge.create({ data: {
+      userId: id, provider: "fake", providerPaymentId: id, cents: 999, periodStart: now, periodEnd: until, paidAt: now,
+    } });
+    const extra = await db.gameExtra.findFirstOrThrow({ where: { code: "frog-island" }, include: { game: { select: { makerUserId: true } } } });
+    const sold = { userId: id, extraId: extra.id, provider: "fake", priceCents: extra.priceCents };
+    const { id: checkoutId } = await db.extraCheckout.create({ data: { ...sold, extraVersion: extra.version, providerSessionId: id, state: "paid", openedAt: now, paidAt: now } });
+    await db.extraPurchase.create({ data: { ...sold, checkoutId, gameId: extra.gameId, makerUserId: extra.game.makerUserId, providerPaymentId: id, boughtAt: now } });
+
+    await plugInPad(page);
+    await openApp(page, "/settings/membership");
+    await shows(page, "paid");
+    await expect(screen(page)).toContainText(w.refund.only);
+    await walkTo(page, button(page, w.refund.go));
+    await pressPad(page, PAD.a);
+    await shows(page, "asking-refund");
+    await expect(page.getByRole("dialog", { name: w.refund.ask(price) })).toContainText(w.refund.line);
+    // Going back asks for nothing, and lands where they were.
+    await pressPad(page, PAD.b);
+    await waitForState(screen(page), "paid");
+    await expect(button(page, w.refund.go)).toBeFocused();
+    expect(await db.membershipRefundIntent.count({ where: { charge: where } })).toBe(0);
+
+    // The money goes back and the answer is lost: trying again says so, and it is still one refund.
+    await page.route("**/api/membership/refund", async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await pressPad(page, PAD.a);
+    await waitForState(screen(page), "asking-refund");
+    await walkTo(page, button(page, w.refund.yes(price)));
+    await pressPad(page, PAD.a);
+    await shows(page, "failed");
+    await expect(page.getByRole("alert")).toHaveText(w.refund.unsure);
+    await walkTo(page, button(page, w.refund.retry));
+    await pressPad(page, PAD.a);
+    await shows(page, "refunded");
+    await expect(page.getByRole("status")).toBeFocused();
+    await expect(screen(page)).toContainText(w.refund.done(price));
+    await expect(button(page, w.again)).toBeVisible();
+    expect(await db.premiumMembership.findUnique({ where })).toMatchObject({ state: "ended" });
+    expect(await db.membershipRefund.findMany({ where })).toMatchObject([{ cents: 999 }]);
+    expect(await db.extraPurchase.count({ where })).toBe(1);
+
+    await openApp(page, "/inbox");
+    await expect(page.getByRole("listitem").filter({ hasText: inbox.refund(price) })).toHaveCount(1);
+    await openApp(page, "/settings/membership");
+    await waitForState(screen(page), "none");
+    await expect(page.getByRole("status")).toContainText(w.not);
   } finally {
     await release(person);
   }

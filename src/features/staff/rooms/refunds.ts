@@ -23,7 +23,7 @@ export async function refundRoom(access: Access, about: string, refunds: Refunds
   const [waits = null] = open ? await refundAsks(access, about) : [];
   if (!open || !allowed) return { open, may: allowed, last: null, step: null, given: null, ask: null, waits };
   const last = (await refunds.payments(about)).sort((a, b) => b.paidAt.getTime() - a.paidAt.getTime())[0];
-  const { step, refundedAt, ask } = await refundsNow(staff, about);
+  const { step, refundedAt, ask } = await refundsNow(staff, about, last?.id);
   return { open, may: allowed, last: last ? { id: last.id, at: last.paidAt.toISOString(), cents: last.cents } : null,
     step: last && ask?.state !== "waiting" ? step : null, given: refundedAt?.toISOString() ?? null, ask, waits };
 }

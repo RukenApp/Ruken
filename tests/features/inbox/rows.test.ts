@@ -69,6 +69,14 @@ it("shows only the report result and accepts its cursor", () => {
   }
 });
 
+it("says what went back, and leads to the membership", () => {
+  const cursor = { at: sample.at, key: "refund:intent1" };
+  expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
+  expect(view({ kind: "refund", extra: { cents: 999 } })).toMatchObject({
+    title: "$9.99 is on its way back", line: "It goes back to how you paid.", href: "/settings/membership", icon: "coin",
+  });
+});
+
 it("links a shared talk to the thread and accepts its cursor", () => {
   const cursor = { key: "talk_shared:send_1", at: sample.at };
   expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);

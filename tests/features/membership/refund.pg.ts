@@ -1,0 +1,219 @@
+import { afterAll, beforeAll, expect, it } from "bun:test";
+import { seed, STORE_PEOPLE } from "../../../scripts/seed-preview.ts";
+import { inboxNew, inboxPage } from "../../../src/features/inbox/inbox.ts";
+import { fakeRefunds } from "../../../src/features/membership/fake-refunds.ts";
+import { finishRefund, finishRefunds, membershipOf, refundsOf, startRefund, type Refunds } from "../../../src/features/membership/membership.ts";
+import { membershipRepository } from "../../../src/features/membership/repository.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+const START = "2026-12-18T00:00:00Z", DAY = 864e5;
+const now = new Date(START), until = new Date(+now + 20 * DAY);
+const root = { auth: { production: false, baseURL: "http://localhost", secret: "" }, payments: { webhookSecret: "", apiKey: "", merchantId: "", environment: "" } };
+const paid = { state: "paid" as const, cents: 999, until: until.toISOString(), renews: true, back: 999 };
+const refunded = { result: { state: "refunded" as const, cents: 999 } };
+type Answer = Awaited<ReturnType<Refunds["refund"]>>;
+
+let database: TestDatabase, db: TestDatabase["prisma"];
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  await seed(db as unknown as PrismaClient);
+}, 60_000);
+afterAll(async () => { await database?.stop(); });
+
+/** The service with the fake provider. `answers` are what the provider says before it is itself again. */
+function setUp(...answers: ((key: string) => Promise<Answer>)[]) {
+  const clock = new TestClock(START), rows = membershipRepository(db), fake = fakeRefunds(rows), keys: string[] = [];
+  const port: Refunds = { ...fake, refund: (paymentId, key) => {
+    keys.push(key);
+    return answers.shift()?.(key) ?? fake.refund(paymentId, key);
+  } };
+  return { clock, rows, port, keys, service: membershipOf(root, rows, clock, undefined, port) };
+}
+const lost = () => Promise.reject(new Error("no answer"));
+
+const charge = (userId: string, id = "charge-" + userId, periodStart = now, periodEnd = until) => db.membershipCharge.create({ data: {
+  id, userId, provider: "fake", providerPaymentId: "pay:" + id, cents: 999, periodStart, periodEnd, paidAt: periodStart } });
+/** Someone who pays, with one payment for the days they are in. */
+async function member(userId: string, row: object = {}) {
+  await db.user.create({ data: { id: userId, email: userId + "@test.ruken.invalid", name: "Dana" } });
+  await db.premiumMembership.create({ data: {
+    userId, provider: "fake", providerSubscriptionId: "sub:" + userId, plan: "monthly", state: "active", currentPeriodEnd: until, ...row } });
+  await charge(userId);
+}
+/** A payment of theirs that went back at that moment. */
+async function before(userId: string, at: Date) {
+  const { id } = await charge(userId, "old-" + userId, new Date(+at - DAY), at);
+  await db.membershipRefund.create({ data: { id: "refund-" + userId, chargeId: id, userId, cents: 999, at } });
+}
+const kept = async (userId: string) => ({
+  started: await db.membershipRefundIntent.findMany({ where: { charge: { userId } } }),
+  refunds: await db.membershipRefund.findMany({ where: { userId } }),
+  lines: await db.staffRecord.findMany({ where: { subjectId: userId } }),
+  membership: await db.premiumMembership.findUniqueOrThrow({ where: { userId } }),
+});
+
+it("gives this month's payment back once, ends the membership and tells the member once", async () => {
+  const { clock, service, keys } = setUp(), userId = "payer";
+  await member(userId);
+  expect(await service.mine(userId)).toEqual(paid);
+  expect(await Promise.all([service.refund(userId), service.refund(userId)])).toEqual([refunded, refunded]);
+  const after = await kept(userId);
+  expect(after).toMatchObject({ started: [], refunds: [{ chargeId: "charge-" + userId, cents: 999, at: now }], membership: { state: "ended", cancelAt: now },
+    lines: [{ actor: "system", actorId: null, action: "refund.done", room: "find", at: now, detail: { cents: 999 } }] });
+  // However often it was asked, the provider got one key, and the refund keeps it.
+  expect(new Set(keys)).toEqual(new Set([after.refunds[0]!.id]));
+
+  // A press whose answer was lost is sent again later, and finds it.
+  clock.advance(DAY);
+  expect(await service.refund(userId)).toEqual(refunded);
+  expect(await service.mine(userId)).toEqual({ state: "none", before: true });
+  expect(await kept(userId)).toEqual(after);
+  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
+    const reader = { userId, ageBand: "adult" as const }, options = { clock, opensAt: null };
+    expect((await inboxPage(reader, options)).rows).toMatchObject([{ kind: "refund", at: now.toISOString(), extra: { cents: 999 } }]);
+    expect(await inboxNew(reader, options)).toBe(1);
+    return new Response();
+  } });
+});
+
+it("lets a member have one back 12 months after the last, to the day", async () => {
+  const { service, keys } = setUp(), year = new Date("2025-12-18T00:00:00Z");
+  for (const [userId, at, back] of [["on-the-day", year, 999], ["too-soon", new Date(+year + 1), 0]] as const) {
+    await member(userId);
+    await before(userId, at);
+    expect(await service.mine(userId)).toEqual({ ...paid, back });
+  }
+  const was = await kept("too-soon");
+  expect(await service.refund("too-soon")).toEqual({ result: { ...paid, back: 0 } });
+  expect([await kept("too-soon"), keys]).toEqual([was, []]);
+  expect(await service.refund("on-the-day")).toEqual(refunded);
+});
+
+it("asks nobody for a member who cancelled, a free one, an older payment, or one with another refund on its way", async () => {
+  const { service, keys } = setUp(), canceling = { state: "canceling", until: until.toISOString() };
+  await member("cancelled", { state: "canceling", cancelAt: until });
+  await member("free", { isBetaFree: true, provider: "beta" });
+  await member("renewed", { currentPeriodEnd: new Date(+until + DAY) });
+  await charge("renewed", "next-renewed", new Date(+now + DAY), new Date(+until + DAY));
+  await member("busy");
+  const { id: chargeId } = await charge("busy", "old-busy", new Date(+now - 30 * DAY), now);
+  await db.membershipRefundIntent.create({ data: { chargeId, line: {}, askedAt: now } });
+  for (const [userId, result] of [["cancelled", canceling], ["free", { state: "free" }],
+    ["renewed", { ...paid, until: new Date(+until + DAY).toISOString(), back: 0 }], ["busy", { ...paid, back: 0 }]] as const) {
+    const was = await kept(userId);
+    expect(await service.refund(userId), userId).toEqual({ result } as never);
+    expect(await kept(userId)).toEqual(was);
+  }
+  expect(keys).toEqual([]);
+  await db.membershipRefundIntent.deleteMany({ where: { chargeId } });
+});
+
+it("leaves a free membership alone when staff send back a payment from before it", async () => {
+  const { clock, rows, port } = setUp();
+  await member("rejoined", { isBetaFree: true, provider: "beta" });
+  await charge("rejoined", "old-rejoined", new Date(+now - 30 * DAY), now);
+  const { membership } = await kept("rejoined");
+  for (const chargeId of ["old-rejoined", "charge-rejoined"]) {
+    expect(await db.$transaction(tx => startRefund(tx, { userId: "rejoined", chargeId, line: { at: now, actor: "system", action: "refund.done", room: "find" } }))).toBeNull();
+    expect(await finishRefund(port, chargeId, rows, clock)).toBe("refunded");
+  }
+  expect((await kept("rejoined")).membership).toEqual(membership);
+  // A payment goes back once, and only to the one who paid it.
+  for (const [userId, no] of [["rejoined", "already"], ["payer", "missing"]] as const)
+    expect(await db.$transaction(tx => startRefund(tx, { userId, chargeId: "old-rejoined", line: { at: now, actor: "system", action: "refund.done", room: "find" } }))).toBe(no);
+});
+
+it.each(["the next press", "the hourly run"])("finishes a refund whose answer was lost, with the same key: %s", async who => {
+  const { clock, rows, port, service, keys } = setUp(lost), userId = who.replaceAll(" ", "-");
+  await member(userId);
+  await expect(service.refund(userId)).rejects.toThrow("no answer");
+  const { started, refunds, lines, membership } = await kept(userId);
+  expect([started.length, refunds, lines, membership.state]).toEqual([1, [], [], "active"]);
+  // They can still press, and it is the same refund.
+  expect(await service.mine(userId)).toEqual(paid);
+  if (who === "the next press") expect(await service.refund(userId)).toEqual(refunded);
+  else await finishRefunds(port, rows, clock);
+  expect(await kept(userId)).toMatchObject({ started: [], refunds: [{ id: started[0]!.id }], lines: [{ action: "refund.done" }], membership: { state: "ended" } });
+  expect(keys).toEqual([started[0]!.id, started[0]!.id]);
+});
+
+it("the hourly run tries every refund, says when one still has no answer, and forgets none while refunds are off", async () => {
+  const { clock, rows, port, service } = setUp(lost, lost, lost);
+  for (const id of ["first", "second"]) {
+    await member(id);
+    await expect(service.refund(id)).rejects.toThrow("no answer");
+    clock.advance(1);
+  }
+  await finishRefunds(refundsOf({ auth: { ...root.auth, production: true } }, rows), rows, clock);
+  expect([(await kept("first")).started.length, (await kept("second")).started.length]).toEqual([1, 1]);
+  // The account can be deleted before its refund is finished. The money still goes back.
+  await db.user.update({ where: { id: "second" }, data: { status: "deleted" } });
+  await expect(finishRefunds(port, rows, clock)).rejects.toThrow("Refunds with no answer");
+  expect([(await kept("first")).started.length, (await kept("second")).refunds.length]).toEqual([1, 1]);
+  await finishRefunds(port, rows, clock);
+  expect((await kept("first")).refunds).toHaveLength(1);
+});
+
+it("a no changes nothing, and the next try has a key of its own", async () => {
+  const { service, keys } = setUp(async () => "refused"), userId = "refused";
+  await member(userId);
+  const was = await kept(userId);
+  expect(await service.refund(userId)).toBe(409);
+  expect([await kept(userId), await service.mine(userId)]).toEqual([was, paid]);
+  expect(await service.refund(userId)).toEqual(refunded);
+  expect(new Set(keys).size).toBe(2);
+});
+
+it("a first try that answers late leaves a newer refund alone and writes nothing", async () => {
+  const { promise: late, resolve } = Promise.withResolvers<Answer>(), { promise: asked, resolve: has } = Promise.withResolvers<void>();
+  const { service, keys } = setUp(() => { has(); return late; }, async () => "refused", lost), userId = "late";
+  await member(userId);
+  const first = service.refund(userId);
+  await asked;
+  expect(await service.refund(userId)).toBe(409);
+  await expect(service.refund(userId)).rejects.toThrow("no answer");
+  const newer = await kept(userId);
+  expect(newer.started).toMatchObject([{ id: keys[2]! }]);
+  expect(keys[2]).not.toBe(keys[0]);
+  resolve("refunded");
+  expect(await first).toBe(409);
+  expect(await kept(userId)).toEqual(newer);
+});
+
+it("holds nothing locked while the provider is asked", async () => {
+  const userId = "unlocked";
+  const { service } = setUp(async key => {
+    await db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE NOWAIT`;
+      await tx.$queryRaw`SELECT id FROM "PremiumMembership" WHERE "userId" = ${userId} FOR UPDATE NOWAIT`;
+      await tx.$queryRaw`SELECT id FROM "MembershipRefundIntent" WHERE id = ${key} FOR UPDATE NOWAIT`;
+    });
+    return "refunded";
+  });
+  await member(userId);
+  expect(await service.refund(userId)).toEqual(refunded);
+});
+
+it("offers nothing in production, to an account that is leaving, or after ten presses in an hour", async () => {
+  const rows = membershipRepository(db), off = membershipOf({ ...root, auth: { ...root.auth, production: true } }, rows, new TestClock(START)), { service, keys } = setUp();
+  await member("live");
+  expect(await off.mine("live")).toEqual({ ...paid, back: 0 });
+  expect(await off.refund("live")).toEqual({ result: { ...paid, back: 0 } });
+  await member("leaving");
+  await db.user.update({ where: { id: "leaving" }, data: { status: "pending_deletion" } });
+  expect(await service.refund("leaving")).toBe(404);
+  for (let i = 0; i < 10; i++) await service.press("live", "keep");
+  expect(await service.refund("live")).toEqual({ limited: expect.any(Number) });
+  expect([(await kept("live")).started, (await kept("leaving")).started, keys]).toEqual([[], [], []]);
+});
+
+it("leaves every extra with the member who had their money back", async () => {
+  const userId = STORE_PEOPLE[1]!.id, extras = await db.extraPurchase.findMany({ where: { userId }, orderBy: { id: "asc" } });
+  expect(extras.length).toBeGreaterThan(0);
+  expect(await membershipOf(root, membershipRepository(db)).refund(userId)).toEqual(refunded);
+  expect(await db.extraPurchase.findMany({ where: { userId }, orderBy: { id: "asc" } })).toEqual(extras);
+});

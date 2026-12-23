@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { POST as checkout } from "../../../src/routes/api/membership/checkout/+server.ts";
 import { POST as cancel } from "../../../src/routes/api/membership/cancel/+server.ts";
 import { POST as keep } from "../../../src/routes/api/membership/keep/+server.ts";
+import { POST as refund } from "../../../src/routes/api/membership/refund/+server.ts";
 import { POST as webhook } from "../../../src/routes/webhooks/coinflow/+server.ts";
 import { load } from "../../../src/routes/join/+layout.server.ts";
 
@@ -23,7 +24,7 @@ it("checks origin and session before parsing a beta join", async () => {
   }
 });
 
-it.each([["cancel", cancel], ["keep", keep]] as const)("%s checks origin, session and shape before anything is read", async (name, POST) => {
+it.each([["cancel", cancel], ["keep", keep], ["refund", refund]] as const)("%s checks origin, session and shape before anything is read", async (name, POST) => {
   const url = new URL("/api/membership/" + name, origin), json = "application/json", key = crypto.randomUUID();
   for (const [from, signedIn, type, body, id, status] of [
     [null, true, json, "{}", key, 403], ["https://other.invalid", true, json, "{}", key, 403], [origin, false, json, "{}", key, 401],

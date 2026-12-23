@@ -14,7 +14,7 @@ beforeAll(async () => { database = await startTestDatabase(); });
 afterAll(async () => { await database?.stop(); });
 
 const read = (userId: string) => database.prisma.premiumMembership.findUniqueOrThrow({ where: { userId } });
-const paid: Mine = { state: "paid", cents: 999, until: end, renews: true };
+const paid: Mine = { state: "paid", cents: 999, until: end, renews: true, back: 999 };
 const canceling: Mine = { state: "canceling", until: end };
 const gone: Mine = { state: "none", before: true };
 
@@ -134,7 +134,7 @@ it("a cancel after a failed payment ends on the day they already had, and Keep r
   const { clock, service } = setUp(), userId = "failing";
   await member(userId, { state: "past_due", pastDueSince: now });
   const pauses = new Date(+now + PAST_DUE_GRACE_MS);
-  const failing: Mine = { state: "paid", cents: 999, until: pauses.toISOString(), renews: false };
+  const failing: Mine = { state: "paid", cents: 999, until: pauses.toISOString(), renews: false, back: 999 };
   expect(await service.mine(userId)).toEqual(failing);
   expect(await service.press(userId, "cancel")).toEqual({ result: { state: "canceling", until: pauses.toISOString() } });
   // Keep gives the same days back and forgets no failed payment, so it promises no next one.

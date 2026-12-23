@@ -83,6 +83,35 @@ test("changing your mind sends nothing and goes back to the same place", async (
   expect(sent).toEqual([]);
 });
 
+test("a refund says what each answer means, and leaving it cancels and keeps nothing", async ({ page }) => {
+  const sent = await open(page, "smem refund", [500, 409, 429, { state: "refunded", cents: 999 }]);
+  await button(page, "Ask for your money back").dblclick();
+  await waitForState(screen(page), "asking-refund");
+  await button(page, "Keep my membership").click();
+  await waitForState(screen(page), "paid");
+  await expect(button(page, "Ask for your money back")).toBeFocused();
+  expect(sent).toEqual([]);
+
+  await button(page, "Ask for your money back").click();
+  await button(page, "Get my $9.99 back").click();
+  for (const says of ["We couldn't tell if that went through.", "Your money couldn't go back, so nothing changed.", "Too many tries."]) {
+    await expect(page.getByRole("alert")).toContainText(says);
+    await button(page, "Try again").click();
+  }
+  await waitForState(screen(page), "refunded");
+  await expect(page.getByRole("status")).toBeFocused();
+  await expect(page.getByRole("status")).toContainText("$9.99 is on its way back");
+  await expect(button(page, "Join again")).toBeVisible();
+  expect(sent).toEqual(Array(4).fill("refund {}"));
+});
+
+test("nobody is offered money that can't go back", async ({ page }) => {
+  await open(page, "smem paid", []);
+  await expect(button(page, "Cancel membership")).toBeVisible();
+  await expect(button(page, "Ask for your money back")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).not.toContainText("can be refunded");
+});
+
 test.describe("in Auckland", () => {
   test.use({ timezoneId: "Pacific/Auckland" });
   test("the last day is the one it is where the person is", async ({ page }) => {
