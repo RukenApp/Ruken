@@ -3,8 +3,10 @@ import { GAMES, seed, WEEK_PERSON } from "../../../scripts/seed-preview.ts";
 import type { StaffJob, Tick } from "../../../src/features/staff/jobs.ts";
 import reasons from "../../../src/features/checks/library/send-back-reasons.json" with { type: "json" };
 import { CALLS, pastCases } from "../../../src/features/staff/repository.ts";
+import { told } from "../../../src/features/staff/record-lines.ts";
 import type { PracticeAnswer, PracticeView, WeekView } from "../../../src/features/staff/rooms/first-week.browser.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
@@ -87,10 +89,10 @@ async function everything(...but: string[]) {
 }
 
 it("knows for every line a press writes whether it is a call to look over", () => {
-  // Work on the team, the door, the record, the queue and the settings. Nobody looks those over. The Owner answers every child
-  // safety lock in its own room, so that is looked over there. An account is closed for good only once a second person
+  // Work on the team, the door, the record, the queue and the settings. Nobody looks those over. What is
+  // done with a locked picture is the Owner's alone. An account is closed for good only once a second person
   // said yes.
-  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\./, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^child_safety\./, /^account\.ban$/, /^refund\.ask$/, /^owner\./];
+  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\./, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^child_safety\.(?!lock$)/, /^account\.ban$/, /^refund\.ask$/, /^owner\./];
   const actions = [...new Set(presses.flatMap(({ lines }) => Object.keys(lines)))];
   expect(actions.filter(action => CALLS.includes(action) === others.some(other => other.test(action)))).toEqual([]);
 });
@@ -111,6 +113,17 @@ it("lists each call to look over, and keeps what was said about it once", async 
   const looks = (await myWeek(kai)).calls.map(({ look }) => look);
   expect(looks).toEqual([{ by: "Test Staff Lead", agreed: false, why: expect.stringContaining("Take it down.") }, { by: "Test Staff Owner", agreed: true, why: null }]);
   expect(JSON.stringify(await db.staffLookOver.findMany()) + JSON.stringify(await db.staffRecord.findMany())).not.toContain("kai@example.test");
+});
+
+it("lists a picture someone locked with who and why alone, and nothing that leads to it", async () => {
+  const kai = await learner(), subjectId = "picturethatwaslocked", call = await callBy(db, kai.id, { action: "child_safety.lock", subjectKind: "photo", subjectId, detail: { case: "thelockedcase" } });
+  const { calls } = await weekOf(leader, kai.id);
+  expect(calls).toMatchObject([{ id: call, href: null, look: null, line: { action: "child_safety.lock", about: { kind: "photo", name: null }, reasons: [] } }]);
+  expect(calls[0]!.post).toBeUndefined();
+  expect(told(calls[0]!.line, pickStaffWords("en")).said).toBe("Kai locked a picture: it could harm a child");
+  expect(JSON.stringify(calls)).not.toMatch(/picturethatwaslocked|thelockedcase|media/);
+  expect((await lookOver(leader, call, { agreed: true })).status).toBe(200);
+  expect((await weekOf(leader, kai.id)).calls[0]!.look).toMatchObject({ agreed: true });
 });
 
 it("lets one of two people at once look a call over", async () => {

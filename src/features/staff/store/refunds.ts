@@ -39,11 +39,14 @@ export type RefundRefusal = "missing" | "asked" | "already" | "changed" | "refus
 /** `step` is what the screen said would happen. `code` is the reason that was picked, and `why` is how it reads. */
 export type RefundOrder = { about: string; step: RefundStep; paid: { id: string; cents: number } | undefined; code: string; why: string };
 
+/** Whether the member is still here to give anything back to. */
+export const memberThere = async (tx: Tx, id: string) => !!await tx.user.count({ where: { id, status: { not: "deleted" } } });
+
 /** Refunds one payment, or asks Money to. Two presses on one member take turns, so the second one sees the first. */
 export const refundPayment = (receipt: Parameters<typeof pressOnce>[0], by: By, order: RefundOrder, refunds: Refunds,
   refuse: (no: RefundRefusal) => 404) => pressOnce(receipt, by, order.about, refuse, async (tx, at): Promise<RefundRefusal | null> => {
   const { about, step, paid, code, why } = order;
-  if (!await tx.user.count({ where: { id: about, status: { not: "deleted" } } })) return "missing";
+  if (!await memberThere(tx, about)) return "missing";
   if (await tx.staffAsk.count({ where: { ...askAbout(about), answer: null } })) return "asked";
   if (!paid) return "already";
   if ((await stepNow(tx, by, about, at)).step !== step) return "changed";

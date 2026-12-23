@@ -167,6 +167,36 @@ test("a picture on someone's page is locked from their account", async ({ page, 
   }
 });
 
+test("a picture is locked from a report on its page, and the report is decided right after", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "844"), checker = await staff(page, info, "850"), { db } = checker, headers = { origin: info.project.use.baseURL! };
+  const tag = crypto.randomUUID().slice(0, 8), reporter = await db.user.create({ data: { name: "Reporter " + tag, email: "reporter-" + tag + "@test.ruken.invalid" } });
+  try {
+    const held = await fern.photo("unsure"), at = new Date();
+    expect((await page.request.post("/api/staff/held/" + held.id, { headers, data: { do: "show" } })).status()).toBe(204);
+    await db.pageReport.create({ data: { userId: reporter.id, pageUserId: fern.id, reason: "copied", madeAt: at, changedAt: at } });
+    await openApp(page, "/staff/reports/page/" + fern.path.slice(2));
+    const room = page.locator('[data-staff-room="reports"]'), tile = page.locator("[data-put-up]"), shown = room.locator(`img[src="/media/${held.key}"]`);
+    await waitForState(room, "rest");
+    await expect(shown).not.toHaveCount(0);
+    await press(tile, "Lock it: it could harm a child").click();
+    await press(page.getByRole("dialog", { name: "Could it harm a child?" }), "Yes, lock it").click();
+    // The page reads the case again by itself. It still says what was locked, and has the focus there.
+    await expect(shown).toHaveCount(0);
+    await expect(tile.locator("[data-locked=photo]")).toContainText("Locked. It's first in the owner's list. Tell them now.");
+    await expect(tile.locator("[data-locked=photo]")).toBeFocused();
+    await check(page);
+    await press(room, "Leave it up").click();
+    await press(page.getByRole("dialog"), "Leave it up").click();
+    await waitForState(room, "done");
+  } finally {
+    await db.moderationNotice.deleteMany({ where: { userId: reporter.id } });
+    await db.pageReport.deleteMany({ where: { userId: reporter.id } });
+    await db.user.delete({ where: { id: reporter.id } });
+    await fern.finish();
+    await checker.finish();
+  }
+});
+
 /** Locks a picture that is up, calls it a mistake, and lets it show again. One with no check is as they all were before checks. */
 async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: boolean, areas: [string, string]) {
   const fern = await maker(browser, info, areas[0]), checker = await staff(page, info, areas[1]), { db } = checker;

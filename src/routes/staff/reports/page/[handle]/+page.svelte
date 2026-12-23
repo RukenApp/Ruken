@@ -4,4 +4,5 @@
   let { data }: PageProps = $props();
 </script>
 
-{#key data.view}<PageCase view={data.view} />{/key}
+<!-- One case keeps its place when it is read again, as after a picture on it was locked. -->
+{#key data.view.handle}<PageCase view={data.view} />{/key}

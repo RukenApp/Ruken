@@ -405,6 +405,7 @@ export const words = {
     line: "The payment goes back the way they paid. Their membership ends now. They can join again any time.",
     reasons: { twice: "Charged twice", asked: "They asked in a help chat", mistake: "Our mistake", other: "Something else" },
     go: (amount: string) => `Refund ${amount}`, no: "Don't", done: (amount: string) => `Refunded ${amount}.`, already: "This payment was already refunded.",
+    deleted: "That account was deleted, so there's nothing to refund.",
     failed: "The refund didn't go through. Nothing changed. Try again.",
     askTitle: (name: string) => `Ask Money to refund ${name}?`, askLine: "They had a refund in the last 12 months, so this one goes to a Money person.",
     askHint: "Nothing is refunded until Money says yes. " + inRecord, ask: "Ask Money", asked: "We asked Money. The answer shows here.",

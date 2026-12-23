@@ -16,16 +16,21 @@
 
   type Kind = PutUp["kind"];
   export interface Sample { ask?: Kind; locked?: Kind; failed?: Kind; src?: string }
-  let { account, name, pictures, room, owner, blocked = false, asking = $bindable(false), sample }: {
+  let { account, name, pictures, room, owner, blocked = false, asking = $bindable(false), onlocked, sample }: {
     account: string; name: string; pictures: PutUp[]; /** The room it stands in, for the record. */ room: "find" | "reports";
     /** The Owner looks, who reports it themselves. */ owner: boolean;
-    /** Another card is over the page. */ blocked?: boolean; /** This one's card is. */ asking?: boolean; /** For the catalogue. */ sample?: Sample;
+    /** Another card is over the page. */ blocked?: boolean; /** This one's card is. */ asking?: boolean;
+    /** One was locked, so what else the page shows of it is old. */ onlocked?: () => void; /** For the catalogue. */ sample?: Sample;
   } = $props();
   const words = pickStaffWords(getWords().locale), { held: w, shell } = words;
   const first = untrack(() => sample);
-  let ask = $state(first?.ask), busy = $state<Kind | undefined>();
-  let locked = $state<Kind[]>(first?.locked ? [first.locked] : []), said = $state<Partial<Record<Kind, string>>>(first?.failed ? { [first.failed]: words.failed } : {});
+  const has = (kind?: Kind) => untrack(() => pictures.find(one => one.kind === kind));
+  let ask = $state.raw(has(first?.ask)), busy = $state<Kind | undefined>();
+  /** The ones locked here. They stay, to say so, once the page is read again without them. */
+  let locked = $state.raw([has(first?.locked)].filter(one => !!one)), said = $state<Partial<Record<Kind, string>>>(first?.failed ? { [first.failed]: words.failed } : {});
   let opener: HTMLElement | null = null, tile = $state<HTMLElement>();
+  const isLocked = (key: string) => locked.some(one => one.key === key);
+  const shown = $derived([...locked, ...pictures.filter(({ key }) => !isLocked(key))].sort((a, b) => Number(b.kind === "photo") - Number(a.kind === "photo")));
   $effect.pre(() => { asking = !!ask; });
 
   async function close() {
@@ -34,40 +39,43 @@
     await tick();
     opener?.focus();
   }
-  async function lock({ kind, key }: PutUp) {
+  async function lock(picture: PutUp) {
+    const { kind, key } = picture;
     ask = undefined;
     busy = kind;
     said[kind] = undefined;
     try {
       const { ok, status } = await send("/api/staff/child-safety", { method: "POST", body: { account, kind, key, room } },
         ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
-      if (ok) locked.push(kind);
+      if (ok) locked = [...locked, picture];
       else said[kind] = status === 409 || status === 422 ? words.childSafety.replaced : status === 429 ? shell.limited : words.failed;
     } catch { said[kind] = words.failed; }
     busy = undefined;
     await tick();
     (tile?.querySelector<HTMLElement>(`[data-locked="${kind}"]`) ?? opener)?.focus();
+    if (isLocked(key)) onlocked?.();
   }
 </script>
 
-{#if pictures.length}
+{#if shown.length}
   <div bind:this={tile} data-put-up inert={blocked || !!ask}>
     <Tile title={words.childSafety.putUp}>
-      {#each pictures as { kind, key } (kind)}
+      {#each shown as picture (picture.key)}
+        {@const { kind, key } = picture}
         <p><b>{w[kind](name)}</b></p>
-        {#if locked.includes(kind)}<p role="status" tabindex="-1" data-locked={kind}>{owner ? w.lockedOwner : w.locked}</p>
+        {#if isLocked(key)}<p role="status" tabindex="-1" data-locked={kind}>{owner ? w.lockedOwner : w.locked}</p>
         {:else}
           <BlurredPicture src={first?.src ?? "/media/" + key} title={w[kind](name)} />
           {#if said[kind]}<FieldError text={said[kind]} />{/if}
           <Button wide variant="remove" state={busy === kind ? "busy" : busy ? "disabled" : "rest"} busyWord={shell.saving}
-            onclick={event => { opener = event.currentTarget as HTMLElement; ask = kind; }}>{w.lock}</Button>
+            onclick={event => { opener = event.currentTarget as HTMLElement; ask = picture; }}>{w.lock}</Button>
         {/if}
       {/each}
     </Tile>
   </div>
 {/if}
 {#if ask}
-  {@const about = pictures.find(({ kind }) => kind === ask)!}
+  {@const about = ask}
   <ReasonCard title={w.locking} lines={[w[about.kind](name), w.lockLine, owner ? w.lockNextOwner : w.lockNext]} go={w.lockYes} onclose={close} onpick={() => lock(about)} />
 {/if}
 

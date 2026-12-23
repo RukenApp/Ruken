@@ -183,6 +183,16 @@ it("lets Money say yes from the Desk or the account, once, and gives that one pa
   expect(await desk(money)).toEqual([]);
 });
 
+it("gives nothing back on a yes when the member's account was deleted since", async () => {
+  const id = await member(), help = await atWork(db, kai, "help"), money = await atWork(db, noor, "money"), ask = await asking(help, id);
+  await db.user.update({ where: { id }, data: { status: "deleted" } });
+  const before = await kept(id), yes = await answer(money, ask, { do: "yes" });
+  expect([yes.status, yes.says]).toEqual([409, "That account was deleted, so there's nothing to refund."]);
+  expect(await kept(id)).toEqual(before);
+  // It can still be answered no, so it doesn't wait for ever.
+  expect((await answer(money, ask, { do: "no", why: "They left." })).status).toBe(200);
+});
+
 it("lets someone with the Money tick alone answer, though they can't look anyone up", async () => {
   const id = await member(), help = await atWork(db, kai, "help"), ticked = await atWork(db, theo, "read_only", ["money"]), ask = await asking(help, id);
   expect((await desk(ticked)).map(one => one.id)).toEqual([ask]);

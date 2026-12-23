@@ -1,5 +1,6 @@
 <!-- Xbox Game Pass tiles and the solid decision card, staff.html #report1.page. One reported page and what to do. -->
 <script lang="ts">
+  import { invalidateAll } from "$app/navigation";
   import { tick } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Face from "../../lib/ui/Face.svelte";
@@ -99,7 +100,8 @@
         {/if}
       </Tile>
     </div>
-    <PutUpPictures account={view.userId} name={view.name} pictures={view.pictures} room="reports" owner={view.owner} sample={lock} blocked={!!ask} bind:asking={locking} />
+    <PutUpPictures account={view.userId} name={view.name} pictures={view.pictures} room="reports" owner={view.owner} sample={lock} blocked={!!ask} bind:asking={locking}
+      onlocked={invalidateAll} />
     {#if ask}
       {@const go = ask}
       {@const down = go === "take-down"}

@@ -505,6 +505,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/held.pw.ts` › `picks and lists hold while a decision is on its way`
 - `tests/journeys/staff/child-safety.pw.ts` › `a picture that could harm a child is locked, reported and kept`
 - `tests/journeys/staff/child-safety.pw.ts` › `a picture on someone's page is locked from their account`
+- `tests/journeys/staff/child-safety.pw.ts` › `a picture is locked from a report on its page, and the report is decided right after`
 - `tests/journeys/staff/child-safety.pw.ts` › `a wrong call goes back to Held`
 - `tests/journeys/staff/child-safety.pw.ts` › `a wrong call about a picture with no check goes back to Held`
 - A locked picture is never served or deleted, whatever else is pressed and whenever its account goes: `tests/features/staff/child-safety.pg.ts`. A lock beats every other rule about who may see the file. A picture locked twice keeps when it was sent and that it was up.
