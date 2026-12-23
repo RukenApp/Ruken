@@ -91,7 +91,7 @@ test("Home's blue button is on the first screen at every size, with a game and w
   for (const [address, state, name] of [["/", "game", w.play], [DATABASE_DOWN, "none", w.watch]] as const) {
     await page.setViewportSize(own);
     await open(page, state, address);
-    const main = page.locator("[data-pad-first]");
+    const main = home(page).locator("[data-pad-first]:visible");
     await expect(main).toHaveCount(1);
     await expect(main).toHaveText(name);
     await expect(main).toHaveCSS("background-color", "rgb(0, 110, 184)");
