@@ -13,6 +13,8 @@ import { checkAxe, checkPage } from "../inbox/check-page.ts";
 /** At the top of the page, where the row of buttons isn't over what has scrolled under it. */
 async function check(page: Page) {
   await page.evaluate(() => scrollTo(0, 0));
+  // A card that is still coming in is half see-through.
+  await pageHasSettled(page);
   await checkPage(page);
 }
 /** What to do about a picture that shows a child being harmed is in view wherever the reasons are scrolled to. */
