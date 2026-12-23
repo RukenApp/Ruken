@@ -59,6 +59,8 @@ it.each([
   [{ action: "switch.on", about: { kind: "switch", name: "ai_send_back" } }, "Theo turned on: The AI sends back games with a plain problem"],
   [{ action: "switch.off", about: { kind: "switch", name: "gone_since" } }, "Theo turned off: a switch"],
   [{ action: "ask.make", about: { kind: "switch", name: "sign_ups" } }, "Theo asked for a second yes: New sign-ups"],
+  [{ action: "ask.refuse", about: { kind: "account", name: "Dana" } }, "Theo said no: Dana"],
+  [{ action: "refund.done", about: { kind: "account", name: "Dana" } }, "Theo refunded Dana"],
   [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],
   [{ action: "owner.away", about: null, agreed: false }, "Theo came back"],
   [{ action: "ask.make", about: null, cents: 60_000 }, "Theo asked for a second yes: an AI limit of $600"],
