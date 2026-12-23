@@ -326,3 +326,74 @@ it("links a call about an account to that account", async () => {
   const kai = await learner(), about = await writer(), call = await callBy(db, kai.id, { action: "report.page.take_down", subjectKind: "page", subjectId: about });
   expect((await weekOf(leader, kai.id)).calls.map(({ id, href }) => [id, href])).toEqual([[call, "/staff/accounts/" + about]]);
 });
+
+/** A lock that stands on something, with the thing itself left there, to show that the case alone keeps it out. Call it for a wrong call. */
+const locked = async (about: { subjectId?: string; key?: string; uploaderId?: string }) => {
+  const { id } = await db.childSafetyCase.create({ data: { kind: "photo", subjectId: ref(), key: "photos/" + ref() + ".jpg", lockedKey: "locked/" + ref() + ".jpg", wasUp: true, uploaderId: ref(), facts: {}, lockedAt: new Date(), lockedById: lead, ...about } });
+  return () => db.childSafetyCase.update({ where: { id }, data: { notHarmAt: new Date(), notHarmById: owner.id } });
+};
+/** One of each kind of thing a call can be about, all by one person, and a call about each by `by`. */
+async function oneOfEach(by: string, at = new Date(Date.now() - 1000)) {
+  const ownerId = await writer(), name = () => crypto.randomUUID().replaceAll("-", "").slice(0, 16), [photoKey, bannerKey] = ["photos/" + name() + ".jpg", "pages/banners/" + name() + ".png"], handle = "mo-" + ref().slice(0, 12);
+  const page = await db.makerPage.create({ data: { id: ref(), userId: ownerId, handle, name: "Mo", photoKey, extra: { create: { bannerKey, changedAt: before } } } as never });
+  const { id: linkId } = await db.pageLink.create({ data: { id: ref(), pageId: page.id, kind: "link", title: "My site", url: "https://media.example/", position: 0 } as never });
+  const check = async (kind: string, key: string) => (await db.mediaCheck.create({ data: { id: ref(), ownerId, kind, key, state: "shown", at, decidedAt: at } as never })).id;
+  const review = async (words: string, more: object = {}) => (await db.playerReview.create({ data: { id: ref(), gameId: GAMES[1].id, userId: await writer(), stars: 2, words, playedSeconds: 1200, ...written, ...more } as never })).id;
+  const answered = await review("Fine."), thread = await db.helpThread.findFirstOrThrow();
+  await db.reviewAnswer.create({ data: { reviewId: answered, userId: ownerId, words: "Thanks.", ...written } as never });
+  const things = [["talk", await talkBy(ownerId)], ["reply", await replyBy(await talkBy(), ownerId)], ["review", await review("Slow.", { userId: ownerId })], ["answer", answered],
+    ["message", (await db.helpMessage.create({ data: { id: ref(), threadId: thread.id, userId: ownerId, words: "It won't start.", fromMaker: false, madeAt: at } as never })).id],
+    ["link", await check("link", linkId), linkId], ["photo", await check("photo", photoKey), photoKey], ["banner", await check("banner", bannerKey), bannerKey], ["game", "seed-game-soon"]] as const;
+  const action = (kind: string) => kind === "message" ? "report.message.leave_up" : kind === "game" ? "game.let_in" : ["link", "photo", "banner"].includes(kind) ? "held.show" : "report.post.leave_up";
+  const calls = [];
+  for (const [kind, id, key] of things) calls.push({ kind, id, key, call: await callBy(db, by, { action: action(kind), subjectKind: kind, subjectId: id, at }) });
+  return { ownerId, photoKey, handle, calls };
+}
+
+it("shows nothing of what is locked on the card, and says no more of it than of a thing that is gone", async () => {
+  const kai = await learner(), { calls } = await oneOfEach(kai.id), rows = async () => (await weekOf(leader, kai.id)).calls;
+  const thing = ({ post, page, href }: WeekView["calls"][number]) => post ?? page ?? href, of = (rows: WeekView["calls"], call: string) => rows.find(({ id }) => id === call)!;
+  for (const { kind, id, key, call } of calls) {
+    const before = of(await rows(), call), mine = of((await myWeek(kai)).calls, call);
+    expect([kind, thing(before)]).toEqual([kind, expect.anything()]);
+    for (const about of [{ subjectId: id }, ...key ? [{ key }] : []]) {
+      const wrong = await locked(about), now = of(await rows(), call);
+      // The line, and nothing about what is there or why it isn't. The person's own page, which links a game, says the same.
+      expect([kind, now]).toEqual([kind, { id: call, look: null, line: before.line, href: null }]);
+      expect([kind, of((await myWeek(kai)).calls, call)]).toEqual([kind, now]);
+      await wrong();
+      // One locked by mistake is as it was.
+      expect([kind, of(await rows(), call), of((await myWeek(kai)).calls, call)]).toEqual([kind, before, mine]);
+    }
+  }
+});
+
+it("shows nothing of a picture once the press locks it", async () => {
+  const kai = await learner(), { calls, ownerId, photoKey, handle } = await oneOfEach(kai.id), { call } = calls.find(({ kind }) => kind === "photo")!;
+  const { POST } = await import("../../../src/routes/api/staff/child-safety/+server.ts"), read = async () => (await weekOf(leader, kai.id)).calls.find(({ id }) => id === call)!;
+  await root.files.put(photoKey, new Uint8Array([255, 216, 255]));
+  expect((await read()).page).toBe("/@" + handle);
+  expect((await inside(async () => POST(event(leader, "POST", {}, { room: "find", account: ownerId, kind: "photo", key: photoKey })))).status).toBe(204);
+  const row = await read();
+  expect([row.page, row.post, row.href]).toEqual([undefined, undefined, null]);
+  expect((await myWeek(kai)).calls.find(({ id }) => id === call)).toEqual(row);
+  expect(JSON.stringify(await weekOf(leader, kai.id))).not.toMatch(/child_safety|locked/);
+});
+
+it("teaches nothing that is locked, and nothing by someone who put up what is", async () => {
+  const kai = await learner(), { ownerId, calls } = await oneOfEach(lead, new Date(Date.now() + 20_000)), taught = calls.filter(({ kind }) => ["talk", "reply", "review", "answer", "game"].includes(kind));
+  const under = await called("reply", await replyBy(await talkBy(ownerId))), seen = async () => (await cases(kai)).map(({ id }) => id);
+  expect(await seen()).toEqual(expect.arrayContaining([under, ...taught.map(({ call }) => call)]));
+  for (const { kind, id, call } of taught) {
+    const wrong = await locked({ subjectId: id });
+    expect([kind, (await seen()).includes(call)]).toEqual([kind, false]);
+    await wrong();
+    expect([kind, (await seen()).includes(call)]).toEqual([kind, true]);
+  }
+  const { makerUserId } = await db.game.findUniqueOrThrow({ where: { id: "seed-game-soon" } });
+  await locked({ uploaderId: ownerId });
+  const wrong = await locked({ uploaderId: makerUserId }), left = await seen();
+  expect([under, ...taught.map(({ call }) => call)].filter(id => left.includes(id))).toEqual([]);
+  await wrong();
+  expect(await seen()).toContain(taught.at(-1)!.call);
+});

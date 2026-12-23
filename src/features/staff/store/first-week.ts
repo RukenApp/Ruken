@@ -1,6 +1,7 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { lockedAmong } from "../../childsafety/childsafety.ts";
 import { appendRecord, blot, recordLines, type Press, type RecordLine, type StaffJob } from "../../record/record.ts";
 import { lockStanding, stillOnStaff, type Presser, type TeamRefusal } from "../repository.ts";
 import { heldAt } from "./team.ts";
@@ -67,7 +68,8 @@ export async function openCases(lines: RecordLine[], accounts: boolean): Promise
     db.game.findMany({ where: { id: about("game"), state: { in: ["live", "waiting", "taken_off", "sent_back"] } }, select: { id: true, slug: true } }),
     accounts ? db.user.findMany({ where: { id: about("page", "account"), status: { not: "deleted" } }, select: { id: true } }) : [],
   ]);
-  const opens = new Map([...games.map(({ id, slug }) => [id, "/staff/games/" + slug] as const),
+  const locked = await lockedAmong(games.map(({ id }) => id));
+  const opens = new Map([...games.filter(({ id }) => !locked.has(id)).map(({ id, slug }) => [id, "/staff/games/" + slug] as const),
     // The seed's older accounts have no address: their ids aren't of an account's shape.
     ...people.filter(({ id }) => /^[a-z][a-z0-9]{23}$/.test(id)).map(({ id }) => [id, "/staff/accounts/" + id] as const)]);
   return new Map(lines.flatMap(({ id, subjectId }) => opens.has(subjectId!) ? [[id, opens.get(subjectId!)!]] : []));
@@ -114,7 +116,8 @@ const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.
 
 /**
  * What each of these calls was about, when there is no case to open: the words, or the page a picture is still on. Nothing
- * for what has changed since, or belongs to someone who is leaving.
+ * for what has changed since, is locked as harm to a child, or belongs to someone who is leaving. The card says the same for
+ * each of those, as only the Owner may know that something is locked.
  */
 export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post: CallWords } | { page: string }>> {
   const posts = lines.filter(({ action }) => POST_CALLS.includes(action)), db = prisma(), owner = { status: "active" } as const;
@@ -125,9 +128,11 @@ export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post:
     db.mediaCheck.findMany({ where: { id: about("photo", "banner", "link"), owner }, select: { id: true, kind: true, key: true, state: true, decidedAt: true,
       owner: { select: { makerPage: { select: { handle: true, listed: true, photoKey: true, extra: { select: { bannerKey: true } } } } } } } }),
   ]);
+  const locked = await lockedAmong([...lines.flatMap(({ subjectId }) => subjectId ?? []), ...checks.map(({ key }) => key)]);
   const links = await db.pageLink.findMany({ where: { id: { in: checks.flatMap(({ kind, key }) => kind === "link" ? [key] : []) } }, select: { id: true, title: true, url: true } });
   return new Map(lines.flatMap((line): [string, { post: CallWords } | { page: string }][] => {
     const { id, subjectId } = line, post = written.get(id), message = messages.find(one => one.id === subjectId), check = checks.find(one => one.id === subjectId);
+    if (locked.has(subjectId!) || check && locked.has(check.key)) return [];
     if (post) return asItWas(post, line) ? [[id, { post: post.about }]] : [];
     if (message) return [[id, { post: { kind: "message", game: message.thread.game.name, words: message.words } }]];
     // Checked again since: the call was about something else.
@@ -142,19 +147,23 @@ export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post:
 async function asTheyWere(lines: RecordLine[], userId: string): Promise<PastCase[]> {
   const [games, written] = await Promise.all([
     prisma().game.findMany({ where: { id: { in: lines.flatMap(({ subjectKind, subjectId }) => subjectKind === "game" ? [subjectId!] : []) },
-      state: { in: ["live", "sent_back"] }, pendingSince: null, changedAt: null, makerUserId: { not: userId }, maker: { status: "active", holds: { none: heldAt(new Date(systemClock.epochMs())) } } }, select: { id: true, slug: true, state: true } }),
+      state: { in: ["live", "sent_back"] }, pendingSince: null, changedAt: null, makerUserId: { not: userId }, maker: { status: "active", holds: { none: heldAt(new Date(systemClock.epochMs())) } } }, select: { id: true, slug: true, state: true, makerUserId: true } }),
     writtenIn(lines),
   ]);
+  // Nothing locked is taught, nor anything else by someone who put up what is.
+  const locked = await lockedAmong([...lines.flatMap(({ subjectId }) => subjectId ?? []), ...games.map(({ makerUserId }) => makerUserId),
+    ...[...written.values()].flatMap(({ post, over }) => [post, ...over].map(({ userId }) => userId))]);
   return lines.flatMap((line): PastCase[] => {
     const { id } = line, team = TEAM_CALLS[line.action]!;
+    if (locked.has(line.subjectId!)) return [];
     if (line.subjectKind === "game") {
       const found = games.find(row => row.id === line.subjectId);
-      return found && (found.state === "live") === (team === "accept") && !Object.values(line.detail ?? {}).some(code => UNFIT.includes(String(code))) ? [{ id, team, line, about: { kind: "game", slug: found.slug } }] : [];
+      return found && !locked.has(found.makerUserId) && (found.state === "live") === (team === "accept") && !Object.values(line.detail ?? {}).some(code => UNFIT.includes(String(code))) ? [{ id, team, line, about: { kind: "game", slug: found.slug } }] : [];
     }
     const found = written.get(id);
     // Hidden or put back by someone else since: the team's call was about something else.
     return found && asItWas(found, line) && !!found.post.hiddenAt === (team === "take_down") && found.makerId !== userId
-      && [found.post, ...found.over].every(({ userId: writer, hiddenAt, hiddenReason, user }) => writer !== userId && !user.holds.length && (!hiddenAt || HARMLESS.includes(hiddenReason)))
+      && [found.post, ...found.over].every(({ userId: writer, hiddenAt, hiddenReason, user }) => writer !== userId && !locked.has(writer) && !user.holds.length && (!hiddenAt || HARMLESS.includes(hiddenReason)))
       ? [{ id, team, line, about: found.about }] : [];
   });
 }

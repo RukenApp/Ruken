@@ -3,7 +3,7 @@ import type { FileStore } from "../../lib/files/store.ts";
 import { safetyRows, settleCase } from "./repository.ts";
 
 export type * from "./ports.ts";
-export { closeCase, everLocked, lastLock, lockEnds, MOVING, openCase, safetyRows, startReturn, uploaderOf } from "./repository.ts";
+export { closeCase, everLocked, lastLock, lockedAmong, lockEnds, MOVING, openCase, safetyRows, startReturn, uploaderOf } from "./repository.ts";
 
 /**
  * Finishes moving one case's file, or every one that isn't finished. A move that fails is only tried again later: the case
