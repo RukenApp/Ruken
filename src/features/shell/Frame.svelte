@@ -10,7 +10,7 @@
   import { resolve } from "$app/paths";
   import type { PathnameWithSearchOrHash } from "$app/types";
   import { page } from "$app/state";
-  import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
+  import SignInAskCard, { signInAhead } from "../../lib/ui/SignInAskCard.svelte";
   import AppShell from "../../lib/ui/AppShell.svelte";
   import GamepadHelpCard from "../../lib/ui/GamepadHelpCard.svelte";
   import MenuBar from "../../lib/ui/MenuBar.svelte";
@@ -144,6 +144,11 @@
   $effect.pre(() => {
     const content = document.querySelector<HTMLElement>("[data-page] .content");
     if (content) content.inert = false;
+  });
+
+  // Signed out, a press on the feed, a game or You asks to sign in.
+  $effect(() => {
+    if (menu && page.data.signedIn !== true) return signInAhead();
   });
 
   onMount(() => {

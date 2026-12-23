@@ -127,6 +127,46 @@ test("the gamepad's middle button and Gamepad help open the help card, and B or 
   await expect(card).toBeHidden();
 });
 
+test("a card whose code is still on its way opens when it arrives, and shutting it gives the focus back", async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await openApp(page, "/missing");
+  await pageHasSettled(page);
+  await page.route(/\/_app\/immutable\/.+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const language = page.getByRole("button", { name: words.language.button });
+  await language.click();
+  const card = page.getByRole("dialog", { name: words.language.button });
+  await expect(card).toHaveCount(0);
+  arrive();
+  await expect(card).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+  await expect(language).toBeFocused();
+});
+
+test("a card whose code doesn't come still answers the press", async ({ page }) => {
+  await openApp(page, "/missing");
+  const code = /\/_app\/immutable\/.+\.js$/;
+  await page.route(code, (route) => route.abort());
+  // The language card says so, and Try again brings it.
+  await page.getByRole("button", { name: words.language.button }).click();
+  await expect(page.getByText(words.list.didntLoad)).toBeVisible();
+  await page.unroute(code);
+  await page.getByRole("button", { name: words.common.tryAgain }).click();
+  await expect(page.getByRole("dialog", { name: words.language.button })).toBeVisible();
+});
+
+test("signed out, You goes to the sign-in page when its card can't come", async ({ page }) => {
+  // The card is fetched soon after the page is in, so its code is refused from the start: the frame's own is let through.
+  await openApp(page, "/missing");
+  await page.route(/\/_app\/immutable\/.+\.js$/, (route) => route.abort());
+  await page.getByRole("button", { name: words.menu.you, exact: true }).click();
+  await expect(page).toHaveURL(/\/sign-in\?next=(\/|%2F)me$/);
+});
+
 test("a page closed while it loads opens ready next time", async ({ context }) => {
   const leaving = await context.newPage();
   await leaving.goto("/", { waitUntil: "commit" });
