@@ -1,8 +1,9 @@
 export { followsPage, followCursor, makerPage, personItems, outgoing } from "./page.ts";
 export { pageEditor } from "./editor.ts";
-export { showHeld, refuseHeld } from "./held.ts";
+export { mediaAccess, showHeld, refuseHeld, lockHeld, lockPicture, returnLocked } from "./held.ts";
 export { REFUSAL_REASONS, WAITING } from "./checks.ts";
-export { mediaAccess, saveFriendsSee, reportedPages, itemLimit, MAX_ITEM_OFFSET } from "./repository.ts";
+export { bannerUrl } from "./banner.ts";
+export { picturesUp, saveFriendsSee, reportedPages, reportedPage, whosePage, decidePage, itemLimit, MAX_ITEM_OFFSET } from "./repository.ts";
 export { pageReports, readPageReport } from "./page-reports.ts";
 export { RESERVED_HANDLES } from "./handle.ts";
 export { THEMES, offeredThemes, pageLook, offeredTheme } from "./themes.ts";

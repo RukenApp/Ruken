@@ -244,7 +244,7 @@ for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { 
         return all.filter((el) => { const box = el.getBoundingClientRect(); return box.top >= view.top && box.bottom <= foot; }).length;
       });
       expect(whole).toBeGreaterThan(0);
-      await expect(why.getByText("If it shows a child being harmed, stop.")).toBeInViewport({ ratio: 1 });
+      await expect(why.getByText(/^This deletes .* could harm a child/)).toBeInViewport({ ratio: 1 });
       await expect(why.locator(".actions button").first()).toBeInViewport({ ratio: 1 });
       const spills = await why.evaluate((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
       expect(spills).toBe(false);
@@ -292,14 +292,42 @@ for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }, { 
     }
   });
 
-test("every card that can be decided says what to do about a child being harmed", async ({ page }) => {
-  for (const [name, says] of [["Held ready", "Tell the owner now."], ["Held keep out owner", "It must be kept and reported."]] as const) {
+test("every card that can be decided says what to do about something that could harm a child", async ({ page }) => {
+  for (const [name, says] of [["Held ready", "Send its address to the owner"], ["Held keep out owner", "report it to the national tip line"]] as const) {
     await open(page, name);
-    const cards = page.locator("[data-held]");
-    for (const one of await cards.all()) await expect(one).toContainText("If it shows a child being harmed, stop. Don't press anything. " + says);
+    for (const id of ["photo", "banner"])
+      await expect(card(page, id)).toContainText("Keep it out deletes it. If it could harm a child, press \"Lock it: it could harm a child\" instead.");
+    await expect(card(page, "link")).toContainText("If this link could harm a child, don't open it.");
+    await expect(card(page, "link")).toContainText(says);
   }
+  // A link has no file to lock.
+  await expect(page.locator("[data-held]").getByText("Lock it: it could harm a child", { exact: true })).toHaveCount(2);
+  await expect(card(page, "link").getByText("Lock it: it could harm a child", { exact: true })).toHaveCount(0);
   await open(page, "Held your own");
-  await expect(card(page, "photo")).not.toContainText("being harmed");
+  await expect(card(page, "photo")).not.toContainText("harm a child");
+});
+
+test("locking asks once, tells nobody else, and a press that fails goes back to its button", async ({ page }) => {
+  let status = 500, sent: unknown;
+  await page.route("**/api/staff/held/*", (route) => { sent = route.request().postDataJSON(); return route.fulfill({ status }); });
+  await open(page, "Held ready");
+  const lock = button(card(page, "photo"), "Lock it: it could harm a child"), sure = page.getByRole("dialog", { name: "Could it harm a child?" });
+  await lock.click();
+  await expect(sure).toContainText("It isn't deleted, and we don't tell the account.");
+  await expect(sure.getByRole("radio")).toHaveCount(0);
+  await button(sure, "Close").click();
+  await expect(lock).toBeFocused();
+  expect(sent).toBeUndefined();
+  await lock.click();
+  await button(sure, "Yes, lock it").click();
+  await expect(card(page, "photo").getByRole("alert")).toBeVisible();
+  await expect(lock).toBeFocused();
+  expect(sent).toEqual({ do: "lock" });
+  status = 204;
+  await lock.click();
+  await button(sure, "Yes, lock it").click();
+  await expect(card(page, "photo")).toHaveCount(0);
+  await expect(page.getByText("Locked. It's first in the owner's list. Tell them now.", { exact: true })).toBeVisible();
 });
 
 test("a picture that didn't load offers another try, and never to show it", async ({ page }) => {

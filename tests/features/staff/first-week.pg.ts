@@ -88,7 +88,9 @@ async function everything(...but: string[]) {
 
 it("knows for every line a press writes whether it is a call to look over", () => {
   // Work on the team, the door, the record and the settings. Nobody looks those over.
-  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\./, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^refund\.ask$/, /^owner\./];
+  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\./, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^game\.look$/, /^report\.take$/, /^refund\.ask$/, /^owner\./,
+    // Only the Owner sees what is locked, so nobody looks over a lock.
+    /^child_safety\./];
   const actions = [...new Set(presses.flatMap(({ lines }) => Object.keys(lines)))];
   expect(actions.filter(action => CALLS.includes(action) === others.some(other => other.test(action)))).toEqual([]);
 });
@@ -283,7 +285,7 @@ it("practises on no game sent back as unfit to show, and on none its maker has c
     if ((await cases(kai)).some(({ id }) => id === call)) kept.push(code);
   }
   // A new reason has to be put on one side or the other.
-  expect(kept.sort()).toEqual(["ads", "breaks", "flashing_lights", "gambling", "languages", "needs_keyboard", "not_listed", "not_this_game", "past_limit", "players", "sideways", "too_dark", "wont_start", "wrong_age", "wrong_day", "wrong_facts", "wrong_kind", "wrong_tags"]);
+  expect(kept.sort()).toEqual(["ads", "breaks", "flashing_lights", "gambling", "languages", "needs_keyboard", "not_good_enough", "not_listed", "not_this_game", "past_limit", "players", "sideways", "too_dark", "wont_start", "wrong_age", "wrong_day", "wrong_facts", "wrong_kind", "wrong_tags"]);
   const live = await called("game", "seed-game-soon", "game.let_in", { at: new Date(Date.now() + 9000) });
   expect((await cases(kai)).map(({ id }) => id)).toContain(live);
   await db.game.update({ where: { id: "seed-game-soon" }, data: { changedAt: new Date() } });

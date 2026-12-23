@@ -160,6 +160,11 @@ PRs #194–#212 and Unit M close Slice 7. At handoff, `main` was green and the l
 - [ ] Reports queue; take down a game or page, suspend an account, remove a review, each with a reason sent to the maker
 - [ ] Photos, banners and links checked automatically before anyone sees them
 
+**Public pages** (owner, 2026-12-22: "make it the new landing page, do this at the same time as our plan"; its own track beside Slice 8, in small PRs; [spec](specs/2026-12-22-public-pages-design.md))
+- [ ] Units 1 to 8: one frame for every page read before signing in; How we choose, For makers, How makers are paid, About, News and Press kit; the new Home on `/` as one small last step; the old landing taken away
+- [ ] Units 9 to 11 and R: a smaller cookie notice, game links with their own title and picture, How we decide (after Slice 8 F and M), a truer `Ready in`
+- [ ] Units N1, N2, 12 and 13, before Ruken's own first game is out: play it with no sign-in, games by kind, and one of them leading Home
+
 **Slice 9: Store** (V1 makers' sales; owner, 2026-12-05 07:47 UTC: "we have dlc and subscriptions")
 - [ ] The store on the game page: DLC, and subscriptions (in V1, a season pass bought once, never renewing)
 - [ ] The buy card from the game page, from Extras while playing, or opened by the game; back in the game with it unlocked
@@ -232,6 +237,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 7 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 7 merged | waiting |
 | Slice 8: Staff (admin portal, authenticator sign-in, AI review and appeals, reports queue, image and link checks) | 3 | slice 7 merged; Staff mockups approved | spec merged in #203, implementation waiting |
 | Slice 8 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 8 merged | waiting |
+| Public pages: the new front page and the pages for makers ([spec](specs/2026-12-22-public-pages-design.md)) | 3 | Unit 1: Slice 8 F1 and H4 merged. Unit 2: the owner's rules on who checks a game (`t3/ai-first-look`) merged | spec written; mockup approved 2026-12-22 |
 | Slice 9: Store (DLC and subscriptions on the game page, buy card, Extras while playing, Ruken hooks and achievements, cancel, membership refunds only) | 3 | slice 8 merged; Store mockups approved | waiting |
 | Slice 9 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 9 merged | waiting |
 | Slice 10: Maker money (splits, ledger, pool, statements, bank, payouts) | 3 | slice 9 merged; Maker money mockups approved | waiting |

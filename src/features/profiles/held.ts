@@ -3,8 +3,9 @@ import { captureException } from "@sentry/sveltekit";
 import type { FileStore } from "../../lib/files/store.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { Decider } from "../actions/actions.ts";
+import { lockEnds, settleCases, startReturn } from "../childsafety/childsafety.ts";
 import type { HeldResult, RefusalReason } from "./ports.ts";
-import { decideMedia, forgetPictures, pressOn, waitingPicture } from "./repository.ts";
+import { decideMedia, forgetPictures, lockMedia, mediaAccess as accessByCheck, pictureNow, pressOn, returnMedia, waitingPicture, type LockRoom, type SeenPicture } from "./repository.ts";
 
 /** Lets a waiting picture, banner or link show. Anything but `done` changed nothing. */
 export function showHeld(id: string, by: Decider, files: FileStore, clock: Clock = systemClock) {
@@ -14,6 +15,52 @@ export function showHeld(id: string, by: Decider, files: FileStore, clock: Clock
 /** Keeps it out and tells its owner why. Anything but `done` changed nothing. */
 export function refuseHeld(id: string, reason: RefusalReason, by: Decider, files: FileStore, clock: Clock = systemClock) {
   return decide(id, by, reason, files, clock);
+}
+
+/**
+ * Locks a person's photo or banner that could harm a child, up or waiting, and moves its file where nobody is served it.
+ * `room` is where it was pressed. `done` is locked, moved or not: a move that fails is finished later. Anything else
+ * changed nothing.
+ */
+export async function lockPicture(seen: SeenPicture, by: Decider, room: LockRoom, files: FileStore, clock: Clock = systemClock): Promise<HeldResult> {
+  // A row comes before its file, so one can wait with nothing to lock. A store that can't say never stops the lock.
+  if (!await files.head(seen.key).catch(() => true)) {
+    if (!await pressOn(by, seen.ownerId)) return "own";
+    return (await pictureNow(seen)).isThere ? "no_file" : "gone";
+  }
+  const locked = await lockMedia(seen, by, room, clock);
+  if (locked.result === "done") await settleCases(files, locked.caseId);
+  return locked.result;
+}
+
+/** Locks one that waits in Held, by its check. */
+export async function lockHeld(id: string, by: Decider, files: FileStore, clock?: Clock): Promise<HeldResult> {
+  const picture = await waitingPicture(id);
+  return picture ? lockPicture(picture, by, "held", files, clock) : "gone";
+}
+
+/** Puts a picture that was locked by mistake back in Held, for a decision like any other. */
+export async function returnLocked(caseId: string, by: Decider, files: FileStore, clock: Clock = systemClock) {
+  for (;;) {
+    if (!await startReturn(caseId, by)) return "off";
+    const result = await returnMedia(caseId, by, files, clock);
+    if (result === "again") continue;
+    if (result === "back") await settleCases(files, caseId);
+    return result;
+  }
+}
+
+/**
+ * Who may have a photo or banner by its key. A lock beats every other answer, for everyone. It is asked for by the file's own
+ * key, never through a page, and after the check, so one that lands meanwhile counts. Once a key was locked, its check is asked
+ * again: the first answer can be from before a wrong call put the check back, when there was none and the picture looked public.
+ */
+export async function mediaAccess(key: string, viewerId: string | null, isStaffSession: boolean): ReturnType<typeof accessByCheck> {
+  const access = await accessByCheck(key, viewerId, isStaffSession);
+  if (!access) return null;
+  const ends = await lockEnds(key);
+  if (ends.includes(null)) return null;
+  return ends.length ? accessByCheck(key, viewerId, isStaffSession, true) : access;
 }
 
 async function decide(id: string, by: Decider, reason: RefusalReason | null, files: FileStore, clock: Clock): Promise<HeldResult> {

@@ -11,7 +11,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { NOTE_LETTERS, reasonsFor, SOMETHING_ELSE, partsProblem, noteProblem } from "../checks/checks.browser.ts";
+  import { NOTE_LETTERS, asksForNote, reasonsFor, partsProblem, noteProblem } from "../checks/checks.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { visit, type Review, type Reported } from "./views.ts";
 
@@ -29,7 +29,7 @@
   // svelte-ignore state_referenced_locally
   let choices = $state(("parts" in view ? view.parts : []).map(part => ({ part, checked: false, reason: "", note: "" })));
   const parts = $derived(choices.filter(c => c.checked).map(({ part, reason, note }) =>
-    ({ part, reason, note: reason === SOMETHING_ELSE ? note : null })));
+    ({ part, reason, note: asksForNote(part, reason) ? note : null })));
   const busy = $derived(phase === "deciding");
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>();
@@ -89,7 +89,7 @@
           {#if choice.checked}
             <ChoiceList label={title} bind:value={choice.reason}
               choices={reasonsFor(choice.part).map(r => ({ value: r.code, title: r.staff }))} />
-            {#if choice.reason === SOMETHING_ELSE}<TextArea label={w.reason} bind:value={choice.note} most={NOTE_LETTERS} rows={2} />{/if}
+            {#if asksForNote(choice.part, choice.reason)}<TextArea label={w.reason} bind:value={choice.note} most={NOTE_LETTERS} rows={2} />{/if}
           {/if}
         {/each}
       {:else if action === "take-down"}

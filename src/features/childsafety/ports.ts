@@ -1,0 +1,27 @@
+/** What a locked thing was. Slice 10a's fan clips add theirs here. */
+export type SafetyKind = "photo" | "banner";
+
+/** What a report needs that we hold, copied when the thing is locked, because the account may go later. */
+export type SafetyFacts = {
+  name: string; handle: string | null; phone: string | null; paidWith: string | null;
+  /** The day they turn 18, as a date alone. Null when their age isn't known. */
+  adultOn: string | null; country: string | null; region: string | null; joined: string;
+  signIns: { ip: string | null; from: string; at: string; seen: string }[];
+};
+
+/** One row of the list. Nothing in it is personal but the name the held queue shows too. */
+export type CaseRow = { id: string; kind: SafetyKind; name: string; lockedAt: string; reportedAt: string | null; notHarmAt: string | null };
+
+export type SafetyCase = CaseRow & {
+  uploaderId: string;
+  /** Null for one put up before anything was checked. */
+  sentAt: string | null;
+  /** It was on their page when it was locked, so others could have seen it. */
+  wasUp: boolean;
+  facts: SafetyFacts;
+  /** The type of file, such as `jpg`. */
+  type: string;
+  /** The move of its file isn't finished. It is tried again each time the case is opened, and every hour. */
+  moving: boolean;
+  lockedBy: string | null; reportedBy: string | null; reportNumber: string | null;
+};

@@ -19,7 +19,7 @@ import numbers from "../parity/numbers.json" with { type: "json" };
 /** @typedef {{name?:string, arguments?:Record<string,unknown>}} Params */
 /** @type {Record<string, string>} */
 const inputs = {
-  inbox: "game", "inbox read": "game thread", "inbox answer": "game thread --words",
+  inbox: "game", "inbox read": "game thread", "inbox answer": "game thread --words", "inbox report": "game thread message --reason --note",
   reviews: "game", "reviews answer": "game review words", "reviews report": "game review reason --note",
   talks: "game", "talks start": "game title --body", "talks pin": "game talk on?",
   "talks close": "game talk on?", "talks report": "game talk reason --note",
@@ -47,7 +47,7 @@ const personal = new Map([
 function tool(row) {
   const fields = (inputs[row.command] ?? "").split(" ").filter(Boolean).map(token => ({
     key: token.replace(/^--|\?$/g, ""), flag: token.startsWith("--"),
-    optional: (token.startsWith("--") && token !== "--words") || token.endsWith("?"),
+    optional: (token.startsWith("--") && !["--words", "--reason"].includes(token)) || token.endsWith("?"),
   }));
   const properties = Object.fromEntries(fields.map(({ key }) => [key, {
     type: ["new", "on", "tellFollowers"].includes(key) ? "boolean" : ["position", "set"].includes(key) ? "integer"

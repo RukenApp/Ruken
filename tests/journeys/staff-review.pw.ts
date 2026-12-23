@@ -49,7 +49,7 @@ test("staff addresses answer 404 to members, makers, and signed-out visitors", a
   } finally { await close(); }
 });
 
-test("a curator checks flagged files and sends back two parts with different reasons", async ({ page }, info) => {
+test("a curator checks flagged files and sends back three parts with different reasons", async ({ page }, info) => {
   const { id, name, db, close } = await fixture(page, info, "curator");
   try {
     await openApp(page, "/staff");
@@ -72,12 +72,20 @@ test("a curator checks flagged files and sends back two parts with different rea
     await dialog.getByRole("switch", { name: "About", exact: true }).click();
     await dialog.getByRole("radiogroup", { name: "About" }).getByRole("radio", { name: "Something else" }).click();
     await dialog.getByRole("textbox").fill("Describe how the game plays.");
+    await dialog.getByRole("switch", { name: "Game files", exact: true }).click();
+    await dialog.getByRole("radio", { name: "It isn't good enough yet." }).click();
+    await dialog.getByRole("button", { name: "Send it back" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Say what's wrong in your own words.");
+    const notes = dialog.getByRole("textbox");
+    await expect(notes).toHaveCount(2);
+    for (const note of await notes.all()) if (!await note.inputValue()) await note.fill("The first level is too long.");
     await dialog.getByRole("button", { name: "Send it back" }).click();
     await waitForState(page.locator(".staff"), "decided");
     await expect(page.locator(".staff [role=status]")).toBeFocused();
     const review = await db.gameReview.findFirstOrThrow({ where: { gameId: id }, include: { parts: true } });
     expect(review.parts).toEqual(expect.arrayContaining([expect.objectContaining({ part: "name", reason: "rude" }),
-      expect.objectContaining({ part: "about", note: "Describe how the game plays." })]));
+      expect.objectContaining({ part: "about", note: "Describe how the game plays." }),
+      expect.objectContaining({ part: "files", reason: "not_good_enough", note: "The first level is too long." })]));
   } finally { await close(); }
 });
 

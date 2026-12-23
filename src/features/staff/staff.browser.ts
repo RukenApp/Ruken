@@ -3,6 +3,7 @@ export * from "./rooms/shell.browser.ts";
 export * from "./rooms/games.browser.ts";
 export * from "./rooms/reports.browser.ts";
 export * from "./rooms/held.browser.ts";
+export * from "./rooms/child-safety.browser.ts";
 export * from "./rooms/safety.browser.ts";
 export * from "./rooms/record.browser.ts";
 export * from "./rooms/find.browser.ts";

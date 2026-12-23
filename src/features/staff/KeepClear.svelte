@@ -1,13 +1,4 @@
 <!-- Keeps a control that takes the focus clear of the top row, and of a message at the foot while one shows. -->
-<script lang="ts">
-  /** WebKit doesn't always leave the margins below by itself. A press by hand moves nothing under the finger. */
-  function clear({ target }: FocusEvent) {
-    if (target instanceof Element && target.matches('[data-staff-room] main *:focus-visible')) target.scrollIntoView({ block: "nearest" });
-  }
-</script>
-
-<svelte:document onfocusin={clear} />
-
 <style>
   :global(:is([data-staff-room="people"], [data-staff-room="first_week"], [data-staff-room="practice"]) main :is(button, a)) { scroll-margin-block: calc(var(--top-row-height) + var(--space-2)) var(--space-3); }
   /* With room to scroll the last buttons out from under the message. */
