@@ -5,7 +5,7 @@ import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
-import { waitForState } from "../../support/wait.ts";
+import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 /** At the top of the page, where the row of buttons isn't over what has scrolled under it. */
@@ -19,6 +19,8 @@ async function checkShort(page: Page, card: Locator) {
   for (const short of [{ width: 844, height: 320 }, { width: 667, height: 330 }]) {
     await page.setViewportSize(short);
     await expect(card.getByRole("button", { name: "Take it down", exact: true })).toBeInViewport({ ratio: 1 });
+    // Turned from upright, a phone fades the card in again.
+    await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
   }
   await page.setViewportSize(size);
@@ -37,7 +39,7 @@ async function reported(db: Awaited<ReturnType<typeof settingsFixture>>["db"], r
   await db.pageReport.create({ data: { userId: reporter.id, pageUserId: id, reason, note: "Please check " + tag, madeAt: at, changedAt: at } });
   const told = (userId: string) => db.moderationNotice.findMany({ where: { userId }, select: { kind: true, reason: true } });
   return { id, name, handle, path: "/@" + handle, note: "Please check " + tag,
-    secrets: [reporter.id, reporter.name!, reporter.email, id],
+    secrets: [reporter.id, reporter.name!, reporter.email],
     heard: () => told(reporter.id), told: () => told(id),
     change: () => db.makerPage.update({ where: { userId: id }, data: { oneLine: "Something new." } }),
     lines: () => db.staffRecord.findMany({ where: { subjectId: id }, orderBy: { at: "asc" }, select: { action: true, actorId: true } }),
@@ -90,6 +92,7 @@ test("a reported page is taken down and the reporter hears", async ({ page, brow
     // The address is there to read, never to follow.
     await expect(room.getByText("https://free-gems.example/")).toBeVisible();
     await expect(room.locator('a[href*="free-gems"]')).toHaveCount(0);
+    await expect(room.getByRole("link", { name: "Open their account" })).toHaveAttribute("href", "/staff/accounts/" + moss.id);
     for (const secret of moss.secrets) expect(await page.content()).not.toContain(secret);
     await check(page);
     await page.getByRole("button", { name: "Take it down", exact: true }).click();
@@ -97,6 +100,8 @@ test("a reported page is taken down and the reporter hears", async ({ page, brow
     await expect(card).toContainText("Its owner sees your reason. Everyone who reported it hears that it's down.");
     await expect(card).not.toContainText("look again");
     await expect(go).toBeDisabled();
+    // From a tablet up the card fades in, and its words have their full contrast only once it has.
+    await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
     await checkShort(page, card);
     await card.getByRole("radio", { name: "It's pretending to be someone else" }).click();
@@ -142,6 +147,7 @@ test("a page left up tells the reporter", async ({ page }, info) => {
     await page.route("**/api/staff/reports/page/*", route => route.abort(), { times: 1 });
     await leave();
     await expect(card.getByRole("alert")).toBeVisible();
+    await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
     await card.getByRole("button", { name: "Leave it up", exact: true }).click();
     await waitForState(room, "done");
@@ -203,6 +209,7 @@ test("many reports are decided at once", async ({ page }, info) => {
     await expect(why).toHaveCount(0);
     await expect(down).toBeFocused();
     await pressPad(page, PAD.a);
+    await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
     await why.getByRole("radio", { name: "It's pretending to be someone else" }).click();
     await why.getByRole("button", { name: "Take them all down" }).click();

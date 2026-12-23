@@ -28,6 +28,7 @@
 <Story asChild name="signup short"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "short"}} /></Stage></Story>
 <Story asChild name="signup taken"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "taken"}} /></Stage></Story>
 <Story asChild name="signup noconn"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "noconn"}} /></Stage></Story>
+<Story asChild name="signup closed"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "joining-closed", says: "Joining is closed for a bit. Try again later."}} /></Stage></Story>
 <Story asChild name="code waiting"><Stage clip><GettingInSheets start="code" sample={{...phone, state: "waiting"}} /></Stage></Story>
 <Story asChild name="code checking"><Stage clip><GettingInSheets start="code" sample={{...challenge, state: "checking"}} /></Stage></Story>
 <Story asChild name="code wrong"><Stage clip><GettingInSheets start="code" sample={{...challenge, state: "wrong"}} /></Stage></Story>

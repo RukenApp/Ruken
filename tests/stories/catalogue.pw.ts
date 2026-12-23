@@ -377,7 +377,9 @@ for (const story of stories) {
       test("has nothing to press, as its tag says", async ({ page }) => {
         await page.goto(storyPath(story.id));
         await settled(page);
-        await expect(page.locator(`#storybook-root :is(${CONTROLS})`)).toHaveCount(0);
+        // A line the page moves the focus to is not a control, and nor is a button in a card that is closed: neither Tab
+        // nor the gamepad stops there.
+        await expect(page.locator(`#storybook-root :is(${CONTROLS})`).and(page.locator(`:not(p[tabindex="-1"])`)).filter({ visible: true })).toHaveCount(0);
       });
       return;
     }

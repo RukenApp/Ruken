@@ -3,6 +3,7 @@ import {
   filesFrom, GameError, ownGameOr404, setShowsPlayerCount, slugOf, type MakerGame,
 } from "../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../lib/words/maker/index.ts";
+import { newGamesOpen } from "../../new-games.server.ts";
 import { gameProblem, problem } from "../api.server.ts";
 import type { GameCall } from "./game-call.server.ts";
 
@@ -25,8 +26,10 @@ export async function changeFiles({ event, game, userId, service }: GameCall, fi
     });
     if (!(await github.repositories(userId)).some(row => row.fullName === repo))
       return gameProblem(new GameError(words.gameFiles.notVisible), { field: "repo" });
+    // New files for a game that waits go to a person as they are.
+    if (game.pendingSince) await newGamesOpen();
     await service.answers(game.slug, userId, { question: "files", ...input });
-    await github.pull(await ownGameOr404(service, game.slug, userId));
+    await github.pull(await ownGameOr404(service, game.slug, userId), newGamesOpen);
   } catch (error) {
     if (!(error instanceof GameError)) throw error;
     const field = (["repo", "branch", "folder"] as const).find(key => words.questions[key] === error.message);
@@ -77,12 +80,14 @@ export async function change(call: GameCall, body: Record<string, unknown> | nul
       case "alsoTrue":
         return await service.changeField(game.slug, userId, key, body[key]);
       case "files": return await changeFiles(call, body.files);
-      case "websites":
+      case "websites": {
         if (!Array.isArray(websites) || websites.some(value => typeof value !== "string")) return bad();
+        const pulls = !!(game.repoFullName || game.heldAnswers?.files);
+        if (pulls && game.pendingSince) await newGamesOpen();
         await service.answers(game.slug, userId, { question: "websites", connectHosts: websites });
-        if (game.repoFullName || game.heldAnswers?.files)
-          await gameFilesOf(call.event.locals.root).pull(await ownGameOr404(service, game.slug, userId));
+        if (pulls) await gameFilesOf(call.event.locals.root).pull(await ownGameOr404(service, game.slug, userId), newGamesOpen);
         return;
+      }
       case "ageRating":
       case "contentMarks":
         if (ageRating !== undefined && (typeof ageRating !== "string" || !ages.includes(ageRating))) return bad();

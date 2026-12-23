@@ -2,6 +2,8 @@ import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MAKERS, MEMBERS, REVIEWS, seed } from "../../../scripts/seed-preview.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { ReportQueue, ReportRow } from "../../../src/features/staff/views.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -11,7 +13,8 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 // The reports queue: its order, whose each case is, who took it, and many decided at once (staff spec, section 4.1).
 setDefaultTimeout(60_000);
 const origin = "https://example.test", ana = "ana", rae = "rae", [reporter, second] = [MEMBERS[0].id, MEMBERS[1].id];
-const root = { files: new MemoryFileStore(), play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
+const root = { files: new MemoryFileStore(), play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id, question = HELP_MESSAGES.find(({ fromMaker }) => !fromMaker)!.id, { id: gameId, slug } = GAMES[0], { id: pageUserId, handle } = MAKERS[0];
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
 let database: TestDatabase, db: TestDatabase["prisma"], talkId: string;
@@ -136,4 +139,22 @@ it("counts who took a case before it was decided for nothing when it is reported
   // Made after the takes above.
   await report(-0.01);
   expect(find(await queue(ana), "page").taken).toBeNull();
+});
+
+it("leads from a page, a post and a help message to the account of whoever wrote it, and names no reporter", async () => {
+  const [dana, tess] = ["dana", "tess"].map(name => name.padEnd(24, "0")) as [string, string], dates = { madeAt: ago(1), changedAt: ago(1) };
+  for (const id of [dana, tess]) await db.user.create({ data: { id, name: "Someone", email: id + "@example.test" } });
+  await db.makerPage.create({ data: { userId: dana, name: "Dana", handle: "dana-page", listed: true } });
+  const talk = await db.talk.create({ data: { gameId, userId: dana, title: "Tips", ...dates } });
+  const { messages: [message] } = await db.helpThread.create({ include: { messages: true }, data: { userId: dana, gameId, topic: "save", state: "open", madeAt: ago(1), lastAt: ago(1),
+    messages: { create: { userId: dana, fromMaker: false, words: "Lost save", madeAt: ago(1) } } } });
+  const by = { userId: tess, reason: "other" as const, ...dates };
+  await db.pageReport.create({ data: { ...by, pageUserId: dana } });
+  await db.talkReport.create({ data: { ...by, talkId: talk.id } });
+  await db.helpReport.create({ data: { ...by, messageId: message!.id } });
+  for (const [path, params] of [["page/[handle]", { handle: "dana-page" }], ["post/[kind=post]/[id=id]", { kind: "talk", id: talk.id }], ["help/[id=id]", { id: message!.id }]] as const) {
+    const { view } = await (await call(ana, `staff/reports/${path}/+page.server`, params)).json() as { view: { account: string | null } };
+    expect(view.account, path).toBe("/staff/accounts/" + dana);
+    expect(JSON.stringify(view), path).not.toContain(tess);
+  }
 });

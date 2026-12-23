@@ -4,7 +4,6 @@ import { REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
 import { codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import { pickProfileWords } from "../../../src/lib/words/profiles/index.ts";
-import { NOT_BUILT } from "./presses/row.ts";
 import { presses } from "./presses.ts";
 
 const w = pickStaffWords();
@@ -17,7 +16,7 @@ const cells = (file: string) => file.replace(/^\uFEFF/, "").trimEnd().split("\r\
   .map(row => [...row.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g)].map(([, cell]) => cell!.replaceAll('""', '"')));
 
 it("has a sentence for every line a press writes today", () => {
-  const actions = presses.filter(({ state }) => state !== NOT_BUILT).flatMap(({ lines }) => Object.keys(lines));
+  const actions = presses.flatMap(({ lines }) => Object.keys(lines));
   expect(actions.filter(action => !Object.hasOwn(DID, action))).toEqual([]);
 });
 
@@ -37,17 +36,40 @@ it.each([
   [{ action: "held.keep_out", about: { kind: "photo", name: null } }, "Theo kept a picture out"],
   [{ action: "held.keep_out", about: { kind: "banner", name: null } }, "Theo kept a banner out"],
   [{ action: "held.show", about: { kind: "link", name: null } }, "Theo let a link show"],
+  [{ action: "held.keep_hidden", about: { kind: "reply", name: null } }, "Theo kept a reply hidden"],
+  [{ action: "held.put_back", about: { kind: "review", name: "Bog Bash" } }, "Theo put a review of Bog Bash back"],
+  [{ actor: "system", actorName: null, job: null, action: "post.hide", about: { kind: "review", name: "Bog Bash" } }, "Ruken hid a review of Bog Bash until a person looks"],
   [{ action: "child_safety.lock", about: { kind: "photo", name: null } }, "Theo locked a picture: it could harm a child"],
   [{ action: "child_safety.open", about: { kind: "child_safety", name: null } }, "Theo opened a child safety case"],
   [{ action: "child_safety.show", about: { kind: "child_safety", name: null } }, "Theo looked at a locked picture"],
   [{ action: "child_safety.report", about: { kind: "child_safety", name: null } }, "Theo reported a child safety case"],
   [{ action: "child_safety.not_harm", about: { kind: "child_safety", name: null } }, "Theo said a locked picture isn't harm"],
+  [{ actor: "system", actorName: null, job: null, action: "child_safety.clear", about: { kind: "child_safety", name: null } }, "Ruken cleared the details of a child safety case that wasn't harm"],
+  [{ action: "held.keep_hidden", about: { kind: "reply", name: null } }, "Theo kept a reply hidden"],
+  [{ action: "held.put_back", about: { kind: "review", name: "Bog Bash" } }, "Theo put a review of Bog Bash back"],
+  [{ actor: "system", actorName: null, job: null, action: "post.hide", about: { kind: "review", name: "Bog Bash" } }, "Ruken hid a review of Bog Bash until a person looks"],
   [{ action: "account.miss", about: null }, "Theo looked for a phone number nobody has"],
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
   [{ actor: "system", action: "sign_in.reset", about: { kind: "account", name: "Ava" } }, "The owner's code app was reset by the reset job"],
+  [{ actor: "ai", actorName: null, job: null, action: "ai.decide", about: { kind: "review", name: "Bog Bash" } }, "Ruken AI looked at a review of Bog Bash"],
+  [{ action: "ai.spot_check", about: null, agreed: true }, "Theo agreed with the AI"],
+  [{ action: "ai.spot_check", about: null, agreed: false }, "Theo disagreed with the AI"],
+  [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: true }, "Theo agreed with the call of Sam"],
+  [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: false }, "Theo disagreed with the call of Sam"],
+  [{ action: "ai.limit", about: null, cents: 40_050 }, "Theo set the AI limit to $400.50"],
+  [{ action: "switch.off", about: { kind: "switch", name: "sign_ups" } }, "Theo turned off: New sign-ups"],
+  [{ action: "switch.on", about: { kind: "switch", name: "ai_send_back" } }, "Theo turned on: The AI sends back games with a plain problem"],
+  [{ action: "switch.off", about: { kind: "switch", name: "gone_since" } }, "Theo turned off: a switch"],
+  [{ action: "ask.make", about: { kind: "switch", name: "sign_ups" } }, "Theo asked for a second yes: New sign-ups"],
+  [{ action: "ask.refuse", about: { kind: "account", name: "Dana" } }, "Theo said no: Dana"],
+  [{ action: "refund.done", about: { kind: "account", name: "Dana" } }, "Theo refunded Dana"],
+  [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],
+  [{ action: "owner.away", about: null, agreed: false }, "Theo came back"],
+  [{ action: "ask.make", about: null, cents: 60_000 }, "Theo asked for a second yes: an AI limit of $600.00"],
   [{ action: "account.open", about: { kind: "account", name: null } }, "Theo opened the account of someone who left"],
   [{ action: "account.details", about: { kind: "account", name: null } }, "Theo looked at the details of someone who left"],
+  [{ action: "account.ban", about: { kind: "account", name: "Dana" } }, "Theo closed the account of Dana for good"],
   [{ action: "staff.add", gave: "read_only", about: { kind: "account", name: "Kai" } }, "Theo added Kai to staff: Read only"],
   [{ action: "staff.untick", gave: "set_up", about: { kind: "account", name: "Kai" } }, "Theo took a tick from Kai: Set up"],
   [{ action: "staff.job", gave: "toString", about: { kind: "account", name: "Kai" } }, "Theo changed the job of Kai"],
@@ -82,6 +104,7 @@ it("finds the actions and the things that words name, as a code or as a line say
   expect(actions("  Take_DOWN ")).toEqual(down);
   expect(actions("sent back")).toEqual(["game.send_back"]);
   expect(actions("signed in")).toEqual(["sign_in"]);
+  expect([actions("agreed with the AI"), actions("disagreed with the AI")]).toEqual([["ai.spot_check"], ["ai.spot_check"]]);
   expect([kinds("review"), kinds("maker's answer"), kinds("account")]).toEqual([["review"], ["answer"], ["account"]]);
   // A name is no action: a match starts where a word does.
   for (const none of ["Rain", "Rain Cats", "ook down", "@account", "%", "_", ""]) expect(codesFor(none, w), none).toEqual({ actions: [], kinds: [] });

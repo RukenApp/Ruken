@@ -65,7 +65,11 @@ async function measureControls(page: Page, viewport: boolean): Promise<string[]>
     };
     const coveredByBar = (under: Element, over: Element) => {
       const bar = solidBar(over);
-      return bar !== null && !bar.contains(under) && bar.parentElement !== null && bar.parentElement.contains(under);
+      if (bar === null || bar.contains(under)) return false;
+      // A bar sticks inside the box it is in, and a parent with `display: contents` has no box.
+      let holder = bar.parentElement;
+      while (holder && getComputedStyle(holder).display === "contents") holder = holder.parentElement;
+      return holder !== null && holder.contains(under);
     };
     for (const { el, box } of boxes) {
       const { left, right, top, bottom } = box.whole;

@@ -309,6 +309,14 @@ async function putBack([name], ctx) {
 }
 
 /** @param {string[]} args @param {Ctx} ctx */
+async function lookAgain([name, ...said], ctx) {
+  const why = said.join(" ").trim();
+  if (!name || why === "") throw new Told(words.lookAgainUsage);
+  const game = await askOrTell(ctx, "POST", `/api/v1/games/${needGame(name)}/appeal`, { json: { words: why } });
+  ctx.out(words.askedAgain(game.name));
+}
+
+/** @param {string[]} args @param {Ctx} ctx */
 async function deleteFiles([name], ctx) {
   const shown = await confirmed(ctx, name);
   await askOrTell(ctx, "DELETE", `/api/v1/games/${needGame(name)}/files`);
@@ -414,6 +422,13 @@ export const games = [
     summary: "Put a game you took off back, for review.",
     common: false,
     run: putBack,
+  },
+  {
+    name: "look-again",
+    usage: words.lookAgainUsage,
+    summary: "Ask us to look again at a game we sent back or took down.",
+    common: false,
+    run: lookAgain,
   },
   {
     name: "delete-files",

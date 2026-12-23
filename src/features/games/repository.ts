@@ -278,6 +278,9 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
   };
 }
 
+/** Throws, with what the maker reads, when games can't be sent any more. It asks in the transaction that would send this one. */
+export type StillOpen = (tx: Prisma.TransactionClient) => Promise<void>;
+
 export function gamesRepository(client = prisma(), transaction?: Prisma.TransactionClient): GamesRepository {
   function run<T>(work: (tx: Prisma.TransactionClient) => Promise<T>) {
     return transaction ? work(transaction) : client.$transaction(work);
@@ -290,7 +293,7 @@ export function gamesRepository(client = prisma(), transaction?: Prisma.Transact
         const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Game"
           WHERE slug = ${slug} AND "makerUserId" = ${userId} AND state <> 'thrown_away' FOR UPDATE`;
         if (!rows.length) throw new GameError(words.questions.missing, 404);
-        return action(gameStore(tx));
+        return action(gameStore(tx), tx);
       });
     },
     byId: (id, action) => run(async tx => {

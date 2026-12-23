@@ -1,5 +1,7 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { accountsOf, cookiePolicy, copyAuthCookies, newBrowserValue, PENDING_MS, typedNumber } from "../../../../features/accounts/accounts.ts";
+import { switches } from "../../../../features/staff/staff.ts";
+import { pickSiteWords } from "../../../../lib/words/site/index.ts";
 
 const browserKey = "rk_signup_browser";
 const reply = (outcome: string, extra = {}) => Response.json({ outcome, ...extra }, { headers: { "cache-control": "no-store" } });
@@ -28,6 +30,8 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
   const password = field("password");
   const code = field("code");
   const address = getClientAddress();
+  // The code makes the account, so somebody halfway waits too.
+  if ((step === "signup" || step === "code") && !(await switches()).sign_ups) return reply("joining-closed", { says: pickSiteWords("en").closed.signUps });
   if (step === "signup") {
     const browser = newBrowserValue();
     const birthDate = { year: Number(field("year")), month: Number(field("month")), day: Number(field("day")) };

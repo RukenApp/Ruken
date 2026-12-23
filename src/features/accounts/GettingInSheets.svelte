@@ -27,7 +27,7 @@
   type Sheet = keyof typeof w.title;
   type Part = "month" | "day" | "year" | "country" | "region";
   type Choice = { value: string; label: string; aside?: string };
-  type Sample = { state: string; phone?: string; password?: string; name?: string; handle?: string; suggestions?: string[]; code?: string };
+  type Sample = { state: string; phone?: string; password?: string; name?: string; handle?: string; suggestions?: string[]; code?: string; says?: string };
   let { start, country, region, signedIn, adult = false, resume, sample, onstep, onclose, ondone }: {
     start: Sheet; country?: string | null; region?: string | null; signedIn?: boolean; adult?: boolean;
     resume?: string | null; sample?: Sample;
@@ -64,6 +64,8 @@
   if (initial?.state === "pick") picker = { part: "region", choices: untrack(() => regions) };
   let language = $state(false);
   let reason = $state(initial?.state ?? "");
+  /** Why nobody can join now, in the words the server sent. */
+  let closed = $state(initial?.says ?? "");
   let formMachine = $state.raw(form.create());
   let challenge = $state.raw(code.create());
   let wait = $state(0);
@@ -178,6 +180,12 @@
       const result = response.ok ? await response.json() : { outcome: response.status === 429 ? "many" : response.status === 400 ? "badphone" : "failed" };
       if (request.signal.aborted) return;
       const outcome = result.told ? "told" : result.outcome;
+      if (outcome === "joining-closed") {
+        if (verify) challenge = code.create();
+        else formMachine.send("wrong");
+        [reason, closed] = [outcome, result.says];
+        return;
+      }
       if (verify) {
         if (outcome === "verified" || outcome === "signed-in") challenge.send("right");
         else {
@@ -283,6 +291,7 @@
         {:else if sheet === "young"}<p>{w.young}</p>{/if}
         {#if reason === "noconn" || (reason === "many" && !checking)}
           <FieldError text={w[reason]} />
+        {:else if reason === "joining-closed"}<FieldError text={closed} />
         {:else if reason === "failed"}<FieldError text={sheet === "parent" ? w.parentFailed : w.failed} />
         {:else if reason === "badphone" && sheet === "nocountry"}<FieldError text={words.field.phoneTooShort} />{/if}
       </form>

@@ -23,7 +23,7 @@ export function heldRows(clock: Clock = systemClock, db: PrismaClient = prisma()
       const later = after && { at: { gte: after.at }, OR: [{ at: { gt: after.at } }, { at: after.at, id: { gt: after.id } }] };
       const found = (await Promise.all(WAITING.map(state => db.mediaCheck.findMany({
         where: { state, kind: { in: [...kinds] }, ...later }, orderBy: [{ at: "asc" }, { id: "asc" }], take: HELD_PAGE + 1,
-        select: { id: true, kind: true, key: true, state: true, why: true, at: true, ownerId: true,
+        select: { id: true, kind: true, key: true, state: true, why: true, aiCallId: true, at: true, ownerId: true,
           owner: { select: { name: true, makerPage: { select: { handle: true } } } } },
       })))).flat().sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : 1));
       // Owners are read just after their rows, so an account deleted in between leaves a row with nobody to show.

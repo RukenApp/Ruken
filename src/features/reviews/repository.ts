@@ -4,12 +4,12 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
-import { decided, fingerprint, ownOf, receipted, recordOutcomes, waitingSince, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
+import { decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
-import { appendRecord } from "../record/record.ts";
-import type { PostKind, ReviewChange, ReviewPage, ReviewRepository } from "./ports.ts";
+import { appendRecord, tell } from "../record/record.ts";
+import type { PostKind, ReportReason, ReviewChange, ReviewPage, ReviewRepository } from "./ports.ts";
 import { reportLimit } from "./reports.ts";
 import { minimumSeconds } from "./rules.ts";
 import { reviewScore } from "./score.ts";
@@ -77,6 +77,7 @@ function revision(now: Date, prior: { changedAt: Date } | null) {
 async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { kind: "review" }>, now: Date, muted: string[]): Promise<Effect> {
   const { userId } = viewer, { reviewId } = change;
   if (change.kind === "moderate-review" && !await staff(tx, userId)) return 404;
+  const held = change.kind === "moderate-review" ? await holdPeople(tx, change.post, reviewId) : undefined;
   await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${reviewId} FOR UPDATE`;
   const review = await tx.playerReview.findFirst({
     where: { id: reviewId, ...up,
@@ -123,38 +124,108 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
     return { result: { reported: !!change.report } };
   }
   const { decision, by } = change;
-  const press = await decided(tx, by, await whoseReview(change.post, reviewId, tx));
+  const whose = await whoseReview(change.post, reviewId, tx), press = await decided(tx, by, whose);
   if (!press) return 404;
-  if (post.changedAt.toISOString() !== decision.version) return 409;
+  if (post.changedAt.toISOString() !== decision.version || reportedSince(held, whose)) return 409;
   if (!await tx.reviewReport.count({ where: { reviewId, onAnswer, ...active } })) return 404;
   const hidden = decision.action === "take-down";
   if (hidden) {
     const data = { hiddenAt: now, hiddenById: userId, hiddenReason: decision.reason };
     if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId }, data });
     else await tx.playerReview.update({ where: { id: reviewId }, data });
+    await tell(tx, { userId: post.userId, kind: "message_taken_down", reason: decision.reason, at: now });
   }
-  const where = { reviewId, onAnswer: hidden && !onAnswer ? undefined : onAnswer };
-  const reports = await tx.reviewReport.findMany({ where, select: { userId: true, onAnswer: true } });
-  const primary = new Set(reports.filter(r => r.onAnswer === onAnswer).map(r => r.userId));
-  await recordOutcomes(tx, [...primary], onAnswer ? "answer" : "review", hidden ? "taken_down" : "left_up", now, post.userId);
-  if (hidden && !onAnswer) {
-    const others = reports.filter(r => r.onAnswer && !primary.has(r.userId));
-    await recordOutcomes(tx, others.map(r => r.userId), "answer", "taken_down", now, answer?.userId);
-  }
-  const { count } = await tx.reviewReport.deleteMany({ where });
+  const count = await closeReports(tx, change.post, reviewId, hidden, { review: review.userId, answer: answer?.userId }, now);
   await appendRecord(tx, { actor: "person", ...press, at: now, action: hidden ? "report.post.take_down" : "report.post.leave_up",
     room: "reports", subjectKind: change.post, subjectId: reviewId,
     detail: { reports: count, ...(decision.reason && { reason: decision.reason }) } });
   return { result: { hidden } };
 }
 
-/** One person's reports on a post. A review taken down closes those on its answer too, so for a review they count. */
-export async function whoseReview(kind: PostKind, id: string, db: Tx = prisma()): Promise<Whose> {
+/** Holds everyone a decision on a review or its answer may tell, before the review is locked, and answers whose it was then. */
+async function holdPeople(tx: Tx, kind: PostKind, id: string) {
+  const whose = (await whoseReviews([{ kind, id }], tx)).get(kind + " " + id);
+  if (whose) await holdTold(tx, whose);
+  return whose;
+}
+
+/** Closes a post's reports, tells who made them, and answers how many. A review taken down closes those on its answer too. */
+async function closeReports(tx: Tx, kind: PostKind, reviewId: string, hidden: boolean, writers: Partial<Record<PostKind, string>>, now: Date) {
+  const onAnswer = kind === "answer", where = { reviewId, onAnswer: hidden && !onAnswer ? undefined : onAnswer };
+  const reports = await tx.reviewReport.findMany({ where, select: { userId: true, onAnswer: true } });
+  const primary = new Set(reports.filter(r => r.onAnswer === onAnswer).map(r => r.userId));
+  await recordOutcomes(tx, [...primary], kind, hidden ? "taken_down" : "left_up", now, writers[kind]);
+  if (hidden && !onAnswer) {
+    const others = reports.filter(r => r.onAnswer && !primary.has(r.userId));
+    await recordOutcomes(tx, others.map(r => r.userId), "answer", "taken_down", now, writers.answer);
+  }
+  return (await tx.reviewReport.deleteMany({ where })).count;
+}
+
+/**
+ * Hides a reported review or answer until a person looks, and answers who wrote it. It hides nothing, and answers null, once
+ * it is hidden already, its words have changed since `changedAt`, or no report on it from before `at`, when the AI read it, is
+ * open. A person who left it up closed those, so a newer one is for a person.
+ */
+export async function hideReview(tx: Tx, kind: PostKind, id: string, changedAt: Date, reason: ReportReason, at: Date): Promise<string | null> {
   const onAnswer = kind === "answer";
-  const { userId, game, answer, reports } = await db.playerReview.findUniqueOrThrow({ where: { id }, select: { userId: true,
-    game: { select: { makerUserId: true } }, answer: { select: { userId: true } },
-    reports: { where: { onAnswer: onAnswer || undefined }, select: { userId: true } } } });
-  return { writer: onAnswer ? answer!.userId : userId, reporters: reports.map(report => report.userId), maker: game.makerUserId };
+  await holdPeople(tx, kind, id);
+  await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
+  const review = await tx.playerReview.findFirst({ where: { id, ...up, game: live, ...onAnswer && { answer: up }, reports: { some: { onAnswer, ...active, madeAt: { lte: at } } } },
+    select: { userId: true, changedAt: true, answer: { select: { userId: true, changedAt: true } } } });
+  const post = onAnswer ? review?.answer : review;
+  if (!post || +post.changedAt !== +changedAt) return null;
+  const data = { hiddenAt: at, hiddenById: null, hiddenReason: reason };
+  if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId: id }, data });
+  else await tx.playerReview.update({ where: { id }, data });
+  return post.userId;
+}
+
+/**
+ * A person's decision on a post nobody but the AI has hidden: it stays hidden, as if they had taken it down, or it shows again.
+ * Either way its reports close. The caller holds its open row in Held, and nothing else may call this. Answers who wrote it.
+ */
+export async function decideHiddenReview(tx: Tx, by: Decider, kind: PostKind, id: string, keep: boolean, at: Date): Promise<HiddenResult> {
+  const onAnswer = kind === "answer", mark = { userId: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
+  // Nobody can report a hidden post, so these are all of them.
+  await holdPeople(tx, kind, id);
+  await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
+  const review = await tx.playerReview.findUnique({ where: { id }, select: { ...mark, answer: { select: mark } } });
+  const post = onAnswer ? review?.answer : review;
+  if (!review || !post?.hiddenAt || post.hiddenById) return "gone";
+  const press = await decided(tx, by, await whoseReview(kind, id, tx));
+  if (!press) return "own";
+  const data = keep ? { hiddenById: by.actorId } : { hiddenAt: null, hiddenReason: null };
+  if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId: id }, data });
+  else await tx.playerReview.update({ where: { id }, data });
+  const reports = await closeReports(tx, kind, id, keep, { review: review.userId, answer: review.answer?.userId }, at);
+  await appendRecord(tx, { actor: "person", ...press, at, action: keep ? "held.keep_hidden" : "held.put_back", room: "held", subjectKind: kind, subjectId: id,
+    detail: { reports, ...keep && { reason: post.hiddenReason! } } });
+  return { writer: post.userId };
+}
+
+/** Shows a review or an answer that was taken down, in the transaction of the second look, which holds its row. */
+export async function undoHidden(tx: Tx, kind: PostKind, reviewId: string) {
+  const data = { hiddenAt: null, hiddenById: null, hiddenReason: null };
+  if (kind === "answer") await tx.reviewAnswer.update({ where: { reviewId }, data });
+  else await tx.playerReview.update({ where: { id: reviewId }, data });
+}
+
+/**
+ * Everyone each post is about, by its kind and id. One that is gone isn't here. A review taken down closes the reports on its
+ * answer too, so for a review they count.
+ */
+export async function whoseReviews(posts: { kind: PostKind; id: string }[], db: Tx = prisma()): Promise<Map<string, Whose>> {
+  const rows = await db.playerReview.findMany({ where: { id: { in: posts.map(({ id }) => id) } }, select: { id: true, userId: true,
+    game: { select: { makerUserId: true } }, answer: { select: { userId: true } }, reports: { select: { userId: true, onAnswer: true } } } });
+  const of = (reports: { userId: string }[], writer: string, maker: string): Whose => ({ writer, reporters: reports.map(report => report.userId), maker });
+  return new Map(rows.flatMap(({ id, userId, game: { makerUserId }, answer, reports }) => [["review " + id, of(reports, userId, makerUserId)] as const,
+    ...answer ? [["answer " + id, of(reports.filter(({ onAnswer }) => onAnswer), answer.userId, makerUserId)] as const] : []]));
+}
+export async function whoseReview(kind: PostKind, id: string, db?: Tx): Promise<Whose> {
+  const whose = (await whoseReviews([{ kind, id }], db)).get(kind + " " + id);
+  if (!whose) throw new Error("the " + kind + " is gone");
+  return whose;
 }
 
 async function staff(tx: Tx, userId: string) {

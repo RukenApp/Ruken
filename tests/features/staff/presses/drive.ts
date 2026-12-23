@@ -9,6 +9,8 @@ export const files = new MemoryFileStore();
 export type Made = {
   params: Record<string, string>; body: object; stale?: object;
   subject?: { kind: string; id: string }; why?: string; detail?: object;
+  /** The AI's call the line is about. */
+  aiCallId?: string;
 };
 /**
  * How to make one line of the manifest. tests/features/staff/presses.pg.ts makes it, and checks what is written when it

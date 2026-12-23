@@ -4,10 +4,12 @@ import { validHandle } from "../../accounts/accounts.ts";
 import { empty, respond } from "../../actions/actions.ts";
 import { lockedFile, safetyRows, settleCases } from "../../childsafety/childsafety.ts";
 import { GameError } from "../../games/games.ts";
-import { lockPicture, picturesUp, reportedPage, returnLocked } from "../../profiles/profiles.ts";
+import { lockPicture, picturesUp, reportedPage, reportLocked, returnLocked } from "../../profiles/profiles.ts";
+import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
 import { REPORT_NUMBER, type CaseList, type CaseView, type PutUp } from "./child-safety.browser.ts";
 import { ownFor, pressOf } from "./record.ts";
+import { standingOf } from "./safety.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 // Child safety (staff spec, section 5.5). The room is the Owner's: its routes ask for the `owner` power, so for anyone else
@@ -21,11 +23,11 @@ export async function putUp(access: Pick<Access, "staff" | "power">, account: st
   return (["photo", "banner"] as const).flatMap(kind => up[kind] ? { kind, key: up[kind] } : []);
 }
 
-const STATUS = { done: 204, gone: 409, own: 404, off: 404, no_file: 422 } as const;
+const STATUS = { done: 204, gone: 409, changed: 409, own: 404, off: 404, no_file: 422 } as const;
 
 /**
  * Locks the photo or banner this person saw, wherever they saw it. One that was replaced since is `409`. An account page says
- * whose it is by the account, and a reported page, which never says whose account it is, by its address.
+ * whose it is by the account, and a reported page by its address.
  */
 export const lockPutUp: PressRun = async (access, { account, page, kind, key, room, ...rest }, { locals }) => {
   if (Object.keys(rest).length || typeof key !== "string" || kind !== "photo" && kind !== "banner" || room !== "find" && room !== "reports") return empty(400);
@@ -41,26 +43,32 @@ export async function caseList(): Promise<CaseList> {
   return { now: systemClock.epochMs(), rows: await safetyRows().all() };
 }
 
-/** One case, once it is written down that it was opened. A move that stopped halfway is tried again first. */
+/** One case, once it is written down that it was opened. A move that stopped halfway is tried again first. Nothing is cleared. */
 export async function openedCase(access: Access, id: string, files: Parameters<typeof settleCases>[0]): Promise<CaseView> {
   await settleCases(files, id);
   const found = await safetyRows().open(id, pressOf(access));
   if (!found) throw new GameError("", 404);
-  return { ...found, now: systemClock.epochMs() };
+  const there = (await namesOf([found.uploaderId]))(found.uploaderId) !== null;
+  return { ...found, now: systemClock.epochMs(), standing: there ? await standingOf(access, found.uploaderId) : null };
 }
 
-/** Shows the picture, keeps the tip line's number, or answers that it isn't harm. */
-export const answerCase: PressRun = async (access, { do: action, number, ...rest }, { params, locals }) => {
+/**
+ * Shows the picture, keeps the tip line's number, or answers that it isn't harm. That last one says whether their page was
+ * shown as `gone`, because it decides what happens to the picture. A tab from before it was asked for is refused.
+ */
+export const answerCase: PressRun = async (access, { do: action, number, gone, ...rest }, { params, locals }) => {
   const id = params.id ?? "", { files } = locals.root, cases = safetyRows(), by = pressOf(access);
   if (Object.keys(rest).length || (number !== undefined) !== (action === "report")) return empty(400);
   if (action !== "show" && action !== "report" && action !== "not-harm") return empty(400);
+  if (action === "not-harm" ? typeof gone !== "boolean" : gone !== undefined) return empty(400);
   if (action === "report" && !(typeof number === "string" && REPORT_NUMBER.test(number))) return empty(400);
   const limit = await cases.limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
-  if (action === "report") return empty(STATUS[await cases.report(id, number as string, by)]);
+  if (action === "report") return empty(STATUS[await reportLocked(id, number as string, by, files)]);
   if (action === "not-harm") {
-    const result = await returnLocked(id, by, files);
-    return result === "gone" || result === "off" ? empty(STATUS[result]) : Response.json({ result });
+    const result = await returnLocked(id, gone as boolean, by, files);
+    if (result === "already") return Response.json({ result }, { status: 409 });
+    return result === "back" || result === "kept" ? Response.json({ result }) : empty(STATUS[result]);
   }
   const places = await cases.show(id, by);
   if (typeof places === "string") return empty(STATUS[places]);
