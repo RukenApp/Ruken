@@ -19,16 +19,18 @@ const WEEK = 7 * 86_400_000;
 let database: TestDatabase, db: TestDatabase["prisma"];
 const fake = () => ({ decisions: createFakeDecisions(), writer: createFakeWriter() });
 
-async function visit(job: Job, address: string, { ai = fake(), params = {}, body }: { ai?: object; params?: object; body?: object } = {}) {
+async function visit(job: Job, address: string, { ai = fake(), params = {}, body, method = "PUT" }: { ai?: object; params?: object; body?: object; method?: "PUT" | "POST" } = {}) {
   const userId = "job-" + job, url = new URL(origin), root = { ai, files: new MemoryFileStore(), play: {} };
-  const request = new Request(url, body && { method: "PUT", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
+  const request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
-  return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route.PUT(event) : Response.json((await route.load(event)).view) });
+  return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route[method](event) : Response.json((await route.load(event)).view) });
 }
 const room = async (job: Job = "lead", ai?: object) => await (await visit(job, "/staff/ai", { ai })).json() as OurAiView;
 const check = (id: string, body: object, job: Job = "checker") => visit(job, "/api/staff/ai/spot/[id=id]", { params: { id }, body });
 const limit = (body: object, job: Job = "owner") => visit(job, "/api/staff/ai/limit", { body });
+const askMore = (body: object, job: Job = "lead") => visit(job, "/api/staff/ai/limit", { body, method: "POST" });
+const answer = (id: string, body: object, job: Job = "owner") => visit(job, "/api/staff/asks/[id=id]", { params: { id }, body });
 /** One quick call, a week ago unless it says otherwise. */
 const call = async (more: object = {}) => (await db.aiCall.create({ data: { at: new Date(Date.now() - WEEK), port: "decisions", adapter: "fake", purpose: "post",
   subjectKind: "review", subjectId: review, verdict: "no", sure: 97, answer: "scam", ...more } })).id;
@@ -47,7 +49,7 @@ beforeAll(async () => {
 afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
   for (const table of ["StaffRecord", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER USER`);
-  await db.$executeRaw`TRUNCATE "StaffRecord", "AiCall", "AiBudget", "RateLimit" CASCADE`;
+  await db.$executeRaw`TRUNCATE "StaffRecord", "AiCall", "AiBudget", "StaffAsk", "RateLimit" CASCADE`;
   for (const table of ["StaffRecord", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
 });
 
@@ -150,6 +152,51 @@ it("lets only the Owner set the limit, from the one they saw", async () => {
   const both = await Promise.all([limit({ cents: 100, was: 40_000 }), limit({ cents: 200, was: 40_000 })]);
   expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
   expect(await lines()).toHaveLength(2);
+});
+
+it("lets a Lead ask for a higher limit, which changes when the Owner says yes", async () => {
+  await limit({ cents: 500, was: 0 });
+  for (const body of [{}, { cents: 900, was: 500 }, { cents: 900, was: 500, why: " " }, { cents: 500, was: 500, why: "More." }, { cents: 100, was: 500, why: "Less." }])
+    expect((await askMore(body)).status, JSON.stringify(body)).toBe(400);
+  expect((await askMore({ cents: 900, was: 500, why: "More." }, "checker")).status).toBe(404);
+  expect((await askMore({ cents: 900, was: 400, why: "More." })).status).toBe(409);
+  expect(await db.staffAsk.count()).toBe(0);
+
+  const both = await Promise.all([askMore({ cents: 900, was: 500, why: "It ran out. Call 312 555 0101." }), askMore({ cents: 900, was: 500, why: "It ran out. Call 312 555 0101." })]);
+  expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
+  const row = await db.staffAsk.findFirstOrThrow(), [asked] = (await room()).rest!.asks;
+  expect(row).toMatchObject({ kind: "ai_limit", subjectKind: null, subjectId: null, payload: { cents: 900, was: 500 }, askedById: "job-lead", answer: null });
+  expect(row.why).not.toContain("555");
+  expect(asked).toMatchObject({ id: row.id, by: "lead", mine: true, seat: "own", cents: 900 });
+  // The Owner has it in their own room, and a Checker isn't told.
+  expect([(await room("owner")).rest!.asks, (await room("checker")).rest]).toEqual([[], null]);
+  expect((await room()).rest!.limit).toBe(500);
+
+  expect([(await answer(row.id, { do: "yes" }, "lead")).status, (await answer(row.id, { do: "yes" }, "checker")).status]).toEqual([404, 404]);
+  const yes = await answer(row.id, { do: "yes" });
+  expect([yes.status, await yes.json()]).toEqual([200, { standing: null }]);
+  expect((await room()).rest).toMatchObject({ limit: 900, asks: [] });
+  expect((await db.aiBudget.findFirstOrThrow()).changedById).toBe("job-owner");
+  expect((await lines()).slice(1)).toMatchObject([
+    { actorId: "job-lead", action: "ask.make", room: "ai", subjectKind: null, detail: { cents: 900, was: 500 } },
+    { actorId: "job-owner", action: "ai.limit", room: "ai", subjectKind: null, doneAlone: false, detail: { cents: 900, was: 500 } },
+  ]);
+  expect((await answer(row.id, { do: "yes" })).status).toBe(409);
+});
+
+it("keeps an ask waiting when the limit moved, and takes a no or a take-back", async () => {
+  await limit({ cents: 500, was: 0 });
+  await askMore({ cents: 900, was: 500, why: "It ran out." });
+  await limit({ cents: 700, was: 500 });
+  const { id } = await db.staffAsk.findFirstOrThrow(), late = await answer(id, { do: "yes" });
+  expect([late.status, await late.json()]).toEqual([409, { standing: null, says: "The limit changed after they asked. Say no, or set it yourself in Our AI." }]);
+  expect([(await room()).rest!.limit, (await db.staffAsk.findUniqueOrThrow({ where: { id } })).answer]).toEqual([700, null]);
+  expect((await answer(id, { do: "no", why: "Next month." })).status).toBe(200);
+  await askMore({ cents: 900, was: 700, why: "It ran out." });
+  const again = await db.staffAsk.findFirstOrThrow({ where: { answer: null } });
+  expect([(await answer(again.id, { do: "take-back" })).status, (await answer(again.id, { do: "take-back" }, "lead")).status]).toEqual([404, 200]);
+  expect((await lines()).slice(-3)).toMatchObject([{ action: "ask.refuse", detail: { cents: 900 } }, { action: "ask.make" }, { action: "ask.take_back", detail: { cents: 900, was: 700 } }]);
+  expect((await room()).rest).toMatchObject({ limit: 700, asks: [] });
 });
 
 it("says how near the limit is, and that the AI rests at it or with no service", async () => {

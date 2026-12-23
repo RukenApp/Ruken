@@ -12,7 +12,7 @@
     spot("d", { said: { state: "unsure", verdict: "unsure", saw: "" }, thing: { kind: "talk", name: "Rain Cats", words: "Tips?\nHow do I get past the well?", changed: true, href: null } }),
     spot("e", { thing: null }),
   ];
-  const rest: NonNullable<OurAiView["rest"]> = { owner: true, limit: 40_000, spent: 12_050, state: "fine", checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" } };
+  const rest: NonNullable<OurAiView["rest"]> = { owner: true, asks: [], now: Date.parse("2026-12-22T15:00:00Z"), limit: 40_000, spent: 12_050, state: "fine", checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" } };
   const view: OurAiView = { spots, rest };
   const long = "Bartholomew Featherstonehaugh-Cholmondeley’s Extraordinarily Long Adventure";
   const with_ = (more: Partial<typeof rest>): OurAiView => ({ spots, rest: { ...rest, ...more } });
@@ -31,4 +31,6 @@
 <Story asChild name="OurAi disagree saving"><OurAi {onback} {view} sample={{ asking: "b".repeat(24), typed: "It was a joke.", saving: "no " + "b".repeat(24) }} /></Story>
 <Story asChild name="OurAi disagree failed"><OurAi {onback} {view} sample={{ asking: "b".repeat(24), typed: "It was a joke.", says: "We couldn’t confirm your decision. Try again." }} /></Story>
 <Story asChild name="OurAi change the limit"><OurAi {onback} {view} sample={{ asking: "limit", typed: "400" }} /></Story>
+<Story asChild name="OurAi ask for more"><OurAi {onback} view={with_({ owner: false })} sample={{ asking: "ask" }} /></Story>
+<Story asChild name="OurAi asked for more"><OurAi {onback} view={with_({ owner: false, asks: [{ id: "ask", kind: "ai_limit", about: { id: "", name: null }, by: "Sam", mine: true, why: "It ran out on Friday.", at: "2026-12-22T13:00:00Z", seat: "own", cents: 60_000 }] })} /></Story>
 <Story asChild name="OurAi limit saved"><OurAi {onback} {view} sample={{ said: "Saved. It's in the record." }} /></Story>

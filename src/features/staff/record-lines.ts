@@ -15,7 +15,7 @@ export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "j
   gave?: string;
   /** What was said about someone's call. */
   agreed?: boolean;
-  /** The limit a line about the AI's limit set. */
+  /** The limit a line about the AI's limit set, or was about. */
   cents?: number;
   /** The codes picked as reasons, each with the part of a game it is about when it was sent back. */
   reasons: { code: string; part?: string }[];
@@ -79,7 +79,7 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
 export function told(line: RoomLine, w: StaffWords) {
   const r = w.record, { about } = line;
   const who = line.actor === "person" ? line.actorName ?? w.shell.left : w.shell[line.actor];
-  const subject = line.cents !== undefined ? dollars(line.cents, w.locale) : !about ? "" : (own(r.about, about.kind) ?? r.about.other)(about.name);
+  const subject = line.cents !== undefined ? line.action === "ai.limit" ? dollars(line.cents, w.locale) : r.limitOf(dollars(line.cents, w.locale)) : !about ? "" : (own(r.about, about.kind) ?? r.about.other)(about.name);
   const did = line.agreed === false && DISAGREED[line.action] || own(DID, line.action), sentence = did && r.did[did];
   // An action with no sentence yet shows its own name, so no line is ever left out.
   const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, subject);

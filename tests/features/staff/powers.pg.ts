@@ -59,7 +59,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/child-safety/[id=id]": { params: { id: CASE }, ...owner, press: { do: "report", number: "12345" } },
   "/staff/ai": { jobs: checkers },
   "/api/staff/ai/spot/[id=id]": { params: { id: "seedmodcall0xxxxxxxxxxxx" }, jobs: checkers, press: { agreed: true } },
-  "/api/staff/ai/limit": { jobs: ["owner"], press: { cents: 100_000, was: 500 } },
+  "/api/staff/ai/limit": { ...leads, tick: "set_up", press: { cents: 100_000, was: 500, why: "It ran out." } },
   "/api/staff/ai/ask": { jobs, press: { question: "How many reports are open?" } },
   "/staff/set-up": { jobs: ["owner", "lead"], tick: "set_up" },
   "/staff/record": { jobs },

@@ -6,7 +6,7 @@ import type { RefundReason } from "./refunds.browser.ts";
 import type { Asked, Standing } from "./safety.browser.ts";
 
 /** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here. */
-export const ASK_WORDS = { ban: "for_good", refund: "refund" } as const;
+export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit" } as const;
 export type AskKind = keyof typeof ASK_WORDS;
 /** The longest why of an ask, and of a no to one. Both go in the record. */
 export const ASK_WHY_LONGEST = 500;
@@ -25,7 +25,9 @@ export interface WaitingAsk {
 export interface BanAsk extends WaitingAsk { kind: "ban"; reason: StrikeReason }
 /** Its reason is one from the refund card, and its `why` says no more than that. */
 export interface RefundAsk extends WaitingAsk { kind: "refund"; reason: RefundReason; cents: number }
-export type AskRow = BanAsk | RefundAsk;
+/** A higher AI limit, about nobody. */
+export interface LimitAsk extends WaitingAsk { kind: "ai_limit"; cents: number }
+export type AskRow = BanAsk | RefundAsk | LimitAsk;
 
 /**
  * Sends an ask, or an answer to the ask `id`. `now` is how the account stands after it, which a refusal says too, and

@@ -389,6 +389,8 @@ export const words = {
       sign_ups: { ask: (name: string) => `${name} asks: turn new sign-ups back on?`, yes: "Yes, turn it on", no: "No, keep it off" },
       refund: { ask: (name: string, amount: string, about: string) => `${name} asks: refund ${amount} to ${about}?`, yes: "Yes, refund it", no: "No, don't refund it",
         does: "The payment goes back the way they paid. Their membership ends now." },
+      ai_limit: { ask: (name: string, amount: string) => `${name} asks: raise the AI limit to ${amount} a month?`, yes: "Yes, raise it", no: "No, keep the limit",
+        does: "The AI can cost up to that much each month, until you change it." },
     },
     reason: (why: string) => `Their reason: "${why}"`, second: "You're the second person. " + inRecord,
     already: "Someone already asked for this. It waits for a second yes.",
@@ -444,6 +446,7 @@ export const words = {
       child_safety: (name: string | null) => name ?? "a child safety case",
       other: (name: string | null) => name ?? "something",
     },
+    limitOf: (amount: string) => `an AI limit of ${amount}`,
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be
     // "someone who left", so nothing is said to be its own with an 's.
     did: {
@@ -494,6 +497,7 @@ export const words = {
       label: "Monthly limit", close: "Close to the limit", closeLine: "When it runs out, the AI's work goes to people until the owner raises it.",
       reached: "Limit reached", none: "No limit is set, so the AI rests.", ask: "Ask the owner to raise it", asked: "Asked the owner. It shows on the Owner room.",
       raise: "Change the limit", save: "Save the limit", saved: "Saved. It's in the record.", wrong: "Type an amount of money, like 50.", ownerOnly: "Only the owner can change the limit.",
+      higher: "Type more than the limit is now.", askWhy: "Why more?", moved: "The limit changed after they asked. Say no, or set it yourself in Our AI.",
     },
     spot: {
       title: "Check the AI this week", done: (n: number, of: number) => `${n} of ${of} done`,
