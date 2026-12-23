@@ -274,7 +274,7 @@ Not built: `By money` has nothing to show before Slice 10. The members' numbers 
 
 | Press | What happens | Told |
 |---|---|---|
-| `Leave it up`, with why | the page's `PageReport` rows are deleted; a record line | each reporter: `We looked at a page you reported. It stays up.` |
+| `Leave it up`, with why | the page's `PageReport` rows are deleted; a record line | each reporter: `We looked at a page you reported. It doesn't break our rules. Thank you for telling us.` |
 | `Take it down`, with a reason from the report reasons | a `PageTakedown` row; `MakerPage.listed` set false; the reports deleted; a record line | each reporter: `We looked at a page you reported. It's down.` The owner of the page: the reason, and `Ask us to look again` |
 | `Give a strike` | section 4.2, together with either press above | the person |
 | `Skip` | nothing changes | nobody |
@@ -1153,7 +1153,7 @@ Under the overnight directive of `2026-12-21T02:17:42Z` and the rule of 2026-12-
     - Privacy (Unit M): `Checks. We check new pictures, banners and links before anyone else sees them. A person at Ruken may look at one.`
     - Privacy: `When Ruken acts. If we take something down or pause an account, we keep what we did, when and why. We keep this record after an account is deleted, with no name, number or other detail of the person.`
     - Privacy: `If we close an account for good, we keep a scrambled copy of its phone number so it can't be used to join again.`
-    - Notices: `We looked at a page you reported. It stays up.` / `It's down.`; `Ruken took your page down.`; `Your page is back up.`; `We couldn't use your new picture.`; `Your picture is up.`; `We couldn't use one of your links.`; `Your link is back.`; `We hid something you wrote until a person looks.`; `What you wrote is back.`; `We took down a message you wrote.`; `You got a warning.`; `Your account is paused until <date>.`; `Your account is back.`; `We looked again and changed our call.`; `We looked again. Our call stands.` In the Studio inbox: `We looked at a message you reported. It stays up.` / `It's down.`
+    - Notices: `We looked at a page you reported. It doesn't break our rules. Thank you for telling us.` / `It's down.`; `Ruken took your page down.`; `Your page is back up.`; `We couldn't use your new picture.`; `Your picture is up.`; `We couldn't use one of your links.`; `Your link is back.`; `We hid something you wrote until a person looks.`; `What you wrote is back.`; `We took down a message you wrote.`; `You got a warning.`; `Your account is paused until <date>.`; `Your account is back.`; `We looked again and changed our call.`; `We looked again. Our call stands.` In the Studio inbox: `We looked at a message you reported. It doesn't break our rules. Thank you for telling us.` / `It's down.`
     - `/held`: `Your account is paused` / `Until <date>.` / the reason / `Ask us to look again` / `We'll tell you soon.` (never a promise of how long: owner, 2026-12-05 16:49 UTC).
     - Switches: the mockup's own lines from `#offq`, used as drawn: `Joining is closed for a bit. Try again later.` and `Sending games is closed for a bit.`
     - The CLI, for a held picture: `Photo: being checked` and `Banner: being checked`.

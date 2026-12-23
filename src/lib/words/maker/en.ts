@@ -15,7 +15,7 @@ export const words = {
     more: "Show more", loading: "Loading", retry: "Try again",
     // What Ruken decided. The keys are the database's ModerationNoticeKind.
     told: {
-      message_report_left_up: "We looked at a message you reported. It stays up.",
+      message_report_left_up: "We looked at a message you reported. It doesn't break our rules. Thank you for telling us.",
       message_report_taken_down: "We looked at a message you reported. It's down.",
       appeal_changed: "We looked again and changed our call.", appeal_kept: "We looked again. Our call stands.",
     },
