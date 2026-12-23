@@ -112,8 +112,11 @@ async function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>)
       SELECT 'report_outcome', id, "decidedAt", NULL, NULL, NULL, jsonb_build_object('kind', kind, 'outcome', outcome), 1
       FROM "ReportOutcome" WHERE "userId" = ${me}
       UNION ALL
-      SELECT 'moderation', id, at, NULL, NULL, NULL, jsonb_strip_nulls(jsonb_build_object('told', kind, 'reason', reason)), 1
-      FROM "ModerationNotice" WHERE "userId" = ${me} AND NOT studio
+      -- A notice says "picture" for both. The banner's own check, decided in that moment, says which it was while it is kept.
+      SELECT 'moderation', id, at, NULL, NULL, NULL, jsonb_strip_nulls(jsonb_build_object('told', kind, 'reason', reason, 'banner',
+        CASE WHEN kind IN ('picture_refused', 'picture_back') AND EXISTS (SELECT 1 FROM "MediaCheck" c
+          WHERE c."ownerId" = ${me} AND c.kind = 'banner' AND c."decidedAt" = n.at) THEN true END)), 1
+      FROM "ModerationNotice" n WHERE "userId" = ${me} AND NOT studio
       UNION ALL
       (SELECT 'parent_answer', id, "answeredAt", NULL, NULL, NULL, jsonb_build_object('answer', answer), 1
        FROM "ParentAsk" WHERE "teenUserId" = ${me} AND "answeredAt" IS NOT NULL AND "revokedAt" IS NULL

@@ -2,7 +2,7 @@ export * from "./commands.ts";
 export * from "./ports.ts";
 export { fingerprint } from "./fingerprint.ts";
 export { actionLimit } from "./limits.ts";
-export { decided, ownOf, waitingSince, type Decider } from "./own-case.ts";
+export { decided, ownOf, waitingSince, type Decider, type Whose } from "./own-case.ts";
 export { isMark, mark } from "./marks.ts";
 export { followMaker } from "./follows.ts";
 export { followGame } from "./game-follows.ts";

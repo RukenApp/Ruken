@@ -37,7 +37,7 @@ test("a member reads what Ruken decided about them", async ({ page, browser, bas
     const rows = screen.getByRole("listitem");
     await expect(rows).toHaveCount(3);
     const heard = rows.filter({ hasText: "We looked at a page you reported" });
-    await expect(heard).toContainText("It stays up. It doesn't break our rules. Thank you for telling us.");
+    await expect(heard).toContainText("It doesn't break our rules. Thank you for telling us.");
     // It leads nowhere, and never says which page.
     await expect(heard.locator("a,button")).toHaveCount(0);
     for (const secret of [reported.id, reported.name!, "moss-" + tag]) expect(await page.content()).not.toContain(secret);
@@ -46,7 +46,7 @@ test("a member reads what Ruken decided about them", async ({ page, browser, bas
     await checkPage(page);
 
     const mine = rows.filter({ hasText: "Ruken took your page down" }).getByRole("link");
-    await expect(mine).toContainText("It pretended to be someone else.");
+    await expect(mine).toContainText("Why: It pretended to be someone else.");
     await mine.focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/make/page");

@@ -23,7 +23,10 @@ export type Change =
   | { kind: "fresh" }
   | { kind: "delete-chip"; chipId: string };
 
-/** What makes a case somebody's own: they wrote or made what it is about, or they reported it. */
+/**
+ * What makes a case somebody's own: they wrote or made what it is about (`yours`), they reported it or something under it, it is
+ * someone else's post on their game, or a reported reply under it is theirs (`part_yours`).
+ */
 export type Own = "yours" | "reported" | "on_your_game" | "part_yours" | null;
 /** What the reports queue needs of each thing in it. `since` is when the oldest report still open was made. */
 export type Waiting = { count: number; since: string; version: string; own: Own };

@@ -3,7 +3,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import { actionLimit, decided, ownOf, recordOutcomes, waitingSince, fingerprint, receipted, type Decider, type Player, type Answer, type Result } from "../actions/actions.ts";
+import { actionLimit, decided, ownOf, recordOutcomes, waitingSince, fingerprint, receipted, type Decider, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
 import { staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
@@ -173,11 +173,11 @@ function studioNotices(userId: string, now: Date) {
 export async function studioInboxCount(userId: string, clock = systemClock) {
   const now = new Date(clock.epochMs());
   const [count] = await prisma().$queryRaw<{ n: number }[]>(sql`
-    SELECT count(*)::int + (SELECT count(*)::int FROM (${studioNotices(userId, now)}) n WHERE fresh) AS n
-    FROM (${studioRows(userId, now)}) r
-    LEFT JOIN "InboxState" s ON s."userId" = ${userId}
-    WHERE needs OR at > coalesce(s."studioSeenAt", 'epoch')`);
-  return count!.n;
+    SELECT (SELECT count(*)::int FROM (${studioNotices(userId, now)}) n WHERE fresh)
+      + (SELECT count(*)::int FROM (${studioRows(userId, now)}) r WHERE needs OR at > coalesce(s."studioSeenAt", 'epoch')) AS n
+    FROM "User" u LEFT JOIN "InboxState" s ON s."userId" = u.id
+    WHERE u.id = ${userId} AND u.status = 'active'`);
+  return count?.n ?? 0;
 }
 
 type ListOptions = { show?: Show; cursor?: Pick<StudioRow, "at" | "id"> | null; clock?: Clock };
@@ -185,7 +185,7 @@ export async function forMaker(userId: string, { show = "everything", cursor, cl
   const now = new Date(clock.epochMs());
   const before = cursor ? sql`AND (at, id) < (${new Date(cursor.at)}, ${cursor.id})` : Prisma.empty;
   type Row = Omit<StudioRow, "at"> & { at: Date };
-  // They are news, and stay above the rows, so only the first page has them.
+  // They are news, in a panel of their own, so only the first page has them.
   const [maker, records, told] = await Promise.all([
     prisma().user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, makerPage: { select: { name: true } } } }),
     prisma().$queryRaw<Row[]>(sql`
@@ -308,16 +308,22 @@ export async function reported(userId: string) {
     select: { id: true, words: true, userId: true, fromMaker: true, thread: { select: { game: { select: { name: true } } } },
       reports: { where: active, select: { userId: true, madeAt: true } } } });
   return rows.map(({ id, words, userId: writer, fromMaker, thread, reports }) =>
-    ({ id, from: from(fromMaker), words: [...words].slice(0, 140).join(""), game: thread.game.name, ...waitingSince(reports), own: ownOf(writer, reports, userId) }));
+    ({ id, from: from(fromMaker), words: [...words].slice(0, 140).join(""), game: thread.game.name, ...waitingSince(reports),
+      own: ownOf(whose({ userId: writer, reports }), userId) }));
 }
 
-export async function caseForStaff(userId: string, id: string): Promise<AnswerCase | null> {
+const people = { userId: true, reports: { select: { userId: true } } } as const;
+const whose = ({ userId, reports }: Prisma.HelpMessageGetPayload<{ select: typeof people }>): Whose =>
+  ({ writer: userId, reporters: reports.map(report => report.userId) });
+export const whoseAnswer = async (id: string) => whose(await prisma().helpMessage.findUniqueOrThrow({ where: { id }, select: people }));
+
+export async function caseForStaff(userId: string, id: string): Promise<Omit<AnswerCase, "own"> | null> {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
   const row = await prisma().helpMessage.findFirst({ where: { id, ...pending },
-    select: { words: true, madeAt: true, threadId: true, userId: true, fromMaker: true,
+    select: { words: true, madeAt: true, threadId: true, fromMaker: true,
       thread: { select: { user: { select: summary.user.select }, game: { select: { name: true, slug: true,
         maker: { select: { name: true, makerPage: { select: { name: true } } } } } } } },
-      reports: { where: active, select: { reason: true, note: true, userId: true } } } });
+      reports: { where: active, select: { reason: true, note: true } } } });
   if (!row?.reports.length) return null;
   const { words, madeAt, threadId, reports, fromMaker, thread: { user, game: { maker, ...game } } } = row;
   const messages = await prisma().helpMessage.findMany({ where: { threadId,
@@ -330,7 +336,7 @@ export async function caseForStaff(userId: string, id: string): Promise<AnswerCa
     reasons[report.reason]++;
     if (report.note) notes.push(report.note);
   }
-  return { id, own: ownOf(row.userId, reports, userId), game, from: from(fromMaker),
+  return { id, game, from: from(fromMaker),
     // Whoever wrote it, and never the other one, who reported it.
     by: fromMaker ? maker.makerPage?.name ?? maker.name : shownName(user), message: { words, madeAt }, reasons, notes,
     before: messages.map(({ hiddenAt, ...message }) => ({ ...message, hidden: hiddenAt !== null })) };
@@ -346,9 +352,8 @@ export async function decide(by: Decider, id: string, messageId: string, decisio
   return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, { messageId, decision: input.decision, reason: input.reason ?? null }),
     limit: () => actionLimit(createRateLimiter(prisma(), clock), userId) }, async (tx, now) => {
     await lockAnswer(tx, messageId);
-    const target = await tx.helpMessage.findFirst({ where: { id: messageId, ...pending },
-      select: { userId: true, fromMaker: true, reports: { where: { userId }, select: { userId: true } } } });
-    const press = target && await decided(tx, by, ownOf(target.userId, target.reports, userId));
+    const target = await tx.helpMessage.findFirst({ where: { id: messageId, ...pending }, select: { ...people, fromMaker: true } });
+    const press = target && await decided(tx, by, whose(target));
     if (!press) return 404;
     const down = input.decision === "take_down";
     if (down) await tx.helpMessage.update({ where: { id: messageId },

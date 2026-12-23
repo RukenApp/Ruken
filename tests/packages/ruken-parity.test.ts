@@ -127,7 +127,7 @@ it("lists, reads, answers and reports private questions through the CLI and MCP"
       expect(output).toContain(text);
       expect(output).not.toContain("\u001b");
       expect(reply.content[0].text).toBe(output.trim());
-      const { thread: _, message: __, ...body } = args as Record<string, string>, keyed = Object.keys(body).length > 0;
+      const body = Object.fromEntries(Object.entries(args).filter(([name]) => name !== "thread" && name !== "message")), keyed = Object.keys(body).length > 0;
       const expected = { path: base + suffix, keyed, body: keyed ? body : null, method: keyed ? "POST" : "GET" };
       expect(requests.splice(0)).toEqual([expected, expected]);
     }

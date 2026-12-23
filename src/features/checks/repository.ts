@@ -4,7 +4,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Clock } from "../../lib/clock.ts";
 import { staffRolesOf } from "../accounts/accounts.ts";
 import { applyDecision, createReports, gamesRepository, reportRepository, type Decision } from "../games/games.ts";
-import { actionLimit, decided, ownOf, waitingSince, recordOutcomes, type Decider, type Own } from "../actions/actions.ts";
+import { actionLimit, decided, ownOf, waitingSince, recordOutcomes, type Decider, type Whose } from "../actions/actions.ts";
 import { countedMs, playRepository, reviewLook } from "../play/play.ts";
 import { appendRecord, type NewLine, type Press } from "../record/record.ts";
 import { ACCEPTANCE_DAYS } from "./acceptance.ts";
@@ -61,19 +61,20 @@ async function reportCases(db: Prisma.TransactionClient, userId: string) {
   const games = await db.game.findMany({ where: { ...where, id: { in: about.map(({ id }) => id) } }, select: reportedSelect });
   return games.map(game => {
     const { makerUserId, reports } = about.find(({ id }) => id === game.id)!;
-    return { game, own: ownOf(makerUserId, reports, userId), ...waitingSince(reports) };
+    return { game, own: ownOf({ writer: makerUserId, reporters: reports.map(report => report.userId) }, userId), ...waitingSince(reports) };
   });
 }
 
-/** Whether a game is this person's own. When its reports are decided, or it is taken down, a report they made counts too. */
-async function ownCase(db: Prisma.TransactionClient, id: string, userId: string, reports: boolean): Promise<Own> {
-  const game = await db.game.findUniqueOrThrow({ where: { id }, select: { makerUserId: true,
-    reports: { where: { userId }, select: { userId: true } } } });
-  return ownOf(game.makerUserId, reports ? game.reports : [], userId);
+async function whoseGame(db: Prisma.TransactionClient, where: Prisma.GameWhereUniqueInput): Promise<Whose> {
+  const { makerUserId, reports } = await db.game.findUniqueOrThrow({ where, select: { makerUserId: true, reports: { select: { userId: true } } } });
+  return { writer: makerUserId, reporters: reports.map(({ userId }) => userId) };
 }
 
-const pressOn = async (tx: Prisma.TransactionClient, by: Decider, id: string, reports: boolean) =>
-  decided(tx, by, await ownCase(tx, id, by.actorId, reports));
+/** Who reported a game counts when its reports are decided, or it is taken down. */
+async function pressOn(tx: Prisma.TransactionClient, by: Decider, id: string, reports: boolean) {
+  const whose = await whoseGame(tx, { id });
+  return decided(tx, by, reports ? whose : { ...whose, reporters: [] });
+}
 
 async function taken(db: Prisma.TransactionClient, day: Date) {
   const yeses = await db.gameReview.findMany({
@@ -151,7 +152,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
         return work(store(tx));
       }, { timeout: 120_000 });
     },
-    ownCase: (id: string, userId: string, reports: boolean) => ownCase(db, id, userId, reports),
+    whoseGame: (slug: string) => whoseGame(db, { slug }),
     /** A pass to play what waits, made with its line. */
     look: (by: Decider | null, lineFor: (press: Press | null) => NewLine, ...[play, userId, game, pull, at]: Parameters<typeof reviewLook>) => db.$transaction(async tx => {
       const line = lineFor(by && await pressOn(tx, by, game.id, false));

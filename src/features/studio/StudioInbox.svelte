@@ -51,14 +51,8 @@
   </div>
   <Chips {chips} value={[show]} label={w.title} onpick={onfilter} />
   {#if inbox}
-    {#if rows.length || notices.length}
+    {#if rows.length}
       <div class="panel group">
-        {#each notices as { id, kind, at, fresh } (id)}
-          <div class="told">
-            <Row title={w.told[kind]} line={ago(Date.parse(inbox.asOf) - Date.parse(at))} {fresh}
-              icon={kind.startsWith("message") ? "flag" : "info"} />
-          </div>
-        {/each}
         {#each rows as row (row.id)}
           {@const needs = row.quote !== null}
           {@const time = ago(Date.parse(inbox.asOf) - Date.parse(row.at))}
@@ -70,7 +64,7 @@
           </a>
         {/each}
       </div>
-    {:else}
+    {:else if !notices.length}
       <div class="panel group"><h2>{w.empty}</h2><p class="hint">{show === "everything" ? w.emptyHint : w.nomatch}</p></div>
     {/if}
   {/if}
@@ -78,6 +72,17 @@
   {#if !inbox || next}
     <Button variant="quiet" state={loading ? "busy" : "rest"} busyWord={w.loading}
       onclick={inbox ? more : onretry}>{failed || !inbox ? w.retry : w.more}</Button>
+  {/if}
+  {#if inbox && notices.length}
+    <div class="panel group" data-news>
+      <h2>{w.filters.news}</h2>
+      {#each notices as { id, kind, at, fresh } (id)}
+        <div class="told">
+          <Row title={Object.hasOwn(w.told, kind) ? w.told[kind] : w.toldOther} line={ago(Date.parse(inbox.asOf) - Date.parse(at))} {fresh}
+            icon={kind.startsWith("message") ? "flag" : kind === "appeal_changed" ? "check" : "info"} />
+        </div>
+      {/each}
+    </div>
   {/if}
 </section>
 

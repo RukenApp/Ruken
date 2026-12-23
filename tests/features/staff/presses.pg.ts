@@ -75,7 +75,7 @@ describe("a staff press", () => {
   }
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {
-    const { press, action, make, again, alone, room, limit } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
+    const { press, action, make, again, alone, room, limit, status = 200 } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
     const { params, body, stale, subject, why, detail } = await make(db, {});
     const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = allowed.at(-1)!, actorId = "job-" + who;
 
@@ -84,7 +84,7 @@ describe("a staff press", () => {
     expect((await send(drive, params, who, body, undefined, "https://other.test")).status).toBe(403);
     expect([400, 409]).toContain((await send(drive, params, who, {})).status);
     if (stale) expect((await send(drive, params, who, stale)).status).toBe(409);
-    const key = (limit ?? "api:actions:") + actorId, full = { count: 300, lastRequest: BigInt(Date.now()) };
+    const key = (limit ?? "api:actions:") + actorId, full = { count: 1000, lastRequest: BigInt(Date.now()) };
     await db.rateLimit.upsert({ where: { key }, create: { id: key, key, ...full }, update: full });
     const limited = await send(drive, params, who, body);
     expect([limited.status, limited.headers.get("cache-control")]).toEqual([429, "private, no-store"]);
@@ -96,7 +96,7 @@ describe("a staff press", () => {
 
     const seen = (await db.staffRecord.findMany({ select: { id: true } })).map(({ id }) => id), start = Date.now(), once = crypto.randomUUID();
     const response = await send(drive, params, who, body, once);
-    expect([response.status, response.headers.get("cache-control")]).toEqual([200, "private, no-store"]);
+    expect([response.status, response.headers.get("cache-control")]).toEqual([status, "private, no-store"]);
     const lines = () => db.staffRecord.findMany({ where: { id: { notIn: seen } } });
     const written = await lines();
     expect(written).toEqual([{
@@ -124,7 +124,7 @@ describe("a staff press", () => {
     expect([400, 404]).toContain((await send(drive, params, "checker", { ...body, solo: true, own: null })).status);
     expect(await everything(db)).toEqual(before);
     const seen = (await db.staffRecord.findMany({ select: { id: true } })).map(({ id }) => id);
-    expect((await withNobodyElse(db, () => send(drive, params, "checker", body))).status).toBe(200);
+    expect((await withNobodyElse(db, () => send(drive, params, "checker", body))).status).toBe(drive.status ?? 200);
     expect(await db.staffRecord.findMany({ where: { id: { notIn: seen } }, select: { action: true, actorId: true, subjectId: true, doneAlone: true } }))
       .toEqual([{ action: drive.action, actorId: "job-checker", subjectId: subject!.id, doneAlone: true }]);
   });
@@ -136,8 +136,9 @@ describe("a staff press", () => {
       return (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await load(event)) })).json();
     };
     const address = { games: "games/[slug]", reports: "reports/[slug]", page: "reports/page/[handle]", posts: "reports/post/[kind=post]/[id=id]", help: "reports/help/[id=id]" };
-    // The queue has no case of its own to open.
-    for (const { drive, whose } of [...cases, ...drives.filter(({ own }) => own).map(drive => ({ drive, whose: "nobody" }))].filter(({ drive }) => !drive.alone)) {
+    for (const { drive, whose } of [...cases, ...drives.filter(({ own }) => own).map(drive => ({ drive, whose: "nobody" }))]) {
+      // Held is one list, and tests/features/staff/held.pg.ts reads whose each card is. The queue has no case of its own to open.
+      if (drive.room === "held" || drive.alone) continue;
       const { params } = await drive.make(db, { [whose]: "job-checker" }), room = (drive.press.includes("/page/") ? "page" : drive.press.split("/")[3]) as keyof typeof address;
       const at = room === "help" ? { id: params.message } : params, own = { writer: "yours", reporter: "reported", maker: "on_your_game" }[whose] ?? null;
       expect((await page(address[room], at)).view.own, drive.action + " " + whose).toBe(own);

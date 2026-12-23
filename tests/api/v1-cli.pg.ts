@@ -16,7 +16,8 @@ import { createUser } from "../features/accounts/create-user.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
 import { TestClock } from "../support/test-clock.ts";
 import { createFakeLinkChecker } from "../../src/lib/server/link-check.ts";
-import { createFakePictureChecker, createOffPictureChecker } from "../../src/lib/server/picture-check.ts";
+import { createFakePictureChecker } from "../../src/lib/server/picture-check.ts";
+import { holdingPictures } from "../support/holding-pictures.ts";
 import { finishGitHub, startGitHub } from "../../src/features/gamefiles/gamefiles.ts";
 import { createChecks } from "../../src/features/checks/checks.ts";
 import { POST as review } from "../../src/routes/jobs/review/+server.ts";
@@ -245,7 +246,7 @@ it("says a new picture is being checked, and answers the page's old fields as be
     expect(await cli("page", "photo", picture)).toContain("Photo: added");
     const before = await read();
     expect(before).toMatchObject({ photo: expect.stringMatching(/^\/media\/photos\//), photoCheck: "none", banner: null, bannerCheck: "none" });
-    root.pictures = createOffPictureChecker();
+    root.pictures = holdingPictures;
     expect(await cli("page", "photo", picture)).toContain("Photo: being checked");
     expect(await cli("page", "banner", picture)).toContain("Banner: being checked");
     expect(await cli("page")).toContain("Photo: being checked");
@@ -735,7 +736,7 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
     await db.prisma.makerPage.create({ data: { userId: owner, handle: "sun-maker", name: "Sun Maker" } });
     expect(await call("set_banner", { file: photo })).toContain("Banner: added");
     expect(await call("set_banner", { file: "off" })).toContain("Banner: none");
-    root.pictures = createOffPictureChecker();
+    root.pictures = holdingPictures;
     expect(await call("set_banner", { file: photo })).toContain("Banner: being checked");
     expect(await call("set_banner", { file: "off" })).toContain("Banner: none");
     root.pictures = createFakePictureChecker();

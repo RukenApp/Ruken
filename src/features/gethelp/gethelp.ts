@@ -49,5 +49,5 @@ export async function makerHelp(userId: string, slug: string, thread?: string, r
   return row ? Response.json(row, { headers: noStore }) : empty(404);
 }
 
-export { reported, caseForStaff, decide } from "./repository.ts";
+export { reported, caseForStaff, decide, whoseAnswer } from "./repository.ts";
 export { readReport, readDecision } from "./rules.ts";

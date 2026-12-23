@@ -74,6 +74,22 @@ it("lights the bell whatever pings are off, until that inbox is opened", () => i
   expect(await member()).toHaveLength(1);
 }));
 
+it("counts nothing for an account that isn't active, in either inbox", () => inside(async () => {
+  await write({ kind: "strike" }, { kind: "message_report_left_up" });
+  await db.user.update({ where: { id: "moss" }, data: { status: "pending_deletion" } });
+  try { expect(await counts()).toEqual([0, 0]); } finally { await db.user.update({ where: { id: "moss" }, data: { status: "active" } }); }
+  expect(await counts()).toEqual([1, 1]);
+}));
+
+it("says which picture was a banner", () => inside(async () => {
+  const at = (n: number) => new Date(+now - n * 1000), check = { ownerId: "moss", state: "refused" as const, at: at(9) };
+  await db.mediaCheck.createMany({ data: [{ ...check, kind: "banner", key: "one", decidedAt: at(1) }, { ...check, kind: "photo", key: "two", decidedAt: at(2) },
+    { ...check, kind: "banner", key: "three", decidedAt: at(3), ownerId: "other" }] });
+  await write({ kind: "picture_refused", reason: "copied", at: at(1) }, { kind: "picture_refused", reason: "copied", at: at(2) }, { kind: "picture_refused", reason: "copied", at: at(3) });
+  const said = { told: "picture_refused", reason: "copied" };
+  expect((await member()).map(({ extra }) => extra as object)).toEqual([{ ...said, banner: true }, said, said]);
+}));
+
 it("is news in the Studio, on the first page only, and newest first", () => inside(async () => {
   await write({ kind: "message_report_left_up", at: new Date(+now - 1000) }, { kind: "appeal_kept", aboutGame: true },
     { kind: "message_report_taken_down", at: new Date(+now + 1000) });
@@ -94,6 +110,8 @@ it("is gone after 90 days, from both inboxes and then from the database", () => 
   const cutoff = +now - 90 * DAY;
   await write(...[cutoff - 1, cutoff, +now].flatMap(at => (["strike", "message_report_left_up"] as const).map(kind => ({ kind, at: new Date(at) }))));
   expect([(await member()).length, (await studio()).length, await counts()]).toEqual([2, 2, [2, 2]]);
+  // More than one batch of them.
+  await db.moderationNotice.createMany({ data: Array.from({ length: 501 }, () => ({ userId: "other", kind: "strike" as const, at: new Date(cutoff - 1) })) });
   expect(await sweepCommands(clock)).toBe(0);
   expect((await db.moderationNotice.findMany({ orderBy: { at: "asc" } })).map(({ at }) => +at)).toEqual([cutoff, cutoff, +now, +now]);
 }));

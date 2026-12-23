@@ -22,6 +22,11 @@ export const words = {
     scam: "It's a scam or asks for passwords", private_info: "It shares someone's private info", other: "Something else",
   },
   left: "Left up. The reports are closed.", removed: "Taken down. The reports are closed.",
+  // Under the buttons of a game, when one press on it is someone else's.
+  rest: {
+    down_reported: "You reported this game, so someone else takes it down.", down_yours: "This game is yours, so someone else takes it down.",
+    let_in: "This game is yours, so someone else lets it in or sends it back.",
+  },
   // Nobody decides a case of their own, unless nobody else on staff can.
   own: { yours: "This is yours, so someone else decides.", reported: "You reported this, or something under it, so someone else decides.",
     on_your_game: "This is on your game, so someone else decides.",
@@ -153,8 +158,8 @@ export const words = {
     kept: "This question is in the record.",
     none: "I couldn't find that in our data.",
     noRole: (room: string) => `That's in ${room}, and your job can't open ${room}. Ask a Lead.`,
-    off: { title: "Ruken AI is resting", line: "People do its work for now. Every game, report and picture goes to a person." },
-    limit: { title: "Ruken AI is resting", badge: "Limit reached", line: "The AI's monthly limit is used up. Until the owner raises it, the brief is off, the Ask box waits, and every game, report and picture goes to a person." },
+    off: { title: "Ruken AI is resting", line: "People do its work for now. Every game and report goes to a person." },
+    limit: { title: "Ruken AI is resting", badge: "Limit reached", line: "The AI's monthly limit is used up. Until the owner raises it, the brief is off, the Ask box waits, and every game and report goes to a person." },
     empty: "Type a question first.",
   },
   find: {
@@ -228,10 +233,10 @@ export const words = {
     visitor: "The page as a visitor sees it", page: "What's on the page", said: "What they said", noNames: "We never show who reported it.",
     leave: "Leave it up", down: "Take it down", strike: "Give a strike", skip: "Skip",
     leaving: "Leave this page up?", downing: "Take this page down?", why: "Why?",
-    leaveLine: "Everyone who reported it hears that it stays up.",
+    leaveLine: "Everyone who reported it hears that it doesn't break our rules.",
     downLine: "Nobody else can see the page after this. Its owner sees your reason. Everyone who reported it hears that it's down.",
     note: "Say more (you don't have to)", also: "Give a strike too",
-    left: "Left up. We told the people who reported it.", downed: "Taken down. We told its owner and the people who reported it.",
+    left: "It doesn't break our rules. We told the people who reported it.", downed: "Taken down. We told its owner and the people who reported it.",
     isDown: "Ruken took this page down.", ownerDown: "Its owner has taken this page down, so nobody else can see it.",
     changed: "This page changed. Open it again to see what's new.", reported: "You reported this page, so someone else decides.", none: "No reports on this page now.",
   },
@@ -351,8 +356,9 @@ export const words = {
   },
   record: {
     title: "Record", line: "Everything staff and the AI did, and who looked at personal details. Nobody can change or delete it, not even the owner.",
-    all: "The owner, Leads, Read only and anyone with the whole record ticked see all of it; everyone else sees only their own lines.",
-    own: "These are your own lines. The owner, Leads, Read only and anyone with the whole record ticked see all of it.",
+    own: "These are your own lines.",
+    // At the bottom, under the lines.
+    who: "The owner, Leads, Read only and anyone given the whole record see every line. Everyone else sees only their own.",
     filters: { everything: "Everything", presses: "What staff did", ai: "Ruken AI", looks: "Looked at details", signIns: "Sign-ins" },
     search: "Search the record", hint: "Staff, whole game name, @address", ownHint: "Whole game name or @address", none: "Nothing found",
     noneLine: "No lines for that. Type a staff member's name, a game's whole name, a member's @address, or what was done, like \"took down\".",
@@ -374,6 +380,7 @@ export const words = {
       talk: (game: string | null) => game === null ? "a talk" : `a talk about ${game}`,
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
       message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
+      photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
       other: (name: string | null) => name ?? "something",
     },
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be
