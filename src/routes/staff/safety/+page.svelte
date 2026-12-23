@@ -4,4 +4,4 @@
   let { data }: PageProps = $props();
 </script>
 
-{#key data.view}<Safety view={data.view} />{/key}
+{#key data.view}<Safety view={data.view} again={data.again} />{/key}

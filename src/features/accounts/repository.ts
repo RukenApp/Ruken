@@ -15,7 +15,7 @@ import { ageBand, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf } from "./countries.ts";
 import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
-import { DAYS_OFF, daysAfter, fadesAfter, nextStep, strikeState, type Step, type StrikeReason } from "./standing.ts";
+import { DAYS_OFF, daysAfter, fadesAfter, nextStep, saidReason, strikeState, type Step, type StrikeReason } from "./standing.ts";
 
 export type AccountDatabase = PrismaClient;
 export const database = prisma;
@@ -134,7 +134,8 @@ export function repository(db: AccountDatabase, clock: Clock) {
         const wait = user.deletionRequests[0];
         return user.status === "pending_deletion" && wait ? { userId, sessionId, purgeAfter: wait.purgeAfter } : null;
       }
-      if (user.holds[0]) return { userId, sessionId, held: user.holds[0] };
+      const [hold] = user.holds;
+      if (hold) return { userId, sessionId, held: { reason: saidReason(hold.reason), until: hold.until } };
       return { userId, sessionId, name: user.name, handle: user.makerPage?.handle ?? null,
         ageBand: ageBand(user.adultOn, clock), ageVerified: !!user.ageVerifiedAt,
         membership: user.premiumMembership, isStaff: user.staffAssignments.length > 0 } as const;
@@ -601,8 +602,23 @@ export async function closeForGood(tx: StandingTx, userId: string, { reason, cal
   await tx.session.deleteMany({ where: { userId } });
   await tx.computerKey.deleteMany({ where: { userId } });
   await tx.computerSignIn.deleteMany({ where: { userId } });
-  await tell(tx, { userId, kind: "hold", reason, at });
+  await tell(tx, { userId, kind: "hold", reason: saidReason(reason), at });
   return null;
+}
+
+/**
+ * Ends one suspension, or opens an account that was closed for good, in the transaction of the second look that says the
+ * first call was wrong. The strike it came from goes too, so the next one isn't harder for it, and a number that was banned
+ * can be used again. Any other suspension runs on. Answers false when this one had ended by then.
+ */
+export async function undoHold(tx: StandingTx, id: string, { by, at, phoneKey }: { by: string; at: Date; phoneKey: Uint8Array }): Promise<boolean> {
+  const hold = await tx.accountHold.findFirst({ where: { id, ...heldAt(at) }, select: { kind: true, strikeId: true, user: { select: { phoneNumber: true } } } });
+  if (!hold) return false;
+  const lifted = { liftedAt: at, liftedById: by }, { phoneNumber } = hold.user;
+  await tx.accountHold.update({ where: { id }, data: lifted });
+  if (hold.strikeId) await tx.accountStrike.updateMany({ where: { id: hold.strikeId, liftedAt: null }, data: lifted });
+  if (hold.kind === "for_good" && phoneNumber) await tx.bannedPhone.deleteMany({ where: { phoneHash: bannedHash(phoneNumber, phoneKey) } });
+  return true;
 }
 
 /** What staff decide about an account. Each press is one transaction with its record line and what the person is told. */
@@ -664,7 +680,7 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
         const days = DAYS_OFF[next], until = days ? daysAfter(at, days) : null;
         await tx.accountStrike.create({ data: { id, userId, reason, note, givenById: press.actorId, givenAt: at, fadesAt: fadesAfter(at) } });
         if (until) await tx.accountHold.create({ data: { userId, kind: "days", reason, fromAt: at, until, strikeId: id, madeById: press.actorId } });
-        await tell(tx, { userId, kind: until ? "hold" : "strike", reason, at });
+        await tell(tx, { userId, kind: until ? "hold" : "strike", reason: saidReason(reason), at });
         await appendRecord(tx, { ...line(userId, press, at), action: "account.strike", detail: { reason, step: next, days } });
         // One that was already running can end later than this one.
         return { until: until && hold?.until && hold.until > until ? hold.until : until };
@@ -686,7 +702,7 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
         if (hold) return "held";
         await tx.accountHold.create({ data: { id, userId, kind: "days", reason, fromAt: at, until, madeById: press.actorId } });
         if (note) await tx.staffNote.create({ data: { subjectKind: "account", subjectId: userId, words: note, byId: press.actorId, at } });
-        await tell(tx, { userId, kind: "hold", reason, at });
+        await tell(tx, { userId, kind: "hold", reason: saidReason(reason), at });
         await appendRecord(tx, { ...line(userId, press, at), action: "account.hold", detail: { reason, days } });
         return { until };
       }),

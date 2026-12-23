@@ -1,0 +1,77 @@
+<!-- "Ask us to look again" about one thing of a person's that Ruken took down, refused or paused (studio.html #appealp, .link).
+     It shows only when they can still ask or already did, so each place that shows it needs to know nothing. -->
+<script lang="ts">
+  import { onMount, tick, untrack } from "svelte";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import AppealCard from "../../lib/ui/AppealCard.svelte";
+  import Button from "../../lib/ui/Button.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickActionWords } from "../../lib/words/actions/index.ts";
+  import { send, type AppealKind, type AppealState } from "./actions.browser.ts";
+
+  type Sample = { open?: boolean; typed?: string; now?: "sending" | "failed"; problem?: string };
+  let { kind, id, known, asked, kept, phase = $bindable("ready"), sample }: {
+    kind: AppealKind; /** For a link or a post, which a person has more than one of. */ id?: string;
+    /** Where the ask stands, when the page knows already. Left out, it is asked for. Null is nothing to ask about. */
+    known?: AppealState | null;
+    /** What is said once it is sent and once it was kept, where the usual words don't fit. */
+    asked?: string; kept?: string;
+    phase?: "ready" | "asking" | "asked" | "failed";
+    /** For the catalogue. */ sample?: Sample;
+  } = $props();
+  const words = getWords(), w = pickActionWords(words.locale).lookAgain;
+  const first = untrack(() => ({ known, sample }));
+  let standing = $state(first.known ?? null), open = $state(!!first.sample?.open), typed = $state(first.sample?.typed ?? "");
+  let now = $state<"rest" | "sending" | "failed">(first.sample?.now ?? "rest"), problem = $state(first.sample?.problem);
+  let line = $state<HTMLElement>();
+  $effect.pre(() => { phase = standing !== "open" ? standing === "asked" ? "asked" : "ready" : now === "failed" ? "failed" : open ? "asking" : "ready"; });
+
+  onMount(async () => {
+    if (known !== undefined) return;
+    try {
+      const response = await fetch("/api/appeals?" + new URLSearchParams({ kind, ...id && { id } }));
+      if (response.ok) standing = (await response.json() as { state: AppealState }).state;
+    } catch { /* The page says what happened without it, and offers it the next time it opens. */ }
+  });
+
+  async function ask(why: string) {
+    if (now === "sending") return;
+    now = "sending";
+    problem = undefined;
+    let status = 0;
+    try {
+      ({ status } = await send("/api/appeals", { method: "POST", body: { kind, id, words: why } },
+        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch));
+    } catch { /* It may have been kept. A second try then answers 409, which is the same news. */ }
+    if (status !== 200 && status !== 409) {
+      problem = status === 429 ? w.later : status === 404 ? w.gone : undefined;
+      now = "failed";
+      return;
+    }
+    now = "rest";
+    open = false;
+    standing = "asked";
+    // The button that had the focus is gone.
+    await tick();
+    line?.focus();
+  }
+</script>
+
+{#if standing}
+  <div data-look-again={standing}>
+    {#if standing === "open"}<Button variant="link" inert={open} onclick={() => open = true}>{words.appeal.title}</Button>
+    {:else}<p role="status" tabindex="-1" bind:this={line}>{standing === "asked" ? asked ?? w.asked : kept ?? w.kept}</p>{/if}
+    <AppealCard bind:open bind:value={typed} {now} {problem} onsend={ask} />
+  </div>
+{/if}
+
+<style>
+  p { margin: 0; outline: none; }
+  /* A maker's own colours, as PostReport.svelte takes them. */
+  :global([data-themed="true"]) div {
+    --felt: var(--pg-bg); --felt-raised: var(--pg-card); --felt-deep: var(--pg-text);
+    --chalk: var(--pg-text); --sage: var(--pg-text); --pay-light: var(--pg-card); --pay: var(--pg-text);
+    --field-bg: var(--pg-card); --field-ink: var(--pg-text); --wrong: var(--pg-text); --coral: var(--pg-text); --ring: var(--pg-text);
+  }
+  :global([data-themed="true"]) div :global(.button.main:not(.rk-glass-pay)) { color: var(--pg-card); opacity: 1; }
+</style>

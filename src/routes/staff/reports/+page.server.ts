@@ -1,4 +1,5 @@
 import type { PageServerLoad } from "./$types";
-import { staffLoad, reportList } from "../../../features/staff/staff.ts";
+import { looksWaiting, reportList, staffLoad } from "../../../features/staff/staff.ts";
 
-export const load: PageServerLoad = async event => ({ view: await staffLoad(event, "reports", reportList) });
+export const load: PageServerLoad = event =>
+  staffLoad(event, "reports", async access => ({ view: await reportList(access), again: await looksWaiting(access) }));

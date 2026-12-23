@@ -22,4 +22,6 @@ export const fresh = (id: string) => send("/api/me/feed/fresh", { method: "POST"
 export const deleteChip = (chip: string, id: string) => send(`/api/me/feed/chips/${chip}`, { method: "DELETE", id });
 export const undo = (id: string) => send(`/api/commands/${id}/undo`, { method: "POST" });
 
+export { APPEAL_KINDS, type AppealKind, type AppealState } from "./appeals.ts";
+export const loadLookAgain = () => import("./LookAgain.svelte").then(module => module.default);
 export const loadPostReport = () => import("./PostReport.svelte").then(module => module.default);

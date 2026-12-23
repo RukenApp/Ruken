@@ -1,0 +1,10 @@
+// Ask us to look again (staff spec, section 4.3), as the person who asks and the server both read it.
+
+/** What a player can ask about. A maker asks about a game in the Studio. */
+export const APPEAL_KINDS = ["hold", "page", "photo", "banner", "link", "review", "answer", "talk", "reply"] as const;
+export type AppealKind = (typeof APPEAL_KINDS)[number];
+/** The kinds a person has more than one of, so an ask says which. The server finds what was decided about it. */
+export const APPEALS_BY_ID: readonly AppealKind[] = ["link", "review", "answer", "talk", "reply"];
+/** `open` can be asked, `asked` waits, and `kept` was looked at with the call kept. A changed call leaves nothing to ask about. */
+export type AppealState = "open" | "asked" | "kept";
+export const APPEAL_LONGEST = 500;

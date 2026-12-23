@@ -5,24 +5,26 @@
   import LanguageButton from "../../lib/ui/LanguageButton.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickSiteWords } from "../../lib/words/site/index.ts";
-  import type { StrikeReason } from "../accounts/accounts.browser.ts";
+  import type { SaidReason } from "../accounts/accounts.browser.ts";
+  import { loadLookAgain, type AppealState } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
 
-  let { until, reason, onhelp }: { /** Null when the account is closed for good. */ until: Date | null; reason: StrikeReason; onhelp: () => void } = $props();
+  let { until, reason, look = null, onhelp }: { /** Null when the account is closed for good. */ until: Date | null; reason: SaidReason; /** Null when there is nothing to ask. */ look?: AppealState | null; onhelp: () => void } = $props();
   const words = getWords(), w = pickSiteWords(words.locale).held;
-  let language = $state(false);
+  let language = $state(false), phase = $state<"ready" | "asking" | "asked" | "failed">("ready");
   const day = $derived(until && new Intl.DateTimeFormat(words.locale, { timeZone: "America/Chicago", dateStyle: "long" }).format(until));
 </script>
 
 <svelte:head><title>{day ? w.title : w.closed}</title></svelte:head>
 
-<div class="held rk-solid" data-held data-state="ready">
+<div class="held rk-solid" data-held data-state={phase}>
   <section>
     <header><b>{words.wordmark.name}</b><LanguageButton current onclick={() => (language = true)} /></header>
     <h1>{day ? w.title : w.closed}</h1>
     <p class="until">{day ? w.until(day) : w.forGood}</p>
     <dl><dt>{w.why}</dt><dd>{w.reasons[reason]}</dd></dl>
     {#if day}<p>{w.stays}</p>{/if}
+    {#if look}{#await loadLookAgain() then LookAgain}<LookAgain kind="hold" known={look} asked={w.asked} kept={w.kept} bind:phase />{/await}{/if}
     <div class="actions">
       <Button wide data-pad-first="" onclick={onhelp}>{w.help}</Button>
       <form method="post" action="/sign-out"><Button type="submit" wide variant="quiet">{w.signOut}</Button></form>

@@ -12,6 +12,7 @@
   import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
+  import LookAgainRow from "./LookAgainRow.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { age, choicesOf, pageReasons, visit, type ReportQueue, type ReportRow } from "./views.ts";
@@ -19,8 +20,8 @@
   type Go = "take" | "leave" | "down";
   type Result = "done" | "gone" | "changed" | "limited" | "failed";
   type Show = "everything" | "yours";
-  let { view, onback, sample }: {
-    view: ReportQueue; onback?: () => void;
+  let { view, again = 0, onback, sample }: {
+    view: ReportQueue; /** How many asks to look again wait. */ again?: number; onback?: () => void;
     sample?: { show?: Show; picked?: number; ask?: "leave" | "down"; results?: Result[]; said?: string };
   } = $props();
   const uid = $props.id();
@@ -134,6 +135,7 @@
 </script>
 
 <StaffPage {onback} title={staff.reports} room="reports" back="/staff/desk" phase={shown.length ? "ready" : "empty"} blocked={!!ask}>
+  {#if again}<LookAgainRow n={again} />{/if}
   <Chips label={staff.reports} chips={[{ value: "everything", label: w.everything }, { value: "yours", label: w.yours }]}
     bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => { picked = []; }} />
   {#if shown.length}<p>{w.plain}</p>{/if}
