@@ -28,7 +28,7 @@
   let language = $state(false);
 </script>
 
-<Card open scrolls beside={!!reasons} look="solid" busy={!!busyWord} {holdsWords} {title} {onclose} onlanguage={() => language = true}>
+<Card open scrolls beside={!!reasons || !!more} look="solid" busy={!!busyWord} {holdsWords} {title} {onclose} onlanguage={() => language = true}>
   {#each lines as line (line)}<p>{line}</p>{/each}
   {#if reasons}<ChoiceList label={title} choices={reasons} bind:value={reason} />{/if}
   {@render more?.()}
