@@ -2,13 +2,14 @@ import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
+import type { AiView, Seen } from "./finding.ts";
 
 /** The press on a game that someone else makes, and why, when this person still has the others. */
 type Rest = "down_reported" | "down_yours" | "let_in" | null;
 type Kind = "game" | "back" | "update";
 export interface Queue {
   now: number;
-  waiting: { game: string; name: string; maker: string; kind: Kind; since: string; flagged: boolean }[];
+  waiting: { game: string; name: string; maker: string; kind: Kind; since: string; flagged: boolean; seen?: Seen }[];
   week: { day: string; taken: number; seats: number };
 }
 export interface Review {
@@ -20,6 +21,8 @@ export interface Review {
   updates: { title: string; body: string; picture: string | null }[];
   changes: string[]; findings?: string[]; outside?: string[]; sites: string | null; size: string | null;
   files: { path: string; bytes: number }[];
+  /** What the AI found. Null when nothing is waiting to be judged. */
+  ai: AiView | null;
 }
 export type Report = { reason: string; note: string | null; changedAt: Date };
 /** One reported thing. `id` is what its address needs. `about` is its game, or the address of a page. */
@@ -27,15 +30,17 @@ export type ReportRow = Waiting & {
   kind: "game" | "page" | PostKind | "maker"; id: string; title: string | { stars: number }; about: string | null;
   /** Who said they would look, when somebody did. A name is null when they left. */
   taken: { you: true } | { you: false; name: string | null } | null;
+  /** What the AI made of it, once it has looked. */
+  seen?: Seen;
 };
 export interface ReportQueue { now: number; rows: ReportRow[] }
 /** A reported page as a visitor sees it. `takenDown`: Ruken did it, and not its owner. */
 export interface ReportedPage {
   handle: string; name: string; oneLine: string; photo: string | null; banner: string | null; links: { title: string; url: string }[];
-  listed: boolean; takenDown: boolean; version: string; own: Own; reports: Report[];
+  listed: boolean; takenDown: boolean; version: string; own: Own; ai: AiView | null; reports: Report[];
 }
 export interface Reported {
-  slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; reports: Report[];
+  slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; ai: AiView | null; reports: Report[];
 }
 
 export function waited(since: string, now: number, locale: string) {
@@ -67,6 +72,6 @@ export function visit(path: string) {
 export type PostKind = "review" | "answer" | "talk" | "reply";
 export type ReportedPost = {
   kind: PostKind; id: string; words: string | null; stars?: number | null; game: { name: string };
-  writer: string; version: string; own: Own; title?: string;
+  writer: string; version: string; own: Own; ai: AiView | null; title?: string;
   reports: { reason: "not_for_kids" | "hateful" | "scam" | "private_info" | "other"; note: string | null; at: string }[];
 };

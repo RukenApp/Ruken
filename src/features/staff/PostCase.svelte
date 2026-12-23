@@ -10,6 +10,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import AIFinding from "./AIFinding.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { visit, type ReportedPost } from "./views.ts";
 
@@ -81,7 +82,8 @@
     {/each}
   </Tile>
   {#snippet side()}
-    <div inert={taking}>
+    <div class="side" inert={taking}>
+      {#if view.ai}<AIFinding view={view.ai} would="does" />{/if}
       <Tile title={view.own ? w.notCall : w.call}>
         {#if phase === "decided" || phase === "conflict"}
           <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : hidden ? w.removed : w.left}</p>
@@ -113,5 +115,6 @@
 
 <style>
   article { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--felt); border-radius: var(--radius-field); }
+  .side { display: grid; gap: var(--space-4); min-width: 0; }
   .post-reasons { display: grid; gap: var(--space-2); }
 </style>

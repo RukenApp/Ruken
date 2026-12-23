@@ -3,6 +3,8 @@ import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { empty, respond } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { REFUSAL_REASONS, refuseHeld, showHeld } from "../../profiles/profiles.ts";
+import { findingsOf } from "../../record/record.ts";
+import { viewOf } from "../finding.ts";
 import { heldRows, type HeldKind } from "../repository.ts";
 import type { HeldQueue, HeldSaid, HeldShow } from "./held.browser.ts";
 import { ownFor, pressOf } from "./record.ts";
@@ -32,14 +34,16 @@ export async function heldQueue(access: Access, { searchParams }: URL): Promise<
   const { rows, more } = await held.waiting(KINDS[show], placeOf(searchParams.get("after")));
   const own = rows.some(({ ownerId }) => ownerId === userId) && (await ownFor(access, { writer: userId, reporters: [] }) ? "other" : "alone");
   const last = rows.at(-1);
+  // Every row here still waits, so none is a picture somebody locked.
+  const found = new Map((await findingsOf(rows.flatMap(({ kind, aiCallId }) => kind !== "link" && aiCallId ? aiCallId : []))).map(said => [said.callId, viewOf(said)]));
   return {
     owner: staff.job === "owner", now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
-    rows: rows.map(({ id, kind, key, state, why, at, ownerId, owner, link }) => ({
+    rows: rows.map(({ id, kind, key, state, why, aiCallId, at, ownerId, owner, link }) => ({
       id, kind, name: owner.name, handle: owner.makerPage?.handle ?? null, since: at.toISOString(),
       picture: kind === "link" ? null : "/media/" + key, link: link && { title: link.title, url: link.url },
       // A row still in `checking` had no answer. With no code, no check looked, and there is nothing to say.
       said: state === "checking" ? "slow" : SAID.get(why ?? "") ?? null,
-      own: ownerId === userId && own ? own : null,
+      own: ownerId === userId && own ? own : null, ai: found.get(aiCallId ?? ""),
     })),
   };
 }

@@ -7,6 +7,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
+  import AIFinding from "./AIFinding.svelte";
   import type { HeldRow } from "./rooms/held.browser.ts";
   import { waited } from "./views.ts";
 
@@ -48,6 +49,7 @@
         {#if row.link}<p><b>{row.link.title}</b><br />{row.link.url}</p>{/if}
       {/if}
       {#if row.said}<p><b>{w.said}</b><br />{row.said === "unsafe" ? w.reasons.unsafe : w.checks[row.said]}</p>{/if}
+      {#if row.ai}<AIFinding view={row.ai} would="media" flat />{/if}
       <small>
         {#if row.handle}<a href={resolve("/[handle=at]", { handle: "@" + row.handle })}>{shell.address(row.handle)}</a><br />{/if}
         <time datetime={row.since}>{waited(row.since, now, locale)}</time>

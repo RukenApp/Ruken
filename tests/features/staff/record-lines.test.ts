@@ -40,6 +40,7 @@ it.each([
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
   [{ actor: "system", action: "sign_in.reset", about: { kind: "account", name: "Ava" } }, "The owner's code app was reset by the reset job"],
+  [{ actor: "ai", actorName: null, job: null, action: "ai.decide", about: { kind: "review", name: "Bog Bash" } }, "Ruken AI looked at a review of Bog Bash"],
   [{ action: "account.open", about: { kind: "account", name: null } }, "Theo opened the account of someone who left"],
   [{ action: "account.details", about: { kind: "account", name: null } }, "Theo looked at the details of someone who left"],
   [{ action: "staff.add", gave: "read_only", about: { kind: "account", name: "Kai" } }, "Theo added Kai to staff: Read only"],

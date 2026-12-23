@@ -483,6 +483,9 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### I. The staff AI
 
+- Once an hour the AI looks at what is reported and at games sent in, and writes what it found. It is asked a rule and the words, with phone numbers, emails and birth dates taken out: `tests/features/staff/ai.pg.ts` and `tests/features/staff/ai.test.ts`. With no AI service it does nothing, which is so in production today.
+- Each case in To check, Reports and Held shows what it found, how sure it is and what it would do. A person presses every button. To check and Reports put the most serious first once it has looked.
+
 ### J. The Desk, the Owner room and Set up
 
 ### K. The team

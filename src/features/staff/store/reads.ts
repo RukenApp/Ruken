@@ -1,2 +1,141 @@
-// Unit I fills this in.
-export {};
+import { prisma } from "../../../lib/server/db.ts";
+
+// The one file the staff AI reads through (staff spec, section 6.4). It only reads, it names each field it takes, and none of
+// them is a personal detail: tests/staff-rules.test.ts holds it to that. No picture is read here, only words.
+
+/** One open case the AI can be asked about, named as the record names it. */
+export interface OpenCase {
+  purpose: "game" | "report" | "post";
+  kind: "game" | "page" | "review" | "answer" | "talk" | "reply" | "message";
+  id: string;
+  /** An answer from before this is about something else: older words, or an older report. */
+  since: Date;
+  /** When it started to wait. */
+  waitingSince: Date;
+  /** What a member wrote, each under what it is. An empty one says nothing. */
+  words: Record<string, string | null | undefined>;
+}
+
+const active = { user: { status: "active" as const } };
+const up = { hiddenAt: null, ...active };
+const oldest = (reports: { madeAt: Date }[]) => new Date(Math.min(...reports.map(({ madeAt }) => madeAt.getTime())));
+
+async function reviews(): Promise<OpenCase[]> {
+  const rows = await prisma().playerReview.findMany({
+    where: { ...up, reports: { some: active }, game: { state: "live", livePullId: { not: null } } },
+    select: { id: true, words: true, changedAt: true, reports: { where: active, select: { onAnswer: true, madeAt: true } },
+      answer: { select: { words: true, changedAt: true, hiddenAt: true, user: { select: { status: true } } } } },
+  });
+  return rows.flatMap(({ id, words, changedAt, reports, answer }): OpenCase[] => {
+    const about = (onAnswer: boolean) => reports.filter(report => report.onAnswer === onAnswer);
+    const onReview = about(false), onAnswer = about(true), post = { purpose: "post", id } as const;
+    return [
+      // Stars alone say nothing to judge.
+      ...onReview.length && words ? [{ ...post, kind: "review", since: changedAt, waitingSince: oldest(onReview), words: { review: words } }] : [],
+      ...onAnswer.length && answer && !answer.hiddenAt && answer.user.status === "active"
+        ? [{ ...post, kind: "answer", since: answer.changedAt, waitingSince: oldest(onAnswer), words: { answer: answer.words } }] : [],
+    ];
+  });
+}
+
+async function talks(): Promise<OpenCase[]> {
+  const rows = await prisma().talk.findMany({ where: { ...up, reports: { some: active } },
+    select: { id: true, title: true, body: true, changedAt: true, reports: { where: active, select: { madeAt: true } } } });
+  return rows.map(({ id, title, body, changedAt, reports }): OpenCase =>
+    ({ purpose: "post", kind: "talk", id, since: changedAt, waitingSince: oldest(reports), words: { title, talk: body } }));
+}
+
+async function replies(): Promise<OpenCase[]> {
+  const rows = await prisma().talkReply.findMany({
+    where: { ...up, OR: [{ parentId: null }, { parent: up }], talk: up, reports: { some: active } },
+    select: { id: true, words: true, changedAt: true, reports: { where: active, select: { madeAt: true } } } });
+  return rows.map(({ id, words, changedAt, reports }): OpenCase =>
+    ({ purpose: "post", kind: "reply", id, since: changedAt, waitingSince: oldest(reports), words: { reply: words } }));
+}
+
+/** A message in a help chat never changes. */
+async function messages(): Promise<OpenCase[]> {
+  const rows = await prisma().helpMessage.findMany({ where: { hiddenAt: null, reports: { some: active } },
+    select: { id: true, words: true, madeAt: true, reports: { where: active, select: { madeAt: true } } } });
+  return rows.map(({ id, words, madeAt, reports }): OpenCase =>
+    ({ purpose: "report", kind: "message", id, since: madeAt, waitingSince: oldest(reports), words: { message: words } }));
+}
+
+async function pages(): Promise<OpenCase[]> {
+  const rows = await prisma().makerPage.findMany({ where: { user: { pageReportsReceived: { some: {} } } },
+    select: { userId: true, name: true, oneLine: true, links: { select: { title: true, url: true } },
+      user: { select: { pageReportsReceived: { select: { madeAt: true } } } } } });
+  return rows.filter(({ user }) => user.pageReportsReceived.length).map(({ userId, name, oneLine, links, user }): OpenCase => {
+    const since = oldest(user.pageReportsReceived);
+    return { purpose: "report", kind: "page", id: userId, since, waitingSince: since,
+      words: { name, "one line": oneLine, links: links.map(({ title, url }) => title + " " + url).join("\n") } };
+  });
+}
+
+async function reportedGames(): Promise<OpenCase[]> {
+  const rows = await prisma().game.findMany({ where: { reports: { some: {} } },
+    select: { id: true, name: true, oneLine: true, about: true, reports: { select: { madeAt: true } } } });
+  return rows.filter(({ reports }) => reports.length).map(({ id, name, oneLine, about, reports }): OpenCase => {
+    const since = oldest(reports);
+    return { purpose: "report", kind: "game", id, since, waitingSince: since, words: { name, "one line": oneLine, about } };
+  });
+}
+
+/** What a maker wants to change on a game that is out, when it is words. */
+function heldWords(answers: unknown, part: string) {
+  const said = answers && typeof answers === "object" && part in answers ? (answers as Record<string, unknown>)[part] : null;
+  return typeof said === "string" ? said : null;
+}
+
+/** When what a maker wants out last changed. */
+export const sentAt = ({ pendingSince, changedAt }: { pendingSince: Date; changedAt: Date | null }) =>
+  changedAt && changedAt > pendingSince ? changedAt : pendingSince;
+
+/** Games waiting for a person, new ones and changes alike. One with a call that waits for its decision day is decided. */
+async function waitingGames(): Promise<OpenCase[]> {
+  const rows = await prisma().game.findMany({
+    where: { state: { in: ["waiting", "live"] }, pendingSince: { not: null }, pendingPullId: { not: null }, pullProblem: null },
+    select: { id: true, name: true, oneLine: true, about: true, contentNote: true, heldAnswers: true, state: true, pendingPullId: true, pendingSince: true, changedAt: true,
+      reviews: { where: { goesOutOn: { not: null }, outcome: null }, select: { pullId: true, decidedAt: true } },
+      updates: { where: { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }] },
+        select: { title: true, body: true, heldTitle: true, heldBody: true } },
+      pendingPull: { select: { scan: { select: { flags: true, outsideHosts: true, unlistedHosts: true } } } } },
+  });
+  return rows.flatMap(({ id, pendingSince, changedAt, state, pendingPullId, reviews, updates, pendingPull, ...game }): OpenCase[] => {
+    const decided = state === "waiting" && reviews.some(({ pullId, decidedAt }) => pullId === pendingPullId && !(changedAt && changedAt > decidedAt));
+    if (!pendingSince || decided) return [];
+    const scan = pendingPull?.scan, next = (part: string, now: string | null) => heldWords(game.heldAnswers, part) ?? now;
+    return [{ purpose: "game", kind: "game", id, waitingSince: pendingSince,
+      since: sentAt({ pendingSince, changedAt }),
+      words: { name: next("name", game.name), "one line": next("one_line", game.oneLine), about: next("about", game.about), "content note": game.contentNote,
+        updates: updates.map(({ title, body, heldTitle, heldBody }) => (heldTitle ?? title) + "\n" + (heldBody ?? body)).join("\n"),
+        "file check": scan?.flags.join(", "), "other websites": scan && [...new Set([...scan.outsideHosts, ...scan.unlistedHosts])].join(", ") } }];
+  });
+}
+
+/** Everything the AI can be asked about, the longest wait first. `games` is whether it checks games sent in. */
+export async function openCases({ games }: { games: boolean }): Promise<OpenCase[]> {
+  const found = await Promise.all([reviews(), talks(), replies(), messages(), pages(), reportedGames(), games ? waitingGames() : []]);
+  return found.flat().sort((a, b) => a.waitingSince.getTime() - b.waitingSince.getTime() || (a.id < b.id ? -1 : 1));
+}
+
+/** What waits for a person in each room, as plain counts. */
+export async function waitingCounts() {
+  const [games, pages, gameReports, reviews, talks, messages, checks, posts] = await Promise.all([
+    prisma().game.count({ where: { state: { in: ["waiting", "live"] }, pendingSince: { not: null }, pendingPullId: { not: null } } }),
+    prisma().pageReport.count(), prisma().gameReport.count(), prisma().reviewReport.count({ where: active }), prisma().talkReport.count({ where: active }),
+    prisma().helpReport.count({ where: active }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] } } }),
+    prisma().heldPost.count({ where: { decidedAt: null } }),
+  ]);
+  return { games, reports: pages + gameReports + reviews + talks + messages, held: checks + posts };
+}
+
+/** One account in numbers: what is out, what was reported, and what was decided. */
+export async function accountCounts(userId: string) {
+  const [games, reports, takenDown, strikes, holds] = await Promise.all([
+    prisma().game.count({ where: { makerUserId: userId, state: "live" } }), prisma().pageReport.count({ where: { pageUserId: userId } }),
+    prisma().pageTakedown.count({ where: { pageUserId: userId } }), prisma().accountStrike.count({ where: { userId } }),
+    prisma().accountHold.count({ where: { userId } }),
+  ]);
+  return { gamesOut: games, reportsOnPage: reports, timesPageTakenDown: takenDown, strikes, holds };
+}

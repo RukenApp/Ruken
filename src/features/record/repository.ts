@@ -4,7 +4,7 @@ import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
-import type { AiBudget, AiCallLine, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordAsk, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
+import type { AiAbout, AiBudget, AiCallLine, AiFinding, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordAsk, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
 
 type Tx = Prisma.TransactionClient;
 
@@ -141,6 +141,31 @@ export async function aiCalls({ see, search, cursor = null }: RecordAsk) {
   });
   const page = rows.slice(0, PAGE);
   return { calls: await callLines(page), next: rows.length > PAGE ? encode(page.at(-1)!) : null };
+}
+
+const VERDICTS: readonly string[] = ["fine", "no", "unsure"] satisfies AiFinding["verdict"][];
+const found = { id: true, at: true, subjectKind: true, subjectId: true, purpose: true, verdict: true, sure: true, answer: true } as const;
+/** The calls that gave an answer about one thing, as every one but the writer's does. */
+const findingsIn = (rows: Prisma.AiCallGetPayload<{ select: typeof found }>[]) => rows.flatMap(
+  ({ id, at, subjectKind, subjectId, purpose, verdict, sure, answer }): AiFinding[] =>
+    subjectKind === null || subjectId === null || verdict === null || !VERDICTS.includes(verdict) ? []
+      : [{ callId: id, at, kind: subjectKind, id: subjectId, purpose, verdict: verdict as AiFinding["verdict"], sure: sure ?? 0, saw: answer ?? "" }]);
+
+/** What the AI's last quick call on each of these answered. One it was never asked about has none. */
+export async function findingsOn(abouts: AiAbout[]): Promise<AiFinding[]> {
+  if (!abouts.length) return [];
+  const kinds = [...new Set(abouts.map(({ kind }) => kind))];
+  const rows = await prisma().aiCall.findMany({
+    where: { port: "decisions", OR: kinds.map(subjectKind => ({
+      subjectKind, subjectId: { in: abouts.filter(({ kind }) => kind === subjectKind).map(({ id }) => id) } })) },
+    orderBy: newest, distinct: ["subjectKind", "subjectId", "purpose"], select: found,
+  });
+  return findingsIn(rows);
+}
+
+/** What these calls answered, by their ids. One that asked nobody answered nothing. */
+export async function findingsOf(callIds: string[]): Promise<AiFinding[]> {
+  return callIds.length ? findingsIn(await prisma().aiCall.findMany({ where: { id: { in: callIds }, adapter: { not: "off" } }, select: found })) : [];
 }
 
 const A_WEEK = 5;

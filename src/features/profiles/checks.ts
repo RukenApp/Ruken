@@ -1,8 +1,7 @@
 // The rule for a new picture, banner or link before anyone but its owner sees it (staff spec, section 5.1): only a check
 // that says `fine` shows it. Anything else holds it for a person. The rows are in repository.ts.
-import { realClock, type Clock } from "../../lib/machines/budget.ts";
 import type { LinkChecker } from "../../lib/server/link-check.ts";
-import type { Finding, PictureChecker } from "../../lib/server/picture-check.ts";
+import type { PictureChecker } from "../../lib/server/picture-check.ts";
 import type { HeldBack, PictureChecks, RefusalReason } from "./ports.ts";
 
 export type Checkers = { pictures: PictureChecker; links: LinkChecker };
@@ -27,30 +26,4 @@ export function ownPictures(up: { photo: string | null; banner: string | null },
   const seen = (kind: "photo" | "banner") => fresh[kind]?.check.state === "held" ? "/media/" + fresh[kind].key : up[kind];
   const checks: PictureChecks = { photo: fresh.photo?.check ?? null, banner: fresh.banner?.check ?? null };
   return { photo: seen("photo"), banner: seen("banner"), checks };
-}
-
-export const CHECK_BUDGET_MS = 5_000;
-/** `slow` is a check that gave no answer we could use. */
-const noAnswer: Finding = { verdict: "unsure", sure: 0, saw: "slow", costMicros: 0 };
-
-/** The most the record keeps of what a check saw, in characters as Postgres counts them. */
-export const SAW_MAX = 8_000;
-/** What a check saw, as Postgres can keep it: no NUL, no half of a character, and not too long. */
-const kept = (saw: string) => [...saw.replaceAll("\0", "")].slice(0, SAW_MAX).join("").toWellFormed();
-
-/** Asks a check, and never fails: a throw, no answer in time, or an answer of the wrong shape is `unsure`. */
-export async function askCheck(check: () => Promise<Finding>, clock: Clock = realClock): Promise<Finding> {
-  let timer: unknown;
-  const late = new Promise<Finding>(resolve => { timer = clock.setTimeout(() => resolve(noAnswer), CHECK_BUDGET_MS); });
-  try {
-    const found = await Promise.race([check(), late]);
-    const { verdict, sure, saw, costMicros } = found;
-    const sound = ["fine", "no", "unsure"].includes(verdict) && Number.isInteger(sure) && sure >= 0 && sure <= 100 &&
-      Number.isSafeInteger(costMicros) && costMicros >= 0 && typeof saw === "string";
-    return sound ? { verdict, sure, saw: kept(saw), costMicros } : noAnswer;
-  } catch {
-    return noAnswer;
-  } finally {
-    clock.clearTimeout(timer);
-  }
 }
