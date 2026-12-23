@@ -365,8 +365,8 @@ describe("the staff AI only reads", () => {
 
 it("hands out the fake checks, AI and refunds only when it is not production", () => {
   const root = "src/lib/server/root.ts";
-  const fakes = /\bcreateFake(?:Decisions|Writer|PictureChecker|LinkChecker)\b/;
-  const homes = ["ai-decisions", "ai-writer", "picture-check", "link-check"].map(name => `src/lib/server/${name}.ts`);
+  const fakes = /\bcreateFake(?:Decisions|Writer|PictureChecker|LinkChecker|Looker)\b/;
+  const homes = ["ai-decisions", "ai-writer", "picture-check", "link-check", "looker"].map(name => `src/lib/server/${name}.ts`);
   expect(files("src").filter(path => fakes.test(code(path))).sort()).toEqual([...homes, root].sort());
   const file = parse(root);
   const made: string[] = [];
