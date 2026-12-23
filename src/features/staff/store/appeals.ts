@@ -42,6 +42,8 @@ export interface Decision {
   handle?: string | null;
   /** The page or the game was already off when staff took it down, so a changed call leaves it off. */
   wasOff?: boolean;
+  /** The suspension came from a strike that still counts. */
+  strike?: boolean;
 }
 
 const POSTS = ["review", "answer", "talk", "reply"] as const;
@@ -84,12 +86,13 @@ async function postOf(db: Tx, kind: PostKind, id: string) {
 async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise<Decision | null> {
   if (kind === "hold") {
     const row = await db.accountHold.findFirst({ where: { id, ...heldAt(at) },
-      select: { userId: true, kind: true, reason: true, fromAt: true, until: true, madeById: true, strike: { select: { note: true } } } });
+      select: { userId: true, kind: true, reason: true, fromAt: true, until: true, madeById: true, strike: { select: { note: true, liftedAt: true } } } });
     if (!row) return null;
     const { userId, until } = row, yes = until ? null
       : await db.staffAsk.findFirst({ where: { kind: "ban", answer: "yes", subjectKind: "account", subjectId: userId }, orderBy: { answeredAt: "desc" }, select: { answeredById: true, why: true } });
     return { owner: userId, first: [row.madeById, ...yes?.answeredById ? [yes.answeredById] : []], at: row.fromAt, reason: row.reason, note: yes?.why ?? row.strike?.note ?? null,
-      power: ownersOwn(row.reason, until ? "lift" : "ban_yes"), room: "safety", subject: { subjectKind: "account", subjectId: userId }, shown: until?.toISOString() ?? null };
+      power: ownersOwn(row.reason, until ? "lift" : "ban_yes"), room: "safety", subject: { subjectKind: "account", subjectId: userId }, shown: until?.toISOString() ?? null,
+      strike: !!row.strike && !row.strike.liftedAt };
   }
   if (kind === "strike") {
     const row = await db.accountStrike.findFirst({ where: { id, liftedAt: null, fadesAt: { gt: at }, holds: { none: heldAt(at) } },

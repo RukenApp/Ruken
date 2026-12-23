@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, StaffShell, type DeskView, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
+  import { Desk, StaffShell, type AskAiSample, type DeskView, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
   import shot from "../../tests/support/sample-game/0.jpg";
@@ -70,11 +70,16 @@
     checker: ["desk", "find", ...cases, "ai", ...own], help: ["desk", "find", ...own], money: ["desk", "find", ...own], read_only: ["desk", ...own],
   } as const;
   const shell = (job: Shell["job"], name = "Ava", firstWeek = false): Shell =>
-    ({ name, job, firstWeek, unreported: null, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
+    ({ name, job, firstWeek, ticked: false, unreported: null, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
   const reply = { ...answer, kind: "reply" as const, words: "Jump earlier!" };
+  const calm: DeskView = { now: queue.now, rows: [], asks: [], rest: null, away: null, watch: null, solo: false };
+  const due = (id: DeskView["rows"][number]["id"], n: number, since: string | null = null, of?: number) => ({ id, href: "#" + id, n, since, of });
+  const morning = [due("asks", 1, "2026-12-17T10:00Z"), due("games", 3, "2026-12-15T18:00Z"), due("reports", 12, "2026-12-14T18:00Z"), due("held", 5, "2026-12-17T17:10Z"),
+    due("appeals", 2), due("lookOver", 4, "2026-12-16T18:00Z"), due("lostPhones", 1), due("ai", 3, null, 5)];
+  const typed = "How many reports are open?";
   const refund: DeskView["asks"][number] = { id: "r".repeat(24), kind: "refund", about: { id: "a".repeat(24), name: "Dana Marsh" }, by: "Kai", mine: false,
     reason: "twice", cents: 999, why: "Charged twice", at: "2026-12-17T10:00Z", seat: "second" };
-  const refunds: DeskView = { now: queue.now, asks: [refund, { ...refund, id: "s".repeat(24), about: { id: "b".repeat(24), name: "Bartholomew Featherstonehaugh-Cholmondeley" }, by: null, reason: "asked", why: "They asked in a help chat" }] };
+  const refunds: DeskView = { ...calm, asks: [refund, { ...refund, id: "s".repeat(24), about: { id: "b".repeat(24), name: "Bartholomew Featherstonehaugh-Cholmondeley" }, by: null, reason: "asked", why: "They asked in a help chat" }] };
 </script>
 
 <Story asChild name="ToCheck ready"><ToCheck onback={() => {}} view={queue} /></Story>
@@ -138,7 +143,7 @@
 <Story asChild name="PostCase on their game"><PostCase onback={() => {}} view={{ ...post, own: "on_your_game" }} /></Story>
 <Story asChild name="PostCase part of it theirs"><PostCase onback={() => {}} view={{ ...post, own: "part_yours" }} /></Story>
 <Story asChild name="PostCase take down"><PostCase onback={() => {}} view={post} confirmDown /></Story>
-{#snippet desk(view: Shell)}<StaffShell {view} current="desk"><Desk {view} /></StaffShell>{/snippet}
+{#snippet desk(view: Shell, more: Partial<DeskView> = {}, asked?: AskAiSample)}<StaffShell {view} current="desk"><Desk {view} desk={{ ...calm, ...more }} {asked} /></StaffShell>{/snippet}
 <Story asChild name="StaffShell owner">{@render desk(shell("owner"))}</Story>
 <Story asChild name="StaffShell lead">{@render desk(shell("lead", "Sam"))}</Story>
 <Story asChild name="StaffShell checker">{@render desk(shell("checker", "Rae", true))}</Story>
@@ -146,13 +151,29 @@
 <Story asChild name="StaffShell money">{@render desk(shell("money", "Noor"))}</Story>
 <Story asChild name="StaffShell read only">{@render desk(shell("read_only", "Lena"))}</Story>
 <Story asChild name="StaffShell no rooms yet">{@render desk({ ...shell("help", "Kai"), rooms: [{ id: "desk", href: "#desk" }] })}</Story>
+<Story asChild name="Desk morning">{@render desk({ ...shell("owner"), unreported: { count: 1, since: "2026-12-17T14:00Z", now: queue.now } }, { rows: morning, solo: true })}</Story>
+<Story asChild name="Desk owner away">{@render desk(shell("owner"), { rows: [due("owner", 2)], away: { who: "own", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" }, watch: {
+  signIns: [{ name: "Sam", at: ["2026-12-17T15:02Z", "2026-12-16T21:40Z"] }, { name: null, at: ["2026-12-17T14:00Z"] }], locked: [{ name: "Rae", at: "2026-12-17T16:12Z" }], looks: [{ id: "k", name: "Kai", n: 34 }] } })}</Story>
+<Story asChild name="Desk nobody signed in">{@render desk(shell("owner"), { watch: { signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk cover">{@render desk(shell("lead", "Sam"), { away: { who: "cover", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" } })}</Story>
+<Story asChild name="Desk ask the cover">{@render desk(shell("help", "Kai"), { away: { who: "other", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" } })}</Story>
+<Story asChild name="Desk morning checker">{@render desk(shell("checker", "Theo"), { rows: morning.filter(({ id }) => !["asks", "lookOver", "lostPhones"].includes(id)) })}</Story>
+<Story asChild name="Desk first week">{@render desk(shell("checker", "Rae", true), { now: queue.now + 8 * 3600_000 })}</Story>
+<Story asChild name="Desk ai resting">{@render desk(shell("lead", "Sam"), { rest: "off" })}</Story>
+<Story asChild name="Desk ai limit">{@render desk(shell("lead", "Sam"), { rest: "limit" })}</Story>
+<Story asChild name="Desk asking">{@render desk(shell("lead", "Sam"), {}, { question: typed, asking: true })}</Story>
+<Story asChild name="Desk answered">{@render desk(shell("lead", "Sam"), {}, { question: typed, answer: { state: "answered", words: "12 reports are open. The oldest has waited 3 days.", looked: ["reports", "games"] } })}</Story>
+<Story asChild name="Desk no answer">{@render desk(shell("lead", "Sam"), {}, { question: "How many members are left-handed?", answer: { state: "none" } })}</Story>
+<Story asChild name="Desk not their room">{@render desk(shell("help", "Kai"), {}, { question: typed, answer: { state: "no-role", room: "reports" } })}</Story>
+<Story asChild name="Desk the owner's room">{@render desk(shell("lead", "Sam"), {}, { question: "What did we spend?", answer: { state: "no-role", room: "owner" } })}</Story>
+<Story asChild name="Desk ask failed">{@render desk(shell("lead", "Sam"), {}, { question: typed, says: "No answer came back. Try again." })}</Story>
 <Story asChild name="Desk refund asks"><StaffShell view={shell("money", "Noor")} current="desk"><Desk view={shell("money", "Noor")} desk={refunds} /></StaffShell></Story>
 <Story asChild name="Desk refund asks, read only"><StaffShell view={shell("read_only", "Lena")} current="desk"><Desk view={shell("read_only", "Lena")} desk={refunds} /></StaffShell></Story>
 <Story asChild name="Desk refund yes"><StaffShell view={shell("money", "Noor")} current="desk"><Desk view={shell("money", "Noor")} desk={refunds} sample={{ answer: "yes" }} /></StaffShell></Story>
 <Story asChild name="StaffShell queue"><StaffShell view={shell("checker", "Theo")} current="games"><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
 <Story asChild name="StaffShell case"><StaffShell view={shell("checker", "Theo")} current="games"><CaseScreen onback={() => {}} {view} /></StaffShell></Story>
 <Story asChild name="StaffShell open owner"><StaffShell view={shell("owner")} current="games" sample={{ open: true }}><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
-<Story asChild name="StaffShell open long name"><StaffShell view={shell("checker", "Bartholomew Featherstonehaugh-Cholmondeley", true)} current="first_week" sample={{ open: true }}><Desk view={shell("checker")} /></StaffShell></Story>
-<Story asChild name="MeCard rest"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "rest" }}><Desk view={shell("lead", "Sam")} /></StaffShell></Story>
-<Story asChild name="MeCard busy"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "busy" }}><Desk view={shell("lead", "Sam")} /></StaffShell></Story>
-<Story asChild name="MeCard failed"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "failed" }}><Desk view={shell("lead", "Sam")} /></StaffShell></Story>
+<Story asChild name="StaffShell open long name"><StaffShell view={shell("checker", "Bartholomew Featherstonehaugh-Cholmondeley", true)} current="first_week" sample={{ open: true }}><Desk view={shell("checker")} desk={calm} /></StaffShell></Story>
+<Story asChild name="MeCard rest"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "rest" }}><Desk view={shell("lead", "Sam")} desk={calm} /></StaffShell></Story>
+<Story asChild name="MeCard busy"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "busy" }}><Desk view={shell("lead", "Sam")} desk={calm} /></StaffShell></Story>
+<Story asChild name="MeCard failed"><StaffShell view={shell("lead", "Sam")} current="desk" sample={{ you: "failed" }}><Desk view={shell("lead", "Sam")} desk={calm} /></StaffShell></Story>

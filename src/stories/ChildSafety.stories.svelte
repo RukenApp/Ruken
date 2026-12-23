@@ -8,12 +8,12 @@
   const row = { kind: "photo", name: "Sample Person", lockedAt: "2026-12-22T15:00:00Z", reportedAt: null, notHarmAt: null } as const;
   const list: CaseList = { now, rows: [
     { ...row, id: "first", lockedAt: "2026-12-20T09:00:00Z" }, { ...row, id: "second", kind: "banner", name: "Bartholomew Featherstonehaugh-Cholmondeley" },
-    { ...row, id: "third", reportedAt: "2026-12-19T12:00:00Z" }, { ...row, id: "fourth", notHarmAt: "2026-12-18T12:00:00Z" },
+    { ...row, id: "same-day", lockedAt: "2026-12-20T10:30:00Z" }, { ...row, id: "third", reportedAt: "2026-12-19T12:00:00Z" }, { ...row, id: "fourth", notHarmAt: "2026-12-18T12:00:00Z" },
   ] };
   const signIn = { ip: "192.0.2.61", from: "Phone", at: "2026-12-20T15:58:11Z", seen: "2026-12-22T14:41:09Z" };
   const standing: Standing = { next: "warning", onStaff: false, strikes: [], holds: [], hold: null, ask: null, bans: "ask" };
   const view: CaseView = {
-    ...row, id: "first", now, standing, uploaderId: "sample-account", wasUp: true, sentAt: "2026-12-22T14:41:07Z", type: "jpg", moving: false,
+    ...row, id: "first", now, standing, uploaderId: "s".repeat(24), wasUp: true, sentAt: "2026-12-22T14:41:07Z", type: "jpg", moving: false,
     lockedBy: "Ava", reportedBy: null, reportNumber: null,
     facts: {
       name: "Sample Person", handle: "sampleperson", phone: "+12025550123", paidWith: null, adultOn: "2030-04-02", country: "US", region: "OH",
@@ -27,7 +27,7 @@
   const bare: CaseView = { ...view, moving: true, lockedBy: null, sentAt: null, wasUp: false,
     facts: { ...view.facts, handle: null, phone: null, adultOn: null, country: null, region: null, signIns: [] } };
   const up: PutUp[] = [{ kind: "photo", key: "photos/0000000000000001.jpg" }, { kind: "banner", key: "pages/banners/0000000000000001.jpg" }];
-  const shell: Shell = { name: "Ava", job: "owner", firstWeek: false, unreported: { count: 2, since: "2026-12-20T09:00:00Z", now },
+  const shell: Shell = { name: "Ava", job: "owner", firstWeek: false, ticked: false, unreported: { count: 2, since: "2026-12-20T09:00:00Z", now },
     rooms: (["desk", "child_safety", "find", "owner", "games", "reports", "held", "record"] as const).map(id => ({ id, href: "#" + id })) };
 </script>
 
@@ -55,4 +55,4 @@
 <Story asChild name="ChildSafety put up lock">{@render putUp({ ask: "photo" })}</Story>
 <Story asChild name="ChildSafety put up lock owner">{@render putUp({ ask: "banner" }, true)}</Story>
 <Story asChild name="ChildSafety put up locked">{@render putUp({ locked: "photo", failed: "banner" })}</Story>
-<Story asChild name="ChildSafety to report"><StaffShell view={shell} current="desk"><Desk view={shell} /></StaffShell></Story>
+<Story asChild name="ChildSafety to report"><StaffShell view={shell} current="desk"><Desk view={shell} desk={{ now: shell.unreported!.now, rows: [], asks: [], rest: null, solo: false, away: null, watch: null }} /></StaffShell></Story>

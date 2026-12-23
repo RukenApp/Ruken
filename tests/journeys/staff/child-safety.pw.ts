@@ -73,7 +73,7 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
     await expect(shown).toContainText(fern.id);
     await expect(picture).toHaveCount(0);
     await expect(shown.getByRole("link", { name: "Report it to the national tip line" })).toHaveAttribute("href", "https://report.cybertip.org/");
-    await expect(shown.getByRole("link", { name: "Or call 1-800-843-5678" })).toHaveAttribute("href", "tel:+18008435678");
+    await expect(shown.getByRole("link", { name: "Or call the national tip line: 1-800-843-5678" })).toHaveAttribute("href", "tel:+18008435678");
     await check(owner.page);
     const answered = owner.page.waitForResponse(response => response.url().endsWith(api));
     await press(shown, "Show the picture").click();

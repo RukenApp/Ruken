@@ -30,7 +30,8 @@ export async function ownFor({ staff, power }: Pick<Access, "staff" | "power">, 
 /** The line about `Take it down` for someone who has the other buttons of a game. */
 export const restOf = (down: Own) => down && (down === "yours" ? "down_yours" as const : "down_reported" as const);
 
-const refusal = (limit: RateLimitResult) => limit.allowed ? null
+/** The answer when a limit is reached, or null while there is room. */
+export const refusal = (limit: RateLimitResult) => limit.allowed ? null
   : Response.json({ says: pickStaffWords("en").shell.limited }, { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });
 /** The answer to one press too many, or null while there is room. For the presses that carry no key, which would count them. */
 export const tooMany = async ({ checks, userId }: Pick<Access, "checks" | "userId">) => refusal(await checks.limit(userId));
@@ -58,9 +59,10 @@ export async function roomLines(lines: RecordLine[]): Promise<RoomLine[]> {
   const games = await gamesOf(lines);
   return lines.map(({ id, at, actor, actorName, job, action, room, why, doneAlone, subjectKind, subjectId, subjectName, detail }) => ({
     id, at, actor, actorName, job, action, room, why, doneAlone,
-    about: subjectKind && { kind: subjectKind, name: subjectName ?? games.get(subjectId!) ?? (subjectKind === "how" ? howTitle(subjectId!) : null) },
+    about: subjectKind && { kind: subjectKind, name: subjectKind === "switch" ? subjectId : subjectName ?? games.get(subjectId!) ?? (subjectKind === "how" ? howTitle(subjectId!) : null) },
     ...(action === "staff.look_over" || action === "ai.spot_check") && { agreed: detail?.agreed === true },
-    ...action === "ai.limit" && { cents: Number(detail?.cents) },
+    ...action === "owner.away" && { agreed: detail?.on === true },
+    ...room === "ai" && detail?.cents !== undefined && { cents: Number(detail.cents) },
     ...action.startsWith("staff.") && { gave: detail?.tick ?? detail?.job },
     reasons: action === "game.send_back" ? Object.entries(detail ?? {}).map(([part, code]) => ({ part, code: String(code) }))
       : typeof detail?.reason === "string" ? [{ code: detail.reason }] : [],

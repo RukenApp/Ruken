@@ -410,7 +410,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Staff (slice 8)
 
-Each unit adds its journeys under its own heading when it lands. A heading with nothing under it has no journey yet.
+Every unit has its journeys under its own heading, with the tests that hold the rules under them.
 
 ### A. Foundations
 
@@ -429,7 +429,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 ### C. The shell and jobs
 
 - Each job's powers are one table, `src/features/staff/jobs.ts`, held cell by cell by `tests/features/staff/jobs.test.ts`. `tests/features/staff/powers.pg.ts` opens every staff address as every job.
-- The room list stands on the left from 1000 px wide and slides in from a Rooms button below that. The Desk lists the same rooms until its own unit.
+- The room list stands on the left from 1000 px wide and slides in from a Rooms button below that. The Desk lists the same rooms.
 - A job sees and opens only its rooms: `tests/journeys/staff/rooms.pw.ts` › `each job sees only its rooms`
 - Keys, the gamepad and a press beside it work the slid-in list: `tests/journeys/staff/rooms.pw.ts` › `the room list opens on a phone`
 - Who you are, and Sign out: `tests/journeys/staff/rooms.pw.ts` › `signing out from the room list shuts the staff door`
@@ -457,6 +457,8 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/studio/help-report.pw.ts` › `a maker reports a player's message`
 - `tests/journeys/studio/help-report.pw.ts` › `the maker hears in the Studio inbox`
 - What has the focus in that list stays in sight, and one that fails loses no other's answer: `tests/stories/reports.pw.ts`.
+- `tests/journeys/staff/staff-keys.pw.ts` › `a report is decided with keys alone`
+- `tests/journeys/staff/staff-keys.pw.ts` › `a report is decided with a gamepad`
 
 ### F. Strikes, suspensions and look again
 
@@ -529,6 +531,18 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### J. The Desk, the Owner room and Set up
 
+- Waiting now counts what waits in the rooms a person may open, each thing once and from the longest wait, as the room itself lists it: `tests/features/staff/desk.pg.ts`.
+- `tests/journeys/staff/desk.pw.ts` › `the Desk says what needs a person`
+- `tests/journeys/staff/desk.pw.ts` › `the Ask box answers with where it looked`
+- `tests/journeys/staff/desk.pw.ts` › `the Ask box says when the AI is resting`
+- A question about a room somebody can't open is told so before anything is sent, and what the AI is told is kept to the asker's rooms: `tests/features/staff/desk.pg.ts` and `tests/features/staff/ask-rooms.test.ts`. A lost or refused question can be asked again: `tests/stories/desk.pw.ts`.
+- `tests/journeys/staff/set-up.pw.ts` › `the owner sets away mode`
+- The Owner room is the Owner's alone: a Lead's ask for a higher AI limit, lost phones nobody else can reset, who does what, and each outside service as set up or not, never with its key. The Desk tells the Owner about staff sign-ins, lock-outs and anyone at 30 looks at personal details in an hour: `tests/features/staff/owner.pg.ts`. A Lead's ask is held by `tests/features/staff/our-ai.pg.ts`, and giving a room by `tests/stories/owner.pw.ts`.
+- `tests/journeys/staff/set-up.pw.ts` › `a Lead turns the AI game checker off and on again`
+- Set up turns joining, sending games, the AI game checker, the AI's send-backs and its hiding of reported posts off for everyone with a reason, and back on with one more press. Joining comes back only with a second yes, asked for in Set up and answered there or on the Desk: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
+- With joining off, the sign-up card says so, for someone who has their code too. With new games off, nobody sends a game or a new version from Studio, the API, `npx ruken` or an AI tool, and a send that is still fetching files stops too: `tests/features/staff/switches.pg.ts`, `tests/features/gamefiles/pull.pg.ts` and `tests/api/v1-cli.pg.ts`. An unchanged game can still be put back, and a maker can still ask us to look again.
+- Is everything working says how each part of Ruken is by the kind of service that answers, and never a key: `tests/features/staff/ask-rooms.test.ts`.
+
 ### K. The team
 
 - `tests/journeys/staff/people.pw.ts` › `the owner adds someone to staff and changes what they can do`
@@ -550,3 +564,10 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - A yes on the Desk whose answer was lost can be sent again, and a no shows on the account with who said it: `tests/stories/bans.pw.ts`.
 
 ### M. Privacy and closeout
+
+- No journey changes. The keys-only and gamepad-only journeys that were still owed are under E.
+- Deciding something that tells people, and one of them asking to delete their account, take their locks in one order: accounts first, then the post. `tests/features/staff/hide.pg.ts` has them meet, for a person's decision, for the AI's hide and for the last step of a deletion.
+- Every press that changes something for staff has a row in the manifest, with no list of exceptions left: `tests/staff-rules.test.ts`, and `tests/features/staff/presses.pg.ts` for what each writes in the Record.
+- Each link in Child safety says what it opens: `tests/stories/child-safety.pw.ts`.
+- A preview has a refund that waits for Money, on Test Case Reported: `tests/scripts/seed.pg.ts`.
+- Privacy, Cookies and Terms keep their words. Gate 6 still needs the owner's reading of the lines Slices 7 and 8 propose, and of the live lines Slice 8 made untrue, before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).

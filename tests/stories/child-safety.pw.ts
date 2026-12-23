@@ -87,7 +87,7 @@ test("a report needs its number, asks once, and one that fails keeps the number"
 test("a reported case asks for its account to be closed for good, and says who answers", async ({ page }) => {
   const sent: unknown[] = [], tile = page.locator("[data-close-for-good]"), card = page.getByRole("dialog", { name: "Close Sample Person's account for good?" });
   const none = { next: "warning", onStaff: false, strikes: [], holds: [], hold: null, ask: null, bans: null };
-  const ask = { id: "k".repeat(24), kind: "ban", about: { id: "sample-account", name: "Sample Person" }, by: "Ava", mine: true, reason: "child_safety", why: "Reported today.", at: "2026-12-22T18:00:00Z", seat: "own" };
+  const ask = { id: "k".repeat(24), kind: "ban", about: { id: "s".repeat(24), name: "Sample Person" }, by: "Ava", mine: true, reason: "child_safety", why: "Reported today.", at: "2026-12-22T18:00:00Z", seat: "own" };
   let status = 500;
   await page.route("**/api/staff/asks", (route) => {
     sent.push(route.request().postDataJSON());
@@ -109,9 +109,20 @@ test("a reported case asks for its account to be closed for good, and says who a
   status = 200;
   await go.click();
   await expect(card).toHaveCount(0);
-  await expect(tile.locator("p:focus")).toHaveText("You asked for this, so someone else has to answer.");
-  const press = { kind: "ban", account: "sample-account", reason: "child_safety", why: "Reported today.", case: "first" };
+  await expect(tile.locator("p:focus")).toHaveText("You asked to close this account for good. Someone else has to answer.");
+  const press = { kind: "ban", account: "s".repeat(24), reason: "child_safety", why: "Reported today.", case: "first" };
   expect(sent).toEqual([press, press]);
+});
+
+test("each link in the room says which case or account it opens", async ({ page }) => {
+  await open(page, "ChildSafety list");
+  const names = await room(page).getByRole("link").allTextContents();
+  expect(names).toHaveLength(5);
+  expect(new Set(names).size).toBe(5);
+  await open(page, "ChildSafety case");
+  await expect(room(page).getByRole("link", { name: "Or call the national tip line: 1-800-843-5678", exact: true })).toBeVisible();
+  await open(page, "ChildSafety case reported");
+  await expect(room(page).getByRole("link", { name: "Open the account Sample Person", exact: true })).toBeVisible();
 });
 
 for (const size of SIZES) {

@@ -4,7 +4,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { staffRolesOf } from "../accounts/accounts.ts";
-import { applyDecision, createReports, GameError, gamesRepository, ownGameOr404, reportRepository, sendAsIs, type Decision } from "../games/games.ts";
+import { applyDecision, createReports, GameError, gamesRepository, ownGameOr404, reportRepository, sendAsIs, type Decision, type StillOpen } from "../games/games.ts";
 import { actionLimit, appealLimit, decided, keepAppeal, ownOf, waitingSince, recordOutcomes, type AppealState, type Decider, type Whose } from "../actions/actions.ts";
 import { countedMs, playRepository, reviewLook } from "../play/play.ts";
 import { appendRecord, newestActor, openedSince, sentBackByAi, tell, type NewLine, type Press } from "../record/record.ts";
@@ -165,8 +165,9 @@ export function checksRepository(clock: Clock, db = prisma()) {
         return await openedSince(tx, gameId, since) || await openAsk(tx, gameId) ? null : firstGameStaff(tx);
       },
       alreadySent: async (day: Date) => !!await tx.decisionDay.count({ where: { day } }),
+      // Its games are locked one by one in this order, by id as a deletion locks its maker's, so the two never wait for each other.
       due: (day: Date) => tx.gameReview.findMany({
-        where: { goesOutOn: day, outcome: null }, orderBy: { decidedAt: "asc" },
+        where: { goesOutOn: day, outcome: null }, orderBy: [{ gameId: "asc" }, { decidedAt: "asc" }],
         select: { id: true, gameId: true, decision: true, pullId: true, decidedAt: true, parts: { select: { part: true } } },
       }),
       async recordOutcome(reviewId: string, result: "applied" | "lapsed") {
@@ -220,14 +221,17 @@ export function checksRepository(clock: Clock, db = prisma()) {
      * Asks a different person to look at the game staff or the AI sent back, or staff took down, last. One ask for each
      * decision, ever. A game that was sent back waits again as it is, and a person's decision there is the answer.
      */
-    askAgain: (userId: string, slug: string, words: string) => db.$transaction(tx => gamesRepository(db, tx).locked(slug, userId, async store => {
+    askAgain: (userId: string, slug: string, words: string, stillOpen: StillOpen) => db.$transaction(tx => gamesRepository(db, tx).locked(slug, userId, async store => {
       const game = await ownGameOr404(store, slug, userId), refused = () => new GameError(pickMakerWords("en").checks.askOnce, 409);
       const last = await tx.gameReview.findFirst({ where: { gameId: game.id, ...effective }, orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }],
         select: { id: true, decision: true, staffUserId: true, parts: { select: { part: true } } } });
       if (!last || !askable(game, last)) throw refused();
       const ask = { userId, subjectKind: "game", subjectId: last.id, words, firstCallById: await calledByNobody(tx, game.id) ? null : last.staffUserId, askedAt: now() };
       if (!await keepAppeal(tx, ask)) throw refused();
-      if (last.decision === "sent_back") await sendAsIs(store, game, clock);
+      if (last.decision !== "sent_back") return;
+      // One that changed since is a new version, as it is for "Put it back".
+      if (game.changedAt) await stillOpen(tx);
+      await sendAsIs(store, game, clock);
     })),
     whoseGame: (slug: string) => whoseGame(db, { slug }),
     /** A pass to play what waits, made with its line. It holds the game, so the AI's own call on it sees that a person opened it. */

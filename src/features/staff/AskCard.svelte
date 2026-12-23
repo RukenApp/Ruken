@@ -1,5 +1,6 @@
 <!-- One ask that waits for a second yes (staff.html #heldpay .yes2): who asks for what and why, then yes or no, or taking
-     back one's own. It is on the account it is about, in the Safety room for a ban, and on the Desk for a refund. Reference: Xbox Game Pass's one card with one
+     back one's own. It is on the account it is about, in the Safety room for a ban, on the Desk for a refund, in Our AI and the Owner room for the AI limit, and in Set up and
+     on the Desk for new sign-ups. Reference: Xbox Game Pass's one card with one
      main action. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
@@ -34,10 +35,10 @@
   $effect.pre(() => { asking = !!answer; });
 
   const k = $derived(w.asks[ASK_WORDS[ask.kind]]), decides = $derived(ask.seat === "second" || ask.seat === "alone");
-  const amount = $derived(ask.kind === "refund" ? dollars(ask.cents, locale) : ""), strong = $derived(ask.kind === "ban" ? "danger" : "main");
+  const amount = $derived("cents" in ask ? dollars(ask.cents, locale) : ""), strong = $derived(ask.kind === "ban" ? "danger" : "main");
   const title = $derived.by(() => {
-    const by = ask.by ?? words.shell.left, about = ask.about.name ?? words.shell.left;
-    return ask.kind === "refund" ? w.asks.refund.ask(by, amount, about) : w.asks.for_good.ask(by, about);
+    const by = ask.mine ? w.mine : w.by(ask.by ?? words.shell.left), about = ask.about.name ?? words.shell.left;
+    return ask.kind === "refund" ? w.asks.refund.ask(by, amount, about) : ask.kind === "ai_limit" ? w.asks.ai_limit.ask(by, amount) : ask.kind === "sign_ups" ? w.asks.sign_ups.ask(by) : w.asks.for_good.ask(by, about);
   });
   const seat = $derived({ second: w.second, alone: w.solo, own: w.own, first: w.first, job: w.notYours }[ask.seat]);
   const card = $derived({
@@ -62,27 +63,29 @@
     const { now: standing, refund, says: problem = "" } = await sendAsk(about.id, done === "no" ? { do: done, why: typed.trim() } : { do: done }, words);
     saving = false;
     says = problem;
+    // No answer, or one to try again. Any other refusal is how things are now, so the page is read again.
     if (standing === undefined) return;
     answer = undefined;
     typed = says = "";
     // The page takes this away with the ask, before the effect above could say the card has gone.
     asking = false;
     onanswered({ ask: about, standing, refund, done: problem ? null : done,
-      said: problem || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : words.standing.banned, no: w.refused, "take-back": w.takenBack }[done] });
+      said: problem || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : about.kind === "ai_limit" ? words.ai.limit.saved : about.kind === "sign_ups" ? words.setUp.isOn(words.setUp.switches.sign_ups.title) : words.standing.banned, no: w.refused, "take-back": w.takenBack }[done] });
   }
 </script>
 
 <div bind:this={tile} data-ask={ask.id} data-state={saving ? "saving" : answer ? "asking" : "rest"} inert={blocked || !!answer}>
   <Tile {title}>
-    <p>{ask.kind === "refund" ? words.refund.reasons[ask.reason] : words.standing.reasons[ask.reason]} · {waited(ask.at, now, locale)}</p>
-    {#if ask.kind === "ban"}<p>{w.reason(ask.why)}</p>{/if}
+    <p>{ask.kind === "refund" ? words.refund.reasons[ask.reason] + " · " : ask.kind === "ban" ? words.standing.reasons[ask.reason] + " · " : ""}{waited(ask.at, now, locale)}</p>
+    <!-- A refund is only ever asked for when they had one lately. -->
+    <p>{ask.kind === "refund" ? words.refund.again : w.reason(ask.why, ask.mine)}</p>
     <p class="hint">{seat}</p>
     {#if decides}
       <Button wide variant={strong} data-answer="yes" onclick={() => answer = "yes"}>{k.yes}</Button>
       {#if !ask.mine}<Button wide variant="quiet" data-answer="no" onclick={() => answer = "no"}>{k.no}</Button>{/if}
     {/if}
     {#if ask.mine}<Button wide variant="quiet" data-answer="take-back" onclick={() => answer = "take-back"}>{w.takeBack}</Button>{/if}
-    {#if linked}<div><Row icon="you" title={words.safety.open} href={accountAddress(ask.about.id)} /></div>{/if}
+    {#if linked && ask.about.id}<div><Row icon="you" title={words.safety.open} href={accountAddress(ask.about.id)} /></div>{/if}
   </Tile>
 </div>
 {#if answer}
@@ -90,7 +93,7 @@
     <p>{title}</p>
     {#if card[answer].line}<p>{card[answer].line}</p>{/if}
     {#if answer === "no"}
-      <TextArea label={w.whyNo} most={ASK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />
+      <TextArea label={w.sayWhy} most={ASK_WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => says = ""} />
     {/if}
     {#snippet actions()}
       {#if answer === "yes"}<p class="hint">{seat}</p>{:else if answer === "no"}<p class="hint">{words.shell.inRecord}</p>{/if}

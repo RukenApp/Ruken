@@ -54,6 +54,18 @@ export const drives: Drive[] = [
     return { params: {}, subject, body, why: body.why, detail: { reason: "threats" } };
   } },
   { ...answering, action: "account.ban", make: async db => ({ ...await asked(db), body: { do: "yes" }, detail: { reason: "threats" } }) },
+  { press: answering.press, limit: answering.limit, room: "ai", action: "ai.limit", make: async db => {
+    const { limitMicros } = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), was = Number(limitMicros) / 10_000, payload = { cents: was + 100, was };
+    const { id } = await db.staffAsk.create({ data: { kind: "ai_limit", why: "It ran out.", payload, askedById: "job-lead", askedAt: new Date() } });
+    return { params: { id }, body: { do: "yes" }, detail: payload };
+  } },
+  { ...answering, room: "set_up", action: "switch.on", make: async db => {
+    const off = { off: true, why: "Too much at once", byId: "job-owner", at: new Date() }, name = "sign_ups", subject = { kind: "switch", id: name };
+    await db.staffAsk.deleteMany({ where: { kind: name } });
+    await db.staffSwitch.upsert({ where: { name }, create: { name, ...off }, update: off });
+    const { id } = await db.staffAsk.create({ data: { kind: name, subjectKind: "switch", subjectId: name, why: "It is quiet again.", payload: {}, askedById: "job-owner", askedAt: new Date() } });
+    return { params: { id }, subject, body: { do: "yes" } };
+  } },
   { ...answering, action: "ask.refuse", make: async db => ({ ...await asked(db), body: { do: "no", why: "A strike is enough." }, why: "A strike is enough." }) },
   { ...answering, action: "ask.take_back", make: async db => ({ ...await asked(db), body: { do: "take-back" } }) },
   { ...looking, action: "appeal.change", make: async db => ({ ...await lookAgain(db), body: { do: "change", why: "It is their own." }, why: "It is their own." }) },

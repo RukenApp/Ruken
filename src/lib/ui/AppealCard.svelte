@@ -17,6 +17,7 @@
     line,
     askedLine,
     problem,
+    stuck = false,
     onsend,
     onclose,
   }: {
@@ -28,12 +29,17 @@
     askedLine?: string;
     /** Why it was refused, when an answer came. The same press sent again would hear the same, so the button doesn't offer it. */
     problem?: string;
+    /** Other words wouldn't be taken either, so there is nothing to send. */
+    stuck?: boolean;
     onsend?: (why: string) => void;
     onclose?: () => void;
   } = $props();
   const a = words.appeal;
   const most = 500;
   const shown = $derived(now === "asked" ? "asked" : now === "sending" ? "sending" : now === "failed" ? "failed" : value.trim() === "" ? "empty" : "typed");
+  // The button that had the focus is off now, so the card takes it, as it does when it opens.
+  let box = $state<HTMLElement>();
+  $effect(() => { if (stuck) box?.closest("dialog")?.focus({ preventScroll: true }); });
 </script>
 
 {#if now === "asked"}
@@ -43,14 +49,14 @@
   </Card>
 {:else}
   <Card bind:open title={a.title} holdsWords={value.trim() !== ""} {onclose}>
-    <div class="appeal" data-state={shown}>
+    <div class="appeal" data-state={shown} bind:this={box}>
       <p>{line ?? a.line}</p>
-      <TextArea label={a.title} placeholder={a.placeholder} bind:value {most} />
+      <TextArea label={a.why} bind:value {most} />
     </div>
     {#snippet actions()}
       <!-- Beside the button, so it is in sight on a short window while the box is not. -->
       {#if now === "failed"}<FieldError text={problem ?? words.share.didntSend} />{/if}
-      <Button wide state={now === "sending" ? "busy" : now === "failed" && !problem ? "failed" : value.trim() === "" ? "disabled" : "rest"} busyWord={words.common.sending} onclick={() => onsend?.(value)}>{a.send}</Button>
+      <Button wide state={now === "sending" ? "busy" : now === "failed" && !problem ? "failed" : stuck || value.trim() === "" ? "disabled" : "rest"} busyWord={words.common.sending} onclick={() => onsend?.(value)}>{a.send}</Button>
     {/snippet}
   </Card>
 {/if}

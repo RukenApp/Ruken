@@ -15,22 +15,23 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { reasonsFor } from "../checks/checks.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import AskCard from "./AskCard.svelte";
   import KeepClear from "./KeepClear.svelte";
   import { centsIn, type OurAiView, type Spot } from "./rooms/ai.browser.ts";
   import { pressTeam, WHY_LONGEST } from "./rooms/people.browser.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { dayOf, dollars, pageReasons, visit } from "./views.ts";
+  import { dayOf, dollars, pageReasons, serviceLine, visit } from "./views.ts";
 
-  /** `limit`, or the id of the call somebody disagrees with. */
+  /** `limit`, `ask` for a higher one, or the id of the call somebody disagrees with. */
   interface Sample { asking?: string; typed?: string; saving?: string; says?: string; wrong?: string; said?: string }
-  let { view, onback, sample }: { view: OurAiView; onback?: () => void; /** For the catalogue. */ sample?: Sample } = $props();
+  let { view, onback, onagain, sample }: { view: OurAiView; onback?: () => void; /** Reads the room again. */ onagain: () => Promise<void>; /** For the catalogue. */ sample?: Sample } = $props();
   const { locale, moderation } = getWords(), staff = pickStaffWords(locale), { ai: w, shell } = staff, services = staff.setUp.up;
   const start = untrack(() => sample);
-  let now = $state.raw(untrack(() => view)), asking = $state(start?.asking), typed = $state(start?.typed ?? ""), language = $state(false);
-  /** Which press is on its way: `limit`, or `yes` or `no` and the call's id. */
+  let now = $derived(view), asking = $state(start?.asking), typed = $state(start?.typed ?? ""), amount = $state(""), answering = $state(false), language = $state(false);
+  /** Which press is on its way: `limit`, `ask`, or `yes` or `no` and the call's id. */
   let saving = $state(start?.saving ?? "");
   /** Why the last press changed nothing. It shows in the card, or on the call it was about. */
-  let says = $state(start?.says ?? ""), wrong = $state(start?.wrong ?? ""), field = $state(""), toast = $state(start?.said ?? "");
+  let says = $state(start?.says ?? ""), wrong = $state(start?.wrong ?? ""), field = $state(""), toast = $state({ message: start?.said ?? "", bad: false });
   const rest = $derived(now.rest), done = $derived(now.spots.filter(({ agreed }) => agreed !== null).length);
   const about = $derived(now.spots.find(({ id }) => id === asking));
 
@@ -49,15 +50,15 @@
 
   function open(what: string, words = "") {
     if (saving) return;
-    [asking, typed, says, field, wrong, toast] = [what, words, "", "", "", ""];
+    [asking, typed, says, field, wrong, toast] = [what, words, "", "", "", { message: "", bad: false }];
   }
   const close = () => { asking = undefined; };
 
   /** Sends one press. `isDone` reads the room that comes back, as a press whose answer was lost was kept all the same. */
-  async function press(name: string, path: string, body: object, isDone: (now: OurAiView) => boolean) {
+  async function press(name: string, path: string, body: object, isDone: (now: OurAiView) => boolean, method: "PUT" | "POST" = "PUT") {
     if (saving) return false;
-    [saving, says, wrong, toast] = [name, "", "", ""];
-    const answer = await pressTeam<OurAiView>("ai/" + path, "PUT", crypto.randomUUID(), body, staff);
+    [saving, says, wrong, toast] = [name, "", "", { message: "", bad: false }];
+    const answer = await pressTeam<OurAiView>("ai/" + path, method, crypto.randomUUID(), body, staff);
     saving = "";
     if (!answer.now) {
       if (answer.gone) visit("/staff/ai");
@@ -89,16 +90,30 @@
     if (cents === was) return close();
     const kept = await press("limit", "limit", { cents, was }, ({ rest }) => rest?.limit === cents);
     if (asking) return;
-    toast = kept ? w.limit.saved : says;
+    toast = { message: kept ? w.limit.saved : says, bad: !kept };
+    await toLimit();
+  }
+  const toLimit = async () => {
     await tick();
     document.querySelector<HTMLElement>("[data-limit]")?.focus();
+  };
+
+  /** A Lead asks the Owner for more. */
+  async function askMore() {
+    const cents = centsIn(amount), was = rest!.limit, why = typed.trim();
+    if (cents === null || cents <= was) return void (says = cents === null ? w.limit.wrong : w.limit.higher);
+    if (!why) return void (says = shell.noWhy);
+    const kept = await press("ask", "limit", { cents, was, why }, ({ rest }) => !!rest?.asks.some(ask => ask.mine && ask.cents === cents), "POST");
+    if (asking) return;
+    toast = { message: kept ? w.limit.asked : says, bad: !kept };
+    await toLimit();
   }
 </script>
 
 {#snippet facts(rows: { title: string; line: string }[])}<div>{#each rows as { title, line } (title)}<Row {title} {line} />{/each}</div>{/snippet}
 
 <KeepClear />
-<StaffPage {onback} title={w.title} room="ai" back="/staff/desk" phase={asking ? "asking" : saving ? "saving" : "ready"} blocked={!!asking}>
+<StaffPage {onback} title={w.title} room="ai" back="/staff/desk" phase={asking || answering ? "asking" : saving ? "saving" : "ready"} blocked={!!asking}>
   <div class="tiles">
     {#if rest}
       <Tile title={w.month}>
@@ -107,8 +122,20 @@
         {#if rest.state === "none"}<p>{w.limit.none}</p>
         {:else if rest.state !== "fine"}<b>{w.limit[rest.state]}</b><p>{rest.state === "reached" ? w.limit.reachedLine : w.limit.closeLine}</p>{/if}
         {#if rest.owner}<Button wide variant="quiet" data-limit onclick={() => open("limit", inNumbers(rest.limit))}>{w.limit.raise}</Button>
-        {:else}<small>{w.limit.ownerOnly}</small>{/if}
+        {:else}
+          <small>{w.limit.ownerOnly}</small>
+          {#if !rest.asks.length}<Button wide variant="quiet" data-limit onclick={() => { amount = ""; open("ask"); }}>{w.limit.ask}</Button>{/if}
+        {/if}
       </Tile>
+      {#each rest.asks as ask (ask.id)}
+        <div data-limit tabindex="-1"><AskCard {ask} now={rest.now} blocked={!!asking} bind:asking={answering} onanswered={async ({ said, done }) => {
+          if (done) now = { ...now, rest: { ...rest, asks: rest.asks.filter(({ id }) => id !== ask.id) } };
+          toast = { message: said, bad: !done };
+          // One that was refused can still wait, and only the room itself says so.
+          await onagain();
+          void toLimit();
+        }} /></div>
+      {/each}
     {/if}
     <Tile title={w.spot.title}>
       {#if now.spots.length}
@@ -139,31 +166,35 @@
       {#if rest}<p data-disagreed>{rest.checked ? w.disagreed(rest.disagreed, rest.checked) : w.noChecks}</p>{/if}
     </Tile>
     {#if rest}
-      <Tile title={w.now}>{@render facts((["decisions", "writer"] as const).map(name => ({ title: services[name], line: services[rest.answers[name]] })))}</Tile>
-      <Tile title={w.quick.title}>{@render facts([w.quick.games, w.quick.reports, w.quick.media])}</Tile>
-      <Tile title={w.alone.title}><p>{w.alone.line}</p></Tile>
+      <Tile title={w.now}>{@render facts((["decisions", "writer"] as const).map(name => ({ title: services[name], line: serviceLine(name, rest.answers[name], services) })))}</Tile>
+      <Tile title={w.quick.title}>{@render facts([w.quick.games, w.quick.reports, rest.pictures ? w.quick.media : { ...w.quick.media, title: w.quick.links }])}</Tile>
+      <Tile title={w.alone.title} more={w.switches} onmore={() => visit("/staff/set-up")}><p>{w.alone.line} {rest.pictures ? w.alone.holds.media : w.alone.holds.links} {w.alone.else}</p></Tile>
       <Tile title={w.writes.title}>{@render facts([w.writes.brief, w.writes.how])}</Tile>
       <Tile title={w.never.title} more={w.see} onmore={() => visit("/staff/record?show=ai")}><p>{w.never.line}</p><p>{w.every}</p></Tile>
     {/if}
   </div>
 </StaffPage>
 {#if asking}
-  <Card open scrolls beside={!!about} look="solid" title={about ? w.spot.disagree : w.limit.raise} busy={!!saving} holdsWords={!!about && !!typed.trim()} onlanguage={() => language = true} onclose={close}>
+  <Card open scrolls beside={asking !== "limit"} look="solid" title={about ? w.spot.disagree : asking === "ask" ? w.limit.ask : w.limit.raise} busy={!!saving} holdsWords={(!!about || asking === "ask") && !!typed.trim()} onlanguage={() => language = true} onclose={close}>
     {#if about}
       <p><b>{nameOf(about)}</b><br />{w.spot.said} {saidOf(about)}{#if whyOf(about)}<br />{staff.finding.saw}: {whyOf(about)}{/if}</p>
       <div data-typing-field><TextArea label={w.spot.question} hint={w.spot.hint} rows={3} most={WHY_LONGEST} disabled={!!saving} bind:value={typed} oninput={() => field = ""} error={field || undefined} /></div>
+    {:else if asking === "ask"}
+      <p>{w.limit.closeLine}</p>
+      <TextField label={w.limit.label} inputmode="decimal" autocomplete="off" disabled={!!saving} bind:value={amount} oninput={() => says = ""} />
+      <TextArea label={w.limit.askWhy} hint={shell.inRecord} rows={3} most={WHY_LONGEST} disabled={!!saving} bind:value={typed} oninput={() => says = ""} />
     {:else}
       <p>{w.limit.closeLine}</p>
       <div data-typing-field><TextField label={w.limit.label} inputmode="decimal" autocomplete="off" disabled={!!saving} bind:value={typed} oninput={() => field = ""} error={field || undefined} /></div>
     {/if}
     {#snippet actions()}
       {#if says}<FieldError text={says} />{/if}
-      <Button wide state={saving ? "busy" : "rest"} busyWord={shell.saving} onclick={() => about ? check(about.id, false) : setLimit()}>{about ? w.spot.send : w.limit.save}</Button>
+      <Button wide state={saving ? "busy" : "rest"} busyWord={shell.saving} onclick={() => about ? check(about.id, false) : asking === "ask" ? askMore() : setLimit()}>{about ? w.spot.send : asking === "ask" ? w.limit.ask : w.limit.save}</Button>
     {/snippet}
   </Card>
 {/if}
 {#if language}<LanguagePicker bind:open={language} />{/if}
-{#if toast}<Toast message={toast} kind={toast === w.limit.saved ? "plain" : "note"} stays={!!start?.said} ongone={() => toast = ""} />{/if}
+{#if toast.message}<Toast message={toast.message} kind={toast.bad ? "note" : "plain"} stays={!!start?.said} ongone={() => toast = { message: "", bad: false }} />{/if}
 
 <style>
   .tiles { display: grid; gap: var(--space-4); min-width: 0; }
@@ -180,5 +211,5 @@
   b { font-weight: var(--weight-strong); }
   .words { white-space: pre-wrap; }
   .buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  [role="status"]:focus { outline: none; }
+  [role="status"]:focus, [data-limit]:focus { outline: none; }
 </style>

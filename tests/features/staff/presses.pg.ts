@@ -12,7 +12,6 @@ import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { key, openDoor, type Door } from "./door.ts";
 import { files, type Drive } from "./presses/drive.ts";
-import { NOT_BUILT } from "./presses/row.ts";
 import { presses } from "./presses.ts";
 
 // Makes every press in the manifest and reads the whole database round it: one line when it works, and not one changed
@@ -26,7 +25,7 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
 const origin = "https://example.test", jobs = POWERS.every_job;
 const root = { files, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
-  ai: { decisions: createOffDecisions(), writer: createOffWriter() } };
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" } };
 
 /** Every row of every table, but the counters a limit keeps, which count a refused press too. */
 async function everything(db: TestDatabase["prisma"]) {
@@ -51,7 +50,7 @@ async function withNobodyElse<T>(db: TestDatabase["prisma"], work: () => Promise
 
 const DOOR = "/staff/sign-in?/";
 it("makes every press there is, for each line it can write", () => {
-  const lines = presses.filter(({ state }) => state !== NOT_BUILT).flatMap(({ press, lines }) => Object.keys(lines).map(action => press + " " + action));
+  const lines = presses.flatMap(({ press, lines }) => Object.keys(lines).map(action => press + " " + action));
   const made = [...drives.map(({ press, action }) => press + " " + action), ...Object.keys(AT_THE_DOOR)];
   expect([...new Set(made)].sort()).toEqual(lines.sort());
 });
