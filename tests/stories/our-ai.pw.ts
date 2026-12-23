@@ -132,7 +132,7 @@ test("a Lead asks the owner for a higher limit, and can take it back", async ({ 
   await send.click();
   await expect(card).toHaveCount(0);
   await expect(page.locator(".toast")).toContainText("Asked the owner. It shows on the Owner room.");
-  await expect(page.getByText("Sam asks: raise the AI limit to $600 a month?")).toBeVisible();
+  await expect(page.getByText("Sam asks: raise the AI limit to $600.00 a month?")).toBeVisible();
   await expect(press(page, "Ask the owner to raise it")).toHaveCount(0);
   await press(page, "Take it back").click();
   await page.getByRole("dialog").getByRole("button", { name: "Take it back" }).click();
