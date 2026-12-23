@@ -7,7 +7,7 @@ import { createFeedService } from "../../../src/features/feed/service.ts";
 import { wall } from "../../../src/features/pages/landing/wall.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
-const folders = ["site", "legal", "help", "public"].map(name => "src/lib/words/" + name);
+const folders = ["site", "legal", "help", "public", "makerpages"].map(name => "src/lib/words/" + name);
 function sources(dir: string) {
   return readdirSync(dir, { recursive: true, encoding: "utf8" })
     .filter(file => /\.(ts|svelte)$/.test(file))
@@ -38,9 +38,11 @@ test("public words contain no contact details or private hosts", () => {
   }
 });
 
-test("the landing artwork stays within the individual image budget", () => {
-  const dir = "src/features/pages/landing/art";
-  for (const name of readdirSync(dir)) expect(statSync(join(dir, name)).size, name).toBeLessThanOrEqual(120000);
+test("each picture on a public page stays within the individual image budget", () => {
+  const dir = "src/features/pages";
+  const pictures = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter(file => /\.(?:jpg|png|svg|webp|avif)$/.test(file));
+  for (const folder of ["landing", "makerpages"]) expect(pictures.some(file => file.startsWith(folder)), folder).toBe(true);
+  for (const name of pictures) expect(statSync(join(dir, name)).size, name).toBeLessThanOrEqual(120000);
 });
 
 test("the anonymous feed filters adult games and the wall leaves out upcoming games and playtests", async () => {
