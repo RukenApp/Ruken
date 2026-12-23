@@ -14,7 +14,7 @@
   import type { DeskRow, DeskView } from "./rooms/desk.browser.ts";
   import type { Shell } from "./rooms/shell.browser.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { age, partOfDay, toReport, visit } from "./views.ts";
+  import { age, dayOf, partOfDay, timeOf, toReport, visit } from "./views.ts";
 
   let { view, desk, sample, asked }: {
     view: Shell; desk: DeskView;
@@ -32,6 +32,13 @@
   const waits = $derived(desk.rows.reduce((sum, { n }) => sum + n, asks.length + (view.unreported?.count ?? 0)));
   const lineOf = ({ n, of, since }: DeskRow) =>
     of !== undefined ? w.desk.checkLeft(n, of) : [w.desk.waiting(n), ...since ? [w.desk.oldest(age(since, desk.now, locale))] : []].join(" · ");
+
+  const away = $derived.by(() => {
+    if (!desk.away) return "";
+    const { who, owner, until, cover } = desk.away, day = dayOf(until, locale), a = w.desk.away;
+    return who === "own" ? `${a.own(day)}. ${cover ? a.ownLine(cover) : a.noCover}` : who === "cover" ? a.cover(owner, day) : a.other(owner, day, cover!);
+  });
+  const nameOf = (name: string | null) => name ?? w.shell.left;
 
   /** An answered ask goes, and the list takes the focus its button had. */
   const answered: ComponentProps<typeof AskCard>["onanswered"] = after => {
@@ -58,6 +65,7 @@
   <small>{rooms.length ? `${job} · ${w.jobs[view.job].line}` : job}</small>
   <div class="list" tabindex="-1" bind:this={list}>
     {#if !rooms.length && !asks.length}<EmptyState icon="clock" title={w.desk.noRooms.title} line={w.desk.noRooms.line} />{/if}
+    {#if away}<Tile title={w.owner.away.title}><p data-away={desk.away!.who}>{away}</p></Tile>{/if}
     {#if desk.rows.length || view.unreported}
       <Tile title={w.desk.brief.title}>
         <div data-morning>
@@ -73,6 +81,15 @@
         <AskCard {ask} now={desk.now} linked={finds} sample={i ? undefined : sample} blocked={!!open}
           bind:asking={() => open === ask.id, on => { if (on) open = ask.id; else if (open === ask.id) open = undefined; }} onanswered={answered} />
       {/each}
+    {/if}
+    {#if desk.watch}
+      <Tile title={w.desk.signIns.title} more={w.shell.open} onmore={() => visit("/staff/record?show=sign_ins")}>
+        <div data-watch>
+          {#each desk.watch.locked as { name, at }, i (i)}<p><b>{w.desk.signIns.locked(nameOf(name), timeOf(at, locale))}</b></p>{/each}
+          {#each desk.watch.looks as { id, name, n } (id)}<p><b>{w.desk.looks(nameOf(name), n)}</b></p>{/each}
+          {#each desk.watch.signIns as { name, at }, i (i)}<p>{w.desk.signIns.line(nameOf(name), at.map(one => timeOf(one, locale)).join(", "))}</p>{:else}<p>{w.desk.signIns.none}</p>{/each}
+        </div>
+      </Tile>
     {/if}
     {#if view.firstWeek}
       <Tile title={w.desk.week.title}><p>{w.desk.week.line}</p><Button wide onclick={() => visit("/staff/practice")}>{w.desk.week.go}</Button></Tile>
@@ -90,5 +107,7 @@
   .list:focus { outline: none; }
   /* The list of rooms can be taller than the screen, and one that sticks would keep its last rows out of reach. */
   :global([data-staff-room="desk"] main aside) { position: static; }
+  [data-watch] { display: grid; gap: var(--space-2); }
+  b { font-weight: var(--weight-strong); }
   h2 { margin: 0; font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
 </style>

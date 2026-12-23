@@ -13,7 +13,7 @@ export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "j
   about: { kind: string; name: string | null } | null;
   /** The job or the tick a line about the team gave or took, as its code. */
   gave?: string;
-  /** What was said about someone's call. */
+  /** What was said about someone's call. False is also the Owner's coming back. */
   agreed?: boolean;
   /** The limit a line about the AI's limit set, or was about. */
   cents?: number;
@@ -54,10 +54,10 @@ export const DID = {
   "ai.ask": "asksAi", "ai.spot_check": "agreedAi", "ai.limit": "limit", "switch.off": "switchedOff", "switch.on": "switchedOn",
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
-  "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.ask": "asked",
+  "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.ask": "asked", "owner.away": "away",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 /** The other sentence of an action that can be a yes or a no. */
-const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed" };
+const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home" };
 
 const own = <T>(rows: Record<string, T>, key: string): T | undefined => Object.hasOwn(rows, key) ? rows[key] : undefined;
 

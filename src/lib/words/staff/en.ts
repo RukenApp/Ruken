@@ -144,7 +144,7 @@ export const words = {
     },
     signIns: {
       title: "Staff sign-ins since yesterday", none: "Nobody signed in.", line: (name: string, time: string) => `${name} · ${time}`,
-      locked: (name: string) => `${name} typed too many wrong codes, so their staff sign-in is locked for now.`,
+      locked: (name: string, time: string) => `${name} typed too many wrong codes at ${time}. That locks their staff sign-in for 15 minutes.`,
     },
     looks: (name: string, n: number) => `${name} looked at personal details ${n} times in the last hour.`,
     week: { title: "Your first week", line: "Practice on past cases first. Nothing you press in practice is real.", go: "Go on practising" },
@@ -525,22 +525,25 @@ export const words = {
     raise: (name: string) => `${name} asks you to raise the AI limit`, raiseLine: "At the limit the AI rests and its work goes to people.",
     lost: (name: string) => `${name} lost their phone`, lostLine: "Check it's them, then reset their code app.", yes: "Say yes", no: "Say no", openPerson: "Open their page",
     saidNo: "Said no. It's in the record.",
+    looks: { title: "Looked at details in the last hour", none: "Nobody did.", line: (n: number) => n === 1 ? "1 time" : `${n} times` },
     who: { title: "Who does what", line: "Anything nobody has is yours.", you: "You", nobody: "Nobody yet, so you", change: "Change", solo: "Every job is yours" },
     hand: {
       title: (room: string) => `Who takes ${room}?`, line: "Giving someone a room changes their job or ticks. You still see everything, and you can take it back any time.",
       add: "Someone new", addLine: "Add them to staff first", go: (name: string) => `Give it to ${name}`, take: "Take it back",
       gave: (room: string, name: string) => `${name} has ${room} now. It's in the record.`,
+      took: (room: string, name: string) => `${name} doesn't have ${room} any more. It's in the record.`,
     },
     away: {
       title: "I'm away", line: (name: string) => `Things only you can do go to ${name}. Their own asks wait for you.`, noLead: "Add a Lead first, so someone can cover.",
       from: "From", until: "Until", cover: "Who covers?", save: "Turn away on", on: (until: string, name: string) => `On until ${until} · ${name} covers`,
       end: "I'm back", saved: "Away is on. It shows on the Desk.", ended: "Welcome back. Away is off.", wrong: "Pick a day after the first one.",
+      pick: "Tap the first day, then the day you're back.", noCover: "Pick who covers.", notLead: "They aren't a Lead at work any more. Pick someone else.",
     },
     services: {
-      title: "What Ruken uses", month: "This month", plan: "Free plan", ai: "AI together", notUsed: "Not used yet",
+      title: "What Ruken uses", month: "This month", set: "Set up", plan: "Free plan", own: "Its bill isn't counted here", ai: "AI together", notUsed: "Not used yet",
       names: {
         cloudflare: "Cloudflare · the site, games and videos", neon: "Neon · where our data lives", twilio: "Twilio · texts", resend: "Resend · emails",
-        github: "GitHub · makers' game files", sentry: "Sentry · finding bugs", posthog: "PostHog · counting visits", coinflow: "Coinflow · payments",
+        github: "GitHub · makers' game files", sentry: "Sentry · finding bugs", posthog: "PostHog · counting visits", didit: "Didit · age checks", coinflow: "Coinflow · payments",
         decisions: "Quick AI calls", writer: "AI writing", pictures: "Picture checks", links: "Link checks", domain: "The ruken.io name",
       },
     },

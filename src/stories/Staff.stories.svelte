@@ -72,7 +72,7 @@
   const shell = (job: Shell["job"], name = "Ava", firstWeek = false): Shell =>
     ({ name, job, firstWeek, unreported: null, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
   const reply = { ...answer, kind: "reply" as const, words: "Jump earlier!" };
-  const calm: DeskView = { now: queue.now, rows: [], asks: [], rest: null, solo: false };
+  const calm: DeskView = { now: queue.now, rows: [], asks: [], rest: null, away: null, watch: null, solo: false };
   const due = (id: DeskView["rows"][number]["id"], n: number, since: string | null = null, of?: number) => ({ id, href: "#" + id, n, since, of });
   const morning = [due("asks", 1, "2026-12-17T10:00Z"), due("games", 3, "2026-12-15T18:00Z"), due("reports", 12, "2026-12-14T18:00Z"), due("held", 5, "2026-12-17T17:10Z"),
     due("appeals", 2), due("lookOver", 4, "2026-12-16T18:00Z"), due("lostPhones", 1), due("ai", 3, null, 5)];
@@ -151,6 +151,11 @@
 <Story asChild name="StaffShell read only">{@render desk(shell("read_only", "Lena"))}</Story>
 <Story asChild name="StaffShell no rooms yet">{@render desk({ ...shell("help", "Kai"), rooms: [{ id: "desk", href: "#desk" }] })}</Story>
 <Story asChild name="Desk morning">{@render desk({ ...shell("owner"), unreported: { count: 1, since: "2026-12-17T14:00Z", now: queue.now } }, { rows: morning, solo: true })}</Story>
+<Story asChild name="Desk owner away">{@render desk(shell("owner"), { rows: [due("owner", 2)], away: { who: "own", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" }, watch: {
+  signIns: [{ name: "Sam", at: ["2026-12-17T15:02Z", "2026-12-16T21:40Z"] }, { name: null, at: ["2026-12-17T14:00Z"] }], locked: [{ name: "Rae", at: "2026-12-17T16:12Z" }], looks: [{ id: "k", name: "Kai", n: 34 }] } })}</Story>
+<Story asChild name="Desk nobody signed in">{@render desk(shell("owner"), { watch: { signIns: [], locked: [], looks: [] } })}</Story>
+<Story asChild name="Desk cover">{@render desk(shell("lead", "Sam"), { away: { who: "cover", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" } })}</Story>
+<Story asChild name="Desk ask the cover">{@render desk(shell("help", "Kai"), { away: { who: "other", owner: "Ava", until: "2026-12-28T06:00Z", cover: "Sam" } })}</Story>
 <Story asChild name="Desk morning checker">{@render desk(shell("checker", "Theo"), { rows: morning.filter(({ id }) => !["asks", "lookOver", "lostPhones"].includes(id)) })}</Story>
 <Story asChild name="Desk first week">{@render desk(shell("checker", "Rae", true), { now: queue.now + 8 * 3600_000 })}</Story>
 <Story asChild name="Desk ai resting">{@render desk(shell("lead", "Sam"), { rest: "off" })}</Story>

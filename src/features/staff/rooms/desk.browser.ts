@@ -3,6 +3,7 @@ import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import { send } from "../../actions/actions.browser.ts";
 import type { Room } from "../jobs.ts";
 import type { RefundAsk } from "./asks.browser.ts";
+import type { Looks } from "./owner.browser.ts";
 
 /** One line of This morning: how many things wait in a room, and since when the oldest has. `of` is what the AI's count is out of. */
 export interface DeskRow { id: keyof StaffWords["desk"]["rows"]; href: string; n: number; since: string | null; of?: number }
@@ -14,6 +15,10 @@ export interface DeskView {
   asks: RefundAsk[];
   /** Why the Ask box waits: no service, or this month's limit. Null while it answers. */
   rest: "off" | "limit" | null;
+  /** The Owner is away, as the person looking has to know it: it is them, they cover, or they ask who does. */
+  away: { who: "own" | "cover" | "other"; owner: string; until: string; cover: string | null } | null;
+  /** What only the Owner is told: every staff sign-in of the last day, who got locked out, and who looks at a lot of personal details. */
+  watch: { signIns: { name: string | null; at: string[] }[]; locked: { name: string | null; at: string }[]; looks: Looks[] } | null;
   /** Nobody else on staff is an Owner or a Lead. */
   solo: boolean;
 }
