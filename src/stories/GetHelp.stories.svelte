@@ -70,6 +70,7 @@
 <Story asChild name="HelpAnswer reported">{@render reply("ready", "reported")}</Story>
 <Story asChild name="HelpAnswer taken down">{@render reply("ready", undefined, true)}</Story>
 <Story asChild name="HelpThread own message taken down">{@render thread({ ...example("sent"), messages: [question, { ...question, id: "3", hidden: true, words: "You're useless." }] })}</Story>
+<Story asChild name="HelpThread only message taken down">{@render thread({ ...example("sent"), messages: [{ ...question, hidden: true, words: "You're useless." }] })}</Story>
 <Story asChild name="HelpThread report">{@render thread(example("answered"), "report")}</Story>
 <Story asChild name="HelpThread report failed">{@render thread(example("answered"), "report-failed")}</Story>
 <Story asChild name="HelpThread reported">{@render thread(example("answered"), "reported")}</Story>

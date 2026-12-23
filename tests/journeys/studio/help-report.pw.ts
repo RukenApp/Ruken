@@ -81,8 +81,13 @@ test("a maker reports a player's message", async ({ page, browser }, info) => {
     await expect(answer).not.toContainText("My last level is missing.");
     await expect(opener).toHaveCount(0);
     await openApp(reader, "/inbox/help/" + thread.id);
-    await expect(reader.locator("[data-help-thread]")).toContainText("This message was taken down.");
-    await expect(reader.locator("[data-help-thread]")).toContainText("My last level is missing.");
+    const asked = reader.locator("[data-help-thread]");
+    await waitForState(asked, "sent");
+    await expect(asked).toContainText("This message was taken down.");
+    await expect(asked).toContainText("My last level is missing.");
+    // It was all they wrote, so nothing says the maker will answer. They can still add more.
+    await expect(asked).not.toContainText("We'll tell you in your inbox when they answer.");
+    await expect(asked.getByRole("button", { name: "Add more", exact: true })).toBeVisible();
     const mark = reader.waitForResponse(response => response.url().endsWith("/api/inbox/seen"));
     await openApp(reader, "/inbox");
     await expect(reader.locator("[data-inbox] li").filter({ hasText: "We took down a message you wrote" })).toContainText("Why: a scam or a bad link.");

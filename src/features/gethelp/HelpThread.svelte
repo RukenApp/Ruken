@@ -118,7 +118,8 @@
           <TextArea label={t.write} bind:value={draft} focusNow disabled={busy}
             error={draft.trim() && !words ? copy.field.count([...draft.trim()].length, 1000) : undefined} />
         </div>
-      {:else if thread.state !== "answered"}
+      {:else if thread.state !== "answered" && (thread.state === "fixed" || thread.messages.some(({ hidden }) => !hidden))}
+        <!-- With all they wrote taken down, the maker has nothing to answer, so nothing says they do. -->
         <p role="status">{t[thread.state](maker)}</p>
       {/if}
       {#if failure}<p role="alert">{failure}</p>{/if}
