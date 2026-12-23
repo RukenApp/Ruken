@@ -22,7 +22,7 @@ export const isOn = async (name: "ai_game_check" | "ai_auto_hide" | "ai_send_bac
 const isReview = (kind: PostKind) => kind === "review" || kind === "answer";
 const talkOf = (kind: PostKind, id: string) => kind === "talk" ? { talkId: id } : { replyId: id };
 /** Everyone a post is about, from the feature that keeps it. */
-export const whoseHidden = (kind: PostKind, id: string, db?: Tx): Promise<Whose> =>
+export const whoseHidden = (kind: PostKind, id: string, db: Tx = prisma()): Promise<Whose> =>
   isReview(kind) ? whoseReview(kind as "review" | "answer", id, db) : whosePost(talkOf(kind, id), db);
 
 /**
@@ -108,10 +108,10 @@ export async function judgedThings(calls: Judged[], db: Tx = prisma()): Promise<
 }
 
 /** Everyone a call was about, from the feature that keeps the thing. Who reported a game counts only for its reports. */
-export async function whoseJudged({ purpose, subjectKind, subjectId: id }: Judged, db?: Tx): Promise<Whose> {
+export async function whoseJudged({ purpose, subjectKind, subjectId: id }: Judged, db: Tx = prisma()): Promise<Whose> {
   if (!id) return NOBODYS;
   switch (subjectKind) {
-    case "game": return { ...await whoseGame(db ?? prisma(), { id }), ...purpose === "game" && { reporters: [] } };
+    case "game": return { ...await whoseGame(db, { id }), ...purpose === "game" && { reporters: [] } };
     case "page": return whosePage(id, db);
     case "message": return whoseAnswer(id, db);
     default: return whoseHidden(subjectKind as PostKind, id, db);

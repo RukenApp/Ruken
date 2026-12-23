@@ -45,11 +45,13 @@ beforeAll(async () => {
   }
 });
 afterAll(async () => { await database?.stop(); });
-beforeEach(async () => {
+/** Nobody can take a line or a call away, so the tables are emptied with their triggers off. */
+async function empty() {
   for (const table of ["StaffRecord", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER USER`);
   await db.$executeRaw`TRUNCATE "StaffRecord", "AiCall", "AiBudget", "RateLimit" CASCADE`;
   for (const table of ["StaffRecord", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
-});
+}
+beforeEach(empty);
 
 it("offers five of last week's calls, the same ones all week, and fewer when there were fewer", async () => {
   expect((await room()).spots).toEqual([]);
@@ -120,10 +122,10 @@ it("leaves a call about someone's own post, page or game to somebody else", asyn
     sent: { purpose: "game", subjectKind: "game", subjectId: gameId }, reported: { purpose: "report", subjectKind: "game", subjectId: gameId } };
   /** What the Checker's room says of one call, and whether they and then a Lead may answer it. */
   const own = async (more: object) => {
-    await db.$executeRaw`TRUNCATE "AiCall" CASCADE`;
+    await empty();
     const id = await call(more), theirs = (await room("checker")).spots[0]!.own;
     expect((await room("lead")).spots[0]!.own).toBeNull();
-    const before = (await lines()).length, mine = (await check(id, { agreed: true })).status, kept = (await lines()).length - before;
+    const mine = (await check(id, { agreed: true })).status, kept = (await lines()).length;
     return [theirs, mine, kept, (await check(id, { agreed: true }, "lead")).status];
   };
   try {
@@ -143,7 +145,7 @@ it("leaves a call about someone's own post, page or game to somebody else", asyn
 
     // With nobody else on staff who could, they may, and the line says so.
     await db.staffMember.updateMany({ where: { userId: { in: ["job-owner", "job-lead"] } }, data: { pausedAt: new Date() } });
-    await db.$executeRaw`TRUNCATE "AiCall" CASCADE`;
+    await empty();
     const id = await call(about.talk);
     expect((await room("checker")).spots[0]!.own).toBeNull();
     expect((await check(id, { agreed: true })).status).toBe(200);
