@@ -238,13 +238,13 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
   visit("src/routes/feed/+page.svelte");
 });
 
-it("only repositories, and staff's store, import receipted or recordOutcomes", () => {
+it("only repositories, and the team's store for receipted, import receipted or recordOutcomes", () => {
   for (const path of files("src")) {
-    if (path.endsWith("/repository.ts") || path.startsWith("src/features/staff/store/")) continue;
-    const source = readFileSync(path, "utf8");
-    expect(source, path).not.toMatch(/\bimport\s*(?:type\s+)?(?:(?:receipted|recordOutcomes)\b|(?:\w+\s*,\s*)?\{[^}]*\b(?:receipted|recordOutcomes)\b)/);
+    if (path.endsWith("/repository.ts")) continue;
+    const kept = path === "src/features/staff/store/team.ts" ? "recordOutcomes" : "receipted|recordOutcomes", source = readFileSync(path, "utf8");
+    expect(source, path).not.toMatch(new RegExp(String.raw`\bimport\s*(?:type\s+)?(?:(?:${kept})\b|(?:\w+\s*,\s*)?\{[^}]*\b(?:${kept})\b)`));
     if (imports(path).some(from => target(path, from) === "src/features/actions/actions.ts"))
-      expect(source, path).not.toMatch(/\.\s*(?:receipted|recordOutcomes)\b|\{[^}]*\b(?:receipted|recordOutcomes)\b[^}]*\}\s*=\s*(?:await\s+)?import\(/);
+      expect(source, path).not.toMatch(new RegExp(String.raw`\.\s*(?:${kept})\b|\{[^}]*\b(?:${kept})\b[^}]*\}\s*=\s*(?:await\s+)?import\(`));
   }
 });
 

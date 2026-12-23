@@ -128,11 +128,14 @@ export async function changePerson(tx: Tx, at: Date, by: Press, userId: string, 
   const set = (data: Prisma.StaffMemberUncheckedUpdateInput) => tx.staffMember.upsert({ where: { userId }, update: data,
     create: { userId, job, addedAt: at, addedById: by.actorId, aloneAt: at, ...data as object } });
 
+  // Someone paused has no roles, so no page anywhere takes them for staff. Their job and ticks stay for when they are let back.
+  const give = (job: StaffJob, ticks: Tick[] = []) => setRoles(tx, userId, pausedAt ? [] : rolesOf(job, ticks));
+
   if (change.do === "job") {
     if (change.job === job) return "changed";
     await set({ job: change.job });
     await tx.staffTick.deleteMany({ where: { userId } });
-    await setRoles(tx, userId, rolesOf(change.job));
+    await give(change.job);
     await wrote("staff.job", { job: change.job, was: job });
   } else if (change.do === "tick") {
     const { tick, on } = change;
@@ -140,7 +143,7 @@ export async function changePerson(tx: Tx, at: Date, by: Press, userId: string, 
     await set({});
     if (on) await tx.staffTick.create({ data: { userId, room: tick, givenById: by.actorId, givenAt: at } });
     else await tx.staffTick.deleteMany({ where: { userId, room: tick } });
-    await setRoles(tx, userId, rolesOf(job, on ? [...ticks, tick] : ticks.filter(one => one !== tick)));
+    await give(job, on ? [...ticks, tick] : ticks.filter(one => one !== tick));
     await wrote(on ? "staff.tick" : "staff.untick", { tick });
   } else if (change.do === "reset") {
     if (!now.setUp) return "changed";
@@ -149,6 +152,7 @@ export async function changePerson(tx: Tx, at: Date, by: Press, userId: string, 
   } else if (change.do === "pause") {
     if (pausedAt) return "changed";
     await set({ pausedAt: at });
+    await setRoles(tx, userId, []);
     await endStaffSessions(tx, userId);
     await wrote("staff.pause", undefined, change.why);
   } else if (change.do === "end") {
@@ -163,6 +167,7 @@ export async function changePerson(tx: Tx, at: Date, by: Press, userId: string, 
     if (no) return no;
     if (change.do === "let-back") {
       await set({ pausedAt: null });
+      await setRoles(tx, userId, rolesOf(job, ticks));
       await wrote("staff.let_back");
     } else {
       await set({ endedAt: null, endedWhy: null });

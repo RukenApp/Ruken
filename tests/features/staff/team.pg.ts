@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
+import { repository as accountRows } from "../../../src/features/accounts/repository.ts";
 import { may, rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
 import { addPerson, aloneWith, teamMember } from "../../../src/features/staff/repository.ts";
 import type { PersonView, TeamView } from "../../../src/features/staff/rooms/people.browser.ts";
+import { systemClock } from "../../../src/lib/clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { openDoor, origin, type Door } from "./door.ts";
 
@@ -292,6 +294,47 @@ it("lets the Owner and a Lead press on one another's people at once", async () =
     expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
     expect(await linesOf("both" + n)).toHaveLength(1);
   }
+});
+
+it("takes all staff power from someone paused, and gives back what they had", async () => {
+  const kai = await door.person("kai");
+  await add(owner, "kai", "help");
+  await change(owner, "kai", { do: "tick", tick: "money", on: true });
+  const isStaff = async () => (await accountRows(db as never, systemClock).identity(kai.sessionId, "kai") as { isStaff: boolean }).isStaff;
+  expect([await isStaff(), await rolesNow("kai")]).toEqual([true, ["finance", "support"]]);
+  await change(lead, "kai", { do: "pause", why: "Away" });
+  expect([await isStaff(), await rolesNow("kai")]).toEqual([false, []]);
+  // Their job and ticks can still change, and nothing opens until they are let back.
+  expect((await page(lead, "kai")).ticks.find(({ room }) => room === "money")!.state).toBe("on");
+  expect((await change(lead, "kai", { do: "tick", tick: "to_check", on: true })).status).toBe(200);
+  expect([await isStaff(), await rolesNow("kai")]).toEqual([false, []]);
+  await change(lead, "kai", { do: "let-back" });
+  expect([await isStaff(), await rolesNow("kai")]).toEqual([true, ["curator", "finance", "support"]]);
+  await change(lead, "kai", { do: "pause", why: "Away" });
+  expect((await change(lead, "kai", { do: "job", job: "money" })).status).toBe(200);
+  expect(await isStaff()).toBe(false);
+  await change(lead, "kai", { do: "let-back" });
+  expect([await isStaff(), await rolesNow("kai")]).toEqual([true, ["finance"]]);
+});
+
+it("refuses a Lead whose press waited while the Owner made that person a Lead", async () => {
+  await door.person("kai", { job: "help" });
+  let pressed!: Promise<Response>;
+  await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = 'kai' FOR UPDATE`;
+    // They wrote the version by hand, so it is the one the row will have.
+    pressed = change(lead, "kai", { do: "tick", tick: "money", on: true, version: "lead.-.-.-" });
+    await someoneWaits();
+    await tx.staffMember.update({ where: { userId: "kai" }, data: { job: "lead" } });
+  }, { timeout: 20_000 });
+  expect(await versionOf("kai")).toBe("lead.-.-.-");
+  expect((await pressed).status).toBe(404);
+  expect(await linesOf("kai")).toEqual([]);
+});
+
+it("tells a Lead who was just given another job nothing about themselves", async () => {
+  await db.staffMember.update({ where: { userId: "lead" }, data: { job: "help" } });
+  for (const order of [{}, { do: "tick", tick: "money", on: true }]) expect((await change(lead, "lead", order)).status).toBe(404);
 });
 
 it("counts a ticked person as someone else who could decide the Owner's own case", async () => {
