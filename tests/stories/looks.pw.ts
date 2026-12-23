@@ -347,6 +347,18 @@ for (const name of ["PageCase ready", "PostCase review ready", "HelpCase ready"]
     await expect(page.getByRole("link", { name: "Open their account" })).toHaveAttribute("href", /^\/staff\/accounts\/[a-z0-9]{24}$/);
   });
 
+test("a help message reported again meanwhile asks to be opened again, and takes no other press", async ({ page }) => {
+  await page.route("**/api/staff/help/*", route => route.fulfill({ status: 409 }));
+  await open(page, "HelpCase confirming");
+  const card = page.getByRole("dialog");
+  await card.getByRole("radio").first().click();
+  await card.getByRole("button", { name: "Take it down" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("Something changed. Open it again to see the latest.");
+  await expect(page.getByRole("status")).toBeFocused();
+  await expect(page.locator(".tile", { hasText: "Your call" }).getByRole("button")).toHaveCount(0);
+});
+
 for (const name of ["CaseScreen send back", "PostCase take down", "HelpCase confirming"])
   test(`a long card scrolls under its title, with its button in view: ${name}`, async ({ page }) => {
     await open(page, name, { width: 844, height: 390 });
