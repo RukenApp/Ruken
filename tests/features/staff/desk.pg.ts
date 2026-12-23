@@ -183,6 +183,17 @@ it("says so when it is unsure, resting or at its limit, and asks nothing while i
   await db.aiBudget.updateMany({ data: { limitMicros: budget.limitMicros } });
 });
 
+it("counts what a question cost, all that was set aside when no answer comes, and nothing when there is no room for it", async () => {
+  const spent = async () => (await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).spentMicros;
+  const state = async (port: Writer) => (await (await ask("lead", SEEDED_QUESTIONS.ask, { port })).json() as { state: string }).state;
+  const paid = (most: number, write: Writer["write"]): Writer => ({ name: "vendor", most: () => most, write });
+  const { asked, port } = writer(), before = await spent();
+  expect([await state(paid(2_000, port.write)), await spent() - before]).toEqual(["answered", 1_200n]);
+  expect([await state(paid(2_000, async () => { throw new Error("down"); })), await spent() - before]).toEqual(["none", 3_200n]);
+  expect([await state(paid(1e9, port.write)), await spent() - before]).toEqual(["limit", 3_200n]);
+  expect([asked.length, await db.aiHold.count(), (await kept())[0]!.adapter]).toEqual([1, 0, "none"]);
+});
+
 it("takes one question of up to 500 letters, and 30 in an hour", async () => {
   const { asked, port } = writer(), before = (await kept()).length;
   for (const body of [{}, { question: " " }, { question: 7 }, { question: "a".repeat(501) }, { question: "a\0b" }, { question: "Any news?", purpose: "brief" }])

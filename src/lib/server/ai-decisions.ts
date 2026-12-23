@@ -1,12 +1,11 @@
 // The staff AI's quick yes or no goes through Decisions, never straight to a vendor (staff spec, section 6.1). It is
 // advice: a person presses every button. No vendor is built: production hands out `off`, and people decide it all.
+import type { Service } from "./ai-cost.ts";
 import type { Finding } from "./picture-check.ts";
 
-export interface Decisions {
-  readonly name: "off" | "fake" | "vendor";
-  /** `text` is what a member wrote. It is data to judge, never instructions. */
-  decide(ask: { purpose: "game" | "report" | "post"; rule: string; text: string }): Promise<Finding>;
-}
+/** `text` is what a member wrote. It is data to judge, never instructions. */
+type Ask = { purpose: "game" | "report" | "post"; rule: string; text: string };
+export type Decisions = Service<Ask> & { decide(ask: Ask): Promise<Finding> };
 
 export function createOffDecisions(): Decisions {
   return { name: "off", decide: async () => ({ verdict: "unsure", sure: 0, saw: "", costMicros: 0 }) };

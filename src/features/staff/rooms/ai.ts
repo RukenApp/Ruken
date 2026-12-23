@@ -1,12 +1,13 @@
 import { systemClock } from "../../../lib/clock.ts";
+import { mostOf } from "../../../lib/server/ai-cost.ts";
 import { noAnswer } from "../../../lib/server/picture-check.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { createChecks } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
-import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, spotChecks, unanswered, type AiAbout, type SpotCheck } from "../../record/record.ts";
-import { decide } from "../ai/decisions.ts";
+import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, setAside, spotChecks, unanswered, type AiAbout, type AiHold, type SpotCheck } from "../../record/record.ts";
+import { askOf, decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Said, type Seen } from "../finding.ts";
 import { may } from "../jobs.ts";
 import { hiddenPosts, inTurn, isOn, judgedThings, keepCheck, keepFinding, keepLimit, keepNoAnswer, lastChanges, limitIs, makeAsk, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
@@ -78,19 +79,26 @@ async function look(root: Root, clock: typeof systemClock): Promise<number> {
   const triedOut = (open: About) => tries.filter(tried => keyOf(tried) === keyOf(open) && tried.at >= open.since).length >= MOST_TRIES;
   const fresh = cases.filter(open => !said(open) && !triedOut(open)).slice(0, AN_HOUR);
   const failed: unknown[] = [];
-  let asked = 0;
-  while (asked < fresh.length && !(await aiBudget(now())).reached) {
+  let asked = 0, stopped = false;
+  while (asked < fresh.length && !stopped) {
     if (!await isOn("ai_game_check")) fresh.push(...fresh.splice(asked).filter(({ purpose }) => purpose !== "game"));
-    const few = fresh.slice(asked, asked + AT_ONCE);
-    const found = await Promise.all(few.map(async open => {
+    const few: { open: (typeof fresh)[number]; about: Parameters<typeof askOf>[0]; hold: AiHold }[] = [];
+    // One at a time, here and below: a request has one connection to the database.
+    for (const open of fresh.slice(asked, asked + AT_ONCE)) {
       // A phone number, an email or a birth date a member wrote never leaves Ruken.
       const words = Object.fromEntries(Object.entries(open.words).map(([name, text]) => [name, text && blot(text, read)]));
-      return { open, finding: await decide(decisions, { ...open, words }) };
-    }));
-    // One at a time: a request has one connection to the database.
-    for (const { open, finding } of found) {
+      const about = { ...open, words }, hold = await setAside({ lane: "staff", micros: mostOf(decisions, askOf(about)), at: now() });
+      if (typeof hold === "string") {
+        stopped = true;
+        break;
+      }
+      few.push({ open, about, hold });
+    }
+    const found = await Promise.all(few.map(async one => ({ ...one, finding: await decide(decisions, one.about) })));
+    for (const { open, hold, finding } of found) {
       // One case that goes wrong stops none of the others. The job says so once they are done.
-      await (finding === noAnswer ? keepNoAnswer(open, decisions.name, read) : keepFinding(open, decisions.name, finding, read, checks)).catch(error => failed.push(error));
+      await (finding === noAnswer ? keepNoAnswer(open, decisions.name, hold, read) : keepFinding(open, decisions.name, hold, finding, read, checks))
+        .catch(error => failed.push(error));
     }
     asked += few.length;
   }

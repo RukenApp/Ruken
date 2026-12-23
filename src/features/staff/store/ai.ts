@@ -7,7 +7,7 @@ import { decided, type Decider, type HiddenResult, type Whose } from "../../acti
 import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
 import { whoseAnswer } from "../../gethelp/gethelp.ts";
 import { whosePage } from "../../profiles/profiles.ts";
-import { aiBudget, answerSpotCheck, appendRecord, recordAiCall, setAiLimit, tell, type SpotCheck } from "../../record/record.ts";
+import { aiBudget, answerSpotCheck, appendRecord, lockAiLimit, setAiLimit, settle, tell, type AiHold, type SpotCheck } from "../../record/record.ts";
 import { decideHiddenReview, hideReview, whoseReview, whoseReviews } from "../../reviews/reviews.ts";
 import { decideHiddenTalk, hideTalk, whosePost, whosePosts } from "../../talks/talks.ts";
 import { hidesFor, turnsDownFor } from "../finding.ts";
@@ -41,20 +41,20 @@ export async function inTurn<T>(clock: Clock, work: () => Promise<T>): Promise<T
   }
 }
 
-/** Keeps that the AI was asked about one case and gave no answer we could use. */
-export const keepNoAnswer = ({ purpose, kind, id }: Pick<OpenCase, "purpose" | "kind" | "id">, adapter: string, at: Date) =>
-  prisma().$transaction(tx => recordAiCall(tx, { at, port: "decisions", adapter, purpose, subjectKind: kind, subjectId: id, costMicros: 0 }));
+/** Keeps that the AI was asked about one case and gave no answer we could use. It counts as all that was set aside for it. */
+export const keepNoAnswer = ({ purpose, kind, id }: Pick<OpenCase, "purpose" | "kind" | "id">, adapter: string, hold: AiHold, at: Date) =>
+  prisma().$transaction(tx => settle(tx, hold, { at, port: "decisions", adapter, purpose, subjectKind: kind, subjectId: id, costMicros: hold.micros }));
 
 /**
  * Keeps what the AI answered about one case, with its line. What it was asked is not kept. A reported post it is sure is bad is
  * then hidden until a person looks, and a game that is an obvious no goes back to its maker. Either is a step of its own, so
  * the call and its cost stay when it goes wrong, and the case waits for a person. Answers whether it did one.
  */
-export async function keepFinding({ purpose, kind, id, since }: Pick<OpenCase, "purpose" | "kind" | "id" | "since">, adapter: string, found: Finding, at: Date,
+export async function keepFinding({ purpose, kind, id, since }: Pick<OpenCase, "purpose" | "kind" | "id" | "since">, adapter: string, hold: AiHold, found: Finding, at: Date,
   { turnDown }: Pick<ReturnType<typeof createChecks>, "turnDown">): Promise<boolean> {
   const { verdict, sure, saw, costMicros } = found, about = { subjectKind: kind, subjectId: id };
   const aiCallId = await prisma().$transaction(async tx => {
-    const callId = await recordAiCall(tx, { at, port: "decisions", adapter, purpose, ...about, verdict, sure, costMicros, answer: saw || undefined });
+    const callId = await settle(tx, hold, { at, port: "decisions", adapter, purpose, ...about, verdict, sure, costMicros, answer: saw || undefined });
     await appendRecord(tx, { actor: "ai", at, action: "ai.decide", room: purpose === "game" ? "games" : "reports", ...about, aiCallId: callId });
     return callId;
   });
@@ -175,7 +175,7 @@ export const keepCheck = (by: Decider, call: SpotCheck, { agreed, why, seed, at 
 /** Takes its turn at the limit, so a second change sees the first. Answers whether it is still the one the person saw, in cents. */
 export async function limitIs(tx: Tx, was: number, at: Date): Promise<boolean> {
   // With no limit yet there is no row to wait for.
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('staff:ai-limit', 0))`;
+  await lockAiLimit(tx);
   await tx.$queryRaw`SELECT month FROM "AiBudget" ORDER BY month DESC LIMIT 1 FOR UPDATE`;
   return (await aiBudget(at, tx)).limitMicros === was * MICROS_IN_A_CENT;
 }

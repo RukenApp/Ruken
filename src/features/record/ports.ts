@@ -89,3 +89,10 @@ export type AiAbout = Pick<AiFinding, "kind" | "id" | "purpose">;
 /** `agreed` is null until someone has checked the call. */
 export type SpotCheck = AiCallLine & { agreed: boolean | null };
 export type AiBudget = { limitMicros: number; spentMicros: number; reached: boolean };
+
+/** What a call is for. `words` and `pictures` look at what people put on Ruken, and `staff` is the staff AI's own work. */
+export type AiLane = "words" | "pictures" | "staff";
+/** Why no money was set aside: this day's share of the limit, the words' share of it, or all of it is used up. */
+export type AiStop = "day" | "words" | "month";
+/** Money set aside for one call, until `settle` counts what the call cost. */
+export type AiHold = { id: string; micros: number };

@@ -1,0 +1,138 @@
+import { afterEach, beforeEach, expect, it } from "bun:test";
+import {
+  aiBudget, lockAiLimit, recordAiCall, setAiLimit, setAside, settle, type AiHold, type AiLane, type AiStop, type NewAiCall,
+} from "../../../src/features/record/record.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+// Money is set aside before a call and counted after it (AI moderation spec, sections 7 and 13).
+let database: TestDatabase, db: TestDatabase["prisma"];
+const inside = (work: () => Promise<void>) => async () => {
+  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { await work(); return new Response(); } });
+};
+const now = new Date("2026-12-22T12:00:00Z"), yesterday = new Date("2026-12-21T12:00:00Z");
+const minutes = (count: number, from = now) => new Date(from.getTime() + count * 60_000);
+const call = (costMicros: number, at: Date) => ({
+  at, port: "decisions", adapter: "vendor", purpose: "post", costMicros, verdict: "fine", sure: 97, subjectKind: "review", subjectId: "one",
+}) satisfies NewAiCall;
+const setLimit = (limitMicros: number) => db.$transaction(tx => setAiLimit(tx, { limitMicros, changedById: "owner", now }));
+const spend = (costMicros: number, at = yesterday) => db.$transaction(tx => recordAiCall(tx, call(costMicros, at)));
+const ask = (micros: number, { lane = "pictures", at = now }: { lane?: AiLane; at?: Date } = {}) => setAside({ lane, micros, at });
+const end = (hold: AiHold, costMicros: number, at = now) => db.$transaction(tx => settle(tx, hold, call(costMicros, at)));
+const held = (answers: (AiHold | AiStop)[]) => answers.filter(answer => typeof answer !== "string");
+async function hold(...asked: Parameters<typeof ask>): Promise<AiHold> {
+  const answer = await ask(...asked);
+  if (typeof answer === "string") throw new Error("stopped by the " + answer);
+  return answer;
+}
+/** All that is spent and set aside, as it is at one moment. */
+const used = async () => Number((await db.$queryRaw<{ all: bigint }[]>`SELECT (coalesce((SELECT sum("spentMicros") FROM "AiBudget"), 0)
+  + coalesce((SELECT sum("micros") FROM "AiHold"), 0))::bigint AS "all"`)[0]!.all);
+const spent = async (at = now) => (await aiBudget(at)).spentMicros;
+
+beforeEach(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+}, 60_000);
+afterEach(async () => { await database?.stop(); });
+
+it("makes ten of fifty calls at once when there is room for ten, and is never over the limit", inside(async () => {
+  await setLimit(1_000);
+  await spend(950);
+  const answers = await Promise.all(Array.from({ length: 50 }, () => ask(5)));
+  expect(held(answers)).toHaveLength(10);
+  expect(answers.filter(answer => answer === "month")).toHaveLength(40);
+  expect(await used()).toBe(1_000);
+  // Each costs less than was set aside, so others start while these end.
+  const seen = await Promise.all([...held(answers).map(async one => { await end(one, 3); return used(); }),
+    ...Array.from({ length: 20 }, async () => { await ask(5); return used(); })]);
+  expect(Math.max(...seen)).toBeLessThanOrEqual(1_000);
+  expect([await spent(), await db.aiCall.count()]).toEqual([980, 11]);
+}));
+
+it("counts what a call cost in place of what was set aside for it, or leaves both when that goes wrong", inside(async () => {
+  await setLimit(1_000);
+  const one = await hold(60);
+  expect(await db.aiHold.findMany({ omit: { id: true } })).toEqual([{ month: new Date("2026-12-01"), micros: 60n, lane: "pictures", at: now }]);
+  await expect(db.$transaction(async tx => {
+    await settle(tx, one, call(8, now));
+    throw new Error("the press failed");
+  })).rejects.toThrow("the press failed");
+  expect([await used(), await spent(), await db.aiCall.count()]).toEqual([60, 0, 0]);
+  const id = await end(one, 8);
+  expect(await db.aiCall.findMany({ select: { id: true, costMicros: true } })).toEqual([{ id, costMicros: 8n }]);
+  expect([await used(), await spent()]).toEqual([8, 8]);
+}));
+
+it("counts all that was set aside for a call that broke off", inside(async () => {
+  await setLimit(1_000);
+  const lost = await hold(60);
+  // It is in the way at once, and spent for good after a quarter of an hour.
+  expect(await ask(50)).toBe("day");
+  await hold(1, { at: minutes(14) });
+  expect(await spent()).toBe(0);
+  await hold(1, { at: minutes(16) });
+  expect(await spent()).toBe(60);
+  expect(await db.aiCall.findMany()).toMatchObject([{ at: now, adapter: "lost", purpose: "pictures", verdict: null, subjectId: null, costMicros: 60n }]);
+  // An answer that comes after all is kept, and costs nothing more.
+  await end(lost, 9, minutes(17));
+  expect([await spent(), await used()]).toEqual([60, 62]);
+  expect((await db.aiCall.findFirstOrThrow({ where: { adapter: "vendor" } })).costMicros).toBe(0n);
+}));
+
+it("counts a call in the month it began in, however late it ends", inside(async () => {
+  await setLimit(1_000);
+  // Midnight in Chicago is 06:00 UTC in winter.
+  const before = new Date("2027-01-01T05:59:00Z"), after = new Date("2027-01-01T06:01:00Z");
+  const one = await hold(40, { at: before });
+  await hold(20, { at: before });
+  // What December set aside takes nothing from January, which starts with the same limit.
+  const first = await hold(100, { at: after });
+  await end(one, 30, after);
+  expect([await spent(before), await spent(after)]).toEqual([30, 0]);
+  await end(first, 100, after);
+  expect(await ask(1, { at: minutes(20, after) })).toBe("day");
+  // That ask counted the one that broke off.
+  expect([await spent(before), await spent(after)]).toEqual([50, 100]);
+}));
+
+it("obeys a limit lowered while a call is out, and waits for one that is being changed", inside(async () => {
+  await setLimit(1_000);
+  await spend(500);
+  const out = await hold(50);
+  await setLimit(520);
+  expect(await ask(1)).toBe("month");
+  await end(out, 10);
+  await end(await hold(5), 5);
+  const [asking] = await db.$transaction(async tx => {
+    await lockAiLimit(tx);
+    const answer = ask(1);
+    await setAiLimit(tx, { limitMicros: 515, changedById: "owner", now });
+    return [answer];
+  });
+  expect(await asking).toBe("month");
+}));
+
+it("stops each Chicago day at a tenth, whatever the calls were for", inside(async () => {
+  await setLimit(1_000);
+  const midnight = new Date("2026-12-22T06:00:00Z"), late = minutes(-1, midnight);
+  await spend(70, late);
+  await hold(30, { lane: "staff", at: late });
+  expect(await ask(1, { at: late })).toBe("day");
+  await hold(100, { at: midnight });
+  expect(await ask(1, { lane: "words", at: midnight })).toBe("day");
+}));
+
+it("stops words at four fifths of the month, and nothing else", inside(async () => {
+  await setLimit(1_000);
+  await spend(795);
+  await hold(5, { lane: "words" });
+  expect(await ask(1, { lane: "words" })).toBe("words");
+  await hold(1, { lane: "pictures" });
+  await hold(1, { lane: "staff" });
+}));
+
+it("sets nothing aside until there is a limit", inside(async () => {
+  expect(await ask(0)).toBe("month");
+  expect(await db.aiHold.count()).toBe(0);
+}));

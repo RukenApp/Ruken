@@ -4,7 +4,8 @@ import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
-import type { AiAbout, AiBudget, AiCallLine, AiFinding, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
+import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck } from "./ports.ts";
+import { stopFor } from "./stops.ts";
 
 type Tx = Prisma.TransactionClient;
 
@@ -25,11 +26,12 @@ export const newestActor = async (db: Tx, subject: { subjectKind: string; subjec
   (await db.staffRecord.findFirst({ where: { ...subject, action: { in: actions } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { actor: true } }))?.actor ?? null;
 
 /** Writes one AI call, counts its cost against the month, and answers its id. */
-export async function recordAiCall(tx: Tx, call: NewAiCall): Promise<string> {
+export const recordAiCall = (tx: Tx, call: NewAiCall): Promise<string> => countCall(tx, call, monthDay(call.at));
+
+async function countCall(tx: Tx, call: NewAiCall, month: string): Promise<string> {
   const { id } = await tx.aiCall.create({ data: aiCallRow(call), select: { id: true } });
   if (call.costMicros) {
     // The month's first cost makes its row, with the limit carried over. One statement, so two calls at once both count.
-    const month = monthOf(call.at).toISOString().slice(0, 10);
     await tx.$executeRaw`
       INSERT INTO "AiBudget" ("month", "limitMicros", "spentMicros", "changedById", "changedAt")
       SELECT ${month}::date, coalesce(last."limitMicros", 0), ${call.costMicros}::bigint,
@@ -178,14 +180,16 @@ const A_WEEK = 5;
 const LAST_CHECKED = 60;
 const dateOf = (day: string) => new Date(day + "T00:00:00Z");
 /** The first of the Chicago month. */
-const monthOf = (at: Date) => dateOf(chicagoDayOf(at.getTime()).slice(0, 8) + "01");
+const monthDay = (at: Date) => chicagoDayOf(at.getTime()).slice(0, 8) + "01";
+const monthOf = (at: Date) => dateOf(monthDay(at));
+/** When a day starts in Chicago. */
+const startOf = (day: Temporal.PlainDate) => new Date(day.toZonedDateTime(CALENDAR_ZONE).epochMilliseconds);
 
 /** The last full Chicago week, Monday to Monday. It is over, so no new call can join it. */
 function lastWeek(now: Date) {
   const today = Temporal.PlainDate.from(chicagoDayOf(now.getTime()));
   const monday = today.subtract({ days: today.dayOfWeek + 6 });
-  const start = (day: Temporal.PlainDate) => new Date(day.toZonedDateTime(CALENDAR_ZONE).epochMilliseconds);
-  return { week: dateOf(monday.toString()), from: start(monday), to: start(monday.add({ days: 7 })) };
+  return { week: dateOf(monday.toString()), from: startOf(monday), to: startOf(monday.add({ days: 7 })) };
 }
 
 /** The ids of the five, in the order the seed gives them. */
@@ -238,4 +242,49 @@ export async function setAiLimit(tx: Tx, input: { limitMicros: number; changedBy
   const { limitMicros, changedById, now } = input;
   const month = monthOf(now), update = { limitMicros, changedById, changedAt: now };
   await tx.aiBudget.upsert({ where: { month }, create: { month, ...update }, update });
+}
+
+/** Takes a turn at the month's money, so a change to the limit and a call that starts never see half of each other. */
+export const lockAiLimit = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('staff:ai-limit', 0))`;
+
+/** Every call is over long before this. One that is still held then broke off, and nobody will say what it cost. */
+const LOST_MS = 15 * 60_000;
+/** Counts all that was set aside for each call that broke off, in the month it began in. */
+async function countLost(tx: Tx, now: Date) {
+  const lost = await tx.$queryRaw<{ month: string; micros: bigint; lane: string; at: Date }[]>`
+    DELETE FROM "AiHold" WHERE "at" < ${new Date(now.getTime() - LOST_MS)}::timestamptz RETURNING "month"::text AS "month", "micros", "lane", "at"`;
+  for (const { month, micros, lane, at } of lost)
+    await countCall(tx, { at, port: "decisions", adapter: "lost", purpose: lane, costMicros: Number(micros) }, month);
+}
+
+/**
+ * Sets aside the most one call can cost, before it is made, or answers what stops it. Every call that costs money starts here
+ * and ends in `settle`, so any number at once stay within the limit. It is a transaction of its own: never call it inside another.
+ */
+export const setAside = ({ lane, micros, at }: { lane: AiLane; micros: number; at: Date }): Promise<AiHold | AiStop> => prisma().$transaction(async tx => {
+  await lockAiLimit(tx);
+  await countLost(tx, at);
+  const month = monthDay(at), today = startOf(Temporal.PlainDate.from(chicagoDayOf(at.getTime())));
+  // One statement, so a call that ends in this moment is seen as held or as spent, and never as neither.
+  const [used] = await tx.$queryRaw<{ limit: bigint; month: bigint; day: bigint }[]>`
+    SELECT coalesce((SELECT "limitMicros" FROM "AiBudget" WHERE "month" <= ${month}::date ORDER BY "month" DESC LIMIT 1), 0)::bigint AS "limit",
+      (coalesce((SELECT "spentMicros" FROM "AiBudget" WHERE "month" = ${month}::date), 0)
+        + coalesce((SELECT sum("micros") FROM "AiHold" WHERE "month" = ${month}::date), 0))::bigint AS "month",
+      coalesce((SELECT sum("micros") FROM "AiHold" WHERE "at" >= ${today}::timestamptz), 0)::bigint AS "day"`;
+  // Read after the holds, so here one that ends in between counts twice, and never not at all.
+  const { _sum } = await tx.aiCall.aggregate({ where: { at: { gte: today } }, _sum: { costMicros: true } });
+  const stop = stopFor({ limit: Number(used!.limit), month: Number(used!.month), day: Number(used!.day) + Number(_sum.costMicros ?? 0) }, lane, micros);
+  if (stop) return stop;
+  const { id } = await tx.aiHold.create({ data: { month: dateOf(month), micros, lane, at }, select: { id: true } });
+  return { id, micros };
+});
+
+/**
+ * Writes one AI call in place of what was set aside for it, and answers its id. Its cost counts in the month the money was set
+ * aside in. Give all of `hold.micros` as the cost of a call that failed or never answered: nobody says that those are free.
+ */
+export async function settle(tx: Tx, hold: AiHold, call: NewAiCall): Promise<string> {
+  const [held] = await tx.$queryRaw<{ month: string }[]>`DELETE FROM "AiHold" WHERE "id" = ${hold.id} RETURNING "month"::text AS "month"`;
+  // One so late that it was counted as lost has cost all of it already.
+  return held ? countCall(tx, call, held.month) : countCall(tx, { ...call, costMicros: 0 }, monthDay(call.at));
 }

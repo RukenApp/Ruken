@@ -514,3 +514,72 @@ model ChildSafetyCase {
 
   @@index([key])
 }
+
+// Migration 20261225090000_ai_looks. It is AI moderation's, and staff work with what it finds.
+
+/// A thing the AI is to look at, and what it said of it: one row for each thing, and never the words themselves.
+/// SQL: CHECKs "AiLook_kind_check" (a short word) and "AiLook_state_check" (`waiting`, or `done`, `gave_up` or `skipped` with
+/// its `doneAt`).
+model AiLook {
+  /// Such as `review`, `name` or `photo`. Text, so a later kind needs no change here.
+  kind       String
+  thingId    String
+  personId   String
+  state      String
+  /// One more for each edit, so an answer about the old words is known and thrown away.
+  round      Int       @default(1)
+  tries      Int       @default(0)
+  dueAt      DateTime  @db.Timestamptz
+  /// Until then one run has it, and no other takes it.
+  leaseUntil DateTime? @db.Timestamptz
+  /// A fingerprint of what was sent. It can't be turned back into words.
+  said       String?
+  scores     Json?
+  aiCallId   String?
+  at         DateTime  @db.Timestamptz
+  doneAt     DateTime? @db.Timestamptz
+
+  person User @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  @@id([kind, thingId])
+  @@index([state, dueAt])
+  @@index([personId])
+  @@index([said])
+}
+
+/// Something for staff to decide: the AI wasn't sure of it, or hid it.
+/// SQL: partial unique index "AiFlag_open_key" (one undecided row for a thing), and CHECKs "AiFlag_kind_check" (a short word for
+/// `kind` and `reason`) and "AiFlag_decision_check" (a decision and its time, or neither).
+model AiFlag {
+  id          String    @id @default(cuid(2))
+  kind        String
+  thingId     String
+  personId    String
+  aiCallId    String?
+  reason      String
+  /// It would have been hidden, had the AI been allowed to.
+  wouldHide   Boolean
+  hid         Boolean   @default(false)
+  /// The name or the line that was hidden, so it can be put back.
+  kept        String?
+  said        String?
+  at          DateTime  @db.Timestamptz
+  decidedAt   DateTime? @db.Timestamptz
+  decidedById String?
+  decision    String?
+
+  person User @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  @@index([kind, thingId])
+  @@index([personId])
+}
+
+/// Money set aside for a call that isn't over. It goes when the call is counted.
+/// SQL: CHECKs "AiHold_micros_check" (at least 0) and "AiHold_lane_check" (`words`, `pictures` or `staff`).
+model AiHold {
+  id     String   @id @default(cuid(2))
+  month  DateTime @db.Date
+  micros BigInt
+  lane   String
+  at     DateTime @db.Timestamptz
+}

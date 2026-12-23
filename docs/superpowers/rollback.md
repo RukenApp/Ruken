@@ -38,6 +38,7 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 
 | Back past | What the older version does |
 |---|---|
+| Money set aside for the AI (`ai_looks`) | Counts what an AI call cost only after it, so calls at once can pass the month's limit by a few. It leaves the new tables alone. With no AI service switched on, nothing costs anything |
 | Wrong locks clear their details (`slice8_wrong_lock_clears`) | Stops clearing them, and takes no report for a wrong call. A wrong call it writes is never cleared, not even once the newer version is back. The 7 days of the others go on meanwhile, though nobody can type a late number. So the newer version, at its first hourly run, gives every one that isn't cleared yet the whole time since the job last ran, and clears nothing in that run. That is automatic and needs no step: leave the `job:child-safety` row in `RateLimit` alone, and if it is gone each gets 7 days. After less than 2 hours back nothing is given, and a case loses at most that much of its 7 days. In the Owner's list a case that was cleared has `undefined` for a name, and its page doesn't open. Every other case opens and can be reported. Leave the migration in place |
 | #276, Set up | Ignores every switch: anything turned off, such as joining or sending games, is open again |
 | #264, gone for good | Lets a banned phone number join again |
@@ -47,7 +48,7 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 | #238, held pictures | Serves a held picture to anyone with its address |
 | #227, the staff door | Opens `/staff` to a member session with a staff role, with no code |
 
-**The SQL files are not the way back on live data.** `tests/scripts/rollback/slice8_*.sql` run newest first: `wrong_lock_clears`, `was_up`, `child_safety`, `desk`, `moderation`, `record`, `staff_access`. The Worker goes back before any of them. Each refuses while its tables or columns hold anything, and on the live database they do. Emptying them to get past that deletes the Record and the suspensions, so it needs the owner's word (Gate 4).
+**The SQL files are not the way back on live data.** `tests/scripts/rollback/slice8_*.sql` run newest first, after `ai_looks.sql` beside them: `wrong_lock_clears`, `was_up`, `child_safety`, `desk`, `moderation`, `record`, `staff_access`. The Worker goes back before any of them. Each refuses while its tables or columns hold anything, and on the live database they do. Emptying them to get past that deletes the Record and the suspensions, so it needs the owner's word (Gate 4).
 
 **Changing `BETTER_AUTH_SECRET`** resets every staff code app, so each person sets theirs up again after a reset, the Owner by [Owner lost their phone](owner-lost-phone.md). It also makes every banned phone number unknown again, for good: only the scrambled copy is kept.
 

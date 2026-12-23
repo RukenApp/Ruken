@@ -162,6 +162,8 @@ model User {
   moderationNotices ModerationNotice[]
   staffAway         StaffAway?
   staffPractice     StaffPractice[]
+  aiLooks           AiLook[]
+  aiFlags           AiFlag[]
 }
 
 model Session {
