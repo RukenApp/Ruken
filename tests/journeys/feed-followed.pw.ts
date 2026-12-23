@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { clip, player } from "../support/feed-actions.ts";
+import { hold } from "../support/hold.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
@@ -22,6 +23,23 @@ test("a player follows a maker from a clip, finds their games in Followed, and u
     await expect(follow).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     await expect(follow).toHaveAttribute("aria-pressed", "true");
+  } finally { await finish(); }
+});
+
+test("Followed left while loading shows a maker followed since", async ({ page }, info) => {
+  const { finish, db, id } = await player(page, info, "716");
+  try {
+    await clip(page, "test-orbit-hop");
+    const early = await hold(page, "**/feed/followed/__data.json*");
+    await page.getByRole("tab", { name: "Followed" }).click();
+    await early.asked;
+    await page.getByRole("tab", { name: "Fresh" }).click();
+    await early.release();
+    await page.locator(".info .follow").click();
+    await expect.poll(() => db.makerFollow.count({ where: { followerId: id } })).toBe(1);
+    await page.getByRole("tab", { name: "Followed" }).click();
+    await waitForState(page.locator('[data-tab="followed"]'), "ready");
+    await expect(page.locator('[data-slug="test-orbit-hop"]')).toHaveCount(1);
   } finally { await finish(); }
 });
 
