@@ -464,6 +464,26 @@ describe("purgeDueAccounts", () => {
     expect(await db().game.findUnique({ where: { id: game.id } })).toMatchObject({ makerUserId: id, state: "live" });
   });
 
+  // Slice 9, section 9.1: a sale can never be changed, so it says who made the game when it was sold.
+  it("deletes a maker who has sold an extra, and the sale still names them", async () => {
+    const leaving = await seedPerson(), buyer = await seedPerson();
+    const game = await seedGame(leaving.id, "live"), at = new Date(START);
+    const extra = await db().gameExtra.create({ data: {
+      gameId: game.id, code: "red-hat", kind: "keep", name: "Red hat", says: "A hat.", priceCents: 299, version: 1, position: 0, acceptedAt: at,
+    } });
+    const sold = { userId: buyer.id, extraId: extra.id, provider: "fake", priceCents: 299 };
+    const checkout = await db().extraCheckout.create({ data: { ...sold, extraVersion: 1, providerSessionId: "sold", state: "paid", openedAt: at, paidAt: at } });
+    const sale = await db().extraPurchase.create({ data: {
+      ...sold, gameId: game.id, makerUserId: leaving.id, checkoutId: checkout.id, providerPaymentId: "sold", boughtAt: at,
+    } });
+    const clock = await askToBeDeleted(leaving.id);
+    clock.advance(14 * DAY_MS);
+    expect(await purgeDueAccounts({ prisma: db(), clock, files, secret: SECRET })).toBe(1);
+    expect(await db().user.findUnique({ where: { id: leaving.id } })).toMatchObject({ status: "deleted" });
+    expect(await db().game.findUnique({ where: { id: game.id } })).toMatchObject({ makerUserId: "ruken-custodian" });
+    expect(await db().extraPurchase.findUnique({ where: { id: sale.id } })).toEqual(sale);
+  });
+
   // Your feed (learned feed spec, unit D): a person's chips and Good pick answers go with them, and so does every other
   // player's chip for them or one of their games.
   it("removes a person's feed chips and Good pick answers, and others' chips for them, after the 14 days", async () => {

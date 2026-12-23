@@ -167,7 +167,8 @@ model User {
   playerStats       PlayerStat[]
   playerEvents      PlayerEvent[]
   extraCheckouts    ExtraCheckout[]
-  extraPurchases    ExtraPurchase[]
+  extraPurchases    ExtraPurchase[] @relation("ExtraBuyer")
+  extraPurchasesAsMaker ExtraPurchase[] @relation("ExtraMaker")
   membershipCharges MembershipCharge[]
   membershipRefunds MembershipRefund[]
 }

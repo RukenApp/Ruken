@@ -54,6 +54,8 @@ model GameExtra {
   extraPurchases ExtraPurchase[]
 
   @@unique([gameId, code])
+  /// For ExtraPurchase's foreign key to point at.
+  @@unique([id, gameId])
   @@index([gameId, position])
 }
 
@@ -104,28 +106,35 @@ model ExtraCheckout {
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
   extra         GameExtra      @relation(fields: [extraId], references: [id], onDelete: Restrict)
-  extraPurchase ExtraPurchase?
+  /// One at most: `checkoutId` is unique there. Prisma would want a second unique index to say so.
+  extraPurchases ExtraPurchase[]
 
+  /// For ExtraPurchase's foreign key to point at.
+  @@unique([id, userId, extraId, priceCents])
   @@index([userId])
 }
 
 /// A sale, and the only thing that says a person owns an extra. Added, never changed or deleted: there are no refunds for extras.
+/// The buyer, extra and price are its checkout's, and the game is its extra's: the foreign keys hold them to it.
 /// SQL: CHECKs "ExtraPurchase_provider_check" and "ExtraPurchase_priceCents_check"; triggers refuse UPDATE, DELETE and TRUNCATE.
 model ExtraPurchase {
   id                String   @id @default(cuid(2))
   userId            String
   extraId           String
   gameId            String
+  /// Who made the game when the sale was settled. The game can move to `ruken-custodian` later, and this row can't change.
+  makerUserId       String
   checkoutId        String   @unique
   provider          String
   providerPaymentId String   @unique
   priceCents        Int
   boughtAt          DateTime @db.Timestamptz
 
-  user     User          @relation(fields: [userId], references: [id], onDelete: Restrict)
-  extra    GameExtra     @relation(fields: [extraId], references: [id], onDelete: Restrict)
+  user     User          @relation("ExtraBuyer", fields: [userId], references: [id], onDelete: Restrict)
+  maker    User          @relation("ExtraMaker", fields: [makerUserId], references: [id], onDelete: Restrict)
+  extra    GameExtra     @relation(fields: [extraId, gameId], references: [id, gameId], onDelete: Restrict)
   game     Game          @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  checkout ExtraCheckout @relation(fields: [checkoutId], references: [id], onDelete: Restrict)
+  checkout ExtraCheckout @relation(fields: [checkoutId, userId, extraId, priceCents], references: [id, userId, extraId, priceCents], onDelete: Restrict)
 
   @@unique([userId, extraId])
   @@index([gameId, boughtAt])

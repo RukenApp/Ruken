@@ -35,6 +35,9 @@ const enums: Record<string, string[]> = {
   ListingDecision: ["accepted", "sent_back"],
 };
 
+/** Unique keys that only a foreign key needs. Each starts with the row's id, so no row can break one without breaking the primary key. */
+const targets = ["GameExtra_id_gameId_key", "ExtraCheckout_id_userId_extraId_priceCents_key", "MembershipCharge_id_userId_cents_key"];
+
 /** What the Worker of one version back writes, for one person. */
 const olderWrites = (user: string) => `
   INSERT INTO "PremiumMembership" (id,"userId",provider,"providerSubscriptionId",plan,state,"currentPeriodEnd","updatedAt")
@@ -59,11 +62,12 @@ const good: Record<string, Record<string, string>> = {
     position: "0", acceptedAt: "now()", updatedAt: "now()" },
   ExtraDraft: { id: "'d'", gameId: "'g'", kind: "'keep'", updatedAt: "now()" },
   ExtraCheckout: { id: "'c'", userId: "'player'", extraId: "'e'", extraVersion: "1", priceCents: "299", provider: "'fake'", openedAt: "now()" },
-  ExtraPurchase: { id: "'p'", userId: "'player'", extraId: "'e'", gameId: "'g'", checkoutId: "'c'", provider: "'fake'", providerPaymentId: "'pay'",
-    priceCents: "299", boughtAt: "now()" },
+  ExtraPurchase: { id: "'p'", userId: "'player'", extraId: "'e'", gameId: "'g'", makerUserId: "'maker'", checkoutId: "'c'", provider: "'fake'",
+    providerPaymentId: "'pay'", priceCents: "299", boughtAt: "now()" },
   ListingCheck: { id: "'l'", gameId: "'g'", kind: "'extra'", listingId: "'d'", code: "'red-hat'", version: "1", decision: "'accepted'", byId: "'staff'", at: "now()" },
   GameStoreOff: { gameId: "'g'", why: "'Broken'", byId: "'staff'", at: "now()" },
-  MembershipCharge: { id: "'m'", userId: "'player'", provider: "'fake'", providerPaymentId: "'pay'", cents: "599", periodStart: "now()", periodEnd: "now()", paidAt: "now()" },
+  MembershipCharge: { id: "'m'", userId: "'player'", provider: "'fake'", providerPaymentId: "'pay'", cents: "599", periodStart: "now()",
+    periodEnd: "now()+interval '30 days'", paidAt: "now()" },
   MembershipRefundIntent: { id: "'i'", chargeId: "'m'", line: "'{}'", askedAt: "now()" },
   MembershipRefund: { id: "'r'", chargeId: "'m'", userId: "'player'", cents: "599", at: "now()" },
 };
@@ -110,6 +114,11 @@ function rules(): [constraint: string, bad: string, fine: string][] {
     + row("ExtraCheckout", { id: "'c2'", userId: "'maker'", providerSessionId: other });
   const changes = (table: string, column: string, to: string, prefix = "") => (other: string) =>
     prefix + row(table, { [column]: to }) + row(table, { id: "'2'", code: "'other'", [column]: other });
+  const otherGame = `INSERT INTO "Game" (id,"publicId",slug,"makerUserId",name,"updatedAt") VALUES ('g2','testorbit3','test-orbit-2','maker','Orbit 2',now());`;
+  const otherExtra = row("GameExtra", { id: "'e2'", code: "'other'" });
+  /** A foreign key, by a change that names something other than what the row points at. */
+  const link = (table: string, columns: string, bad: Change, first = ""): [string, string, string] =>
+    [`${table}_${columns}_fkey`, first + withNeeds(table, bad), withNeeds(table)];
   const starDraft = changes("AchievementDraft", "achievementId", "'star'"), extraDraft = changes("ExtraDraft", "extraId", "'e'", row("GameExtra"));
 
   return [
@@ -134,11 +143,13 @@ function rules(): [constraint: string, bad: string, fine: string][] {
     check("ExtraCheckout", "paidAt", { ...paying, state: "'paid'" }, { ...paying, state: "'paid'", paidAt: "now()" }),
     check("ExtraCheckout", "paidAt", { paidAt: "now()" }),
     check("ExtraPurchase", "provider", { provider: "'stripe'" }, { provider: "'coinflow'" }),
-    check("ExtraPurchase", "priceCents", { priceCents: "0" }, { priceCents: "1" }),
+    check("ExtraPurchase", "priceCents", { priceCents: "0" }),
     check("ListingCheck", "note", { note: long(501) }, { note: long(500) }),
     check("MembershipCharge", "provider", { provider: "'stripe'" }, { provider: "'coinflow'" }),
     check("MembershipCharge", "cents", { cents: "0" }, { cents: "1" }),
-    check("MembershipRefund", "cents", { cents: "0" }, { cents: "1" }),
+    check("MembershipCharge", "period", { periodEnd: "now()" }, { periodEnd: "now()+interval '1 second'" }),
+    check("MembershipCharge", "period", { periodEnd: "now()-interval '1 day'" }),
+    check("MembershipRefund", "cents", { cents: "0" }),
 
     ["AchievementDraft_gameId_code_key", ...twice("AchievementDraft", { id: "'2'" }, { id: "'2'", code: "'other'" })],
     ["AchievementDraft_achievementId_key", starDraft("'star'"), starDraft("NULL")],
@@ -156,6 +167,14 @@ function rules(): [constraint: string, bad: string, fine: string][] {
     ["ExtraPurchase_userId_extraId_key", purchase({ userId: "'player'" }), purchase({})],
     ["ExtraPurchase_checkoutId_key", purchase({ checkoutId: "'c'" }), purchase({})],
     ["ExtraPurchase_providerPaymentId_key", purchase({ providerPaymentId: "'pay'" }), purchase({})],
+    // What a sale and a refund copy from this slice's own tables is what stands there.
+    link("ExtraPurchase", "extraId_gameId", { gameId: "'g2'" }, otherGame),
+    link("ExtraPurchase", "checkoutId_userId_extraId_priceCents", { userId: "'maker'" }),
+    link("ExtraPurchase", "checkoutId_userId_extraId_priceCents", { extraId: "'e2'" }, otherExtra),
+    link("ExtraPurchase", "checkoutId_userId_extraId_priceCents", { priceCents: "199" }),
+    link("ExtraPurchase", "makerUserId", { makerUserId: "'nobody'" }),
+    link("MembershipRefund", "chargeId_userId_cents", { userId: "'maker'" }),
+    link("MembershipRefund", "chargeId_userId_cents", { cents: "1" }),
     ["ListingCheck_listingId_version_key", ...twice("ListingCheck", { id: "'2'" }, { id: "'2'", version: "2" })],
     ["GameStoreOff_pkey", row("GameStoreOff") + row("GameStoreOff"), row("GameStoreOff")],
     ["MembershipCharge_providerPaymentId_key", ...twice("MembershipCharge", { id: "'2'" }, { id: "'2'", providerPaymentId: "'pay2'" })],
@@ -170,6 +189,8 @@ it.each(units)("%s only creates, and its rollback locks, checks and then drops",
   expect([begin, timeout, drops.pop()]).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", "COMMIT"]);
   expect(/^LOCK TABLE (.+) IN ACCESS EXCLUSIVE MODE$/.exec(lock!)?.[1]?.replaceAll('"', "").split(", ").sort()).toEqual(tablesOf[unit]!.toSorted());
   expect(guard).toStartWith("DO $$");
+  // Deleting an account writes to `Game` before `User`. A file that locked them the other way round could deadlock with it.
+  expect(/REFERENCES "(Game|User)"/.exec(sql(unit))?.[1]).toBe(unit === money ? "User" : "Game");
   for (const drop of drops) expect(drop).toMatch(/^DROP (TABLE|TYPE) "\w+"$/);
 });
 
@@ -216,7 +237,7 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
     }
     const uniques = await values(full, `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename=ANY($1)
       AND indexdef LIKE 'CREATE UNIQUE%' AND indexname NOT LIKE '%_pkey'`, [tables]);
-    expect([...new Set(tried.map(([constraint]) => constraint).filter(name => !name.endsWith("_pkey")))].sort())
+    expect([...new Set(tried.map(([constraint]) => constraint).filter(name => !/_[pf]key$/.test(name))), ...targets].sort())
       .toEqual([...await constraints("contype='c'"), ...uniques].sort());
 
     // What was sold, decided, paid or sent back is never changed or removed.
