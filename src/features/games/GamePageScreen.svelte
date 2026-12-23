@@ -130,20 +130,28 @@
         <div class="column">
           <Tile title={w.about}><p>{game.about}</p></Tile>
           {@render reviews?.()}
-          {@render store?.()}
-          <Tile title={w.updates} more={game.updates.length ? w.allUpdates : undefined} onmore={() => visit?.(path + "/updates")}>
-            <UpdatesList {game} preview />
-          </Tile>
+          {#if !store}{@render news()}{/if}
         </div>
         <div class="column">
           <Tile title={w.facts} more={reportWords.title} onmore={() => reporting = true} actions={help}><GoodToKnow {game} /></Tile>
-          {@render talks?.()}
+          {#if !store}{@render talks?.()}{/if}
           <Tile title={w.achievements} more={w.allAchievements} onmore={() => visit?.(path + "/achievements")}>
             <AchievementsList {game} preview />
           </Tile>
         </div>
+        <!-- The store goes right across, so what stands under it starts a new row. Without one the page is two whole columns. -->
+        {#if store}
+          <div class="across">{@render store()}</div>
+          <div class="column">{@render news()}</div>
+          <div class="column">{@render talks?.()}</div>
+        {/if}
+        {#snippet news()}
+          <Tile title={w.updates} more={game.updates.length ? w.allUpdates : undefined} onmore={() => visit?.(path + "/updates")}>
+            <UpdatesList {game} preview />
+          </Tile>
+        {/snippet}
         {#if game.more.length}
-          <div class="more"><Tile title={w.more(game.maker)}>
+          <div class="across"><Tile title={w.more(game.maker)}>
             <div class="games">
               {#each game.more as tile (tile.slug)}
                 <GameTile name={tile.name} onclick={() => visit?.("/g/" + tile.slug)}>
@@ -205,7 +213,7 @@
   .inner { max-width: var(--reading-width); }
   .bento, .column, .games { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
   .bento { max-width: var(--game-width); grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; }
-  .more { grid-column: 1 / -1; min-width: 0; }
+  .across { grid-column: 1 / -1; min-width: 0; }
   .games { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--game-tile)), 1fr)); }
   p { margin: 0; white-space: pre-line; }
   @media (orientation: portrait), (max-width: 43rem) {
