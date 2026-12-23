@@ -4,7 +4,7 @@ import { systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
-import { whole } from "../../../lib/server/whole.ts";
+import { whole } from "../../../lib/whole.ts";
 import { appendRecord, type NewLine, type StaffJob } from "../../record/record.ts";
 import { rolesOf, type Tick } from "../jobs.ts";
 import { open, seal } from "../seal.ts";

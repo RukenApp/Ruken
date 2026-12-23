@@ -1,7 +1,7 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { whole } from "../../../lib/server/whole.ts";
+import { whole } from "../../../lib/whole.ts";
 import { heldAt } from "../../accounts/accounts.ts";
 import { asksForNote, type Fix } from "../../checks/checks.ts";
 import { lockedAmong } from "../../childsafety/childsafety.ts";

@@ -1,6 +1,6 @@
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { whole } from "../../../lib/server/whole.ts";
+import { whole } from "../../../lib/whole.ts";
 import { ownOf, type Whose } from "../../actions/actions.ts";
 import { may, type Power } from "../jobs.ts";
 

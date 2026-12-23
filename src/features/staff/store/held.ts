@@ -1,7 +1,7 @@
 import { systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
-import { whole } from "../../../lib/server/whole.ts";
+import { whole } from "../../../lib/whole.ts";
 import { WAITING } from "../../profiles/profiles.ts";
 
 // What waits for a person: pictures, banners and links a check held. `profiles` owns these rows and makes each decision.
