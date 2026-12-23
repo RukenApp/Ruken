@@ -148,6 +148,13 @@
   --menu-radius: 34px;
   --menu-item-radius: 24px;
   --rooms-width: 280px;
+  /* The public pages' frame (public.html): its top row, which a computer has none of, its menu and its page's edges. */
+  --site-row: 72px;
+  --site-edge: 32px;
+  --site-menu: 256px;
+  --site-more: 560px;
+  --site-gap: 64px;
+  --site-line: rgb(180 205 194 / 0.24);
   --pad-badge: 20px;
   --pad-label-radius: 8px;
   --help-width: 560px;
@@ -205,6 +212,11 @@
 @media (prefers-reduced-motion: reduce) {
   :root { --move-quick: 0ms; --move-card: 0ms; --move-toast: 0ms; --move-press: 0ms; --press-scale: 1; --focus-scale: 1; }
 }
+
+@media (max-width: 37.5rem) and (orientation: portrait) { :root { --site-row: 64px; --site-edge: 16px; --site-gap: 44px; } }
+@media (max-height: 31.25rem) and (orientation: landscape) { :root { --site-row: 56px; --site-edge: 24px; --site-gap: 40px; } }
+@media (min-width: 62.5rem) { :root { --site-row: 0px; } }
+@media (min-width: 80rem) { :root { --site-edge: 40px; } }
 
 /* Squircle corners where the browser draws them; elsewhere the plain round corner of the same radius. */
 @supports (corner-shape: squircle) {
