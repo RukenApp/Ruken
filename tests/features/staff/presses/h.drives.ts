@@ -1,0 +1,55 @@
+import { expect } from "bun:test";
+import { files, type Drive, type Made } from "./drive.ts";
+
+let made = 0;
+/** A link that waits, on a page of its owner's. A link has no file, so there is nothing to put away. */
+const held = (action: string, order: object, reason?: string): Drive => ({
+  press: "POST /api/staff/held/[id=id]", action, own: ["writer"], room: "held", limit: "api:staff:held:", status: 204, make: async (db, { writer }) => {
+    const n = ++made, id = "heldlink" + String(n).padStart(16, "0");
+    const ownerId = writer ?? (await db.user.create({ data: { name: "Pebble", email: id + "@example.test" } })).id;
+    const { id: pageId } = await db.makerPage.upsert({ where: { userId: ownerId }, update: {}, create: { userId: ownerId, handle: "held" + n, name: "Pebble" } });
+    const { id: key } = await db.pageLink.create({ data: { pageId, kind: "link", title: "Shop", url: "https://shop.example/" + n, position: n } });
+    await db.mediaCheck.create({ data: { id, ownerId, kind: "link", key, state: "held", at: new Date() } });
+    return { params: { id }, body: order, subject: { kind: "link", id }, ...reason && { detail: { reason } } };
+  },
+});
+
+/** A picture that could harm a child, waiting or up. It is three plain bytes. */
+async function picture(db: Parameters<Drive["make"]>[0], state: "held" | "shown", owner?: string) {
+  const n = String(++made).padStart(16, "0"), id = "picture0" + n, key = `photos/${n}.jpg`;
+  const ownerId = owner ?? (await db.user.create({ data: { name: "Pebble", email: id + "@example.test" } })).id;
+  const photoKey = state === "shown" ? key : null;
+  await db.makerPage.upsert({ where: { userId: ownerId }, update: { photoKey }, create: { userId: ownerId, handle: "held" + made, name: "Pebble", photoKey } });
+  await db.mediaCheck.create({ data: { id, ownerId, kind: "photo", key, state, at: new Date() } });
+  await files.put(key, new Uint8Array([255, 216, 255]));
+  return { id, key, ownerId, subject: { kind: "photo", id } };
+}
+const itsCase = { case: expect.any(String) as string };
+const locks: Drive[] = [
+  { press: "POST /api/staff/held/[id=id]", action: "child_safety.lock", own: ["writer"], room: "held", limit: "api:staff:held:", status: 204, make: async (db, { writer }) => {
+    const { id, subject } = await picture(db, "held", writer);
+    return { params: { id }, body: { do: "lock" }, subject, detail: itsCase };
+  } },
+  { press: "POST /api/staff/child-safety", action: "child_safety.lock", room: "find", limit: "api:staff:child-safety:", status: 204, make: async db => {
+    const { key, ownerId, subject } = await picture(db, "shown"), body = { account: ownerId, kind: "photo", key, room: "find" };
+    // The one that was seen has been replaced since.
+    const old = key.replace("photos/0", "photos/f");
+    await files.put(old, new Uint8Array([255, 216, 255]));
+    return { params: {}, body, stale: { ...body, key: old }, subject, detail: itsCase };
+  } },
+];
+/** The Owner's answer to a case that is open. */
+const answer = (action: string, body: object, rest: Partial<Drive> = {}, says: Partial<Made> = {}): Drive => ({
+  press: "POST /api/staff/child-safety/[id=id]", action, room: "child_safety", limit: "api:staff:child-safety:", ...rest, make: async db => {
+    const { id: subjectId, key, ownerId: uploaderId } = await picture(db, "held"), lockedKey = `locked/${subjectId}.jpg`, at = new Date();
+    await db.mediaCheck.delete({ where: { id: subjectId } });
+    await files.put(lockedKey, new Uint8Array([255, 216, 255]));
+    const { id } = await db.childSafetyCase.create({ data: { kind: "photo", subjectId, key, lockedKey, wasUp: false, uploaderId, facts: {}, lockedAt: at, lockedById: "job-checker", settledAt: at } });
+    return { params: { id }, body, subject: { kind: "child_safety", id }, ...says };
+  },
+});
+
+/** Unit H's presses. */
+export const drives: Drive[] = [...locks, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
+  answer("child_safety.report", { do: "report", number: "12345" }, { status: 204 }), answer("child_safety.not_harm", { do: "not-harm" }, {}, { detail: { back: true } }),
+  held("held.show", { do: "show" }), held("held.keep_out", { do: "keep-out", reason: "scam" }, "scam")];

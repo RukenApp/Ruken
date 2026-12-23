@@ -47,11 +47,13 @@
   const barState = (go?: Go) => !going ? "rest" : going.bar && going.go === go ? "busy" : "disabled";
   const cards = $derived(picked.flatMap(id => rows.find(row => row.id === id) ?? []));
 
-  // The row of buttons comes up over the list, so a button that had the focus there moves clear of it.
-  $effect(() => {
+  /** Moves the control with the focus clear of the row of buttons. WebKit doesn't always do it by itself. */
+  function clearOfBar() {
     const focused = document.activeElement;
-    if (barHeight && focused !== list && list?.contains(focused)) focused?.scrollIntoView({ block: "nearest" });
-  });
+    if (focused !== list && list?.contains(focused)) focused?.scrollIntoView({ block: "nearest" });
+  }
+  // The row comes up over the list, so a button that had the focus there moves too.
+  $effect(() => { if (barHeight) clearOfBar(); });
 
   /** Puts the focus on the card now at this place, or the last one, so keys and the pad go on from where they were. */
   async function focusCard(at: number) {
@@ -146,7 +148,7 @@
 <StaffPage title={w.title} room="held" back="/staff/desk" {phase} {onback} blocked={!!ask}>
   <p>{w.line}</p>
   <Chips label={w.title} chips={shows} bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => load()} />
-  <div class="list" tabindex="-1" bind:this={list} style:--bar-height={cards.length ? `${barHeight / 16}rem` : undefined}>
+  <div class="list" tabindex="-1" bind:this={list} onfocusin={clearOfBar} style:--bar-height={cards.length ? `${barHeight / 16}rem` : undefined}>
     {#if phase === "loading"}<Skeleton />
     {:else if phase === "failed"}<FailedState onretry={() => load()} />
     {:else if phase === "empty"}<EmptyState icon="check" title={queue.done} line={show === "everything" ? w.none : undefined} />

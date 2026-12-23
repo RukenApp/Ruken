@@ -12,6 +12,7 @@ import { PUT as helpful } from "../../../src/routes/api/reviews/[review=id]/help
 import * as report from "../../../src/routes/api/reviews/[review=id]/report/+server.ts";
 import * as answer from "../../../src/routes/api/reviews/[review=id]/answer/report/+server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { countsInView } from "../accounts/counts-in-view.pg.ts";
 import { createUser } from "../accounts/create-user.ts";
@@ -82,7 +83,7 @@ it("reads public scores, sorts, votes and hidden-free cards, with age checks on 
   const reported = await reviewCase(staff.userId, "review", adult.id);
   expect(await moderateReview(repo, staff, key(), "review", adult.id, {
     action: "take-down", version: reported!.version, reason: "other",
-  })).toEqual({ result: { hidden: true } });
+  }, pressBy(STAFF.id))).toEqual({ result: { hidden: true } });
 }), 30000);
 
 it("counts beats at 900, remembers the original playtest, protects faces and cascades a bodyless deletion", () => inside(async () => {
@@ -129,7 +130,7 @@ it("counts beats at 900, remembers the original playtest, protects faces and cas
   const reported = await reviewCase(STAFF.id, "answer", result.id);
   expect(await moderateReview(repo, viewer(STAFF.id), key(), "answer", result.id, {
     action: "take-down", version: reported!.version, reason: "scam",
-  })).toEqual({ result: { hidden: true } });
+  }, pressBy(STAFF.id))).toEqual({ result: { hidden: true } });
   expect((await page("playtest"))?.reviews[0]?.answer).toBeNull();
   const makerPage = await makerReviews(viewer(maker), slug);
   expect(makerPage?.reviews.find(row => row.id === result.id)?.answer).toMatchObject({ words: "Hi", hidden: true });
@@ -179,7 +180,7 @@ it("keeps reports anonymous, limits maker permissions and rejects stale moderati
   const decide = (post: "review" | "answer", version: string, hide: boolean, userId: string = STAFF.id) =>
     moderateReview(repo, viewer(userId), key(), post, reviewId, readDecision({
       action: hide ? "take-down" : "leave-up", version, reason: hide ? "other" : null,
-    })!);
+    })!, pressBy(userId));
   const old = await reviewCase(STAFF.id, "answer", reviewId);
   expect(old?.reports[0]).toEqual({ ...reason, at: expect.any(String) });
   expect(await decide("answer", old!.version, true, maker)).toBe(404);

@@ -15,7 +15,7 @@
   };
   const view: Review = {
     slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample",
-    waiting: true, decided: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
+    waiting: true, decided: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
       { title: "About", value: "Bring the last firefly home before sunrise.", before: "Get home before sunrise." },
@@ -27,14 +27,14 @@
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };
   const reported: Reported = {
-    name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", reports: [
+    name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", own: null, rest: null, canRemove: true, reports: [
       { reason: "ads", note: "There's an ad between levels.", changedAt: new Date("2026-12-17T10:00Z") },
       { reason: "broken", note: "The second level doesn't start.", changedAt: new Date("2026-12-16T17:33Z") },
     ],
   };
   const post: ReportedPost = {
     id: "sample", kind: "review", game: { name: "Hop Lab" }, writer: "Pebble", stars: 2,
-    words: "The new level is way too hard.", version: "sample",
+    words: "The new level is way too hard.", version: "sample", own: null,
     reports: [{ reason: "hateful", note: "Please check this.", at: "2026-12-17T10:00Z" }],
   };
   const review = { ...post, count: 1 };
@@ -55,7 +55,9 @@
 <Story asChild name="ToCheck empty"><ToCheck onback={() => {}} view={{ ...queue, waiting: [] }} /></Story>
 <Story asChild name="CaseScreen ready"><CaseScreen onback={() => {}} {view} /></Story>
 <Story asChild name="CaseScreen decided"><CaseScreen onback={() => {}} view={{ ...view, decided: "Gets in on Friday" }} /></Story>
+<Story asChild name="CaseScreen own"><CaseScreen onback={() => {}} view={{ ...view, own: "yours" }} /></Story>
 <Story asChild name="CaseScreen send back"><CaseScreen onback={() => {}} {view} initial="send-back" /></Story>
+<Story asChild name="CaseScreen reported by them"><CaseScreen onback={() => {}} view={{ ...view, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="CaseScreen take down"><CaseScreen onback={() => {}} {view} initial="take-down" /></Story>
 <Story asChild name="ReportsList ready"><ReportsList onback={() => {}} view={{
   help: [{ id: "answer", words: "Send me your password.", game: "Moss Runner", count: 1 }],
@@ -65,6 +67,8 @@
 }} /></Story>
 <Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ help: [], reviews: [], talks: [], games: [], pages: [] }} /></Story>
 <Story asChild name="ReportCase ready"><ReportCase onback={() => {}} view={reported} /></Story>
+<Story asChild name="ReportCase own"><ReportCase onback={() => {}} view={{ ...reported, own: "reported" }} /></Story>
+<Story asChild name="ReportCase only leave up"><ReportCase onback={() => {}} view={{ ...reported, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="ReportCase take down"><ReportCase onback={() => {}} view={reported} initial="take-down" /></Story>
 <Story asChild name="ReportCase leave up"><ReportCase onback={() => {}} view={reported} initial="leave-up" /></Story>
 <Story asChild name="PostCase review ready"><PostCase onback={() => {}} view={review} /></Story>
@@ -75,6 +79,9 @@
 <Story asChild name="PostCase decided"><PostCase onback={() => {}} view={post} initial="decided" /></Story>
 <Story asChild name="PostCase conflict"><PostCase onback={() => {}} view={post} initial="conflict" /></Story>
 <Story asChild name="PostCase failed"><PostCase onback={() => {}} view={post} initial="failed" /></Story>
+<Story asChild name="PostCase own"><PostCase onback={() => {}} view={{ ...post, own: "yours" }} /></Story>
+<Story asChild name="PostCase on their game"><PostCase onback={() => {}} view={{ ...post, own: "on_your_game" }} /></Story>
+<Story asChild name="PostCase part of it theirs"><PostCase onback={() => {}} view={{ ...post, own: "part_yours" }} /></Story>
 <Story asChild name="PostCase take down"><PostCase onback={() => {}} view={post} confirmDown /></Story>
 {#snippet desk(view: Shell)}<StaffShell {view} current="desk"><Desk {view} /></StaffShell>{/snippet}
 <Story asChild name="StaffShell owner">{@render desk(shell("owner"))}</Story>

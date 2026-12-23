@@ -1,0 +1,100 @@
+import { expect, it } from "bun:test";
+import { REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
+import { codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
+import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
+import { NOT_BUILT } from "./presses/row.ts";
+import { presses } from "./presses.ts";
+
+const w = pickStaffWords();
+const line = (rest: Partial<RoomLine> = {}): RoomLine => ({
+  id: "line-id", at: "2026-12-22T15:40:12.000Z", actor: "person", actorName: "Theo", job: "checker", action: "game.take_down", room: "games",
+  why: null, doneAlone: false, about: { kind: "game", name: "Rain Cats" }, reasons: [], ...rest,
+});
+/** Reads a file back as a spreadsheet does: cells in quotes, with a comma between them. */
+const cells = (file: string) => file.replace(/^\uFEFF/, "").trimEnd().split("\r\n")
+  .map(row => [...row.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g)].map(([, cell]) => cell!.replaceAll('""', '"')));
+
+it("has a sentence for every line a press writes today", () => {
+  const actions = presses.filter(({ state }) => state !== NOT_BUILT).flatMap(({ lines }) => Object.keys(lines));
+  expect(actions.filter(action => !Object.hasOwn(DID, action))).toEqual([]);
+});
+
+it.each([
+  [{}, "Theo took Rain Cats down"],
+  [{ action: "game.look" }, "Theo opened Rain Cats to play it"],
+  [{ action: "game.send_back", about: { kind: "game", name: null } }, "Theo sent a game back"],
+  [{ action: "report.post.leave_up", about: { kind: "answer", name: "Rain Cats" } }, "Theo kept a maker's answer on Rain Cats up"],
+  [{ action: "report.post.leave_up", actorName: "Ava", about: { kind: "review", name: "Bog Bash" } }, "Ava kept a review of Bog Bash up"],
+  [{ action: "report.post.leave_up", about: { kind: "reply", name: null } }, "Theo kept a reply up"],
+  [{ action: "report.post.take_down", about: { kind: "talk", name: null } }, "Theo took a talk down"],
+  [{ action: "report.message.take_down", about: { kind: "message", name: "Rain Cats" } }, "Theo took a help answer about Rain Cats down"],
+  [{ action: "held.keep_out", about: { kind: "photo", name: null } }, "Theo kept a picture out"],
+  [{ action: "held.keep_out", about: { kind: "banner", name: null } }, "Theo kept a banner out"],
+  [{ action: "held.show", about: { kind: "link", name: null } }, "Theo let a link show"],
+  [{ action: "child_safety.lock", about: { kind: "photo", name: null } }, "Theo locked a picture: it could harm a child"],
+  [{ action: "child_safety.open", about: { kind: "child_safety", name: null } }, "Theo opened a child safety case"],
+  [{ action: "child_safety.show", about: { kind: "child_safety", name: null } }, "Theo looked at a locked picture"],
+  [{ action: "child_safety.report", about: { kind: "child_safety", name: null } }, "Theo reported a child safety case"],
+  [{ action: "child_safety.not_harm", about: { kind: "child_safety", name: null } }, "Theo said a locked picture isn't harm"],
+  [{ action: "account.miss", about: null }, "Theo looked for a phone number nobody has"],
+  [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
+  [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
+  [{ actor: "system", action: "sign_in.reset", about: { kind: "account", name: "Ava" } }, "The owner's code app was reset by the reset job"],
+  [{ action: "account.open", about: { kind: "account", name: null } }, "Theo opened the account of someone who left"],
+  [{ action: "account.details", about: { kind: "account", name: null } }, "Theo looked at the details of someone who left"],
+  [{ action: "constructor", about: { kind: "toString", name: null } }, "Theo · constructor"],
+] as [Partial<RoomLine>, string][])("says %j", (rest, said) => {
+  expect(told(line(rest), w).said).toBe(said);
+});
+
+it("says why, with the words of the reasons that were picked", () => {
+  const why = (rest: Partial<RoomLine>) => told(line(rest), w).why;
+  expect(why({ why: "Full of ads" })).toBe("Full of ads");
+  // A "·" or a comma follows it, so its own full stop goes.
+  expect(why({ why: "Copied from another game. " })).toBe("Copied from another game");
+  expect(why({ why: "Is it theirs?" })).toBe("Is it theirs?");
+  expect(why({ reasons: [{ code: "scam" }] })).toBe("It's a scam or asks for passwords");
+  expect(why({ reasons: [{ code: "spam" }] })).toBe("It's spam");
+  expect(why({ reasons: [{ part: "name", code: "rude" }, { part: "about", code: "something_else" }] })).toBe("It's rude (Name), Something else (About)");
+  expect(why({ reasons: [{ part: "name", code: "rude" }] })).not.toBe("rude");
+  expect(why({ reasons: [{ code: "toString" }] })).toBe("toString");
+  for (const code of REFUSAL_REASONS) expect(why({ reasons: [{ code }] })).toBe(w.held.reasons[code]);
+});
+
+it("finds the actions and the things that words name, as a code or as a line says it", () => {
+  const actions = (typed: string) => codesFor(typed, w).actions, kinds = (typed: string) => codesFor(typed, w).kinds;
+  const down = ["game.take_down", "report.game.take_down", "report.post.take_down", "report.message.take_down", "report.page.take_down"];
+  expect(actions("took down")).toEqual(down);
+  expect(actions("  Take_DOWN ")).toEqual(down);
+  expect(actions("sent back")).toEqual(["game.send_back"]);
+  expect(actions("signed in")).toEqual(["sign_in"]);
+  expect([kinds("review"), kinds("maker's answer"), kinds("account")]).toEqual([["review"], ["answer"], ["account"]]);
+  // A name is no action: a match starts where a word does.
+  for (const none of ["Rain", "Rain Cats", "ook down", "@account", "%", "_", ""]) expect(codesFor(none, w), none).toEqual({ actions: [], kinds: [] });
+  // Not every account is somebody who left.
+  expect(kinds("someone who left")).toEqual([]);
+});
+
+it("puts each line in the file as the screen shows it, and no id", () => {
+  const file = fileOf([line({ why: 'Said "copied",\nthen left', doneAlone: true }), line({ actor: "ai", actorName: null, job: null, about: { kind: "review", name: "Rain Cats" } })], w);
+  expect(file.startsWith('\uFEFF"When","Who","Job","What","Room","About","Why","Done alone"\r\n')).toBe(true);
+  expect(cells(file)).toEqual([
+    ["When", "Who", "Job", "What", "Room", "About", "Why", "Done alone"],
+    ["2026-12-22T15:40:12.000Z", "Theo", "Checker", "Theo took Rain Cats down", "To check", "Rain Cats", 'Said "copied", then left', "done alone"],
+    ["2026-12-22T15:40:12.000Z", "Ruken AI", "", "Ruken AI took a review of Rain Cats down", "To check", "a review of Rain Cats", "", ""],
+  ]);
+  expect(file).not.toContain("line-id");
+});
+
+it("leaves no cell a spreadsheet would run", () => {
+  const signs = ["=", "+", "-", "@", "\t=", "\r=", "\n=", " =", '"=', "'=", "＝", "＋", "－", "＠", "ok;=", "ok; @", "ok,=", "ok\t+", "\u2028=", "\0="];
+  for (const sign of signs) {
+    const said = sign + 'HYPERLINK("http://x.example","Open")';
+    const file = fileOf([line({ why: said, actorName: said, about: { kind: "game", name: said } })], w);
+    expect(file.split("\r\n")).toHaveLength(3);
+    const [, row] = cells(file);
+    expect(row).toHaveLength(8);
+    // However it is split: on this file's commas, or on the semicolon or tab another language's spreadsheet splits on.
+    for (const cell of [...row!, ...file.split(/[;,\t\r\n]/)]) expect(cell, JSON.stringify(sign)).not.toMatch(/^[\s"'\uFEFF]*(?<!')[=+\-@＝＋－＠]/);
+  }
+});

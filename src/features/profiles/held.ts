@@ -5,7 +5,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { settleCases } from "../childsafety/childsafety.ts";
 import type { Press } from "../record/record.ts";
 import type { HeldResult, RefusalReason } from "./ports.ts";
-import { decideMedia, forgetPictures, lockMedia, returnMedia, waitingPicture, type LockRoom, type SeenPicture } from "./repository.ts";
+import { decideMedia, forgetPictures, lockMedia, mediaAccess as accessByCheck, pictureNow, returnMedia, shutByLock, waitingPicture, type LockRoom, type SeenPicture } from "./repository.ts";
 
 /** Lets a waiting picture, banner or link show. Anything but `done` changed nothing. */
 export function showHeld(id: string, press: Press, files: FileStore, clock: Clock = systemClock) {
@@ -24,7 +24,10 @@ export function refuseHeld(id: string, reason: RefusalReason, press: Press, file
  */
 export async function lockPicture(seen: SeenPicture, press: Press, room: LockRoom, files: FileStore, clock: Clock = systemClock): Promise<HeldResult> {
   // A row comes before its file, so one can wait with nothing to lock. A store that can't say never stops the lock.
-  if (!await files.head(seen.key).catch(() => true)) return seen.ownerId === press.actorId && !press.doneAlone ? "own" : "no_file";
+  if (!await files.head(seen.key).catch(() => true)) {
+    if (seen.ownerId === press.actorId && !press.doneAlone) return "own";
+    return (await pictureNow(seen)).isThere ? "no_file" : "gone";
+  }
   const locked = await lockMedia(seen, press, room, clock);
   if (locked.result === "done") await settleCases(files, locked.caseId);
   return locked.result;
@@ -41,6 +44,15 @@ export async function returnLocked(caseId: string, press: Press, files: FileStor
   const result = await returnMedia(caseId, press, files, clock);
   if (result === "back") await settleCases(files, caseId);
   return result;
+}
+
+/**
+ * Who may have a photo or banner by its key. A lock beats every other answer, for everyone. It is asked for by the file's own
+ * key, never through a page, and last, so one that lands meanwhile counts.
+ */
+export async function mediaAccess(...asked: Parameters<typeof accessByCheck>): ReturnType<typeof accessByCheck> {
+  const access = await accessByCheck(...asked);
+  return access && await shutByLock(asked[0]) ? null : access;
 }
 
 async function decide(id: string, press: Press, reason: RefusalReason | null, files: FileStore, clock: Clock): Promise<HeldResult> {

@@ -9,6 +9,7 @@ export { deviceOf, mayPlay, playBasis, type PlayBasis, type PlayGame, type PlayV
 export { type PlaySettings, type BeatResult } from "./sessions.ts";
 export { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX } from "./frame.ts";
 export { playedBy, playedSecondsOf } from "./played.ts";
+export { playRepository } from "./repository.ts";
 export { countedMs, LONGEST_COUNTED_GAP_MS, PLAY_SESSION_LIFE_MS } from "./time.ts";
 
 export function playOf(settings: PlaySettings) {
@@ -29,13 +30,13 @@ export function reportLoadFailure(viewer: Pick<PlayViewer, "userId" | "ageBand">
   return playRepository().reportBroken(viewer, gameId, new Date(systemClock.epochMs()));
 }
 
-/** Staff get a pass for the waiting pull, without starting a counted play session. */
-export async function reviewLook(play: AppRoot["play"], userId: string,
-  game: { id: string; publicId: string }, pull: { id: string; connectHosts: string[] }, now: number) {
+/** Staff get a pass for the waiting pull, without starting a counted play session. `rows` can be in the caller's transaction. */
+export async function reviewLook(play: AppRoot["play"], userId: string, game: { id: string; publicId: string },
+  pull: { id: string; connectHosts: string[] }, now: number, rows = playRepository()) {
   const url = gameAddress({ ...play, address: name => play.gameAddressPattern.replace("{name}", name) }, game.publicId);
   if (!url) return null;
   const owner = { userId, gameId: game.id, pullId: pull.id };
-  const { pass } = await passFor(playRepository(), owner, game.publicId, pull.connectHosts, play.passSecret, now);
+  const { pass } = await passFor(rows, owner, game.publicId, pull.connectHosts, play.passSecret, now);
   url.pathname = url.pathname.replace(/\/$/, "") + `/${pass}/`;
   return url.href;
 }

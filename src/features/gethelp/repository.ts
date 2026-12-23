@@ -3,11 +3,12 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import { actionLimit, recordOutcomes, fingerprint, receipted, type Player, type Answer, type Result } from "../actions/actions.ts";
+import { actionLimit, decided, recordOutcomes, fingerprint, receipted, type Decider, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
 import { staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { readDecision, readReport, type AnswerCase, studioCursor, type Show, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
 import { mayReadReports } from "../checks/checks.ts";
+import { appendRecord } from "../record/record.ts";
 
 type Tx = Prisma.TransactionClient;
 const hour = 3600_000;
@@ -287,7 +288,12 @@ export async function reported(userId: string) {
     ({ id, words: [...words].slice(0, 140).join(""), game: thread.game.name, count: _count.reports }));
 }
 
-export async function caseForStaff(userId: string, id: string): Promise<AnswerCase | null> {
+const people = { userId: true, reports: { select: { userId: true } } } as const;
+const whose = ({ userId, reports }: Prisma.HelpMessageGetPayload<{ select: typeof people }>): Whose =>
+  ({ writer: userId, reporters: reports.map(report => report.userId) });
+export const whoseAnswer = async (id: string) => whose(await prisma().helpMessage.findUniqueOrThrow({ where: { id }, select: people }));
+
+export async function caseForStaff(userId: string, id: string): Promise<Omit<AnswerCase, "own"> | null> {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
   const row = await prisma().helpMessage.findFirst({ where: { id, ...pending },
     select: { words: true, madeAt: true, threadId: true,
@@ -310,8 +316,9 @@ export async function caseForStaff(userId: string, id: string): Promise<AnswerCa
     before: messages.map(({ hiddenAt, ...message }) => ({ ...message, hidden: hiddenAt !== null })) };
 }
 
-export async function decide(userId: string, id: string, messageId: string, decision: unknown, reason?: unknown,
+export async function decide(by: Decider, id: string, messageId: string, decision: unknown, reason?: unknown,
   clock = systemClock): Promise<Answer | 400> {
+  const userId = by.actorId;
   if (!mayReadReports(await staffRolesOf(userId))) return 404;
   const input = readDecision(reason === undefined ? { decision } : { decision, reason });
   if (!input) return 400;
@@ -319,14 +326,18 @@ export async function decide(userId: string, id: string, messageId: string, deci
   return receipted({ userId, id, kind, fingerprint: await fingerprint(kind, { messageId, decision: input.decision, reason: input.reason ?? null }),
     limit: () => actionLimit(createRateLimiter(prisma(), clock), userId) }, async (tx, now) => {
     await lockAnswer(tx, messageId);
-    const target = await tx.helpMessage.findFirst({ where: { id: messageId, ...pending }, select: { id: true } });
-    if (!target) return 404;
+    const target = await tx.helpMessage.findFirst({ where: { id: messageId, ...pending }, select: people });
+    const press = target && await decided(tx, by, whose(target));
+    if (!press) return 404;
     const down = input.decision === "take_down";
     if (down) await tx.helpMessage.update({ where: { id: messageId },
       data: { hiddenAt: now, hiddenReason: input.reason, hiddenById: userId } });
     const reporters = await tx.helpReport.findMany({ where: { messageId }, select: { userId: true } });
     await recordOutcomes(tx, reporters.map(r => r.userId), "help_answer", down ? "taken_down" : "left_up", now);
     await tx.helpReport.deleteMany({ where: { messageId } });
+    await appendRecord(tx, { actor: "person", ...press, at: now, action: down ? "report.message.take_down" : "report.message.leave_up",
+      room: "reports", subjectKind: "message", subjectId: messageId,
+      detail: { reports: reporters.length, ...(input.reason && { reason: input.reason }) } });
     return { result: { hidden: down } };
   }, clock);
 }

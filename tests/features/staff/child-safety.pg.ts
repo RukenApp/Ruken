@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, it as test, spyOn } from "bun:
 import * as sentry from "@sentry/sveltekit";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { pageEditor } from "../../../src/features/profiles/profiles.ts";
-import { editorRepository } from "../../../src/features/profiles/repository.ts";
+import { editorRepository, forgetPictures } from "../../../src/features/profiles/repository.ts";
 import type { StaffJob } from "../../../src/features/record/record.ts";
 import type { CaseList, CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
 import type { HeldQueue } from "../../../src/features/staff/rooms/held.browser.ts";
@@ -181,7 +181,7 @@ it("locks a picture that is up, checked or not, and takes it off the page in the
     await editor()[kind](null);
     expect(await bytesAt(row.lockedKey)).toEqual([...plain]);
     // A second press finds it gone, and a wrong call goes back to Held, not to the page.
-    expect(await lockSeen(by, seen)).toBe(422);
+    expect(await lockSeen(by, seen)).toBe(409);
     expect(await (await press(answer, ava, row.id, { do: "not-harm" })).json()).toEqual({ result: "back" });
     expect([await waits(), (await page()).photoKey]).toEqual([[row.subjectId], null]);
     expect(await held(rae, row.subjectId, letShow)).toBe(204);
@@ -225,7 +225,7 @@ it("goes one way when a picture that is up is locked as its owner replaces it, r
     if (row) {
       expect(won).toBe(204);
       expect([await bytesAt(key), await bytesAt(row.lockedKey)]).toEqual([null, [...plain]]);
-    } else expect([[409, 422].includes(won), await bytesAt(key)]).toEqual([true, null]);
+    } else expect([won, await bytesAt(key)]).toEqual([409, null]);
     expect(await serves(key)).toEqual([404]);
   }
 });
@@ -315,6 +315,50 @@ it("lets no other press, upload, removal or job change a locked picture", async 
     await same();
   }
   expect((await lines("child_safety.lock"))).toHaveLength(2);
+});
+
+it("keeps the file of a picture that was up, whatever its owner does to the page and whatever cleans up after", async () => {
+  const clock = new TestClock("2026-12-22T12:00:00Z"), deps = { prisma: db, clock, files, secret: "a-secret-long-enough-for-this" };
+  for (const kind of ["photo", "banner"] as const) for (const checked of [true, false]) {
+    const { id, key, seen } = await up(kind, checked);
+    expect(await lockSeen(rae, seen)).toBe(204);
+    const row = await db.childSafetyCase.findFirstOrThrow({ where: { key } });
+    const roads: Record<string, () => Promise<unknown>> = {
+      "puts up another": () => editor()[kind](other), "puts up a third": () => editor()[kind](other), "removes it": () => editor()[kind](null),
+      "takes the page down": () => editor().takeDown("leo"), "puts it back": () => editor().putBack(),
+      // Told about it by somebody who read it before the lock.
+      "forgets it": () => forgetPictures([{ key }, { key, id }]),
+      "sweeps": () => Promise.resolve(sweep({ request: new Request(origin, { method: "POST", headers: { authorization: "Bearer a-secret-for-the-jobs" } }), locals: locals(null) } as never)),
+    };
+    for (const [road, go] of Object.entries(roads)) {
+      await go();
+      expect(await db.childSafetyCase.findUniqueOrThrow({ where: { id: row.id } }), road).toEqual(row);
+      expect([await bytesAt(row.lockedKey), await bytesAt(key), await serves(key), await serves(row.lockedKey)], road).toEqual([[...plain], null, [404], [404]]);
+    }
+  }
+  const kept = await db.childSafetyCase.findMany();
+  await requestDeletion(deps, "leo");
+  clock.advance(15 * DAY);
+  expect(await purgeDueAccounts(deps)).toBe(1);
+  expect(await db.makerPage.count({ where: { userId: "leo" } })).toBe(0);
+  expect(kept).toHaveLength(4);
+  expect(await db.childSafetyCase.findMany()).toEqual(kept);
+  for (const { key, lockedKey } of kept) expect([await bytesAt(lockedKey), await serves(key)]).toEqual([[...plain], [404]]);
+});
+
+it("beats every other answer about the same file", async () => {
+  for (const kind of ["photo", "banner"] as const) {
+    const { key, seen } = await up(kind);
+    expect(await serves(key)).toEqual([200, 206]);
+    expect(await lockSeen(rae, seen)).toBe(204);
+    // Suppose its file, its check and its place on the page all came back.
+    await files.put(key, plain);
+    await db.makerPage.update({ where: { userId: "leo" }, data: kind === "photo" ? { photoKey: key } : { extra: { update: { bannerKey: key } } } });
+    for (const state of ["shown", "held", "checking", "refused"] as const) {
+      await db.mediaCheck.upsert({ where: { kind_key: { kind, key } }, update: { state }, create: { ownerId: "leo", kind, key, state, at: sent } });
+      expect(await serves(key), state).toEqual([404]);
+    }
+  }
 });
 
 it("keeps the case and its file when the account is deleted, before or while it is locked", async () => {

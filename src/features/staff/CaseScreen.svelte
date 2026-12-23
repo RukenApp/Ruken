@@ -98,7 +98,7 @@
       <small>{w.kind[view.kind]}</small>
       {#if view.changes.length}<b>{w.changes}</b><p>{view.changes.join(" · ")}</p>{/if}
     </Tile>
-    {#if view.canPlay}
+    {#if view.canPlay && !view.own}
       <div bind:this={player} inert={!!action} data-state={playState}>
         {#if playState === "failed"}<p role="alert">{w.failed}</p>{/if}
         <Button variant="quiet" wide state={playState === "loading" ? "busy" : "rest"} onclick={play}>{w.play}</Button>

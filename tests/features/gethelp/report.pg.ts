@@ -5,6 +5,7 @@ import { caseForStaff, decide, forGame, forMaker, makerHelp, report, reported, s
 import { inboxPage } from "../../../src/features/inbox/inbox.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase } from "../accounts/database.ts";
 
@@ -15,6 +16,7 @@ it("keeps reports private and closes each case with a flat outcome and the chose
   const { makerUserId: maker, id: gameId, slug } = GAMES[0];
   const viewer = { userId: "private-id", ageBand: "adult" as const };
   const { userId } = viewer, staff = "seed-staff-one", key = () => crypto.randomUUID();
+  const press = pressBy(staff);
   const time = () => new Date(clock.epochMs());
   try {
     await seed(db as unknown as PrismaClient);
@@ -34,7 +36,7 @@ it("keeps reports private and closes each case with a flat outcome and the chose
         })]);
       const submit = () => report(viewer, key(), messageId, "spam", "  Check  ", clock);
       const baseline = await makerReads();
-      expect(await decide(staff, key(), messageId, "leave", undefined, clock)).toBe(404);
+      expect(await decide(press, key(), messageId, "leave", undefined, clock)).toBe(404);
       expect(await report(viewer, key(), messageId, "other", "", clock)).toEqual({ result: { reported: true } });
       expect(await makerReads()).toEqual(baseline);
       const madeAt = time();
@@ -43,11 +45,11 @@ it("keeps reports private and closes each case with a flat outcome and the chose
       expect(await db.helpReport.findMany({ where })).toMatchObject([{ reason: "spam", note: "Check", madeAt, changedAt: time() }]);
       expect(await reported(maker)).toBeNull();
       expect(await caseForStaff(maker, messageId)).toBeNull();
-      expect(await decide(maker, key(), messageId, "leave")).toBe(404);
+      expect(await decide(pressBy(maker), key(), messageId, "leave")).toBe(404);
       await db.user.update({ where: { id: userId }, data: { status: "pending_deletion" } });
       expect((await reported(staff))?.some(row => row.id === messageId)).toBe(false);
       expect(await caseForStaff(staff, messageId)).toBeNull();
-      expect(await decide(staff, key(), messageId, "leave")).toBe(404);
+      expect(await decide(press, key(), messageId, "leave")).toBe(404);
       await db.user.update({ where: { id: userId }, data: { status: "active" } });
       const queue = await reported(staff), view = await caseForStaff(staff, messageId);
       expect(queue?.find(row => row.id === messageId)).toMatchObject({ count: 1, words: "The answer" });
@@ -58,7 +60,7 @@ it("keeps reports private and closes each case with a flat outcome and the chose
         if (down) await submit();
         clock.advance(100);
         const command = key();
-        const run = () => decide(staff, command, messageId, down ? "take_down" : "leave", down ? "scam" : undefined, clock);
+        const run = () => decide(press, command, messageId, down ? "take_down" : "leave", down ? "scam" : undefined, clock);
         expect(await run()).toEqual({ result: { hidden: down } });
         expect(await run()).toEqual({ result: { hidden: down } });
         expect(await db.helpReport.count({ where })).toBe(0);

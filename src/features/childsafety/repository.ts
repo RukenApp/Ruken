@@ -44,9 +44,12 @@ export async function openCase(tx: Tx, locked: {
   return id;
 }
 
-/** Whether this key, or the check with this id, was ever locked. A key with no check is served to anyone, unless it was. */
-export const everLocked = async (where: { key: string } | { subjectId: string }, db: Tx = prisma()) =>
-  await db.childSafetyCase.count({ where }) > 0;
+/** Whether the check with this id was ever locked. */
+export const everLocked = async (subjectId: string, db: Tx) => await db.childSafetyCase.count({ where: { subjectId } }) > 0;
+
+/** When each lock of the file at this key ended, as a wrong call. Null is one that stands. */
+export const lockEnds = async (key: string, db: Tx = prisma()) =>
+  (await db.childSafetyCase.findMany({ where: { key }, select: { notHarmAt: true } })).map(({ notHarmAt }) => notHarmAt);
 
 export const uploaderOf = async (id: string, db: Tx) =>
   (await db.childSafetyCase.findUnique({ where: { id }, select: { uploaderId: true } }))?.uploaderId;

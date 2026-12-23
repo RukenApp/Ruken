@@ -21,8 +21,8 @@ it("gives English for a language staff words lack", () => {
 });
 
 it("keeps the words the report cases already show", () => {
-  expect([w.call, w.leave, w.down, w.reason, w.answer, w.before]).toEqual([
-    "Your call", "Leave it up", "Take it down", "Why take it down?", "Reported answer", "Earlier messages",
+  expect([w.call, w.notCall, w.leave, w.down, w.reason, w.answer, w.before]).toEqual([
+    "Your call", "Not your call", "Leave it up", "Take it down", "Why take it down?", "Reported answer", "Earlier messages",
   ]);
   expect(w.kind).toEqual({ review: "Review", answer: "Maker’s answer", talk: "Talk", reply: "Reply" });
   expect(Object.keys(w.reasons)).toEqual(["not_for_kids", "hateful", "scam", "private_info", "other"]);
