@@ -10,24 +10,21 @@
   const words = getWords(), w = words.settings;
   const day = $derived(new Intl.DateTimeFormat(words.locale, { day: "numeric", month: "long", timeZone: "America/Chicago" }).format(date));
   let open = $derived(asking), busy = $state(false);
-  const close = () => { open = false; };
 </script>
 
 <Button wide variant="remove" onclick={() => { open = true; }}>{w.delete}</Button>
-{#if open}
-  <Card open look="solid" title={w.question} {busy} {onlanguage} onclose={close}>
-    <p>{w.goes(day)} {w.lost}</p>
-    {#if maker}<p>{w.maker}</p>{/if}
-    {#snippet actions()}
-      <div class="pair">
-        <form method="post" action="?/delete" onsubmit={() => { busy = true; }}>
-          <Button type="submit" wide variant="danger" state={busy ? "busy" : "rest"} busyWord={words.common.saving}>{w.delete}</Button>
-        </form>
-        <Button wide variant="quiet" onclick={close}>{w.keep}</Button>
-      </div>
-    {/snippet}
-  </Card>
-{/if}
+<Card bind:open look="solid" title={w.question} {busy} {onlanguage}>
+  <p>{w.goes(day)} {w.lost}</p>
+  {#if maker}<p>{w.maker}</p>{/if}
+  {#snippet actions()}
+    <div class="pair">
+      <form method="post" action="?/delete" onsubmit={() => { busy = true; }}>
+        <Button type="submit" wide variant="danger" state={busy ? "busy" : "rest"} busyWord={words.common.saving}>{w.delete}</Button>
+      </form>
+      <Button wide variant="quiet" onclick={() => { open = false; }}>{w.keep}</Button>
+    </div>
+  {/snippet}
+</Card>
 
 <style>
   p, form { margin: 0; }
