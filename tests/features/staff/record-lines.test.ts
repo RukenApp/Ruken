@@ -4,7 +4,6 @@ import { REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
 import { codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import { pickProfileWords } from "../../../src/lib/words/profiles/index.ts";
-import { NOT_BUILT } from "./presses/row.ts";
 import { presses } from "./presses.ts";
 
 const w = pickStaffWords();
@@ -17,7 +16,7 @@ const cells = (file: string) => file.replace(/^\uFEFF/, "").trimEnd().split("\r\
   .map(row => [...row.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g)].map(([, cell]) => cell!.replaceAll('""', '"')));
 
 it("has a sentence for every line a press writes today", () => {
-  const actions = presses.filter(({ state }) => state !== NOT_BUILT).flatMap(({ lines }) => Object.keys(lines));
+  const actions = presses.flatMap(({ lines }) => Object.keys(lines));
   expect(actions.filter(action => !Object.hasOwn(DID, action))).toEqual([]);
 });
 

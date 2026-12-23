@@ -12,7 +12,6 @@ import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { key, openDoor, type Door } from "./door.ts";
 import { files, type Drive } from "./presses/drive.ts";
-import { NOT_BUILT } from "./presses/row.ts";
 import { presses } from "./presses.ts";
 
 // Makes every press in the manifest and reads the whole database round it: one line when it works, and not one changed
@@ -51,7 +50,7 @@ async function withNobodyElse<T>(db: TestDatabase["prisma"], work: () => Promise
 
 const DOOR = "/staff/sign-in?/";
 it("makes every press there is, for each line it can write", () => {
-  const lines = presses.filter(({ state }) => state !== NOT_BUILT).flatMap(({ press, lines }) => Object.keys(lines).map(action => press + " " + action));
+  const lines = presses.flatMap(({ press, lines }) => Object.keys(lines).map(action => press + " " + action));
   const made = [...drives.map(({ press, action }) => press + " " + action), ...Object.keys(AT_THE_DOOR)];
   expect([...new Set(made)].sort()).toEqual(lines.sort());
 });
