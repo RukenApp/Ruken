@@ -14,8 +14,9 @@ export type Look = {
   readonly wrote: string;
   /** Where it sits: the game, and for a reply the talk's title and the words it answers. */
   readonly around: { readonly game?: string; readonly ages?: string; readonly kinds?: string; readonly talk?: string; readonly answers?: string };
-  /** One picture, or a clip's stills in order, one for each second. */
   readonly pictures: readonly Picture[];
+  /** The pictures are a clip's stills, in order, one for each second. */
+  readonly stills?: boolean;
   readonly questions: readonly Question[];
 };
 

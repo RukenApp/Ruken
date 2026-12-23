@@ -10,7 +10,7 @@ const words: Look = {
 };
 const png = { bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" };
 const picture: Look = { ...words, wrote: "", around: {}, pictures: [png] };
-const clip: Look = { ...words, pictures: Array.from({ length: 30 }, () => png) };
+const clip: Look = { ...words, pictures: Array.from({ length: 30 }, () => png), stills: true };
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const answered = (answers: unknown, usage: unknown = { input_tokens: 42 }) => json(200, { model: "gpt-6-luna", answers, usage });
@@ -48,7 +48,7 @@ describe("a look", () => {
     });
   });
 
-  it("sends a picture itself and never an address, always at high detail, and a clip's stills in order", async () => {
+  it("sends a picture itself and never an address, at high detail, and a clip's stills in order, at low", async () => {
     const image = { type: "input_image", image_url: "data:image/png;base64,AQID", detail: "high" };
     const one = openAi(() => answered([]));
     await one.looker.look(picture);
@@ -56,13 +56,21 @@ describe("a look", () => {
       { role: "developer", content: "Judge it." }, { role: "user", content: [{ type: "input_json", data: { wrote: "", around: {} } }, image] },
     ]);
     const two = openAi(() => answered([]));
-    await two.looker.look({ ...picture, pictures: [png, { bytes: new Uint8Array([4]), contentType: "image/jpeg" }] });
-    expect((two.body().input as { content: unknown[] }[])[1]!.content.slice(1)).toEqual([image, { ...image, image_url: "data:image/jpeg;base64,BA==" }]);
+    const both = { ...picture, pictures: [png, { bytes: new Uint8Array([4]), contentType: "image/jpeg" }] };
+    const sentOf = ({ body }: typeof two) => (body().input as { content: unknown[] }[])[1]!.content.slice(1);
+    await two.looker.look(both);
+    expect(sentOf(two)).toEqual([image, { ...image, image_url: "data:image/jpeg;base64,BA==" }]);
+    const stills = openAi(() => answered([]));
+    await stills.looker.look({ ...both, stills: true });
+    expect(sentOf(stills)).toEqual([{ ...image, detail: "low" }, { ...image, detail: "low", image_url: "data:image/jpeg;base64,BA==" }]);
   });
 
   it("reads each answer by its name, rounded down, and what it cost, rounded up", async () => {
     const { looker } = openAi(() => answered([{ type: "predicate", name: "scam", probability: 0.949 }, { type: "predicate", name: "child", probability: 0.5 }]));
     expect(await looker.look(words)).toEqual({ got: "answers", answers: { child: 50, scam: 94 }, costMicros: 5 });
+    // Over 272,000 tokens the whole call costs twice as much.
+    for (const [input_tokens, costMicros] of [[272_000, 27_200], [272_001, 54_401]])
+      expect(await openAi(() => answered([], { input_tokens })).looker.look(words)).toMatchObject({ costMicros });
   });
 
   it.each([
@@ -109,6 +117,19 @@ describe("a look", () => {
     expect(sent).toHaveLength(2);
   });
 
+  it.each([
+    ["no reason", 400, {}, "refused"],
+    ["only that it was the picture", 400, { param: "input[1].content[1].image_url" }, "refused"],
+    ["a reason we don't know", 400, { code: "image_not_allowed" }, "refused"],
+    ["that it can't open it", 400, { code: "image_parse_error" }, "unread"],
+    ["that it isn't a picture", 400, { code: "invalid_image_format" }, "unread"],
+    ["that it is too big a call", 413, {}, "unread"],
+    ["that our question is wrong", 400, { param: "questions[0].ask" }, "mistake"],
+  ] as const)("reads a picture turned down with %s", async (_, status, error, got) => {
+    for (const look of [picture, clip]) expect(await openAi(() => failed(status, error)).looker.look(look)).toMatchObject({ got });
+    expect(await openAi(() => failed(status, error)).looker.glance(picture)).toEqual({ got });
+  });
+
   it("asks staff to look when the whole answer can't be read, and counts the most it could have cost", async () => {
     for (const reply of [() => new Response("<html>"), () => json(200, null), () => json(200, { answers: "no" })]) {
       const { looker } = openAi(reply);
@@ -150,11 +171,14 @@ describe("a look", () => {
   });
 });
 
-it("says the most a look can cost: a token for each byte, 5,000 for a picture and 300 for each still", () => {
+it("says the most a look can cost: a token for each byte, and 5,000 for each picture or still", () => {
   const { looker } = openAi(() => answered([])), least = looker.most(words);
   expect(mostOf(looker, words)).toBe(least);
   expect(looker.most({ ...words, pictures: [png] }) - least).toBe(500);
-  expect(looker.most(clip) - least).toBe(900);
+  expect(looker.most({ ...words, pictures: [png, png] }) - least).toBe(1_000);
+  expect(looker.most(clip) - least).toBe(15_000);
+  // A long clip passes 272,000 tokens, and all of it then costs twice as much.
+  expect(looker.most({ ...clip, pictures: Array(60).fill(png) })).toBeGreaterThan(60_000);
   // Ten bytes give way to 2,010: each é is two.
   expect(looker.most({ ...words, wrote: "é".repeat(1_005) }) - least).toBe(200);
 });

@@ -6,23 +6,28 @@ import { FLAGS, type Answer, type Flag, type Look, type Looker, type Picture, ty
 
 const API = "https://api.openai.com/v1";
 
-/** A millionth of a dollar buys 10 tokens in: $0.10 a million, read on 2026-12-23. The answers are free. */
-const TOKENS_A_MICRO = 10;
-/** The most a picture can count for. At `high` detail OpenAI stops at 3,000, and a clip's small still is under 240. */
-const PICTURE_TOKENS = 5_000, STILL_TOKENS = 300;
+/**
+ * A millionth of a dollar buys 10 tokens in: $0.10 a million, and twice that for all of a call over 272,000. The answers are
+ * free. Read on 2026-12-23.
+ */
+const microsOf = (tokens: number) => Math.ceil(tokens * (tokens > 272_000 ? 2 : 1) / 10);
+/**
+ * The most a picture or a still can count for. At `high` detail OpenAI's other models stop at 3,000, and at `low` a small still is
+ * about 240. Its page doesn't name this model, so a still sets aside as much as a picture until Unit C has measured one.
+ */
+const PICTURE_TOKENS = 5_000;
 
-const isClip = ({ pictures }: Look) => pictures.length > 1;
-const waitMs = (look: Look) => isClip(look) ? 20_000 : look.pictures.length ? 15_000 : 8_000;
+const waitMs = (look: Look) => look.stills ? 20_000 : look.pictures.length ? 15_000 : 8_000;
 
 const addressOf = ({ bytes, contentType }: Picture) => `data:${contentType};base64,${Buffer.from(bytes).toString("base64")}`;
 
-const askedOf = ({ rules, wrote, around, pictures, questions }: Look) => JSON.stringify({
+const askedOf = ({ rules, wrote, around, pictures, stills, questions }: Look) => JSON.stringify({
   model: "gpt-6-luna",
   input: [
     { role: "developer", content: rules },
     { role: "user", content: [
       { type: "input_json", data: { wrote, around } },
-      ...pictures.map(picture => ({ type: "input_image", image_url: addressOf(picture), detail: "high" })),
+      ...pictures.map(picture => ({ type: "input_image", image_url: addressOf(picture), detail: stills ? "low" : "high" })),
     ] },
   ],
   questions: questions.map(({ name, ask }) => ({ type: "predicate", name, instructions: ask })),
@@ -32,8 +37,7 @@ const askedOf = ({ rules, wrote, around, pictures, questions }: Look) => JSON.st
 
 /** The most a look can cost: one token for each byte of words, which no text goes over, and the most its pictures count for. */
 function most(look: Look): number {
-  const words = Buffer.byteLength(askedOf({ ...look, pictures: [] }));
-  return Math.ceil((words + look.pictures.length * (isClip(look) ? STILL_TOKENS : PICTURE_TOKENS)) / TOKENS_A_MICRO);
+  return microsOf(Buffer.byteLength(askedOf({ ...look, pictures: [] })) + look.pictures.length * PICTURE_TOKENS);
 }
 
 /** What OpenAI's free checker calls each harm. It has no word for a scam or for private details. */
@@ -62,8 +66,11 @@ const MONEY = /^(?:credit_balance_exhausted|billing_not_active|insufficient_quot
 /** Turned away at the door, so nothing ran and nothing is owed. */
 const TURNED_AWAY = [401, 403, 404, 429];
 
+/** The codes for a picture it couldn't open or fetch. Any other code about a picture may be a refusal. */
+const CANT_OPEN = /^(?:(?:invalid_)?image_(?:parse_error|format|url|too_(?:large|small))|(?:invalid|unsupported|empty|failed_to_download)_image(?:_\w+)?)$/;
+
 /** What a reply that isn't an answer means. Both kinds of 429 look alike, so the code decides. Its message is never read. */
-function failureOf(status: number, said: unknown): "refused" | "unread" | Stopped {
+function failureOf(status: number, said: unknown, { pictures }: Look): "refused" | "unread" | Stopped {
   const words = (name: string) => String(field(field(said, "error"), name) ?? "");
   const code = words("code"), param = words("param");
   // 404 is a model this key can't use.
@@ -72,8 +79,11 @@ function failureOf(status: number, said: unknown): "refused" | "unread" | Stoppe
   if (status < 400 || status === 408 || status >= 500) return "later";
   // `invalid_prompt` can mean a block or a bad call, and a possible refusal is never read as anything less.
   if (/policy|moderation|safety/.test(code) || code === "invalid_prompt") return "refused";
-  // A picture it can't open, or no word on what was wrong: a person looks. Only a named part of our call is our mistake.
-  return /image/.test(code + param) || !param ? "unread" : "mistake";
+  if (CANT_OPEN.test(code)) return "unread";
+  // Only a named part of our call is our mistake.
+  if (param && !/image/.test(code + param)) return "mistake";
+  // OpenAI may block a picture and not say so. One with no reason we know goes to the owner first. Words go to staff.
+  return status === 400 && pictures.length ? "refused" : "unread";
 }
 
 export interface OpenAiOptions {
@@ -118,21 +128,21 @@ export function createOpenAiLooker({ key, clock = realClock, ...options }: OpenA
       const reply = await post("/decisions", askedOf(look), waitMs(look));
       if (!reply) return { got: "later", costMicros: most(look) };
       const { status, said } = reply;
-      if (status !== 200) return { got: failureOf(status, said), costMicros: TURNED_AWAY.includes(status) ? 0 : most(look) };
+      if (status !== 200) return { got: failureOf(status, said, look), costMicros: TURNED_AWAY.includes(status) ? 0 : most(look) };
       const tokens = field(field(said, "usage"), "input_tokens"), answers = field(said, "answers");
-      const costMicros = typeof tokens === "number" && Number.isSafeInteger(tokens) && tokens >= 0 ? Math.ceil(tokens / TOKENS_A_MICRO) : most(look);
+      const costMicros = typeof tokens === "number" && Number.isSafeInteger(tokens) && tokens >= 0 ? microsOf(tokens) : most(look);
       if (!Array.isArray(answers)) return { got: "unread", costMicros };
       const to = (name: string) => answerOf(answers.find(one => field(one, "name") === name));
       return { got: "answers", answers: Object.fromEntries(look.questions.map(({ name }) => [name, to(name)])), costMicros };
     },
     async glance(look) {
       // It takes one picture. A clip waits for a person.
-      if (isClip(look)) return { got: "unread" };
+      if (look.stills || look.pictures.length > 1) return { got: "unread" };
       const [picture] = look.pictures;
       const input = picture ? [{ type: "image_url", image_url: { url: addressOf(picture) } }] : look.wrote;
       const reply = await post("/moderations", JSON.stringify({ model: "omni-moderation-latest", input }), waitMs(look));
       if (!reply) return { got: "later" };
-      if (reply.status !== 200) return { got: failureOf(reply.status, reply.said) };
+      if (reply.status !== 200) return { got: failureOf(reply.status, reply.said, look) };
       const results = field(reply.said, "results"), categories = Array.isArray(results) ? field(results[0], "categories") : undefined;
       if (typeof categories !== "object" || categories === null) return { got: "unread" };
       return { got: "flags", flags: FLAGS.filter(flag => CATEGORIES[flag].some(name => field(categories, name) === true)) };

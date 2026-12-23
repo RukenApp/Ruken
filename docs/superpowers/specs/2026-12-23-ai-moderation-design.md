@@ -345,7 +345,7 @@ Slice 10a's own rule also holds: no AI passes a clip alone until a matching serv
 
 Today the cost is counted after the call. Instead, **money is set aside before each call**.
 
-1. Work out the most the call can cost. For words: one token for each byte we send. For a picture: 5,000 tokens. We always ask for `high` detail, which stops at about 3,000. The default has no such stop. For a clip: 300 tokens a second plus the questions, and the sound's minutes, rounded up.
+1. Work out the most the call can cost. For words: one token for each byte we send. For a picture: 5,000 tokens. We always ask for `high` detail, which stops at about 3,000. The default has no such stop. For a clip: 5,000 tokens for each still too, plus the questions, and the sound's minutes, rounded up. Stills go at `low` detail, and one should count for about 240. OpenAI's [picture page](https://developers.openai.com/api/docs/guides/images-vision) says what `low` stops at for its other models and doesn't name `gpt-6-luna`, and for some of them `low` counts for more than `high`. So a still sets aside as much as a picture until Unit C measures one. A call over 272,000 tokens [costs twice as much](https://developers.openai.com/api/docs/models/gpt-6-luna), and we count that.
 2. In one short transaction, under the lock that guards the limit, add an `AiHold` row only if `spent + every hold + this one` is within the limit. Spent and holds are read in one statement, so a call that ends in that moment is never missed.
 3. Make the call.
 4. Write the real cost and remove the hold, together.
@@ -422,7 +422,8 @@ The person who posted never notices. Their post is already up.
 | 401 or 403, a bad key, or 404, a model it can't use | The same |
 | 400 that names the part of our call that was wrong | Our own mistake. Close it, and count it in Our AI |
 | 400 for a rule of theirs, or `invalid_prompt`, or a refused question | A refusal: section 5 |
-| 400 for a picture it can't open, or that doesn't say why | Not sure. Staff look |
+| 400 for a picture or a clip, with no reason we know | A refusal too. OpenAI may block a picture and give no code, so the owner sees it before anyone else |
+| 400 for a picture it says it can't open, or for words, with no reason | Not sure. Staff look |
 | An answer we can't read | The same |
 
 Both kinds of 429 look alike, so we read `error.code`. `rate_limit_exceeded` and `slow_down` mean too fast. `credit_balance_exhausted` and the codes ending in `_spend_limit_exceeded` mean money ([Rate limits](https://developers.openai.com/api/docs/guides/rate-limits)). OpenAI says `invalid_prompt` "can mean a policy block or an input error", and that a 400 may come with no code ([Error codes](https://developers.openai.com/api/docs/guides/error-codes#fix-http-400-errors)). We never read its message.
