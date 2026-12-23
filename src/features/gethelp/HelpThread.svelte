@@ -137,7 +137,7 @@
         {/if}
       </footer>
       {#if !writing && thread.waiting}
-        <a class="help" href={resolve("/help")}>{t.waitingHint}</a>
+        <a class="help" href={resolve("/(public)/help")}>{t.waitingHint}</a>
       {/if}
     {/if}
   </div>

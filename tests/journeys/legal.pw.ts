@@ -34,15 +34,18 @@ async function postHogLeftovers(page: Page): Promise<string[]> {
   return [...cookies, ...stored].filter((name) => /^(__)?ph_/.test(name));
 }
 
-/** The reading pages are drawn without the app's menu (site.html #privacy, #cookiep), at every size. */
+/** The reading pages stand in the public pages' frame, without the app's menu, at every size. */
 async function noMenu(page: Page): Promise<void> {
   await expect(page.locator("nav.menu")).toHaveCount(0);
 }
 
+/** The word Ruken, in the menu on a computer and in the top row elsewhere. */
+const toHome = (page: Page) => page.locator('[data-public-frame] a[href="/"]:visible').first().click();
+
 test("the Privacy page opens with its short version and names Sentry and PostHog", async ({ page }) => {
   await openApp(page, "/privacy");
   await expect(page.getByRole("heading", { level: 1, name: legal.privacy.title })).toBeVisible();
-  await expect(page.getByRole("banner").getByText(legal.privacy.title)).toBeVisible();
+  await expect(page).toHaveTitle(legal.privacy.title);
   await expect(page.getByRole("heading", { name: site.longRead.shortVersion })).toBeVisible();
   for (const line of legal.privacy.short) await expect(page.getByText(line)).toBeVisible();
   await noMenu(page);
@@ -179,7 +182,7 @@ test("V1's old cookie yes shows both switches off", async ({ page }) => {
   await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "closed");
   await expect(breaks(page)).not.toBeChecked();
   await expect(likes(page)).not.toBeChecked();
-  await page.getByRole("button", { name: words.common.back }).click();
+  await toHome(page);
   await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "open");
   await waitForState(page.locator(".notice"), "choices");
   await expect(breaks(page)).not.toBeChecked();
@@ -189,7 +192,7 @@ test("V1's old cookie yes shows both switches off", async ({ page }) => {
 test("Cookies remembers a saved choice after client navigation", async ({ page }) => {
   await openApp(page, "/cookies");
   await flip(page, breaks(page));
-  await page.getByRole("button", { name: words.common.back }).click();
+  await toHome(page);
   await expect(page).toHaveURL(/\/$/);
   await page.goBack();
   await expect(breaks(page)).toBeChecked();

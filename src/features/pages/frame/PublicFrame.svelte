@@ -14,9 +14,11 @@
   import { publicMenu } from "./menu.ts";
 
   const w = pickPublicWords(getWords().locale);
-  let { path, signedIn, children, menu = publicMenu(w), sample }: {
+  let { path, next, signedIn, children, menu = publicMenu(w), sample }: {
     /** The page's own address. */
     path: string;
+    /** Where signing in leads, when it isn't back to this page. */
+    next?: string;
     signedIn: boolean;
     children: Snippet;
     menu?: ReturnType<typeof publicMenu>;
@@ -30,7 +32,7 @@
 
   const rooms = $derived(menu.lines.map((line) => ({ ...line, id: line.href, count: 0 })));
   const more = $derived({ label: w.menu.more, open: start === "more", parts: menu.more });
-  const signIn = $derived(signedIn ? undefined : `/sign-in?next=${encodeURIComponent(path)}`);
+  const signIn = $derived(signedIn ? undefined : `/sign-in?next=${encodeURIComponent(next ?? path)}`);
   // Not named `foot`: Wrangler's bundler lifts the snippet of that name over it, and the page fails on the server.
   const smallPrint = $derived([
     { label: w.menu.help, href: "/help" }, { label: w.menu.terms, href: "/terms" },
@@ -94,6 +96,8 @@
   .skip:focus-visible { position: fixed; top: var(--space-2); left: var(--space-2); display: flex; align-items: center; width: auto; height: auto; min-height: var(--target-small); padding: 0 var(--space-4); border-radius: var(--radius-chip); background: var(--felt-raised); opacity: 1; }
   .page { display: flex; flex-direction: column; min-width: 0; min-height: calc(100vh - var(--site-row)); }
   .body { flex: 1; width: 100%; max-width: calc(var(--page-width) + 2 * var(--edge)); margin: 0 auto; padding: 2rem var(--edge) var(--site-gap); }
+  /* A message in place of a page (nothing here, it didn't load) keeps its button on the first screen, above the foot. */
+  .body > :global(section[data-state="message"]) { min-height: 50vh; padding: var(--space-4) 0; }
   .body:focus { outline: none; box-shadow: none; }
   .page :global(:is(a, button, summary, input, textarea, select, [tabindex])) { scroll-margin-block: calc(var(--site-row) + var(--space-3)) var(--space-4); }
 
@@ -117,6 +121,7 @@
   @media (max-width: 37.5rem) and (orientation: portrait) { .body { padding-top: var(--space-5); } }
   @media (max-width: 62.49rem) and (max-height: 31.25rem) and (orientation: landscape) {
     .body { padding-top: var(--space-5); }
+    .body > :global(section[data-state="message"]) { gap: var(--space-2); min-height: 0; padding-block: 0; }
     .join { grid-template-columns: 1fr auto auto; align-items: center; gap: 0 var(--space-4); }
     .join :is(b, p) { grid-column: 1; }
     .join a { grid-row: 1 / span 2; padding-inline: var(--space-5); }

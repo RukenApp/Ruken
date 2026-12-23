@@ -8,6 +8,7 @@ import { match as post } from "./post.ts";
 import { match as limit } from "./limit.ts";
 import { match as question } from "./question.ts";
 import { match as story } from "./story.ts";
+import { match as stray } from "./stray.ts";
 
 export const params = defineParams({
   article: value => article(value) ? value : undefined,
@@ -19,4 +20,5 @@ export const params = defineParams({
   limit: value => limit(value) ? value : undefined,
   question: value => question(value) ? value : undefined,
   story: value => story(value) ? value : undefined,
+  stray: value => stray(value) ? value : undefined,
 });

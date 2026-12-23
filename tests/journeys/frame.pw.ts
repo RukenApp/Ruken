@@ -83,7 +83,8 @@ test("the stand-in gamepad reaches every control", async ({ page }) => {
 
 test("the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it", async ({ page }) => {
   await plugInPad(page);
-  await openApp(page, "/missing");
+  // A staff address that isn't there keeps the app's own frame for a visitor, with one button in it.
+  await openApp(page, "/staff/missing");
   // The pad is read by the page's script, so a press before it has started is not seen.
   await pageHasSettled(page);
   const card = page.getByRole("dialog", { name: words.pad.helpTitle });
@@ -213,8 +214,8 @@ test("an open gamepad help card that missed its drawing gets it when the connect
 test("Back from an external entry stays in Ruken in any language", async ({ page }) => {
   await plugInPad(page);
   await page.goto("data:text/html,Outside");
-  await openApp(page, "/privacy");
+  await openApp(page, "/search");
   await page.locator("[data-pad-back]").evaluate((el) => el.setAttribute("aria-label", "Volver"));
   await pressPad(page, PAD.b);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/feed$/);
 });
