@@ -31,6 +31,8 @@ type Finding = { verdict: "fine" | "no" | "unsure"; sure: number };
 /** One call through a port, its cost in micros (a millionth of a dollar). Only the writer is asked a question: a member's words sent to a checker are never kept. */
 export type NewAiCall = Subject & { at: Date; adapter: string; purpose: string; costMicros: number; answer?: string } & (
   | ({ port: "decisions" | "pictures" | "links" } & Finding)
+  // One that gave no answer we could use. It may have cost something all the same.
+  | { port: "decisions"; verdict?: never; sure?: never }
   | { port: "writer"; askedById?: string; question?: string }
 );
 

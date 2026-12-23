@@ -17,5 +17,5 @@
 <style>
   section { display: grid; gap: var(--space-4); }
   section > p { margin: 0; }
-  div { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
+  div { display: grid; align-items: start; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
 </style>

@@ -3,6 +3,7 @@ import { GAMES, seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
 import { createChecks } from "../../../src/features/checks/checks.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { lookAtCases } from "../../../src/features/staff/staff.ts";
+import { load } from "../../../src/routes/staff/games/[slug]/+page.server.ts";
 import { createFakeDecisions, type Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -189,6 +190,11 @@ it("gives the ask to a person and never sends the game back again itself", async
   await sendNewFiles();
   await look();
   await ask(live.slug, "  It has no ads.  ");
+  // It waits again as it was, so staff see at once what the AI found, and that the AI sent it back.
+  const params = { slug: live.slug }, staff = { userId: rae, sessionId: "rae-staff", job: "checker", ticks: [], firstWeek: false, solo: false };
+  const { view } = await inside<{ view: object }>(() => load({ url: new URL("https://example.test"), params,
+    locals: { root: root(createFakeDecisions()), viewer: { userId: rae, ageBand: "adult" }, staff } } as never) as never);
+  expect(view).toMatchObject({ asked: { words: "It has no ads.", byAi: true }, ai: { state: "sure", verdict: "no", saw: "ads" } });
   const review = await db.gameReview.findFirstOrThrow({ where: { gameId: live.id, decision: "sent_back" } });
   expect(await db.appeal.findFirstOrThrow({ where: { subjectId: review.id } }))
     .toMatchObject({ userId: maker, subjectKind: "game", words: "It has no ads.", firstCallById: null, decidedAt: null });
@@ -196,7 +202,7 @@ it("gives the ask to a person and never sends the game back again itself", async
   await expect(ask(live.slug)).rejects.toMatchObject({ status: 409 });
   await look();
   expect(await sentBack()).toBe(1);
-  expect(await checks(c => c.asked(live.id))).toBe("It has no ads.");
+  expect(await checks(c => c.asked(live.id))).toEqual({ words: "It has no ads.", byAi: true });
   // The AI still says what it found. A person decides.
   const game = await checks(c => c.gameForReview(rae, live.slug)), seen = game.changedAt?.toISOString();
   clock.advance(1000);

@@ -105,12 +105,12 @@ it("asks once about a game that was sent back, which waits again as it is for a 
 
   // It waits in To check and nowhere else. Theo reads it there and can't answer it.
   expect([await room("rae"), await answer("rae", (await lastAsk()).id, "change")]).toEqual([[], 409]);
-  expect(await gameCase("theo")).toEqual({ asked: "It has no ads.", own: null, waiting: false, canRemove: true, rest: "let_in_first" });
+  expect(await gameCase("theo")).toEqual({ asked: { words: "It has no ads.", byAi: false }, own: null, waiting: false, canRemove: true, rest: "let_in_first" });
   for (const order of [{ do: "accept" }, { do: "send-back", parts: [{ part: "files", reason: "ads" }] }])
     expect(await decide("theo", live.slug, order), order.do).toBe(404);
   expect([await told(), (await lastAsk()).decision]).toEqual([[], null]);
 
-  expect(await gameCase("rae")).toEqual({ asked: "It has no ads.", own: null, waiting: true, canRemove: true, rest: null });
+  expect(await gameCase("rae")).toEqual({ asked: { words: "It has no ads.", byAi: false }, own: null, waiting: true, canRemove: true, rest: null });
   expect(await decide("rae", live.slug, { do: "accept" })).toBe(200);
   expect(await gameOf(live.id)).toMatchObject({ state: "live", livePullId: NEW_FILES });
   expect(await lastAsk()).toMatchObject({ decision: "changed", decidedById: "rae", doneAlone: false });
@@ -135,7 +135,7 @@ it("lets whoever sent it back answer while nobody else could, and says so", asyn
   await sendBack("theo");
   await ask(live.slug);
   await db.staffMember.update({ where: { userId: "rae" }, data: { pausedAt: new Date() } });
-  expect(await gameCase("theo")).toMatchObject({ asked: "It has no ads.", own: null, waiting: true, rest: null });
+  expect(await gameCase("theo")).toMatchObject({ asked: { words: "It has no ads.", byAi: false }, own: null, waiting: true, rest: null });
   expect(await decide("theo", live.slug, { do: "accept" })).toBe(200);
   expect(await lastAsk()).toMatchObject({ decision: "changed", decidedById: "theo", doneAlone: true });
   expect((await lines(live.id)).at(-1)).toMatchObject({ action: "game.let_in", doneAlone: true });
