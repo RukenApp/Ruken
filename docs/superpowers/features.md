@@ -596,6 +596,12 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Age, a block, a game that left, one query, and no trace of a store while buying is off: `tests/features/store/store.pg.ts`.
 - Every state at the four layouts: the stories of `Games/Store`, checked by `tests/stories/store.pw.ts` and the catalogue.
 
+### E1. Buying: the server
+
+- No journey yet: the card that buys comes with E2. Nobody is charged twice, or charged without the extra, or given it unpaid, whatever the provider answers and in which order, with two tabs, a new price, a leaving buyer or maker, and two makers buying from each other at once: `tests/features/store/buying.pg.ts`.
+- No lock is held while the provider is asked, and nothing at all is written while buying is off. The same file.
+- Who may ask, from where and in what shape, and that no price is taken: `tests/features/store/buy-route.test.ts`.
+
 ### J. Leaving
 
 - No journey changes. Of a buyer who leaves, only their sales and what may still be paid are kept, and those name nothing but the emptied account: `tests/features/accounts/store-purge.pg.ts`.

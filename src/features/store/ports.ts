@@ -13,3 +13,10 @@ export interface StorePayments {
    */
   pay(sessionId: string, how: Pay, key: string): Promise<{ paid: PaidEvent } | { refused: "declined" | "wallet_no" } | { unsure: true }>;
 }
+
+/** What a press of Pay sends. `version` is the extra as the card showed it, and there is never a price in it. */
+export type BuyAsk = Pay & { version: number };
+/** What the card shows after it. `changed` and `unsure` bring the version and the price of what would be paid. */
+export type Bought =
+  | { state: "yours" | "declined" | "wallet-no" | "ask-help" | "gone" | "paused" | "sign-in" | "join" | "age-check" }
+  | { state: "changed" | "unsure"; version: number; priceCents: number };

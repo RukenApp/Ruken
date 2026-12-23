@@ -223,23 +223,22 @@ export interface StorePayments {
 
 `POST /api/extras/[extra=id]/buy`:
 
-1. **Check.** The strict Origin guard, a signed-in viewer, the shape, and the limit `api:buy:<userId>` (10 a minute). Buying `off` or `paused` ends here: no row is written and no provider is called.
+1. **Check.** The strict Origin guard, a signed-in viewer, the shape, and the limit `api:buy:<userId>` (10 a minute). Buying `off` or `paused` ends before the limit is counted, `off` with `404`: no row of any kind is written and no provider is called.
 2. **Open** (one transaction). Lock the buyer's `User` row `FOR UPDATE`, as `complete()` does. Then, in this order:
    - Already owned: answer `yours`.
    - A `paying` checkout for this person and extra: **that one is finished first**, even if the price changed, the extra left the store or the person could no longer start a new purchase. If the request's `version` is not that checkout's, answer `unsure` with its version and price and call nobody, so the card never takes an amount it did not show.
    - Otherwise read `GameExtra` and its game again and apply `onSale` and `buyStep`. If `version` is not the one on the row, answer `changed` with the new price; nothing is charged.
    - Use the person's `open` checkout for this version, or make one with `priceCents` copied from the row. An `open` one for an older version is `closed` first. The request never carries a price.
-3. **Get a session**, outside any transaction, when the checkout has none: `open()`, then save `providerSessionId` where it is still null. Two tabs get the same session for the same checkout.
-4. **Start** (one transaction). Lock the `User` row, then read the checkout again.
+3. **Get a session**, outside any transaction, when the checkout has none: `open()`, then save `providerSessionId` where it is still null. Two tabs get the same session for the same checkout. An error here, or no answer in time, is `unsure` too: the server can't always tell that nobody was paying, and the retry goes on with the same checkout.
+4. **Start** (one transaction). Lock the `User` row, look again whether the extra is owned (a late payment of an older checkout may have settled during step 3) and answer `yours` if it is, then read the checkout again.
    - `open`: move it to `paying`.
    - `paying`: another tab started it, so go on with it.
-   - `paid`: answer `yours`.
    - **`closed` or gone: pay nothing**, and answer `changed` with today's price, or that it isn't on sale.
 
    The attempt used in step 5 is the one read here, never one read earlier.
 5. **Pay**, outside any transaction, with the key `<checkout id>:<attempt>`.
    - `paid`: settle.
-   - `refused`: under the `User` lock, put the row back to `open` and add one to `attempt`, only where it is still `paying` on this attempt, so two tabs count one decline once. If the buyer's account is `deleted` by then, delete the checkout instead: the purge has run and nothing else would (section 9.3).
+   - `refused`: under the `User` lock, answer `yours` if the extra is owned by now, because an event settled it before this answer came. Otherwise put the row back to `open` and add one to `attempt`, only where it is still `paying` on this attempt, so two tabs count one decline once. If the buyer's account is `deleted` by then, delete the checkout instead: the purge has run and nothing else would (section 9.3).
    - `unsure`, a thrown error or no answer in time: the row stays `paying` and the card is `unsure`.
 6. **Settle** (one function, `settle(event)`). Keep the event in `WebhookInbox` first, on its unique `deliveryId`. Then in one transaction: lock the inbox row, and if `processedAt` is set write nothing and answer what it left, `yours` or the kept reason; find the checkout by `providerSessionId`, never by a user id in the event; lock that buyer's `User` row `FOR NO KEY UPDATE`; **only then** look whether they own the extra, and check the amount; lock the game's row `FOR KEY SHARE` and read its maker from it; add the `ExtraPurchase`, with that maker in `makerUserId`; mark the checkout `paid` and the event processed.
 
@@ -247,7 +246,7 @@ export interface StorePayments {
 
 **Whose lock.** Steps 2 and 4 lock the `User` row only while its status is `active`, as `complete()` does, so someone who has asked to leave starts no payment. Taking a decline and settling lock it **whatever its status**: with `complete()`'s filter, a leaver's late payment would find nobody and be lost.
 
-The database holds the promise too: `ExtraPurchase` is unique on `(userId, extraId)`, on `checkoutId` and on `providerPaymentId`, and `ExtraCheckout` allows one `open` or `paying` row for each person and extra. Its foreign keys hold a sale to its checkout's buyer, extra and price, and to its extra's game. An event whose person already owns the extra, whose amount is wrong, or whose session nobody knows writes no purchase and keeps its reason in `WebhookInbox.error`, for a person to look at. Because settling takes the `User` lock before it looks, two events for one person and extra wait for each other, and the second keeps its reason instead of failing on the unique key. Every path locks the inbox row before the `User` row and never the other way round. The game's lock comes before the sale because the sale's own foreign keys would take the maker's `User` row first and the game's after it, and a purge of that maker takes them the other way round (section 9.3). The buyer's lock is `FOR NO KEY UPDATE`: it still makes two settlements for one buyer, and a purge of that buyer, take turns, but it lets another sale name them as its maker. With `FOR UPDATE`, two makers buying each other's extras at once would each hold their own row and wait for the other's. A payment that arrives for a checkout that is `open` or `closed` settles as well: the person paid, so it is theirs.
+The database holds the promise too: `ExtraPurchase` is unique on `(userId, extraId)`, on `checkoutId` and on `providerPaymentId`, and `ExtraCheckout` allows one `open` or `paying` row for each person and extra. Its foreign keys hold a sale to its checkout's buyer, extra and price, and to its extra's game. A provider may tell of one payment in two events with two delivery ids: the second is marked done with no reason. An event whose person already owns the extra by another payment, whose payment is already in another sale, whose amount is wrong, or whose session nobody knows writes no purchase and keeps its reason in `WebhookInbox.error`, for a person to look at. Because settling takes the `User` lock before it looks, two events for one person and extra wait for each other, and the second keeps its reason instead of failing on the unique key. Every path locks the inbox row before the `User` row and never the other way round. The game's lock comes before the sale because the sale's own foreign keys would take the maker's `User` row first and the game's after it, and a purge of that maker takes them the other way round (section 9.3). The buyer's lock is `FOR NO KEY UPDATE`: it still makes two settlements for one buyer, and a purge of that buyer, take turns, but it lets another sale name them as its maker. With `FOR UPDATE`, two makers buying each other's extras at once would each hold their own row and wait for the other's. A payment that arrives for a checkout that is `open` or `closed` settles as well: the person paid, so it is theirs.
 
 **A wrong amount has an end.** The checkout stays `paying`, so no second payment can start, and every retry gets the same answer: the card says `Something went wrong with this payment. Ask Help.` (proposed words). Sorting it out belongs to paid launch (Gate 3).
 
@@ -791,7 +790,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | `prisma/`, `tests/scripts/rollback/`, `tests/scripts/slice9-migrations.pg.ts`, `tests/support/migrations.ts` | A |
 | `tests/architecture.test.ts` | B1; then J, K1, L1, M1, M2, K2, L2, M3 (their own names on rule 3's list and nothing else) |
 | The barrels: `src/features/store/store.ts`, `store.browser.ts`, `src/features/kit/kit.ts`, `kit.browser.ts` | B1; D adds `tileOf`, `pageOf` and `failedStore` to `store.browser.ts`, for the stories |
-| `src/features/store/ports.ts`, `payments.ts`, `fake-payments.ts`, `take-home.ts`; `src/features/games/codes.ts`, `games.ts`, `games.browser.ts` | B1 |
+| `src/features/store/ports.ts`, `payments.ts`, `fake-payments.ts`, `take-home.ts`; `src/features/games/codes.ts`, `games.ts`, `games.browser.ts` | B1; E1 adds `BuyAsk` and `Bought`, what the card sends and is told, to `ports.ts` |
 | `src/lib/words/store/`, `src/lib/words/selling/` | B1; a later unit changes a word only with the review saying so |
 | `scripts/seed-store.ts`, `scripts/seed-preview.ts`, `tests/scripts/seed.pg.ts`, `seed.test.ts` | B2, P |
 | `static/kit.js`, `src/features/play/bridge.ts`, `tests/support/sample-game/`, `src/features/gamefiles/scan.ts`, `fake-github.ts`; `tests/features/play/local-gate.ts`, `bridge.test.ts`, `tests/features/gamefiles/scan.test.ts`, `tests/journeys/play-edges.pw.ts`, `tests/journeys/site/store-budget.pw.ts` | C |
