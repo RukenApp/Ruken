@@ -1,9 +1,10 @@
+import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty, fingerprint, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { caseView } from "../case.ts";
 import { may, type Power } from "../jobs.ts";
-import { answersOf, callOf, callsOf, keepAnswer, linesCalled, lookOver, openCases, pastCases, pressOnce, stillHere, teamMember, type PastCase, type Standing } from "../repository.ts";
+import { answersOf, callOf, callsOf, keepAnswer, linesCalled, lookOver, openCases, pastCases, pressOnce, stillHere, teamMember, wordsOf, type PastCase, type Standing } from "../repository.ts";
 import { PRACTICE_CALLS, type PracticeAnswer, type PracticeCase, type PracticeView, type WeekView } from "./first-week.browser.ts";
 import { personRoom, refuse, staying, whyIn } from "./people.ts";
 import { roomLines, tooMany } from "./record.ts";
@@ -11,6 +12,8 @@ import type { Access, PressRun } from "./shell.ts";
 
 /** How many past cases a first week asks for (staff spec, section 7.6: proposed). */
 const PRACTICE = 20;
+/** Only a game that was let in has a day it came out, so this row would give the team's call away. */
+const RELEASE = pickMakerWords("en").checks.parts.release[0];
 
 /** How someone's practice is going, and the cases they have left. Their own job and ticks say which cases those are. */
 async function practiceOf({ id, job, ticks }: Pick<Standing, "id" | "job" | "ticks">) {
@@ -25,10 +28,13 @@ export async function weekRoom(access: Access, id: string): Promise<WeekView> {
   const { answers, score } = await practiceOf(found), calls = person.firstWeek ? await callsOf(id) : [];
   const lines = await roomLines(calls.map(({ line }) => line)), slugs = await openCases(calls.flatMap(({ line }) => line.subjectKind === "game" ? [line.subjectId!] : []));
   const cases = person.own ? [] : await linesCalled(answers.map(({ caseRef }) => caseRef)), abouts = await roomLines(cases);
+  // Whoever looks over a call sees what it was about. The person's own page never repeats it, and nor does one already looked over.
+  const { staff } = access, looks = person.firstWeek && !person.shut && may(staff.job, staff.ticks, "reports");
+  const posts = await wordsOf(looks ? calls.flatMap(({ line, look }) => look ? [] : [line]) : []);
   return {
     person, practice: score,
     answers: person.own ? [] : answers.map(({ caseRef, call, teamCall }) => ({ id: caseRef, call, team: teamCall, about: abouts.find(line => line.id === caseRef)?.about ?? null })),
-    calls: calls.map(({ line: { id, subjectId }, look }, i) => ({ id, look, line: lines[i]!, href: slugs.has(subjectId!) ? "/staff/games/" + slugs.get(subjectId!) : null })),
+    calls: calls.map(({ line: { id, subjectId }, look }, i) => ({ id, look, line: lines[i]!, post: posts.get(id), href: slugs.has(subjectId!) ? "/staff/games/" + slugs.get(subjectId!) : null })),
   };
 }
 
@@ -41,9 +47,15 @@ export const decideLookOver: PressRun = async (access, { agreed, why: typed, ...
   const why = agreed === false ? whyIn(typed) : undefined;
   if (typeof agreed !== "boolean" || why === null || agreed && typed !== undefined || Object.keys(rest).length) return empty(400);
   const kind = "staff-look-over", by = { actorId: userId, job: staff.job, doneAlone: false, why };
-  const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, { call: call.id, agreed, why: why ?? null }) }, staff, call.actorId, refuse(staying),
-    (tx, at) => lookOver(tx, at, by, call, agreed, touch)));
-  return !answer.ok ? answer : await stillHere(staff) ? Response.json(await weekRoom(access, call.actorId)) : empty(404);
+  try {
+    const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, { call: call.id, agreed, why: why ?? null }) }, staff, call.actorId, refuse(staying),
+      (tx, at) => lookOver(tx, at, by, call, agreed, touch)));
+    return !answer.ok ? answer : await stillHere(staff) ? Response.json(await weekRoom(access, call.actorId)) : empty(404);
+  } catch (cause) {
+    if (!(cause instanceof GameError) || cause.status !== 409) throw cause;
+    // Someone else was first, so the page comes back as it is now.
+    return await stillHere(staff) ? Response.json({ says: pickStaffWords("en").shell.fresh, now: await weekRoom(access, call.actorId) }, { status: 409 }) : empty(404);
+  }
 };
 
 /** A past case as a screen shows it, without the team's call. */
@@ -51,7 +63,7 @@ async function shown({ checks, userId }: Access, { id, about }: PastCase): Promi
   if (about.kind !== "game") return { id, ...about };
   const view = caseView(await checks.gameForReview(userId, about.slug), []);
   return { id, kind: "game", game: view.name, maker: view.maker, picture: view.clips[0]?.poster ?? view.pictures[0]?.src ?? null,
-    rows: view.rows.flatMap(({ title, value }) => value ? [{ title, value }] : []) };
+    rows: view.rows.flatMap(({ title, value }) => value && title !== RELEASE ? [{ title, value }] : []) };
 }
 const me = ({ staff, userId }: Access) => ({ id: userId, job: staff.job, ticks: staff.ticks });
 

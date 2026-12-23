@@ -30,7 +30,7 @@ export async function onStaff(db: Db, job: StaffJob, { ticks = [], ...more }: { 
 }
 
 /** One call in the record, a page left up unless it says otherwise. */
-export async function callBy(db: Db, actorId: string, line: { action?: string; subjectKind?: string; subjectId?: string; at?: Date } = {}) {
+export async function callBy(db: Db, actorId: string, line: { action?: string; subjectKind?: string; subjectId?: string; at?: Date; detail?: object } = {}) {
   const call = { actor: "person", job: "checker", room: "reports", at: at(), action: "report.page.leave_up", subjectKind: "page", subjectId: "seed-mod-maker" } as const;
   return (await db.staffRecord.create({ data: { ...call, ...line, id: id(), actorId } })).id;
 }
