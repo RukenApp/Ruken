@@ -55,7 +55,7 @@
   };
 </script>
 
-<StaffPage {onback} title={words.rooms.find} room="find" back="/staff/find" phase="ready" {blocked}>
+<StaffPage {onback} title={words.rooms.find} room="find" back="/staff/find" phase="ready" blocked={blocked && !refunding}>
   <h1>{view.name}</h1>
   <Tile title={w.about}>
     <p>{[view.handle && words.shell.address(view.handle), w.since(since)].filter(Boolean).join(" · ")}</p>

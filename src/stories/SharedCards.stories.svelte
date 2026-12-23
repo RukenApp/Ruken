@@ -126,8 +126,8 @@
 <Story asChild name="AppealCard, asked"><Stage><AppealCard open now="asked" /></Stage></Story>
 <Story asChild name="LookAgain, open"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="open" />{/await}</Stage></Story>
 <Story asChild name="LookAgain, too many"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="open" sample={{ open: true, typed: "I drew it myself.", now: "failed", problem: "You've asked us to look again too many times today. Try again tomorrow." }} />{/await}</Stage></Story>
-<Story asChild name="LookAgain, asked"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="asked" />{/await}</Stage></Story>
-<Story asChild name="LookAgain, kept"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="kept" />{/await}</Stage></Story>
+<Story asChild name="LookAgain, asked" tags={["display"]}><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="asked" />{/await}</Stage></Story>
+<Story asChild name="LookAgain, kept" tags={["display"]}><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="kept" />{/await}</Stage></Story>
 
 <Story asChild name="VerifiedInfoCard, maker tick"><Stage><VerifiedInfoCard open kind="maker" name="Pixel Fern" /></Stage></Story>
 <Story asChild name="VerifiedInfoCard, studio tick"><Stage><VerifiedInfoCard open kind="studio" name="Moss Works" /></Stage></Story>
