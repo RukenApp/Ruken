@@ -51,12 +51,31 @@ it("reads what a person can buy and has in one query, and nothing its maker took
   ]);
   expect(store.rows[0]).toEqual({
     id: storeId("seasontwo"), code: "season-2-pass", kind: "pass", name: "Season 2 pass", says: "Every level added this season, and a gold lily pad.",
-    priceCents: 499, version: 1, picture: "/media/pictures/teststore7/5eed000000000000.jpg", lastDay: "2099-12-31", owned: false, over: false,
+    priceCents: 499, version: 1, picture: "/media/pictures/teststore7/5eed000000000000.jpg", lastDay: "2099-12-31", owned: false, over: false, paying: null,
   });
   const stranger = (await read(null))!;
   expect(stranger.step).toBe("sign-in");
   expect(stranger.rows.some(row => row.owned)).toBe(false);
   expect(await read({ ...viewer, userId: maker })).toMatchObject({ step: "none" });
+}));
+
+it("shows a person the payment they started, also once the extra has left the store, and nobody else", () => inside(async () => {
+  const hats = { gameId_code: { gameId: id, code: "party-hats" } }, { id: extraId } = await database.prisma.gameExtra.findUniqueOrThrow({ where: hats });
+  const { id: checkout } = await database.prisma.extraCheckout.create({ data: { userId: buyer, extraId, extraVersion: 1, priceCents: 99, provider: "fake",
+    providerSessionId: "started", state: "paying", openedAt: new Date(clock.epochMs()) } });
+  const paying = async (person: Viewer | null, options = open) => (await read(person, options))?.rows.find(row => row.code === "party-hats")?.paying;
+  try {
+    expect(await paying(viewer)).toEqual({ version: 1, priceCents: 99 });
+    expect(await paying(null)).toBeNull();
+    // Nothing can be finished while buying is off for everyone.
+    expect(await paying(viewer, { ...open, paused: true })).toBeNull();
+    await database.prisma.gameExtra.update({ where: hats, data: { offAt: new Date("2026-12-19T12:00:00Z") } });
+    expect(await paying(viewer)).toEqual({ version: 1, priceCents: 99 });
+    expect(await codes(null)).not.toContain("party-hats");
+  } finally {
+    await database.prisma.gameExtra.update({ where: hats, data: { offAt: null } });
+    await database.prisma.extraCheckout.delete({ where: { id: checkout } });
+  }
 }));
 
 it("follows the game page's own age rule", () => inside(async () => {

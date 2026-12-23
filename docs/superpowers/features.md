@@ -598,10 +598,21 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ### E1. Buying: the server
 
-- No journey yet: the card that buys comes with E2. Nobody is charged twice, or charged without the extra, or given it unpaid, whatever the provider answers and in which order, with two tabs, a new price, a leaving buyer or maker, and two makers buying from each other at once: `tests/features/store/buying.pg.ts`.
+- Nobody is charged twice, or charged without the extra, or given it unpaid, whatever the provider answers and in which order, with two tabs, a new price, a leaving buyer or maker, and two makers buying from each other at once: `tests/features/store/buying.pg.ts`.
 - No lock is held while the provider is asked, and nothing at all is written while buying is off. The same file.
 - Whatever ends or changes between opening a checkout and starting its payment stops it, and a payment already started is finished. The same file.
 - Who may ask, from where and in what shape, and that no price is taken: `tests/features/store/buy-route.test.ts`.
+
+### E2. Buying: the card
+
+- `tests/journeys/store/buy.pw.ts` › `a member buys an extra once`
+- `tests/journeys/store/buy.pw.ts` › `a payment whose answer was lost is there after a reload, and is paid once`
+- `tests/journeys/store/buy.pw.ts` › `a declined card takes nothing and can be tried again`
+- `tests/journeys/store/buy.pw.ts` › `a signed-out person signs in and comes back to the store`
+- `tests/journeys/store/buy.pw.ts` › `an extra is bought with keys alone`
+- `tests/journeys/store/buy.pw.ts` › `an extra is bought with a gamepad`
+- Every state at the four layouts, a double press, a lost or refused answer, a new price, crypto on this device and by scan, the maker's test, and the age check's way back: the stories of `Games/Buy`, checked by `tests/stories/buy.pw.ts` and the catalogue.
+- The machine against its drawing: `tests/lib/machines/arrows.test.ts`. A payment that was started, as the store reads it: `tests/features/store/store.pg.ts`. Join's way back: `tests/features/membership/routes.test.ts`.
 
 ### J. Leaving
 

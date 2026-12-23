@@ -37,6 +37,7 @@ export async function player(page: Page) {
     url: "http://localhost:4173", httpOnly: true }]);
   return {
     reports: () => db.gameReport.findMany({ where: { userId: id }, select: { reason: true, note: true } }),
+    bought: () => db.extraPurchase.findMany({ where: { userId: id }, select: { priceCents: true, extra: { select: { code: true } } } }),
     async cleanup() {
       try { await db.session.deleteMany({ where: { userId: id } }); }
       finally { await db.$disconnect(); }

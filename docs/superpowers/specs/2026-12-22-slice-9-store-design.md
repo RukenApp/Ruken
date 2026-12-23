@@ -178,23 +178,25 @@ One function, `buyStep()` in `shop.ts`, turns that into an answer: `card`, `sign
 
 | `mayPlay` says | What Buy does |
 |---|---|
-| `sign-in` | The sign-in card (`SignInAskCard.svelte`), with `next=/g/<game>/store` |
-| `join` | `/join?next=/g/<game>/store` |
-| `age-check` | The age check on `main` (`GrownUpGate.svelte`) |
+| `sign-in` | The sign-in card (`SignInAskCard.svelte`), with `next=/g/<game>/store?buy=<code>` |
+| `join` | `/join?next=/g/<game>/store?buy=<code>`. A member with such a `next` is sent on to it by `/join` and `/join/done` |
+| `age-check` | The age check on `main` (`GrownUpGate.svelte`), which comes back to `/g/<game>/store?buy=<code>&checked=1` |
 | `missing`, `not-out` | No store is drawn |
 | basis `own_game` | `none`: no Buy; the maker tries it in a test play (section 6.4) |
 
-After signing in or joining, the person is back at the store, not in a purchase. An account Ruken has paused reads as signed out (Slice 8 F), so it cannot buy.
+After any of them the person is back at the store with the card open on the same extra, as the mockup promises (`you go straight back to buying it`). It opens at the ways to pay, with nothing started. Someone who still has a turn to take, such as joining after signing in, takes it next. An account Ruken has paused reads as signed out (Slice 8 F), so it cannot buy.
 
 ### 3.2 The card
 
-`BuyCard.svelte` gains three lines and keeps its look: what players get, `Moss Runner opened this.`, and `This can't be refunded.` beside `Coinflow keeps your card safe.` They come in as props from `src/lib/words/store/`, because the card's own words are in `en.ts`, which gains nothing. The machine gains a way out of `offline` (`retry`, `otherCard`) and two new states. **`unsure`** is reached from `paying`, `walletWaiting` and `walletScan`, and left by `retry` to `paying`. **`askHelp`**, for a wrong amount, is reached from the same three and ends there. `walletNo`, a dead end on `main`, gains `retry` (to `walletPick`) and `otherCard` (to `formLoading`, because someone who chose crypto has no card form open yet), and `walletScan` gains the way to `walletNo` that `walletWaiting` has. The drawing in `map/components.md` and `arrows.test.ts` change with it. Join uses the same machine; it only gains arrows, so nothing there changes. Everything else drawn is there: Apple Pay and Google Pay, a card, `Pay with crypto` (that wording is the owner's), the total, `Paying`, declined, wallet said no.
+`BuyFlow.svelte` wires the card to the machine and to `POST /api/extras/[extra=id]/buy`, and loads on the tap. `BuyCard.svelte` gains three lines and keeps its look: what players get, `Moss Runner opened this.`, and `This can't be refunded.` beside `Coinflow keeps your card safe.`, in the row of buttons that never scrolls away. They come in as props from `src/lib/words/store/`, because the card's own words are in `en.ts`, which gains nothing. The machine gains a way out of `offline` (`retry`, `otherCard`) and two new states. So `offline` is reached from `walletWaiting` and `walletScan` too. **`unsure`** is reached from `paying`, `walletWaiting` and `walletScan`, and left by `retry` to `paying`. **`askHelp`**, for a wrong amount, is reached from the same three and ends there. `walletNo`, a dead end on `main`, gains `retry` (to `walletPick`) and `otherCard` (to `formLoading`, because someone who chose crypto has no card form open yet), and `walletScan` gains the way to `walletNo` that `walletWaiting` has. So does `paying`, for a wallet's payment that is asked about again. The drawing in `map/components.md` and `arrows.test.ts` change with it. Join uses the same machine; it only gains arrows, so nothing there changes. Everything else drawn is there: Apple Pay and Google Pay, a card, `Pay with crypto` (that wording is the owner's), the total, `Paying`, declined, wallet said no.
 
 - One main button, `Pay $2.99`.
 - Paid: `Frog Island is yours`, the maker's line of what they get, `Play it now`, `Back to the store`.
 - No saved cards: that needs a real provider. The mockup's `We'll keep this card for next time.` is not shown.
-- While `paying` there is no close button.
-- **Never say nothing was taken when we don't know.** The drawn line `No connection, so nothing was taken.` shows only when the device was offline before the request left. If the request left and no answer came back, the card is `unsure`: `We couldn't tell if that went through. Try again: you won't pay twice.` (proposed words). The browser sends no key and has nothing to remember: the server finishes the payment it already started (section 3.4), so the retry says `Frog Island is yours` if the first one landed. The total on an `unsure` card is always the amount that payment was started for.
+- While `paying`, or while a wallet's answer is on its way, the card can't be closed.
+- **Ruken asks for no card details.** Until Coinflow's own form is in, two test cards stand in its place, one that works and one that is turned down, and two buttons stand for the wallet. Only their outcome is sent.
+- **Never say nothing was taken when we don't know.** The drawn line `No connection, so nothing was taken.` shows only when the device was offline before the request left, and no earlier press may have taken the money. If the request left and no answer came back, or the answer was a `429`, a `500` or anything else that says nothing of the money, the card is `unsure`: `We couldn't tell if that went through. Check again to finish it: you won't pay twice.` (proposed words). Its one button is `Check again`; no way to pay is offered beside it. The browser sends no key and has nothing to remember: the server finishes the payment it already started (section 3.4), so the retry says `Frog Island is yours` if the first one landed. The total on an `unsure` card is always the amount that payment was started for.
+- **Coming back shows the truth of the first payment.** The address keeps `?buy=<code>`, and the store's one query also reads the person's own `paying` checkout, its version and price. So after a reload, or once the card was left, the card opens as `Frog Island is yours` or as `unsure`, never at the ways to pay. A row with such a payment keeps its Buy button, with the started price, though the extra was taken out since.
 
 ### 3.3 The payments port
 
@@ -638,7 +640,7 @@ Each rule has a mutation that makes it fail.
 |---|---|
 | `data-store="tile"`, `"page"` | `ready`, `none` (the page only), `paused`, `store-off`, `failed`; nothing is drawn while buying is `off`, and no tile while there is nothing in it |
 | `data-extra` (one row) | `buy`, `owned`, `season-over`, `price-only` (paused, or the maker's own game) |
-| `BuyCard` | the payment machine's states |
+| `BuyCard` | the payment machine's states; `gone` and `paused` stand on a small card of their own |
 | `data-extras` (while playing) | `loading`, `ready`, `failed` |
 | `data-play-note` | `hidden`, `achievement`, `new`, `owned` |
 | `data-you="owned"` | `ready`, `empty`, `failed` |
@@ -766,7 +768,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **C** | `static/kit.js`; `gameBridge().read`; `sound` through `GameFrame.svelte` and the ready lines of `PlayScreen.svelte`; `scan.ts` and the kit's address; the sample game on the kit and `previewFile()`; the three tests that change with them; `store-budget.pw.ts` with `main`'s numbers | — | 750; budget test apart | `kit.js` in a fake window; each refusal of 4.2; ready with `sound` true, false and missing; the script line, and five addresses like it, through `scanFiles`; every play journey still green |
 | **D** | `storeOf`, `onSale`, `buyStep`, `ownedCodes`; the tile and its slot files in `src/routes/g/[slug]/`; the store page with every state of 2.1; nothing at all while `off` | B1, B2 | 800; tile / page | unit test of each clause of `onSale` and each answer of `buyStep`; `.pg.ts` for age, block, take-down and one query; with `off`, the game page's data holds no extra, the store page is `404` and `ownedCodes` still answers; stories at four layouts; axe |
 | **E1** | `buying.ts`; `POST /api/extras/[extra=id]/buy`; the checkouts and purchases in the players' repository | D, J | 750; settle apart | `.pg.ts` with a provider that remembers keys and counts charges: two tabs at once, a price change while an answer is lost, a checkout closed by another tab, or purged, between steps 2 and 4 and never paid, a stop after `paying`, one decline seen by two tabs, an event twice, two events for one person and extra, a wrong amount and its retry, a payment that lands after the buyer has left, one refused after the buyer's account is `deleted`, which deletes that checkout and never puts it back to `open`, an unknown session, an extra taken out mid-purchase; the checkout's price is the one of the extra's version it names; the sale names the maker the game has at settlement, and still does after that maker's game has moved to `ruken-custodian`; settling locks the game's row before it adds the sale (section 3.4), so it and a purge of that maker at once both finish; two makers buying each other's extras at once, both settled and neither stuck; no lock held during `open` or `pay`; `off` writes nothing |
-| **E2** | `BuyCard.svelte` and `payment.ts` with their drawing; `BuyFlow.svelte`, with the test mode M3 turns on; the sign-in, join and age turns, for which `StoreView` in `rows.ts` gains `step`. Until E2 is in, Buy only adds `?buy=<code>` to the address and leads nowhere, on previews alone: production draws no store | E1 | 700; card / turns | the machine against its drawing; an `unsure` card shows the started payment's total; crypto lost, refused and tried again, on this device and by scan; `/join`'s stories unmoved; stories of each state; journeys, keys and pad |
+| **E2** | `BuyCard.svelte` and `payment.ts` with their drawing; `BuyFlow.svelte`, with the test mode M3 turns on; the sign-in, join and age turns, for which `StoreView` in `rows.ts` gains `step`. | E1 | 700; card / turns | the machine against its drawing; an `unsure` card shows the started payment's total; crypto lost, refused and tried again, on this device and by scan; `/join`'s stories unmoved; stories of each state; journeys, keys and pad |
 | **F** | `provenSession`; `kit/reports.ts` and `repository.ts`; `POST /api/play/report` for achievements; `reporter.ts`; `PlayNote.svelte`; retired ones on the game page; the player total counting `member` and `free_game` plays | B1, B2, C | 850; note apart | `.pg.ts`: another's session, an ended one, a code twice, test plays write nothing; the note at 49 and 50 players, with a maker's, a staff and a playtester's play beside them counting for nothing; journey with the sample game |
 | **G** | `GET /api/games/[slug]/extras`; `ExtrasList.svelte`, drawing rows it reads or, for M3, is handed; the `extras` panel; the owned codes, by calling `ownedCodes`; `ruken:owned`, `ruken:buy` and `ruken:buy-card`; the 10-second rule | E2, F | 800; list / the game's ask | a game asks and only the card opens; an ask while `off`, `paused` or by someone who may not buy opens nothing; bought in play, told in play; offline; the play budget; keys and pad |
 | **H** | `ownedExtras`; `you.owned`; `OwnedScreen.svelte` with rows | E1 | 350 | `.pg.ts`: a game gone, a blocked maker, an age raised, buying `off`; stories; journey |
@@ -810,12 +812,12 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | `src/features/games/GamePageScreen.svelte`; `src/features/store/StoreTile.svelte`, `StorePage.svelte`, `StoreFailed.svelte`, `ExtraRow.svelte` | D |
 | `src/routes/g/[slug]/` | D, E2, O |
 | `src/features/games/repository.ts` (`gamePage`), `page.ts`, `AchievementsList.svelte`, `src/lib/words/gamepage/` | F |
-| `src/features/store/shop.ts` | D, H |
-| `src/features/store/repository.ts` (players) | D, E1, H |
+| `src/features/store/shop.ts` | D, E2 (`paying`), H |
+| `src/features/store/repository.ts` (players) | D, E1, E2 (`paying`), H |
 | `src/features/store/selling-repository.ts`, `making.ts` | K1, M1, M2, K2, M3, O |
 | `src/features/store/buying.ts` | E1 |
 | `src/routes/api/extras/` | E1, O |
-| `src/features/store/BuyFlow.svelte`, `src/lib/ui/BuyCard.svelte`, `src/lib/machines/payment.ts`, `tests/lib/machines/arrows.test.ts`, `map/components.md` section 9 | E2 |
+| `src/features/store/BuyFlow.svelte`, `src/lib/ui/BuyCard.svelte`, `src/lib/machines/payment.ts`, `tests/lib/machines/arrows.test.ts`, `map/components.md` section 9; `src/stories/Buy.stories.svelte`; `src/routes/join/+layout.server.ts`, `src/features/membership/next.ts`, `src/features/games/GrownUpGate.svelte` and `src/routes/api/accounts/age-check/fake/`, each only to come back to the extra | E2 |
 | `src/features/membership/repository.ts`, `membership.ts` | B1, I1, I2 |
 | `src/features/membership/MembershipSettings.svelte`, `membership.browser.ts`, `fake-refunds.ts`; `src/routes/api/membership/`, `src/routes/settings/`, `src/features/accounts/settings.ts`, `SettingsScreen.svelte` | I1, I2 |
 | `src/features/accounts/repository.ts`, `deletion.ts` | J |
@@ -878,7 +880,7 @@ Every row is in merge order by the graph, so no two of its units are ever open a
 Under `## Store (slice 9)`:
 
 - the store: `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`, `a season that ended says so`, `a game with nothing to sell has no store on its page`
-- buying: `tests/journeys/store/buy.pw.ts` › `a member buys an extra once`, `a declined card takes nothing and can be tried again`, `a signed-out person signs in and comes back to the store`, `an extra is bought with keys alone`, `an extra is bought with a gamepad`
+- buying: `tests/journeys/store/buy.pw.ts` › `a member buys an extra once`, `a payment whose answer was lost is there after a reload, and is paid once`, `a declined card takes nothing and can be tried again`, `a signed-out person signs in and comes back to the store`, `an extra is bought with keys alone`, `an extra is bought with a gamepad`
 - playing: `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`, `a game opens the buy card and only the person can pay`
 - the kit: `tests/journeys/store/kit.pw.ts` › `a game loads the kit from Ruken's address and its Sound button works`, `a game that never took sound shows no Sound button`
 - achievements: `tests/journeys/store/achievements.pw.ts` › `a game reports an achievement and the note shows once`, `a retired achievement stays with those who earned it`
@@ -969,7 +971,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 5. **Anyone who can play the game now can buy its extras.** V1 said members only. V2 has free games, and refusing a free game's player would be odd. An ended membership keeps its extras, and playing a members' game needs joining again.
 6. **A maker can't buy their own extra.** They have the test play.
 7. **A price or words that changed since the page loaded stop the purchase** and show the new ones. The version says so, and every accepted change raises it.
-8. **The person comes back to the store after signing in or joining**, not into a payment, as V1 ruled.
+8. **The person comes back to the same extra after signing in, joining or the age check**, with the card open and nothing started. The approved mockup says so; V1 stopped at the store.
 9. **A game asking for the card is ignored for 10 seconds after the person closed one.** No source sets a number; it stops nagging without breaking a real button.
 10. **Test plays, playtests and staff plays keep nothing, and count for nothing.** A percent is players who earned it out of players who played: only `member` and `free_game` plays are in either number.
 11. **Makers see totals, never a row about one player.** V1 planned rows under a made-up name. No V2 screen draws them; totals keep the promise of "anonymous" more simply. Keeping one row for each person, event and day lets rows come later.
@@ -990,7 +992,9 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 26. **Limits**: 10 purchases a minute for each person; 60 achievements, stats and events a minute each for a play; 20 kit messages a second; 60 maker changes a minute; 10 membership changes an hour.
 27. **Proposed words** (Gate 6):
     - The Store room, while buying is `off`: `Players will see your store when buying opens.`
-    - A lost answer: `We couldn't tell if that went through. Try again: you won't pay twice.`
+    - A lost answer: `We couldn't tell if that went through. Check again to finish it: you won't pay twice.`, with `Check again` and `Checking`
+    - Before signing in to buy: `Then Frog Island stays with your account. After you sign in, you go straight back to buying it.` (the mockup's)
+    - In previews: `Pick a test card`, `A card that works`, `A card that's turned down`, `Say yes`, `Say no`
     - A wrong amount: `Something went wrong with this payment. Ask Help.`
     - Test: `This is a test. Nobody pays.`
     - A change while the card is open: `This extra changed since you opened it. Check it before you pay.` and `This isn't in the store any more.`

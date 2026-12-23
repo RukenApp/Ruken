@@ -44,14 +44,16 @@ export async function storeOf(slug: string, viewer: Viewer | null, { payments, p
   const game = await shelfOf(slug, viewer?.userId ?? null), now = new Date(clock.epochMs());
   if (!game?.ageRating || !sells(game, now) || !visibleAges(viewer).includes(game.ageRating)) return null;
   const state = game.storeOff ? "store-off" : paused ? "paused" : "open";
-  // After what is on sale comes what this person owns, though it was taken out or the store is off, and a season that is over, to say so.
+  // After what is on sale comes what this person owns or has started to pay for, though it was taken out or the store is off, and a
+  // season that is over, to say so.
   const sold = game.extras.filter(extra => onSale(extra, game, now));
-  const shown = [...sold, ...game.extras.filter(extra => !sold.includes(extra) && (extra.owned || !extra.offAt && !game.storeOff))];
+  const shown = [...sold, ...game.extras.filter(extra => !sold.includes(extra) && (extra.owned || extra.paying || !extra.offAt && !game.storeOff))];
   return {
     state, step: buyStep(state, game, viewer, now),
     rows: shown.map(extra => ({
       id: extra.id, code: extra.code, kind: extra.kind, name: extra.name, says: extra.says, priceCents: extra.priceCents, version: extra.version,
       picture: extra.pictureKey && "/media/" + extra.pictureKey, lastDay: extra.lastDay, owned: extra.owned, over: isOver(extra, now),
+      paying: paused ? null : extra.paying,
     })),
   };
 }
