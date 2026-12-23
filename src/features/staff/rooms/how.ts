@@ -1,2 +1,69 @@
-// Unit K fills this in.
-export {};
+import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+import { empty, fingerprint, keyed } from "../../actions/actions.ts";
+import { GameError } from "../../games/games.ts";
+import { may, ROOMS, type StaffJob, type Tick } from "../jobs.ts";
+import { changedPages, changeHow, pressOnce, stillHere, type HowChange } from "../repository.ts";
+import { HOW_LONGEST, stepsOf, type HowView } from "./how.browser.ts";
+import { refuse, staying } from "./people.ts";
+import type { Access, PressRun } from "./shell.ts";
+
+const { shell: words, how: { first } } = pickStaffWords("en");
+/** Each page's address and the room it is about. */
+const PAGES = { "to-check": "games", reports: "reports", held: "held", safety: "safety", "set-up": "set_up" } as const;
+type Slug = keyof typeof PAGES;
+const SLUGS = Object.keys(PAGES) as Slug[];
+const isPage = (slug: string | undefined): slug is Slug => slug !== undefined && Object.hasOwn(PAGES, slug);
+
+export const howTitle = (slug: string) => isPage(slug) ? first[PAGES[slug]].title : null;
+/** The pages about the rooms a job and its ticks open, which someone new reads first. */
+export const pagesFor = ({ job, ticks }: { job: StaffJob; ticks: readonly Tick[] }) =>
+  SLUGS.filter(slug => may(job, ticks, ROOMS[PAGES[slug]])).map(slug => ({ slug, title: first[PAGES[slug]].title }));
+
+/** Every page, opened at the one that was asked for, or at the first about a room of this person's. */
+export async function howRoom({ staff }: Access, asked?: string): Promise<HowView> {
+  if (asked !== undefined && !isPage(asked)) throw new GameError("", 404);
+  const rows = await changedPages(), mayChange = may(staff.job, staff.ticks, "handbook");
+  return {
+    open: asked ?? pagesFor(staff)[0]?.slug ?? SLUGS[0]!, mayChange, mayDecide: may(staff.job, staff.ticks, "owner"),
+    pages: SLUGS.map(slug => {
+      const { title, steps } = first[PAGES[slug]], row = rows.find(one => one.slug === slug);
+      return { slug, title, body: row?.body ?? steps.join("\n"), changed: row ? { at: row.changedAt.toISOString(), by: row.by } : null,
+        suggestion: mayChange && row?.suggestion || null };
+    }),
+  };
+}
+
+/** The change that was pressed, or null when it is none of them. */
+function readChange({ do: act, ...rest }: Record<string, unknown>): HowChange | null {
+  const only = (...names: string[]) => Object.keys(rest).length === names.length && names.every(name => Object.hasOwn(rest, name));
+  const { since: typed, body: text, suggestion } = rest, since = typeof typed === "string" && !Number.isNaN(Date.parse(typed)) ? new Date(typed) : null;
+  if (act === "edit" && only("body", "since") && (since || typed === null)) {
+    const body = typeof text === "string" && text.length <= HOW_LONGEST && !text.includes("\0") ? stepsOf(text).join("\n") : "";
+    return body ? { do: act, body, since } : null;
+  }
+  if (typeof suggestion !== "string" || !/^[\w-]{1,64}$/.test(suggestion)) return null;
+  if (act === "take" && only("suggestion", "since") && since) return { do: act, suggestion, since };
+  return act === "leave" && only("suggestion") ? { do: act, suggestion } : null;
+}
+
+/** Changes a page by hand, or says yes or no to what Ruken AI suggests for it, which only the owner may. */
+export const decideHow: PressRun = async (access, fields, { request, params }) => {
+  const { staff, userId, needs } = access, slug = params.page;
+  if (!isPage(slug)) return empty(404);
+  if (fields.do === "take" || fields.do === "leave") needs("owner");
+  const change = readChange(fields);
+  if (!change) return empty(400);
+  const kind = "staff-how", said = { slug, ...change, since: "since" in change ? change.since?.toISOString() ?? null : null }, by = { actorId: userId, job: staff.job, doneAlone: false }, page = { slug, room: slug.replaceAll("-", "_"), title: first[PAGES[slug]].title };
+  const now = async () => await stillHere(staff) ? howRoom(access, slug) : null;
+  try {
+    const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, said) }, staff, undefined, refuse(staying),
+      (tx, at) => changeHow(tx, at, by, page, change)));
+    const view = answer.ok && await now();
+    return !answer.ok ? answer : view ? Response.json(view) : empty(404);
+  } catch (cause) {
+    if (!(cause instanceof GameError) || cause.status !== 409) throw cause;
+    // The page was old, so it gets the page as it is now, and the next press is about that.
+    const view = await now();
+    return view ? Response.json({ says: words.fresh, now: view }, { status: 409 }) : empty(404);
+  }
+};

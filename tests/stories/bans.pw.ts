@@ -47,6 +47,28 @@ test("the owner alone confirms it while solo", async ({ page }) => {
   expect(sent).toEqual([ask, 'PUT {"do":"yes"}', 'PUT {"do":"yes"}']);
 });
 
+test("another reason after a lost yes takes the first ask back, so the record says the new one", async ({ page }) => {
+  const sent: string[] = [];
+  let asks = 0;
+  await page.route("**/api/staff/asks**", async (route) => {
+    const request = route.request(), body = request.postDataJSON() as { do?: string; reason?: string; why?: string };
+    sent.push([request.method(), body.do ?? body.reason, body.why].filter(Boolean).join(" "));
+    if (request.method() === "POST") return route.fulfill({ json: { standing: { ...waits, ask: { ...waits.ask, reason: body.reason, why: body.why, id: String(++asks).repeat(24) } } } });
+    if (body.do === "take-back") return route.fulfill({ json: { standing: { ...none, bans: "alone" } } });
+    return asks === 1 ? route.abort() : route.fulfill({ json: { standing: closed } });
+  });
+  await open(page, "AccountCall ban alone");
+  const card = page.getByRole("dialog"), close = card.getByRole("button", { name: "Close it for good" });
+  await close.click();
+  await expect(card.getByRole("alert")).toBeVisible();
+  await card.getByRole("radio", { name: "Fraud" }).click();
+  await close.click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("Gone for good.");
+  const why = "Said where they live.";
+  expect(sent).toEqual(["POST threats " + why, "PUT yes", "PUT take-back", "POST fraud " + why, "PUT yes"]);
+});
+
 test("an answer takes the ask away, and the page under it can be pressed again", async ({ page }) => {
   await page.route("**/api/staff/asks/*", (route) => route.fulfill({ status: 409, json: { says: "Someone already answered this.", standing: { ...none, bans: "ask" } } }));
   await open(page, "AskCard no");

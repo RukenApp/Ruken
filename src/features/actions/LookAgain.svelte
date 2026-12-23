@@ -10,10 +10,12 @@
   import { send, type AppealState, type LookKind } from "./actions.browser.ts";
 
   type Sample = { open?: boolean; typed?: string; now?: "sending" | "failed"; problem?: string };
-  let { kind, id, to, known, line: over, asked, kept, phase = $bindable("ready"), sample }: {
+  let { kind, id, to, onclose, known, line: over, asked, kept, phase = $bindable("ready"), sample }: {
     kind: LookKind; /** For a strike, a link or a post, which a person has more than one of. */ id?: string;
-    /** Sends the words another way, as the Studio does for a game. It answers with what went wrong in words, when it has them. */
+    /** Sends the words another way, as the Studio does for a game. It answers with why it was refused in words, when it has them. */
     to?: (words: string) => Promise<{ status: number; problem?: string }>;
+    /** The card was closed with nothing sent. */
+    onclose?: () => void;
     /** Where the ask stands, when the page knows already. Left out, it is asked for. Null is nothing to ask about. */
     known?: AppealState | null;
     /** What is said over the box, once it is sent and once it was kept, where the usual words don't fit. */
@@ -40,20 +42,25 @@
     if (now === "sending") return;
     now = "sending";
     problem = undefined;
-    let status = 0, said: string | undefined;
+    let status = 0, said: string | undefined, was: AppealState | undefined;
     try {
       if (to) ({ status, problem: said } = await to(why));
-      else ({ status } = await send("/api/appeals", { method: "POST", body: { kind, id, words: why } },
-        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch));
-    } catch { /* It may have been kept. A second try then answers 409, which is the same news. */ }
-    if (status !== 200 && status !== 409) {
-      problem = status === 429 ? w.later : status === 404 ? w.gone : said;
+      else {
+        const response = await send("/api/appeals", { method: "POST", body: { kind, id, words: why } },
+          ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+        ({ status } = response);
+        if (status === 409) ({ state: was } = await response.json() as { state: AppealState });
+      }
+    } catch { /* It may have been sent. A second try then answers 409, which is the same news. */ }
+    if (said || status !== 200 && status !== 409) {
+      problem = said ?? (status === 429 ? w.later : status === 404 ? w.gone : undefined);
       now = "failed";
       return;
     }
     now = "rest";
     open = false;
-    standing = "asked";
+    // Someone can have answered it while this page was open.
+    standing = was ?? "asked";
     // The button that had the focus is gone.
     await tick();
     line?.focus();
@@ -64,7 +71,7 @@
   <div data-look-again={standing}>
     {#if standing === "open"}<Button variant="link" inert={open} onclick={() => open = true}>{words.appeal.title}</Button>
     {:else}<p role="status" tabindex="-1" bind:this={line}>{standing === "asked" ? asked ?? w.asked : kept ?? w.kept}</p>{/if}
-    <AppealCard bind:open bind:value={typed} {now} line={over} askedLine={asked} {problem} onsend={ask} />
+    <AppealCard bind:open bind:value={typed} {now} line={over} askedLine={asked} {problem} onsend={ask} {onclose} />
   </div>
 {/if}
 
