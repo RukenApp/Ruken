@@ -47,13 +47,15 @@
       <div>
         <h1>{said[view.from]} · {view.game.name}</h1>
         <Tile title={view.from === "player" ? said.playerBy(view.by) : w.by(view.by)}><p>{view.message.words}</p></Tile>
-        <Tile title={w.before}>
-          {#each view.before as message (message.id)}
-            <article><b>{message.fromMaker ? w.maker : w.player}</b>
-              {#if message.hidden}<strong>{message.fromMaker ? help.thread.hidden : help.thread.hiddenMessage}</strong>{/if}
-              <p>{message.words}</p></article>
-          {/each}
-        </Tile>
+        {#if view.before.length}
+          <Tile title={w.before}>
+            {#each view.before as message (message.id)}
+              <article><b>{message.fromMaker ? w.maker : w.player}</b>
+                {#if message.hidden}<strong>{message.fromMaker ? help.thread.hidden : help.thread.hiddenMessage}</strong>{/if}
+                <p>{message.words}</p></article>
+            {/each}
+          </Tile>
+        {/if}
         <Tile title={w.reports}>
           {#each reasons as key (key)}
             <p>{help.report.reasons[key]} · {w.count(view.reasons[key])}</p>

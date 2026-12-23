@@ -75,10 +75,10 @@
 <Story asChild name="HelpThread report failed">{@render thread(example("answered"), "report-failed")}</Story>
 <Story asChild name="HelpThread reported">{@render thread(example("answered"), "reported")}</Story>
 
-{#snippet staff(initial: "ready" | "confirming" | "decided" | "failed", own: "reported" | null = null, from: "maker" | "player" = "maker")}
+{#snippet staff(initial: "ready" | "confirming" | "decided" | "failed", own: "reported" | null = null, from: "maker" | "player" = "maker", before = [question])}
   <AppShell><HelpCase {initial} onback={() => {}} view={{
     id: "example", game: { name: "Moss Runner", slug }, own, from, by: from === "player" ? "Ava" : maker,
-    message: { words: from === "player" ? "You're useless. Give up." : "Send me your password.", madeAt: question.madeAt }, before: [question],
+    message: { words: from === "player" ? "You're useless. Give up." : "Send me your password.", madeAt: question.madeAt }, before,
     reasons: { scam: from === "player" ? 0 : 1, hateful: from === "player" ? 1 : 0, spam: 0, other: 0 }, notes: [from === "player" ? "They keep doing this." : "They asked for my password."],
   }} /></AppShell>
 {/snippet}
@@ -88,5 +88,6 @@
 <Story asChild name="HelpCase failed">{@render staff("failed")}</Story>
 <Story asChild name="HelpCase own">{@render staff("ready", "reported")}</Story>
 <Story asChild name="HelpCase player message">{@render staff("ready", null, "player")}</Story>
+<Story asChild name="HelpCase first message">{@render staff("ready", null, "player", [])}</Story>
 <Story asChild name="HelpCase player message confirming">{@render staff("confirming", null, "player")}</Story>
 <Story asChild name="HelpCase player message decided">{@render staff("decided", null, "player")}</Story>
