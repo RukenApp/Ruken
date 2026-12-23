@@ -53,9 +53,9 @@
   @media (min-width: 68.75rem) and (min-height: 37.5rem) { main { --menu-clear: var(--space-1); padding-left: calc(var(--rail-width) + 2 * var(--space-5) + var(--edge)); } }
 </style>
 
-{#snippet reply(initial: "ready" | "sending" | "failed" | "sent" | "closed")}
+{#snippet reply(initial: "ready" | "sending" | "failed" | "sent" | "closed", reporting?: import("svelte").ComponentProps<typeof HelpAnswer>["reporting"], hidden = false)}
   <AppShell><main class="reply">
-    <HelpAnswer thread={{ ...example(initial === "closed" ? "fixed" : "sent"), player: "Ava", studio: maker,
+    <HelpAnswer {reporting} thread={{ ...example(initial === "closed" ? "fixed" : "sent"), ...hidden && { messages: [question, { ...question, id: "3", hidden, words: null }] }, player: "Ava", studio: maker,
       madeAt: question.madeAt, state: initial === "closed" ? "fixed" : "open" }}
       now={Date.parse("2026-12-18T13:00Z")} {initial} draft={initial === "ready" ? "" : "Try starting the game again."} />
   </main><MenuBar current="studio" /></AppShell>
@@ -65,15 +65,21 @@
 <Story asChild name="HelpAnswer failed">{@render reply("failed")}</Story>
 <Story asChild name="HelpAnswer sent">{@render reply("sent")}</Story>
 <Story asChild name="HelpAnswer closed">{@render reply("closed")}</Story>
+<Story asChild name="HelpAnswer report">{@render reply("ready", "report")}</Story>
+<Story asChild name="HelpAnswer report failed">{@render reply("ready", "report-failed")}</Story>
+<Story asChild name="HelpAnswer reported">{@render reply("ready", "reported")}</Story>
+<Story asChild name="HelpAnswer taken down">{@render reply("ready", undefined, true)}</Story>
+<Story asChild name="HelpThread own message taken down">{@render thread({ ...example("sent"), messages: [question, { ...question, id: "3", hidden: true, words: "You're useless." }] })}</Story>
+<Story asChild name="HelpThread only message taken down">{@render thread({ ...example("sent"), messages: [{ ...question, hidden: true, words: "You're useless." }] })}</Story>
 <Story asChild name="HelpThread report">{@render thread(example("answered"), "report")}</Story>
 <Story asChild name="HelpThread report failed">{@render thread(example("answered"), "report-failed")}</Story>
 <Story asChild name="HelpThread reported">{@render thread(example("answered"), "reported")}</Story>
 
-{#snippet staff(initial: "ready" | "confirming" | "decided" | "failed", own: "reported" | null = null)}
+{#snippet staff(initial: "ready" | "confirming" | "decided" | "failed", own: "reported" | null = null, from: "maker" | "player" = "maker", before = [question])}
   <AppShell><HelpCase {initial} onback={() => {}} view={{
-    id: "example", game: { name: "Moss Runner", slug }, studio: maker, own,
-    answer: { words: "Send me your password.", madeAt: question.madeAt }, before: [question],
-    reasons: { scam: 1, hateful: 0, spam: 0, other: 0 }, notes: ["They asked for my password."],
+    id: "example", game: { name: "Moss Runner", slug }, own, from, by: from === "player" ? "Ava" : maker,
+    message: { words: from === "player" ? "You're useless. Give up." : "Send me your password.", madeAt: question.madeAt }, before,
+    reasons: { scam: from === "player" ? 0 : 1, hateful: from === "player" ? 1 : 0, spam: 0, other: 0 }, notes: [from === "player" ? "They keep doing this." : "They asked for my password."],
   }} /></AppShell>
 {/snippet}
 <Story asChild name="HelpCase ready">{@render staff("ready")}</Story>
@@ -81,3 +87,7 @@
 <Story asChild name="HelpCase decided">{@render staff("decided")}</Story>
 <Story asChild name="HelpCase failed">{@render staff("failed")}</Story>
 <Story asChild name="HelpCase own">{@render staff("ready", "reported")}</Story>
+<Story asChild name="HelpCase player message">{@render staff("ready", null, "player")}</Story>
+<Story asChild name="HelpCase first message">{@render staff("ready", null, "player", [])}</Story>
+<Story asChild name="HelpCase player message confirming">{@render staff("confirming", null, "player")}</Story>
+<Story asChild name="HelpCase player message decided">{@render staff("decided", null, "player")}</Story>

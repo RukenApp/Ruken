@@ -38,9 +38,10 @@
 
 <Card open scrolls beside look="solid" title={w.title(name)} busy={saving} holdsWords={!!typed.trim()} onlanguage={() => language = true} {onclose}>
   <b>{line.said}{#if line.why}: {line.why}{/if}</b>
-  {#if call.post}<PostWords post={call.post} />{:else if call.post === null}<p>{w.postGone}</p>{/if}
+  {#if call.post}<PostWords post={call.post} />{:else if !call.href && !call.page}<p>{w.nothing}</p>{/if}
   <p>{w.counts}</p>
   {#if call.href}<Button variant="link" onclick={() => visit(call.href!)}>{w.openCase}</Button>{/if}
+  {#if call.page}<Button variant="link" onclick={() => visit(call.page!)}>{w.openPage}</Button>{/if}
   {#if not}<div data-typing-field {@attach takes}><TextArea label={w.why} rows={3} most={WHY_LONGEST} disabled={saving} bind:value={typed} oninput={() => noWhy = false} error={noWhy ? words.shell.noWhy : undefined} /></div>{/if}
   {#snippet actions()}
     {#if says}<FieldError text={says} />{/if}

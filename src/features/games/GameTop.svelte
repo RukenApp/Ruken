@@ -28,7 +28,7 @@
   import Chips from "../../lib/ui/Chips.svelte";
   import PlayButton from "../../lib/ui/PlayButton.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
-  import type { GamePage } from "./page.ts";
+  import { gameSize, type GamePage } from "./page.ts";
 
   let { game, notes, badge, soon, picked, onplay, onshare, ontag, moving, paused,
     handle, own, staff, following, updates = false, wishlisted = false, reposted = false, now,
@@ -93,8 +93,7 @@
   const inline = $derived(itemsFor(local && box ? Math.min(box.clientWidth, box.clientHeight) : 0));
   const full = $derived(itemsFor(viewing ? Math.min(innerWidth, innerHeight) : 0));
   const trailer = $derived(inline.find(item => item.kind === "video"));
-  // Estimate transfer at 10 Mbit/s until Play has measured this connection.
-  const seconds = $derived(Math.max(1, Math.ceil(game.bytes / 1250000)));
+  const sizeIn = (unitDisplay: "short" | "long") => gameSize(game.bytes, words.locale, copy.under, unitDisplay);
 </script>
 {#if game.media.length}
   <section class="gallery" aria-label={w.media}>
@@ -133,7 +132,7 @@
     <div>{w.reviews}<strong>{mean == null ? pickReviewWords(words.locale).fresh : mean.toFixed(1)}</strong></div>
     {#if game.week !== null}<div>{w.week}<strong>{typeof game.week === "number" ? format.number(game.week) : game.week}</strong></div>{/if}
     <div>{w.out}<strong>{game.released ? format.date(game.released) : w.dash}</strong></div>
-    <div>{w.ready}<strong>{w.seconds(seconds)}</strong></div>
+    <div>{w.size}<strong><span aria-hidden="true">{sizeIn("short")}</span><span class="unseen">{sizeIn("long")}</span></strong></div>
   </div>
   {#if release}<strong class="release" class:out={!soon}>{release}</strong>{/if}
   <div class="actions">
@@ -157,10 +156,11 @@
   {#if notes}<div class="notes">{@render notes(onplay)}</div>{/if}
 </section>
 <style>
+  /* What takes the focus stays clear of the top row, or a gamepad skips what is beside it. */
+  section :global(button) { scroll-margin-block-start: calc(var(--top-row-height) + var(--space-2)); }
   .badge { display: inline-flex; vertical-align: middle; color: var(--pg-accent); --icon: var(--space-6); }
   .maker { display: flex; gap: var(--space-2); align-items: center; }
   .maker strong { margin-right: auto; min-width: 0; }
-  .maker :global(button) { scroll-margin-block-start: var(--top-row-height); }
   .maker :global(.follow) { padding-inline: var(--space-3); color: var(--pg-text); }
   .maker :global(.round:not(.rk-glass)), .actions :global(.round:not(.rk-glass)) { background: var(--pg-bg); color: var(--pg-text); }
   .maker :global(.follow.on), .maker :global(.round.on:not(.rk-glass)), .actions :global(.round.on:not(.rk-glass)) { background: var(--pg-text); color: var(--pg-card); box-shadow: none; }
@@ -193,6 +193,7 @@
   .numbers div { display: grid; align-content: start; gap: var(--space-1); background: var(--pg-bg); padding: var(--space-3); border-radius: var(--radius-field); color: var(--pg-soft); font-size: var(--text-sm); }
   .numbers div:first-child:nth-last-child(3) { grid-column: 1 / -1; }
   .numbers strong { color: var(--pg-text); font-size: var(--text-lg); }
+  .unseen { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
   @media (max-width: 37.5rem), (max-height: 31.25rem) {
     h1 { font-size: var(--title-md); }
     .heading { padding: var(--space-3); gap: var(--space-2); }

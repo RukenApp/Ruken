@@ -47,7 +47,7 @@ async function reader(access: Access, { show, search = "" }: Ask) {
   // The record keeps codes and ids, so what was typed becomes those first.
   const { people, games } = search ? await called(search) : { people: [], games: [] };
   const any = search ? { ...codesFor(search, w), actors: people,
-    subjects: [...people.map(id => ({ kind: "account", id })), ...games.map(id => ({ kind: "game", id }))] } : undefined;
+    subjects: [...people.flatMap(id => [{ kind: "account", id }, { kind: "page", id }]), ...games.map(id => ({ kind: "game", id }))] } : undefined;
   return (cursor: string | null) => recordLines({ see, show, cursor, any });
 }
 

@@ -1,6 +1,12 @@
 import { expect, it } from "bun:test";
 import { pickInboxWords } from "../../../src/lib/words/inbox/index.ts";
 import { pickTalkWords } from "../../../src/lib/words/talks/index.ts";
+import { pickMakerWords } from "../../../src/lib/words/maker/index.ts";
+import { REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
+import { noticeRow } from "../../../src/features/record/lines.ts";
+import type { NewNotice } from "../../../src/features/record/record.ts";
+import { HelpReportReason, ModerationNoticeKind, PostReportReason, StrikeReason } from "../../support/generated/prisma/enums.ts";
+import { pickProfileWords } from "../../../src/lib/words/profiles/index.ts";
 import { decodeCursor, encodeCursor, notice, type InboxRow } from "../../../src/features/inbox/rows.ts";
 
 it("round trips only canonical dates, keys and base64url", () => {
@@ -18,7 +24,7 @@ const sample: InboxRow = {
   photoKey: null, href: null, game: "Moss Runner", slug: "moss", targetId: "jump", n: 1, extra: {},
 };
 function view(row: Partial<InboxRow>) {
-  return notice({ ...sample, ...row }, "2026-12-20T12:00:00.000Z", pickInboxWords(), pickTalkWords().ago);
+  return notice({ ...sample, ...row }, "2026-12-20T12:00:00.000Z", pickInboxWords(), pickProfileWords(), pickTalkWords().ago);
 }
 
 it("uses the server's follower destination and the read time", () => {
@@ -76,4 +82,64 @@ it("links a studio answer to the private question", () => {
   expect(view({ kind: "help_answer", extra: { quote: "Try again" } })).toMatchObject({
     title: "Leo answered your question", line: "Moss Runner", quote: "Try again", href: "/inbox/help/jump",
   });
+});
+
+// A kind or a reason added later has no words, and fails here until it does.
+it("has words for every kind of notice, in the inbox it lands in", () => {
+  const studio = pickMakerWords().inbox.told, seen = { member: new Set<string>(), studio: new Set<string>() };
+  for (const kind of Object.values(ModerationNoticeKind)) for (const aboutGame of [false, true]) {
+    if (noticeRow({ userId: "reader", at: new Date(0), kind, aboutGame } as NewNotice).studio) {
+      expect(studio, kind).toHaveProperty(kind, expect.stringMatching(/^[A-Z].+\.$/));
+      seen.studio.add(kind);
+    } else {
+      const row = view({ kind: "moderation", name: null, game: null, slug: null, targetId: null, extra: { told: kind as never } });
+      expect(row, kind).toMatchObject({ title: expect.stringMatching(/^[A-Z].+[^.]$/), icon: expect.any(String), quote: undefined, photo: undefined });
+      seen.member.add(kind);
+    }
+  }
+  // And none is left over.
+  expect([Object.keys(pickInboxWords().told).sort(), Object.keys(studio).sort()]).toEqual([[...seen.member].sort(), [...seen.studio].sort()]);
+});
+
+it("has words for every reason staff can give, and says the plain one for a reason it doesn't know", () => {
+  const { whys } = pickInboxWords(), why = (reason: string) => view({ kind: "moderation", extra: { told: "strike", reason } }).line;
+  for (const reason of [HelpReportReason, PostReportReason, StrikeReason].flatMap(reasons => Object.values(reasons))) expect(whys).toHaveProperty(reason);
+  expect(why("hateful")).toBe("Why: being mean or hateful.");
+  for (const odd of ["new_reason", "constructor"]) expect(why(odd)).toBe("Why: something we don't allow.");
+});
+
+it("gives a kind it doesn't know a plain row, so the rest of the inbox still shows", () => {
+  for (const odd of ["new_kind", "constructor"])
+    expect(view({ kind: "moderation", extra: { told: odd as never, reason: "spam", banner: true } })).toMatchObject({
+      title: "There's news from Ruken", line: undefined, href: null, icon: "info" });
+});
+
+it("says good news and bad apart, and a banner from a photo", () => {
+  const see = (told: string, banner?: boolean) => view({ kind: "moderation", extra: { told: told as never, banner } });
+  for (const bad of ["page_taken_down", "picture_refused", "link_refused", "post_hidden", "message_taken_down", "strike", "hold", "appeal_kept"])
+    expect(see(bad).icon, bad).toBe("info");
+  for (const good of ["page_back", "picture_back", "link_back", "post_back", "hold_lifted", "appeal_changed"]) expect(see(good).icon, good).toBe("check");
+  expect([see("picture_refused").title, see("picture_refused", true).title]).toEqual(["We couldn't use your new picture", "We couldn't use your new banner"]);
+  expect([see("picture_back").title, see("picture_back", true).title]).toEqual(["Your new picture is up", "Your new banner is up"]);
+});
+
+// The notice leads to that page, so the two may never give two reasons for one decision.
+it("says why a page, a picture or a link went in the words on the person's own page", () => {
+  const { takenDown, checks } = pickProfileWords();
+  for (const [told, reasons, given] of [["page_taken_down", takenDown.reasons, Object.keys(takenDown.reasons)],
+    ["picture_refused", checks.pictureReasons, REFUSAL_REASONS], ["link_refused", checks.linkReasons, REFUSAL_REASONS]] as const) {
+    const line = (reason: string) => "Why: " + reasons[reason as "other"] + (told === "picture_refused" ? " You can pick another." : "");
+    for (const reason of given) expect(view({ kind: "moderation", extra: { told, reason } }).line).toBe(line(reason));
+    expect(view({ kind: "moderation", extra: { told, reason: "new_reason" } }).line).toBe(line("other"));
+    expect(Object.keys(reasons)).toEqual(expect.arrayContaining([...given]));
+  }
+});
+
+it("leads to the page a notice is about, and nowhere for the rest", () => {
+  const to = (told: keyof ReturnType<typeof pickInboxWords>["told"]) => view({ kind: "moderation", extra: { told } });
+  expect(to("page_taken_down").href).toBe("/make/page");
+  expect(to("link_refused").href).toBe("/make/page/links");
+  expect(to("page_report_taken_down")).toMatchObject({ href: null, icon: "flag", title: "We looked at a page you reported", line: "It's down. Thank you." });
+  expect(to("hold").line).toBeUndefined();
+  expect(decodeCursor(encodeCursor({ at: sample.at, key: "moderation:case1" }))).not.toBeNull();
 });

@@ -2,8 +2,10 @@ import { error, type RequestEvent } from "@sveltejs/kit";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { empty, fieldsOf } from "../../actions/actions.ts";
 import { createChecks } from "../../checks/checks.ts";
+import { safetyRows } from "../../childsafety/childsafety.ts";
+import { systemClock } from "../../../lib/clock.ts";
 import { GameError, slugProblem } from "../../games/games.ts";
-import { may, roomAddress, roomsOf, type Power, type Subject } from "../jobs.ts";
+import { may, roomAddress, ROOMS, roomsOf, type Power, type Room, type Subject } from "../jobs.ts";
 import type { Shell } from "./shell.browser.ts";
 import { isStaffAccount, STAFF_HEADERS } from "./sign-in.ts";
 
@@ -66,8 +68,13 @@ export async function staffPress(event: PressEvent, power: Power, run: PressRun,
 }
 
 /** The frame round every staff page. `pages` are the staff addresses there are, so a room shows once it has a page. */
-export const shellOf = (pages: readonly string[]) => ({ staff, viewer }: Access): Shell => ({
-  name: viewer.name, job: staff.job, firstWeek: staff.firstWeek,
-  // A first week is over once they work alone. Its addresses still open, for a page that was kept.
-  rooms: roomsOf(staff.job, staff.ticks).filter(id => staff.firstWeek || id !== "first_week" && id !== "practice").map(id => ({ id, href: roomAddress(id) })).filter(({ href }) => pages.includes(href)),
-});
+export const shellOf = (pages: readonly string[]) => async ({ staff, viewer }: Access): Promise<Shell> => {
+  const waiting = may(staff.job, staff.ticks, ROOMS.child_safety) ? await safetyRows().waiting() : null;
+  const first = (id: Room) => Number(!!waiting && id === "child_safety");
+  return {
+    name: viewer.name, job: staff.job, firstWeek: staff.firstWeek, unreported: waiting && { ...waiting, now: systemClock.epochMs() },
+    // A first week is over once they work alone. Its addresses still open, for a page that was kept.
+    rooms: roomsOf(staff.job, staff.ticks).filter(id => staff.firstWeek || id !== "first_week" && id !== "practice").map(id => ({ id, href: roomAddress(id) })).filter(({ href }) => pages.includes(href))
+      .sort((a, b) => first(b.id) - first(a.id)),
+  };
+};

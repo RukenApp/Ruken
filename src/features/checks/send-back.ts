@@ -17,14 +17,16 @@ export interface SendBackReason {
   staff: string;
   /** What the maker reads; {name} stands for the game's name. For something_else it is empty: the maker reads staff's line. */
   maker: string;
+  /** Whether staff must write a line too. The maker reads it after the reason's own words. */
+  asks: boolean;
 }
 
 /** The reasons a part can be sent back for, in the order staff see them, always ending with Something else. */
 export function reasonsFor(part: GamePart): SendBackReason[] {
   const own = reasons
     .filter((reason) => reason.parts.includes(part))
-    .map((reason) => ({ part, code: reason.code, staff: reason.staff, maker: reason.maker }));
-  return [...own, { part, code: SOMETHING_ELSE, staff: words.other, maker: "" }];
+    .map((reason) => ({ part, code: reason.code, staff: reason.staff, maker: reason.maker, asks: !!reason.asks }));
+  return [...own, { part, code: SOMETHING_ELSE, staff: words.other, maker: "", asks: true }];
 }
 
 /** Whether `code` is one of the reasons offered for `part`. */
@@ -32,11 +34,16 @@ export function isReasonFor(part: GamePart, code: string): boolean {
   return reasonsFor(part).some((reason) => reason.code === code);
 }
 
-/** What the maker reads on the card: the reason's own words with {name} filled in; for Something else, staff's line. */
+/** Whether staff must write a line of their own with this reason. */
+export function asksForNote(part: GamePart, code: string): boolean {
+  return reasonsFor(part).some((reason) => reason.code === code && reason.asks);
+}
+
+/** What the maker reads on the card: the reason's own words with {name} filled in, then staff's line where it asks for one. */
 export function makerWords(part: GamePart, code: string, note: string | null, gameName: string): string {
-  if (code === SOMETHING_ELSE) return note ?? "";
   const reason = reasonsFor(part).find((one) => one.code === code);
-  return (reason?.maker ?? "").replaceAll("{name}", () => gameName);
+  const own = (reason?.maker ?? "").replaceAll("{name}", () => gameName);
+  return [own, reason?.asks ? note : ""].filter(Boolean).join(" ");
 }
 
 /** The heading of a card for a part sent back: "Name: Floor Fifty", "Upright video". */
@@ -65,7 +72,7 @@ export function partsProblem(parts: Fix[]) {
   for (const { part, reason, note } of parts) {
     if (chosen.has(part) || !GAME_PARTS.includes(part) || !isReasonFor(part, reason)) return words.reason;
     chosen.add(part);
-    if (reason === SOMETHING_ELSE || note?.trim()) {
+    if (asksForNote(part, reason) || note?.trim()) {
       const problem = noteProblem(note ?? "");
       if (problem) return problem;
     }

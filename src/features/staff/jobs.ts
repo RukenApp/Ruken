@@ -37,7 +37,7 @@ export type Power = keyof typeof POWERS;
 
 /** Each room and the power that opens it, in the room list's order. `/staff/<room>` is its address, with dashes. */
 export const ROOMS = {
-  desk: "every_job", find: "look_up", owner: "owner", games: "to_check", reports: "reports", held: "reports", safety: "reports",
+  desk: "every_job", find: "look_up", owner: "owner", child_safety: "owner", games: "to_check", reports: "reports", held: "reports", safety: "reports",
   set_up: "set_up", ai: "spot_checks", people: "staff_room", first_week: "every_job", practice: "every_job", how: "every_job",
   record: "every_job",
 } as const satisfies Record<string, Power>;

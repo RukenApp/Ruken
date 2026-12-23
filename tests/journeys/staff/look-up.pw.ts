@@ -239,7 +239,7 @@ test("a staff note is kept", async ({ page }, info) => {
 });
 
 test("an account that is gone and too many looks both say so on a staff page", async ({ page }, info) => {
-  const { db, id, member, finish } = await helper(page, info, "878");
+  const { db, id, member, finish } = await helper(page, info, "894");
   const key = "api:staff:look-up:" + id;
   try {
     await plugInPad(page);

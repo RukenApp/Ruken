@@ -1,5 +1,5 @@
 import type { Press } from "../record/record.ts";
-import type { Own } from "./ports.ts";
+import type { Own, Waiting } from "./ports.ts";
 import type { Tx } from "./repository.ts";
 
 // Nobody on staff decides about themselves (staff spec, section 2.4).
@@ -19,6 +19,10 @@ export type Decider = Press & { still: (tx: Tx) => Promise<boolean>; alone: (who
 export const ownOf = ({ writer, reporters, maker, under }: Whose, userId: string): Own =>
   writer === userId ? "yours" : reporters.includes(userId) ? "reported" : maker === userId ? "on_your_game"
     : under?.includes(userId) ? "part_yours" : null;
+
+/** How many reports wait, and since when. None wait on a thing somebody decided while it was being read. */
+export const waitingSince = (reports: { madeAt: Date }[]): Pick<Waiting, "count" | "since"> =>
+  ({ count: reports.length, since: reports.map(({ madeAt }) => madeAt.toISOString()).sort()[0] ?? "" });
 
 /**
  * The press as its line names it, or null when this person can't decide: they were taken off staff while the press came in, or

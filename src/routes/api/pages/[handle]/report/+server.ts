@@ -19,6 +19,7 @@ export const POST: RequestHandler = async ({ request, url, params, locals }) => 
   const reports = await pageReports(locals.viewer.userId, params.handle);
   if (typeof reports === "number") return new Response(null, { status: reports });
   const result = await reports.save(input);
+  if (result === 404) return new Response(null, { status: 404 });
   if (result) return new Response(null, { status: 429, headers: { "retry-after": String(result.limited) } });
   return new Response(null, { status: 204 });
 };

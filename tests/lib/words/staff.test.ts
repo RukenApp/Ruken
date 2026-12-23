@@ -2,6 +2,8 @@
 // words here. These hold every name the server keeps to a word, and what the owner ruled about how the words read.
 import { expect, it } from "bun:test";
 import { words as en } from "../../../src/lib/words/en.ts";
+import { pageReasons } from "../../../src/features/staff/views.ts";
+import { pickProfileWords } from "../../../src/lib/words/profiles/index.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 
 const w = pickStaffWords();
@@ -21,8 +23,8 @@ it("gives English for a language staff words lack", () => {
 });
 
 it("keeps the words the report cases already show", () => {
-  expect([w.call, w.notCall, w.leave, w.down, w.reason, w.answer, w.before]).toEqual([
-    "Your call", "Not your call", "Leave it up", "Take it down", "Why take it down?", "Reported answer", "Earlier messages",
+  expect([w.call, w.notCall, w.leave, w.down, w.reason, w.before]).toEqual([
+    "Your call", "Not your call", "Leave it up", "Take it down", "Why take it down?", "Earlier messages",
   ]);
   expect(w.kind).toEqual({ review: "Review", answer: "Maker’s answer", talk: "Talk", reply: "Reply" });
   expect(Object.keys(w.reasons)).toEqual(["not_for_kids", "hateful", "scam", "private_info", "other"]);
@@ -31,7 +33,7 @@ it("keeps the words the report cases already show", () => {
 
 it("has a word for every name the server keeps", () => {
   expect(Object.keys(w.rooms).sort()).toEqual([
-    "ai", "desk", "find", "first_week", "games", "held", "how", "owner", "people", "practice", "record", "reports", "safety", "set_up", "sign_in",
+    "ai", "child_safety", "desk", "find", "first_week", "games", "held", "how", "owner", "people", "practice", "record", "reports", "safety", "set_up", "sign_in",
   ]);
   expect(Object.keys(w.jobs)).toEqual(["owner", "lead", "checker", "help", "money", "read_only", "firstWeek"]);
   expect(Object.keys(w.ticks)).toEqual(["to_check", "safety", "help", "money", "record", "set_up"]);
@@ -66,6 +68,7 @@ it("counts one thing as one", () => {
   expect([w.desk.waits(1), w.desk.waits(2)]).toEqual(["1 thing needs a person.", "2 things need a person."]);
   expect([0, 1, 2].map(w.standing.count)).toEqual(["No strikes", "1 strike", "2 strikes"]);
   expect([w.standing.days(1), w.standing.days(7)]).toEqual(["1 day", "7 days"]);
+  expect([w.queue.allTaken(1), w.queue.allTaken(3)]).toEqual(["It's yours.", "3 are yours."]);
   expect([w.pageCase.by(1), w.pageCase.by(3)]).toEqual(["Reported by 1 person", "Reported by 3 people"]);
   expect([w.held.allKept(1), w.held.allKept(2)]).toEqual(["1 kept out. We told its owner why.", "2 kept out. We told their owners why."]);
 });
@@ -95,4 +98,16 @@ it("never says how long an answer takes, and says they for everyone", () => {
 
 it("stays out of the words every page loads", () => {
   for (const key of ["signIn", "desk", "standing", "secondYes.asks", "switches"]) expect(en).not.toHaveProperty(key);
+});
+
+// Its reporter picks one, staff pick one, and its owner is told one, so all three name the same thing.
+it("says each reason about a page the same to its reporter, to staff and to its owner", () => {
+  const { pageReport, takenDown } = pickProfileWords(), staff = pageReasons("en");
+  expect(staff).toMatchObject(pageReport.reasons);
+  expect(Object.keys(staff)).toEqual(Object.keys(takenDown.reasons));
+  expect(Object.keys(staff).map(reason => [staff[reason], takenDown.reasons[reason as keyof typeof takenDown.reasons]])).toEqual([
+    ["It's not OK for kids", "It wasn't OK for kids."], ["It's mean or hateful", "It was mean or hateful."],
+    ["It's pretending to be someone else", "It pretended to be someone else."], ["A link goes somewhere bad", "A link went somewhere bad."],
+    ["Something else", "It had something we don't allow."],
+  ]);
 });

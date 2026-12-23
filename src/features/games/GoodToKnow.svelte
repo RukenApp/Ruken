@@ -6,7 +6,6 @@
   let { game }: { game: GamePage } = $props();
   const words = getWords(), w = words.gamePage;
   const format = makeFormat({ language: words.locale, timeZone: "America/Chicago" });
-  const size = new Intl.NumberFormat(words.locale, { style: "unit", unit: "megabyte", maximumFractionDigits: 2 });
   const list = new Intl.ListFormat(words.locale);
   const rows = $derived([
     [w.age, [w.ages[game.age], ...game.marks.filter(m => m !== "none").map(m => w.marks[m])].join(" · ")],
@@ -14,7 +13,6 @@
       game.controls.includes("keyboard_mouse") && w.keyboard].filter((value): value is string => !!value))],
     [w.players, list.format(game.players)], [w.languages, list.format(game.languages)],
     [w.released, game.released && format.date(game.released) + " · " + format.release(game.released).time],
-    [w.size, size.format(game.bytes / 1000000)],
   ]);
 </script>
 <dl>

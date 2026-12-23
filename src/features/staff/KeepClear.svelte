@@ -1,12 +1,4 @@
 <!-- Keeps a control that takes the focus clear of the top row, and of a message at the foot while one shows. -->
-<script lang="ts">
-  /** WebKit doesn't always leave the margins below by itself. A press by hand moves nothing under the finger. */
-  function clear({ target }: FocusEvent) {
-    if (target instanceof Element && target.matches('[data-staff-room] main *:focus-visible')) target.scrollIntoView({ block: "nearest" });
-  }
-</script>
-
-<svelte:document onfocusin={clear} />
 <!-- The rules below stay loaded after the page that brought them, so they ask for this. -->
 <span hidden data-keep-clear></span>
 

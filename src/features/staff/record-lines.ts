@@ -2,6 +2,7 @@ import { reasonsFor, type Fix } from "../checks/checks.browser.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pageReasons } from "./views.ts";
 import type { RecordLine, RecordShow } from "../record/record.browser.ts";
 
 // What a line of the record says. The screen and the saved file are both made here, so the file can hold nothing more.
@@ -39,12 +40,14 @@ export const DID = {
   "game.look": "played", "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown",
   "report.game.leave_up": "leftUp", "report.game.take_down": "tookDown", "report.post.leave_up": "leftUp", "report.post.take_down": "tookDown",
   "report.message.leave_up": "leftUp", "report.message.take_down": "tookDown", "report.page.leave_up": "leftUp", "report.page.take_down": "tookDown",
-  "record.save": "file",
+  "report.take": "took", "record.save": "file",
   sign_in: "signedIn", "sign_in.sign_out": "signedOut", "sign_in.wrong_code": "wrongCode", "sign_in.locked": "locked",
   "sign_in.lost_phone": "lostPhone", "sign_in.set_up": "setUp", "sign_in.reset": "ownerReset",
   "account.open": "opened", "account.miss": "missed", "account.details": "looked", "account.note": "note", "account.strike": "strike", "account.hold": "suspended", "account.lift": "lifted",
   "ask.make": "asked", "ask.approve": "saidYes", "ask.refuse": "saidNo", "ask.take_back": "tookBack",
   "appeal.change": "changedCall", "appeal.keep": "keptCall", "held.show": "letShow", "held.keep_out": "keptOut",
+  "child_safety.lock": "lockedHarm", "child_safety.open": "caseOpened", "child_safety.show": "caseShown", "child_safety.report": "caseReported",
+  "child_safety.not_harm": "caseWrong",
   "ai.ask": "asksAi", "ai.limit": "limit", "switch.off": "switchedOff", "switch.on": "switchedOn",
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
@@ -56,13 +59,14 @@ const own = <T>(rows: Record<string, T>, key: string): T | undefined => Object.h
 /** Other words follow a reason, so it goes without its own full stop. */
 const bare = (reason: string) => reason.replace(/[\s.,;:]+$/, "");
 
-function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords) {
+function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, kind?: string) {
   const r = w.record;
   if (part) {
     const said = reasonsFor(part as Fix["part"]).find(reason => reason.code === code)?.staff, named = own(pickMakerWords(w.locale).checks.parts, part)?.[0];
     return said && named && r.onPart(bare(said), named);
   }
-  return own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
+  // A page has the reasons members pick from, and the same code can say something else about another thing.
+  return (kind === "page" ? own(pageReasons(w.locale), code) : undefined) ?? own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
 }
 
 /** Everything one line says, in words. */
@@ -79,7 +83,7 @@ export function told(line: RoomLine, w: StaffWords) {
     said: gave ? r.gave(said, gave) : said,
     job: line.job ? w.jobs[line.job].name : "",
     room: own(w.rooms, line.room) ?? line.room,
-    why: [line.why ?? "", ...line.reasons.map(reason => reasonOf(reason, w) ?? reason.code)].map(bare).filter(Boolean).join(", "),
+    why: [line.why ?? "", ...line.reasons.map(reason => reasonOf(reason, w, about?.kind) ?? reason.code)].map(bare).filter(Boolean).join(", "),
     alone: line.doneAlone ? w.shell.alone : "",
   };
 }

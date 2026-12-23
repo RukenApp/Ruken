@@ -2,6 +2,7 @@ import { expect, it } from "bun:test";
 import { REFUSAL_REASONS } from "../../../src/features/profiles/checks.ts";
 import { codesFor, DID, fileOf, told, type RoomLine } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
+import { pickProfileWords } from "../../../src/lib/words/profiles/index.ts";
 import { NOT_BUILT } from "./presses/row.ts";
 import { presses } from "./presses.ts";
 
@@ -27,10 +28,19 @@ it.each([
   [{ action: "report.post.leave_up", actorName: "Ava", about: { kind: "review", name: "Bog Bash" } }, "Ava kept a review of Bog Bash up"],
   [{ action: "report.post.leave_up", about: { kind: "reply", name: null } }, "Theo kept a reply up"],
   [{ action: "report.post.take_down", about: { kind: "talk", name: null } }, "Theo took a talk down"],
-  [{ action: "report.message.take_down", about: { kind: "message", name: "Rain Cats" } }, "Theo took a help answer about Rain Cats down"],
+  [{ action: "report.message.take_down", about: { kind: "message", name: "Rain Cats" } }, "Theo took a help message about Rain Cats down"],
+  [{ action: "report.page.take_down", about: { kind: "page", name: "Fern" } }, "Theo took the page of Fern down"],
+  [{ action: "report.page.leave_up", about: { kind: "page", name: null } }, "Theo kept a page up"],
+  [{ action: "report.take", about: { kind: "page", name: "Fern" } }, "Theo started looking at the reports on the page of Fern"],
+  [{ action: "report.take", about: { kind: "game", name: "Rain Cats" } }, "Theo started looking at the reports on Rain Cats"],
   [{ action: "held.keep_out", about: { kind: "photo", name: null } }, "Theo kept a picture out"],
   [{ action: "held.keep_out", about: { kind: "banner", name: null } }, "Theo kept a banner out"],
   [{ action: "held.show", about: { kind: "link", name: null } }, "Theo let a link show"],
+  [{ action: "child_safety.lock", about: { kind: "photo", name: null } }, "Theo locked a picture: it could harm a child"],
+  [{ action: "child_safety.open", about: { kind: "child_safety", name: null } }, "Theo opened a child safety case"],
+  [{ action: "child_safety.show", about: { kind: "child_safety", name: null } }, "Theo looked at a locked picture"],
+  [{ action: "child_safety.report", about: { kind: "child_safety", name: null } }, "Theo reported a child safety case"],
+  [{ action: "child_safety.not_harm", about: { kind: "child_safety", name: null } }, "Theo said a locked picture isn't harm"],
   [{ action: "account.miss", about: null }, "Theo looked for a phone number nobody has"],
   [{ actorName: null, action: "sign_in", about: null }, "Someone who left signed in"],
   [{ actor: "system", actorName: null, job: null, action: "game.let_in" }, "Ruken let Rain Cats in"],
@@ -53,6 +63,8 @@ it("says why, with the words of the reasons that were picked", () => {
   expect(why({ why: "Is it theirs?" })).toBe("Is it theirs?");
   expect(why({ reasons: [{ code: "scam" }] })).toBe("It's a scam or asks for passwords");
   expect(why({ reasons: [{ code: "spam" }] })).toBe("It's spam");
+  // A page's reasons are the ones members pick from.
+  for (const [code, said] of Object.entries(pickProfileWords().pageReport.reasons)) expect(why({ about: { kind: "page", name: "Fern" }, reasons: [{ code }] })).toBe(said);
   expect(why({ reasons: [{ part: "name", code: "rude" }, { part: "about", code: "something_else" }] })).toBe("It's rude (Name), Something else (About)");
   expect(why({ reasons: [{ part: "name", code: "rude" }] })).not.toBe("rude");
   expect(why({ reasons: [{ code: "toString" }] })).toBe("toString");

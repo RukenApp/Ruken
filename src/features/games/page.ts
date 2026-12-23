@@ -52,3 +52,11 @@ export function duration(ms: number) {
   const seconds = Math.ceil(ms / 1000);
   return String(Math.floor(seconds / 60)) + ":" + String(seconds % 60).padStart(2, "0");
 }
+
+/** The size of all a game's files. `long` is for a screen reader: "88 megabytes". */
+export function gameSize(bytes: number, locale: string, under: (size: string) => string, unitDisplay: "short" | "long") {
+  const megabytes = bytes / 1_000_000;
+  const size = new Intl.NumberFormat(locale, { style: "unit", unit: "megabyte", unitDisplay, maximumFractionDigits: 0 })
+    .format(Math.max(1, megabytes));
+  return megabytes < 1 ? under(size) : size;
+}

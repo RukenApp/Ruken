@@ -6,11 +6,10 @@ import { resetCodeApp } from "../../../src/features/staff/repository.ts";
 import { codeAt } from "../../../src/features/staff/totp.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
-import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { key, openDoor, type Door } from "./door.ts";
-import type { Drive } from "./presses/drive.ts";
+import { files, type Drive } from "./presses/drive.ts";
 import { NOT_BUILT } from "./presses/row.ts";
 import { presses } from "./presses.ts";
 
@@ -23,7 +22,7 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
   drives.push(...(await import(new URL(file, folder).href)).drives);
 
 const origin = "https://example.test", jobs = POWERS.every_job;
-const root = { files: new MemoryFileStore(), auth: { baseURL: origin, secret: "test", production: false }, play: {
+const root = { files, auth: { baseURL: origin, secret: "test", production: false }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
 
 /** Every row of every table, but the counters a limit keeps, which count a refused press too. */
@@ -189,11 +188,11 @@ describe("a staff press", () => {
       const event = { params, url: new URL(origin), locals: { root, viewer: { userId: "job-checker" }, staff: { userId: "job-checker", job: "checker", ticks: [], solo: true } } };
       return (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await load(event)) })).json();
     };
-    const address = { games: "games/[slug]", reports: "reports/[slug]", posts: "reports/post/[kind=post]/[id=id]", help: "reports/help/[id=id]" };
+    const address = { games: "games/[slug]", reports: "reports/[slug]", page: "reports/page/[handle]", posts: "reports/post/[kind=post]/[id=id]", help: "reports/help/[id=id]" };
     for (const { drive, whose } of [...cases, ...drives.filter(({ own }) => own).map(drive => ({ drive, whose: "nobody" }))]) {
-      // Held is one list, and tests/features/staff/held.pg.ts reads whose each card is.
-      if (drive.room === "held") continue;
-      const { params } = await drive.make(db, { [whose]: "job-checker" }), room = drive.press.split("/")[3] as keyof typeof address;
+      // Held is one list, and tests/features/staff/held.pg.ts reads whose each card is. The queue has no case of its own to open.
+      if (drive.room === "held" || drive.alone) continue;
+      const { params } = await drive.make(db, { [whose]: "job-checker" }), room = (drive.press.includes("/page/") ? "page" : drive.press.split("/")[3]) as keyof typeof address;
       const at = room === "help" ? { id: params.message } : params, own = { writer: "yours", reporter: "reported", maker: "on_your_game" }[whose] ?? null;
       expect((await page(address[room], at)).view.own, drive.action + " " + whose).toBe(own);
       expect((await withNobodyElse(db, () => page(address[room], at))).view.own).toBeNull();

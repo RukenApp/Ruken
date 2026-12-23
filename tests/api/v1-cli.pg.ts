@@ -775,6 +775,7 @@ it("rejects malformed path segments before key lookup and bounds every raw uploa
   const base = "games/river-boat/";
   for (const [method, path] of [
     ["GET", "games/boat%00/reviews"], ["PUT", base + "reviews/bad/answer"], ["PUT", base + "talks/bad/report"],
+    ["POST", base + "help/bad/messages"], ["POST", base + "help/" + "a".repeat(24) + "/messages/bad/report"],
     ["GET", "games/boat%00"], ["DELETE", base + "playtesters/person%00"], ["GET", base + "clips/wide%00"],
     ["DELETE", base + "clips/upright/5"], ["DELETE", base + "pictures/0%00"], ["DELETE", base + "pictures/01"],
     ["DELETE", base + "updates/bad%00"], ["PATCH", "page/links/invalid"], ["DELETE", "page/links/link%00"],

@@ -1,9 +1,11 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { makeSignature } from "better-auth/crypto";
 import type { StaffJob } from "../../../src/features/staff/jobs.ts";
+import { secret } from "../../support/accounts.ts";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
-import { asOwner, cardGivesFocusBack, passStaffDoor, putOnStaff, takeOffStaff } from "../../support/staff.ts";
+import { cardGivesFocusBack, passStaffDoor, putOnStaff, takeOffStaff } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
@@ -17,10 +19,17 @@ async function team(page: Page, info: TestInfo, area: string, job: "owner" | "le
   const staff = await settingsFixture(page, info, area), { db } = staff, context = page.context();
   const mark = crypto.randomUUID().replaceAll("-", "").slice(0, 12).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!);
   // Real accounts have ids of this shape, and the seeded ones don't.
-  const member = "k" + mark.padEnd(23, "0"), name = "Kai " + mark, handle = "kai" + mark;
+  const member = "k" + mark.padEnd(23, "0"), name = "Kai " + mark, handle = "kai" + mark, sessionId = crypto.randomUUID();
   await db.user.create({ data: { id: member, name, email: member + "@test.ruken.invalid", makerPage: { create: { handle, name } } } });
   if (job === "lead") await passStaffDoor(db, context, staff.id, { id: staff.sessionId }, job);
-  const signOut = job === "owner" ? await asOwner(db, context) : undefined;
+  else {
+    // There is one Owner at a time, so the journeys share the seeded one, each with a sign-in of its own.
+    const userId = "seed-staff-owner", token = crypto.randomUUID();
+    await db.session.create({ data: { id: sessionId, userId, token, expiresAt: new Date(Date.now() + 3600_000) } });
+    await context.clearCookies({ name: "rk_session" });
+    await context.addCookies([{ name: "rk_session", url: "http://localhost:4173", httpOnly: true, value: encodeURIComponent(token + "." + await makeSignature(token, secret)) }]);
+    await passStaffDoor(db, context, userId, { id: sessionId }, job);
+  }
   return { db, member, name, handle, id: job === "lead" ? staff.id : "seed-staff-owner",
     lines: async () => (await db.staffRecord.findMany({ where: { subjectId: member, room: "people" }, orderBy: [{ at: "asc" }, { id: "asc" }] })).map(({ action, why }) => why ? `${action} ${why}` : action),
     roles: async () => (await db.staffAssignment.findMany({ where: { userId: member } })).map(({ role }) => role as string).sort(),
@@ -30,7 +39,8 @@ async function team(page: Page, info: TestInfo, area: string, job: "owner" | "le
       await takeOffStaff(db, member);
       await db.makerPage.deleteMany({ where: { userId: member } });
       await db.user.deleteMany({ where: { id: member } });
-      await signOut?.();
+      await db.staffSession.deleteMany({ where: { memberSessionId: sessionId } });
+      await db.session.deleteMany({ where: { id: sessionId } });
       if (job === "lead") await takeOffStaff(db, staff.id);
       await db.commandReceipt.deleteMany({ where: { userId: staff.id } });
       await staff.finish();

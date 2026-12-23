@@ -2,7 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { PAD, padReachesEverything, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
-import { asOwner, cardGivesFocusBack, passStaffDoor, takeOffStaff } from "../../support/staff.ts";
+import { cardGivesFocusBack, endOwner, passAsOwner, passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
@@ -34,7 +34,9 @@ test("a suggested handbook change is taken", async ({ page }, info) => {
   await onPage(page, info, "888", "reports", async ({ db }) => {
     const { id: pageId, body } = await db.staffHowTo.findUniqueOrThrow({ where: { slug: "reports" } });
     const suggest = async (step: string) => db.staffHowToSuggestion.create({ data: { pageId, body: body + "\n" + step, aiCallId: "call", state: "open", at: new Date() } });
-    const { id } = await suggest("Not sure? Ask a Lead."), signOut = await asOwner(db, page.context());
+    const { id } = await suggest("Not sure? Ask a Lead."), session = crypto.randomUUID();
+    await page.context().clearCookies({ name: "rk_session" });
+    await passAsOwner(db, page.context(), session);
     try {
       await plugInPad(page);
       await openApp(page, "/staff/how");
@@ -64,7 +66,7 @@ test("a suggested handbook change is taken", async ({ page }, info) => {
       await press(page, "No, leave it").click();
       await expect(page.getByText("Left as it is. It's in the record.")).toBeVisible();
       await expect(page.locator('[data-how="reports"]')).not.toContainText("Never ask.");
-    } finally { await signOut(); }
+    } finally { await endOwner(db, session); }
   });
 });
 
