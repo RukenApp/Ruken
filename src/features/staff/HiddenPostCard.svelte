@@ -10,6 +10,7 @@
   import AIFinding from "./AIFinding.svelte";
   import type { HiddenPost } from "./rooms/held.browser.ts";
   import { waited } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "rest" | "saving" | "failed" | "limited" | "kept" | "back" | "gone";
   let { post, now, sample }: { post: HiddenPost; now: number; sample?: Phase } = $props();
@@ -30,7 +31,7 @@
       phase = status === 204 ? go === "put-back" ? "back" : "kept" : status === 409 ? "gone" : status === 429 ? "limited" : "failed";
     } catch { phase = "failed"; }
     await tick();
-    said?.focus();
+    giveFocus(said);
   }
 </script>
 

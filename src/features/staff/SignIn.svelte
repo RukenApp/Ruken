@@ -21,6 +21,7 @@
   import type { Door, DoorProblem } from "./rooms/sign-in.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { visit } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { door, problem: told, sample }: { door: Door; problem?: DoorProblem; sample?: { problem?: DoorProblem | "noconn"; busy?: true; asking?: true; typing?: true; code?: string } } = $props();
   const words = getWords(), a = words.gettingIn;
@@ -63,8 +64,8 @@
     if (why !== "failed" && why !== "noconn") code = "";
     await tick();
     if (lost) return;
-    if (step === "locked") root?.querySelector("h1")?.focus();
-    else [...root?.querySelectorAll<HTMLInputElement>("form input") ?? []].at(why === "badphone" ? 0 : -1)?.focus();
+    if (step === "locked") giveFocus(root?.querySelector("h1"));
+    else giveFocus([...root?.querySelectorAll<HTMLInputElement>("form input") ?? []].at(why === "badphone" ? 0 : -1));
   }
 
   onMount(() => { if (told) void failed(told); });

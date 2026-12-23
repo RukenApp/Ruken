@@ -31,6 +31,7 @@
   import { destination, rememberPress, shareVia, takePress } from "./share.ts";
   import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
   import type { FeedClip, FeedPage } from "./service.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { data, tab, covered = false, preview }: {
     preview?: { phase: "removing" | "removed" | "remove-failed"; removed: string[]; notice?: typeof actions.notice };
@@ -252,7 +253,7 @@
     if (guard.can("close")) guard.send("close");
     if (!keep) takePress();
     ask = taste = share = false;
-    if (showFocus()) void tick().then(() => opener?.focus({ preventScroll: true }));
+    if (showFocus()) void tick().then(() => giveFocus(opener, { preventScroll: true }));
     else {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       opener?.blur();
@@ -409,13 +410,13 @@
   });
   $effect(() => {
     if (!item && showFocus() && (finite || $machine === "end" || offline || $machine === "moreFailed" || $machine === "failed")) {
-      void tick().then(() => document.querySelector<HTMLElement>(".last button")?.focus({ preventScroll: true }));
+      void tick().then(() => giveFocus(document.querySelector<HTMLElement>(".last button"), { preventScroll: true }));
     }
   });
   // Capture modality before the outgoing button becomes inert or unmounts.
   function restorePlay() {
     const visible = document.activeElement?.matches(":focus-visible") || document.documentElement.dataset.pad === "on";
-    void tick().then(() => document.querySelector<HTMLElement>(".info .play")?.focus({
+    void tick().then(() => giveFocus(document.querySelector<HTMLElement>(".info .play"), {
       preventScroll: true, focusVisible: visible,
     }));
   }

@@ -12,13 +12,14 @@
   import DevicesCard from "./DevicesCard.svelte";
   import AccountFields from "./AccountFields.svelte";
   import { change, type Settings, type Section } from "./settings.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { settings, games = 0, gamesLabel, fromPeople = false, peopleLabel, peopleValue, friendsLabel, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
     settings: Settings; games?: number; gamesLabel?: string; fromPeople?: boolean; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
   } = $props();
   let peopleRow = $state<HTMLDivElement>();
   $effect(() => {
-    if (fromPeople && peopleRow) void tick().then(() => peopleRow?.querySelector("button")?.focus());
+    if (fromPeople && peopleRow) void tick().then(() => giveFocus(peopleRow?.querySelector("button")));
   });
   const words = getWords();
   const w = words.settings;

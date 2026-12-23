@@ -18,6 +18,7 @@
   import StaffPage from "./StaffPage.svelte";
   import type { PutUp } from "./rooms/child-safety.browser.ts";
   import { choicesOf, pageReasons, visit, type ReportedPage } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done" | "changed";
   type Go = "leave-up" | "take-down";
@@ -48,7 +49,7 @@
     phase = "rest";
     // The page behind the card is shut away until then.
     await tick();
-    opener?.focus();
+    giveFocus(opener);
   }
 
   /** The picture is off the page now, so what was opened isn't what would be decided on. */
@@ -70,7 +71,7 @@
     decided = go;
     ask = undefined;
     await tick();
-    said?.focus();
+    giveFocus(said);
   }
 </script>
 

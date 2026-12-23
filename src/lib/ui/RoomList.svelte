@@ -10,6 +10,7 @@
   import IconButton from "./IconButton.svelte";
   import type { IconName } from "./icons.ts";
   import { getWords } from "./words.ts";
+  import { giveFocus } from "./give-focus.ts";
 
   const words = getWords();
 
@@ -60,7 +61,7 @@
     open = false;
     // Back to the Rooms button, where the person was, once it can take the focus again.
     await tick();
-    (opener ?? own)?.focus();
+    giveFocus(opener ?? own);
   };
   const pick = (id: string) => {
     open = false;
