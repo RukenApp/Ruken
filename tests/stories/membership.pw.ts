@@ -33,10 +33,11 @@ test("Keep after a cancel whose answer was lost says what is true now", async ({
   await waitForState(screen(page), "asking-cancel");
   await button(page, "Cancel membership").click();
   await waitForState(screen(page), "failed");
-  await expect(page.getByRole("alert")).toContainText("That didn't go through.");
+  await expect(page.getByRole("alert")).toContainText("We couldn't tell if that went through.");
   await button(page, "Keep my membership").click();
   await waitForState(screen(page), "none");
   await expect(page.getByRole("status")).toBeFocused();
+  await expect(page.getByRole("status")).toContainText("Not a member");
   await expect(button(page, "Join again")).toBeVisible();
   expect(sent).toEqual(["cancel {}", "keep {}"]);
 });
@@ -54,16 +55,20 @@ test("a double click on Cancel asks once, sends once, and never reaches Keep", a
 });
 
 test("a Keep that fails says so and can be tried again", async ({ page }) => {
-  const sent = await open(page, "smem canceling", [429, { state: "paid", cents: 999, until: canceling.until, renews: true }]);
+  const sent = await open(page, "smem canceling", [404, 429, { state: "paid", cents: 999, until: canceling.until, renews: true }]);
   await button(page, "Keep my membership").click();
   await waitForState(screen(page), "failed");
   await expect(page.getByRole("alert")).toContainText("That didn't go through.");
+  await expect(page.getByRole("status")).toContainText("Cancelled");
   await expect(page.getByRole("status")).toContainText("You're a member until");
+  await button(page, "Try again").click();
+  // Too many presses is not the Wi-Fi's fault.
+  await expect(page.getByRole("alert")).toHaveText("Too many tries. Wait a little, then try again.");
   await button(page, "Try again").click();
   await waitForState(screen(page), "paid");
   await expect(page.getByRole("status")).toBeFocused();
   await expect(page.getByRole("status")).toContainText("$9.99 a month");
-  expect(sent).toEqual(["keep {}", "keep {}"]);
+  expect(sent).toEqual(["keep {}", "keep {}", "keep {}"]);
 });
 
 test("changing your mind sends nothing and goes back to the same place", async ({ page }) => {
@@ -76,4 +81,13 @@ test("changing your mind sends nothing and goes back to the same place", async (
     await expect(button(page, "Cancel membership")).toBeFocused();
   }
   expect(sent).toEqual([]);
+});
+
+test.describe("in Auckland", () => {
+  test.use({ timezoneId: "Pacific/Auckland" });
+  test("the last day is the one it is where the person is", async ({ page }) => {
+    await open(page, "smem canceling", []);
+    // It is still January 11 in UTC.
+    await expect(page.getByRole("status")).toContainText("You're a member until January 12, 2027");
+  });
 });

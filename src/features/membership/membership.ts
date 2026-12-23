@@ -30,11 +30,9 @@ export function membershipOf(root: Pick<AppRoot, "auth" | "payments">, rows = me
     },
     /** One press on Cancel or Keep. It asks no provider for anything, and the answer is what the person has after it. */
     async press(userId: string, press: Press) {
-      const limit = await rows.limit(userId);
-      if (!limit.allowed) return { limited: limit.retryAfterSeconds };
       const now = new Date(clock.epochMs());
-      const row = await rows.press(userId, press, now);
-      return row === undefined ? 404 : { result: mineOf(row, +now) };
+      const left = await rows.press(userId, press, now);
+      return left === 404 || "limited" in left ? left : { result: mineOf(left.row, +now) };
     },
     async joinBeta(userId: string, body: unknown) {
       if (!body || typeof body !== "object" || Array.isArray(body)) return null;

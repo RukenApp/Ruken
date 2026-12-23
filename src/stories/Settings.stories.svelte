@@ -17,6 +17,7 @@
   const values = { playing: true, played: true, earned: true };
   const { video, list, friendsSee } = pickPeopleWords();
   const { studio } = pickMakerWords();
+  const { membership } = pickStoreWords();
   const visit = () => undefined;
   const leave = { onback: visit, onclose: visit, onlanguage: visit, onjoin: visit };
   const until = "2027-01-11T12:00:00Z";
@@ -39,7 +40,7 @@
   const ask = { name: "Studio laptop", code: "ABCD-EFGH", seconds: 14, from: "Lisbon, Portugal", warning: null };
 </script>
 
-<Story asChild name="settings"><AppShell><SettingsScreen {visit} {settings} membershipLabel={pickStoreWords().membership.title} peopleLabel={list.title} peopleValue={list.count(4)} games={3} gamesLabel={studio.mine} friendsLabel={friendsSee.title} videoLabel={video.title} videoValue={video.auto} /></AppShell></Story>
+<Story asChild name="settings"><AppShell><SettingsScreen {visit} {settings} membershipLabel={membership.title} membershipValue={membership.now} peopleLabel={list.title} peopleValue={list.count(4)} games={3} gamesLabel={studio.mine} friendsLabel={friendsSee.title} videoLabel={video.title} videoValue={video.auto} /></AppShell></Story>
 <Story asChild name="settings deleting"><AppShell><SettingsScreen {visit} settings={{...settings, deleting: true}} /></AppShell></Story>
 <Story asChild name="settings kept"><AppShell><SettingsScreen {visit} {settings} gamesLabel={studio.add} kept /></AppShell></Story>
 <Story asChild name="sname"><AppShell><SettingsScreen {visit} {settings} section="name" /></AppShell></Story>

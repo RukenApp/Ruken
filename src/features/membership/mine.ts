@@ -27,11 +27,12 @@ export function mineOf(row: Own | null, now: number): Mine {
 /** What a press writes, or null when it changes nothing: a second one, one that comes too late, or one with nothing to cancel. */
 export function writtenBy(press: Press, row: Own, now: Date) {
   if (!premiumAccess(row, +now)) return null;
-  if (press === "keep") return row.state === "canceling" ? { state: "active", cancelAt: null } as const : null;
+  // A payment that failed before the cancel still failed, so Keep doesn't promise a next one.
+  if (press === "keep") return row.state === "canceling" ? { state: row.pastDueSince ? "past_due" : "active", cancelAt: null } as const : null;
   // A free membership has no paid days to run out.
   if (row.isBetaFree) return { state: "ended", cancelAt: now } as const;
   if (row.state === "canceling") return null;
   // The days they have now, no fewer and no more: a failed payment can already have moved the period on past them.
   const end = endOf(row);
-  return { state: "canceling", currentPeriodEnd: end, cancelAt: end, pastDueSince: null } as const;
+  return { state: "canceling", currentPeriodEnd: end, cancelAt: end } as const;
 }

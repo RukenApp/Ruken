@@ -13,6 +13,7 @@
   const studio = $derived(pickMakerWords(data.languages).studio);
   const list = $derived(pickPeopleWords(data.languages).list);
   const video = $derived(pickPeopleWords(data.languages).video);
+  const membership = $derived(pickStoreWords(data.languages).membership);
   function visit(path: string) {
     // Keep a storage-disabled visit alive between the choice, Settings and playback.
     if (path === "/settings/video") void goto(resolve("/settings/[section]", { section: "video" }));
@@ -27,7 +28,7 @@
 {#await settingsScreen() then screen}
   {#key data.settings}
     <screen.default settings={data.settings} games={data.games} gamesLabel={data.games ? studio.mine : studio.add}
-      {visit} {fromPeople} membershipLabel={pickStoreWords(data.languages).membership.title} peopleLabel={list.title} peopleValue={list.count(data.settings.people ?? 0)}
+      {visit} {fromPeople} membershipLabel={membership.title} membershipValue={data.free ? membership.now : undefined} peopleLabel={list.title} peopleValue={list.count(data.settings.people ?? 0)}
       friendsLabel={pickPeopleWords(data.languages).friendsSee.title} videoLabel={video.title} videoValue={video[pickedVideoQuality()]} kept={data.kept} />
   {/key}
 {/await}

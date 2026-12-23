@@ -414,15 +414,16 @@ A Membership row in Settings opens `/settings/membership`.
 |---|---|---|
 | Free member | `You're a member`, `Free in the public beta`, `After launch it's $9.99 a month. Nothing is charged unless you say yes.` | Cancel membership |
 | Paid member (previews only) | `$9.99 a month`, the next payment's day | Ask for your money back; Cancel membership |
-| Cancelled, days left | `You're a member until January 11, 2027`, `Nothing more is charged. Everything you bought stays yours.` | Keep my membership |
-| Not a member: never joined, ended, or a paid one past its last day whatever its row says | `Join Ruken to play` | Join Ruken, or Join again |
+| Cancelled, days left | `Cancelled`, `You're a member until January 11, 2027`, `Nothing more is charged. Everything you bought stays yours.` | Keep my membership |
+| Not a member: never joined, ended, or a paid one past its last day whatever its row says | `Not a member`, `Join Ruken to play` | Join Ruken, or Join again |
 
 - **Days** are written whole, with the year, in the person's own time zone, so the day is exact. The mockup leaves the year out.
-- **The Settings row** says only Membership. The mockup's `Free for now` has no word in the store's words.
+- **The Settings row** says Membership, with the mockup's `Free for now` beside it only while the person has the free one.
 - **Cancel** asks once. A paid one goes `canceling` until `currentPeriodEnd`. After a failed payment (`past_due`) it ends on the day access would have paused, so a cancel adds and takes no days; until then that member reads `You're a member until` that day, not a next payment. A free one has no paid days left, so it ends now, and the question says so: `Your membership ends now. Everything you bought stays yours. Join again any time.` (proposed words).
-- **Keep my membership** puts `canceling` back to `active` while the days last.
+- **Keep my membership** puts `canceling` back to `active` while the days last. After a failed payment it goes back to `past_due`: a cancel keeps `pastDueSince`, so nothing promises a next payment that will not come.
 - **Join again** is `/join`, as for a new member. `complete()` starts a new membership **whenever `premiumAccess` is false, whatever state is stored**, so a lapsed `active`, `canceling` or `past_due` one can be joined again (the gap in the facts above). A real provider's late renewal is for the paid-launch unit to settle.
-- When an answer is lost, the page can't know whether the press landed. Keep then asks the server, and Back and Close go to Settings, so the next look is a fresh one.
+- A press that was refused says `That didn't go through`, and an eleventh in an hour says there were too many tries. A press that broke on our side is not counted.
+- When an answer is lost, or is a 5xx, the page can't know whether the press landed, and says so: `We couldn't tell if that went through.` Keep then asks the server, and Back and Close go to Settings, so the next look is a fresh one.
 - `cancel`, `keep` and `complete` all lock the `User` row first. A second press, or one that comes too late, changes nothing and answers the state it finds.
 - Extras, saves, reviews and achievements are untouched by every arrow here.
 
@@ -951,6 +952,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 | **Gate 2** | None | — | — |
 | **Gate 3** | **Paid launch, one card**: a Coinflow merchant account; live keys and the webhook secret; opening `/webhooks/coinflow`; the hosted card form and saved cards; the real fee behind `You get about`; sales tax; the $9.99 membership; the day extras can first be bought; what to do with a person who was charged twice or the wrong amount | **MONEY, SIGN-IN** (Coinflow, Cloudflare secrets) | `fake` in previews, `off` in production |
 | **Gate 3** | A real membership refund (`coinflow` in `Refunds`), and Ruken turning buying off by itself when Coinflow stops | **MONEY** | `off`; nobody has paid |
+| **Gate 3** | **Before paid launch, for a paid membership:** (a) someone whose account is paused must still be able to cancel it: `hooks.server.ts` gives them no `viewer`, so today every press is a 401. (b) A cancel that arrives late can land after a Keep and undo it, so a press must say what the person was looking at, as the staff's presses do | — | Nobody pays, so a paused person is charged nothing and a cancel can be taken back |
 | **Gate 3** | Showing the store and its prices to players before anyone can buy | — (but a price in public) | Hidden while the adapter is `off`; makers see theirs in the Studio |
 | **Gate 4** | (a) Three create-only migrations on the live database. (b) A rollback file once its tables hold rows | — | (a) proceeds; (b) roll back the Worker, or fix forward |
 | **Gate 5** | The staff case for an extra or achievement; the buy card's `unsure` and `askHelp` states and its test line; the kit's guide lines, and adding a stat or event there; stats and events in Numbers; the Store room's line while players can't see the store; a free member's cancel question | — | Each merges on Opus's design review |

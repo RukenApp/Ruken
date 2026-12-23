@@ -37,7 +37,7 @@ test("a member cancels and joins again", async ({ page, baseURL }, info) => {
     expect((await page.request.post("/api/membership/checkout", { headers: { origin: baseURL! }, data: {} })).status()).toBe(200);
     await page.route("**/api/membership/cancel", route => route.fulfill({ status: 503 }), { times: 1 });
     await openApp(page, "/settings");
-    await button(page, w.title).click();
+    await page.getByRole("dialog").getByRole("button", { name: w.title }).filter({ hasText: w.now }).click();
     await expect(page).toHaveURL("/settings/membership");
     await shows(page, "free");
     await expect(screen(page)).toContainText(w.freeLine);
@@ -47,7 +47,7 @@ test("a member cancels and joins again", async ({ page, baseURL }, info) => {
 
     await pressWithKeys(w.cancel.go);
     await shows(page, "failed");
-    await expect(page.getByRole("alert")).toHaveText(w.cancel.failed);
+    await expect(page.getByRole("alert")).toHaveText(w.cancel.unsure);
     expect(await db.premiumMembership.findUnique({ where })).toMatchObject({ state: "active", cancelAt: null });
 
     await pressWithKeys(w.cancel.retry);

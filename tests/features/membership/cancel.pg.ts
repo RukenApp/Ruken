@@ -111,11 +111,35 @@ it("Cancel and Keep at once leave one whole answer", async () => {
   expect(["active", "canceling"]).toContain(state);
 });
 
-it("a cancel after a failed payment ends on the day they already had", async () => {
+it("a press waits for whoever holds the account, and then reads what they left", async () => {
+  const { service } = setUp(), userId = "held", db = database.prisma;
+  await member(userId);
+  const { promise: free, resolve } = Promise.withResolvers<void>(), { promise: locked, resolve: has } = Promise.withResolvers<void>();
+  const holder = db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+    has();
+    await free;
+    await tx.premiumMembership.update({ where: { userId }, data: { state: "ended", cancelAt: now } });
+  }, { timeout: 20_000 });
+  await locked;
+  const pressed = service.press(userId, "cancel");
+  expect(await Promise.race([pressed.then(() => "answered"), Bun.sleep(300).then(() => "waiting")])).toBe("waiting");
+  resolve();
+  await holder;
+  expect(await pressed).toEqual({ result: gone });
+  expect(await read(userId)).toMatchObject({ state: "ended", cancelAt: now });
+}, 30_000);
+
+it("a cancel after a failed payment ends on the day they already had, and Keep remembers that it failed", async () => {
   const { clock, service } = setUp(), userId = "failing";
   await member(userId, { state: "past_due", pastDueSince: now });
   const pauses = new Date(+now + PAST_DUE_GRACE_MS);
-  expect(await service.mine(userId)).toEqual({ state: "paid", cents: 999, until: pauses.toISOString(), renews: false });
+  const failing: Mine = { state: "paid", cents: 999, until: pauses.toISOString(), renews: false };
+  expect(await service.mine(userId)).toEqual(failing);
+  expect(await service.press(userId, "cancel")).toEqual({ result: { state: "canceling", until: pauses.toISOString() } });
+  // Keep gives the same days back and forgets no failed payment, so it promises no next one.
+  expect(await service.press(userId, "keep")).toEqual({ result: failing });
+  expect(await read(userId)).toMatchObject({ state: "past_due", pastDueSince: now, cancelAt: null });
   expect(await service.press(userId, "cancel")).toEqual({ result: { state: "canceling", until: pauses.toISOString() } });
   clock.set(new Date(+pauses - 1).toISOString());
   expect(await service.mine(userId)).toMatchObject({ state: "canceling" });
@@ -142,7 +166,12 @@ it("an account that is leaving changes nothing, and neither does the eleventh pr
   expect(await service.press("leaving", "cancel")).toBe(404);
   expect(await read("leaving")).toEqual(row);
 
+  // A press that breaks on our side is not one of the ten.
   await member("eager");
+  await database.prisma.$executeRaw`ALTER TABLE "PremiumMembership" ADD CONSTRAINT no_more CHECK (state <> 'canceling') NOT VALID`;
+  try {
+    await expect(service.press("eager", "cancel")).rejects.toThrow();
+  } finally { await database.prisma.$executeRaw`ALTER TABLE "PremiumMembership" DROP CONSTRAINT no_more`; }
   for (let i = 0; i < 10; i++) expect(await service.press("eager", "keep")).toEqual({ result: paid });
   expect(await service.press("eager", "cancel")).toEqual({ limited: expect.any(Number) });
   expect(await service.mine("eager")).toEqual(paid);

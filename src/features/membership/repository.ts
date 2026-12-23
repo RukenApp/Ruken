@@ -1,5 +1,5 @@
 import { systemClock } from "../../lib/clock.ts";
-import { prisma } from "../../lib/server/db.ts";
+import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { premiumAccess } from "./access.ts";
@@ -43,6 +43,10 @@ export async function takePaymentEvent(tx: Prisma.TransactionClient, deliveryId:
 const holdMember = async (tx: Prisma.TransactionClient, userId: string) =>
   (await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR UPDATE`).length > 0;
 
+/** Counts one press against this person's hour. In the press's own transaction, so one that fails on our side is not counted. */
+const countPress = (tx: Prisma.TransactionClient, userId: string) =>
+  createRateLimiter(tx as PrismaClient, systemClock).hit(`api:membership:${userId}`, { max: 10, windowMs: 60 * 60_000 });
+
 const OWN = {
   state: true, isBetaFree: true, currentPeriodEnd: true, pastDueSince: true,
   user: { select: { membershipCharges: { orderBy: { paidAt: "desc" }, take: 1, select: { cents: true } } } },
@@ -75,16 +79,16 @@ export function membershipRepository(db = prisma()) {
 
     own: (userId: string) => db.premiumMembership.findUnique({ where: { userId }, select: OWN }),
 
-    /** Cancels or keeps a membership and answers with it as it is then. Undefined when the account isn't active. */
+    /** Cancels or keeps a membership and answers with it as it is then. 404 when the account isn't active. */
     press: (userId: string, press: Press, now: Date) => db.$transaction(async tx => {
-      if (!await holdMember(tx, userId)) return undefined;
+      if (!await holdMember(tx, userId)) return 404 as const;
+      const limit = await countPress(tx, userId);
+      if (!limit.allowed) return { limited: limit.retryAfterSeconds };
       const where = { userId };
       const row = await tx.premiumMembership.findUnique({ where, select: OWN });
       const data = row && writtenBy(press, row, now);
-      return data ? tx.premiumMembership.update({ where, data, select: OWN }) : row;
+      return { row: data ? await tx.premiumMembership.update({ where, data, select: OWN }) : row };
     }),
-
-    limit: (userId: string) => createRateLimiter(db, systemClock).hit(`api:membership:${userId}`, { max: 10, windowMs: 60 * 60_000 }),
 
     receive: (deliveryId: string, payload: unknown, receivedAt: Date) =>
       keepPaymentEvent({ provider: "coinflow", deliveryId, payload }, receivedAt, db),

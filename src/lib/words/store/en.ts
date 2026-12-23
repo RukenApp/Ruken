@@ -3,6 +3,7 @@
 const retry = "Try again";
 const connection = "Check your Wi-Fi or data, then try again.";
 const failed = "That didn't go through. " + connection;
+const unsure = "We couldn't tell if that went through. " + connection;
 const back = "Back to the store";
 const keeps = "Everything you bought stays yours.";
 
@@ -43,13 +44,14 @@ export const words = {
     everywhere: "Yours on every phone, tablet and computer you sign in on.",
   },
   membership: {
-    title: "Membership", member: "You're a member",
-    free: "Free in the public beta", freeLine: "After launch it's $9.99 a month. Nothing is charged unless you say yes.",
+    title: "Membership", member: "You're a member", cancelled: "Cancelled", not: "Not a member",
+    // Beside Membership in Settings, only while it is true.
+    now: "Free for now", free: "Free in the public beta", freeLine: "After launch it's $9.99 a month. Nothing is charged unless you say yes.",
     paid: (price: string) => `${price} a month`, next: (day: string) => `Next payment ${day}`,
     until: (day: string) => `You're a member until ${day}`, untilLine: "Nothing more is charged. " + keeps,
     none: "Join Ruken to play", join: "Join Ruken", again: "Join again",
     cancel: {
-      go: "Cancel membership", ask: "Cancel your membership?", keep: "Keep my membership", sending: "Cancelling", failed, retry,
+      go: "Cancel membership", ask: "Cancel your membership?", keep: "Keep my membership", sending: "Cancelling", failed, unsure, retry,
       paid: (day: string) => `You stay a member until ${day}, and nothing more is charged.`, paidLine: keeps + " Join again any time.",
       free: `Your membership ends now. ${keeps} Join again any time.`,
     },

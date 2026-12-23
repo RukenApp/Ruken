@@ -590,5 +590,5 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - With keys, after a try that fails: `tests/journeys/store/membership.pw.ts` › `a member cancels and joins again`
 - With a gamepad: `tests/journeys/store/membership.pw.ts` › `a paid member keeps their membership`
-- `tests/features/membership/cancel.pg.ts` holds the rules under them: each press twice and two at once, the last millisecond, no day lost or added, no payment touched, and a paid membership past its last day joining again once.
-- A cancel whose answer was lost, a double click that must not reach Keep, and changing your mind: `tests/stories/membership.pw.ts`.
+- `tests/features/membership/cancel.pg.ts` holds the rules under them: each press twice and two at once, the last millisecond, no day lost or added, a failed payment remembered, no payment touched, a press waiting for whoever holds the account, and a paid membership past its last day joining again once.
+- A cancel whose answer was lost, a double click that must not reach Keep, too many tries, changing your mind, and a last day in Auckland: `tests/stories/membership.pw.ts`.

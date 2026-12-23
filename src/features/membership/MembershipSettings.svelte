@@ -16,13 +16,13 @@
     membership: Mine; onback: () => void; onclose: () => void; onlanguage: () => void; onjoin: () => void;
     /** For the catalogue. */ sample?: { asking?: boolean; phase?: "busy" | "failed" };
   } = $props();
-  const { locale } = getWords();
+  const { locale, gettingIn } = getWords();
   const w = pickStoreWords(locale).membership;
   const first = untrack(() => sample);
   // What the last press left, until the page is read again.
   let mine = $derived(membership);
   let asking = $state(!!first?.asking), phase = $state<"rest" | "busy" | "failed">(first?.phase ?? "rest");
-  let pressed = $state<Press>(first?.asking ? "cancel" : "keep");
+  let pressed = $state<Press>(first?.asking ? "cancel" : "keep"), failure = $state(w.cancel.failed);
   let panel = $state<HTMLElement>(), said = $state<HTMLElement>();
   const busy = $derived(phase === "busy");
 
@@ -34,8 +34,8 @@
       case "free": return { over: w.member, title: w.free, lines: [w.freeLine] };
       case "paid": return { ...mine.cents ? { over: w.member, title: w.paid(price(mine.cents)) } : { title: w.member },
         lines: [mine.renews ? w.next(day(mine.until)) : w.until(day(mine.until))] };
-      case "canceling": return { title: w.until(day(mine.until)), lines: [w.untilLine] };
-      case "none": return { title: w.none, lines: [w.free, w.freeLine] };
+      case "canceling": return { over: w.cancelled, title: w.until(day(mine.until)), lines: [w.untilLine] };
+      case "none": return { over: w.not, title: w.none, lines: [w.free, w.freeLine] };
     }
   });
   const question = $derived(mine.state === "paid" ? [w.cancel.paid(day(mine.until)), w.cancel.paidLine] : [w.cancel.free]);
@@ -56,13 +56,18 @@
     if (what === "keep" && asking && phase === "rest") return back();
     pressed = what;
     phase = "busy";
+    // No answer, or one that broke on the way, can still have landed.
+    failure = w.cancel.unsure;
     try {
       const response = await fetch("/api/membership/" + what, {
         method: "POST", headers: { "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() },
         body: "{}", signal: AbortSignal.timeout(WAIT_BUDGET_MS),
       });
       if (response.status === 401) return location.replace("/settings/membership");
-      if (!response.ok) throw new Error("Membership unavailable");
+      if (!response.ok) {
+        if (response.status < 500) failure = response.status === 429 ? gettingIn.many : w.cancel.failed;
+        throw new Error("Membership unavailable");
+      }
       mine = await response.json() as Mine;
     } catch {
       phase = "failed";
@@ -86,7 +91,7 @@
       {#each question as line (line)}<p>{line}</p>{/each}
     </div>
     {#snippet actions()}
-      {#if phase === "failed"}<FieldError text={w.cancel.failed} />{/if}
+      {#if phase === "failed"}<FieldError text={failure} />{/if}
       <Button wide state={stateOf("cancel")} busyWord={w.cancel.sending} onclick={event => press(event, "cancel")}>{w.cancel.go}</Button>
       {@render keep("quiet")}
     {/snippet}
@@ -105,7 +110,7 @@
     </div>
     {#snippet actions()}
       {#if mine.state === "canceling"}
-        {#if phase === "failed"}<FieldError text={w.cancel.failed} />{/if}
+        {#if phase === "failed"}<FieldError text={failure} />{/if}
         {@render keep("main")}
       {:else if mine.state === "none"}
         <Button wide data-pad-first="" onclick={onjoin}>{mine.before ? w.again : w.join}</Button>
