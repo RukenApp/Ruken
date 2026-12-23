@@ -54,7 +54,7 @@
 {/snippet}
 
 <KeepClear />
-<StaffPage title={w.rooms.desk} room="desk" phase={rooms.length || asks.length ? "ready" : "empty"} blocked={!!open} side={rooms.length ? side : undefined}>
+<StaffPage title={w.rooms.desk} room="desk" phase={rooms.length || asks.length ? "ready" : "empty"} side={rooms.length ? side : undefined}>
   <h2>{hello}</h2>
   <p>{waits ? w.desk.waits(waits) : view.firstWeek ? w.desk.firstDays : w.desk.calm}</p>
   <small>{rooms.length ? `${job} · ${w.jobs[view.job].line}` : job}</small>
