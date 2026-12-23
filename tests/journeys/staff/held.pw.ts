@@ -1,14 +1,12 @@
 // Held: what a check stopped, decided by a person (staff spec, sections 5 and 7.8). The preview's checker holds the seeded
 // pictures of tests/support/pictures by their exact bytes, so owners send them as they are.
-import { readFileSync } from "node:fs";
-import { expect, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "../people/member-test.ts";
 import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
-import { settingsFixture } from "../../support/settings.ts";
-import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkAxe, checkPage } from "../inbox/check-page.ts";
+import { maker, staff } from "./held-people.ts";
 
 /** At the top of the page, where the row of buttons isn't over what has scrolled under it. */
 async function check(page: Page) {
@@ -17,71 +15,15 @@ async function check(page: Page) {
   await pageHasSettled(page);
   await checkPage(page);
 }
-/** What to do about a picture that shows a child being harmed is in view wherever the reasons are scrolled to. */
-async function seesStop(why: Locator) {
-  const stop = why.getByText("If it shows a child being harmed, stop. Don't press anything. Tell the owner now.", { exact: true });
+/** What to do about something that could harm a child is in view wherever the reasons are scrolled to. */
+async function seesStop(why: Locator, says: string) {
+  const stop = why.getByText(says, { exact: true });
   for (const reason of [why.getByRole("radio").last(), why.getByRole("radio").first()]) {
     await reason.scrollIntoViewIfNeeded();
     await expect(stop).toBeInViewport({ ratio: 1 });
   }
 }
 const isFocused = (target: Locator) => target.evaluate(el => el === document.activeElement);
-
-/** Someone with a page, in a browser of their own, and what they sent. */
-async function maker(browser: Browser, info: TestInfo, area: string) {
-  const context = await browser.newContext({ ...info.project.use, extraHTTPHeaders: { "cf-connecting-ip": "198.51.100." + area.slice(1) } });
-  const page = await context.newPage(), account = await settingsFixture(page, info, area), { db, id } = account;
-  const name = "Fern " + id.slice(0, 8), handle = "fern-" + id.slice(0, 8), origin = info.project.use.baseURL!;
-  await db.user.update({ where: { id }, data: { name } });
-  const { id: pageId } = await db.makerPage.create({ data: { userId: id, name: "Fern", handle, listed: true } });
-  /** The room lists the longest wait first, and other journeys share it. */
-  const waitLong = () => db.mediaCheck.updateMany({ where: { ownerId: id, state: "held" }, data: { at: new Date("2001-02-03T04:05:06Z") } });
-  return { ...account, name, page, path: "/@" + handle,
-    async photo(picture: "refused" | "unsure") {
-      const sent = await page.request.post("/make/page/photo", { headers: { origin, accept: "application/json", "x-sveltekit-action": "true" },
-        multipart: { photo: { name: "photo.png", mimeType: "image/png", buffer: readFileSync(`tests/support/pictures/${picture}.png`) } } });
-      expect(await sent.json()).toMatchObject({ type: "redirect" });
-      await waitLong();
-      return db.mediaCheck.findFirstOrThrow({ where: { ownerId: id, kind: "photo", state: "held" } });
-    },
-    async link(title: string, position = 0) {
-      const { id: key } = await db.pageLink.create({ data: { pageId, kind: "link", title, url: "https://bit.ly/fern" + position, position } });
-      const row = await db.mediaCheck.create({ data: { ownerId: id, kind: "link", key, state: "held", why: "short_link", at: new Date() } });
-      await waitLong();
-      return row;
-    },
-    notices: () => db.moderationNotice.findMany({ where: { userId: id }, select: { kind: true, reason: true } }),
-    async finish() {
-      await db.moderationNotice.deleteMany({ where: { userId: id } });
-      await account.finish();
-      await context.close();
-    },
-  };
-}
-
-async function staff(page: Page, info: TestInfo, area: string) {
-  const account = await settingsFixture(page, info, area), { db, id, sessionId } = account;
-  const room = page.locator('[data-staff-room="held"]');
-  async function as(job: "checker" | "help", role: "curator" | "support") {
-    await takeOffStaff(db, id);
-    await db.staffAssignment.create({ data: { userId: id, role } });
-    await passStaffDoor(db, page.context(), id, { id: sessionId }, job);
-  }
-  await as("checker", "curator");
-  return { ...account, as, room,
-    card: ({ id: held }: { id: string }) => room.locator(`[data-held="${held}"]`),
-    said: (text: string) => expect(page.getByText(text, { exact: true })).toBeVisible(),
-    line: ({ id: subjectId }: { id: string }) => db.staffRecord.findMany({ where: { subjectId }, select: { action: true, actorId: true } }),
-    async open() {
-      await openApp(page, "/staff/held");
-      await waitForState(room, "ready");
-    },
-    async finish() {
-      await takeOffStaff(db, id);
-      await account.finish();
-    },
-  };
-}
 
 test("a new picture is checked before anyone else sees it", async ({ page, browser }, info) => {
   const fern = await maker(browser, info, "868"), { id, room, open, card, said, line, finish } = await staff(page, info, "869");
@@ -166,7 +108,7 @@ test("a refused picture tells its owner", async ({ page, browser }, info) => {
     const why = page.getByRole("dialog", { name: "Keep it out?" }), go = why.getByRole("button", { name: "Keep it out", exact: true });
     await expect(why).toContainText("We tell them why.");
     await expect(why).not.toContainText("look again");
-    await seesStop(why);
+    await seesStop(why, "This deletes it. If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.");
     await expect(go).toBeDisabled();
     await expect(why.getByRole("radio", { name: "That site isn't safe" })).toHaveCount(0);
     await check(page);
@@ -254,7 +196,7 @@ test("many held things are decided at once, with keys and a gamepad", async ({ p
     // From a tablet up the card fades in, and its words have their full contrast only once it has.
     await pageHasSettled(page, "dialog[open]");
     await check(page);
-    await seesStop(why);
+    await seesStop(why, "If this link could harm a child, don't open it. Send its address to the owner, then keep it out.");
     // The reasons are one stop: the pad reaches the first, and goes down them.
     await pad(why.getByRole("radio").first());
     await pressPad(page, PAD.down);

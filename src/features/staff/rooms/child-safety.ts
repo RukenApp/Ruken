@@ -1,0 +1,64 @@
+import { systemClock } from "../../../lib/clock.ts";
+import { servedTypeFor } from "../../../lib/files/content-types.ts";
+import { empty, respond } from "../../actions/actions.ts";
+import { lockedFile, safetyRows, settleCases } from "../../childsafety/childsafety.ts";
+import { GameError } from "../../games/games.ts";
+import { lockPicture, picturesUp, returnLocked } from "../../profiles/profiles.ts";
+import { may } from "../jobs.ts";
+import { REPORT_NUMBER, type CaseList, type CaseView, type PutUp } from "./child-safety.browser.ts";
+import { ownFor, pressOf } from "./record.ts";
+import type { Access, PressRun } from "./shell.ts";
+
+// Child safety (staff spec, section 5.5). The room is the Owner's: its routes ask for the `owner` power, so for anyone else
+// none of its addresses exist. Anyone who may decide can lock what a person has up.
+
+/** The photo and banner a person has up, for someone who may lock them. Their own only with nobody else to ask. */
+export async function putUp(access: Pick<Access, "staff" | "power">, account: string): Promise<PutUp[]> {
+  const { job, ticks } = access.staff;
+  if (!may(job, ticks, "reports") || await ownFor(access, { writer: account, reporters: [] }, ["reports"])) return [];
+  const up = await picturesUp(account);
+  return (["photo", "banner"] as const).flatMap(kind => up[kind] ? { kind, key: up[kind] } : []);
+}
+
+const STATUS = { done: 204, gone: 409, own: 404, off: 404, no_file: 422 } as const;
+
+/** Locks the photo or banner this person saw, wherever they saw it. One that was replaced since is `409`. */
+export const lockPutUp: PressRun = async (access, { account, kind, key, room, ...rest }, { locals }) => {
+  if (Object.keys(rest).length || typeof account !== "string" || typeof key !== "string" || kind !== "photo" && kind !== "banner" ||
+    room !== "find" && room !== "reports") return empty(400);
+  const limit = await safetyRows().limit(access.userId);
+  if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
+  return empty(STATUS[await lockPicture({ ownerId: account, kind, key }, pressOf(access), room, locals.root.files)]);
+};
+
+export async function caseList(): Promise<CaseList> {
+  return { now: systemClock.epochMs(), rows: await safetyRows().all() };
+}
+
+/** One case, once it is written down that it was opened. A move that stopped halfway is tried again first. */
+export async function openedCase(access: Access, id: string, files: Parameters<typeof settleCases>[0]): Promise<CaseView> {
+  await settleCases(files, id);
+  const found = await safetyRows().open(id, pressOf(access));
+  if (!found) throw new GameError("", 404);
+  return { ...found, now: systemClock.epochMs() };
+}
+
+/** Shows the picture, keeps the tip line's number, or answers that it isn't harm. */
+export const answerCase: PressRun = async (access, { do: action, number, ...rest }, { params, locals }) => {
+  const id = params.id ?? "", { files } = locals.root, cases = safetyRows(), by = pressOf(access);
+  if (Object.keys(rest).length || (number !== undefined) !== (action === "report")) return empty(400);
+  if (action !== "show" && action !== "report" && action !== "not-harm") return empty(400);
+  if (action === "report" && !(typeof number === "string" && REPORT_NUMBER.test(number))) return empty(400);
+  const limit = await cases.limit(access.userId);
+  if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
+  if (action === "report") return empty(STATUS[await cases.report(id, number as string, by)]);
+  if (action === "not-harm") {
+    const result = await returnLocked(id, by, files);
+    return result === "gone" || result === "off" ? empty(STATUS[result]) : Response.json({ result });
+  }
+  const places = await cases.show(id, by);
+  if (typeof places === "string") return empty(STATUS[places]);
+  const file = await lockedFile(files, places);
+  // `staffPress` makes every answer `private, no-store`.
+  return file ? new Response(file.body, { headers: { "content-type": servedTypeFor(file.key).contentType, "x-content-type-options": "nosniff" } }) : empty(422);
+};

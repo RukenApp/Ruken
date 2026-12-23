@@ -1,5 +1,6 @@
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { pickStaffWords } from "../../lib/words/staff/index.ts";
+import type { StaffWords } from "../../lib/words/staff/shape.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
 
@@ -55,6 +56,10 @@ export function age(since: string, now: number, locale: string) {
 /** The reasons a page can be reported and taken down for, as its reporter read them. Its owner reads the same ones back. */
 export const pageReasons = (locale: string): Record<string, string> => ({ ...pickProfileWords(locale).pageReport.reasons, other: pickStaffWords(locale).reasons.other });
 export const choicesOf = (reasons: Record<string, string>) => Object.entries(reasons).map(([value, title]) => ({ value, title }));
+
+/** What the Owner's rooms say while a child safety case has no report. */
+export const toReport = ({ count, since, now }: { count: number; since: string; now: number }, { childSafety, locale }: StaffWords) =>
+  childSafety.toReport(count, waited(since, now, locale));
 
 /** A day in full, such as December 29, 2026. Ruken's days are Chicago's. */
 export const dayOf = (at: string, locale: string) =>

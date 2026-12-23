@@ -7,6 +7,7 @@ import { recordLines } from "../../record/record.ts";
 import { may, roomAddress } from "../jobs.ts";
 import { findByPhone, findByWords, keepNote, openAccount, takeLook, takePhone, takeWhy, underWhy } from "../repository.ts";
 import { NOTE_LONGEST, PHONE_SIGNS, WHYS, type AccountView, type Details, type FindView, type Found, type Note } from "./find.browser.ts";
+import { putUp } from "./child-safety.ts";
 import { standingOf } from "./safety.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -71,7 +72,7 @@ export async function accountRoom(access: Access, id: string): Promise<AccountVi
       // The case screen has no page for a game nobody has sent, or one that was taken down.
       href: checks && state !== "draft" && state !== "taken_down" ? `${roomAddress("games")}/${slug}` : state === "live" ? "/g/" + slug : null })),
     standing: await standingOf(id), strikes: can("reports"), lifts: can("lift"),
-    decide: can("reports") ? roomAddress("reports") : null,
+    decide: can("reports") ? roomAddress("reports") : null, pictures: await putUp(access, id), owner: staff.job === "owner",
     happened: record!.lines.map(({ id, action, actorName, at }) => ({ id, action, by: actorName, at })),
   };
 }

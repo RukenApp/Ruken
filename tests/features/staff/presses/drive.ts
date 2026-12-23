@@ -1,6 +1,9 @@
+import { MemoryFileStore } from "../../../support/memory-file-store.ts";
 import type { TestDatabase } from "../../accounts/database.ts";
 
 type Db = TestDatabase["prisma"];
+/** Where a press finds the files of what it is about. */
+export const files = new MemoryFileStore();
 /** One press, ready to be made. `stale` is a body the server must refuse because what it is about has moved on. */
 export type Made = {
   params: Record<string, string>; body: object; stale?: object;

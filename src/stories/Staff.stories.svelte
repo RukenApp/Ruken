@@ -65,7 +65,7 @@
     checker: ["desk", "find", ...cases, "ai", ...own], help: ["desk", "find", ...own], money: ["desk", "find", ...own], read_only: ["desk", ...own],
   } as const;
   const shell = (job: Shell["job"], name = "Ava", firstWeek = false): Shell =>
-    ({ name, job, firstWeek, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
+    ({ name, job, firstWeek, unreported: null, rooms: seen[job].map(id => ({ id, href: "#" + id })) });
   const reply = { ...answer, kind: "reply" as const, words: "Jump earlier!" };
 </script>
 

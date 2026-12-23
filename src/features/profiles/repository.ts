@@ -7,7 +7,9 @@ import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
+import { closeCase, everLocked, lastLock, MOVING, openCase, uploaderOf } from "../childsafety/childsafety.ts";
 import { appendRecord, blot, recordAiCall, tell } from "../record/record.ts";
+import type { FileStore } from "../../lib/files/store.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
 import { heldBack, WAITING, type CheckState } from "./checks.ts";
 import { MAX_LINKS, moveLink, type LinkInput } from "./links.ts";
@@ -124,20 +126,30 @@ async function pictureOfDownPage(key: string) {
 
 /**
  * Who may have a photo or banner by its key. `private` is one that isn't up, or is on a page Ruken took down, for its owner
- * and a staff session, and is never kept by a cache. Null is a missing key, for everyone else.
+ * and a staff session, and is never kept by a cache. Null is a missing key, for everyone else. A key with no check was up
+ * before there were checks, unless it was ever locked: a lock takes the check away, so then it is nobody's, whatever page it
+ * is on.
  */
-export async function mediaAccess(key: string, viewerId: string | null, isStaffSession: boolean): Promise<"public" | "private" | null> {
+export async function mediaAccess(key: string, viewerId: string | null, isStaffSession: boolean, wasLocked = false): Promise<"public" | "private" | null> {
   const [check, downFor] = await Promise.all([prisma().mediaCheck.findUnique({
     where: { kind_key: { kind: isPhotoKey(key) ? "photo" : "banner", key } }, select: { ownerId: true, state: true },
   }), pictureOfDownPage(key)]);
+  if (!check && wasLocked) return null;
   const ownerId = downFor ?? (check?.state === "shown" ? undefined : check?.ownerId);
   if (!ownerId) return "public";
   return isStaffSession || ownerId === viewerId ? "private" : null;
 }
 
-/** The key and owner of a picture that waits. Null for a link, which has no file, and for anything that no longer waits. */
-export function waitingPicture(id: string, db = prisma()) {
-  return db.mediaCheck.findFirst({ where: { id, state: waiting, kind: { not: "link" } }, select: { key: true, ownerId: true } });
+/** The key, kind and owner of a picture that waits. Null for a link, which has no file, and for anything that no longer waits. */
+export async function waitingPicture(id: string, db = prisma()) {
+  const found = await db.mediaCheck.findFirst({ where: { id, state: waiting, kind: { not: "link" } }, select: { key: true, kind: true, ownerId: true } });
+  return found && { ...found, kind: found.kind as PictureKind };
+}
+
+/** The keys of the photo and the banner on a person's page now. */
+export async function picturesUp(ownerId: string, db: Prisma.TransactionClient = prisma()) {
+  const page = await db.makerPage.findUnique({ where: { userId: ownerId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
+  return { photo: page?.photoKey ?? null, banner: page?.extra?.bannerKey ?? null };
 }
 
 /** The press as its line names it, or null when it is this person's own and someone else could decide it. */
@@ -170,6 +182,72 @@ export function decideMedia(id: string, by: Decider, reason: RefusalReason | nul
     return { result: "done", unused: reason ? [{ key }]
       : [...await swapPicture(tx, userId, pageId, kind, key), ...await retire(tx, userId, kind, check.at)] };
   });
+}
+
+/** Where a lock was pressed, for its line. */
+export type LockRoom = "held" | "find" | "reports";
+/** A person's photo or banner, by the key of the one that was seen. A newer one in its place is not what was meant. */
+export type SeenPicture = { ownerId: string; kind: PictureKind; key: string };
+
+/**
+ * A picture's check, and whether it is still up or waiting. One that is neither was refused, replaced, removed or locked, and
+ * its file is gone or going. The purge refuses one that is up.
+ */
+export async function pictureNow({ ownerId, kind, key }: SeenPicture, db: Prisma.TransactionClient = prisma()) {
+  const isUp = (await picturesUp(ownerId, db))[kind] === key, check = await db.mediaCheck.findUnique({ where: { kind_key: { kind, key } } });
+  const waits = check?.ownerId === ownerId && WAITING.some(state => state === check.state);
+  return { check, isUp, isThere: (isUp || waits) && check?.state !== "refused" };
+}
+
+/**
+ * Locks a picture that could harm a child, whether it is up or still waits. It comes off the page, and its check leaves
+ * this table for the case, so no other press, late answer, job or purge can find it to change or delete, and nobody is
+ * served it. Its owner isn't told.
+ */
+export function lockMedia(seen: SeenPicture, by: Decider, room: LockRoom, clock: Clock, db = prisma()) {
+  const { ownerId, kind, key } = seen;
+  return db.$transaction(async (tx): Promise<{ result: "done"; caseId: string } | { result: "gone" | "own" }> => {
+    const pageId = await lockAnyPage(tx, ownerId);
+    if (!pageId) return { result: "gone" };
+    const press = await pressOn(by, ownerId, tx);
+    if (!press) return { result: "own" };
+    const { check, isUp, isThere } = await pictureNow(seen, tx), at = new Date(clock.epochMs());
+    if (!isThere) return { result: "gone" };
+    // A wrong call takes a picture off the page, and its new check can only say when it was locked, so an earlier case knows better.
+    const earlier = await lastLock(key, tx);
+    // One put up before there were checks has none, and nothing says when it was sent. Its id has to fit the address of a held
+    // thing, for a wrong call, and has no digits, as the record refuses an id that could be a phone number.
+    const subjectId = check?.id ?? crypto.randomUUID().replaceAll("-", "").slice(0, 24).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!), aiCallId = check?.aiCallId ?? null;
+    const caseId = await openCase(tx, { kind, subjectId, key, sentAt: earlier ? earlier.sentAt : check?.at ?? null, why: check?.why ?? null, aiCallId,
+      wasUp: isUp || !!earlier?.wasUp, uploaderId: ownerId, lockedAt: at, lockedById: press.actorId });
+    // Its file is the case's now, so what the swap leaves unused is not deleted.
+    if (isUp) await swapPicture(tx, ownerId, pageId, kind, null);
+    await tx.mediaCheck.deleteMany({ where: { kind, key } });
+    await appendRecord(tx, { actor: "person", ...press, at, action: "child_safety.lock", room, subjectKind: kind, subjectId,
+      ...aiCallId && { aiCallId }, detail: { case: caseId } });
+    return { result: "done", caseId };
+  });
+}
+
+/**
+ * Puts a picture locked by mistake back among those that wait, with its file. `kept` is one whose page went with its
+ * account: it has nowhere to go back to, so its file stays locked. `off` is a press by someone taken off staff meanwhile.
+ * `startReturn` comes before it, and `again` asks for that once more.
+ */
+export function returnMedia(caseId: string, by: Decider, files: FileStore, clock: Clock, db = prisma()) {
+  return db.$transaction(async (tx): Promise<"back" | "kept" | "gone" | "off" | "again"> => {
+    const ownerId = await uploaderOf(caseId, tx);
+    if (!ownerId) return "gone";
+    const pageId = await lockAnyPage(tx, ownerId);
+    if (!await by.still(tx)) return "off";
+    const closed = await closeCase(tx, caseId, files, by, new Date(clock.epochMs()), !!pageId);
+    if (!closed) return "gone";
+    if (closed === "again") return "again";
+    if (!pageId) return "kept";
+    const { subjectId: id, kind, key, why, aiCallId, sentAt, lockedAt } = closed;
+    await tx.mediaCheck.create({ data: { id, ownerId, kind: kind as PictureKind, key, state: "held", why, aiCallId, at: sentAt ?? lockedAt } });
+    return "back";
+  }, MOVING);
 }
 
 export const MAX_ITEM_OFFSET = 2000;
@@ -438,13 +516,13 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
       return (await tx.mediaCheck.create({ data: { ownerId: userId, kind, key, state: "checking", at }, select: { id: true } })).id;
     }),
     /**
-     * Takes a picture that couldn't be stored out of use. The ones before it stay as they were. Answers whether a person
-     * got there first and it is up, when its file must stay.
+     * Takes a picture that couldn't be stored out of use. The ones before it stay as they were. Answers whether its file
+     * must stay: a person got there first, and it is up or was locked.
      */
     dropPicture: (id: string) => db.$transaction(async tx => {
       await lockAnyPage(tx, userId);
       await tx.mediaCheck.updateMany({ where: { id, state: "checking" }, data: { state: "refused" } });
-      return (await tx.mediaCheck.findUnique({ where: { id }, select: { state: true } }))?.state === "shown";
+      return (await tx.mediaCheck.findUnique({ where: { id }, select: { state: true } }))?.state === "shown" || await everLocked(id, tx);
     }),
     clearPicture: (kind: PictureKind) => db.$transaction(async tx => {
       const pageId = await lockPage(tx, userId);
@@ -472,7 +550,7 @@ export function editorRepository(userId: string, db = prisma(), clock = systemCl
         // Someone decided before the check answered. The call still says that this upload has ended.
         await tx.mediaCheck.updateMany({ where: { id, aiCallId: null }, data: { aiCallId } });
         const now = await tx.mediaCheck.findUnique({ where: { id }, select: { state: true } });
-        return { lost: now?.state !== "shown", unused: [] };
+        return { lost: now?.state !== "shown" && !await everLocked(id, tx), unused: [] };
       }
       const check = await tx.mediaCheck.findUniqueOrThrow({ where: { id }, select: { key: true, at: true } });
       const older = await retire(tx, userId, kind, check.at);

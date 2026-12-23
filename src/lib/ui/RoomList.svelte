@@ -25,7 +25,8 @@
     onlookup,
   }: {
     /** A room with an address is a link. */
-    rooms: { id: string; label: string; count: number; icon?: IconName; href?: string }[];
+    /** `line` is a few words under the name, for a room that can't wait. */
+    rooms: { id: string; label: string; count: number; line?: string; icon?: IconName; href?: string }[];
     current?: string;
     who?: { name: string; job: string };
     /** In place of `who`, for a page that opens something from there. */
@@ -62,7 +63,7 @@
 </script>
 
 {#snippet inside(room: (typeof rooms)[number])}
-  {#if room.icon}<Icon name={room.icon} size="small" />{/if}<span class="name">{room.label}</span><CountBadge count={room.count} />
+  {#if room.icon}<Icon name={room.icon} size="small" />{/if}<span class="name">{room.label}{#if room.line}<small>{room.line}</small>{/if}</span><CountBadge count={room.count} />
 {/snippet}
 
 {#if opener === undefined}
@@ -83,7 +84,7 @@
   {#each rooms as room (room.id)}
     {@const said = {
       class: ["room", room.id === current && "on"], "aria-current": room.id === current ? "page" as const : undefined,
-      "aria-label": room.count > 0 ? words.rooms.withCount(room.label, room.count) : room.label, onclick: () => pick(room.id),
+      "aria-label": [room.count > 0 ? words.rooms.withCount(room.label, room.count) : room.label, room.line].filter(Boolean).join(", "), onclick: () => pick(room.id),
     }}
     {#if room.href}
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The caller supplies the full address. -->
@@ -106,6 +107,7 @@
   .room { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-chip); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); text-align: left; text-decoration: none; cursor: pointer; }
   .room :global(.icon) { color: var(--sage); }
   .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .name small { display: block; color: var(--coral-light); font-size: var(--text-sm); }
   .look { background: var(--felt-raised); margin-bottom: var(--space-2); }
   .on { background: var(--felt-raised); box-shadow: inset var(--ring-width) 0 0 var(--pay-light); }
   .on :global(.icon) { color: var(--pay-light); }
