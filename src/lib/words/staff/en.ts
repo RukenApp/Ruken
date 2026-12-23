@@ -435,6 +435,7 @@ export const words = {
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
       message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
       photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
+      how: (page: string | null) => page ?? "a page",
       child_safety: (name: string | null) => name ?? "a child safety case",
       other: (name: string | null) => name ?? "something",
     },
@@ -650,10 +651,10 @@ export const words = {
     done: "Practice done", score: (n: number, of: number) => `${n} of ${of} the same as the team.`, back: "Back to my week", none: "No past cases to practise on yet.",
   },
   how: {
-    title: "How we do it", line: "One page for each room. New people read theirs first.", none: "No pages yet.", steps: "Steps",
-    change: "Change", save: "Save", editing: (page: string) => `Change "${page}"`, name: "Title", body: "What to do", saved: "Changed. Everyone on staff sees it. It's in the record.",
-    empty: "Write something first.", last: (date: string, name: string) => `Last changed ${date} by ${name}`, wrong: "If something here is wrong, tell a Lead.",
-    suggested: "Suggested change", by: "Ruken AI suggests", before: "Now", after: "Change to", yes: "Yes, change it", no: "No, leave it", ownerOnly: "The owner says yes or no.",
+    title: "How we do it", line: "One page for each room. New people read theirs first.",
+    change: "Change", save: "Save", editing: (page: string) => `Change "${page}"`, body: "What to do", hint: "One step on each line.", clash: "Someone changed this page meanwhile. Save again to put yours in its place.", saved: "Changed. Everyone on staff sees it. It's in the record.",
+    empty: "Write something first.", last: (date: string, name: string | null) => `Last changed ${date} by ${name ?? "someone who left"}`, wrong: "If something here is wrong, tell a Lead.",
+    suggested: "Suggested change", by: "Ruken AI suggests", before: "Now", after: "Change to", add: "Add", yes: "Yes, change it", no: "No, leave it", ownerOnly: "The owner says yes or no.",
     taken: "Changed. Everyone on staff sees it. It's in the record.", left: "Left as it is. It's in the record.",
     // The first pages. Staff change them from then on.
     first: {
@@ -663,11 +664,12 @@ export const words = {
       ] },
       reports: { title: "Reports", steps: [
         "Start with the most serious one.", "Read what people said, then look at the thing itself.", "Leave it up or take it down, and say why.",
-        "The people who reported it hear what we decided. Never say who reported it.", "Give a strike only when someone broke a rule.",
+        "The people who reported it hear that it was taken down, or that it doesn't break our rules. Never say who reported it.", "Give a strike only when someone broke a rule.",
       ] },
       held: { title: "Held", steps: [
         "Nobody but the owner of a held thing can see it yet. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
-        "For a hidden post, put it back unless it breaks a rule.", "Could it harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
+        "For a hidden post, put it back unless it breaks a rule.", "Could a picture harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
+        "Could a link harm a child? Don't open it. Send its address to the owner, then keep it out.",
       ] },
       safety: { title: "Safety", steps: [
         "Strikes go in order: a warning, 7 days off, 30 days off, then gone for good.", "Strikes fade after 12 months.",
