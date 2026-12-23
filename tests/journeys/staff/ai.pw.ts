@@ -88,7 +88,7 @@ test("a maker asks a person to look again at new files the AI sent back", async 
     const at = new Date("2001-02-03T04:05:06Z");
     const { id: newFiles } = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId, commitSha: "c".repeat(40), fileCount: 1, totalBytes: 3, connectHosts: [], pulledAt: new Date() } });
     await db.game.update({ where: { slug }, data: { about: "Jump over the pond. [clearly bad: ads]", pendingPullId: newFiles, pendingSince: at } });
-    expect((await page.request.post("/jobs/staff-ai", { headers: { authorization: "Bearer local-journeys-only" } })).status()).toBe(200);
+    await hourlyLook(page);
     await openApp(page, base);
     await waitForState(page.locator("#sentback"), "to-fix");
     await expect(page.getByText("A machine looked at this, not a person.", { exact: false })).toBeVisible();
@@ -103,7 +103,7 @@ test("a maker asks a person to look again at new files the AI sent back", async 
     await expect(page.locator("#sentback")).toHaveCount(0);
     expect(await db.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({ state: "live", pendingPullId: newFiles, toFix: [] });
     // It is a person's now, whatever the AI thinks of it.
-    expect((await page.request.post("/jobs/staff-ai", { headers: { authorization: "Bearer local-journeys-only" } })).status()).toBe(200);
+    await hourlyLook(page);
     expect((await db.game.findUniqueOrThrow({ where: { slug } })).pendingSince).not.toBeNull();
   } finally { await fixture.finish(); }
 });
