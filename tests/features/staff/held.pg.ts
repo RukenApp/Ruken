@@ -199,6 +199,23 @@ it("lets nobody decide their own while anyone else could, and marks it done alon
   expect(lines).toEqual([{ subjectId: mine.id, doneAlone: true }, { subjectId: theirs.id, doneAlone: false }]);
 });
 
+it("asks who else could decide when the decision is made, not when it was sent", async () => {
+  const mine = await held("photo", "ava"), unfinished = await held("photo", "ava", { stored: false }), before = await everything();
+  const rae = (pausedAt: Date | null) => db.staffMember.update({ where: { userId: "rae" }, data: { pausedAt } });
+  const head = files.head.bind(files);
+  // Rae is back at work while the storage is asked for the picture.
+  files.head = async key => { await rae(null); return head(key); };
+  for (const { id } of [mine, unfinished]) {
+    await rae(new Date());
+    expect((await press(ava, id, { do: "show" })).status).toBe(404);
+    expect(await everything()).toBe(before);
+  }
+  files.head = head;
+  await rae(new Date());
+  expect((await press(ava, unfinished.id, { do: "show" })).status).toBe(422);
+  expect((await press(ava, mine.id, { do: "show" })).status).toBe(204);
+});
+
 it("refuses a press from elsewhere, of the wrong shape, too long or too many, before anything changes", async () => {
   const { id } = await held("photo"), before = await everything();
   for (const headers of [{ origin: "https://elsewhere.test" }, { origin: "" }]) expect((await press(rae, id, { do: "show" }, headers)).status).toBe(403);

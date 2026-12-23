@@ -65,6 +65,12 @@ it("counts anyone active on staff with the power of the press, by job or by tick
     await hire("checker", [], gone);
     expect(await count("to_check")).toBe(true);
   }
+  // Nor can someone whose account is closed.
+  await hire("checker");
+  await db.user.update({ where: { id: other }, data: { status: "pending_deletion" } });
+  const alone = await count("to_check");
+  await db.user.update({ where: { id: other }, data: { status: "active" } });
+  expect([alone, await count("to_check")]).toEqual([true, false]);
 });
 
 type Who = { userId: string; job: StaffJob };

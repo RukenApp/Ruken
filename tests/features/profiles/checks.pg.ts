@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { makerPage, mediaAccess, outgoing, pageEditor, refuseHeld, showHeld } from "../../../src/features/profiles/profiles.ts";
 import { editorRepository, profileRepository } from "../../../src/features/profiles/repository.ts";
-import type { Press } from "../../../src/features/record/record.ts";
+import type { Decider } from "../../../src/features/actions/actions.ts";
 import { r2FileStore, type R2Bucket } from "../../../src/lib/files/r2-store.ts";
 import type { FileStore } from "../../../src/lib/files/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -14,6 +14,7 @@ import { load as studio } from "../../../src/routes/make/+page.server.ts";
 import { GET as openLink } from "../../../src/routes/out/[link]/+server.ts";
 import { GET, HEAD } from "../../../src/routes/media/[...key]/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -22,7 +23,7 @@ let db: TestDatabase["prisma"];
 let files: MemoryFileStore;
 const clock = new TestClock("2026-12-22T12:00:00Z");
 const now = new Date(clock.epochMs());
-const press: Press = { actorId: "checker", job: "checker", why: "Looked", doneAlone: true };
+const press: Decider = { ...pressBy("checker"), why: "Looked" };
 const me = { userId: "member", ageBand: "adult" } as const;
 const jpeg = { bytes: new Uint8Array([255, 216, 255]), contentType: "image/jpeg" };
 const seeded = (name: string) => ({ bytes: new Uint8Array(readFileSync(`tests/support/pictures/${name}.png`)), contentType: "image/png" });
@@ -154,7 +155,7 @@ it("shows a held picture when a person lets it in, with a line, a notice and the
     expect(seen).toEqual([old, key]);
     expect(await db.mediaCheck.findMany({ where: { kind } })).toMatchObject([{ id, state: "shown", decidedAt: now, decidedById: "checker", why: null }]);
     expect(await db.staffRecord.findFirstOrThrow({ where: { subjectId: id }, omit: { id: true } })).toEqual({ at: now, actor: "person", actorId: "checker",
-      job: "checker", action: "held.show", room: "held", subjectKind: kind, subjectId: id, why: "Looked", doneAlone: true, aiCallId, detail: null });
+      job: "checker", action: "held.show", room: "held", subjectKind: kind, subjectId: id, why: "Looked", doneAlone: false, aiCallId, detail: null });
     expect(await serve(key, null)).toEqual([200, "public, max-age=31536000, immutable", null]);
     // Too late to decide again.
     expect(await showHeld(id, press, files, clock)).toBe("gone");
@@ -426,7 +427,10 @@ it("lets nobody decide on their own picture or link, unless they are the only on
   await addLink(short);
   const waiting = await db.mediaCheck.findMany({ where: { state: "held" } });
   expect(waiting).toHaveLength(3);
-  const own = { ...press, actorId: "member", doneAlone: false }, alone = { ...own, doneAlone: true };
+  const own = { ...press, actorId: "member" };
+  // Says yes only inside the decision's transaction: outside one, each statement is one of its own, so both times are the same.
+  const alone: Decider = { ...own, alone: async (_, tx) =>
+    (await tx.$queryRaw<{ joined: boolean }[]>`SELECT transaction_timestamp() < statement_timestamp() AS joined`)[0]!.joined };
   for (const { id } of waiting) {
     expect([await showHeld(id, own, files, clock), await refuseHeld(id, "other", own, files, clock)]).toEqual(["own", "own"]);
   }
@@ -438,15 +442,15 @@ it("lets nobody decide on their own picture or link, unless they are the only on
   expect(await db.staffRecord.findMany({ select: { actorId: true, doneAlone: true } })).toEqual(waiting.map(() => ({ actorId: "member", doneAlone: true })));
   // Someone else's needs no such mark.
   await edit(off).photo(jpeg);
-  expect(await showHeld((await check("photo")).id, { ...press, doneAlone: false }, files, clock)).toBe("done");
+  expect(await showHeld((await check("photo")).id, press, files, clock)).toBe("done");
 });
 
 it("says someone's own upload that never finished is their own, before it says it has no file", async () => {
   for (const kind of kinds) {
     const { row, finish, done } = await storing(kind);
-    const own = { ...press, actorId: "member", doneAlone: false };
+    const own = { ...press, actorId: "member" };
     expect([await showHeld(row.id, own, files, clock), await refuseHeld(row.id, "other", own, files, clock)]).toEqual(["own", "own"]);
-    expect(await showHeld(row.id, { ...own, doneAlone: true }, files, clock)).toBe("no_file");
+    expect(await showHeld(row.id, { ...own, alone: async () => true }, files, clock)).toBe("no_file");
     finish();
     await done;
   }
