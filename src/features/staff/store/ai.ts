@@ -131,7 +131,7 @@ export async function judgedThings(calls: Judged[], db: Tx = prisma()): Promise<
     ...pages.map(({ userId, oneLine, links, ...page }): [string, Thing] =>
       ["page " + userId, { kind: "page", words: lines(oneLine, ...links.map(({ title, url }) => title + " " + url)), changedAt: changes.get("page " + userId), ...page }]),
     ...reviews.flatMap(({ id, words, changedAt, game: { name }, answer }): [string, Thing][] => [
-      ["review " + id, { kind: "review", name, words, changedAt }], ...answer ? [["answer " + id, { kind: "answer", name, ...answer }] as [string, Thing]] : []]),
+      ["review " + id, { kind: "review", name, words: words ?? "", changedAt }], ...answer ? [["answer " + id, { kind: "answer", name, ...answer }] as [string, Thing]] : []]),
     ...talks.map(({ id, title, body, changedAt, game: { name } }): [string, Thing] => ["talk " + id, { kind: "talk", name, words: lines(title, body), changedAt }]),
     ...replies.map(({ id, talk: { game: { name } }, ...reply }): [string, Thing] => ["reply " + id, { kind: "reply", name, ...reply }]),
     ...messages.map(({ id, words, fromMaker, thread: { game: { name } } }): [string, Thing] => ["message " + id, { kind: fromMaker ? "maker" : "player", name, words }]),
