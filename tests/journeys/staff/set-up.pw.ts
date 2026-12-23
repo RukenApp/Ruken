@@ -56,38 +56,39 @@ test("a Lead turns the AI game checker off and on again", async ({ page }, info)
   const account = await settingsFixture(page, info, "810"), { db, id, sessionId } = account, name = "ai_game_check";
   const room = page.locator('[data-staff-room="set_up"]'), row = room.locator(`[data-switch="${name}"]`), press = row.getByRole("switch"), card = page.getByRole("dialog");
   const isOff = async () => !!(await db.staffSwitch.findUnique({ where: { name } }))?.off;
-  await inTurn(db, "ai-game-check", async () => {
-    try {
-      await passStaffDoor(db, page.context(), id, { id: sessionId }, "lead");
-      await openApp(page, "/staff/set-up");
-      await waitForState(room, "ready");
-      await waitForState(row, "on");
-      await pageHasSettled(page);
-      await checkPage(page);
-      await press.click();
-      await waitForState(row, "off-asking");
-      await card.getByRole("radio", { name: "Something is broken" }).click();
-      await checkPage(page);
-      await card.getByRole("button", { name: "Turn it off" }).click();
-      await waitForState(row, "off");
-      await expect(page.locator(".toast")).toContainText("Off: The AI game checker.");
-      await expect(row).toContainText("Something is broken");
-      await expect(press).toBeFocused();
-      expect(await isOff()).toBe(true);
-      // Still off the next time it opens.
-      await openApp(page, "/staff/set-up");
-      await waitForState(row, "off");
-      await press.click();
-      await expect(card).toContainText("This one needs only your yes.");
-      await card.getByRole("button", { name: "Turn it on" }).click();
-      await waitForState(row, "on");
-      expect(await isOff()).toBe(false);
-      expect((await db.staffRecord.findMany({ where: { actorId: id, subjectKind: "switch" }, orderBy: { at: "asc" } })).map(({ action, why }) => [action, why]))
-        .toEqual([["switch.off", "Something is broken"], ["switch.on", null]]);
-    } finally {
-      await db.staffSwitch.updateMany({ where: { name }, data: { off: false } });
-      await takeOffStaff(db, id);
-      await account.finish();
-    }
-  });
+  try {
+    await inTurn(db, "ai-game-check", async () => {
+      try {
+        await passStaffDoor(db, page.context(), id, { id: sessionId }, "lead");
+        await openApp(page, "/staff/set-up");
+        await waitForState(room, "ready");
+        await waitForState(row, "on");
+        await pageHasSettled(page);
+        await checkPage(page);
+        await press.click();
+        await waitForState(row, "off-asking");
+        await card.getByRole("radio", { name: "Something is broken" }).click();
+        await checkPage(page);
+        await card.getByRole("button", { name: "Turn it off" }).click();
+        await waitForState(row, "off");
+        await expect(page.locator(".toast")).toContainText("Off: The AI game checker.");
+        await expect(row).toContainText("Something is broken");
+        await expect(press).toBeFocused();
+        expect(await isOff()).toBe(true);
+        // Still off the next time it opens.
+        await openApp(page, "/staff/set-up");
+        await waitForState(row, "off");
+        await press.click();
+        await expect(card).toContainText("This one needs only your yes.");
+        await card.getByRole("button", { name: "Turn it on" }).click();
+        await waitForState(row, "on");
+        expect(await isOff()).toBe(false);
+        expect((await db.staffRecord.findMany({ where: { actorId: id, subjectKind: "switch" }, orderBy: { at: "asc" } })).map(({ action, why }) => [action, why]))
+          .toEqual([["switch.off", "Something is broken"], ["switch.on", null]]);
+      } finally {
+        await db.staffSwitch.updateMany({ where: { name }, data: { off: false } });
+        await takeOffStaff(db, id);
+      }
+    });
+  } finally { await account.finish(); }
 });
