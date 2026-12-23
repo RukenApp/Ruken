@@ -48,10 +48,10 @@ model GameExtra {
   createdAt  DateTime  @default(now()) @db.Timestamptz
   updatedAt  DateTime  @updatedAt @db.Timestamptz
 
-  game       Game            @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  extraDraft ExtraDraft?
-  checkouts  ExtraCheckout[]
-  purchases  ExtraPurchase[]
+  game           Game            @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  extraDraft     ExtraDraft?
+  checkouts      ExtraCheckout[]
+  extraPurchases ExtraPurchase[]
 
   @@unique([gameId, code])
   @@index([gameId, position])
@@ -102,9 +102,9 @@ model ExtraCheckout {
   openedAt          DateTime           @db.Timestamptz
   paidAt            DateTime?          @db.Timestamptz
 
-  user     User           @relation(fields: [userId], references: [id], onDelete: Restrict)
-  extra    GameExtra      @relation(fields: [extraId], references: [id], onDelete: Restrict)
-  purchase ExtraPurchase?
+  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  extra         GameExtra      @relation(fields: [extraId], references: [id], onDelete: Restrict)
+  extraPurchase ExtraPurchase?
 
   @@index([userId])
 }
