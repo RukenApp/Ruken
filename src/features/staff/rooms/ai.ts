@@ -8,7 +8,7 @@ import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, spotChecks, type 
 import { decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Said, type Seen } from "../finding.ts";
 import { may } from "../jobs.ts";
-import { hiddenPosts, inTurn, isOn, judgedThings, keepCheck, keepFinding, keepLimit, lastChanges, MICROS_IN_A_CENT, NOBODYS, aiCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
+import { hiddenPosts, inTurn, isOn, judgedThings, keepCheck, keepFinding, keepLimit, lastChanges, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
 import { MOST_CENTS, type Answers, type OurAiView, type Spot } from "./ai.browser.ts";
 import type { HiddenPost } from "./held.browser.ts";
 import { whyIn } from "./people.ts";
@@ -69,7 +69,7 @@ export const lookAtCases = async (root: Root, clock = systemClock): Promise<numb
 async function look(root: Root, clock: typeof systemClock): Promise<number> {
   const { decisions } = root.ai, checks = createChecks(root, clock);
   // A finding is as old as the words it is about, so one changed while this runs is asked about again.
-  const now = () => new Date(clock.epochMs()), read = now(), cases = await aiCases({ games: await isOn("ai_game_check") });
+  const now = () => new Date(clock.epochMs()), read = now(), cases = await openCases({ games: await isOn("ai_game_check") });
   const said = await saidOf(cases), fresh = cases.filter(open => !said(open)).slice(0, AN_HOUR);
   const failed: unknown[] = [];
   let asked = 0;
