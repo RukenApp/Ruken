@@ -72,7 +72,7 @@ export const words = {
   },
   ticks: {
     to_check: { name: "To check", line: "Let games in and send them back" },
-    safety: { name: "Reports and safety", line: "Reports, held things, strikes and suspensions" },
+    safety: { name: "Reports and safety", line: "Reports, held things, strikes, suspensions and looking up accounts" },
     help: { name: "Help", line: "Look up accounts and refund one payment" },
     money: { name: "Money", line: "Say yes to refunds" },
     record: { name: "The whole record", line: "Everyone's lines, not just their own" },
