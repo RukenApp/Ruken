@@ -145,7 +145,8 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
 export async function report(access: Access) {
   const { checks, userId, slug } = access, { id, ...found } = await checks.reported(userId, slug), whose = await checks.whoseGame(userId, slug);
   const own = await ownFor(access, whose), down = await ownFor(access, whose, TAKES_DOWN), up = found.state !== "taken_down";
-  return { ...found, own, ai: await foundOn(access, { kind: "game", subject: id }, found.reports), rest: up && !own ? restOf(down) : null, canRemove: up && !down };
+  return { ...found, reports: found.reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })), own,
+    ai: await foundOn(access, { kind: "game", subject: id }, found.reports), rest: up && !own ? restOf(down) : null, canRemove: up && !down };
 }
 
 export async function reportedAnswer(access: Access, id: string) {

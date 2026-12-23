@@ -26,7 +26,7 @@ async function seesStop(why: Locator, says: string) {
 const isFocused = (target: Locator) => target.evaluate(el => el === document.activeElement);
 
 test("a new picture is checked before anyone else sees it", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "868"), { id, room, open, card, said, line, finish } = await staff(page, info, "869");
+  const fern = await maker(browser, info, "916"), { id, room, open, card, said, line, finish } = await staff(page, info, "917");
   const visitor = await browser.newContext({ ...info.project.use, extraHTTPHeaders: { "cf-connecting-ip": "192.0.2.61" } });
   try {
     const held = await fern.photo("unsure"), picture = "/media/" + held.key, theirs = await visitor.newPage();
@@ -52,7 +52,7 @@ test("a new picture is checked before anyone else sees it", async ({ page, brows
 });
 
 test("a held picture is blurred until tapped", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "870"), { as, open, card, finish } = await staff(page, info, "871");
+  const fern = await maker(browser, info, "918"), { as, open, card, finish } = await staff(page, info, "919");
   try {
     const held = await fern.photo("unsure"), picture = "/media/" + held.key;
     await open();

@@ -3,18 +3,17 @@ import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import type { Refunds } from "../../membership/membership.ts";
 import { appendRecord, lastDone } from "../../record/record.ts";
-import { may, type Tick } from "../jobs.ts";
+import { may } from "../jobs.ts";
 import { refundStep, type RefundStep } from "../refunds.ts";
 import { aloneWith, pressOnce, type Presser } from "../repository.ts";
 
 // Giving a membership payment back, and asking Money to (staff spec, section 8).
 
 type Tx = Prisma.TransactionClient;
-type By = Presser & { ticks: readonly Tick[] };
 const askAbout = (id: string) => ({ kind: "refund", subjectKind: "account", subjectId: id });
 
 /** What a refund of one payment would take now. The member's last refund is read from the record. */
-async function stepNow(db: Tx, by: By, about: string, now: Date) {
+async function stepNow(db: Tx, by: Presser, about: string, now: Date) {
   const refundedAt = await lastDone(db, "refund.done", { kind: "account", id: about });
   const step = refundStep({
     mayRefund: may(by.job, by.ticks, "refund", { own: by.userId === about, job: null }), payments: 1, refundedAt,
@@ -26,7 +25,7 @@ async function stepNow(db: Tx, by: By, about: string, now: Date) {
 }
 
 /** Where one member's refunds stand for this person, with the last ask while it waits or was answered no. */
-export async function refundsNow(by: By, about: string) {
+export async function refundsNow(by: Presser, about: string) {
   const db = prisma(), { step, refundedAt } = await stepNow(db, by, about, new Date(systemClock.epochMs()));
   const last = await db.staffAsk.findFirst({ where: askAbout(about), orderBy: { askedAt: "desc" }, select: { answer: true, answeredById: true, answeredAt: true } });
   if (last?.answer === null) return { step, refundedAt, ask: { state: "waiting" as const, by: null } };
@@ -43,7 +42,7 @@ export type RefundOrder = { about: string; step: RefundStep; paid: { id: string;
 export const memberThere = async (tx: Tx, id: string) => !!await tx.user.count({ where: { id, status: { not: "deleted" } } });
 
 /** Refunds one payment, or asks Money to. Two presses on one member take turns, so the second one sees the first. */
-export const refundPayment = (receipt: Parameters<typeof pressOnce>[0], by: By, order: RefundOrder, refunds: Refunds,
+export const refundPayment = (receipt: Parameters<typeof pressOnce>[0], by: Presser, order: RefundOrder, refunds: Refunds,
   refuse: (no: RefundRefusal) => 404) => pressOnce(receipt, by, order.about, refuse, async (tx, at): Promise<RefundRefusal | null> => {
   const { about, step, paid, code, why } = order;
   if (!await memberThere(tx, about)) return "missing";

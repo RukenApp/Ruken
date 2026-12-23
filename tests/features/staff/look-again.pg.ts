@@ -4,7 +4,8 @@ import { seed } from "../../../scripts/seed-preview.ts";
 import { repository } from "../../../src/features/accounts/repository.ts";
 import { STRIKE_REASONS, type StrikeReason } from "../../../src/features/accounts/standing.ts";
 import { APPEAL_KINDS, type AppealKind } from "../../../src/features/actions/appeals.ts";
-import type { LookView } from "../../../src/features/staff/staff.browser.ts";
+import { rolesOf } from "../../../src/features/staff/jobs.ts";
+import type { AccountView, LookView, RecordView } from "../../../src/features/staff/staff.browser.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -15,7 +16,7 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 // Ask us to look again, and the second look, through their own routes on the real database.
 setDefaultTimeout(60_000);
 const origin = "http://localhost:5173", phoneKey = new Uint8Array(32).fill(7), DAY = 864e5;
-const root = { bans: { phoneKey }, files: new MemoryFileStore() } as unknown as App.Locals["root"];
+const root = { auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey }, files: new MemoryFileStore() } as unknown as App.Locals["root"];
 const crew = { ava: "owner", sam: "lead", theo: "checker", rae: "checker", kai: "help" } as const;
 type Who = keyof typeof crew;
 const staffer = (who: Who) => ("staff" + who).padEnd(24, "0");
@@ -29,7 +30,8 @@ beforeAll(async () => {
   await db.staffMember.updateMany({ data: { endedAt: new Date() } });
   await db.appeal.deleteMany();
   game = await db.game.findFirstOrThrow({ where: { state: "live", livePullId: { not: null } }, select: { id: true, makerUserId: true } });
-  for (const who of Object.keys(crew) as Who[]) await db.user.create({ data: { id: staffer(who), name: who, email: who + "@example.test" } });
+  for (const who of Object.keys(crew) as Who[]) await db.user.create({ data: { id: staffer(who), name: who, email: who + "@example.test",
+    staffAssignments: { create: rolesOf(crew[who]).map(role => ({ role })) } } });
 });
 beforeEach(async () => {
   await db.rateLimit.deleteMany();
@@ -83,7 +85,7 @@ async function counted(who: Who) {
 const asks = () => db.appeal.findMany({ orderBy: { askedAt: "asc" } });
 const lastAsk = async () => (await asks()).at(-1)!;
 const told = async (userId: string) => (await db.moderationNotice.findMany({ where: { userId }, orderBy: { at: "asc" } })).map(({ kind, reason, studio }) => ({ kind, reason, studio }));
-const lines = async (subjectId: string) => (await db.staffRecord.findMany({ where: { subjectId, action: { startsWith: "appeal." } } }))
+const lines = async (subjectId: string) => (await db.staffRecord.findMany({ where: { subjectId, OR: [{ action: { startsWith: "appeal." } }, { action: { startsWith: "child_safety.look_" } }] } }))
   .map(({ action, actorId, room, subjectKind, why, doneAlone, detail }) => ({ action, actorId, room, subjectKind, why, doneAlone, detail }));
 
 const hold = (userId: string, more: { reason?: StrikeReason; days?: number | null; strikeId?: string; by?: Who } = {}) => {
@@ -118,7 +120,7 @@ async function thing(kind: AppealKind, by: Who = "theo"): Promise<Thing> {
         back: async () => [(await db.makerPage.findUniqueOrThrow({ where: { userId: owner } })).listed, (await db.pageTakedown.findUniqueOrThrow({ where: { id } })).liftedById] };
     }
     case "link": case "photo": case "banner": {
-      const key = kind === "link" ? (await db.pageLink.create({ data: { page: { connect: { userId: owner } }, title: "My shop", url: "https://shop.example/", kind: "website", position: 0 } as never })).id : `${kind}-${owner}.webp`;
+      const key = kind === "link" ? (await db.pageLink.create({ data: { page: { connect: { userId: owner } }, title: "My shop", url: "https://shop.example/", kind: "link", position: 0 } as never })).id : `${kind}-${owner}.webp`;
       const no = { state: "refused" as const, why: "copied", decidedAt: at, decidedById: byId };
       const { id } = await db.mediaCheck.create({ data: { ownerId: owner, kind, key, at, ...no } });
       return { about: { kind, ...kind === "link" && { id: key } }, owner, subject: { kind, id }, room: "held",
@@ -255,7 +257,21 @@ it("lets the Owner look again at their own call about harm to a child, as nobody
   const { id: asked } = await lastAsk();
   expect(await room("ava")).toMatchObject([{ id: asked, seat: "alone" }]);
   expect(await answer("ava", asked, { do: "keep", why: "It stands." })).toBe(200);
-  expect(await lines(id)).toMatchObject([{ action: "appeal.keep", doneAlone: true }]);
+  expect(await lines(id)).toMatchObject([{ action: "child_safety.look_keep", doneAlone: true }]);
+});
+
+it.each(["change", "keep"] as const)("keeps the line of a look again at harm to a child for the Owner's eyes: %s", async act => {
+  const { load } = await import("../../../src/routes/staff/accounts/[id=id]/+page.server.ts"), { load: record } = await import("../../../src/routes/staff/record/+page.server.ts");
+  const { id } = await person(), why = "I looked again, " + act + ".";
+  await hold(id, { reason: "child_safety" });
+  await ask(id, { kind: "hold" });
+  expect(await answer("ava", (await lastAsk()).id, { do: act, why })).toBe(200);
+  expect(await lines(id)).toMatchObject([{ action: "child_safety.look_" + act, actorId: staffer("ava"), room: "safety", subjectKind: "account", why }]);
+  for (const who of ["ava", "sam", "theo", "rae"] as const) {
+    const page = await inside(async () => await load(event(who, { id })) as { view: AccountView }), room = await inside(async () => await record(event(who, {})) as { view: RecordView });
+    expect(page.view.happened.map(({ action }) => action), who).toEqual(who === "ava" ? ["child_safety.look_" + act] : []);
+    expect(room.view.lines.filter(line => line.why === why).length, who).toBe(who === "ava" ? 1 : 0);
+  }
 });
 
 it("answers about a locked picture as about one that never was", async () => {
@@ -454,7 +470,7 @@ it("takes an ask off the list once there is nothing left to look at, and never c
     banner: ({ subject }) => db.mediaCheck.update({ where: { id: subject.id }, data: { why: null, decidedAt: null, decidedById: null } }),
     link: ({ subject }) => db.mediaCheck.delete({ where: { id: subject.id } }),
     review: ({ subject }) => db.playerReview.delete({ where: { id: subject.id } }),
-    answer: ({ subject }) => db.reviewAnswer.update({ where: { reviewId: subject.id }, data: { hiddenAt: null } }),
+    answer: ({ subject }) => db.reviewAnswer.update({ where: { reviewId: subject.id }, data: { hiddenAt: null, hiddenReason: null, hiddenById: null } }),
     talk: ({ subject }) => db.talk.delete({ where: { id: subject.id } }),
     reply: ({ subject }) => db.talkReply.update({ where: { id: subject.id }, data: { hiddenAt: new Date(Date.now() + 9) } }),
   };

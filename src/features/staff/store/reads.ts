@@ -31,9 +31,9 @@ async function reviews(): Promise<OpenCase[]> {
     const onReview = about(false), onAnswer = about(true), post = { purpose: "post", id } as const;
     return [
       // Stars alone say nothing to judge.
-      ...onReview.length && words ? [{ ...post, kind: "review", since: changedAt, waitingSince: oldest(onReview), words: { review: words } }] : [],
+      ...onReview.length && words ? [{ ...post, kind: "review" as const, since: changedAt, waitingSince: oldest(onReview), words: { review: words } }] : [],
       ...onAnswer.length && answer && !answer.hiddenAt && answer.user.status === "active"
-        ? [{ ...post, kind: "answer", since: answer.changedAt, waitingSince: oldest(onAnswer), words: { answer: answer.words } }] : [],
+        ? [{ ...post, kind: "answer" as const, since: answer.changedAt, waitingSince: oldest(onAnswer), words: { answer: answer.words } }] : [],
     ];
   });
 }
