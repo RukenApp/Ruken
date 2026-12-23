@@ -16,7 +16,7 @@
   const { lines, more } = publicMenu(pickPublicWords());
   const [help, print] = more;
   const menu = {
-    lines: [...lines, { icon: "check", label: "How we choose", href: "/how-we-choose" }, { icon: "code", label: "For makers", href: "/for-makers" }],
+    lines,
     more: [
       help!,
       { label: "Ruken", links: [{ label: "About", href: "/about" }, { label: "News", href: "/news" }, { label: "Press kit", href: "/press" }] },
