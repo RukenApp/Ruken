@@ -7,23 +7,21 @@ import { catchPostHog, toSentry } from "../support/stand-ins.ts";
 import { waitForState } from "../support/wait.ts";
 
 const { landing: w, foot } = site;
-async function landing(page: Page, path = "/") {
-  await openApp(page, path);
+async function landing(page: Page) {
+  await openApp(page, "/");
   await waitForState(page.locator(".landing"), "ready");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://ruken.io/");
 }
 
 test("a stranger reads what Ruken is, in order, and goes to the feed", async ({ page }) => {
-  for (const path of ["/about", "/"]) {
-    const response = await page.request.get(path);
-    expect(response.status()).toBe(200);
-    expect(response.headers()["cache-control"]).toBe("private, no-store");
-    await landing(page, path);
-    await expect(page).toHaveTitle(w.title);
-    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", w.title);
-    await expect(page.locator("header a.corner")).toHaveAttribute("href", "/sign-in");
-    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https:\/\/ruken\.io\//);
-  }
+  const response = await page.request.get("/");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["cache-control"]).toBe("private, no-store");
+  await landing(page);
+  await expect(page).toHaveTitle(w.title);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", w.title);
+  await expect(page.locator("header a.corner")).toHaveAttribute("href", "/sign-in");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https:\/\/ruken\.io\//);
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(w.headline + " " + w.anywhere);
   await expect(page.locator(".news, .landing h2:visible, footer nav b")).toHaveText([
     w.news, w.players.title, w.makers.title, w.price, w.how, w.safety, w.page, w.pay,
@@ -36,16 +34,13 @@ test("a stranger reads what Ruken is, in order, and goes to the feed", async ({ 
   await expect(page).toHaveURL("/feed");
 });
 
-test("a signed-in person opening ruken.io lands on the feed, and About shows them the way back", async ({ page }) => {
+test("a signed-in person opening ruken.io lands on the feed", async ({ page }) => {
   const account = await player(page);
   try {
     const response = await page.request.get("/", { maxRedirects: 0 });
     expect(response.status()).toBe(307);
     expect(response.headers().location).toBe("/feed");
     await openApp(page, "/");
-    await expect(page).toHaveURL("/feed");
-    await landing(page, "/about");
-    await page.getByRole("link", { name: w.back }).click();
     await expect(page).toHaveURL("/feed");
   } finally {
     await account.cleanup();
@@ -89,12 +84,10 @@ test("the wall shows games a stranger may see, and the page stands with none", a
     await expect(tile).not.toHaveAttribute("href", /test-(night|soon|cloud)$/);
     await expect(tile.locator("img")).toHaveJSProperty("complete", true);
   }
-  for (const path of ["/", "/about"]) {
-    const response = await page.goto("http://localhost:4174" + path);
-    expect(response?.status()).toBe(200);
-    await waitForState(page.locator(".wall"), "empty");
-    await expect(page.locator("#start")).toBeVisible();
-  }
+  const response = await page.goto("http://localhost:4174/");
+  expect(response?.status()).toBe(200);
+  await waitForState(page.locator(".wall"), "empty");
+  await expect(page.locator("#start")).toBeVisible();
 });
 
 test("the blue button is on the first screen at every size", async ({ page }) => {

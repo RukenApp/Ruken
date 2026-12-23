@@ -5,6 +5,7 @@ export const words = {
     name: "Main", open: "Menu", close: "Close the menu",
     explore: "Explore", home: "Home", choose: "How we choose", makers: "For makers", more: "More",
     help: "Help", makerHelp: "Help for makers",
+    ruken: "Ruken", about: "About", news: "News", press: "Press kit",
     smallPrint: "The small print", terms: "Terms", privacy: "Privacy", cookies: "Cookies", agreement: "Maker agreement",
   },
   join: {

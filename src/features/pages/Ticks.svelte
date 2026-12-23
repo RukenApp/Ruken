@@ -1,12 +1,14 @@
-<!-- A list of things that are so, on a public page (public.html), each with a tick. Reference: Linktree. -->
+<!-- A list of things that are so, on a public page (public.html), each with a tick
+     or another drawing. Reference: Linktree. -->
 <script lang="ts">
   import Icon from "../../lib/ui/Icon.svelte";
+  import type { IconName } from "../../lib/ui/icons.ts";
 
-  let { lines }: { lines: readonly string[] } = $props();
+  let { lines, icon = "check" }: { lines: readonly string[]; icon?: IconName } = $props();
 </script>
 
 <ul data-state="ready">
-  {#each lines as line (line)}<li><Icon name="check" size="small" /><span>{line}</span></li>{/each}
+  {#each lines as line (line)}<li><Icon name={icon} size="small" /><span>{line}</span></li>{/each}
 </ul>
 
 <style>

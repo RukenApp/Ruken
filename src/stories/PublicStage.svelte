@@ -14,12 +14,12 @@
   setContext<FrameContext>(FRAME, { now: "on", back: noop, retry: noop, language: noop, capture: noop });
 
   const { lines, more } = publicMenu(pickPublicWords());
-  const [help, print] = more;
+  const [help, ruken, print] = more;
   const menu = {
     lines,
     more: [
       help!,
-      { label: "Ruken", links: [{ label: "About", href: "/about" }, { label: "News", href: "/news" }, { label: "Press kit", href: "/press" }] },
+      ruken!,
       { ...print!, links: [...print!.links, { label: "How we decide", href: "/decide" }] },
     ],
   } satisfies ReturnType<typeof publicMenu>;

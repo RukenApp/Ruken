@@ -21,6 +21,11 @@ export function publicMenu({ menu: w }: PublicWordsShape): PublicMenu {
         { label: w.help, href: "/help" },
         { label: w.makerHelp, href: "/help/get-your-game-on-ruken" },
       ] },
+      { label: w.ruken, links: [
+        { label: w.about, href: "/about" },
+        { label: w.news, href: "/news" },
+        { label: w.press, href: "/press" },
+      ] },
       { label: w.smallPrint, links: [
         { label: w.terms, href: "/terms" },
         { label: w.privacy, href: "/privacy" },
