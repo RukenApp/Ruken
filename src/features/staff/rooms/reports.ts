@@ -12,6 +12,7 @@ import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from
 import { keepTaken, stillHere } from "../repository.ts";
 import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
+import { putUp } from "./child-safety.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -107,7 +108,7 @@ export async function pageCase(access: Access, handle: string): Promise<Reported
   const page = validHandle(handle) ? await reportedPage(handle) : null;
   if (!page) throw new GameError(words.missing, 404);
   const { name, oneLine, photoKey, extra, links, listed, takenDown, version, reports } = page;
-  return { handle, name, oneLine, photo: photoUrl(photoKey), banner: bannerUrl(extra?.bannerKey ?? null), listed, takenDown: !!takenDown, version,
+  return { userId: page.userId, pictures: await putUp(access, page.userId), owner: access.staff.job === "owner", handle, name, oneLine, photo: photoUrl(photoKey), banner: bannerUrl(extra?.bannerKey ?? null), listed, takenDown: !!takenDown, version,
     links: links.map(({ title, url }) => ({ title, url })), own: await ownFor(access, await whosePage(page.userId)),
     ai: await foundOn(access, { kind: "page", subject: page.userId }, reports),
     reports: reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })) };

@@ -7,7 +7,7 @@ import { refundsOf } from "../../membership/membership.ts";
 import type { Detail } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
 import { aloneWith, namesOf, openAsks, type Ask, type AskTx } from "../repository.ts";
-import type { AskKind, AskSeat, BanAsk, RefundAsk, Waiting } from "./asks.browser.ts";
+import type { AskKind, AskSeat, BanAsk, RefundAsk, WaitingAsk } from "./asks.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
@@ -68,7 +68,7 @@ export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<
 }
 
 /** The asks of one kind that wait, for someone who could ask for it or answer it: all of them, or those about one account. */
-async function waiting<Row>({ staff, userId }: Who, kind: AskKind, about: string | undefined, more: (row: Waiting, ask: Ask) => Row): Promise<Row[]> {
+async function waiting<Row>({ staff, userId }: Who, kind: AskKind, about: string | undefined, more: (row: WaitingAsk, ask: Ask) => Row): Promise<Row[]> {
   if (![KINDS[kind].ask, KINDS[kind].yes].some(power => may(staff.job, staff.ticks, power))) return [];
   // One about the person themselves is for the others.
   const asks = (await openAsks([kind], about)).filter(ask => ask.about !== userId), name = await namesOf(asks.flatMap(ask => [ask.about, ask.askedById]));

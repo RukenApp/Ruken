@@ -41,12 +41,14 @@
   const answer = { ...review, kind: "answer" as const, stars: null, words: "Try the next level." };
   const talk = { ...answer, kind: "talk" as const, title: "Any tips?", words: "I keep falling." };
   const page: ReportedPage = {
+    userId: "a".repeat(24), pictures: [], owner: false,
     handle: "fastfrog", name: "Fast Frog", oneLine: "The fastest frog on the pond.", photo: shot, banner: null, listed: true, takenDown: false,
     links: [{ title: "Free gems", url: "https://free-gems.example/fast-frog" }], version: "sample", ai: null, own: null, reports: [
       { reason: "copied", note: "That's my logo.", changedAt: new Date("2026-12-16T15:00Z") },
       { reason: "scam", note: null, changedAt: new Date("2026-12-15T09:12Z") },
     ],
   };
+  const up: ReportedPage = { ...page, banner: shot, pictures: [{ kind: "photo", key: "photos/0000000000000001.jpg" }, { kind: "banner", key: "pages/banners/0000000000000001.jpg" }] };
   const row = { count: 1, version: "sample", own: null, taken: null, since: "2026-12-17T13:00Z" };
   const reports: ReportQueue = { now: queue.now, rows: [
     { ...row, kind: "game", id: "bog-bash", title: "Bog Bash", about: null, count: 14, since: "2026-12-15T17:00Z", taken: { you: false, name: "Ava" } },
@@ -106,6 +108,8 @@
 <Story asChild name="ReportsList picked again after some failed"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 2, results: ["failed", "limited"], said: "1 taken down. We couldn't confirm 1." }} /></Story>
 <Story asChild name="ReportsList empty"><ReportsList onback={() => {}} view={{ now: queue.now, rows: [] }} /></Story>
 <Story asChild name="PageCase ready"><PageCase onback={() => {}} view={page} /></Story>
+<Story asChild name="PageCase pictures"><PageCase onback={() => {}} view={up} lock={{ src: shot }} /></Story>
+<Story asChild name="PageCase pictures lock"><PageCase onback={() => {}} view={up} lock={{ src: shot, ask: "photo" }} /></Story>
 <Story asChild name="PageCase leave up"><PageCase onback={() => {}} view={page} sample={{ ask: "leave-up" }} /></Story>
 <Story asChild name="PageCase take down"><PageCase onback={() => {}} view={page} sample={{ ask: "take-down" }} /></Story>
 <Story asChild name="PageCase saving"><PageCase onback={() => {}} view={page} sample={{ ask: "leave-up", phase: "saving" }} /></Story>

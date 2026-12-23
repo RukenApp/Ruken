@@ -9,6 +9,7 @@ import type { StaffJob } from "../../../src/features/record/record.ts";
 import type { CaseList, CaseView, PutUp } from "../../../src/features/staff/rooms/child-safety.browser.ts";
 import type { AccountView } from "../../../src/features/staff/rooms/find.browser.ts";
 import type { HeldQueue } from "../../../src/features/staff/rooms/held.browser.ts";
+import type { ReportedPage } from "../../../src/features/staff/views.ts";
 import { putUp, shellOf, type Tick } from "../../../src/features/staff/staff.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -24,6 +25,7 @@ import { POST as sweep } from "../../../src/routes/jobs/sweep-commands/+server.t
 import { GET as media, HEAD } from "../../../src/routes/media/[...key]/+server.ts";
 import { load as account } from "../../../src/routes/staff/accounts/[id=id]/+page.server.ts";
 import { load as list } from "../../../src/routes/staff/child-safety/+page.server.ts";
+import { load as reportedOn } from "../../../src/routes/staff/reports/page/[handle]/+page.server.ts";
 import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork, pressBy } from "../../support/press.ts";
@@ -290,6 +292,21 @@ it("shows what is up on the account page to those who may lock it, and takes it 
   expect(await lines("child_safety.lock")).toMatchObject([{ actorId: "rae", room: "find", subjectKind: "photo", subjectId: photo.id }]);
   await db.staffMember.updateMany({ where: { userId: { not: "rae" } }, data: { endedAt: sent } });
   expect((await tile(rae, "rae")).pictures).toEqual([{ kind: "photo", key: mine.key }]);
+});
+
+it("shows what is up on a report about their page to those who may lock it, and locks it from there", async () => {
+  const { key, id } = await up(), mine = await up("banner", true, "rae");
+  const given = async (staff: Staff, handle = "leo") => {
+    const { view } = await reportedOn({ url: new URL(origin), params: { handle }, locals: locals(staff) } as never) as { view: ReportedPage };
+    return { userId: view.userId, pictures: view.pictures, owner: view.owner };
+  };
+  for (const [staff, owner] of [[rae, false], [ava, true]] as const) expect(await given(staff)).toEqual({ userId: "leo", pictures: [{ kind: "photo", key }], owner });
+  // Nobody locks their own while someone else can.
+  expect([(await given(rae, "rae")).pictures, (await given(lena, "rae")).pictures]).toEqual([[], [{ kind: "banner", key: mine.key }]]);
+  const { userId, pictures: [seen] } = await given(rae);
+  expect(await lockSeen(rae, { account: userId, ...seen, room: "reports" })).toBe(204);
+  expect((await given(rae)).pictures).toEqual([]);
+  expect(await lines("child_safety.lock")).toMatchObject([{ actorId: "rae", room: "reports", subjectKind: "photo", subjectId: id }]);
 });
 
 it("changes nothing for someone who was taken off staff after they were let in", async () => {
