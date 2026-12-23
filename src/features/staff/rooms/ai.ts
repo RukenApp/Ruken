@@ -1,10 +1,13 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { noAnswer } from "../../../lib/server/picture-check.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
-import { aiBudget, blot, findingsOn, type AiAbout } from "../../record/record.ts";
+import { aiBudget, blot, findingsOf, findingsOn, type AiAbout } from "../../record/record.ts";
 import { decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Seen } from "../finding.ts";
-import { inTurn, isOn, keepFinding, openCases } from "../repository.ts";
+import { hiddenPosts, inTurn, isOn, keepFinding, openCases } from "../repository.ts";
+import type { HiddenPost } from "./held.browser.ts";
+import { ownFor } from "./record.ts";
+import type { Access } from "./shell.ts";
 
 type Ai = Pick<AppRoot, "ai">;
 /** A case the AI may have looked at. What it said before `since` was about something else. */
@@ -41,16 +44,22 @@ export async function seriousFirst<T extends object>(rows: T[], aboutOf: (row: T
   }));
 }
 
+/** What the AI hid until a person looks. */
+export async function hiddenQueue(access: Pick<Access, "staff" | "power">): Promise<HiddenPost[]> {
+  const rows = await hiddenPosts(), found = new Map((await findingsOf(rows.map(({ aiCallId }) => aiCallId))).map(said => [said.callId, viewOf(said)]));
+  return Promise.all(rows.map(async ({ aiCallId, whose, hiddenAt, ...row }) =>
+    ({ ...row, since: hiddenAt.toISOString(), ai: found.get(aiCallId), own: await ownFor(access, whose) })));
+}
+
 const AN_HOUR = 50, AT_ONCE = 5;
 /**
  * Asks the AI about what waits and it hasn't seen as it is now, the longest wait first, and answers how many it asked about.
  * With no service, or while another look is at it, it asks nothing and writes nothing.
  */
-export const lookAtCases = async (root: Ai, clock = systemClock): Promise<number> =>
-  root.ai.decisions.name === "off" ? 0 : await inTurn(clock, () => look(root, clock)) ?? 0;
+export const lookAtCases = async ({ ai: { decisions } }: Ai, clock = systemClock): Promise<number> =>
+  decisions.name === "off" ? 0 : await inTurn(clock, () => look(decisions, clock)) ?? 0;
 
-async function look(root: Ai, clock: typeof systemClock): Promise<number> {
-  const { decisions } = root.ai;
+async function look(decisions: Ai["ai"]["decisions"], clock: typeof systemClock): Promise<number> {
   // A finding is as old as the words it is about, so one changed while this runs is asked about again.
   const now = () => new Date(clock.epochMs()), read = now(), cases = await openCases({ games: await isOn("ai_game_check") });
   const said = await saidOf(cases), fresh = cases.filter(open => !said(open)).slice(0, AN_HOUR);
