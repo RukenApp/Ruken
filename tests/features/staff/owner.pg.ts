@@ -51,7 +51,7 @@ beforeEach(async () => {
 it("shows the Owner what waits for them alone, and counts the same on the Desk", async () => {
   expect(await room()).toMatchObject({ asks: [], lost: [], looks: [], away: null });
   expect((await desk()).rows.map(({ id }) => id)).not.toContain("owner");
-  const lost = (userId: string) => ({ userId, sealed: new Uint8Array([1]), iv: new Uint8Array([1]), madeAt: new Date(), confirmedAt: new Date(), lostAskedAt: new Date() });
+  const lost = (userId: string) => ({ userId, sealed: new Uint8Array(36), iv: new Uint8Array(12), madeAt: new Date(), confirmedAt: new Date(), lostAskedAt: new Date() });
   await db.staffCodeApp.createMany({ data: [lost("job-lead"), lost("job-help")] });
   await db.staffAsk.create({ data: { kind: "ai_limit", why: "It ran out.", payload: { cents: 900, was: 0 }, askedById: "job-lead", askedAt: new Date() } });
   const view = await room(), count = async (id: string) => (await desk()).rows.find(row => row.id === id)?.n ?? 0;
