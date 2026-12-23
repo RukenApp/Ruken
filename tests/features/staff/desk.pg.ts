@@ -285,6 +285,8 @@ it("stops itself when a question costs more than was set aside, and tells the Ow
 
 it("tells the Owner alone, for a day, that the looks took a break after answers we couldn't use", async () => {
   const refused = (at: Date) => db.$transaction(tx => appendRecord(tx, { actor: "ai", at, action: "ai.refused", room: "ai" }));
+  // The test before this leaves the staff AI stopped.
+  await db.staffSwitch.deleteMany({ where: { name: "ai_over_staff" } });
   await refused(ago(1.1));
   expect((await desk("owner")).watch!.stopped).toEqual([]);
   await refused(new Date());
