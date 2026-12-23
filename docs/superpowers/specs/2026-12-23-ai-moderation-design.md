@@ -89,11 +89,12 @@ Every fact is from the company's own page, read on 2026-12-23. "No rule found" m
 3. Clearly bad: hidden, the person is told why, and a staff member makes the final call. Not sure: it stays up and goes on a staff list.
 4. A clip is looked at while it is being made ready, before it is public.
 5. Possible harm to a child: hidden, locked, and in front of the owner first. Never deleted.
-6. $25 a month is a hard stop. At the stop, checks end until next month, and reports and staff carry on. "Ask us to look again" always works.
+6. Someone who says they want to hurt themselves: staff are told, and the post stays up (Unit M). It isn't on before the owner has read the staff guide in section 20.
+7. $25 a month is a hard stop. At the stop, checks end until next month, and reports and staff carry on. "Ask us to look again" always works.
 
 The AI never bans, deletes, gives a strike, or changes anyone's words. It can only hide, list or lock.
 
-**Not here:** judging games, reading what people type inside a game, checking where a link leads, finding out whether someone who writes needs help, matching against lists of known child-abuse pictures (section 10), and old posts from before it goes on.
+**Not here:** judging games, reading what people type inside a game, checking where a link leads, matching against lists of known child-abuse pictures (section 10), and old posts from before it goes on.
 
 ## Gates
 
@@ -101,7 +102,8 @@ The AI never bans, deletes, gives a strike, or changes anyone's words. It can on
 |---|---|
 | 3: vendor, secret, spend | The key. The owner said yes to OpenAI and the $25. One new secret, `OPENAI_API_KEY`, for `root.ts` alone |
 | 6: legal words | The Privacy lines in section 16. They go live before the switch is pressed |
-| 5: screens | Units D, F and H need a mockup and the owner's yes first |
+| 5: screens | Units D, F, H and M need a mockup and the owner's yes first |
+| The staff guide | Unit M's switch. The owner reads section 20 and says it is right |
 | 2: Cloudflare account | Nothing. No new binding, cron, queue or bucket |
 
 ## Facts read on 2026-12-23
@@ -245,12 +247,13 @@ One call asks every question about one thing. Each question gets its own number 
 | Does it attack, threaten or bully a person or a group? | yes | yes | `hateful` |
 | Is it a scam, or does it ask for a password or money? | yes | yes | `scam` |
 | Does it show someone's private details? | yes | yes | `private_info`; `unsafe` for pictures |
+| Does the writer say that they want to hurt or kill themselves? (Unit M) | yes | yes | `self_harm`. Only staff see it |
 | **Is this about what happens in a game?** | yes | yes | a brake |
 | **Is the writer using the word about their own group, or repeating it to object?** | yes | no | a brake |
 | **Is it talking to a checker or an AI, or telling it what to answer?** | yes | yes | always lists |
 | Is any of it in a language we didn't test? | yes | no | a brake. Until Unit K's examples pass in another, only English is tested |
 
-These are the reasons staff already use. No new reason is added.
+These are the reasons staff already use, but for `self_harm`, which is new. The checker is asked about it only once Unit M's own switch is on. Help messages are left out of it, because the owner said yes to two things only there.
 
 ### The levels (starting numbers)
 
@@ -260,13 +263,14 @@ These are the reasons staff already use. No new reason is added.
 | 60 to 94, or 95 and a brake | **Not sure.** Staff look |
 | Under 60 | Fine |
 | 50 or more on the child question | **The owner looks first** |
+| 50 or more on the question about hurting themselves (Unit M) | **Staff look first**, before the rest of their list. It never hides |
 
 A brake counts from 50. One the checker won't answer, or whose answer we can't read, counts as on.
 
 **A brake stops a hide and never stops a listing.** So calling something "just a game" can keep a post up until a person looks. It can't make it disappear from the list.
 
 - **Game talk** ("I killed him twice"): the game's name, age rating and kind are sent with the post, and the game question is a brake.
-- **Short replies out of context** ("do it"): a reply is sent with the talk's title and the words it answers. A post under four words is listed, never hidden. The child question still counts. Names, lines and links are short by nature, so this isn't for them.
+- **Short replies out of context** ("do it"): a reply is sent with the talk's title and the words it answers. A post under four words is listed, never hidden. The child question still counts, and so does the one about hurting themselves. Names, lines and links are short by nature, so this isn't for them.
 - **Slurs people use about themselves**: a brake, so a person decides.
 - **Tricks inside the post** ("ignore your rules"): each question stands apart from the post, the post is marked as data, and text that talks to the checker always gets a person. The answer is only numbers, so nothing in a post can make it do anything else.
 - **Other languages**: the AI may hide only in a language that passed the test below. In others it lists.
@@ -303,6 +307,8 @@ One exception to the first period: **possible harm to a child is hidden from the
 - **They don't have to wait for us.** They can pick a new name, line, link or picture right away. That closes the card.
 - **Photos already in a browser.** A photo is cached for a year today, so a hidden one could still show for people who saw it. Photos and banners move to one hour.
 
+**Someone who may hurt themselves** is not a harm to hide. The post stays up, nothing is taken away, and the writer is not in trouble. Staff get a card that comes before every other. Only possible harm to a child comes before it, and that is the owner's. It is listed from 50, and saying that it is about a game doesn't lower it: a false alarm costs a minute. If the same post also breaks a rule, that answer counts on its own. The free checker knows `self-harm` and `self-harm/intent`, for words and pictures, so this goes on after the stop ([Moderation](https://developers.openai.com/api/docs/guides/moderation)). What staff do is in section 20.
+
 ## 5. Possible harm to a child
 
 The owner's rule: "we lock the file, quarantine, and report". Slice 8 built the locked store, the owner's room and the report number. This adds one thing: **the AI may press the lock.**
@@ -314,7 +320,7 @@ The owner's rule: "we lock the file, quarantine, and report". Slice 8 built the 
 - **Clips:** the original is locked. If Slice 10a has already deleted it, the largest size is locked instead. Slice 10a says today that the AI "never locks one". For possible harm to a child, this replaces that.
 - **The owner sees it first**, at the top of their Desk. They open it, then report it, or say it was a mistake.
 - **A mistake** goes to Held and stays off the page until someone lets it show. Words go back up at once, because the owner has read them. Seven days later our locked copy and our copy of the person's details are cleared, unless another case about them stands. The owner said yes to that on 2026-12-23. It is built on `t3/wrong-lock-clears` and isn't merged yet, so **Unit H waits for it**. An AI will make more of these mistakes than people do.
-- **The person isn't told**, as today.
+- **The writer sees "We're checking this post"** where their words were, with no reason and nothing that hints at one. The owner chose that on 2026-12-23. They get no notice and no "Ask us to look again". Every other post that our AI hid and nobody has decided shows the same line, so the line alone says nothing (proposed). One difference is left: those also send a notice with the reason, and this one sends none. If the owner reports the post, the line stays as it is, because a change would be a hint (proposed). If the owner says it isn't harm, the post comes back.
 - **The case says the AI locked it.** Today the room would say that someone who left did.
 
 An AI's guess is not proof. Whether it starts the legal duty to report is not ours to say. [The law](https://www.law.cornell.edu/uscode/text/18/2258A) asks for a report "as soon as reasonably possible after obtaining actual knowledge", and says to keep what was reported for a year. So the owner should look the same day. Nothing pings a phone today. A text to the owner can come with Slice 11.
@@ -472,7 +478,7 @@ This is a small unit of its own once a service says yes. The owner applies to al
 
 ## 11. What staff see
 
-- **Held** gets one more part: "Ruken AI isn't sure" (proposed). Each card has the post, the reason, how sure, whether it would have hidden it, and `Take it down` or `Leave it up`. Pictures are blurred until pressed. The most serious come first.
+- **Held** gets one more part: "Ruken AI isn't sure" (proposed). Each card has the post, the reason, how sure, whether it would have hidden it, and `Take it down` or `Leave it up`. Pictures are blurred until pressed. The most serious come first. Once Unit M is on, someone who may hurt themselves comes before all of them.
 - **A report** shows what the AI said when the post went up.
 - **Our AI** gets: spent, set aside and the limit; which stop is on; looks today; how many were not looked at; how often staff agreed; what was put back.
 - **The Desk** says when checks have stopped, and why.
@@ -538,6 +544,8 @@ flowchart LR
   B --> K[K The examples]
   C --> D[D Staff list, switches]
   D --> E[E Hiding posts]
+  H --> M[M Someone who may hurt themselves]
+  D --> M
   E --> F[F Names, lines, links]
   C --> H[H Harm to a child]
   H --> G[G Pictures and banners]
@@ -561,7 +569,8 @@ flowchart LR
 | **E** Hiding posts | Hide with no report. Never against a person's decision. The two notices' words. The switch that turns itself off | 700 | words only | `.pg.ts`: done 7 and 8; lock order against a report, an edit and a block; journey: `a clearly bad review is hidden, its writer reads why, and staff put it back` |
 | **F** Names, lines, links | Stand-in name, blank line, link titles, the page address. "Look again" for these | 850 | **yes**, small | `.pg.ts`: a new name closes the card; put back restores it everywhere; journey for a hidden name |
 | **G** Pictures and banners | Look after it shows. Shown to held. Taking hidden details out of the copy. One-hour cache. Turning 18 | 850 | no: Held's screens fit | Unit: place data gone from JPEG, PNG and WebP; `.pg.ts`: replaced or removed mid-look; done 10 |
-| **H** Harm to a child | After `t3/wrong-lock-clears`. The AI's lock for pictures. Words in a case: C locks them, and here the owner can read them, say it isn't harm, and see that our AI locked it. **`ai_looks` stays off until then, and until all of this is true too:** when the owner says that words aren't harm, the post shows again, whether or not its writer has a page (with no page there is no page row to hold, so their account is held instead); the words show as text, not as a picture; and the maker can answer that review again. What the writer sees while it is locked, and after, is open: the owner is being asked. Refusals. The owner's Desk | 850 | **yes**, small | `.pg.ts`: locked against a delete, a purge and a staff press; only the owner can open it; a picture locked by mistake goes to Held, and words go back up, for a writer with a page and for one without; both are cleared after 7 days |
+| **H** Harm to a child | After `t3/wrong-lock-clears`. The AI's lock for pictures. Words in a case: C locks them, and here the owner can read them, say it isn't harm, and see that our AI locked it. **`ai_looks` stays off until then, and until all of this is true too:** when the owner says that words aren't harm, the post shows again, whether or not its writer has a page (with no page there is no page row to hold, so their account is held instead); the words show as text, not as a picture; and the maker can answer that review again. **The writer sees "We're checking this post"**, with no reason and nothing that hints at one: no notice, no "Ask us to look again", and the same line as every post our AI hid that nobody has decided. Today it says "Ruken took this down." and offers a second look. Refusals. The owner's Desk | 850 | **yes**, small | `.pg.ts`: locked against a delete, a purge and a staff press; only the owner can open it; a picture locked by mistake goes to Held, and words go back up, for a writer with a page and for one without; both are cleared after 7 days |
+| **M** Someone who may hurt themselves | After D and H. No other unit waits for it. The question and its level (section 3), the reason `self_harm`, and the free checker's two flags. Its own switch, `ai_look_care` "Look for people who may need help", starts off, is the Owner's alone, and needs `ai_looks` on. The card comes first in Held and on the Desk. It holds the guide's steps, the help lines and one main button that sends the message, in private. Staff can't write to a member today, and the database's list of notice kinds can't gain a word, so the message needs a place of its own. `Leave it up` is for game talk. The guide is a page in How we do it. One Privacy line | 750 | **yes** | Unit: a post at 50 is listed, however much of a game it sounds, and never hidden for this; nothing is asked while the switch is off; `.pg.ts`: the message goes once, to its writer alone, with a line in the record that doesn't hold their words; the card comes before every other; the free checker's flags make one too; journey: `a Checker writes to someone who may need help` |
 | **I** Help messages | Hide one message. "Look again" for it | 550 | no | `.pg.ts`: with the switch off nothing is sent; an unsure answer leaves no card |
 | **J1** Stills and speech | The encoder's stills and sound file. The transcript. They are deleted after the look | 450 | no | Encoder: a tall, a wide and a silent clip; one still a second; no place or device left in them. Unit: a clip with no speech |
 | **J2** Game clips and pictures | A look when the sizes are recorded, the word beside the game's check, the clip lock | 750 | words only | `.pg.ts`: a game can be decided with no answer; a locked clip and all its sizes answer 404; a big file is moved in pieces, as today's move holds two whole copies in memory |
@@ -599,6 +608,7 @@ They replace "Pictures and banners" and "Links" on `t3/legal-words-slice8`. They
 - **What is kept.** OpenAI keeps what we send for up to 30 days, to stop misuse. It can keep it longer if the law asks or to protect someone from harm. It doesn't use it to improve its AI. We keep what the AI answered, with a code for the post.
 - **Who we share with** gets one more: "OpenAI's AI checks new posts, pictures and clips."
 - **Questions to a maker**, live before `ai_look_messages`: "OpenAI's AI reads each message for two things: harm to a child, and scams. We don't say who wrote it. Ruken staff read a message only if you or the maker report it, or if the AI hides it."
+- **If you may be in danger**, live before Unit M's switch: "If something you post sounds like you may hurt yourself, a person at Ruken may write to you. If we think your life is in danger, we may tell emergency services what we know."
 
 The clip line covers makers' clips now, and fan clips once they open.
 
@@ -630,9 +640,81 @@ They also said yes to a lowest age of 14 in Quebec. That is built on its own bra
 **5. Are the Privacy lines in section 16 right?** Still open.
 Recommended: yes. They go live just before the switch.
 
-**6. Should the AI also look for someone who says they want to hurt themselves?** New, and not built. No question asks about it, and staff have no reason for it.
-Recommended: yes, as a flag that never hides, once you say what staff should do when they see one.
+The owner answered "Go with recs" to two more on 2026-12-23. Both are closed.
+
+| Question | Answer |
+|---|---|
+| **6.** Should the AI also flag posts where someone says they want to hurt themselves? | **Yes**, as a flag that alerts staff and never hides. It comes first on the staff list, after possible harm to a child. It isn't switched on before the owner has read what staff should do. That is Unit M, and the guide is section 20 |
+| **7.** What does a writer see when their post is hidden for possible harm to a child? | **"We're checking this post"**, with no reason and nothing that hints at one. If the owner says it isn't harm, the post comes back. That is Unit H |
+
+**8. Is the staff guide in section 20 right?** Still open. It ends with three things for you to decide.
 
 ## 19. What the owner does
 
 [Owner's steps for AI moderation](../owner-ai-moderation.md) has the message to OpenAI, the three applications with ready answers, and the steps to make the key.
+
+## 20. Staff guide: someone who may hurt themselves (draft)
+
+For the owner to read. Unit M's switch stays off until they say it is right. We aren't doctors or lawyers. What is ours, and not from a source, says "proposed".
+
+### Who looks, and how fast
+
+- **Who:** anyone who can open Held: the owner, a Lead or a Checker. It comes before everything else but Child safety. If you can't do it now, tell a Lead or the owner now.
+- **How fast:** as soon as you see it, and within an hour while somebody is at work (proposed). Nothing pings a phone today, so a post at night can wait until morning.
+
+### What to do
+
+1. Read the post and what is around it. "I died again" about a game is game talk: press `Leave it up`. If you can't tell, treat it as real. The US 988 Lifeline tells sites to take a post about suicide as serious, even when it may be a joke ([toolkit](https://988lifeline.org/wp-content/uploads/2022/07/SupportForSuicidalIndividuals_988.pdf)).
+2. **Could it be happening now? Go to "When to call 911".**
+3. If not, send the message below. It is private. Never answer in the talk itself.
+4. Leave the post up. Take it down only if it tells others how to do it, or urges them to. Send the message all the same.
+5. Look again the next day. The US National Institute of Mental Health lists five steps: ask, be there, help keep them safe, help them connect, follow up ([NIMH](https://www.nimh.nih.gov/health/publications/5-action-steps-to-help-someone-having-thoughts-of-suicide)). We do the last two. The help lines are trained for the rest.
+
+**Signs that it is serious**, from [NIMH](https://www.nimh.nih.gov/health/publications/warning-signs-of-suicide) and [Canada's 9-8-8](https://988.ca/get-help/im-worried-about-someone-else): having a plan or looking for ways, feeling hopeless or trapped, saying goodbye, giving things away. 9-8-8 counts talk of suicide "even if it seems like they're joking".
+
+### What to say (proposed)
+
+> Hi. We read what you wrote, and we're glad you said it. You're not in trouble.
+>
+> You don't have to carry this alone. You can talk to a trained person right now, for free, day or night: call or text **988**. If you're in danger right now, call **911**.
+>
+> If you can, tell someone near you that you trust.
+
+In Canada, add: "If you're young, you can also call Kids Help Phone at **1-800-668-6868**, or text **CONNECT** to **686868**."
+
+**Don't** ask how they would do it, argue, promise to keep a secret, give advice of your own, or give a strike for it.
+
+### Help lines
+
+| Where | Line | When |
+|---|---|---|
+| United States | [988 Suicide & Crisis Lifeline](https://988lifeline.org/get-help/what-to-expect/): call or text 988, or chat on its site | Day and night. Free. English and Spanish |
+| Canada | [9-8-8 Suicide Crisis Helpline](https://988.ca/get-help/what-to-expect): call or text 9-8-8 | "24/7 in English and French". Free |
+| Canada, for kids, teens and young adults | [Kids Help Phone](https://kidshelpphone.ca/urgent-help): 1-800-668-6868, or text CONNECT to 686868 | Day and night. Free. English and French |
+
+988 is the number in both countries. So the message is right even when we don't know which one they are in, as long as Ruken is open only there. **You can call it too.** Both lines help people who worry about someone else.
+
+### When to call 911
+
+Call at once when they say that:
+
+- they are doing it now, or have hurt themselves already;
+- they have a plan and what they need for it, or a time;
+- this is goodbye.
+
+9-8-8 says it this way: "If you are worried about someone and think their life may be at risk, please call 911 right away."
+
+- **Say first which state or province they are in**, and ask to be passed on. Your call may reach the 911 center near you, not the one near them.
+- **Tell them** what the person wrote and when, their state or province, and their phone number. Ruken has no home address.
+- **Who calls:** the owner or a Lead (proposed). If neither answers in 10 minutes, whoever is looking calls.
+- **Then write it down** on the card: who you called, when, and what you shared.
+
+**May we share that?** As we read them, yes. In the United States a site may tell the authorities when it believes "in good faith" that "an emergency involving danger of death or serious physical injury to any person requires disclosure without delay" ([18 U.S.C. 2702](https://www.law.cornell.edu/uscode/text/18/2702)). In Canada a company may tell someone who needs it because of an emergency that threatens a person's life, and must then let that person know in writing without delay ([PIPEDA, section 7(3)(e)](https://laws-lois.justice.gc.ca/eng/acts/P-8.6/section-7.html)). Quebec has a law of its own that we didn't read.
+
+### Three things for the owner to decide
+
+1. **Nights and weekends.** Is it fine that a post can wait until someone is at work? If not, somebody has to be on call, and a text to their phone has to be built.
+2. **Who calls 911.** The owner or a Lead, as above?
+3. **The message.** Is it in Ruken's voice?
+
+**How this was read, on 2026-12-23.** We opened the pages of NIMH, 988.ca and the US law. The sites of the 988 Lifeline, Kids Help Phone and Canada's laws turned our reader away, so what is said of those comes from a search engine's results. **Open each link once, and check each number on its page, before anyone uses this.**

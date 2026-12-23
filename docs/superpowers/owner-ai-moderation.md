@@ -16,6 +16,7 @@ Read on 2026-12-23. The forms can change.
 | 4 | Apply to IWF and Microsoft | Both take time. Fan clips can't open without one |
 | 5 | Apply for OpenAI's classifier | After step 3, and after the account in step 6 exists |
 | 6 | Make the key | Any time. Adding it starts nothing |
+| 7 | Read the [staff guide for someone who may hurt themselves](specs/2026-12-23-ai-moderation-design.md#20-staff-guide-someone-who-may-hurt-themselves-draft), and answer its three questions | The AI doesn't look for that before you say it is right |
 
 ## The message to OpenAI
 
