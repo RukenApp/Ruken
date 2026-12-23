@@ -3,7 +3,7 @@ import type { Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { AccountDatabase } from "./repository.ts";
 import {
-  beginDeletion, cancelDeletion, dueDeletions, accountFiles, finishDeletion, stalePreviewUsers, claimPreview,
+  beginDeletion, cancelDeletion, dueDeletions, accountFiles, finishDeletion, leaveGames, stalePreviewUsers, claimPreview,
 } from "./repository.ts";
 
 // "Delete my account".
@@ -98,20 +98,26 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
   const { prisma, files } = deps;
   // A picture can be locked as a danger to a child, and then its file must stay. So each is first refused,
   // up or not, under the lock that press takes: one locked before this isn't among the keys below, and none is after.
-  await prisma.$transaction(async tx => {
+  const removed = await prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
     const page = await tx.makerPage.findUnique({ where: { userId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
     const up = [{ kind: "photo" as const, key: page?.photoKey }, { kind: "banner" as const, key: page?.extra?.bannerKey }];
     await tx.mediaCheck.createMany({ skipDuplicates: true,
       data: up.flatMap(({ kind, key }) => key ? { ownerId: userId, kind, key, state: "refused" as const, at: now } : []) });
     await tx.mediaCheck.updateMany({ where: { ownerId: userId, kind: { in: ["photo", "banner"] } }, data: { state: "refused" } });
+    return leaveGames(tx, userId);
   });
-  // Delete these files while the rows still hold their keys. A retry can safely delete a missing file.
-  const { checkedKeys, photoKey, bannerKey, games, orphanedKeys } = await accountFiles(prisma, userId);
+  // Delete these files while the rows still hold their keys and the request is open, so the next run finishes one that fails.
+  // A retry can safely delete a missing file.
+  const { checkedKeys, photoKey, bannerKey, heldKeys } = await accountFiles(prisma, userId);
   for (const key of checkedKeys) await files.delete(key);
   if (photoKey) await files.delete(photoKey);
   if (bannerKey) await files.delete(bannerKey);
-  for (const { publicId } of games) {
+  for (const key of heldKeys) {
+    await files.delete(key);
+    if (key.startsWith("clips/")) await files.deleteAll(key.replace(/\/([^/]+)\.\w+$/, "/mp4/$1/"));
+  }
+  for (const publicId of removed) {
     await files.deleteAll(`files/${publicId}/`);
     for (const mark of await files.list(`clips/${publicId}/hls/`)) {
       if (mark.endsWith("/ready")) await files.delete(mark);
@@ -120,14 +126,7 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     await files.deleteAll(`pictures/${publicId}/`);
   }
 
-  const finished = await finishDeletion(prisma, id, userId, now, deps.secret);
-  if (finished) {
-    for (const key of await orphanedKeys()) {
-      await files.delete(key);
-      if (key.startsWith("clips/")) await files.deleteAll(key.replace(/\/([^/]+)\.\w+$/, "/mp4/$1/"));
-    }
-  }
-  return finished;
+  return finishDeletion(prisma, id, userId, now, deps.secret, removed);
 }
 
 // The seed has already checked every account. Restrict each claim again, so unrelated
