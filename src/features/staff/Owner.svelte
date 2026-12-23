@@ -126,7 +126,7 @@
   </div>
 </StaffPage>
 {#if asking}
-  <Card open scrolls look="solid" title={room ? w.hand.title(words.ticks[room].name) : w.away.title} busy={saving} onlanguage={() => language = true} onclose={() => asking = undefined}>
+  <Card open scrolls beside={!room || !!takers.length} look="solid" title={room ? w.hand.title(words.ticks[room].name) : w.away.title} busy={saving} onlanguage={() => language = true} onclose={() => asking = undefined}>
     <div class="tiles" inert={saving}>
       {#if room}
         <p>{w.hand.line}</p>
