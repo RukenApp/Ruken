@@ -18,8 +18,12 @@ export type SafetyCase = CaseRow & {
   sentAt: string | null;
   /** It was on their page when it was locked, so others could have seen it. */
   wasUp: boolean;
-  /** Null once a wrong call cleared them. */
+  /** Null once they were cleared. */
   facts: SafetyFacts | null;
+  /** When a wrong call may be cleared. Null for one from before they were, which keeps everything. */
+  clearsAt: string | null;
+  /** Their page went with their account, so a wrong call has nowhere to put the picture back. */
+  pageGone: boolean;
   /** The type of file, such as `jpg`. */
   type: string;
   /** The move of its file isn't finished. It is tried again each time the case is opened, and every hour. */

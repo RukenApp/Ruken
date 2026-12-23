@@ -86,8 +86,7 @@
 
 <KeepClear />
 <StaffPage title={w.title} room="reports" back="/staff/reports" phase={rows.length ? "ready" : "empty"} {onback} blocked={!!open}>
-  <!-- Not said where it is just them. -->
-  {#if !rows.some(({ seat }) => seat === "alone")}<p>{w.line}</p>{/if}
+  <p>{w.line}</p>
   {#if said}<p role="status" tabindex="-1" bind:this={news}>{said}</p>{/if}
   <div class="list" bind:this={list}>
     {#each rows as row (row.id)}

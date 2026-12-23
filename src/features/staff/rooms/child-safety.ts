@@ -4,7 +4,7 @@ import { validHandle } from "../../accounts/accounts.ts";
 import { empty, respond } from "../../actions/actions.ts";
 import { lockedFile, safetyRows, settleCases } from "../../childsafety/childsafety.ts";
 import { GameError } from "../../games/games.ts";
-import { lockPicture, picturesUp, reportedPage, returnLocked } from "../../profiles/profiles.ts";
+import { lockPicture, picturesUp, reportedPage, reportLocked, returnLocked } from "../../profiles/profiles.ts";
 import { may } from "../jobs.ts";
 import { namesOf } from "../repository.ts";
 import { REPORT_NUMBER, type CaseList, type CaseView, type PutUp } from "./child-safety.browser.ts";
@@ -23,7 +23,7 @@ export async function putUp(access: Pick<Access, "staff" | "power">, account: st
   return (["photo", "banner"] as const).flatMap(kind => up[kind] ? { kind, key: up[kind] } : []);
 }
 
-const STATUS = { done: 204, gone: 409, own: 404, off: 404, no_file: 422 } as const;
+const STATUS = { done: 204, gone: 409, changed: 409, own: 404, off: 404, no_file: 422 } as const;
 
 /**
  * Locks the photo or banner this person saw, wherever they saw it. One that was replaced since is `409`. An account page says
@@ -43,7 +43,7 @@ export async function caseList(): Promise<CaseList> {
   return { now: systemClock.epochMs(), rows: await safetyRows().all() };
 }
 
-/** One case, once it is written down that it was opened. A move that stopped halfway is tried again first. */
+/** One case, once it is written down that it was opened. A move that stopped halfway is tried again first. Nothing is cleared. */
 export async function openedCase(access: Access, id: string, files: Parameters<typeof settleCases>[0]): Promise<CaseView> {
   await settleCases(files, id);
   const found = await safetyRows().open(id, pressOf(access));
@@ -52,18 +52,22 @@ export async function openedCase(access: Access, id: string, files: Parameters<t
   return { ...found, now: systemClock.epochMs(), standing: there ? await standingOf(access, found.uploaderId) : null };
 }
 
-/** Shows the picture, keeps the tip line's number, or answers that it isn't harm. */
-export const answerCase: PressRun = async (access, { do: action, number, ...rest }, { params, locals }) => {
+/**
+ * Shows the picture, keeps the tip line's number, or answers that it isn't harm. That last one says whether their page was
+ * shown as `gone`, because it decides what happens to the picture. A tab from before it was asked for is refused.
+ */
+export const answerCase: PressRun = async (access, { do: action, number, gone, ...rest }, { params, locals }) => {
   const id = params.id ?? "", { files } = locals.root, cases = safetyRows(), by = pressOf(access);
   if (Object.keys(rest).length || (number !== undefined) !== (action === "report")) return empty(400);
   if (action !== "show" && action !== "report" && action !== "not-harm") return empty(400);
+  if (action === "not-harm" ? typeof gone !== "boolean" : gone !== undefined) return empty(400);
   if (action === "report" && !(typeof number === "string" && REPORT_NUMBER.test(number))) return empty(400);
   const limit = await cases.limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
-  if (action === "report") return empty(STATUS[await cases.report(id, number as string, by)]);
+  if (action === "report") return empty(STATUS[await reportLocked(id, number as string, by, files)]);
   if (action === "not-harm") {
-    const result = await returnLocked(id, by, files);
-    return result === "gone" || result === "off" ? empty(STATUS[result]) : Response.json({ result });
+    const result = await returnLocked(id, gone as boolean, by, files);
+    return result === "back" || result === "kept" ? Response.json({ result }) : empty(STATUS[result]);
   }
   const places = await cases.show(id, by);
   if (typeof places === "string") return empty(STATUS[places]);

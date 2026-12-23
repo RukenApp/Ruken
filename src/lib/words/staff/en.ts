@@ -288,7 +288,7 @@ export const words = {
   },
   // Asks to look again. The keys of `kinds` are the subjects an ask can be about.
   lookAgain: {
-    title: "Asks to look again", line: "A different person looks the second time.", one: "Ask to look again",
+    title: "Asks to look again", line: "Someone else looks the second time, unless it's just you.", one: "Ask to look again",
     kinds: { game: "A game", page: "A page", photo: "A picture", banner: "A banner", link: "A link", strike: "A strike", hold: "A suspension" }, closed: "A closed account",
     says: "What they say", first: (name: string, date: string) => `First call: ${name}, ${date}`, why: "Why we said no",
     last: (name: string) => `You're a different person from ${name}, so your answer is the last one.`,
@@ -355,6 +355,8 @@ export const words = {
     show: "Show the picture", showing: "Opening…", hide: "Hide it", picture: "The locked picture", showLine: "Each time you open it goes in the record.",
     showFailed: "We couldn't open it. Try again.",
     facts: "What we know", factsLine: "We copied this when it was locked. It stays, even if the account goes.", copy: "Copy all of it",
+    factsOpen: "We copied this when it was locked, and it stays if the account goes. If you say it isn't harm, we clear it 7 days later.",
+    factsGo: "We copied this when it was locked. 7 days after you said it isn't harm we clear it, and then nobody can bring it back. We wait while another picture of theirs is locked or was reported.",
     cleared: "Details cleared", factsCleared: "The lock was a mistake and nothing was reported, so we cleared who they are.",
     fact: {
       what: "What it is", file: "Type of file", sent: "Sent", seen: "Could others see it", locked: "Locked", account: "Account", name: "Name", address: "Page",
@@ -365,12 +367,14 @@ export const words = {
     signIn: (ip: string, from: string, at: string, seen: string) => `${ip} · ${from} · ${at}, last used ${seen}`,
     report: "Report it", reportLine: "Ruken doesn't send it for you. Open the tip line, paste in what we know, and say what you saw.",
     go: "Report it to the national tip line", newTab: "It opens in a new tab.", call: (phone: string) => `Or call the national tip line: ${phone}`,
-    number: "The report number they give you", numberWrong: "Type the number as they gave it: letters, numbers and dashes only.", done: "Reported",
-    sure: (number: string) => `Is ${number} right?`, sureLine: "You can't change it later. The case is kept for good.",
+    number: "The report number they give you", numberWrong: "Type the number as they gave it: letters, numbers and dashes only.", numberTyped: "You typed a report number. Press Reported, or empty the box if you didn't report it.", done: "Reported",
+    sure: (number: string) => `Is ${number} right?`, sureLine: "You can't change it later. The case is kept for good.", sureLate: "We lock the picture again, wherever it is now.",
     by: (name: string, age: string) => `Reported by ${name} · ${age}. Kept safe.`, you: "you", numberWas: (number: string) => `Report number ${number}`,
-    wrong: "This isn't harm", wrongSure: "Not harm?", wrongLine: "It goes back to Held, and someone decides there as usual.",
-    wrongGone: "Their account is gone, so we delete the picture.", wrongClears: "We clear their name, phone number and everything else we copied about them. You can't undo this.",
-    back: "It's back in Held.", deleted: "Closed. The page is gone, so the picture goes too.", closed: (age: string) => `You said it isn't harm · ${age}.`,
+    wrong: "This isn't harm", wrongSure: "Not harm?", wrongAsk: "Only if you haven't reported it. If you have, go back and type the number.", wrongLine: "It goes back to Held, and someone decides there as usual.",
+    wrongGone: "Their account is gone, so the picture can't go back to Held. It stays locked, and we delete it with the details.",
+    wrongClears: "In 7 days we clear their name, phone number and everything else we copied about them, and then nobody can bring it back. We wait while another picture of theirs is locked or was reported.",
+    back: "It's back in Held.", kept: "Closed. The page is gone, so the picture stays locked until we delete it.", closed: (age: string) => `You said it isn't harm · ${age}.`,
+    late: "Did you report it after all? Type the number while the details are still here. We lock the picture again and keep everything.",
     closeTitle: "The account", closeLine: "If you close it, they read that they broke our rules. Nothing they see says what you reported.",
     closeWhy: "The second person can't open this case, so say enough for them to answer.",
   },
@@ -464,6 +468,7 @@ export const words = {
       lockedHarm: (who: string, about: string) => `${who} locked ${about}: it could harm a child`,
       caseOpened: (who: string) => `${who} opened a child safety case`, caseShown: (who: string) => `${who} looked at a locked picture`,
       caseReported: (who: string) => `${who} reported a child safety case`, caseWrong: (who: string) => `${who} said a locked picture isn't harm`,
+      caseCleared: (who: string) => `${who} cleared the details of a child safety case that wasn't harm`,
       letShow: (who: string, about: string) => `${who} let ${about} show`, keptOut: (who: string, about: string) => `${who} kept ${about} out`,
       strike: (who: string, about: string) => `${who} gave ${about} a strike`, strikeLifted: (who: string, about: string) => `${who} lifted a strike on ${about}`,
       suspended: (who: string, about: string) => `${who} suspended ${about}`, lifted: (who: string, about: string) => `${who} lifted the suspension of ${about}`,
@@ -688,7 +693,7 @@ export const words = {
     // The first pages. Staff change them from then on.
     first: {
       games: { title: "To check", steps: [
-        "Start with asks to look again. You only get ones where someone else said no.", "Play the game yourself for 5 minutes.",
+        "Start with asks to look again. Someone else said no to those, unless it's just you.", "Play the game yourself for 5 minutes.",
         "Check the age answers match what you saw.", "Check it works with a gamepad and on a phone.", "Saying no? Pick a reason. The maker sees how to fix it.",
       ] },
       reports: { title: "Reports", steps: [

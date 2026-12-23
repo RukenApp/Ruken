@@ -1,20 +1,28 @@
 import { captureException } from "@sentry/sveltekit";
 import type { FileStore } from "../../lib/files/store.ts";
-import { safetyRows, settleCase } from "./repository.ts";
+import { clearCase, safetyRows, settleCase } from "./repository.ts";
 
 export type * from "./ports.ts";
-export { closeCase, everLocked, lastLock, lockedAmong, lockEnds, MOVING, openCase, safetyRows, startReturn, uploaderOf } from "./repository.ts";
+export { closeCase, everLocked, lastLock, lockedAmong, lockEnds, MOVING, openCase, reportCase, safetyRows, startReturn, uploaderOf } from "./repository.ts";
 
 /**
- * Finishes one case, or every one that isn't finished: the move of its file, and what a wrong call clears. One that
- * fails is only tried again later: the file of a case that stands is locked and unserved without it. What went wrong stays
- * out of the error, which could hold a key.
+ * Finishes the move of one case's file, or of every one that isn't finished. A move that fails is only tried again later: the
+ * file is locked and unserved without it. What went wrong stays out of the error, which could hold a key.
  */
 export async function settleCases(files: FileStore, only?: string) {
   for (const id of only ? [only] : await safetyRows().unsettled()) {
     try {
       await settleCase(id, files);
     } catch { captureException(new Error("The move of a locked file isn't finished")); }
+  }
+}
+
+/** Clears the wrong calls whose 7 days are over, some at a time. The hourly job alone does it, never a press or an opened case. */
+export async function clearCases(files: FileStore) {
+  for (const id of await safetyRows().due()) {
+    try {
+      await clearCase(id, files);
+    } catch { captureException(new Error("A wrong call isn't cleared")); }
   }
 }
 

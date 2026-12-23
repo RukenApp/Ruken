@@ -192,7 +192,7 @@ Added (invite sent, `.unsent` if the text failed), first week, working alone, jo
 
 Each ask is its own small case: a copy of someone's data (the AI gathers it, a person looks, then it is sent), delete an account, a copyright notice (take down or keep, the other side told), a police ask (answered by the owner only), keep someone's things safe for a while and stop keeping them, and a child safety report (always a person, reported where the law says).
 
-Only the last one is built, as a room of its own, Child safety. The file is locked away, the Owner reports it to the CyberTipline by hand and types the report's number, and the case is kept with no end. When the lock was a mistake and nothing was reported, who they are is cleared from it. The other asks reach the Owner through Help on the site and are done by hand until the law desk has its own unit.
+Only the last one is built, as a room of its own, Child safety. The file is locked away, the Owner reports it to the CyberTipline by hand and types the report's number, and the case is kept with no end. When the lock was a mistake and nothing was reported, who they are is cleared from it 7 days later. The other asks reach the Owner through Help on the site and are done by hand until the law desk has its own unit.
 
 ## Page flow
 

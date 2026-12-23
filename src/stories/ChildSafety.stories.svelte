@@ -18,8 +18,9 @@
   };
   const view: CaseView = {
     ...row, id: "first", now, standing, uploaderId: "s".repeat(24), wasUp: true, sentAt: "2026-12-22T14:41:07Z", type: "jpg", moving: false,
-    lockedBy: "Ava", reportedBy: null, reportNumber: null, facts,
+    lockedBy: "Ava", reportedBy: null, reportNumber: null, facts, clearsAt: null, pageGone: false,
   };
+  const wrong: CaseView = { ...view, notHarmAt: "2026-12-20T17:00:00Z", clearsAt: "2026-12-27T17:00:00Z" };
   const told: CaseView = { ...view, reportedAt: "2026-12-22T17:00:00Z", reportedBy: "Ava", reportNumber: "123456789" };
   const ask: BanAsk = { id: "k".repeat(24), kind: "ban", about: { id: view.uploaderId, name: row.name }, by: "Ava", mine: true, reason: "child_safety",
     why: "I reported it today.", at: "2026-12-22T17:30:00Z", seat: "own" };
@@ -38,14 +39,18 @@
 <Story asChild name="ChildSafety case shown"><ChildSafetyCase {onback} {view} sample={{ picture }} /></Story>
 <Story asChild name="ChildSafety case sure"><ChildSafetyCase {onback} {view} sample={{ ask: "report", number: "123456789" }} /></Story>
 <Story asChild name="ChildSafety case not harm"><ChildSafetyCase {onback} {view} sample={{ ask: "not-harm" }} /></Story>
-<Story asChild name="ChildSafety case not harm, account gone"><ChildSafetyCase {onback} view={{ ...view, standing: null }} sample={{ ask: "not-harm" }} /></Story>
+<Story asChild name="ChildSafety case not harm, account gone"><ChildSafetyCase {onback} view={{ ...view, standing: null, pageGone: true }} sample={{ ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety case failed"><ChildSafetyCase {onback} {view} sample={{ number: "123456789", failed: "We couldn’t confirm your decision. Try again." }} /></Story>
 <Story asChild name="ChildSafety case reported"><ChildSafetyCase {onback} view={told} /></Story>
 <Story asChild name="ChildSafety case closing"><ChildSafetyCase {onback} view={told} sample={{ close: { typed: "I reported it today." } }} /></Story>
 <Story asChild name="ChildSafety case closing alone"><ChildSafetyCase {onback} view={{ ...told, standing: { ...standing, bans: "alone" } }} sample={{ close: { says: "Say why first." } }} /></Story>
 <Story asChild name="ChildSafety case asked"><ChildSafetyCase {onback} view={{ ...told, standing: { ...standing, bans: null, ask } }} /></Story>
 <Story asChild name="ChildSafety case gone"><ChildSafetyCase {onback} view={{ ...told, standing: { ...standing, bans: null, holds: [gone], hold: gone } }} /></Story>
-<Story asChild name="ChildSafety case closed"><ChildSafetyCase {onback} view={{ ...view, name: null, facts: null, notHarmAt: "2026-12-22T17:00:00Z" }} /></Story>
+<Story asChild name="ChildSafety case number typed"><ChildSafetyCase {onback} {view} sample={{ number: "123456789" }} /></Story>
+<Story asChild name="ChildSafety case not cleared yet"><ChildSafetyCase {onback} view={wrong} /></Story>
+<Story asChild name="ChildSafety case reported late"><ChildSafetyCase {onback} view={wrong} sample={{ ask: "report", number: "123456789" }} /></Story>
+<Story asChild name="ChildSafety case kept from before"><ChildSafetyCase {onback} view={{ ...wrong, clearsAt: null }} /></Story>
+<Story asChild name="ChildSafety case closed"><ChildSafetyCase {onback} view={{ ...wrong, name: null, facts: null, notHarmAt: "2026-12-10T17:00:00Z", clearsAt: "2026-12-17T17:00:00Z" }} /></Story>
 {#snippet putUp(sample?: { ask?: PutUp["kind"]; locked?: PutUp["kind"]; failed?: PutUp["kind"] }, owner = false)}
   <StaffPage title="Look up" room="find" back="/staff/find" phase="ready" {onback} blocked={!!sample?.ask}>
     <p>Sample Person</p>

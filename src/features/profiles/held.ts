@@ -5,7 +5,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { Decider } from "../actions/actions.ts";
 import { lockEnds, settleCases, startReturn } from "../childsafety/childsafety.ts";
 import type { HeldResult, RefusalReason } from "./ports.ts";
-import { decideMedia, forgetPictures, lockMedia, mediaAccess as accessByCheck, pictureNow, pressOn, returnMedia, waitingPicture, type LockRoom, type SeenPicture } from "./repository.ts";
+import { decideMedia, forgetPictures, lockMedia, mediaAccess as accessByCheck, pictureNow, pressOn, reportMedia, returnMedia, waitingPicture, type LockRoom, type SeenPicture } from "./repository.ts";
 
 /** Lets a waiting picture, banner or link show. Anything but `done` changed nothing. */
 export function showHeld(id: string, by: Decider, files: FileStore, clock: Clock = systemClock) {
@@ -39,15 +39,23 @@ export async function lockHeld(id: string, by: Decider, files: FileStore, clock?
   return picture ? lockPicture(picture, by, "held", files, clock) : "gone";
 }
 
-/** Puts a picture that was locked by mistake back in Held, for a decision like any other, or deletes it when its page is gone. */
-export async function returnLocked(caseId: string, by: Decider, files: FileStore, clock: Clock = systemClock) {
+/**
+ * Puts a picture that was locked by mistake back in Held, for a decision like any other, or leaves it locked when its page is
+ * gone. `pageGone` is what the person was shown: when that has changed, so does nothing here.
+ */
+export async function returnLocked(caseId: string, pageGone: boolean, by: Decider, files: FileStore, clock: Clock = systemClock) {
   for (;;) {
     if (!await startReturn(caseId, by)) return "off";
-    const result = await returnMedia(caseId, by, files, clock);
-    if (result === "again") continue;
-    if (result === "back" || result === "deleted") await settleCases(files, caseId);
-    return result;
+    const result = await returnMedia(caseId, pageGone, by, files, clock);
+    if (result !== "again") return result;
   }
+}
+
+/** Keeps the number of a report the Owner made. After a wrong call it locks the picture again. */
+export async function reportLocked(caseId: string, number: string, by: Decider, files: FileStore, clock: Clock = systemClock) {
+  const result = await reportMedia(caseId, number, by, clock);
+  if (result === "done") await settleCases(files, caseId);
+  return result;
 }
 
 /**

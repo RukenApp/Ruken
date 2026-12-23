@@ -24,18 +24,17 @@
   const { locale } = getWords();
   const words = pickStaffWords(locale), w = words.childSafety;
   const start = untrack(() => ({ view, sample }));
-  let picture = $state(start.sample?.picture), number = $state(start.sample?.number ?? ""), wrong = $state(false);
+  let picture = $state(start.sample?.picture), number = $state(start.sample?.number ?? ""), wrong = $state("");
   let ask = $state(start.sample?.ask), busy = $state<Ask | "show" | undefined>(), problem = $state(start.sample?.failed ?? ""), showProblem = $state("");
   /** What this person answered here, before the page is opened again. */
-  let closing = $state(false), answer = $state<"reported" | "back" | "deleted" | undefined>(), opener: HTMLElement | null = null, outcome = $state<HTMLElement>();
+  let closing = $state(false), answer = $state<"reported" | "back" | "kept" | undefined>(), opener: HTMLElement | null = null, outcome = $state<HTMLElement>();
   const age = (at: string) => waited(at, view.now, locale);
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
   // A report needs the second it happened, and in which time zone.
   const moment = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "long", timeZone: "UTC" });
   const at = (when: string) => moment.format(new Date(when));
 
-  /** A wrong call clears them, so they leave this page with it. */
-  const facts = $derived(answer === "back" || answer === "deleted" ? null : view.facts);
+  const { facts } = $derived(view);
   const known = $derived([
     [w.fact.what, w.kinds[view.kind]], [w.fact.file, view.type], [w.fact.sent, view.sentAt && at(view.sentAt)], [w.fact.seen, view.wasUp ? w.wasUp : w.wasHeld],
     [w.fact.locked, w.lockedBy(at(view.lockedAt), view.lockedBy ?? words.shell.left)], [w.fact.account, view.uploaderId],
@@ -48,7 +47,9 @@
   ].map(([name, value]) => ({ name: name!, value: value || w.unknown })));
   const text = $derived(known.map(({ name, value }) => `${name}: ${value}`).join("\n"));
   const reported = $derived(!!view.reportedAt || answer === "reported");
-  const closed = $derived(!!view.notHarmAt || answer === "back" || answer === "deleted");
+  const closed = $derived(!reported && (!!view.notHarmAt || answer === "back" || answer === "kept"));
+  /** A wrong call that isn't cleared yet, so a report can still take its place. */
+  const clears = $derived(closed && !!facts && (!!answer || !!view.clearsAt));
 
   function hide() {
     if (picture) URL.revokeObjectURL(picture);
@@ -75,7 +76,8 @@
   function open(event: MouseEvent, what: Ask) {
     problem = "";
     number = number.trim();
-    wrong = what === "report" && !REPORT_NUMBER.test(number);
+    // A number in the box says that it was reported, whatever is pressed.
+    wrong = what === "not-harm" ? number && w.numberTyped : REPORT_NUMBER.test(number) ? "" : w.numberWrong;
     if (wrong) return;
     opener = event.currentTarget as HTMLElement;
     ask = what;
@@ -91,21 +93,26 @@
     ask = undefined;
     busy = what;
     try {
-      const response = await post(what === "report" ? { do: what, number } : { do: what });
+      const response = await post(what === "report" ? { do: what, number } : { do: what, gone: view.pageGone });
       if (!response.ok) problem = said(response.status);
       else if (what === "report") answer = "reported";
-      else ({ result: answer } = await response.json() as { result: "back" | "deleted" });
+      else ({ result: answer } = await response.json() as { result: "back" | "kept" });
       if (answer && answer !== "reported") hide();
     } catch { problem = words.failed; }
     busy = undefined;
     await tick();
-    (outcome ?? opener)?.focus();
+    (problem ? opener : outcome ?? opener)?.focus();
   }
 </script>
 
 <!-- A browser can keep a left page to show again on Back, so it is left with no picture on it. -->
 <svelte:window onpagehide={hide} />
 
+{#snippet tipNumber()}
+  <TextField label={w.number} bind:value={number} autocomplete="off" error={wrong || undefined} oninput={() => wrong = ""} />
+  {#if problem}<FieldError text={problem} />{/if}
+  <Button wide state={busy === "report" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "report")}>{w.done}</Button>
+{/snippet}
 <StaffPage title={words.rooms.child_safety} room="child_safety" back="/staff/child-safety" phase={reported ? "reported" : closed ? "closed" : "ready"} {onback} blocked={!!ask || closing}>
   <h1>{w.kinds[view.kind]}</h1>
   <p class="rule">{w.rule}</p>
@@ -123,7 +130,7 @@
     </Tile>
   {/if}
   <Tile title={w.facts}>
-    <p class="hint">{facts ? w.factsLine : w.factsCleared}</p>
+    <p class="hint">{!facts ? w.factsCleared : clears ? w.factsGo : reported || closed ? w.factsLine : w.factsOpen}</p>
     <CopyButton {text} label={w.copy} />
     <dl>{#each known as { name, value }, i (i)}<div><dt>{name}</dt><dd>{value}</dd></div>{/each}</dl>
   </Tile>
@@ -133,15 +140,17 @@
         <p bind:this={outcome} tabindex="-1" role="status"><b>{w.by(answer ? w.you : view.reportedBy ?? words.shell.left, age(view.reportedAt ?? new Date(view.now).toISOString()))}</b></p>
         <p>{w.numberWas(view.reportNumber ?? number)}</p>
       {:else if closed}
-        <p bind:this={outcome} tabindex="-1" role="status"><b>{answer === "back" ? w.back : answer === "deleted" ? w.deleted : w.closed(age(view.notHarmAt!))}</b></p>
+        <p bind:this={outcome} tabindex="-1" role="status"><b>{answer === "back" ? w.back : answer === "kept" ? w.kept : w.closed(age(view.notHarmAt!))}</b></p>
+        {#if clears}
+          <p>{w.late}</p>
+          {@render tipNumber()}
+        {/if}
       {:else}
         <p>{w.reportLine}</p>
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The tip line's own site. -->
         <a class="go" href={TIP_LINE.address} target="_blank" rel="noopener noreferrer">{w.go}</a>
         <p class="hint">{w.newTab} <a href="tel:+{TIP_LINE.phone.replaceAll("-", "")}">{w.call(TIP_LINE.phone)}</a></p>
-        <TextField label={w.number} bind:value={number} autocomplete="off" error={wrong ? w.numberWrong : undefined} oninput={() => wrong = false} />
-        {#if problem}<FieldError text={problem} />{/if}
-        <Button wide state={busy === "report" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "report")}>{w.done}</Button>
+        {@render tipNumber()}
         <Button wide variant="plain" state={busy === "not-harm" ? "busy" : busy ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={event => open(event, "not-harm")}>{w.wrong}</Button>
       {/if}
     </Tile></div>
@@ -150,7 +159,7 @@
 </StaffPage>
 {#if ask}
   {@const what = ask}
-  <ReasonCard title={what === "report" ? w.sure(number) : w.wrongSure} lines={what === "report" ? [w.sureLine] : [view.standing ? w.wrongLine : w.wrongGone, w.wrongClears]}
+  <ReasonCard title={what === "report" ? w.sure(number) : w.wrongSure} lines={what === "report" ? [...closed ? [w.sureLate] : [], w.sureLine] : [w.wrongAsk, view.pageGone ? w.wrongGone : w.wrongLine, w.wrongClears]}
     go={what === "report" ? w.done : w.wrong} onclose={close} onpick={() => decide(what)} />
 {/if}
 
