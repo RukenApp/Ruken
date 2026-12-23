@@ -82,10 +82,12 @@ test("a different person looks again", async ({ page }, info) => {
     await openApp(them, "/inbox");
     await expect(them).toHaveURL("/inbox");
     await expect(them.getByText("We looked again and changed our call")).toBeVisible();
+    // The page writes down that they saw it a moment later, and their account can't go before that.
+    await expect.poll(() => db.inboxState.count({ where: { userId: member } })).toBe(1);
   } finally {
     await context.close();
     // Each of these holds on to its account, so it goes first.
-    for (const rows of [db.appeal, db.accountHold, db.moderationNotice]) await (rows as typeof db.appeal).deleteMany({ where: { userId: member } });
+    for (const rows of [db.appeal, db.accountHold, db.moderationNotice, db.inboxState]) await (rows as typeof db.appeal).deleteMany({ where: { userId: member } });
     await db.user.deleteMany({ where: { id: member } });
     await takeOffStaff(db, id);
     await staff.finish();
