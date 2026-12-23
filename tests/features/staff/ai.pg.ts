@@ -129,12 +129,23 @@ it("asks again about a page or a game that changed after it was reported, and no
   await db.pageLink.delete({ where: { id: link.id } });
 });
 
-it("keeps no answer that never came, and asks about that case again", async () => {
+const down: Decisions = { name: "fake", decide: async () => { throw new Error("down"); } };
+it("counts a call that got no answer, says nothing of it, and asks about that case again", async () => {
   await reportReview();
-  expect(await look({ name: "fake", decide: async () => { throw new Error("down"); } })).toBe(1);
-  expect(await written()).toEqual([0, 0]);
+  expect(await look(down)).toBe(1);
+  expect(await db.aiCall.findMany()).toMatchObject([{ purpose: "post", subjectKind: "review", subjectId: review, verdict: null, sure: null, answer: null }]);
+  expect(await db.staffRecord.count()).toBe(0);
+  expect((await open("reports/post/[kind=post]/[id=id]", { kind: "review", id: review })).ai).toEqual({ state: "none" });
   expect([await look(), await look()]).toEqual([1, 0]);
-  expect(await written()).toEqual([1, 1]);
+  expect(await written()).toEqual([2, 1]);
+});
+
+it("leaves a case to a person after three calls with no answer, until it changes", async () => {
+  await reportReview();
+  expect([await look(down), await look(down), await look(down), await look(down), await look()]).toEqual([1, 1, 1, 0, 0]);
+  await say("Now it says something else.", new Date());
+  expect([await look(), await look()]).toEqual([1, 0]);
+  expect(await written()).toEqual([4, 1]);
 });
 
 it("keeps what it found on the others when one case goes wrong, and then says so", async () => {

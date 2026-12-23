@@ -206,7 +206,7 @@ export const words = {
   finding: {
     title: "What our AI found", sure: "Sure", fairly: "Fairly sure", unsure: "Not sure", wasnt: "AI wasn't sure",
     saw: "What it saw", would: "What it would do", advice: "This is advice. You decide.", from: "In the record.",
-    does: { fine: "Leave it", no: "Take it down", unsure: "Ask a person" },
+    does: { fine: "Leave it up", no: "Take it down", unsure: "Ask a person" },
     game: { fine: "Let it in", no: "Send it back", unsure: "Ask a person" },
     media: { fine: "Let it show", no: "Keep it out", unsure: "Ask a person" },
     off: "Our AI hasn't looked", offLine: "Ruken AI is resting, so this one is yours to decide.",
