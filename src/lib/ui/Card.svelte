@@ -115,7 +115,9 @@
     open = false;
     onclose?.();
     if (away) void tick().then(() => {
-      if (document.activeElement === document.body) (opener as HTMLElement).focus({ preventScroll: true });
+      // Where the browser found nothing to give it to, it can still be on what was pressed in here, which is hidden now.
+      const holder = document.activeElement;
+      if (holder === document.body || dialog?.contains(holder)) (opener as HTMLElement).focus({ preventScroll: true });
     });
   }
 
