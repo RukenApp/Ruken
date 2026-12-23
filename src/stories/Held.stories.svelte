@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Held, HiddenPosts, type HeldQueue, type HeldRow, type HiddenPost } from "../features/staff/staff.browser.ts";
+  import { Held, HiddenPosts, StaffPage, type HeldQueue, type HeldRow, type HiddenPost } from "../features/staff/staff.browser.ts";
   import photo from "./clips/ladder/maker-photo.jpg";
   import wide from "./clips/ladder/wide/poster.jpg";
   const { Story } = defineMeta({ title: "Staff" });
@@ -20,7 +20,7 @@
   const onback = () => {};
 </script>
 
-{#snippet hidden(sample: "saving" | "failed" | "kept" | "back" | "gone")}<HiddenPosts {posts} now={view.now} {sample} />{/snippet}
+{#snippet hidden(sample: "saving" | "failed" | "kept" | "back" | "gone")}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><HiddenPosts {posts} now={view.now} {sample} /></StaffPage>{/snippet}
 <Story asChild name="Held ready"><Held {onback} view={{ ...view, next: "more" }} /></Story>
 <Story asChild name="Held AI fairly sure"><Held {onback} view={{ ...view, rows: rows.map(row => row.picture ? { ...row, ai: { state: "fairly", verdict: "no", saw: "" } } : row) }} /></Story>
 <Story asChild name="Held posts"><Held {onback} view={{ ...view, posts }} /></Story>
