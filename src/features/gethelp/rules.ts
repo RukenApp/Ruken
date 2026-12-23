@@ -84,8 +84,10 @@ export interface AnswerCase {
   /** Why this person may not decide it, or null when they may. */
   own: Own;
   game: { name: string; slug: string };
-  studio: string;
-  answer: { words: string; madeAt: Date };
+  /** Whose message it is, and their name. */
+  from: "maker" | "player";
+  by: string;
+  message: { words: string; madeAt: Date };
   before: Thread["messages"];
   reasons: Record<HelpReportReason, number>;
   notes: string[];
