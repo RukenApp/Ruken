@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
 import { clip, player } from "../support/feed-actions.ts";
-import { waitForState } from "../support/wait.ts";
+import { hold } from "../support/hold.ts";
+import { pageHasSettled, waitForState } from "../support/wait.ts";
 
 test("a player likes, saves, and reposts a clip, a failed save goes back, and a double tap saves once", async ({ page }, info) => {
   const { finish, id, db } = await player(page, info, "701");
@@ -132,6 +133,38 @@ test("a signed-out visitor tapping Like is asked to sign in and the like is kept
     await like.click();
     await button(words.common.signIn).click();
     await page.getByLabel(words.field.phone, { exact: true }).fill(phone);
+    await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill(password);
+    await button(words.gettingIn.signIn).click();
+    await waitForState(like, "on");
+    expect(await db.gameMark.findFirst({ where: { userId: id } })).toMatchObject({ kind: "like", gameId: "seed-game-orbit" });
+  } finally { await finish(); }
+});
+
+test("a Like tapped while a tab is on its way is kept after signing in", async ({ page }, info) => {
+  const { finish, db, id, phone, password, button } = await player(page, info, "715");
+  try {
+    await page.context().clearCookies();
+    await clip(page, "test-orbit-hop");
+    const tab = await hold(page, "**/feed/followed/__route.js");
+    await page.getByRole("tab", { name: "Followed" }).click();
+    await tab.asked;
+    const like = page.locator('[data-action="like"]');
+    await like.click();
+    await button(words.common.signIn).click();
+    // The sheet someone closes stays closed, and the tab they left behind stays away.
+    await button("Close").click();
+    await tab.release("**/feed/followed/__data.json*");
+    await pageHasSettled(page);
+    await expect(page.locator("[data-sheet]")).toHaveCount(0);
+    await expect(page).toHaveURL("/feed");
+    await page.unrouteAll();
+    const slow = await hold(page, "**/feed/your-turn/__data.json*");
+    await page.getByRole("tab", { name: "Your turn" }).click();
+    await slow.asked;
+    await like.click();
+    await button(words.common.signIn).click();
+    await page.getByLabel(words.field.phone, { exact: true }).fill(phone);
+    await slow.release();
     await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill(password);
     await button(words.gettingIn.signIn).click();
     await waitForState(like, "on");
