@@ -120,6 +120,7 @@ it("leaves a call about someone's own post, page or game to somebody else", asyn
   await db.makerPage.create({ data: { userId: me, handle: "jobchecker", name: "Checker" } });
   const about = { review: { subjectId: review }, talk: { subjectKind: "talk", subjectId: talk.id }, page: { purpose: "report", subjectKind: "page", subjectId: me },
     sent: { purpose: "game", subjectKind: "game", subjectId: gameId }, reported: { purpose: "report", subjectKind: "game", subjectId: gameId } };
+  const others = { userId: { in: (await db.staffMember.findMany({ where: { userId: { not: me }, endedAt: null, pausedAt: null } })).map(({ userId }) => userId) } };
   /** What the Checker's room says of one call, and whether they and then a Lead may answer it. */
   const own = async (more: object) => {
     await empty();
@@ -144,14 +145,14 @@ it("leaves a call about someone's own post, page or game to somebody else", asyn
     expect(await own(about.sent)).toEqual([null, 200, 1, 409]);
 
     // With nobody else on staff who could, they may, and the line says so.
-    await db.staffMember.updateMany({ where: { userId: { in: ["job-owner", "job-lead"] } }, data: { pausedAt: new Date() } });
+    await db.staffMember.updateMany({ where: others, data: { pausedAt: new Date() } });
     await empty();
     const id = await call(about.talk);
     expect((await room("checker")).spots[0]!.own).toBeNull();
     expect((await check(id, { agreed: true })).status).toBe(200);
     expect(await db.staffRecord.findFirstOrThrow({ where: { aiCallId: id } })).toMatchObject({ actorId: me, doneAlone: true });
   } finally {
-    await db.staffMember.updateMany({ where: { userId: { in: ["job-owner", "job-lead"] } }, data: { pausedAt: null } });
+    await db.staffMember.updateMany({ where: others, data: { pausedAt: null } });
     await db.playerReview.update({ where: { id: review }, data: { userId: writer } });
     await db.game.update({ where: { id: gameId }, data: { makerUserId } });
     await db.gameReport.deleteMany({ where: { gameId, userId: me } });
