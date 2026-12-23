@@ -45,7 +45,7 @@ Only here:
 
 | Component | What it is | Drawn as |
 |---|---|---|
-| **StaffShell** | the room list on the left from 1000px wide; on a phone or tablet a Rooms button slides it in. Back returns to the page you came from | `.kside`, `.kmenu` |
+| **StaffShell** | the room list on the left from 1000px wide; on a phone or tablet a Rooms button slides it in. Back returns to the staff page you came from, or to the room when no staff page came before | `.kside`, `.kmenu` |
 | **RoomList** | the mockup draws Desk, Look up, Owner, To check, Help, Games, Money, Safety, Law, Tell people, Numbers, Set up, Staff, Record; the rooms that exist are in [What is built](#what-is-built); a room shows only to a job that may use it | `.kside` |
 | **MeCard** | "You": your job, sign out | `.meq` |
 | **Desk** | the greeting, "Waiting now" (what needs you, by room; drawn as "This morning"), your first week, and "While it's just you" for a solo founder | `#desk` |

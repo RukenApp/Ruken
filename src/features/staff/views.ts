@@ -106,6 +106,17 @@ export function visit(path: string) {
   location.assign(path);
 }
 
+/**
+ * Back to the staff page before this one in the tab, or to `room` when there is none: the tab is new, or a page for members or
+ * the staff sign-in came before. A browser that can't say what came before gets the room too.
+ */
+export function goBack(room: string) {
+  const { navigation } = globalThis as { navigation?: Navigation }, here = navigation?.currentEntry?.index ?? 0;
+  const from = navigation?.entries()[here - 1]?.url, path = from ? new URL(from).pathname : "";
+  if (path.startsWith("/staff/") && path !== "/staff/sign-in") history.back();
+  else visit(room);
+}
+
 export type PostKind = "review" | "answer" | "talk" | "reply";
 export type ReportedPost = {
   kind: PostKind; id: string; words: string | null; stars?: number | null; game: { name: string };

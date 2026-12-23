@@ -90,7 +90,7 @@ test("the room list opens on a phone", async ({ page }, info) => {
       await openApp(page, "/staff/games/test-waiting");
       await expect(page.locator("header.top .title")).toBeVisible();
       await back.click();
-      await expect(page).toHaveURL("/staff/games");
+      await expect(page).toHaveURL("/staff/reports");
       return;
     }
     await expect(rooms(page)).toHaveCount(0);
@@ -135,6 +135,30 @@ test("the room list opens on a phone", async ({ page }, info) => {
     await waitForState(rooms(page), "closed");
     await expect(back).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Language" })).toBeVisible();
+  } finally { await finish(); }
+});
+
+test("Back goes to the page you came from, and each room names its tab", async ({ page }, info) => {
+  const { as, finish } = await person(page, info, "856");
+  const back = (on: Page) => on.getByRole("button", { name: "Back", exact: true }), asks = "/staff/reports/look-again";
+  try {
+    await as("lead", "head_curator");
+    for (const [path, title] of [["/staff/desk", "Desk"], ["/staff/set-up", "Set up"], ["/staff/safety", "Safety"], [asks, "Asks to look again"]] as const) {
+      await openApp(page, path);
+      await expect(page).toHaveTitle(title + " - Ruken staff");
+    }
+    // Asks to look again is under Reports, and was opened from Safety.
+    await back(page).click();
+    await expect(page).toHaveURL("/staff/safety");
+    await expect(page).toHaveTitle("Safety - Ruken staff");
+    // In a new tab nothing came before it, and a page for members is not staff's to go back to.
+    const tab = await page.context().newPage();
+    for (const first of [[], ["/privacy"]]) {
+      for (const path of [...first, asks]) await openApp(tab, path);
+      await back(tab).click();
+      await expect(tab).toHaveURL("/staff/reports");
+    }
+    await tab.close();
   } finally { await finish(); }
 });
 

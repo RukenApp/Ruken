@@ -6,7 +6,7 @@ import { POST as onPage } from "../../../src/routes/api/staff/reports/page/[hand
 import { DELETE, GET } from "../../../src/routes/api/games/[slug]/report/+server.ts";
 import { GAME_PARTS, NOTE_LETTERS, SOMETHING_ELSE } from "../../../src/features/checks/checks.browser.ts";
 import { DECIDE_GAME_BYTES } from "../../../src/features/staff/staff.ts";
-import { age, momentOf, monthOf, waited } from "../../../src/features/staff/views.ts";
+import { age, goBack, momentOf, monthOf, waited } from "../../../src/features/staff/views.ts";
 
 const url = new URL("https://example.test");
 it("checks the exact origin before the session for staff decisions and withdrawals", async () => {
@@ -101,4 +101,23 @@ it("shows the wait relative to the queue snapshot", () => {
 it("says a moment and a month as they were in Chicago", () => {
   expect(momentOf("2026-12-24T05:15:00Z", "en").replaceAll("\u202f", " ")).toBe("December 23, 2026 at 11:15 PM CST");
   expect(monthOf("2027-01-01T05:00:00Z", "en")).toBe("December 2026");
+});
+
+it("goes back to the staff page before this one, and to the room when there is none", () => {
+  const world = globalThis as Record<string, unknown>, was = ["navigation", "history", "location"].map(name => [name, Object.getOwnPropertyDescriptor(world, name)] as const);
+  const from = (...before: string[]) => {
+    let went = "";
+    const entries = [...before, "/staff/reports/look-again"].map(path => ({ url: "https://example.test" + path }));
+    for (const [name, value] of Object.entries({ navigation: before[0] === "?" ? undefined : { currentEntry: { index: before.length }, entries: () => entries },
+      history: { back: () => { went = "back"; } }, location: { assign: (path: string) => { went = path; } } })) Object.defineProperty(world, name, { value, configurable: true, writable: true });
+    goBack("/staff/reports");
+    return went;
+  };
+  try {
+    expect([from("/staff/safety"), from("/g/tide", "/staff/ai?show=calls")]).toEqual(["back", "back"]);
+    // Nothing before it, the sign-in, a page for members, one that only looks like staff's, and a browser that can't say.
+    for (const before of [[], ["/staff/safety", "/staff/sign-in"], ["/staff/safety", "/g/tide"], ["/staffing/x"], ["?"]]) expect(from(...before), before.join()).toBe("/staff/reports");
+  } finally {
+    for (const [name, property] of was) if (property) Object.defineProperty(world, name, property); else delete world[name];
+  }
 });

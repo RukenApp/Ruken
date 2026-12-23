@@ -6,21 +6,27 @@
   import RoomsButton from "./RoomsButton.svelte";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import type { Room } from "./jobs.ts";
-  import { visit } from "./views.ts";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickStaffWords } from "../../lib/words/staff/index.ts";
+  import { goBack } from "./views.ts";
   let { title, room, back, onback, phase, blocked = false, children, side }: {
-    onback?: () => void; blocked?: boolean; title: string; room?: Room; back?: string; phase: string; children: Snippet; side?: Snippet;
+    onback?: () => void; blocked?: boolean; title: string; room?: Room; /** Where Back goes when no staff page opened this one. */ back?: string; phase: string; children: Snippet; side?: Snippet;
   } = $props();
   let language = $state(false), sideHeight = $state(0);
   /** A room itself, and not a case in one. The room list beside it says its name, and is the way back. */
   const list = $derived(!!room && (!back || back === "/staff/desk"));
+  /** What the tab and a screen reader say. It stays in the browser's history, so it is the room and never whose case it is. */
+  const staff = pickStaffWords(getWords().locale).shell.title, tab = $derived(title === staff ? staff : title + " - " + staff);
   /** WebKit doesn't always leave a control's scroll margin by itself. A press by hand moves nothing under the finger. */
   function clear({ target }: FocusEvent) {
     if (target instanceof Element && target.matches(":focus-visible") && !target.closest("dialog")) target.scrollIntoView({ block: "nearest" });
   }
 </script>
 
+<svelte:head><title>{tab}</title></svelte:head>
+
 <div class="staff rk-solid" data-plain data-staff-room={room} data-state={phase}>
-  <div class="wrap" class:list inert={blocked}><TopRow {title} onback={onback ?? (back ? () => visit(back) : undefined)} onlanguage={() => language = true}>
+  <div class="wrap" class:list inert={blocked}><TopRow {title} onback={onback ?? (back ? () => goBack(back) : undefined)} onlanguage={() => language = true}>
     {#snippet buttons()}<RoomsButton />{/snippet}
   </TopRow></div>
   {#if language}<LanguagePicker bind:open={language} />{/if}
