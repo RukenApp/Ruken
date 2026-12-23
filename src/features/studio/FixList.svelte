@@ -25,18 +25,21 @@
       <h1>{left ? r.fixes(game.name, left) : r.all}</h1>
       {#if left}<p>{r.fixHelp}</p>{/if}
       <SendButton slug={game.slug} label={r.again} disabled={!!left} bind:status />
+    </div>
+    <!-- What was wrong comes first, and then how to say it wasn't. -->
+    <div class="stack">
+      <div class="panel sheet">
+        {#each fixes as fix (fix.part)}
+          <div class="row" data-state={fix.fixed ? "fixed" : "to-fix"}>
+            <div class="group"><b>{checks.parts[fix.part][0]}</b>
+              {#if fix.fixed}<span><Icon name="check" />{r.fixed}</span>{:else}<span class="issue">{fix.reason}</span>{/if}
+            </div>
+            <a href={resolve(editPath(game.slug, fix.part))}>{fix.fixed ? w.change : r.fix}</a>
+          </div>
+        {/each}
+      </div>
       {#if byAi}<p>{r.byAi}</p>{/if}
       {#if look}<AskAgain slug={game.slug} {look} {byAi} />{/if}
-    </div>
-    <div class="panel sheet">
-      {#each fixes as fix (fix.part)}
-        <div class="row" data-state={fix.fixed ? "fixed" : "to-fix"}>
-          <div class="group"><b>{checks.parts[fix.part][0]}</b>
-            {#if fix.fixed}<span><Icon name="check" />{r.fixed}</span>{:else}<span class="issue">{fix.reason}</span>{/if}
-          </div>
-          <a href={resolve(editPath(game.slug, fix.part))}>{fix.fixed ? w.change : r.fix}</a>
-        </div>
-      {/each}
     </div>
   </div>
   {#if !game.everLive}<GameAction {game} action="throw-away" />{/if}

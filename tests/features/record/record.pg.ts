@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import pg from "pg";
 import {
-  aiBudget, aiCalls, answerSpotCheck, appendRecord, disagreeRate, findingsOf, findingsOn, recordAiCall, recordLines, setAiLimit, spotChecks, tell,
+  aiBudget, aiCalls, answerSpotCheck, appendRecord, disagreeRate, findingsOf, findingsOn, recordAiCall, recordLines, setAiLimit, spotChecks, tell, unanswered,
   type NewAiCall, type NewLine, type Press, type See,
 } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -162,7 +162,7 @@ const answer = (aiCallId: string, at: Date, agreed = false) => db.$transaction(t
 it("picks five of last week's quick calls by the seed, and new calls change nothing", () => inside(async () => {
   const from = new Date("2026-12-14T06:00:00Z"), last = new Date("2026-12-21T05:59:59.999Z");
   await ask(call({ at: new Date(from.getTime() - 1) }), call({ at: new Date(last.getTime() + 1) }), call(),
-    call({ at: from, port: "pictures" }), call({ at: from, port: "writer", purpose: "ask" }));
+    call({ at: from, port: "pictures" }), call({ at: from, port: "writer", purpose: "ask" }), call({ at: from, verdict: undefined, sure: undefined }));
   expect(await spotChecks("seed", now)).toEqual([]);
   const ids = await ask(call({ at: from }), call({ at: last }));
   expect((await spotChecks("seed", now)).map(({ id }) => id).sort()).toEqual([...ids].sort());
@@ -335,5 +335,10 @@ it("answers the newest quick call on each thing, for each purpose, and what any 
   expect(found.map(({ callId }) => callId).filter(id => [old, picture, off].includes(id))).toEqual([]);
   expect((await findingsOn([on({ purpose: "game" })])).find(({ purpose }) => purpose === "game")?.callId).toBe(other!);
   expect((await findingsOf([picture!, off!])).map(({ callId }) => callId)).toEqual([picture!]);
-  expect([await findingsOn([]), await findingsOf([])]).toEqual([[], []]);
+  expect([await findingsOn([]), await findingsOf([]), await unanswered([])]).toEqual([[], [], []]);
+  // A later call that got no answer hides none of them.
+  const late = await ask(call({ at: minutes(7), verdict: undefined, sure: undefined }));
+  expect(await findingsOn([on()])).toEqual(found);
+  expect(await findingsOf(late)).toEqual([]);
+  expect(await unanswered([on()])).toEqual([{ at: minutes(7), ...on() }]);
 }));

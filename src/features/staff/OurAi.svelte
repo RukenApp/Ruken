@@ -13,18 +13,19 @@
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
+  import { reasonsFor } from "../checks/checks.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import AskCard from "./AskCard.svelte";
   import KeepClear from "./KeepClear.svelte";
   import { centsIn, type OurAiView, type Spot } from "./rooms/ai.browser.ts";
   import { pressTeam, WHY_LONGEST } from "./rooms/people.browser.ts";
   import StaffPage from "./StaffPage.svelte";
-  import { dayOf, dollars, visit } from "./views.ts";
+  import { dayOf, dollars, pageReasons, visit } from "./views.ts";
 
   /** `limit`, `ask` for a higher one, or the id of the call somebody disagrees with. */
   interface Sample { asking?: string; typed?: string; saving?: string; says?: string; wrong?: string; said?: string }
   let { view, onback, sample }: { view: OurAiView; onback?: () => void; /** For the catalogue. */ sample?: Sample } = $props();
-  const { locale } = getWords(), staff = pickStaffWords(locale), { ai: w, shell } = staff, services = staff.setUp.up;
+  const { locale, moderation } = getWords(), staff = pickStaffWords(locale), { ai: w, shell } = staff, services = staff.setUp.up;
   const start = untrack(() => sample);
   let now = $state.raw(untrack(() => view)), asking = $state(start?.asking), typed = $state(start?.typed ?? ""), amount = $state(""), answering = $state(false), language = $state(false);
   /** Which press is on its way: `limit`, `ask`, or `yes` or `no` and the call's id. */
@@ -37,6 +38,13 @@
   const nameOf = ({ thing }: Spot) => thing ? staff.queue.kinds[thing.kind] + " · " + thing.name : w.spot.gone;
   const saidOf = ({ said, would, at }: Spot) =>
     [staff.finding[would][said.state === "unsure" ? "unsure" : said.verdict], staff.finding[said.state], dayOf(at, locale)].join(" · ");
+  const sentIn = Object.fromEntries(reasonsFor("files").map(({ code, staff }) => [code, staff])), onPage = pageReasons(locale);
+  /** Why the AI said it, in the words its case has. A code nobody has words for says nothing. */
+  function whyOf({ said: { saw }, would, thing }: Spot) {
+    const own = would === "game" ? sentIn : thing?.kind === "page" ? onPage : thing?.kind === "game" ? moderation.reasons : {};
+    const known: Record<string, string> = { ...moderation.reasons, ...staff.reasons, ...own };
+    return Object.hasOwn(known, saw) ? known[saw] : undefined;
+  }
   const stateOf = (name: string) => saving === name ? "busy" : saving ? "disabled" : "rest";
   const inNumbers = (cents: number) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
 
@@ -112,7 +120,7 @@
         <p>{w.spent(dollars(rest.spent, locale), dollars(rest.limit, locale))}</p>
         {#if rest.limit}<ProgressBar label={w.month} value={rest.spent / rest.limit} />{/if}
         {#if rest.state === "none"}<p>{w.limit.none}</p>
-        {:else if rest.state !== "fine"}<b>{w.limit[rest.state]}</b><p>{w.limit.closeLine}</p>{/if}
+        {:else if rest.state !== "fine"}<b>{w.limit[rest.state]}</b><p>{rest.state === "reached" ? w.limit.reachedLine : w.limit.closeLine}</p>{/if}
         {#if rest.owner}<Button wide variant="quiet" data-limit onclick={() => open("limit", inNumbers(rest.limit))}>{w.limit.raise}</Button>
         {:else}
           <small>{w.limit.ownerOnly}</small>
@@ -136,7 +144,8 @@
             <b id="spot-{spot.id}">{nameOf(spot)}</b>
             {#if spot.thing?.words}<p class="words">{spot.thing.words}</p>{/if}
             {#if spot.thing?.changed}<small>{w.spot.changed}</small>{/if}
-            <small><b>{shell.ai}</b> · {saidOf(spot)}</small>
+            <small><b>{w.spot.said}</b> {saidOf(spot)}</small>
+            {#if whyOf(spot)}<small><b>{staff.finding.saw}:</b> {whyOf(spot)}</small>{/if}
             {#if wrong === spot.id}<FieldError text={says} />{/if}
             {#if spot.agreed !== null}<p role="status" tabindex="-1">{spot.agreed ? w.spot.agreed : w.spot.disagreed}</p>
             {:else if spot.own}<p>{staff.own[spot.own]}</p>{/if}
@@ -164,9 +173,9 @@
   </div>
 </StaffPage>
 {#if asking}
-  <Card open scrolls look="solid" title={about ? w.spot.disagree : asking === "ask" ? w.limit.ask : w.limit.raise} busy={!!saving} holdsWords={(!!about || asking === "ask") && !!typed.trim()} onlanguage={() => language = true} onclose={close}>
+  <Card open scrolls beside={asking !== "limit"} look="solid" title={about ? w.spot.disagree : asking === "ask" ? w.limit.ask : w.limit.raise} busy={!!saving} holdsWords={(!!about || asking === "ask") && !!typed.trim()} onlanguage={() => language = true} onclose={close}>
     {#if about}
-      <p><b>{nameOf(about)}</b><br />{saidOf(about)}</p>
+      <p><b>{nameOf(about)}</b><br />{w.spot.said} {saidOf(about)}{#if whyOf(about)}<br />{staff.finding.saw}: {whyOf(about)}{/if}</p>
       <div data-typing-field><TextArea label={w.spot.question} hint={w.spot.hint} rows={3} most={WHY_LONGEST} disabled={!!saving} bind:value={typed} oninput={() => field = ""} error={field || undefined} /></div>
     {:else if asking === "ask"}
       <p>{w.limit.closeLine}</p>

@@ -34,9 +34,10 @@ export async function askWith(id: string): Promise<Ask | null> {
   return row && askOf(row);
 }
 
-/** The yes that closed each of these accounts for good: what was asked, who said yes, and whether they were alone. */
+/** Each yes that closed one of these accounts for good, the newest first: what was asked, who said yes, and whether they were alone. */
 export const closedWith = (accounts: string[]) => prisma().staffAsk.findMany({
-  where: { kind: "ban", answer: "yes", subjectKind: "account", subjectId: { in: accounts } }, select: { subjectId: true, why: true, answeredById: true, doneAlone: true },
+  where: { kind: "ban", answer: "yes", subjectKind: "account", subjectId: { in: accounts } }, orderBy: [{ answeredAt: "desc" }, { id: "desc" }],
+  select: { subjectId: true, why: true, answeredById: true, doneAlone: true },
 });
 
 /** The names of these accounts. One that was deleted has none. */

@@ -5,11 +5,11 @@ import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { createChecks } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
-import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, spotChecks, type AiAbout, type SpotCheck } from "../../record/record.ts";
+import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, spotChecks, unanswered, type AiAbout, type SpotCheck } from "../../record/record.ts";
 import { decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Said, type Seen } from "../finding.ts";
 import { may } from "../jobs.ts";
-import { hiddenPosts, inTurn, isOn, judgedThings, keepCheck, keepFinding, keepLimit, lastChanges, limitIs, makeAsk, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
+import { hiddenPosts, inTurn, isOn, judgedThings, keepCheck, keepFinding, keepLimit, keepNoAnswer, lastChanges, limitIs, makeAsk, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
 import { MOST_CENTS, type Answers, type OurAiView, type Spot } from "./ai.browser.ts";
 import { KINDS, limitAsks } from "./asks.ts";
 import type { HiddenPost } from "./held.browser.ts";
@@ -60,6 +60,8 @@ export async function hiddenQueue(access: Pick<Access, "staff" | "power">): Prom
 }
 
 const AN_HOUR = 50, AT_ONCE = 5;
+/** How often it is asked about a case and gives no answer. Each try can cost money nobody tells us of, so then the case is a person's. */
+const MOST_TRIES = 3;
 type Root = Pick<AppRoot, "ai" | "play" | "files">;
 /**
  * Asks the AI about what waits and it hasn't seen as it is now, the longest wait first, and answers how many it asked about.
@@ -72,7 +74,9 @@ async function look(root: Root, clock: typeof systemClock): Promise<number> {
   const { decisions } = root.ai, checks = createChecks(root, clock);
   // A finding is as old as the words it is about, so one changed while this runs is asked about again.
   const now = () => new Date(clock.epochMs()), read = now(), cases = await openCases({ games: await isOn("ai_game_check") });
-  const said = await saidOf(cases), fresh = cases.filter(open => !said(open)).slice(0, AN_HOUR);
+  const said = await saidOf(cases), tries = await unanswered(cases);
+  const triedOut = (open: About) => tries.filter(tried => keyOf(tried) === keyOf(open) && tried.at >= open.since).length >= MOST_TRIES;
+  const fresh = cases.filter(open => !said(open) && !triedOut(open)).slice(0, AN_HOUR);
   const failed: unknown[] = [];
   let asked = 0;
   while (asked < fresh.length && !(await aiBudget(now())).reached) {
@@ -85,10 +89,8 @@ async function look(root: Root, clock: typeof systemClock): Promise<number> {
     }));
     // One at a time: a request has one connection to the database.
     for (const { open, finding } of found) {
-      // A case that got no answer is asked about again next time.
-      if (finding === noAnswer) continue;
       // One case that goes wrong stops none of the others. The job says so once they are done.
-      await keepFinding(open, decisions.name, finding, read, checks).catch(error => failed.push(error));
+      await (finding === noAnswer ? keepNoAnswer(open, decisions.name, read) : keepFinding(open, decisions.name, finding, read, checks)).catch(error => failed.push(error));
     }
     asked += few.length;
   }

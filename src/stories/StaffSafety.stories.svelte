@@ -40,6 +40,7 @@
 <Story asChild name="Appeals ready"><Appeals onback={() => {}} view={looks} /></Story>
 <Story asChild name="Appeals alone"><Appeals onback={() => {}} view={banned} /></Story>
 <Story asChild name="Appeals about strikes"><Appeals onback={() => {}} view={strikes} sample={{ go: "change" }} /></Story>
+<Story asChild name="Appeals changing a game"><Appeals onback={() => {}} view={{ ...looks, rows: looks.rows.filter(({ kind }) => kind === "game") }} sample={{ go: "change" }} /></Story>
 <Story asChild name="Appeals empty"><Appeals onback={() => {}} view={{ ...looks, rows: [] }} /></Story>
 <Story asChild name="Appeals changing"><Appeals onback={() => {}} view={looks} sample={{ go: "change" }} /></Story>
 <Story asChild name="Appeals keeping"><Appeals onback={() => {}} view={looks} sample={{ go: "keep", typed: "It breaks our rules.", saving: true }} /></Story>
