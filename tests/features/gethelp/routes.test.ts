@@ -13,6 +13,8 @@ const browser = [
   (await import("../../../src/routes/api/make/[game]/help/[thread=id]/+server.ts")).GET,
   (await import("../../../src/routes/api/make/[game]/help/[thread=id]/messages/+server.ts")).POST,
 ] as const;
+const { POST: makerReport } = await import("../../../src/routes/api/make/[game]/help/[thread=id]/messages/[message=id]/report/+server.ts");
+const { POST: tokenReport } = await import("../../../src/routes/api/v1/games/[game]/help/[thread]/messages/[message]/report/+server.ts");
 const token = [
   (await import("../../../src/routes/api/v1/games/[game]/help/+server.ts")).GET,
   (await import("../../../src/routes/api/v1/games/[game]/help/[thread]/+server.ts")).GET,
@@ -32,7 +34,7 @@ function fixture() {
     game: { slug: "pond", name: "Pond", maker: { name: "Person", makerPage: { name: "Studio" } } } };
   const db = {
     staffAssignment: { findMany: () => options.staff ? [{ role: "moderator" }] : [] },
-    helpReport: { upsert() {}, findMany: () => [{ userId: "player" }], deleteMany() {} },
+    helpReport: { upsert() {}, findMany: () => [{ userId: "player", user: { status: "active" } }], deleteMany() {} },
     reportOutcome: { createMany() {} },
     staffRecord: { create() {} },
     staffSession: { findFirst: () => options.staff ? { memberSessionId: "member", user: { staffTicks: [] } } : null },
@@ -65,9 +67,9 @@ function fixture() {
     },
     helpMessage: {
       update() {},
-      findFirst: ({ where }: { where: { fromMaker: boolean; hiddenAt: null; thread?: { userId: string } } }) =>
-        where.fromMaker === options.fromMaker && where.hiddenAt === null && !options.hidden &&
-          (!where.thread || (options.visible && where.thread.userId === options.asker)) ? { id: thread, userId: "maker", reports: [] } : null,
+      findFirst: ({ where }: { where: { fromMaker?: boolean; hiddenAt: null; thread?: { userId?: string; game: { makerUserId?: string } } } }) =>
+        (where.fromMaker ?? options.fromMaker) === options.fromMaker && where.hiddenAt === null && !options.hidden &&
+          (!where.thread || (options.visible && (where.thread.userId ?? where.thread.game.makerUserId) === options.asker)) ? { id: thread, userId: "maker", fromMaker: options.fromMaker, reports: [] } : null,
       create: () => ({ id: "message" }),
       findMany: () => Array.from({ length: options.streak }, () => ({ fromMaker: false })),
     },
@@ -252,9 +254,11 @@ it("keeps help reports and staff decisions private, strict and replayable", asyn
     options.hidden = true;
     await call(handler, 404, body);
     options.hidden = false;
-    options.fromMaker = false;
-    await call(handler, 404, body);
-    options.fromMaker = true;
+    if (handler === report) {
+      options.fromMaker = false;
+      await call(handler, 404, body);
+      options.fromMaker = true;
+    }
     const key = crypto.randomUUID();
     expect(await call(handler, 200, body, { key })).toEqual(result);
     expect(receipts.get(key)).toMatchObject({ kind, result });
@@ -274,4 +278,45 @@ it("keeps help reports and staff decisions private, strict and replayable", asyn
   options.asker = "one";
   options.visible = false;
   await call(report, 404, input);
+});
+
+it("takes a maker's report alike through the maker and token endpoints", async () => {
+  const input = { reason: "hateful", note: " Rude " };
+  for (const handler of [makerReport, tokenReport]) {
+    const { handle, options, receipts } = fixture();
+    options.fromMaker = false;
+    async function run(status: number, { body = input as object, from = origin, signedIn = true, id = String(crypto.randomUUID()), params = {} } = {}) {
+      const url = new URL("/", origin), request = new Request(url, { method: "POST", body: JSON.stringify(body), headers: {
+        ...from && { origin: from }, "content-type": "application/json", authorization: "Bearer rk_" + "a".repeat(52), "Idempotency-Key": id } });
+      const event = { request, url, params: { game: "pond", thread, message: thread, ...params },
+        locals: { viewer: signedIn ? { userId: "one" } : null, root: { auth: {} } } } as never;
+      const response = await handle({ event, resolve: async () => handler(event as never) }), said = await response.text();
+      expect(response.status).toBe(status);
+      if (status === 429) expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
+      if (status < 300) expect(JSON.parse(said)).toEqual({ reported: true });
+      else if (handler === tokenReport) expect(JSON.parse(said)).toEqual({ problem: expect.stringMatching(/\S/) });
+      else expect(said).toBe("");
+      if (handler === makerReport || status < 300) expect(response.headers.get("cache-control")).toBe("private, no-store");
+    }
+    if (handler === makerReport) {
+      for (const from of ["", "https://elsewhere.test"]) await run(403, { from, signedIn: false });
+      await run(401, { signedIn: false });
+    } else for (const params of [{ message: "!" }, { thread: "!" }]) await run(404, { params });
+    await run(404, { params: { game: "!" } });
+    for (const body of [{}, { reason: "bad" }, { ...input, words: "Hello" }, { ...input, note: "😀".repeat(501) }]) await run(400, { body });
+    const id = crypto.randomUUID();
+    await run(200, { id });
+    expect(receipts.get(id)).toMatchObject({ kind: "help-report", result: { reported: true } });
+    options.limited = "api:report:hour:one";
+    await run(200, { id });
+    await run(409, { id, body: { reason: "spam" } });
+    await run(429);
+    options.limited = "";
+    await run(200, { body: { reason: "spam" } });
+    options.fromMaker = true;
+    await run(404);
+    options.fromMaker = false;
+    options.asker = "other";
+    await run(404);
+  }
 });

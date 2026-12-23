@@ -21,10 +21,15 @@ async function run(args, ctx) {
     const row = await askOrTell(ctx, "GET", path);
     ctx.out(plain(`${row.player} · ${row.topic} · ${row.state}`));
     for (const message of row.messages)
-      ctx.out(plain(`${message.fromMaker ? row.studio : row.player} · ${message.words ?? words.hidden}`));
+      ctx.out(plain(`${message.id} · ${message.fromMaker ? row.studio : row.player} · ${message.words ?? words.hidden}`));
   } else if (action === "answer" && rest.length) {
     await save(ctx, path + "/messages", { words: optional(rest, "--words", usage) }, "POST");
     ctx.out(words.sent);
+  } else if (action === "report" && rest.length > 2) {
+    const [message, ...flags] = rest;
+    await save(ctx, path + "/messages/" + segment(message, usage) + "/report",
+      { reason: optional(flags.slice(0, 2), "--reason", usage), note: optional(flags.slice(2), "--note", usage) }, "POST");
+    ctx.out(words.reported);
   } else throw new Told(usage);
 }
 

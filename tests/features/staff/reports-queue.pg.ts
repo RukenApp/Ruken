@@ -12,7 +12,7 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 setDefaultTimeout(60_000);
 const origin = "https://example.test", ana = "ana", rae = "rae", [reporter, second] = [MEMBERS[0].id, MEMBERS[1].id];
 const root = { files: new MemoryFileStore(), play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
-const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id, { id: gameId, slug } = GAMES[0], { id: pageUserId, handle } = MAKERS[0];
+const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id, question = HELP_MESSAGES.find(({ fromMaker }) => !fromMaker)!.id, { id: gameId, slug } = GAMES[0], { id: pageUserId, handle } = MAKERS[0];
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
 let database: TestDatabase, db: TestDatabase["prisma"], talkId: string;
 
@@ -35,6 +35,8 @@ async function report(hours = 5) {
   await db.reviewReport.create({ data: { ...by(second, ago(9)), reviewId: review, onAnswer: false } });
   await db.talkReport.create({ data: { ...by(second, ago(3)), talkId } });
   await db.helpReport.create({ data: { ...by(HELP_ASKER, ago(2)), messageId: answer } });
+  // The maker reports what a player wrote.
+  await db.helpReport.create({ data: { ...by(second, ago(Math.min(1, hours))), messageId: question } });
 }
 const HELP_ASKER = reporter;
 
@@ -55,7 +57,7 @@ afterAll(async () => { await database?.stop(); });
 
 it("puts the most reported first, then what waits longest, and names no reporter and no owner", async () => {
   const rows = await queue(ana);
-  expect(rows.map(({ kind, id }) => [kind, id])).toEqual([["page", handle], ["review", review], ["game", slug], ["talk", talkId], ["maker", answer]]);
+  expect(rows.map(({ kind, id }) => [kind, id])).toEqual([["page", handle], ["review", review], ["game", slug], ["talk", talkId], ["maker", answer], ["player", question]]);
   expect(rows[0]).toEqual({ kind: "page", id: handle, title: MAKERS[0].name, about: "@" + handle, count: 2, since: expect.any(String), version: expect.any(String), own: null, taken: null });
   // The one waiting longest of the page's two reports is five hours old.
   expect(Math.round((Date.now() - Date.parse(rows[0]!.since)) / 3_600_000)).toBe(5);
@@ -79,7 +81,7 @@ it("leaves out what somebody decided while it was being read", async () => {
   } } } }) as unknown as typeof db;
   try { expect(await queue(ana)).toEqual([]); } finally { db = real; }
   expect([...read].sort()).toEqual(["Game", "HelpMessage", "MakerPage", "PlayerReview", "Talk"]);
-  expect(await queue(ana)).toHaveLength(5);
+  expect(await queue(ana)).toHaveLength(6);
 });
 
 it("says whose own a case is, and takes one for a person, the last to take it having it", async () => {
@@ -96,7 +98,7 @@ it("says whose own a case is, and takes one for a person, the last to take it ha
   expect((await take(ana, page)).status).toBe(200);
   expect(await takes()).toBe(before + 2);
   expect([find(await queue(ana), "page").taken, find(await queue(rae), "page").taken]).toEqual([{ you: true }, { you: false, name: "Ana" }]);
-  for (const kind of ["game", "review", "talk", "maker"] as const) {
+  for (const kind of ["game", "review", "talk", "maker", "player"] as const) {
     const row = find(await queue(ana), kind);
     expect((await take(ana, row)).status).toBe(200);
     expect(find(await queue(ana), kind).taken).toEqual({ you: true });
@@ -110,7 +112,7 @@ it("says whose own a case is, and takes one for a person, the last to take it ha
 /** The presses the queue makes for its rows, each the one its case makes. */
 const leave = ({ kind, id, version }: ReportRow, userId = ana) => kind === "page" ? call(userId, "api/staff/reports/page/[handle]/+server", { handle: id }, { do: "leave-up", version })
   : kind === "game" ? call(userId, "api/staff/reports/[slug]/+server", { slug: id }, { do: "leave-up", version })
-  : kind === "maker" ? call(userId, "api/staff/help/[message=id]/+server", { message: id }, { decision: "leave" })
+  : kind === "maker" || kind === "player" ? call(userId, "api/staff/help/[message=id]/+server", { message: id }, { decision: "leave" })
   : call(userId, "api/staff/posts/[kind=post]/[id=id]/+server", { kind, id }, { action: "leave-up", reason: null, version });
 
 it("decides many at once with a line for each, and one that is refused stops no other", async () => {
@@ -118,13 +120,14 @@ it("decides many at once with a line for each, and one that is refused stops no 
   // The game gets another report after the list was read, so what was seen is no longer all of it.
   await db.gameReport.create({ data: { userId: second, gameId, reason: "scam", madeAt: ago(0), changedAt: ago(0) } });
   const answers = await Promise.all(rows.map(async row => [row.kind, (await leave(row)).status]));
-  expect(Object.fromEntries(answers)).toEqual({ page: 200, review: 200, game: 409, talk: 200, maker: 200 });
+  expect(Object.fromEntries(answers)).toEqual({ page: 200, review: 200, game: 409, talk: 200, maker: 200, player: 200 });
   const lines = await db.staffRecord.findMany({ where: { action: { endsWith: "leave_up" }, actorId: ana }, select: { action: true, subjectKind: true, subjectId: true } });
-  expect(lines.sort((a, b) => a.subjectKind! < b.subjectKind! ? -1 : 1)).toEqual([
-    { action: "report.message.leave_up", subjectKind: "message", subjectId: answer }, { action: "report.page.leave_up", subjectKind: "page", subjectId: pageUserId },
+  const order = ({ subjectKind, subjectId }: typeof lines[number]) => subjectKind! + (subjectId === question ? "2" : "1");
+  expect(lines.sort((a, b) => order(a) < order(b) ? -1 : 1)).toEqual([
+    { action: "report.message.leave_up", subjectKind: "message", subjectId: answer }, { action: "report.message.leave_up", subjectKind: "message", subjectId: question }, { action: "report.page.leave_up", subjectKind: "page", subjectId: pageUserId },
     { action: "report.post.leave_up", subjectKind: "review", subjectId: review }, { action: "report.post.leave_up", subjectKind: "talk", subjectId: talkId },
   ]);
-  expect(await db.staffRecord.count()).toBe(before + 4);
+  expect(await db.staffRecord.count()).toBe(before + 5);
   expect((await queue(ana)).map(({ kind, count }) => [kind, count])).toEqual([["game", 2]]);
 });
 

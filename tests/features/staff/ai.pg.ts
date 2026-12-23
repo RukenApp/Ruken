@@ -157,6 +157,15 @@ it("sorts the reports by what it found, and says so on each case", async () => {
   expect((await open("reports/post/[kind=post]/[id=id]", { kind: "review", id: review })).ai).toEqual({ state: "none" });
 });
 
+it("looks at both sides of a help chat, and says so in the queue", async () => {
+  const asks = HELP_MESSAGES.find(({ fromMaker }) => !fromMaker)!.id;
+  for (const messageId of [message, asks]) await db.helpReport.create({ data: { ...reported(), messageId } });
+  await look();
+  const rows = (await open("reports")).rows as { kind: string; seen?: string }[];
+  expect(rows.map(({ kind, seen }) => [kind, seen]).sort()).toEqual([["maker", "fine"], ["player", "fine"]]);
+  expect((await open("reports/help/[id=id]", { id: asks })).ai).toEqual({ state: "sure", verdict: "fine", saw: "" });
+});
+
 it("shows what it found on a waiting game and on a help answer, and says when it is resting", async () => {
   await db.helpReport.create({ data: { ...reported(), messageId: message } });
   const game = (decisions?: Decisions) => open("games/[slug]", { slug: waiting.slug }, decisions);
