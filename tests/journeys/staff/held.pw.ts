@@ -82,7 +82,7 @@ async function staff(page: Page, info: TestInfo, area: string) {
 }
 
 test("a new picture is checked before anyone else sees it", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "868"), { id, room, open, card, said, line, finish } = await staff(page, info, "869");
+  const fern = await maker(browser, info, "945"), { id, room, open, card, said, line, finish } = await staff(page, info, "946");
   const visitor = await browser.newContext({ ...info.project.use, extraHTTPHeaders: { "cf-connecting-ip": "192.0.2.61" } });
   try {
     const held = await fern.photo("unsure"), picture = "/media/" + held.key, theirs = await visitor.newPage();
@@ -108,7 +108,7 @@ test("a new picture is checked before anyone else sees it", async ({ page, brows
 });
 
 test("a held picture is blurred until tapped", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "870"), { as, open, card, finish } = await staff(page, info, "871");
+  const fern = await maker(browser, info, "947"), { as, open, card, finish } = await staff(page, info, "948");
   try {
     const held = await fern.photo("unsure"), picture = "/media/" + held.key;
     await open();
@@ -156,7 +156,7 @@ test("a held picture is blurred until tapped", async ({ page, browser }, info) =
 });
 
 test("a refused picture tells its owner", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "872"), { id, open, card, said, line, finish } = await staff(page, info, "875");
+  const fern = await maker(browser, info, "872"), { id, open, card, said, line, finish } = await staff(page, info, "949");
   try {
     const held = await fern.photo("refused");
     await open();
@@ -186,7 +186,7 @@ test("a refused picture tells its owner", async ({ page, browser }, info) => {
 });
 
 test("a held link is let in", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "876"), { id, room, open, card, said, line, finish } = await staff(page, info, "877");
+  const fern = await maker(browser, info, "951"), { id, room, open, card, said, line, finish } = await staff(page, info, "952");
   try {
     const picture = await fern.photo("unsure"), held = await fern.link("My shop");
     await open();
@@ -211,7 +211,7 @@ test("a held link is let in", async ({ page, browser }, info) => {
 });
 
 test("many held things are decided at once, with keys and a gamepad", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "878"), { open, card, room, said, line, finish } = await staff(page, info, "879");
+  const fern = await maker(browser, info, "953"), { open, card, room, said, line, finish } = await staff(page, info, "879");
   try {
     const held = [await fern.link("One", 0), await fern.link("Two", 1), await fern.link("Three", 2)];
     // By their ids, as the room lists the ones that share a moment.

@@ -49,7 +49,7 @@ async function team(page: Page, info: TestInfo, area: string, job: "owner" | "le
 }
 
 test("the owner adds someone to staff and changes what they can do", async ({ page }, info) => {
-  const { db, member, name, handle, lines, roles, finish } = await team(page, info, "861", "owner");
+  const { db, member, name, handle, lines, roles, finish } = await team(page, info, "954", "owner");
   try {
     await openApp(page, "/staff/people");
     await ready(page);
@@ -133,7 +133,7 @@ test("the owner adds someone to staff and changes what they can do", async ({ pa
 });
 
 test("a Lead pauses someone, resets their code app and takes them off, with a gamepad", async ({ page }, info) => {
-  const { db, member, name, onStaff, lines, roles, finish } = await team(page, info, "862", "lead");
+  const { db, member, name, onStaff, lines, roles, finish } = await team(page, info, "955", "lead");
   /** Presses A on a control with the pad's focus on it, scrolled clear as the pad's own moves leave it. */
   const pad = async (control: Locator) => {
     await control.focus();
@@ -218,7 +218,7 @@ test("a Lead pauses someone, resets their code app and takes them off, with a ga
 });
 
 test("a Lead can't change another Lead, and can't make one", async ({ page }, info) => {
-  const { db, member, name, onStaff, finish } = await team(page, info, "863", "lead");
+  const { db, member, name, onStaff, finish } = await team(page, info, "956", "lead");
   try {
     await onStaff("lead");
     await openApp(page, "/staff/people/" + member);
