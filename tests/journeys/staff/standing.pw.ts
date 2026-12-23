@@ -173,6 +173,8 @@ test("a page open since before the pause goes to the paused page when it is save
     await pause();
     await editor.getByRole("button", { name: "Save" }).click();
     await expect(page).toHaveURL("/held");
+    // Its styles come too, from a page two addresses deeper.
+    await expect(page.locator("[data-held] section")).toHaveCSS("display", "grid");
     expect(await db.makerPage.count({ where: { userId: id, oneLine: "Not while paused." } })).toBe(0);
 
     // A banner is sent another way, and ends up at the same place.
