@@ -113,8 +113,8 @@
     .wall { gap: var(--space-7) var(--space-5); }
     .promises { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
-  /* A phone: the picked game's Play has to be on the first screen, so its section comes sooner. */
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+  /* A phone or a short window: the picked game's Play has to be on the first screen, so its section comes sooner. */
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 41.25rem) and (orientation: landscape) {
     h1 { font-size: 2.125rem; }
     h2 { font-size: 1.625rem; }
     header { margin-bottom: calc(var(--space-5) - var(--site-gap)); gap: var(--space-3) var(--space-5); align-items: start; }

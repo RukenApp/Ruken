@@ -6,7 +6,7 @@ import { words as makers } from "../../src/lib/words/maker/en.ts";
 import { words as help } from "../../src/lib/words/help/en.ts";
 import { words as frame } from "../../src/lib/words/public/en.ts";
 import { words as w } from "../../src/lib/words/makerpages/en.ts";
-import { layoutProblems } from "../support/layout.ts";
+import { focused, layoutProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp, tabKey } from "../support/phone.ts";
 import { player } from "../support/playing.ts";
@@ -17,16 +17,6 @@ const PAGES = [CHOOSE, MAKERS, PAID];
 const body = (page: Page) => page.locator("#the-page");
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 const link = (page: Page, name: string) => body(page).getByRole("link", { name, exact: true });
-
-/** What has the focus, whether it is in the page itself, and whether the top row or the screen's edge hides any of it. */
-const focused = (page: Page) => page.evaluate(() => {
-  const at = document.activeElement!, box = at.getBoundingClientRect(), row = document.querySelector("header.top")!;
-  const top = row.contains(at) || at.matches(".skip") ? 0 : row.getBoundingClientRect().bottom;
-  return {
-    name: at.textContent!.trim(), inPage: at.closest("#the-page") !== null,
-    hidden: at !== document.body && (top - box.top > 1 || box.bottom - innerHeight > 1),
-  };
-});
 
 test("a stranger reads how a game gets in, and why one is sent back", async ({ page }) => {
   const response = await page.request.get(CHOOSE);

@@ -14,7 +14,7 @@
   import widePoster from "./clips/ladder/wide/poster.jpg";
 
   const { Story } = defineMeta({ title: "Pages/Home" });
-  // What Unit 7's route will pass. Neither page is here yet, so their addresses are written only in the stories.
+  // What the page at `/` passes.
   const page = { games: rukenGameTiles("en"), choose: "/how-we-choose", makers: "/for-makers" };
   const pick: HomePick = {
     slug: "floor-fifty", name: "Floor Fifty", line: "Bounce higher, race together.", maker: "mcthaydt", today: true,

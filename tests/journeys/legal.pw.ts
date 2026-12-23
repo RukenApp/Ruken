@@ -45,7 +45,7 @@ const toHome = (page: Page) => page.locator('[data-public-frame] a[href="/"]:vis
 test("the Privacy page opens with its short version and names Sentry and PostHog", async ({ page }) => {
   await openApp(page, "/privacy");
   await expect(page.getByRole("heading", { level: 1, name: legal.privacy.title })).toBeVisible();
-  await expect(page).toHaveTitle(legal.privacy.title);
+  await expect(page).toHaveTitle(legal.privacy.title + " - Ruken");
   await expect(page.getByRole("heading", { name: site.longRead.shortVersion })).toBeVisible();
   for (const line of legal.privacy.short) await expect(page.getByText(line)).toBeVisible();
   await noMenu(page);

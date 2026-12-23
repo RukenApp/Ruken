@@ -107,3 +107,13 @@ export async function heightProblems(page: Page, selector: string): Promise<stri
     return found;
   }, selector);
 }
+
+/** On a public page: what has the focus, whether it is in the page itself, and whether the top row or the screen's edge hides any of it. */
+export const focused = (page: Page) => page.evaluate(() => {
+  const at = document.activeElement!, box = at.getBoundingClientRect(), row = document.querySelector("header.top")!;
+  const top = row.contains(at) || at.matches(".skip") ? 0 : row.getBoundingClientRect().bottom;
+  return {
+    name: at.textContent!.trim(), inPage: at.closest("#the-page") !== null,
+    hidden: at !== document.body && (top - box.top > 1 || box.bottom - innerHeight > 1),
+  };
+});

@@ -5,7 +5,7 @@ import { shown } from "../../src/features/pages/company/colours.ts";
 import { dayOf, newestFirst, posts } from "../../src/features/pages/company/posts.ts";
 import { words as w } from "../../src/lib/words/company/en.ts";
 import { words as frame } from "../../src/lib/words/public/en.ts";
-import { layoutProblems } from "../support/layout.ts";
+import { focused, layoutProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp, tabKey } from "../support/phone.ts";
 import { player } from "../support/playing.ts";
@@ -43,16 +43,6 @@ const catchCopies = (page: Page) => page.addInitScript(() => {
   Object.defineProperty(navigator, "clipboard", { value: {
     writeText: async (text: string) => { document.body.dataset.copied = text; },
   } });
-});
-
-/** What has the focus, whether it is in the page itself, and whether the top row or the screen's edge hides any of it. */
-const focused = (page: Page) => page.evaluate(() => {
-  const at = document.activeElement!, box = at.getBoundingClientRect(), row = document.querySelector("header.top")!;
-  const top = row.contains(at) || at.matches(".skip") ? 0 : row.getBoundingClientRect().bottom;
-  return {
-    name: at.textContent!.trim(), inPage: at.closest("#the-page") !== null,
-    hidden: at !== document.body && (top - box.top > 1 || box.bottom - innerHeight > 1),
-  };
 });
 
 test("a stranger reads what Ruken is on About's own page, and goes to see the games", async ({ page }) => {

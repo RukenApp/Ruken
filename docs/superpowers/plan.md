@@ -314,8 +314,6 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | Reconcile the numeric `?offset=` input with the base64 `next` returned for talks | `src/routes/api/v1/games/[game]/talks/+server.ts:6-14` | Slice 5 |
 | Match the gold tint of `.draft` to `.dband` | `src/features/pages/LongRead.svelte:109` | Slice 6 |
 | Review the three-line heading at 1440×900 | `src/features/pages/landing/LandingHero.svelte:72` | Slice 6 |
-| Assert `cache-control` on the signed-in 307 redirect | `tests/journeys/landing.pw.ts:37-40` | Slice 6 |
-| Exclude protocol-relative images with `!image.startsWith("//")` | `src/features/pages/PageHead.svelte:21` | Slice 6 |
 | Check for a double view count on bare links | `src/routes/(missing)/[bare=bare]/+page.server.ts:8` | Slice 6 |
 | Require `back.day !== null` alongside `back.errors === shown.errors && back.analytics === shown.analytics` to detect blocked cookies even when turning off the last switch | `src/features/pages/CookieChoices.svelte:38` | Neon review of #191 |
 | Check the JSON body for `--also /health` | `scripts/smoke.ts:92` | Slice 6 |

@@ -71,6 +71,21 @@ it("draws on the server, with one way to play or watch and only the true sentenc
     expect(none).toContain('href="/feed"');
     expect(none).toContain(w.watch);
     expect(none).not.toContain("/play/");
+
+    // PageHead: what a page says in its tab, in search, and on the card a shared link shows.
+    const PageHead = ((await app.ssrLoadModule("/src/features/pages/PageHead.svelte")) as { default: Component<Record<string, unknown>> }).default;
+    const head = (props: Record<string, unknown>) => render(PageHead, { props: { description: "One line.", path: "/terms?from=a#b", ...props } }).head;
+    const own = head({ title: "Terms", image: "/media/poster.jpg" });
+    for (const tag of ["<title>Terms - Ruken</title>", 'content="summary_large_image"', 'href="https://ruken.io/terms"']) expect(own).toContain(tag);
+    for (const name of ['property="og:', 'name="twitter:'])
+      for (const [what, value] of [["title", "Terms - Ruken"], ["description", "One line."], ["image", "https://ruken.io/media/poster.jpg"]])
+        expect(own).toContain(`${name}${what}" content="${value}"`);
+    const plain = head({ title: "News - Ruken" });
+    expect(plain).toContain("<title>News - Ruken</title>");
+    expect(plain).toContain('content="summary"');
+    expect(plain).toContain('name="twitter:image" content="https://ruken.io/icon.png"');
+    expect(plain).not.toContain("ld+json");
+    expect(head({ title: w.title })).toContain("<title>Ruken - The Everyday Console</title>");
   } finally {
     await app.close();
   }

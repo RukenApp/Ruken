@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { colourCodes, shown } from "../../../src/features/pages/company/colours.ts";
 import { dayOf, newestFirst, posts } from "../../../src/features/pages/company/posts.ts";
 import { publicMenu } from "../../../src/features/pages/frame/menu.ts";
-import { jsonLd } from "../../../src/features/pages/json-ld.ts";
+import { homeFacts, jsonLd } from "../../../src/features/pages/json-ld.ts";
 import { words } from "../../../src/lib/words/company/en.ts";
 import { words as help } from "../../../src/lib/words/help/en.ts";
 import { words as makerPages } from "../../../src/lib/words/makerpages/en.ts";
@@ -72,4 +72,13 @@ it("keeps a name that looks like code as text in the facts for search engines", 
   const [, inside] = /^<script type="application\/ld\+json">(.*)<\/script>$/.exec(block)!;
   expect(inside).not.toMatch(/[<>&\u2028\u2029]/);
   expect(JSON.parse(inside!)).toEqual({ "@context": "https://schema.org", "@type": "NewsArticle", headline: name });
+});
+
+it("says what Ruken is in Home's facts, with no score and no number of players", () => {
+  const { "@context": context, "@graph": graph } = JSON.parse(jsonLd(homeFacts).replace(/<[^>]*>/g, ""));
+  expect(context).toBe("https://schema.org");
+  expect(graph).toEqual([
+    { "@type": "Organization", name: "Ruken", url: "https://ruken.io/", logo: "https://ruken.io/icon.png" },
+    { "@type": "WebSite", name: "Ruken", url: "https://ruken.io/" },
+  ]);
 });

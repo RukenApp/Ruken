@@ -16,6 +16,8 @@ export const words = {
 
   // Home. Every line here is held to the spec's list of what is true today (2026-12-22-public-pages-design.md, part 7).
   home: {
+    title: "Ruken - The Everyday Console",
+    description: "Quick, fun games in your browser, and a person plays every one before it goes out.",
     headline: "Quick, fun games.", anywhere: "Play anywhere.",
     played: "A person plays every game before it goes out.", none: "No slop. No ads. Nothing to download.",
     choose: "How we choose", watch: "Watch the feed",

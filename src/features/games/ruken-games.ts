@@ -27,8 +27,8 @@ export interface RukenGameTile {
 }
 
 /** The eight games as Home draws them. The server makes them, so Home never loads the makers' words. */
-export function rukenGameTiles(locale: string): RukenGameTile[] {
-  const names = pickMakerWords(locale).questions.kinds;
+export function rukenGameTiles(wanted: string | readonly string[]): RukenGameTile[] {
+  const names = pickMakerWords(wanted).questions.kinds;
   const games: readonly (RukenGame & { id: RukenGameId })[] = rukenGames;
   return games.map(({ id, name, kinds }) => ({ id, name, kinds: kinds.map((kind) => names[kind]) }));
 }

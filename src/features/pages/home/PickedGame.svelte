@@ -80,8 +80,8 @@
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .game { grid-template-columns: minmax(0, 1fr) min(21.25rem, 40%); }
   }
-  /* A phone: who made it goes beside the name, so Play is on the first screen. */
-  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+  /* A phone or a short window: who made it goes beside the name, so Play is on the first screen. */
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 41.25rem) and (orientation: landscape) {
     h2 { margin-bottom: var(--space-2); font-size: 1.625rem; }
     h3 { font-size: 1.875rem; }
     .info { grid-template-columns: fit-content(70%) minmax(0, 1fr); align-items: baseline; gap: var(--space-2) var(--space-3); }
