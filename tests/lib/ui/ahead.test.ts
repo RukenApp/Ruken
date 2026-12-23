@@ -1,0 +1,47 @@
+// Fetching ahead waits its turn: what the person came for has the network first (/feed's first load).
+import { expect, it } from "bun:test";
+import { ahead } from "../../../src/lib/ui/ahead.ts";
+
+function start() {
+  const waiting = new Map<number, () => void>();
+  let ids = 0;
+  let fetched = 0;
+  const page = { busy: true };
+  const stop = ahead(() => fetched++, {
+    setTimeout: (run) => (waiting.set(++ids, run), ids),
+    clearTimeout: (id) => void waiting.delete(id as number),
+  }, () => page.busy);
+  const look = () => {
+    const due = [...waiting.values()];
+    waiting.clear();
+    for (const run of due) run();
+  };
+  return { page, stop, look, fetched: () => fetched };
+}
+
+it("fetches once, when nothing on the page is loading any more", () => {
+  const { page, look, fetched } = start();
+  look();
+  look();
+  expect(fetched()).toBe(0);
+  page.busy = false;
+  expect(fetched()).toBe(0);
+  look();
+  look();
+  expect(fetched()).toBe(1);
+});
+
+it("does not wait for ever on something that never loads", () => {
+  const { look, fetched } = start();
+  for (let i = 0; i < 20; i++) look();
+  expect(fetched()).toBe(1);
+});
+
+it("fetches nothing for a page the person has left", () => {
+  const { page, stop, look, fetched } = start();
+  look();
+  stop();
+  page.busy = false;
+  look();
+  expect(fetched()).toBe(0);
+});

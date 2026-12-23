@@ -158,8 +158,8 @@ export const words = {
     kept: "This question is in the record.",
     none: "I couldn't find that in our data.",
     noRole: (room: string) => `That's in ${room}, and your job can't open ${room}. Ask a Lead.`,
-    off: { title: "Ruken AI is resting", line: "People do its work for now. Every game, report and picture goes to a person." },
-    limit: { title: "Ruken AI is resting", badge: "Limit reached", line: "The AI's monthly limit is used up. Until the owner raises it, the brief is off, the Ask box waits, and every game, report and picture goes to a person." },
+    off: { title: "Ruken AI is resting", line: "People do its work for now. Every game and report goes to a person." },
+    limit: { title: "Ruken AI is resting", badge: "Limit reached", line: "The AI's monthly limit is used up. Until the owner raises it, the brief is off, the Ask box waits, and every game and report goes to a person." },
     empty: "Type a question first.",
   },
   find: {

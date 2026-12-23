@@ -17,6 +17,7 @@ import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+import { holdingPictures } from "../../support/holding-pictures.ts";
 
 let database: TestDatabase;
 let db: TestDatabase["prisma"];
@@ -40,7 +41,7 @@ function it(title: string, body: () => Promise<void>) {
 const edit = (pictures: PictureChecker = createFakePictureChecker(), store: FileStore = files) =>
   pageEditor("member", store, { pictures, links: createFakeLinkChecker() }, editorRepository("member", db, clock));
 const checker = (check: PictureChecker["check"]): PictureChecker => ({ name: "vendor", check });
-const off = createOffPictureChecker();
+const holds = holdingPictures;
 const page = (viewer: typeof me | null) => makerPage("member", viewer, clock, profileRepository(clock, db));
 const check = (kind: Kind) => db.mediaCheck.findFirstOrThrow({ where: { kind, state: { not: "shown" } }, orderBy: { at: "desc" } });
 async function up(kind: Kind) {
@@ -83,12 +84,21 @@ it("puts a fine picture up in the upload, keeps a line of the check and deletes 
   expect((await page(me))?.details?.checks).toEqual({ photo: null, banner: null });
 });
 
+it("puts every picture up at once while there is no picture service", async () => {
+  for (const kind of kinds) for (const upload of [jpeg, seeded("refused")]) {
+    expect(await edit(createOffPictureChecker())[kind](upload)).toBeNull();
+    const key = (await up(kind))!;
+    expect(await db.mediaCheck.findMany({ where: { kind } })).toMatchObject([{ key, state: "shown", decidedById: null }]);
+    expect(await serve(key, null)).toEqual([200, "public, max-age=31536000, immutable", null]);
+  }
+});
+
 it("holds anything but fine, and the upload still succeeds with the old picture up", async () => {
   for (const kind of kinds) {
     await edit()[kind](jpeg);
     const old = await up(kind);
     for (const [pictures, upload, why] of [
-      [off, jpeg, null], [createFakePictureChecker(), seeded("refused"), "seeded_refused"], [createFakePictureChecker(), seeded("unsure"), "seeded_unsure"],
+      [holds, jpeg, null], [createFakePictureChecker(), seeded("refused"), "seeded_refused"], [createFakePictureChecker(), seeded("unsure"), "seeded_unsure"],
       [checker(async () => { throw new Error("down"); }), jpeg, "slow"], [checker(async () => ({}) as Finding), jpeg, "slow"],
     ] as const) {
       expect(await edit(pictures)[kind](upload)).toBeNull();
@@ -114,8 +124,8 @@ it("lets a slow check go at 5 seconds and holds the picture", async () => {
 it("hides a held picture from everyone but its owner, at every way in", async () => {
   await edit().photo(jpeg);
   const old = await up("photo");
-  await edit(off).photo(jpeg);
-  await edit(off).banner(jpeg);
+  await edit(holds).photo(jpeg);
+  await edit(holds).banner(jpeg);
   const { key, id } = await check("photo");
   for (const state of ["held", "checking"] as const) {
     await db.mediaCheck.update({ where: { id }, data: { state } });
@@ -144,7 +154,7 @@ it("shows a held picture when a person lets it in, with a line, a notice and the
   for (const kind of kinds) {
     await edit()[kind](jpeg);
     const old = await up(kind);
-    await edit(off)[kind](jpeg);
+    await edit(holds)[kind](jpeg);
     const { id, key, aiCallId } = await check(kind);
     const seen: (string | null)[] = [];
     const remove = files.delete.bind(files);
@@ -171,7 +181,7 @@ it("keeps a refused picture out, tells its owner why and deletes its file, and t
   for (const kind of kinds) {
     await edit()[kind](jpeg);
     const old = await up(kind);
-    await edit(off)[kind](jpeg);
+    await edit(holds)[kind](jpeg);
     const { id, key } = await check(kind);
     expect(await refuseHeld(id, "copied", press, files, clock)).toBe("done");
     expect(await up(kind)).toBe(old);
@@ -190,7 +200,7 @@ it("keeps a refused picture out, tells its owner why and deletes its file, and t
 });
 
 it("changes nothing when the decision's line is refused", async () => {
-  await edit(off).photo(jpeg);
+  await edit(holds).photo(jpeg);
   const { id, key } = await check("photo");
   const bad = { ...press, why: "a".repeat(501) };
   await expect(showHeld(id, bad, files, clock)).rejects.toThrow();
@@ -201,11 +211,11 @@ it("changes nothing when the decision's line is refused", async () => {
 
 it("leaves one waiting and no spare file when two are sent at once", async () => {
   for (const kind of kinds) {
-    for (let round = 0; round < 3; round++) await Promise.all([edit(off)[kind](jpeg), edit(off)[kind](jpeg), edit(off)[kind](jpeg)]);
+    for (let round = 0; round < 3; round++) await Promise.all([edit(holds)[kind](jpeg), edit(holds)[kind](jpeg), edit(holds)[kind](jpeg)]);
     const waiting = await db.mediaCheck.findMany({ where: { kind } });
     expect(waiting).toMatchObject([{ state: "held" }]);
     expect(files.keys().filter(key => key.startsWith(kind === "photo" ? "photos/" : "pages/"))).toEqual([waiting[0]!.key]);
-    await Promise.all([edit()[kind](jpeg), edit()[kind](jpeg), edit(off)[kind](jpeg)]);
+    await Promise.all([edit()[kind](jpeg), edit()[kind](jpeg), edit(holds)[kind](jpeg)]);
     const keys = [await up(kind), ...(await db.mediaCheck.findMany({ where: { kind, state: "held" } })).map(row => row.key)].filter(Boolean);
     expect(files.keys().filter(key => key.startsWith(kind === "photo" ? "photos/" : "pages/")).toSorted()).toEqual(keys.toSorted() as string[]);
     expect(await db.mediaCheck.count({ where: { kind, state: { in: ["checking", "refused"] } } })).toBe(0);
@@ -218,7 +228,7 @@ it("lets the newer upload win over a check that answers late", async () => {
   const asking = new Promise<void>(resolve => { asked = resolve; });
   const slow = edit(checker(() => { asked(); return new Promise(resolve => { answer = resolve; }); })).photo(jpeg);
   await asking;
-  await edit(off).photo(jpeg);
+  await edit(holds).photo(jpeg);
   const { key } = await check("photo");
   answer(fine);
   expect(await slow).toBeNull();
@@ -227,9 +237,9 @@ it("lets the newer upload win over a check that answers late", async () => {
 
 it("keeps one picture and no spare file when a person decides while another is sent", async () => {
   for (const kind of kinds) for (let round = 0; round < 4; round++) {
-    await edit(off)[kind](jpeg);
+    await edit(holds)[kind](jpeg);
     const { id } = await check(kind);
-    const [decided] = await Promise.all([round % 2 ? showHeld(id, press, files, clock) : refuseHeld(id, "other", press, files, clock), edit(off)[kind](jpeg)]);
+    const [decided] = await Promise.all([round % 2 ? showHeld(id, press, files, clock) : refuseHeld(id, "other", press, files, clock), edit(holds)[kind](jpeg)]);
     const waiting = await check(kind);
     expect(waiting).toMatchObject({ state: "held" });
     expect(waiting.id).not.toBe(id);
@@ -242,29 +252,29 @@ it("keeps one picture and no spare file when a person decides while another is s
 it("takes off the picture that is up and the one that waits", async () => {
   for (const kind of kinds) {
     await edit()[kind](jpeg);
-    await edit(off)[kind](jpeg);
+    await edit(holds)[kind](jpeg);
     expect(await edit()[kind](null)).toBeNull();
     expect([await up(kind), files.keys(), await db.mediaCheck.count()]).toEqual([null, [], 0]);
   }
 });
 
 it("never serves a replaced picture while its file is being deleted, and tries again next time", async () => {
-  await edit(off).photo(jpeg);
+  await edit(holds).photo(jpeg);
   const { key } = await check("photo");
   const stuck = files.delete.bind(files);
   files.delete = async () => { throw new Error("storage is down"); };
-  await expect(edit(off).photo(jpeg)).rejects.toThrow("storage is down");
+  await expect(edit(holds).photo(jpeg)).rejects.toThrow("storage is down");
   files.delete = stuck;
   expect(files.keys()).toContain(key);
   expect(await serve(key, null)).toEqual([404, "no-store", null]);
   expect((await page(me))?.details?.checks?.photo).toEqual({ state: "held" });
-  await edit(off).photo(jpeg);
+  await edit(holds).photo(jpeg);
   expect(files.keys()).toEqual([(await check("photo")).key]);
 });
 
 it("leaves no file when the row can't be written", async () => {
   const rows = { ...editorRepository("member", db, clock), addPicture: async () => { throw new Error("database is down"); } };
-  await expect(pageEditor("member", files, { pictures: off, links: createFakeLinkChecker() }, rows).photo(jpeg)).rejects.toThrow("database is down");
+  await expect(pageEditor("member", files, { pictures: holds, links: createFakeLinkChecker() }, rows).photo(jpeg)).rejects.toThrow("database is down");
   expect(files.keys()).toEqual([]);
 });
 
@@ -279,7 +289,7 @@ it("shows a picture that was up before there were checks exactly as before", asy
 
 const good = "https://example.org/", short = "https://bit.ly/fern";
 const fake = createFakeLinkChecker();
-const linkEditor = (links: LinkChecker = fake) => pageEditor("member", files, { pictures: off, links }, editorRepository("member", db, clock));
+const linkEditor = (links: LinkChecker = fake) => pageEditor("member", files, { pictures: holds, links }, editorRepository("member", db, clock));
 const input = (url: string, title = "My site") => ({ title, url, kind: "link" as const });
 const linkCheck = () => db.mediaCheck.findFirstOrThrow({ where: { kind: "link" } });
 const onPage = async (viewer: typeof me | null) => (await page(viewer))!.details!.links;
@@ -397,7 +407,7 @@ it("leaves links that were there before there were checks as they are until thei
 it("changes, removes and checks only your own links", async () => {
   const id = await addLink(short);
   await db.makerPage.create({ data: { userId: "other", handle: "other", name: "Other" } });
-  const other = pageEditor("other", files, { pictures: off, links: fake }, editorRepository("other", db, clock));
+  const other = pageEditor("other", files, { pictures: holds, links: fake }, editorRepository("other", db, clock));
   for (const refused of [await other.link(input(good), id), await other.remove(id), await other.hidden(id, true), await other.move(id, "up")])
     expect(refused).toBeTruthy();
   expect(await linkCheck()).toMatchObject({ ownerId: "member", state: "held", key: id });
@@ -405,7 +415,7 @@ it("changes, removes and checks only your own links", async () => {
 });
 
 /** Starts an upload and stops it inside its put, so what happens next comes before its file does. */
-async function storing(kind: Kind, pictures = off) {
+async function storing(kind: Kind, pictures = holds) {
   const put = files.put.bind(files);
   let finish: (error?: Error) => void = () => {};
   const upload = await new Promise<{ done: Promise<unknown> }>(started => {
@@ -422,8 +432,8 @@ async function storing(kind: Kind, pictures = off) {
 const rowsOf = (kind: Kind) => db.mediaCheck.findMany({ where: { kind }, orderBy: { at: "asc" } });
 
 it("lets nobody decide on their own picture or link, unless they are the only one who can", async () => {
-  await edit(off).photo(jpeg);
-  await edit(off).banner(jpeg);
+  await edit(holds).photo(jpeg);
+  await edit(holds).banner(jpeg);
   await addLink(short);
   const waiting = await db.mediaCheck.findMany({ where: { state: "held" } });
   expect(waiting).toHaveLength(3);
@@ -441,7 +451,7 @@ it("lets nobody decide on their own picture or link, unless they are the only on
   for (const { id } of rest) expect(await showHeld(id, alone, files, clock)).toBe("done");
   expect(await db.staffRecord.findMany({ select: { actorId: true, doneAlone: true } })).toEqual(waiting.map(() => ({ actorId: "member", doneAlone: true })));
   // Someone else's needs no such mark.
-  await edit(off).photo(jpeg);
+  await edit(holds).photo(jpeg);
   expect(await showHeld((await check("photo")).id, { ...press, doneAlone: false }, files, clock)).toBe("done");
 });
 
@@ -466,7 +476,7 @@ it("keeps a decision done, and reports it, when a file it leaves unused can't be
       const old = (await up(kind))!;
       const older = await storing(kind);
       clock.advance({ minutes: 1 });
-      await edit(off)[kind](jpeg);
+      await edit(holds)[kind](jpeg);
       older.finish();
       await older.done;
       const { id, key } = await check(kind);
@@ -474,7 +484,7 @@ it("keeps a decision done, and reports it, when a file it leaves unused can't be
       files.delete = async at => { if (at === old || at === key) throw broken; await working(at); };
       expect(await showHeld(id, press, files, clock)).toBe("done");
       expect([await up(kind), files.keys().includes(old), files.keys().includes(older.row.key)]).toEqual([key, true, false]);
-      await edit(off)[kind](jpeg);
+      await edit(holds)[kind](jpeg);
       const next = await check(kind);
       files.delete = async () => { throw broken; };
       expect(await refuseHeld(next.id, "copied", press, files, clock)).toBe("done");
@@ -488,7 +498,7 @@ it("keeps a decision done, and reports it, when a file it leaves unused can't be
 });
 
 it("answers gone when the account is deleted while a decision waits for its page", async () => {
-  await edit(off).photo(jpeg);
+  await edit(holds).photo(jpeg);
   await addLink(short);
   const rows = await db.mediaCheck.findMany({ where: { state: "held" } });
   expect(rows).toHaveLength(2);
@@ -538,7 +548,7 @@ it("has a row before it has a file, and shows nobody a picture that isn't stored
 
 it("undoes the row when the file can't be stored, and keeps what waited before", async () => {
   for (const kind of kinds) {
-    await edit(off)[kind](jpeg);
+    await edit(holds)[kind](jpeg);
     const before = await rowsOf(kind);
     const { finish, done } = await storing(kind);
     finish(new Error("storage is down"));
@@ -571,7 +581,7 @@ it("never deletes the file of a picture that was let in while its store was losi
       const { id } = await check(kind);
       answers.push(pressed === "show" ? await showHeld(id, press, store, clock) : await refuseHeld(id, "other", press, store, clock));
     });
-    const [told] = await Promise.allSettled([edit(off, store)[kind](jpeg)]);
+    const [told] = await Promise.allSettled([edit(holds, store)[kind](jpeg)]);
     if (pressed === "show") {
       const now = (await up(kind))!;
       expect([answers, now === old, files.keys()], kind).toEqual([["done"], false, [now]]);
@@ -592,10 +602,10 @@ it("never deletes the file of a picture that was let in while its store was losi
 it("leaves no file behind when an upload is overtaken while it is being stored", async () => {
   for (const kind of kinds) {
     const overtaken: [string, (id: string) => Promise<unknown>][] = [
-      ["a newer upload that waits", () => edit(off)[kind](jpeg)], ["a newer upload that shows", () => edit()[kind](jpeg)],
+      ["a newer upload that waits", () => edit(holds)[kind](jpeg)], ["a newer upload that shows", () => edit()[kind](jpeg)],
       ["a removal", () => edit()[kind](null)], ["a refusal", id => refuseHeld(id, "other", press, files, clock)],
     ];
-    for (const [what, overtake] of overtaken) for (const pictures of [off, createFakePictureChecker()]) {
+    for (const [what, overtake] of overtaken) for (const pictures of [holds, createFakePictureChecker()]) {
       const { row, finish, done } = await storing(kind, pictures);
       await overtake(row.id);
       const shown = await up(kind);
@@ -635,7 +645,7 @@ it("lets the newer of two win, whichever is stored first", async () => {
 });
 
 it("takes an older waiting picture away when a newer one is let in before its check answers", async () => {
-  await edit(off).photo(jpeg);
+  await edit(holds).photo(jpeg);
   let answer: (found: Finding) => void = () => {};
   let asked = () => {};
   const asking = new Promise<void>(resolve => { asked = resolve; });
@@ -656,7 +666,7 @@ it("leaves a dead upload's row private, refusable, and gone from the page with t
   const stored = "photos/00000000000000bb.jpg";
   await db.mediaCheck.create({ data: { ...dead, key: stored } });
   await files.put(stored, jpeg.bytes);
-  await edit(off).photo(jpeg);
+  await edit(holds).photo(jpeg);
   const { key } = await db.mediaCheck.findFirstOrThrow({ where: { state: "held" } });
   expect(files.keys()).toEqual([key]);
   expect(await serve(stored, null)).toEqual([404, "no-store", null]);
@@ -712,11 +722,11 @@ it("lets an upload end while its account is being deleted, and neither waits for
 it("counts the page as done in Studio once a first photo is sent, and not when it was refused", async () => {
   const done = async () => (await studio({ request: new Request("https://example.test/make"), url: new URL("https://example.test/make"),
     setHeaders: () => {}, locals: { viewer: { userId: "member", handle: "member", name: "Member" },
-      root: { files, pictures: off, links: fake } } } as never) as { pageDone: boolean }).pageDone;
+      root: { files, pictures: holds, links: fake } } } as never) as { pageDone: boolean }).pageDone;
   expect(await done()).toBe(false);
-  await edit(off).banner(jpeg);
+  await edit(holds).banner(jpeg);
   expect(await done()).toBe(false);
-  await edit(off).photo(jpeg);
+  await edit(holds).photo(jpeg);
   expect(await done()).toBe(true);
   await refuseHeld((await check("photo")).id, "other", press, files, clock);
   expect(await done()).toBe(false);

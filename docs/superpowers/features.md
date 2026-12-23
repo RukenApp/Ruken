@@ -11,8 +11,11 @@ One line per journey: what a person does, and the test that proves it, written `
 - The gamepad reaches every control: `tests/journeys/frame.pw.ts` › `the stand-in gamepad reaches every control`
 - Leaving while it loads, then coming back: `tests/journeys/frame.pw.ts` › `a page closed while it loads opens ready next time`
 - Fonts come from Ruken itself: `tests/journeys/frame.pw.ts` › `fonts come from the app's own address`
-- The first load stays small: `tests/journeys/frame.pw.ts` › `the app's own script on first load is under 150 KB compressed`
+- The first load stays small: `tests/journeys/frame.pw.ts` › `the app's own script on first load is under 125 KB compressed`
 - The gamepad's help card opens from the middle button and from Gamepad help, and B or Close shuts it: `tests/journeys/frame.pw.ts` › `the gamepad's middle button and Gamepad help open the help card, and B or Close shuts it`
+- The help card's drawing comes after the page, and the card never waits for it: `tests/journeys/frame.pw.ts` › `the gamepad's help card has its drawing before anyone asks, so it opens whole with no connection`
+- `tests/journeys/frame.pw.ts` › `the gamepad's help card opens at once with its labels while its drawing is still coming`
+- `tests/journeys/frame.pw.ts` › `an open gamepad help card that missed its drawing gets it when the connection returns`
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
 
 ## Words per language (slice 1)
@@ -75,8 +78,16 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `prefetch leaves a swipe between clips in place`
 - `tests/journeys/feed-edges.pw.ts` › `going offline keeps clips and retry plays the first new clip`
 - `tests/journeys/feed-edges.pw.ts` › `leaving during pagination returns to a ready feed`
+- `tests/journeys/feed-edges.pw.ts` › `Back keeps the clips someone left, though a first page comes late`
 - `tests/journeys/feed-edges.pw.ts` › `a slow first page shows loading, failure and a working retry`
 - `tests/journeys/feed-edges.pw.ts` › `failed pagination retries without replacing a shown clip`
+- `tests/journeys/feed-edges.pw.ts` › `an account button pressed while a tab is on its way opens at once, and the late tab leaves it alone`
+- `tests/journeys/feed-edges.pw.ts` › `a tab, Search or Back pressed after an account button wins over its late sheet`
+- `tests/journeys/feed-edges.pw.ts` › `Search or Back pressed after a tab wins over the late tab`
+- `tests/journeys/feed-edges.pw.ts` › `a tab pressed after Search or a game wins, though theirs answers first`
+- `tests/journeys/feed-edges.pw.ts` › `a stuck tab pressed again asks again, and leaves the page behind it alone`
+- `tests/journeys/feed-edges.pw.ts` › `a tab whose address could not be asked for goes out, and works when pressed again`
+- `tests/journeys/feed-edges.pw.ts` › `a swipe made before the page's script arrives keeps its place`
 - `tests/journeys/feed.pw.ts` › `keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear`
 - `tests/journeys/feed.pw.ts` › `feed controls fit short portraits and landscape tablets with browser bars`
 - `tests/journeys/feed.pw.ts` › `Fresh prefetches across rounds without moving or replacing earlier clips`
@@ -94,7 +105,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed.pw.ts` › `the gamepad chooses Play first, closes the card and moves to Studio`
 - `tests/journeys/feed.pw.ts` › `tabs wait for Enter and search replacements leave Back inside Ruken`
 - `tests/journeys/feed.pw.ts` › `feed, account cards and search controls have no missing destination`
-- `tests/journeys/site/feed-budget.pw.ts` › `the phone feed stays under 150 KiB and starts within 2.5 seconds on 4G`
+- `tests/journeys/site/feed-budget.pw.ts` › `the phone feed stays under 125 KiB and starts within 2.5 seconds on 4G`
 - `tests/journeys/site/feed-budget.pw.ts` › `on a phone, a vertical finger swipe advances one clip and a sideways swipe opens Followed`
 
 Search coverage is listed above. The supporting checks cover the remaining feed journeys.
@@ -199,10 +210,12 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A tap made offline goes through when the connection is back: `tests/journeys/feed-actions.pw.ts` › `a like made with no connection waits and is saved once when the connection returns`
 - More or less like this, and Report this game: `tests/journeys/feed-actions.pw.ts` › `the taste card keeps more and less of a game and its maker and reports the game`
 - A signed-out tap asks to sign in: `tests/journeys/feed-actions.pw.ts` › `a signed-out visitor tapping Like is asked to sign in and the like is kept after`
+- `tests/journeys/feed-actions.pw.ts` › `a Like tapped while a tab is on its way is kept after signing in`
 
 ## Follow, Followed, and the tabs (slice 5)
 
 - Follow a maker and see their clips in Followed: `tests/journeys/feed-followed.pw.ts` › `a player follows a maker from a clip, finds their games in Followed, and unfollows with Undo`
+- `tests/journeys/feed-followed.pw.ts` › `Followed left while loading shows a maker followed since`
 - Followed's empty, end, and signed-out states: `tests/journeys/feed-followed.pw.ts` › `Followed shows No makers yet, the end card, and the sign-in card`
 - The tabs swipe sideways and are the same size: `tests/journeys/feed-followed.pw.ts` › `a sideways swipe, the shoulder buttons, and the arrow keys move between three equal tabs`
 
@@ -290,7 +303,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/landing.pw.ts` › `the blue button is on the first screen at every size`
 - `tests/journeys/landing.pw.ts` › `every link on the landing and its foot goes somewhere`
 - `tests/journeys/landing.pw.ts` › `a new visitor is tracked by nothing until they choose`
-- `tests/journeys/site/landing-budget.pw.ts` › `the phone landing stays under 150 KiB and shows its hero within 2.5 seconds on 4G`
+- `tests/journeys/site/landing-budget.pw.ts` › `the phone landing stays under 105 KiB and shows its hero within 2.5 seconds on 4G`
 - `tests/journeys/frame.pw.ts` › `the frame opens Fresh with the top row, tabs and menu`
 
 ## Inbox and notices (slice 5b)
