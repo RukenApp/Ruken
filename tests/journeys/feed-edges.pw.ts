@@ -137,6 +137,15 @@ test("a slow first page shows loading, failure and a working retry", async ({ pa
   await page.getByRole("button", { name: "Try again" }).click();
   await waitForState(feed(page), "ready");
 });
+test("leaving while the first page is on its way is not undone", async ({ page }) => {
+  await presetConsent(page);
+  const asked = page.waitForRequest("**/feed/__data.json*");
+  await page.goto("http://localhost:4176/feed", { waitUntil: "commit" });
+  await asked;
+  await page.goto("http://localhost:4176/privacy");
+  await waitForState(page.locator(".long-read"), "ready");
+  await expect(page).toHaveURL("http://localhost:4176/privacy");
+});
 test("failed pagination retries without replacing a shown clip", async ({ page }) => {
   await openApp(page, "/feed");
   await waitForState(feed(page), "ready");
