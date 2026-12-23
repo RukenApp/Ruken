@@ -3,7 +3,7 @@ import { PAD, padReachesEverything, plugInPad, pressPad } from "../../support/pa
 import { openApp } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { cardGivesFocusBack, endOwner, passAsOwner, passStaffDoor, takeOffStaff } from "../../support/staff.ts";
-import { pageHasSettled, waitForState } from "../../support/wait.ts";
+import { inTurn, pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 const room = (page: Page) => page.locator('[data-staff-room="how"]');
@@ -15,14 +15,13 @@ const ready = (page: Page) => waitForState(room(page), "ready");
 async function onPage(page: Page, info: TestInfo, area: string, slug: string, run: (staff: Awaited<ReturnType<typeof settingsFixture>>) => Promise<void>) {
   const staff = await settingsFixture(page, info, area), { db } = staff;
   try {
-    await db.$transaction(async tx => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"how " + slug}))`;
+    await inTurn(db, "how " + slug, async () => {
       const { id, body, changedAt, changedById } = await db.staffHowTo.findUniqueOrThrow({ where: { slug } });
       try { await run(staff); } finally {
         await db.staffHowToSuggestion.deleteMany({ where: { pageId: id } });
         await db.staffHowTo.update({ where: { slug }, data: { body, changedAt, changedById } });
       }
-    }, { maxWait: 100_000, timeout: 110_000 });
+    });
   } finally {
     await takeOffStaff(db, staff.id);
     await db.commandReceipt.deleteMany({ where: { userId: staff.id } });
