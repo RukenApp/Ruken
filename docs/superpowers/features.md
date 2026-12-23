@@ -449,6 +449,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/page-reports.pw.ts` › `a page left up tells the reporter`
 - `tests/journeys/staff/page-down.pw.ts` › `an owner whose page was taken down sees why, and can't put it back`
 - Every report waits in one list, with how many there are, how long they waited and who took it last. Taking one is a line in the record and stops nobody from deciding: `tests/features/staff/reports-queue.pg.ts`.
+- A reported page, post or help message leads to the account of whoever wrote it, for someone who may look one up, and never names who reported it: `tests/features/staff/reports-queue.pg.ts` and `tests/stories/looks.pw.ts`.
+- A maker whose help answer is taken down hears it once, with the reason, and not when it stays up: `tests/features/gethelp/report.pg.ts`.
 - `tests/journeys/staff/page-reports.pw.ts` › `many reports are decided at once`
 - Everything Ruken decides reaches one inbox, the person's own or the maker's Studio one, with its reason, never says who reported or what, and is gone after 90 days. A new kind with no row and words fails: `tests/features/inbox/notices.pg.ts` and `tests/features/inbox/rows.test.ts`.
 - `tests/journeys/inbox/notices.pw.ts` › `a member reads what Ruken decided about them`, and asks us to look at a strike again from its notice
@@ -476,6 +478,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - On a short sideways phone the card's buttons stay clear of Close, and what a gamepad types shows: `tests/stories/pad.pw.ts`.
 - A game open since before the pause stops counting play: `tests/features/play/sessions.pg.ts`.
 - `tests/features/staff/look-again.pg.ts` holds Ask us to look again: one ask for each decision about a person's own thing, who may answer it, that whoever decided first can't unless nobody else could, and that what is undone, its line and what the person is told are one change. A strike is asked about once its suspension is over. A suspension for harming a child answers the person exactly as "something else" does, and only the Owner sees and answers the ask. A locked picture answers like one that never was.
+- The writer of a talk that was taken down still finds it in the game's talks, to ask us to look again. Nobody else does, and the Studio list never has it: `tests/features/talks/talks.pg.ts`.
 - `tests/journeys/staff/look-again.pw.ts` › `a different person looks again`
 - `tests/features/staff/look-again-games.pg.ts` holds the same for a maker's game: one ask each time it is sent back or taken down. A game that was sent back waits again in To check, where whoever sent it back can't answer, and its next decision is the answer. A game that was taken down is in the list of asks, and a changed call puts it back if it was live then.
 - A maker asks from the CLI and MCP too: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
@@ -531,7 +534,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ### J. The Desk, the Owner room and Set up
 
-- Waiting now counts what waits in the rooms a person may open, each thing once and from the longest wait, as the room itself lists it: `tests/features/staff/desk.pg.ts`.
+- Waiting now counts what waits in the rooms a person may open, each thing once and from the longest wait, as the room itself lists it: `tests/features/staff/desk.pg.ts`. It leaves out a game whose newest files didn't copy, and an ask to look again that this person can't answer.
+- A game whose newest files didn't copy can't be let in, sent back or refused until its maker fixes them, and its case says so: `tests/features/staff/own-case.pg.ts` and `tests/stories/looks.pw.ts`.
 - `tests/journeys/staff/desk.pw.ts` › `the Desk says what needs a person`
 - `tests/journeys/staff/desk.pw.ts` › `the Ask box answers with where it looked`
 - `tests/journeys/staff/desk.pw.ts` › `the Ask box says when the AI is resting`
