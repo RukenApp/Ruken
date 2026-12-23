@@ -82,6 +82,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `leaving during pagination returns to a ready feed`
 - `tests/journeys/feed-edges.pw.ts` › `Back keeps the clips someone left, though a first page comes late`
 - `tests/journeys/feed-edges.pw.ts` › `a slow first page shows loading, failure and a working retry`
+- `tests/journeys/feed-edges.pw.ts` › `leaving while the first page is on its way is not undone`
 - `tests/journeys/feed-edges.pw.ts` › `failed pagination retries without replacing a shown clip`
 - `tests/journeys/feed-edges.pw.ts` › `an account button pressed while a tab is on its way opens at once, and the late tab leaves it alone`
 - `tests/journeys/feed-edges.pw.ts` › `a tab, Search or Back pressed after an account button wins over its late sheet`
@@ -506,12 +507,38 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/people.pw.ts` › `a Lead pauses someone, resets their code app and takes them off, with a gamepad`
 - `tests/journeys/staff/people.pw.ts` › `a Lead can't change another Lead, and can't make one`
 - `tests/features/staff/team.pg.ts` holds the rules under them: a job and its roles in one transaction, who may touch whom, and a suspension and a place on staff at once.
+- `tests/journeys/staff/first-week.pw.ts` › `a first-week call is looked over`
+- `tests/journeys/staff/first-week.pw.ts` › `a practice call changes nothing`
+- `tests/features/staff/first-week.pg.ts` holds the rules under them: which calls are looked over, by whom and once, what a first week's end does, and that a practice case gives nothing away before the call.
 
 ### L. The refund rule
 
 ### M. Privacy and closeout
 
 ## Public pages
+
+- The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.
+- How we choose, For makers and How makers are paid: `src/features/pages/makerpages/`, with their words in `src/lib/words/makerpages/`. Every public page to read shares `PageTop`, `Idea`, `Steps`, `Ticks`, `PlayNote`, `Questions`, `Ways` and `Close` in `src/features/pages/`.
+- `tests/journeys/maker-pages.pw.ts` › `a stranger reads how a game gets in, and why one is sent back`
+- `tests/journeys/maker-pages.pw.ts` › `a maker goes from For makers to the guide`
+- `tests/journeys/maker-pages.pw.ts` › `a maker reads how pay works, and opens the maker agreement`
+- `tests/journeys/maker-pages.pw.ts` › `keys reach everything on each maker page, and none hides under a bar`
+- `tests/journeys/maker-pages.pw.ts` › `a gamepad's first press lands on the blue button, and Choose opens it`
+- `tests/journeys/maker-pages.pw.ts` › `the blue button of each maker page is on the first screen at every size`
+- `tests/journeys/maker-pages.pw.ts` › `a member reads each maker page and goes back to the feed`
+- `tests/journeys/maker-pages.pw.ts` › `every link on each maker page goes somewhere`
+- `tests/journeys/maker-pages.pw.ts` › `each maker page still fits a phone with words at twice their size`
+- The notes makers get come from the list staff choose from, and nothing untrue today is said: `tests/features/pages/makerpages.test.ts`.
+- The pay examples add up, and none rests on a payment fee: `tests/features/pages/money.test.ts`.
+- How we choose and For makers also stand ready for the day the AI looks first: `tests/stories/maker-pages.pw.ts`.
+
+The new Home is in the catalogue only. No address opens it yet, so it has no journey here, and `/` is still "The landing (slice 6)".
+
+- Which game Home picks on which day, and what it does when that game is gone, slow or can't be read: `tests/features/pages/picks.test.ts`.
+- What a visitor may be shown by name, with a paused maker's games left out, and what a game plays with: `tests/features/feed/shown.pg.ts` and `tests/features/feed/service.test.ts`.
+- Ruken's own eight games: `tests/features/games/ruken-games.test.ts`.
+- What the server draws, and that each of the eight games has its two drawings and its line: `tests/features/pages/home.test.ts`.
+- Play on the first screen, the card that asks a visitor to sign in, the clip, keys and a gamepad: `tests/stories/home.pw.ts`.
 
 - `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a visitor`
 - `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a member, with the way back to the feed`

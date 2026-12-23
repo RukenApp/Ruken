@@ -9,6 +9,7 @@ export * from "./questions.ts";
 export * from "./fields.ts";
 export * from "./content.ts";
 export * from "./kinds.ts";
+export { rukenGameTiles } from "./ruken-games.ts";
 export * from "./release.ts";
 export * from "./held.ts";
 export * from "./live-send.ts";
