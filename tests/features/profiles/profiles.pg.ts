@@ -126,7 +126,7 @@ it("edits only your page, serializes the last link slot and restores the same pa
   expect(await editor.theme(2)).toBeNull();
   expect(await editor.theme(999)).toBeTruthy();
   expect(await editor.photo({ bytes: new Uint8Array([255, 216, 255]), contentType: "image/jpeg" })).toBeNull();
-  expect(await editor.putBack()).toBe(true);
+  expect(await editor.putBack()).toBeNull();
   expect(await editor.hidden("seed-link-link", false)).toBeTruthy();
   const input = { title: "A link", kind: "link", url: "https://example.org" } as const;
   const result = await Promise.all(Array.from({ length: 31 }, () => editor.link(input)));

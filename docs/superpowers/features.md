@@ -199,7 +199,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ## Staff review and game reports (slice 4)
 
 - `tests/journeys/staff-review.pw.ts` › `staff addresses answer 404 to members, makers, and signed-out visitors`
-- `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back two parts with different reasons`
+- `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back three parts with different reasons`
 - `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
 - `tests/journeys/game-page.pw.ts` › `a player reports a game, changes the reason and takes back the report`
 - `tests/journeys/staff-review.pw.ts` › `a curator sees held changes and plays a waiting game without a player session`
@@ -442,6 +442,20 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/record.pw.ts` › `the focus stays with the lines when a control goes away`
 
 ### E. Reports on pages and people
+
+- A page Ruken took down answers a visitor as one that never was, stays down until that is lifted, and tells its owner the reason and nothing else: `tests/features/profiles/page-down.pg.ts`.
+- `tests/journeys/staff/page-reports.pw.ts` › `a reported page is taken down and the reporter hears`
+- `tests/journeys/staff/page-reports.pw.ts` › `a page left up tells the reporter`
+- `tests/journeys/staff/page-down.pw.ts` › `an owner whose page was taken down sees why, and can't put it back`
+- Every report waits in one list, with how many there are, how long they waited and who took it last. Taking one is a line in the record and stops nobody from deciding: `tests/features/staff/reports-queue.pg.ts`.
+- `tests/journeys/staff/page-reports.pw.ts` › `many reports are decided at once`
+- Everything Ruken decides reaches one inbox, the person's own or the maker's Studio one, with its reason, never says who reported or what, and is gone after 90 days. A new kind with no row and words fails: `tests/features/inbox/notices.pg.ts` and `tests/features/inbox/rows.test.ts`.
+- `tests/journeys/inbox/notices.pw.ts` › `a member reads what Ruken decided about them`
+- `tests/journeys/studio/studio-inbox.pw.ts` › `a maker reads what Ruken decided in the Studio inbox`
+- A maker reports a player's message in a question about their own game, and no other. Staff decide on it as on an answer, the player hears why it went, and the maker hears in the Studio inbox: `tests/features/gethelp/maker-report.pg.ts`.
+- `tests/journeys/studio/help-report.pw.ts` › `a maker reports a player's message`
+- `tests/journeys/studio/help-report.pw.ts` › `the maker hears in the Studio inbox`
+- What has the focus in that list stays in sight, and one that fails loses no other's answer: `tests/stories/reports.pw.ts`.
 
 ### F. Strikes, suspensions and look again
 

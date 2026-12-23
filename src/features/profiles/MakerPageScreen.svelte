@@ -23,6 +23,7 @@
   import FailedState from "../../lib/ui/FailedState.svelte";
   import FollowsCard from "./FollowsCard.svelte";
   import RefusedPicture from "./RefusedPicture.svelte";
+  import TakenDown from "./TakenDown.svelte";
   import PersonTabs from "./PersonTabs.svelte";
   import { pickPeopleWords } from "../../lib/words/people/index.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
@@ -128,7 +129,8 @@
           {/if}
         </div>
       </header>
-      {#if profile.privacy === "hidden"}
+      {#if profile.takenDown}<TakenDown reason={profile.takenDown} {languages} />
+      {:else if profile.privacy === "hidden"}
         <Tile title={people.page.private}>
           {#snippet actions()}
             <form method="post" action={resolve("/make/page")}>

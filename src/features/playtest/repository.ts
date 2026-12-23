@@ -88,12 +88,12 @@ export function playtestRepository(withHandles = false): PlaytestStore {
         where: { gameId, state: { in: ["asked", "in"] } },
         orderBy: [{ askedAt: "desc" }, { id: "desc" }],
         select: { id: true, state: true, askedAt: true, decidedAt: true,
-          user: { select: { makerPage: { select: { name: true, handle: handles, photoKey: true } } } } },
+          user: { select: { makerPage: { select: { name: true, handle: handles, listed: true, photoKey: true } } } } },
       });
       function people(state: "asked" | "in") {
         return rows.filter(row => row.state === state).map(row => {
           const page = row.user.makerPage;
-          return { id: row.id, ...(handles && { handle: page?.handle ?? null }), name: page?.name ?? null, photo: page?.photoKey ? "/media/" + page.photoKey : null,
+          return { id: row.id, ...(handles && { handle: page?.handle ?? null }), name: page?.name ?? null, photo: page?.listed && page.photoKey ? "/media/" + page.photoKey : null,
             at: (state === "asked" ? row.askedAt! : row.decidedAt!).toISOString() };
         });
       }

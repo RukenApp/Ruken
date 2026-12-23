@@ -1,14 +1,14 @@
 <script lang="ts">
   import { getWords } from "../../lib/ui/words.ts";
   import type { Report } from "./views.ts";
-  let { reports }: { reports: Report[] } = $props();
-  const words = getWords();
+  let { reports, reasons }: { reports: Report[]; /** Another list than the one every game's report has. */ reasons?: Record<string, string> } = $props();
+  const words = getWords(), named = $derived<Record<string, string>>(reasons ?? words.moderation.reasons);
   const time = new Intl.DateTimeFormat(words.locale, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: "UTC" });
 </script>
 
 {#each reports as report, index (index)}
   <article>
-    <b>{words.moderation.reasons[report.reason as keyof typeof words.moderation.reasons]}</b>
+    <b>{named[report.reason]}</b>
     {#if report.note}<p>{report.note}</p>{/if}
     <small><time datetime={report.changedAt.toISOString()}>{time.format(report.changedAt)}</time></small>
   </article>

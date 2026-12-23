@@ -9,7 +9,7 @@ export const words = {
   sent: (maker: string) => `Sent to ${maker}`, sentHint: "Their answer will come to your inbox.", done: "Done",
   thread: {
     title: "Your question", hint: (maker: string) => `Only you and ${maker}'s team see this.`,
-    hidden: "This answer was taken down.",
+    hidden: "This answer was taken down.", hiddenMessage: "This message was taken down.",
     sent: (maker: string) => `${maker} has it. We'll tell you in your inbox when they answer.`,
     add: "Add more", waiting: (maker: string) => `${maker} hasn't answered in 2 days.`,
     waitingHint: "You can add more, or look in Help.", help: "Help",
@@ -27,12 +27,13 @@ export const words = {
     failed: "It didn't send. Check your Wi-Fi or data, then try again.",
     sent: (player: string) => `It's in ${player}'s inbox.`,
     sentHint: (player: string) => `If ${player} writes back, it shows in your Studio inbox.`,
-    back: "Back to Studio inbox",
+    back: "Back to Studio inbox", report: "Report this message",
   },
   report: {
     title: "What's wrong with it?",
     reasons: { hateful: "It's mean or hateful", scam: "It asks for my password or money", spam: "It's spam", other: "Something else" },
     note: "Tell us what's wrong (you can leave it empty)", send: "Send report", thanks: "Thanks for telling us",
     sent: "Someone at Ruken will look at it. Your question stays open.",
+    sentMaker: "Someone at Ruken will look at it. We'll tell you in your Studio inbox.",
   },
 } as const;
