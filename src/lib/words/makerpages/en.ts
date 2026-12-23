@@ -1,7 +1,5 @@
 // How we choose and For makers (docs/mockups/player/public.html). Each sentence is true today: section 7 of the public
 // pages spec says what each waits for. Every `person` and `ai` pair is one thing said two ways, and check.ts picks.
-const personLooks = "A person looks at every game sent in";
-const personPlays = "Nothing gets in without a person playing it.";
 const obvious = "turns down only the obvious noes, such as a game that doesn't start or has ads.";
 const restPlayed = "A person plays everything else";
 const asks = "Is it fun? Does it work? Is it the game you see on its page?";
@@ -14,7 +12,7 @@ const decided = [
 
 export const words = {
   looks: {
-    person: `${personLooks}. ${personPlays}`,
+    person: "A person plays every game that gets in. No game goes out without that.",
     ai: `Our AI looks first and ${obvious} ${restPlayed}.`,
   },
   /** Stands in for a game's name in the notes makers get. */
@@ -26,7 +24,7 @@ export const words = {
     see: "See the games", send: "Send your game in",
     path: "What happens to a game",
     steps: {
-      person: [sent, { title: personLooks, detail: `${personPlays} ${asks}` }, ...decided],
+      person: [sent, { title: "A person plays it", detail: `No game gets in without that. ${asks}` }, ...decided],
       ai: [sent, { title: "Our AI looks first", detail: `It ${obvious}` }, { title: restPlayed, detail: asks }, ...decided],
     },
     getsIn: "What gets a game in",
