@@ -423,13 +423,13 @@ export function applyDecision(id: string, decision: Decision, clock: Clock = sys
 }
 
 /**
- * Takes back a take-down, as Put it back does for a game its maker took off: players have it again as it was. One whose files are
- * gone is off Ruken, and its maker puts it back. False when it isn't down.
+ * Takes back a take-down. A game that was live then is live again, as Put it back does for one its maker took off. One its
+ * maker had already taken off, or whose files are gone, is off Ruken, and its maker puts it back. False when it isn't down.
  */
-export function undoTakeDown(id: string, repository = gamesRepository()) {
+export function undoTakeDown(id: string, wasUp: boolean, repository = gamesRepository()) {
   return repository.byId(id, async (store, game) => {
     if (game.state !== "taken_down") return false;
-    await store.save(id, { state: canPutBack({ ...game, state: "taken_off" }) ? "live" : "taken_off", stateReason: null });
+    await store.save(id, { state: wasUp && canPutBack({ ...game, state: "taken_off" }) ? "live" : "taken_off", stateReason: null });
     return true;
   });
 }

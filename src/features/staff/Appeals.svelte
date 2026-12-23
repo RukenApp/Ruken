@@ -42,7 +42,7 @@
   const shown = ({ kind, shown }: LookRow) => kind === "photo" || kind === "banner" ? w.noPicture
     : kind === "hold" ? shown ? w.until(dayOf(shown, locale)) : w.forGood : shown;
   /** What a changed call does that its button doesn't say. */
-  const does = ({ kind, shown }: LookRow) => kind === "game" ? w.gameToo : kind !== "hold" ? "" : shown ? w.strikeToo : w.numberToo;
+  const does = ({ kind, shown, wasOff }: LookRow) => wasOff ? w.stillOff : kind === "game" ? w.gameToo : kind !== "hold" ? "" : shown ? w.strikeToo : w.numberToo;
 
   function close() {
     const was = open;

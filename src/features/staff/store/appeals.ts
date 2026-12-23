@@ -39,6 +39,8 @@ export interface Decision {
   /** What it was, as far as Ruken still has it: the words, an address, or a day a suspension ends. */
   shown: string | null;
   handle?: string | null;
+  /** The page or the game was already off when staff took it down, so a changed call leaves it off. */
+  wasOff?: boolean;
 }
 
 const POSTS = ["review", "answer", "talk", "reply"] as const;
@@ -81,16 +83,16 @@ async function decisionOf(db: Tx, kind: LookKind, id: string, at: Date): Promise
   }
   if (kind === "page") {
     const row = await db.pageTakedown.findFirst({ where: { id, liftedAt: null },
-      select: { pageUserId: true, reason: true, note: true, byId: true, at: true, page: { select: { makerPage: { select: { handle: true } } } } } });
+      select: { pageUserId: true, reason: true, note: true, byId: true, at: true, wasUp: true, page: { select: { makerPage: { select: { handle: true } } } } } });
     return row && { owner: row.pageUserId, first: [row.byId], at: row.at, reason: row.reason, note: row.note, power: "reports", room: "reports",
-      subject: { subjectKind: "page", subjectId: row.pageUserId }, shown: null, handle: row.page.makerPage?.handle };
+      subject: { subjectKind: "page", subjectId: row.pageUserId }, shown: null, handle: row.page.makerPage?.handle, wasOff: row.wasUp === false };
   }
   if (kind === "game") {
-    const row = await db.gameReview.findFirst({ where: { id, decision: "taken_down", game: { state: "taken_down" } }, select: { staffUserId: true, decidedAt: true,
+    const row = await db.gameReview.findFirst({ where: { id, decision: "taken_down", game: { state: "taken_down" } }, select: { staffUserId: true, decidedAt: true, wasUp: true,
       game: { select: { id: true, name: true, makerUserId: true, stateReason: true, reviews: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true } } } } } });
     if (!row || row.game.reviews[0]?.id !== id) return null;
     return { owner: row.game.makerUserId, first: [row.staffUserId], at: row.decidedAt, reason: row.game.stateReason ?? "", note: null, power: "reports", room: "games",
-      subject: { subjectKind: "game", subjectId: row.game.id }, shown: row.game.name };
+      subject: { subjectKind: "game", subjectId: row.game.id }, shown: row.game.name, wasOff: row.wasUp === false };
   }
   if (isPost(kind)) {
     const thing = postIn(id), row = await postOf(db, kind, thing);
@@ -212,7 +214,7 @@ async function undo(tx: Tx, kind: LookKind, subjectId: string, decision: Decisio
   const id = postIn(subjectId);
   if (kind === "hold") await undoHold(tx, id, { by, at, phoneKey });
   else if (kind === "page") await undoTakedown(tx, id, by, at);
-  else if (kind === "game") await undoTakeDown(decision.subject.subjectId, gamesRepository(prisma(), tx));
+  else if (kind === "game") await undoTakeDown(decision.subject.subjectId, !decision.wasOff, gamesRepository(prisma(), tx));
   else if (kind === "review" || kind === "answer") await undoHidden(tx, kind, id);
   else if (kind === "talk" || kind === "reply") await undoHiddenPost(tx, kind === "talk" ? { talkId: id } : { replyId: id });
   else await undoRefusal(tx, id, by, at);
