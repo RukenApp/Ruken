@@ -3,6 +3,8 @@ import { GAMES, HELP_MESSAGES, MAKERS, MEMBERS, REVIEWS, seed, STUDIO_GAMES } fr
 import { makerPage } from "../../../src/features/profiles/profiles.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { lookAtCases } from "../../../src/features/staff/staff.ts";
+import { chicagoStartOf } from "../../../src/lib/chicago-day.ts";
+import { chicagoDayOf, systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeDecisions, createOffDecisions, type Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
@@ -141,6 +143,28 @@ it("counts a call that got no answer, says nothing of it, and asks about that ca
   expect((await open("reports/post/[kind=post]/[id=id]", { kind: "review", id: review })).ai).toEqual({ state: "none" });
   expect([await look(), await look()]).toEqual([1, 0]);
   expect(await written()).toEqual([2, 1]);
+});
+
+it("counts a run that goes past midnight in the day it began, so what it set aside and what it spent agree", async () => {
+  const people = Array.from({ length: 6 }, (_, i) => "night" + i);
+  await db.user.createMany({ data: people.map(id => ({ id, name: id, email: id + "@example.test" })) });
+  await db.playerReview.createMany({ data: people.map(id => ({ id, gameId, userId: id, stars: 1, words: "Too dark", playedSeconds: 1200, madeAt: ago(9), changedAt: ago(9) })) });
+  await db.reviewReport.createMany({ data: people.map(reviewId => ({ ...reported(), reviewId, onAnswer: false })) });
+  const midnight = chicagoStartOf(chicagoDayOf(Date.now() + 86_400_000))!.getTime();
+  let at = midnight - 1_000;
+  const clock = { ...systemClock, epochMs: () => at };
+  const night: Decisions = { ...paid(20), decide: async ask => { at = midnight + 1_000; return { ...await createFakeDecisions().decide(ask), costMicros: 20 }; } } as Decisions;
+  const run = () => inside(() => lookAtCases({ ai: { decisions: night, writer: createOffWriter() }, files: new MemoryFileStore(), play: {} as never }, clock));
+  try {
+    // A day may use 100, so five fit. The sixth waits, though it is the next day by then.
+    await db.aiBudget.updateMany({ data: { limitMicros: 1_000n, spentMicros: 0n } });
+    expect(await run()).toBe(5);
+    expect((await db.aiCall.findMany()).map(call => call.at.getTime())).toEqual(Array(5).fill(midnight - 1_000));
+    expect(await run()).toBe(1);
+  } finally {
+    await db.playerReview.deleteMany({ where: { id: { in: people } } });
+    await db.user.deleteMany({ where: { id: { in: people } } });
+  }
 });
 
 it("counts all it set aside when a service that costs money gives no answer", async () => {
