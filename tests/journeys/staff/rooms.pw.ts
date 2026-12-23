@@ -36,8 +36,8 @@ async function person(page: Page, info: TestInfo, area: string) {
 
 test("each job sees only its rooms", async ({ page }, info) => {
   const { as, finish } = await person(page, info, "859");
-  const cases = ["Look up", "To check", "Reports", "Held", "Safety", "Our AI", "Record"], leads = ["Look up", "To check", "Reports", "Held", "Safety", "Our AI", "Staff", "Record"], look = ["Look up", "Record"], own = ["Record"];
-  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held", Safety: "/staff/safety", "Our AI": "/staff/ai", Staff: "/staff/people", Record: "/staff/record", "Child safety": "/staff/child-safety" };
+  const cases = ["Look up", "To check", "Reports", "Held", "Safety", "Our AI", "Record"], leads = ["Look up", "To check", "Reports", "Held", "Safety", "Set up", "Our AI", "Staff", "Record"], look = ["Look up", "Record"], own = ["Record"];
+  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held", Safety: "/staff/safety", "Set up": "/staff/set-up", "Our AI": "/staff/ai", Staff: "/staff/people", Record: "/staff/record", "Child safety": "/staff/child-safety" };
   // Child safety is the Owner's alone. Other journeys lock things meanwhile, and one with no report yet moves the room to the
   // top and says so under its name, so only its place is left out here.
   const named = async (links: Locator) => (await links.allInnerTexts()).map(text => text.split("\n")[0]!);
@@ -54,7 +54,7 @@ test("each job sees only its rooms", async ({ page }, info) => {
       await waitForState(desk, "ready");
       await expect(desk).toContainText(said + " · ");
       await expect(desk.getByRole("heading", { name: "Desk", level: 1 })).toHaveCount(1);
-      // Refunds that wait for a yes can be under the rooms meanwhile, each with its own link.
+      // What waits this morning and the refunds that wait for a yes are beside the rooms, each with its own link.
       const tiles = await named(desk.locator(".tile", { hasText: "Rooms" }).first().getByRole("link"));
       expect([others(tiles), tiles.includes("Child safety")]).toEqual([others([...open]), job === "owner"]);
       if (!wide(page)) await button(page).click();

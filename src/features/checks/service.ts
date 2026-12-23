@@ -271,7 +271,8 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     const waiting = pending ? words.waiting(first ? dayWords(nextDecisionDay(now())!.day) : null) : null;
     const fixes = !pending && newest?.decision === "sent_back" && ["live", "sent_back"].includes(game.state)
       ? newest.parts.map(p => ({ part: p.part, reason: makerWords(p.part, p.reason, p.note, game.name), fixed: !game.toFix.includes(p.part) })) : [];
-    const byAi = fixes.length > 0 && await rows.byAi(game.id, newest!.decidedAt);
+    // It still says so once the maker asked, while the game waits for the first person to look.
+    const byAi = newest?.decision === "sent_back" && await rows.byAi(game.id, newest.decidedAt);
     const look: AppealState | null = !newest ? null : await rows.askOn(newest.id) ?? (askable(game, newest) ? "open" : null);
     return { state: game.state, reason: game.stateReason, releasedAt: game.releasedAt, accepted, waiting, fixes, byAi, look };
   }

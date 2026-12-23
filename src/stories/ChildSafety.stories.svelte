@@ -55,4 +55,4 @@
 <Story asChild name="ChildSafety put up lock">{@render putUp({ ask: "photo" })}</Story>
 <Story asChild name="ChildSafety put up lock owner">{@render putUp({ ask: "banner" }, true)}</Story>
 <Story asChild name="ChildSafety put up locked">{@render putUp({ locked: "photo", failed: "banner" })}</Story>
-<Story asChild name="ChildSafety to report"><StaffShell view={shell} current="desk"><Desk view={shell} /></StaffShell></Story>
+<Story asChild name="ChildSafety to report"><StaffShell view={shell} current="desk"><Desk view={shell} desk={{ now: shell.unreported!.now, rows: [], asks: [], rest: null, solo: false }} /></StaffShell></Story>

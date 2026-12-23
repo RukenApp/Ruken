@@ -429,7 +429,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 ### C. The shell and jobs
 
 - Each job's powers are one table, `src/features/staff/jobs.ts`, held cell by cell by `tests/features/staff/jobs.test.ts`. `tests/features/staff/powers.pg.ts` opens every staff address as every job.
-- The room list stands on the left from 1000 px wide and slides in from a Rooms button below that. The Desk lists the same rooms until its own unit.
+- The room list stands on the left from 1000 px wide and slides in from a Rooms button below that. The Desk lists the same rooms.
 - A job sees and opens only its rooms: `tests/journeys/staff/rooms.pw.ts` › `each job sees only its rooms`
 - Keys, the gamepad and a press beside it work the slid-in list: `tests/journeys/staff/rooms.pw.ts` › `the room list opens on a phone`
 - Who you are, and Sign out: `tests/journeys/staff/rooms.pw.ts` › `signing out from the room list shuts the staff door`
@@ -528,6 +528,13 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - Our AI says what it may cost this month, how often people disagreed, who answers now, and what it does and never does. Only the Owner changes the limit, and a Checker sees only the five calls: `tests/features/staff/our-ai.pg.ts`. What a press leaves behind is in `tests/stories/our-ai.pw.ts`.
 
 ### J. The Desk, the Owner room and Set up
+
+- This morning counts what waits in the rooms a person may open, each thing once and from the longest wait, as the room itself lists it: `tests/features/staff/desk.pg.ts`.
+- `tests/journeys/staff/desk.pw.ts` › `the Desk says what needs a person`
+- `tests/journeys/staff/desk.pw.ts` › `the Ask box answers with where it looked`
+- `tests/journeys/staff/desk.pw.ts` › `the Ask box says when the AI is resting`
+- A question about a room somebody can't open is told so before anything is sent, and what the AI is told is kept to the asker's rooms: `tests/features/staff/desk.pg.ts` and `tests/features/staff/ask-rooms.test.ts`. A lost or refused question can be asked again: `tests/stories/desk.pw.ts`.
+- Is everything working says how each part of Ruken is by the kind of service that answers, and never a key: `tests/features/staff/ask-rooms.test.ts`.
 
 ### K. The team
 

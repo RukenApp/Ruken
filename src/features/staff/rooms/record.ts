@@ -29,7 +29,8 @@ export async function ownFor({ staff, power }: Pick<Access, "staff" | "power">, 
 /** The line about `Take it down` for someone who has the other buttons of a game. */
 export const restOf = (down: Own) => down && (down === "yours" ? "down_yours" as const : "down_reported" as const);
 
-const refusal = (limit: RateLimitResult) => limit.allowed ? null
+/** The answer when a limit is reached, or null while there is room. */
+export const refusal = (limit: RateLimitResult) => limit.allowed ? null
   : Response.json({ says: pickStaffWords("en").shell.limited }, { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });
 /** The answer to one press too many, or null while there is room. For the presses that carry no key, which would count them. */
 export const tooMany = async ({ checks, userId }: Pick<Access, "checks" | "userId">) => refusal(await checks.limit(userId));

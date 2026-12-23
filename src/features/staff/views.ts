@@ -77,6 +77,16 @@ export const dayOf = (at: string, locale: string) =>
 /** What the AI costs and what a member paid are in US dollars, wherever staff are. */
 export const dollars = (cents: number, locale: string) => makeFormat({ language: locale }).price(cents, "USD");
 
+/** A time of day in Chicago, such as 1:50 PM CST. */
+export const timeOf = (at: string | number, locale: string) =>
+  new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" }).format(new Date(at));
+
+/** The part of the day in Chicago, whose days are Ruken's. */
+export function partOfDay(now: number): "morning" | "afternoon" | "evening" {
+  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Chicago" }).format(now));
+  return hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+}
+
 export function visit(path: string) {
   location.assign(path);
 }

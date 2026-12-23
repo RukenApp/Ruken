@@ -71,6 +71,7 @@
   { part: "about", reason: "Tell us what players do in the game.", fixed: false },
 ]} /></Story>
 <Story asChild name="waiting asked"><GameHome game={{ ...game, state: "waiting", everLive: false }} waiting="We're looking at it. Come back here to see when it's live." look="asked" /></Story>
+<Story asChild name="waiting asked after our AI"><GameHome byAi game={{ ...game, state: "waiting", everLive: false }} waiting="We're looking at it. Come back here to see when it's live." look="asked" /></Story>
 <Story asChild name="down can ask"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="open" /></Story>
 <Story asChild name="down kept"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="kept" /></Story>
 <Story asChild name="golive"><AcceptedScreen {game} count={8} sample /></Story>

@@ -6,7 +6,7 @@ import { GameError } from "../../games/games.ts";
 import { refundsOf } from "../../membership/membership.ts";
 import type { Detail } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
-import { aloneWith, namesOf, openAsks, type Ask, type AskTx } from "../repository.ts";
+import { aloneWith, memberThere, namesOf, openAsks, type Ask, type AskTx } from "../repository.ts";
 import type { AskKind, AskSeat, BanAsk, RefundAsk, Waiting } from "./asks.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
@@ -40,9 +40,11 @@ export const KINDS: Record<AskKind, Kind> = {
     run: async (tx, ask, at, root) => stop(await closeForGood(tx, ask.about, { reason: strikeReason(ask), calledById: ask.askedById, at, phoneKey: root.bans.phoneKey })) },
   refund: { ask: "refund", yes: "refund_yes", room: "find", did: "refund.done", detail: ask => ({ cents: Number(ask.payload.cents), why: refundReason(ask) }), why: ask => ask.why,
     // The ask's own id is the key, so a yes whose answer was lost gives it back once.
-    run: async (_tx, ask, _at, root) => {
+    run: async (tx, ask, _at, root) => {
       const refunds = refundsOf(root);
       if (refunds.name === "off") throw new GameError(refund.off, 409);
+      // The answer has their account locked, so it can't go between this and the refund.
+      if (!await memberThere(tx, ask.about)) throw new GameError(refund.deleted, 409);
       const gone = await refunds.refund(String(ask.payload.payment), ask.id);
       if (gone !== "refunded") throw new GameError(gone === "already" ? refund.already : refund.failed, 409);
     } },

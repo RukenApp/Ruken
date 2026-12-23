@@ -15,9 +15,10 @@ const sound = (written: Written) => "cannot" in written ? ["off", "limit", "unsu
   : typeof written.words === "string" && !!written.words.trim() && Array.isArray(written.looked) && written.looked.every(room => typeof room === "string") &&
     Number.isSafeInteger(written.costMicros) && written.costMicros >= 0;
 
-/** What the writer is asked. `userId` is the account a summary is about. */
-export async function askOf(purpose: Ask["purpose"], question: string, userId?: string): Promise<Ask> {
-  return { purpose, question, facts: { waiting: await waitingCounts(), ...userId && { account: await accountCounts(userId) } } };
+/** What the writer is asked. It is told what waits in `rooms`, the ones the person asking may open. `userId` is the account a summary is about. */
+export async function askOf(purpose: Ask["purpose"], question: string, rooms: readonly string[], userId?: string): Promise<Ask> {
+  const waiting = Object.fromEntries(Object.entries(await waitingCounts()).filter(([room]) => rooms.includes(room)));
+  return { purpose, question, facts: { waiting, ...userId && { account: await accountCounts(userId) } } };
 }
 
 /** Asks the writer. No answer in time, or one of the wrong shape, is unsure. */

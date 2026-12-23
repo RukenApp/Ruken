@@ -101,7 +101,7 @@ test("a maker asks a person to look again at new files the AI sent back", async 
     await card.getByRole("button", { name: "Send", exact: true }).click();
     // The game waits again as it is, so its page is another one.
     await expect(page.locator("#sentback")).toHaveCount(0);
-    await expect(page.locator('[data-look-again="asked"]')).toBeVisible();
+    await expect(page.locator('[data-look-again="asked"]')).toHaveText("A person looks. We'll tell you in your inbox.");
     expect(await db.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({ state: "live", pendingPullId: newFiles, toFix: [] });
     // It is a person's now, whatever the AI thinks of it.
     await hourlyLook(page);
