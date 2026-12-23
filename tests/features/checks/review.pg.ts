@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "bun:test";
+import { afterEach, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { staffRolesOf } from "../../../src/features/accounts/accounts.ts";
 import { createChecks, checksRepository } from "../../../src/features/checks/checks.ts";
 import { checkPass } from "../../../src/features/play/pass.ts";
@@ -6,12 +6,13 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { POST as review } from "../../../src/routes/jobs/review/+server.ts";
 import { POST as owner } from "../../../src/routes/jobs/first-owner/+server.ts";
 import { POST as day } from "../../../src/routes/jobs/decision-day/+server.ts";
-import { pressBy } from "../../support/press.ts";
+import { atWork, pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { createUser } from "../accounts/create-user.ts";
 
+setDefaultTimeout(60_000);
 let database: TestDatabase;
 let db: TestDatabase["prisma"];
 let maker: string, staff: string;
@@ -30,7 +31,7 @@ beforeEach(async () => {
   checks = createChecks(root, clock, checksRepository(clock, db));
   maker = await createUser(db);
   staff = await createUser(db);
-}, 60000);
+});
 afterEach(async () => { await database?.stop(); });
 
 async function appoint(userId = staff, role: "owner" | "curator" | "moderator" = "curator") {
@@ -266,6 +267,7 @@ it("restricts API decisions to curators and resolves only the anonymous reports 
   const moderator = await createUser(db);
   await appoint(moderator, "moderator");
   await appoint();
+  for (const id of [staff, moderator]) await atWork(db, id, "checker");
   const url = new URL("https://example.test/");
   function run(handler: typeof GET | typeof api.GET, userId: string, body?: object) {
     const request = new Request(url, { method: body ? "POST" : "GET", headers: { origin: url.origin, "content-type": "application/json" },
@@ -275,7 +277,7 @@ it("restricts API decisions to curators and resolves only the anonymous reports 
         try {
           // Everyone here is a Checker, so what stops the maker and the moderator is the check the features below staff keep.
           return await handler({ request, url, params: { slug: game.slug },
-            locals: { viewer: { userId }, staff: { userId, job: "checker", ticks: [] }, root } } as never);
+            locals: { viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job: "checker", ticks: [] }, root } } as never);
         } catch (cause) {
           // A read refuses by throwing, as a page does, and Kit writes the answer.
           return new Response(null, { status: (cause as { status?: number }).status ?? 500 });

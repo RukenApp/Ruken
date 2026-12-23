@@ -40,8 +40,11 @@ async function lockPage(tx: Prisma.TransactionClient, userId: string) {
   return id;
 }
 
-/** Out of use, by nobody's decision: private until `forgetPictures` is told its file is gone. */
-const retired = { state: "refused", why: null, decidedAt: null, decidedById: null } as const;
+/**
+ * Out of use, by nobody's decision: private until `forgetPictures` is told its file is gone. One that was up keeps when it
+ * went, which says that its file was stored.
+ */
+const retired = { state: "refused", why: null, decidedById: null } as const;
 
 /**
  * Puts a picture on a page the caller has locked, and answers the old one, whose file is deleted after the commit. A key
@@ -60,8 +63,9 @@ async function swapPicture(tx: Prisma.TransactionClient, userId: string, pageId:
   }
   if (!old || old === key) return [];
   if (await openTakedown(tx, userId)) {
+    const at = new Date(), wasUp = { ...retired, decidedAt: at };
     const { id } = await tx.mediaCheck.upsert({ where: { kind_key: { kind, key: old } },
-      create: { ownerId: userId, kind, key: old, at: new Date(), ...retired }, update: retired, select: { id: true } });
+      create: { ownerId: userId, kind, key: old, at, ...wasUp }, update: wasUp, select: { id: true } });
     return [{ key: old, id }];
   }
   await tx.mediaCheck.deleteMany({ where: { kind, key: old } });
@@ -75,10 +79,11 @@ async function swapPicture(tx: Prisma.TransactionClient, userId: string, pageId:
  */
 async function retire(tx: Prisma.TransactionClient, ownerId: string, kind: PictureKind, before?: Date): Promise<Unused[]> {
   const rows = await tx.mediaCheck.findMany({
-    where: { ownerId, kind, state: { not: "shown" }, at: { lt: before } }, select: { id: true, key: true, aiCallId: true } });
-  await tx.mediaCheck.updateMany({ where: { id: { in: rows.map(row => row.id) } },
-    data: retired });
-  return rows.map(({ id, key, aiCallId }) => aiCallId ? { id, key } : { key });
+    where: { ownerId, kind, state: { not: "shown" }, at: { lt: before } }, select: { id: true, key: true, aiCallId: true, decidedAt: true, decidedById: true } });
+  const wasUp = (row: (typeof rows)[number]) => row.decidedAt && !row.decidedById;
+  await tx.mediaCheck.updateMany({ where: { id: { in: rows.filter(row => !wasUp(row)).map(row => row.id) } },
+    data: { ...retired, decidedAt: null } });
+  return rows.map(row => row.aiCallId || wasUp(row) ? { id: row.id, key: row.key } : { key: row.key });
 }
 
 /** Takes away the rows of retired pictures whose files are gone. One a person refused stays, to tell its owner. */
@@ -135,8 +140,12 @@ export function waitingPicture(id: string, db = prisma()) {
   return db.mediaCheck.findFirst({ where: { id, state: waiting, kind: { not: "link" } }, select: { key: true, ownerId: true } });
 }
 
+/** The press as its line names it, or null when it is this person's own and someone else could decide it. */
+export const pressOn = (by: Decider, ownerId: string, db: Prisma.TransactionClient = prisma()) =>
+  decided(db, by, { writer: ownerId, reporters: [] });
+
 /** One person's decision, its line, its notice and the swap, in one transaction, and the files it leaves unused. */
-export function decideMedia(id: string, press: Press, reason: RefusalReason | null, clock: Clock, db = prisma()) {
+export function decideMedia(id: string, by: Decider, reason: RefusalReason | null, clock: Clock, db = prisma()) {
   return db.$transaction(async (tx): Promise<{ result: "done" | "gone" | "own"; unused: Unused[] }> => {
     const found = await tx.mediaCheck.findUnique({ where: { id }, select: { ownerId: true } });
     if (!found) return { result: "gone", unused: [] };
@@ -144,7 +153,8 @@ export function decideMedia(id: string, press: Press, reason: RefusalReason | nu
     // The page goes with its account, which can be deleted while this waits for the lock.
     const pageId = await lockAnyPage(tx, userId);
     if (!pageId) return { result: "gone", unused: [] };
-    if (userId === press.actorId && !press.doneAlone) return { result: "own", unused: [] };
+    const press = await pressOn(by, userId, tx);
+    if (!press) return { result: "own", unused: [] };
     const check = await tx.mediaCheck.findFirst({ where: { id, state: waiting } });
     if (!check) return { result: "gone", unused: [] };
     const { kind, key, aiCallId } = check;

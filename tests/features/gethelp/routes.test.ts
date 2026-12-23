@@ -35,6 +35,7 @@ function fixture() {
     helpReport: { upsert() {}, findMany: () => [{ userId: "player" }], deleteMany() {} },
     reportOutcome: { createMany() {} },
     staffRecord: { create() {} },
+    staffSession: { findFirst: () => options.staff ? { memberSessionId: "member", user: { staffTicks: [] } } : null },
     user: { count: () => 0, findMany: () => [{ id: "player" }], findUniqueOrThrow: () => row.game.maker },
     computerKey: { findUnique: () => ({ userId: "one", user: { status: "active" }, lastUsedAt: new Date() }) },
     game: { findFirst: () => options.visible ? { id: "game", helpThreads: [{ ...row, state: "open" }], makerUserId: options.own ? "one" : "maker" } : null },
@@ -49,6 +50,7 @@ function fixture() {
     },
     $queryRaw(query: TemplateStringsArray, uuid: string, key: string, by: number, lastRequest: bigint) {
       if (Array.isArray(query) && query[0]?.includes("RateLimit")) return [{ count: options.limited === key ? 500 : 1, lastRequest }];
+      if (Array.isArray(query) && query[0]?.includes('"Session"')) return [{ id: "member" }];
       if (Array.isArray(query) && query[0]?.includes("INSERT")) return options.existing ? [] : [{ id: thread }];
       return [];
     },

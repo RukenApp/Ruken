@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { may, POWERS, roomAddress, rolesOf, ROOMS, roomsOf, type Power, type Subject, type Tick } from "../../../src/features/staff/jobs.ts";
+import { inJob, may, POWERS, roomAddress, rolesOf, ROOMS, roomsOf, type Power, type Subject, type Tick } from "../../../src/features/staff/jobs.ts";
 import { roomAt } from "../../../src/features/staff/room-at.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 
@@ -39,6 +39,11 @@ it.each([
 ] as [Tick, Power[]][])("the %s tick adds its own room and nothing else", (tick, added) => {
   for (const job of jobs) for (const power of powers)
     expect(may(job, [tick], power), job + " " + power).toBe(may(job, [], power) || added.includes(power));
+});
+
+it("a job has a tick already when it has everything the tick adds", () => {
+  const ticks: Tick[] = ["to_check", "safety", "help", "money", "record", "set_up"], has = (job: Job) => ticks.filter(tick => inJob(job, tick));
+  expect(jobs.map(has)).toEqual([ticks, ticks, ["to_check", "safety"], ["help"], ["help", "money"], ["record"]]);
 });
 
 it("no tick opens the Owner room or the Staff room", () => {
