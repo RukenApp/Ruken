@@ -78,6 +78,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/asks": { jobs: checkers, press: { kind: "ban", account: member, reason, why: "Because." } },
   // Someone who may ask but not answer can still take back what they asked.
   "/api/staff/asks/[id=id]": { params: { id: ASK }, jobs: checkers, press: { do: "yes" } },
+  "/api/staff/accounts/[id=id]/refund": { params: { id: member }, jobs: ["owner", "lead", "help", "money"], tick: "help",
+    press: { payment: "pay-2-" + member, reason, step: "refund" } },
   "/api/staff/notes": { ...lookers, press: { account: member, words: "Because." } },
   "/api/staff/games/[slug]": { params: { slug: waiting }, ...games, press: { do: "take-down", reason: "Because." } },
   "/api/staff/reports/[slug]": { params: { slug }, ...reports, press: { do: "leave-up" } },

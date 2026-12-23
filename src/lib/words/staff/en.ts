@@ -399,6 +399,7 @@ export const words = {
   refund: {
     title: "Membership payments", last: "Refund last payment", none: "No payments yet, so there's nothing to refund.",
     off: "Refunds open with paid membership.", paid: (date: string, amount: string) => `${date} · ${amount}`,
+    given: (date: string) => `Last refund: ${date}`,
     question: (amount: string, name: string) => `Refund ${amount} to ${name}?`,
     line: "The payment goes back the way they paid. Their membership ends now. They can join again any time.",
     reasons: { twice: "Charged twice", asked: "They asked in a help chat", mistake: "Our mistake", other: "Something else" },

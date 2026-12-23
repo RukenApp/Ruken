@@ -668,6 +668,8 @@ export interface Refunds {
 - `off` in production: no payments, and the account page says refunds open with paid membership. `fake`, not production only, in `src/features/membership/fake-refunds.ts`, with seeded payments. `refundsOf(root)` in `membership` picks between them by `root.auth.production`, as `githubOf` does. **`coinflow` is Slice 9's.**
 - The rule is pure, in `src/features/staff/refunds.ts`: a refund goes through alone when the asker may refund, it is one payment, and that member has no `refund.done` line in the record in the last 12 months. Otherwise it becomes a `StaffAsk` for Money.
 - `key` is an idempotency key, so a press sent twice refunds once.
+- **Who could say yes.** Everyone active on staff with `refund_yes`, by job or by tick, but whoever asks and the member it is about: `aloneWith` counts them, as it does for every other call. `solo` counts only the Owner and Leads, so it would pass over a Money person. When nobody is left, someone who holds `refund_yes` refunds it themselves and the line says `done alone`. Someone without it asks and waits.
+- One ask waits for a member at a time. Its answer is Unit F's press (`PUT /api/staff/asks/[id=id]`), and `payload` holds the payment and its cents.
 - States on the account page: `.refundq`, `.refunded`, `.refundask`, `.askedm`.
 
 ## 9. Database migrations, rollback, and the preview database
