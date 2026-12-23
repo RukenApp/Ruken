@@ -76,18 +76,22 @@ export type Presser = { userId: string; sessionId: string; job: StaffJob; ticks:
  *
  * `about` is an account the press locks or changes the staff rows of. Both accounts are locked here first, in the order of
  * their ids, so two people who press on each other take turns. Everyone takes these rows in one order: accounts, `StaffMember`,
- * ticks, staff sessions.
+ * ticks, staff sessions, then the member session the staff session was made under. Signing out ends both.
  */
 export async function stillOnStaff(tx: Tx, { userId, sessionId, job, ticks }: Presser, about?: string): Promise<boolean> {
   if (about) await tx.$queryRaw`SELECT id FROM "User" WHERE id IN (${userId}, ${about}) ORDER BY id FOR NO KEY UPDATE`;
   await tx.$queryRaw`SELECT job::text FROM "StaffMember" WHERE "userId" = ${userId} FOR SHARE`;
   await tx.$queryRaw`SELECT room::text FROM "StaffTick" WHERE "userId" = ${userId} ORDER BY room FOR SHARE`;
   await tx.$queryRaw`SELECT id FROM "StaffSession" WHERE id = ${sessionId} FOR SHARE`;
+  const at = new Date(systemClock.epochMs());
   const row = await tx.staffSession.findFirst({
-    where: { id: sessionId, userId, ...live(new Date(systemClock.epochMs())), user: { staffMember: { is: { ...active, job } } } },
-    select: { user: { select: { staffTicks: { select: { room: true } } } } },
+    where: { id: sessionId, userId, ...live(at), user: { staffMember: { is: { ...active, job } } } },
+    select: { memberSessionId: true, user: { select: { staffTicks: { select: { room: true } } } } },
   });
-  return !!row && ticks.every(tick => row.user.staffTicks.some(({ room }) => room === tick));
+  if (!row) return false;
+  const signedIn = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Session"
+    WHERE id = ${row.memberSessionId} AND "userId" = ${userId} AND "expiresAt" > ${at} FOR KEY SHARE`;
+  return signedIn.length > 0 && ticks.every(tick => row.user.staffTicks.some(({ room }) => room === tick));
 }
 
 export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma()) {

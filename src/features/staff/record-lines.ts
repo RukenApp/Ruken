@@ -10,6 +10,8 @@ import type { RecordLine, RecordShow } from "../record/record.browser.ts";
 export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "job" | "action" | "room" | "why" | "doneAlone"> & {
   /** `name` is the person or game, or the game a post is on. It is null when that is gone. */
   about: { kind: string; name: string | null } | null;
+  /** The job or the tick a line about the team gave or took, as its code. */
+  gave?: string;
   /** The codes picked as reasons, each with the part of a game it is about when it was sent back. */
   reasons: { code: string; part?: string }[];
 };
@@ -45,6 +47,7 @@ export const DID = {
   "child_safety.not_harm": "caseWrong",
   "ai.ask": "asksAi", "ai.limit": "limit", "switch.off": "switchedOff", "switch.on": "switchedOn",
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
+  "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned",
   "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.ask": "asked",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 
@@ -68,10 +71,12 @@ export function told(line: RoomLine, w: StaffWords) {
   const who = line.actor === "person" ? line.actorName ?? w.shell.left : w.shell[line.actor];
   const subject = !about ? "" : (own(r.about, about.kind) ?? r.about.other)(about.name);
   const did = own(DID, line.action), sentence = did && r.did[did];
+  // An action with no sentence yet shows its own name, so no line is ever left out.
+  const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, subject);
+  const gave = line.gave && (own<{ name: string }>(w.ticks, line.gave) ?? own<{ name: string }>(w.jobs, line.gave))?.name;
   return {
     who, about: subject,
-    // An action with no sentence yet shows its own name, so no line is ever left out.
-    said: !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, subject),
+    said: gave ? r.gave(said, gave) : said,
     job: line.job ? w.jobs[line.job].name : "",
     room: own(w.rooms, line.room) ?? line.room,
     why: [line.why ?? "", ...line.reasons.map(reason => reasonOf(reason, w) ?? reason.code)].map(bare).filter(Boolean).join(", "),

@@ -36,15 +36,15 @@ async function person(page: Page, info: TestInfo, area: string) {
 
 test("each job sees only its rooms", async ({ page }, info) => {
   const { as, finish } = await person(page, info, "859");
-  const cases = ["Look up", "To check", "Reports", "Held", "Record"], look = ["Look up", "Record"], own = ["Record"];
-  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held", Record: "/staff/record", "Child safety": "/staff/child-safety" };
+  const cases = ["Look up", "To check", "Reports", "Held", "Record"], leads = ["Look up", "To check", "Reports", "Held", "Staff", "Record"], look = ["Look up", "Record"], own = ["Record"];
+  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held", Staff: "/staff/people", Record: "/staff/record", "Child safety": "/staff/child-safety" };
   // Child safety is the Owner's alone. Other journeys lock things meanwhile, and one with no report yet moves the room to the
   // top and says so under its name, so only its place is left out here.
   const named = async (links: Locator) => (await links.allInnerTexts()).map(text => text.split("\n")[0]!);
   const others = (names: string[]) => names.filter(name => name !== "Child safety");
   try {
     for (const [job, role, said, open] of [
-      ["owner", "owner", "Owner", [...cases, "Child safety"]], ["lead", "head_curator", "Lead", cases], ["checker", "curator", "Checker", cases],
+      ["owner", "owner", "Owner", [...leads, "Child safety"]], ["lead", "head_curator", "Lead", leads], ["checker", "curator", "Checker", cases],
       ["help", "support", "Help", look], ["money", "finance", "Money", look], ["read_only", "support", "Read only", own],
     ] as const) {
       await as(job, role);

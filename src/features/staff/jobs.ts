@@ -56,6 +56,9 @@ const TICKS = {
   set_up: ["set_up"],
 } as const satisfies Record<string, readonly Power[]>;
 export type Tick = keyof typeof TICKS;
+export const TICK_ROOMS = Object.keys(TICKS) as Tick[];
+/** Whether a job already has everything a tick adds, so there is nothing to tick. */
+export const inJob = (job: StaffJob, tick: Tick) => TICKS[tick].every(power => may(job, [], power));
 
 /** The account a press is about: whether it is the presser's own, and its job when it is on staff. */
 export type Subject = { own: boolean; job: StaffJob | null };

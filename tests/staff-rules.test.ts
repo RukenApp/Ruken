@@ -87,10 +87,10 @@ describe("the staff barrels and the store", () => {
     expect(passedOn(staff + "ports.ts", true).sort()).toEqual(services.sort());
   });
 
-  it("only the staff repository imports the store, and the AI imports the store's reads", () => {
+  it("only the staff repository and the store itself import the store, and the AI imports the store's reads", () => {
     const wrong = files("src").flatMap(path => imports(path)
       .filter(from => target(path, from)?.startsWith(staff + "store/"))
-      .filter(from => path !== staff + "repository.ts" && !(path.startsWith(staff + "ai/") && target(path, from) === reads))
+      .filter(from => path !== staff + "repository.ts" && !path.startsWith(staff + "store/") && !(path.startsWith(staff + "ai/") && target(path, from) === reads))
       .map(from => `${path} -> ${from}`));
     expect(wrong).toEqual([]);
   });

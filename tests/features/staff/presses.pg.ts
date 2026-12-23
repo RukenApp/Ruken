@@ -126,6 +126,7 @@ describe("a staff press", () => {
     "is paused": userId => db.staffMember.update({ where: { userId }, data: { pausedAt: new Date() } }),
     "gets another job": userId => db.staffMember.update({ where: { userId }, data: { job: "help" } }),
     "has their code app reset": userId => db.$transaction(tx => resetCodeApp(tx as never, userId)),
+    "signs out": userId => db.session.deleteMany({ where: { userId } }),
     "loses their tick": userId => db.staffTick.deleteMany({ where: { userId } }),
   };
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes no " + drive.action, drive })))("$n $name when who presses loses their place half way through", async ({ drive }) => {
