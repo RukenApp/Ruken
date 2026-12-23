@@ -3,6 +3,7 @@ import { may, POWERS, type StaffJob, type Tick } from "../../../src/features/sta
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import type { RecordView, RoomLine } from "../../../src/features/staff/record-lines.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // The Record room, read through its own addresses (staff spec, section 3.3).
@@ -19,7 +20,7 @@ beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   await db.user.createMany({ data: people.map(person => ({ id: idOf(person), name: "Name of " + idOf(person), email: idOf(person) + "@example.test" })) });
-  await db.staffMember.createMany({ data: people.map(person => ({ userId: idOf(person), job: person.job, addedAt: new Date(start), addedById: "system" })) });
+  for (const person of people) await atWork(db, idOf(person), person.job, person.ticks);
   await db.user.create({ data: { id: "maker", name: "Pixel Fern", email: "maker@example.test", makerPage: { create: { handle: "pixelfern", name: "Fern" } } } });
   await db.game.createMany({ data: [["cats", "Rain Cats"], ["soup", "Soup Day"], ["twin-one", "Twin"], ["twin-two", "Twin"], ["down", "Take Down"], ["echo", "Echo"]].map(([slug, name], n) =>
     ({ id: "game-" + slug, slug: slug!, name: name!, publicId: "publicida" + "abcdef"[n], makerUserId: "maker", oneLine: "Play.", ageRating: "age_7" as const, repoFullName: "a/b", playsOn: "computer_only" as const })) });
@@ -46,7 +47,7 @@ async function call(person: Person, { method = "load", query = "", search, body,
   const url = new URL(origin + "/api/staff/record?" + query), userId = idOf(person);
   const request = new Request(url, body ? { method, body: JSON.stringify(body), headers: { origin: from, "content-type": "application/json" } }
     : { headers: search === undefined ? {} : { "staff-search": encodeURIComponent(search) } });
-  const event = { request, url, params: {}, locals: { root: {}, viewer: { userId }, staff: { userId, job: person.job, ticks: person.ticks ?? [] } } };
+  const event = { request, url, params: {}, locals: { root: {}, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job: person.job, ticks: person.ticks ?? [] } } };
   return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
     const answer = await (route as unknown as Record<string, (event: object) => Promise<Response | object>>)[method]!(event);
     return answer instanceof Response ? answer : Response.json(answer);

@@ -11,6 +11,7 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { drives } from "./presses/d.drives.ts";
 import type { Whose } from "./presses/drive.ts";
@@ -32,7 +33,7 @@ beforeAll(async () => {
   await db.staffMember.updateMany({ data: { endedAt: new Date() } });
   // The drives read a reported game as `job-checker`, who is not on staff here.
   for (const id of [me, other, third, "job-checker"]) await db.user.create({ data: { id, name: id, email: id + "@example.test" } });
-  await db.staffMember.create({ data: { userId: me, job: "owner", addedAt: at(), addedById: me } });
+  await atWork(db, me, "owner");
   for (const [userId, job] of [[me, "owner"], [other, "checker"], ["job-checker", "checker"]] as const)
     await db.staffAssignment.createMany({ data: rolesOf(job).map(role => ({ userId, role: role as never })) });
 });
@@ -41,10 +42,9 @@ afterAll(async () => { await database?.stop(); });
 const at = () => new Date();
 /** Puts the other person on staff, in place of what they were, and beside nobody but the Owner. */
 async function hire(job: StaffJob, ticks: Tick[] = [], gone: { pausedAt?: Date; endedAt?: Date } = {}) {
-  await db.staffTick.deleteMany({ where: { userId: other } });
-  await db.staffMember.deleteMany({ where: { userId: { in: [other, third] } } });
-  await db.staffMember.create({ data: { userId: other, job, addedAt: at(), addedById: me, ...gone } });
-  await db.staffTick.createMany({ data: ticks.map(room => ({ userId: other, room, givenById: me, givenAt: at() })) });
+  await db.staffMember.deleteMany({ where: { userId: third } });
+  await atWork(db, other, job, ticks);
+  await db.staffMember.update({ where: { userId: other }, data: gone });
 }
 const hireThird = () => db.staffMember.create({ data: { userId: third, job: "checker", addedAt: at(), addedById: me } });
 const drive = (press: string, action: string) => drives.find(one => one.press.includes(press) && one.action === action)!;
@@ -65,11 +65,17 @@ it("counts anyone active on staff with the power of the press, by job or by tick
     await hire("checker", [], gone);
     expect(await count("to_check")).toBe(true);
   }
+  // Nor can someone whose account is closed.
+  await hire("checker");
+  await db.user.update({ where: { id: other }, data: { status: "pending_deletion" } });
+  const alone = await count("to_check");
+  await db.user.update({ where: { id: other }, data: { status: "active" } });
+  expect([alone, await count("to_check")]).toEqual([true, false]);
 });
 
 type Who = { userId: string; job: StaffJob };
 const owner: Who = { userId: me, job: "owner" }, checker: Who = { userId: other, job: "checker" };
-const signedIn = (who: Who) => ({ root, viewer: { userId: who.userId, ageBand: "adult" }, staff: { ...who, ticks: [], firstWeek: false, solo: true } });
+const signedIn = (who: Who) => ({ root, viewer: { userId: who.userId, ageBand: "adult" }, staff: { ...who, sessionId: who.userId + "-staff", ticks: [], firstWeek: false, solo: true } });
 /** Sends a press as the Owner, or as someone else. Either is `solo` in `locals.staff` the whole time. */
 async function asOwner(press: string, params: object, body: object, who = owner) {
   const route = await import(`../../../src/routes${press.split(" ")[1]}/+server.ts`), url = new URL(origin);
@@ -197,12 +203,13 @@ it("asks inside the decision's transaction, and only about a case of the person'
   };
   const run = async (whose: Whose) => {
     const asked: string[] = [];
-    const by: Decider = { actorId: me, job: "owner", doneAlone: false, alone: async (_, tx) => {
+    const ask = (what: string) => async (tx: Parameters<Decider["still"]>[0]) => {
       // Outside a transaction each statement is one of its own, so both times are the same.
       const [now] = await tx.$queryRaw<{ joined: boolean }[]>`SELECT transaction_timestamp() < statement_timestamp() AS joined`;
-      asked.push(now!.joined ? "inside" : "outside");
+      asked.push(what + (now!.joined ? " inside" : " outside"));
       return true;
-    } };
+    }, alone = ask("alone");
+    const by: Decider = { actorId: me, job: "owner", doneAlone: false, still: ask("still"), alone: (_, tx) => alone(tx) };
     let made = 0;
     for (const { action, make } of drives) if (action in decisions) {
       const { params, body } = await make(db, whose);
@@ -213,6 +220,6 @@ it("asks inside the decision's transaction, and only about a case of the person'
     expect(made).toBe(7);
     return asked;
   };
-  expect(await run({})).toEqual([]);
-  expect(await run({ writer: me })).toEqual(Array(7).fill("inside"));
+  expect(await run({})).toEqual(Array(7).fill("still inside"));
+  expect(await run({ writer: me })).toEqual(Array(7).fill(["still inside", "alone inside"]).flat());
 });
