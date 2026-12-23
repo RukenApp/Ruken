@@ -35,7 +35,7 @@ const sendIn = (about = ADS, id: string = waiting.id, more = {}) => { clock.adva
 /** New files for the game that is out. */
 const sendNewFiles = () => sendIn(ADS, live.id, { pendingPullId: NEW_FILES });
 const sentBack = () => db.gameReview.count({ where: { gameId: { in: [waiting.id, live.id] }, decision: "sent_back" } });
-const ask = (slug: string, why = "It has no ads.", who = maker) => { clock.advance(1000); return checks(c => c.askAgain(who, slug, why)); };
+const ask = (slug: string, why = "It has no ads.", who: string = maker) => { clock.advance(1000); return checks(c => c.askAgain(who, slug, why)); };
 const stateOf = (slug: string) => checks(c => c.makerState(maker, slug));
 const notices = () => db.moderationNotice.findMany({ where: { userId: maker }, select: { kind: true, studio: true } });
 const lines = (subjectId: string) => db.staffRecord.findMany({ where: { subjectId }, orderBy: [{ at: "asc" }, { action: "asc" }], select: { actor: true, actorId: true, action: true, aiCallId: true, detail: true } });
