@@ -457,6 +457,8 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/studio/help-report.pw.ts` › `a maker reports a player's message`
 - `tests/journeys/studio/help-report.pw.ts` › `the maker hears in the Studio inbox`
 - What has the focus in that list stays in sight, and one that fails loses no other's answer: `tests/stories/reports.pw.ts`.
+- `tests/journeys/staff/staff-keys.pw.ts` › `a report is decided with keys alone`
+- `tests/journeys/staff/staff-keys.pw.ts` › `a report is decided with a gamepad`
 
 ### F. Strikes, suspensions and look again
 
