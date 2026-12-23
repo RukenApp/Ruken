@@ -74,7 +74,7 @@
     now = "playing";
     frame?.send({ type: "ruken:resume" });
     await tick();
-    frame?.focus();
+    frame?.takeFocus();
   }
   function menu() {
     if (document.documentElement.dataset.padKeys) return;

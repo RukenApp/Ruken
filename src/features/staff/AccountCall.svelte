@@ -19,6 +19,7 @@
   import type { AccountView } from "./rooms/find.browser.ts";
   import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Decided, type Refused, type Standing } from "./rooms/safety.browser.ts";
   import { dayOf } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done";
   type Call = "strike" | "hold" | "lift" | "ban";
@@ -52,7 +53,7 @@
   }
   /** The button that opened the card, or the next one left when the press took it away. */
   const refocus = () => void tick().then(() =>
-    (tile?.querySelector<HTMLElement>(`[data-call=${call}]`) ?? tile?.querySelector("button") ?? tile)?.focus({ preventScroll: true }));
+    giveFocus(tile?.querySelector<HTMLElement>(`[data-call=${call}]`) ?? tile?.querySelector("button") ?? tile, { preventScroll: true }));
   function close() {
     reason = typed = "";
     days = "7";

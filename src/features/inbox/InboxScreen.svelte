@@ -14,6 +14,7 @@
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import InboxRow from "./InboxRow.svelte";
   import { notice, type InboxPage, type InboxFilter } from "./rows.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type More = "idle" | "loading" | "failed";
   let { inbox = null, state: view, filter = "everything", more = "idle", onback, onalerts, onfilter, onretry }: {
@@ -75,7 +76,7 @@
     } finally {
       pending = undefined;
       await tick();
-      screen?.querySelector<HTMLElement>('[aria-pressed="true"], [role=alert] button')?.focus();
+      giveFocus(screen?.querySelector<HTMLElement>('[aria-pressed="true"], [role=alert] button'));
     }
   }
 
@@ -102,7 +103,7 @@
       status = "idle";
       await tick();
       const first = screen?.querySelectorAll("li")[start];
-      (first?.querySelector("a") ?? first)?.focus();
+      giveFocus(first?.querySelector("a") ?? first);
     } catch (error) {
       if (signal.aborted || initial !== pageKey) return;
       status = error instanceof Error && error.name === "AbortError" ? "idle" : "failed";

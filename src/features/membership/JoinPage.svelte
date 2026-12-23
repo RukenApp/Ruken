@@ -15,6 +15,7 @@
   import JoinFrame from "./JoinFrame.svelte";
   import PlanPicker from "./PlanPicker.svelte";
   import WhatYouGet from "./WhatYouGet.svelte";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { next, clips, onback, signedOut = false, member = false, game = null, asking = false, sample }: {
     next: string; onback: () => void; clips: WallClip[]; signedOut?: boolean; member?: boolean; game?: Game; asking?: boolean;
@@ -56,7 +57,7 @@
       phase = "offline";
     }
     await tick();
-    actions?.querySelector("button")?.focus();
+    giveFocus(actions?.querySelector("button"));
   }
 
   function account(path: "/sign-in" | "/sign-up") {
