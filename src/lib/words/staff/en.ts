@@ -82,8 +82,7 @@ export const words = {
     line: "Type the 6 numbers from the code app on your phone.", code: "The 6 numbers",
     who: "signed in with your phone and password",
     not: (name: string) => `Not ${name}? Sign out`, busy: "Signing in…",
-    // The text itself is off until the owner's card, and this line shows only while it is on.
-    newDevice: "New phone or computer? We text you when someone signs in from one.",
+    // The text itself is off until the owner's card.
     text: "Someone signed in to Ruken staff as you on a new phone or computer. Not you? Tell a Lead now.",
     setUp: {
       welcome: (name: string) => `Welcome to Ruken staff, ${name}`, title: "Set up your code app",
