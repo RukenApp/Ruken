@@ -82,7 +82,7 @@ test("a person puts a hidden post back", async ({ page }, info) => {
 });
 
 test("a maker asks a person to look again at new files the AI sent back", async ({ page }, info) => {
-  const fixture = await studio(page, info, "896"), { db, slug, button } = fixture;
+  const fixture = await studio(page, info, "943"), { db, slug, button } = fixture;
   try {
     const { base, pull: { gameId } } = await completeGame(page, fixture);
     const at = new Date("2001-02-03T04:05:06Z");
