@@ -108,13 +108,29 @@ it("has words for every reason staff can give, and says the plain one for a reas
   for (const odd of ["new_reason", "constructor"]) expect(why(odd)).toBe("Why: something we don't allow.");
 });
 
+it("gives a kind it doesn't know a plain row, so the rest of the inbox still shows", () => {
+  for (const odd of ["new_kind", "constructor"])
+    expect(view({ kind: "moderation", extra: { told: odd as never, reason: "spam", banner: true } })).toMatchObject({
+      title: "There's news from Ruken", line: undefined, href: null, icon: "info" });
+});
+
+it("says good news and bad apart, and a banner from a photo", () => {
+  const see = (told: string, banner?: boolean) => view({ kind: "moderation", extra: { told: told as never, banner } });
+  for (const bad of ["page_taken_down", "picture_refused", "link_refused", "post_hidden", "message_taken_down", "strike", "hold", "appeal_kept"])
+    expect(see(bad).icon, bad).toBe("info");
+  for (const good of ["page_back", "picture_back", "link_back", "post_back", "hold_lifted", "appeal_changed"]) expect(see(good).icon, good).toBe("check");
+  expect([see("picture_refused").title, see("picture_refused", true).title]).toEqual(["We couldn't use your new picture", "We couldn't use your new banner"]);
+  expect([see("picture_back").title, see("picture_back", true).title]).toEqual(["Your new picture is up", "Your new banner is up"]);
+});
+
 // The notice leads to that page, so the two may never give two reasons for one decision.
 it("says why a page, a picture or a link went in the words on the person's own page", () => {
   const { takenDown, checks } = pickProfileWords();
   for (const [told, reasons, given] of [["page_taken_down", takenDown.reasons, Object.keys(takenDown.reasons)],
     ["picture_refused", checks.pictureReasons, REFUSAL_REASONS], ["link_refused", checks.linkReasons, REFUSAL_REASONS]] as const) {
-    for (const reason of given) expect(view({ kind: "moderation", extra: { told, reason } }).line).toBe(reasons[reason as "other"]);
-    expect(view({ kind: "moderation", extra: { told, reason: "new_reason" } }).line).toBe(reasons.other);
+    const line = (reason: string) => "Why: " + reasons[reason as "other"] + (told === "picture_refused" ? " You can pick another." : "");
+    for (const reason of given) expect(view({ kind: "moderation", extra: { told, reason } }).line).toBe(line(reason));
+    expect(view({ kind: "moderation", extra: { told, reason: "new_reason" } }).line).toBe(line("other"));
     expect(Object.keys(reasons)).toEqual(expect.arrayContaining([...given]));
   }
 });

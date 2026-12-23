@@ -169,11 +169,11 @@ function studioNotices(userId: string, now: Date) {
 export async function studioInboxCount(userId: string, clock = systemClock) {
   const now = new Date(clock.epochMs());
   const [count] = await prisma().$queryRaw<{ n: number }[]>(sql`
-    SELECT count(*)::int + (SELECT count(*)::int FROM (${studioNotices(userId, now)}) n WHERE fresh) AS n
-    FROM (${studioRows(userId, now)}) r
-    LEFT JOIN "InboxState" s ON s."userId" = ${userId}
-    WHERE needs OR at > coalesce(s."studioSeenAt", 'epoch')`);
-  return count!.n;
+    SELECT (SELECT count(*)::int FROM (${studioNotices(userId, now)}) n WHERE fresh)
+      + (SELECT count(*)::int FROM (${studioRows(userId, now)}) r WHERE needs OR at > coalesce(s."studioSeenAt", 'epoch')) AS n
+    FROM "User" u LEFT JOIN "InboxState" s ON s."userId" = u.id
+    WHERE u.id = ${userId} AND u.status = 'active'`);
+  return count?.n ?? 0;
 }
 
 type ListOptions = { show?: Show; cursor?: Pick<StudioRow, "at" | "id"> | null; clock?: Clock };
@@ -181,7 +181,7 @@ export async function forMaker(userId: string, { show = "everything", cursor, cl
   const now = new Date(clock.epochMs());
   const before = cursor ? sql`AND (at, id) < (${new Date(cursor.at)}, ${cursor.id})` : Prisma.empty;
   type Row = Omit<StudioRow, "at"> & { at: Date };
-  // They are news, and stay above the rows, so only the first page has them.
+  // They are news, in a panel of their own, so only the first page has them.
   const [maker, records, told] = await Promise.all([
     prisma().user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, makerPage: { select: { name: true } } } }),
     prisma().$queryRaw<Row[]>(sql`

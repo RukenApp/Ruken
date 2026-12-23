@@ -145,7 +145,7 @@ test("a page left up tells the reporter", async ({ page }, info) => {
     await checkPage(page);
     await card.getByRole("button", { name: "Leave it up", exact: true }).click();
     await waitForState(room, "done");
-    await expect(room.getByRole("status")).toHaveText("Left up. We told the people who reported it.");
+    await expect(room.getByRole("status")).toHaveText("It doesn't break our rules. We told the people who reported it.");
     expect(await moss.lines()).toEqual([{ action: "report.page.leave_up", actorId: id }]);
     expect(await moss.heard()).toEqual([{ kind: "page_report_left_up", reason: null }]);
     expect(await moss.told()).toEqual([]);

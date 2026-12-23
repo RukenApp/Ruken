@@ -275,17 +275,25 @@ export async function sweepCommands(clock = systemClock) {
   const now = clock.epochMs();
   const old = { lt: new Date(now - 90 * 86_400_000) };
   await prisma().reportOutcome.deleteMany({ where: { decidedAt: old } });
-  await prisma().moderationNotice.deleteMany({ where: { at: old } });
+  await inBatches(() => prisma().$executeRaw`
+    DELETE FROM "ModerationNotice" WHERE id IN (
+      SELECT id FROM "ModerationNotice" WHERE at < ${old.lt} ORDER BY at LIMIT ${BATCH} FOR UPDATE SKIP LOCKED
+    )`);
   const before = new Date(now - 86_400_000);
-  let removed = 0;
-  for (;;) {
-    const count = await prisma().$executeRaw`
-      DELETE FROM "CommandReceipt" WHERE "madeAt" < ${before} AND ("userId", id) IN (
-        SELECT "userId", id FROM "CommandReceipt" WHERE "madeAt" < ${before}
-        ORDER BY "madeAt" LIMIT 500 FOR UPDATE SKIP LOCKED
-      )`;
+  return inBatches(() => prisma().$executeRaw`
+    DELETE FROM "CommandReceipt" WHERE "madeAt" < ${before} AND ("userId", id) IN (
+      SELECT "userId", id FROM "CommandReceipt" WHERE "madeAt" < ${before}
+      ORDER BY "madeAt" LIMIT ${BATCH} FOR UPDATE SKIP LOCKED
+    )`);
+}
+
+const BATCH = 500;
+/** Runs a delete of at most a batch until one comes back short, so no one statement holds many rows. */
+async function inBatches(run: () => Promise<number>) {
+  for (let removed = 0; ;) {
+    const count = await run();
     removed += count;
-    if (count < 500) return removed;
+    if (count < BATCH) return removed;
   }
 }
 
