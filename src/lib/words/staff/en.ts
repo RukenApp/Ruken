@@ -208,7 +208,7 @@ export const words = {
   finding: {
     title: "What our AI found", sure: "Sure", fairly: "Fairly sure", unsure: "Not sure", wasnt: "AI wasn't sure",
     saw: "What it saw", would: "What it would do", advice: "This is advice. You decide.", from: "In the record.",
-    does: { fine: "Leave it", no: "Take it down", unsure: "Ask a person" },
+    does: { fine: "Leave it up", no: "Take it down", unsure: "Ask a person" },
     game: { fine: "Let it in", no: "Send it back", unsure: "Ask a person" },
     media: { fine: "Let it show", no: "Keep it out", unsure: "Ask a person" },
     off: "Our AI hasn't looked", offLine: "Ruken AI is resting, so this one is yours to decide.",
@@ -336,7 +336,7 @@ export const words = {
     showAll: "Let them all show", keepAll: "Keep them all out",
     allShown: (n: number) => n === 1 ? "1 is showing. We told its owner." : `${n} are showing. We told their owners.`,
     allKept: (n: number) => n === 1 ? "1 kept out. We told its owner why." : `${n} kept out. We told their owners why.`,
-    keepHidden: "Keep it hidden", putBack: "Put it back", hidden: "It stays hidden. We told the people who reported it.", putBackDone: "It's back up. We told them.",
+    keepHidden: "Keep it hidden", putBack: "Put it back", hidden: "It stays hidden. We told the people who reported it.", putBackDone: "It's back up. We told the person who wrote it.",
     hiddenBy: "Hidden by our AI until a person looks",
   },
   // The Owner's own room. Ruken sends no report: a person makes it.
