@@ -2,13 +2,13 @@ import type { Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
-import type { Decider, HiddenResult, Whose } from "../../actions/actions.ts";
+import type { Decider, HiddenResult } from "../../actions/actions.ts";
 import { appendRecord, recordAiCall, tell, type NewAiCall } from "../../record/record.ts";
-import { decideHiddenReview, hideReview, whoseReview } from "../../reviews/reviews.ts";
-import { decideHiddenTalk, hideTalk, whosePost } from "../../talks/talks.ts";
+import { decideHiddenReview, hideReview, whoseReviews } from "../../reviews/reviews.ts";
+import { decideHiddenTalk, hideTalk, whosePosts } from "../../talks/talks.ts";
 import { hidesFor } from "../finding.ts";
 import type { PostKind } from "../views.ts";
-import type { OpenCase } from "./reads.ts";
+import { hiddenIds, type OpenCase } from "./reads.ts";
 
 type Tx = Prisma.TransactionClient;
 type Finding = Pick<Extract<NewAiCall, { port: "decisions" | "pictures" | "links" }>, "verdict" | "sure" | "costMicros"> & { saw: string };
@@ -17,11 +17,8 @@ type Finding = Pick<Extract<NewAiCall, { port: "decisions" | "pictures" | "links
 export const isOn = async (name: "ai_game_check" | "ai_auto_hide", db: Tx = prisma()) =>
   !(await db.staffSwitch.findUnique({ where: { name }, select: { off: true } }))?.off;
 
-const isReview = (kind: PostKind) => kind === "review" || kind === "answer";
+const isReview = (kind: PostKind): kind is "review" | "answer" => kind === "review" || kind === "answer";
 const talkOf = (kind: PostKind, id: string) => kind === "talk" ? { talkId: id } : { replyId: id };
-/** Everyone a post is about, from the feature that keeps it. */
-export const whoseHidden = (kind: PostKind, id: string): Promise<Whose> =>
-  isReview(kind) ? whoseReview(kind as "review" | "answer", id) : whosePost(talkOf(kind, id));
 
 const TURN = "api:staff-ai";
 /**
@@ -39,42 +36,52 @@ export async function inTurn<T>(clock: Clock, work: () => Promise<T>): Promise<T
 
 /**
  * Keeps what the AI answered about one case, with its line. What it was asked is not kept. A reported post it is sure is bad is
- * hidden in the same moment, until a person looks. Answers whether it hid one.
+ * then hidden until a person looks. That is a step of its own, so the call and its cost stay when it goes wrong, and the case
+ * waits for a person. Answers whether it hid one.
  */
-export const keepFinding = ({ purpose, kind, id, since }: Pick<OpenCase, "purpose" | "kind" | "id" | "since">, adapter: string, found: Finding, at: Date) =>
-  prisma().$transaction(async tx => {
-    const { verdict, sure, saw, costMicros } = found, about = { subjectKind: kind, subjectId: id };
-    const aiCallId = await recordAiCall(tx, { at, port: "decisions", adapter, purpose, ...about, verdict, sure, costMicros, answer: saw || undefined });
-    await appendRecord(tx, { actor: "ai", at, action: "ai.decide", room: purpose === "game" ? "games" : "reports", ...about, aiCallId });
-    const reason = hidesFor(purpose, found), post = kind as PostKind;
-    if (!reason || !await isOn("ai_auto_hide", tx)) return false;
-    const userId = isReview(post) ? await hideReview(tx, post as "review" | "answer", id, since, reason, at) : await hideTalk(tx, talkOf(post, id), since, reason, at);
+export async function keepFinding({ purpose, kind, id, since }: Pick<OpenCase, "purpose" | "kind" | "id" | "since">, adapter: string, found: Finding, at: Date): Promise<boolean> {
+  const { verdict, sure, saw, costMicros } = found, about = { subjectKind: kind, subjectId: id };
+  const aiCallId = await prisma().$transaction(async tx => {
+    const callId = await recordAiCall(tx, { at, port: "decisions", adapter, purpose, ...about, verdict, sure, costMicros, answer: saw || undefined });
+    await appendRecord(tx, { actor: "ai", at, action: "ai.decide", room: purpose === "game" ? "games" : "reports", ...about, aiCallId: callId });
+    return callId;
+  });
+  const reason = hidesFor(purpose, found), post = kind as PostKind;
+  return !!reason && await prisma().$transaction(async tx => {
+    if (!await isOn("ai_auto_hide", tx)) return false;
+    const userId = isReview(post) ? await hideReview(tx, post, id, since, reason, at) : await hideTalk(tx, talkOf(post, id), since, reason, at);
     if (!userId) return false;
     await tx.heldPost.create({ data: { kind: post, postId: id, aiCallId, hiddenAt: at } });
     await appendRecord(tx, { actor: "system", at, action: "post.hide", room: "held", ...about, aiCallId, detail: { reason } });
     await tell(tx, { userId, kind: "post_hidden", reason, at });
     return true;
   });
+}
 
 /** The most hidden posts one look at Held shows. */
 const MOST_HIDDEN = 100;
 const hidden = { hiddenAt: true, hiddenById: true, user: { select: { name: true } } } as const, written = { ...hidden, words: true } as const;
 const on = { select: { name: true } } as const;
 
-/** The posts the AI hid and nobody has decided, the longest wait first. One its writer has deleted since is left out. */
+/** The posts the AI hid and nobody has decided, the longest wait first, each with everyone it is about. One its writer has deleted since is left out. */
 export async function hiddenPosts() {
-  const rows = await prisma().heldPost.findMany({ where: { decidedAt: null }, orderBy: [{ hiddenAt: "asc" }, { id: "asc" }], take: MOST_HIDDEN,
+  const rows = await prisma().heldPost.findMany({ where: { id: { in: (await hiddenIds(MOST_HIDDEN)).map(({ id }) => id) } }, orderBy: [{ hiddenAt: "asc" }, { id: "asc" }],
     select: { id: true, kind: true, postId: true, aiCallId: true, hiddenAt: true } });
   const ids = (...kinds: PostKind[]) => ({ id: { in: rows.filter(({ kind }) => kinds.includes(kind)).map(({ postId }) => postId) } });
   const reviews = await prisma().playerReview.findMany({ where: ids("review", "answer"), select: { id: true, ...written, game: on, answer: { select: written } } });
   const talks = await prisma().talk.findMany({ where: ids("talk"), select: { id: true, ...hidden, title: true, body: true, game: on } });
   const replies = await prisma().talkReply.findMany({ where: ids("reply"), select: { id: true, ...written, talk: { select: { game: on } } } });
+  const posts = rows.map(({ kind, postId: id }) => ({ kind, id }));
+  const whose = new Map([...await whoseReviews(posts.flatMap(({ kind, id }) => isReview(kind) ? [{ kind, id }] : [])),
+    ...await whosePosts(posts.flatMap(({ kind, id }) => isReview(kind) ? [] : [{ kind, id }]))]);
   return rows.flatMap(({ kind, postId, ...row }) => {
     const review = reviews.find(({ id }) => id === postId), talk = talks.find(({ id }) => id === postId), reply = replies.find(({ id }) => id === postId);
     const post = kind === "review" ? review : kind === "answer" ? review?.answer && { ...review.answer, game: review.game }
       : kind === "talk" ? talk && { ...talk, words: talk.body } : reply && { ...reply, game: reply.talk.game };
-    return post?.hiddenAt && !post.hiddenById
-      ? [{ ...row, kind, postId, name: post.user.name, game: post.game.name, title: kind === "talk" ? talk!.title : null, words: post.words }] : [];
+    const people = whose.get(kind + " " + postId);
+    // Each is read on its own, so one deleted or decided in between is left out here.
+    return people && post?.hiddenAt && !post.hiddenById
+      ? [{ ...row, kind, whose: people, name: post.user.name, game: post.game.name, title: kind === "talk" ? talk!.title : null, words: post.words }] : [];
   });
 }
 
@@ -84,7 +91,7 @@ export const decideHidden = (id: string, by: Decider, keep: boolean, at: Date) =
   const row = await tx.heldPost.findUnique({ where: { id }, select: { kind: true, postId: true, decidedAt: true } });
   if (!row || row.decidedAt) return "gone";
   const { kind, postId } = row;
-  const result = isReview(kind) ? await decideHiddenReview(tx, by, kind as "review" | "answer", postId, keep, at) : await decideHiddenTalk(tx, by, talkOf(kind, postId), keep, at);
+  const result = isReview(kind) ? await decideHiddenReview(tx, by, kind, postId, keep, at) : await decideHiddenTalk(tx, by, talkOf(kind, postId), keep, at);
   if (typeof result === "string") return result;
   await tx.heldPost.update({ where: { id }, data: { decision: keep ? "kept_hidden" : "put_back", decidedAt: at, decidedById: by.actorId } });
   if (!keep) await tell(tx, { userId: result.writer, kind: "post_back", at });

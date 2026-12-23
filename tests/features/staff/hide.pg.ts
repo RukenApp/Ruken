@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, MEMBERS, REVIEWS, seed } from "../../../scripts/seed-preview.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
-import { decideHidden } from "../../../src/features/staff/repository.ts";
+import { decideHidden, waitingCounts } from "../../../src/features/staff/repository.ts";
 import type { HeldQueue } from "../../../src/features/staff/rooms/held.browser.ts";
 import { heldQueue, lookAtCases, staffLoad } from "../../../src/features/staff/staff.ts";
 import { moderateReview, reviewRepository } from "../../../src/features/reviews/reviews.ts";
@@ -21,9 +21,9 @@ const BAD = "Free coins. [clearly bad: scam]";
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
 let database: TestDatabase, db: TestDatabase["prisma"];
 
-async function inside<T>(work: () => Promise<T>): Promise<T> {
+async function inside<T>(work: () => Promise<T>, client: unknown = db): Promise<T> {
   let answer: T;
-  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
+  await databasePerRequest(() => client as typeof db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
   return answer!;
 }
 const look = (decisions: Decisions = createFakeDecisions()) => inside(() => lookAtCases({ ai: { decisions, writer: createOffWriter() } }));
@@ -55,6 +55,10 @@ async function hide(kind: Kind) {
   expect(rows).toHaveLength(1);
   return rows[0]!;
 }
+const thinking = (meanwhile: () => Promise<unknown>): Decisions => ({ name: "fake", decide: async ask => { await meanwhile(); return createFakeDecisions().decide(ask); } });
+/** What waits in Held, as Rae sees it. */
+const queue = (query = "", client?: unknown) => inside(() => staffLoad({ params: {}, locals: { root: { files: new MemoryFileStore(), play: {} }, viewer: { userId: rae }, staff: { userId: rae, job: "checker", ticks: [] } } } as never, "reports",
+  access => heldQueue(access, new URL("https://example.test/staff/held" + query))), client) as Promise<HeldQueue>;
 const decide = (id: string, keep: boolean, who = rae) => inside(() => decideHidden(id, pressBy(who), keep, new Date()));
 
 beforeAll(async () => {
@@ -117,6 +121,17 @@ describe.each(kinds)("a clearly bad %s somebody reported", kind => {
     expect(await decide(id, false)).toBe("gone");
   });
 
+  it("stays up when a person left it up while the AI was thinking, though it was reported again", async () => {
+    await post.say(BAD);
+    await post.report();
+    expect(await look(thinking(async () => {
+      for (const table of [db.reviewReport, db.talkReport] as { deleteMany(): Promise<unknown> }[]) await table.deleteMany();
+      await post.report();
+      for (const table of [db.reviewReport, db.talkReport] as { updateMany(change: object): Promise<unknown> }[]) await table.updateMany({ data: { madeAt: new Date() } });
+    }))).toBe(1);
+    expect([(await post.read()).hiddenAt, await held(), await reports()]).toEqual([null, [], 1]);
+  });
+
   it("stays hidden when a person keeps it so, as if they took it down", async () => {
     const { id } = await hide(kind);
     expect(await decide(id, true)).toEqual({ writer });
@@ -163,7 +178,6 @@ it("hides no page, game or help answer, however sure it is", async () => {
 });
 
 it("leaves a post alone when its words changed, or a person took it down, while the AI was thinking", async () => {
-  const thinking = (meanwhile: () => Promise<unknown>): Decisions => ({ name: "fake", decide: async ask => { await meanwhile(); return createFakeDecisions().decide(ask); } });
   await POSTS.review.say(BAD);
   await POSTS.review.report();
   await look(thinking(() => POSTS.review.say("Sorry, I take it back.", new Date())));
@@ -211,10 +225,44 @@ it("gives two people deciding at once one answer, and puts back nothing a person
   expect((await POSTS.review.read()).hiddenById).toBe(rae);
 });
 
+it("keeps the call and what it cost when the hiding goes wrong, and goes on with the others", async () => {
+  for (const kind of ["review", "talk"] as const) { await POSTS[kind].say(BAD); await POSTS[kind].report(); }
+  await db.$executeRaw`ALTER TABLE "HeldPost" ADD CONSTRAINT "test_no_review" CHECK (kind <> 'review') NOT VALID`;
+  try {
+    await expect(look({ name: "fake", decide: async ask => ({ ...await createFakeDecisions().decide(ask), costMicros: 7 }) })).rejects.toThrow("went wrong for 1 of 2 cases");
+  } finally {
+    await db.$executeRaw`ALTER TABLE "HeldPost" DROP CONSTRAINT "test_no_review"`;
+  }
+  expect((await db.aiCall.findMany({ select: { costMicros: true } })).map(({ costMicros }) => Number(costMicros))).toEqual([7, 7]);
+  expect([(await POSTS.review.read()).hiddenAt, (await POSTS.talk.read()).hiddenAt]).toEqual([null, expect.any(Date)]);
+  expect(await notices()).toHaveLength(1);
+  // The review waits for a person, with what the AI said.
+  expect([await look(), (await held()).map(({ kind }) => kind)]).toEqual([0, ["talk"]]);
+});
+
+it("shows and counts the ones that wait, however many were deleted before them", async () => {
+  const before = (await inside(waitingCounts)).held;
+  const { id } = await hide("review");
+  await db.heldPost.createMany({ data: Array.from({ length: 130 }, (_, n) => ({ kind: (["review", "answer", "talk", "reply"] as const)[n % 4]!, postId: "gone" + n, aiCallId: "none", hiddenAt: ago(50) })) });
+  expect((await queue()).posts!.map(post => post.id)).toEqual([id]);
+  expect((await inside(waitingCounts)).held).toBe(before + 1);
+});
+
+it("leaves out one deleted while the list was being read", async () => {
+  await hide("answer");
+  expect((await queue()).posts).toHaveLength(1);
+  const { reviewId, userId, words, madeAt, changedAt } = await db.reviewAnswer.findUniqueOrThrow({ where: { reviewId: review } });
+  const deleting = db.$extends({ query: { heldPost: { async findMany({ args, query }) {
+    const rows = await query(args);
+    await db.reviewAnswer.delete({ where: { reviewId } });
+    return rows;
+  } } } });
+  expect((await queue("", deleting)).posts).toEqual([]);
+  await db.reviewAnswer.create({ data: { reviewId, userId, words, madeAt, changedAt } });
+});
+
 it("lists them in Held with what the AI found, and leaves out one its writer deleted", async () => {
   const { id } = await hide("talk");
-  const queue = (query = "") => inside(() => staffLoad({ params: {}, locals: { root: { files: new MemoryFileStore(), play: {} }, viewer: { userId: rae }, staff: { userId: rae, job: "checker", ticks: [] } } } as never, "reports",
-    access => heldQueue(access, new URL("https://example.test/staff/held" + query)))) as Promise<HeldQueue>;
   const { name } = await db.user.findUniqueOrThrow({ where: { id: writer } });
   const row = { id, kind: "talk", name, game: GAMES[0].name, title: "Tips", words: BAD, since: expect.any(String), ai: { state: "sure", verdict: "no", saw: "scam" }, own: null };
   expect((await queue()).posts).toEqual([row] as never);

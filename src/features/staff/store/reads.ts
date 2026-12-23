@@ -142,15 +142,29 @@ export async function openCases({ games }: { games: boolean }): Promise<OpenCase
   return found.flat().sort((a, b) => a.waitingSince.getTime() - b.waitingSince.getTime() || (a.id < b.id ? -1 : 1));
 }
 
+/**
+ * The posts the AI hid that still wait for a person, the longest wait first, and how many there are in all. A row stays open when
+ * its writer deletes the post, and then nothing waits.
+ */
+export const hiddenIds = (most: number) => prisma().$queryRaw<{ id: string; total: number }[]>`
+  SELECT h.id, count(*) OVER ()::int AS total FROM "HeldPost" h
+  LEFT JOIN "PlayerReview" r ON h.kind = 'review' AND r.id = h."postId"
+  LEFT JOIN "ReviewAnswer" a ON h.kind = 'answer' AND a."reviewId" = h."postId"
+  LEFT JOIN "Talk" t ON h.kind = 'talk' AND t.id = h."postId"
+  LEFT JOIN "TalkReply" p ON h.kind = 'reply' AND p.id = h."postId"
+  WHERE h."decidedAt" IS NULL AND coalesce(r."hiddenAt", a."hiddenAt", t."hiddenAt", p."hiddenAt") IS NOT NULL
+    AND coalesce(r."hiddenById", a."hiddenById", t."hiddenById", p."hiddenById") IS NULL
+  ORDER BY h."hiddenAt", h.id LIMIT ${most}`;
+
 /** What waits for a person in each room, as plain counts. */
 export async function waitingCounts() {
   const [games, pages, gameReports, reviews, talks, messages, checks, posts] = await Promise.all([
     prisma().game.count({ where: { state: { in: ["waiting", "live"] }, pendingSince: { not: null }, pendingPullId: { not: null } } }),
     prisma().pageReport.count(), prisma().gameReport.count(), prisma().reviewReport.count({ where: active }), prisma().talkReport.count({ where: active }),
     prisma().helpReport.count({ where: active }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] } } }),
-    prisma().heldPost.count({ where: { decidedAt: null } }),
+    hiddenIds(1),
   ]);
-  return { games, reports: pages + gameReports + reviews + talks + messages, held: checks + posts };
+  return { games, reports: pages + gameReports + reviews + talks + messages, held: checks + (posts[0]?.total ?? 0) };
 }
 
 /** One account in numbers: what is out, what was reported, and what was decided. */

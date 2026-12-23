@@ -4,7 +4,7 @@ import type { AppRoot } from "../../../lib/server/root.ts";
 import { aiBudget, blot, findingsOf, findingsOn, type AiAbout } from "../../record/record.ts";
 import { decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Seen } from "../finding.ts";
-import { hiddenPosts, inTurn, isOn, keepFinding, openCases, whoseHidden } from "../repository.ts";
+import { hiddenPosts, inTurn, isOn, keepFinding, openCases } from "../repository.ts";
 import type { HiddenPost } from "./held.browser.ts";
 import { ownFor } from "./record.ts";
 import type { Access } from "./shell.ts";
@@ -47,8 +47,8 @@ export async function seriousFirst<T extends object>(rows: T[], aboutOf: (row: T
 /** What the AI hid until a person looks. */
 export async function hiddenQueue(access: Pick<Access, "staff" | "power">): Promise<HiddenPost[]> {
   const rows = await hiddenPosts(), found = new Map((await findingsOf(rows.map(({ aiCallId }) => aiCallId))).map(said => [said.callId, viewOf(said)]));
-  return Promise.all(rows.map(async ({ aiCallId, postId, hiddenAt, ...row }) =>
-    ({ ...row, since: hiddenAt.toISOString(), ai: found.get(aiCallId), own: await ownFor(access, await whoseHidden(row.kind, postId)) })));
+  return Promise.all(rows.map(async ({ aiCallId, whose, hiddenAt, ...row }) =>
+    ({ ...row, since: hiddenAt.toISOString(), ai: found.get(aiCallId), own: await ownFor(access, whose) })));
 }
 
 const AN_HOUR = 50, AT_ONCE = 5;
