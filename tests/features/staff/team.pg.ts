@@ -4,6 +4,7 @@ import { may, rolesOf, type StaffJob, type Tick } from "../../../src/features/st
 import { addPerson, aloneWith, teamMember } from "../../../src/features/staff/repository.ts";
 import type { PersonView, TeamView } from "../../../src/features/staff/rooms/people.browser.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
+import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { openDoor, origin, type Door } from "./door.ts";
 
@@ -19,8 +20,10 @@ beforeEach(async () => {
   door = await openDoor(database);
   await door.person("owner", { job: "owner", app: true });
   await door.person("lead", { job: "lead", app: true });
-  for (const [userId, job] of [["owner", "owner"], ["lead", "lead"]] as const)
+  for (const [userId, job] of [["owner", "owner"], ["lead", "lead"]] as const) {
     await db.staffAssignment.createMany({ data: rolesOf(job).map(role => ({ userId, role })) });
+    await atWork(db, userId, job);
+  }
 });
 
 type By = { id: string; job: StaffJob; ticks?: Tick[] };
@@ -28,7 +31,7 @@ const owner: By = { id: "owner", job: "owner" }, lead: By = { id: "lead", job: "
 const eventOf = ({ id, job, ticks = [] }: By, method: string, params: object, body?: object, key: string = crypto.randomUUID()) => {
   const url = new URL(origin), request = new Request(url, body && { method, body: JSON.stringify(body),
     headers: { origin, "content-type": "application/json", "Idempotency-Key": key } });
-  return { request, url, params, locals: { root: door.root, viewer: { userId: id, ageBand: "adult" }, staff: { userId: id, job, ticks, firstWeek: false, solo: true } } } as never;
+  return { request, url, params, locals: { root: door.root, viewer: { userId: id, ageBand: "adult" }, staff: { userId: id, sessionId: id + "-staff", job, ticks, firstWeek: false, solo: true } } } as never;
 };
 const add = async (by: By, account: string, job: string, key?: string) => {
   const { POST } = await import("../../../src/routes/api/staff/people/+server.ts");
@@ -172,6 +175,33 @@ it("adds nobody twice, and sends someone who left to Put them back", async () =>
   await change(owner, "kai", { do: "end", reason: "changed" });
   expect((await says(await add(owner, "kai", "help")))[1]).toStartWith("They were on staff before.");
   expect(await linesOf("kai")).toEqual(["staff.add", "staff.end"]);
+});
+
+it("shows nothing of the team to someone taken off staff who sends a press again", async () => {
+  await door.person("kai");
+  const [added, changed] = [crypto.randomUUID(), crypto.randomUUID()], order = { do: "job", job: "money", version: "" };
+  const lose = () => db.staffMember.update({ where: { userId: "lead" }, data: { endedAt: new Date() } });
+  expect((await add(lead, "kai", "help", added)).status).toBe(200);
+  order.version = await versionOf("kai");
+  expect((await change(lead, "kai", order, changed)).status).toBe(200);
+  await lose();
+  for (const again of [await add(lead, "kai", "help", added), await change(lead, "kai", order, changed)])
+    expect([again.status, await again.text()]).toEqual([404, ""]);
+  // A key that made another press shows nothing either.
+  expect(await (await change(lead, "kai", { ...order, job: "checker" }, changed)).text()).toBe("");
+  await atWork(db, "lead", "lead");
+  expect([(await add(lead, "kai", "help", added)).status, (await change(lead, "kai", order, changed)).status]).toEqual([200, 200]);
+});
+
+it("lets the Owner take a Lead off staff while that Lead presses on someone else", async () => {
+  await door.person("kai", { job: "help" });
+  for (let n = 0; n < 4; n++) {
+    await atWork(db, "kai", "help");
+    await atWork(db, "lead", "lead");
+    const answers = await Promise.all([change(owner, "lead", { do: "end", reason: "left" }), change(lead, "kai", { do: "tick", tick: n % 2 ? "money" : "record", on: true })]);
+    expect(answers[0].status).toBe(200);
+    expect([200, 404]).toContain(answers[1].status);
+  }
 });
 
 it("refuses a change about a page that has moved on, and one that changes nothing", async () => {

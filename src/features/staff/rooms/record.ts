@@ -6,7 +6,7 @@ import { GameError } from "../../games/games.ts";
 import { empty, ownOf, type Decider, type Own, type Whose } from "../../actions/actions.ts";
 import { may, type Power } from "../jobs.ts";
 import { codesFor, fileOf, LONGEST_SEARCH, MOST_SAVED, type RecordView, type RoomLine } from "../record-lines.ts";
-import { aloneWith, called, gamesOf, keepSaved, searchLimit } from "../repository.ts";
+import { aloneWith, called, gamesOf, keepSaved, searchLimit, stillOnStaff } from "../repository.ts";
 import { noStore, type Access, type PressRun } from "./shell.ts";
 
 /** Taking a game down is one press at two addresses, so whoever holds the power of either could do it. */
@@ -19,7 +19,7 @@ const byline = ({ staff }: Pick<Access, "staff">): Press => ({ actorId: staff.us
  * ones that let someone else make this press.
  */
 export const pressOf = (access: Pick<Access, "staff" | "power">, powers: readonly Power[] = [access.power]): Decider =>
-  ({ ...byline(access), alone: (whose, tx) => aloneWith(powers, whose, tx) });
+  ({ ...byline(access), still: tx => stillOnStaff(tx, access.staff), alone: (whose, tx) => aloneWith(powers, whose, tx) });
 /** Why a page has no buttons for this person, or null when they may decide. The press asks again. */
 export async function ownFor({ staff, power }: Pick<Access, "staff" | "power">, whose: Whose, powers: readonly Power[] = [power]): Promise<Own> {
   const own = ownOf(whose, staff.userId);
@@ -110,8 +110,9 @@ export const saveRecord: PressRun = async (access, { show, search = "", first, l
   if (lines[count - 1]?.id !== last) throw new GameError(w.record.moved, 409);
   const file = fileOf(await roomLines(lines.slice(0, count)), w), at = new Date(systemClock.epochMs());
   // What was searched for can be a name, so the line says only that there was a search.
-  await keepSaved({ actor: "person", ...byline(access), at, action: "record.save", room: "record",
+  const kept = await keepSaved(access.staff, { actor: "person", ...byline(access), at, action: "record.save", room: "record",
     detail: { lines: count, searched: !!ask.search, ...(ask.show && { show: ask.show }) } });
+  if (!kept) return empty(404);
   return new Response(file, { headers: { "content-type": "text/csv; charset=utf-8",
     "content-disposition": `attachment; filename="${w.record.file(chicagoDayOf(at.getTime()))}"` } });
 };
