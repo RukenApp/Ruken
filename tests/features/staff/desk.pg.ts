@@ -150,13 +150,17 @@ it("takes one question of up to 500 letters, and 30 in an hour", async () => {
   expect((await ask("read_only", "Any news?", { port })).status).toBe(200);
 });
 
-it("keeps nothing for somebody taken off staff while the AI was reading", async () => {
-  const before = [(await kept()).length, (await lines()).length];
+it("keeps only what it cost for somebody taken off staff while the AI was reading", async () => {
+  const spent = async () => (await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).spentMicros;
+  const before = [(await kept()).length, (await lines()).length] as const, cost = await spent();
   const port: Writer = { name: "fake", write: async () => {
     await db.staffMember.update({ where: { userId: "job-read_only" }, data: { endedAt: new Date() } });
-    return { words: "Too late.", looked: [], costMicros: 0 };
+    return { words: "Too late.", looked: [], costMicros: 1300 };
   } };
   const response = await ask("read_only", "Any news?", { port });
   expect([response.status, await response.text()]).toEqual([404, ""]);
-  expect([(await kept()).length, (await lines()).length]).toEqual(before);
+  // No words are kept and no line is written, but the money is spent, so the month still counts it.
+  expect([(await kept()).length, (await lines()).length]).toEqual([before[0] + 1, before[1]]);
+  expect((await kept())[0]).toMatchObject({ askedById: "job-read_only", question: null, answer: null, costMicros: 1300n });
+  expect(await spent() - cost).toBe(1300n);
 });

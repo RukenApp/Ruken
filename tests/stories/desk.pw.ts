@@ -57,6 +57,41 @@ for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]]
     expect([seen.size > 12, covered]).toEqual([true, []]);
   });
 
+test("the Ask box comes before This morning", async ({ page }) => {
+  await open(page, "Desk morning");
+  expect(await page.evaluate(() => {
+    const ask = document.querySelector("[data-ask-ai]")!, morning = document.querySelector("[data-morning]")!;
+    return !!(ask.compareDocumentPosition(morning) & Node.DOCUMENT_POSITION_FOLLOWING);
+  })).toBe(true);
+});
+
+for (const [width, height] of [[360, 640], [844, 390], [667, 330]] as const)
+  test(`the message after a refund covers no control that takes the focus at ${width}x${height}`, async ({ page }) => {
+    await page.route("**/api/staff/asks/*", (route) => route.fulfill({ json: { standing: null, refund: { open: true, may: true, last: null, step: null, given: null, ask: null, waits: null } } }));
+    await open(page, "Desk refund yes", width, height);
+    // The message stays for the whole walk.
+    await page.addStyleTag({ content: ":root { --toast-stay: 60s !important; }" });
+    await page.getByRole("dialog").getByRole("button", { name: "Yes, refund it" }).click();
+    await expect(page.locator(".toast")).toHaveText("Refunded $9.99.");
+    for (const key of [tabKey(page), tabKey(page).replace("Tab", "Shift+Tab")]) {
+      const seen = new Set<string>(), covered = new Set<string>();
+      for (let i = 0; i < 24; i++) {
+        await page.keyboard.press(key);
+        const at = await page.evaluate(() => {
+          const on = document.activeElement!;
+          if (!on.closest("main")) return null;
+          const box = on.getBoundingClientRect(), top = document.querySelector("[data-staff-room] header")!.getBoundingClientRect();
+          return { name: on.textContent!.trim() || on.tagName, under: box.top < top.bottom - 1 || box.bottom > document.querySelector(".toast")!.getBoundingClientRect().top + 1 };
+        });
+        if (!at) continue;
+        seen.add(at.name);
+        if (at.under) covered.add(at.name);
+      }
+      expect(seen.size, key).toBeGreaterThan(3);
+      expect([...covered], key).toEqual([]);
+    }
+  });
+
 test("Check again says that it is reading", async ({ page }) => {
   await open(page, "SetUp up now");
   const again = page.getByRole("button", { name: "Check again" });
