@@ -1,14 +1,17 @@
 // Coverage reviewed 2026-12-18. Opening a country requires both vendors and owner approval.
 // https://docs.coinflow.cash/guides/checkout/payment-methods/supported-countries
 // https://www.twilio.com/docs/verify/verify-countries-and-regions-deliverability
+// A region may ask for an older age than MIN_AGE to make an account (Quebec, owner 2026-12-23).
 // Dialing and language data from mledoze/countries, ISO codes and subdivisions from pycountry.
+import { MIN_AGE } from "../../lib/account-rules.ts";
+
 export interface CountryEntry {
   code: string;
   name: string;
   dialing: string;
   open: boolean;
   subdivisionKind: "state" | "province" | "region" | null;
-  subdivisions?: readonly { code: string; name: string }[];
+  subdivisions?: readonly { code: string; name: string; minAge?: number }[];
   languages: readonly string[];
 }
 
@@ -82,7 +85,7 @@ export const COUNTRIES: readonly CountryEntry[] = [
     { code: "NU", name: "Nunavut" },
     { code: "ON", name: "Ontario" },
     { code: "PE", name: "Prince Edward Island" },
-    { code: "QC", name: "Quebec" },
+    { code: "QC", name: "Quebec", minAge: 14 },
     { code: "SK", name: "Saskatchewan" },
     { code: "YT", name: "Yukon" },
   ] },
@@ -340,4 +343,15 @@ export const OPEN_COUNTRIES = COUNTRIES.filter(country => country.open);
 
 export function countryOf(code: string): CountryEntry | null {
   return OPEN_COUNTRIES.find(country => country.code === code) ?? null;
+}
+
+/** How old someone who lives there must be to make an account. */
+export function minAgeIn(countryCode: string | null, regionCode: string | null): number {
+  const country = COUNTRIES.find(({ code }) => code === countryCode);
+  return country?.subdivisions?.find(({ code }) => code === regionCode)?.minAge ?? MIN_AGE;
+}
+
+/** Whether the youngest age depends on the region, so sign-up asks for it before it keeps or texts anything. */
+export function regionSetsAge(country: CountryEntry): boolean {
+  return !!country.subdivisions?.some(({ minAge }) => minAge !== undefined);
 }

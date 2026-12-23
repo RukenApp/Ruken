@@ -1,6 +1,6 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
-import type { RateLimiter, RateLimitRule } from "../../lib/server/rate-limit.ts";
+import { RATE_LIMIT_ROWS_KEPT_MS, type RateLimiter, type RateLimitRule } from "../../lib/server/rate-limit.ts";
 import { hashNumber } from "./phone.ts";
 
 // The rate limits that count per phone number. better-auth's own limiter keys every rule by client
@@ -149,6 +149,9 @@ export function authLimitsPlugin(options: AuthLimitsOptions): BetterAuthPlugin {
   const { limiter, secret, clientIpHeader } = options;
   return {
     id: "auth-number-limits",
+    // Limits nothing: it matches no path. better-auth deletes rows of the shared table that are older than the longest
+    // window in its settings, whoever wrote them, so a day is named here to keep our counters until their windows end.
+    rateLimit: [{ window: RATE_LIMIT_ROWS_KEPT_MS / 1000, max: 1, pathMatcher: () => false }],
     hooks: {
       before: [
         {
