@@ -105,6 +105,11 @@ async function refusesCommit(table: "StaffRecord" | "ChildSafetyCase", on: "INSE
   await db.$executeRawUnsafe(`CREATE CONSTRAINT TRIGGER no_commit AFTER ${on} ON "${table}" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (${when}) EXECUTE FUNCTION no_commit()`);
   return async () => { await db.$executeRaw`DROP FUNCTION no_commit() CASCADE`; };
 }
+/** The database itself refuses a change to a case, and says why. Prisma keeps its words in the cause and calls it a foreign key. */
+async function keeps(id: string, data: Parameters<typeof db.childSafetyCase.update>[0]["data"], what = "") {
+  const said = await db.childSafetyCase.update({ where: { id }, data }).then(() => null, (error: unknown) => error);
+  expect(said, what).toMatchObject({ meta: { driverAdapterError: { cause: { originalMessage: "ChildSafetyCase is kept" } } } });
+}
 const cleared = async () => (await lines("child_safety.clear")).map(({ subjectId }) => subjectId);
 const openCase = async (id: string) => (await room(ava, id) as { view: CaseView }).view;
 const cases = async () => (await room(ava) as { view: CaseList }).view.rows;
@@ -646,7 +651,7 @@ it("clears a wrong call 7 days after it and no sooner, by the hourly job alone, 
   expect([almost.facts, await bytesAt(row.lockedKey), await cleared()]).toEqual([row.facts, [...plain], []]);
   // The database's clock says when, so a job whose own runs ahead does nothing, and the database refuses the change by itself.
   await clearCase(row.id, files, new TestClock(new Date(Date.now() + DAY).toISOString()));
-  await expect((async () => { await db.childSafetyCase.update({ where: { id: row.id }, data: { facts: {} } }); })()).rejects.toThrow("ChildSafetyCase is kept");
+  await keeps(row.id, { facts: {} });
   expect([await caseOf(row.id), await bytesAt(row.lockedKey), await cleared()]).toEqual([almost, [...plain], []]);
 
   await passes(60_000, row.id);
@@ -678,7 +683,7 @@ it("clears nothing about a person while another case of theirs is open or report
     for (const { row } of [first, second]) await clearCase(row.id, files);
     expect([await both(), await cleared()], what).toEqual([before, []]);
     for (const { row } of [first, second, told]) expect(await bytesAt(row.lockedKey), what).toEqual([...plain]);
-    for (const { row } of [first, second]) await expect((async () => { await db.childSafetyCase.update({ where: { id: row.id }, data: { facts: {} } }); })(), what).rejects.toThrow("ChildSafetyCase is kept");
+    for (const { row } of [first, second]) await keeps(row.id, { facts: {} }, what);
   };
   await same("one is open");
   expect(await report(told.row.id)).toBe(204);
@@ -715,7 +720,7 @@ it("keeps everything about a picture that was locked twice while either lock sta
     await hourly();
     await clearCase(row.id, files);
     expect([(await caseOf(row.id)).facts, await bytesAt(row.lockedKey), await bytesAt(again.lockedKey), await bytesAt(key)], answered).toEqual([row.facts, [...plain], [...plain], null]);
-    await expect((async () => { await db.childSafetyCase.update({ where: { id: row.id }, data: { facts: {} } }); })()).rejects.toThrow("ChildSafetyCase is kept");
+    await keeps(row.id, { facts: {} });
   }
   expect(await cleared()).toEqual([]);
 });
@@ -778,7 +783,7 @@ it("never touches a wrong call from before this, whether the job runs or it is o
     expect([await report(row.id), await wrongCall(row.id)]).toEqual([409, 409]);
     // Nothing can give one a time to be cleared, or clear it without.
     for (const data of [{ facts: {} }, { clearsAt: sent }, { clearsAt: sent, facts: {} }, { clearsAt: new Date(Date.now() + 8 * DAY) }])
-      await expect((async () => { await db.childSafetyCase.update({ where: { id: row.id }, data }); })(), JSON.stringify(data)).rejects.toThrow("ChildSafetyCase is kept");
+      await keeps(row.id, data, JSON.stringify(data));
   }
   expect([await everything(), await cleared()]).toEqual([before, []]);
 });
