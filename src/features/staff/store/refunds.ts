@@ -17,23 +17,30 @@ const askAbout = (id: string) => ({ kind: "refund", subjectKind: "account", subj
  * it yet, so another payment's counts here. This payment's own was allowed when it started, and only has to be finished.
  */
 async function stepNow(db: Tx, by: Presser, about: string, payment: string | undefined, now: Date) {
-  const refundedAt = await lastDone(db, "refund.done", { kind: "account", id: about }), started = await refundsStarted(db, about);
+  const refundedAt = await lastDone(db, "refund.done", { kind: "account", id: about }), started = await refundsStarted(db, about), waits = started.length > 0;
   const mayRefund = may(by.job, by.ticks, "refund", { own: by.userId === about, job: null });
-  if (mayRefund && payment && started.includes(payment)) return { step: "refund" as const, refundedAt };
+  if (mayRefund && payment && started.includes(payment)) return { step: "refund" as const, refundedAt, waits };
   const step = refundStep({
     mayRefund, payments: 1 + started.length, refundedAt,
     mayAnswer: may(by.job, by.ticks, "refund_yes"),
     // Nobody answers their own ask or one about themselves, so neither of them is somebody else.
     alone: await aloneWith(["refund_yes"], { writer: about, reporters: [by.userId] }, db),
   }, now);
-  return { step, refundedAt };
+  return { step, refundedAt, waits };
 }
 
-/** Where one member's refunds stand for this person, with the last ask while it waits or was answered no. */
-export async function refundsNow(by: Presser, about: string, payment: string | undefined) {
-  const db = prisma(), { step, refundedAt } = await stepNow(db, by, about, payment, new Date(systemClock.epochMs()));
+/**
+ * Where one member's refunds stand for this person, with the last ask while it waits or was answered no, and a last try that the
+ * provider refused, whoever was there to hear it. `payment` is the newest that has not gone back.
+ */
+export async function refundsNow(by: Presser, about: string, payment: { id: string; paidAt: Date } | undefined) {
+  const db = prisma(), { step, refundedAt, waits } = await stepNow(db, by, about, payment?.id, new Date(systemClock.epochMs()));
   const last = await db.staffAsk.findFirst({ where: askAbout(about), orderBy: { askedAt: "desc" }, select: { answer: true, answeredById: true, answeredAt: true } });
   if (last?.answer === null) return { step, refundedAt, ask: { state: "waiting" as const, by: null, why: null } };
+  // Only while nothing came after it: another try, a refund that went, a no, or a new payment.
+  const refusedAt = waits ? null : await lastDone(db, "refund.refused", { kind: "account", id: about });
+  if (refusedAt && ![refundedAt, last?.answer === "no" ? last.answeredAt : null, payment?.paidAt].some(at => at && at >= refusedAt))
+    return { step, refundedAt, ask: { state: "refused" as const, by: null, why: null } };
   if (last?.answer !== "no" || refundedAt && last.answeredAt && refundedAt > last.answeredAt) return { step, refundedAt, ask: null };
   const who = last.answeredById && await db.user.findUnique({ where: { id: last.answeredById, status: { not: "deleted" } }, select: { name: true } });
   // What was said with a no is only in the record.

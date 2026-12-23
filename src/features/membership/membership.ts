@@ -32,8 +32,8 @@ export async function finishRefund(refunds: Refunds, chargeId: string, rows = me
   // `off` says no to everything, and its no would forget a refund that is on its way.
   const started = refunds.name === "off" ? null : await rows.startedRefund(chargeId);
   if (started) {
-    const { id, charge } = started, answer = await refunds.refund(charge.providerPaymentId, id);
-    await rows.keepRefund(id, charge.userId, answer !== "refused", new Date(clock.epochMs()));
+    const answer = await refunds.refund(started.charge.providerPaymentId, started.id);
+    await rows.keepRefund(started, answer !== "refused", new Date(clock.epochMs()));
   }
   return await rows.wentBack(chargeId) ? "refunded" : "refused";
 }
@@ -58,8 +58,8 @@ export function membershipOf(root: Pick<AppRoot, "auth" | "payments">, rows = me
       return left === 404 || "limited" in left ? left : { result: mineOf(left.row, +now, canRefund) };
     },
     /**
-     * Gives back the payment for the days they are in, and ends the membership. The server finds the payment. 409 when the
-     * provider says no, and nothing changed. Any other press that has nothing to give back answers with what is there.
+     * Gives back the payment for the days they are in, and ends the membership unless another payment covers them. The server finds
+     * the payment. 409 when the provider says no, and nothing changed. Any other press that has nothing to give back answers with what is there.
      */
     async refund(userId: string) {
       const asked = canRefund ? await rows.askRefund(userId, new Date(clock.epochMs())) : { chargeId: null };

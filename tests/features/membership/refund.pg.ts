@@ -5,7 +5,9 @@ import { fakeRefunds } from "../../../src/features/membership/fake-refunds.ts";
 import { finishRefund, finishRefunds, membershipOf, refundsOf, startRefund, type Refunds } from "../../../src/features/membership/membership.ts";
 import { membershipRepository } from "../../../src/features/membership/repository.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { POST as hourly } from "../../../src/routes/jobs/sweep-commands/+server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -133,12 +135,48 @@ it.each(["the next press", "the hourly run"])("finishes a refund whose answer wa
   await expect(service.refund(userId)).rejects.toThrow("no answer");
   const { started, refunds, lines, membership } = await kept(userId);
   expect([started.length, refunds, lines, membership.state]).toEqual([1, [], [], "active"]);
-  // They can still press, and it is the same refund.
-  expect(await service.mine(userId)).toEqual(paid);
+  // They read that it started, and can still press: it is the same refund.
+  expect(await service.mine(userId)).toEqual({ ...paid, started: true });
   if (who === "the next press") expect(await service.refund(userId)).toEqual(refunded);
   else await finishRefunds(port, rows, clock);
   expect(await kept(userId)).toMatchObject({ started: [], refunds: [{ id: started[0]!.id }], lines: [{ action: "refund.done" }], membership: { state: "ended" } });
   expect(keys).toEqual([started[0]!.id, started[0]!.id]);
+});
+
+it("the hourly job's own address finishes a refund that was started", async () => {
+  const { service } = setUp(lost), userId = "by-the-hour";
+  await member(userId);
+  await expect(service.refund(userId)).rejects.toThrow("no answer");
+  const { started: [started] } = await kept(userId);
+  const request = new Request("http://localhost/jobs/sweep-commands", { method: "POST", headers: { authorization: "Bearer a-secret-for-the-jobs" } });
+  const locals = { root: { ...root, jobs: { secret: "a-secret-for-the-jobs" }, files: new MemoryFileStore() } };
+  const said = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => hourly({ request, locals } as never) });
+  expect(said.status).toBe(200);
+  expect(await kept(userId)).toMatchObject({ started: [], refunds: [{ id: started!.id, chargeId: "charge-" + userId, cents: 999 }], lines: [{ action: "refund.done" }] });
+});
+
+it("one of two payments for the same days goes back and they stay a member, until the other does", async () => {
+  const again = async (userId: string) => {
+    await member(userId);
+    await charge(userId, "again-" + userId, new Date(+now - 36e5), until);
+  };
+  const { clock, rows, port, service } = setUp(), stays = { result: { ...refunded.result, stays: true as const } };
+  const staff = async (userId: string, chargeId: string) => {
+    expect(await db.$transaction(tx => startRefund(tx, { userId, chargeId, line: { at: now, actor: "system", action: "refund.done", room: "find", subjectKind: "account", subjectId: userId } }))).toBeNull();
+    expect(await finishRefund(port, chargeId, rows, clock)).toBe("refunded");
+    return (await kept(userId)).membership.state;
+  };
+  await again("twice");
+  expect(await service.mine("twice")).toEqual({ ...paid, stays: true });
+  // A press whose answer was lost is sent again, and finds it.
+  for (let i = 0; i < 2; i++) expect(await service.refund("twice")).toEqual(stays);
+  expect(await service.mine("twice")).toEqual({ ...paid, back: 0 });
+  expect((await kept("twice")).refunds).toHaveLength(1);
+  expect(await staff("twice", "again-twice")).toBe("ended");
+
+  await again("twice-by-staff");
+  expect(await staff("twice-by-staff", "charge-twice-by-staff")).toBe("active");
+  expect(await staff("twice-by-staff", "again-twice-by-staff")).toBe("ended");
 });
 
 it("the hourly run tries every refund, says when one still has no answer, and forgets none while refunds are off", async () => {
@@ -168,20 +206,42 @@ it("a no changes nothing, and the next try has a key of its own", async () => {
   expect(new Set(keys).size).toBe(2);
 });
 
-it("a first try that answers late leaves a newer refund alone and writes nothing", async () => {
-  const { promise: late, resolve } = Promise.withResolvers<Answer>(), { promise: asked, resolve: has } = Promise.withResolvers<void>();
-  const { service, keys } = setUp(() => { has(); return late; }, async () => "refused", lost), userId = "late";
+/** An answer that waits until the test gives it, and a promise that it was asked for. */
+function waits() {
+  const answer = Promise.withResolvers<Answer>(), asked = Promise.withResolvers<void>();
+  return { ask: () => { asked.resolve(); return answer.promise; }, asked: asked.promise, give: answer.resolve };
+}
+
+it("a first try whose no comes late leaves a newer refund alone and writes nothing", async () => {
+  const late = waits(), { service, keys } = setUp(late.ask, async () => "refused", lost), userId = "late-no";
   await member(userId);
   const first = service.refund(userId);
-  await asked;
+  await late.asked;
   expect(await service.refund(userId)).toBe(409);
   await expect(service.refund(userId)).rejects.toThrow("no answer");
   const newer = await kept(userId);
   expect(newer.started).toMatchObject([{ id: keys[2]! }]);
   expect(keys[2]).not.toBe(keys[0]);
-  resolve("refunded");
+  late.give("refused");
   expect(await first).toBe(409);
   expect(await kept(userId)).toEqual(newer);
+});
+
+it.each(["already", "refused"] as const)("money that went back is kept though the same key had a no first, and a newer try that hears %s adds nothing", async answer => {
+  const late = waits(), newer = waits(), { service, keys } = setUp(late.ask, async () => "refused", newer.ask), userId = "late-" + answer;
+  await member(userId);
+  const first = service.refund(userId);
+  await late.asked;
+  expect(await service.refund(userId)).toBe(409);
+  const last = service.refund(userId);
+  await newer.asked;
+  late.give("refunded");
+  expect(await first).toEqual(refunded);
+  const after = await kept(userId);
+  expect(after).toMatchObject({ started: [], refunds: [{ id: keys[0]!, chargeId: "charge-" + userId, cents: 999 }], lines: [{ action: "refund.done" }], membership: { state: "ended" } });
+  newer.give(answer);
+  expect(await last).toEqual(refunded);
+  expect(await kept(userId)).toEqual(after);
 });
 
 it("holds nothing locked while the provider is asked", async () => {

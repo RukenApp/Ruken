@@ -96,6 +96,9 @@ test("a refund says what each answer means, and leaving it cancels and keeps not
   await button(page, "Get my $9.99 back").click();
   for (const says of ["We couldn't tell if that went through.", "Your money couldn't go back, so nothing changed.", "Too many tries."]) {
     await expect(page.getByRole("alert")).toContainText(says);
+    // The way out promises nothing: the money may be on its way.
+    await expect(button(page, "Keep my membership")).toHaveCount(0);
+    await expect(page.getByRole("dialog").locator("[data-pad-first]")).toHaveText("Back");
     await button(page, "Try again").click();
   }
   await waitForState(screen(page), "refunded");
@@ -103,6 +106,25 @@ test("a refund says what each answer means, and leaving it cancels and keeps not
   await expect(page.getByRole("status")).toContainText("$9.99 is on its way back");
   await expect(button(page, "Join again")).toBeVisible();
   expect(sent).toEqual(Array(4).fill("refund {}"));
+});
+
+test("a refund that started says so in place of a next payment or a last day", async ({ page }) => {
+  for (const name of ["smem refund started", "smem canceling, refund started"]) {
+    await open(page, name, []);
+    await expect(page.getByRole("status")).toContainText("A refund has started, and isn't finished yet.");
+    await expect(page.getByRole("status")).not.toContainText(/Next payment|until/);
+  }
+});
+
+test("money back for one of two payments says they stay a member", async ({ page }) => {
+  await open(page, "smem refund, paid twice", [{ state: "refunded", cents: 999, stays: true }]);
+  await button(page, "Ask for your money back").click();
+  await expect(page.getByRole("dialog")).toContainText("Another payment covers these days, so you stay a member.");
+  await expect(page.getByRole("dialog")).not.toContainText("your membership ends now");
+  await button(page, "Get my $9.99 back").click();
+  await waitForState(screen(page), "refunded");
+  await expect(page.getByRole("status")).toContainText("so you're still a member.");
+  await expect(button(page, "Join again")).toHaveCount(0);
 });
 
 test("nobody is offered money that can't go back", async ({ page }) => {

@@ -48,7 +48,7 @@ export const KINDS: Record<AskKind, Kind> = {
       const no = await startRefund(tx, { userId: ask.about, chargeId: String(ask.payload.payment), line });
       if (no) throw new GameError(no === "already" ? refund.already : refund.failed, 409);
     },
-    finish: async (ask, root) => await finishRefund(refundsOf(root), String(ask.payload.payment)) === "refused" ? refund.failed : null },
+    finish: async (ask, root) => await finishRefund(refundsOf(root), String(ask.payload.payment)) === "refused" ? refund.refused : null },
   ai_limit: { ask: "set_up", yes: "owner", room: "ai", did: "ai.limit", detail: ({ payload }) => ({ cents: Number(payload.cents), was: Number(payload.was) }),
     run: async (tx, { payload }, at, _root, by) => {
       if (!await changeLimit(tx, by, { cents: Number(payload.cents), was: Number(payload.was), at })) throw new GameError(ai.limit.moved, 409);

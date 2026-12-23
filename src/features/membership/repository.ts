@@ -51,26 +51,35 @@ const countPress = (tx: Prisma.TransactionClient, userId: string) =>
 const OWN = {
   state: true, isBetaFree: true, currentPeriodEnd: true, pastDueSince: true,
   user: { select: {
-    membershipCharges: { orderBy: { paidAt: "desc" }, take: 1, select: { id: true, cents: true, periodStart: true, periodEnd: true,
+    membershipCharges: { orderBy: { paidAt: "desc" }, select: { id: true, cents: true, periodStart: true, periodEnd: true,
       refundIntent: { select: { id: true } }, membershipRefunds: { select: { id: true } } } },
     membershipRefunds: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
-    _count: { select: { membershipCharges: { where: { refundIntent: { isNot: null } } } } },
   } },
 } satisfies Prisma.PremiumMembershipSelect;
 
 /** Holds an account's money until the transaction ends, whatever its status: a refund can outlive the account it is for. */
 const holdMoney = (tx: Prisma.TransactionClient, userId: string) => tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
 
+/** The lines a started refund keeps: the one of whoever started it, then one for each person on staff who pressed for it after them. */
+const linesOf = (line: Prisma.JsonValue) => [line].flat() as unknown as NewLine[];
+const STARTED = { id: true, line: true, charge: { select: { id: true, userId: true, providerPaymentId: true, cents: true, periodStart: true, periodEnd: true } } } satisfies Prisma.MembershipRefundIntentSelect;
+type Started = Prisma.MembershipRefundIntentGetPayload<{ select: typeof STARTED }>;
+
 /**
- * Starts one payment's refund: saves it before the provider is asked, with the line the staff record gets when the money goes.
- * One that was started already stays as it is. Call `finishRefund` once this has been kept. The refusal is null when it can go on.
+ * Starts one payment's refund: saves it before the provider is asked, with the line the staff record gets when the answer comes.
+ * One that was started already goes on with its own key, and someone else on staff who presses for it adds their line. Call
+ * `finishRefund` once this has been kept. The refusal is null when it can go on.
  */
 export async function startRefund(tx: Prisma.TransactionClient, { userId, chargeId, line }: { userId: string; chargeId: string; line: NewLine }) {
   await holdMoney(tx, userId);
-  const charge = await tx.membershipCharge.findFirst({ where: { id: chargeId, userId }, select: { membershipRefunds: { select: { id: true } } } });
+  const charge = await tx.membershipCharge.findFirst({ where: { id: chargeId, userId }, select: { membershipRefunds: { select: { id: true } }, refundIntent: { select: { id: true, line: true } } } });
   if (!charge) return "missing" as const;
   if (charge.membershipRefunds.length) return "already" as const;
-  await tx.membershipRefundIntent.createMany({ data: [{ chargeId, line: JSON.parse(JSON.stringify(line)), askedAt: line.at }], skipDuplicates: true });
+  const started = charge.refundIntent, lines = started ? linesOf(started.line) : [];
+  // Everything that writes a started refund holds the same lock, so nothing comes between the read and this.
+  const data = { line: JSON.parse(JSON.stringify([...lines, line])) };
+  if (!started) await tx.membershipRefundIntent.create({ data: { ...data, chargeId, askedAt: line.at } });
+  else if (line.actor === "person" && !lines.some(({ actorId }) => actorId === line.actorId)) await tx.membershipRefundIntent.update({ where: { id: started.id }, data });
   return null;
 }
 /** The payments of one person whose refund was started and has no answer yet. */
@@ -128,28 +137,36 @@ export function membershipRepository(db = prisma()) {
     }),
 
     /** The refund of one payment that was started and has no answer yet. */
-    startedRefund: (chargeId: string) => db.membershipRefundIntent.findUnique({ where: { chargeId },
-      select: { id: true, charge: { select: { userId: true, providerPaymentId: true } } } }),
+    startedRefund: (chargeId: string) => db.membershipRefundIntent.findUnique({ where: { chargeId }, select: STARTED }),
     allStarted: () => db.membershipRefundIntent.findMany({ orderBy: { askedAt: "asc" }, select: { chargeId: true } }),
     wentBack: async (chargeId: string) => await db.membershipRefund.count({ where: { chargeId } }) > 0,
 
     /**
-     * Keeps the provider's answer to one started refund. It looks for the refund it asked about by its id, never by the payment.
-     * If that is gone, someone else kept an answer first, and a newer one can be on its way: this writes and deletes nothing.
+     * Keeps the provider's answer to one started refund, as it was read before the provider was asked. A no counts only while that
+     * refund is still the one under way: if it is gone, someone else kept an answer first, and a newer one can be on its way.
+     * Money that went back is always kept, once for each payment, even when another answer to the same key was a no. A newer
+     * refund of that payment has nothing left to send, so it goes, and its provider's answer finds this one.
      */
-    keepRefund: (id: string, userId: string, went: boolean, at: Date) => db.$transaction(async tx => {
+    keepRefund: ({ id, line, charge }: Started, went: boolean, at: Date) => db.$transaction(async tx => {
+      const { id: chargeId, userId, cents } = charge;
       await holdMoney(tx, userId);
-      const started = await tx.membershipRefundIntent.findUnique({ where: { id }, select: { line: true, charge: true } });
-      if (!started) return;
-      await tx.membershipRefundIntent.delete({ where: { id } });
-      if (!went) return;
-      const { charge, line } = started;
-      await tx.membershipRefund.create({ data: { id, chargeId: charge.id, userId, cents: charge.cents, at } });
-      await appendRecord(tx, { ...line as unknown as NewLine, at });
-      // An older payment, or one from before they joined again free, leaves today's membership alone.
-      if (covers(charge, at)) await tx.premiumMembership.updateMany({
-        where: { userId, isBetaFree: false, state: { not: "ended" } }, data: { state: "ended", cancelAt: at },
-      });
+      const underWay = await tx.membershipRefundIntent.findUnique({ where: { chargeId }, select: { id: true, line: true } });
+      if (went ? await tx.membershipRefund.count({ where: { chargeId } }) : underWay?.id !== id) return;
+      if (underWay) await tx.membershipRefundIntent.delete({ where: { id: underWay.id } });
+      // One line for each of them. Someone can have pressed since this was read.
+      const all = [...linesOf(line), ...underWay ? linesOf(underWay.line) : []];
+      const [first, ...others] = all.filter(({ actorId }, i) => all.findIndex(one => one.actorId === actorId) === i);
+      const staff = (lines: NewLine[], action: string) => lines.filter(({ actor }) => actor === "person").map(one => ({ ...one, action, at }));
+      if (!went) {
+        // Never `refund.done`, which counts toward the 12 months.
+        for (const one of staff([first!, ...others], "refund.refused")) await appendRecord(tx, one);
+        return;
+      }
+      await tx.membershipRefund.create({ data: { id, chargeId, userId, cents, at } });
+      for (const one of [{ ...first!, at }, ...staff(others, "refund.also")]) await appendRecord(tx, one);
+      // An older payment, or one from before they joined again free, leaves today's membership alone. So does one of two for the same days.
+      if (!covers(charge, at) || await tx.membershipCharge.count({ where: { userId, membershipRefunds: { none: {} }, periodStart: { lte: at }, periodEnd: { gt: at } } })) return;
+      await tx.premiumMembership.updateMany({ where: { userId, isBetaFree: false, state: { not: "ended" } }, data: { state: "ended", cancelAt: at } });
     }),
 
     /** What the fake provider knows: its payments that have not gone back, the newest first, and one of them by its own id. */

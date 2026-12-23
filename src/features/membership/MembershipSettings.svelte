@@ -34,15 +34,16 @@
     switch (mine.state) {
       case "free": return { over: w.member, title: w.free, lines: [w.freeLine] };
       case "paid": return { ...mine.cents ? { over: w.member, title: w.paid(price(mine.cents)) } : { title: w.member },
-        lines: [mine.renews ? w.next(day(mine.until)) : w.until(day(mine.until))] };
-      case "canceling": return { over: w.cancelled, title: w.until(day(mine.until)), lines: [w.untilLine] };
+        lines: [mine.started ? w.refund.started : mine.renews ? w.next(day(mine.until)) : w.until(day(mine.until))] };
+      case "canceling": return { over: w.cancelled, title: mine.started ? w.refund.started : w.until(day(mine.until)), lines: [w.untilLine] };
       case "none": return { over: w.not, title: w.none, lines: [w.free, w.freeLine] };
-      case "refunded": return { over: w.refund.title, title: w.refund.done(price(mine.cents)), lines: [w.refund.doneLine] };
+      case "refunded": return { over: w.refund.title, title: w.refund.done(price(mine.cents)), lines: [mine.stays ? w.refund.stays : w.refund.doneLine] };
     }
   });
   /** What they can have back by themselves now, or 0. */
   const money = $derived(mine.state === "paid" ? mine.back : 0);
-  const question = $derived(asking === "refund" ? [w.refund.line] : mine.state === "paid" ? [w.cancel.paid(day(mine.until)), w.cancel.paidLine] : [w.cancel.free]);
+  const question = $derived(mine.state !== "paid" ? [w.cancel.free] : asking === "refund" ? [mine.stays ? w.refund.lineStays : w.refund.line]
+    : [mine.started ? w.refund.started : w.cancel.paid(day(mine.until)), w.cancel.paidLine]);
   const stateOf = (press: Press | "refund") => pressed === press ? phase : busy ? "disabled" : "rest";
 
   async function back() {
@@ -88,8 +89,9 @@
   }
 </script>
 
+<!-- Once the money was asked for, this button can't promise to keep anything. It only goes back. -->
 {#snippet keep(variant: "main" | "quiet")}
-  <Button wide {variant} data-pad-first="" state={stateOf("keep")} onclick={event => press(event, "keep")}>{w.cancel.keep}</Button>
+  <Button wide {variant} data-pad-first="" state={stateOf("keep")} onclick={event => press(event, "keep")}>{asking === "refund" && phase !== "rest" ? w.refund.back : w.cancel.keep}</Button>
 {/snippet}
 
 {#if asking}
@@ -124,7 +126,7 @@
       {#if mine.state === "canceling"}
         {#if phase === "failed"}<FieldError text={failure} />{/if}
         {@render keep("main")}
-      {:else if mine.state === "none" || mine.state === "refunded"}
+      {:else if mine.state === "none" || mine.state === "refunded" && !mine.stays}
         <Button wide data-pad-first="" onclick={onjoin}>{mine.state === "none" && !mine.before ? w.join : w.again}</Button>
       {/if}
     {/snippet}

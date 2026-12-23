@@ -6,24 +6,23 @@ export type Mine =
   | { state: "free" }
   /**
    * `cents` is what they last paid, or 0 when no payment is kept. A payment that failed leaves nothing to renew on `until`.
-   * `back` is what they can have back by themselves now, or 0.
+   * `back` is what they can have back by themselves now, or 0. `stays` says they are still a member after it, as another payment
+   * covers these days. `started` says a refund of these days has no answer yet, so neither the days nor a next payment is sure.
    */
-  | { state: "paid"; cents: number; until: string; renews: boolean; back: number }
-  | { state: "canceling"; until: string }
+  | { state: "paid"; cents: number; until: string; renews: boolean; back: number; started?: true; stays?: true }
+  | { state: "canceling"; until: string; started?: true }
   /** `before` says they were a member once. */
   | { state: "none"; before: boolean }
-  /** Only a press answers this: the payment for the days they were in went back, and the membership ended with it. */
-  | { state: "refunded"; cents: number };
+  /** Only a press answers this: the payment for the days they were in went back, and the membership ended with it unless `stays`. */
+  | { state: "refunded"; cents: number; stays?: true };
 export type Press = "cancel" | "keep";
 
 export interface Own extends AccessFields {
   user: {
-    /** The newest payment, with its refund and one that was started and has no answer yet. */
+    /** Every payment, the newest first, with its refund and one that was started and has no answer yet. */
     membershipCharges: { id: string; cents: number; periodStart: Date; periodEnd: Date; refundIntent: { id: string } | null; membershipRefunds: { id: string }[] }[];
     /** Their last refund. */
     membershipRefunds: { at: Date }[];
-    /** How many of their payments have a refund that was started and has no answer yet. */
-    _count: { membershipCharges: number };
   };
 }
 
@@ -38,25 +37,27 @@ const endOf = (row: AccessFields) => row.state === "past_due" ? pastDuePausesAt(
  */
 export function refundable(row: Own | null, now: Date) {
   if (!row || row.isBetaFree || row.state === "canceling" || !premiumAccess(row, +now)) return null;
-  const { membershipCharges: [charge], membershipRefunds: [last], _count: started } = row.user;
+  const { membershipCharges: charges, membershipRefunds: [last] } = row.user, [charge] = charges;
   if (!charge || charge.membershipRefunds.length || !covers(charge, now)) return null;
-  return charge.refundIntent || !started.membershipCharges && (!last || last.at <= yearBefore(now)) ? charge : null;
+  return charge.refundIntent || !charges.some(({ refundIntent }) => refundIntent) && (!last || last.at <= yearBefore(now)) ? charge : null;
 }
 
-/** What went back when a refund of the days they are in ended their membership. A press that comes after it answers with this. */
-export function refundedOf(row: Own | null, now: Date) {
-  const charge = row?.state === "ended" && !row.isBetaFree ? row.user.membershipCharges[0] : undefined;
-  return charge?.membershipRefunds.length && covers(charge, now) ? { state: "refunded", cents: charge.cents } as const : null;
+/** What went back when the payment for the days they are in did. A press that comes after it answers with this. */
+export function refundedOf(row: Own | null, now: Date): Mine | null {
+  const charge = row && !row.isBetaFree ? row.user.membershipCharges[0] : undefined;
+  return charge?.membershipRefunds.length && covers(charge, now) ? { state: "refunded", cents: charge.cents, ...premiumAccess(row, +now) && { stays: true as const } } : null;
 }
 
 /** `refunds` says whether anything can go back at all. */
 export function mineOf(row: Own | null, now: number, refunds: boolean): Mine {
   if (!row || !premiumAccess(row, now)) return { state: "none", before: !!row };
   if (row.isBetaFree) return { state: "free" };
-  const until = endOf(row).toISOString();
-  if (row.state === "canceling") return { state: "canceling", until };
-  return { state: "paid", cents: row.user.membershipCharges[0]?.cents ?? 0, until, renews: row.state === "active",
-    back: refunds ? refundable(row, new Date(now))?.cents ?? 0 : 0 };
+  const until = endOf(row).toISOString(), at = new Date(now), charges = row.user.membershipCharges;
+  const started = charges.some(charge => charge.refundIntent && covers(charge, at)) && { started: true as const };
+  if (row.state === "canceling") return { state: "canceling", until, ...started };
+  const back = refunds ? refundable(row, at) : null;
+  const stays = !!back && charges.some(charge => charge !== back && !charge.membershipRefunds.length && covers(charge, at)) && { stays: true as const };
+  return { state: "paid", cents: charges[0]?.cents ?? 0, until, renews: row.state === "active", back: back?.cents ?? 0, ...started, ...stays };
 }
 
 /** What a press writes, or null when it changes nothing: a second one, one that comes too late, or one with nothing to cancel. */

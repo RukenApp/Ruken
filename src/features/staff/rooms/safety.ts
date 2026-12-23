@@ -145,9 +145,10 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
     : { answer: "taken_back", action: "ask.take_back", room, detail, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null });
   return asked(access, ask.subject?.kind === "account" ? ask.about : null, async () => {
     const no = await settle();
-    // A yes that was kept and never finished is finished by the next one, which is then told that it was answered.
-    const failed = act === "yes" && no !== "missing" && await kind.finish?.(ask, locals.root);
-    if (!no && failed) throw new GameError(failed, 409);
+    // A yes that was kept and never finished is finished by the next one, which is then told that it was answered, or that it failed.
+    const said = act === "yes" && (!no || no === "answered" && (await askWith(ask.id))?.answer === "yes");
+    const failed = said && await kind.finish?.(ask, locals.root);
+    if (failed) throw new GameError(failed, 409);
     return no;
   }, name === "refund" ? refundsOf(locals.root) : undefined);
 };

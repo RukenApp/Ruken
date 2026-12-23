@@ -16,9 +16,9 @@ export const takeStanding = (userId: string): Promise<RateLimitResult> =>
 export type AskTx = Prisma.TransactionClient;
 /** What an ask is about, or null when its kind says it all, like the one AI limit. */
 type Subject = { kind: string; id: string } | null;
-/** An ask. `about` is its subject's id, or empty. `payload` is what its kind needs to do what was asked. It holds codes and ids, and nothing personal. */
-export type Ask = { id: string; kind: string; subject: Subject; about: string; why: string; payload: Record<string, unknown>; askedById: string; askedAt: Date };
-const COLUMNS = { id: true, kind: true, subjectKind: true, subjectId: true, why: true, payload: true, askedById: true, askedAt: true } as const;
+/** An ask. `answer` is null while it waits. `about` is its subject's id, or empty. `payload` is what its kind needs to do what was asked. It holds codes and ids, and nothing personal. */
+export type Ask = { id: string; kind: string; subject: Subject; about: string; why: string; payload: Record<string, unknown>; askedById: string; askedAt: Date; answer: string | null };
+const COLUMNS = { id: true, kind: true, subjectKind: true, subjectId: true, why: true, payload: true, askedById: true, askedAt: true, answer: true } as const;
 const askOf = ({ subjectKind, subjectId, payload, ...row }: Prisma.StaffAskGetPayload<{ select: typeof COLUMNS }>): Ask =>
   ({ ...row, subject: subjectKind && subjectId ? { kind: subjectKind, id: subjectId } : null, about: subjectId ?? "", payload: payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {} });
 /** Only an account is locked with the person who presses. */

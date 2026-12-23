@@ -86,4 +86,8 @@
 <Story asChild name="smem refundq"><AppShell><Membership membership={refundable} sample={{ asking: "refund" }} {...leave} /></AppShell></Story>
 <Story asChild name="smem refundq busy"><AppShell><Membership membership={refundable} sample={{ asking: "refund", phase: "busy" }} {...leave} /></AppShell></Story>
 <Story asChild name="smem refundq failed"><AppShell><Membership membership={refundable} sample={{ asking: "refund", phase: "failed" }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refund started"><AppShell><Membership membership={{ ...refundable, started: true }} {...leave} /></AppShell></Story>
+<Story asChild name="smem canceling, refund started"><AppShell><Membership membership={{ state: "canceling", until, started: true }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refund, paid twice"><AppShell><Membership membership={{ ...refundable, stays: true }} {...leave} /></AppShell></Story>
+<Story asChild name="smem refunded, still a member"><AppShell><Membership membership={{ state: "refunded", cents: 999, stays: true }} {...leave} /></AppShell></Story>
 <Story asChild name="smem refunded"><AppShell><Membership membership={{ state: "refunded", cents: 999 }} {...leave} /></AppShell></Story>
