@@ -26,8 +26,10 @@ export async function review(access: Access) {
   const can = { canPlay: view.canPlay && !letIn, waiting: view.waiting && !letIn, canRemove: view.canRemove && !down };
   const rest = can.waiting && view.canRemove ? restOf(down) : can.canRemove && view.waiting && letIn ? "let_in" as const : null;
   const { id, pendingSince, changedAt } = game;
-  const ai = pendingSince && !view.decided ? await findingFor(access, { purpose: "game", kind: "game", id, since: sentAt({ pendingSince, changedAt }) }) : null;
-  return { ...view, ...can, rest, ai, asked: pendingSince && !view.decided ? await checks.asked(id) : null, own: can.waiting || can.canRemove ? null : letIn ?? down };
+  const waits = pendingSince && !view.decided, asked = waits ? await checks.asked(id) : null;
+  // A game somebody asked about waits again as it was, so what the AI found before still holds.
+  const ai = waits ? await findingFor(access, { purpose: "game", kind: "game", id, since: asked ? new Date(0) : sentAt({ pendingSince, changedAt }) }) : null;
+  return { ...view, ...can, rest, ai, asked, own: can.waiting || can.canRemove ? null : letIn ?? down };
 }
 
 function fixes(parts: unknown) {

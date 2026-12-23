@@ -34,7 +34,7 @@ export const words = {
     reports: "Reports", games: "Reported games", pages: "Reported pages", none: "No reports.",
     count: (n: number) => n === 1 ? "1 report" : n + " reports",
     call: "Your call", accept: "Let it in", send: "Send it back", down: "Take it down", leave: "Leave it up",
-    keep: (name: string) => name + " stays up.", reason: "Tell the maker why", asked: "The maker asked a person to look again", fix: "What needs fixing?",
+    keep: (name: string) => name + " stays up.", reason: "Tell the maker why", asked: "The maker asked a person to look again", aiSent: "Our AI sent this game back.", fix: "What needs fixing?",
     play: "Play it yourself", playing: "Playing as staff · nothing you do counts", stop: "Stop playing",
     changes: "What changed", answers: "What players see", maker: "The maker",
     admitted: (n: number) => "Games let in so far: " + n, files: "Game files", list: "File list",
