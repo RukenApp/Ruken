@@ -132,7 +132,9 @@ it("says whose room a question is about before anything is sent", async () => {
   expect(asked).toEqual([]);
   // A question whose words give nothing away is sent with nothing about the rooms this person can't open.
   await ask("help", "How is everything?", { port });
+  await atWork(db, "job-help", "help", ["to_check"]);
   await ask("help", "How is everything?", { port, ticks: ["to_check"] });
+  await atWork(db, "job-help", "help");
   expect(asked.map(({ facts }) => Object.keys(facts.waiting as object))).toEqual([[], ["games"]]);
 });
 
