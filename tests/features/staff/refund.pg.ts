@@ -202,7 +202,7 @@ it("blocks a second ask only while one is open: a no and a take-back both make r
   expect((await answer(money, second, { do: "take-back" })).status).toBe(404);
   expect((await answer(help, second, { do: "take-back" })).refund).toMatchObject({ step: "ask", ask: null, waits: null, last: { id: "pay-2-" + id } });
   expect((await press(help, id, again)).status).toBe(200);
-  expect((await kept(id)).asks.map(({ answer }) => answer).sort()).toEqual(["no", "taken_back", null].sort());
+  expect((await kept(id)).asks.map(({ answer }) => answer).sort()).toEqual(["no", null, "taken_back"]);
 });
 
 it("keeps an ask about someone on Money from them, and leaves the last person who could answer alone with it", async () => {
