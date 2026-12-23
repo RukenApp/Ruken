@@ -199,7 +199,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ## Staff review and game reports (slice 4)
 
 - `tests/journeys/staff-review.pw.ts` › `staff addresses answer 404 to members, makers, and signed-out visitors`
-- `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back two parts with different reasons`
+- `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back three parts with different reasons`
 - `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
 - `tests/journeys/game-page.pw.ts` › `a player reports a game, changes the reason and takes back the report`
 - `tests/journeys/staff-review.pw.ts` › `a curator sees held changes and plays a waiting game without a player session`
