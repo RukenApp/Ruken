@@ -243,7 +243,7 @@ export async function finish(row: Row, files: FileStore, answer: { changedAt: Da
         if (kind === "review" || kind === "answer") await hideReview(tx, kind, thingId, changedAt, "other", at, true);
         else await hideTalk(tx, kind === "talk" ? { talkId: thingId } : { replyId: thingId }, changedAt, "other", at, true);
       }
-      await tx.$queryRaw`SELECT id FROM ${TABLE[kind]} WHERE id = ${thingId} FOR UPDATE`;
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM ${TABLE[kind]} WHERE id = ${thingId} FOR UPDATE`);
       const post = await postOf(tx, kind, thingId), leftUp = await wasLeftUp(tx, row, changedAt);
       const { count } = await tx.aiLook.updateMany({ where: still(row), data: { ...kept, state: "done", doneAt: at, leaseUntil: null } });
       // The hide above came before anyone could know these, so it goes too.
