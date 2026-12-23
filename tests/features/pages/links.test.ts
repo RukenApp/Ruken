@@ -16,7 +16,12 @@ function sources(dir: string) {
 }
 
 test("every public page link has a destination, including Help's matched routes", () => {
-  const code = [...folders, "src/features/pages"].map(sources).join("\n");
+  // A form posts to a handler, which is a place too, but not a page, or to its own page, which starts with "?". Only the form's own address is let off, so a link
+  // to the same handler still fails below.
+  const posted = new Set<string>();
+  const code = [...folders, "src/features/pages"].map(sources).join("\n")
+    .replace(/ method="post" action="(\/[^"]+)"/g, (_, path: string) => { posted.add(path); return ""; });
+  for (const path of posted) expect(existsSync(join("src/routes", path, "+server.ts")), path).toBe(true);
   // Skip template literal types such as PageHead's path type. Check concrete destinations and Kit route ids.
   const paths = new Set([...code.matchAll(/["'`](\/(?!\$\{string\})[^"'\s`]*)["'`]/g)]
     .map(m => m[1]!.split(/[?#]/)[0]!));
