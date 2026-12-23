@@ -39,14 +39,20 @@ export async function owned(viewer: Player, buying: boolean, now = new Date(syst
   return { now, rows, older: rows.length < bought.length };
 }
 
-export async function home(viewer: Player, opensAt: Date | null, buying: boolean) {
-  const [{ played, wishlist, playtests }, games, mine] = await Promise.all([
-    library(viewer, opensAt), makerGameCount(viewer.userId), owned(viewer, buying),
+/** What the You page's row says: how many extras, or a null count when all of them are for when the person is older. */
+export async function ownedRow(viewer: Player, buying: boolean) {
+  const mine = await owned(viewer, buying);
+  return mine && { count: mine.rows.length || (mine.older ? null : 0) };
+}
+
+export async function home(viewer: Player, opensAt: Date | null) {
+  const [{ played, wishlist, playtests }, games] = await Promise.all([
+    library(viewer, opensAt), makerGameCount(viewer.userId),
   ]);
   const recent = played.filter(game => game.slug).slice(0, 6);
   const available = new Set([...played, ...wishlist, ...playtests].flatMap(game => game.slug ? [game.slug] : []));
   const count = available.size + played.filter(game => !game.slug).length;
-  return { recent, count, maker: games > 0, owned: mine && { count: mine.rows.length, older: mine.older } };
+  return { recent, count, maker: games > 0 };
 }
 
 const marks = { saved: "save", liked: "like", reposts: "repost" } as const;

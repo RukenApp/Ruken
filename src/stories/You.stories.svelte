@@ -26,7 +26,7 @@
     { id: "2", name: "Racing", direction: "less" as const }];
 </script>
 
-<Story asChild name="YouScreen"><AppShell><div class="page"><YouScreen visit={() => undefined} {recent} count={4} maker owned={{ count: 2, older: false }} /></div></AppShell></Story>
+<Story asChild name="YouScreen"><AppShell><div class="page"><YouScreen visit={() => undefined} {recent} count={4} maker owned={{ count: 2 }} /></div></AppShell></Story>
 <Story asChild name="LibraryScreen Played"><AppShell><LibraryScreen {...library} /></AppShell></Story>
 <Story asChild name="LibraryScreen Wishlist"><AppShell><LibraryScreen {...library} initial="wishlist" /></AppShell></Story>
 <Story asChild name="LibraryScreen Playtests"><AppShell><LibraryScreen {...library} initial="playtests" /></AppShell></Story>
@@ -37,6 +37,7 @@
 <Story asChild name="OwnedScreen all for later"><AppShell><OwnedScreen {now} rows={[]} older /></AppShell></Story>
 <Story asChild name="OwnedScreen loading"><AppShell><OwnedScreen {...bought} load="loading" /></AppShell></Story>
 <Story asChild name="OwnedScreen failed"><AppShell><OwnedScreen {...bought} load="failed" /></AppShell></Story>
+<Story asChild name="YouScreen owned without a number"><AppShell><div class="page"><YouScreen visit={() => undefined} {recent} count={2} maker={false} owned={{ count: null }} /></div></AppShell></Story>
 <Story asChild name="YouScreen nothing to buy yet"><AppShell><div class="page"><YouScreen visit={() => undefined} {recent} count={2} maker={false} owned={null} /></div></AppShell></Story>
 <Story asChild name="MarkList Sent"><AppShell><MarkList tab="sent" games={recent.map(game => ({ ...game, friends: 3 }))} /></AppShell></Story>
 <Story asChild name="MarkList empty"><AppShell><MarkList tab="reposts" games={[]} /></AppShell></Story>
@@ -44,7 +45,7 @@
 <Story asChild name="YourFeed waiting"><AppShell><YourFeed chips={[]} personal={false} parent="waiting" /></AppShell></Story>
 <Story asChild name="YourFeed empty"><AppShell><YourFeed chips={[]} personal parent={null} /></AppShell></Story>
 
-<Story asChild name="YouScreen empty"><AppShell><div class="page"><YouScreen visit={() => undefined} recent={[]} count={0} maker={false} owned={{ count: 0, older: false }} /></div></AppShell></Story>
+<Story asChild name="YouScreen empty"><AppShell><div class="page"><YouScreen visit={() => undefined} recent={[]} count={0} maker={false} owned={{ count: 0 }} /></div></AppShell></Story>
 <Story asChild name="LibraryScreen failed"><AppShell><LibraryScreen {...library} load="failed" /></AppShell></Story>
 <Story asChild name="YourFeed saving"><AppShell><YourFeed {chips} personal parent={null} shown="saving" /></AppShell></Story>
 <Story asChild name="YourFeed failed"><AppShell><YourFeed {chips} personal parent={null} shown="failed" /></AppShell></Story>

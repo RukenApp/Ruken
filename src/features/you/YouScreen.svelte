@@ -13,8 +13,8 @@
   let { load, recent, count, maker, owned, visit = navigate }: { load?: "loading" | "failed";
     recent: { name: string; slug: string | null; poster: string | null; seconds: number }[];
     count: number; maker: boolean;
-    /** Null while nobody can buy and this person owns nothing: then there is no row. */
-    owned: { count: number; older: boolean } | null; visit?: (path: string) => void;
+    /** Null is no row: nobody can buy, and this person owns nothing. A null count is a row that says no number. */
+    owned: { count: number | null } | null; visit?: (path: string) => void;
   } = $props();
   const w = words(), settings = getWords(), { own } = pickStoreWords(settings.locale);
 </script>
@@ -45,7 +45,7 @@
     <div class="rows">
       <Row title={w.library} value={w.games(count)} onclick={() => visit("/me/games")} />
       {#if owned}
-        <Row title={w.owned} value={owned.count ? own.count(owned.count) : owned.older ? undefined : own.none} onclick={() => visit("/me/owned")} />
+        <Row title={w.owned} value={owned.count === null ? undefined : owned.count ? own.count(owned.count) : own.none} onclick={() => visit("/me/owned")} />
       {/if}
       <Row title={settings.settings.feed} onclick={() => visit("/me/feed")} />
       {#if maker}<Row title={w.mine} onclick={() => visit("/make")} />{/if}

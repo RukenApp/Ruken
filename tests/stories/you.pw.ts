@@ -104,6 +104,9 @@ test("Accounts/Settings/You / what you own when it is empty, loading or failed, 
   }
   await open("YouScreen");
   await expect(page.getByRole("button", { name: "What you own" })).toContainText("2 extras");
+  await open("YouScreen owned without a number");
+  await expect(page.getByRole("button", { name: "What you own" })).toBeVisible();
+  await expect(page.getByText(/None yet|\d extras?/)).toHaveCount(0);
   await open("YouScreen nothing to buy yet");
   await expect(page.getByRole("button", { name: /Game library/ })).toBeVisible();
   await expect(page.getByText("What you own")).toHaveCount(0);

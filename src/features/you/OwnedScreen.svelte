@@ -68,7 +68,7 @@
 <style>
   section { display: grid; gap: var(--space-3); }
   .game { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-3) var(--space-2); border-radius: var(--radius-box); background: var(--felt-raised); }
-  img, .art { flex: none; width: 6.5rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-small); }
+  img, .art { flex: none; width: 6.5rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-box); }
   .art { display: grid; place-items: center; background: var(--felt); }
   .gone { opacity: 0.5; }
   .game :global(.row) { flex: 1; min-width: 0; min-height: var(--target); padding: 0; border: 0; }
@@ -78,6 +78,7 @@
   footer { display: grid; gap: var(--space-2); padding-bottom: var(--space-3); color: var(--sage); font-size: var(--text-sm); }
   @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
     .play { display: none; }
+    .game :global(.button) { padding: 0 0.875rem; }
     img, .art { width: 5rem; }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) { img, .art { width: 4rem; } }
