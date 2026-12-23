@@ -1,8 +1,9 @@
 import type { Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import type { Finding } from "../../../lib/server/picture-check.ts";
+import type { Decided } from "../../../lib/server/ai-decisions.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
+import { whole } from "../../../lib/whole.ts";
 import { decided, type Decider, type HiddenResult, type Whose } from "../../actions/actions.ts";
 import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
 import { whoseAnswer } from "../../gethelp/gethelp.ts";
@@ -50,7 +51,7 @@ export const keepNoAnswer = ({ purpose, kind, id }: Pick<OpenCase, "purpose" | "
  * then hidden until a person looks, and a game that is an obvious no goes back to its maker. Either is a step of its own, so
  * the call and its cost stay when it goes wrong, and the case waits for a person. Answers whether it did one.
  */
-export async function keepFinding({ purpose, kind, id, since }: Pick<OpenCase, "purpose" | "kind" | "id" | "since">, adapter: string, hold: AiHold, found: Finding, at: Date,
+export async function keepFinding({ purpose, kind, id, since }: Pick<OpenCase, "purpose" | "kind" | "id" | "since">, adapter: string, hold: AiHold, found: Decided, at: Date,
   { turnDown }: Pick<ReturnType<typeof createChecks>, "turnDown">): Promise<boolean> {
   const { verdict, sure, saw, costMicros } = found, about = { subjectKind: kind, subjectId: id };
   const aiCallId = await prisma().$transaction(async tx => {
@@ -85,7 +86,7 @@ export async function hiddenPosts() {
   const ids = (...kinds: PostKind[]) => ({ id: { in: rows.filter(({ kind }) => kinds.includes(kind)).map(({ postId }) => postId) } });
   const reviews = await prisma().playerReview.findMany({ where: ids("review", "answer"), select: { id: true, ...written, game: on, answer: { select: written } } });
   const talks = await prisma().talk.findMany({ where: ids("talk"), select: { id: true, ...hidden, title: true, body: true, game: on } });
-  const replies = await prisma().talkReply.findMany({ where: ids("reply"), select: { id: true, ...written, talk: { select: { game: on } } } });
+  const replies = (await prisma().talkReply.findMany({ where: ids("reply"), select: { id: true, ...written, talk: { select: { game: on } } } })).filter(row => whole(row, "talk"));
   const posts = rows.map(({ kind, postId: id }) => ({ kind, id }));
   const whose = new Map([...await whoseReviews(posts.flatMap(({ kind, id }) => isReview(kind) ? [{ kind, id }] : [])),
     ...await whosePosts(posts.flatMap(({ kind, id }) => isReview(kind) ? [] : [{ kind, id }]))]);
@@ -95,7 +96,7 @@ export async function hiddenPosts() {
       : kind === "talk" ? talk && { ...talk, words: talk.body } : reply && { ...reply, game: reply.talk.game };
     const people = whose.get(kind + " " + postId);
     // Each is read on its own, so one deleted or decided in between is left out here.
-    return people && post?.hiddenAt && !post.hiddenById
+    return people && whole(post, "user") && post.hiddenAt && !post.hiddenById
       ? [{ ...row, kind, whose: people, name: post.user.name, game: post.game.name, title: kind === "talk" ? talk!.title : null, words: post.words }] : [];
   });
 }
@@ -126,8 +127,8 @@ export async function judgedThings(calls: Judged[], db: Tx = prisma()): Promise<
   const pages = await db.makerPage.findMany({ where: { userId: ids("page") }, select: { userId: true, name: true, handle: true, oneLine: true, links: { select: { title: true, url: true } } } });
   const reviews = await db.playerReview.findMany({ where: { id: ids("review", "answer") }, select: { id: true, ...post, game: on, answer: { select: post } } });
   const talks = await db.talk.findMany({ where: { id: ids("talk") }, select: { id: true, title: true, body: true, changedAt: true, game: on } });
-  const replies = await db.talkReply.findMany({ where: { id: ids("reply") }, select: { id: true, ...post, talk: { select: { game: on } } } });
-  const messages = await db.helpMessage.findMany({ where: { id: ids("message") }, select: { id: true, words: true, fromMaker: true, thread: { select: { game: on } } } });
+  const replies = (await db.talkReply.findMany({ where: { id: ids("reply") }, select: { id: true, ...post, talk: { select: { game: on } } } })).filter(row => whole(row, "talk"));
+  const messages = (await db.helpMessage.findMany({ where: { id: ids("message") }, select: { id: true, words: true, fromMaker: true, thread: { select: { game: on } } } })).filter(row => whole(row, "thread"));
   return new Map<string, Thing>([
     ...games.map(({ id, oneLine, about, reports, ...game }): [string, Thing] =>
       ["game " + id, { kind: "game", words: lines(oneLine, about), reported: !!reports.length, ...game }]),

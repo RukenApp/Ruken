@@ -17,6 +17,7 @@
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, visit, waited } from "./views.ts";
   import WhyGate, { type Sample as WhySample } from "./WhyGate.svelte";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { view, onback, why, note, call, answer, lock, refund }: {
     view: AccountView; onback?: () => void; /** For the catalogue. */ why?: WhySample; note?: NoteSample; call?: CallSample; answer?: AskSample; lock?: LockSample; refund?: RefundSample;
@@ -51,7 +52,7 @@
     if (after.standing) standing = after.standing;
     if (after.refund) payments = after.refund;
     said = after.said;
-    void tick().then(() => document.querySelector<HTMLElement>(after.ask.kind === "refund" ? "[data-refund]" : "[data-account-call]")?.focus({ preventScroll: true }));
+    void tick().then(() => giveFocus(document.querySelector<HTMLElement>(after.ask.kind === "refund" ? "[data-refund]" : "[data-account-call]"), { preventScroll: true }));
   };
 </script>
 

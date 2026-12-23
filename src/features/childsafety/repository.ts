@@ -21,8 +21,8 @@ const CLEARS_A_RUN = 20;
 /** The job is hourly, so one that last ran longer ago than this was away: the Worker was rolled back, or the job was down. */
 const AWAY_MS = 2 * 3600_000;
 /**
- * When the job last ran is one row of `RateLimit`, kept 100 years ahead. Better Auth deletes the rows there whose time is over an
- * hour ago, which this one's would be at nearly every run.
+ * When the job last ran is one row of `RateLimit`, kept 100 years ahead. Better Auth deletes the rows there whose time is over a
+ * day ago, which this one's would be once the job had been away for a day: just when it is needed.
  */
 const LAST_RUN = "job:child-safety", AHEAD_MS = 100n * 365n * 86400_000n;
 const open = { reportedAt: null, notHarmAt: null };

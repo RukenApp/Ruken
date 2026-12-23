@@ -18,16 +18,16 @@ it("off looks at nothing, so every picture shows at once", async () => {
   const off = createOffPictureChecker();
   expect(off.name).toBe("off");
   for (const path of [refused, unsure, ...ordinary])
-    expect(await check(off, path)).toEqual({ verdict: "fine", sure: 0, saw: "not_checked", costMicros: 0 });
+    expect(await check(off, path)).toEqual({ verdict: "fine", sure: 0, saw: "not_checked" });
 });
 
 it("the fake passes everything but the seeded test pictures", async () => {
   const fake = createFakePictureChecker();
   expect(fake.name).toBe("fake");
   for (const kind of ["photo", "banner"] as const) {
-    expect(await check(fake, refused, kind)).toMatchObject({ verdict: "no", costMicros: 0 });
-    expect(await check(fake, unsure, kind)).toMatchObject({ verdict: "unsure", costMicros: 0 });
-    for (const path of ordinary) expect(await check(fake, path, kind)).toMatchObject({ verdict: "fine", costMicros: 0 });
+    expect(await check(fake, refused, kind)).toMatchObject({ verdict: "no" });
+    expect(await check(fake, unsure, kind)).toMatchObject({ verdict: "unsure" });
+    for (const path of ordinary) expect(await check(fake, path, kind)).toMatchObject({ verdict: "fine" });
   }
   expect(await fake.check({ bytes: new Uint8Array(), contentType: "image/png", kind: "photo" })).toMatchObject({ verdict: "fine" });
 });
