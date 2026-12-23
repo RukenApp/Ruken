@@ -55,6 +55,8 @@ it.each([
   [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: true }, "Theo agreed with the call of Sam"],
   [{ action: "staff.look_over", about: { kind: "account", name: "Sam" }, agreed: false }, "Theo disagreed with the call of Sam"],
   [{ action: "ai.limit", about: null, cents: 40_050 }, "Theo set the AI limit to $400.50"],
+  [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],
+  [{ action: "owner.away", about: null, agreed: false }, "Theo came back"],
   [{ action: "ask.make", about: null, cents: 60_000 }, "Theo asked for a second yes: an AI limit of $600"],
   [{ action: "account.open", about: { kind: "account", name: null } }, "Theo opened the account of someone who left"],
   [{ action: "account.details", about: { kind: "account", name: null } }, "Theo looked at the details of someone who left"],

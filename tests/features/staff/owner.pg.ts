@@ -1,0 +1,121 @@
+import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
+import type { StaffJob } from "../../../src/features/staff/jobs.ts";
+import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
+import type { OwnerView } from "../../../src/features/staff/rooms/owner.browser.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
+import { chicagoDayOf, chicagoStartOf } from "../../../src/lib/clock.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+// The Owner room and what the Desk tells the Owner (staff spec, section 7.3 and decisions 5 and 19), and away mode.
+setDefaultTimeout(60_000);
+const origin = "https://example.test", jobs = ["owner", "lead", "checker", "help"] as const, HOUR = 3_600_000;
+type Job = (typeof jobs)[number];
+let database: TestDatabase, db: TestDatabase["prisma"];
+const uses = { twilio: true, resend: false, github: true, sentry: true, posthog: false, didit: false, coinflow: false };
+
+async function visit(job: Job, address: string, body?: object) {
+  const userId = "job-" + job, url = new URL(origin), root = { uses, keys: "never shown", ai: { decisions: createOffDecisions(), writer: { ...createOffWriter(), name: "vendor", key: "never shown" } },
+    pictures: { name: "off" }, links: { name: "local" }, files: new MemoryFileStore(), play: {} };
+  const request = new Request(url, body && { method: "PUT", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
+  const event = { request, url, params: {}, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
+  const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
+  return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route.PUT(event) : Response.json(await route.load(event)) });
+}
+const room = async () => (await (await visit("owner", "/staff/owner")).json() as { view: OwnerView }).view;
+const desk = async (job: Job = "owner") => (await (await visit(job, "/staff/desk")).json() as { desk: DeskView }).desk;
+const away = (body: object, job: Job = "owner") => visit(job, "/api/staff/owner/away", body);
+const day = (ahead: number) => chicagoDayOf(Date.now() + ahead * 24 * HOUR);
+const line = (actor: Job, action: string, at: number) => ({ at: new Date(at), actor: "person" as const, actorId: "job-" + actor, job: actor as StaffJob, action, room: "find" });
+const lines = () => db.staffRecord.findMany({ where: { action: "owner.away" }, orderBy: { at: "asc" } });
+
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  for (const job of jobs) {
+    await db.user.create({ data: { id: "job-" + job, name: job, email: job + "@example.test" } });
+    await atWork(db, "job-" + job, job);
+  }
+});
+afterAll(async () => { await database?.stop(); });
+beforeEach(async () => {
+  await db.$executeRaw`ALTER TABLE "StaffRecord" DISABLE TRIGGER USER`;
+  await db.$executeRaw`TRUNCATE "StaffRecord", "StaffAsk", "StaffAway", "StaffCodeApp", "RateLimit" CASCADE`;
+  await db.$executeRaw`ALTER TABLE "StaffRecord" ENABLE TRIGGER USER`;
+  for (const job of jobs) await atWork(db, "job-" + job, job);
+});
+
+it("shows the Owner what waits for them alone, and counts the same on the Desk", async () => {
+  expect(await room()).toMatchObject({ asks: [], lost: [], looks: [], away: null });
+  expect((await desk()).rows.map(({ id }) => id)).not.toContain("owner");
+  const lost = (userId: string) => ({ userId, sealed: new Uint8Array([1]), iv: new Uint8Array([1]), madeAt: new Date(), confirmedAt: new Date(), lostAskedAt: new Date() });
+  await db.staffCodeApp.createMany({ data: [lost("job-lead"), lost("job-help")] });
+  await db.staffAsk.create({ data: { kind: "ai_limit", why: "It ran out.", payload: { cents: 900, was: 0 }, askedById: "job-lead", askedAt: new Date() } });
+  const view = await room(), count = async (id: string) => (await desk()).rows.find(row => row.id === id)?.n ?? 0;
+  expect(view.asks).toMatchObject([{ kind: "ai_limit", by: "lead", cents: 900, seat: "second", mine: false }]);
+  // A Lead can reset the code app of Help, so only the Lead's own is the Owner's.
+  expect(view.lost).toEqual([{ id: "job-lead", name: "lead" }]);
+  expect([await count("owner"), await count("lostPhones")]).toEqual([2, 1]);
+  expect((await desk("lead")).rows.map(({ id }) => id)).not.toContain("owner");
+  // With no Lead at work, everyone's is.
+  await db.staffMember.update({ where: { userId: "job-lead" }, data: { pausedAt: new Date() } });
+  expect((await room()).lost.map(({ name }) => name)).toEqual(["help", "lead"]);
+  expect([await count("owner"), await count("lostPhones")]).toEqual([3, 0]);
+});
+
+it("lists who works here, and each service as set up or not, with no key", async () => {
+  const view = await room(), use = Object.fromEntries(view.services.map(({ name, use }) => [name, use]));
+  expect(view.people.map(({ name, job }) => [name, job])).toEqual([["checker", "checker"], ["help", "help"], ["lead", "lead"]]);
+  expect(use).toMatchObject({ cloudflare: "own", neon: "own", twilio: "own", resend: "notUsed", github: "free", sentry: "free", posthog: "notUsed", didit: "notUsed", decisions: "notUsed", writer: "own", links: "notUsed" });
+  expect(JSON.stringify(view)).not.toContain("never shown");
+});
+
+it("counts looks at personal details in the last hour, and tells the Desk at 30", async () => {
+  const now = Date.now(), looks = (job: Job, n: number, ago: number) => Array.from({ length: n }, (_, i) => line(job, "account.details", now - ago - i));
+  await db.staffRecord.createMany({ data: [...looks("help", 29, 60_000), ...looks("help", 40, HOUR + 60_000), ...looks("checker", 1, 60_000), line("help", "account.open", now - 1000)] });
+  expect((await room()).looks).toEqual([{ id: "job-help", name: "help", n: 29 }, { id: "job-checker", name: "checker", n: 1 }]);
+  expect((await desk()).watch!.looks).toEqual([]);
+  await db.staffRecord.create({ data: line("help", "account.details", now - 1000) });
+  expect((await desk()).watch!.looks).toEqual([{ id: "job-help", name: "help", n: 30 }]);
+});
+
+it("tells only the Owner about the last day's sign-ins and lock-outs", async () => {
+  const now = Date.now(), at = (ago: number) => new Date(now - ago).toISOString();
+  await db.staffRecord.createMany({ data: [line("lead", "sign_in", now - HOUR), line("lead", "sign_in", now - 5 * HOUR), line("help", "sign_in", now - 25 * HOUR),
+    line("checker", "sign_in.wrong_code", now - HOUR), line("checker", "sign_in.locked", now - 2 * HOUR)] });
+  expect((await desk()).watch).toEqual({ signIns: [{ name: "lead", at: [at(HOUR), at(5 * HOUR)] }], locked: [{ name: "checker", at: at(2 * HOUR) }], looks: [] });
+  for (const job of ["lead", "checker", "help"] as const) expect((await desk(job)).watch, job).toBeNull();
+});
+
+it("says who covers while the Owner is away, and takes it back", async () => {
+  const body = { do: "away", from: day(0), until: day(7), cover: "job-lead" };
+  for (const wrong of [{}, { do: "away" }, { ...body, until: day(0) }, { ...body, from: "2026-02-30" }, { ...body, from: day(-9), until: day(-2) }, { ...body, cover: 1 }, { ...body, more: 1 }, { do: "back", until: day(7) }])
+    expect((await away(wrong)).status, JSON.stringify(wrong)).toBe(400);
+  expect((await away(body, "lead")).status).toBe(404);
+  const no = await away({ ...body, cover: "job-checker" });
+  expect([no.status, await no.json()]).toEqual([409, { says: "They aren't a Lead at work any more. Pick someone else." }]);
+  expect([await db.staffAway.count(), await lines()]).toEqual([0, []]);
+
+  // Sent twice at once, it is one press.
+  expect((await Promise.all([away(body), away(body)])).map(({ status }) => status)).toEqual([200, 200]);
+  const until = chicagoStartOf(day(7))!.toISOString(), seen = { owner: "owner", until, cover: "lead" };
+  expect((await room()).away).toEqual({ from: chicagoStartOf(day(0))!.toISOString(), until, cover: { id: "job-lead", name: "lead" } });
+  expect([(await desk()).away, (await desk("lead")).away, (await desk("help")).away]).toEqual([{ who: "own", ...seen }, { who: "cover", ...seen }, { who: "other", ...seen }]);
+  // Someone who can't cover any more is no answer to who does.
+  await db.staffMember.update({ where: { userId: "job-lead" }, data: { endedAt: new Date() } });
+  expect([(await desk()).away, (await desk("help")).away]).toEqual([{ who: "own", ...seen, cover: null }, null]);
+
+  expect([(await away({ do: "back" })).status, (await away({ do: "back" })).status]).toEqual([200, 200]);
+  expect([(await room()).away, (await desk("help")).away]).toEqual([null, null]);
+  expect(await lines()).toMatchObject([{ actorId: "job-owner", room: "owner", detail: { on: true } }, { actorId: "job-owner", room: "owner", detail: { on: false } }]);
+});
+
+it("shows a time away that is still to come only in the Owner's room, and one that is over nowhere", async () => {
+  await away({ do: "away", from: day(3), until: day(5), cover: "job-lead" });
+  expect([!!(await room()).away, (await desk()).away]).toEqual([true, null]);
+  await db.staffAway.updateMany({ data: { fromAt: new Date(Date.now() - 9 * HOUR), until: new Date(Date.now() - HOUR) } });
+  expect([(await room()).away, (await desk()).away]).toEqual([null, null]);
+});

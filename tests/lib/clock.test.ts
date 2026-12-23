@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { chicagoDayOf, systemClock } from "../../src/lib/clock.ts";
+import { chicagoDayOf, chicagoStartOf, systemClock } from "../../src/lib/clock.ts";
 
 describe("systemClock", () => {
   it("epochMs agrees with now within a few milliseconds", () => {
@@ -12,6 +12,17 @@ describe("systemClock", () => {
 // The calendar is America/Chicago. chicagoDayOf is the one place its day boundaries are worked out,
 // so the tests sit on the awkward days: daylight time starting and ending, and the minute either
 // side of midnight.
+describe("chicagoStartOf", () => {
+  it("is the first moment of a Chicago day, in summer and in winter", () => {
+    expect(chicagoStartOf("2026-10-24")?.toISOString()).toBe("2026-10-24T05:00:00.000Z");
+    expect(chicagoStartOf("2026-11-02")?.toISOString()).toBe("2026-11-02T06:00:00.000Z");
+  });
+
+  it("is nothing for a day there isn't", () => {
+    for (const day of ["", "2026-02-30", "2026-13-01", "26-01-01", "2026-01-01T00:00", "today"]) expect(chicagoStartOf(day), day).toBeNull();
+  });
+});
+
 describe("chicagoDayOf", () => {
   it("reads the Chicago date of an instant, not the UTC one", () => {
     // 03:30 UTC on 24 October is still the evening of the 23rd in Chicago (UTC-5).
