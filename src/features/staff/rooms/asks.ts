@@ -49,12 +49,12 @@ export const KINDS: Record<AskKind, Kind> = {
 };
 export const kindOf = (kind: string) => Object.hasOwn(KINDS, kind) ? kind as AskKind : null;
 
-/** Asked before a ban is asked for, with the account locked. Whoever suspended them made the first call, so someone else says yes. */
+/** Asked before a ban is asked for, with the account locked. Everyone whose suspension runs made a first call, so someone else says yes. */
 export async function checkBan(tx: AskTx, about: string, at: Date, reason: StrikeReason) {
-  const { refusal, heldById } = await closable(tx, about, at);
+  const { refusal, heldBy } = await closable(tx, about, at);
   if (refusal === "missing") throw new GameError("", 404);
   stop(refusal);
-  return { reason, first: heldById };
+  return { reason, first: heldBy };
 }
 
 /** What this person can do with an ask. The press asks again, in its own transaction. */
@@ -62,7 +62,8 @@ export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<
   const { yes } = KINDS[kind], mine = ask.askedById === userId, { first } = ask.payload;
   // Nobody answers an ask about themselves, alone or not.
   if (!may(job, ticks, yes, { own: ask.about === userId, job: null })) return mine ? "own" : "job";
-  const whose = { writer: ask.about, reporters: [ask.askedById, ...typeof first === "string" ? [first] : []] };
+  // An older ask names one person, or nobody.
+  const whose = { writer: ask.about, reporters: [ask.askedById, ...[first].flat().filter(id => typeof id === "string")] };
   if (!ownOf(whose, userId)) return "second";
   return await aloneWith([yes], whose, tx) ? "alone" : mine ? "own" : "first";
 }

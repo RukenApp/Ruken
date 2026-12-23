@@ -38,8 +38,11 @@ const bannedHash = (phoneNumber: string, key: Uint8Array) => createHmac("sha256"
  * Whether nobody can join with this number, because an account has it or because it was banned. Nothing says which, so a ban
  * is never given away.
  */
-export const isTaken = async (db: AccountDatabase, phoneNumber: string, key: Uint8Array) =>
-  !!await db.user.count({ where: { phoneNumber } }) || !!await db.bannedPhone.count({ where: { phoneHash: bannedHash(phoneNumber, key) } });
+export async function isTaken(db: AccountDatabase, phoneNumber: string, key: Uint8Array) {
+  // Always both, so that how long it takes says nothing either.
+  const found = await Promise.all([db.user.count({ where: { phoneNumber } }), db.bannedPhone.count({ where: { phoneHash: bannedHash(phoneNumber, key) } })]);
+  return found.some(count => count > 0);
+}
 
 export function repository(db: AccountDatabase, clock: Clock) {
   return {
@@ -577,13 +580,13 @@ async function lockStanding(tx: StandingTx, userId: string, now: Date) {
 }
 
 /**
- * Why an account can't be closed for good, or null when it can, and who made the suspension that runs. It locks the account.
+ * Why an account can't be closed for good, or null when it can, and who made the suspensions that run. It locks the account.
  * One whose owner asked to delete it can be closed: their number would be free to join with again once it was gone.
  */
 export async function closable(tx: StandingTx, userId: string, now: Date) {
-  const { refusal, hold } = await lockStanding(tx, userId, now);
+  const { refusal, hold, holds } = await lockStanding(tx, userId, now);
   const no = hold?.kind === "for_good" ? "gone" as const : refusal === "leaving" ? null : refusal;
-  return { refusal: no, heldById: hold?.madeById ?? null };
+  return { refusal: no, heldBy: holds.map(({ madeById }) => madeById) };
 }
 
 /**
@@ -645,8 +648,10 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
       return {
         next: nextStep(strikes, at), onStaff: onStaff > 0, holds: states,
         strikes: strikes.map(({ liftedAt, ...strike }) => ({ ...strike, state: strikeState({ ...strike, liftedAt }, at) })),
-        /** The one that ends last, as `longestHold` picks it, and who made it. */
-        hold, heldById: holds.find(({ id }) => id === hold?.id)?.madeById ?? null,
+        /** The one that ends last, as `longestHold` picks it. */
+        hold,
+        /** Who made each one that runs. */
+        heldBy: holds.filter((_, n) => states[n]!.state === "now").map(({ madeById }) => madeById),
       };
     },
 
@@ -883,6 +888,8 @@ export function finishDeletion(prisma: AccountDatabase, id: string, userId: stri
       data: { purgedAt: now },
     });
     if (claimed.count === 0) return false;
+    // A ban locks the account and then ends its sessions, which this ends too. So the account comes first here as well.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
     // Every change to a page's pictures and links locks the page before its checks. Keep that order here.
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
 

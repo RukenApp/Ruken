@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { createHmac } from "node:crypto";
-import { accountsOf, newBrowserValue } from "../../../src/features/accounts/accounts.ts";
+import { accountsOf, closable, closeForGood, lockComputers, newBrowserValue } from "../../../src/features/accounts/accounts.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
-import { exchangeComputerKey, repository } from "../../../src/features/accounts/repository.ts";
+import { exchangeComputerKey, isTaken, repository } from "../../../src/features/accounts/repository.ts";
 import { alreadyText } from "../../../src/features/accounts/text-words.ts";
 import type { AccountView, SafetyView, Standing } from "../../../src/features/staff/staff.browser.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
@@ -134,6 +134,23 @@ it("lets neither the person who asked nor the one who suspended them first say y
   expect((await send("ava", ask, yes)).status).toBe(200);
 });
 
+it("keeps everyone whose suspension runs from saying yes, not only the one that ends last", async () => {
+  const { id } = await person(), until = (days: number) => new Date(Date.now() + days * DAY);
+  here.kai = await atWork(db, staffer("kai"), "lead");
+  const row = { userId: id, kind: "days" as const, reason: "scam" as const, fromAt: new Date() };
+  await db.accountHold.createMany({ data: [{ ...row, until: until(30), madeById: staffer("sam") }, { ...row, until: until(1), madeById: staffer("kai") },
+    { ...row, until: until(7), madeById: staffer("ava"), liftedAt: new Date(), liftedById: staffer("sam") }] });
+  const ask = await asked("theo", id), before = await kept(id);
+  expect(await Promise.all((["sam", "kai", "ava"] as const).map(async who => (await open(who, id)).standing.ask?.seat))).toEqual(["first", "first", "second"]);
+  for (const who of ["sam", "kai"] as const) for (const body of [yes, no]) expect(await send(who, ask, body)).toMatchObject({ status: 404, raw: "" });
+  expect(await kept(id)).toEqual(before);
+  expect((await send("ava", ask, yes)).status).toBe(200);
+  // An ask from before they were all kept names one.
+  const old = await person();
+  const { id: named } = await db.staffAsk.create({ data: { kind: "ban", subjectKind: "account", subjectId: old.id, why: "Three stolen cards.", payload: { reason: "fraud", first: staffer("sam") }, askedById: staffer("theo"), askedAt: new Date() } });
+  expect([(await send("sam", named, yes)).status, (await send("ava", named, yes)).status]).toEqual([404, 200]);
+});
+
 it("lets nobody say yes to their own ask while someone else could, whatever their job", async () => {
   const { id } = await person(), ask = await asked("sam", id);
   expect((await send("sam", ask, yes)).status).toBe(404);
@@ -256,6 +273,60 @@ it("closes an account that is being deleted, and the ban outlives it", async () 
   await db.staffAsk.delete({ where: { id: waits } });
 });
 
+/** Waits until this many in this database wait for a lock, which they soon do or never will. */
+async function waits(many: number) {
+  for (const end = Date.now() + 3000; ;) {
+    const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if (row!.n >= many) return;
+    if (Date.now() > end) throw new Error(`${String(row!.n)} wait, not ${String(many)}`);
+    await Bun.sleep(10);
+  }
+}
+/** Someone signed in whose 14 days are over, and the job that finishes it. */
+async function due() {
+  const member = await signedIn(), clock = new TestClock(new Date().toISOString()), deps = { prisma: db, clock, files: new MemoryFileStore(), secret };
+  await db.deletionRequest.deleteMany();
+  await requestDeletion(deps, member.id);
+  // The wait signs them out. Someone who signs in at the last moment is signed in again.
+  await db.session.create({ data: { userId: member.id, token: member.id + "-again", expiresAt: new Date(Date.now() + DAY) } });
+  await db.account.create({ data: { userId: member.id, providerId: "credential", accountId: member.id, password: "hash" } });
+  clock.advance({ days: 15 });
+  return { ...member, purge: () => purgeDueAccounts(deps) };
+}
+
+it("takes turns with the job that finishes a deletion, whichever of them has the account first", async () => {
+  // The ban has it, and has yet to end the sessions.
+  const one = await due();
+  let purge!: Promise<number>;
+  await db.$transaction(async tx => {
+    await lockComputers(tx, one.id);
+    expect(await closable(tx, one.id, new Date())).toEqual({ refusal: null, heldBy: [] });
+    purge = one.purge();
+    purge.catch(() => undefined);
+    await waits(1);
+    expect(await closeForGood(tx, one.id, { reason: "fraud", calledById: staffer("theo"), at: new Date(), phoneKey: root.bans.phoneKey })).toBeNull();
+  }, { timeout: 20_000 });
+  expect([await purge, await isBanned(one.phoneNumber), await doors(one.id)]).toEqual([1, true, [0, 0, 0]]);
+
+  // The job has it, has ended the sessions, and waits for a row it takes after them.
+  const two = await due(), ask = await asked("theo", two.id);
+  let answer!: ReturnType<typeof send>;
+  await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "Account" WHERE "userId" = ${two.id} FOR UPDATE`;
+    purge = two.purge();
+    purge.catch(() => undefined);
+    await waits(1);
+    answer = send("sam", ask, yes);
+    answer.catch(() => undefined);
+    await waits(2);
+  }, { timeout: 20_000 });
+  expect(await purge).toBe(1);
+  // Nothing is left to close, and nothing was half done.
+  expect(await answer).toMatchObject({ status: 409, said: { says: "That account was deleted, so there's nothing to close." } });
+  expect([await isBanned(two.phoneNumber), (await kept(two.id)).holds, await doors(two.id)]).toEqual([false, [], [0, 0, 0]]);
+  await db.staffAsk.delete({ where: { id: ask } });
+}, 60_000);
+
 it("tells a banned number what it tells one that has an account, and sends it no code", async () => {
   const service = accountsOf(root, db), phone = numberOf(++made), address = "192.0.2.1", browser = newBrowserValue();
   await db.bannedPhone.create({ data: { phoneHash: hashOf(phone), at: new Date() } });
@@ -268,6 +339,12 @@ it("tells a banned number what it tells one that has an account, and sends it no
     expect(await service.checkSignUp(number, browser, "123456", address)).toBe("old");
   }
   expect(await db.user.count({ where: { phoneNumber: phone } })).toBe(0);
+  // Both places are always looked in, so how long the answer takes says nothing either.
+  for (const [accounts, bans] of [[1, 0], [0, 1], [0, 0]] as const) {
+    const looked: string[] = [], count = (where: string, n: number) => ({ count: async () => { looked.push(where); return n; } });
+    expect(await isTaken({ user: count("accounts", accounts), bannedPhone: count("bans", bans) } as never, phone, root.bans.phoneKey)).toBe(accounts + bans > 0);
+    expect(looked.sort()).toEqual(["accounts", "bans"]);
+  }
 
   // Changing to it from another account says the same as a number someone has.
   const { id, phoneNumber } = await person(), password = "eight123";

@@ -21,9 +21,9 @@ const refusals: Record<Exclude<StandingRefusal, "missing">, string> = {
 };
 
 export async function standingOf(access: Pick<Access, "staff" | "userId">, id: string): Promise<Standing> {
-  const { staff, userId } = access, { strikes, holds, hold, heldById, ...rest } = await standing().of(id), [ask = null] = await banAsks(access, id);
+  const { staff, userId } = access, { strikes, holds, hold, heldBy, ...rest } = await standing().of(id), [ask = null] = await banAsks(access, id);
   const open = !ask && !rest.onStaff && (!hold || !!hold.until) && may(staff.job, staff.ticks, KINDS.ban.ask, { own: id === userId, job: null });
-  const seat = open && await seatOf(staff, { about: id, askedById: userId, payload: { first: heldById } }, "ban");
+  const seat = open && await seatOf(staff, { about: id, askedById: userId, payload: { first: heldBy } }, "ban");
   const row = ({ fromAt, until, ...one }: (typeof holds)[number]) => ({ ...one, at: fromAt.toISOString(), until: until?.toISOString() ?? null });
   return { ...rest, holds: holds.map(row), hold: hold && row(hold), ask, bans: !open ? null : seat === "alone" ? "alone" : "ask",
     strikes: strikes.map(({ givenAt, fadesAt, ...one }) => ({ ...one, at: givenAt.toISOString(), fades: fadesAt.toISOString() })) };
