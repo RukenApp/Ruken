@@ -31,7 +31,7 @@ async function helper(page: Page, info: TestInfo, area: string) {
 }
 
 test("look up finds a member and opens their account", async ({ page }, info) => {
-  const { db, id, member, name, phone, handle, finish } = await helper(page, info, "875");
+  const { db, id, member, name, phone, handle, finish } = await helper(page, info, "209");
   try {
     await plugInPad(page);
     await openApp(page, "/staff/find");
@@ -115,7 +115,7 @@ test("look up finds a member and opens their account", async ({ page }, info) =>
 });
 
 test("personal details wait for a why", async ({ page }, info) => {
-  const { db, id, member, phone, finish } = await helper(page, info, "876");
+  const { db, id, member, phone, finish } = await helper(page, info, "210");
   const gate = page.locator("[data-why-gate]"), number = phone.replace(/^\+1(...)(...)/, "+1 $1 $2 ");
   try {
     await plugInPad(page);
@@ -188,7 +188,7 @@ test("personal details wait for a why", async ({ page }, info) => {
 });
 
 test("a staff note is kept", async ({ page }, info) => {
-  const { db, member, finish } = await helper(page, info, "877");
+  const { db, member, finish } = await helper(page, info, "213");
   const notes = page.locator("[data-staff-notes]"), said = "Wrote to them about the ads.";
   try {
     await openApp(page, "/staff/accounts/" + member);
@@ -221,7 +221,7 @@ test("a staff note is kept", async ({ page }, info) => {
 });
 
 test("an account that is gone and too many looks both say so on a staff page", async ({ page }, info) => {
-  const { db, id, member, finish } = await helper(page, info, "878");
+  const { db, id, member, finish } = await helper(page, info, "214");
   const key = "api:staff:look-up:" + id;
   try {
     await plugInPad(page);
