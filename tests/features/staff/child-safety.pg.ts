@@ -12,6 +12,8 @@ import type { HeldQueue } from "../../../src/features/staff/rooms/held.browser.t
 import { putUp, shellOf, type Tick } from "../../../src/features/staff/staff.ts";
 import type { ReportedPage } from "../../../src/features/staff/views.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createOffPictureChecker, type PictureChecker } from "../../../src/lib/server/picture-check.ts";
@@ -52,7 +54,7 @@ async function inside(work: () => Promise<void>) {
   if (failed) throw failed;
 }
 const locals = (staff: Staff | null, userId: string | null = staff?.userId ?? "leo") => ({
-  root: { files, play: {}, auth: {}, jobs: { secret: "a-secret-for-the-jobs" } }, viewer: userId && { userId, name: "Name of " + userId, ageBand: "adult", isStaff: !!staff },
+  root: { files, play: {}, auth: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() }, jobs: { secret: "a-secret-for-the-jobs" } }, viewer: userId && { userId, name: "Name of " + userId, ageBand: "adult", isStaff: !!staff },
   staff: staff && { ...staff, firstWeek: false, solo: false, sessionId: staff.userId + "-staff" } });
 function thrown(cause: { status?: number }) {
   if (!cause.status) throw cause;

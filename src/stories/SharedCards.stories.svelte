@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import AppealCard from "../lib/ui/AppealCard.svelte";
-  import LookAgain from "../features/actions/LookAgain.svelte";
+  import { loadLookAgain } from "../features/actions/actions.browser.ts";
   import BuyCard from "../lib/ui/BuyCard.svelte";
   import BuyDemo from "./BuyDemo.svelte";
   import LanguageCard from "../lib/ui/LanguageCard.svelte";
@@ -124,10 +124,10 @@
 <Story asChild name="AppealCard, sending"><Stage><AppealCard open value="The blood is only in the Uncensored version." now="sending" /></Stage></Story>
 <Story asChild name="AppealCard, didn't send"><Stage><AppealCard open value="The blood is only in the Uncensored version." now="failed" /></Stage></Story>
 <Story asChild name="AppealCard, asked"><Stage><AppealCard open now="asked" /></Stage></Story>
-<Story asChild name="LookAgain, open"><Stage><LookAgain kind="page" known="open" /></Stage></Story>
-<Story asChild name="LookAgain, too many"><Stage><LookAgain kind="page" known="open" sample={{ open: true, typed: "I drew it myself.", now: "failed", problem: "You've asked us to look again too many times today. Try again tomorrow." }} /></Stage></Story>
-<Story asChild name="LookAgain, asked"><Stage><LookAgain kind="page" known="asked" /></Stage></Story>
-<Story asChild name="LookAgain, kept"><Stage><LookAgain kind="page" known="kept" /></Stage></Story>
+<Story asChild name="LookAgain, open"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="open" />{/await}</Stage></Story>
+<Story asChild name="LookAgain, too many"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="open" sample={{ open: true, typed: "I drew it myself.", now: "failed", problem: "You've asked us to look again too many times today. Try again tomorrow." }} />{/await}</Stage></Story>
+<Story asChild name="LookAgain, asked"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="asked" />{/await}</Stage></Story>
+<Story asChild name="LookAgain, kept"><Stage>{#await loadLookAgain() then LookAgain}<LookAgain kind="page" known="kept" />{/await}</Stage></Story>
 
 <Story asChild name="VerifiedInfoCard, maker tick"><Stage><VerifiedInfoCard open kind="maker" name="Pixel Fern" /></Stage></Story>
 <Story asChild name="VerifiedInfoCard, studio tick"><Stage><VerifiedInfoCard open kind="studio" name="Moss Works" /></Stage></Story>

@@ -130,7 +130,7 @@ test("an empty list says so", async ({ page }, info) => {
 });
 
 test("a failed list offers Try again", async ({ page }, info) => {
-  const { finish } = await player(page, info, "772");
+  const { finish } = await player(page, info, "921");
   try {
     const panel = page.locator("#speople");
     await page.route("**/api/people/limits?*", async route => {

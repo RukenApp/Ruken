@@ -4,6 +4,8 @@ import { createChecks } from "../../../src/features/checks/checks.ts";
 import { revision } from "../../../src/features/staff/case.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { LookView } from "../../../src/features/staff/staff.browser.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -17,7 +19,7 @@ setDefaultTimeout(120_000);
 const live = GAMES[0], maker = live.makerUserId, waiting = STUDIO_GAMES.find(({ state }) => state === "waiting")!, off = STUDIO_GAMES.find(({ state }) => state === "taken_off")!;
 const origin = "http://localhost:5173", NEW_FILES = "seed-pull-new-files", DAY = 864e5, people = ["theo", "rae"] as const;
 type Who = (typeof people)[number];
-const root = { files: new MemoryFileStore(), bans: { phoneKey: new Uint8Array(32) },
+const root = { ai: { decisions: createOffDecisions(), writer: createOffWriter() }, files: new MemoryFileStore(), bans: { phoneKey: new Uint8Array(32) },
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } } as unknown as App.Locals["root"];
 let database: TestDatabase, db: TestDatabase["prisma"], here: Record<Who, Awaited<ReturnType<typeof atWork>>>;
 
@@ -26,6 +28,7 @@ beforeEach(async () => {
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
   await db.staffMember.updateMany({ data: { endedAt: new Date() } });
+  await db.appeal.deleteMany();
   await db.moderationNotice.deleteMany();
   here = {} as typeof here;
   for (const id of people) {
@@ -220,7 +223,7 @@ it("answers an open ask about a send-back when the game is taken down instead", 
 
 it("has nothing to ask about a refused picture for the game's page, whose file is gone", async () => {
   await sendNewFiles();
-  await db.game.update({ where: { id: live.id }, data: { heldBannerKey: "pictures/new-banner.png" } });
+  await db.game.update({ where: { id: live.id }, data: { heldBannerKey: `pictures/${live.publicId}/${"b".repeat(16)}.png` } });
   expect(await sendBack("theo", "page_look", "not_allowed")).toBe(200);
   expect([await standing(live.slug), (await ask(live.slug))[0]]).toEqual([null, 409]);
 });

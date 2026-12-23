@@ -1,5 +1,4 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
-import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, type Decision } from "../games/games.ts";
@@ -8,7 +7,7 @@ import type { NewLine, Press } from "../record/record.ts";
 import { acceptanceWords } from "./acceptance.ts";
 import { sendDay } from "./decision-day.ts";
 import type { Call, ReviewSnapshot } from "./ports.ts";
-import { askable, checksRepository } from "./repository.ts";
+import { askable, checksRepository, type Tx } from "./repository.ts";
 import { heldParts, lookAnswer, standing, type Case } from "./review.ts";
 import type { ReviewOrder } from "./review-order.ts";
 import { dayWords, decisionDaysDue, nextDecisionDay } from "./seats.ts";
@@ -151,7 +150,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
   }
 
   async function commit(userId: string, by: Decider | null, before: ReviewSnapshot, call: Call | Resolution, reports?: { slug: string; version: string },
-    ai?: { tx: Prisma.TransactionClient; aiCallId: string }) {
+    ai?: { tx: Tx; aiCallId: string }) {
     const { says, removed } = await rows.locked(async tx => {
       if (!await tx.lock(before.id)) throw conflict();
       const game = await tx.game(before.id);
@@ -211,7 +210,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
    * the AI said. It has no way to let one in. It answers false, and changes nothing, for a game that changed after `read`,
    * that is decided, that a person has opened or been asked about, or whose files a person already let in.
    */
-  async function turnDown(tx: Prisma.TransactionClient, id: string, read: Date, reason: ObviousNo, aiCallId: string) {
+  async function turnDown(tx: Tx, id: string, read: Date, reason: ObviousNo, aiCallId: string) {
     return rows.locked(async store => {
       const game = await store.lock(id) && await store.game(id);
       if (!game?.pendingSince || !game.pendingPull || game.pullProblem || !["waiting", "live"].includes(game.state) || standing(game).day ||

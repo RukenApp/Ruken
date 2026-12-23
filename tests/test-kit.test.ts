@@ -19,40 +19,39 @@ function files(dir: string): string[] {
   });
 }
 
-const fixtures = new Set(["settingsFixture", "player", "accountFixture", "studio", "member", "maker", "helper", "staff", "decider"]);
-
+/** Every fixture that makes a phone number takes the page or the browser, then `info`, then the area, whatever it is called. */
 function areaCollisions(sources: Record<string, string>) {
-  const owners = new Map<string, Set<string>>();
+  const owners = new Map<string, string[]>();
   for (const [path, source] of Object.entries(sources)) {
     function collect(node: ts.Node) {
       if (ts.isStringLiteralLike(node) && /^\d{3}$/.test(node.text)) {
-        if (!owners.has(node.text)) owners.set(node.text, new Set());
-        owners.get(node.text)?.add(path);
+        owners.set(node.text, [...owners.get(node.text) ?? [], path]);
       }
       ts.forEachChild(node, collect);
     }
     function visit(node: ts.Node) {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && fixtures.has(node.expression.text)) {
+      if (ts.isCallExpression(node) && node.arguments[1]?.getText() === "info") {
         const area = node.arguments[2];
         if (area) collect(area);
       }
       ts.forEachChild(node, visit);
     }
-    visit(ts.createSourceFile(path, source, ts.ScriptTarget.Latest));
+    visit(ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true));
   }
-  return [...owners].filter(([, paths]) => paths.size > 1).map(([area, paths]) => `${area}: ${[...paths].join(", ")}`);
+  return [...owners].filter(([, paths]) => paths.length > 1).map(([area, paths]) => `${area}: ${paths.join(", ")}`);
 }
 
 describe("the test kit", () => {
-  it("detects cross-file collisions in both branches of a wrapper call", () => {
+  it("detects collisions in both branches of a call, whatever the fixture is called, and in one file", () => {
     expect(areaCollisions({
       "helper.ts": `member(page, info,
         teen ? "708" : "709");`,
       "example.pw.ts": 'studio(page, info, "708"); player(page, info, "709");',
-    })).toEqual(["708: helper.ts, example.pw.ts", "709: helper.ts, example.pw.ts"]);
+      "one.pw.ts": 'team(page, info, "710"); team(page, info, "710");',
+    })).toEqual(["708: helper.ts, example.pw.ts", "709: helper.ts, example.pw.ts", "710: one.pw.ts, one.pw.ts"]);
   });
 
-  it("keeps phone area codes unique across journey files", () => {
+  it("keeps phone area codes unique across journeys", () => {
     const sources = files("tests/journeys").map(path => [path, readFileSync(path, "utf8")]);
     expect(areaCollisions(Object.fromEntries(sources))).toEqual([]);
   });
