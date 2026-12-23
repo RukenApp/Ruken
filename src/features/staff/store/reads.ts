@@ -1,5 +1,5 @@
 import { prisma } from "../../../lib/server/db.ts";
-import { whole } from "../../../lib/server/whole.ts";
+import { whole } from "../../../lib/whole.ts";
 
 // The one file the staff AI reads through (staff spec, section 6.4). It only reads, it names each field it takes, and none of
 // them is a personal detail: tests/staff-rules.test.ts holds it to that. No picture is read here, only words.
