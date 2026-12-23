@@ -8,8 +8,9 @@ export interface StorePayments {
   /** The provider's session for one checkout. The same checkout always gets the same session. */
   open(checkout: { id: string; cents: number }): Promise<{ sessionId: string }>;
   /**
-   * The same key charges at most once and returns the first result, for as long as the checkout exists. The server makes the
-   * key. `refused` means nothing was taken and nothing will be. Anything less certain, a thrown error too, is `unsure`.
+   * The same key charges at most once, for as long as the checkout exists. A key asked again answers its first result or `unsure`,
+   * whatever the token, and never `refused` when it may have been paid. The server makes the key. `refused` means nothing was
+   * taken and nothing will be. Anything less certain, a thrown error too, is `unsure`.
    */
   pay(sessionId: string, how: Pay, key: string): Promise<{ paid: PaidEvent } | { refused: "declined" | "wallet_no" } | { unsure: true }>;
 }

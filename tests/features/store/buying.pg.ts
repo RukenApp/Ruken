@@ -1,10 +1,11 @@
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import pg from "pg";
 import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import type { BuyAsk, PaidEvent, StorePayments } from "../../../src/features/store/ports.ts";
 import { buy, settle } from "../../../src/features/store/buying.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { POST } from "../../../src/routes/api/extras/[extra=id]/buy/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -22,10 +23,23 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => { await sql?.end(); await database?.stop(); });
 
-const handle = databasePerRequest(() => database.prisma, () => {});
+/** The database, with `work` done just before a press's second transaction: after it opened its checkout, before it starts it. */
+function stoppedBefore(work: () => Promise<unknown>) {
+  const client = database.prisma;
+  let begun = 0;
+  return new Proxy({} as typeof client, { get(_, name) {
+    if (name === "$transaction") return async (run: Parameters<typeof client.$transaction>[0]) => {
+      if (++begun === 2) await work();
+      return client.$transaction(run);
+    };
+    const value: unknown = Reflect.get(client, name);
+    return typeof value === "function" ? value.bind(client) : value;
+  } });
+}
 /** Runs as one request of its own, as each tab's press is. */
-async function request<T>(work: () => Promise<T>): Promise<T> {
+async function request<T>(work: () => Promise<T>, between?: () => Promise<unknown>): Promise<T> {
   let result!: T;
+  const handle = databasePerRequest(() => between ? stoppedBefore(between) : database.prisma, () => {});
   await handle({ event: {} as never, resolve: async () => { result = await work(); return new Response(); } });
   return result;
 }
@@ -74,8 +88,8 @@ function bank(hooks: { open?: () => Promise<unknown>; pay?: (event: PaidEvent) =
 }
 type Bank = ReturnType<typeof bank>;
 
-const press = async (who: Viewer, extraId: string, { payments }: Pick<Bank, "payments">, ask: Partial<BuyAsk> = {}, more: Partial<Parameters<typeof buy>[3]> = {}) => {
-  const answer = await request(() => buy(who, extraId, { method: "card", token: "yes", version: 1, ...ask }, { payments, paused: false, clock, ...more }));
+const press = async (who: Viewer, extraId: string, { payments }: Pick<Bank, "payments">, ask: Partial<BuyAsk> = {}, more: Partial<Parameters<typeof buy>[3]> = {}, between?: () => Promise<unknown>) => {
+  const answer = await request(() => buy(who, extraId, { method: "card", token: "yes", version: 1, ...ask }, { payments, paused: false, clock, ...more }), between);
   return typeof answer === "object" && "result" in answer ? answer.result : answer;
 };
 const land = (event: PaidEvent) => request(() => settle(event, "fake", at));
@@ -276,14 +290,56 @@ it("keeps an event whose session nobody knows", async () => {
   expect([await why("stray"), await db.extraPurchase.count()]).toEqual(["No checkout has this session", before]);
 });
 
-it("sells what was taken out of the store while it was being paid for", async () => {
-  const buyer = await person(), extra = await selling();
+it("sells what was taken out of the store while it was being paid for, and starts nothing after that", async () => {
+  const buyer = await person(), other = await person(), extra = await selling();
   const out = () => db.gameExtra.update({ where: { id: extra.id }, data: { offAt: at } });
-  expect(await press(buyer, extra.id, bank({ open: out }))).toEqual({ state: "yours" });
-  const other = await person();
+  expect(await press(buyer, extra.id, bank({ pay: out }))).toEqual({ state: "yours" });
   await db.gameExtra.update({ where: { id: extra.id }, data: { offAt: null } });
   expect(await press(other, extra.id, bank({ pay: out }), { token: "no" })).toEqual({ state: "declined" });
   expect(await press(other, extra.id, bank())).toEqual({ state: "gone" });
+});
+
+const changes: [string, (extra: Awaited<ReturnType<typeof selling>>, time: TestClock) => unknown, object][] = [
+  ["a pass ends", (_, time) => time.advance(DAY_MS), { state: "gone" }],
+  ["the extra leaves the store", ({ id }) => db.gameExtra.update({ where: { id }, data: { offAt: at } }), { state: "gone" }],
+  ["the game is taken down", ({ gameId }) => db.game.update({ where: { id: gameId }, data: { state: "taken_down", livePullId: null } }), { state: "gone" }],
+  ["the store is switched off", ({ gameId }) => db.gameStoreOff.create({ data: { gameId, why: "test", byId: "ruken-custodian", at } }), { state: "gone" }],
+  ["the price goes up", ({ id }) => raise(id), { state: "changed", version: 2, priceCents: 399 }],
+];
+describe.each(changes)("when %s before a payment starts", (_, change, state) => {
+  it.each(["opened now", "reopened by another tab's refusal"])("asks for nothing on a checkout that was %s", async how => {
+    const buyer = await person(), extra = await selling(), time = new TestClock(at.toISOString()), held = bank();
+    await db.gameExtra.update({ where: { id: extra.id }, data: { kind: "pass", lastDay: new Date("2026-12-20T00:00:00Z") } });
+    if (how !== "opened now") await asking(buyer, extra.id);
+    expect(await press(buyer, extra.id, held, {}, { clock: time }, async () => {
+      if (how !== "opened now") expect(await press(buyer, extra.id, bank(), { token: "no" })).toEqual({ state: "declined" });
+      await change(extra, time);
+    })).toEqual(state as never);
+    expect(held.asked).toEqual([]);
+    expect(await checkouts(buyer.userId)).toMatchObject([{ state: "open", extraVersion: 1 }]);
+  });
+});
+
+it("finishes a started payment without a membership, and starts none once another tab's was refused", async () => {
+  const buyer = await person(), extra = await selling(), held = bank();
+  await asking(buyer, extra.id);
+  const refused = async () => { expect(await press(buyer, extra.id, bank(), { token: "no" })).toEqual({ state: "declined" }); };
+  expect(await press({ ...buyer, isMember: false }, extra.id, held, {}, {}, refused)).toEqual({ state: "join" });
+  expect(held.asked).toEqual([]);
+  const other = await person();
+  await asking(other, extra.id);
+  expect(await press({ ...other, isMember: false }, extra.id, held)).toEqual({ state: "yours" });
+});
+
+it("sells one person two extras at once, each with its own payment", async () => {
+  const buyer = await person(), one = await selling(), at99 = await db.gameExtra.create({ data: { gameId: one.gameId, code: "blue-hat", kind: "keep",
+    name: "Blue hat", says: "A hat.", priceCents: 99, version: 1, position: 1, acceptedAt: at } });
+  let arrived = 0, both!: () => void;
+  const together = new Promise<void>(resolve => { both = resolve; });
+  const shared = bank({ pay: () => { if (++arrived === 2) both(); return together; } });
+  expect(await Promise.all([press(buyer, one.id, shared), press(buyer, at99.id, shared)])).toEqual([{ state: "yours" }, { state: "yours" }]);
+  expect(shared.taken.map(({ cents }) => cents).toSorted((a, b) => a - b)).toEqual([99, 299]);
+  expect((await sales(buyer.userId)).map(({ extraId, priceCents }) => [extraId, priceCents]).toSorted()).toEqual([[one.id, 299], [at99.id, 99]].toSorted());
 });
 
 it.each(["pending_deletion", "deleted"] as const)("settles a payment that lands once its buyer is %s", async status => {
@@ -349,4 +405,21 @@ it("takes ten presses a minute", async () => {
   const buyer = await person({ isMember: false }), extra = await selling(), { payments } = bank();
   for (let i = 0; i < 10; i++) expect(await press(buyer, extra.id, { payments })).toEqual({ state: "join" });
   expect(await press(buyer, extra.id, { payments })).toEqual({ limited: expect.any(Number) });
+});
+
+it("answers a real buy at its address, and says when to try again after too many", async () => {
+  const buyer = await person(), extra = await selling(), url = new URL(`/api/extras/${extra.id}/buy`, "https://test.ruken.invalid");
+  const send = () => request(async () => POST({
+    url, params: { extra: extra.id }, locals: { viewer: buyer, root: { auth: { production: false } } },
+    request: new Request(url, { method: "POST", headers: { origin: url.origin, "content-type": "application/json" }, body: JSON.stringify({ method: "card", token: "fake-card", version: 1 }) }),
+  } as unknown as Parameters<typeof POST>[0]));
+  for (let i = 0; i < 10; i++) {
+    const response = await send();
+    expect([response.status, await response.json()]).toEqual([200, { state: "yours" }]);
+  }
+  expect(await sales(buyer.userId)).toHaveLength(1);
+  const limited = await send(), wait = Number(limited.headers.get("retry-after"));
+  expect([limited.status, limited.headers.get("cache-control")]).toEqual([429, "private, no-store"]);
+  expect(wait).toBeGreaterThan(0);
+  expect(wait).toBeLessThanOrEqual(60);
 });
