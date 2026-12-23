@@ -17,6 +17,9 @@ export async function appendRecord(tx: Tx, line: NewLine): Promise<void> {
 export async function lastDone(tx: Tx, action: string, { kind, id }: { kind: string; id: string }): Promise<Date | null> {
   return (await tx.staffRecord.findFirst({ where: { action, subjectKind: kind, subjectId: id }, orderBy: { at: "desc" }, select: { at: true } }))?.at ?? null;
 }
+/** Who wrote the newest of these lines about a thing, or null when there is none. */
+export const newestActor = async (db: Tx, subject: { subjectKind: string; subjectId: string }, actions: string[]) =>
+  (await db.staffRecord.findFirst({ where: { ...subject, action: { in: actions } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { actor: true } }))?.actor ?? null;
 
 /** Writes one AI call, counts its cost against the month, and answers its id. */
 export async function recordAiCall(tx: Tx, call: NewAiCall): Promise<string> {

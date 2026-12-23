@@ -7,7 +7,7 @@ import { staffRolesOf } from "../accounts/accounts.ts";
 import { applyDecision, createReports, GameError, gamesRepository, ownGameOr404, reportRepository, sendAsIs, type Decision } from "../games/games.ts";
 import { actionLimit, appealLimit, decided, keepAppeal, ownOf, waitingSince, recordOutcomes, type AppealState, type Decider, type Whose } from "../actions/actions.ts";
 import { countedMs, playRepository, reviewLook } from "../play/play.ts";
-import { appendRecord, openedSince, sentBackByAi, tell, type NewLine, type Press } from "../record/record.ts";
+import { appendRecord, newestActor, openedSince, sentBackByAi, tell, type NewLine, type Press } from "../record/record.ts";
 import { ACCEPTANCE_DAYS } from "./acceptance.ts";
 import { lapsed } from "./decision-day.ts";
 import type { DayStore, ReviewSnapshot } from "./ports.ts";
@@ -86,10 +86,17 @@ async function openAsk(db: Prisma.TransactionClient, gameId: string) {
 async function answerAsk(tx: Prisma.TransactionClient, { gameId, staffUserId, decision }: { gameId: string; staffUserId: string; decision: Decision["decision"] }, at: Date) {
   const ask = await openAsk(tx, gameId), changed = decision === "accepted";
   if (!ask) return;
+  const same = staffUserId === ask.firstCallById;
   await tx.appeal.update({ where: { id: ask.id }, data: { decision: changed ? "changed" : "kept", decidedById: staffUserId, decidedAt: at,
-    doneAlone: staffUserId === ask.firstCallById } });
+    doneAlone: same } });
+  // Whoever sent it back can still take it down. Nobody looked again then, so nobody is told so: the take-down can be asked about.
+  if (same && decision === "taken_down") return;
   await tell(tx, { userId: ask.userId, kind: changed ? "appeal_changed" : "appeal_kept", aboutGame: true, at });
 }
+
+/** Whether no person made the last call on a game: Ruken AI or the review job did. Its review names the first of the staff, who didn't. */
+export const calledByNobody = async (db: Tx, gameId: string) => ["ai", "system"].includes(await newestActor(db, { subjectKind: "game", subjectId: gameId },
+  ["game.let_in", "game.send_back", "game.take_down", "report.game.take_down"]) ?? "person");
 
 type Newest = { decision: Decision["decision"]; parts: { part: string }[] };
 /**
@@ -100,17 +107,14 @@ export const askable = (game: { state: string; pendingSince: Date | null }, { de
   decision === "taken_down" ? game.state === "taken_down"
     : decision === "sent_back" && !game.pendingSince && ["live", "sent_back"].includes(game.state) && !parts.some(({ part }) => part === "page_look");
 
-/** Whose case a game is: its maker's, everyone's who reported it, and whoever decided first when the maker asks again. */
-export async function whoseGame(db: Tx, where: Prisma.GameWhereUniqueInput): Promise<Whose> {
+/** Whose case a game is. Who sent it back counts for letting it in and sending it back, and who reported it for its reports and for taking it down. */
+export async function whoseGame(db: Tx, where: Prisma.GameWhereUniqueInput): Promise<{ check: Whose; down: Whose }> {
   const { id, makerUserId, reports } = await db.game.findUniqueOrThrow({ where, select: { id: true, makerUserId: true, reports: { select: { userId: true } } } });
-  return { writer: makerUserId, reporters: reports.map(({ userId }) => userId), first: (await openAsk(db, id))?.firstCallById };
+  return { check: { writer: makerUserId, reporters: [], first: (await openAsk(db, id))?.firstCallById }, down: { writer: makerUserId, reporters: reports.map(({ userId }) => userId) } };
 }
 
-/** Who reported a game counts when its reports are decided, or it is taken down. */
-async function pressOn(tx: Tx, by: Decider, id: string, reports: boolean) {
-  const whose = await whoseGame(tx, { id });
-  return decided(tx, by, reports ? whose : { ...whose, reporters: [] });
-}
+/** `on` is `down` when its reports are decided, or it is taken down. */
+const pressOn = async (tx: Tx, by: Decider, id: string, on: "check" | "down") => decided(tx, by, (await whoseGame(tx, { id }))[on]);
 
 async function taken(db: Tx, day: Date) {
   const yeses = await db.gameReview.findMany({
@@ -170,7 +174,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
         if (result === "applied") await answerAsk(tx, review, now());
       },
       record: (line: NewLine) => appendRecord(tx, line),
-      pressOn: (by: Decider, id: string, reports: boolean) => pressOn(tx, by, id, reports),
+      pressOn: (by: Decider, id: string, on: "check" | "down") => pressOn(tx, by, id, on),
       async recordDay(day: Date, seats: number) {
         await tx.decisionDay.create({ data: { day, seats, wentOutAt: now() } });
       },
@@ -213,18 +217,17 @@ export function checksRepository(clock: Clock, db = prisma()) {
     askAgain: (userId: string, slug: string, words: string) => db.$transaction(tx => gamesRepository(db, tx).locked(slug, userId, async store => {
       const game = await ownGameOr404(store, slug, userId), refused = () => new GameError(pickMakerWords("en").checks.askOnce, 409);
       const last = await tx.gameReview.findFirst({ where: { gameId: game.id, ...effective }, orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }],
-        select: { id: true, decision: true, decidedAt: true, staffUserId: true, parts: { select: { part: true } } } });
+        select: { id: true, decision: true, staffUserId: true, parts: { select: { part: true } } } });
       if (!last || !askable(game, last)) throw refused();
-      // Nobody made the AI's call, so any Checker may answer. Its review stands under a person's id, who never saw the game.
-      const firstCallById = await sentBackByAi(tx, game.id, last.decidedAt) ? null : last.staffUserId;
-      if (!await keepAppeal(tx, { userId, subjectKind: "game", subjectId: last.id, words, firstCallById, askedAt: now() })) throw refused();
+      const ask = { userId, subjectKind: "game", subjectId: last.id, words, firstCallById: await calledByNobody(tx, game.id) ? null : last.staffUserId, askedAt: now() };
+      if (!await keepAppeal(tx, ask)) throw refused();
       if (last.decision === "sent_back") await sendAsIs(store, game, clock);
     })),
     whoseGame: (slug: string) => whoseGame(db, { slug }),
     /** A pass to play what waits, made with its line. It holds the game, so the AI's own call on it sees that a person opened it. */
     look: (by: Decider | null, lineFor: (press: Press | null) => NewLine, ...[play, userId, game, pull, at]: Parameters<typeof reviewLook>) => db.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${game.id} FOR UPDATE`;
-      const line = lineFor(by && await pressOn(tx, by, game.id, false));
+      const line = lineFor(by && await pressOn(tx, by, game.id, "check"));
       const url = await reviewLook(play, userId, game, pull, at, playRepository(tx as PrismaClient));
       if (url) await appendRecord(tx, line);
       return url;

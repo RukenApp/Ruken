@@ -33,7 +33,7 @@ export async function readAppeal({ locals, url }: Pick<RequestEvent, "locals" | 
 /** Where a suspended person's ask about it stands, for the one page they see. */
 export const appealOnHold = (userId: string) => appealState(userId, "hold", null);
 
-/** Asks for a second look: once for each decision, and a few a day. */
+/** Asks for a second look: once for each decision, and a few a day. A second ask hears where the first one stands. */
 export async function askLookAgain({ locals, request }: Pick<RequestEvent, "locals" | "request">): Promise<Response> {
   if (!locals.viewer && !locals.held) return empty(401);
   const fields = await fieldsOf(request);
@@ -42,11 +42,11 @@ export async function askLookAgain({ locals, request }: Pick<RequestEvent, "loca
   if (!ask || !state) return empty(404);
   const why = typed(fields.words, APPEAL_LONGEST);
   if (!why) return empty(400);
-  if (state !== "open") return empty(409);
+  if (state !== "open") return Response.json({ state }, { status: 409, headers: noStore });
   const limit = await appealLimit(ask.userId);
   if (!limit.allowed) return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) } });
   const no = await askAbout(ask.userId, ask.kind, ask.thing, why);
-  return no ? empty(no === "missing" ? 404 : 409) : Response.json({ state: "asked" }, { headers: noStore });
+  return no === "missing" ? empty(404) : Response.json({ state: "asked" }, { status: no ? 409 : 200, headers: noStore });
 }
 
 /** The kinds this person could look at again. A suspension and a strike are for those who may lift one. */
