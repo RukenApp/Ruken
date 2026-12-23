@@ -57,4 +57,6 @@
 
 <style>
   .appeal { display: grid; gap: var(--space-3); }
+  /* A short window holds the whole box over a two-line refusal and the button. */
+  @media (max-height: 31.25rem) and (orientation: landscape) { .appeal :global(textarea) { height: calc(var(--field-height) * 1.25); min-height: 0; } }
 </style>

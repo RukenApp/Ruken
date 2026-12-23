@@ -79,7 +79,7 @@ async function reportCases(db: Tx, userId: string) {
 async function openAsk(db: Prisma.TransactionClient, gameId: string) {
   const reviews = await db.gameReview.findMany({ where: { gameId, decision: "sent_back" }, select: { id: true } });
   return db.appeal.findFirst({ where: { subjectKind: "game", subjectId: { in: reviews.map(({ id }) => id) }, decidedAt: null },
-    select: { id: true, userId: true, words: true, firstCallById: true } });
+    select: { id: true, userId: true, words: true, firstCallById: true, subjectId: true } });
 }
 
 /** A person's decision answers the ask, on the day it goes out. The AI decides nothing while one is open. */
@@ -202,7 +202,13 @@ export function checksRepository(clock: Clock, db = prisma()) {
       };
       return within ? run(within) : db.$transaction(run, { timeout: DECISION_MS });
     },
-    asked: async (gameId: string) => (await openAsk(db, gameId))?.words ?? null,
+    /** What a maker says about the send-back they asked about, and whether that was Ruken AI's own. */
+    async asked(gameId: string) {
+      const ask = await openAsk(db, gameId);
+      if (!ask) return null;
+      const { decidedAt } = await db.gameReview.findUniqueOrThrow({ where: { id: ask.subjectId }, select: { decidedAt: true } });
+      return { words: ask.words, byAi: await sentBackByAi(db, gameId, decidedAt) };
+    },
     askLimit: (userId: string) => appealLimit(userId, clock, db),
     byAi: (gameId: string, at: Date) => sentBackByAi(db, gameId, at),
     /** Where the ask about one decision stands, or null when nobody asked or the call was changed. */

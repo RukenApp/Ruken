@@ -21,6 +21,8 @@
     const known: Record<string, string> = { ...staff.reasons, ...reasons };
     return "saw" in view && Object.hasOwn(known, view.saw) ? known[view.saw] : undefined;
   });
+  /** With nothing found, the card says that at once. */
+  const title = $derived("verdict" in view ? w.title : w.off);
 </script>
 
 {#snippet found()}
@@ -30,18 +32,17 @@
     {#if saw}<p><b>{w.saw}</b><br />{saw}</p>{/if}
     <p><b>{w.would}</b><br />{w[would][view.state === "unsure" ? "unsure" : view.verdict]}</p>
     <small>{w.advice} {w.from}</small>
-  {:else}
-    <b>{w.off}</b>
-    {#if view.state !== "none"}<p>{view.state === "limit" ? w.limitLine : w.offLine}</p>{/if}
-  {/if}
+  {:else if view.state !== "none"}<p>{view.state === "limit" ? w.limitLine : w.offLine}</p>{/if}
 {/snippet}
 
-<div class="finding" data-ai={view.state === "limit" ? "off" : view.state}>
-  {#if flat}<b>{w.title}</b>{@render found()}{:else}<Tile title={w.title}>{@render found()}</Tile>{/if}
+<div class="finding" class:flat data-ai={view.state === "limit" ? "off" : view.state}>
+  {#if flat}<b>{title}</b>{@render found()}{:else}<Tile {title}>{@render found()}</Tile>{/if}
 </div>
 
 <style>
   .finding { display: grid; gap: var(--space-2); min-width: 0; }
+  /* Inside a card, so it is set apart from the words it is about. */
+  .flat { padding: var(--space-3); border-radius: var(--radius-box); background: var(--felt); }
   .sure { justify-self: start; padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); background: var(--felt-deep); color: var(--pay-light); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); }
   p { margin: 0; }
   b { font-weight: var(--weight-strong); }
