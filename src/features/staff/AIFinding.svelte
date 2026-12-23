@@ -45,4 +45,5 @@
   .sure { justify-self: start; padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); background: var(--felt-deep); color: var(--pay-light); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); }
   p { margin: 0; }
   b { font-weight: var(--weight-strong); }
+  small { font-size: var(--text-sm); color: var(--sage); }
 </style>
