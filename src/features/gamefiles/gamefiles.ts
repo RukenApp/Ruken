@@ -1,6 +1,6 @@
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { GameError, type MakerGame } from "../games/games.ts";
+import { GameError, type MakerGame, type StillOpen } from "../games/games.ts";
 import { githubOf } from "./github.ts";
 import { pullGame } from "./pull.ts";
 import { gameFilesRepository } from "./repository.ts";
@@ -21,8 +21,9 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
       if (!installation) throw new GameError(pickMakerWords("en").gameFiles.notVisible, 403, "files");
       return (await githubOf(root)).branchesOf(repo, installation);
     },
-    async pull(game: MakerGame, send = false) {
-      return pullGame({ github: await githubOf(root), files: root.files, repository }, game, send);
+    /** Fetches a game's files, and sends the game too with `send`. When they go to a person, `stillOpen` is asked again first. */
+    async pull(game: MakerGame, stillOpen: StillOpen, send = false) {
+      return pullGame({ github: await githubOf(root), files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, send);
     },
   };
 }

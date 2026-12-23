@@ -5,7 +5,7 @@ import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
 import { appendRecord, type NewLine, type StaffJob } from "../../record/record.ts";
-import { rolesOf } from "../jobs.ts";
+import { rolesOf, type Tick } from "../jobs.ts";
 import { open, seal } from "../seal.ts";
 import { matches } from "../totp.ts";
 
@@ -67,7 +67,7 @@ export async function resetCodeApp(tx: Tx, userId: string, clock: Clock = system
 }
 
 /** Who pressed, as their request came in: the job, the ticks and the staff session their press relies on. */
-export type Presser = { userId: string; sessionId: string; job: StaffJob; ticks: readonly string[] };
+export type Presser = { userId: string; sessionId: string; job: StaffJob; ticks: readonly Tick[] };
 
 /**
  * Whether someone who pressed still has what the press relies on. Their request read it before the body came, and a body can

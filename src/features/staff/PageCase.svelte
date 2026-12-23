@@ -3,6 +3,7 @@
   import { tick } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Face from "../../lib/ui/Face.svelte";
+  import Row from "../../lib/ui/Row.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
@@ -10,6 +11,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import { NOTE_LETTERS } from "../checks/checks.browser.ts";
+  import AIFinding from "./AIFinding.svelte";
   import PutUpPictures, { type Sample as LockSample } from "./PutUpPictures.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import ReportRows from "./ReportRows.svelte";
@@ -81,6 +83,7 @@
     {#if view.oneLine}<p>{view.oneLine}</p>{/if}
     <!-- The address is for reading. A reported link can be a bad one, so nothing here opens it. -->
     {#each view.links as link, i (i)}<p><b>{link.title}</b><br />{link.url}</p>{/each}
+    {#if view.account}<div><Row icon="you" title={staff.openAccount} href={view.account} /></div>{/if}
   </Tile>
   {#if view.reports.length}
     <Tile title={w.by(view.reports.length)}>
@@ -89,7 +92,8 @@
     </Tile>
   {/if}
   {#snippet side()}
-    <div inert={!!ask || locking}>
+    <div class="side" inert={!!ask || locking}>
+      {#if view.ai}<AIFinding view={view.ai} would="does" {reasons} />{/if}
       <Tile title={view.own && !over ? staff.notCall : staff.call}>
         {#if over}
           <p role="status" tabindex="-1" bind:this={said}>{phase === "changed" ? w.changed : decided === "take-down" ? w.downed : w.left}</p>
@@ -119,6 +123,7 @@
 </StaffPage>
 
 <style>
+  .side { display: grid; gap: var(--space-4); min-width: 0; }
   .who { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
   b { min-width: 0; font-weight: var(--weight-strong); }
   img { display: block; width: 100%; max-height: 12rem; object-fit: contain; border-radius: var(--radius-field); }

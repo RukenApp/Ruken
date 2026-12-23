@@ -12,6 +12,8 @@
   import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
+  import { sortedBy } from "./finding.ts";
+  import LookAgainRow from "./LookAgainRow.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import StaffPage from "./StaffPage.svelte";
   import { age, choicesOf, pageReasons, visit, type ReportQueue, type ReportRow } from "./views.ts";
@@ -19,8 +21,8 @@
   type Go = "take" | "leave" | "down";
   type Result = "done" | "gone" | "changed" | "limited" | "failed";
   type Show = "everything" | "yours";
-  let { view, onback, sample }: {
-    view: ReportQueue; onback?: () => void;
+  let { view, again = 0, onback, sample }: {
+    view: ReportQueue; /** How many asks to look again wait. */ again?: number; onback?: () => void;
     sample?: { show?: Show; picked?: number; ask?: "leave" | "down"; results?: Result[]; said?: string };
   } = $props();
   const uid = $props.id();
@@ -141,15 +143,16 @@
 </script>
 
 <StaffPage {onback} title={staff.reports} room="reports" back="/staff/desk" phase={shown.length ? "ready" : "empty"} blocked={!!ask}>
+  {#if again}<LookAgainRow n={again} />{/if}
   <Chips label={staff.reports} chips={[{ value: "everything", label: w.everything }, { value: "yours", label: w.yours }]}
     bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => { picked = []; }} />
-  {#if shown.length}<p>{w.plain}</p>{/if}
+  {#if shown.length}<p>{w[sortedBy(shown)]}</p>{/if}
   <div class="list" tabindex="-1" data-view={show} bind:this={list} style:--bar-height={chosen.length || failed ? `${barHeight / 16}rem` : undefined}>
     {#each shown as row (keyOf(row))}
       {@const key = keyOf(row)}
       {@const on = picked.includes(key)}
       {@const result = results[key]}
-      <article data-report-row={key} data-state={result ?? "rest"}>
+      <article data-report-row={key} data-state={result ?? "rest"} data-seen={row.seen}>
         {#if !row.own && result !== "gone" && result !== "changed"}
           <button type="button" class="pick" aria-pressed={on} aria-label={w.pick} aria-describedby={uid + key} disabled={!!going}
             onclick={() => pick(key)}>
@@ -157,7 +160,7 @@
           </button>
         {/if}
         <div id={uid + key}>
-          <Row title={title(row)} line={line(row)} onclick={() => visit(address(row))} />
+          <Row title={title(row)} line={line(row)} value={row.seen && w.states[row.seen]} onclick={() => visit(address(row))} />
           {#if result && notes[result]}<p role="alert">{notes[result]}</p>{/if}
         </div>
       </article>

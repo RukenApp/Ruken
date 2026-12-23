@@ -127,6 +127,21 @@ it("hands the fakes out only when it is not production, and they send nothing", 
   }
 });
 
+it("says whether each outside service has a key, and never the key", async () => {
+  const { rootOf } = await import("../../../src/lib/server/root.ts");
+  const bindings = (await import("cloudflare:workers")).env as { TWILIO_API_KEY?: string }, before = bindings.TWILIO_API_KEY;
+  try {
+    bindings.TWILIO_API_KEY = "made-up-key";
+    expect([rootOf().root.uses.twilio, rootOf("https://preview.test", false).root.uses.twilio]).toEqual([true, false]);
+    expect(Object.values(rootOf().root.uses).every(used => typeof used === "boolean")).toBe(true);
+    delete bindings.TWILIO_API_KEY;
+    expect(rootOf().root.uses.twilio).toBe(false);
+  } finally {
+    if (before === undefined) delete bindings.TWILIO_API_KEY;
+    else bindings.TWILIO_API_KEY = before;
+  }
+});
+
 it("derives the seal's key and the banned phones' key from the auth secret, each under its own salt", async () => {
   const { rootOf } = await import("../../../src/lib/server/root.ts");
   const { env } = await import("cloudflare:workers");

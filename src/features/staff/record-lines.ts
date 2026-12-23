@@ -2,19 +2,21 @@ import { reasonsFor, type Fix } from "../checks/checks.browser.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { pageReasons } from "./views.ts";
+import { dollars, pageReasons } from "./views.ts";
 import type { RecordLine, RecordShow } from "../record/record.browser.ts";
 
 // What a line of the record says. The screen and the saved file are both made here, so the file can hold nothing more.
 
 /** A line as the server hands it out. It has names and codes, and no id but its own. */
 export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "job" | "action" | "room" | "why" | "doneAlone"> & {
-  /** `name` is the person or game, or the game a post is on. It is null when that is gone. */
+  /** `name` is the person or game, the game a post is on, or a switch's key. It is null when that is gone. */
   about: { kind: string; name: string | null } | null;
   /** The job or the tick a line about the team gave or took, as its code. */
   gave?: string;
-  /** What was said about someone's call. */
+  /** What was said about someone's call. False is also the Owner's coming back. */
   agreed?: boolean;
+  /** The limit a line about the AI's limit set, or was about. */
+  cents?: number;
   /** The codes picked as reasons, each with the part of a game it is about when it was sent back. */
   reasons: { code: string; part?: string }[];
 };
@@ -43,16 +45,19 @@ export const DID = {
   "report.take": "took", "record.save": "file",
   sign_in: "signedIn", "sign_in.sign_out": "signedOut", "sign_in.wrong_code": "wrongCode", "sign_in.locked": "locked",
   "sign_in.lost_phone": "lostPhone", "sign_in.set_up": "setUp", "sign_in.reset": "ownerReset",
-  "account.open": "opened", "account.miss": "missed", "account.details": "looked", "account.note": "note", "account.strike": "strike", "account.hold": "suspended", "account.lift": "lifted",
-  "ask.make": "asked", "ask.approve": "saidYes", "ask.refuse": "saidNo", "ask.take_back": "tookBack",
+  "account.open": "opened", "account.miss": "missed", "account.details": "looked", "account.note": "note", "account.strike": "strike", "account.hold": "suspended", "account.lift": "lifted", "account.ban": "gone",
+  "ask.make": "asked", "ask.refuse": "saidNo", "ask.take_back": "tookBack",
   "appeal.change": "changedCall", "appeal.keep": "keptCall", "held.show": "letShow", "held.keep_out": "keptOut",
   "child_safety.lock": "lockedHarm", "child_safety.open": "caseOpened", "child_safety.show": "caseShown", "child_safety.report": "caseReported",
-  "child_safety.not_harm": "caseWrong",
-  "ai.ask": "asksAi", "ai.limit": "limit", "switch.off": "switchedOff", "switch.on": "switchedOn",
+  "child_safety.not_harm": "caseWrong", "child_safety.clear": "caseCleared", "child_safety.look_change": "changedCall", "child_safety.look_keep": "keptCall",
+  "ai.decide": "aiLooked", "post.hide": "aiHid", "held.keep_hidden": "keptHidden", "held.put_back": "putBack",
+  "ai.ask": "asksAi", "ai.spot_check": "agreedAi", "ai.limit": "limit", "switch.off": "switchedOff", "switch.on": "switchedOn",
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
-  "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.ask": "asked",
+  "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.ask": "asked", "owner.away": "away",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
+/** The other sentence of an action that can be a yes or a no. */
+const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home" };
 
 const own = <T>(rows: Record<string, T>, key: string): T | undefined => Object.hasOwn(rows, key) ? rows[key] : undefined;
 
@@ -74,8 +79,10 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
 export function told(line: RoomLine, w: StaffWords) {
   const r = w.record, { about } = line;
   const who = line.actor === "person" ? line.actorName ?? w.shell.left : w.shell[line.actor];
-  const subject = !about ? "" : (own(r.about, about.kind) ?? r.about.other)(about.name);
-  const did = line.agreed === false ? "disagreed" : own(DID, line.action), sentence = did && r.did[did];
+  // A switch is named by its key.
+  const name = about?.kind === "switch" ? own<{ title: string }>(w.setUp.switches, about.name ?? "")?.title ?? null : about?.name ?? null;
+  const subject = line.cents !== undefined ? line.action === "ai.limit" ? dollars(line.cents, w.locale) : r.limitOf(dollars(line.cents, w.locale)) : !about ? "" : (own(r.about, about.kind) ?? r.about.other)(name);
+  const did = line.agreed === false && DISAGREED[line.action] || own(DID, line.action), sentence = did && r.did[did];
   // An action with no sentence yet shows its own name, so no line is ever left out.
   const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, subject);
   const gave = line.gave && (own<{ name: string }>(w.ticks, line.gave) ?? own<{ name: string }>(w.jobs, line.gave))?.name;
@@ -99,10 +106,10 @@ export function codesFor(typed: string, w: StaffWords) {
   if (words === " " || typed.startsWith("@")) return { actions: [], kinds: [] };
   const says = (...texts: string[]) => texts.some(text => plain(text).includes(words));
   return {
-    actions: Object.entries(DID).filter(([code, key]) => {
-      const said = did[key];
-      return says(code, typeof said === "string" ? said : said("", ""), key === "agreed" ? did.disagreed("", "") : "");
-    }).map(([code]) => code),
+    actions: Object.entries(DID).filter(([code, key]) => says(code, ...[key, DISAGREED[code]].flatMap(one => {
+      const said = one && did[one];
+      return !said ? [] : typeof said === "string" ? said : said("", "");
+    }))).map(([code]) => code),
     // Every person is an `account`, and only one who left is called so.
     kinds: Object.entries(about).filter(([kind, name]) => kind !== "other" && says(kind, kind === "account" ? "" : name(null))).map(([kind]) => kind),
   };

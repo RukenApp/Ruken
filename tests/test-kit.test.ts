@@ -5,8 +5,9 @@ import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path/posix";
 import { spawnSync } from "node:child_process";
-import ts from "typescript";
+import { isMadeUpNumber } from "../src/lib/server/text.ts";
 import journeys from "./journeys/playwright.config.ts";
+import { phoneOf } from "./support/accounts.ts";
 
 const OWN_TIMEOUT = /waitForTimeout|\bsetTimeout\s*\(|\btimeout\s*:/;
 const ALLOWED = new Set(["tests/support/when-up.ts", "tests/support/clock.ts", "tests/support/wait.ts", "tests/journeys/playwright.config.ts"]);
@@ -19,42 +20,13 @@ function files(dir: string): string[] {
   });
 }
 
-const fixtures = new Set(["settingsFixture", "player", "accountFixture", "studio", "member", "maker", "helper", "staff", "decider"]);
-
-function areaCollisions(sources: Record<string, string>) {
-  const owners = new Map<string, Set<string>>();
-  for (const [path, source] of Object.entries(sources)) {
-    function collect(node: ts.Node) {
-      if (ts.isStringLiteralLike(node) && /^\d{3}$/.test(node.text)) {
-        if (!owners.has(node.text)) owners.set(node.text, new Set());
-        owners.get(node.text)?.add(path);
-      }
-      ts.forEachChild(node, collect);
-    }
-    function visit(node: ts.Node) {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && fixtures.has(node.expression.text)) {
-        const area = node.arguments[2];
-        if (area) collect(area);
-      }
-      ts.forEachChild(node, visit);
-    }
-    visit(ts.createSourceFile(path, source, ts.ScriptTarget.Latest));
-  }
-  return [...owners].filter(([, paths]) => paths.size > 1).map(([area, paths]) => `${area}: ${[...paths].join(", ")}`);
-}
-
 describe("the test kit", () => {
-  it("detects cross-file collisions in both branches of a wrapper call", () => {
-    expect(areaCollisions({
-      "helper.ts": `member(page, info,
-        teen ? "708" : "709");`,
-      "example.pw.ts": 'studio(page, info, "708"); player(page, info, "709");',
-    })).toEqual(["708: helper.ts, example.pw.ts", "709: helper.ts, example.pw.ts"]);
-  });
-
-  it("keeps phone area codes unique across journey files", () => {
-    const sources = files("tests/journeys").map(path => [path, readFileSync(path, "utf8")]);
-    expect(areaCollisions(Object.fromEntries(sources))).toEqual([]);
+  it("gives two journeys that run at once different numbers, even with the same area code", () => {
+    const { projects } = journeys, numbers = [0, 1, 2, 3].flatMap(parallelIndex => projects!.map(({ name }) =>
+      phoneOf({ parallelIndex, config: journeys, project: { name } } as never, "868")));
+    expect(new Set(numbers).size).toBe(4 * projects!.length);
+    expect(numbers.filter(number => !isMadeUpNumber(number))).toEqual([]);
+    expect(() => phoneOf({ parallelIndex: 99, config: journeys, project: { name: "webkit phone" } } as never, "868")).toThrow("workers at most");
   });
 
   it("no journey, story or helper sleeps or sets its own timeout", () => {

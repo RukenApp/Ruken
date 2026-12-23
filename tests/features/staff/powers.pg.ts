@@ -7,6 +7,8 @@ import { shellOf } from "../../../src/features/staff/staff.ts";
 import { accessRows } from "../../../src/features/staff/repository.ts";
 import { codeAt } from "../../../src/features/staff/totp.ts";
 import { TestClock } from "../../support/test-clock.ts";
+import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
+import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -18,20 +20,21 @@ const jobs = ["owner", "lead", "checker", "help", "money", "read_only"] as const
 type Job = (typeof jobs)[number];
 type Person = { id: string; job: Job; ticks: Tick[] };
 const origin = "https://example.test", reason = "other" as const;
-const root = { files: new MemoryFileStore(), auth: { production: false }, play: {
-  siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
+const root = { files: new MemoryFileStore(), auth: { production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
+  siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, uses: {} };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
-const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000";
+const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000", ASK = "asktoclose00000000000000", LOOK = "asktolookagain0000000000";
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id;
 
-/** Each address, the jobs it opens for in 2.4's table, and the tick that opens it for someone else. */
+/** Each address, the jobs it opens for in 2.4's table, and the ticks that open it for someone else. */
 const checkers: Job[] = ["owner", "lead", "checker"];
 const games = { jobs: checkers, tick: "to_check" } as const, reports = { jobs: checkers, tick: "safety" } as const;
 const owner = { jobs: ["owner"] } as const;
-const lookers = { jobs: ["owner", "lead", "checker", "help", "money"], tick: "help" } as const;
+const lookers = { jobs: ["owner", "lead", "checker", "help", "money"], tick: ["help", "safety"] } as const;
 const leads = { jobs: ["owner", "lead"] } as const, worker = "seed-staff-money";
-const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonly Job[]; tick?: Tick; press?: object }> = {
+const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonly Job[]; tick?: Tick | readonly Tick[]; press?: object }> = {
   "/staff": { jobs },
   "/staff/desk": { jobs },
   "/staff/find": lookers,
@@ -39,6 +42,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/games": games,
   "/staff/games/[slug]": { params: { slug: waiting }, ...games },
   "/staff/reports": reports,
+  "/staff/reports/look-again": reports,
+  "/api/staff/appeals/[id=id]": { params: { id: LOOK }, ...reports, press: { do: "change", why: "Because." } },
   "/staff/reports/[slug]": { params: { slug }, ...reports },
   "/staff/reports/post/[kind=post]/[id=id]": { params: { kind: "review", id: review }, ...reports },
   "/staff/reports/help/[id=id]": { params: { id: answer }, ...reports },
@@ -52,6 +57,14 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/held/[id=id]": { params: { id: HELD }, ...reports, press: { do: "keep-out", reason } },
   "/api/staff/child-safety": { ...reports, press: { account: member, kind: "photo", key: "photos/fedcba9876543210.jpg", room: "find" } },
   "/api/staff/child-safety/[id=id]": { params: { id: CASE }, ...owner, press: { do: "report", number: "12345" } },
+  "/staff/ai": { jobs: checkers },
+  "/api/staff/ai/spot/[id=id]": { params: { id: "seedmodcall0xxxxxxxxxxxx" }, jobs: checkers, press: { agreed: true } },
+  "/api/staff/ai/limit": { ...leads, tick: "set_up", press: { cents: 100_000, was: 500, why: "It ran out." } },
+  "/api/staff/ai/ask": { jobs, press: { question: "How many reports are open?" } },
+  "/staff/owner": owner,
+  "/api/staff/owner/away": { ...owner, press: { do: "away", from: "2030-01-01", until: "2030-01-08", cover: "job-lead" } },
+  "/staff/set-up": { jobs: ["owner", "lead"], tick: "set_up" },
+  "/api/staff/switches/[name]": { params: { name: "new_games" }, ...leads, tick: "set_up", press: { off: true, reason: "flood" } },
   "/staff/record": { jobs },
   "/api/staff/record": { jobs, press: { first: "any", last: "any", count: 1 } },
   "/staff/people": leads,
@@ -59,6 +72,9 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/people/[id=id]/first-week": { params: { id: WEEK_PERSON.id }, ...leads },
   "/staff/first-week": { jobs },
   "/staff/practice": { jobs },
+  "/staff/how": { jobs },
+  "/staff/how/[page]": { params: { page: "held" }, jobs },
+  "/api/staff/how/[page]": { params: { page: "held" }, ...leads, press: { do: "edit", body: "Ask a Lead.", since: null } },
   "/api/staff/look-over/[id=id]": { params: { id: "seedmodrecord14xxxxxxxxx" }, ...leads, press: { agreed: true } },
   "/api/staff/practice": { jobs, press: { case: "any", call: "leave" } },
   "/api/staff/people": { ...leads, press: { account: member, job: "help" } },
@@ -66,6 +82,12 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/find": { ...lookers, press: { q: "+1 312 555 0100" } },
   "/api/staff/accounts/[id=id]/details": { params: { id: member }, ...lookers, press: { why: "help" } },
   "/api/staff/accounts/[id=id]/standing": { params: { id: member }, ...reports, press: { do: "strike", reason, note: "", step: "warning" } },
+  "/staff/safety": reports,
+  "/api/staff/asks": { jobs: checkers, press: { kind: "ban", account: member, reason, why: "Because." } },
+  // Someone who may ask but not answer can still take back what they asked.
+  "/api/staff/asks/[id=id]": { params: { id: ASK }, jobs: checkers, press: { do: "yes" } },
+  "/api/staff/accounts/[id=id]/refund": { params: { id: member }, jobs: ["owner", "lead", "help", "money"], tick: "help",
+    press: { payment: "pay-2-" + member, reason, step: "refund" } },
   "/api/staff/notes": { ...lookers, press: { account: member, words: "Because." } },
   "/api/staff/games/[slug]": { params: { slug: waiting }, ...games, press: { do: "take-down", reason: "Because." } },
   "/api/staff/reports/[slug]": { params: { slug }, ...reports, press: { do: "leave-up" } },
@@ -97,9 +119,13 @@ beforeAll(async () => {
   await db.mediaCheck.create({ data: { id: HELD, ownerId: "seed-member-one", kind: "photo", key: "photos/0123456789abcdef.jpg", state: "held", at } });
   await db.childSafetyCase.create({ data: { id: CASE, kind: "photo", subjectId: "gone", key: "photos/fedcba9876543210.jpg", lockedKey: "locked/one.jpg",
     sentAt: at, wasUp: true, uploaderId: member, facts: { name: "Test", signIns: [], joined: at.toISOString() }, lockedAt: at, lockedById: "job-checker", settledAt: at } });
+  await db.staffAsk.create({ data: { id: ASK, kind: "ban", subjectKind: "account", subjectId: member, why: "Because.", askedById: "job-checker", askedAt: at } });
+  const { id: subjectId } = await db.pageTakedown.create({ data: { pageUserId: member, reason, byId: "job-owner", at } });
+  await db.appeal.create({ data: { id: LOOK, userId: member, subjectKind: "page", subjectId, words: "Because.", askedAt: at, firstCallById: "job-owner" } });
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
 
+const ticked = (tick: Tick | readonly Tick[] = [], ticks: readonly Tick[]) => [tick].flat().some(one => ticks.includes(one));
 /** What an address answers someone. Kit turns what a load throws into the answer, and this reads it the same way. */
 async function visit(address: string, person: Person | null, body?: object) {
   const { params = {} } = ADDRESSES[address]!, api = address.startsWith("/api/");
@@ -129,7 +155,7 @@ it("names every staff address on disk but the door", () => {
 
 for (const [address, { jobs: open, tick, press }] of Object.entries(ADDRESSES)) {
   it.each(people)(address + " for $job with $ticks", async person => {
-    const allowed = open.includes(person.job) || !!tick && person.ticks.includes(tick);
+    const allowed = open.includes(person.job) || ticked(tick, person.ticks);
     if (!press || address.endsWith("[slug]")) {
       const { status, headers } = await visit(address, person);
       expect(status).toBe(!allowed ? 404 : address === "/staff" ? 303 : 200);
@@ -150,11 +176,14 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.mediaCheck.findMany(), await db.childSafetyCase.findMany(), await db.moderationNotice.count(),
     await db.gameReport.count(), await db.pageReport.count(), await db.pageTakedown.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
     await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
+    await db.aiSpotCheck.count(), Number((await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).limitMicros),
+    await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.staffAway.count(), await db.bannedPhone.count(),
+    await db.appeal.findMany({ orderBy: { id: "asc" } }),
   ]);
   const before = await rows();
   for (const [address, { press, jobs: open, tick }] of Object.entries(ADDRESSES)) {
     if (!press) continue;
-    for (const who of [null, ...people.filter(({ job, ticks }) => !open.includes(job) && !ticks.some(one => one === tick))])
+    for (const who of [null, ...people.filter(({ job, ticks }) => !open.includes(job) && !ticked(tick, ticks))])
       expect((await visit(address, who, press)).status, address + " " + who?.id).toBe(404);
   }
   expect(await rows()).toBe(before);
@@ -186,9 +215,10 @@ it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], [
     // What the room list shows them, against every room that has a page.
     const pages = Object.keys(ADDRESSES);
     let listed: string[] = [], alone: string[] = [];
+    const list = async (firstWeek: boolean) => (await shellOf(pages)({ staff: { ...staff, firstWeek }, viewer: { name: id } } as never)).rooms.map(({ href }) => href);
     await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
-      const list = async (firstWeek: boolean) => (await shellOf(pages)({ staff: { ...staff, firstWeek }, viewer: { name: id } } as never)).rooms.map(({ href }) => href);
-      [listed, alone] = [await list(true), await list(false)];
+      listed = await list(true);
+      alone = await list(false);
       return new Response();
     } });
     // They come with a role from before, so they work alone, and the rooms of a first week aren't listed.
