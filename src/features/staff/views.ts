@@ -51,12 +51,15 @@ export interface Reported {
   slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; ai: AiView | null; reports: Report[];
 }
 
+/** How long ago something was, as in `2 days ago`. From a whole day on it counts days of the calendar, so `yesterday` is the day before. */
 export function waited(since: string, now: number, locale: string) {
   const minutes = Math.max(0, Math.floor((now - Date.parse(since)) / 60000));
-  const unit = minutes >= 1440 ? "day" : minutes >= 60 ? "hour" : "minute";
-  const count = Math.floor(minutes / (unit === "day" ? 1440 : unit === "hour" ? 60 : 1));
+  const days = minutes < 1440 ? 0 : Math.round((Date.parse(dayKey(now)) - Date.parse(dayKey(Date.parse(since)))) / 86_400_000);
+  const [count, unit] = days ? [days, "day"] as const : minutes >= 60 ? [Math.floor(minutes / 60), "hour"] as const : [minutes, "minute"] as const;
   return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-count, unit);
 }
+/** The Chicago day a moment falls on, as 2026-12-23. */
+const dayKey = (at: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(at);
 
 /** How long something has waited, as in `2 days`. */
 export function age(since: string, now: number, locale: string) {
@@ -77,10 +80,17 @@ export const toReport = ({ count, since, now }: { count: number; since: string; 
 export const dayOf = (at: string, locale: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(at));
 
-/** What the AI costs and what a member paid are in US dollars, wherever staff are. */
 /** How a part of Ruken is now. Nobody else does the AI's writing while it rests. */
 export const serviceLine = (name: string, state: ServiceState, up: StaffWords["setUp"]["up"]) => name === "writer" && state === "resting" ? up.rests : up[state];
+/** What the AI costs and what a member paid are in US dollars, wherever staff are. */
 export const dollars = (cents: number, locale: string) => makeFormat({ language: locale }).price(cents, "USD");
+
+/** A day and a time in Chicago, such as December 23, 2026 at 5:15 PM CST. */
+export const momentOf = (at: string | Date, locale: string) =>
+  new Intl.DateTimeFormat(locale, { year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: "America/Chicago" }).format(new Date(at));
+/** The month an account was made in, such as December 2026. */
+export const monthOf = (at: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "America/Chicago" }).format(new Date(at));
 
 /** A time of day in Chicago, such as 1:50 PM CST. */
 export const timeOf = (at: string | number, locale: string) =>

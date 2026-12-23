@@ -30,9 +30,10 @@
   /** What this person answered here, before the page is opened again. */
   let closing = $state(false), answer = $state<"reported" | "back" | "kept" | undefined>(), opener: HTMLElement | null = null, outcome = $state<HTMLElement>();
   const age = (at: string) => waited(at, view.now, locale);
+  // The day they turned 18 is kept as a day and no moment, so it has no time zone to be put in.
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
   // A report needs the second it happened, and in which time zone.
-  const moment = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "long", timeZone: "UTC" });
+  const moment = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "long", timeZone: "America/Chicago" });
   const at = (when: string) => moment.format(new Date(when));
 
   const { facts } = $derived(view);

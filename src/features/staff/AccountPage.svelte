@@ -15,7 +15,7 @@
   import RefundTile, { type Sample as RefundSample } from "./RefundTile.svelte";
   import StaffNote, { type Sample as NoteSample } from "./StaffNote.svelte";
   import StaffPage from "./StaffPage.svelte";
-  import { dayOf, visit, waited } from "./views.ts";
+  import { dayOf, monthOf, visit, waited } from "./views.ts";
   import WhyGate, { type Sample as WhySample } from "./WhyGate.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
@@ -35,7 +35,7 @@
   const s = words.standing, hold = $derived(standing.hold), counted = $derived(standing.strikes.filter(({ state }) => state === "counts").length);
   /** What the account is now. A press here can suspend it, or end the suspension it came with. */
   const stands = $derived(view.state === "leaving" ? view.state : hold ? hold.until ? "paused" : "gone" : view.state !== "paused" ? view.state : view.games.length ? "maker" : "member");
-  const since = $derived(new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(view.since)));
+  const since = $derived(monthOf(view.since, locale));
 
   /** The sentence for each line there is about an account itself. The Record room has every other kind. */
   const did = words.record.did;

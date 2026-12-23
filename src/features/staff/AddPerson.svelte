@@ -16,6 +16,7 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import type { Found, PersonFound } from "./rooms/find.browser.ts";
   import { ADDED_JOBS, pressTeam, type TeamView } from "./rooms/people.browser.ts";
+  import { monthOf } from "./views.ts";
 
   /** `looking` until someone types an address and the answer is back. `unsure` is when it never came. */
   type Look = "blank" | "looking" | "found" | "none" | "unsure";
@@ -40,7 +41,7 @@
   /** Why the person found can't be added. The press asks again. */
   const not = $derived(!found ? "" : view.people.some(({ id, left }) => id === found!.id && left) ? w.was
     : { staff: w.already, paused: w.held, gone: w.held, leaving: w.leaving, member: "", maker: "" }[found.state]);
-  const since = $derived(found && new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(found.since)));
+  const since = $derived(found && monthOf(found.since, locale));
 
   /** The name in an address, however much of it was typed. */
   const handleIn = (text: string) => text.trim().toLowerCase().replace(/^(?:https?:\/\/)?(?:www\.)?ruken\.io\//, "").replace(/^@/, "").replace(/[/?#].*$/, "");
