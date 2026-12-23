@@ -2,6 +2,9 @@ import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "
 import { readFileSync } from "node:fs";
 import type { Decider } from "../../../src/features/actions/actions.ts";
 import { decidePage, makerPage, pageEditor, reportedPage } from "../../../src/features/profiles/profiles.ts";
+import { feedRepository } from "../../../src/features/feed/repository.ts";
+import { playtestRepository } from "../../../src/features/playtest/repository.ts";
+import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
 import { pageReports } from "../../../src/features/profiles/page-reports.ts";
 import { editorRepository, profileRepository } from "../../../src/features/profiles/repository.ts";
 import type { PageCall } from "../../../src/features/profiles/ports.ts";
@@ -117,6 +120,42 @@ it("keeps a page Ruken took down from going back up, and tells its owner why", a
   expect(await editor().takeDown("@" + handle)).toBeNull();
   expect(await see(owner)).not.toHaveProperty("takenDown");
   expect(await editor().putBack()).toBeNull();
+});
+
+it("keeps the pictures of a page Ruken took down from everyone but its owner and staff", async () => {
+  // Neither has a check: they were up before pictures were checked.
+  const photoKey = "photos/" + "a".repeat(16) + ".jpg", bannerKey = "pages/banners/" + "b".repeat(16) + ".jpg", files = new MemoryFileStore();
+  const { id: pageId } = await page();
+  await db.makerPage.update({ where: { id: pageId }, data: { photoKey, extra: { create: { bannerKey, changedAt: new Date() } } } });
+  for (const key of [photoKey, bannerKey]) await files.put(key, new Uint8Array([1]));
+  const see = async (viewer: string | null, job?: "checker" | "help") => inside(() => Promise.all([photoKey, bannerKey].map(async key => {
+    const { status, headers } = await media({ params: { key }, request: new Request("https://example.test/media/" + key), locals: {
+      root: { files }, viewer: viewer && { userId: viewer }, staff: job && { userId: staff, job, ticks: [] } } } as never);
+    return status + " " + headers.get("cache-control");
+  })));
+  const all = (answer: string) => [answer, answer], open = all("200 public, max-age=31536000, immutable");
+  const faces = async () => inside(async () => [(await feedRepository(clock).makersOf([owner])).get(owner)?.photoKey,
+    (await playtestRepository().people("tested")).playing.map(({ photo }) => photo)]);
+  try {
+    await db.game.create({ data: { id: "tested", slug: "tested", publicId: "abcdefghij", name: "Tested", makerUserId: staff, repoFullName: "a/b" } as never });
+    await db.playtester.create({ data: { gameId: "tested", userId: owner, state: "in", via: "ask", decidedAt: new Date(clock.epochMs()) } });
+    expect(await see(null)).toEqual(open);
+    expect(await faces()).toEqual([photoKey, ["/media/" + photoKey]]);
+    await decide(down);
+    for (const [viewer, job] of [[null], ["one"], ["one", "help"]] as const) expect(await see(viewer, job)).toEqual(all("404 no-store"));
+    for (const [viewer, job] of [[owner], [staff, "checker"]] as const) expect(await see(viewer, job)).toEqual(all("200 private, no-store"));
+    expect(await faces()).toEqual([null, [null]]);
+    // Lifted, they are like any others. The owner puts the page back, and their face with it.
+    await db.pageTakedown.updateMany({ data: { liftedAt: new Date(), liftedById: staff } });
+    expect(await see(null)).toEqual(open);
+    expect(await editor().putBack()).toBeNull();
+    expect(await faces()).toEqual([photoKey, ["/media/" + photoKey]]);
+  } finally {
+    await db.playtester.deleteMany();
+    await db.game.deleteMany({ where: { id: "tested" } });
+    await db.pageExtra.deleteMany();
+    await db.makerPage.update({ where: { id: pageId }, data: { photoKey: null } });
+  }
 });
 
 it("answers a visitor, a reporter and staff the same for a page that is down as for one that was never there", async () => {
