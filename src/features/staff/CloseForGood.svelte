@@ -15,6 +15,7 @@
   import { ASK_WHY_LONGEST, askToClose } from "./rooms/asks.browser.ts";
   import { accountAddress } from "./rooms/find.browser.ts";
   import type { Standing } from "./rooms/safety.browser.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   export interface Sample { typed?: string; saving?: boolean; says?: string }
   let { id, account, name, standing: before, sample, asking = $bindable(false) }: {
@@ -39,7 +40,7 @@
     says = "";
     // The page behind the card is shut away until then.
     await tick();
-    tile?.querySelector<HTMLElement>("button, [tabindex]")?.focus({ preventScroll: true });
+    giveFocus(tile?.querySelector<HTMLElement>("button, [tabindex]"), { preventScroll: true });
   }
   async function press() {
     if (saving) return;

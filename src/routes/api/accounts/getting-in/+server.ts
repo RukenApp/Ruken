@@ -15,6 +15,7 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
   const { root, viewer } = locals;
   const accounts = accountsOf(root, undefined, undefined, request);
   const country = field("country");
+  const region = field("region") || null;
   if (step === "name" || step === "about") {
     if (!viewer) return new Response(null, { status: 401 });
     if (step === "name") {
@@ -23,8 +24,8 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
       const result = await accounts.saveName(viewer.userId, field("name"), handle);
       return reply(result.status === "invalid" ? "badaddr" : result.status, { suggestions: result.suggestions });
     }
-    const saved = await accounts.savePlace(viewer.userId, country, field("region") || null);
-    return reply(saved ? "saved" : "failed", { adult: viewer.ageBand === "adult" });
+    const saved = await accounts.savePlace(viewer.userId, country, region);
+    return reply(saved, { adult: viewer.ageBand === "adult" });
   }
   const phone = field("phone");
   const password = field("password");
@@ -35,11 +36,11 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
   if (step === "signup") {
     const browser = newBrowserValue();
     const birthDate = { year: Number(field("year")), month: Number(field("month")), day: Number(field("day")) };
-    const result = await accounts.beginSignUp({ country, phone, birthDate, password, browser, address });
+    const result = await accounts.beginSignUp({ country, region, phone, birthDate, password, browser, address });
     if (result === "sent") cookies.set(browserKey, browser, {
       path: "/", httpOnly: true, sameSite: "lax", secure: cookiePolicy(url.origin).secure, maxAge: PENDING_MS / 1000,
     });
-    const states = { closed: "country-closed", under13: "too-young", invalid: "nobday", "bad-phone": "badphone",
+    const states = { closed: "country-closed", "no-region": "noprovince", "too-young": "too-young", invalid: "nobday", "bad-phone": "badphone",
       "too-many": "many", "not-sent": "failed", sent: "sent", taken: "taken" };
     return reply(states[result]);
   }

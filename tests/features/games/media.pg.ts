@@ -10,6 +10,7 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { GET as media } from "../../../src/routes/media/[...key]/+server.ts";
 import { POST as job } from "../../../src/routes/jobs/encode-clips/+server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { chunk, PLACE, pngFile } from "../../support/picture-files.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -33,7 +34,7 @@ function upload(body: Buffer, type: string) {
 }
 const video = readFileSync("src/stories/clips/tall.mp4");
 video.writeUInt32BE(15000, video.indexOf("mvhd") + 20);
-const picture = Buffer.from("89504e470d0a1a0a0000000d494844520000028000000300", "hex");
+const picture = Buffer.from(pngFile({ width: 640, height: 768 }));
 const files = new MemoryFileStore();
 const tasks: (() => Promise<void>)[] = [];
 const root = { files, encoder: null, auth: { production: false, secret: "", baseURL: "" },
@@ -322,6 +323,24 @@ it("removes immediately, restores only the owner's original media, then expires 
     expect(await storage.files.list("undo/")).toEqual([]);
   });
 });
+
+it("cleans a picture sent through the Studio before it is stored and counted, and refuses one cut inside its pixels", async () => request(async () => {
+  const { POST } = await import("../../../src/routes/api/make/[game]/pictures/+server.ts");
+  const { makerUserId: userId } = GAMES[0], files = new MemoryFileStore();
+  const { slug: game } = await games.createGame(userId, "Blue Moon");
+  const url = new URL("https://ruken.test/api/make/" + game + "/pictures");
+  const send = (body: Uint8Array<ArrayBuffer>) => POST({ url, params: { game }, locals: { viewer: { userId }, root: { files } },
+    request: new Request(url, { method: "POST", body, headers: { origin: url.origin, "content-length": String(body.length) } }) } as never);
+  const short = await send(new Uint8Array(picture.subarray(0, -13)));
+  expect(short.status).toBe(400);
+  expect((await short.json()).problem).toContain("doesn't look like a picture");
+  expect(files.keys()).toEqual([]);
+  const answer = await send(pngFile({ width: 640, height: 768, before: [chunk("tEXt", PLACE)] }));
+  expect(answer.status).toBe(200);
+  const { key, bytes } = await answer.json();
+  expect(bytes).toBe(picture.length);
+  expect(new Uint8Array(await new Response((await files.get(key))!.body).arrayBuffer())).toEqual(new Uint8Array(picture));
+}));
 
 it("saves the browser's follower choice on POST and PATCH and rejects non-booleans", async () => request(async () => {
   const { POST, PATCH } = await import("../../../src/routes/api/make/[game]/updates/+server.ts");

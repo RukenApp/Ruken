@@ -1,5 +1,9 @@
+import { Temporal } from "@js-temporal/polyfill";
 import { beforeAll, afterAll, it, expect } from "bun:test";
 import { accountsOf, newBrowserValue } from "../../../src/features/accounts/accounts.ts";
+import { POST as gettingIn } from "../../../src/routes/api/accounts/getting-in/+server.ts";
+import { chicagoDayOf } from "../../../src/lib/clock.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeTexter } from "../../../src/lib/server/text.ts";
 import { createSinkMailer } from "../../../src/lib/server/mail.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -23,9 +27,21 @@ afterAll(async () => { await database?.stop(); });
 
 const address = "192.0.2.1";
 const input = {
-  country: "US", phone: "+13125550149", birthDate: { year: 2000, month: 3, day: 4 },
+  country: "US", region: null, phone: "+13125550149", birthDate: { year: 2000, month: 3, day: 4 },
   password: "abcdefgh", browser: newBrowserValue(), address,
 };
+
+/** Someone who turns 14 this many days from now: 1 is still 13 today, 0 turns 14 today. */
+function fourteenIn(days: number) {
+  const { year, month, day } = Temporal.PlainDate.from(chicagoDayOf(clock.epochMs())).subtract({ years: 14 }).add({ days });
+  return { year, month, day };
+}
+
+async function nothingKept() {
+  const db = database.prisma;
+  expect(tasks).toHaveLength(0);
+  expect([await db.user.count(), await db.verification.count(), await db.pendingSignUp.count(), await db.rateLimit.count()]).toEqual([0, 0, 0, 0]);
+}
 
 function signIn(phoneNumber: string, password: string) {
   return service.auth().handler(new Request(origin + "/api/auth/sign-in/phone-number", {
@@ -37,13 +53,62 @@ function signIn(phoneNumber: string, password: string) {
 it("checks country, synthetic phone and birthday before storing or sending anything", async () => {
   expect(await service.beginSignUp({ ...input, country: "GB" })).toBe("closed");
   expect(await service.beginSignUp({ ...input, phone: "+13125550201" })).toBe("bad-phone");
-  expect(await service.beginSignUp({ ...input, birthDate: { year: 2020, month: 2, day: 29 } })).toBe("under13");
-  expect(tasks).toHaveLength(0);
+  expect(await service.beginSignUp({ ...input, birthDate: { year: 2020, month: 2, day: 29 } })).toBe("too-young");
+  await nothingKept();
+});
+
+it("refuses 13 in Quebec, and Canada with no province, before storing or sending anything", async () => {
+  const thirteen = { ...input, country: "CA", phone: "+15145550114", birthDate: fourteenIn(1) };
+  expect(await service.beginSignUp({ ...thirteen, region: "QC" })).toBe("too-young");
+  for (const region of [null, "", "qc", "TX"]) expect(await service.beginSignUp({ ...thirteen, region }), String(region)).toBe("no-region");
+  await nothingKept();
+});
+
+it("refuses the same when a request skips the page, and gives that browser no cookie", async () => {
+  const url = new URL("/api/accounts/getting-in", origin);
+  const { year, month, day } = fourteenIn(1);
+  const body = { step: "signup", country: "CA", phone: "5145550114", password: "abcdefgh", year: String(year), month: String(month), day: String(day) };
+  const join = async (more: object) => {
+    const request = new Request(url, { method: "POST", headers: { origin }, body: JSON.stringify({ ...body, ...more }) });
+    const cookies = { get: () => undefined, set() { throw new Error("A cookie was set"); } };
+    const event = { request, url, cookies, locals: { root, viewer: null }, getClientAddress: () => address } as never;
+    const response = await databasePerRequest(() => database.prisma, () => {})({ event: {} as never, resolve: async () => gettingIn(event) });
+    return response.json();
+  };
+  expect(await join({ region: "QC" })).toEqual({ outcome: "too-young" });
+  expect(await join({})).toEqual({ outcome: "noprovince" });
+  await nothingKept();
+});
+
+it("accepts 14 in Quebec from the birthday itself, and 13 in Ontario and in a US state", async () => {
   const db = database.prisma;
-  expect(await db.user.count()).toBe(0);
-  expect(await db.verification.count()).toBe(0);
-  expect(await db.pendingSignUp.count()).toBe(0);
-  expect(await db.rateLimit.count()).toBe(0);
+  for (const [country, region, phone, days] of [["CA", "QC", "+15145550115", 0], ["CA", "ON", "+14165550116", 1], ["US", "IL", "+13125550117", 1]] as const) {
+    const place = { country, region, phone, address: "192.0.2." + phone.slice(-3), browser: newBrowserValue() };
+    expect(await service.beginSignUp({ ...input, ...place, birthDate: fourteenIn(days) }), region).toBe("sent");
+    await Promise.all(tasks);
+    expect(texter.last(phone)?.code, region).toMatch(/^\d{6}$/);
+  }
+  expect(await db.pendingSignUp.count()).toBe(3);
+  await db.pendingSignUp.deleteMany();
+});
+
+it("does not move a 13-year-old's account to Quebec until they turn 14, and leaves the rest of it alone", async () => {
+  const db = database.prisma;
+  const person = async (id: string, adultOn: Date | null) => {
+    await db.user.create({ data: { id, name: "Player", email: id + "@place.example.test", adultOn } });
+    return () => db.user.findUniqueOrThrow({ where: { id }, select: { status: true, countryCode: true, regionCode: true } });
+  };
+  const at = (time: string) => accountsOf(root, db, new TestClock(time));
+  const dayBefore = at("2026-10-14T04:59:59Z"), birthday = at("2026-10-14T05:00:00Z");
+  const young = await person("moves-at-13", new Date("2030-10-14"));
+  expect(await dayBefore.savePlace("moves-at-13", "CA", "ON")).toBe("saved");
+  expect(await dayBefore.savePlace("moves-at-13", "CA", "QC")).toBe("too-young");
+  expect(await young()).toEqual({ status: "active", countryCode: "CA", regionCode: "ON" });
+  expect(await birthday.savePlace("moves-at-13", "CA", "QC")).toBe("saved");
+  expect(await young()).toEqual({ status: "active", countryCode: "CA", regionCode: "QC" });
+  // Nobody can say someone with no age is too young.
+  await person("moves-no-age", null);
+  expect(await dayBefore.savePlace("moves-no-age", "CA", "QC")).toBe("saved");
 });
 
 it("waitlists one synthetic contact, sends nothing and caps attempts by address", async () => {
@@ -105,8 +170,8 @@ it("requires the same browser and a code, accepts eight characters and narrows t
   expect(await service.saveName("existing", "Second", "test.person")).toEqual({
     status: "taken", suggestions: ["test.person1", "test.person2", "test.person3"],
   });
-  expect(await service.savePlace(user.id, "GB", null)).toBe(false);
-  expect(await service.savePlace(user.id, "US", "IL")).toBe(true);
+  expect(await service.savePlace(user.id, "GB", null)).toBe("failed");
+  expect(await service.savePlace(user.id, "US", "IL")).toBe("saved");
   const login = await signIn(input.phone, input.password);
   expect(login.status).toBe(200);
   const headers = new Headers({ cookie: login.headers.getSetCookie().map(line => line.split(";")[0]).join("; ") });

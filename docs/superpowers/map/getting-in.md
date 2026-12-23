@@ -60,7 +60,7 @@ stateDiagram-v2
   forgot --> newPassword: Text me the code (#newpw)
   newPassword --> back: Save and sign in
   signIn --> back: signed in
-  signUp --> tooYoung: under 13 (#young)
+  signUp --> tooYoung: under 13, or under 14 in Quebec (#young)
   signUp --> notOpen: country not open (#nocountry)
   notOpen --> told: Tell me when (#nocountry.told)
   signUp --> code: Text me the code (#code)
@@ -81,10 +81,10 @@ Each card is a Form machine. Its drawn reasons:
 | Card | Hash | Reasons it can say no |
 |---|---|---|
 | Sign in | `#signin` (.blank .typing .sending) | phone too short (`.badphone`), no account with this number (`.nophone`), wrong password (`.wrongpw`), too many wrong tries (`.locked`, offers a texted code), no connection (`.noconn`) |
-| Make an account | `#signup` (.blank .ccpick .yrpick .sending) | no birthday (`.nobday`), phone too short, number already has an account (`.taken`, offers Sign in instead), password too short (`.short`), no connection |
+| Make an account | `#signup` (.blank .ccpick .yrpick .sending) | no birthday (`.nobday`), no province in Canada (`.noprovince`), phone too short, number already has an account (`.taken`, offers Sign in instead), password too short (`.short`), no connection. Canada also asks for the province here, because the youngest age depends on it |
 | The code | `#code` | the Code machine: `.checking .wrong .old .many .resent .noconn` |
 | Your name | `#name` (.blank .picked .saving) | address taken (`.taken`, three free ones offered), letters numbers and dots only (`.badaddr`), couldn't save (`.failed`) |
-| About you | `#about` (.adult .ca .sg .pickc .pick .saving) | couldn't save; the second field follows the country (State, Province, or none) |
+| About you | `#about` (.adult .ca .sg .pickc .pick .saving) | couldn't save; too young for the place picked (`.too-young`, the old place stays); the second field follows the country (State, Province, or none) |
 | Ask a parent | `#parent` (.blank .sending) | phone too short, typed their own number (`.own`), couldn't text that number (`.failed`) |
 | Forgot your password | `#forgot`, `#newpw` | no account, asked for too many codes (`.many`); wrong code, code too old, password too short |
 
@@ -115,7 +115,7 @@ A teen joins exactly like everyone else; the parent's yes only turns on the lear
 
 ## What it needs from the server
 
-`accounts`: start sign-up (phone, birthday, password) and text a code; check a code; save a name and address, with free suggestions; save country and state; sign in; text a reset code and set a new password; ask a parent, and record the parent's answer from the token; "tell me when" for a country. `shell`: save the cookie choice; the list of languages; the list of open countries.
+`accounts`: start sign-up (phone, birthday, password, and the province in Canada) and text a code; check a code; save a name and address, with free suggestions; save country and state; sign in; text a reset code and set a new password; ask a parent, and record the parent's answer from the token; "tell me when" for a country. `shell`: save the cookie choice; the list of languages; the list of open countries.
 
 ## Not drawn or not settled
 

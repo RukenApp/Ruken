@@ -1,4 +1,5 @@
 import { prisma } from "../../../lib/server/db.ts";
+import { whole } from "../../../lib/server/whole.ts";
 
 // The one file the staff AI reads through (staff spec, section 6.4). It only reads, it names each field it takes, and none of
 // them is a personal detail: tests/staff-rules.test.ts holds it to that. No picture is read here, only words.
@@ -32,7 +33,7 @@ async function reviews(): Promise<OpenCase[]> {
     return [
       // Stars alone say nothing to judge.
       ...onReview.length && words ? [{ ...post, kind: "review" as const, since: changedAt, waitingSince: oldest(onReview), words: { review: words } }] : [],
-      ...onAnswer.length && answer && !answer.hiddenAt && answer.user.status === "active"
+      ...onAnswer.length && whole(answer, "user") && !answer.hiddenAt && answer.user.status === "active"
         ? [{ ...post, kind: "answer" as const, since: answer.changedAt, waitingSince: oldest(onAnswer), words: { answer: answer.words } }] : [],
     ];
   });
@@ -87,7 +88,7 @@ async function pages(): Promise<OpenCase[]> {
     select: { userId: true, name: true, oneLine: true, links: { select: { title: true, url: true } },
       user: { select: { pageReportsReceived: { select: { madeAt: true } } } } } });
   const changes = await lastChanges(rows.map(({ userId }) => ({ kind: "page", id: userId })));
-  return rows.filter(({ user }) => user.pageReportsReceived.length).map(({ userId, name, oneLine, links, user }): OpenCase => {
+  return rows.filter(row => whole(row, "user") && row.user.pageReportsReceived.length).map(({ userId, name, oneLine, links, user }): OpenCase => {
     const waitingSince = oldest(user.pageReportsReceived);
     return { purpose: "report", kind: "page", id: userId, since: latest(waitingSince, changes.get("page " + userId)), waitingSince,
       words: { name, "one line": oneLine, links: links.map(({ title, url }) => title + " " + url).join("\n") } };

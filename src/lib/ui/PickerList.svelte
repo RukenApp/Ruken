@@ -6,6 +6,7 @@
   import Icon from "./Icon.svelte";
   import SearchField from "./SearchField.svelte";
   import { getWords } from "./words.ts";
+  import { giveFocus } from "./give-focus.ts";
 
   const words = getWords();
 
@@ -37,7 +38,7 @@
     const start = count;
     pages++;
     await tick();
-    root?.querySelectorAll<HTMLElement>(".choice")[start]?.focus();
+    giveFocus(root?.querySelectorAll<HTMLElement>(".choice")[start]);
   }
   let root: HTMLElement | undefined = $state();
   const step = (event: KeyboardEvent) => {

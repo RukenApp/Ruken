@@ -16,6 +16,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickPeopleWords } from "../../lib/words/people/index.ts";
   import type { FollowPage, FollowPerson, FollowTab } from "./ports.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type State = "loading" | "ready" | "empty" | "failed" | "more" | "more-failed" | "no-match";
   let { name, handle, counts, initial, viewerHandle, onclose, onlanguage, sample }: {
@@ -58,8 +59,8 @@
     }
     if (cursor) {
       await tick();
-      if (!current.signal.aborted) (panel.querySelectorAll<HTMLButtonElement>(".who")[before] ??
-        panel.querySelector<HTMLButtonElement>(".failed button"))?.focus();
+      if (!current.signal.aborted) giveFocus(panel.querySelectorAll<HTMLButtonElement>(".who")[before] ??
+        panel.querySelector<HTMLButtonElement>(".failed button"));
     }
   }
 
