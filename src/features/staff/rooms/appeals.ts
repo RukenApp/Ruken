@@ -56,19 +56,28 @@ function kindsFor({ staff }: Pick<Access, "staff">): readonly LookKind[] {
 }
 const reader = ({ staff, userId }: Access) => ({ id: userId, owner: may(staff.job, staff.ticks, "owner") });
 
-/** How many asks wait for this person's job, for the rooms that link to them. */
+/** How many asks wait for this person's job, for the rooms that link to the list of them. */
 export const looksWaiting = (access: Access) => appealsWaiting(kindsFor(access), reader(access));
 
 /** Every ask to look again that this person's job answers, the longest wait first. */
-export async function lookAgainRoom(access: Access): Promise<LookView> {
+/** The asks that wait for this person's job, the longest wait first, each with what they can do with it. */
+async function seated(access: Access) {
   const asks = await openAppeals(kindsFor(access), reader(access));
+  const seats = await Promise.all(asks.map(({ decision }) => lookSeat(access.staff, decision)));
+  return asks.flatMap((ask, i) => {
+    const seat = seats[i];
+    return seat ? [{ ...ask, seat }] : [];
+  });
+}
+/** How many of them this person can answer. One about a call of their own waits for someone else, unless nobody else could. */
+export const looksToAnswer = async (access: Access) => (await seated(access)).filter(({ seat }) => seat !== "first").length;
+
+export async function lookAgainRoom(access: Access): Promise<LookView> {
+  const asks = await seated(access);
   const name = await namesOf(asks.flatMap(({ userId, decision }) => [userId, ...decision.first]));
-  const rows = await Promise.all(asks.map(async ({ id, kind, userId, words: says, askedAt, decision }): Promise<LookRow[]> => {
-    const seat = await lookSeat(access.staff, decision);
-    return seat ? [{ id, kind, who: { id: userId, name: name(userId) }, handle: decision.handle ?? null, says, at: askedAt.toISOString(),
-      reason: decision.reason, note: decision.note, shown: decision.shown, wasOff: decision.wasOff, strike: decision.strike, first: { names: decision.first.map(name), at: decision.at.toISOString() }, seat }] : [];
-  }));
-  return { now: systemClock.epochMs(), rows: rows.flat() };
+  const rows = asks.map(({ id, kind, userId, words: says, askedAt, decision, seat }): LookRow => ({ id, kind, who: { id: userId, name: name(userId) }, handle: decision.handle ?? null, says, at: askedAt.toISOString(),
+    reason: decision.reason, note: decision.note, shown: decision.shown, wasOff: decision.wasOff, strike: decision.strike, first: { names: decision.first.map(name), at: decision.at.toISOString() }, seat }));
+  return { now: systemClock.epochMs(), rows };
 }
 
 /** Changes the first call or keeps it. Whoever made it can't, unless nobody else could. */

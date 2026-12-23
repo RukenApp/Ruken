@@ -100,9 +100,9 @@ it("shows each job only what waits in rooms it may open", async () => {
 
 it("counts an ask to look again for those who can answer it, and one about harm to a child for the Owner alone", async () => {
   const of = async (job: StaffJob) => (await row("appeals", job))?.n ?? 0, counts = async () => ({ owner: await of("owner"), lead: await of("lead"), checker: await of("checker") });
-  const askAbout = async (reason: "scam" | "child_safety") => {
-    const { id } = await db.accountStrike.create({ data: { userId: "seed-member-two", reason, givenById: "seed-staff-one", givenAt: ago(2), fadesAt: ago(-100) } });
-    await db.appeal.create({ data: { userId: "seed-member-two", subjectKind: "strike", subjectId: id, words: "That was not me.", firstCallById: "seed-staff-one", askedAt: ago(1) } });
+  const askAbout = async (reason: "scam" | "child_safety", givenById = "seed-staff-one") => {
+    const { id } = await db.accountStrike.create({ data: { userId: "seed-member-two", reason, givenById, givenAt: ago(2), fadesAt: ago(-100) } });
+    await db.appeal.create({ data: { userId: "seed-member-two", subjectKind: "strike", subjectId: id, words: "That was not me.", firstCallById: givenById, askedAt: ago(1) } });
   };
   const before = await counts();
   await askAbout("scam");
@@ -112,6 +112,9 @@ it("counts an ask to look again for those who can answer it, and one about harm 
   await askAbout("child_safety");
   // Nothing on a Lead's Desk moves.
   expect([await counts(), (await desk("lead")).rows]).toEqual([{ owner: owner + 1, lead, checker }, seen]);
+  // The Lead made this call, so it waits for the Owner alone.
+  await askAbout("scam", "job-lead");
+  expect(await counts()).toEqual({ owner: owner + 2, lead, checker });
 });
 
 it("counts the calls of a first week that nobody looked over", async () => {
