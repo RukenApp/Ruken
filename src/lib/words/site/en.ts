@@ -81,6 +81,7 @@ export const words = {
       harassment: "Going after someone", fraud: "Fraud", threats: "Threats", other: "Breaking our rules",
     },
     stays: "What you made stays where it is. Your account opens again by itself.",
+    asked: "We'll look again. We'll tell you soon.", kept: "We looked again. Our call stands.",
     help: "Get help", signOut: "Sign out",
   },
   foot: {

@@ -609,6 +609,21 @@ export async function closeForGood(tx: StandingTx, userId: string, { reason, cal
   return null;
 }
 
+/**
+ * Ends one suspension, or opens an account that was closed for good, in the transaction of the second look that says the
+ * first call was wrong. The strike it came from goes too, so the next one isn't harder for it, and a number that was banned
+ * can be used again. Any other suspension runs on. Answers false when this one had ended by then.
+ */
+export async function undoHold(tx: StandingTx, id: string, { by, at, phoneKey }: { by: string; at: Date; phoneKey: Uint8Array }): Promise<boolean> {
+  const hold = await tx.accountHold.findFirst({ where: { id, ...heldAt(at) }, select: { kind: true, strikeId: true, user: { select: { phoneNumber: true } } } });
+  if (!hold) return false;
+  const lifted = { liftedAt: at, liftedById: by }, { phoneNumber } = hold.user;
+  await tx.accountHold.update({ where: { id }, data: lifted });
+  if (hold.strikeId) await tx.accountStrike.updateMany({ where: { id: hold.strikeId, liftedAt: null }, data: lifted });
+  if (hold.kind === "for_good" && phoneNumber) await tx.bannedPhone.deleteMany({ where: { phoneHash: bannedHash(phoneNumber, phoneKey) } });
+  return true;
+}
+
 /** What staff decide about an account. Each press is one transaction with its record line and what the person is told. */
 export function standingRows(db: AccountDatabase, clock: Clock) {
   const now = () => new Date(clock.epochMs());

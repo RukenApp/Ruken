@@ -55,6 +55,8 @@ export const words = {
     page_report_taken_down: "It's down. Thank you.", appeal_kept: "Our call stands.",
     picture_refused: "You can pick another.",
   },
+  // A picture's file goes when it is refused, so a changed call can't put it up by itself.
+  pickAgain: "You can use that picture. Pick it again.",
   why: (reason: string) => `Why: ${reason}`,
   whys: {
     sexual: "sexual content.", hateful: "being mean or hateful.", copied: "copying someone else.",

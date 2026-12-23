@@ -14,12 +14,20 @@
     open = $bindable(false),
     value = $bindable(""),
     now = "rest",
+    line,
+    askedLine,
+    problem,
     onsend,
     onclose,
   }: {
     open?: boolean;
     value?: string;
     now?: "rest" | "sending" | "failed" | "asked";
+    /** What is said over the box, and once it is sent, when a machine made the first call and any person may look. */
+    line?: string;
+    askedLine?: string;
+    /** Why it didn't send, when that is known. */
+    problem?: string;
     onsend?: (why: string) => void;
     onclose?: () => void;
   } = $props();
@@ -30,15 +38,15 @@
 
 {#if now === "asked"}
   <Card bind:open title={a.asked} look="done" {onclose}>
-    <p data-state={shown}>{a.askedLine}</p>
+    <p data-state={shown}>{askedLine ?? a.askedLine}</p>
     {#snippet actions()}<Button wide onclick={() => (open = false)}>{words.common.done}</Button>{/snippet}
   </Card>
 {:else}
   <Card bind:open title={a.title} holdsWords={value.trim() !== ""} {onclose}>
     <div class="appeal" data-state={shown}>
-      <p>{a.line}</p>
+      <p>{line ?? a.line}</p>
       <TextArea label={a.title} placeholder={a.placeholder} bind:value {most} hint={value === "" ? a.max : a.count(value.length)} />
-      {#if now === "failed"}<FieldError text={words.share.didntSend} />{/if}
+      {#if now === "failed"}<FieldError text={problem ?? words.share.didntSend} />{/if}
     </div>
     {#snippet actions()}
       <Button wide state={now === "sending" ? "busy" : now === "failed" ? "failed" : value.trim() === "" ? "disabled" : "rest"} busyWord={words.common.sending} onclick={() => onsend?.(value)}>{a.send}</Button>

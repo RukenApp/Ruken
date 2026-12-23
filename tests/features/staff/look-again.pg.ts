@@ -1,0 +1,398 @@
+import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
+import { createHmac } from "node:crypto";
+import { seed } from "../../../scripts/seed-preview.ts";
+import { repository } from "../../../src/features/accounts/repository.ts";
+import { STRIKE_REASONS, type StrikeReason } from "../../../src/features/accounts/standing.ts";
+import { APPEAL_KINDS, type AppealKind } from "../../../src/features/actions/appeals.ts";
+import { rolesOf } from "../../../src/features/staff/jobs.ts";
+import type { LookView } from "../../../src/features/staff/staff.browser.ts";
+import { systemClock } from "../../../src/lib/clock.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+// Ask us to look again, and the second look, through their own routes on the real database.
+setDefaultTimeout(60_000);
+const origin = "http://localhost:5173", phoneKey = new Uint8Array(32).fill(7), DAY = 864e5;
+const root = { auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey }, files: new MemoryFileStore() } as unknown as App.Locals["root"];
+const crew = { ava: "owner", sam: "lead", theo: "checker", rae: "checker", kai: "help" } as const;
+type Who = keyof typeof crew;
+const staffer = (who: Who) => ("staff" + who).padEnd(24, "0");
+let database: TestDatabase, db: TestDatabase["prisma"], made = 0, game: { id: string; makerUserId: string };
+let here: Record<Who, Awaited<ReturnType<typeof atWork>>>;
+
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  await seed(db as unknown as PrismaClient);
+  await db.staffMember.updateMany({ data: { endedAt: new Date() } });
+  await db.appeal.deleteMany();
+  game = await db.game.findFirstOrThrow({ where: { state: "live", livePullId: { not: null } }, select: { id: true, makerUserId: true } });
+  for (const who of Object.keys(crew) as Who[]) await db.user.create({ data: { id: staffer(who), name: who, email: who + "@example.test",
+    staffAssignments: { create: rolesOf(crew[who]).map(role => ({ role })) } } });
+});
+beforeEach(async () => {
+  await db.rateLimit.deleteMany();
+  await db.appeal.deleteMany();
+  here = {} as typeof here;
+  for (const [who, job] of Object.entries(crew) as [Who, (typeof crew)[Who]][]) here[who] = await atWork(db, staffer(who), job);
+});
+afterAll(async () => { await database?.stop(); });
+
+const only = (...who: Who[]) => db.staffMember.updateMany({ where: { userId: { notIn: who.map(staffer) } }, data: { pausedAt: new Date() } });
+async function person() {
+  const id = "asker" + String(++made).padStart(19, "0"), phoneNumber = "+1312555" + String(1000 + made);
+  await db.user.create({ data: { id, name: "Dana", email: id + "@example.test", phoneNumber, phoneNumberVerified: true,
+    makerPage: { create: { name: "Dana", handle: "dana-" + made, listed: true } } } });
+  return { id, phoneNumber };
+}
+async function inside<T>(run: () => T | Promise<T>) {
+  let said!: T;
+  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { said = await run(); return new Response(); } });
+  return said;
+}
+
+type As = "viewer" | "held";
+const locals = (userId: string | null, as: As) => ({ root, viewer: null, held: null, ...userId && { [as]: { userId } } });
+/** Asks for a thing of this person's to be looked at again. A suspended person asks with `held`. */
+async function ask(userId: string | null, about: { kind: string; id?: string }, { as = about.kind === "hold" ? "held" : "viewer", words = "You got this wrong.", from = origin }: { as?: As; words?: unknown; from?: string } = {}) {
+  const { POST } = await import("../../../src/routes/api/appeals/+server.ts"), url = new URL(origin + "/api/appeals");
+  const request = new Request(url, { method: "POST", body: JSON.stringify({ ...about, words }), headers: { origin: from, "content-type": "application/json" } });
+  const response = await inside(() => POST({ request, url, locals: locals(userId, as) } as never));
+  return [response.status, await response.text()] as const;
+}
+async function state(userId: string | null, about: { kind: string; id?: string }, as: As = about.kind === "hold" ? "held" : "viewer") {
+  const { GET } = await import("../../../src/routes/api/appeals/+server.ts");
+  const response = await inside(() => GET({ url: new URL(origin + "/api/appeals?" + new URLSearchParams(about)), locals: locals(userId, as) } as never));
+  return response.ok ? (await response.json()).state : [response.status, await response.text()];
+}
+const event = (who: Who, params: object, request?: Request) => ({ request, url: new URL(origin), params, locals: { root, viewer: { userId: staffer(who), name: who }, staff: here[who] } }) as never;
+async function answer(who: Who, id: string, body: object = { do: "change", why: "We got it wrong." }, from = origin) {
+  const { PUT } = await import("../../../src/routes/api/staff/appeals/[id=id]/+server.ts");
+  const request = new Request(origin, { method: "PUT", body: JSON.stringify(body), headers: { origin: from, "content-type": "application/json" } });
+  return (await inside(() => PUT(event(who, { id }, request)))).status;
+}
+async function room(who: Who) {
+  const { load } = await import("../../../src/routes/staff/reports/look-again/+page.server.ts");
+  return (await inside(async () => await load(event(who, {})) as { view: LookView })).view.rows;
+}
+async function counted(who: Who) {
+  const { load } = await import("../../../src/routes/staff/reports/+page.server.ts");
+  return (await inside(async () => await load(event(who, {})) as { again: number })).again;
+}
+const asks = () => db.appeal.findMany({ orderBy: { askedAt: "asc" } });
+const lastAsk = async () => (await asks()).at(-1)!;
+const told = async (userId: string) => (await db.moderationNotice.findMany({ where: { userId }, orderBy: { at: "asc" } })).map(({ kind, reason, studio }) => ({ kind, reason, studio }));
+const lines = async (subjectId: string) => (await db.staffRecord.findMany({ where: { subjectId, action: { startsWith: "appeal." } } }))
+  .map(({ action, actorId, room, subjectKind, why, doneAlone, detail }) => ({ action, actorId, room, subjectKind, why, doneAlone, detail }));
+
+const hold = (userId: string, more: { reason?: StrikeReason; days?: number | null; strikeId?: string; by?: Who } = {}) => {
+  const { reason = "scam", days = 7, strikeId, by = "theo" } = more, fromAt = new Date();
+  return db.accountHold.create({ data: { userId, reason, kind: days ? "days" : "for_good", fromAt, until: days ? new Date(fromAt.getTime() + days * DAY) : null, strikeId, madeById: staffer(by) } });
+};
+type Thing = { about: { kind: AppealKind; id?: string }; owner: string; subject: { kind: string; id: string }; room: string; back: () => Promise<unknown>; still: unknown; undone: unknown; reason?: string };
+/** One of each thing Theo decided against its owner, how it reads now, and how it reads while the call stands and once it is changed. */
+async function thing(kind: AppealKind, by: Who = "theo"): Promise<Thing> {
+  const { id: owner } = await person(), at = new Date(), byId = staffer(by), dates = { madeAt: at, changedAt: at }, hidden = { hiddenAt: at, hiddenById: byId, hiddenReason: "hateful" as const };
+  const post = (id: string, back: () => Promise<{ hiddenAt: Date | null; hiddenById: string | null; hiddenReason: string | null }>): Thing =>
+    ({ about: { kind, id }, owner, subject: { kind, id }, room: "reports", back, still: hidden, undone: { hiddenAt: null, hiddenById: null, hiddenReason: null } });
+  const select = { hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
+  switch (kind) {
+    case "hold": {
+      const { id } = await hold(owner, { by });
+      return { about: { kind }, owner, subject: { kind: "account", id: owner }, room: "safety", back: async () => (await db.accountHold.findUniqueOrThrow({ where: { id } })).liftedById, still: null, undone: staffer("sam") };
+    }
+    case "page": {
+      await db.makerPage.update({ where: { userId: owner }, data: { listed: false } });
+      const { id } = await db.pageTakedown.create({ data: { pageUserId: owner, reason: "copied", note: "Same logo.", byId, at } });
+      return { about: { kind }, owner, subject: { kind, id: owner }, room: "reports", still: [false, null], undone: [true, staffer("sam")],
+        back: async () => [(await db.makerPage.findUniqueOrThrow({ where: { userId: owner } })).listed, (await db.pageTakedown.findUniqueOrThrow({ where: { id } })).liftedById] };
+    }
+    case "link": case "photo": case "banner": {
+      const key = kind === "link" ? (await db.pageLink.create({ data: { page: { connect: { userId: owner } }, title: "My shop", url: "https://shop.example/", kind: "link", position: 0 } as never })).id : `${kind}-${owner}.webp`;
+      const no = { state: "refused" as const, why: "copied", decidedAt: at, decidedById: byId };
+      const { id } = await db.mediaCheck.create({ data: { ownerId: owner, kind, key, at, ...no } });
+      return { about: { kind, ...kind === "link" && { id: key } }, owner, subject: { kind, id }, room: "held",
+        back: () => db.mediaCheck.findUniqueOrThrow({ where: { id }, select: { state: true, why: true, decidedAt: true, decidedById: true } }), still: no,
+        // The file went with the no, so nothing can show it. Its row stays, out of use, so a file that wasn't deleted stays private.
+        undone: kind === "link" ? { state: "shown", why: null, decidedAt: expect.any(Date), decidedById: staffer("sam") } : { state: "refused", why: null, decidedAt: null, decidedById: null },
+        reason: kind === "link" ? undefined : "pick_again" };
+    }
+    case "review": {
+      const { id } = await db.playerReview.create({ data: { gameId: game.id, userId: owner, stars: 2, words: "Too slow for me.", playedSeconds: 900, ...dates, ...hidden } });
+      return post(id, () => db.playerReview.findUniqueOrThrow({ where: { id }, select }));
+    }
+    case "answer": {
+      const { id } = await db.playerReview.create({ data: { gameId: game.id, userId: (await person()).id, stars: 2, playedSeconds: 900, ...dates } });
+      await db.reviewAnswer.create({ data: { reviewId: id, userId: owner, words: "We are on it.", ...dates, ...hidden } });
+      return post(id, () => db.reviewAnswer.findUniqueOrThrow({ where: { reviewId: id }, select }));
+    }
+    case "talk": {
+      const { id } = await db.talk.create({ data: { gameId: game.id, userId: owner, title: "Level 2", body: "Where is the key?", ...dates, ...hidden } });
+      return post(id, () => db.talk.findUniqueOrThrow({ where: { id }, select }));
+    }
+    case "reply": {
+      const { id: talkId } = await db.talk.create({ data: { gameId: game.id, userId: (await person()).id, title: "Level 3", ...dates } });
+      const { id } = await db.talkReply.create({ data: { talkId, userId: owner, words: "Under the mat.", ...dates, ...hidden } });
+      return post(id, () => db.talkReply.findUniqueOrThrow({ where: { id }, select }));
+    }
+  }
+}
+
+it.each(APPEAL_KINDS.map(kind => ({ kind })))("a person asks once about their $kind, and a different person puts it back", async ({ kind }) => {
+  const { about, owner, subject, room: under, back, still, undone, reason = null } = await thing(kind);
+  expect(await state(owner, about)).toBe("open");
+  expect(await ask(owner, about)).toEqual([200, '{"state":"asked"}']);
+  expect([await state(owner, about), await ask(owner, about)]).toEqual(["asked", [409, ""]]);
+  const { id, ...row } = await lastAsk();
+  expect(row).toMatchObject({ userId: owner, subjectKind: kind, words: "You got this wrong.", firstCallById: staffer("theo"), decision: null });
+  expect(await room("sam")).toMatchObject([{ id, kind, who: { id: owner, name: "Dana" }, says: "You got this wrong.", first: { names: ["theo"] }, seat: "second" }]);
+  // Theo made the first call, so Theo reads it and can't answer it.
+  expect(await room("theo")).toMatchObject(kind === "hold" ? [] : [{ id, seat: "first" }]);
+  for (const act of ["change", "keep"]) expect(await answer("theo", id, { do: act, why: "Still right." })).toBe(404);
+  expect([await back(), await told(owner), await lines(subject.id)]).toEqual([still, [], []] as never);
+
+  expect(await answer("sam", id, { do: "change", why: "It was a mix-up. Call 312-555-0142." })).toBe(200);
+  expect(await back()).toEqual(undone as never);
+  expect(await told(owner)).toEqual([{ kind: "appeal_changed", reason, studio: false }]);
+  expect(await lines(subject.id)).toEqual([{ action: "appeal.change", actorId: staffer("sam"), room: under, subjectKind: subject.kind, why: "It was a mix-up. Call •••.", doneAlone: false, detail: null }]);
+  expect(await lastAsk()).toMatchObject({ decision: "changed", decidedById: staffer("sam"), why: "It was a mix-up. Call •••.", doneAlone: false });
+  expect([await room("sam"), await answer("ava", id)]).toEqual([[], 409]);
+  // Nothing is left to ask about.
+  expect([await state(owner, about), await ask(owner, about)]).toEqual([[404, ""], [404, ""]]);
+});
+
+it.each(APPEAL_KINDS.map(kind => ({ kind })))("a call on their $kind that is kept stays, and they are told", async ({ kind }) => {
+  const { about, owner, subject, back, still } = await thing(kind);
+  await ask(owner, about);
+  const { id } = await lastAsk();
+  expect(await answer("sam", id, { do: "keep", why: "It breaks our rules." })).toBe(200);
+  expect(await back()).toEqual(still as never);
+  expect(await told(owner)).toEqual([{ kind: "appeal_kept", reason: null, studio: false }]);
+  expect(await lines(subject.id)).toMatchObject([{ action: "appeal.keep", why: "It breaks our rules." }]);
+  // Once for each decision, ever.
+  expect([await state(owner, about), await ask(owner, about), await answer("ava", id)]).toEqual(["kept", [409, ""], 409]);
+  expect(await asks()).toHaveLength(1);
+});
+
+it("answers the same for a child-safety suspension as for none, and never says which it was", async () => {
+  const nobody = await person(), harm = await person();
+  await hold(harm.id, { reason: "child_safety", days: null });
+  const about = { kind: "hold" };
+  expect(await ask(harm.id, about)).toEqual(await ask(nobody.id, about));
+  expect([await ask(harm.id, about), await state(harm.id, about)]).toEqual([[404, ""], [404, ""]]);
+  expect(await asks()).toEqual([]);
+  // One that was asked about some other way is in nobody's list, and nobody can answer it.
+  const { id: holdId } = await db.accountHold.findFirstOrThrow({ where: { userId: harm.id } });
+  const { id } = await db.appeal.create({ data: { userId: harm.id, subjectKind: "hold", subjectId: holdId, words: "Why?", askedAt: new Date() } });
+  expect([await room("ava"), await counted("ava"), await answer("ava", id)]).toEqual([[], 0, 409]);
+  expect((await db.accountHold.findUniqueOrThrow({ where: { id: holdId } })).liftedAt).toBeNull();
+  // Their one page reads a plain reason, for this and for every other one.
+  const { load } = await import("../../../src/routes/held/+page.server.ts"), later = new Date(Date.now() + DAY);
+  for (const reason of STRIKE_REASONS) {
+    const { id: userId } = await person();
+    await hold(userId, { reason });
+    await db.session.create({ data: { id: userId + "-in", userId, token: userId, expiresAt: later } });
+    const held = await repository(db as never, systemClock).identity(userId + "-in", userId);
+    const said = reason === "child_safety" ? "other" : reason;
+    expect(held).toMatchObject({ held: { reason: said, until: expect.any(Date) } });
+    expect(await inside(() => load({ locals: { root, viewer: null, held }, setHeaders() {} } as never))).toMatchObject({ held: { reason: said, look: reason === "child_safety" ? null : "open" } });
+  }
+});
+
+it("tells someone suspended for harming a child the plain reason", async () => {
+  const { id } = await person(), { POST } = await import("../../../src/routes/api/staff/accounts/[id=id]/standing/+server.ts");
+  const request = new Request(origin, { method: "POST", body: JSON.stringify({ do: "hold", reason: "child_safety", note: "", days: 30 }),
+    headers: { origin, "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() } });
+  expect((await inside(() => POST(event("sam", { id }, request)))).status).toBe(200);
+  expect(await told(id)).toEqual([{ kind: "hold", reason: "other", studio: false }]);
+  // Staff still read the real one.
+  expect(await db.accountHold.findFirstOrThrow({ where: { userId: id } })).toMatchObject({ reason: "child_safety" });
+});
+
+it("a suspended person asks about that and nothing else, and nobody asks about what isn't theirs", async () => {
+  for (const kind of APPEAL_KINDS) {
+    const { about, owner } = await thing(kind), other = (await person()).id;
+    expect([await ask(other, about), await state(other, about)], kind).toEqual([[404, ""], [404, ""]]);
+    if (kind !== "hold") expect([await ask(owner, about, { as: "held" }), await state(owner, about, "held")], kind).toEqual([[404, ""], [404, ""]]);
+    else expect(await ask(owner, about, { as: "viewer" })).toEqual([404, ""]);
+  }
+  const { id } = await person();
+  for (const about of [{ kind: "game", id: game.id }, { kind: "strike" }, { kind: "constructor" }, { kind: "link" }, { kind: "page", id: "x" }, { kind: "review", id: "no/such" }, { kind: "talk", id: "nothing" }])
+    expect(await ask(id, about), JSON.stringify(about)).toEqual([404, ""]);
+  expect(await ask(null, { kind: "page" })).toEqual([401, ""]);
+  expect(await asks()).toEqual([]);
+});
+
+it("refuses an ask with no words, too many, or from elsewhere, and keeps none of it", async () => {
+  const { about, owner } = await thing("page");
+  for (const words of ["", "  ", "x".repeat(501), "a\0b", 7, null]) expect((await ask(owner, about, { words }))[0], JSON.stringify(words)).toBe(400);
+  expect((await ask(owner, about, { from: "https://elsewhere.test" }))[0]).toBe(403);
+  expect(await asks()).toEqual([]);
+  expect((await ask(owner, about, { words: "x".repeat(500) }))[0]).toBe(200);
+});
+
+it("takes five asks a day from each person, and one of two sent at once", async () => {
+  const { id: owner } = await person(), at = new Date(), hidden = { hiddenAt: at, hiddenById: staffer("theo"), hiddenReason: "other" as const };
+  const talks = await Promise.all([1, 2, 3, 4, 5, 6].map(n => db.talk.create({ data: { gameId: game.id, userId: owner, title: "Talk " + n, madeAt: at, changedAt: at, ...hidden } })));
+  const both = await Promise.all([1, 2].map(() => ask(owner, { kind: "talk", id: talks[0]!.id })));
+  expect(both.map(([status]) => status).sort()).toEqual([200, 409]);
+  await db.rateLimit.deleteMany();
+  for (const { id } of talks.slice(1)) expect((await ask(owner, { kind: "talk", id }))[0]).toBe(200);
+  const more = await thing("page");
+  await db.pageTakedown.updateMany({ where: { pageUserId: more.owner }, data: { pageUserId: owner } });
+  expect((await ask(owner, { kind: "page" }))[0]).toBe(429);
+  // Another person's day is their own.
+  expect((await ask((await thing("page").then(({ owner }) => owner)), { kind: "page" }))[0]).toBe(200);
+});
+
+it("waits for a person first when only the AI hid a post", async () => {
+  const { about, owner } = await thing("talk");
+  await db.talk.update({ where: { id: about.id! }, data: { hiddenById: null } });
+  expect([await state(owner, about), await ask(owner, about)]).toEqual([[404, ""], [404, ""]]);
+});
+
+it("lets a post that is taken down a second time be asked about a second time", async () => {
+  const { about, owner } = await thing("review");
+  await ask(owner, about);
+  await answer("sam", (await lastAsk()).id);
+  await db.playerReview.update({ where: { id: about.id! }, data: { hiddenAt: new Date(Date.now() + 5), hiddenById: staffer("rae"), hiddenReason: "scam" } });
+  expect(await state(owner, about)).toBe("open");
+  expect((await ask(owner, about))[0]).toBe(200);
+  expect((await asks()).map(({ firstCallById, decision }) => [firstCallById, decision])).toEqual([[staffer("theo"), "changed"], [staffer("rae"), null]]);
+});
+
+it("counts a reply again once it is back", async () => {
+  const { about, owner } = await thing("reply"), { talkId } = await db.talkReply.findUniqueOrThrow({ where: { id: about.id! } });
+  await ask(owner, about);
+  await answer("sam", (await lastAsk()).id);
+  expect(await db.talk.findUniqueOrThrow({ where: { id: talkId } })).toMatchObject({ replyCount: 1, lastReplyAt: expect.any(Date) });
+});
+
+it("undoes the strike with the suspension it came from, and leaves another suspension running", async () => {
+  const { id } = await person(), at = new Date();
+  const strike = await db.accountStrike.create({ data: { userId: id, reason: "hateful", note: "Said it twice.", givenById: staffer("theo"), givenAt: at, fadesAt: new Date(at.getTime() + 365 * DAY) } });
+  const wrong = await hold(id, { reason: "hateful", days: 30, strikeId: strike.id }), other = await hold(id, { days: 7 });
+  await ask(id, { kind: "hold" });
+  expect(await room("ava")).toMatchObject([{ reason: "hateful", note: "Said it twice.", shown: wrong.until!.toISOString() }]);
+  // A Checker suspends and never lifts, so none of these wait for one.
+  const { id: asked } = await lastAsk();
+  expect([await room("rae"), await answer("rae", asked), await answer("kai", asked)]).toEqual([[], 404, 404]);
+  expect(await answer("ava", asked)).toBe(200);
+  const lifted = { liftedAt: expect.any(Date), liftedById: staffer("ava") };
+  expect(await db.accountStrike.findUniqueOrThrow({ where: { id: strike.id } })).toMatchObject(lifted);
+  expect(await db.accountHold.findUniqueOrThrow({ where: { id: wrong.id } })).toMatchObject(lifted);
+  expect(await db.accountHold.findUniqueOrThrow({ where: { id: other.id } })).toMatchObject({ liftedAt: null });
+  // The one that still runs is another decision.
+  expect(await state(id, { kind: "hold" })).toBe("open");
+});
+
+it("opens an account that was gone for good, and neither of the two who closed it can say so", async () => {
+  const { id, phoneNumber } = await person(), at = new Date();
+  await hold(id, { reason: "fraud", days: null, by: "ava" });
+  await db.staffAsk.create({ data: { kind: "ban", subjectKind: "account", subjectId: id, why: "Three stolen cards.", payload: {}, askedById: staffer("ava"), askedAt: at, answer: "yes", answeredById: staffer("sam"), answeredAt: at } });
+  await db.bannedPhone.create({ data: { phoneHash: createHmac("sha256", phoneKey).update(phoneNumber).digest("hex"), at } });
+  // A third person could say yes, so the two who did can't.
+  here.rae = await atWork(db, staffer("rae"), "lead");
+  await ask(id, { kind: "hold" });
+  const { id: asked } = await lastAsk();
+  for (const who of ["ava", "sam"] as const) {
+    expect(await room(who)).toMatchObject([{ seat: "first", note: "Three stolen cards.", shown: null, first: { names: ["ava", "sam"] } }]);
+    expect(await answer(who, asked)).toBe(404);
+  }
+  expect(await answer("rae", asked)).toBe(200);
+  expect([await db.bannedPhone.count({ where: { at } }), await db.accountHold.count({ where: { userId: id, liftedAt: null } })]).toEqual([0, 0]);
+});
+
+it("lets whoever made the first call answer only while nobody else could, and says so", async () => {
+  const { about, owner, subject } = await thing("page", "ava");
+  await ask(owner, about);
+  const { id } = await lastAsk();
+  expect(await answer("ava", id)).toBe(404);
+  await only("ava", "kai");
+  expect(await room("ava")).toMatchObject([{ id, seat: "alone" }]);
+  expect(await answer("ava", id)).toBe(200);
+  expect(await lines(subject.id)).toMatchObject([{ action: "appeal.change", actorId: staffer("ava"), doneAlone: true }]);
+  expect(await lastAsk()).toMatchObject({ decidedById: staffer("ava"), doneAlone: true });
+});
+
+it("never lets staff answer an ask of their own, alone or not", async () => {
+  const at = new Date(), id = staffer("ava");
+  const { id: post } = await db.talk.create({ data: { gameId: game.id, userId: id, title: "Mine", madeAt: at, changedAt: at, hiddenAt: at, hiddenById: staffer("theo"), hiddenReason: "other" } });
+  await ask(id, { kind: "talk", id: post });
+  const asked = (await lastAsk()).id;
+  await only("ava");
+  expect([await room("ava"), await counted("ava"), await answer("ava", asked)]).toEqual([[], 0, 404]);
+  expect(await lastAsk()).toMatchObject({ decision: null });
+});
+
+it("leaves a post on their own game to someone else", async () => {
+  const { about, owner } = await thing("review");
+  await ask(owner, about);
+  const { id } = await lastAsk(), { makerUserId } = game;
+  await db.game.update({ where: { id: game.id }, data: { makerUserId: staffer("rae") } });
+  try {
+    expect([await room("rae"), await answer("rae", id)]).toMatchObject([[{ seat: "first" }], 404]);
+    expect(await answer("sam", id)).toBe(200);
+  } finally { await db.game.update({ where: { id: game.id }, data: { makerUserId } }); }
+});
+
+it("takes an ask off the list once there is nothing left to look at, and never changes a thing that moved on", async () => {
+  const gone: Record<AppealKind, (made: Thing) => Promise<unknown>> = {
+    hold: ({ owner }) => db.accountHold.updateMany({ where: { userId: owner }, data: { liftedAt: new Date(), liftedById: staffer("ava") } }),
+    page: ({ owner }) => db.pageTakedown.updateMany({ where: { pageUserId: owner }, data: { liftedAt: new Date() } }),
+    photo: ({ subject }) => db.mediaCheck.delete({ where: { id: subject.id } }),
+    banner: ({ subject }) => db.mediaCheck.update({ where: { id: subject.id }, data: { why: null, decidedAt: null, decidedById: null } }),
+    link: ({ subject }) => db.mediaCheck.delete({ where: { id: subject.id } }),
+    review: ({ subject }) => db.playerReview.delete({ where: { id: subject.id } }),
+    answer: ({ subject }) => db.reviewAnswer.update({ where: { reviewId: subject.id }, data: { hiddenAt: null, hiddenReason: null, hiddenById: null } }),
+    talk: ({ subject }) => db.talk.delete({ where: { id: subject.id } }),
+    reply: ({ subject }) => db.talkReply.update({ where: { id: subject.id }, data: { hiddenAt: new Date(Date.now() + 9) } }),
+  };
+  for (const kind of APPEAL_KINDS) {
+    await db.appeal.deleteMany();
+    await db.rateLimit.deleteMany();
+    const about = await thing(kind);
+    expect((await ask(about.owner, about.about))[0], kind).toBe(200);
+    expect(await counted("ava"), kind).toBe(1);
+    const { id } = await lastAsk();
+    await gone[kind](about);
+    expect([await room("ava"), await answer("ava", id), (await lastAsk()).decision, await told(about.owner)], kind).toEqual([[], 409, null, []]);
+  }
+});
+
+it("lists nobody's ask who is gone, a maker's ask about a game with the games, and the longest wait first", async () => {
+  const [first, second, left] = [await thing("page"), await thing("talk"), await thing("page")];
+  for (const { owner, about } of [first, second, left]) await ask(owner, about);
+  await db.user.update({ where: { id: left.owner }, data: { status: "pending_deletion" } });
+  const { id } = await db.appeal.create({ data: { userId: first.owner, subjectKind: "game", subjectId: "a-game-review", words: "Look again.", askedAt: new Date() } });
+  expect((await room("ava")).map(({ who }) => who.id)).toEqual([first.owner, second.owner]);
+  expect([await counted("ava"), await answer("ava", id)]).toEqual([2, 404]);
+});
+
+it("needs a why and one of the two answers, sixty an hour, and is for staff with the job", async () => {
+  const { about, owner } = await thing("page");
+  await ask(owner, about);
+  const { id } = await lastAsk();
+  for (const body of [{}, { do: "change" }, { do: "keep", why: " " }, { do: "undo", why: "Yes." }, { do: "change", why: "x".repeat(501) }, { do: "change", why: "Yes.", solo: true }])
+    expect(await answer("sam", id, body), JSON.stringify(body)).toBe(400);
+  expect([await answer("sam", id, undefined, "https://elsewhere.test"), await answer("kai", id), await answer("sam", "z".repeat(24))]).toEqual([403, 404, 404]);
+  await expect(room("kai")).rejects.toMatchObject({ status: 404 });
+  const key = "api:staff:appeal:" + staffer("sam");
+  await db.rateLimit.upsert({ where: { key }, create: { id: key, key, count: 60, lastRequest: BigInt(Date.now()) }, update: { count: 60, lastRequest: BigInt(Date.now()) } });
+  expect(await answer("sam", id)).toBe(429);
+  expect(await lastAsk()).toMatchObject({ decision: null });
+});
+
+it("keeps one answer when two people press at once", async () => {
+  for (const kind of ["hold", "page", "talk"] as const) {
+    const { about, owner, subject } = await thing(kind);
+    await ask(owner, about);
+    const { id } = await lastAsk();
+    const both = await Promise.all([answer("ava", id), answer("sam", id, { do: "keep", why: "It stands." })]);
+    expect(both.sort(), kind).toEqual([200, 409]);
+    expect([(await lines(subject.id)).length, (await told(owner)).length], kind).toEqual([1, 1]);
+  }
+});
