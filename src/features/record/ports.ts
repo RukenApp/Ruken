@@ -21,6 +21,7 @@ export type Detail = Record<string, string | number | boolean>;
 /**
  * `action` is a dotted name, such as `report.page.take_down`. Two groups of names decide a chip in the Record room:
  * `sign_in` and `sign_in.*` are sign-ins, and `account.open`, `account.miss` and `account.details` are look-ups.
+ * `child_safety.look_change` and `child_safety.look_keep` are for the Owner alone: they say that someone asked.
  */
 export type NewLine = Actor & Subject & {
   at: Date; action: string; room: string; why?: string; doneAlone?: boolean; aiCallId?: string; detail?: Detail;
@@ -46,8 +47,11 @@ export type NewNotice = { userId: string; at: Date; reason?: string } & (
   | { kind: AppealKind; aboutGame: boolean }
 );
 
-/** Whose lines a person may see: the Owner, Leads and Read only see all of them, and anyone else their own. */
-export type See = "every" | { own: string };
+/**
+ * Whose lines a person may see: the Owner sees all of them, Leads and Read only everyone's but the ones for the Owner alone, and
+ * anyone else their own.
+ */
+export type See = "owner" | "every" | { own: string };
 export type RecordShow = "presses" | "ai" | "look_ups" | "sign_ins";
 export type RecordAsk = { see: See; search?: string; cursor?: string | null };
 type About = { kind: string; id: string };

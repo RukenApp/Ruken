@@ -81,7 +81,7 @@ function fixture() {
     const request = new Request(url, { method: handler === change ? "PUT" : "POST",
       body: typeof input === "string" ? input : JSON.stringify(input),
       headers: { "content-type": type, origin: from, "Idempotency-Key": key } });
-    const event = { url, request, params: { slug, thread, message: thread }, locals: { viewer: signedIn ? { userId: "one", ageBand: "adult" } : null,
+    const event = { url, request, params: { slug, thread, message: thread }, locals: { root: {}, viewer: signedIn ? { userId: "one", ageBand: "adult" } : null,
       staff: signedIn && options.staff ? { userId: "one", job: "checker", ticks: [] } : null } } as never;
     const response = await handle({ event, resolve: async () => handler(event) });
     expect(response.status).toBe(status);

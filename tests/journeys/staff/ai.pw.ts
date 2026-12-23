@@ -80,7 +80,7 @@ test("a maker asks a person to look again at new files the AI sent back", async 
   try {
     const { base, pull: { gameId } } = await completeGame(page, fixture);
     const at = new Date("2001-02-03T04:05:06Z");
-    const { id: newFiles } = await db.gamePull.create({ data: { gameId, commitSha: "c".repeat(40), fileCount: 1, totalBytes: 3, connectHosts: [], pulledAt: new Date() } });
+    const { id: newFiles } = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId, commitSha: "c".repeat(40), fileCount: 1, totalBytes: 3, connectHosts: [], pulledAt: new Date() } });
     await db.game.update({ where: { slug }, data: { about: "Jump over the pond. [clearly bad: ads]", pendingPullId: newFiles, pendingSince: at } });
     // The Set up journey turns the AI game checker off for a moment, so the two take turns.
     await db.$transaction(async turn => {

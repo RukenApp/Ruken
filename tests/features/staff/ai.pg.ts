@@ -33,7 +33,7 @@ async function open(path: string, params: object = {}, decisions: Decisions = cr
   const { load } = await import(`../../../src/routes/staff/${path}/+page.server.ts`);
   const root = { files: new MemoryFileStore(), ai: { decisions, writer: createOffWriter() },
     play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
-  return (await inside(() => load({ url: new URL(origin), params, locals: { root, viewer: { userId: rae, ageBand: "adult" },
+  return (await inside<{ view: Record<string, unknown> }>(() => load({ url: new URL(origin), params, locals: { root, viewer: { userId: rae, ageBand: "adult" },
     staff: { userId: rae, sessionId: "rae-staff", job: "checker", ticks: [], firstWeek: false, solo: false } } }))).view;
 }
 const reported = (madeAt = ago(5)) => ({ userId: reporter, reason: "other" as const, madeAt, changedAt: madeAt });
@@ -82,7 +82,7 @@ it("keeps one call and one line for each case it looks at, and changes nothing a
   expect(await db.staffRecord.findMany()).toMatchObject([{ actor: "ai", actorId: null, action: "ai.decide", room: "reports", subjectKind: "review", subjectId: review, aiCallId: call.id }]);
   expect(await db.playerReview.findUniqueOrThrow({ where: { id: review } })).toEqual(before);
   expect(await db.reviewReport.count()).toBe(1);
-  expect(JSON.stringify([call, await db.staffRecord.findMany()])).not.toContain("password");
+  expect(JSON.stringify([{ ...call, costMicros: Number(call.costMicros) }, await db.staffRecord.findMany()])).not.toContain("password");
 });
 
 it("asks about a case once, and again when its words change", async () => {
@@ -134,6 +134,7 @@ it("stops at the month's limit, and at 50 in one go", async () => {
   expect(asked.map(({ text }) => text)).toEqual([0, 1, 2, 3, 4].map(i => "review: Too hard " + i));
   await setLimit(5_000_000n);
   expect([await look(), await look()]).toEqual([50, 5]);
+  await db.playerReview.deleteMany({ where: { id: { startsWith: "manyreview" } } });
   await db.user.deleteMany({ where: { id: { startsWith: "many" } } });
 });
 
@@ -182,7 +183,8 @@ it("shows what it found on a waiting game and on a help answer, and says when it
   expect((await game()).ai).toEqual({ state: "limit" });
   await setLimit(5_000_000n);
   await checkGames(true);
-  await look(listening({ verdict: "no", sure: 97, saw: "wont_start" }));
+  // Any surer and the AI sends it back by itself.
+  await look(listening({ verdict: "no", sure: 94, saw: "wont_start" }));
   expect((await game()).ai).toEqual({ state: "sure", verdict: "no", saw: "wont_start" });
   // What it already found stays when it rests.
   expect((await game(createOffDecisions())).ai).toEqual({ state: "sure", verdict: "no", saw: "wont_start" });

@@ -189,14 +189,14 @@ const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, a
 
 /** How many wait. */
 export async function appealsWaiting(kinds: readonly LookKind[], viewer: Reader): Promise<number> {
-  const [row] = await prisma().$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n ${waitingSql(kinds, viewer, now())}`;
+  const [row] = await prisma().$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n ${waitingSql(kinds, viewer, now())}`);
   return row?.n ?? 0;
 }
 
 /** The ones that waited longest, first. */
 export async function openAppeals(kinds: readonly LookKind[], viewer: Reader): Promise<OpenAppeal[]> {
   const db = prisma(), at = now();
-  const ids = await db.$queryRaw<{ id: string }[]>`SELECT a.id ${waitingSql(kinds, viewer, at)} ORDER BY a."askedAt", a.id LIMIT ${MOST}`;
+  const ids = await db.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT a.id ${waitingSql(kinds, viewer, at)} ORDER BY a."askedAt", a.id LIMIT ${MOST}`);
   const rows = await db.appeal.findMany({ where: { id: { in: ids.map(({ id }) => id) } }, orderBy: [{ askedAt: "asc" }, { id: "asc" }], select: COLUMNS });
   return (await Promise.all(rows.map(async ({ subjectKind, subjectId, ...row }) => {
     const kind = subjectKind as LookKind, decision = await decisionOf(db, kind, subjectId, at);
@@ -266,7 +266,7 @@ export const answerAppeal = (id: string, { staff, press }: { staff: Presser; pre
       data: { decision: change ? "changed" : "kept", decidedById: staff.userId, decidedAt: at, why: said, doneAlone } });
     if (!count) return "changed";
     if (change) await undo(tx, kind, ask.subjectId, decision, { by: staff.userId, at, phoneKey });
-    await appendRecord(tx, { actor: "person", ...press, why: said, doneAlone, at, action: change ? "appeal.change" : "appeal.keep", room: decision.room, ...decision.subject });
+    await appendRecord(tx, { actor: "person", ...press, why: said, doneAlone, at, action: (decision.power === "owner" ? "child_safety.look_" : "appeal.") + (change ? "change" : "keep"), room: decision.room, ...decision.subject });
     // A picture's file is gone, so the person hears that they can pick it again.
     const reason = change && (kind === "photo" || kind === "banner") ? "pick_again" : undefined;
     await tell(tx, { userId: ask.userId, at, kind: change ? "appeal_changed" : "appeal_kept", aboutGame: kind === "game", reason });
