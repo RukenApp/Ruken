@@ -83,10 +83,12 @@ test("a different person looks again", async ({ page }, info) => {
     await openApp(them, "/inbox");
     await expect(them).toHaveURL("/inbox");
     await expect(them.getByText("We looked again and changed our call")).toBeVisible();
+    // The page writes down that they saw it a moment later, and their account can't go before that.
+    await expect.poll(() => db.inboxState.count({ where: { userId: member } })).toBe(1);
   } finally {
     await context.close();
     // Each of these holds on to its account, so it goes first.
-    for (const rows of [db.appeal, db.accountHold, db.moderationNotice]) await (rows as typeof db.appeal).deleteMany({ where: { userId: member } });
+    for (const rows of [db.appeal, db.accountHold, db.moderationNotice, db.inboxState]) await (rows as typeof db.appeal).deleteMany({ where: { userId: member } });
     await db.user.deleteMany({ where: { id: member } });
     await takeOffStaff(db, id);
     await staff.finish();
@@ -120,7 +122,7 @@ test("a maker asks once about a sent-back game", async ({ page }, info) => {
     await page.keyboard.press("Enter");
     // It waits again as it is, and there is nothing more to ask.
     await waitForState(page.locator("#live"), "waiting");
-    await expect(page.locator('[data-look-again="asked"]')).toHaveText("We'll look again. A different person looks. We'll tell you in your inbox.");
+    await expect(page.locator('[data-look-again="asked"]').getByRole("status")).toHaveText("We'll look again. A different person looks. We'll tell you in your inbox.");
     await expect(button("Ask us to look again")).toHaveCount(0);
     expect(await db.game.findUnique({ where })).toMatchObject({ state: "waiting", about: "Jump over the pond.", toFix: [] });
     const again = await page.request.post(`${home}/check?/look-again`, { headers: { origin: base, accept: "application/json", "x-sveltekit-action": "true" }, form: { words: "Please." } });
