@@ -7,4 +7,4 @@
   let { data }: PageProps = $props();
 </script>
 
-<HeldPage {...data.held} onhelp={() => goto(resolve("/help"))} />
+<HeldPage {...data.held} leaving={data.leaving} onhelp={() => goto(resolve("/help"))} />

@@ -84,8 +84,9 @@ async function peopleOf(ids: string[]): Promise<PersonFound[]> {
   const onStaff = ({ staffMember, staffAssignments }: (typeof rows)[number]) => staffMember ? !staffMember.endedAt : staffAssignments.length > 0;
   const people = new Map(rows.map(row => [row.id, {
     id: row.id, name: row.name, handle: row.makerPage?.handle ?? null, since: row.createdAt.toISOString(), reported: reported.has(row.id),
-    state: row.holds.some(({ kind }) => kind === "for_good") ? "gone" : row.holds.length ? "paused"
-      : row.status === "pending_deletion" ? "leaving" : onStaff(row) ? "staff"
+    // Nobody can decide about an account that is going, suspended or not, so that comes first, as it does in `lockStanding`.
+    state: row.status === "pending_deletion" ? "leaving" : row.holds.some(({ kind }) => kind === "for_good") ? "gone" : row.holds.length ? "paused"
+      : onStaff(row) ? "staff"
       : row.games.length ? "maker" : "member",
   } satisfies PersonFound]));
   return ids.flatMap(id => people.get(id) ?? []);

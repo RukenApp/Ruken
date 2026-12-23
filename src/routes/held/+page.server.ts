@@ -1,9 +1,23 @@
-import { redirect } from "@sveltejs/kit";
-import type { PageServerLoad } from "./$types";
+import { error, redirect } from "@sveltejs/kit";
+import { accountsOf } from "../../features/accounts/accounts.ts";
+import type { Actions, PageServerLoad } from "./$types";
 
 /** A suspended person's one page. The hook sends them here, and anyone else goes to the feed. */
-export const load: PageServerLoad = ({ locals, setHeaders }) => {
-  if (!locals.held) redirect(303, "/feed");
+export const load: PageServerLoad = async ({ locals, request, setHeaders }) => {
+  const { held, root, consent } = locals;
+  if (!held) redirect(303, "/feed");
   setHeaders({ "cache-control": "private, no-store" });
-  return { held: locals.held.held, menu: false, topRow: false };
+  const { date, maker } = await accountsOf(root).settings(held.userId, consent, root.placeOf(request).country);
+  return { held: held.held, leaving: { date, maker }, menu: false, topRow: false };
+};
+
+export const actions: Actions = {
+  /** Settings is shut to them, and anyone can delete their account. Settings then shows the wait, and "Keep my account" ends back here. */
+  delete: async ({ locals, request, url }) => {
+    if (request.headers.get("origin") !== url.origin) error(403);
+    const { held, root } = locals;
+    if (!held) redirect(303, "/feed");
+    await accountsOf(root).requestDeletion(held.userId, held.sessionId);
+    redirect(303, "/settings");
+  },
 };

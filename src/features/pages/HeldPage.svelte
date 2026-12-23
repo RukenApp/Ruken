@@ -1,14 +1,15 @@
-<!-- The one page a suspended person sees: until when, why, and the way to Help or out. Reference: Xbox Game Pass's
+<!-- The one page a suspended person sees: until when, why, and the way to Help, out, or to delete the account. Reference: Xbox Game Pass's
      standalone decision card, as ParentAnswerPage draws it. -->
 <script lang="ts">
   import Button from "../../lib/ui/Button.svelte";
   import LanguageButton from "../../lib/ui/LanguageButton.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickSiteWords } from "../../lib/words/site/index.ts";
+  import HeldDelete from "./HeldDelete.svelte";
   import type { StrikeReason } from "../accounts/accounts.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
 
-  let { until, reason, onhelp }: { /** Null when the account is closed for good. */ until: Date | null; reason: StrikeReason; onhelp: () => void } = $props();
+  let { leaving, until, reason, onhelp }: { /** What "Delete my account" says first. */ leaving: { date: Date; maker: boolean; asking?: boolean }; /** Null when the account is closed for good. */ until: Date | null; reason: StrikeReason; onhelp: () => void } = $props();
   const words = getWords(), w = pickSiteWords(words.locale).held;
   let language = $state(false);
   const day = $derived(until && new Intl.DateTimeFormat(words.locale, { timeZone: "America/Chicago", dateStyle: "long" }).format(until));
@@ -26,6 +27,7 @@
     <div class="actions">
       <Button wide data-pad-first="" onclick={onhelp}>{w.help}</Button>
       <form method="post" action="/sign-out"><Button type="submit" wide variant="quiet">{w.signOut}</Button></form>
+      <HeldDelete {...leaving} onlanguage={() => (language = true)} />
     </div>
   </section>
 </div>
@@ -48,8 +50,8 @@
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .held { padding-top: 0; }
     section { width: min(100%, var(--card-width-sideways)); padding: var(--space-2) var(--space-5); }
-    .actions { grid-template-columns: 1fr 1fr; }
+    .actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
-  /* A short phone on its side still shows both buttons. */
+  /* A short phone on its side still shows every button. */
   @media (max-height: 21.25rem) and (orientation: landscape) { section { gap: var(--space-2); } dl { padding: var(--space-2) var(--space-4); } }
 </style>

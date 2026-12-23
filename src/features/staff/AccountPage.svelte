@@ -29,7 +29,7 @@
   let standing = $derived(view.standing);
   const s = words.standing, hold = $derived(standing.hold), counted = $derived(standing.strikes.filter(({ state }) => state === "counts").length);
   /** What the account is now. A press here can suspend it, or end the suspension it came with. */
-  const stands = $derived(hold ? hold.until ? "paused" : "gone" : view.state !== "paused" ? view.state : view.games.length ? "maker" : "member");
+  const stands = $derived(view.state === "leaving" ? view.state : hold ? hold.until ? "paused" : "gone" : view.state !== "paused" ? view.state : view.games.length ? "maker" : "member");
   const since = $derived(new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(view.since)));
 
   /** The sentence for each line there is about an account itself. The Record room has every other kind. */

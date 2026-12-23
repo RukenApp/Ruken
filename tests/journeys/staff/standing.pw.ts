@@ -6,6 +6,7 @@ import { openApp, pageRoot, presetConsent } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
 import { cardGivesFocusBack, passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
+import { words } from "../../../src/lib/words/en.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 const call = (page: Page) => page.locator("[data-account-call]");
@@ -161,6 +162,44 @@ test("a paused member sees only the paused page", async ({ page }, info) => {
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/feed");
     expect(await db.session.count({ where: { id: sessionId } })).toBe(0);
+  } finally {
+    await forget(db, id);
+    await finish();
+  }
+});
+
+test("a paused member deletes their account, and keeping it leaves the pause as it was", async ({ page }, info) => {
+  const { db, id, sessionId, finish } = await settingsFixture(page, info, "206"), w = words.settings;
+  const card = page.getByRole("dialog", { name: w.question }), ask = page.locator("[data-held]").getByRole("button", { name: w.delete });
+  const status = async () => (await db.user.findUniqueOrThrow({ where: { id } })).status;
+  try {
+    await db.accountHold.create({ data: { id: crypto.randomUUID(), userId: id, kind: "days", reason: "copied", fromAt: new Date(), until: new Date(Date.now() + 7 * DAY), madeById: id } });
+    await presetConsent(page);
+    await page.goto("/held");
+    await waitForState(pageRoot(page), "ready");
+    // It asks first, and leaving the question sends nothing.
+    await ask.focus();
+    await page.keyboard.press("Enter");
+    await pageHasSettled(page, "dialog[open]");
+    await expect(card).toContainText("Your account goes away on");
+    await checkPage(page);
+    await card.getByRole("button", { name: w.keep }).click();
+    await expect(card).toHaveCount(0);
+    await expect(ask).toBeFocused();
+    expect(await status()).toBe("active");
+
+    await ask.click();
+    await card.getByRole("button", { name: w.delete }).click();
+    await expect(page).toHaveURL("/settings");
+    const settings = page.locator('[data-settings="settings"]');
+    await waitForState(settings, "deleting");
+    await expect(settings).toContainText("Your account goes away on");
+    expect([await status(), await db.session.count({ where: { id: sessionId } })]).toEqual(["pending_deletion", 1]);
+
+    await page.getByRole("button", { name: w.keep }).click();
+    await expect(page).toHaveURL("/held");
+    await expect(page.locator("[data-held]")).toContainText("Copying someone else's work");
+    expect([await status(), await db.accountHold.count({ where: { userId: id, liftedAt: null } })]).toEqual(["active", 1]);
   } finally {
     await forget(db, id);
     await finish();

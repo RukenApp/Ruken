@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { standing } from "../../../src/features/accounts/accounts.ts";
+import { repository as accountRows } from "../../../src/features/accounts/repository.ts";
 import { told, type RecordView } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import type { Tick } from "../../../src/features/staff/jobs.ts";
@@ -234,6 +235,48 @@ it("refuses an account that is gone, one being deleted and one gone for good", a
     expect((await press(closed, body)).said.says).toBe("This account is gone for good.");
   }
   expect([await kept(gone), await kept(leaving), await kept(closed)]).toEqual([nothing, nothing, before]);
+});
+
+it("lets a suspended person delete their account and keep it, and the suspension is there throughout", async () => {
+  const { actions, load } = await import("../../../src/routes/held/+page.server.ts");
+  const { actions: settings } = await import("../../../src/routes/settings/+page.server.ts");
+  const id = await person(), other = await person(), rows = accountRows(db, new TestClock(new Date().toISOString()));
+  await press(id, hold());
+  const before = await kept(id), expiresAt = new Date(Date.now() + DAY);
+  for (const [sessionId, userId] of [[id + "-here", id], [id + "-there", id], [other + "-here", other]] as const)
+    await db.session.create({ data: { id: sessionId, userId, token: sessionId, expiresAt } });
+  const root = { clock: { epochMs: () => Date.now() }, auth: { baseURL: origin, secret: "test", production: false }, placeOf: () => ({ country: null }) };
+  /** What Kit throws: a redirect's address, or an error's status. */
+  const run = async (action: (event: never) => unknown, locals: object, from = origin) => {
+    const request = new Request(origin + "/held", { method: "POST", headers: from ? { origin: from } : {} });
+    let thrown: { location?: string; status: number } | undefined;
+    await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
+      try { await action({ request, url: new URL(request.url), locals: { root, viewer: null, held: null, pendingDeletion: null, ...locals }, setHeaders() {} } as never); }
+      catch (error) { thrown = error as typeof thrown; }
+      return new Response();
+    } });
+    return thrown?.location ?? thrown?.status;
+  };
+  const held = await rows.identity(id + "-here", id), status = async (who: string) => (await db.user.findUniqueOrThrow({ where: { id: who } })).status;
+  expect(held).toMatchObject({ held: { reason: "scam" } });
+  // From anywhere else, or by someone who isn't suspended, it does nothing.
+  for (const from of ["https://elsewhere.test", "null", ""]) expect(await run(actions.delete!, { held }, from)).toBe(403);
+  expect(await run(actions.delete!, { viewer: { userId: other, sessionId: other + "-here" } })).toBe("/feed");
+  expect([await status(id), await status(other), await db.deletionRequest.count()]).toEqual(["active", "active", 0]);
+  expect(await run(load as never, { held })).toBeUndefined();
+
+  expect(await run(actions.delete!, { held })).toBe("/settings");
+  expect([await status(id), await db.session.findMany({ where: { userId: id }, select: { id: true } })]).toEqual(["pending_deletion", [{ id: id + "-here" }]]);
+  const pendingDeletion = await rows.identity(id + "-here", id);
+  expect(pendingDeletion).toMatchObject({ userId: id, purgeAfter: expect.any(Date) });
+  // Staff see that it is going, and what the server would refuse isn't offered.
+  expect(await open(id)).toMatchObject({ state: "leaving", standing: { hold: { reason: "scam" } } });
+  expect((await press(id, lift(before.holds[0]!.id))).status).toBe(409);
+
+  expect(await run(settings.keep!, { pendingDeletion })).toBe("/settings?kept");
+  expect(await status(id)).toBe("active");
+  expect(await rows.identity(id + "-here", id)).toEqual(held);
+  expect(await kept(id)).toEqual(before);
 });
 
 it("takes only what the three cards send", async () => {
