@@ -1,5 +1,7 @@
+import type { Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import type { Decider, HiddenResult, Whose } from "../../actions/actions.ts";
 import { appendRecord, recordAiCall, tell, type NewAiCall } from "../../record/record.ts";
 import { decideHiddenReview, hideReview, whoseReview } from "../../reviews/reviews.ts";
@@ -20,6 +22,20 @@ const talkOf = (kind: PostKind, id: string) => kind === "talk" ? { talkId: id } 
 /** Everyone a post is about, from the feature that keeps it. */
 export const whoseHidden = (kind: PostKind, id: string): Promise<Whose> =>
   isReview(kind) ? whoseReview(kind as "review" | "answer", id) : whosePost(talkOf(kind, id));
+
+const TURN = "api:staff-ai";
+/**
+ * Does the staff AI's work, unless a run is at it already: then null. A run that broke off is forgotten after 15 minutes. It is
+ * a row, as Hyperdrive takes the connection back between transactions and a lock in Postgres would go with it.
+ */
+export async function inTurn<T>(clock: Clock, work: () => Promise<T>): Promise<T | null> {
+  if (!(await createRateLimiter(prisma(), clock).hit(TURN, { max: 1, windowMs: 15 * 60_000 })).allowed) return null;
+  try {
+    return await work();
+  } finally {
+    await prisma().rateLimit.deleteMany({ where: { key: TURN } });
+  }
+}
 
 /**
  * Keeps what the AI answered about one case, with its line. What it was asked is not kept. A reported post it is sure is bad is

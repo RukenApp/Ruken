@@ -235,7 +235,9 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
         } },
         links: { where: { hidden: false }, orderBy: [...orderBy], select: { id: true, kind: true, url: true, title: true } } },
     }),
-    visit: (id: string) => db.makerPage.updateMany({ where: { id, ...published }, data: { views: { increment: 1 } } }),
+    // A visit and a tap are counted by hand, as Prisma would call the page and the link changed. Each answers how many it found.
+    visit: (id: string) => db.$executeRaw`UPDATE "MakerPage" p SET views = views + 1 FROM "User" u
+      WHERE p.id = ${id} AND p.listed AND u.id = p."userId" AND u.status = 'active' AND u.id <> ${published.userId.not}`,
     async tiles(makerUserId: string, viewer: Visitor) {
       const games = await db.game.findMany({
         where: { makerUserId, ...visible(viewer) },
@@ -313,9 +315,8 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
       where: { id, hidden: false, page: readable(viewer) },
       select: { url: true, page: { select: { userId: true, user: owner } } },
     }),
-    tap: (id: string, url: string) => db.pageLink.updateMany({
-      where: { id, url, hidden: false, page: published }, data: { taps: { increment: 1 } },
-    }),
+    tap: (id: string, url: string) => db.$executeRaw`UPDATE "PageLink" l SET taps = taps + 1 FROM "MakerPage" p JOIN "User" u ON u.id = p."userId"
+      WHERE l.id = ${id} AND l.url = ${url} AND NOT l.hidden AND p.id = l."pageId" AND p.listed AND u.status = 'active' AND u.id <> ${published.userId.not}`,
     target: (handle: string) => db.makerPage.findFirst({ where: { handle, ...published }, select: { userId: true } }),
     limiter: createRateLimiter(db, clock),
     mine: (userId: string, pageUserId: string) => db.pageReport.findUnique({
