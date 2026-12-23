@@ -18,7 +18,7 @@
   import StaffPage from "./StaffPage.svelte";
 
   type Phase = "loading" | "ready" | "empty" | "failed" | "more" | "more-failed";
-  type Go = "show" | "keep-out";
+  type Go = "show" | "keep-out" | "lock";
   type Result = "done" | "gone" | "own" | "no_file" | "limited" | "failed";
   /** `bar`: asked for from the row of buttons over the list, and not from a card. */
   type Ask = { go: Go; rows: HeldRow[]; bar: boolean };
@@ -32,7 +32,7 @@
   ] satisfies { value: HeldShow; label: string }[];
   const notes = { done: "", gone: w.gone, own: w.own, no_file: w.noFile, limited: shell.limited, failed: unsure };
 
-  const harm = $derived(view.owner ? w.harmOwner : w.harm);
+  const harmOf = ({ kind }: HeldRow) => kind !== "link" ? w.harm.card : view.owner ? w.harm.linkOwner : w.harm.link;
   const start = untrack(() => ({ view, sample }));
   let { rows, next, now } = $state(start.view), show = $state<string>(start.view.show);
   let phase = $state<Phase>(start.sample?.phase ?? (start.view.rows.length ? "ready" : "empty"));
@@ -97,7 +97,7 @@
 
   async function post(row: HeldRow, go: Go, reason: string): Promise<Result> {
     try {
-      const { status } = await send("/api/staff/held/" + row.id, { method: "POST", body: go === "show" ? { do: go } : { do: go, reason } },
+      const { status } = await send("/api/staff/held/" + row.id, { method: "POST", body: go === "keep-out" ? { do: go, reason } : { do: go } },
         ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
       if (status === 404 && row.own) return "own";
       return ({ 204: "done", 409: "gone", 422: "no_file", 429: "limited" } as const)[status] ?? "failed";
@@ -122,7 +122,8 @@
     picked = picked.filter(id => !sending.includes(id));
     sending = [];
     going = undefined;
-    const message = many ? [done && all(done), unsure && w.unsure(unsure), not && queue.someFailed(not)].filter(Boolean).join(" ") : done ? go === "show" ? w.shown : w.kept : "";
+    const one = { "show": w.shown, "keep-out": w.kept, "lock": view.owner ? w.lockedOwner : w.locked }[go];
+    const message = many ? [done && all(done), unsure && w.unsure(unsure), not && queue.someFailed(not)].filter(Boolean).join(" ") : done ? one : "";
     if (message) toast = many && again.length ? { message, kind: "failed", retry: () => { opener = null; decide(go, again, reason); } } : { message, kind: not ? "note" : "plain" };
     // A list still on its way, or one that didn't load, sets its own state. One asked for meanwhile keeps the focus where
     // that press left it.
@@ -152,10 +153,10 @@
     {:else}
       <div class="cards">
         {#each rows as row, i (row.id)}
-          <HeldCard {row} {now} picked={picked.includes(row.id)} clear={start.sample?.clear && !i} gone={results[row.id] === "gone"} {harm} note={notes[results[row.id] ?? "done"]}
+          <HeldCard {row} {now} picked={picked.includes(row.id)} clear={start.sample?.clear && !i} gone={results[row.id] === "gone"} harm={harmOf(row)} note={notes[results[row.id] ?? "done"]}
             press={sending.includes(row.id) ? "busy" : sending.length ? "disabled" : "rest"} going={going?.bar ? undefined : going?.go}
             onpick={() => picked = picked.includes(row.id) ? picked.filter(id => id !== row.id) : [...picked, row.id]}
-            onshow={event => { if (row.own) return open(event, "show", [row]); press(event); decide("show", [row]); }} onkeep={event => open(event, "keep-out", [row])} />
+            onshow={event => { if (row.own) return open(event, "show", [row]); press(event); decide("show", [row]); }} onkeep={event => open(event, "keep-out", [row])} onlock={event => open(event, "lock", [row])} />
         {/each}
       </div>
       {#if next}<LoadMore now={phase === "more" ? "loadingMore" : phase === "more-failed" ? "moreFailed" : "ready"} onmore={() => load(true)} onretry={() => load(true)} />{/if}
@@ -174,12 +175,13 @@
   {@const { go, rows: about, bar } = ask}
   {@const alone = about.some(({ own }) => own) ? [secondYes.solo] : []}
   {@const many = about.length > 1}
-  <ReasonCard title={go === "show" ? shell.sure : w.keeping} onclose={close} onpick={reason => decide(go, about, reason, bar)}
-    lines={[many ? queue.picked(about.length) : w[about[0]!.kind](about[0]!.name), ...go === "show" ? [] : [w.keepLine], ...alone]}
-    warning={go === "show" ? undefined : harm}
-    go={go === "show" ? many ? w.showAll : w.show : many ? w.keepAll : w.keep}
-    reasons={go === "show" ? undefined : Object.entries(w.reasons).map(([value, title]) => ({ value, title }))
-      .filter(({ value }) => value !== "unsafe" || about.every(({ kind }) => kind === "link"))} />
+  {@const links = about.every(({ kind }) => kind === "link")}
+  <ReasonCard title={go === "show" ? shell.sure : go === "lock" ? w.locking : w.keeping} onclose={close} onpick={reason => decide(go, about, reason, bar)}
+    lines={[many ? queue.picked(about.length) : w[about[0]!.kind](about[0]!.name), ...go === "show" ? [] : go === "lock" ? [w.lockLine, view.owner ? w.lockNextOwner : w.lockNext] : [w.keepLine], ...alone]}
+    warning={go !== "keep-out" ? undefined : links ? harmOf(about[0]!) : many ? w.harm.many : w.harm.one}
+    go={go === "lock" ? w.lockYes : go === "show" ? many ? w.showAll : w.show : many ? w.keepAll : w.keep}
+    reasons={go !== "keep-out" ? undefined : Object.entries(w.reasons).map(([value, title]) => ({ value, title }))
+      .filter(({ value }) => value !== "unsafe" || links)} />
 {/if}
 {#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place={cards.length ? "top" : "bottom"} onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}
 

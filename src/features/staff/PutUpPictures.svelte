@@ -54,6 +54,7 @@
   <div bind:this={tile} data-put-up inert={blocked || !!ask}>
     <Tile title={words.childSafety.putUp}>
       {#each pictures as { kind, key } (kind)}
+        <p><b>{w[kind](name)}</b></p>
         {#if locked.includes(kind)}<p role="status" tabindex="-1" data-locked={kind}>{owner ? w.lockedOwner : w.locked}</p>
         {:else}
           <BlurredPicture src={first?.src ?? "/media/" + key} title={w[kind](name)} />
@@ -72,5 +73,6 @@
 
 <style>
   div :global(.remove) { color: var(--coral-light); }
+  b { font-weight: var(--weight-strong); }
   p:focus { outline: none; }
 </style>

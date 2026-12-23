@@ -1,10 +1,8 @@
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { makeSignature } from "better-auth/crypto";
-import { secret } from "../../support/accounts.ts";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { settingsFixture } from "../../support/settings.ts";
-import { passStaffDoor, takeOffStaff } from "../../support/staff.ts";
+import { endOwner, passAsOwner, passStaffDoor, takeOffStaff } from "../../support/staff.ts";
 import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
@@ -20,14 +18,7 @@ async function person(page: Page, info: TestInfo, area: string) {
   const context = page.context(), mine = await context.cookies(), ownerSession = crypto.randomUUID();
   return { ...account,
     async as(job: Job, role: "curator" | "support" | "finance" | "head_curator" | "owner") {
-      if (job === "owner") {
-        // There is one Owner at a time, so the journeys share the seeded one, each with a sign-in of its own.
-        const userId = "seed-staff-owner", token = crypto.randomUUID();
-        await db.session.create({ data: { id: ownerSession, userId, token, expiresAt: new Date(Date.now() + 3600_000) } });
-        await context.addCookies([{ name: "rk_session", url: "http://localhost:4173", httpOnly: true,
-          value: encodeURIComponent(token + "." + await makeSignature(token, secret)) }]);
-        return passStaffDoor(db, context, userId, { id: ownerSession }, job);
-      }
+      if (job === "owner") return passAsOwner(db, context, ownerSession);
       // WebKit keeps an httpOnly cookie when one that is not comes after it, so the Owner's goes first.
       await context.clearCookies({ name: "rk_session" });
       await context.addCookies(mine);
@@ -36,8 +27,7 @@ async function person(page: Page, info: TestInfo, area: string) {
       await passStaffDoor(db, context, id, { id: sessionId }, job);
     },
     async finish() {
-      await db.staffSession.deleteMany({ where: { memberSessionId: ownerSession } });
-      await db.session.deleteMany({ where: { id: ownerSession } });
+      await endOwner(db, ownerSession);
       await takeOffStaff(db, id);
       await account.finish();
     },
@@ -47,10 +37,14 @@ async function person(page: Page, info: TestInfo, area: string) {
 test("each job sees only its rooms", async ({ page }, info) => {
   const { as, finish } = await person(page, info, "859");
   const cases = ["Look up", "To check", "Reports", "Held"], look = ["Look up"];
-  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held" };
+  const paths = { "Look up": "/staff/find", "To check": "/staff/games", Reports: "/staff/reports", Held: "/staff/held", "Child safety": "/staff/child-safety" };
+  // Child safety is the Owner's alone. Other journeys lock things meanwhile, and one with no report yet moves the room to the
+  // top and says so under its name, so only its place is left out here.
+  const named = async (links: Locator) => (await links.allInnerTexts()).map(text => text.split("\n")[0]!);
+  const others = (names: string[]) => names.filter(name => name !== "Child safety");
   try {
     for (const [job, role, said, open] of [
-      ["owner", "owner", "Owner", cases], ["lead", "head_curator", "Lead", cases], ["checker", "curator", "Checker", cases],
+      ["owner", "owner", "Owner", [...cases, "Child safety"]], ["lead", "head_curator", "Lead", cases], ["checker", "curator", "Checker", cases],
       ["help", "support", "Help", look], ["money", "finance", "Money", look], ["read_only", "support", "Read only", []],
     ] as const) {
       await as(job, role);
@@ -61,9 +55,11 @@ test("each job sees only its rooms", async ({ page }, info) => {
       await expect(desk).toContainText(open.length ? said + " · " : said);
       if (!open.length) await expect(desk).toContainText("Your rooms aren't ready.");
       await expect(desk.getByRole("heading", { name: "Desk", level: 1 })).toHaveCount(1);
-      expect(await desk.getByRole("link").allInnerTexts()).toEqual(open);
+      const tiles = await named(desk.getByRole("link"));
+      expect([others(tiles), tiles.includes("Child safety")]).toEqual([others([...open]), job === "owner"]);
       if (!wide(page)) await button(page).click();
-      expect(await rooms(page).getByRole("link").allInnerTexts()).toEqual(["Desk", ...open]);
+      const listed = await named(rooms(page).getByRole("link"));
+      expect([others(listed), listed.length]).toEqual([["Desk", ...others([...open])], open.length + 1]);
       await expect(rooms(page).getByRole("link", { name: "Desk" })).toHaveAttribute("aria-current", "page");
       // What the list leaves out is shut as well.
       for (const [room, path] of Object.entries(paths))
