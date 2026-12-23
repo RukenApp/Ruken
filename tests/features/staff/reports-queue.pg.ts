@@ -5,6 +5,7 @@ import type { ReportQueue, ReportRow } from "../../../src/features/staff/views.t
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // The reports queue: its order, whose each case is, who took it, and many decided at once (staff spec, section 4.1).
@@ -19,7 +20,7 @@ async function call(userId: string, path: string, params: object, body?: object)
   const route = await import(`../../../src/routes/${path}.ts`), url = new URL(origin);
   const request = new Request(url, body && { method: "POST", body: JSON.stringify(body),
     headers: { origin, "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() } });
-  const event = { request, url, params, locals: { root, viewer: { userId, ageBand: "adult" }, staff: { userId, job: "checker", ticks: [], firstWeek: false, solo: false } } };
+  const event = { request, url, params, locals: { root, viewer: { userId, ageBand: "adult" }, staff: { userId, sessionId: userId + "-staff", job: "checker", ticks: [], firstWeek: false, solo: false } } };
   return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route.POST(event) : Response.json(await route.load(event)) });
 }
 const queue = async (userId: string) => (await (await call(userId, "staff/reports/+page.server", {})).json() as { view: ReportQueue }).view.rows;
@@ -43,8 +44,10 @@ beforeAll(async () => {
   await seed(db as unknown as PrismaClient);
   // The preview brings reports of its own.
   for (const table of [db.gameReport, db.pageReport, db.reviewReport, db.talkReport, db.helpReport] as { deleteMany(): Promise<unknown> }[]) await table.deleteMany();
-  for (const id of [ana, rae]) await db.user.create({ data: { id, name: id === ana ? "Ana" : "Rae", email: id + "@example.test",
-    staffMember: { create: { job: "checker", addedAt: ago(99), addedById: id } }, staffAssignments: { create: rolesOf("checker").map(role => ({ role })) } } });
+  for (const id of [ana, rae]) {
+    await db.user.create({ data: { id, name: id === ana ? "Ana" : "Rae", email: id + "@example.test", staffAssignments: { create: rolesOf("checker").map(role => ({ role })) } } });
+    await atWork(db, id, "checker");
+  }
   ({ id: talkId } = await db.talk.create({ data: { gameId, userId: rae, title: "Tips", body: "Any?", madeAt: ago(20), changedAt: ago(20) } }));
   await report();
 });
@@ -98,6 +101,10 @@ it("says whose own a case is, and takes one for a person, the last to take it ha
     expect((await take(ana, row)).status).toBe(200);
     expect(find(await queue(ana), kind).taken).toEqual({ you: true });
   }
+  // Signed out since, their press is refused, for one they have as well.
+  await db.session.deleteMany({ where: { userId: ana } });
+  expect((await take(ana, page)).status).toBe(404);
+  await atWork(db, ana, "checker");
 });
 
 /** The presses the queue makes for its rows, each the one its case makes. */

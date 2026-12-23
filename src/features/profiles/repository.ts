@@ -135,8 +135,12 @@ export function waitingPicture(id: string, db = prisma()) {
   return db.mediaCheck.findFirst({ where: { id, state: waiting, kind: { not: "link" } }, select: { key: true, ownerId: true } });
 }
 
+/** The press as its line names it, or null when it is this person's own and someone else could decide it. */
+export const pressOn = (by: Decider, ownerId: string, db: Prisma.TransactionClient = prisma()) =>
+  decided(db, by, { writer: ownerId, reporters: [] });
+
 /** One person's decision, its line, its notice and the swap, in one transaction, and the files it leaves unused. */
-export function decideMedia(id: string, press: Press, reason: RefusalReason | null, clock: Clock, db = prisma()) {
+export function decideMedia(id: string, by: Decider, reason: RefusalReason | null, clock: Clock, db = prisma()) {
   return db.$transaction(async (tx): Promise<{ result: "done" | "gone" | "own"; unused: Unused[] }> => {
     const found = await tx.mediaCheck.findUnique({ where: { id }, select: { ownerId: true } });
     if (!found) return { result: "gone", unused: [] };
@@ -144,7 +148,8 @@ export function decideMedia(id: string, press: Press, reason: RefusalReason | nu
     // The page goes with its account, which can be deleted while this waits for the lock.
     const pageId = await lockAnyPage(tx, userId);
     if (!pageId) return { result: "gone", unused: [] };
-    if (userId === press.actorId && !press.doneAlone) return { result: "own", unused: [] };
+    const press = await pressOn(by, userId, tx);
+    if (!press) return { result: "own", unused: [] };
     const check = await tx.mediaCheck.findFirst({ where: { id, state: waiting } });
     if (!check) return { result: "gone", unused: [] };
     const { kind, key, aiCallId } = check;

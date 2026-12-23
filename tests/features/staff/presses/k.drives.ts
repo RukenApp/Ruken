@@ -1,0 +1,53 @@
+import { rolesOf, type StaffJob, type Tick } from "../../../../src/features/staff/jobs.ts";
+import { teamMember } from "../../../../src/features/staff/repository.ts";
+import { databasePerRequest } from "../../../../src/lib/server/db.ts";
+import type { Drive, Made } from "./drive.ts";
+
+type Db = Parameters<Drive["make"]>[0];
+const at = () => new Date(), id = () => "k" + crypto.randomUUID().replaceAll("-", "").slice(0, 23);
+
+export async function versionOf(db: Db, userId: string) {
+  let version = "";
+  await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { version = (await teamMember(userId))!.version; return new Response(); } });
+  return version;
+}
+async function member(db: Db) {
+  return (await db.user.create({ data: { id: id(), name: "Kai", email: crypto.randomUUID() + "@example.test" } })).id;
+}
+/** Someone on staff with a code app, and a sign-in in the staff pages. */
+export async function onStaff(db: Db, job: StaffJob, { ticks = [], ...more }: { ticks?: Tick[]; pausedAt?: Date; endedAt?: Date; endedWhy?: string } = {}) {
+  const userId = await member(db), soon = new Date(Date.now() + 3600_000);
+  await db.staffMember.create({ data: { userId, job, addedAt: at(), addedById: "job-owner", ...more } });
+  await db.staffTick.createMany({ data: ticks.map(room => ({ userId, room, givenById: "job-owner", givenAt: at() })) });
+  if (more.endedAt) return userId;
+  await db.staffAssignment.createMany({ data: rolesOf(job, ticks).map(role => ({ userId, role })) });
+  const bytes = new Uint8Array(12);
+  await db.staffCodeApp.create({ data: { userId, sealed: bytes, iv: bytes, confirmedAt: at(), madeAt: at() } });
+  const { id: memberSessionId } = await db.session.create({ data: { userId, token: crypto.randomUUID(), expiresAt: soon } });
+  await db.staffSession.create({ data: { userId, memberSessionId, tokenHash: crypto.randomUUID(), madeAt: at(), seenAt: at(), expiresAt: soon } });
+  return userId;
+}
+
+const change = (action: string, order: object, says: Pick<Made, "why" | "detail"> = {}, who: Parameters<typeof onStaff>[2] = {}): Drive => ({
+  press: "PUT /api/staff/people/[id=id]", action, room: "people", make: async db => {
+    const userId = await onStaff(db, "help", who);
+    return { params: { id: userId }, body: { ...order, version: await versionOf(db, userId) }, stale: { ...order, version: "old" },
+      subject: { kind: "account", id: userId }, ...says };
+  },
+});
+
+export const drives: Drive[] = [
+  { press: "POST /api/staff/people", action: "staff.add", room: "people", make: async db => {
+    const account = await member(db);
+    return { params: {}, body: { account, job: "help" }, stale: { account: await onStaff(db, "help"), job: "help" }, subject: { kind: "account", id: account }, detail: { job: "help" } };
+  } },
+  change("staff.job", { do: "job", job: "checker" }, { detail: { job: "checker", was: "help" } }, { ticks: ["money"] }),
+  change("staff.tick", { do: "tick", tick: "money", on: true }, { detail: { tick: "money" } }),
+  change("staff.untick", { do: "tick", tick: "money", on: false }, { detail: { tick: "money" } }, { ticks: ["money"] }),
+  change("staff.reset", { do: "reset" }),
+  change("staff.pause", { do: "pause", why: "Away until May" }, { why: "Away until May" }),
+  change("staff.let_back", { do: "let-back" }, {}, { pausedAt: new Date() }),
+  change("staff.end", { do: "end", reason: "left" }, { why: "Left", detail: { why: "left" } }),
+  change("staff.end", { do: "end", reason: "other", why: "Found a new job" }, { why: "Found a new job", detail: { why: "other" } }),
+  change("staff.put_back", { do: "put-back" }, {}, { endedAt: new Date(), endedWhy: "Left" }),
+];

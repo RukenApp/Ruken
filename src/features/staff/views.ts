@@ -56,6 +56,10 @@ export function age(since: string, now: number, locale: string) {
 export const pageReasons = (locale: string): Record<string, string> => ({ ...pickProfileWords(locale).pageReport.reasons, other: pickStaffWords(locale).reasons.other });
 export const choicesOf = (reasons: Record<string, string>) => Object.entries(reasons).map(([value, title]) => ({ value, title }));
 
+/** A day in full, such as December 29, 2026. Ruken's days are Chicago's. */
+export const dayOf = (at: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(at));
+
 export function visit(path: string) {
   location.assign(path);
 }

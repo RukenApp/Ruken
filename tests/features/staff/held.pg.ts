@@ -10,6 +10,7 @@ import { GET } from "../../../src/routes/api/staff/held/+server.ts";
 import { POST } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
 import { load } from "../../../src/routes/staff/held/+page.server.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // The room where a person decides what a check held, asked and pressed through its own addresses. What a decision changes
@@ -28,7 +29,7 @@ async function inside<T>(work: () => Promise<T>, client: () => typeof db = () =>
 const it = (title: string, body: () => Promise<void>) => test(title, () => inside(body), 60_000);
 const locals = (staff: Staff | null) => ({
   root: { files, play: {}, auth: {} }, viewer: { userId: staff?.userId ?? "leo", ageBand: "adult", isStaff: true },
-  staff: staff && { ...staff, firstWeek: false, solo: false, sessionId: "session" } });
+  staff: staff && { ...staff, firstWeek: false, solo: false, sessionId: staff.userId + "-staff" } });
 const thrown = (cause: { status?: number }) => {
   if (!cause.status) throw cause;
   return new Response(null, { status: cause.status });
@@ -73,9 +74,8 @@ beforeEach(async () => {
   files = new MemoryFileStore();
   for (const id of ["leo", "mia", "rae", "ava"]) await db.user.create({ data: { id, name: "Name of " + id, email: id + "@example.test",
     phoneNumber: "+1312555010" + id.length + id.charCodeAt(0), makerPage: { create: { handle: id, name: "Name of " + id, listed: true } } } });
-  const on = (userId: string, job: StaffJob) => db.staffMember.create({ data: { userId, job, addedAt: new Date(), addedById: "ava" } });
-  await on("rae", "checker");
-  await on("ava", "owner");
+  await atWork(db, "rae", "checker");
+  await atWork(db, "ava", "owner");
 });
 
 it("lists what waits, the longest first, with what each check said and nothing personal", async () => {
@@ -96,6 +96,14 @@ it("lists what waits, the longest first, with what each check said and nothing p
   expect(JSON.stringify(view)).not.toMatch(/@example|\+1312|ownerId/);
   const page = await load({ url: new URL("/staff/held", origin), params: {}, locals: locals(rae) } as never) as { view: HeldQueue };
   expect(page.view.rows).toEqual(view.rows);
+});
+
+it("leaves out what belonged to an account deleted while the list was read", async () => {
+  await held("photo", "leo");
+  const { id } = await held("photo", "mia");
+  // The owner goes and the row stays, which is what the second of the two reads finds.
+  await db.$transaction([db.$executeRaw`SET LOCAL session_replication_role = replica`, db.$executeRaw`DELETE FROM "User" WHERE id = 'leo'`]);
+  expect((await queue()).rows.map(row => row.id)).toEqual([id]);
 });
 
 it("answers 404 to every job without the power, for the list, a press and the picture itself", async () => {
@@ -197,6 +205,23 @@ it("lets nobody decide their own while anyone else could, and marks it done alon
   expect((await press(ava, theirs.id, { do: "show" })).status).toBe(204);
   const lines = await db.staffRecord.findMany({ select: { subjectId: true, doneAlone: true }, orderBy: { subjectId: "asc" } });
   expect(lines).toEqual([{ subjectId: mine.id, doneAlone: true }, { subjectId: theirs.id, doneAlone: false }]);
+});
+
+it("asks who else could decide when the decision is made, not when it was sent", async () => {
+  const mine = await held("photo", "ava"), unfinished = await held("photo", "ava", { stored: false }), before = await everything();
+  const rae = (pausedAt: Date | null) => db.staffMember.update({ where: { userId: "rae" }, data: { pausedAt } });
+  const head = files.head.bind(files);
+  // Rae is back at work while the storage is asked for the picture.
+  files.head = async key => { await rae(null); return head(key); };
+  for (const { id } of [mine, unfinished]) {
+    await rae(new Date());
+    expect((await press(ava, id, { do: "show" })).status).toBe(404);
+    expect(await everything()).toBe(before);
+  }
+  files.head = head;
+  await rae(new Date());
+  expect((await press(ava, unfinished.id, { do: "show" })).status).toBe(422);
+  expect((await press(ava, mine.id, { do: "show" })).status).toBe(204);
 });
 
 it("refuses a press from elsewhere, of the wrong shape, too long or too many, before anything changes", async () => {
