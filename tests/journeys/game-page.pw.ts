@@ -64,6 +64,27 @@ test("tapping a clip opens the bento game page with about, facts, updates, achie
   await expect(current).not.toHaveAttribute("data-slug", slug!);
 });
 
+test("a game page gives the game's size with no script, then a time in the same room once the speed is known", async ({ page }) => {
+  await presetConsent(page);
+  const box = page.locator(".numbers > div").last();
+  const room = () => box.evaluate(async el => {
+    await document.fonts.ready;
+    const { width, height } = el.getBoundingClientRect();
+    return { width, height };
+  });
+  await page.route("**/*.js", route => route.abort());
+  await page.goto("/g/test-orbit-hop");
+  await expect(box).toContainText("Size");
+  await expect(box.locator("[aria-hidden]")).toHaveText("Under 1 MB");
+  const before = await room();
+  await page.unroute("**/*.js");
+  await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { downlink: 5 } }));
+  await page.reload();
+  await expect(box).toContainText("Ready in");
+  await expect(box.locator("[aria-hidden]")).toHaveText("About 1 sec");
+  expect(await room()).toEqual(before);
+});
+
 test("media thumbnails mark screenshots and videos and the viewer navigates with keyboard and gamepad", async ({ page }) => {
   await plugInPad(page);
   await openApp(page, "/g/test-orbit-hop");

@@ -15,7 +15,7 @@ export const words = {
     ages: { age_3: "All Ages", age_7: "All Ages", age_12: "13+", age_16: "16+", age_18: "18+" },
     marks: { gore: "Blood and gore", sex_or_nudity: "Sex or nudity", drugs: "Drugs", none: "None of these" },
     more: (maker: string) => `More from ${maker}`, out: "Out since", ready: "Ready in", reviews: "Reviews",
-    week: "This week", seconds: (n: number) => `${n} sec`, dash: "—",
+    week: "This week", dash: "—",
     achievements: "Achievements", allAchievements: "All achievements", fresh: "New", hidden: "Hidden achievement",
     have: "have it", earned: "Got it", filters: { all: "All", mine: "I have", left: "Still to get" },
     none: "No achievements yet", noneEarned: "You haven't earned any yet.", done: "You've got them all!",

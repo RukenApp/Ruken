@@ -133,6 +133,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 ## Slice 3 game pages and age check
 
 - `tests/journeys/game-page.pw.ts` › `tapping a clip opens the bento game page with about, facts, updates, achievements, and media marks`
+- `Ready in` on a known speed, else the game's size: `tests/journeys/game-page.pw.ts` › `a game page gives the game's size with no script, then a time in the same room once the speed is known`
 - `tests/journeys/game-page.pw.ts` › `media thumbnails mark screenshots and videos and the viewer navigates with keyboard and gamepad`
 - `tests/journeys/game-page.pw.ts` › `Sign in from Report survives a late game route lookup`
 - `tests/journeys/game-page.pw.ts` › `All reviews survives a late game route lookup`
