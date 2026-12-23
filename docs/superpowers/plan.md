@@ -170,6 +170,13 @@ PRs #203 to #276 and Unit M close Slice 8. No vendor is switched on. The AI, pic
 - [ ] Units 9 to 11 and R: a smaller cookie notice, game links with their own title and picture, How we decide (after Slice 8 F and M), a truer `Ready in`
 - [ ] Units N1, N2, 12 and 13, before Ruken's own first game is out: play it with no sign-in, games by kind, and one of them leading Home
 
+**AI moderation** (owner, 2026-12-23: "can all posted text, picture, and video go through AI moderating?", then "yes to Gemini, $25 a month is fine"; its own track after Slice 8, off until the owner presses it; [spec](specs/2026-12-23-ai-moderation-design.md))
+- [ ] Before anything is sent: Google's written yes, as its terms bar sites that under-18s are likely to use. Claude Haiku 5.5 is the fallback. Then the key (Gate 3) and the Privacy lines (Gate 6)
+- [ ] Units A to C and K: the hard $25 stop, the checker behind one port, a look in the background after each post, and the made-up examples
+- [ ] Units D to F and I: what staff see and the three switches; hiding clearly bad posts; names, lines and links; help messages only if the owner says yes
+- [ ] Units H, G and J, in that order: possible harm to a child, once `t3/wrong-lock-clears` is merged; pictures and banners; games' clips and pictures. Fan clips' part is Slice 10a's
+- [ ] Unit L, and on: a first period of at least 28 days where the AI only lists, apart from possible harm to a child. Then the owner may let it hide
+
 **Slice 9: Store** (V1 makers' sales; owner, 2026-12-05 07:47 UTC: "we have dlc and subscriptions")
 - [ ] The store on the game page: DLC, and subscriptions (in V1, a season pass bought once, never renewing)
 - [ ] The buy card from the game page, from Extras while playing, or opened by the game; back in the game with it unlocked
