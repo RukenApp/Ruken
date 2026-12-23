@@ -46,7 +46,7 @@ const toEnd = (page: Page) => page.evaluate(() => {
   const body = document.querySelector("dialog[open] [data-card-body]")!;
   return { moved: body.scrollTop, left: Math.max(0, Math.floor(body.scrollHeight - body.clientHeight - body.scrollTop)), behind: scrollY };
 });
-for (const [name, title] of [["LookOver of a long post", "Look over Rae's call"], ["Card, long between its rows", "What always stays"]] as const)
+for (const [name, title] of [["LookOver of a long post", "Look over Rae's call"], ["LookOver of a long post not agreed", "Look over Rae's call"], ["Card, long between its rows", "What always stays"]] as const)
   for (const [width, height] of [[360, 640], [844, 320], [844, 390], [667, 330], [820, 1180]] as const) {
     test(`${name} scrolls to its end with keys at ${width}x${height}`, async ({ page }) => {
       await open(page, name, width, height);
