@@ -22,7 +22,7 @@ export async function review(access: Access) {
   const letIn = await ownFor(access, { ...whose, reporters: [] }), down = await ownFor(access, whose, TAKES_DOWN);
   const can = { canPlay: view.canPlay && !letIn, waiting: view.waiting && !letIn, canRemove: view.canRemove && !down };
   const rest = can.waiting && view.canRemove ? restOf(down) : can.canRemove && view.waiting && letIn ? "let_in" as const : null;
-  return { ...view, ...can, rest, own: can.waiting || can.canRemove ? null : letIn ?? down };
+  return { ...view, ...can, rest, asked: game.pendingSince && !view.decided ? await checks.asked(game.id) : null, own: can.waiting || can.canRemove ? null : letIn ?? down };
 }
 
 function fixes(parts: unknown) {

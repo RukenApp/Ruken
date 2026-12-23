@@ -62,7 +62,7 @@ const older = (place: Place | null) => place
 
 /** Whose lines to keep to, or null for everyone's. Prisma drops an undefined filter, so a missing id is an error. */
 function ownerOf(see: See) {
-  if (see === "every") return null;
+  if (see === "every" || see === "owner") return null;
   if (!see.own) throw new Error("Whose lines to show is missing");
   return see.own;
 }
@@ -88,6 +88,9 @@ const shown: Record<RecordShow, Prisma.StaffRecordWhereInput> = {
   presses: { actor: { not: "ai" }, NOT: [signIns, lookUps] }, ai: { actor: "ai" }, look_ups: lookUps, sign_ins: signIns,
 };
 
+/** Only the Owner learns that someone asked us to look again at a call about harm to a child (staff spec, section 4.3). */
+const OWNERS_ALONE = ["child_safety.look_change", "child_safety.look_keep"];
+
 const matching = ({ actions = [], kinds = [], actors = [], subjects = [] }: Sought): Prisma.StaffRecordWhereInput[] => [
   ...(actions.length ? [{ action: { in: actions } }] : []), ...(kinds.length ? [{ subjectKind: { in: kinds } }] : []),
   ...(actors.length ? [{ actorId: { in: actors } }] : []), ...subjects.map(({ kind, id }) => ({ subjectKind: kind, subjectId: id })),
@@ -103,7 +106,7 @@ export async function recordLines({ see, show, about, any, ids, cursor = null }:
   if (either && !either.length) return { lines: [], next: null };
   const rows = await prisma().staffRecord.findMany({
     where: { AND: [
-      own === null ? {} : { actorId: own }, show ? shown[show] : {}, older(place),
+      own === null ? {} : { actorId: own }, see === "owner" ? {} : { action: { notIn: OWNERS_ALONE } }, show ? shown[show] : {}, older(place),
       about ? { subjectKind: about.kind, subjectId: about.id } : {},
       either ? { OR: either } : {}, ids ? { id: { in: ids } } : {},
     ] },

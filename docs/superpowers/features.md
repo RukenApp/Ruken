@@ -451,7 +451,7 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - Every report waits in one list, with how many there are, how long they waited and who took it last. Taking one is a line in the record and stops nobody from deciding: `tests/features/staff/reports-queue.pg.ts`.
 - `tests/journeys/staff/page-reports.pw.ts` › `many reports are decided at once`
 - Everything Ruken decides reaches one inbox, the person's own or the maker's Studio one, with its reason, never says who reported or what, and is gone after 90 days. A new kind with no row and words fails: `tests/features/inbox/notices.pg.ts` and `tests/features/inbox/rows.test.ts`.
-- `tests/journeys/inbox/notices.pw.ts` › `a member reads what Ruken decided about them`
+- `tests/journeys/inbox/notices.pw.ts` › `a member reads what Ruken decided about them`, and asks us to look at a strike again from its notice
 - `tests/journeys/studio/studio-inbox.pw.ts` › `a maker reads what Ruken decided in the Studio inbox`
 - A maker reports a player's message in a question about their own game, and no other. Staff decide on it as on an answer, the player hears why it went, and the maker hears in the Studio inbox: `tests/features/gethelp/maker-report.pg.ts`.
 - `tests/journeys/studio/help-report.pw.ts` › `a maker reports a player's message`
@@ -473,8 +473,11 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - Someone nobody else could answer closes an account alone, and an answer whose reply was lost is finished by the same button: `tests/stories/bans.pw.ts`.
 - On a short sideways phone the card's buttons stay clear of Close, and what a gamepad types shows: `tests/stories/pad.pw.ts`.
 - A game open since before the pause stops counting play: `tests/features/play/sessions.pg.ts`.
-- `tests/features/staff/look-again.pg.ts` holds Ask us to look again: one ask for each decision about a person's own thing, who may answer it, that whoever decided first can't unless nobody else could, and that what is undone, its line and what the person is told are one change. A suspension for harming a child answers like one that isn't there.
+- `tests/features/staff/look-again.pg.ts` holds Ask us to look again: one ask for each decision about a person's own thing, who may answer it, that whoever decided first can't unless nobody else could, and that what is undone, its line and what the person is told are one change. A strike is asked about once its suspension is over. A suspension for harming a child answers the person exactly as "something else" does, and only the Owner sees and answers the ask. A locked picture answers like one that never was.
 - `tests/journeys/staff/look-again.pw.ts` › `a different person looks again`
+- `tests/features/staff/look-again-games.pg.ts` holds the same for a maker's game: one ask each time it is sent back or taken down. A game that was sent back waits again in To check, where whoever sent it back can't answer, and its next decision is the answer. A game that was taken down is in the list of asks, and a changed call puts it back if it was live then.
+- A maker asks from the CLI and MCP too: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- `tests/journeys/staff/look-again.pw.ts` › `a maker asks once about a sent-back game`
 - `tests/journeys/staff/page-down.pw.ts` › `the owner sees why and asks once to be looked at again`
 - An ask or a second look whose answer was lost can be sent again and counts once, and the focus lands on what happened: `tests/stories/look-again.pw.ts`.
 

@@ -62,7 +62,7 @@ test("a second look leaves the list once it is answered, and the focus is on wha
   });
   await open(page, "Staff", "Appeals ready");
   const asks = page.locator("[data-look]"), card = page.getByRole("dialog"), said = page.getByRole("status");
-  await expect(asks).toHaveCount(5);
+  await expect(asks).toHaveCount(6);
   // The one Ava decided first has nothing to press.
   await expect(asks.last()).toContainText("You made the first call, so someone else has to look.");
   await expect(asks.last().locator("[data-go]")).toHaveCount(0);
@@ -75,11 +75,11 @@ test("a second look leaves the list once it is answered, and the focus is on wha
   await card.getByRole("textbox").fill("It was a joke.");
   await change.click();
   await expect(card.getByRole("alert")).toHaveText("We couldn’t confirm your decision. Try again.");
-  await expect(asks).toHaveCount(5);
+  await expect(asks).toHaveCount(6);
   status = 200;
   await change.click();
   await expect(card).toHaveCount(0);
-  await expect(asks).toHaveCount(4);
+  await expect(asks).toHaveCount(5);
   await expect(said).toHaveText("Changed. We told them.");
   await expect(said).toBeFocused();
 
@@ -88,7 +88,7 @@ test("a second look leaves the list once it is answered, and the focus is on wha
   await asks.first().getByRole("button", { name: "Keep the call" }).click();
   await card.getByRole("textbox").fill("Same logo.");
   await card.getByRole("button", { name: "Keep the call" }).click();
-  await expect(asks).toHaveCount(3);
+  await expect(asks).toHaveCount(4);
   await expect(said).toHaveText("Someone changed this while you had it open. Open it again to see the latest.");
   await expect(said).toBeFocused();
   expect(sent).toEqual([...Array(2).fill('PUT {"do":"change","why":"It was a joke."}'), 'PUT {"do":"keep","why":"Same logo."}']);

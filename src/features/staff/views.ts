@@ -16,6 +16,8 @@ export interface Queue {
 export interface Review {
   slug: string; name: string; maker: string; kind: Kind; admitted: number; version: string; own: Own; rest: Rest;
   canPlay: boolean; waiting: boolean; canRemove: boolean; decided: string | null; parts: Part[];
+  /** What the maker wrote when they asked us to look again. */
+  asked: string | null;
   rows: { title: string; value: string | null; before: string | null }[];
   clips: { label: string; src: string; poster: string; held: boolean }[];
   pictures: { src: string; held: boolean }[];

@@ -5,7 +5,7 @@ import { repository } from "../../../src/features/accounts/repository.ts";
 import { STRIKE_REASONS, type StrikeReason } from "../../../src/features/accounts/standing.ts";
 import { APPEAL_KINDS, type AppealKind } from "../../../src/features/actions/appeals.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
-import type { LookView } from "../../../src/features/staff/staff.browser.ts";
+import type { AccountView, LookView, RecordView } from "../../../src/features/staff/staff.browser.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -85,12 +85,17 @@ async function counted(who: Who) {
 const asks = () => db.appeal.findMany({ orderBy: { askedAt: "asc" } });
 const lastAsk = async () => (await asks()).at(-1)!;
 const told = async (userId: string) => (await db.moderationNotice.findMany({ where: { userId }, orderBy: { at: "asc" } })).map(({ kind, reason, studio }) => ({ kind, reason, studio }));
-const lines = async (subjectId: string) => (await db.staffRecord.findMany({ where: { subjectId, action: { startsWith: "appeal." } } }))
+const lines = async (subjectId: string) => (await db.staffRecord.findMany({ where: { subjectId, OR: [{ action: { startsWith: "appeal." } }, { action: { startsWith: "child_safety.look_" } }] } }))
   .map(({ action, actorId, room, subjectKind, why, doneAlone, detail }) => ({ action, actorId, room, subjectKind, why, doneAlone, detail }));
 
 const hold = (userId: string, more: { reason?: StrikeReason; days?: number | null; strikeId?: string; by?: Who } = {}) => {
   const { reason = "scam", days = 7, strikeId, by = "theo" } = more, fromAt = new Date();
   return db.accountHold.create({ data: { userId, reason, kind: days ? "days" : "for_good", fromAt, until: days ? new Date(fromAt.getTime() + days * DAY) : null, strikeId, madeById: staffer(by) } });
+};
+/** A strike, a warning unless it came with a suspension. */
+const strikeOn = (userId: string, { reason = "hateful", by = "theo" }: { reason?: StrikeReason; by?: Who } = {}) => {
+  const givenAt = new Date();
+  return db.accountStrike.create({ data: { userId, reason, note: "Said it twice.", givenById: staffer(by), givenAt, fadesAt: new Date(givenAt.getTime() + 365 * DAY) } });
 };
 type Thing = { about: { kind: AppealKind; id?: string }; owner: string; subject: { kind: string; id: string }; room: string; back: () => Promise<unknown>; still: unknown; undone: unknown; reason?: string };
 /** One of each thing Theo decided against its owner, how it reads now, and how it reads while the call stands and once it is changed. */
@@ -103,6 +108,10 @@ async function thing(kind: AppealKind, by: Who = "theo"): Promise<Thing> {
     case "hold": {
       const { id } = await hold(owner, { by });
       return { about: { kind }, owner, subject: { kind: "account", id: owner }, room: "safety", back: async () => (await db.accountHold.findUniqueOrThrow({ where: { id } })).liftedById, still: null, undone: staffer("sam") };
+    }
+    case "strike": {
+      const { id } = await strikeOn(owner, { by });
+      return { about: { kind, id }, owner, subject: { kind: "account", id: owner }, room: "safety", back: async () => (await db.accountStrike.findUniqueOrThrow({ where: { id } })).liftedById, still: null, undone: staffer("sam") };
     }
     case "page": {
       await db.makerPage.update({ where: { userId: owner }, data: { listed: false } });
@@ -149,8 +158,8 @@ it.each(APPEAL_KINDS.map(kind => ({ kind })))("a person asks once about their $k
   const { id, ...row } = await lastAsk();
   expect(row).toMatchObject({ userId: owner, subjectKind: kind, words: "You got this wrong.", firstCallById: staffer("theo"), decision: null });
   expect(await room("sam")).toMatchObject([{ id, kind, who: { id: owner, name: "Dana" }, says: "You got this wrong.", first: { names: ["theo"] }, seat: "second" }]);
-  // Theo made the first call, so Theo reads it and can't answer it.
-  expect(await room("theo")).toMatchObject(kind === "hold" ? [] : [{ id, seat: "first" }]);
+  // Theo made the first call, so Theo reads it and can't answer it. A Checker never lifts a suspension or a strike, so reads neither.
+  expect(await room("theo")).toMatchObject(kind === "hold" || kind === "strike" ? [] : [{ id, seat: "first" }]);
   for (const act of ["change", "keep"]) expect(await answer("theo", id, { do: act, why: "Still right." })).toBe(404);
   expect([await back(), await told(owner), await lines(subject.id)]).toEqual([still, [], []] as never);
 
@@ -177,28 +186,142 @@ it.each(APPEAL_KINDS.map(kind => ({ kind })))("a call on their $kind that is kep
   expect(await asks()).toHaveLength(1);
 });
 
-it("answers the same for a child-safety suspension as for none, and never says which it was", async () => {
-  const nobody = await person(), harm = await person();
-  await hold(harm.id, { reason: "child_safety", days: null });
-  const about = { kind: "hold" };
-  expect(await ask(harm.id, about)).toEqual(await ask(nobody.id, about));
-  expect([await ask(harm.id, about), await state(harm.id, about)]).toEqual([[404, ""], [404, ""]]);
-  expect(await asks()).toEqual([]);
-  // One that was asked about some other way is in nobody's list, and nobody can answer it.
-  const { id: holdId } = await db.accountHold.findFirstOrThrow({ where: { userId: harm.id } });
-  const { id } = await db.appeal.create({ data: { userId: harm.id, subjectKind: "hold", subjectId: holdId, words: "Why?", askedAt: new Date() } });
-  expect([await room("ava"), await counted("ava"), await answer("ava", id)]).toEqual([[], 0, 409]);
-  expect((await db.accountHold.findUniqueOrThrow({ where: { id: holdId } })).liftedAt).toBeNull();
-  // Their one page reads a plain reason, for this and for every other one.
-  const { load } = await import("../../../src/routes/held/+page.server.ts"), later = new Date(Date.now() + DAY);
+/** What /held answers someone who is suspended. When it ends differs by the moment it was made, so only whether it does is kept. */
+async function heldPage(userId: string) {
+  const { load } = await import("../../../src/routes/held/+page.server.ts"), token = userId + "-in";
+  await db.session.upsert({ where: { id: token }, update: {}, create: { id: token, userId, token, expiresAt: new Date(Date.now() + DAY) } });
+  const held = await repository(db as never, systemClock).identity(token, userId);
+  const { held: page, ...rest } = await inside(() => load({ locals: { root, viewer: null, held }, setHeaders() {} } as never)) as { held: { until: Date | null } };
+  return { ...rest, held: { ...page, until: !!page.until } };
+}
+
+it.each([7, null].flatMap(days => (["change", "keep"] as const).map(act => ({ days, act }))))(
+  "answers a suspension for harming a child as it answers something else, from the first look to the last: $days days, $act", async ({ days, act }) => {
+    const about = { kind: "hold" };
+    /** Everything the person can see, in order. */
+    async function story(reason: StrikeReason) {
+      const { id } = await person(), seen: unknown[] = [];
+      const look = async () => seen.push(await heldPage(id), await state(id, about));
+      await hold(id, { reason, days });
+      await look();
+      seen.push(await ask(id, about, { words: " " }), await ask(id, about), await ask(id, about));
+      await look();
+      const { id: asked, userId, subjectKind, words, firstCallById } = await lastAsk();
+      seen.push({ mine: userId === id, subjectKind, words, firstCallById });
+      expect(await answer("ava", asked, { do: act, why: "I looked again." })).toBe(200);
+      if (act === "keep") await look();
+      seen.push(await state(id, about), await ask(id, about), await told(id));
+      return seen;
+    }
+    const other = await story("other");
+    expect(await story("child_safety")).toEqual(other);
+    expect(JSON.stringify(other)).not.toContain("child");
+    expect(other.slice(0, 7)).toMatchObject([{ held: { reason: "other", look: "open" } }, "open", [400, ""], [200, '{"state":"asked"}'], [409, ""], { held: { look: "asked" } }, "asked"]);
+    expect(other.slice(-3)).toEqual(act === "keep" ? ["kept", [409, ""], [{ kind: "appeal_kept", reason: null, studio: false }]]
+      : [[404, ""], [404, ""], [{ kind: "appeal_changed", reason: null, studio: false }]]);
+  });
+
+it("offers the ask on the page of everyone who is suspended, whatever it was for", async () => {
   for (const reason of STRIKE_REASONS) {
-    const { id: userId } = await person();
-    await hold(userId, { reason });
-    await db.session.create({ data: { id: userId + "-in", userId, token: userId, expiresAt: later } });
-    const held = await repository(db as never, systemClock).identity(userId + "-in", userId);
-    const said = reason === "child_safety" ? "other" : reason;
-    expect(held).toMatchObject({ held: { reason: said, until: expect.any(Date) } });
-    expect(await inside(() => load({ locals: { root, viewer: null, held }, setHeaders() {} } as never))).toMatchObject({ held: { reason: said, look: reason === "child_safety" ? null : "open" } });
+    const { id } = await person();
+    await hold(id, { reason });
+    expect(await heldPage(id), reason).toMatchObject({ held: { reason: reason === "child_safety" ? "other" : reason, until: true, look: "open" } });
+  }
+});
+
+it.each(["hold", "strike"] as const)("shows an ask about harming a child to the Owner alone: a %s", async kind => {
+  const { id } = await person(), strike = await strikeOn(id, { reason: "child_safety" });
+  if (kind === "hold") await hold(id, { reason: "child_safety", strikeId: strike.id });
+  const about = { kind, ...kind === "strike" && { id: strike.id } };
+  expect((await ask(id, about))[0]).toBe(200);
+  const { id: asked } = await lastAsk();
+  expect([await room("ava"), await counted("ava")]).toMatchObject([[{ id: asked, reason: "child_safety", seat: "second" }], 1]);
+  // It is no different for a Lead from an ask that never was, before it is over and after.
+  const never = "z".repeat(24);
+  for (const over of [false, true]) {
+    if (over) {
+      const lifted = { where: { userId: id }, data: { liftedAt: new Date(), liftedById: staffer("ava") } };
+      await db.accountHold.updateMany(lifted);
+      await db.accountStrike.updateMany(lifted);
+    }
+    expect([await room("sam"), await counted("sam"), await counted("theo"), await counted("rae")]).toEqual([[], 0, 0, 0]);
+    for (const who of ["sam", "theo", "rae", "kai"] as const) expect([await answer(who, asked), await answer(who, never)], who).toEqual([404, 404]);
+  }
+  expect([await room("ava"), await counted("ava"), await answer("ava", asked), (await lastAsk()).decision]).toEqual([[], 0, 409, null]);
+});
+
+it("lets the Owner look again at their own call about harm to a child, as nobody else could, and says so", async () => {
+  const { id } = await person();
+  await hold(id, { reason: "child_safety", by: "ava" });
+  await ask(id, { kind: "hold" });
+  const { id: asked } = await lastAsk();
+  expect(await room("ava")).toMatchObject([{ id: asked, seat: "alone" }]);
+  expect(await answer("ava", asked, { do: "keep", why: "It stands." })).toBe(200);
+  expect(await lines(id)).toMatchObject([{ action: "child_safety.look_keep", doneAlone: true }]);
+});
+
+it.each(["change", "keep"] as const)("keeps the line of a look again at harm to a child for the Owner's eyes: %s", async act => {
+  const { load } = await import("../../../src/routes/staff/accounts/[id=id]/+page.server.ts"), { load: record } = await import("../../../src/routes/staff/record/+page.server.ts");
+  const { id } = await person(), why = "I looked again, " + act + ".";
+  await hold(id, { reason: "child_safety" });
+  await ask(id, { kind: "hold" });
+  expect(await answer("ava", (await lastAsk()).id, { do: act, why })).toBe(200);
+  expect(await lines(id)).toMatchObject([{ action: "child_safety.look_" + act, actorId: staffer("ava"), room: "safety", subjectKind: "account", why }]);
+  for (const who of ["ava", "sam", "theo", "rae"] as const) {
+    const page = await inside(async () => await load(event(who, { id })) as { view: AccountView }), room = await inside(async () => await record(event(who, {})) as { view: RecordView });
+    expect(page.view.happened.map(({ action }) => action), who).toEqual(who === "ava" ? ["child_safety.look_" + act] : []);
+    expect(room.view.lines.filter(line => line.why === why).length, who).toBe(who === "ava" ? 1 : 0);
+  }
+});
+
+it("answers about a locked picture as about one that never was", async () => {
+  for (const kind of ["photo", "banner"] as const) {
+    const { about, owner, subject } = await thing(kind), { id: nobody } = await person(), at = new Date();
+    expect((await ask(owner, about))[0]).toBe(200);
+    const { id: asked } = await lastAsk(), { key } = await db.mediaCheck.findUniqueOrThrow({ where: { id: subject.id } });
+    // As the lock leaves it: the check is gone, and a case has it.
+    await db.mediaCheck.delete({ where: { id: subject.id } });
+    await db.childSafetyCase.create({ data: { kind, subjectId: subject.id, key, lockedKey: `locked/${owner}.webp`, wasUp: false, uploaderId: owner, facts: {}, lockedAt: at, lockedById: staffer("theo"), settledAt: at } });
+    expect([await state(owner, about), await ask(owner, about)], kind).toEqual([[404, ""], [404, ""]]);
+    expect([await state(owner, about), await ask(owner, about)], kind).toEqual([await state(nobody, about), await ask(nobody, about)] as never);
+    expect([await room("ava"), await answer("ava", asked), await told(owner)], kind).toEqual([[], 409, []]);
+  }
+});
+
+const overNow = (id: string) => db.accountHold.update({ where: { id }, data: { fromAt: new Date(Date.now() - 8 * DAY), until: new Date(Date.now() - DAY) } });
+
+it("takes an ask about a strike once its suspension has ended, and lifts that strike alone", async () => {
+  const { id } = await person(), strike = await strikeOn(id), before = await strikeOn(id, { reason: "scam" }), about = { kind: "strike", id: strike.id };
+  const { id: holdId } = await hold(id, { reason: "hateful", strikeId: strike.id });
+  // While it runs, the suspension is what they ask about.
+  expect([await state(id, about), await ask(id, about)]).toEqual([[404, ""], [404, ""]]);
+  const { until } = await overNow(holdId);
+  expect([await state(id, about), (await ask(id, about))[0]]).toEqual(["open", 200]);
+  expect(await room("sam")).toMatchObject([{ kind: "strike", reason: "hateful", note: "Said it twice.", shown: until!.toISOString(), first: { names: ["theo"] }, seat: "second" }]);
+  // A Checker strikes and never lifts, so it waits for someone who may.
+  const { id: asked } = await lastAsk();
+  expect([await room("rae"), await counted("rae"), await answer("rae", asked)]).toEqual([[], 0, 404]);
+  expect(await answer("sam", asked)).toBe(200);
+  expect(await db.accountStrike.findUniqueOrThrow({ where: { id: strike.id } })).toMatchObject({ liftedAt: expect.any(Date), liftedById: staffer("sam") });
+  expect(await db.accountStrike.findUniqueOrThrow({ where: { id: before.id } })).toMatchObject({ liftedAt: null });
+  // The suspension ended by itself, so it was never lifted.
+  expect(await db.accountHold.findUniqueOrThrow({ where: { id: holdId } })).toMatchObject({ liftedAt: null });
+  expect(await state(id, { kind: "strike", id: before.id })).toBe("open");
+});
+
+it("says a warning was one", async () => {
+  const { about, owner } = await thing("strike");
+  await ask(owner, about);
+  expect(await room("sam")).toMatchObject([{ kind: "strike", shown: null }]);
+});
+
+it("counts an answer about the suspension as the answer about its strike, and an ask nobody answered as none", async () => {
+  for (const answered of [true, false]) {
+    const { id } = await person(), strike = await strikeOn(id), { id: holdId } = await hold(id, { reason: "hateful", strikeId: strike.id }), about = { kind: "strike", id: strike.id };
+    await ask(id, { kind: "hold" });
+    if (answered) expect(await answer("sam", (await lastAsk()).id, { do: "keep", why: "It stands." })).toBe(200);
+    await overNow(holdId);
+    expect([await state(id, about), (await ask(id, about))[0]]).toEqual(answered ? ["kept", 409] : ["open", 200]);
   }
 });
 
@@ -220,7 +343,7 @@ it("a suspended person asks about that and nothing else, and nobody asks about w
     else expect(await ask(owner, about, { as: "viewer" })).toEqual([404, ""]);
   }
   const { id } = await person();
-  for (const about of [{ kind: "game", id: game.id }, { kind: "strike" }, { kind: "constructor" }, { kind: "link" }, { kind: "page", id: "x" }, { kind: "review", id: "no/such" }, { kind: "talk", id: "nothing" }])
+  for (const about of [{ kind: "game", id: game.id }, { kind: "strike" }, { kind: "strike", id: "nothing" }, { kind: "constructor" }, { kind: "link" }, { kind: "page", id: "x" }, { kind: "review", id: "no/such" }, { kind: "talk", id: "nothing" }])
     expect(await ask(id, about), JSON.stringify(about)).toEqual([404, ""]);
   expect(await ask(null, { kind: "page" })).toEqual([401, ""]);
   expect(await asks()).toEqual([]);
@@ -272,8 +395,7 @@ it("counts a reply again once it is back", async () => {
 });
 
 it("undoes the strike with the suspension it came from, and leaves another suspension running", async () => {
-  const { id } = await person(), at = new Date();
-  const strike = await db.accountStrike.create({ data: { userId: id, reason: "hateful", note: "Said it twice.", givenById: staffer("theo"), givenAt: at, fadesAt: new Date(at.getTime() + 365 * DAY) } });
+  const { id } = await person(), strike = await strikeOn(id);
   const wrong = await hold(id, { reason: "hateful", days: 30, strikeId: strike.id }), other = await hold(id, { days: 7 });
   await ask(id, { kind: "hold" });
   expect(await room("ava")).toMatchObject([{ reason: "hateful", note: "Said it twice.", shown: wrong.until!.toISOString() }]);
@@ -342,6 +464,7 @@ it("leaves a post on their own game to someone else", async () => {
 it("takes an ask off the list once there is nothing left to look at, and never changes a thing that moved on", async () => {
   const gone: Record<AppealKind, (made: Thing) => Promise<unknown>> = {
     hold: ({ owner }) => db.accountHold.updateMany({ where: { userId: owner }, data: { liftedAt: new Date(), liftedById: staffer("ava") } }),
+    strike: ({ about }) => db.accountStrike.update({ where: { id: about.id! }, data: { fadesAt: new Date(Date.now() - 1) } }),
     page: ({ owner }) => db.pageTakedown.updateMany({ where: { pageUserId: owner }, data: { liftedAt: new Date() } }),
     photo: ({ subject }) => db.mediaCheck.delete({ where: { id: subject.id } }),
     banner: ({ subject }) => db.mediaCheck.update({ where: { id: subject.id }, data: { why: null, decidedAt: null, decidedById: null } }),
@@ -368,8 +491,9 @@ it("lists nobody's ask who is gone, a maker's ask about a game with the games, a
   for (const { owner, about } of [first, second, left]) await ask(owner, about);
   await db.user.update({ where: { id: left.owner }, data: { status: "pending_deletion" } });
   const { id } = await db.appeal.create({ data: { userId: first.owner, subjectKind: "game", subjectId: "a-game-review", words: "Look again.", askedAt: new Date() } });
+  // It waits with its game, in To check.
   expect((await room("ava")).map(({ who }) => who.id)).toEqual([first.owner, second.owner]);
-  expect([await counted("ava"), await answer("ava", id)]).toEqual([2, 404]);
+  expect([await counted("ava"), await answer("ava", id)]).toEqual([2, 409]);
 });
 
 it("needs a why and one of the two answers, sixty an hour, and is for staff with the job", async () => {

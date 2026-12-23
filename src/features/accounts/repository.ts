@@ -609,6 +609,10 @@ export async function closeForGood(tx: StandingTx, userId: string, { reason, cal
   return null;
 }
 
+/** Lifts one strike, so the next one isn't harder for it. Answers false when it was lifted by then. */
+export const undoStrike = async (tx: StandingTx, id: string, { by, at }: { by: string; at: Date }) =>
+  (await tx.accountStrike.updateMany({ where: { id, liftedAt: null }, data: { liftedAt: at, liftedById: by } })).count > 0;
+
 /**
  * Ends one suspension, or opens an account that was closed for good, in the transaction of the second look that says the
  * first call was wrong. The strike it came from goes too, so the next one isn't harder for it, and a number that was banned
@@ -619,7 +623,7 @@ export async function undoHold(tx: StandingTx, id: string, { by, at, phoneKey }:
   if (!hold) return false;
   const lifted = { liftedAt: at, liftedById: by }, { phoneNumber } = hold.user;
   await tx.accountHold.update({ where: { id }, data: lifted });
-  if (hold.strikeId) await tx.accountStrike.updateMany({ where: { id: hold.strikeId, liftedAt: null }, data: lifted });
+  if (hold.strikeId) await undoStrike(tx, hold.strikeId, { by, at });
   if (hold.kind === "for_good" && phoneNumber) await tx.bannedPhone.deleteMany({ where: { phoneHash: bannedHash(phoneNumber, phoneKey) } });
   return true;
 }

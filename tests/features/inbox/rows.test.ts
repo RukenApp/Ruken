@@ -114,6 +114,11 @@ it("gives a kind it doesn't know a plain row, so the rest of the inbox still sho
       title: "There's news from Ruken", line: undefined, href: null, icon: "info" });
 });
 
+it("passes on which strike a notice is about, to ask us to look again", () => {
+  const see = (strike?: string) => view({ kind: "moderation", extra: { told: "strike", reason: "scam", strike } });
+  expect([see("one").strike, see("one").href, see().strike]).toEqual(["one", null, undefined]);
+});
+
 it("says good news and bad apart, and a banner from a photo", () => {
   const see = (told: string, banner?: boolean) => view({ kind: "moderation", extra: { told: told as never, banner } });
   for (const bad of ["page_taken_down", "picture_refused", "link_refused", "post_hidden", "message_taken_down", "strike", "hold", "appeal_kept"])
