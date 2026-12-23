@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { createHmac } from "node:crypto";
 import { seed } from "../../../scripts/seed-preview.ts";
+import { purgeDueAccounts } from "../../../src/features/accounts/deletion.ts";
 import { repository } from "../../../src/features/accounts/repository.ts";
 import { STRIKE_REASONS, type StrikeReason } from "../../../src/features/accounts/standing.ts";
 import { APPEAL_KINDS, type AppealKind } from "../../../src/features/actions/appeals.ts";
@@ -16,7 +17,7 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 // Ask us to look again, and the second look, through their own routes on the real database.
 setDefaultTimeout(60_000);
 const origin = "http://localhost:5173", phoneKey = new Uint8Array(32).fill(7), DAY = 864e5;
-const root = { auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey }, files: new MemoryFileStore() } as unknown as App.Locals["root"];
+const root = { auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey }, files: new MemoryFileStore(), placeOf: () => ({ country: "US", region: null }) } as unknown as App.Locals["root"];
 const crew = { ava: "owner", sam: "lead", theo: "checker", rae: "checker", kai: "help" } as const;
 type Who = keyof typeof crew;
 const staffer = (who: Who) => ("staff" + who).padEnd(24, "0");
@@ -145,7 +146,7 @@ it.each(APPEAL_KINDS.map(kind => ({ kind })))("a person asks once about their $k
   const { about, owner, subject, room: under, back, still, undone, reason = null } = await thing(kind);
   expect(await state(owner, about)).toBe("open");
   expect(await ask(owner, about)).toEqual([200, '{"state":"asked"}']);
-  expect([await state(owner, about), await ask(owner, about)]).toEqual(["asked", [409, ""]]);
+  expect([await state(owner, about), await ask(owner, about)]).toEqual(["asked", [409, '{"state":"asked"}']]);
   const { id, ...row } = await lastAsk();
   expect(row).toMatchObject({ userId: owner, subjectKind: kind, words: "You got this wrong.", firstCallById: staffer("theo"), decision: null });
   expect(await room("sam")).toMatchObject([{ id, kind, who: { id: owner, name: "Dana" }, says: "You got this wrong.", first: { names: ["theo"] }, seat: "second" }]);
@@ -173,7 +174,7 @@ it.each(APPEAL_KINDS.map(kind => ({ kind })))("a call on their $kind that is kep
   expect(await told(owner)).toEqual([{ kind: "appeal_kept", reason: null, studio: false }]);
   expect(await lines(subject.id)).toMatchObject([{ action: "appeal.keep", why: "It breaks our rules." }]);
   // Once for each decision, ever.
-  expect([await state(owner, about), await ask(owner, about), await answer("ava", id)]).toEqual(["kept", [409, ""], 409]);
+  expect([await state(owner, about), await ask(owner, about), await answer("ava", id)]).toEqual(["kept", [409, '{"state":"kept"}'], 409]);
   expect(await asks()).toHaveLength(1);
 });
 
@@ -359,7 +360,37 @@ it("takes an ask off the list once there is nothing left to look at, and never c
     expect(await counted("ava"), kind).toBe(1);
     const { id } = await lastAsk();
     await gone[kind](about);
-    expect([await room("ava"), await answer("ava", id), (await lastAsk()).decision, await told(about.owner)], kind).toEqual([[], 409, null, []]);
+    expect([await room("ava"), await counted("ava"), await answer("ava", id), (await lastAsk()).decision, await told(about.owner)], kind).toEqual([[], 0, 409, null, []]);
+  }
+});
+
+const waitingForLocks = async (n: number) => {
+  for (let i = 0; i < 200; i++) {
+    const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if (row!.n >= n) return;
+    await Bun.sleep(10);
+  }
+  throw new Error(`Fewer than ${n} wait`);
+};
+
+it("takes turns with the deletion of the account that asked", async () => {
+  for (const kind of APPEAL_KINDS) {
+    const { owner, about } = await thing(kind), at = new Date();
+    expect((await ask(owner, about))[0], kind).toBe(200);
+    const { id } = await lastAsk();
+    await db.user.update({ where: { id: owner }, data: { status: "pending_deletion" } });
+    await db.deletionRequest.create({ data: { userId: owner, requestedAt: new Date(at.getTime() - 15 * DAY), purgeAfter: new Date(at.getTime() - DAY) } });
+    let answered!: Promise<number>, purged!: Promise<number>;
+    await db.$transaction(async tx => {
+      // The answer stops half way, at Sam's own row, until the deletion has gone as far as it can.
+      await tx.$queryRaw`SELECT job::text FROM "StaffMember" WHERE "userId" = ${staffer("sam")} FOR UPDATE`;
+      answered = answer("sam", id);
+      await waitingForLocks(1);
+      purged = purgeDueAccounts({ prisma: db, clock: systemClock, files: new MemoryFileStore(), secret: "test" });
+      await waitingForLocks(2);
+    }, { timeout: 20_000 });
+    expect(await Promise.all([answered, purged]), kind).toEqual([200, 1]);
+    expect(await asks(), kind).toEqual([]);
   }
 });
 

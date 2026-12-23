@@ -134,6 +134,8 @@ export type OpenAppeal = Omit<Row, "subjectKind" | "subjectId"> & { kind: Appeal
 /** Each reads its thing again, so a page of them is short. */
 const MOST = 50;
 
+/** `postDecision` for a post `p`: it was hidden at the moment the ask names, and not again since. */
+const hiddenThen = Prisma.sql`floor(extract(epoch FROM p."hiddenAt") * 1000)::bigint::text = split_part(a."subjectId", '.', 2)`;
 /** The asks of these kinds that wait and whose decision still stands. Asks about oneself are for the others. */
 const waitingSql = (kinds: readonly AppealKind[], viewer: string, at: Date) => Prisma.sql`
   FROM "Appeal" a JOIN "User" u ON u.id = a."userId" AND u.status = 'active'
@@ -142,10 +144,10 @@ const waitingSql = (kinds: readonly AppealKind[], viewer: string, at: Date) => P
       AND h.reason <> 'child_safety' AND (h.until IS NULL OR h.until > ${at}))
     WHEN a."subjectKind" = 'page' THEN EXISTS (SELECT 1 FROM "PageTakedown" t WHERE t.id = a."subjectId" AND t."liftedAt" IS NULL)
     WHEN a."subjectKind" IN ('photo', 'banner', 'link') THEN EXISTS (SELECT 1 FROM "MediaCheck" c WHERE c.id = a."subjectId" AND c.state = 'refused' AND c."decidedById" IS NOT NULL)
-    WHEN a."subjectKind" = 'review' THEN EXISTS (SELECT 1 FROM "PlayerReview" p WHERE p.id = split_part(a."subjectId", '.', 1) AND p."hiddenAt" IS NOT NULL)
-    WHEN a."subjectKind" = 'answer' THEN EXISTS (SELECT 1 FROM "ReviewAnswer" p WHERE p."reviewId" = split_part(a."subjectId", '.', 1) AND p."hiddenAt" IS NOT NULL)
-    WHEN a."subjectKind" = 'talk' THEN EXISTS (SELECT 1 FROM "Talk" p WHERE p.id = split_part(a."subjectId", '.', 1) AND p."hiddenAt" IS NOT NULL)
-    WHEN a."subjectKind" = 'reply' THEN EXISTS (SELECT 1 FROM "TalkReply" p WHERE p.id = split_part(a."subjectId", '.', 1) AND p."hiddenAt" IS NOT NULL)
+    WHEN a."subjectKind" = 'review' THEN EXISTS (SELECT 1 FROM "PlayerReview" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
+    WHEN a."subjectKind" = 'answer' THEN EXISTS (SELECT 1 FROM "ReviewAnswer" p WHERE p."reviewId" = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
+    WHEN a."subjectKind" = 'talk' THEN EXISTS (SELECT 1 FROM "Talk" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
+    WHEN a."subjectKind" = 'reply' THEN EXISTS (SELECT 1 FROM "TalkReply" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     ELSE false END`;
 
 /** How many wait. */
@@ -181,7 +183,7 @@ export async function lookSeat({ userId, job, ticks }: Pick<Presser, "userId" | 
 const LOOKS = { max: 60, windowMs: 3_600_000 };
 export const takeSecondLook = (userId: string) => createRateLimiter(prisma(), systemClock).hit("api:staff:appeal:" + userId, LOOKS);
 
-/** Holds the thing an ask is about, in the order the feature that owns it takes its own rows. An account's row comes with `stillOnStaff`. */
+/** Holds the thing an ask is about, in the order the feature that owns it takes its own rows. The accounts come before it, with `stillOnStaff`. */
 async function lock(tx: Tx, kind: AppealKind, userId: string, subjectId: string) {
   const id = postIn(subjectId);
   if (kind === "page" || kind === "photo" || kind === "banner" || kind === "link") await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
@@ -212,8 +214,9 @@ export const answerAppeal = (id: string, { staff, press }: { staff: Presser; pre
   prisma().$transaction(async (tx): Promise<"missing" | "changed" | null> => {
     const ask = await tx.appeal.findUnique({ where: { id }, select: COLUMNS }), kind = APPEAL_KINDS.find(one => one === ask?.subjectKind);
     if (!ask || !kind || ask.userId === staff.userId) return "missing";
+    // Deleting an account takes the account first and then what is on it, asks included. Both take turns there.
+    if (!await stillOnStaff(tx, staff, ask.userId)) return "missing";
     await lock(tx, kind, ask.userId, ask.subjectId);
-    if (!await stillOnStaff(tx, staff, kind === "hold" ? ask.userId : undefined)) return "missing";
     const at = now(), decision = await decisionOf(tx, kind, ask.subjectId, at);
     // Someone who could never have answered it learns nothing from one that is over.
     if (!decision) return may(staff.job, staff.ticks, kind === "hold" ? "lift" : "reports") ? "changed" : "missing";
