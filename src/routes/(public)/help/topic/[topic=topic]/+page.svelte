@@ -1,6 +1,6 @@
 <script lang="ts">
-  import PageHead from "../../../../features/pages/PageHead.svelte";
-  import HelpTopic from "../../../../features/pages/help/HelpTopic.svelte";
+  import PageHead from "../../../../../features/pages/PageHead.svelte";
+  import HelpTopic from "../../../../../features/pages/help/HelpTopic.svelte";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();

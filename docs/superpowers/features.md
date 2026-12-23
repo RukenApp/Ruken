@@ -17,6 +17,8 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/frame.pw.ts` › `the gamepad's help card opens at once with its labels while its drawing is still coming`
 - `tests/journeys/frame.pw.ts` › `an open gamepad help card that missed its drawing gets it when the connection returns`
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
+- `tests/journeys/not-found.pw.ts` › `a wrong address keeps a member in the app, with its menu`
+- `tests/journeys/not-found.pw.ts` › `a form sent to a wrong address gets a 404 too`
 
 ## Words per language (slice 1)
 
@@ -508,3 +510,11 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 ### L. The refund rule
 
 ### M. Privacy and closeout
+
+## Public pages
+
+- `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a visitor`
+- `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a member, with the way back to the feed`
+- `tests/journeys/public-pages.pw.ts` › `the legal pages say every word they said before they moved`
+- `tests/journeys/public-pages.pw.ts` › `a wrong address of a machine, the staff or a file says no more than it did`
+- Who looks at a game first, in step 4 of the maker guide: `tests/features/pages/moved.test.ts`

@@ -1,5 +1,5 @@
 import { error, redirect } from "@sveltejs/kit";
-import { makerPage } from "../../features/profiles/profiles.ts";
+import { makerPage } from "../../../features/profiles/profiles.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ params, parent, setHeaders }) => {

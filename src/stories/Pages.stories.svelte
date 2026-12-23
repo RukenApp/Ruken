@@ -9,6 +9,7 @@
   import ErrorPage from "../features/pages/ErrorPage.svelte";
   import MessagePage from "../lib/ui/MessagePage.svelte";
   import NoConnectionCard from "../lib/ui/NoConnectionCard.svelte";
+  import PublicFrame from "../features/pages/frame/PublicFrame.svelte";
   import LongRead from "../features/pages/LongRead.svelte";
   import PageHead from "../features/pages/PageHead.svelte";
   import SiteFoot from "../features/pages/SiteFoot.svelte";
@@ -61,6 +62,13 @@
   <Stage><ErrorPage status={500} onhome={() => {}} /></Stage>
 </Story>
 
+<Story asChild name="Page missing, signed out">
+  <main><PublicFrame path="/no-such-place" next="/feed" signedIn={false}><ErrorPage status={404} onhome={() => {}} /></PublicFrame></main>
+</Story>
+<Story asChild name="Page didn't load, signed out">
+  <main><PublicFrame path="/no-such-place" next="/feed" signedIn={false}><ErrorPage status={500} onhome={() => {}} /></PublicFrame></main>
+</Story>
+
 <Story asChild name="CookiesNotice, with Language"><Stage clip><ConsentDialog onsaved={() => {}} onwhole={() => {}} /></Stage></Story>
 <Story asChild name="OpeningScreen, opening" tags={["display"]}><OpeningScreen state="opening" /></Story>
 <Story asChild name="OpeningScreen, failed"><OpeningScreen state="failed" onretry={() => {}} /></Story>
@@ -75,8 +83,6 @@
 <Story asChild name="LongRead, draft">
   <PageHead title={privacy.title} description={privacy.short[0]} path="/privacy" />
   <Stage>
-    <LongRead {...reading} draft={site.draft}>
-      {#snippet footer()}<SiteFoot />{/snippet}
-    </LongRead>
+    <LongRead {...reading} draft={site.draft} />
   </Stage>
 </Story>

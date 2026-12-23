@@ -59,8 +59,7 @@
   const notice = $derived(started && needsConsent && routeClass !== "defer" && routeClass !== "machine");
   let now = $state<ConnectionState>("on");
   const pageState = $derived(!started ? "loading" : now === "on" ? "ready" : "offline");
-  // A page that is not the feed (Privacy, Cookies) names itself in the top row, with Back, and lights no place in
-  // the menu, as the mockups draw it (site.html #privacy).
+  // A page that is not the feed names itself in the top row, with Back.
   const title = $derived(page.data.title as string | undefined);
   // Missing games render their own game-page navigation, too.
   const fullBleed = $derived(page.status === 404 && (page.route.id?.startsWith("/g/") || page.route.id === "/play/[slug]")
@@ -74,8 +73,7 @@
     language: () => (language = true),
     capture,
   });
-  // A reading page (Privacy, Cookies) says `menu: false` from its load: it has only the top row and its words, with
-  // no menu over them (site.html #privacy, #cookiep).
+  // A page's load can leave out either row. The public pages leave out both and draw a frame of their own.
   const topRow = $derived(page.data.topRow !== false);
   const menu = $derived(page.data.menu !== false);
   const current = $derived(/^\/inbox(\/|$)/.test(page.url.pathname) ? "inbox"
@@ -215,7 +213,8 @@
   <LanguagePicker bind:open={language} />
   {#if started && !notice && account}{@render account()}{/if}
   {#if notice}
-    <ConsentDialog onsaved={saved} onwhole={() => goto(resolve("/cookies"))} />
+    <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
+    <ConsentDialog onsaved={saved} onwhole={() => goto(resolve("cookies"))} />
   {/if}
 </div>
 <style>

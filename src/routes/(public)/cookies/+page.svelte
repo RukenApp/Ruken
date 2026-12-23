@@ -1,14 +1,13 @@
 <!-- Linktree reading page, site.html #cookiep. -->
 <script lang="ts">
-  import LongRead from "../../features/pages/LongRead.svelte";
-  import PageHead from "../../features/pages/PageHead.svelte";
-  import SiteFoot from "../../features/pages/SiteFoot.svelte";
-  import { cookieParts } from "../../features/pages/long-read.ts";
-  import { COOKIES_CHANGED } from "../../features/pages/changed.ts";
-  import { pickLegalWords } from "../../lib/words/legal/index.ts";
-  import { getWords } from "../../lib/ui/words.ts";
-  import { makeFormat } from "../../lib/words/format.ts";
-  import CookieChoices from "../../features/pages/CookieChoices.svelte";
+  import LongRead from "../../../features/pages/LongRead.svelte";
+  import PageHead from "../../../features/pages/PageHead.svelte";
+  import { cookieParts } from "../../../features/pages/long-read.ts";
+  import { COOKIES_CHANGED } from "../../../features/pages/changed.ts";
+  import { pickLegalWords } from "../../../lib/words/legal/index.ts";
+  import { getWords } from "../../../lib/ui/words.ts";
+  import { makeFormat } from "../../../lib/words/format.ts";
+  import CookieChoices from "../../../features/pages/CookieChoices.svelte";
   import type { PageData } from "./$types";
 
   let { data }: { data: Pick<PageData, "consent"> } = $props();
@@ -23,5 +22,4 @@
   {#snippet more(id: string)}
     {#if id === "choices"}<CookieChoices start={data.consent} />{/if}
   {/snippet}
-  {#snippet footer()}<SiteFoot />{/snippet}
 </LongRead>
