@@ -168,7 +168,7 @@ test("a picture on someone's page is locked from their account", async ({ page, 
 });
 
 test("a picture on a reported page is locked from its report", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "896"), checker = await staff(page, info, "897"), { db } = checker;
+  const fern = await maker(browser, info, "816"), checker = await staff(page, info, "817"), { db } = checker;
   const reporter = await db.user.create({ data: { name: "Moss", email: crypto.randomUUID() + "@test.ruken.invalid" } });
   const headers = { origin: info.project.use.baseURL! };
   try {
@@ -257,5 +257,5 @@ async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: 
     await checker.finish();
   }
 }
-test("a wrong call goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, true, ["888", "889"]));
-test("a wrong call about a picture with no check goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, false, ["892", "893"]));
+test("a wrong call goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, true, ["818", "819"]));
+test("a wrong call about a picture with no check goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, false, ["812", "813"]));
