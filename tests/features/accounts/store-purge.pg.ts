@@ -104,11 +104,12 @@ async function waits(count: number) {
 
 /**
  * What a payment that landed does, with its locks in the order of section 3.4: the buyer whatever their status, the game, then the
- * sale. `holding` runs once both are held.
+ * sale. The buyer's lock lets rows that name them be added, so two makers can buy from each other at once. `holding` runs once both
+ * are held.
  */
 const settle = (checkoutId: string, holding = async () => {}) => db.$transaction(async tx => {
   const { userId, extra: { gameId } } = await tx.extraCheckout.findUniqueOrThrow({ where: { id: checkoutId }, include: { extra: true } });
-  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
   const [sold] = await tx.$queryRaw<{ makerUserId: string }[]>`SELECT "makerUserId" FROM "Game" WHERE id = ${gameId} FOR KEY SHARE`;
   await holding();
   await addSale(tx, checkoutId, sold!.makerUserId);
@@ -256,7 +257,7 @@ describe("a maker leaves", () => {
   it("takes their extras out of the store, and leaves no draft and no picture but the accepted ones", async () => {
     const maker = await person("maker"), buyer = await person("buyer"), other = await person("other");
     const live = await game(maker), off = await game(maker, "taken_off"), unseen = await game(maker, "waiting"), others = await game(other);
-    const shown = await live.picture("shown"), kept = await live.picture("kept"), old = await live.picture("old");
+    const shown = await live.picture("0".repeat(16)), kept = await live.picture("kept"), old = await live.picture("old");
     await db.gamePicture.create({ data: { gameId: live.id, key: shown, position: 0, bytes: 1, alt: "Test", contentType: "image/jpeg" } });
     const hat = await extra(live.id, "red-hat", { pictureKey: kept }), rain = await extra(live.id, "rain", { pictureKey: old });
     const track = await extra(off.id, "track", { pictureKey: await off.picture("track") });

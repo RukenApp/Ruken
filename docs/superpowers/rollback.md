@@ -51,6 +51,14 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 
 **Changing `BETTER_AUTH_SECRET`** resets every staff code app, so each person sets theirs up again after a reset, the Owner by [Owner lost their phone](owner-lost-phone.md). It also makes every banned phone number unknown again, for good: only the scrambled copy is kept.
 
+### Going back past Slice 9 (Store)
+
+**Once buying (Unit E1) or making extras (Unit K1) is out, don't go back past the store's purge (Unit J) without pausing the purge job first.** An older version doesn't know the store's rows. It would close an account for good and leave its unfinished checkouts, best scores and events. A maker's extras would stay on sale with nobody to pay, and their drafts and waiting pictures would stay too. The account is marked as done, so the newer version never looks at it again.
+
+1. With the owner's word, remove the `17 9 * * *` trigger from the `ruken` Worker in the Cloudflare dashboard (Settings, Trigger events). Leave the hourly one. A version rollback doesn't change triggers, so do this before it, and not close to 09:17 UTC. If a run may have started, wait until it has ended.
+2. Go back. Accounts that come due wait, and nothing of theirs is lost.
+3. Any deploy of `ruken` puts the trigger back from `wrangler.jsonc`. So the next deploy must have Unit J in it, or have that trigger taken out of the file. After it, check that the trigger is there. Its first run deletes the accounts that waited.
+
 ### If a migration stops on its lock
 
 Every migration since Slice 8 waits 5 seconds for a table that is in use and then gives up. The deploy stops there and the Worker isn't touched. Prisma's log doesn't name the cause: it says `current transaction is aborted, commands ignored until end of transaction block`. Rehearsed on a local Postgres with Slice 9's files on 2026-12-23.
