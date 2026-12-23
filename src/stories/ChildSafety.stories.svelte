@@ -13,7 +13,7 @@
   const signIn = { ip: "192.0.2.61", from: "Phone", at: "2026-12-20T15:58:11Z", seen: "2026-12-22T14:41:09Z" };
   const standing: Standing = { next: "warning", onStaff: false, strikes: [], holds: [], hold: null, ask: null, bans: "ask" };
   const view: CaseView = {
-    ...row, id: "first", now, standing, uploaderId: "sample-account", wasUp: true, sentAt: "2026-12-22T14:41:07Z", type: "jpg", moving: false,
+    ...row, id: "first", now, standing, uploaderId: "s".repeat(24), wasUp: true, sentAt: "2026-12-22T14:41:07Z", type: "jpg", moving: false,
     lockedBy: "Ava", reportedBy: null, reportNumber: null,
     facts: {
       name: "Sample Person", handle: "sampleperson", phone: "+12025550123", paidWith: null, adultOn: "2030-04-02", country: "US", region: "OH",

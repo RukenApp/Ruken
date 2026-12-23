@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { staffRolesOf } from "../../../src/features/accounts/accounts.ts";
+import { beginDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
 import { createChecks, checksRepository } from "../../../src/features/checks/checks.ts";
 import { checkPass } from "../../../src/features/play/pass.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
@@ -243,6 +244,38 @@ it("counts once from the first effective decision, including the 90-day boundary
   expect(await checks.acceptance()).toBe("5% of games get in.");
   clock.advance(1);
   expect(await checks.acceptance()).toBe("A person checks every game.");
+});
+
+it("sends out a day while a maker with two decisions on it is deleted", async () => {
+  await appoint();
+  const [low, high] = [await waiting(), await waiting()].sort((a, b) => a.id < b.id ? -1 : 1);
+  // Decided in the other order, so a day that took them as they were decided would hold one while the deletion holds the other.
+  for (const game of [high!, low!]) {
+    await checks.decide(pressBy(staff), game, { do: "accept", seen: start });
+    clock.advance(1000);
+  }
+  clock.set("2026-11-20T17:00Z");
+  const at = (days: number) => new Date(clock.epochMs() + days * 86_400_000);
+  await beginDeletion(db, maker, null, clock.epochMs(), at(14));
+  const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: maker } });
+  const waits = async (count: number) => {
+    for (const end = Date.now() + 5000; ; await Bun.sleep(10)) {
+      const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      if (row!.n >= count) return;
+      if (Date.now() > end) throw new Error(`${row!.n} wait, not ${count}`);
+    }
+  };
+  let both!: Promise<unknown[]>;
+  await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${high!.id} FOR UPDATE`;
+    const sending = checks.sendOutDecisionDays();
+    void sending.catch(() => {});
+    await waits(1);
+    both = Promise.all([sending, finishDeletion(db, request.id, maker, at(15), "test")]);
+    void both.catch(() => {});
+    await waits(2);
+  }, { timeout: 20_000 });
+  expect(await both).toEqual([[expect.stringContaining("Friday 20 November went out")], true]);
 });
 
 it("keeps earlier days committed when a later day fails and retries just the missing day", async () => {

@@ -8,7 +8,7 @@ import { actionLimit, decided, fingerprint, holdTold, ownOf, receipted, recordOu
 import { mayReadReports } from "../checks/checks.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
-import { appendRecord } from "../record/record.ts";
+import { appendRecord, tell } from "../record/record.ts";
 import type { Change, Post, Reason, Sort, TalkRepository } from "./ports.ts";
 import { mayPost, pageSize } from "./rules.ts";
 
@@ -279,6 +279,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
         await tx.talkReply.update({ where: { id: replyId }, data });
         await recount(tx, talkId);
       } else await tx.talk.update({ where: { id: talkId }, data });
+      await tell(tx, { userId: target.userId, kind: "message_taken_down", reason: decision.reason, at: now });
     }
     const count = await closeReports(tx, change.post, down, target.userId, now);
     await appendRecord(tx, { actor: "person", ...press, at: now, action: down ? "report.post.take_down" : "report.post.leave_up",

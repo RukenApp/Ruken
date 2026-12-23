@@ -70,6 +70,13 @@ async function waiting(count: number) {
     await Bun.sleep(10);
   }
 }
+/** Rae decides on a reported post. */
+async function press(kind: Kind, action: "take-down" | "leave-up" = "take-down", key = crypto.randomUUID()) {
+  const decision = { action, version: (await POSTS[kind].read()).changedAt.toISOString(), reason: action === "take-down" ? "scam" : null } as never;
+  const who = { userId: rae, ageBand: "adult" } as never, by = pressBy(rae);
+  return inside(() => kind === "review" || kind === "answer" ? moderateReview(reviewRepository(), who, key, kind, review, decision, by)
+    : moderatePost(talkRepository(), who, key, kind === "talk" ? { talkId: "hidetalk" } : { replyId: "hidereply" }, decision, by));
+}
 const decide = (id: string, keep: boolean, who = rae) => inside(() => decideHidden(id, pressBy(who), keep, new Date()));
 
 beforeAll(async () => {
@@ -154,6 +161,18 @@ describe.each(kinds)("a clearly bad %s somebody reported", kind => {
   });
 });
 
+it.each(kinds)("tells the writer of a %s once, and why, when a person takes it down, and nothing when they leave it up", async kind => {
+  await POSTS[kind].report();
+  expect(await press(kind, "leave-up")).toEqual({ result: { hidden: false } });
+  expect(await notices()).toEqual([]);
+  await POSTS[kind].report();
+  const key = crypto.randomUUID();
+  // The same press sent twice is one press, and a new one finds it down.
+  expect([await press(kind, "take-down", key), await press(kind, "take-down", key), await press(kind)]).toEqual([{ result: { hidden: true } }, { result: { hidden: true } }, 404]);
+  expect(await db.moderationNotice.findMany({ select: { userId: true, kind: true, reason: true, studio: true } }))
+    .toEqual([{ userId: writer, kind: "message_taken_down", reason: "scam", studio: false }]);
+});
+
 it("hides nothing when any one thing is missing", async () => {
   const shows = async () => expect([(await POSTS.review.read()).hiddenAt, (await held()).length, (await notices()).length]).toEqual([null, 0, 0]);
   await POSTS.review.say(BAD);
@@ -200,7 +219,8 @@ it("leaves a post alone when its words changed, or a person took it down, while 
     expect(await moderateReview(reviewRepository(), { userId: rae, ageBand: "adult" } as never, crypto.randomUUID(), "review", review, decision, pressBy(rae))).toMatchObject({ result: { hidden: true } });
   }));
   expect(await POSTS.review.read()).toMatchObject({ hiddenById: rae });
-  expect([(await held()).length, await db.reportOutcome.count(), (await notices()).length]).toEqual([0, 1, 0]);
+  // Its writer hears from the person alone.
+  expect([(await held()).length, await db.reportOutcome.count(), await notices()]).toEqual([0, 1, [{ kind: "message_taken_down", reason: "scam" }]]);
   expect((await actions()).filter(action => action !== "ai.decide")).toEqual(["report.post.take_down"]);
 });
 
@@ -242,13 +262,6 @@ describe("a decision on a post while an account it is about is being deleted", (
     return both;
   }
   const lockOf = (kind: Kind) => kind === "reply" ? "hidetalk" : POSTS[kind].id;
-  const takeDown = async (kind: Kind) => {
-    const decision = { action: "take-down", version: (await POSTS[kind].read()).changedAt.toISOString(), reason: "scam" } as const;
-    const who = { userId: rae, ageBand: "adult" } as never, key = crypto.randomUUID(), by = pressBy(rae);
-    return inside(() => kind === "review" || kind === "answer" ? moderateReview(reviewRepository(), who, key, kind, review, decision, by)
-      : moderatePost(talkRepository(), who, key, kind === "talk" ? { talkId: "hidetalk" } : { replyId: "hidereply" }, decision, by));
-  };
-
   beforeEach(async () => {
     // The reporter took part in both, so their deletion counts both again.
     await db.reviewVote.createMany({ data: [{ userId: reporter, reviewId: review, helpful: true, votedAt: ago(8) }], skipDuplicates: true });
@@ -269,10 +282,30 @@ describe("a decision on a post while an account it is about is being deleted", (
 
   it.each(kinds)("a person takes a %s down and tells its reporter, who then leaves", async kind => {
     await POSTS[kind].report();
-    expect(await meet(lockOf(kind), () => takeDown(kind), () => leave(reporter))).toEqual([{ result: { hidden: true } }, { purgeAfter: expect.any(Date) }]);
+    expect(await meet(lockOf(kind), () => press(kind), () => leave(reporter))).toEqual([{ result: { hidden: true } }, { purgeAfter: expect.any(Date) }]);
     expect(await POSTS[kind].read()).toMatchObject({ hiddenById: rae });
     expect(await db.reportOutcome.findMany({ select: { userId: true, outcome: true } })).toEqual([{ userId: reporter, outcome: "taken_down" }]);
     expect(await status(reporter)).toBe("pending_deletion");
+  });
+
+  it.each(kinds)("a person takes a %s down and tells its writer, who then leaves", async kind => {
+    await POSTS[kind].report();
+    expect(await meet(lockOf(kind), () => press(kind), () => leave(writer))).toEqual([{ result: { hidden: true } }, { purgeAfter: expect.any(Date) }]);
+    expect([await notices(), await status(writer)]).toEqual([[{ kind: "message_taken_down", reason: "scam" }], "pending_deletion"]);
+  });
+
+  it("someone who only liked a reply waits for its talk, as a person who takes the reply down does", async () => {
+    const liker = MEMBERS[3].id;
+    await db.talkLike.create({ data: { userId: liker, replyId: "hidereply", likedAt: ago(8) } });
+    await db.talkReply.update({ where: { id: "hidereply" }, data: { likeCount: 1 } });
+    await POSTS.reply.report();
+    try {
+      expect(await meet("hidetalk", () => leave(liker), () => press("reply"))).toEqual([{ purgeAfter: expect.any(Date) }, { result: { hidden: true } }]);
+      expect(await db.talkReply.findUniqueOrThrow({ where: { id: "hidereply" } })).toMatchObject({ likeCount: 0, hiddenById: rae });
+    } finally {
+      await cancelDeletion(db, liker, new Date());
+      await db.talkLike.deleteMany({ where: { userId: liker } });
+    }
   });
 
   it.each(kinds)("a person puts a hidden %s back and tells its writer, who then leaves", async kind => {
@@ -291,10 +324,10 @@ describe("a decision on a post while an account it is about is being deleted", (
 
   it("asks the person to look again when someone reports the post before it is locked", async () => {
     await POSTS.review.report();
-    let pressed!: ReturnType<typeof takeDown>;
+    let pressed!: ReturnType<typeof press>;
     await db.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${review} FOR UPDATE`;
-      pressed = takeDown("review");
+      pressed = press("review");
       await waiting(1);
       await tx.reviewReport.create({ data: { ...reported, userId: MEMBERS[2].id, reviewId: review, onAnswer: false } });
     }, { timeout: 20_000 });
