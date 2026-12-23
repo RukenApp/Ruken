@@ -294,6 +294,20 @@ describe("a decision on a post while an account it is about is being deleted", (
     expect([await notices(), await status(writer)]).toEqual([[{ kind: "message_taken_down", reason: "scam" }], "pending_deletion"]);
   });
 
+  it("someone who only liked a reply waits for its talk, as a person who takes the reply down does", async () => {
+    const liker = MEMBERS[3].id;
+    await db.talkLike.create({ data: { userId: liker, replyId: "hidereply", likedAt: ago(8) } });
+    await db.talkReply.update({ where: { id: "hidereply" }, data: { likeCount: 1 } });
+    await POSTS.reply.report();
+    try {
+      expect(await meet("hidetalk", () => leave(liker), () => press("reply"))).toEqual([{ purgeAfter: expect.any(Date) }, { result: { hidden: true } }]);
+      expect(await db.talkReply.findUniqueOrThrow({ where: { id: "hidereply" } })).toMatchObject({ likeCount: 0, hiddenById: rae });
+    } finally {
+      await cancelDeletion(db, liker, new Date());
+      await db.talkLike.deleteMany({ where: { userId: liker } });
+    }
+  });
+
   it.each(kinds)("a person puts a hidden %s back and tells its writer, who then leaves", async kind => {
     const { id } = await hide(kind);
     expect(await meet(lockOf(kind), () => decide(id, false), () => leave(writer))).toEqual([{ writer }, { purgeAfter: expect.any(Date) }]);

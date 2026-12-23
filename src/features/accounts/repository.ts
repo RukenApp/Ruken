@@ -754,7 +754,7 @@ type PostTransaction = Pick<AccountDatabase, "$queryRaw" | "$executeRaw">;
 
 // Lock in the same order for a wait, a return and a purge. Keep the ids across cascades. The person's own posts are here
 // too: a purge deletes the reports they made and then their posts, and staff who decide on a post hold it and then close its
-// reports. Staff hold the account before the post as well (`holdTold`).
+// reports. A reply is locked after its talk, everywhere. Staff hold the account before the post as well (`holdTold`).
 async function lockPostsOf(tx: PostTransaction, userId: string) {
   const reviews = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM "PlayerReview" WHERE id IN (
@@ -766,6 +766,7 @@ async function lockPostsOf(tx: PostTransaction, userId: string) {
     SELECT id FROM "Talk" WHERE id IN (
       SELECT "talkId" FROM "TalkLike" WHERE "userId" = ${userId}
       UNION SELECT "talkId" FROM "TalkReply" WHERE "userId" = ${userId}
+      UNION SELECT r."talkId" FROM "TalkLike" l JOIN "TalkReply" r ON r.id = l."replyId" WHERE l."userId" = ${userId}
       UNION SELECT id FROM "Talk" WHERE "userId" = ${userId}
     ) ORDER BY id FOR UPDATE`;
   const replies = await tx.$queryRaw<{ id: string }[]>`
