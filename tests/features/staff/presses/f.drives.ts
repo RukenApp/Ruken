@@ -54,6 +54,11 @@ export const drives: Drive[] = [
     return { params: {}, subject, body, why: body.why, detail: { reason: "threats" } };
   } },
   { ...answering, action: "account.ban", make: async db => ({ ...await asked(db), body: { do: "yes" }, detail: { reason: "threats" } }) },
+  { press: answering.press, limit: answering.limit, room: "ai", action: "ai.limit", make: async db => {
+    const { limitMicros } = await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } }), was = Number(limitMicros) / 10_000, payload = { cents: was + 100, was };
+    const { id } = await db.staffAsk.create({ data: { kind: "ai_limit", why: "It ran out.", payload, askedById: "job-lead", askedAt: new Date() } });
+    return { params: { id }, body: { do: "yes" }, detail: payload };
+  } },
   { ...answering, action: "ask.refuse", make: async db => ({ ...await asked(db), body: { do: "no", why: "A strike is enough." }, why: "A strike is enough." }) },
   { ...answering, action: "ask.take_back", make: async db => ({ ...await asked(db), body: { do: "take-back" } }) },
   { ...looking, action: "appeal.change", make: async db => ({ ...await lookAgain(db), body: { do: "change", why: "It is their own." }, why: "It is their own." }) },

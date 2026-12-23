@@ -137,14 +137,14 @@ export const words = {
     broken: (thing: string) => `${thing} is off`, brokenLine: (time: string, why: string) => `Ruken turned it off at ${time}. ${why}`,
     offLine: (name: string, time: string, why: string) => `${name} turned it off at ${time}: "${why}"`,
     away: {
-      own: (until: string) => `You're away until ${until}`, ownLine: (cover: string) => `${cover} covers your things. Raising the AI limit still waits for you.`,
+      own: (until: string) => `You're away until ${until}`, ownLine: (cover: string) => `${cover} answers day-to-day questions. Child safety, Leads and the AI limit still wait for you.`,
       noCover: "Nobody covers your things. They wait for you.",
-      cover: (owner: string, until: string) => `${owner} is away until ${until}. You cover their things, except raising the AI limit.`,
-      other: (owner: string, until: string, cover: string) => `${owner} is away until ${until}. Ask ${cover}.`,
+      cover: (owner: string, until: string) => `${owner} is away until ${until}. Answer day-to-day questions. Child safety, Leads and the AI limit still wait for them.`,
+      other: (owner: string, until: string, cover: string) => `${owner} is away until ${until}. ${cover} answers day-to-day questions.`,
     },
     signIns: {
       title: "Staff sign-ins since yesterday", none: "Nobody signed in.", line: (name: string, time: string) => `${name} · ${time}`,
-      locked: (name: string) => `${name} typed too many wrong codes, so their staff sign-in is locked for now.`,
+      locked: (name: string, time: string) => `${name} typed too many wrong codes at ${time}. That locks their staff sign-in for 15 minutes.`,
     },
     looks: (name: string, n: number) => `${name} looked at personal details ${n} times in the last hour.`,
     week: { title: "Your first week", line: "Practice on past cases first. Nothing you press in practice is real.", go: "Go on practising" },
@@ -389,6 +389,8 @@ export const words = {
       sign_ups: { ask: (name: string) => `${name} asks: turn new sign-ups back on?`, yes: "Yes, turn it on", no: "No, keep it off" },
       refund: { ask: (name: string, amount: string, about: string) => `${name} asks: refund ${amount} to ${about}?`, yes: "Yes, refund it", no: "No, don't refund it",
         does: "The payment goes back the way they paid. Their membership ends now." },
+      ai_limit: { ask: (name: string, amount: string) => `${name} asks: raise the AI limit to ${amount} a month?`, yes: "Yes, raise it", no: "No, keep the limit",
+        does: "The AI can cost up to that much each month, until you change it." },
     },
     reason: (why: string) => `Their reason: "${why}"`, second: "You're the second person. " + inRecord,
     already: "Someone already asked for this. It waits for a second yes.",
@@ -444,6 +446,7 @@ export const words = {
       child_safety: (name: string | null) => name ?? "a child safety case",
       other: (name: string | null) => name ?? "something",
     },
+    limitOf: (amount: string) => `an AI limit of ${amount}`,
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be
     // "someone who left", so nothing is said to be its own with an 's.
     did: {
@@ -494,6 +497,7 @@ export const words = {
       label: "Monthly limit", close: "Close to the limit", closeLine: "When it runs out, the AI's work goes to people until the owner raises it.",
       reached: "Limit reached", none: "No limit is set, so the AI rests.", ask: "Ask the owner to raise it", asked: "Asked the owner. It shows on the Owner room.",
       raise: "Change the limit", save: "Save the limit", saved: "Saved. It's in the record.", wrong: "Type an amount of money, like 50.", ownerOnly: "Only the owner can change the limit.",
+      higher: "Type more than the limit is now.", askWhy: "Why more?", moved: "The limit changed after they asked. Say no, or set it yourself in Our AI.",
     },
     spot: {
       title: "Check the AI this week", done: (n: number, of: number) => `${n} of ${of} done`,
@@ -521,22 +525,28 @@ export const words = {
     raise: (name: string) => `${name} asks you to raise the AI limit`, raiseLine: "At the limit the AI rests and its work goes to people.",
     lost: (name: string) => `${name} lost their phone`, lostLine: "Check it's them, then reset their code app.", yes: "Say yes", no: "Say no", openPerson: "Open their page",
     saidNo: "Said no. It's in the record.",
+    looks: { title: "Looked at details in the last hour", none: "Nobody did.", line: (n: number) => n === 1 ? "1 time" : `${n} times` },
     who: { title: "Who does what", line: "Anything nobody has is yours.", you: "You", nobody: "Nobody yet, so you", change: "Change", solo: "Every job is yours" },
     hand: {
       title: (room: string) => `Who takes ${room}?`, line: "Giving someone a room changes their job or ticks. You still see everything, and you can take it back any time.",
       add: "Someone new", addLine: "Add them to staff first", go: (name: string) => `Give it to ${name}`, take: "Take it back",
       gave: (room: string, name: string) => `${name} has ${room} now. It's in the record.`,
+      took: (room: string, name: string) => `${name} doesn't have ${room} any more. It's in the record.`,
     },
     away: {
-      title: "I'm away", line: (name: string) => `Things only you can do go to ${name}. Their own asks wait for you.`, noLead: "Add a Lead first, so someone can cover.",
+      title: "I'm away", line: (name: string) => `${name} answers day-to-day questions. Child safety, Leads and the AI limit still wait for you.`, noLead: "Add a Lead first, so someone can cover.",
       from: "From", until: "Until", cover: "Who covers?", save: "Turn away on", on: (until: string, name: string) => `On until ${until} · ${name} covers`,
-      end: "I'm back", saved: "Away is on. It shows on the Desk.", ended: "Welcome back. Away is off.", wrong: "Pick a day after the first one.",
+      later: (from: string, until: string) => `From ${from} until ${until}`, covers: (name: string) => `${name} covers`,
+      end: "I'm back", saved: "Away is on. It shows on the Desk.", ended: "Welcome back. Away is off.",
+      savedLater: (from: string) => `Away starts on ${from}. It shows on the Desk then.`, cancel: "Cancel my time away", cancelled: "Your time away is cancelled.",
+      wrong: "Pick a day after the first one.",
+      pick: "Tap the first day, then the day you're back.", noCover: "Pick who covers.", notLead: "They aren't a Lead at work any more. Pick someone else.",
     },
     services: {
-      title: "What Ruken uses", month: "This month", plan: "Free plan", ai: "AI together", notUsed: "Not used yet",
+      title: "What Ruken uses", month: "This month", set: "Set up", plan: "Free plan", own: "Its bill isn't counted here", ai: "AI together", notUsed: "Not used yet",
       names: {
         cloudflare: "Cloudflare · the site, games and videos", neon: "Neon · where our data lives", twilio: "Twilio · texts", resend: "Resend · emails",
-        github: "GitHub · makers' game files", sentry: "Sentry · finding bugs", posthog: "PostHog · counting visits", coinflow: "Coinflow · payments",
+        github: "GitHub · makers' game files", sentry: "Sentry · finding bugs", posthog: "PostHog · counting visits", didit: "Didit · age checks", coinflow: "Coinflow · payments",
         decisions: "Quick AI calls", writer: "AI writing", pictures: "Picture checks", links: "Link checks", domain: "The ruken.io name",
       },
     },

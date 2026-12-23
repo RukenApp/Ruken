@@ -2,7 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter, type RateLimitResult } from "../../../lib/server/rate-limit.ts";
 import { WAITING } from "../../profiles/profiles.ts";
-import { appendRecord, recordAiCall } from "../../record/record.ts";
+import { appendRecord, recordAiCall, recordLines, type RecordLine } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 import { hiddenPosts } from "./ai.ts";
 
@@ -55,4 +55,42 @@ export const keepQuestion = (by: Presser, call: { at: Date; adapter: string; que
   const aiCallId = await recordAiCall(tx, { ...writer, ...call });
   await appendRecord(tx, { actor: "person", actorId: by.userId, job: by.job, at: call.at, action: "ai.ask", room: "desk", aiCallId });
   return true;
+});
+
+// What the Owner alone is told, and when they are away (staff spec, section 7.3 and decisions 5 and 19).
+
+/** This many looks at personal details in an hour is told to the Owner. A person is stopped at 60. */
+export const MANY_LOOKS = 30;
+/** Every line of these actions since `from`, the newest first. */
+export async function linesSince(actions: string[], from: Date): Promise<RecordLine[]> {
+  const lines: RecordLine[] = [], start = from.toISOString();
+  for (let cursor: string | null = null; ;) {
+    const page: Awaited<ReturnType<typeof recordLines>> = await recordLines({ see: "every", any: { actions }, cursor });
+    lines.push(...page!.lines.filter(({ at }) => at >= start));
+    cursor = page!.next;
+    if (!cursor || page!.lines.at(-1)!.at < start) return lines;
+  }
+}
+
+const LEAD = { job: "lead", endedAt: null, pausedAt: null } as const;
+/** The Owner's time away, unless it is over. `cover` is null once that person is no longer a Lead at work. */
+export async function ownerAway(now: Date) {
+  const db = prisma(), row = await db.staffAway.findFirst({
+    where: { until: { gt: now }, user: { staffMember: { is: { job: "owner", endedAt: null } } } }, include: { user: { select: { name: true } } } });
+  if (!row) return null;
+  const cover = row.coverId && await db.user.findFirst({ where: { id: row.coverId, staffMember: { is: LEAD } }, select: { id: true, name: true } });
+  return { userId: row.userId, name: row.user.name, from: row.fromAt, until: row.until, cover: cover || null };
+}
+
+/** Keeps when the Owner is away and who covers, or with null that they are back. What is so already writes nothing. */
+export const keepAway = (by: Presser, away: { fromAt: Date; until: Date; coverId: string } | null) => prisma().$transaction(async tx => {
+  const { userId } = by;
+  if (!await stillOnStaff(tx, by, away?.coverId ?? userId)) return "missing" as const;
+  if (away && !await tx.staffMember.count({ where: { userId: away.coverId, ...LEAD } })) return "cover" as const;
+  const row = await tx.staffAway.findUnique({ where: { userId } });
+  if (away ? row?.coverId === away.coverId && +row.fromAt === +away.fromAt && +row.until === +away.until : !row) return null;
+  if (away) await tx.staffAway.upsert({ where: { userId }, create: { userId, ...away }, update: away });
+  else await tx.staffAway.delete({ where: { userId } });
+  await appendRecord(tx, { actor: "person", actorId: userId, job: by.job, at: new Date(systemClock.epochMs()), action: "owner.away", room: "owner", detail: { on: !!away } });
+  return null;
 });

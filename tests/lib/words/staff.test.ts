@@ -42,8 +42,16 @@ it("has a word for every name the server keeps", () => {
   ]);
   expect(Object.keys(w.lookAgain.kinds)).toEqual(["game", "page", "photo", "banner", "link", "strike", "hold"]);
   expect(Object.keys(w.setUp.switches)).toEqual(["sign_ups", "new_games", "ai_game_check", "ai_auto_hide"]);
-  expect(Object.keys(w.secondYes.asks)).toEqual(["for_good", "sign_ups", "refund"]);
+  expect(Object.keys(w.secondYes.asks)).toEqual(["for_good", "sign_ups", "refund", "ai_limit"]);
   expect(Object.keys(w.how.first)).toEqual(["games", "reports", "held", "safety", "set_up"]);
+});
+
+it("promises no cover for what waits for the Owner while they are away", () => {
+  const stays = "Child safety, Leads and the AI limit still wait for ";
+  const { away } = w.desk;
+  expect([away.ownLine("Sam"), w.owner.away.line("Sam")]).toEqual(Array(2).fill(`Sam answers day-to-day questions. ${stays}you.`));
+  expect(away.cover("Ava", "January 4")).toBe(`Ava is away until January 4. Answer day-to-day questions. ${stays}them.`);
+  expect(away.other("Ava", "January 4", "Sam")).toBe("Ava is away until January 4. Sam answers day-to-day questions.");
 });
 
 it("uses the drawn words the spec quotes", () => {

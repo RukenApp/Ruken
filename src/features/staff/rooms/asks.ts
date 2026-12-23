@@ -6,12 +6,12 @@ import { GameError } from "../../games/games.ts";
 import { refundsOf } from "../../membership/membership.ts";
 import type { Detail } from "../../record/record.ts";
 import { may, type Power } from "../jobs.ts";
-import { aloneWith, memberThere, namesOf, openAsks, type Ask, type AskTx } from "../repository.ts";
-import type { AskKind, AskSeat, BanAsk, RefundAsk, Waiting } from "./asks.browser.ts";
+import { aloneWith, changeLimit, memberThere, namesOf, openAsks, type Ask, type AskTx } from "../repository.ts";
+import type { AskKind, AskSeat, BanAsk, LimitAsk, RefundAsk, Waiting } from "./asks.browser.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
 import type { Access } from "./shell.ts";
 
-const { account, standing: w, secondYes, refund } = pickStaffWords("en");
+const { account, standing: w, secondYes, refund, ai } = pickStaffWords("en");
 
 /** What a press that needs two people is. */
 interface Kind {
@@ -23,8 +23,8 @@ interface Kind {
   why?: (ask: Ask) => string;
   /** What a yes locks before any account. */
   lock?: (tx: AskTx, about: string) => Promise<void>;
-  /** Does what was asked, last in the answer's transaction. It throws a `GameError` that says why when it can't. */
-  run: (tx: AskTx, ask: Ask, at: Date, root: AppRoot) => Promise<void>;
+  /** Does what was asked, last in the answer's transaction. `by` said yes. It throws a `GameError` that says why when it can't. */
+  run: (tx: AskTx, ask: Ask, at: Date, root: AppRoot, by: string) => Promise<void>;
 }
 
 const strikeReason = ({ payload }: Pick<Ask, "payload">): StrikeReason => STRIKE_REASONS.find(one => one === payload.reason) ?? "other";
@@ -47,6 +47,10 @@ export const KINDS: Record<AskKind, Kind> = {
       if (!await memberThere(tx, ask.about)) throw new GameError(refund.deleted, 409);
       const gone = await refunds.refund(String(ask.payload.payment), ask.id);
       if (gone !== "refunded") throw new GameError(gone === "already" ? refund.already : refund.failed, 409);
+    } },
+  ai_limit: { ask: "set_up", yes: "owner", room: "ai", did: "ai.limit", detail: ({ payload }) => ({ cents: Number(payload.cents), was: Number(payload.was) }),
+    run: async (tx, { payload }, at, _root, by) => {
+      if (!await changeLimit(tx, by, { cents: Number(payload.cents), was: Number(payload.was), at })) throw new GameError(ai.limit.moved, 409);
     } },
 };
 export const kindOf = (kind: string) => Object.hasOwn(KINDS, kind) ? kind as AskKind : null;
@@ -82,3 +86,4 @@ type Who = Pick<Access, "staff" | "userId">;
 export const banAsks = (who: Who, about?: string) => waiting(who, "ban", about, (row, ask): BanAsk => ({ ...row, kind: "ban", reason: strikeReason(ask) }));
 export const refundAsks = (who: Who, about?: string) =>
   waiting(who, "refund", about, (row, ask): RefundAsk => ({ ...row, kind: "refund", reason: refundReason(ask), cents: Number(ask.payload.cents) }));
+export const limitAsks = (who: Who) => waiting(who, "ai_limit", undefined, (row, { payload }): LimitAsk => ({ ...row, kind: "ai_limit", cents: Number(payload.cents) }));

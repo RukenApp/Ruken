@@ -22,7 +22,7 @@ type Person = { id: string; job: Job; ticks: Tick[] };
 const origin = "https://example.test", reason = "other" as const;
 const root = { files: new MemoryFileStore(), auth: { production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
-  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" } };
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, uses: {} };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
 const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000", ASK = "asktoclose00000000000000", LOOK = "asktolookagain0000000000";
@@ -59,8 +59,10 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/child-safety/[id=id]": { params: { id: CASE }, ...owner, press: { do: "report", number: "12345" } },
   "/staff/ai": { jobs: checkers },
   "/api/staff/ai/spot/[id=id]": { params: { id: "seedmodcall0xxxxxxxxxxxx" }, jobs: checkers, press: { agreed: true } },
-  "/api/staff/ai/limit": { jobs: ["owner"], press: { cents: 100_000, was: 500 } },
+  "/api/staff/ai/limit": { ...leads, tick: "set_up", press: { cents: 100_000, was: 500, why: "It ran out." } },
   "/api/staff/ai/ask": { jobs, press: { question: "How many reports are open?" } },
+  "/staff/owner": owner,
+  "/api/staff/owner/away": { ...owner, press: { do: "away", from: "2030-01-01", until: "2030-01-08", cover: "job-lead" } },
   "/staff/set-up": { jobs: ["owner", "lead"], tick: "set_up" },
   "/staff/record": { jobs },
   "/api/staff/record": { jobs, press: { first: "any", last: "any", count: 1 } },
@@ -170,7 +172,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.gameReport.count(), await db.pageReport.count(), await db.pageTakedown.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
     await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
     await db.aiSpotCheck.count(), Number((await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).limitMicros),
-    await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.bannedPhone.count(),
+    await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.staffAway.count(), await db.bannedPhone.count(),
     await db.appeal.findMany({ orderBy: { id: "asc" } }),
   ]);
   const before = await rows();

@@ -17,10 +17,10 @@ async function open(page: Page, name: string, width = 360, height = 640) {
 const spot = (page: Page) => page.locator(`[data-spot="${B}"]`);
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 /** The room with the review answered, or with a limit. */
-const room = ({ agreed = null, limit = 40_000 }: { agreed?: boolean | null; limit?: number }) => ({
+const room = ({ agreed = null, limit = 40_000 }: { agreed?: boolean | null; limit?: number } = {}) => ({
   spots: [{ id: B, at: "2026-12-16T18:00:00Z", agreed, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: "Frog Inn", words: "Free coins", changed: false, href: null } }],
-  rest: { owner: true, limit, spent: 12_050, state: "fine", checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" } },
+  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, state: "fine", checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" } },
 });
 const hidden = (page: Page) => page.evaluate(() => {
   const at = document.activeElement!;
@@ -112,4 +112,30 @@ test("the owner changes the limit, and an amount nobody can read is asked for ag
   await expect(page.locator(".toast")).toContainText("Saved. It's in the record.");
   await expect(press(page, "Change the limit")).toBeFocused();
   expect(sent).toEqual([{ cents: 50_050, was: 40_000 }]);
+});
+
+test("a Lead asks the owner for a higher limit, and can take it back", async ({ page }) => {
+  const sent: unknown[] = [], lead = (asks: object[]) => { const now = room(); return { ...now, rest: { ...now.rest, owner: false, asks } }; };
+  const ask = { id: "ask", kind: "ai_limit", about: { id: "", name: null }, by: "Sam", mine: true, why: "It ran out.", at: "1970-01-01T00:00:00Z", seat: "own", cents: 60_000 };
+  await page.route("**/api/staff/ai/limit", async (route) => { sent.push([route.request().method(), route.request().postDataJSON()]); await route.fulfill({ json: lead([ask]) }); });
+  await page.route("**/api/staff/asks/*", async (route) => { sent.push(route.request().postDataJSON()); await route.fulfill({ json: { standing: null } }); });
+  await open(page, "OurAi lead close to the limit");
+  await press(page, "Ask the owner to raise it").click();
+  const card = page.getByRole("dialog"), send = card.getByRole("button", { name: "Ask the owner to raise it" });
+  await card.getByRole("textbox", { name: "Monthly limit" }).fill("400");
+  await send.click();
+  await expect(card.getByRole("alert")).toHaveText("Type more than the limit is now.");
+  await card.getByRole("textbox", { name: "Monthly limit" }).fill("600");
+  await send.click();
+  await expect(card.getByRole("alert")).toHaveText("Say why first.");
+  await card.getByRole("textbox", { name: "Why more?" }).fill(" It ran out. ");
+  await send.click();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator(".toast")).toContainText("Asked the owner. It shows on the Owner room.");
+  await expect(page.getByText("Sam asks: raise the AI limit to $600.00 a month?")).toBeVisible();
+  await expect(press(page, "Ask the owner to raise it")).toHaveCount(0);
+  await press(page, "Take it back").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Take it back" }).click();
+  await expect(press(page, "Ask the owner to raise it")).toBeFocused();
+  expect(sent).toEqual([["POST", { cents: 60_000, was: 40_000, why: "It ran out." }], { do: "take-back" }]);
 });

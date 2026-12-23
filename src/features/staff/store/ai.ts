@@ -168,13 +168,23 @@ export const keepCheck = (by: Decider, call: SpotCheck, { agreed, why, seed, at 
     return 200;
   });
 
+/** Takes its turn at the limit, so a second change sees the first. Answers whether it is still the one the person saw, in cents. */
+export async function limitIs(tx: Tx, was: number, at: Date): Promise<boolean> {
+  // With no limit yet there is no row to wait for.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('staff:ai-limit', 0))`;
+  await tx.$queryRaw`SELECT month FROM "AiBudget" ORDER BY month DESC LIMIT 1 FOR UPDATE`;
+  return (await aiBudget(at, tx)).limitMicros === was * MICROS_IN_A_CENT;
+}
+/** Changes the limit from the one the person saw, or answers false. */
+export async function changeLimit(tx: Tx, changedById: string, { cents, was, at }: { cents: number; was: number; at: Date }): Promise<boolean> {
+  if (!await limitIs(tx, was, at)) return false;
+  await setAiLimit(tx, { limitMicros: cents * MICROS_IN_A_CENT, changedById, now: at });
+  return true;
+}
 /** Sets what the AI may cost in a month. 409 when the limit is no longer the one the person saw. */
 export const keepLimit = (by: Presser, { cents, was, at }: { cents: number; was: number; at: Date }) => prisma().$transaction(async tx => {
   if (!await stillOnStaff(tx, by)) return 404;
-  // Two changes at once take turns, so the second sees the first.
-  await tx.$queryRaw`SELECT month FROM "AiBudget" ORDER BY month DESC LIMIT 1 FOR UPDATE`;
-  if ((await aiBudget(at, tx)).limitMicros !== was * MICROS_IN_A_CENT) return 409;
-  await setAiLimit(tx, { limitMicros: cents * MICROS_IN_A_CENT, changedById: by.userId, now: at });
+  if (!await changeLimit(tx, by.userId, { cents, was, at })) return 409;
   await appendRecord(tx, { ...byline(by), at, action: "ai.limit", room: "ai", detail: { cents, was } });
   return 200;
 });

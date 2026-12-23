@@ -6,5 +6,5 @@ export const presses: PressRow[] = [
   { press: "PUT /api/staff/switches/[name]", state: NOT_BUILT, lines: {
     "switch.off": "set_up", "switch.on": "set_up",
   } },
-  { press: "PUT /api/staff/owner/away", lines: { "owner.away": "owner" }, state: NOT_BUILT },
+  { press: "PUT /api/staff/owner/away", lines: { "owner.away": "owner" } },
 ];

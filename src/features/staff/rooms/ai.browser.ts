@@ -1,6 +1,7 @@
 import type { Own } from "../../actions/actions.browser.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { AiView } from "../finding.ts";
+import type { LimitAsk } from "./asks.browser.ts";
 
 export { default as AIFinding } from "../AIFinding.svelte";
 export { default as OurAi } from "../OurAi.svelte";
@@ -25,6 +26,8 @@ export interface OurAiView {
   rest: {
     /** The limit can be changed by the person looking. */
     owner: boolean;
+    /** What a Lead asked the Owner for. The Owner has it in their own room. */
+    asks: LimitAsk[]; now: number;
     /** In cents. */
     limit: number; spent: number;
     state: "none" | "reached" | "close" | "fine";

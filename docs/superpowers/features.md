@@ -534,6 +534,8 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/desk.pw.ts` › `the Ask box answers with where it looked`
 - `tests/journeys/staff/desk.pw.ts` › `the Ask box says when the AI is resting`
 - A question about a room somebody can't open is told so before anything is sent, and what the AI is told is kept to the asker's rooms: `tests/features/staff/desk.pg.ts` and `tests/features/staff/ask-rooms.test.ts`. A lost or refused question can be asked again: `tests/stories/desk.pw.ts`.
+- `tests/journeys/staff/set-up.pw.ts` › `the owner sets away mode`
+- The Owner room is the Owner's alone: a Lead's ask for a higher AI limit, lost phones nobody else can reset, who does what, and each outside service as set up or not, never with its key. The Desk tells the Owner about staff sign-ins, lock-outs and anyone at 30 looks at personal details in an hour: `tests/features/staff/owner.pg.ts`. A Lead's ask is held by `tests/features/staff/our-ai.pg.ts`, and giving a room by `tests/stories/owner.pw.ts`.
 - Is everything working says how each part of Ruken is by the kind of service that answers, and never a key: `tests/features/staff/ask-rooms.test.ts`.
 
 ### K. The team
