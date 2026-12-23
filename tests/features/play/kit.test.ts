@@ -78,14 +78,47 @@ it("keeps what the game says until Ruken answers, then sends it in order", () =>
 
 it("never sends more at the start than Ruken takes in a second, and Ruken reads all of it", () => {
   const { kit, posted, load, tell } = open();
-  for (let i = 0; i < 100; i++) kit.earn("award-" + i);
+  for (let i = 0; i < 100; i++) { kit.stat("stat-" + i, i); kit.earn("award-" + i); }
   load();
   kit.onmute(() => {});
   tell({ type: "ruken:mute", muted: false });
-  expect(posted).toHaveLength(20);
+  expect(posted).toHaveLength(40);
   const frame = {} as Window, origin = "https://games.test";
   const bridge = gameBridge(origin, frame);
   for (const data of posted) expect(bridge.read({ source: frame, origin, timeStamp: 0, data })).not.toBeNull();
+});
+
+it("keeps one of each stat, the latest, so a stat on every frame leaves room for the rest", () => {
+  const { kit, posted, load, tell } = open();
+  load();
+  for (let i = 0; i < 100; i++) kit.stat("score", i);
+  kit.stat("best-time", 4213);
+  kit.earn("score");
+  tell({ type: "ruken:mute", muted: false });
+  expect(posted.slice(1)).toEqual([{ ruken: 1, type: "ruken:stat", code: "score", value: 99 },
+    { ruken: 1, type: "ruken:stat", code: "best-time", value: 4213 }, { ruken: 1, type: "ruken:achievement", code: "score" }]);
+  kit.stat("score", 100);
+  kit.stat("score", 101);
+  expect(posted).toHaveLength(6);
+});
+
+it("leaves out a call that names no code or gives no number, and loses nothing else", () => {
+  const { kit, posted, load, tell } = open();
+  const heard: boolean[] = [];
+  kit.onmute(muted => heard.push(muted));
+  load();
+  const wrong = () => {
+    kit.stat("best-time", performance.now as never);
+    kit.stat("best-time", "4213" as never);
+    kit.stat("best-time", undefined as never);
+    for (const call of [kit.earn, kit.event, kit.buy, kit.stat]) for (const code of [() => {}, undefined, 7, {}]) call(code as never, 1);
+  };
+  wrong();
+  kit.earn("coin-keeper");
+  tell({ type: "ruken:mute", muted: true });
+  wrong();
+  expect(posted.slice(1)).toEqual([{ ruken: 1, type: "ruken:achievement", code: "coin-keeper" }]);
+  expect(heard).toEqual([true]);
 });
 
 it("tells the game what changed, once, and tells a late listener what it missed", () => {
@@ -116,6 +149,11 @@ it("knows which extras are owned, from the first list on", () => {
   expect(lists).toEqual([[], ["frog-island"]]);
   expect(kit.owns("frog-island")).toBe(true);
   expect(kit.owns("frog")).toBe(false);
+  // Whatever a game does with its list, now or later, it still owns what it owns.
+  lists.at(-1)!.length = 0;
+  expect(kit.owns("frog-island")).toBe(true);
+  kit.onowned(codes => { codes.length = 0; });
+  expect(kit.owns("frog-island")).toBe(true);
 });
 
 it("does nothing outside Ruken", () => {

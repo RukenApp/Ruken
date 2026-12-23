@@ -11,10 +11,15 @@
   const post = message => window.parent.postMessage({ ruken: 1, ...message }, "*");
 
   function send(message) {
-    if (!inside) return;
-    if (!waiting) post(message);
-    // Ruken takes 20 messages a second, and up to two of the first are ours.
-    else if (waiting.length < 18) waiting.push(message);
+    const isStat = message.type === "ruken:stat";
+    // Ruken reads nothing else, and a value that can't be posted would throw.
+    if (!inside || typeof message.code !== "string" || (isStat && typeof message.value !== "number")) return;
+    if (!waiting) return post(message);
+    // A stat sent on every frame waits once, as its latest value.
+    const same = waiting.findIndex(kept => isStat && kept.type === message.type && kept.code === message.code);
+    if (same >= 0) waiting[same] = message;
+    // Ruken takes 20 stats a second and 20 of the rest, and up to two of the rest are ours.
+    else if (waiting.filter(kept => (kept.type === "ruken:stat") === isStat).length < (isStat ? 20 : 18)) waiting.push(message);
   }
 
   function ready() {
@@ -22,16 +27,19 @@
     post({ type: "ruken:ready", sound: toldSound });
   }
 
+  // The game gets its own copy of a list, so nothing it does to one changes what it owns.
+  const hear = name => calls[name]?.(Array.isArray(now[name]) ? [...now[name]] : now[name]);
+
   function change(name, value) {
     if (JSON.stringify(now[name]) === JSON.stringify(value)) return;
     now[name] = value;
-    calls[name]?.(value);
+    hear(name);
   }
 
   // A function handed over late hears at once what it missed.
   const on = name => call => {
     calls[name] = call;
-    if (now[name]) call(now[name]);
+    if (now[name]) hear(name);
     if (name === "mute" && toldSound === false) ready();
   };
 

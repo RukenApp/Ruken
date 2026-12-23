@@ -57,3 +57,14 @@ it("drops anything past 20 messages in one second, and counts nothing that isn't
   expect(read(earn, 1001)).toBeNull();
   expect(read(earn, 1010)).not.toBeNull();
 });
+
+it("counts stats apart, so a stat on every frame holds nothing else back, and 40 is the most in all", () => {
+  const { read } = open();
+  const stat = { type: "ruken:stat", code: "best-time", value: 1 };
+  const rest = [{ type: "ruken:ready", sound: true }, { type: "ruken:achievement", code: "coin-keeper" },
+    { type: "ruken:event", code: "level-3-done" }, { type: "ruken:buy", code: "frog-island" }];
+  const through = (messages: object[]) => messages.filter(message => read(message, 500)).length;
+  expect(through(Array.from({ length: 60 }, () => stat))).toBe(20);
+  expect(through(Array.from({ length: 60 }, (_, i) => rest[i % 4]!))).toBe(20);
+  expect(through([stat, ...rest])).toBe(0);
+});

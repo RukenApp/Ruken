@@ -585,6 +585,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - A game's one script line gives it Sound, Pause and Restart: `tests/journeys/store/kit.pw.ts` › `a game loads the kit from Ruken's address and its Sound button works`
 - `tests/journeys/store/kit.pw.ts` › `a game that never took sound shows no Sound button`
+- `tests/journeys/store/kit.pw.ts` › `a game made without the kit still has its Sound button, and is told only what changed`
+- `tests/journeys/store/kit.pw.ts` › `a game that says too much at once is heard 20 times`
 - `tests/journeys/store/kit.pw.ts` › `a game still plays when the kit can't be loaded`
 - What a game may say to Ruken, how often, and what is dropped: `tests/features/play/bridge.test.ts`. The kit itself, in Ruken and outside it: `tests/features/play/kit.test.ts`.
 - The file check lets the kit's own address through and no other: `tests/features/gamefiles/scan.test.ts`.

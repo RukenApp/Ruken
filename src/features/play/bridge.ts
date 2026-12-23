@@ -14,6 +14,7 @@ export type GameCommand =
 const CODE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CODE_MOST = 40;
 const STAT_MOST = 1_000_000_000;
+// Of stats, and again of everything else: never more than 40 in all.
 const MOST_A_SECOND = 20;
 
 function parse(data: unknown): GameMessage | null {
@@ -37,19 +38,21 @@ function parse(data: unknown): GameMessage | null {
   }
 }
 
-/** Keep one for as long as the frame lives: it counts what the game sends. */
+/** Keep one for as long as the frame lives: it counts what the game sends. Stats have a count of their own, so a game that
+ * sends one on every frame still gets the rest through. */
 export function gameBridge(frameUrl: string, frame: Window) {
   const origin = new URL(frameUrl).origin;
   if (origin === "null") throw new Error("A game needs its own origin.");
-  let recent: number[] = [];
+  const recent = { stats: [] as number[], rest: [] as number[] };
   return {
     read(event: Pick<MessageEvent<unknown>, "origin" | "source" | "data" | "timeStamp">): GameMessage | null {
       if (event.origin !== origin || !frame || event.source !== frame) return null;
       const message = parse(event.data);
       if (!message) return null;
-      recent = recent.filter(at => event.timeStamp - at < 1000);
-      if (recent.length >= MOST_A_SECOND) return null;
-      recent.push(event.timeStamp);
+      const kind = message.type === "ruken:stat" ? "stats" : "rest";
+      recent[kind] = recent[kind].filter(at => event.timeStamp - at < 1000);
+      if (recent[kind].length >= MOST_A_SECOND) return null;
+      recent[kind].push(event.timeStamp);
       return message;
     },
     send(command: GameCommand) {

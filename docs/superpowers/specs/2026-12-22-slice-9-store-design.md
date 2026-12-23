@@ -271,7 +271,7 @@ It sends `ruken:ready` once the page is read (`DOMContentLoaded`), after the gam
 
 **If the kit doesn't load, the game still runs.** Offline or blocked, `ruken` does not exist, and a bare `ruken.earn()` would stop the game. So every guide line is written `window.ruken?.earn("coin-keeper")`, for every call above, and the script line goes before the game's own script. The sample game is written the same way.
 
-A call before Ruken answers is kept and sent after: the first 18, so that they and the kit's own ready messages stay within 20 a second. **Ruken's answer is the first message it sends the game.** On `main` a ready message got none unless the sound was off or the game paused, so the play screen now answers every ready that carries `sound` with `ruken:mute` and the sound as it is; the kit tells the game only what changed. A game with no kit gets no new message. The staff's case frame sends nothing yet, so there the calls stay in the frame until M1 sends `ruken:owned`. Outside Ruken every call does nothing and `owns` is false, so a game still runs from a maker's own folder. The address never changes and its messages stay version `ruken: 1`; a new kit must keep every old call working.
+A call before Ruken answers is kept and sent after: the first 18, so that they and the kit's own ready messages stay within 20 a second, and apart from them 20 stats. A kept stat takes the place of an earlier one with the same code, so only the latest is sent and a stat on every frame fills one place. A call whose code isn't a string, or whose stat isn't a number, does nothing. `onowned` hands the game a copy of the list, so nothing it does to it changes what `owns` says. **Ruken's answer is the first message it sends the game.** On `main` a ready message got none unless the sound was off or the game paused, so the play screen now answers every ready that carries `sound` with `ruken:mute` and the sound as it is; the kit tells the game only what changed. A game with no kit gets no new message. The staff's case frame sends nothing yet, so there the calls stay in the frame until M1 sends `ruken:owned`. Outside Ruken every call does nothing and `owns` is false, so a game still runs from a maker's own folder. The address never changes and its messages stay version `ruken: 1`; a new kit must keep every old call working.
 
 It posts to `window.parent` with the target `*` and accepts only messages whose `source` is `window.parent`. That is safe because the gate's `frame-ancestors` lets only Ruken hold a game, and because a message holds only codes and numbers.
 
@@ -287,7 +287,7 @@ It posts to `window.parent` with the target `*` and accepts only messages whose 
 | `ruken:event` | `code` | | |
 | `ruken:buy` | `code` | | |
 
-A code is `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 40 letters (`src/features/games/codes.ts`, new, shared by the makers' forms and the server). B1 writes that file beside Unit C, so the bridge has its own copy of the shape until F, the first unit on top of both, has it use the shared one. A stat is a whole number between −1,000,000,000 and 1,000,000,000. The page drops anything past 20 messages in any one second. Only messages of the shapes above are counted, so a game's own messages to the page around it change nothing. The count belongs to the bridge, so the frame keeps one bridge for as long as it lives.
+A code is `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 40 letters (`src/features/games/codes.ts`, new, shared by the makers' forms and the server). B1 writes that file beside Unit C, so the bridge has its own copy of the shape until F, the first unit on top of both, has it use the shared one. A stat is a whole number between −1,000,000,000 and 1,000,000,000. In any one second the page takes at most 20 stats and at most 20 of everything else, so never more than 40, and drops the rest. Stats are counted apart so that a game that sends one on every frame still gets its achievements through. Only messages of the shapes above are counted, so a game's own messages to the page around it change nothing. The count belongs to the bridge, so the frame keeps one bridge for as long as it lives.
 
 **That is all a game ever gets back**: codes of its own extras, and whether the card is open. No name, id, age, country, price paid or achievement list; and no answer to a report, so a game cannot learn whether anyone is signed in or which codes exist.
 
@@ -325,7 +325,7 @@ A maker lists what a game may report: a stat (`Best time`, lower or higher is be
 
 ### 4.7 The kit in the file check and in tests
 
-- **The file check knows the kit.** `scan.ts` ignores exactly `https://ruken.io/kit.js`, as a whole address. Any other address on that host, `http`, a longer path or a query is flagged as before (decision 29). A game that says it plays offline can say so truthfully with the kit in it, because it runs without it.
+- **The file check knows the kit.** `scan.ts` ignores exactly `https://ruken.io/kit.js`, as a whole address: in quotes it ends at the quote that opened it, and without them at a space or `>`. Any other address on that host, `http`, a longer path or a query is flagged as before (decision 29). A game that says it plays offline can say so truthfully with the kit in it, because it runs without it.
 - **The sample game** carries the real script line, as a maker's would. `previewFile()` swaps that line for the text of `static/kit.js`, so a preview, the seed and every test play this branch's kit and not the one that is live. `local-gate.ts` compares with `previewFile()` instead of the file on disk.
 - **One journey keeps the real line**: it puts the line back as the page is served and answers `https://ruken.io/kit.js` from `static/kit.js`. Another puts it back and refuses the address, and the game still plays. No test reaches ruken.io.
 
@@ -627,13 +627,13 @@ Each rule has a mutation that makes it fail.
 | Page | Today | Limit | How |
 |---|---|---|---|
 | `/feed` first load | about 126,700 B | 128,000 B (`FEED_SCRIPT_LIMIT`, unchanged); no unit of this slice takes it past 127,000 B | Rule 2. The unit prints the number; the expected change is 0 B |
-| `/g/[slug]` first load | 214,765 B | **218,000 B** | The tile and its words only. The store page is its own route; the buy card loads on the tap |
-| `/play/[slug]` first load | 183,331 B | **186,000 B** | The bridge, the note and the reporter only. Extras and the buy card load on the tap |
+| `/g/[slug]` first load | 189,889 B | **193,189 B** | The tile and its words only. The store page is its own route; the buy card loads on the tap |
+| `/play/[slug]` first load | 160,673 B | **163,373 B** | The bridge, the note and the reporter only. Extras and the buy card load on the tap |
 | `/kit.js` | — | **2,048 B** gzip | Unit test |
 | Time to a playable game | — | no request added before the frame's address is known | The owned codes are streamed |
 | Game page server work | — | one query, beside the others; none while buying is `off` | `.pg.ts` counts queries |
 
-`tests/journeys/site/store-budget.pw.ts` (new) measures the two pages as `feed-budget.pw.ts` measures the feed. The numbers above come from the build's import graph, and `/feed` has lost about 26,000 B since, so the two above are certainly out of date. Unit C's test prints the browser's reading; before C merges, its two limits become the reading on `main` plus 3,300 B for the game page and 2,700 B for play, here too.
+`tests/journeys/site/store-budget.pw.ts` (new) measures the two pages as `feed-budget.pw.ts` measures the feed. Its two numbers above are the browser's reading on `main` at `45a79036`, before any of this slice, and its two limits are that reading plus 3,300 B for the game page and 2,700 B for play. The sizes under the facts at the top are older and come from the build's import graph.
 
 ## 11. Acceptance criteria
 
@@ -848,7 +848,7 @@ Under `## Store (slice 9)`:
 - the store: `tests/journeys/store/store.pw.ts` › `a game's extras and season pass show with their prices`, `a season that ended says so`
 - buying: `tests/journeys/store/buy.pw.ts` › `a member buys an extra once`, `a declined card takes nothing and can be tried again`, `a signed-out person signs in and comes back to the store`, `an extra is bought with keys alone`, `an extra is bought with a gamepad`
 - playing: `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`, `a game opens the buy card and only the person can pay`
-- the kit: `tests/journeys/store/kit.pw.ts` › `a game loads the kit from Ruken's address and its Sound button works`, `a game that never took sound shows no Sound button`, `a game still plays when the kit can't be loaded`
+- the kit: `tests/journeys/store/kit.pw.ts` › `a game loads the kit from Ruken's address and its Sound button works`, `a game that never took sound shows no Sound button`, `a game made without the kit still has its Sound button, and is told only what changed`, `a game that says too much at once is heard 20 times`, `a game still plays when the kit can't be loaded`
 - achievements: `tests/journeys/store/achievements.pw.ts` › `a game reports an achievement and the note shows once`, `a retired achievement stays with those who earned it`
 - what you own: `tests/journeys/you/owned.pw.ts` › `what you own stays after a game leaves Ruken`
 - membership: `tests/journeys/store/membership.pw.ts` › `a member cancels and joins again`, `a paid member keeps their membership`, `a membership payment is refunded and extras stay`
