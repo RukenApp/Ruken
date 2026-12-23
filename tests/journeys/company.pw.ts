@@ -67,13 +67,16 @@ test("a stranger reads what Ruken is on About's own page, and goes to see the ga
   await expect(link(page, w.about.seeCode)).toHaveAttribute("href", w.about.github);
   await expect(link(page, w.join)).toHaveAttribute("href", "/join");
   await picturesLoad(page);
+  const games = await link(page, w.see).evaluateAll(all => all.map(a => a.getAttribute("href")));
+  expect(games).toEqual(["/feed", "/feed"]);
   await link(page, w.see).first().click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/feed");
 });
 
 test("a reader opens a post from News, and goes back to the list", async ({ page }) => {
   await open(page, NEWS, w.news.title);
   await expect(body(page).locator("li h2")).toHaveText(newestFirst.map(id => w.news.posts[id].title));
+  await expect(link(page, w.see)).toHaveAttribute("href", "/feed");
   await expect(body(page).locator("li time")).toHaveText(newestFirst.map(id => dayOf(id, "en")));
   for (const id of newestFirst) {
     const post = w.news.posts[id];

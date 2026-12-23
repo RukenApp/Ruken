@@ -13,7 +13,7 @@
   let { signedIn, aiFirst = aiLooksFirst }: { signedIn: boolean; aiFirst?: boolean } = $props();
   const words = pickCompanyWords(getWords().locale);
   const { about: w, looks } = words;
-  const games: MenuLink = { label: words.see, href: "/" };
+  const games: MenuLink = { label: words.see, href: "/feed" };
 </script>
 
 <div class="read" data-state="ready">

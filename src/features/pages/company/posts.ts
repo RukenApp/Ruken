@@ -15,7 +15,7 @@ interface Post {
 
 export const posts: Readonly<Record<PostId, Post>> = {
   friends: { on: "2026-12-21", main: "/make/page" },
-  open: { on: "2026-12-20", main: "/", more: "/how-we-choose", pictured: true },
+  open: { on: "2026-12-20", main: "/feed", more: "/how-we-choose", pictured: true },
   studio: { on: "2026-12-20", main: "/make", more: "/help/get-your-game-on-ruken" },
 };
 
