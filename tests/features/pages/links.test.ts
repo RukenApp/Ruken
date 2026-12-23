@@ -7,7 +7,7 @@ import { createFeedService } from "../../../src/features/feed/service.ts";
 import { wall } from "../../../src/features/pages/landing/wall.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
-const folders = ["site", "legal", "help"].map(name => "src/lib/words/" + name);
+const folders = ["site", "legal", "help", "public"].map(name => "src/lib/words/" + name);
 function sources(dir: string) {
   return readdirSync(dir, { recursive: true, encoding: "utf8" })
     .filter(file => /\.(ts|svelte)$/.test(file))
@@ -30,7 +30,7 @@ test("every public page link has a destination, including Help's matched routes"
     const id = path.split("/").at(-1)!;
     const route = path.startsWith("/help/topic/") && topic(id) ? "/help/topic/[topic=topic]"
       : path.startsWith("/help/") && article(id) ? "/help/[article=article]" : path;
-    expect(existsSync(join("src/routes", route, "+page.svelte")), path).toBe(true);
+    expect(["src/routes", "src/routes/(public)"].some(dir => existsSync(join(dir, route, "+page.svelte"))), path).toBe(true);
   }
 });
 

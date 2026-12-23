@@ -71,6 +71,7 @@
     },
     back,
     retry: () => watch.retry(),
+    language: () => (language = true),
     capture,
   });
   // A reading page (Privacy, Cookies) says `menu: false` from its load: it has only the top row and its words, with
@@ -81,7 +82,8 @@
     : /^\/(me|settings)(\/|$)/.test(page.url.pathname) ? "you"
     : /^\/(studio|make)(\/|$)/.test(page.url.pathname) ? "studio" : undefined);
   // The gamepad help card, opened by the pad's middle button or Gamepad help in the top row (owner 2026-12-06 00:28
-  // UTC), labels what the pad does on every page; the back triggers move along the menu bar only where there is one.
+  // UTC), labels what the pad does on every page; the back triggers move along the menu bar only where there is one, or where the page
+  // draws a menu of its own (`sideMenu`: the public pages).
   const padJobs = $derived(
     (
       [
@@ -90,7 +92,7 @@
         "choose",
         "back",
         ...(fullBleed ? (["tabs"] as const) : []),
-        ...(menu ? (["menu-l", "menu-r"] as const) : []),
+        ...(menu || page.data.sideMenu === true ? (["menu-l", "menu-r"] as const) : []),
         "help",
       ] as const
     ).map((job) => ({
