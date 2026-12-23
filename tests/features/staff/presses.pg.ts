@@ -23,7 +23,7 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
   drives.push(...(await import(new URL(file, folder).href)).drives);
 
 const origin = "https://example.test", jobs = POWERS.every_job;
-const root = { files: new MemoryFileStore(), auth: { baseURL: origin, secret: "test", production: false }, play: {
+const root = { files: new MemoryFileStore(), auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
 
 /** Every row of every table, but the counters a limit keeps, which count a refused press too. */

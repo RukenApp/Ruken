@@ -456,13 +456,14 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 
 ### F. Strikes, suspensions and look again
 
-- `tests/features/staff/standing.pg.ts` holds the steps (a warning, 7 days off, 30 days off), who may give, suspend and lift, that a press sent twice counts once, and that each one is in the record. A 4th strike and the three reasons that close an account wait for the second yes.
+- `tests/features/staff/standing.pg.ts` holds the steps (a warning, 7 days off, 30 days off), who may give, suspend and lift, that a press sent twice counts once, and that each one is in the record. A 4th strike, fraud, threats and harming a child go to gone for good.
 - A suspended account is shut out at every door: `tests/features/staff/gate.pg.ts` for the site, the staff rooms and their sessions, `tests/features/accounts/computer-keys.pg.ts` for linked computers, and `tests/api/v1-cli.pg.ts` for every CLI address.
 - `tests/journeys/staff/standing.pw.ts` › `a second strike pauses the account`
 - `tests/journeys/staff/standing.pw.ts` › `a paused member sees only the paused page`
 - `tests/journeys/staff/standing.pw.ts` › `a page open since before the pause goes to the paused page when it is saved`
 - `tests/journeys/staff/standing.pw.ts` › `a card left open shows what someone else did, and the next press is about that`
 - `tests/journeys/staff/standing.pw.ts` › `a hold is lifted`
+- `tests/features/staff/bans.pg.ts` holds gone for good: who may ask and who may answer, that it signs the person out everywhere, that the number is kept only as a keyed hash, that a banned number is told what one with an account is told, and that a deletion doesn't undo it.
 - On a short sideways phone the card's buttons stay clear of Close, and what a gamepad types shows: `tests/stories/pad.pw.ts`.
 - A game open since before the pause stops counting play: `tests/features/play/sessions.pg.ts`.
 

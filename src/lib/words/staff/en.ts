@@ -271,7 +271,7 @@ export const words = {
     lift: "Lift it", liftAll: "Lift them all", lifting: (n: number) => n === 1 ? "Lift this suspension?" : `Lift ${n} suspensions?`, liftLine: "They can use their account again right away. Any strike stays.",
     liftWhy: "Say why, for staff. " + inRecord, keep: "Keep it", liftDone: "Lifted. We told them.",
     leadsOnly: "Only a Lead or the owner can lift a suspension.",
-    last: "They have 3 strikes. That's the most we can give.",
+    last: "They have 3 strikes, so the next step is gone for good.",
     changed: "Someone changed this while you had it open. This is how it is now.",
     leaving: "They asked to delete their account, so there's nothing to do here.",
     ban: "Gone for good", banning: (name: string) => `Close ${name}'s account for good?`,
@@ -341,7 +341,8 @@ export const words = {
     reason: (why: string) => `Their reason: "${why}"`, second: "You're the second person. " + inRecord,
     waiting: "Waiting for a second person to say yes.", takeBack: "Take it back", takenBack: "Taken back. Nothing changed.",
     yes: (name: string) => `${name} said yes`, no: (name: string) => `${name} said no`, whyNo: "Why not?", refused: "You said no. Nothing changed.",
-    own: "You asked for this, so someone else has to answer.", notYours: "Your job can't answer this one.", answered: "Someone already answered this.",
+    already: "Someone already asked for this. It waits for a second yes.",
+    own: "You asked for this, so someone else has to answer.", deleted: "That account was deleted, so there's nothing to close.", notYours: "Your job can't answer this one.", answered: "Someone already answered this.",
     solo: "It's just you, so your yes is enough. The record marks it \"done alone\".",
   },
   // The refund rule. A refund past the first in 12 months asks Money.

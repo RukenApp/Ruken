@@ -1,4 +1,5 @@
 import type { Step, StrikeReason } from "../../accounts/accounts.browser.ts";
+import type { AskRow } from "./asks.browser.ts";
 
 /** What staff can add to a strike, and what they must say to lift a suspension. Both go in the record. */
 export const STRIKE_NOTE_LONGEST = 300;
@@ -17,8 +18,17 @@ export interface Standing {
   holds: HoldRow[];
   /** The running suspension that ends last. A lift ends every one whose state is `now`, and names them all. */
   hold: HoldRow | null;
+  /** The ask to close it for good that waits, for someone who may ask or answer. */
+  ask: AskRow | null;
+  /**
+   * What `Gone for good` does for this person: it asks a second person, or their own yes is enough because nobody else could
+   * answer. Null when they can't ask now.
+   */
+  bans: "ask" | "alone" | null;
 }
 /** What a press on it answers. `until` is when the person can come back, or null when nothing stops them. */
 export interface Decided { until: string | null; standing: Standing }
 /** A press that was refused because of how the account stands now. */
 export interface Refused { says: string; standing: Standing }
+/** What an ask or an answer to one answers. `standing` is null for someone who can't open the account's strikes. */
+export interface Asked { standing: Standing | null }

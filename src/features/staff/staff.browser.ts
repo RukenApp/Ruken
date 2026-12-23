@@ -4,6 +4,7 @@ export * from "./rooms/games.browser.ts";
 export * from "./rooms/reports.browser.ts";
 export * from "./rooms/held.browser.ts";
 export * from "./rooms/safety.browser.ts";
+export * from "./rooms/asks.browser.ts";
 export * from "./rooms/record.browser.ts";
 export * from "./rooms/find.browser.ts";
 export * from "./rooms/desk.browser.ts";

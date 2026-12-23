@@ -70,7 +70,7 @@ export async function accountRoom(access: Access, id: string): Promise<AccountVi
     games: account.games.map(({ id, name, slug, state }) => ({ id, name, state,
       // The case screen has no page for a game nobody has sent, or one that was taken down.
       href: checks && state !== "draft" && state !== "taken_down" ? `${roomAddress("games")}/${slug}` : state === "live" ? "/g/" + slug : null })),
-    standing: await standingOf(id), strikes: can("reports"), lifts: can("lift"),
+    standing: await standingOf(access, id), strikes: can("reports"), lifts: can("lift"),
     decide: can("reports") ? roomAddress("reports") : null,
     happened: record!.lines.map(({ id, action, actorName, at }) => ({ id, action, by: actorName, at })),
   };

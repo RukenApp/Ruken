@@ -8,6 +8,14 @@ const member = async (db: Db) => {
   await db.user.create({ data: { id, name: "Pebble", email: id + "@example.test" } });
   return { params: { id }, subject: { kind: "account", id } };
 };
+/** An ask to close a new account for good, by someone the yes and the no can come after. */
+const answering = { press: "PUT /api/staff/asks/[id=id]", room: "safety", limit: "api:staff:standing:" } as const;
+const asked = async (db: Db) => {
+  const { subject } = await member(db);
+  const { id } = await db.staffAsk.create({ data: { kind: "ban", subjectKind: "account", subjectId: subject.id, why: "They keep doing it.",
+    payload: { reason: "threats", first: null }, askedById: "job-checker", askedAt: new Date() } });
+  return { params: { id }, subject };
+};
 
 /** Unit F's presses. */
 export const drives: Drive[] = [
@@ -23,4 +31,11 @@ export const drives: Drive[] = [
     const body = { do: "lift", holds: [id], why: "It was a mix-up." };
     return { ...about, body, stale: { ...body, holds: ["another"] }, why: body.why };
   } },
+  { press: "POST /api/staff/asks", room: "safety", limit: "api:staff:standing:", action: "ask.make", make: async db => {
+    const { subject } = await member(db), body = { kind: "ban", account: subject.id, reason: "threats", why: "Said where someone lives." };
+    return { params: {}, subject, body, why: body.why, detail: { reason: "threats" } };
+  } },
+  { ...answering, action: "account.ban", make: async db => ({ ...await asked(db), body: { do: "yes" }, detail: { reason: "threats" } }) },
+  { ...answering, action: "ask.refuse", make: async db => ({ ...await asked(db), body: { do: "no", why: "A strike is enough." }, why: "A strike is enough." }) },
+  { ...answering, action: "ask.take_back", make: async db => ({ ...await asked(db), body: { do: "take-back" } }) },
 ];
