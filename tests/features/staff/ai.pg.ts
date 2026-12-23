@@ -152,6 +152,7 @@ it("asks about no more games once their check is turned off while it looks", asy
   await checkGames(true);
   await look();
   expect(asked.slice(6).map(({ purpose }) => purpose)).toContain("game");
+  await db.playerReview.deleteMany({ where: { userId: { startsWith: "early" } } });
   await db.user.deleteMany({ where: { id: { startsWith: "early" } } });
 });
 

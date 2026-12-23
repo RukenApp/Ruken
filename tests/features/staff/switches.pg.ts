@@ -59,8 +59,7 @@ beforeEach(async () => {
 });
 
 it("has every switch on until someone turns it off, and says who did, when and why", async () => {
-  expect((await room()).switches.map(({ name, off }) => [name, off])).toEqual(
-    ["sign_ups", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"].map(name => [name, null]));
+  expect((await room()).switches).toEqual((["sign_ups", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"] as const).map(name => ({ name, off: null })));
   for (const [name, body, why] of [["ai_send_back", { off: true, reason: "broken" }, "Something is broken"], ["ai_auto_hide", { off: true, reason: "other", why: " It hid a joke. " }, "It hid a joke."]] as const) {
     const { switches } = await (await press(name, body)).json() as SetUpView;
     expect(switches.find(one => one.name === name)!.off).toEqual({ at: expect.any(String), by: "lead", why });
