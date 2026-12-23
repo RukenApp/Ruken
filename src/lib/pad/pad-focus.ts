@@ -368,14 +368,15 @@ export function startPad(options: PadOptions): () => void {
       return { left, top, right, bottom: holds ? top : bottom };
     };
     const layer = pinnedIn(from);
+    const box = from.getBoundingClientRect();
     const shown = others.filter((control) => {
       // One under a message at the foot is next too when scrolling brings it out, so the move doesn't skip it.
       if (!onScreen(control) && (layer !== null || !clearable(control))) return false;
       if (layer === null || way === "up" || way === "down") return true;
       const other = pinnedIn(control);
-      return other === null || other === layer;
+      // From one pinned part, only to another that stands in the same row: the menu, and a long page's list beside it.
+      return other === null || other === layer || inRow(box, place(control));
     });
-    const box = from.getBoundingClientRect();
     let index = nextBox(
       box,
       shown.map(place),
