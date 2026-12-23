@@ -26,7 +26,7 @@ export function api<Event extends RequestEvent>(handler: (event: Event) => Promi
     let response: Response;
     try {
       // Reject malformed path parameters before even looking up a computer key.
-      const { game, shape, n, part, handle, id, review, talk, thread } = event.params;
+      const { game, shape, n, part, handle, id, review, talk, thread, message } = event.params;
       if ((game !== undefined && slugProblem(game)) ||
           (shape !== undefined && shape !== "upright" && shape !== "wide") ||
           (part !== undefined && !["age", "upright", "wide"].includes(part)) ||
@@ -34,6 +34,7 @@ export function api<Event extends RequestEvent>(handler: (event: Event) => Promi
           (handle !== undefined && !validHandle(handle)) ||
           (review !== undefined && !match(review)) ||
           (thread !== undefined && !match(thread)) ||
+          (message !== undefined && !match(message)) ||
           (talk !== undefined && !match(talk)) ||
           (id !== undefined && !itemId.test(id)))
         throw new GameError("We can't find that game.", 404);

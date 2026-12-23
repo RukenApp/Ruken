@@ -27,6 +27,7 @@
   const { locale } = getWords();
   const staff = pickStaffWords(locale), { queue: w, shell } = staff, help = pickGetHelpWords(locale).report.reasons;
   const notes = { done: "", gone: staff.held.gone, changed: w.again, limited: shell.limited, failed: staff.failed };
+  const isHelp = (kind: ReportRow["kind"]) => kind === "maker" || kind === "player";
   const keyOf = ({ kind, id }: Pick<ReportRow, "kind" | "id">) => kind + "/" + id;
 
   const start = untrack(() => ({ view, sample }));
@@ -53,7 +54,7 @@
 
   /** The reasons that say the same for every one of these. Each kind keeps a list of its own, and a game's is typed. */
   function sharedReasons(about: ReportRow[]) {
-    const lists = about.map(({ kind }) => choicesOf(kind === "page" ? pageReasons(locale) : kind === "maker" ? help : staff.reasons));
+    const lists = about.map(({ kind }) => choicesOf(kind === "page" ? pageReasons(locale) : isHelp(kind) ? help : staff.reasons));
     return (lists[0] ?? []).filter(({ value, title }) => lists.every(list => list.some(reason => reason.value === value && reason.title === title)));
   }
   const title = ({ title }: ReportRow) => typeof title === "string" ? title : staff.stars(title.stars);
@@ -63,14 +64,14 @@
       taken && (taken.you ? w.taken : w.looking(taken.name ?? shell.left))].filter(Boolean).join(" · ");
   }
   const address = ({ kind, id }: ReportRow) => "/staff/reports/" +
-    (kind === "game" ? id : kind === "page" ? "page/" + id : kind === "maker" ? "help/" + id : "post/" + kind + "/" + id);
+    (kind === "game" ? id : kind === "page" ? "page/" + id : isHelp(kind) ? "help/" + id : "post/" + kind + "/" + id);
 
   async function post(row: ReportRow, go: Go, reason: string): Promise<Result> {
     const { kind, id, version } = row, down = go === "down", leave = down ? "take-down" : "leave-up";
     const [path, body] = go === "take" ? ["reports", { kind, id }]
       : kind === "game" ? ["reports/" + id, { do: leave, version }]
       : kind === "page" ? ["reports/page/" + id, { do: leave, version, ...down && { reason } }]
-      : kind === "maker" ? ["help/" + id, { decision: down ? "take_down" : "leave", ...down && { reason } }]
+      : isHelp(kind) ? ["help/" + id, { decision: down ? "take_down" : "leave", ...down && { reason } }]
       : ["posts/" + kind + "/" + id, { action: leave, reason: down ? reason : null, version }];
     try {
       const { status } = await send("/api/staff/" + path, { method: "POST", id: crypto.randomUUID(), body },
@@ -163,7 +164,8 @@
 {#if ask}
   {@const go = ask}
   <ReasonCard title={go === "leave" ? shell.sure : staff.reason} onclose={close} onpick={reason => run(go, chosen, reason)}
-    lines={[w.picked(chosen.length), ...go === "down" && chosen.some(({ kind }) => kind === "page") ? [w.ownersSee] : [], w.eachLine]} go={go === "leave" ? leaveWord : downWord} reasons={go === "down" ? reasons : undefined} />
+    lines={[w.picked(chosen.length), ...go === "down" && chosen.some(({ kind }) => kind === "page") ? [w.ownersSee] : [],
+      ...go === "down" && chosen.some(({ kind }) => kind === "player") ? [staff.messageCase.downLine] : [], w.eachLine]} go={go === "leave" ? leaveWord : downWord} reasons={go === "down" ? reasons : undefined} />
 {/if}
 {#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place={chosen.length ? "top" : "bottom"} onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}
 

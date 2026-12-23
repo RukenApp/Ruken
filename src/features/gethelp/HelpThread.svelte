@@ -102,7 +102,8 @@
         <article class:mine={!message.fromMaker}>
           {#if message.fromMaker && thread.photo}<Face src={thread.photo} name="" size="small" />{/if}
           <small>{message.fromMaker ? maker : copy.chat.you} · <time datetime={message.madeAt.toISOString()}>{ago(now - message.madeAt.getTime())}</time></small>
-          <p>{message.hidden ? t.hidden : message.words}</p>
+          {#if message.hidden}<p>{message.fromMaker ? t.hidden : t.hiddenMessage}</p>{/if}
+          {#if message.words !== null}<p>{message.words}</p>{/if}
           {#if message.fromMaker && !message.hidden}
             <Button variant="link" onclick={event => openReport(event, message.id)}>{t.report}</Button>
           {/if}
@@ -140,7 +141,7 @@
     {/if}
   </div>
   {#if target}
-    <HelpReport messageId={target} {reported} failed={start === "report-failed"} onclose={closeReport} onsent={() => reported = true} />
+    <HelpReport to="help/messages/{target}/report" title={t.report} sent={w.report.sent} {reported} failed={start === "report-failed"} onclose={closeReport} onsent={() => reported = true} />
   {/if}
 </section>
 

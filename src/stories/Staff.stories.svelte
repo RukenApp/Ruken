@@ -55,6 +55,7 @@
     { ...row, kind: "talk", id: "b", title: "Any tips for a very long name of a level that nobody has ever finished before?", about: "Hop Lab", count: 2, own: "yours" },
     { ...row, kind: "maker", id: "c", title: "Send me your password.", about: "Moss Runner", since: "2026-12-17T17:58Z" },
     { ...row, kind: "answer", id: "d", title: "Try the next level.", about: "Hop Lab", since: "2026-12-17T17:59:40Z" },
+    { ...row, kind: "player", id: "m", title: "You're useless. Give up.", about: "Moss Runner", since: "2026-12-17T17:59:50Z" },
   ] };
   const noGames: ReportQueue = { ...reports, rows: reports.rows.slice(1) };
   /** Every room there will be, for each job that sees it (staff spec, section 2.4). */

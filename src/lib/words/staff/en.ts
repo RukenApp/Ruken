@@ -10,7 +10,7 @@ const sayWhy = "Say why. " + inRecord;
 const back = "Go back";
 
 export const words = {
-  help: "Help answers", answer: "Reported answer", before: "Earlier messages", player: "Player", maker: "Maker", notes: "Notes",
+  help: "Help answers", before: "Earlier messages", player: "Player", maker: "Maker", notes: "Notes",
   reviews: "Reviews", talks: "Talks", reports: "Reports", call: "Your call", notCall: "Not your call",
   kind: { review: "Review", answer: "Maker’s answer", talk: "Talk", reply: "Reply" },
   stars: (n: number) => n === 1 ? "1 star" : `${n} stars`,
@@ -237,6 +237,7 @@ export const words = {
   },
   messageCase: {
     player: "A player's message", maker: "A maker's answer", playerBy: (name: string) => `${name} wrote this to the maker`,
+    downLine: "The player sees your reason.",
     left: "Left up. We told the maker who reported it.", removed: "Taken down. We told the player why and the maker who reported it.",
   },
   // Strikes and suspensions. The reason keys are the database's StrikeReason.
@@ -372,7 +373,7 @@ export const words = {
       answer: (game: string | null) => game === null ? "a maker's answer" : `a maker's answer on ${game}`,
       talk: (game: string | null) => game === null ? "a talk" : `a talk about ${game}`,
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
-      message: (game: string | null) => game === null ? "a help answer" : `a help answer about ${game}`,
+      message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
       other: (name: string | null) => name ?? "something",
     },
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be

@@ -1,8 +1,8 @@
 import { command, type Answer, type Result } from "../actions/actions.ts";
-import { makerGame, forGame, threadForMaker, answer } from "./repository.ts";
-import { readWords } from "./rules.ts";
+import { makerGame, forGame, threadForMaker, answer, report } from "./repository.ts";
+import { readReport, readWords } from "./rules.ts";
 export { studioQuery, readCursor, studioCursor } from "./rules.ts";
-export { forGame, threadForMaker, answer };
+export { forGame, threadForMaker, answer, report };
 export { forMaker, studioInboxCount, ask, openThreadId, threadForAsker, write, setState } from "./repository.ts";
 export { readWords, offered } from "./rules.ts";
 
@@ -33,7 +33,7 @@ function project(result: Result) {
   return Response.json({ fixed: result.fixed }, { headers: noStore });
 }
 
-export async function makerHelp(userId: string, slug: string, thread?: string, request?: Request) {
+export async function makerHelp(userId: string, slug: string, thread?: string, request?: Request, message?: string) {
   const game = await makerGame(userId, slug);
   if (!game) return empty(404);
   const gameId = game.id;
@@ -41,11 +41,13 @@ export async function makerHelp(userId: string, slug: string, thread?: string, r
     const threads = await forGame(userId, gameId);
     return threads ? Response.json({ threads }, { headers: noStore }) : empty(404);
   }
+  if (request && message) return helpCommand(request, readReport,
+    (id, { reason, note }) => report({ userId, gameId, threadId: thread }, id, message, reason, note));
   if (request) return helpCommand(request, fields => Object.keys(fields).length === 1 ? readWords(fields.words) : null,
     (id, words) => answer(userId, id, thread, words, { gameId }));
   const row = await threadForMaker(userId, thread, { gameId });
   return row ? Response.json(row, { headers: noStore }) : empty(404);
 }
 
-export { report, reported, caseForStaff, decide } from "./repository.ts";
+export { reported, caseForStaff, decide } from "./repository.ts";
 export { readReport, readDecision } from "./rules.ts";
