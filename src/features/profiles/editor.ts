@@ -1,3 +1,4 @@
+import { cleanPicture } from "../../lib/files/picture.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { askCheck } from "../../lib/server/picture-check.ts";
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
@@ -25,19 +26,22 @@ export function pageEditor(userId: string, files: FileStore, checkers: Checkers,
     }
     const problem = photoProblem(upload, words);
     if (problem || !isPhotoContentType(upload.contentType)) return { problem: problem ?? words.photoType };
+    // Cleaned of extra data first, so what is checked is what is stored.
+    const bytes = cleanPicture(upload.bytes);
+    if (!bytes) return { problem: words.photoBad };
     const key = (kind === "banner" ? bannerKeyFor : photoKeyFor)(random(), upload.contentType);
     if (kind === "photo" && !isPhotoKey(key)) throw new Error("Invalid photo key");
     // The row first: a file no row names is served to anyone, so a request that dies here must leave a row, not a file.
     const id = await rows.addPicture(kind, key);
     try {
-      await files.put(key, upload.bytes);
+      await files.put(key, bytes);
     } catch (error) {
       // The store can keep a file and still throw, and a person can let it in before the last try. Then it is up.
       if (await rows.dropPicture(id)) return null;
       await discard(kind, [{ key, id }]);
       throw error;
     }
-    const found = await askCheck(() => checkers.pictures.check({ ...upload, kind }));
+    const found = await askCheck(() => checkers.pictures.check({ ...upload, bytes, kind }));
     const { lost, unused } = await rows.settle(id, kind, checkers.pictures.name, found);
     await discard(kind, lost ? [...unused, { key, id }] : unused);
     return null;
