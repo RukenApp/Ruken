@@ -94,7 +94,7 @@ test("a reported page is taken down and the reporter hears", async ({ page, brow
     await check(page);
     await page.getByRole("button", { name: "Take it down", exact: true }).click();
     const card = page.getByRole("dialog", { name: "Take this page down?" }), go = card.getByRole("button", { name: "Take it down", exact: true });
-    await expect(card).toContainText("Its owner sees your reason.");
+    await expect(card).toContainText("Its owner sees your reason. Everyone who reported it hears that it's down.");
     await expect(card).not.toContainText("look again");
     await expect(go).toBeDisabled();
     await checkPage(page);
@@ -104,7 +104,7 @@ test("a reported page is taken down and the reporter hears", async ({ page, brow
     await go.click();
     await waitForState(room, "done");
     await expect(room.getByRole("status")).toBeFocused();
-    await expect(room.getByRole("status")).toHaveText("Taken down. Its owner sees your reason.");
+    await expect(room.getByRole("status")).toHaveText("Taken down. We told its owner and the people who reported it.");
     await check(page);
     expect(await moss.lines()).toEqual([{ action: "report.page.take_down", actorId: id }]);
     expect(await moss.heard()).toEqual([{ kind: "page_report_taken_down", reason: null }]);
@@ -145,7 +145,7 @@ test("a page left up tells the reporter", async ({ page }, info) => {
     await checkPage(page);
     await card.getByRole("button", { name: "Leave it up", exact: true }).click();
     await waitForState(room, "done");
-    await expect(room.getByRole("status")).toHaveText("Left up. The reports are closed.");
+    await expect(room.getByRole("status")).toHaveText("It doesn't break our rules. We told the people who reported it.");
     expect(await moss.lines()).toEqual([{ action: "report.page.leave_up", actorId: id }]);
     expect(await moss.heard()).toEqual([{ kind: "page_report_left_up", reason: null }]);
     expect(await moss.told()).toEqual([]);
