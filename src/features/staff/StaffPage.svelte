@@ -12,6 +12,10 @@
   let language = $state(false);
   /** A room itself, and not a case in one. The room list beside it says its name, and is the way back. */
   const list = $derived(!!room && (!back || back === "/staff/desk"));
+  /** WebKit doesn't always leave a control's scroll margin by itself. A press by hand moves nothing under the finger. */
+  function clear({ target }: FocusEvent) {
+    if (target instanceof Element && target.matches(":focus-visible")) target.scrollIntoView({ block: "nearest" });
+  }
 </script>
 
 <div class="staff rk-solid" data-plain data-staff-room={room} data-state={phase}>
@@ -19,7 +23,7 @@
     {#snippet buttons()}<RoomsButton />{/snippet}
   </TopRow></div>
   {#if language}<LanguagePicker bind:open={language} />{/if}
-  <main class:split={!!side}>
+  <main class:split={!!side} onfocusin={clear}>
     <div class="column" inert={blocked}>{#if list}<h1 class="unseen">{title}</h1>{/if}{@render children()}</div>
     {#if side}<aside class="column">{@render side()}</aside>{/if}
   </main>
