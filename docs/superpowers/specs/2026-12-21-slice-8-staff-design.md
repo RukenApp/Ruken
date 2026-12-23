@@ -1244,9 +1244,9 @@ Under the overnight directive of `2026-12-21T02:17:42Z` and the rule of 2026-12-
 
 ### Gate 6 hand-back for the owner
 
-Written by Unit M, 2026-12-23, from the code. **No legal page, date or `OWNER_READ` value was changed.** Read this with Slice 7's lines, which are in decision 16 of the [Slice 7 spec](2026-12-21-slice-7-people-design.md).
+Written by Unit M, 2026-12-23, from the code. **No legal page, date or `OWNER_READ` value was changed.** Then, on the owner's yes of 2026-12-23, the six lines of part 1 went on the page and the four of part 2 were corrected. The dates and `OWNER_READ` still wait for the owner to read the final words, and these words don't go live before that. Read this with Slice 7's lines, which are in decision 16 of the [Slice 7 spec](2026-12-21-slice-7-people-design.md).
 
-**1. Privacy lines proposed for Slice 8.** Each is true of the live site today. None is on the page yet.
+**1. Privacy lines proposed for Slice 8.** The last one now also says what is cleared when a lock was a mistake (section 5.5), so it ships with or after that change.
 
 - `Pictures and banners. A new picture or banner shows at once. Nobody at Ruken looks at it first. Anyone can report a page, and then a person at Ruken looks. We send your pictures to no outside checker.`
 - `Links. We check the address of a new link against our own rules before anyone else sees it. We send it to nobody. If it doesn't pass, a person at Ruken looks at it.`
