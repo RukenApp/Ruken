@@ -125,7 +125,9 @@ test("personal details wait for a why", async ({ page }, info) => {
     const data = await (await page.request.get("/staff/accounts/" + member + "/__data.json")).text();
     for (const sent of [raw, data]) {
       expect(sent).toContain(member);
-      for (const hidden of [phone, phone.slice(2), number, phone.slice(-4), "AUSTIN"]) expect(sent).not.toContain(hidden);
+      for (const hidden of [phone, phone.slice(2), number, "AUSTIN"]) expect(sent).not.toContain(hidden);
+      // The last four as a number of their own: the page carries random ids, and any four digits turn up in one some day.
+      expect(sent).not.toMatch(new RegExp("(?<![\\da-z])\\d*" + phone.slice(-4) + "(?![\\da-z])", "i"));
     }
     await openApp(page, "/staff/accounts/" + member);
     await waitForState(gate, "closed");
