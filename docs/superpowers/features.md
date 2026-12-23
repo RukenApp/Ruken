@@ -116,6 +116,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed.pw.ts` › `feed, account cards and search controls have no missing destination`
 - `tests/journeys/site/feed-budget.pw.ts` › `the phone feed stays under 125 KiB and starts within 2.5 seconds on 4G`
 - `tests/journeys/site/feed-budget.pw.ts` › `on a phone, a vertical finger swipe advances one clip and a sideways swipe opens Followed`
+- `tests/journeys/site/first-load-budget.pw.ts` › `the first load's count waits for script fetched ahead, and for its answer when that is held back`
 
 Search coverage is listed above. The supporting checks cover the remaining feed journeys.
 
