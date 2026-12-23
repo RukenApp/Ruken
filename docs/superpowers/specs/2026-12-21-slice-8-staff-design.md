@@ -548,14 +548,14 @@ With the `off` adapter this never happens, and a person sees every game sent in.
 
 ### 6.6 The Ask box and This morning
 
-- **Ask** (`.askai`, `.asking`, `.asknone`, `.asknorole`, `.aioff`): a question of at most 500 characters. The answer shows its words and `where it looked`. `.asknone` when the writer cannot say; `.asknorole` when the answer would need a room the asker's job may not open, checked before any call; `.aioff` when the adapter is `off` or the limit is reached. Each question and answer is an `AiCall` line with the asker.
+- **Ask** (`.askai`, `.asking`, `.asknone`, `.asknorole`, `.aioff`): a question of at most 500 characters. The answer shows its words and `where it looked`. `.asknone` when the writer cannot say; `.asknorole` when the answer would need a room the asker's job may not open, checked before any call; `.aioff` when the adapter is `off` or the limit is reached. Each question and answer is an `AiCall` line with the asker. When the asker left staff while the writer was answering, only what the call cost is kept.
 - **This morning**: what needs a person, by room, as counts read from the database. With a writer, a short brief sits above the counts; without one, the counts alone.
 
 ## 7. Running the team
 
 ### 7.1 The Desk
 
-`/staff/desk` (`#desk` with `.calm`, `.broken`, `.away`, `.solo`): the greeting, This morning, the Ask box, the new person's `Your first week`, and for a solo founder `While it's just you`, which says that a second yes is a second look by the same person.
+`/staff/desk` (`#desk` with `.calm`, `.broken`, `.away`, `.solo`): the greeting, the Ask box, This morning, the new person's `Your first week`, and for a solo founder `While it's just you`, which says that a second yes is a second look by the same person.
 
 ### 7.2 Look up and the one account page
 
