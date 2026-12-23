@@ -67,7 +67,7 @@ async function decide(who: Who, slug: string, order: object) {
   const { POST } = await import("../../../src/routes/api/staff/games/[slug]/+server.ts"), version = revision(await checks(c => c.gameForReview(who, slug)));
   return (await inside(() => POST(event(who, { slug }, json("POST", { ...order, version }))))).status;
 }
-const sendBack = (who: Who, part = "files") => decide(who, live.slug, { do: "send-back", parts: [{ part, reason: "ads" }] });
+const sendBack = (who: Who, part = "files", reason = "ads") => decide(who, live.slug, { do: "send-back", parts: [{ part, reason }] });
 const takeDown = (who: Who, slug: string = live.slug) => decide(who, slug, { do: "take-down", reason: "It copies another game." });
 async function gameCase(who: Who, slug: string = live.slug) {
   const { load } = await import("../../../src/routes/staff/games/[slug]/+page.server.ts");
@@ -199,7 +199,7 @@ it("answers an open ask about a send-back when the game is taken down instead", 
 it("has nothing to ask about a refused picture for the game's page, whose file is gone", async () => {
   await sendNewFiles();
   await db.game.update({ where: { id: live.id }, data: { heldBannerKey: "pictures/new-banner.png" } });
-  expect(await sendBack("theo", "page_look")).toBe(200);
+  expect(await sendBack("theo", "page_look", "not_allowed")).toBe(200);
   expect([await standing(live.slug), (await ask(live.slug))[0]]).toEqual([null, 409]);
 });
 
