@@ -7,6 +7,7 @@ import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createFakePictureChecker } from "../../../src/lib/server/picture-check.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { jpegFile } from "../../support/picture-files.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -125,7 +126,7 @@ it("edits only your page, serializes the last link slot and restores the same pa
   expect(await editor.oneLine("A short line")).toBeNull();
   expect(await editor.theme(2)).toBeNull();
   expect(await editor.theme(999)).toBeTruthy();
-  expect(await editor.photo({ bytes: new Uint8Array([255, 216, 255]), contentType: "image/jpeg" })).toBeNull();
+  expect(await editor.photo({ bytes: jpegFile(), contentType: "image/jpeg" })).toBeNull();
   expect(await editor.putBack()).toBeNull();
   expect(await editor.hidden("seed-link-link", false)).toBeTruthy();
   const input = { title: "A link", kind: "link", url: "https://example.org" } as const;
@@ -237,7 +238,7 @@ it("serializes banner swaps and preserves both standing and all-hidden orders", 
   const files = new MemoryFileStore();
   const store = editorRepository(id, database.prisma);
   const edit = pageEditor(id, files, checkers, store);
-  const upload = { bytes: new Uint8Array([255, 216, 255]), contentType: "image/jpeg" };
+  const upload = { bytes: jpegFile(), contentType: "image/jpeg" };
   expect(await edit.banner({ ...upload, contentType: "image/png" })).toBeTruthy();
   expect(files.keys()).toEqual([]);
   await edit.banner(upload);

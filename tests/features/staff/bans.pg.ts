@@ -343,7 +343,7 @@ it("takes turns with the job that finishes a deletion, whichever of them has the
 it("tells a banned number what it tells one that has an account, and sends it no code", async () => {
   const service = accountsOf(root, db), phone = numberOf(++made), address = "192.0.2.1", browser = newBrowserValue();
   await db.bannedPhone.create({ data: { phoneHash: hashOf(phone), at: new Date() } });
-  const taken = await person(), input = { country: "US", birthDate: { year: 2000, month: 3, day: 4 }, password: "abcdefgh", browser, address };
+  const taken = await person(), input = { country: "US", region: null, birthDate: { year: 2000, month: 3, day: 4 }, password: "abcdefgh", browser, address };
   for (const number of [phone, taken.phoneNumber]) {
     expect(await service.beginSignUp({ ...input, phone: number })).toBe("taken");
     await Promise.all(tasks);

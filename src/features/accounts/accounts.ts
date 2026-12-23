@@ -14,7 +14,7 @@ import { cookiePolicy } from "./cookies.ts";
 import { createParentAsks, readParentAskLimits } from "./parent-asks.ts";
 import { DiditAgeVerifier } from "./didit.ts";
 import { FakeAgeVerifier } from "./fake-age-check.ts";
-import { COUNTRIES } from "./countries.ts";
+import { COUNTRIES, countryOf, minAgeIn, regionSetsAge } from "./countries.ts";
 import { typedNumber, hashNumber } from "./phone.ts";
 import { ageBand, ageCheck, isAdultOn, type BirthDate } from "./age.ts";
 import { keepPending, takePending } from "./pending-sign-up.ts";
@@ -110,10 +110,12 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       if (!info) return null;
       return { identity: await rows.identity(info.sessionId, info.userId), setCookies: info.setCookies ?? [] };
     },
-    async beginSignUp(input: { country: string; phone: string; birthDate: BirthDate; password: string; browser: string; address: string }) {
-      if (!COUNTRIES.some(c => c.open && c.code === input.country)) return "closed";
-      const age = ageCheck(input.birthDate, clock);
-      if (age.kind === "invalid" || age.kind === "under13") return age.kind;
+    async beginSignUp(input: { country: string; region: string | null; phone: string; birthDate: BirthDate; password: string; browser: string; address: string }) {
+      const country = countryOf(input.country);
+      if (!country) return "closed";
+      if (regionSetsAge(country) && !country.subdivisions?.some(r => r.code === input.region)) return "no-region";
+      const age = ageCheck(input.birthDate, clock, minAgeIn(input.country, input.region));
+      if (age.kind === "invalid" || age.kind === "too-young") return age.kind;
       const number = typedNumber(input.country, input.phone);
       if (!number || (!production && !isMadeUpNumber(number))) return "bad-phone";
       if (!input.browser || input.password.length < 8 || input.password.length > 128) return "invalid";
