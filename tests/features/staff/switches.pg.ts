@@ -9,6 +9,7 @@ import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { pngFile } from "../../support/picture-files.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -37,10 +38,10 @@ async function studio(address: "send" | "state" | "answers", { slug, makerUserId
   const response = await visit("/api/make/[game]/" + address, makerUserId, { method: "POST", params: { game: slug }, body }), said = await response.text();
   return [response.status, said && (JSON.parse(said) as { problem?: string }).problem];
 }
-const png = Buffer.from("89504e470d0a1a0a0000000d49484452000004b000000190", "hex");
+const png = pngFile({ width: 1200, height: 400 });
 /** A new picture for the game's page, from Studio. */
 async function banner({ slug, makerUserId }: Pick<(typeof STUDIO_GAMES)[number], "slug" | "makerUserId">) {
-  const url = new URL(origin), request = new Request(url, { method: "POST", headers: { origin, "content-length": String(png.length) }, body: new Uint8Array(png) });
+  const url = new URL(origin), request = new Request(url, { method: "POST", headers: { origin, "content-length": String(png.length) }, body: png });
   const { POST } = await import("../../../src/routes/api/make/[game]/look/banner/+server.ts");
   const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: () => POST({ request, url, params: { game: slug }, locals: { root, viewer: { userId: makerUserId } } } as never) as Promise<Response> });
   const said = await response.text();
