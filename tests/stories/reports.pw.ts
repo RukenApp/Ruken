@@ -208,3 +208,16 @@ for (const size of [PHONE, SIDEWAYS[0]!, SIDEWAYS[1]!])
     await expect(page.locator(".staff [role=status]")).toBeFocused();
     await expect(page.locator(".staff [role=status]")).toHaveText("Taken down. We told its owner and the people who reported it.");
   });
+
+for (const size of [{ width: 1440, height: 900 }, { width: 820, height: 1180 }, { width: 844, height: 390 }])
+  test(`the last button of a case shows while there is still case to read at ${size.width}x${size.height}`, async ({ page }) => {
+    await open(page, "CaseScreen AI sure", size);
+    const last = page.locator("aside").getByRole("button").last(), bottom = async () => (await last.boundingBox())!;
+    const first = await bottom();
+    // Scrolled only as far as the buttons themselves need, they are all there.
+    await page.evaluate((y) => scrollTo(0, y), Math.max(0, first.y + first.height + 40 - size.height));
+    await expect.poll(async () => { const { y, height } = await bottom(); return y + height <= size.height; }).toBe(true);
+    // And they stay, to the end of a longer case.
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expect(last).toBeInViewport({ ratio: 1 });
+  });
