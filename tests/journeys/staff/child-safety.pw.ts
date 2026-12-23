@@ -167,16 +167,14 @@ test("a picture on someone's page is locked from their account", async ({ page, 
   }
 });
 
-for (const [name, checked, areas] of [
-  ["a wrong call goes back to Held", true, ["888", "889"]], ["a wrong call about a picture with no check goes back to Held", false, ["892", "893"]],
-] as const) test(name, async ({ page, browser }, info) => {
+/** Locks a picture that is up, calls it a mistake, and lets it show again. One with no check is as they all were before checks. */
+async function wrongCall(page: Page, browser: Browser, info: TestInfo, checked: boolean, areas: [string, string]) {
   const fern = await maker(browser, info, areas[0]), checker = await staff(page, info, areas[1]), { db } = checker;
   const owner = await ownerOf(browser, info, db), headers = { origin: info.project.use.baseURL! };
   try {
     // This one was already up.
     const held = await fern.photo("unsure"), up = fern.page.locator(`img[src="/media/${held.key}"]`);
     expect((await page.request.post("/api/staff/held/" + held.id, { headers, data: { do: "show" } })).status()).toBe(204);
-    // As every picture is that was put up before there were checks.
     if (!checked) await db.mediaCheck.delete({ where: { id: held.id } });
     await openApp(fern.page, fern.path);
     await expect(up).toBeVisible();
@@ -221,4 +219,6 @@ for (const [name, checked, areas] of [
     await fern.finish();
     await checker.finish();
   }
-});
+}
+test("a wrong call goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, true, ["888", "889"]));
+test("a wrong call about a picture with no check goes back to Held", ({ page, browser }, info) => wrongCall(page, browser, info, false, ["892", "893"]));
