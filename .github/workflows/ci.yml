@@ -5,12 +5,14 @@ on:
     types: [opened, synchronize, reopened]
   push:
     branches: [main]
+  # Every test, on a branch, before it merges: gh workflow run ci.yml --ref <branch>. Only a push to main ever deploys.
+  workflow_dispatch:
 
 permissions: { contents: read }
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.ref) || github.sha }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   actionlint:
@@ -49,7 +51,7 @@ jobs:
 
   postgres:
     name: postgres
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -87,7 +89,7 @@ jobs:
 
   stories:
     name: stories (${{ matrix.engine }} ${{ matrix.piece }}/6)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -126,7 +128,7 @@ jobs:
 
   journeys:
     name: journeys (${{ matrix.engine }} ${{ matrix.piece }}/6)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -199,13 +201,13 @@ jobs:
           const actual = Object.fromEntries(Object.entries(results).map(([job, value]) => [job, value.result]))
           const event = process.env.GITHUB_EVENT_NAME
           const ref = process.env.GITHUB_REF
-          assert.ok(event === 'pull_request' || (event === 'push' && ref === 'refs/heads/main'), `unexpected event ${event} on ${ref}`)
-          const mainOnly = event === 'push' ? 'success' : 'skipped'
+          assert.ok(event === 'pull_request' || event === 'workflow_dispatch' || (event === 'push' && ref === 'refs/heads/main'), `unexpected event ${event} on ${ref}`)
+          const everyTest = event === 'pull_request' ? 'skipped' : 'success'
           assert.deepEqual(actual, {
             actionlint: 'success',
             fast: 'success',
-            postgres: mainOnly,
-            stories: mainOnly,
-            journeys: mainOnly,
+            postgres: everyTest,
+            stories: everyTest,
+            journeys: everyTest,
           })
           NODE
