@@ -14,7 +14,7 @@ import { createHmac } from "node:crypto";
 import { verifyPassword } from "better-auth/crypto";
 import {
   CLIPS, HELD_CLIP, FIXTURE_PASSWORD, CODE_APP_SECRET, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF,
-  STAFF_PEOPLE, MOD_PEOPLE, CASE_PEOPLE, WEEK_PERSON, MAKERS, MEMBERS, TEST_EMAIL_DOMAIN,
+  STAFF_PEOPLE, MOD_PEOPLE, CASE_PEOPLE, WEEK_PERSON, MAKERS, MEMBERS, STORE_GAMES, STORE_PEOPLE, STORE_PLAYERS, TEST_EMAIL_DOMAIN,
 } from "../../scripts/seed-preview.ts";
 import { fakeRefunds } from "../../src/features/membership/fake-refunds.ts";
 import { open } from "../../src/features/staff/seal.ts";
@@ -32,8 +32,14 @@ const own = new URL(DATABASE);
 own.pathname = `/${NAME}`;
 const URL_OWN = own.toString();
 
+/** Slice 9's tables that the seed writes. */
+const STORE_TABLES = [
+  "GameExtra", "ExtraDraft", "ExtraCheckout", "ExtraPurchase", "ListingCheck", "AchievementDraft", "GameSignal", "PlayerStat", "PlayerEvent",
+  "MembershipCharge", "MembershipRefund",
+] as const;
 // The tables the seed writes, and the test-data mark each row carries.
 const TABLES = [
+  ...STORE_TABLES,
   "PersonLimit", "FriendSettings", "PageExtra", "PlayerAchievement",
   "PlayPass", "PlaySession", "PlayBeat", "MakerFollow", "GameMark", "FeedTaste", "Wishlist", "GameSend",
   "GameFollow", "YourTurnRemoval", "PlayerReview", "ReviewVote", "ReviewAnswer", "ReviewReport",
@@ -86,7 +92,7 @@ const snapshot = async (client = db) => {
     GamePullScan: ["pullId"], YourTurnRemoval: ["userId", "gameId"],
     ReviewVote: ["reviewId", "userId"], ReviewAnswer: ["reviewId"], PlayBeat: ["sessionId", "receivedAt", "id"],
     StaffMember: ["userId"], StaffTick: ["userId", "room"], StaffCodeApp: ["userId"], AiSpotCheck: ["aiCallId"],
-    AiBudget: ["month"], BannedPhone: ["phoneHash"], StaffSwitch: ["name"], StaffLookOver: ["recordId"], StaffPractice: ["userId", "caseRef"],
+    AiBudget: ["month"], BannedPhone: ["phoneHash"], PlayerStat: ["signalId", "userId"], PlayerEvent: ["signalId", "userId", "day"], StaffSwitch: ["name"], StaffLookOver: ["recordId"], StaffPractice: ["userId", "caseRef"],
   };
   for (const table of TABLES) {
     const key = (keys[table] ?? ["id"]).map(column => `"${column}"`).join(", ");
@@ -140,10 +146,10 @@ describe("the preview seed, on Postgres", () => {
     for (const game of games) {
       expect(game.name.startsWith("Test ")).toBe(true);
       expect(game.slug.startsWith("test-")).toBe(true);
-      expect(game.state).toBe(STUDIO_GAMES.find(g => g.id === game.id)?.state ?? "live");
+      expect(game.state).toBe([...STUDIO_GAMES, ...STORE_GAMES].find(g => g.id === game.id)?.state ?? "live");
       expect(makers.map((maker) => maker.userId)).toContain(game.makerUserId);
     }
-    expect(games.map((game) => game.id).sort()).toEqual([...GAMES, ...STUDIO_GAMES].map((game) => game.id).sort());
+    expect(games.map((game) => game.id).sort()).toEqual([...GAMES, ...STUDIO_GAMES, ...STORE_GAMES].map((game) => game.id).sort());
   }, 60_000);
 
   it("gives one game clips of both shapes, each with its size", async () => {
@@ -182,7 +188,7 @@ describe("the preview seed, on Postgres", () => {
       ...MOD_PEOPLE.map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
       { handle: "test-moss", listed: false, photoKey: null },
       { handle: "test-pixel", listed: true, photoKey: PHOTO },
-      ...[...MEMBERS, STAFF, ...STAFF_PEOPLE, WEEK_PERSON].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
+      ...[...MEMBERS, STAFF, ...STAFF_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...STORE_PLAYERS].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
     ]);
   });
 
@@ -191,7 +197,7 @@ describe("the preview seed, on Postgres", () => {
       "adultOn"::text, "ageVerifiedAt", "ageCheckTier", a."providerId", a."accountId", a.password, p.handle
       FROM "User" u JOIN "Account" a ON a."userId"=u.id JOIN "MakerPage" p ON p."userId"=u.id`)).rows;
     const eight = [...MEMBERS.slice(0, 3), ...MAKERS, STAFF, ...MEMBERS.slice(3)];
-    const added = [...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON];
+    const added = [...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE];
     expect(eight).toHaveLength(8);
     expect(accounts).toHaveLength(eight.length + added.length);
     for (const [index, person] of [...eight, ...added].entries()) {
@@ -272,7 +278,7 @@ describe("the preview seed, on Postgres", () => {
     const rows = (await db.query(`SELECT g.*, p.id AS pull, p."totalBytes", p."fileCount", f.path, f.bytes, f."contentType", s.flags,
       g."contentMarks"::text[] AS marks FROM "Game" g JOIN "GamePull" p ON p."gameId"=g.id
       JOIN "GameFile" f ON f."pullId"=p.id JOIN "GamePullScan" s ON s."pullId"=p.id`)).rows;
-    expect(rows.map(row => row.id).sort()).toEqual([...GAMES, ...STUDIO_GAMES].map(game => game.id).sort());
+    expect(rows.map(row => row.id).sort()).toEqual([...GAMES, ...STUDIO_GAMES, ...STORE_GAMES].map(game => game.id).sort());
     for (const row of rows) {
       expect(row).toMatchObject({
         playsOn: "phone_and_computer", path: "index.html", fileCount: 1, bytes: Number(row.totalBytes),
@@ -302,7 +308,7 @@ describe("the preview seed, on Postgres", () => {
   it("matches every game's pictures and playable file to the uploaded objects", async () => {
     const uploads = new Map<string, number>();
     await uploadSamples(async (_, key, file) => { uploads.set(key, readFileSync(file).length); });
-    for (const game of [...GAMES, ...STUDIO_GAMES.filter(game => game.state === "live")]) {
+    for (const game of [...GAMES, ...[...STUDIO_GAMES, ...STORE_GAMES].filter(game => game.state === "live")]) {
       const row = (await db.query(`SELECT g.*, p."totalBytes" FROM "Game" g JOIN "GamePull" p ON g."livePullId"=p.id
         WHERE g.id=$1`, [game.id])).rows[0];
       expect(uploads.get(`files/${game.publicId}/${game.pullId}/index.html`)).toBe(Number(row.totalBytes));
@@ -319,7 +325,7 @@ describe("the preview seed, on Postgres", () => {
       const posts = (await db.query(`SELECT "pictureKey" FROM "GameUpdate" WHERE "gameId"=$1`, [game.id])).rows;
       expect(posts).toHaveLength(game.id === HELD_CLIP.gameId ? 3 : 2);
       for (const post of posts) expect(pictures.map(p => p.key)).toContain(post.pictureKey);
-      expect((await db.query(`SELECT code FROM "GameAchievement" WHERE "gameId"=$1`, [game.id])).rows).toHaveLength(3);
+      expect((await db.query(`SELECT code FROM "GameAchievement" WHERE "gameId"=$1 AND NOT retired`, [game.id])).rows).toHaveLength(3);
     }
   });
 
@@ -369,8 +375,9 @@ describe("the preview seed, on Postgres", () => {
       JOIN "PersonLimit" l ON l."userId"=t."userId" AND l."otherId"=r."userId"
       WHERE l.kind='restrict'`)).rows).toEqual([{ replyCount: 1, latest: true }]);
     expect((await db.query(`SELECT * FROM "MakerFollow" WHERE "makerId"='seed-member-two'`)).rows).toHaveLength(25);
-    expect((await db.query(`SELECT hidden FROM "PlayerAchievement" p JOIN "GameAchievement" g
-      ON g.id=p."achievementId" ORDER BY p."earnedAt"`)).rows).toEqual([{ hidden: false }, { hidden: true }]);
+    expect((await db.query(`SELECT hidden, retired FROM "PlayerAchievement" p JOIN "GameAchievement" g
+      ON g.id=p."achievementId" ORDER BY p."earnedAt"`)).rows)
+      .toEqual([{ hidden: false, retired: true }, { hidden: false, retired: false }, { hidden: true, retired: false }]);
     expect((await db.query(`SELECT "showPlaying", "showPlayed", "showEarned" FROM "FriendSettings"
       WHERE "userId"='seed-member-two'`)).rows).toEqual([{ showPlaying: true, showPlayed: true, showEarned: false }]);
     expect((await db.query(`SELECT "bannerKey", cardinality(sections) AS shown FROM "PageExtra"`)).rows)
@@ -517,6 +524,61 @@ describe("the preview seed, on Postgres", () => {
       for (const table of slice8) expect(first[table]!.some(row => row.includes(id)), table).toBe(false);
   });
 
+  it("gives the store something of each kind, all of it on people and games of its own", async () => {
+    const before = [...MEMBERS, ...MAKERS, STAFF, ...GAMES, ...STUDIO_GAMES].map(({ id }) => id);
+    for (const table of STORE_TABLES) expect(first[table]!.some(row => before.some(id => row.includes(id))), table).toBe(false);
+    expect((await db.query(`SELECT code, kind::text, "offAt" IS NOT NULL AS off, "lastDay" < now() AS over, g.state::text AS game
+      FROM "GameExtra" e JOIN "Game" g ON g.id=e."gameId" ORDER BY e."gameId", e.position`)).rows).toEqual([
+      { code: "season-2-pass", kind: "pass", off: false, over: false, game: "live" },
+      { code: "frog-island", kind: "keep", off: false, over: null, game: "live" },
+      { code: "party-hats", kind: "keep", off: false, over: null, game: "live" },
+      { code: "rain-levels", kind: "keep", off: true, over: null, game: "live" },
+      { code: "season-1-pass", kind: "pass", off: false, over: true, game: "live" },
+      { code: "night-track", kind: "keep", off: false, over: null, game: "taken_off" },
+    ]);
+    // A change has a higher version than what it replaces, or an old page would buy at the new price.
+    expect((await db.query(`SELECT d.code, d.state::text, d.version > e.version AS higher, d."priceCents" <> e."priceCents" AS price
+      FROM "ExtraDraft" d LEFT JOIN "GameExtra" e ON e.id=d."extraId" ORDER BY d.code`)).rows).toEqual([
+      { code: "gold-frog", state: "sent_back", higher: null, price: null }, { code: "party-hats", state: "waiting", higher: true, price: true },
+      { code: "pond-music", state: "draft", higher: null, price: null }, { code: "sky-levels", state: "waiting", higher: null, price: null },
+    ]);
+    expect((await db.query(`SELECT c.decision::text FROM "ListingCheck" c JOIN "ExtraDraft" d ON d.id=c."listingId" AND d.version=c.version
+      WHERE d.state='sent_back'`)).rows).toEqual([{ decision: "sent_back" }]);
+    expect((await db.query(`SELECT code, state::text FROM "AchievementDraft"`)).rows).toEqual([{ code: "dry-feet", state: "waiting" }]);
+    expect((await db.query(`SELECT p."userId", e.code, p."priceCents" = e."priceCents" AND c."priceCents" = e."priceCents" AS price, c.state::text
+      FROM "ExtraPurchase" p JOIN "GameExtra" e ON e.id=p."extraId" AND e."gameId"=p."gameId"
+      JOIN "ExtraCheckout" c ON c.id=p."checkoutId" AND c."userId"=p."userId" AND c."extraId"=e.id ORDER BY p."boughtAt"`)).rows).toEqual([
+      { userId: STORE_PEOPLE[1]!.id, code: "night-track", price: true, state: "paid" },
+      { userId: STORE_PEOPLE[1]!.id, code: "frog-island", price: true, state: "paid" },
+    ]);
+    expect((await db.query(`SELECT s.kind::text, count(DISTINCT t."userId")::int AS stats, count(DISTINCT e."userId")::int AS events
+      FROM "GameSignal" s LEFT JOIN "PlayerStat" t ON t."signalId"=s.id LEFT JOIN "PlayerEvent" e ON e."signalId"=s.id
+      GROUP BY s.kind ORDER BY s.kind`)).rows).toEqual([{ kind: "stat", stats: 12, events: 0 }, { kind: "event", stats: 0, events: 12 }]);
+  });
+
+  it("shows only pictures that a signed-out person may load", async () => {
+    // The rule of `pictureAccess` in games/repository.ts: the live game whose key it is publishes the picture.
+    expect((await db.query(`SELECT count(*)::int AS pictures, count(p.id)::int AS public
+      FROM (SELECT "gameId", "pictureKey" FROM "GameExtra" UNION ALL SELECT "gameId", "pictureKey" FROM "ExtraDraft") x
+      LEFT JOIN "GamePicture" p ON p."gameId"=x."gameId" AND p.key=x."pictureKey"
+        AND EXISTS (SELECT 1 FROM "Game" g WHERE g.id=p."gameId" AND g.state='live' AND split_part(p.key, '/', 2)=g."publicId")
+      WHERE x."pictureKey" IS NOT NULL`)).rows).toEqual([{ pictures: 8, public: 8 }]);
+  });
+
+  it("has one member who pays, one who cancelled and one who got the money back, and nothing that runs out", async () => {
+    expect((await db.query(`SELECT m."userId", m.state::text, r.cents = c.cents AS refunded, m."cancelAt" = m."currentPeriodEnd" AS cancelled
+      FROM "MembershipCharge" c JOIN "PremiumMembership" m ON m."userId"=c."userId" AND NOT m."isBetaFree"
+      LEFT JOIN "MembershipRefund" r ON r."chargeId"=c.id AND r."userId"=c."userId" ORDER BY m.state`)).rows).toEqual([
+      { userId: STORE_PEOPLE[1]!.id, state: "active", refunded: null, cancelled: null },
+      { userId: STORE_PEOPLE[2]!.id, state: "canceling", refunded: null, cancelled: true },
+      { userId: STORE_PEOPLE[3]!.id, state: "ended", refunded: true, cancelled: null },
+    ]);
+    expect((await db.query(`SELECT code FROM (SELECT code, "lastDay"::timestamptz AS ends FROM "GameExtra"
+      UNION ALL SELECT code, "lastDay" FROM "ExtraDraft" UNION ALL SELECT id, "periodEnd" FROM "MembershipCharge"
+      UNION ALL SELECT id, "currentPeriodEnd" FROM "PremiumMembership" WHERE NOT "isBetaFree") x WHERE ends < '2099-01-01'`)).rows)
+      .toEqual([{ code: "season-1-pass" }]);
+  });
+
   it("preserves every row including updatedAt when it runs again", async () => {
     run("pnpm", ["seed:preview"]);
     const second = await snapshot();
@@ -645,6 +707,11 @@ describe("the preview seed, on Postgres", () => {
     await changed(`UPDATE "StaffHowToSuggestion" SET state='taken'`);
     await changed(`UPDATE "StaffHowTo" SET body='Ask the Lead.', slug='held-things' WHERE slug='held'`);
     await changed(`UPDATE "Game" SET state='taken_down', "livePullId"=NULL WHERE id='seed-mod-game'`);
+    // The store: what waited was accepted, an extra went out of the store and a member cancelled.
+    await changed(`DELETE FROM "ExtraDraft" WHERE state='waiting'`);
+    await changed(`DELETE FROM "AchievementDraft"`);
+    await changed(`UPDATE "GameExtra" SET "offAt"=now(), version=2 WHERE code='party-hats'`);
+    await changed(`UPDATE "PremiumMembership" SET state='canceling' WHERE state='active' AND NOT "isBetaFree"`);
     await again();
 
     // Taken down: the page is off the lists and its reports are closed.
