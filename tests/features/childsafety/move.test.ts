@@ -1,6 +1,7 @@
 import { expect, it } from "bun:test";
 import { bringBack, quarantine } from "../../../src/features/childsafety/move.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { cameraNotes, join, jpegFile, segment } from "../../support/picture-files.ts";
 
 // The move of a locked file, on its own. That a case is held while it runs is proved in tests/features/staff/child-safety.pg.ts.
 const place = { key: "photos/one.jpg", lockedKey: "locked/one.jpg" }, plain = new Uint8Array([255, 216, 255]), other = new Uint8Array([1, 2]);
@@ -25,6 +26,15 @@ it("deletes the old file only while the case is still held", async () => {
   // Doing it again changes nothing.
   await quarantine(files, place, lost);
   expect(await both(files)).toEqual([null, [...plain]]);
+});
+
+it("moves a locked file and brings it back exactly as it was stored, extra data and all", async () => {
+  const stored = join(jpegFile({ before: [segment(0xe1, join("Exif\0\0", cameraNotes(6)))] }), "behind the picture");
+  const files = await store(stored, null);
+  await quarantine(files, place, held);
+  expect(await both(files)).toEqual([null, [...stored]]);
+  await bringBack(files, place, held);
+  expect(await both(files)).toEqual([[...stored], [...stored]]);
 });
 
 it("never writes over a file that is already there, and deletes neither when they differ", async () => {
