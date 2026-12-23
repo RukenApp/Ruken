@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
+import { purgeDueAccounts } from "../../../src/features/accounts/deletion.ts";
 import { createChecks } from "../../../src/features/checks/checks.ts";
+import { createGames } from "../../../src/features/games/games.ts";
 import { revision } from "../../../src/features/staff/case.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { LookView } from "../../../src/features/staff/staff.browser.ts";
+import type { Review } from "../../../src/features/staff/views.ts";
+import { systemClock } from "../../../src/lib/clock.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -74,8 +78,8 @@ const sendBack = (who: Who, part = "files", reason = "ads") => decide(who, live.
 const takeDown = (who: Who, slug: string = live.slug) => decide(who, slug, { do: "take-down", reason: "It copies another game." });
 async function gameCase(who: Who, slug: string = live.slug) {
   const { load } = await import("../../../src/routes/staff/games/[slug]/+page.server.ts");
-  const { asked, own } = (await inside(async () => await load(event(who, { slug })) as { view: { asked: string | null; own: string | null } })).view;
-  return { asked, own };
+  const { asked, own, waiting, canRemove, rest } = (await inside(async () => await load(event(who, { slug })) as { view: Pick<Review, "asked" | "own" | "waiting" | "canRemove" | "rest"> })).view;
+  return { asked, own, waiting, canRemove, rest };
 }
 async function room(who: Who) {
   const { load } = await import("../../../src/routes/staff/reports/look-again/+page.server.ts");
@@ -101,12 +105,12 @@ it("asks once about a game that was sent back, which waits again as it is for a 
 
   // It waits in To check and nowhere else. Theo reads it there and can't answer it.
   expect([await room("rae"), await answer("rae", (await lastAsk()).id, "change")]).toEqual([[], 409]);
-  expect(await gameCase("theo")).toEqual({ asked: "It has no ads.", own: "first_call" });
-  for (const order of [{ do: "accept" }, { do: "send-back", parts: [{ part: "files", reason: "ads" }] }, { do: "take-down", reason: "No." }])
+  expect(await gameCase("theo")).toEqual({ asked: "It has no ads.", own: null, waiting: false, canRemove: true, rest: "let_in_first" });
+  for (const order of [{ do: "accept" }, { do: "send-back", parts: [{ part: "files", reason: "ads" }] }])
     expect(await decide("theo", live.slug, order), order.do).toBe(404);
   expect([await told(), (await lastAsk()).decision]).toEqual([[], null]);
 
-  expect(await gameCase("rae")).toEqual({ asked: "It has no ads.", own: null });
+  expect(await gameCase("rae")).toEqual({ asked: "It has no ads.", own: null, waiting: true, canRemove: true, rest: null });
   expect(await decide("rae", live.slug, { do: "accept" })).toBe(200);
   expect(await gameOf(live.id)).toMatchObject({ state: "live", livePullId: NEW_FILES });
   expect(await lastAsk()).toMatchObject({ decision: "changed", decidedById: "rae", doneAlone: false });
@@ -122,7 +126,7 @@ it("keeps the call when a different person sends it back too, and that is a new 
   expect([await told(), await standing(live.slug)]).toEqual([[{ kind: "appeal_kept", studio: true }], "open"]);
   expect(await ask(live.slug)).toEqual([200, null]);
   // Rae made this one, so now Theo answers.
-  expect([(await gameCase("rae")).own, (await gameCase("theo")).own]).toEqual(["first_call", null]);
+  expect([(await gameCase("rae")).rest, (await gameCase("theo")).rest]).toEqual(["let_in_first", null]);
   expect(await db.appeal.count({ where: { subjectKind: "game" } })).toBe(2);
 });
 
@@ -131,7 +135,7 @@ it("lets whoever sent it back answer while nobody else could, and says so", asyn
   await sendBack("theo");
   await ask(live.slug);
   await db.staffMember.update({ where: { userId: "rae" }, data: { pausedAt: new Date() } });
-  expect(await gameCase("theo")).toEqual({ asked: "It has no ads.", own: null });
+  expect(await gameCase("theo")).toMatchObject({ asked: "It has no ads.", own: null, waiting: true, rest: null });
   expect(await decide("theo", live.slug, { do: "accept" })).toBe(200);
   expect(await lastAsk()).toMatchObject({ decision: "changed", decidedById: "theo", doneAlone: true });
   expect((await lines(live.id)).at(-1)).toMatchObject({ action: "game.let_in", doneAlone: true });
@@ -219,6 +223,82 @@ it("answers an open ask about a send-back when the game is taken down instead", 
   expect(await db.appeal.findFirstOrThrow({ where: { subjectKind: "game" } })).toMatchObject({ decision: "kept", decidedById: "rae" });
   // The take-down is a new call.
   expect(await standing(live.slug)).toBe("open");
+});
+
+it("lets whoever sent it back take it down, or decide its reports, while the ask waits", async () => {
+  await sendNewFiles();
+  await sendBack("theo");
+  await ask(live.slug);
+  await db.user.create({ data: { id: "reporter", name: "Dana", email: "reporter@example.test" } });
+  await db.gameReport.create({ data: { gameId: live.id, userId: "reporter", reason: "scam", madeAt: new Date(), changedAt: new Date() } });
+  const { POST } = await import("../../../src/routes/api/staff/reports/[slug]/+server.ts"), { version } = await checks(c => c.reported("theo", live.slug));
+  expect((await inside(() => POST(event("theo", { slug: live.slug }, json("POST", { do: "leave-up", version }))))).status).toBe(200);
+  expect(await takeDown("theo")).toBe(200);
+  // Nobody looked again, so the maker isn't told that somebody did. The take-down is another call, for someone else.
+  expect(await db.appeal.findFirstOrThrow({ where: { subjectKind: "game" } })).toMatchObject({ decision: "kept", decidedById: "theo" });
+  expect([await told(), await standing(live.slug)]).toEqual([[], "open"]);
+});
+
+it("names nobody for a call the review job made, and lets anyone answer", async () => {
+  await sendNewFiles();
+  await db.staffAssignment.updateMany({ where: { userId: "theo" }, data: { createdAt: new Date(0) } });
+  const parts = [{ part: "files" as const, reason: "ads" }], seen = () => gameOf(live.id).then(({ changedAt }) => changedAt?.toISOString());
+  await checks(async c => c.review({ do: "send-back", game: live.slug, parts, seen: await seen() }));
+  expect((await db.gameReview.findFirstOrThrow({ where: { gameId: live.id, decision: "sent_back" } })).staffUserId).toBe("theo");
+  expect(await ask(live.slug)).toEqual([200, null]);
+  expect(await lastAsk()).toMatchObject({ firstCallById: null });
+  expect(await gameCase("theo")).toMatchObject({ waiting: true, rest: null });
+
+  await checks(async c => c.review({ do: "take-down", game: live.slug, reason: "It copies another game.", seen: await seen() }));
+  expect(await ask(live.slug)).toEqual([200, null]);
+  const { id, firstCallById } = await lastAsk();
+  expect([firstCallById, await room("theo")]).toMatchObject([null, [{ id, seat: "second", first: { names: [] } }]]);
+  expect(await answer("theo", id, "change")).toBe(200);
+  expect(await lastAsk()).toMatchObject({ decision: "changed", decidedById: "theo", doneAlone: false });
+});
+
+it("never puts a game back with answers nobody looked at", async () => {
+  const slug = live.slug, sent = { pendingPullId: NEW_FILES, pendingSince: new Date() };
+  const left = { off: { state: "taken_off", changedAt: new Date() }, waiting: { state: "waiting", changedAt: new Date(), ...sent }, "sent back": { state: "sent_back", changedAt: null, toFix: ["about"] } } as const;
+  await db.makerAgreement.createMany({ data: [{ userId: maker, version: "4", acceptedAt: new Date() }], skipDuplicates: true });
+  for (const [was, data] of Object.entries(left)) {
+    await db.rateLimit.deleteMany();
+    await db.game.update({ where: { id: live.id }, data: { pendingPullId: null, pendingSince: null, toFix: [], about: "Nobody read this yet.", ...data } as never });
+    expect(await takeDown("theo"), was).toBe(200);
+    expect(await ask(slug), was).toEqual([200, null]);
+    expect(await answer("rae", (await lastAsk()).id, "change"), was).toBe(200);
+    expect((await gameOf(live.id)).state, was).toBe("taken_off");
+    await inside(() => createGames().putBack(slug, maker));
+    expect(await gameOf(live.id), was).toMatchObject({ state: "waiting", pendingSince: expect.any(Date) });
+  }
+});
+
+it("takes turns with the deletion of its maker's account", async () => {
+  await sendNewFiles();
+  await sendBack("theo");
+  await ask(live.slug);
+  const at = Date.now();
+  await db.user.update({ where: { id: maker }, data: { status: "pending_deletion" } });
+  await db.deletionRequest.create({ data: { userId: maker, requestedAt: new Date(at - 15 * DAY), purgeAfter: new Date(at - DAY) } });
+  const waiting = async (n: number) => {
+    for (let i = 0; i < 400; i++) {
+      const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      if (row!.n >= n) return;
+      await Bun.sleep(10);
+    }
+    throw new Error(`Fewer than ${n} wait`);
+  };
+  let decided!: Promise<number>, purged!: Promise<number>;
+  await db.$transaction(async tx => {
+    // The answer stops half way, at Rae's own row, with the game locked.
+    await tx.$queryRaw`SELECT job::text FROM "StaffMember" WHERE "userId" = 'rae' FOR UPDATE`;
+    decided = decide("rae", live.slug, { do: "accept" });
+    await waiting(1);
+    purged = purgeDueAccounts({ prisma: db, clock: systemClock, files: new MemoryFileStore(), secret: "test" });
+    await waiting(2);
+  }, { timeout: 20_000 });
+  expect(await Promise.all([decided, purged])).toEqual([200, 1]);
+  expect(await db.appeal.count({ where: { userId: maker } })).toBe(0);
 });
 
 it("has nothing to ask about a refused picture for the game's page, whose file is gone", async () => {

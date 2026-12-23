@@ -254,6 +254,33 @@ it.each(["hold", "strike"] as const)("shows an ask about harming a child to the 
   expect([await room("ava"), await counted("ava"), await answer("ava", asked), (await lastAsk()).decision]).toEqual([[], 0, 409, null]);
 });
 
+it("shows a Lead a lifted strike for harming a child as any other lifted strike", async () => {
+  const { load } = await import("../../../src/routes/staff/accounts/[id=id]/+page.server.ts");
+  const seen = async (reason: StrikeReason, lift: (strike: string, person: string) => Promise<unknown>) => {
+    const { id } = await person(), strike = await strikeOn(id, { reason });
+    await hold(id, { reason, strikeId: strike.id });
+    await lift(strike.id, id);
+    const { view } = await inside(async () => await load(event("sam", { id })) as { view: AccountView }), { strikes, holds, hold: now, next, ask: open } = view.standing;
+    expect(JSON.stringify(view)).not.toMatch(/look again|look_|appeal/i);
+    // Everything but whose it is, when it was, and that the reason is its own.
+    const plain = (row: { reason: string }) => ({ ...row, id: "", at: "", fades: "", until: "", reason: row.reason === reason });
+    return { strikes: strikes.map(plain), holds: holds.map(plain), now, next, open, happened: view.happened.length };
+  };
+  const asked = await seen("child_safety", async (_strike, id) => {
+    await ask(id, { kind: "hold" });
+    expect(await answer("ava", (await lastAsk()).id)).toBe(200);
+  });
+  // One that nobody asked about, lifted with its suspension.
+  const plain = await seen("scam", async (strike, id) => {
+    const lifted = { liftedAt: new Date(), liftedById: staffer("ava") };
+    await db.accountStrike.update({ where: { id: strike }, data: lifted });
+    await db.accountHold.updateMany({ where: { userId: id }, data: lifted });
+  });
+  expect(asked).toEqual(plain);
+  expect(asked.strikes).toMatchObject([{ note: "Said it twice.", state: "lifted", reason: true }]);
+  expect([asked.next, asked.happened]).toEqual(["warning", 0]);
+});
+
 it("lets the Owner look again at their own call about harm to a child, as nobody else could, and says so", async () => {
   const { id } = await person();
   await hold(id, { reason: "child_safety", by: "ava" });
