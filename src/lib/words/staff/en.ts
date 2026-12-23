@@ -22,6 +22,11 @@ export const words = {
     scam: "It's a scam or asks for passwords", private_info: "It shares someone's private info", other: "Something else",
   },
   left: "Left up. The reports are closed.", removed: "Taken down. The reports are closed.",
+  // Under the buttons of a game, when one press on it is someone else's.
+  rest: {
+    down_reported: "You reported this game, so someone else takes it down.", down_yours: "This game is yours, so someone else takes it down.",
+    let_in: "This game is yours, so someone else lets it in or sends it back.",
+  },
   // Nobody decides a case of their own, unless nobody else on staff can.
   own: { yours: "This is yours, so someone else decides.", reported: "You reported this, or something under it, so someone else decides.",
     on_your_game: "This is on your game, so someone else decides.",
@@ -347,8 +352,9 @@ export const words = {
   },
   record: {
     title: "Record", line: "Everything staff and the AI did, and who looked at personal details. Nobody can change or delete it, not even the owner.",
-    all: "The owner, Leads, Read only and anyone with the whole record ticked see all of it; everyone else sees only their own lines.",
-    own: "These are your own lines. The owner, Leads, Read only and anyone with the whole record ticked see all of it.",
+    own: "These are your own lines.",
+    // At the bottom, under the lines.
+    who: "The owner, Leads, Read only and anyone given the whole record see every line. Everyone else sees only their own.",
     filters: { everything: "Everything", presses: "What staff did", ai: "Ruken AI", looks: "Looked at details", signIns: "Sign-ins" },
     search: "Search the record", hint: "Staff, whole game name, @address", ownHint: "Whole game name or @address", none: "Nothing found",
     noneLine: "No lines for that. Type a staff member's name, a game's whole name, a member's @address, or what was done, like \"took down\".",
@@ -370,6 +376,7 @@ export const words = {
       talk: (game: string | null) => game === null ? "a talk" : `a talk about ${game}`,
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
       message: (game: string | null) => game === null ? "a help answer" : `a help answer about ${game}`,
+      photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
       other: (name: string | null) => name ?? "something",
     },
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be

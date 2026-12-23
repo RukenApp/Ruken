@@ -51,7 +51,10 @@ export type See = "every" | { own: string };
 export type RecordShow = "presses" | "ai" | "look_ups" | "sign_ins";
 export type RecordAsk = { see: See; search?: string; cursor?: string | null };
 type About = { kind: string; id: string };
-/** What to look for: a line matches when it has one of these. Each has an index, so nothing reads the whole record. */
+/**
+ * What to look for: a line matches when it has one of these. Each has an index. `ai` in `RecordShow` has none, so asking for
+ * Ruken AI's lines can read the whole record.
+ */
 export type Sought = { actions?: string[]; kinds?: string[]; actors?: string[]; subjects?: About[] };
 /** `about` is one subject, matched exactly. */
 export type LineAsk = Omit<RecordAsk, "search"> & { show?: RecordShow; about?: About; any?: Sought };

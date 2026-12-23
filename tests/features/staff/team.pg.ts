@@ -284,10 +284,13 @@ it("lets the Owner and a Lead press on one another's people at once", async () =
 it("counts a ticked person as someone else who could decide the Owner's own case", async () => {
   await change(owner, "lead", { do: "end", reason: "left" });
   await door.person("kai", { job: "help" });
-  const alone = (power: Parameters<typeof may>[2]) => door.inside(() => aloneWith(power, "owner"));
+  const alone = (power: Parameters<typeof may>[2], reporters: string[] = []) =>
+    door.inside(() => aloneWith([power], { writer: "owner", reporters }));
   expect([await alone("to_check"), await alone("reports")]).toEqual([true, true]);
   await change(owner, "kai", { do: "tick", tick: "to_check", on: true });
   expect([await alone("to_check"), await alone("reports")]).toEqual([false, true]);
+  // Not when they reported it themselves: then it is their own case too.
+  expect(await alone("to_check", ["kai"])).toBe(true);
   await change(owner, "kai", { do: "pause", why: "Away" });
   expect(await alone("to_check")).toBe(true);
   await change(owner, "kai", { do: "let-back" });

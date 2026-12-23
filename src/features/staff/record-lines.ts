@@ -60,7 +60,7 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords) {
     const said = reasonsFor(part as Fix["part"]).find(reason => reason.code === code)?.staff, named = own(pickMakerWords(w.locale).checks.parts, part)?.[0];
     return said && named && r.onPart(bare(said), named);
   }
-  return own(w.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
+  return own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
 }
 
 /** Everything one line says, in words. */

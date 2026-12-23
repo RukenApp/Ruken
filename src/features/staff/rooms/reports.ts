@@ -1,12 +1,12 @@
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { empty, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
-import { caseForStaff, decide, readDecision as readHelpDecision, reported } from "../../gethelp/gethelp.ts";
+import { caseForStaff, decide, readDecision as readHelpDecision, reported, whoseAnswer } from "../../gethelp/gethelp.ts";
 import { reportedPages } from "../../profiles/profiles.ts";
-import { moderateReview, readDecision, reportedReviews, reviewCase, reviewRepository } from "../../reviews/reviews.ts";
-import { moderatePost, postCase, reportedTalks, talkRepository } from "../../talks/talks.ts";
+import { moderateReview, readDecision, reportedReviews, reviewCase, reviewRepository, whoseReview } from "../../reviews/reviews.ts";
+import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
 import type { ReportedPost } from "../views.ts";
-import { ownFor, pressOf, tooMany } from "./record.ts";
+import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const words = pickMakerWords("en").checks;
@@ -22,11 +22,11 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
   const { userId } = access;
   if (kind === "review" || kind === "answer") {
     const row = await reviewCase(userId, kind, id);
-    if (row) return { ...row, own: await ownFor(access, row.own) };
+    if (row) return { ...row, own: await ownFor(access, await whoseReview(kind, id)) };
   } else if (kind === "talk" || kind === "reply") {
-    const row = await postCase(userId, kind === "talk" ? { talkId: id } : { replyId: id });
+    const post = kind === "talk" ? { talkId: id } : { replyId: id }, row = await postCase(userId, post);
     if (row) return {
-      kind, id, version: row.version, own: await ownFor(access, row.own), writer: row.user.name, game: row.game,
+      kind, id, version: row.version, own: await ownFor(access, await whosePost(post)), writer: row.user.name, game: row.game,
       ...("title" in row ? { title: row.title, words: row.body } : { words: row.words }),
       reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })),
     };
@@ -35,14 +35,15 @@ export async function reportedPost(access: Access, kind: string, id: string): Pr
 }
 
 export async function report(access: Access) {
-  const found = await access.checks.reported(access.userId, access.slug);
-  return { ...found, own: await ownFor(access, found.own) };
+  const { checks, userId, slug } = access, found = await checks.reported(userId, slug), whose = await checks.whoseGame(userId, slug);
+  const own = await ownFor(access, whose), down = await ownFor(access, whose, TAKES_DOWN), up = found.state !== "taken_down";
+  return { ...found, own, rest: up && !own ? restOf(down) : null, canRemove: up && !down };
 }
 
 export async function reportedAnswer(access: Access, id: string) {
   const found = await caseForStaff(access.userId, id);
   if (!found) throw new GameError(words.missing, 404);
-  return { ...found, own: await ownFor(access, found.own) };
+  return { ...found, own: await ownFor(access, await whoseAnswer(id)) };
 }
 
 export const decideGameReports: PressRun = async (access, { version, ...body }) => {
@@ -52,7 +53,8 @@ export const decideGameReports: PressRun = async (access, { version, ...body }) 
   if (body.do !== "leave-up" && body.do !== "take-down") throw new GameError(words.action);
   const limited = await tooMany(access);
   if (limited) return limited;
-  return Response.json(await checks.resolveReports(pressOf(access), slug, version, body.do === "leave-up" ? { do: "leave-up" }
+  const press = pressOf(access, body.do === "take-down" ? TAKES_DOWN : undefined);
+  return Response.json(await checks.resolveReports(press, slug, version, body.do === "leave-up" ? { do: "leave-up" }
     : { do: "take-down", reason: typeof body.reason === "string" ? body.reason : "" }));
 };
 
