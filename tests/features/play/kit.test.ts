@@ -1,0 +1,141 @@
+// static/kit.js in a fake window: what it sends, what it tells the game, and that it is safe to leave out.
+import { expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
+import { previewFile, sampleRepo } from "../../../src/features/gamefiles/fake-github.ts";
+import { scanFiles } from "../../../src/features/gamefiles/scan.ts";
+import { gameBridge } from "../../../src/features/play/play.browser.ts";
+
+const code = readFileSync("static/kit.js", "utf8");
+const LINE = '<script src="https://ruken.io/kit.js"></script>';
+
+interface Kit {
+  earn(code: string): void; stat(code: string, value: number): void; event(code: string): void; buy(code: string): void;
+  owns(code: string): boolean;
+  onowned(call: (codes: string[]) => void): void; onbuycard(call: (open: boolean) => void): void;
+  onpause(call: (paused: boolean) => void): void; onmute(call: (muted: boolean) => void): void;
+  onrestart(call: () => void): void;
+}
+
+function open({ inRuken = true, readyState = "loading" } = {}) {
+  const posted: unknown[] = [];
+  const listeners: Record<string, (event?: unknown) => void> = {};
+  const post = (data: unknown, target: string) => { expect(target).toBe("*"); posted.push(data); };
+  const window: Record<string, unknown> = {
+    postMessage: post, addEventListener: (type: string, call: (event?: unknown) => void) => { listeners[type] = call; },
+  };
+  const ruken = { postMessage: post };
+  window.parent = inRuken ? ruken : window;
+  new Function("window", "document", code)(window, { readyState });
+  return {
+    kit: window.ruken as Kit, posted, listeners,
+    load: () => listeners.DOMContentLoaded?.(),
+    tell: (data: object, source: unknown = ruken) => listeners.message?.({ source, data: { ruken: 1, ...data } }),
+  };
+}
+
+it("is small, reaches nothing by itself and raises nothing in the file check", () => {
+  expect(gzipSync(code).length).toBeLessThanOrEqual(2048);
+  expect(code).not.toMatch(/https?:|\/\/\w+\.|cookie|storage|indexedDB|fetch|XMLHttp|sendBeacon|WebSocket|import|<\/script/i);
+  expect(scanFiles([{ path: "kit.js", bytes: new TextEncoder().encode(code) }], { playsOffline: true, connectHosts: [] }))
+    .toEqual({ outsideHosts: [], unlistedHosts: [], flags: [], saidOffline: true });
+});
+
+it("says it is ready once the page is read, and says it takes sound only when it does", () => {
+  const silent = open();
+  silent.kit.onpause(() => {});
+  expect(silent.posted).toEqual([]);
+  silent.load();
+  expect(silent.posted).toEqual([{ ruken: 1, type: "ruken:ready", sound: false }]);
+  silent.kit.onmute(() => {});
+  silent.kit.onmute(() => {});
+  expect(silent.posted.slice(1)).toEqual([{ ruken: 1, type: "ruken:ready", sound: true }]);
+
+  const loud = open();
+  loud.kit.onmute(() => {});
+  loud.load();
+  expect(loud.posted).toEqual([{ ruken: 1, type: "ruken:ready", sound: true }]);
+  expect(open({ readyState: "complete" }).posted).toEqual([{ ruken: 1, type: "ruken:ready", sound: false }]);
+});
+
+it("keeps what the game says until Ruken answers, then sends it in order", () => {
+  const { kit, posted, load, tell } = open();
+  kit.earn("coin-keeper");
+  load();
+  kit.stat("best-time", 4213);
+  expect(posted).toHaveLength(1);
+  tell({ type: "ruken:mute", muted: false }, {});
+  tell({ ruken: 2, type: "ruken:mute", muted: false });
+  expect(posted).toHaveLength(1);
+  tell({ type: "ruken:mute", muted: false });
+  kit.event("level-3-done");
+  kit.buy("frog-island");
+  expect(posted.slice(1)).toEqual([
+    { ruken: 1, type: "ruken:achievement", code: "coin-keeper" }, { ruken: 1, type: "ruken:stat", code: "best-time", value: 4213 },
+    { ruken: 1, type: "ruken:event", code: "level-3-done" }, { ruken: 1, type: "ruken:buy", code: "frog-island" },
+  ]);
+});
+
+it("never sends more at the start than Ruken takes in a second, and Ruken reads all of it", () => {
+  const { kit, posted, load, tell } = open();
+  for (let i = 0; i < 100; i++) kit.earn("award-" + i);
+  load();
+  kit.onmute(() => {});
+  tell({ type: "ruken:mute", muted: false });
+  expect(posted).toHaveLength(20);
+  const frame = {} as Window, origin = "https://games.test";
+  const bridge = gameBridge(origin, frame);
+  for (const data of posted) expect(bridge.read({ source: frame, origin, timeStamp: 0, data })).not.toBeNull();
+});
+
+it("tells the game what changed, once, and tells a late listener what it missed", () => {
+  const { kit, load, tell } = open();
+  const heard: unknown[] = [];
+  kit.onpause(paused => heard.push(["pause", paused]));
+  kit.onmute(muted => heard.push(["mute", muted]));
+  kit.onbuycard(shown => heard.push(["card", shown]));
+  kit.onrestart(() => heard.push("restart"));
+  load();
+  const said = [{ type: "ruken:mute", muted: false }, { type: "ruken:resume" }, { type: "ruken:pause" }, { type: "ruken:pause" },
+    { type: "ruken:mute", muted: true }, { type: "ruken:resume" }, { type: "ruken:restart" }, { type: "ruken:restart" },
+    { type: "ruken:buy-card", open: true }, { type: "ruken:buy-card", open: false }, { type: "ruken:unknown" }];
+  for (const message of said) tell(message);
+  tell({ type: "ruken:pause" }, {});
+  expect(heard).toEqual([["pause", true], ["mute", true], ["pause", false], "restart", "restart", ["card", true], ["card", false]]);
+  kit.onmute(muted => heard.push(["late", muted]));
+  expect(heard.at(-1)).toEqual(["late", true]);
+});
+
+it("knows which extras are owned, from the first list on", () => {
+  const { kit, load, tell } = open();
+  const lists: string[][] = [];
+  kit.onowned(codes => lists.push(codes));
+  load();
+  expect(kit.owns("frog-island")).toBe(false);
+  for (const codes of [[], [], ["frog-island"], ["frog-island"]]) tell({ type: "ruken:owned", codes });
+  expect(lists).toEqual([[], ["frog-island"]]);
+  expect(kit.owns("frog-island")).toBe(true);
+  expect(kit.owns("frog")).toBe(false);
+});
+
+it("does nothing outside Ruken", () => {
+  const { kit, posted, listeners, load } = open({ inRuken: false });
+  const fail = () => { throw new Error("called outside Ruken"); };
+  for (const on of [kit.onowned, kit.onbuycard, kit.onpause, kit.onmute, kit.onrestart]) on(fail);
+  load();
+  kit.earn("coin-keeper");
+  kit.stat("best-time", 1);
+  kit.event("level-3-done");
+  kit.buy("frog-island");
+  expect(kit.owns("frog-island")).toBe(false);
+  expect(posted).toEqual([]);
+  expect(listeners).toEqual({});
+});
+
+it("the sample game has a maker's script line and runs without it, and previews play this branch's kit", () => {
+  const sample = readFileSync("tests/support/sample-game/index.html", "utf8");
+  expect(sample.split(LINE)).toHaveLength(2);
+  expect(sample.indexOf(LINE)).toBeLessThan(sample.indexOf("<script>"));
+  expect(sample.replace(LINE, "").match(/\bruken\b(?!\?\.)/g)).toBeNull();
+  expect(new TextDecoder().decode(previewFile(sampleRepo).bytes)).toBe(sample.split(LINE).join(`<script>${code}</script>`));
+});

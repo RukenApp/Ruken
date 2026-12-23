@@ -578,3 +578,15 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Each link in Child safety says what it opens: `tests/stories/child-safety.pw.ts`.
 - A preview has a refund that waits for Money, on Test Case Reported: `tests/scripts/seed.pg.ts`.
 - Privacy, Cookies and Terms keep their words. Gate 6 still needs the owner's reading of the lines Slices 7 and 8 propose, and of the live lines Slice 8 made untrue, before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).
+
+## Store (slice 9)
+
+### C. The kit
+
+- A game's one script line gives it Sound, Pause and Restart: `tests/journeys/store/kit.pw.ts` › `a game loads the kit from Ruken's address and its Sound button works`
+- `tests/journeys/store/kit.pw.ts` › `a game that never took sound shows no Sound button`
+- `tests/journeys/store/kit.pw.ts` › `a game still plays when the kit can't be loaded`
+- What a game may say to Ruken, how often, and what is dropped: `tests/features/play/bridge.test.ts`. The kit itself, in Ruken and outside it: `tests/features/play/kit.test.ts`.
+- The file check lets the kit's own address through and no other: `tests/features/gamefiles/scan.test.ts`.
+- `tests/journeys/site/store-budget.pw.ts` › `the game page's script stays within its limit`
+- `tests/journeys/site/store-budget.pw.ts` › `the play page's script stays within its limit`
