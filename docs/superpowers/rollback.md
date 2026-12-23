@@ -38,7 +38,7 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 
 | Back past | What the older version does |
 |---|---|
-| Money set aside for the AI (`ai_looks`) | Counts what an AI call cost only after it, so calls at once can pass the month's limit by a few. It leaves the new tables alone. With no AI service switched on, nothing costs anything |
+| Money set aside for the AI (`ai_looks`) | Counts what an AI call cost only after it, so calls at once can pass the month's limit by a few. With no AI service switched on, nothing costs anything. It leaves the new tables alone, so an account it deletes keeps its rows in them, and `AiFlag` can hold a name or a line that was hidden. Once the newer version is back, [clear them](#accounts-deleted-while-an-older-version-ran) |
 | Wrong locks clear their details (`slice8_wrong_lock_clears`) | Stops clearing them, and takes no report for a wrong call. A wrong call it writes is never cleared, not even once the newer version is back. The 7 days of the others go on meanwhile, though nobody can type a late number. So the newer version, at its first hourly run, gives every one that isn't cleared yet the whole time since the job last ran, and clears nothing in that run. That is automatic and needs no step: leave the `job:child-safety` row in `RateLimit` alone, and if it is gone each gets 7 days. After less than 2 hours back nothing is given, and a case loses at most that much of its 7 days. In the Owner's list a case that was cleared has `undefined` for a name, and its page doesn't open. Every other case opens and can be reported. Leave the migration in place |
 | #276, Set up | Ignores every switch: anything turned off, such as joining or sending games, is open again |
 | #264, gone for good | Lets a banned phone number join again |
@@ -47,6 +47,15 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 | #247, page take-downs | Lets an owner put a page back up that Ruken took down |
 | #238, held pictures | Serves a held picture to anyone with its address |
 | #227, the staff door | Opens `/staff` to a member session with a staff role, with no code |
+
+#### Accounts deleted while an older version ran
+
+A version from before `ai_looks` deletes an account and leaves what the AI kept about it. Once the newer version is back, run this on the live database. It deletes real rows, so it needs the owner's word first. It touches only accounts that are gone already, and running it twice does no harm.
+
+```sql
+DELETE FROM "AiFlag" USING "User" WHERE "User"."id" = "AiFlag"."personId" AND "User"."status" = 'deleted';
+DELETE FROM "AiLook" USING "User" WHERE "User"."id" = "AiLook"."personId" AND "User"."status" = 'deleted';
+```
 
 **The SQL files are not the way back on live data.** `tests/scripts/rollback/slice8_*.sql` run newest first, after `ai_looks.sql` beside them: `wrong_lock_clears`, `was_up`, `child_safety`, `desk`, `moderation`, `record`, `staff_access`. The Worker goes back before any of them. Each refuses while its tables or columns hold anything, and on the live database they do. Emptying them to get past that deletes the Record and the suspensions, so it needs the owner's word (Gate 4).
 

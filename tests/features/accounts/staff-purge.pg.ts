@@ -1,4 +1,5 @@
 import { expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
 import pg from "pg";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
@@ -202,4 +203,21 @@ it("lets one of two runs at once finish the account", async () => {
   } finally {
     await stop();
   }
+}, 60_000);
+
+it("clears what an older version left of accounts it deleted, by the step in rollback.md, and nothing of anyone else", async () => {
+  const { prisma, stop } = await dueMember();
+  try {
+    const step = readFileSync("docs/superpowers/rollback.md", "utf8").match(/#### Accounts deleted while an older version ran[^#]*?```sql\n([^`]+)```/)![1]!;
+    const left = async () => [(await prisma.aiFlag.findMany()).map(({ personId }) => personId).sort(), (await prisma.aiLook.findMany()).map(({ personId }) => personId).sort()];
+    const everyone = await left();
+    expect(everyone[0]).toContain("member");
+    const run = async () => { for (const statement of step.split(";").filter(text => text.trim())) await prisma.$executeRawUnsafe(statement); };
+    await run();
+    expect(await left()).toEqual(everyone);
+    await prisma.user.update({ where: { id: "member" }, data: { status: "deleted" } });
+    await run();
+    await run();
+    expect(await left()).toEqual(everyone.map(ids => ids.filter(id => id !== "member")));
+  } finally { await stop(); }
 }, 60_000);
