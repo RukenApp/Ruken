@@ -61,13 +61,35 @@ async function messages(): Promise<OpenCase[]> {
     ({ purpose: "report", kind: "message", id, since: madeAt, waitingSince: oldest(reports), words: { message: words } }));
 }
 
+/** The latest of these moments. */
+export const latest = (first: Date, ...others: (Date | null | undefined)[]) => new Date(Math.max(first.getTime(), ...others.map(time => time?.getTime() ?? 0)));
+
+/**
+ * When what these games and pages say last changed, by kind and id. A game that is out can show its change only once a person
+ * says yes to it, so that moment counts too. One that never changed isn't here.
+ */
+export async function lastChanges(things: { kind: string; id: string }[]): Promise<Map<string, Date>> {
+  const ids = (kind: string) => things.filter(thing => thing.kind === kind).map(({ id }) => id);
+  const games = await prisma().game.findMany({ where: { id: { in: ids("game") } }, select: { id: true, changedAt: true,
+    reviews: { where: { decision: "accepted" }, orderBy: { decidedAt: "desc" }, take: 1, select: { decidedAt: true } } } });
+  const pages = await prisma().makerPage.findMany({ where: { userId: { in: ids("page") } },
+    select: { userId: true, updatedAt: true, links: { select: { updatedAt: true } } } });
+  const changes = new Map(pages.map(({ userId, updatedAt, links }) => ["page " + userId, latest(updatedAt, ...links.map(link => link.updatedAt))]));
+  for (const { id, changedAt, reviews: [accepted] } of games) {
+    const first = changedAt ?? accepted?.decidedAt;
+    if (first) changes.set("game " + id, latest(first, accepted?.decidedAt));
+  }
+  return changes;
+}
+
 async function pages(): Promise<OpenCase[]> {
   const rows = await prisma().makerPage.findMany({ where: { user: { pageReportsReceived: { some: {} } } },
     select: { userId: true, name: true, oneLine: true, links: { select: { title: true, url: true } },
       user: { select: { pageReportsReceived: { select: { madeAt: true } } } } } });
+  const changes = await lastChanges(rows.map(({ userId }) => ({ kind: "page", id: userId })));
   return rows.filter(({ user }) => user.pageReportsReceived.length).map(({ userId, name, oneLine, links, user }): OpenCase => {
-    const since = oldest(user.pageReportsReceived);
-    return { purpose: "report", kind: "page", id: userId, since, waitingSince: since,
+    const waitingSince = oldest(user.pageReportsReceived);
+    return { purpose: "report", kind: "page", id: userId, since: latest(waitingSince, changes.get("page " + userId)), waitingSince,
       words: { name, "one line": oneLine, links: links.map(({ title, url }) => title + " " + url).join("\n") } };
   });
 }
@@ -75,9 +97,10 @@ async function pages(): Promise<OpenCase[]> {
 async function reportedGames(): Promise<OpenCase[]> {
   const rows = await prisma().game.findMany({ where: { reports: { some: {} } },
     select: { id: true, name: true, oneLine: true, about: true, reports: { select: { madeAt: true } } } });
+  const changes = await lastChanges(rows.map(({ id }) => ({ kind: "game", id })));
   return rows.filter(({ reports }) => reports.length).map(({ id, name, oneLine, about, reports }): OpenCase => {
-    const since = oldest(reports);
-    return { purpose: "report", kind: "game", id, since, waitingSince: since, words: { name, "one line": oneLine, about } };
+    const waitingSince = oldest(reports);
+    return { purpose: "report", kind: "game", id, since: latest(waitingSince, changes.get("game " + id)), waitingSince, words: { name, "one line": oneLine, about } };
   });
 }
 
@@ -119,15 +142,29 @@ export async function openCases({ games }: { games: boolean }): Promise<OpenCase
   return found.flat().sort((a, b) => a.waitingSince.getTime() - b.waitingSince.getTime() || (a.id < b.id ? -1 : 1));
 }
 
+/**
+ * The posts the AI hid that still wait for a person, the longest wait first, and how many there are in all. A row stays open when
+ * its writer deletes the post, and then nothing waits.
+ */
+export const hiddenIds = (most: number) => prisma().$queryRaw<{ id: string; total: number }[]>`
+  SELECT h.id, count(*) OVER ()::int AS total FROM "HeldPost" h
+  LEFT JOIN "PlayerReview" r ON h.kind = 'review' AND r.id = h."postId"
+  LEFT JOIN "ReviewAnswer" a ON h.kind = 'answer' AND a."reviewId" = h."postId"
+  LEFT JOIN "Talk" t ON h.kind = 'talk' AND t.id = h."postId"
+  LEFT JOIN "TalkReply" p ON h.kind = 'reply' AND p.id = h."postId"
+  WHERE h."decidedAt" IS NULL AND coalesce(r."hiddenAt", a."hiddenAt", t."hiddenAt", p."hiddenAt") IS NOT NULL
+    AND coalesce(r."hiddenById", a."hiddenById", t."hiddenById", p."hiddenById") IS NULL
+  ORDER BY h."hiddenAt", h.id LIMIT ${most}`;
+
 /** What waits for a person in each room, as plain counts. */
 export async function waitingCounts() {
   const [games, pages, gameReports, reviews, talks, messages, checks, posts] = await Promise.all([
     prisma().game.count({ where: { state: { in: ["waiting", "live"] }, pendingSince: { not: null }, pendingPullId: { not: null } } }),
     prisma().pageReport.count(), prisma().gameReport.count(), prisma().reviewReport.count({ where: active }), prisma().talkReport.count({ where: active }),
     prisma().helpReport.count({ where: active }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] } } }),
-    prisma().heldPost.count({ where: { decidedAt: null } }),
+    hiddenIds(1),
   ]);
-  return { games, reports: pages + gameReports + reviews + talks + messages, held: checks + posts };
+  return { games, reports: pages + gameReports + reviews + talks + messages, held: checks + (posts[0]?.total ?? 0) };
 }
 
 /** One account in numbers: what is out, what was reported, and what was decided. */

@@ -140,10 +140,11 @@ async function mark(tx: Tx, post: Post, talkId: string, data: { hiddenAt?: Date 
 
 /**
  * Hides a reported topic or reply until a person looks, and answers who wrote it. It hides nothing, and answers null, once it is
- * hidden already, its words have changed since `changedAt`, or no report on it is open.
+ * hidden already, its words have changed since `changedAt`, or no report on it from before `at`, when the AI read it, is open. A
+ * person who left it up closed those, so a newer one is for a person.
  */
 export async function hideTalk(tx: Tx, post: Post, changedAt: Date, reason: Reason, at: Date): Promise<string | null> {
-  const talkId = await lockPost(tx, post), select = { userId: true, changedAt: true } as const, reports = { some: { user: active } };
+  const talkId = await lockPost(tx, post), select = { userId: true, changedAt: true } as const, reports = { some: { user: active, madeAt: { lte: at } } };
   if (!talkId) return null;
   const found = "talkId" in post ? await tx.talk.findFirst({ where: { id: talkId, ...visible, reports }, select })
     : await tx.talkReply.findFirst({ where: { id: post.replyId, ...replyInView, talk: visible, reports }, select });
@@ -424,16 +425,26 @@ export async function repliesOf(viewer: Reader, talkId: string, offset = 0, unde
 const reports = { where: { user: active }, select: { reason: true, note: true, changedAt: true },
   orderBy: { changedAt: "desc" } } as const;
 
-/** Whose case a post is. Taking it down closes the reports on the replies under it, so those count too. */
-export async function whosePost(post: Post, db: Tx = prisma()): Promise<Whose> {
-  const under = "replyId" in post ? { parentId: post.replyId } : post, game = { select: { makerUserId: true } };
-  const { userId: writer, ...at } = "replyId" in post
-    ? await db.talkReply.findUniqueOrThrow({ where: { id: post.replyId }, select: { userId: true, talk: { select: { game } } } })
-    : await db.talk.findUniqueOrThrow({ where: { id: post.talkId }, select: { userId: true, game } });
-  const people = { select: { userId: true }, distinct: ["userId" as const] };
-  const reports = await db.talkReport.findMany({ ...people, where: { OR: [post, { reply: under }] } });
-  const replies = await db.talkReply.findMany({ ...people, where: { ...under, reports: { some: {} } } });
-  return { writer, reporters: reports.map(({ userId }) => userId), maker: ("talk" in at ? at.talk : at).game.makerUserId, under: replies.map(({ userId }) => userId) };
+/**
+ * Everyone each post is about, by its kind and id. One that is gone isn't here. Taking a post down closes the reports on the
+ * replies under it, so those count too.
+ */
+export async function whosePosts(posts: { kind: "talk" | "reply"; id: string }[], db: Tx = prisma()): Promise<Map<string, Whose>> {
+  const ids = (of: "talk" | "reply") => ({ id: { in: posts.filter(({ kind }) => kind === of).map(({ id }) => id) } });
+  const reports = { select: { userId: true } }, game = { select: { makerUserId: true } }, each = { id: true, userId: true, reports } as const;
+  const under = { where: { reports: { some: {} } }, select: { userId: true, reports } } as const;
+  const talks = await db.talk.findMany({ where: ids("talk"), select: { ...each, game, replies: under } });
+  const replies = await db.talkReply.findMany({ where: ids("reply"), select: { ...each, talk: { select: { game } }, children: under } });
+  const whose = ({ userId: writer, reports }: typeof talks[number] | typeof replies[number], below: typeof talks[number]["replies"], maker: string): Whose =>
+    ({ writer, reporters: [...reports, ...below.flatMap(reply => reply.reports)].map(({ userId }) => userId), maker, under: below.map(({ userId }) => userId) });
+  return new Map([...talks.map(talk => ["talk " + talk.id, whose(talk, talk.replies, talk.game.makerUserId)] as const),
+    ...replies.map(reply => ["reply " + reply.id, whose(reply, reply.children, reply.talk.game.makerUserId)] as const)]);
+}
+export async function whosePost(post: Post, db?: Tx): Promise<Whose> {
+  const [kind, id] = "talkId" in post ? ["talk", post.talkId] as const : ["reply", post.replyId] as const;
+  const whose = (await whosePosts([{ kind, id }], db)).get(kind + " " + id);
+  if (!whose) throw new Error("the " + kind + " is gone");
+  return whose;
 }
 
 export async function postCase(userId: string, post: Post) {

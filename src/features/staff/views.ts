@@ -1,9 +1,11 @@
 import { makeFormat } from "../../lib/words/format.ts";
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { pickStaffWords } from "../../lib/words/staff/index.ts";
+import type { StaffWords } from "../../lib/words/staff/shape.ts";
 import type { Own, Waiting } from "../actions/actions.browser.ts";
 import type { Part } from "../games/games.browser.ts";
 import type { AiView, Seen } from "./finding.ts";
+import type { PutUp } from "./rooms/child-safety.browser.ts";
 
 /** The press on a game that someone else makes, and why, when this person still has the others. */
 type Rest = "down_reported" | "down_yours" | "let_in" | null;
@@ -37,10 +39,10 @@ export type ReportRow = Waiting & {
   seen?: Seen;
 };
 export interface ReportQueue { now: number; rows: ReportRow[] }
-/** A reported page as a visitor sees it. `takenDown`: Ruken did it, and not its owner. */
+/** A reported page as a visitor sees it. `takenDown`: Ruken did it, and not its owner. `pictures`: what this person may lock on it. */
 export interface ReportedPage {
   handle: string; name: string; oneLine: string; photo: string | null; banner: string | null; links: { title: string; url: string }[];
-  listed: boolean; takenDown: boolean; version: string; own: Own; ai: AiView | null; reports: Report[];
+  listed: boolean; takenDown: boolean; version: string; own: Own; ai: AiView | null; reports: Report[]; pictures: PutUp[]; /** The Owner looks. */ owner: boolean;
 }
 export interface Reported {
   slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; ai: AiView | null; reports: Report[];
@@ -52,6 +54,10 @@ export function waited(since: string, now: number, locale: string) {
   const count = Math.floor(minutes / (unit === "day" ? 1440 : unit === "hour" ? 60 : 1));
   return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-count, unit);
 }
+
+/** What the Owner's rooms say while a child safety case has no report. */
+export const toReport = ({ count, since, now }: { count: number; since: string; now: number }, { childSafety, locale }: StaffWords) =>
+  childSafety.toReport(count, waited(since, now, locale));
 
 /** How long something has waited, as in `2 days`. */
 export function age(since: string, now: number, locale: string) {

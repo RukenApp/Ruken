@@ -9,9 +9,10 @@ import { bannerUrl, decidePage, photoUrl, readPageReport, reportedPage, reported
 import { recordLines } from "../../record/record.ts";
 import { moderateReview, readDecision, reportedReviews, reviewCase, reviewRepository, whoseReview } from "../../reviews/reviews.ts";
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
-import { keepTaken, stillHere } from "../repository.ts";
+import { keepTaken, lastChanges, latest, stillHere } from "../repository.ts";
 import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
+import { putUp } from "./child-safety.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -59,11 +60,21 @@ function aboutOf(row: Pick<Open, "kind" | "subject">, since: Date) {
   const [kind, id] = nameOf(row).split(" ") as [string, string];
   return { purpose: ["game", "page", "message"].includes(kind) ? "report" : "post", kind, id, since };
 }
-/** A game or a page counts from its oldest report, and a post from when its words last changed, which is its version. A message in a help chat never changes. */
-const judged = ({ kind, since, version }: Open) => new Date(isMessage(kind) ? 0 : kind === "game" || kind === "page" ? since : version);
+/**
+ * A game or a page counts from its oldest report, or from its last change when that is later. A post counts from when its words
+ * last changed, which is its version. A message in a help chat never changes.
+ */
+async function judgedSince(rows: Pick<Open, "kind" | "subject" | "since" | "version">[]) {
+  const changes = await lastChanges(rows.map(({ kind, subject }) => ({ kind, id: subject })));
+  return ({ kind, subject, since, version }: typeof rows[number]) => isMessage(kind) ? new Date(0)
+    : kind === "game" || kind === "page" ? latest(new Date(since), changes.get(kind + " " + subject)) : new Date(version);
+}
 /** What the AI found on a page or a game. With no report left there is nothing to judge. */
-const foundOn = async (access: Access, row: Pick<Open, "kind" | "subject">, reports: { madeAt: Date }[]) =>
-  reports.length ? findingFor(access, aboutOf(row, new Date(waitingSince(reports).since))) : null;
+async function foundOn(access: Access, thing: Pick<Open, "kind" | "subject">, reports: { madeAt: Date }[]) {
+  if (!reports.length) return null;
+  const row = { ...thing, since: waitingSince(reports).since, version: "" };
+  return findingFor(access, aboutOf(row, (await judgedSince([row]))(row)));
+}
 
 /** Who took each thing last, since its oldest open report. The record keeps it, so an old case that was decided counts for nothing. */
 async function takers(rows: Open[]) {
@@ -82,7 +93,8 @@ async function takers(rows: Open[]) {
 }
 
 export async function reportList(access: Access): Promise<ReportQueue> {
-  const rows = await seriousFirst(await open(access), row => aboutOf(row, judged(row))), taker = await takers(rows);
+  const found = await open(access), since = await judgedSince(found);
+  const rows = await seriousFirst(found, row => aboutOf(row, since(row))), taker = await takers(rows);
   return { now: systemClock.epochMs(), rows: await Promise.all(rows.map(async ({ subject, ...row }) => {
     const open = { subject, ...row }, take = taker(open);
     // Only for a case of their own does it matter who else could decide it.
@@ -111,7 +123,8 @@ export async function pageCase(access: Access, handle: string): Promise<Reported
   return { handle, name, oneLine, photo: photoUrl(photoKey), banner: bannerUrl(extra?.bannerKey ?? null), listed, takenDown: !!takenDown, version,
     links: links.map(({ title, url }) => ({ title, url })), own: await ownFor(access, await whosePage(page.userId)),
     ai: await foundOn(access, { kind: "page", subject: page.userId }, reports),
-    reports: reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })) };
+    reports: reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })),
+    pictures: await putUp(access, page.userId), owner: access.staff.job === "owner" };
 }
 
 export const decideReportedPage: PressRun = async (access, { do: action, reason: said, why, version }, { params }) => {
