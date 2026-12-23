@@ -56,6 +56,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/find": { ...lookers, press: { q: "+1 312 555 0100" } },
   "/api/staff/accounts/[id=id]/details": { params: { id: member }, ...lookers, press: { why: "help" } },
   "/api/staff/accounts/[id=id]/standing": { params: { id: member }, ...reports, press: { do: "strike", reason, note: "", step: "warning" } },
+  "/staff/safety": reports,
   "/api/staff/asks": { jobs: checkers, press: { kind: "ban", account: member, reason, why: "Because." } },
   // Someone who may ask but not answer can still take back what they asked.
   "/api/staff/asks/[id=id]": { params: { id: ASK }, jobs: checkers, press: { do: "yes" } },

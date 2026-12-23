@@ -4,7 +4,7 @@ import { accountsOf, newBrowserValue } from "../../../src/features/accounts/acco
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { exchangeComputerKey, repository } from "../../../src/features/accounts/repository.ts";
 import { alreadyText } from "../../../src/features/accounts/text-words.ts";
-import type { AccountView, Standing } from "../../../src/features/staff/staff.browser.ts";
+import type { AccountView, SafetyView, Standing } from "../../../src/features/staff/staff.browser.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { bannedPhoneKey } from "../../../src/lib/server/keys.ts";
@@ -75,6 +75,10 @@ const yes = { do: "yes" }, no = { do: "no", why: "A strike is enough." }, back =
 async function open(who: Who, id: string) {
   const { load } = await import("../../../src/routes/staff/accounts/[id=id]/+page.server.ts");
   return (await inside(async () => await load(event(who, { id })) as { view: AccountView })).view;
+}
+async function room(who: Who) {
+  const { load } = await import("../../../src/routes/staff/safety/+page.server.ts");
+  return (await inside(async () => await load(event(who, {})) as { view: SafetyView })).view;
 }
 /** Everything an ask or a ban writes about someone. */
 const kept = async (id: string) => ({
@@ -210,6 +214,7 @@ it("never closes the account of someone on staff, though they joined after it wa
   expect((await send("ava", null, wanted(staffer("ava")))).status).toBe(404);
   const own = await db.staffAsk.create({ data: { kind: "ban", subjectKind: "account", subjectId: staffer("ava"), why: "Because.", askedById: staffer("theo"), askedAt: new Date() } });
   expect((await send("ava", own.id, yes)).status).toBe(404);
+  expect((await room("ava")).asks.map(({ id }) => id)).not.toContain(own.id);
   await db.staffAsk.deleteMany({ where: { subjectId: { in: [id, staffer("ava")] } } });
 });
 
@@ -274,6 +279,27 @@ it("tells a banned number what it tells one that has an account, and sends it no
   if (!("proof" in check)) throw new Error("No password proof");
   for (const number of [phone, taken.phoneNumber]) expect((await run("phone", { proof: check.proof, country: "US", phone: number })).outcome).toBe("usedph");
   expect((await db.user.findUniqueOrThrow({ where: { id } })).phoneNumber).toBe(phoneNumber);
+});
+
+it("lists who waits, who is suspended or gone and who was, for those who decide about it", async () => {
+  await db.staffAsk.deleteMany();
+  const waits = await person({ name: "Wren" }), out = await person({ name: "Olive" }), gone = await person({ name: "Gale" }), was = await person({ name: "Pip" });
+  const day = { kind: "days", reason: "scam", fromAt: new Date(), until: new Date(Date.now() + DAY), madeById: staffer("theo") } as const;
+  await db.accountHold.create({ data: { ...day, userId: out.id } });
+  await db.accountHold.create({ data: { ...day, userId: was.id, liftedAt: new Date(), liftedById: staffer("sam") } });
+  await send("sam", await asked("theo", gone.id), yes);
+  const ask = await asked("theo", waits.id);
+  const view = await room("ava"), named = (rows: SafetyView["held"], name: string) => rows.find(one => one.name === name);
+  expect([view.you, view.asks.map(({ id, seat }) => [id, seat])]).toEqual(["ava", [[ask, "second"]]]);
+  expect(named(view.held, "Olive")).toMatchObject({ account: out.id, reason: "scam", until: day.until.toISOString(), by: "theo", yes: null });
+  expect(named(view.held, "Gale")).toMatchObject({ account: gone.id, reason: "fraud", until: null, by: "theo", yes: { why: "Three stolen cards.", by: "sam", alone: false } });
+  expect([named(view.held, "Pip"), named(view.ended, "Pip")?.lifted?.by]).toEqual([undefined, "sam"]);
+  expect((await room("theo")).asks.map(({ seat }) => seat)).toEqual(["own"]);
+  // Help and Money can open the account, and see neither the ask nor the way to make one.
+  for (const who of ["kai", "noor"] as const) {
+    expect((await open(who, waits.id)).standing).toMatchObject({ ask: null, bans: null });
+    await expect(room(who)).rejects.toMatchObject({ status: 404 });
+  }
 });
 
 it("takes only what the cards send, from Ruken's own pages, 60 times an hour", async () => {

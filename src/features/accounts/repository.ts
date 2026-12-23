@@ -634,6 +634,17 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
       };
     },
 
+    /** Everyone's suspensions, newest first: every one that runs, up to 200, and the last 50 that ended or were lifted. */
+    async everyone() {
+      const at = now(), orderBy = [{ fromAt: "desc" as const }, { id: "desc" as const }];
+      const select = { id: true, userId: true, reason: true, fromAt: true, until: true, liftedAt: true, madeById: true, liftedById: true, user: { select: { name: true } } } as const;
+      const [on, over] = await Promise.all([
+        db.accountHold.findMany({ where: heldAt(at), orderBy, take: 200, select }),
+        db.accountHold.findMany({ where: { OR: [{ liftedAt: { not: null } }, { until: { lte: at } }] }, orderBy, take: 50, select }),
+      ]);
+      return { on, over };
+    },
+
     /**
      * Gives a strike and does what its step says. `id` is the press's own key, so the same press sent twice is one strike.
      * `step` is the one the person saw, and a strike given since then makes it another.

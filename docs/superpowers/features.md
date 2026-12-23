@@ -464,6 +464,8 @@ Each unit adds its journeys under its own heading when it lands. A heading with 
 - `tests/journeys/staff/standing.pw.ts` › `a card left open shows what someone else did, and the next press is about that`
 - `tests/journeys/staff/standing.pw.ts` › `a hold is lifted`
 - `tests/features/staff/bans.pg.ts` holds gone for good: who may ask and who may answer, that it signs the person out everywhere, that the number is kept only as a keyed hash, that a banned number is told what one with an account is told, and that a deletion doesn't undo it.
+- `tests/journeys/staff/ban.pw.ts` › `gone for good waits for a second person`
+- Someone nobody else could answer closes an account alone, and an answer whose reply was lost is finished by the same button: `tests/stories/bans.pw.ts`.
 - On a short sideways phone the card's buttons stay clear of Close, and what a gamepad types shows: `tests/stories/pad.pw.ts`.
 - A game open since before the pause stops counting play: `tests/features/play/sessions.pg.ts`.
 

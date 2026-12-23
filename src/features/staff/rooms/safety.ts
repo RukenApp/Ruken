@@ -5,10 +5,10 @@ import { GameError } from "../../games/games.ts";
 import { blot } from "../../record/record.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { may } from "../jobs.ts";
-import { askWith, makeAsk, settleAsk, stillOnStaff, takeStanding } from "../repository.ts";
+import { askWith, closedWith, makeAsk, namesOf, settleAsk, stillOnStaff, takeStanding } from "../repository.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
 import { asksFor, checkBan, kindOf, KINDS, seatOf } from "./asks.ts";
-import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Asked, type Decided, type Refused, type Standing } from "./safety.browser.ts";
+import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Asked, type Decided, type Refused, type SafetyRow, type SafetyView, type Standing } from "./safety.browser.ts";
 import { pressOf } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -73,6 +73,18 @@ export const decideStanding: PressRun = async (access, fields, { request, params
   if (typeof decided === "string") return Response.json({ says: refusals[decided], standing: await standingOf(access, about) } satisfies Refused, { status: 409 });
   return Response.json({ until: decided.until?.toISOString() ?? null, standing: await standingOf(access, about) } satisfies Decided);
 };
+
+/** Who waits for a second yes, who is suspended or gone, and who was. */
+export async function safetyRoom(access: Access): Promise<SafetyView> {
+  const { on, over } = await standing().everyone(), closed = await closedWith(on.filter(({ until }) => !until).map(({ userId }) => userId));
+  const name = await namesOf([...[...on, ...over].flatMap(({ madeById, liftedById }) => [madeById, liftedById]), ...closed.map(({ answeredById }) => answeredById)]);
+  const row = ({ id, userId, user, reason, fromAt, until, liftedAt, madeById, liftedById }: (typeof on)[number]): SafetyRow => {
+    const yes = until ? undefined : closed.find(({ subjectId }) => subjectId === userId);
+    return { id, account: userId, name: user.name, reason, at: fromAt.toISOString(), until: until?.toISOString() ?? null, by: name(madeById),
+      lifted: liftedAt && { by: name(liftedById), at: liftedAt.toISOString() }, yes: yes ? { why: yes.why, by: name(yes.answeredById), alone: yes.doneAlone } : null };
+  };
+  return { now: systemClock.epochMs(), you: access.viewer.name, asks: await asksFor(access), held: on.map(row), ended: over.map(row) };
+}
 
 /** Runs an ask or an answer. A refusal that says why comes with the account as it is now, so the next press is about that. */
 async function asked(access: Access, about: string, press: () => Promise<"missing" | "answered" | "waiting" | null>) {

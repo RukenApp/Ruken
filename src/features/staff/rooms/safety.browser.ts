@@ -1,6 +1,8 @@
 import type { Step, StrikeReason } from "../../accounts/accounts.browser.ts";
 import type { AskRow } from "./asks.browser.ts";
 
+export { default as Safety } from "../Safety.svelte";
+
 /** What staff can add to a strike, and what they must say to lift a suspension. Both go in the record. */
 export const STRIKE_NOTE_LONGEST = 300;
 export const LIFT_WHY_LONGEST = 500;
@@ -32,3 +34,14 @@ export interface Decided { until: string | null; standing: Standing }
 export interface Refused { says: string; standing: Standing }
 /** What an ask or an answer to one answers. `standing` is null for someone who can't open the account's strikes. */
 export interface Asked { standing: Standing | null }
+
+/** One suspension in the Safety room. `until` is null when the account is gone for good. */
+export interface SafetyRow {
+  id: string; account: string; name: string; reason: StrikeReason; at: string; until: string | null; by: string | null;
+  /** Set when a person ended it. */
+  lifted: { by: string | null; at: string } | null;
+  /** The yes that closed it for good. `by` is who said it. */
+  yes: { why: string; by: string | null; alone: boolean } | null;
+}
+/** `you` is the name of the person looking. */
+export interface SafetyView { now: number; you: string; asks: AskRow[]; held: SafetyRow[]; ended: SafetyRow[] }

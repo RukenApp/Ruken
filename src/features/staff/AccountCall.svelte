@@ -1,5 +1,5 @@
-<!-- Your call on an account (staff.html #acct .suspq and .liftq): give a strike, suspend, or lift. Each opens one card
-     that says what will happen first. Reference: Xbox Game Pass's one card with one main action. -->
+<!-- Your call on an account (staff.html #acct .suspq, .liftq and .goneask): give a strike, suspend, lift, or ask to close
+     it for good. Each opens one card that says what will happen first. Reference: Xbox Game Pass's one card with one main action. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
@@ -15,12 +15,13 @@
   import { STEP_REASONS, STEPS, STRIKE_REASONS, SUSPEND_DAYS } from "../accounts/accounts.browser.ts";
   import { send } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import { ASK_WHY_LONGEST, sendAsk } from "./rooms/asks.browser.ts";
   import type { AccountView } from "./rooms/find.browser.ts";
   import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Decided, type Refused, type Standing } from "./rooms/safety.browser.ts";
   import { dayOf } from "./views.ts";
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done";
-  type Call = "strike" | "hold" | "lift";
+  type Call = "strike" | "hold" | "lift" | "ban";
   export interface Sample { phase: Phase; call: Call; reason?: string; typed?: string; says?: string }
   let { view, standing = $bindable(), sample, blocked, asking = $bindable(false) }: {
     view: AccountView; standing: Standing; /** For the catalogue. */ sample?: Sample; blocked: boolean; asking?: boolean;
@@ -38,9 +39,11 @@
   const saving = $derived(phase === "saving"), hold = $derived(standing.hold), running = $derived(standing.holds.filter(({ state }) => state === "now"));
   /** Why nobody can decide here, or nothing when someone can. */
   const shut = $derived(view.own ? view.solo ? a.ownSolo : a.ownCall : !view.strikes ? a.notYours
-    : standing.onStaff ? a.onStaff + ". " + a.onStaffLine : view.state === "leaving" ? w.leaving : hold && !hold.until ? w.isGone : null);
-  const titles = $derived({ strike: w.giving(view.name), hold: w.suspending(view.name), lift: w.lifting(running.length || 1) });
-  const does = $derived({ strike: w.give, hold: w.suspend, lift: running.length > 1 ? w.liftAll : w.lift });
+    : standing.onStaff ? a.onStaff + ". " + a.onStaffLine : hold && !hold.until ? w.isGone : view.state === "leaving" ? standing.bans ? w.leavingBan : w.leaving : null);
+  /** Nobody else could answer, so the ask and its yes are one press here. An ask whose yes was lost is still theirs to finish. */
+  const alone = $derived(standing.bans === "alone" || !!standing.ask?.mine && standing.ask.seat === "alone");
+  const titles = $derived({ strike: w.giving(view.name), hold: w.suspending(view.name), lift: w.lifting(running.length || 1), ban: w.banning(view.name) });
+  const does = $derived({ strike: w.give, hold: w.suspend, lift: running.length > 1 ? w.liftAll : w.lift, ban: alone ? w.doBan : w.askBan });
   const reasons = $derived((call === "strike" ? STEP_REASONS : STRIKE_REASONS).map(value => ({ value, title: w.reasons[value] })));
 
   function open(next: Call) {
@@ -57,9 +60,28 @@
     refocus();
   }
 
+  /** Asks for the account to be closed for good, and answers it too for someone who is alone. */
+  async function ban() {
+    phase = "saving";
+    let after: Awaited<ReturnType<typeof sendAsk>> = standing.ask ? {} : await sendAsk(null, { kind: "ban", account: view.id, reason, why: typed.trim() }, words);
+    if (after.now) standing = after.now;
+    if (!after.says && standing.ask?.mine && standing.ask.seat === "alone") {
+      after = await sendAsk(standing.ask.id, { do: "yes" }, words);
+      if (after.now) standing = after.now;
+    }
+    if (after.says) {
+      says = after.says;
+      phase = "failed";
+      return;
+    }
+    done = hold && !hold.until ? w.banned : w.asked;
+    close();
+    phase = "done";
+  }
+
   async function press() {
     if (saving) return;
-    const missing = call === "lift" ? !typed.trim() && words.shell.noWhy : !reason && words.shell.noReason;
+    const missing = call !== "lift" && !reason ? words.shell.noReason : (call === "lift" || call === "ban") && !typed.trim() && words.shell.noWhy;
     if (missing) {
       says = missing;
       phase = "failed";
@@ -67,6 +89,7 @@
       needed?.scrollIntoView({ block: "start" });
       return;
     }
+    if (call === "ban") return ban();
     const order = call === "strike" ? { do: call, reason, note: typed, step: standing.next }
       : call === "hold" ? { do: call, reason, note: typed, days: Number(days) } : { do: call, holds: running.map(({ id }) => id), why: typed };
     const body = JSON.stringify(order);
@@ -108,6 +131,7 @@
       {:else}<Button wide variant="quiet" data-call="strike" onclick={() => open("strike")}>{w.give}</Button>{/if}
       {#if !hold}<Button wide variant="remove" data-call="hold" onclick={() => open("hold")}>{w.suspend}</Button>{/if}
     {/if}
+    {#if standing.bans}<Button wide variant="remove" data-call="ban" onclick={() => open("ban")}>{w.ban}</Button>{/if}
   </Tile>
 </div>
 {#if asking}
@@ -129,6 +153,8 @@
       {:else if call === "hold"}
         <p>{w.suspendLine}</p>
         <section><h3>{w.howLong}</h3><ChoiceList label={w.howLong} choices={SUSPEND_DAYS.map(n => ({ value: String(n), title: w.days(n) }))} bind:value={days} /></section>
+      {:else if call === "ban"}
+        <p>{alone ? w.banSolo : w.banLine}</p>
       {:else}
         {#each running as { id, reason, at, until } (id)}
           {#if until}<p>{w.strike(w.reasons[reason], dayOf(at, locale))}<br />{w.suspended(dayOf(until, locale))}</p>{/if}
@@ -136,14 +162,14 @@
         <p>{w.liftLine}</p>
       {/if}
       {#if call !== "lift"}<section bind:this={needed}><h3>{w.reason}</h3><ChoiceList label={w.reason} choices={reasons} bind:value={reason} /></section>{/if}
-      <div class="typed"><TextArea label={call === "lift" ? w.reason : w.note} most={call === "lift" ? LIFT_WHY_LONGEST : STRIKE_NOTE_LONGEST} bind:value={typed}
+      <div class="typed"><TextArea label={call === "lift" ? w.reason : call === "ban" ? w.banWhy : w.note} most={call === "lift" ? LIFT_WHY_LONGEST : call === "ban" ? ASK_WHY_LONGEST : STRIKE_NOTE_LONGEST} bind:value={typed}
         oninput={() => { if (phase === "failed") phase = "asking"; }} /></div>
     </div>
     {#snippet actions()}
       <p class="hint">{call === "lift" ? w.liftWhy : words.shell.inRecord}</p>
       <!-- A reason picked after "Pick a reason first" answers it. -->
       {#if phase === "failed" && !(reason && says === words.shell.noReason)}<FieldError text={says} />{/if}
-      <Button wide variant={call === "lift" ? "main" : "danger"} state={saving ? "busy" : call === "lift" && !running.length ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={press}>{does[call]}</Button>
+      <Button wide variant={call === "lift" ? "main" : "danger"} state={saving ? "busy" : call === "lift" && !running.length || call === "ban" && !standing.bans && !alone ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={press}>{does[call]}</Button>
     {/snippet}
   </Card>
 {/if}
