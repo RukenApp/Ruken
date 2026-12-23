@@ -4,13 +4,13 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import type { PracticePost } from "./rooms/first-week.browser.ts";
+  import type { CallWords } from "./rooms/first-week.browser.ts";
 
-  let { post }: { post: PracticePost } = $props();
-  const words = pickStaffWords(getWords().locale);
+  let { post }: { post: CallWords } = $props();
+  const words = pickStaffWords(getWords().locale), kinds = { ...words.kind, ...words.lookOver.kind };
 </script>
 
-<Tile title={`${words.kind[post.kind]} · ${post.game}`}>
+<Tile title={[kinds[post.kind], post.game].filter(Boolean).join(" · ")}>
   {#if post.stars}<b>{words.stars(post.stars)}</b>{/if}
   {#if post.title}<b>{post.title}</b>{/if}
   {#if post.words}<p class="words">{post.words}</p>{/if}
@@ -19,5 +19,5 @@
 <style>
   b { font-weight: var(--weight-strong); }
   /* A card makes its paragraphs faint, and this is what the call is about. */
-  .words.words { color: var(--chalk); }
+  .words.words { color: var(--chalk); white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

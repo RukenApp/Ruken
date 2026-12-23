@@ -3,24 +3,22 @@ import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { heldAt } from "../../accounts/accounts.ts";
 import { asksForNote, type Fix } from "../../checks/checks.ts";
+import { lockedAmong } from "../../childsafety/childsafety.ts";
 import { appendRecord, blot, recordLines, type Press, type RecordLine, type StaffJob } from "../../record/record.ts";
 import { lockStanding, stillOnStaff, type Presser, type TeamRefusal } from "../repository.ts";
-import type { PracticeCall, PracticePost } from "../rooms/first-week.browser.ts";
+import type { CallWords, PracticeCall, PracticePost } from "../rooms/first-week.browser.ts";
 
 // A first week: the calls someone else looks over, and the past cases a new person practises on. The record keeps the
 // calls, and only `record` reads that table, so the lines come from there.
 
 type Tx = Prisma.TransactionClient;
 
-/**
- * The calls that wait to be looked over in a first week: every decision about a game, a post, a held thing or a member. A lock
- * of a picture says who locked it, as the Record does, and never shows or links to the picture.
- */
+/** The calls that wait to be looked over in a first week: every decision about a game, a post, a held thing or a member. A lock is none, as only the Owner sees what is locked. */
 export const CALLS: readonly string[] = [
   "game.let_in", "game.send_back", "game.take_down", "report.game.leave_up", "report.game.take_down", "report.post.leave_up", "report.post.take_down",
   "report.message.leave_up", "report.message.take_down", "report.page.leave_up", "report.page.take_down", "held.show", "held.keep_out",
   "held.keep_hidden", "held.put_back",
-  "account.strike", "account.hold", "account.lift", "account.ban", "ask.refuse", "appeal.change", "appeal.keep", "refund.done", "child_safety.lock",
+  "account.strike", "account.hold", "account.lift", "account.ban", "ask.refuse", "appeal.change", "appeal.keep", "refund.done",
 ];
 const MOST_PAGES = 20;
 
@@ -65,10 +63,18 @@ export async function lookOver(tx: Tx, at: Date, by: Press, call: { id: string; 
   return null;
 }
 
-/** The address of each of these games that still has a case to open. */
-export async function openGameCases(ids: string[]): Promise<Map<string, string>> {
-  const games = await prisma().game.findMany({ where: { id: { in: ids }, state: { in: ["live", "waiting", "taken_off", "sent_back"] } }, select: { id: true, slug: true } });
-  return new Map(games.map(({ id, slug }) => [id, slug]));
+/** The address of the case each of these calls was about, for those that still open. `accounts`: whether accounts open too. */
+export async function casesOf(lines: RecordLine[], accounts: boolean): Promise<Map<string, string>> {
+  const db = prisma(), about = (...kinds: string[]) => ({ in: lines.flatMap(({ subjectKind, subjectId }) => kinds.includes(subjectKind!) ? [subjectId!] : []) });
+  const [games, people] = await Promise.all([
+    db.game.findMany({ where: { id: about("game"), state: { in: ["live", "waiting", "taken_off", "sent_back"] } }, select: { id: true, slug: true } }),
+    accounts ? db.user.findMany({ where: { id: about("page", "account"), status: { not: "deleted" } }, select: { id: true } }) : [],
+  ]);
+  const locked = await lockedAmong(games.map(({ id }) => id));
+  const opens = new Map([...games.filter(({ id }) => !locked.has(id)).map(({ id, slug }) => [id, "/staff/games/" + slug] as const),
+    // The seed's older accounts have no address: their ids aren't of an account's shape.
+    ...people.filter(({ id }) => /^[a-z][a-z0-9]{23}$/.test(id)).map(({ id }) => [id, "/staff/accounts/" + id] as const)]);
+  return new Map(lines.flatMap(({ id, subjectId }) => opens.has(subjectId!) ? [[id, opens.get(subjectId!)!]] : []));
 }
 
 /** The past calls worth practising on, and what the team's call was. Any other is about something a person can't be shown again. */
@@ -85,14 +91,14 @@ const HARMLESS: readonly unknown[] = ["scam"];
 /** What a game is sent back for when something in it isn't fit to show again. A reason whose note says what it was is left out too. */
 const UNFIT = ["rude", "pornography", "not_allowed"];
 
-const post = { userId: true, changedAt: true, hiddenAt: true, hiddenReason: true, user: { select: { status: true } } } as const;
-type Post = Prisma.TalkGetPayload<{ select: typeof post }>;
+const postAt = (at: Date) => ({ userId: true, changedAt: true, hiddenAt: true, hiddenReason: true, user: { select: { status: true, holds: { where: heldAt(at), select: { id: true }, take: 1 } } } }) as const;
+type Post = Prisma.TalkGetPayload<{ select: ReturnType<typeof postAt> }>;
 interface Written { about: PracticePost; post: Post; /** What it was written under. */ over: Post[]; makerId: string }
 
 /** What was written in each of these calls, as it is now. */
 async function writtenIn(lines: RecordLine[]): Promise<Map<string, Written>> {
   const db = prisma(), of = (...kinds: string[]) => ({ in: lines.flatMap(({ subjectKind, subjectId }) => kinds.includes(subjectKind!) ? [subjectId!] : []) });
-  const game = { select: { name: true, makerUserId: true } };
+  const game = { select: { name: true, makerUserId: true } }, post = postAt(new Date(systemClock.epochMs()));
   const [reviews, talks, replies] = await Promise.all([
     db.playerReview.findMany({ where: { id: of("review", "answer") }, select: { ...post, id: true, stars: true, words: true, game, answer: { select: { ...post, words: true } } } }),
     db.talk.findMany({ where: { id: of("talk") }, select: { ...post, id: true, title: true, body: true, game } }),
@@ -110,12 +116,32 @@ async function writtenIn(lines: RecordLine[]): Promise<Map<string, Written>> {
 /** It says what it said when the call was made, and everyone who wrote it or what it is under is still here. */
 const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.toISOString() <= at && [post, ...over].every(({ user }) => user.status === "active");
 
-/** What was written, for each of these calls that was about a post. Null when it has changed since or its writer is leaving. */
-export async function wordsOf(lines: RecordLine[]): Promise<Map<string, PracticePost | null>> {
-  const calls = lines.filter(({ action }) => POST_CALLS.includes(action)), written = await writtenIn(calls);
-  return new Map(calls.map(line => {
-    const found = written.get(line.id);
-    return [line.id, found && asItWas(found, line) ? found.about : null];
+/**
+ * What each of these calls was about, when there is no case to open: the words, or the page a picture is still on. Nothing
+ * for what has changed since, is locked as harm to a child, or belongs to someone who is leaving. The card says the same for
+ * each of those, as only the Owner may know that something is locked.
+ */
+export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post: CallWords } | { page: string }>> {
+  const posts = lines.filter(({ subjectKind }) => ["review", "answer", "talk", "reply"].includes(subjectKind!)), db = prisma(), owner = { status: "active" } as const;
+  const about = (...kinds: string[]) => ({ in: lines.flatMap(({ subjectKind, subjectId }) => kinds.includes(subjectKind!) ? [subjectId!] : []) });
+  const [written, messages, checks] = await Promise.all([
+    writtenIn(posts),
+    db.helpMessage.findMany({ where: { id: about("message"), user: owner }, select: { id: true, words: true, thread: { select: { game: { select: { name: true } } } } } }),
+    db.mediaCheck.findMany({ where: { id: about("photo", "banner", "link"), owner }, select: { id: true, kind: true, key: true, state: true, decidedAt: true,
+      owner: { select: { makerPage: { select: { handle: true, listed: true, photoKey: true, extra: { select: { bannerKey: true } } } } } } } }),
+  ]);
+  const locked = await lockedAmong([...lines.flatMap(({ subjectId }) => subjectId ?? []), ...checks.map(({ key }) => key)]);
+  const links = await db.pageLink.findMany({ where: { id: { in: checks.flatMap(({ kind, key }) => kind === "link" ? [key] : []) } }, select: { id: true, title: true, url: true } });
+  return new Map(lines.flatMap((line): [string, { post: CallWords } | { page: string }][] => {
+    const { id, subjectId } = line, post = written.get(id), message = messages.find(one => one.id === subjectId), check = checks.find(one => one.id === subjectId);
+    if (locked.has(subjectId!) || check && locked.has(check.key)) return [];
+    if (post) return asItWas(post, line) ? [[id, { post: post.about }]] : [];
+    if (message) return [[id, { post: { kind: "message", game: message.thread.game.name, words: message.words } }]];
+    // Checked again since: the call was about something else.
+    if (check?.decidedAt?.toISOString() !== line.at) return [];
+    const link = links.find(one => check.kind === "link" && one.id === check.key), page = check.owner.makerPage;
+    if (link) return [[id, { post: { kind: "link", title: link.title, words: link.url } }]];
+    return check.state === "shown" && page?.listed && [page.photoKey, page.extra?.bannerKey].includes(check.key) ? [[id, { page: "/@" + page.handle }]] : [];
   }));
 }
 
@@ -123,22 +149,23 @@ export async function wordsOf(lines: RecordLine[]): Promise<Map<string, Practice
 async function asTheyWere(lines: RecordLine[], userId: string): Promise<PastCase[]> {
   const now = new Date(systemClock.epochMs()), [games, written] = await Promise.all([
     prisma().game.findMany({ where: { id: { in: lines.flatMap(({ subjectKind, subjectId }) => subjectKind === "game" ? [subjectId!] : []) },
-      state: { in: ["live", "sent_back"] }, pendingSince: null, changedAt: null, makerUserId: { not: userId }, maker: { status: "active", holds: { none: heldAt(now) } } }, select: { id: true, slug: true, state: true } }),
+      state: { in: ["live", "sent_back"] }, pendingSince: null, changedAt: null, makerUserId: { not: userId }, maker: { status: "active", holds: { none: heldAt(now) } } }, select: { id: true, slug: true, state: true, makerUserId: true } }),
     writtenIn(lines),
   ]);
-  // Nobody learns on what someone wrote who is suspended or gone.
-  const writers = [...written.values()].flatMap(({ post, over }) => [post, ...over].map(one => one.userId));
-  const held = new Set((await prisma().accountHold.findMany({ where: { ...heldAt(now), userId: { in: writers } }, select: { userId: true } })).map(one => one.userId));
+  // Nothing locked is taught, nor anything else by someone who put up what is.
+  const locked = await lockedAmong([...lines.flatMap(({ subjectId }) => subjectId ?? []), ...games.map(({ makerUserId }) => makerUserId),
+    ...[...written.values()].flatMap(({ post, over }) => [post, ...over].map(({ userId }) => userId))]);
   return lines.flatMap((line): PastCase[] => {
     const { id } = line, team = TEAM_CALLS[line.action]!;
+    if (locked.has(line.subjectId!)) return [];
     if (line.subjectKind === "game") {
       const found = games.find(row => row.id === line.subjectId);
-      return found && (found.state === "live") === (team === "accept") && !Object.entries(line.detail ?? {}).some(([part, code]) => UNFIT.includes(String(code)) || asksForNote(part as Fix["part"], String(code))) ? [{ id, team, line, about: { kind: "game", slug: found.slug } }] : [];
+      return found && !locked.has(found.makerUserId) && (found.state === "live") === (team === "accept") && !Object.entries(line.detail ?? {}).some(([part, code]) => UNFIT.includes(String(code)) || asksForNote(part as Fix["part"], String(code))) ? [{ id, team, line, about: { kind: "game", slug: found.slug } }] : [];
     }
     const found = written.get(id);
     // Hidden or put back by someone else since: the team's call was about something else.
     return found && asItWas(found, line) && !!found.post.hiddenAt === (team === "take_down") && found.makerId !== userId
-      && [found.post, ...found.over].every(({ userId: writer, hiddenAt, hiddenReason }) => writer !== userId && !held.has(writer) && (!hiddenAt || HARMLESS.includes(hiddenReason)))
+      && [found.post, ...found.over].every(({ userId: writer, hiddenAt, hiddenReason, user }) => writer !== userId && !locked.has(writer) && !user.holds.length && (!hiddenAt || HARMLESS.includes(hiddenReason)))
       ? [{ id, team, line, about: found.about }] : [];
   });
 }
@@ -154,7 +181,7 @@ export const answersOf = (userId: string) =>
 export async function pastCases(userId: string, can: { games: boolean; posts: boolean }, answered: string[], most: number): Promise<PastCase[]> {
   const actions = [...can.games ? GAME_CALLS : [], ...can.posts ? POST_CALLS : []], cases: PastCase[] = [], seen = new Set<string>();
   if (!actions.length || most <= 0) return [];
-  const learning = (await prisma().staffMember.findMany({ where: { aloneAt: null }, select: { userId: true } })).map(one => one.userId);
+  const team = new Map((await prisma().staffMember.findMany({ select: { userId: true, aloneAt: true } })).map(one => [one.userId, one.aloneAt?.toISOString() ?? null]));
   for (let page = 0, cursor: string | null = null; page < 5 && cases.length < most; page++) {
     const read: Awaited<ReturnType<typeof recordLines>> = await recordLines({ see: "every", any: { actions }, cursor });
     // Only the last call about a thing is the team's.
@@ -163,9 +190,13 @@ export async function pastCases(userId: string, can: { games: boolean; posts: bo
       seen.add(thing);
       return first;
     });
-    // A call that someone looked over and didn't agree with is not the team's.
-    const wrong = (await prisma().staffLookOver.findMany({ where: { agreed: false, recordId: { in: last.map(({ id }) => id) } }, select: { recordId: true } })).map(one => one.recordId);
-    cases.push(...await asTheyWere(last.filter(({ id, actorId }) => actorId && actorId !== userId && !learning.includes(actorId) && !answered.includes(id) && !wrong.includes(id)), userId));
+    const looks = new Map((await prisma().staffLookOver.findMany({ where: { recordId: { in: last.map(({ id }) => id) } }, select: { recordId: true, agreed: true } })).map(one => [one.recordId, one.agreed]));
+    // A call from a first week is the team's only once someone who looked it over agreed.
+    const teams = ({ id, at, actorId }: RecordLine) => {
+      const alone = team.get(actorId!);
+      return alone !== null && (looks.get(id) ?? (alone === undefined || at >= alone));
+    };
+    cases.push(...await asTheyWere(last.filter(line => line.actorId && line.actorId !== userId && !answered.includes(line.id) && teams(line)), userId));
     cursor = read!.next;
     if (!cursor) break;
   }

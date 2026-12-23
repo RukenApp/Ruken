@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { plugInPad } from "../support/pad.ts";
 import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
 
 const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> };
@@ -17,7 +18,7 @@ const hidden = (page: Page) => page.evaluate(() => {
 });
 
 async function open(page: Page, name: string, width: number, height: number) {
-  const story = Object.values(entries).find((entry) => entry.type === "story" && entry.title === "Staff" && entry.name === name)!;
+  const story = Object.values(entries).find((entry) => entry.type === "story" && ["Staff", "Cards/Card"].includes(entry.title) && entry.name === name)!;
   await page.setViewportSize({ width, height });
   await page.goto(storyPath(story.id));
   await storyHasSettled(page);
@@ -39,6 +40,45 @@ for (const name of ["Team ready", "Team added", "TeamPerson ready", "TeamPerson 
         expect(seen.filter(({ under }) => under), key).toEqual([]);
       }
     });
+
+/** How far a card's content is from its last line, and how far the page behind the card has moved. */
+const toEnd = (page: Page) => page.evaluate(() => {
+  const body = document.querySelector("dialog[open] [data-card-body]")!;
+  return { moved: body.scrollTop, left: Math.max(0, Math.floor(body.scrollHeight - body.clientHeight - body.scrollTop)), behind: scrollY };
+});
+for (const [name, title] of [["LookOver of a long post", "Look over Rae's call"], ["LookOver of a long post not agreed", "Look over Rae's call"], ["Card, long between its rows", "What always stays"]] as const)
+  for (const [width, height] of [[360, 640], [844, 320], [844, 390], [667, 330], [820, 1180]] as const) {
+    test(`${name} scrolls to its end with keys at ${width}x${height}`, async ({ page }) => {
+      await open(page, name, width, height);
+      const text = page.getByRole("dialog").getByRole("region", { name: title });
+      expect((await toEnd(page)).left).toBeGreaterThan(0);
+      for (let i = 0; i < 6 && !await text.evaluate(one => one === document.activeElement); i++) await page.keyboard.press(tabKey(page));
+      await expect(text).toBeFocused();
+      await page.keyboard.press("End");
+      await expect.poll(() => toEnd(page)).toMatchObject({ left: 0, behind: 0 });
+    });
+
+    test(`${name} scrolls to its end with a gamepad at ${width}x${height}`, async ({ page }) => {
+      await plugInPad(page);
+      await open(page, name, width, height);
+      const stick = (y: number) => page.evaluate(async y => {
+        const pad = (window as unknown as { standInPad: { stick(y: number): void; frames(n: number): Promise<void> } }).standInPad;
+        pad.stick(y);
+        await pad.frames(3);
+        pad.stick(0);
+        await pad.frames(2);
+      }, y);
+      // Before anything has the ring, and with it on a button that stands outside what scrolls.
+      await stick(1);
+      expect(await toEnd(page)).toMatchObject({ moved: expect.not.closeTo(0), behind: 0 });
+      await page.getByRole("dialog").locator(".actions button").first().focus();
+      for (let i = 0; i < 30 && (await toEnd(page)).left > 0; i++) await stick(1);
+      expect(await toEnd(page)).toMatchObject({ left: 0, behind: 0 });
+      // Back to the first line, too.
+      for (let i = 0; i < 30 && (await toEnd(page)).moved > 0; i++) await stick(-1);
+      expect(await toEnd(page)).toMatchObject({ moved: 0, behind: 0 });
+    });
+  }
 
 for (const lost of ["never arrives", "breaks on the way"])
   test(`a press whose answer ${lost} isn't said to have changed nothing`, async ({ page }) => {

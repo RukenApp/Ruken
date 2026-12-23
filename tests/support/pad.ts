@@ -97,7 +97,13 @@ export async function pressPad(page: Page, button: number, from?: string): Promi
   await page.evaluate(async ({ button, from }) => {
     // Start the walk's move in the same browser task as focus. Between separate calls the
     // previous feed slide can settle and move focus back to Play before the pad is read.
-    if (from !== undefined) document.querySelector<HTMLElement>(`[data-tab-stop="${from}"]`)?.focus();
+    if (from !== undefined) {
+      const one = document.querySelector<HTMLElement & { scrollIntoViewIfNeeded(): void }>(`[data-tab-stop="${from}"]`);
+      one?.focus();
+      // WebKit scrolls to a focused control a moment later. On a busy machine the pad is read first, finds the
+      // control off screen and starts over from the screen's main one, so the scroll is made here.
+      one?.scrollIntoViewIfNeeded();
+    }
     const pad = (window as unknown as { standInPad: StandIn }).standInPad;
     pad.tap(button);
     while (!pad.up(button)) await pad.frames(1);
