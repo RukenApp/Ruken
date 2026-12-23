@@ -69,7 +69,7 @@
 </script>
 
 <KeepClear />
-<StaffPage {onback} title={w.title} room="set_up" back="/staff/desk" phase={checking ? "loading" : asking || answering ? "asking" : "ready"} blocked={!!asking || answering}>
+<StaffPage {onback} title={w.title} room="set_up" back="/staff/desk" phase={checking ? "loading" : asking || answering ? "asking" : "ready"} blocked={!!asking}>
   {#if now.ask}
     <h2>{secondYes.title}</h2>
     <AskCard ask={now.ask} now={now.up.checkedAt} blocked={!!asking} bind:asking={answering} onanswered={({ said, done }) => {
