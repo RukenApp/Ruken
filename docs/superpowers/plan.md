@@ -325,7 +325,6 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | Check the nonbreaking hyphen (U+2011) in Wi‑Fi | `src/lib/words/gethelp/en.ts:8` | Slice 5b |
 | Have `destination()` return `"/inbox"` after sign-in from the feed bell | `src/features/feed/share.ts:22` | Slice 5b |
 | Add a MenuBar story with `current="inbox"` and `inboxNew={3}` | `src/stories/Frame.stories.svelte:36` | Slice 5b |
-| Lock games in one order: decision day takes them by `decidedAt`, and deleting an account takes the same maker's games by id. A maker with two decisions due that day, deleted at that moment, could make the two wait on each other; found by reading, not seen | `src/features/checks/repository.ts:169`, `src/features/accounts/repository.ts:911` | Slice 8 Unit M |
 | Check scrolling at 200% on short screens and leave room for focus rings | `src/features/inbox/AlertsPage.svelte:66,69,74` | Slice 5b |
 | Include `report_outcome` in the shared Ready list | `src/stories/Inbox.stories.svelte:55` | Slice 5b |
 | Review “Share this talk” against the post title in the share sheet | `src/features/talks/TalkThread.svelte:138` | Slice 5b |

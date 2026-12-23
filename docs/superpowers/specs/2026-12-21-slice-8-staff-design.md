@@ -357,7 +357,7 @@ The Studio inbox is carried by `packages/ruken/parity/inbox.json`, whose three r
 | `page_taken_down`, `page_back` | the page's owner | false |
 | `picture_refused`, `picture_back`, `link_refused`, `link_back` | the owner of the picture or link | false |
 | `post_hidden`, `post_back` | the writer of the post | false |
-| `message_taken_down` | the player who wrote the message | false |
+| `message_taken_down` | the player who wrote the message; the writer of a review, a maker's answer, a talk or a reply that a person took down | false |
 | `strike`, `hold`, `hold_lifted` | the person | false |
 | `message_report_left_up`, `message_report_taken_down` | the maker who reported | **true** |
 | `appeal_changed`, `appeal_kept` | the person who asked | **true** when the appeal's subject is a game; false for every other subject |
