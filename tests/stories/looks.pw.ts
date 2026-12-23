@@ -334,6 +334,31 @@ for (const [name, buttons] of [["CaseScreen reported by them", ["Let it in", "Se
     await expect(card).toContainText("You reported this game, so someone else takes it down.");
   });
 
+test("the decision card of a game whose newest files didn't copy has no buttons, and says who has to fix them", async ({ page }) => {
+  await open(page, "CaseScreen files not copied");
+  const card = page.locator(".tile", { hasText: "Your call" });
+  await expect(card).toContainText("The newest files didn't copy. The maker has to fix them first.");
+  await expect(card.getByRole("button")).toHaveCount(0);
+});
+
+for (const name of ["PageCase ready", "PostCase review ready", "HelpCase ready"])
+  test(`a reported thing leads to the account of whoever wrote it: ${name}`, async ({ page }) => {
+    await open(page, name);
+    await expect(page.getByRole("link", { name: "Open their account" })).toHaveAttribute("href", /^\/staff\/accounts\/[a-z0-9]{24}$/);
+  });
+
+test("a help message reported again meanwhile asks to be opened again, and takes no other press", async ({ page }) => {
+  await page.route("**/api/staff/help/*", route => route.fulfill({ status: 409 }));
+  await open(page, "HelpCase confirming");
+  const card = page.getByRole("dialog");
+  await card.getByRole("radio").first().click();
+  await card.getByRole("button", { name: "Take it down" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("Something changed. Open it again to see the latest.");
+  await expect(page.getByRole("status")).toBeFocused();
+  await expect(page.locator(".tile", { hasText: "Your call" }).getByRole("button")).toHaveCount(0);
+});
+
 for (const name of ["CaseScreen send back", "PostCase take down", "HelpCase confirming"])
   test(`a long card scrolls under its title, with its button in view: ${name}`, async ({ page }) => {
     await open(page, name, { width: 844, height: 390 });

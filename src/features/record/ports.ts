@@ -55,7 +55,6 @@ export type NewNotice = { userId: string; at: Date; reason?: string } & (
  */
 export type See = "owner" | "every" | { own: string };
 export type RecordShow = "presses" | "ai" | "look_ups" | "sign_ins";
-export type RecordAsk = { see: See; search?: string; cursor?: string | null };
 type About = { kind: string; id: string };
 /**
  * What to look for: a line matches when it has one of these. Each has an index. `ai` in `RecordShow` has none, so asking for
@@ -63,7 +62,7 @@ type About = { kind: string; id: string };
  */
 export type Sought = { actions?: string[]; kinds?: string[]; actors?: string[]; subjects?: About[] };
 /** `about` is one subject, matched exactly, and `ids` are lines to read again. */
-export type LineAsk = Omit<RecordAsk, "search"> & { show?: RecordShow; about?: About; any?: Sought; ids?: string[] };
+export type LineAsk = { see: See; cursor?: string | null; show?: RecordShow; about?: About; any?: Sought; ids?: string[] };
 
 /** A line as a screen reads it. A name is null when the id is no member's, or is someone's who left. */
 export type RecordLine = {

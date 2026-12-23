@@ -122,7 +122,7 @@ test("a maker asks once about a sent-back game", async ({ page }, info) => {
     await page.keyboard.press("Enter");
     // It waits again as it is, and there is nothing more to ask.
     await waitForState(page.locator("#live"), "waiting");
-    await expect(page.locator('[data-look-again="asked"]').getByRole("status")).toHaveText("We'll look again. A different person looks. We'll tell you in your inbox.");
+    await expect(page.locator('[data-look-again="asked"]').getByRole("status")).toHaveText("We'll look again. We'll tell you in your inbox.");
     await expect(button("Ask us to look again")).toHaveCount(0);
     expect(await db.game.findUnique({ where })).toMatchObject({ state: "waiting", about: "Jump over the pond.", toFix: [] });
     const again = await page.request.post(`${home}/check?/look-again`, { headers: { origin: base, accept: "application/json", "x-sveltekit-action": "true" }, form: { words: "Please." } });

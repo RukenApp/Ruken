@@ -474,12 +474,13 @@ model StaffHowToSuggestion {
   @@index([state, at])
 }
 
-// Migration 20261224090000_slice8_child_safety.
+// Migrations 20261224090000_slice8_child_safety and 20261224110000_slice8_wrong_lock_clears.
 
-/// A thing locked because it could harm a child. Its check's row has left `MediaCheck`, and nothing deletes this one or
-/// its file. It outlives the account, so it has no foreign key and holds its own copy of what a report needs.
+/// A thing locked because it could harm a child. Its check's row has left `MediaCheck`, and nothing deletes this one, or
+/// its file while it stands. It outlives the account, so it has no foreign key and holds its own copy of what a report needs.
 /// SQL: CHECK "ChildSafetyCase_answer_check" (one whole answer at most) and trigger "ChildSafetyCase_kept" (never deleted,
-/// and nothing changes but `settledAt` and the first answer).
+/// and nothing changes but `settledAt` and the first answer. After a wrong call with a `clearsAt`, a report can take its
+/// place until `facts` is emptied to `{}`, which waits for that time and for the person's other cases).
 model ChildSafetyCase {
   id           String    @id @default(cuid(2))
   /// `photo` or `banner` today. Text, so a later kind of file needs no change here.
@@ -496,16 +497,20 @@ model ChildSafetyCase {
   why          String?
   aiCallId     String?
   uploaderId   String
+  /// What was copied about the person. `{}` once a wrong call was cleared.
   facts        Json
   lockedAt     DateTime  @db.Timestamptz
   lockedById   String
-  /// Null while a move of the file is unfinished.
+  /// Null while a move of the file is unfinished, or the locked copy of a cleared case is still to be deleted.
   settledAt    DateTime? @db.Timestamptz
   reportNumber String?
   reportedAt   DateTime? @db.Timestamptz
   reportedById String?
   notHarmAt    DateTime? @db.Timestamptz
   notHarmById  String?
+  /// 7 days after a wrong call, when `facts` may be cleared. The hourly job can only make it later. Null for one from before this
+  /// was here, which never is cleared.
+  clearsAt     DateTime? @db.Timestamptz
 
   @@index([key])
 }

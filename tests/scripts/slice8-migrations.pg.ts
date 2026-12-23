@@ -20,6 +20,8 @@ const childSafety = "20261224090000_slice8_child_safety";
 const units = [access, record, moderation, desk, childSafety];
 /** The one file that isn't create-only: two columns that hold nothing for a row that is already there. */
 const wasUp = "20261224100000_slice8_was_up";
+/** The one that changes a rule and no table: a wrong call may empty what a case copied about the person. */
+const clears = "20261224110000_slice8_wrong_lock_clears";
 const tablesOf: Record<string, string[]> = {
   [access]: ["StaffMember", "StaffTick", "StaffCodeApp", "StaffSession"],
   [record]: ["StaffRecord", "AiCall", "AiSpotCheck", "AiBudget"],
@@ -243,6 +245,13 @@ describe("the statement reader", () => {
   it("adds only two empty columns after them, behind the same lock timeout", () => {
     expect(statementsOf(sql(wasUp))).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", `ALTER TABLE "GameReview" ADD COLUMN "wasUp" BOOLEAN`,
       `ALTER TABLE "PageTakedown" ADD COLUMN "wasUp" BOOLEAN`, "COMMIT"]);
+  });
+
+  it("adds one empty column and replaces the rule for a wrong call, behind the same lock timeout, and its rollback checks first", () => {
+    const rule = expect.stringMatching(/^CREATE OR REPLACE FUNCTION "ChildSafetyCase_kept"\(\) RETURNS trigger/) as string;
+    expect(statementsOf(sql(clears))).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", `ALTER TABLE "ChildSafetyCase" ADD COLUMN "clearsAt" TIMESTAMPTZ`, rule, "COMMIT"]);
+    expect(statementsOf(rollback(clears))).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", `LOCK TABLE "ChildSafetyCase" IN ACCESS EXCLUSIVE MODE`,
+      expect.stringMatching(/^DO \$\$/), rule, `ALTER TABLE "ChildSafetyCase" DROP COLUMN "clearsAt"`, "COMMIT"]);
   });
 
   it.each(units)("the rollback of %s locks, checks and drops in one transaction, with no CASCADE and no IF EXISTS on a drop", unit => {
@@ -639,6 +648,106 @@ it("adds what was up to rows that are there with nothing in it, refuses to drop 
     expect(await values(db, columns)).toHaveLength(2);
   } finally {
     await Promise.allSettled(open.map(client => client.end()));
+    await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    await admin.end();
+  }
+}, 90_000);
+
+it("clears a wrong call after 7 days and lets a report take its place until then, refuses every other change, and goes back exactly", async () => {
+  const name = `ruken_slice8_clears_${crypto.randomUUID().replaceAll("-", "")}`, connectionString = new URL("/" + name, database).href;
+  const admin = new pg.Client({ connectionString: database }), db = new pg.Client({ connectionString });
+  let connected = false;
+  await admin.connect();
+  try {
+    await admin.query(`CREATE DATABASE "${name}"`);
+    await db.connect();
+    connected = true;
+    for (const folder of folders) if (folder < clears) await db.query(sql(folder));
+    const start = `${rows.ChildSafetyCase!("player")};`, set = (change: string, id = "case") => `UPDATE "ChildSafetyCase" SET ${change} WHERE id='${id}';`;
+    const old = `"notHarmAt"=now(),"notHarmById"='owner'`, report = `"reportNumber"='1',"reportedAt"=now(),"reportedById"='owner'`, empty = `facts='{}'`;
+    // One decided wrong before this keeps what it copied: the migration gives it no time to be cleared.
+    await db.query(start + set(old));
+    const before = await whole(db), but = ({ tables }: typeof before) => tables.filter(({ tablename }) => tablename !== "ChildSafetyCase");
+
+    await db.query(sql(clears));
+    const forward = await whole(db), column = `SELECT data_type || ' ' || is_nullable || ' ' || coalesce(column_default, 'none') FROM information_schema.columns
+      WHERE table_name='ChildSafetyCase' AND column_name='clearsAt'`;
+    expect(but(forward)).toEqual(but(before));
+    expect(forward.functions).not.toEqual(before.functions);
+    expect([await values(db, column), await values(db, `SELECT "clearsAt" FROM "ChildSafetyCase"`)]).toEqual([["timestamp with time zone YES none"], [null as never]]);
+    const week = `"clearsAt"=now()+interval '168 hours'`;
+    for (const bad of [empty, week, `"clearsAt"=now()-interval '1 day'`, `"clearsAt"=now()-interval '1 day',${empty}`, `"notHarmAt"=NULL,"notHarmById"=NULL,${report}`])
+      await expect(undone(db, set(bad)), bad).rejects.toThrow("ChildSafetyCase is kept");
+    expect(await oneByOne(db, rollback(clears))).toEqual([]);
+    expect(await whole(db)).toEqual(before);
+    // It can go in again.
+    await db.query(sql(clears));
+    expect([await values(db, column), await functionsOf(db)]).toEqual([["timestamp with time zone YES none"], forward.functions]);
+
+    // The rest starts from an open case, in place of the one above.
+    const off = (change: string) => `ALTER TABLE "ChildSafetyCase" DISABLE TRIGGER USER; ${change} ALTER TABLE "ChildSafetyCase" ENABLE TRIGGER USER;`;
+    const fresh = off(`DELETE FROM "ChildSafetyCase";`) + start, wrong = `${old},${week}`, noAnswer = `"notHarmAt"=NULL,"notHarmById"=NULL`;
+    const late = `${report},${noAnswer},"clearsAt"=NULL`, noReport = `"reportNumber"=NULL,"reportedAt"=NULL,"reportedById"=NULL`;
+    /** A wrong call from this long ago. */
+    const since = (age: string) => set(wrong) + off(set(`"notHarmAt"="notHarmAt"-interval '${age}',"clearsAt"="clearsAt"-interval '${age}'`)), due = since("169 hours");
+    /** Another case of the same person, or of the same file, or of neither. */
+    const other = (uploader: string, key: string) => `INSERT INTO "ChildSafetyCase" (id,kind,"subjectId",key,"lockedKey","wasUp","uploaderId",facts,"lockedAt","lockedById")
+      VALUES ('other','photo','check2','${key}','locked/b.jpg',true,'${uploader}','{"name":"Test"}',now(),'staff');`;
+    const theirs = other("player", "photos/b.jpg"), sameFile = other("someone", "photos/a.jpg"), apart = other("someone", "photos/b.jpg");
+    for (const good of [
+      set(wrong) + set(`"settledAt"=now()`), set(`${wrong},"settledAt"=now()`), due + set(empty), due + set(empty) + set(`"settledAt"=now()`),
+      due + set(`${empty},"settledAt"=NULL`) + set(`"settledAt"=now()`),
+      // The hourly job moves the time of one it leaves, or gives each the time it was away.
+      due + set(`"clearsAt"=now()`) + set(empty), due + set(week) + set(late), set(wrong) + set(`"clearsAt"="clearsAt"+interval '1 day'`),
+      set(wrong) + set(late), set(wrong) + set(`${late},"settledAt"=NULL`) + set(`"settledAt"=now()`), due + set(late),
+      due + apart + set(empty), due + apart + set(report, "other") + set(empty), due + theirs + set(wrong, "other") + set(empty), due + sameFile + set(old, "other") + set(empty),
+      // What the version before this one writes.
+      set(old) + set(`"settledAt"=now()`), set(report) + set(`"settledAt"=now()`),
+    ]) await undone(db, fresh + good);
+
+    const others = [`id='b'`, `kind='banner'`, `"subjectId"='b'`, `key='b'`, `"lockedKey"='b'`, `"sentAt"=now()`, `"wasUp"=false`, `why='b'`, `"aiCallId"='b'`,
+      `"uploaderId"='b'`, `"lockedAt"=now()+interval '1 day'`, `"lockedById"='b'`];
+    for (const bad of [
+      // Open or reported, whatever the same change also says.
+      set(empty), set(`${report},${empty}`), set(report) + set(empty), set(report) + set(`${wrong},${empty}`), set(report) + set(`${noReport},${wrong},${empty}`), set(`${report},${week}`), set(week),
+      // Too soon: with the wrong call itself, at once, and an hour before its time.
+      set(`${wrong},${empty}`), set(wrong) + set(empty), since("167 hours") + set(empty),
+      // A shorter wait, or a wrong call dated in the past, can't be asked for.
+      set(`${old},"clearsAt"=now()`), set(`${old},"clearsAt"=now()+interval '167 hours'`), set(`"notHarmAt"=now()-interval '8 days',"notHarmById"='owner',"clearsAt"=now()-interval '1 day'`),
+      set(wrong) + set(`"clearsAt"=now()`), set(wrong) + set(`"clearsAt"=NULL`), set(wrong) + set(`"notHarmAt"=now()-interval '8 days'`), due + set(`"clearsAt"=now(),${empty}`),
+      // It moves later only, and then the new time counts.
+      due + set(`"clearsAt"="clearsAt"-interval '1 second'`), due + set(week) + set(empty), due + set(week) + set(`"clearsAt"=now()`), due + set(empty) + set(week),
+      // One from an older version has no time to be cleared, and gets none.
+      set(old) + set(empty), set(old) + set(week), set(old) + set(late), set(old) + off(set(`"notHarmAt"=now()-interval '30 days'`)) + set(empty),
+      // While another case of the same person, or of the same file, is open or reported.
+      ...[theirs, sameFile].flatMap(another => [due + another + set(empty), due + another + set(report, "other") + set(empty), due + another + set(wrong, "other") + set(late, "other") + set(empty)]),
+      // Emptied to anything but nothing, or filled again.
+      ...[`'{"name":"Other"}'`, `'{"name":null}'`, `'[]'`, `'null'`, "NULL"].map(facts => due + set(`facts=${facts}`)), due + set(empty) + set(`facts='{"name":"Test"}'`),
+      // Everything else about the case, with the clearing, after it, and with a late report.
+      ...others.flatMap(change => [due + set(`${empty},${change}`), due + set(empty) + set(change), set(wrong) + set(`${late},${change}`), due + set(`${week},${change}`)]),
+      due + set(`${empty},"notHarmById"='b'`), due + set(empty) + set(noAnswer), due + set(empty) + set(late), due + set(empty) + set(`"clearsAt"=NULL`),
+      due + set(`${late},${empty}`), set(wrong) + set(noAnswer), set(wrong) + set(`${noAnswer},"clearsAt"=NULL`), set(wrong) + set(`${report},${noAnswer}`),
+      // A late report is a report like any other.
+      set(wrong) + set(late) + set(empty), set(wrong) + set(late) + set(`${noReport},${wrong}`), set(wrong) + set(late) + set(`"reportNumber"='2'`), set(wrong) + set(late) + set(week),
+      ...["", set(empty)].flatMap(then => [due + then + `DELETE FROM "ChildSafetyCase";`, due + then + `TRUNCATE "ChildSafetyCase";`]),
+    ]) await expect(undone(db, fresh + bad), bad).rejects.toThrow("ChildSafetyCase is kept");
+    // Half an answer, or both, is no answer.
+    for (const half of [`"notHarmAt"=now(),${week}`, `${wrong},${report}`]) await expect(undone(db, fresh + set(half)), half).rejects.toMatchObject({ constraint: "ChildSafetyCase_answer_check" });
+
+    // It doesn't go back while a case has a time to be cleared, or was.
+    for (const held of [set(wrong), due + set(empty)]) {
+      await db.query(fresh + held);
+      const now = await whole(db);
+      expect((await oneByOne(db, rollback(clears)))[0]).toBe('slice8 rollback refused: "ChildSafetyCase" holds when a case clears');
+      expect(await whole(db)).toEqual(now);
+    }
+    // One that was reported late has none.
+    await db.query(fresh + set(wrong) + set(late));
+    expect(await oneByOne(db, rollback(clears))).toEqual([]);
+    expect((await whole(db)).functions).toEqual(before.functions);
+    await expect(undone(db, set(empty))).rejects.toThrow("ChildSafetyCase is kept");
+  } finally {
+    if (connected) await db.end();
     await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
     await admin.end();
   }

@@ -90,7 +90,7 @@ test("a maker reports a player's message", async ({ page, browser }, info) => {
     await expect(asked.getByRole("button", { name: "Add more", exact: true })).toBeVisible();
     const mark = reader.waitForResponse(response => response.url().endsWith("/api/inbox/seen"));
     await openApp(reader, "/inbox");
-    await expect(reader.locator("[data-inbox] li").filter({ hasText: "We took down a message you wrote" })).toContainText("Why: a scam or a bad link.");
+    await expect(reader.locator("[data-inbox] li").filter({ hasText: "We took down something you wrote" })).toContainText("Why: a scam or a bad link.");
     expect((await mark).status()).toBe(204);
     expect(await db.reportOutcome.count({ where: { userId: { in: [maker, writer] } } })).toBe(0);
   } finally { await finish(); }
