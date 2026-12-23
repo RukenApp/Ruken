@@ -27,7 +27,7 @@ export const words = {
     good: "We'd rather show you one good game than a hundred bad ones.",
     // Which of the two shows is `aiLooksFirst` in src/features/pages/check.ts.
     check: {
-      person: "A person looks at every game sent in. Nothing gets in without a person playing it.",
+      person: "A person plays every game that gets in. No game goes out without that.",
       ai: "Our AI looks first and turns down only the obvious noes, such as a game that doesn't start or has ads. A person plays everything else.",
     },
     send: "Send your game in",
