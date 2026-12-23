@@ -46,7 +46,7 @@ The spec and all nine units merged on `main` by 2026-12-19 UTC, in this order.
 
 #### What to keep in later slices
 
-- Import UI components directly under `src/`. Never import through `src/lib/ui/index.ts` there. The `/feed` journey checks the 150 KiB first-load budget.
+- Import UI components directly under `src/`. Never import through `src/lib/ui/index.ts` there. The `/feed` journey checks the 125 KiB first-load budget.
 - On solid backgrounds, use solid felt sheets (`look="solid"`, `rk-solid`) instead of glass.
 - Keep `.top { flex: none; }` in `Card.svelte` so wrapped titles keep their height and clear the body on long, narrow cards.
 - In `FeedScreen.svelte`, clamp the snapshot index to `[0, items.length - 1]` on save and restore. Going back from `/search` during `loadingMore` then restores the last loaded clip.

@@ -1,9 +1,9 @@
 import { pageRoot } from "../../support/phone.ts";
 import { expect, test } from "@playwright/test";
-import { gzipSync } from "node:zlib";
+import { countScript, LANDING_SCRIPT_LIMIT } from "../../support/first-load.ts";
 import { waitForState } from "../../support/wait.ts";
 
-test("the phone landing stays under 150 KiB and shows its hero within 2.5 seconds on 4G", async ({ page, context }) => {
+test("the phone landing stays under 105 KiB and shows its hero within 2.5 seconds on 4G", async ({ page, context }) => {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Network.enable");
   await cdp.send("Network.emulateNetworkConditions", {
@@ -13,11 +13,7 @@ test("the phone landing stays under 150 KiB and shows its hero within 2.5 second
     uploadThroughput: 1_500_000 / 8,
     connectionType: "cellular4g",
   });
-  const scripts: Promise<number>[] = [];
-  page.on("response", (response) => {
-    if (response.request().resourceType() === "script" && response.url().startsWith("http://localhost:4173/"))
-      scripts.push(response.body().then((body) => gzipSync(body).length));
-  });
+  const script = countScript(page);
   await page.goto("/");
   await waitForState(pageRoot(page), "ready");
   const ms = await page.evaluate(() => new Promise<number>(resolve => {
@@ -31,10 +27,10 @@ test("the phone landing stays under 150 KiB and shows its hero within 2.5 second
     });
     observer.observe({ type: "element", buffered: true });
   }));
-  const bytes = (await Promise.all(scripts)).reduce((sum, n) => sum + n, 0);
+  const bytes = await script();
   console.log({ bytes, ms });
   expect(bytes).toBeGreaterThan(0);
-  expect(bytes).toBeLessThan(150 * 1024);
+  expect(bytes).toBeLessThan(LANDING_SCRIPT_LIMIT);
   expect(ms).toBeGreaterThan(0);
   expect(ms).toBeLessThan(2500);
 });
