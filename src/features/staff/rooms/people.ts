@@ -3,7 +3,7 @@ import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty, fingerprint, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { inJob, may, POWERS, TICK_ROOMS } from "../jobs.ts";
-import { addPerson, changePerson, pressOnce, team, teamDetails, teamMember, type Standing, type TeamChange, type TeamRefusal } from "../repository.ts";
+import { addPerson, changePerson, pressOnce, stillHere, team, teamDetails, teamMember, type Standing, type TeamChange, type TeamRefusal } from "../repository.ts";
 import { OFF_REASONS, WHY_LONGEST, type PersonView, type TeamRow, type TeamView } from "./people.browser.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -50,9 +50,9 @@ export const addToStaff: PressRun = async (access, { account, job: asked, ...res
   if (typeof account !== "string" || !/^[\w-]{1,64}$/.test(account) || !job || Object.keys(rest).length) return empty(400);
   needs("staff_room", { own: account === userId, job });
   const kind = "staff-add", by = { actorId: userId, job: staff.job, doneAlone: false };
-  const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, { account, job }) }, refuse(joining),
+  const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, { account, job }) }, staff, account, refuse(joining),
     (tx, at) => addPerson(tx, at, by, account, job)));
-  return answer.ok ? Response.json(await teamRoom(access)) : answer;
+  return !answer.ok ? answer : await stillHere(staff) ? Response.json(await teamRoom(access)) : empty(404);
 };
 
 /** What was typed as a why, or null when it is empty, too long or something Postgres can't keep. */
@@ -96,11 +96,12 @@ export const decidePerson: PressRun = async (access, fields, { request, params }
   if (change.do === "job") needs("staff_room", { own, job: change.job });
   const kind = "staff-person", by = { actorId: userId, job: staff.job, doneAlone: false };
   try {
-    const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, { about, ...change }) }, refuse(staying),
+    const answer = await keyed(request, async id => pressOnce({ userId, id, kind, fingerprint: await fingerprint(kind, { about, ...change }) }, staff, about, refuse(staying),
       (tx, at) => changePerson(tx, at, by, about, change, touch)));
-    return answer.ok ? Response.json(await personRoom(access, about)) : answer;
+    return !answer.ok ? answer : await stillHere(staff) ? Response.json(await personRoom(access, about)) : empty(404);
   } catch (cause) {
     if (!(cause instanceof GameError) || cause.status !== 409) throw cause;
+    if (!await stillHere(staff)) return empty(404);
     // The page was old, so it gets the person as they are now, and the next press is about that.
     return Response.json({ says: cause.message === words.changed ? words.fresh : cause.message, now: await personRoom(access, about) }, { status: 409 });
   }

@@ -4,7 +4,7 @@ import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { receipted } from "../../actions/actions.ts";
 import { appendRecord, blot, recordLines, type Detail, type Press, type StaffJob } from "../../record/record.ts";
 import { inJob, rolesOf, TICK_ROOMS, type Tick } from "../jobs.ts";
-import { accessRows, endStaffSessions, resetCodeApp } from "../repository.ts";
+import { accessRows, endStaffSessions, resetCodeApp, stillOnStaff, type Presser } from "../repository.ts";
 
 // Who is on staff, and every change to it. A person's job and the roles the features below staff read are written together.
 
@@ -61,12 +61,19 @@ export async function teamDetails(id: string) {
 /** Why someone can't be on staff, or why a press about them came too late. */
 export type TeamRefusal = "missing" | "held" | "leaving" | "already" | "was" | "changed";
 
-/** Runs one press in a transaction, once for each key. `refuse` answers or throws what a refusal says, and nothing is kept. */
-export const pressOnce = (receipt: Parameters<typeof receipted>[0], refuse: (no: TeamRefusal) => 404,
+/**
+ * Runs one press on `about` in a transaction, once for each key. `refuse` answers or throws what a refusal says, and nothing is
+ * kept. Someone who lost their place while the press came in gets the 404 of a missing address.
+ */
+export const pressOnce = (receipt: Parameters<typeof receipted>[0], by: Presser, about: string, refuse: (no: TeamRefusal) => 404,
   run: (tx: Tx, at: Date) => Promise<TeamRefusal | null>) => receipted(receipt, async (tx, at) => {
+  if (!await stillOnStaff(tx, by, about)) return 404;
   const no = await run(tx, at);
   return no ? refuse(no) : { result: { on: true } };
 });
+
+/** Asked again before an answer that shows the team. A press whose key was used before runs no transaction. */
+export const stillHere = (by: Presser) => stillOnStaff(prisma(), by);
 
 /**
  * Locks the account, then reads it. Suspending someone locks the same row first, so of the two presses at once the second
