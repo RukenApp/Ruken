@@ -499,8 +499,9 @@ model GameAchievement {
 
   game    Game                @relation(fields: [gameId], references: [id], onDelete: Cascade)
   players PlayerAchievement[]
+
   // A change that waits; it is declared in kit.prisma.
-  draft   AchievementDraft?
+  achievementDraft AchievementDraft?
 
   @@unique([gameId, code])
   @@index([gameId, position])

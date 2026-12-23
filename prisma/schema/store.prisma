@@ -48,10 +48,10 @@ model GameExtra {
   createdAt  DateTime  @default(now()) @db.Timestamptz
   updatedAt  DateTime  @updatedAt @db.Timestamptz
 
-  game      Game            @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  draft     ExtraDraft?
-  checkouts ExtraCheckout[]
-  purchases ExtraPurchase[]
+  game       Game            @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  extraDraft ExtraDraft?
+  checkouts  ExtraCheckout[]
+  purchases  ExtraPurchase[]
 
   @@unique([gameId, code])
   @@index([gameId, position])
