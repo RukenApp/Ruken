@@ -199,6 +199,8 @@ it("gives the ask to a person and never sends the game back again itself", async
   expect(await db.appeal.findFirstOrThrow({ where: { subjectId: review.id } }))
     .toMatchObject({ userId: maker, subjectKind: "game", words: "It has no ads.", firstCallById: null, decidedAt: null });
   expect(await gameOf(live.id)).toMatchObject({ state: "live", pendingPullId: NEW_FILES, pendingSince: now(), toFix: [] });
+  // The page says a person looks, as nobody but the AI has.
+  expect(await stateOf(live.slug)).toMatchObject({ byAi: true, look: "asked", fixes: [] });
   await expect(ask(live.slug)).rejects.toMatchObject({ status: 409 });
   await look();
   expect(await sentBack()).toBe(1);
@@ -212,6 +214,7 @@ it("gives the ask to a person and never sends the game back again itself", async
   // A person made this call, so it can be asked about too, and never by them. The AI leaves that ask alone as well.
   expect(await stateOf(live.slug)).toMatchObject({ byAi: false, look: "open", fixes: [{ part: "files" }] });
   await ask(live.slug);
+  expect(await stateOf(live.slug)).toMatchObject({ byAi: false, look: "asked" });
   expect(await db.appeal.findFirstOrThrow({ where: { subjectId: { not: review.id } } })).toMatchObject({ firstCallById: rae, decidedAt: null });
   await look();
   expect(await sentBack()).toBe(2);
