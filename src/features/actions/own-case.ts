@@ -10,18 +10,23 @@ import type { Tx } from "./repository.ts";
  */
 export type Whose = { writer: string; reporters: string[]; maker?: string; under?: string[] };
 
-/** Who decides. `alone` answers whether nobody else on staff could decide this case. `solo` is another question. */
-export type Decider = Press & { alone: (whose: Whose, tx: Tx) => Promise<boolean> };
+/**
+ * Who decides. `still` answers whether they still have the job their press relies on. `alone` answers whether nobody else on
+ * staff could decide this case. `solo` is another question.
+ */
+export type Decider = Press & { still: (tx: Tx) => Promise<boolean>; alone: (whose: Whose, tx: Tx) => Promise<boolean> };
 
 export const ownOf = ({ writer, reporters, maker, under }: Whose, userId: string): Own =>
   writer === userId ? "yours" : reporters.includes(userId) ? "reported" : maker === userId ? "on_your_game"
     : under?.includes(userId) ? "part_yours" : null;
 
 /**
- * The press as its line names it, or null when someone else has to decide. When nobody else can, the person may, and the line
- * says so. That is asked in the decision's own transaction, and only about a case of their own.
+ * The press as its line names it, or null when this person can't decide: they were taken off staff while the press came in, or
+ * the case is their own. When nobody else can decide their own case, they may, and the line says so. Both are asked in the
+ * decision's own transaction, before it writes anything.
  */
-export async function decided(tx: Tx, { alone, ...press }: Decider, whose: Whose): Promise<Press | null> {
+export async function decided(tx: Tx, { still, alone, ...press }: Decider, whose: Whose): Promise<Press | null> {
+  if (!await still(tx)) return null;
   if (!ownOf(whose, press.actorId)) return press;
   return await alone(whose, tx) ? { ...press, doneAlone: true } : null;
 }

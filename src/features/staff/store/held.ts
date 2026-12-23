@@ -2,7 +2,6 @@ import { systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { WAITING } from "../../profiles/profiles.ts";
-import { may } from "../jobs.ts";
 
 // What waits for a person: pictures, banners and links a check held. `profiles` owns these rows and makes each decision.
 
@@ -32,16 +31,6 @@ export function heldRows(clock: Clock = systemClock, db: PrismaClient = prisma()
       const links = await db.pageLink.findMany({
         where: { id: { in: rows.flatMap(({ kind, key }) => kind === "link" ? key : []) } }, select: { id: true, title: true, url: true } });
       return { rows: rows.map(row => ({ ...row, link: links.find(({ id }) => row.kind === "link" && id === row.key) ?? null })), more };
-    },
-
-    isOwn: async (id: string, userId: string) => await db.mediaCheck.count({ where: { id, ownerId: userId } }) > 0,
-
-    /** Whether anyone else on staff could decide what is waiting. */
-    async othersDecide(userId: string) {
-      const others = await db.staffMember.findMany({
-        where: { userId: { not: userId }, endedAt: null, pausedAt: null, user: { status: "active" } },
-        select: { job: true, user: { select: { staffTicks: { select: { room: true } } } } } });
-      return others.some(({ job, user }) => may(job, user.staffTicks.map(({ room }) => room), "reports"));
     },
 
     limit: (userId: string) => createRateLimiter(db, clock).hit("api:staff:held:" + userId, DECISIONS),
