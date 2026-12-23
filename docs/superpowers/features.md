@@ -592,3 +592,10 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - The file check lets the kit's own address through and no other: `tests/features/gamefiles/scan.test.ts`.
 - `tests/journeys/site/store-budget.pw.ts` › `the game page's script stays within its limit`
 - `tests/journeys/site/store-budget.pw.ts` › `the play page's script stays within its limit`
+
+### F. Achievements a game reports
+
+- A game says one, a lost connection holds it back, and it counts once: `tests/journeys/store/achievements.pw.ts` › `a game reports an achievement and the note shows once`
+- `tests/journeys/store/achievements.pw.ts` › `a retired achievement stays with those who earned it`
+- Whose play it is, what is kept, and the number from the 50th player on: `tests/features/kit/reports.pg.ts`. What the address refuses: `tests/features/kit/reports.test.ts`.
+- What the page sends, keeps and sends again: `tests/features/kit/reporter.test.ts`. Where the note stands: `tests/stories/play-note.pw.ts`.

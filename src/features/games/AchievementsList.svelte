@@ -2,9 +2,10 @@
 <script lang="ts">
   import Chips from "../../lib/ui/Chips.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
   import type { GamePage } from "./page.ts";
   let { game, preview = false }: { game: GamePage; preview?: boolean } = $props();
-  const words = getWords(), w = words.gamePage;
+  const words = getWords(), w = words.gamePage, copy = pickGamePageWords(words.locale);
   const filters = Object.entries(w.filters).map(([value, label]) => ({ value, label }));
   const percent = new Intl.NumberFormat(words.locale, { style: "percent" });
   let selected = $state(["all"]);
@@ -17,7 +18,7 @@
 {#each rows as row, i (i)}
   <div class="award" class:earned={row.earned}>
     <b>{#if row.percent === null}{w.fresh}{:else}{percent.format(row.percent / 100)}<small>{w.have}</small>{/if}</b>
-    <span><strong>{row.title ?? w.hidden}</strong>{#if row.description}<small>{row.description}</small>{/if}</span>
+    <span><strong>{row.title ?? w.hidden}{#if row.retired}{" "}<span class="retired">{copy.retired}</span>{/if}</strong>{#if row.description}<small>{row.description}</small>{/if}</span>
     {#if row.earned}<strong>{w.earned}</strong>{/if}
   </div>
 {:else}
@@ -28,6 +29,7 @@
   small { display: block; color: var(--pg-soft); }
   b { display: grid; text-align: center; align-content: center; background: var(--pg-bg); border-radius: var(--radius-field); aspect-ratio: 1; font-size: var(--text-lg); }
   b small { font-size: var(--text-xs); }
+  .retired { display: inline-block; padding: var(--space-1) var(--space-2); border-radius: var(--radius-chip); background: var(--pg-bg); color: var(--pg-soft); font-size: var(--text-xs); line-height: 1; }
   .earned b { background: var(--pg-main); }
   .earned b small { color: inherit; }
   .earned > strong { font-size: var(--text-sm); color: var(--pg-accent); }

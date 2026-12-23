@@ -1,3 +1,5 @@
+import { isCode } from "../games/games.browser.ts";
+
 /** All a game can say. Its code is a stranger's, so anything else it sends is dropped. */
 export type GameMessage =
   | { type: "ruken:ready"; sound?: boolean }
@@ -11,8 +13,6 @@ export type GameCommand =
   | { type: "ruken:owned"; codes: string[] }
   | { type: "ruken:buy-card"; open: boolean };
 
-const CODE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const CODE_MOST = 40;
 const STAT_MOST = 1_000_000_000;
 // Of stats, and again of everything else: never more than 40 in all.
 const MOST_A_SECOND = 20;
@@ -25,7 +25,7 @@ function parse(data: unknown): GameMessage | null {
     if (sound === undefined) return { type };
     return typeof sound === "boolean" ? { type, sound } : null;
   }
-  if (typeof code !== "string" || code.length > CODE_MOST || !CODE.test(code)) return null;
+  if (!isCode(code)) return null;
   switch (type) {
     case "ruken:achievement":
     case "ruken:event":

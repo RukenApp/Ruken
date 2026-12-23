@@ -38,9 +38,13 @@ export async function player(page: Page) {
   await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + signature),
     url: "http://localhost:4173", httpOnly: true }]);
   return {
+    earns: (achievementId: string) => db.playerAchievement.create({ data: { userId: id, achievementId } }),
     reports: () => db.gameReport.findMany({ where: { userId: id }, select: { reason: true, note: true } }),
     async cleanup() {
-      try { await db.session.deleteMany({ where: { userId: id } }); }
+      try {
+        await db.playerAchievement.deleteMany({ where: { userId: id } });
+        await db.session.deleteMany({ where: { userId: id } });
+      }
       finally { await db.$disconnect(); }
     },
   };

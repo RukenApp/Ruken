@@ -12,7 +12,7 @@ it("treats a short or malformed stored token hash as an unknown session", async 
     const repository: PlayRepository = {
       gameBySlug: unexpected, reusablePass: unexpected, addPass: unexpected, addSession: unexpected,
       appendBeat: unexpected, reportBroken: unexpected,
-      session: async () => ({ tokenHash, startedAt: new Date(clock.epochMs()) }),
+      session: async () => ({ tokenHash, startedAt: new Date(clock.epochMs()), gameId: "g", userId: "u", basis: "member" }),
     };
     expect(await recordBeat(repository, clock, { sessionId: "s", token: "token", attentive: true })).toBe("unknown");
   }

@@ -296,7 +296,7 @@ It posts to `window.parent` with the target `*` and accepts only messages whose 
 | `ruken:event` | `code` | | |
 | `ruken:buy` | `code` | | |
 
-A code is `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 40 letters (`src/features/games/codes.ts`, new, shared by the makers' forms and the server). B1 writes that file beside Unit C, so the bridge has its own copy of the shape until F, the first unit on top of both, has it use the shared one. A stat is a whole number between −1,000,000,000 and 1,000,000,000. In any one second the page takes at most 20 stats and at most 20 of everything else, so never more than 40, and drops the rest. Stats are counted apart so that a game that sends one on every frame still gets its achievements through. Only messages of the shapes above are counted, so a game's own messages to the page around it change nothing. The count belongs to the bridge, so the frame keeps one bridge for as long as it lives.
+A code is `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 40 letters (`src/features/games/codes.ts`, new, shared by the makers' forms and the server). A stat is a whole number between −1,000,000,000 and 1,000,000,000. In any one second the page takes at most 20 stats and at most 20 of everything else, so never more than 40, and drops the rest. Stats are counted apart so that a game that sends one on every frame still gets its achievements through. Only messages of the shapes above are counted, so a game's own messages to the page around it change nothing. The count belongs to the bridge, so the frame keeps one bridge for as long as it lives.
 
 **That is all a game ever gets back**: codes of its own extras, and whether the card is open. No name, id, age, country, price paid or achievement list; and no answer to a report, so a game cannot learn whether anyone is signed in or which codes exist.
 
@@ -304,13 +304,14 @@ A code is `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 40 letters (`src/features/games/co
 
 `POST /api/play/report` takes the play session's id and token, the kind, the code and, for a stat, a value.
 
-- The strict Origin guard, then the shape and 1,000 bytes at most, then a signed-in viewer. The beat's exemption from Origin is not widened.
+- The strict Origin guard, then the shape and 1,000 bytes at most, then a signed-in viewer. The beat's exemption from Origin is not widened. It needs no `Idempotency-Key`: an achievement is kept once, whatever is sent twice. `value` is refused until Unit N reads it.
 - `provenSession(input)` **(new, in `sessions.ts`)** is the token check `recordBeat()` does today, moved into one place and also returning `gameId`, `userId` and `basis`. The session's person must be the viewer. **The game and the person come from that row and never from the message.**
-- Limits, keyed on the session: 60 achievements, 60 stats and 60 events a minute.
+- Limits, keyed on the session once its token is proven, so nobody can use up another person's: 60 achievements, 60 stats and 60 events a minute.
+- A play that ended answers `410`; another person's, an unknown one or a wrong token `404`.
 - A code the maker has not listed for that game answers `204`, the same as one kept.
-- Only a `member` or `free_game` play is kept. In an `own_game`, `staff` or `playtest` play the note still shows and nothing is written, so a maker sees that it works and no count is bent (decision 10).
+- Only a `member` or `free_game` play is kept. In an `own_game`, `staff` or `playtest` play the note still shows and nothing is written, so a maker sees that it works and no count is bent (decision 10). The Studio's own play page (`/make/[game]/play`) reports too, for the same reason.
 
-An achievement is added with `skipDuplicates` on the unique pair. The first time answers `{ title, percent }` for the note; every other time `204`. If the connection drops, the page keeps the unsent codes for the rest of this play and sends them when it returns.
+An achievement is added with `skipDuplicates` on the unique pair. The first time answers `{ title, percent }` for the note; every other time `204`. If the connection drops, the page keeps the unsent codes and sends them when it returns, also after the player has gone back to another of Ruken's pages, until the page itself is closed. It sends each code once in a play, one at a time, and at most 200 different ones, so a game that says one on every frame makes one request. When the answer was lost on the way back, the achievement is kept and its note doesn't show.
 
 **The percent counts players only.** It is the people who earned it out of the people who played, and only `member` and `free_game` plays can earn. So Unit F makes the player total in `gamePage()` count those two as well, as the week's count beside it does already. Without that, testers would lower every percent and reach the 50 too soon.
 
@@ -326,7 +327,7 @@ A maker lists what a game may report: a stat (`Best time`, lower or higher is be
 
 ### 4.5 The note
 
-`PlayNote.svelte` **(new, in `play`)**: one line at the top edge, never over the middle, never taking the focus, gone after 5 seconds, `role="status"`. An achievement: `12%` big, its name, `12% of players have it`; below 50 players `New` and `New game, so no numbers yet`. An extra just bought: `Frog Island is yours`. Two at once wait their turn.
+`PlayNote.svelte` **(new, in `play`)**: one line at the top edge, never over the middle, never taking the focus, gone after 5 seconds, `role="status"`. An achievement: `12%` big, its name, `12% of players have it`; below 50 players `New` and `New game, so no numbers yet`. An extra just bought: `Frog Island is yours`. Two at once wait their turn, and all of them wait while the game is paused. A press on the note goes to the game under it, and Ruken's tab is drawn over it. It loads when a game first reports something, because the store's words come with it.
 
 ### 4.6 A retired achievement
 
@@ -654,7 +655,7 @@ Each rule has a mutation that makes it fail.
 |---|---|---|---|
 | `/feed` first load | about 126,700 B | 128,000 B (`FEED_SCRIPT_LIMIT`, unchanged); no unit of this slice takes it past 127,000 B | Rule 2. The unit prints the number; the expected change is 0 B |
 | `/g/[slug]` first load | 189,889 B | **193,189 B** | The tile and its words only. The store page is its own route; the buy card loads on the tap |
-| `/play/[slug]` first load | 160,673 B | **163,373 B** | The bridge, the note and the reporter only. Extras and the buy card load on the tap |
+| `/play/[slug]` first load | 160,673 B | **163,373 B** | The bridge and the reporter only. The note loads when a game first reports something, Extras and the buy card on the tap |
 | `/kit.js` | — | **2,048 B** gzip | Unit test |
 | Time to a playable game | — | no request added before the frame's address is known | The owned codes are streamed |
 | Game page server work | — | one query, beside the others; none while buying is `off` | `.pg.ts` counts queries |

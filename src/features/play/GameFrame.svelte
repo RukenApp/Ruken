@@ -5,9 +5,9 @@
   import { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX } from "./frame.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
 
-  let { frameUrl, title, paused, onready, onloaded, onfailed }: {
+  let { frameUrl, title, paused, onready, onearn, onloaded, onfailed }: {
     frameUrl: string; title: string; paused: boolean;
-    onready: (sound?: boolean) => void; onloaded: () => void; onfailed: () => void;
+    onready: (sound?: boolean) => void; onearn?: (code: string) => void; onloaded: () => void; onfailed: () => void;
   } = $props();
   let frame = $state<HTMLIFrameElement>();
   let mounted = $state(false);
@@ -27,6 +27,7 @@
   }
   function message(event: MessageEvent) {
     const said = bridge?.read(event);
+    if (said?.type === "ruken:achievement") onearn?.(said.code);
     if (said?.type !== "ruken:ready") return;
     ready = true;
     onready(said.sound);

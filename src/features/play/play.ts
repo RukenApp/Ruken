@@ -1,9 +1,9 @@
-import { systemClock } from "../../lib/clock.ts";
+import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { PlayViewer } from "./may-play.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { playLimiter, playRepository } from "./repository.ts";
 import { passFor } from "./passes.ts";
-import { gameAddress, recordBeat, startPlay, type PlaySettings } from "./sessions.ts";
+import { gameAddress, provenSession as proven, recordBeat, startPlay, type PlaySettings, type SessionProof } from "./sessions.ts";
 
 export { deviceOf, mayPlay, playBasis, type PlayBasis, type PlayGame, type PlayViewer } from "./may-play.ts";
 export { type PlaySettings, type BeatResult } from "./sessions.ts";
@@ -20,6 +20,11 @@ export function playOf(settings: PlaySettings) {
 // Neither endpoint needs the signing secret.
 export function takeBeat(input: Parameters<typeof recordBeat>[2]) {
   return recordBeat(playRepository(), systemClock, input);
+}
+
+/** The token check of a beat, for anything else a page sends about its play. */
+export function provenSession(input: SessionProof, clock: Clock = systemClock) {
+  return proven(playRepository(), clock, input);
 }
 
 export function playerFor({ play }: AppRoot) {

@@ -13,6 +13,10 @@
 <Story asChild name="closedlow"><PlayScreen {...props} sample={{ state: "playing", place: { side: "left", height: .58 } }} /></Story>
 <Story asChild name="closedright"><PlayScreen {...props} sample={{ state: "playing", place: { side: "right", height: .25 } }} /></Story>
 <Story asChild name="drag"><PlayScreen {...props} sample={{ state: "playing", dragging: true, place: { side: "left", height: .4 } }} /></Story>
+<Story asChild name="ach"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "achievement", title: "Coin keeper", percent: 12 } }} /></Story>
+<Story asChild name="ach.anew"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "achievement", title: "Coin keeper", percent: null } }} /></Story>
+<Story asChild name="ach long"><PlayScreen {...props} sample={{ state: "playing", place: { side: "right", height: 0 }, note: { kind: "achievement", title: "Keeper of every last coin in the old pond", percent: 100 } }} /></Story>
+<Story asChild name="xgot"><PlayScreen {...props} sample={{ state: "playing", note: { kind: "owned", name: "Frog Island" } }} /></Story>
 <Story asChild name="open"><PlayScreen {...props} sample={{ state: "paused" }} /></Story>
 <Story asChild name="openright"><PlayScreen {...props} sample={{ state: "paused", place: { side: "right", height: .25 } }} /></Story>
 <Story asChild name="open muted"><PlayScreen {...props} sample={{ state: "paused", muted: true }} /></Story>
