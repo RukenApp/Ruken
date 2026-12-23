@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
-import { beginDeletion, repository as accountRows } from "../../../src/features/accounts/repository.ts";
+import { beginDeletion, claimPreview, repository as accountRows } from "../../../src/features/accounts/repository.ts";
 import { may, rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
-import { addPerson, aloneWith, teamMember } from "../../../src/features/staff/repository.ts";
+import { addPerson, aloneWith, stillOnStaff, teamMember } from "../../../src/features/staff/repository.ts";
 import type { PersonView, TeamView } from "../../../src/features/staff/rooms/people.browser.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { atWork } from "../../support/press.ts";
@@ -355,6 +355,39 @@ it("keeps someone paused from deleting their account until they are off staff", 
   expect((await db.user.findUniqueOrThrow({ where: { id: "kai" } })).status).toBe("active");
   await change(lead, "kai", { do: "end", reason: "left" });
   expect(await ask()).toEqual({ purgeAfter: expect.any(Date) });
+});
+
+it("keeps the preview account of someone paused until they are off staff", async () => {
+  await door.person("kai", { job: "help" });
+  await db.user.update({ where: { id: "kai" }, data: { email: "kai@preview.ruken.invalid", createdAt: new Date(0) } });
+  await change(lead, "kai", { do: "pause", why: "Away" });
+  const claim = () => claimPreview(db as never, "kai", new Date(), new Date(1));
+  expect(await claim()).toBeNull();
+  await change(lead, "kai", { do: "end", reason: "left" });
+  expect(await claim()).not.toBeNull();
+});
+
+it("goes on with a press while something else waits for its presser's account", async () => {
+  await door.person("kai", { job: "help" });
+  const by = await atWork(db, "lead", "lead"), both = Promise.withResolvers<void>(), done = Promise.withResolvers<void>();
+  // Each press writes a receipt first, and that holds the presser's account this way.
+  const two = db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = 'lead' FOR KEY SHARE`;
+    both.resolve();
+    await done.promise;
+  }, { timeout: 20_000 });
+  let third!: Promise<unknown>;
+  try {
+    await db.$transaction(async one => {
+      await one.$queryRaw`SELECT id FROM "User" WHERE id = 'lead' FOR KEY SHARE`;
+      await both.promise;
+      third = db.$transaction(tx => tx.$queryRaw`SELECT id FROM "User" WHERE id = 'lead' FOR UPDATE`, { timeout: 20_000 });
+      void third.catch(() => {});
+      await someoneWaits();
+      expect(await stillOnStaff(one as never, by, "kai")).toBe(true);
+    }, { timeout: 5000 });
+  } finally { done.resolve(); }
+  await Promise.all([two, third]);
 });
 
 it("refuses a Lead whose press waited while the Owner made that person a Lead", async () => {
