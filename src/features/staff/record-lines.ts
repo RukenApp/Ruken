@@ -44,6 +44,8 @@ export const DID = {
   "account.open": "opened", "account.miss": "missed", "account.details": "looked", "account.note": "note", "account.strike": "strike", "account.hold": "suspended", "account.lift": "lifted",
   "ask.make": "asked", "ask.approve": "saidYes", "ask.refuse": "saidNo", "ask.take_back": "tookBack",
   "appeal.change": "changedCall", "appeal.keep": "keptCall", "held.show": "letShow", "held.keep_out": "keptOut",
+  "child_safety.lock": "lockedHarm", "child_safety.open": "caseOpened", "child_safety.show": "caseShown", "child_safety.report": "caseReported",
+  "child_safety.not_harm": "caseWrong",
   "ai.ask": "asksAi", "ai.limit": "limit", "switch.off": "switchedOff", "switch.on": "switchedOn",
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned",

@@ -33,7 +33,7 @@ it("keeps the words the report cases already show", () => {
 
 it("has a word for every name the server keeps", () => {
   expect(Object.keys(w.rooms).sort()).toEqual([
-    "ai", "desk", "find", "first_week", "games", "held", "how", "owner", "people", "practice", "record", "reports", "safety", "set_up", "sign_in",
+    "ai", "child_safety", "desk", "find", "first_week", "games", "held", "how", "owner", "people", "practice", "record", "reports", "safety", "set_up", "sign_in",
   ]);
   expect(Object.keys(w.jobs)).toEqual(["owner", "lead", "checker", "help", "money", "read_only", "firstWeek"]);
   expect(Object.keys(w.ticks)).toEqual(["to_check", "safety", "help", "money", "record", "set_up"]);

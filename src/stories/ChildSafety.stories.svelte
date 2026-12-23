@@ -1,0 +1,49 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/sveltekit";
+  import { ChildSafety, ChildSafetyCase, Desk, PutUpPictures, StaffPage, StaffShell, type CaseList, type CaseView, type PutUp, type Shell } from "../features/staff/staff.browser.ts";
+  // A plain picture of a game stands in for the locked one, everywhere.
+  import picture from "../../tests/support/sample-game/0.jpg";
+  const { Story } = defineMeta({ title: "Staff" });
+  const now = Date.parse("2026-12-22T18:00Z"), onback = () => {};
+  const row = { kind: "photo", name: "Sample Person", lockedAt: "2026-12-22T15:00:00Z", reportedAt: null, notHarmAt: null } as const;
+  const list: CaseList = { now, rows: [
+    { ...row, id: "first", lockedAt: "2026-12-20T09:00:00Z" }, { ...row, id: "second", kind: "banner", name: "Bartholomew Featherstonehaugh-Cholmondeley" },
+    { ...row, id: "third", reportedAt: "2026-12-19T12:00:00Z" }, { ...row, id: "fourth", notHarmAt: "2026-12-18T12:00:00Z" },
+  ] };
+  const signIn = { ip: "192.0.2.61", from: "Phone", at: "2026-12-20T15:58:11Z", seen: "2026-12-22T14:41:09Z" };
+  const view: CaseView = {
+    ...row, id: "first", now, uploaderId: "sample-account", wasUp: true, sentAt: "2026-12-22T14:41:07Z", type: "jpg", moving: false,
+    lockedBy: "Ava", reportedBy: null, reportNumber: null,
+    facts: {
+      name: "Sample Person", handle: "sampleperson", phone: "+12025550123", paidWith: null, adultOn: "2030-04-02", country: "US", region: "OH",
+      joined: "2026-11-02T10:15:00Z", signIns: [signIn, { ...signIn, ip: null, from: "Computer", at: "2026-11-02T10:15:00Z", seen: "2026-12-01T08:00:00Z" }],
+    },
+  };
+  const bare: CaseView = { ...view, moving: true, lockedBy: null, sentAt: null, wasUp: false,
+    facts: { ...view.facts, handle: null, phone: null, adultOn: null, country: null, region: null, signIns: [] } };
+  const up: PutUp[] = [{ kind: "photo", key: "photos/0000000000000001.jpg" }, { kind: "banner", key: "pages/banners/0000000000000001.jpg" }];
+  const shell: Shell = { name: "Ava", job: "owner", firstWeek: false, unreported: { count: 2, since: "2026-12-20T09:00:00Z", now },
+    rooms: (["desk", "child_safety", "find", "owner", "games", "reports", "held", "record"] as const).map(id => ({ id, href: "#" + id })) };
+</script>
+
+<Story asChild name="ChildSafety list"><ChildSafety {onback} view={list} /></Story>
+<Story asChild name="ChildSafety empty"><ChildSafety {onback} view={{ now, rows: [] }} /></Story>
+<Story asChild name="ChildSafety case"><ChildSafetyCase {onback} {view} /></Story>
+<Story asChild name="ChildSafety case little known"><ChildSafetyCase {onback} view={bare} /></Story>
+<Story asChild name="ChildSafety case shown"><ChildSafetyCase {onback} {view} sample={{ picture }} /></Story>
+<Story asChild name="ChildSafety case sure"><ChildSafetyCase {onback} {view} sample={{ ask: "report", number: "123456789" }} /></Story>
+<Story asChild name="ChildSafety case not harm"><ChildSafetyCase {onback} {view} sample={{ ask: "not-harm" }} /></Story>
+<Story asChild name="ChildSafety case failed"><ChildSafetyCase {onback} {view} sample={{ number: "123456789", failed: "We couldn’t confirm your decision. Try again." }} /></Story>
+<Story asChild name="ChildSafety case reported"><ChildSafetyCase {onback} view={{ ...view, reportedAt: "2026-12-22T17:00:00Z", reportedBy: "Ava", reportNumber: "123456789" }} /></Story>
+<Story asChild name="ChildSafety case closed"><ChildSafetyCase {onback} view={{ ...view, notHarmAt: "2026-12-22T17:00:00Z" }} /></Story>
+{#snippet putUp(sample?: { ask?: PutUp["kind"]; locked?: PutUp["kind"]; failed?: PutUp["kind"] }, owner = false)}
+  <StaffPage title="Look up" room="find" back="/staff/find" phase="ready" {onback} blocked={!!sample?.ask}>
+    <p>Sample Person</p>
+    {#snippet side()}<PutUpPictures at={{ room: "find", account: "sample-account" }} name="Sample Person" {owner} pictures={up} sample={{ ...sample, src: picture }} />{/snippet}
+  </StaffPage>
+{/snippet}
+<Story asChild name="ChildSafety put up">{@render putUp()}</Story>
+<Story asChild name="ChildSafety put up lock">{@render putUp({ ask: "photo" })}</Story>
+<Story asChild name="ChildSafety put up lock owner">{@render putUp({ ask: "banner" }, true)}</Story>
+<Story asChild name="ChildSafety put up locked">{@render putUp({ locked: "photo", failed: "banner" })}</Story>
+<Story asChild name="ChildSafety to report"><StaffShell view={shell} current="desk"><Desk view={shell} /></StaffShell></Story>

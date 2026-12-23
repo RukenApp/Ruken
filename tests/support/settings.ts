@@ -3,10 +3,9 @@ import { hashPassword } from "better-auth/crypto";
 import type { Page, TestInfo } from "@playwright/test";
 import { accountFixture, secret } from "./accounts.ts";
 
-export async function settingsFixture(page: Page, info: TestInfo, area: string) {
+export async function settingsFixture(page: Page, info: TestInfo, area: string, id: string = crypto.randomUUID()) {
   const fixture = accountFixture(page, info, area);
   const { db, phone } = fixture;
-  const id = crypto.randomUUID();
   const token = crypto.randomUUID();
   const password = "eight123";
   const sessionId = crypto.randomUUID();
