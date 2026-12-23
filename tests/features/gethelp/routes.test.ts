@@ -35,6 +35,7 @@ function fixture() {
     helpReport: { upsert() {}, findMany: () => [{ userId: "player" }], deleteMany() {} },
     reportOutcome: { createMany() {} },
     staffRecord: { create() {} },
+    staffSession: { findFirst: () => options.staff ? { user: { staffTicks: [] } } : null },
     user: { count: () => 0, findMany: () => [{ id: "player" }], findUniqueOrThrow: () => row.game.maker },
     computerKey: { findUnique: () => ({ userId: "one", user: { status: "active", holds: [] }, lastUsedAt: new Date() }) },
     game: { findFirst: () => options.visible ? { id: "game", helpThreads: [{ ...row, state: "open" }], makerUserId: options.own ? "one" : "maker" } : null },

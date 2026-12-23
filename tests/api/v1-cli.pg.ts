@@ -13,6 +13,7 @@ import { GET as me } from "../../src/routes/api/v1/me/+server.ts";
 import { DELETE as signOut } from "../../src/routes/api/v1/me/key/+server.ts";
 
 import { createUser } from "../features/accounts/create-user.ts";
+import { pressBy } from "../support/press.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
 import { TestClock } from "../support/test-clock.ts";
 import { createFakeLinkChecker } from "../../src/lib/server/link-check.ts";
@@ -963,7 +964,7 @@ it("refuses a suspended maker's key on every address, and takes the same key aga
   const read = async () => (await dispatch(new Request(url + "me", { headers: { authorization } }))).status;
   const write = async () => (await dispatch(jsonRequest(url + "page", "PATCH", { oneLine: "After" }, authorization))).status;
   expect(await read()).toBe(200);
-  const press = { actorId: "lead", job: "lead", doneAlone: false } as const, rows = standing(db.prisma), hold = crypto.randomUUID();
+  const press = { ...pressBy("lead"), job: "lead" as const }, rows = standing(db.prisma), hold = crypto.randomUUID();
   expect(await rows.hold(id, press, { id: hold, reason: "scam", days: 7, note: null })).toMatchObject({ until: expect.any(Date) });
 
   const open = new Set(["POST /api/v1/sign-in/start", "POST /api/v1/sign-in/finish"]);

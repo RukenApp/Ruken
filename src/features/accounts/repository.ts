@@ -538,13 +538,16 @@ export type StandingRefusal =
 /** `until` is when the person can come back, or null when nothing stops them. */
 type Decided = StandingRefusal | { until: Date | null };
 type StandingTx = Prisma.TransactionClient;
+/** `still` answers whether who pressed still has the job their press relies on, and locks both accounts. It is asked first. */
+type StandingPress = Press & { still: (tx: StandingTx) => Promise<boolean> };
 
 /**
  * Locks the account, then says why it can't be decided about, if it can't. Adding someone to staff takes the same lock
  * first, so an account is never both on staff and suspended.
  */
 async function lockStanding(tx: StandingTx, userId: string, now: Date) {
-  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+  // The lock `still` took. A stronger one could wait for a write of the person's own that waits for this press.
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
   const user = await tx.user.findUnique({ where: { id: userId }, select: {
     status: true, staffMember: { select: { endedAt: true } }, staffAssignments: { take: 1, select: { id: true } },
     holds: { ...running(now), select: { id: true, kind: true, until: true } },
@@ -590,8 +593,9 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
      * Gives a strike and does what its step says. `id` is the press's own key, so the same press sent twice is one strike.
      * `step` is the one the person saw, and a strike given since then makes it another.
      */
-    strike: (userId: string, press: Press, input: { id: string; reason: StrikeReason; note: string | null; step: Step }): Promise<Decided> =>
+    strike: (userId: string, press: StandingPress, input: { id: string; reason: StrikeReason; note: string | null; step: Step }): Promise<Decided> =>
       db.$transaction(async tx => {
+        if (!await press.still(tx)) return "missing";
         const at = now(), { id, reason, note, step } = input;
         const { refusal, hold } = await lockStanding(tx, userId, at);
         const sent = await tx.accountStrike.findUnique({ where: { id }, select: { userId: true, reason: true, givenById: true, holds: { select: { id: true } } } });
@@ -614,8 +618,9 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
      * Suspends an account for some days, with no strike. `id` is the press's own key. A suspension has nowhere of its own
      * for what staff said about it, so `note` is kept with the account's staff notes.
      */
-    hold: (userId: string, press: Press, input: { id: string; reason: StrikeReason; days: number; note: string | null }): Promise<Decided> =>
+    hold: (userId: string, press: StandingPress, input: { id: string; reason: StrikeReason; days: number; note: string | null }): Promise<Decided> =>
       db.$transaction(async tx => {
+        if (!await press.still(tx)) return "missing";
         const at = now(), { id, reason, days, note } = input, until = daysAfter(at, days);
         const { refusal, hold } = await lockStanding(tx, userId, at);
         const sent = await tx.accountHold.findUnique({ where: { id }, select: { userId: true, reason: true, madeById: true, fromAt: true, until: true } });
@@ -634,8 +639,9 @@ export function standingRows(db: AccountDatabase, clock: Clock) {
      * Ends every suspension that is running, so the person is back at once. `holds` are the ones that were on the screen,
      * and one that was not there is never lifted unseen.
      */
-    lift: (userId: string, press: Press, input: { holds: readonly string[] }): Promise<Decided> =>
+    lift: (userId: string, press: StandingPress, input: { holds: readonly string[] }): Promise<Decided> =>
       db.$transaction(async tx => {
+        if (!await press.still(tx)) return "missing";
         const at = now(), { refusal, holds } = await lockStanding(tx, userId, at), seen = new Set(input.holds);
         const lifted = { liftedAt: at, liftedById: press.actorId };
         // The same press sent twice finds what it already did.

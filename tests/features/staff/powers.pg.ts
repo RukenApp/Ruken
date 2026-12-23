@@ -10,6 +10,7 @@ import { TestClock } from "../../support/test-clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // Every staff address, opened and pressed by every job, against the preview's own people and games.
@@ -86,7 +87,7 @@ async function visit(address: string, person: Person | null, body?: object) {
   const request = new Request(url, body && { method: "POST", body: JSON.stringify(body),
     headers: { origin, "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() } });
   const event = { request, url, params, locals: { root, viewer: { userId, ageBand: "adult" },
-    staff: person && { userId, job: person.job, ticks: person.ticks, firstWeek: false, solo: false } } };
+    staff: person && { userId, sessionId: userId + "-staff", job: person.job, ticks: person.ticks, firstWeek: false, solo: false } } };
   return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
     try {
       const said = await (body ? route.POST : route.GET ?? route.load)(event);
@@ -173,6 +174,7 @@ it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], [
 
 it("sends a game back with a full note on every part", async () => {
   const address = "/api/staff/games/[slug]", checker = people.find(({ id }) => id === "job-checker")!, note = "字".repeat(NOTE_LETTERS);
+  await atWork(db, checker.id, checker.job);
   const { version } = await (await visit(address, checker)).json();
   const sent = await visit(address, checker, { do: "send-back", version, reason: "",
     parts: GAME_PARTS.map(part => ({ part, reason: SOMETHING_ELSE, note })) });

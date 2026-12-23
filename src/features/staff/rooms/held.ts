@@ -5,6 +5,7 @@ import { GameError } from "../../games/games.ts";
 import { REFUSAL_REASONS, refuseHeld, showHeld } from "../../profiles/profiles.ts";
 import { heldRows, type HeldKind } from "../repository.ts";
 import type { HeldQueue, HeldSaid, HeldShow } from "./held.browser.ts";
+import { ownFor, pressOf } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 const KINDS: Record<HeldShow, readonly HeldKind[]> = {
@@ -25,11 +26,11 @@ function placeOf(cursor: string | null) {
 }
 
 /** A page of what waits, the longest first. `show` and `after` come from the address. */
-export async function heldQueue({ userId, staff }: Access, { searchParams }: URL): Promise<HeldQueue> {
-  const asked = searchParams.get("show"), show = asked === "pictures" || asked === "links" ? asked : "everything";
+export async function heldQueue(access: Access, { searchParams }: URL): Promise<HeldQueue> {
+  const { userId, staff } = access, asked = searchParams.get("show"), show = asked === "pictures" || asked === "links" ? asked : "everything";
   const held = heldRows();
   const { rows, more } = await held.waiting(KINDS[show], placeOf(searchParams.get("after")));
-  const own = rows.some(({ ownerId }) => ownerId === userId) && (await held.othersDecide(userId) ? "other" : "alone");
+  const own = rows.some(({ ownerId }) => ownerId === userId) && (await ownFor(access, { writer: userId, reporters: [] }) ? "other" : "alone");
   const last = rows.at(-1);
   return {
     owner: staff.job === "owner", now: systemClock.epochMs(), show, next: more && last ? last.at.toISOString() + "_" + last.id : null,
@@ -48,14 +49,12 @@ export async function heldQueue({ userId, staff }: Access, { searchParams }: URL
 const STATUS = { done: 204, gone: 409, own: 404, no_file: 422 } as const;
 
 /** One decision on one thing. The change, its line and its notice are one transaction, in `profiles`. */
-export const decideHeld: PressRun = async ({ staff, userId }, { do: action, reason: said }, { params, locals }) => {
-  const id = params.id ?? "", { files } = locals.root;
+export const decideHeld: PressRun = async (access, { do: action, reason: said }, { params, locals }) => {
+  const { userId } = access, id = params.id ?? "", { files } = locals.root;
   const reason = action === "keep-out" ? REFUSAL_REASONS.find(known => known === said) : null;
   if (reason === undefined || action !== "show" && action !== "keep-out") return empty(400);
-  const held = heldRows();
-  const limit = await held.limit(userId);
+  const limit = await heldRows().limit(userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
-  const doneAlone = await held.isOwn(id, userId) && !await held.othersDecide(userId);
-  const press = { actorId: userId, job: staff.job, doneAlone };
+  const press = pressOf(access);
   return empty(STATUS[await (reason ? refuseHeld(id, reason, press, files) : showHeld(id, press, files))]);
 };

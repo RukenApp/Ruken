@@ -29,6 +29,8 @@ const hashed = (token: string) => createHash("sha256").update(token).digest("hex
 /** What an unfinished secret is sealed to: the member session it was shown to, so no other one can see or confirm it. */
 const unfinished = (userId: string, memberSessionId: string) => `${userId}:${memberSessionId}`;
 const active = { endedAt: null, pausedAt: null };
+/** A staff session that is still good at `at`. */
+const live = (at: Date) => ({ endedAt: null, expiresAt: { gt: at }, seenAt: { gt: new Date(at.getTime() - IDLE_MS) } }) satisfies Prisma.StaffSessionWhereInput;
 const onStaff: Prisma.UserWhereInput = { OR: [{ staffMember: { isNot: null } }, { staffAssignments: { some: {} } }] };
 
 /** The job an account with an earlier slice's roles gets at set-up. The first role it holds decides. */
@@ -64,6 +66,30 @@ export async function resetCodeApp(tx: Tx, userId: string, clock: Clock = system
   return count > 0;
 }
 
+/** Who pressed, as their request came in: the job, the ticks and the staff session their press relies on. */
+export type Presser = { userId: string; sessionId: string; job: StaffJob; ticks: readonly string[] };
+
+/**
+ * Whether someone who pressed still has what the press relies on. Their request read it before the body came, and a body can
+ * take its time. Call it in the press's own transaction, before that writes anything. The rows stay locked until the press is
+ * kept, so taking someone off staff comes before the press and stops it, or waits and comes after.
+ *
+ * `about` is an account the press locks or changes the staff rows of. Both accounts are locked here first, in the order of
+ * their ids, so two people who press on each other take turns. Everyone takes these rows in one order: accounts, `StaffMember`,
+ * ticks, staff sessions.
+ */
+export async function stillOnStaff(tx: Tx, { userId, sessionId, job, ticks }: Presser, about?: string): Promise<boolean> {
+  if (about) await tx.$queryRaw`SELECT id FROM "User" WHERE id IN (${userId}, ${about}) ORDER BY id FOR NO KEY UPDATE`;
+  await tx.$queryRaw`SELECT job::text FROM "StaffMember" WHERE "userId" = ${userId} FOR SHARE`;
+  await tx.$queryRaw`SELECT room::text FROM "StaffTick" WHERE "userId" = ${userId} ORDER BY room FOR SHARE`;
+  await tx.$queryRaw`SELECT id FROM "StaffSession" WHERE id = ${sessionId} FOR SHARE`;
+  const row = await tx.staffSession.findFirst({
+    where: { id: sessionId, userId, ...live(new Date(systemClock.epochMs())), user: { staffMember: { is: { ...active, job } } } },
+    select: { user: { select: { staffTicks: { select: { room: true } } } } },
+  });
+  return !!row && ticks.every(tick => row.user.staffTicks.some(({ room }) => room === tick));
+}
+
 export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma()) {
   const now = () => new Date(clock.epochMs());
   const isLocked = async (on: PrismaClient, userId: string) =>
@@ -82,16 +108,15 @@ export function accessRows(clock: Clock = systemClock, db: PrismaClient = prisma
     /** The live staff session behind a cookie, for the member session it was made under. Only `use` keeps it from going idle. */
     async session(token: string, member: { userId: string; sessionId: string }, use: boolean) {
       const at = now();
-      const live = {
-        tokenHash: hashed(token), userId: member.userId, memberSessionId: member.sessionId, endedAt: null,
-        expiresAt: { gt: at }, seenAt: { gt: new Date(at.getTime() - IDLE_MS) }, user: { staffMember: { is: active } },
+      const mine = {
+        tokenHash: hashed(token), userId: member.userId, memberSessionId: member.sessionId, ...live(at), user: { staffMember: { is: active } },
       } satisfies Prisma.StaffSessionWhereInput;
-      const row = await db.staffSession.findFirst({ where: live, select: { id: true, user: { select: {
+      const row = await db.staffSession.findFirst({ where: mine, select: { id: true, user: { select: {
         staffMember: { select: { job: true, aloneAt: true } }, staffTicks: { select: { room: true } },
       } } } });
       const staff = row?.user.staffMember;
       if (!row || !staff) return null;
-      if (use) await db.staffSession.updateMany({ where: { ...live, id: row.id }, data: { seenAt: at } });
+      if (use) await db.staffSession.updateMany({ where: { ...mine, id: row.id }, data: { seenAt: at } });
       const seconds = await db.staffMember.count({
         where: { ...active, job: { in: ["owner", "lead"] }, userId: { not: member.userId } },
       });

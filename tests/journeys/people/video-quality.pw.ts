@@ -17,7 +17,10 @@ test("the choice is kept on this device", async ({ page }, info) => {
     await waitForState(card, "rest");
     await checkAxe(page);
     const requests: string[] = [];
-    page.on("request", request => requests.push(request.url()));
+    // The app's own files, such as an icon, may still be loading. Anything else would be the choice being sent.
+    page.on("request", request => {
+      if (!new URL(request.url()).pathname.startsWith("/_app/immutable/")) requests.push(request.url());
+    });
     await page.getByRole("radio", { name: /^Auto/ }).focus();
     await page.keyboard.press("ArrowDown");
     await waitForState(card, "saved");

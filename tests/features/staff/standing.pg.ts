@@ -2,9 +2,11 @@ import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { standing } from "../../../src/features/accounts/accounts.ts";
 import { told, type RecordView } from "../../../src/features/staff/record-lines.ts";
 import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
+import type { Tick } from "../../../src/features/staff/jobs.ts";
 import type { AccountView, Decided, Refused } from "../../../src/features/staff/staff.browser.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { TestClock } from "../../support/test-clock.ts";
+import { atWork, pressBy } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // Strikes, suspensions and lifts, through their own route, on the real database.
@@ -31,12 +33,13 @@ const lift = (holds: string | string[], over: object = {}) => ({ do: "lift", hol
 
 const event = (id: string, job: Job, ticks: string[], request?: Request) => ({ request, url: new URL(origin), params: { id }, locals: {
   root: { auth: { baseURL: origin, secret: "test", production: false } }, viewer: { userId: staffer, name: "Kai" },
-  staff: { userId: staffer, job, ticks, firstWeek: false, solo: false },
+  staff: { userId: staffer, sessionId: staffer + "-staff", job, ticks, firstWeek: false, solo: false },
 } }) as never;
 async function press(id: string, body: object, { job = "lead" as Job, ticks = [] as string[], key = crypto.randomUUID() as string, from = origin } = {}) {
   const { POST } = await import("../../../src/routes/api/staff/accounts/[id=id]/standing/+server.ts");
   const request = new Request(origin, { method: "POST", body: JSON.stringify(body),
     headers: { origin: from, "content-type": "application/json", "Idempotency-Key": key } });
+  await atWork(db, staffer, job, ticks as Tick[]);
   const response = await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => POST(event(id, job, ticks, request)) });
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   const raw = await response.text();
@@ -82,7 +85,7 @@ it("goes from a warning to 7 days and 30 days, then says a 4th strike needs more
 
 it("counts only strikes that have not faded or been lifted, by the clock it is given", async () => {
   const id = await person(), clock = new TestClock("2026-01-10T12:00:00Z"), rows = standing(db, clock);
-  const by = { actorId: staffer, job: "lead", doneAlone: false } as const;
+  const by = { ...pressBy(staffer), job: "lead" } as const;
   const give = (step: "warning" | "seven") => rows.strike(id, by, { id: crypto.randomUUID(), reason: "other", note: null, step });
   expect(await give("warning")).toEqual({ until: null });
   clock.advance({ days: 364 });

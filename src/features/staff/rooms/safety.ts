@@ -4,7 +4,7 @@ import { commandId, empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { blot } from "../../record/record.ts";
 import { systemClock } from "../../../lib/clock.ts";
-import { takeStanding } from "../repository.ts";
+import { stillOnStaff, takeStanding } from "../repository.ts";
 import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Decided, type Refused, type Standing } from "./safety.browser.ts";
 import { pressOf } from "./record.ts";
 import type { PressRun } from "./shell.ts";
@@ -58,7 +58,7 @@ export const decideStanding: PressRun = async (access, fields, { request, params
   if (!(await takeStanding(userId)).allowed) throw new GameError(words.limited, 429);
   // All staff read a note, so what is personal in it is blotted out first.
   const blotted = (note: string | null) => note && blot(note, new Date(systemClock.epochMs()));
-  const press = pressOf(access), rows = standing();
+  const press = { ...pressOf(access), still: (tx: Parameters<typeof stillOnStaff>[0]) => stillOnStaff(tx, access.staff, about) }, rows = standing();
   const decided = await (input.do === "lift" ? rows.lift(about, { ...press, why: input.why }, input)
     : input.do === "hold" ? rows.hold(about, { ...press, why: input.note ?? undefined },
       { ...input, id, note: input.note && blotted(w.holdNote(w.reasons[input.reason], input.note)) })
