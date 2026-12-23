@@ -502,7 +502,7 @@ Slice 8's own switches for games and reports count as on when they have no row. 
 | Table | Holds | Notes |
 |---|---|---|
 | `AiLook` | `kind`, `thingId`, `personId`, `state` (`waiting`, `done`, `gave_up`, `skipped`), `round`, `tries`, `dueAt`, `leaseUntil`, `said` (the fingerprint), `scores`, `aiCallId`, `at`, `doneAt` | One row for each thing. An index on what waits |
-| `AiFlag` | `kind`, `thingId`, `personId`, `aiCallId`, `reason`, `wouldHide`, `hid`, `kept`, `said`, `at`, `decidedAt`, `decidedById`, `decision` | One open row for each thing. `kept` holds a hidden name or line |
+| `AiFlag` | `kind`, `thingId`, `personId`, `aiCallId`, `reason`, `wouldHide`, `hid`, `kept`, `said`, `at`, `decidedAt`, `decidedById`, `decision` | One open row for each thing. `kept` holds a hidden name or line. An index on `said`: each look first asks whether staff once let the same words stay |
 | `AiHold` | `month`, `micros`, `lane`, `at` | Gone when the call is settled |
 
 It follows Slice 8's rules: a lock timeout, creates only, and a rollback file that refuses while rows exist. An older Worker ignores all three. The purge deletes a person's looks and flags.
