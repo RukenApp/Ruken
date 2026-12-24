@@ -81,7 +81,7 @@
 <Story asChild name="down can ask"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="open" /></Story>
 <Story asChild name="down kept"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="kept" /></Story>
 <Story asChild name="golive"><AcceptedScreen {game} count={8} sample /></Story>
-<Story asChild name="live"><GameHome {game} /></Story>
+<Story asChild name="live"><GameHome {game} store={{ selling: 3, waiting: 1 }} /></Story>
 <Story asChild name="r-page"><GamePageRoom game={{ ...game, parts: ["about"] }} {answers} posts={[post]} /></Story>
 <Story asChild name="r-post"><UpdatePost {game} studio={maker.name} post={null} pictures={[]} /></Story>
 <Story asChild name="r-post telling followers"><UpdatePost {game} studio={maker.name} {post} pictures={[{ key: "moss", src: wide }, { key: "hill", src: upright }]} /></Story>

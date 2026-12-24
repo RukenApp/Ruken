@@ -7,6 +7,7 @@
   import CopyButton from "../../lib/ui/CopyButton.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
+  import ProgressBar from "../../lib/ui/ProgressBar.svelte";
   import StatePill from "../../lib/ui/StatePill.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -14,7 +15,8 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { post } from "./answers.ts";
-  import { LOOKS, partsOf, unanswered, workOn, type MyExtra } from "./extras.ts";
+  import DeleteExtra from "./DeleteExtra.svelte";
+  import { LOOKS, partsOf, QUESTIONS, unanswered, workOn, type MyExtra } from "./extras.ts";
   import "./studio.css";
 
   let { visit = (path: string) => location.assign(path), slug, extra, inbox = false, ask, takenOut = false, sample = "" }: {
@@ -27,15 +29,17 @@
   let row = $derived(extra);
   const work = $derived(workOn(row)), isNew = $derived(work === row), waits = $derived(work?.state === "waiting");
   const ready = $derived(work !== null && !waits && unanswered(work) === null);
+  /** The last question about a new one. One that came back once has its reason and its own Back instead. */
+  const asking = $derived(isNew && row.state === "draft" && !row.why);
   const name = $derived(row.name ?? w.store.unnamed);
-  const title = $derived(isNew && waits ? w.extra.waiting(name) : isNew && ready && row.state === "draft" ? w.extra.last : name);
+  const title = $derived(isNew && waits ? w.extra.waiting(name) : asking ? w.extra.last : name);
   const parts = $derived(partsOf(row, w, locale)), change = $derived(row.change);
   const changed = $derived(change ? partsOf(change, w, locale).filter(({ part }) => change[part] !== row[part]) : []);
   const sold = $derived(row.sold ? w.store.sold(makeFormat({ language: locale }).number(row.sold)) : w.store.fresh);
   const store = $derived("/make/" + slug + "/store"), api = $derived("/api/make/" + slug + "/extras/" + row.id);
 
   let busy = $state(""), problem = $state(untrack(() => sample)), out = $state(untrack(() => takenOut));
-  let asksOut = $state(untrack(() => ask === "take-off")), asksRemove = $state(untrack(() => ask === "remove"));
+  let asksOut = $state(untrack(() => ask === "take-off"));
   /** Says what to do, and shows what came of it. The reason it was sent back is the page's own. */
   async function act(action: "send" | "take-off" | "put-back") {
     if (busy) return;
@@ -49,35 +53,36 @@
     busy = "";
     asksOut = false;
   }
-  async function remove() {
-    if (busy) return;
-    busy = "remove";
-    problem = "";
-    try {
-      await post(api, {}, w.failed, undefined, "DELETE");
-      if (isNew) return visit(store);
-      row = { ...row, change: null, why: null };
-    } catch (e) { problem = e instanceof Error ? e.message : w.failed; }
-    busy = "";
-    asksRemove = false;
+  function gone() {
+    if (isNew) visit(store);
+    else row = { ...row, change: null, why: null };
   }
 </script>
 
-{#snippet list(rows: ReturnType<typeof partsOf>)}
-  {#each rows as { part, label, value } (part)}
+{#snippet list(rows: ReturnType<typeof partsOf>, changes = true)}
+  {#each rows as { part, step, label, value } (part)}
     <div class="row" data-part={part}>
       <div class="group">
         <b>{label}</b>
         {#if part === "picture" && value}<img src={value} alt="" />
         {:else}<span class="hint">{value ?? (part === "picture" ? w.extra.none : w.state.draft)}</span>{/if}
       </div>
+      {#if changes}<a href={resolve(`${store}/${row.id}/${step}?onechange${inbox ? "&inbox" : ""}`)} aria-label={w.change + " " + label}>{w.change}</a>{/if}
     </div>
   {/each}
 {/snippet}
 
 <section class="studio rk-solid" data-extra-screen data-listing={LOOKS[row.state][0]} data-change={change ? LOOKS[change.state][0] : "none"}
   data-state={busy ? "saving" : problem ? "failed" : "ready"}>
-  <a href={resolve(inbox ? "/make/inbox" : store)}><Icon name="back" />{inbox ? news.title : w.store.title}</a>
+  {#if asking}
+    <div class="split">
+      <strong>{w.step(QUESTIONS, QUESTIONS)}</strong>
+      <Button variant="plain" onclick={() => visit(store)}>{w.later}</Button>
+    </div>
+    <ProgressBar value={1} label={w.step(QUESTIONS, QUESTIONS)} />
+  {:else}
+    <a href={resolve(inbox ? "/make/inbox" : store)}><Icon name="back" />{inbox ? news.title : w.store.title}</a>
+  {/if}
   <div class="group">
     <h1>{title}</h1>
     <div class="split start">
@@ -100,7 +105,7 @@
   {#if change}
     <div class="panel sheet" data-change-list>
       <div class="split"><h2>{w.extra.change}</h2><StatePill kind={LOOKS[change.state][1]} word={change.words} /></div>
-      {@render list(changed)}
+      {@render list(changed, false)}
     </div>
   {/if}
   {#if waits}<p role="status">{w.extra.asked}</p>
@@ -109,7 +114,10 @@
   {#if problem}<FieldError text={problem} />{/if}
   <div class="group end">
     {#if ready}
-      <Button state={busy === "send" ? "busy" : busy ? "disabled" : "rest"} onclick={() => act("send")}>{w.send}</Button>
+      <div class="split">
+        {#if asking}<Button variant="plain" state={busy ? "disabled" : "rest"} onclick={() => visit(store + "/" + row.id + "/price")}>{w.back}</Button>{/if}
+        <Button state={busy === "send" ? "busy" : busy ? "disabled" : "rest"} onclick={() => act("send")}>{w.send}</Button>
+      </div>
     {:else if isNew && waits}
       <Button onclick={() => visit(store)}>{w.extra.toStore}</Button>
     {/if}
@@ -118,15 +126,11 @@
     {:else if !isNew}
       <Button variant="remove" state={busy ? "disabled" : "rest"} onclick={() => asksOut = true}>{w.extra.off}</Button>
     {/if}
-    {#if work}
-      <Button variant="remove" state={busy ? "disabled" : "rest"} onclick={() => asksRemove = true}>{isNew ? w.extra.remove : w.extra.removeChange}</Button>
-    {/if}
+    {#if work}<DeleteExtra {slug} id={row.id} change={!isNew} off={!!busy} ask={ask === "remove"} ongone={gone} />{/if}
   </div>
 </section>
 <ConfirmCard bind:open={asksOut} question={w.extra.offAsk(name)} line={w.extra.offLine(row.sold)} yes={w.extra.offYes} keep={w.extra.offNo}
   state={busy ? "busy" : "rest"} busyWord={studio.saving} onyes={() => act("take-off")} />
-<ConfirmCard bind:open={asksRemove} question={(isNew ? w.extra.remove : w.extra.removeChange) + "?"} line={studio.lost} yes={isNew ? w.extra.remove : w.extra.removeChange}
-  keep={studio.keep} danger state={busy ? "busy" : "rest"} busyWord={studio.saving} onyes={remove} />
 {#if out}<Toast kind="undo" message={w.extra.offDone(name)} stays={takenOut} onundo={() => act("put-back")} ongone={() => out = false} />{/if}
 
 <style>

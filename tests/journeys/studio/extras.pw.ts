@@ -1,8 +1,69 @@
 import { expect, test } from "@playwright/test";
-import { openApp } from "../../support/phone.ts";
+import { openApp, pageRoot } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 import { question } from "./help.ts";
+
+test("a maker adds a season pass and sends it for a check", async ({ page }, info) => {
+  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["907"]);
+  const button = (name: string) => page.getByRole("button", { name, exact: true }), room = page.locator("[data-store-room]"), one = page.locator("[data-extra-screen]");
+  const next = async (step: string) => {
+    await button("Next").click();
+    await expect(page.locator(`[data-extra-question="${step}"]`)).toBeVisible();
+    await waitForState(pageRoot(page), "ready");
+    await checkPage(page);
+  };
+  try {
+    const { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+    await openApp(page, "/make/" + slug);
+    await page.getByRole("link", { name: /0 in the store/ }).click();
+    await waitForState(room, "empty");
+    await checkPage(page);
+    await button("Add an extra").click();
+    await waitForState(page.locator('[data-extra-question="kind"]'), "blank");
+    await waitForState(pageRoot(page), "ready");
+    await page.getByRole("radio", { name: /A season pass/ }).click();
+    const day = page.locator("[data-days] .rk-chip").first(), until = await day.innerText();
+    await day.click();
+    await expect(page.locator("[data-days]")).toContainText(`Everything you add until ${until} is in the pass.`);
+    await checkPage(page);
+    await next("name");
+    await page.getByRole("textbox").fill("Moon Season");
+    await next("says");
+    await page.getByRole("textbox").fill("Every level added this season.");
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 640;
+      canvas.getContext("2d")!.fillRect(0, 0, 640, 640);
+      return canvas.toDataURL().split(",")[1]!;
+    });
+    await page.locator("input[type=file]").setInputFiles({ name: "moon.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    await expect(page.locator("[data-picture=added]")).toBeVisible();
+    await expect(page.getByRole("textbox")).toHaveValue("Every level added this season.");
+    await next("price");
+    await page.getByRole("button", { name: /^\$4\.99/ }).click();
+    // What they said is kept, and the room says where to go on.
+    await button("Finish later").click();
+    await waitForState(room, "ready");
+    await waitForState(pageRoot(page), "ready");
+    await expect(room.locator("[data-listing=draft]")).toContainText("go on from question 5");
+    await room.getByRole("link", { name: /Moon Season/ }).click();
+    await waitForState(one, "ready");
+    await expect(one.getByRole("heading", { name: "Check it, then send" })).toBeVisible();
+    for (const said of ["moon-season", until, "Every level added this season.", "$4.99 · You get about $3.18"]) await expect(one).toContainText(said);
+    await checkPage(page);
+    await button("Send for a check").click();
+    await expect(one.getByRole("heading", { name: "Moon Season is waiting for a check" })).toBeVisible();
+    await checkPage(page);
+    expect(await db.extraDraft.findFirstOrThrow({ where: { gameId } })).toMatchObject({ state: "waiting", version: 1, code: "moon-season", kind: "pass", priceCents: 499 });
+    await button("Back to Store").click();
+    await waitForState(room, "ready");
+    await expect(room.locator("[data-listing]")).toHaveAttribute("data-listing", "waiting");
+  } finally {
+    await db.extraDraft.deleteMany({ where: { gameId } });
+    await finish();
+  }
+});
 
 test("a maker takes an extra out and puts it back", async ({ page }, info) => {
   const { db, base: { gameId }, finish } = await question(page, info, undefined, ["904"]);

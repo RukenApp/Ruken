@@ -1,12 +1,11 @@
-import { error } from "@sveltejs/kit";
-import { withReasons } from "../../../../../features/checks/checks.ts";
-import { makingExtras } from "../../../../../features/store/store.ts";
-import { editable } from "../../../studio.server.ts";
+import { redirect } from "@sveltejs/kit";
+import { unanswered } from "../../../../../features/studio/studio.ts";
+import { extraPage } from "../extra.server.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
-  const game = await editable(event), rows = await makingExtras(event.locals.root.files, game).list();
-  const [extra] = await withReasons(game, rows.filter(({ id }) => id === event.params.extra));
-  if (!extra) error(404);
-  return { menu: false, slug: game.slug, extra, inbox: event.url.searchParams.has("inbox") };
+  const page = await extraPage(event), { slug, extra } = page, next = extra.state === "draft" && unanswered(extra);
+  // A new one goes on from the first question without an answer. Once each has one, this is the last question.
+  if (next) redirect(303, `/make/${slug}/store/${extra.id}/${next}`);
+  return page;
 };

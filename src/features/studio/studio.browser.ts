@@ -15,5 +15,6 @@ export { default as ReviewsRoom } from "./ReviewsRoom.svelte";
 export { default as TalksRoom } from "./TalksRoom.svelte";
 export { default as StoreRoom } from "./StoreRoom.svelte";
 export { default as ExtraScreen } from "./ExtraScreen.svelte";
+export { default as ExtraQuestion } from "./ExtraQuestion.svelte";
 export type { MyExtra } from "./extras.ts";
 export { default as StudioInbox } from "./StudioInbox.svelte";

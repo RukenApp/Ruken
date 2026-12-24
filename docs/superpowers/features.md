@@ -646,3 +646,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Studio's commands ask for the page's own address, a signed-in maker and their own game before they read anything, and stop at 60 a minute: `tests/features/store/maker-api.test.ts` and `tests/features/store/making.pg.ts`.
 - A season can be picked and sent until its last day ends in Chicago: `tests/features/store/making.pg.ts`.
 - Why one was sent back stands beside it until it is sent again, in Studio and in the terminal's lists, and the Studio inbox's row opens the extra: `tests/features/checks/listings.pg.ts`, `tests/api/v1-cli.pg.ts` and `tests/stories/studio-inbox.pw.ts`.
+
+### K2b. Making an extra in five questions
+
+- `tests/journeys/studio/extras.pw.ts` › `a maker adds a season pass and sends it for a check`
+- Each question at the four layouts, the days a season can end, and a code asked for when a name makes none: the stories of `Studio/Store`, checked by `tests/stories/studio-store.pw.ts` and the catalogue. The days and the counts on the game's home: `tests/features/studio/extras.test.ts`.

@@ -33,14 +33,21 @@ export const LOOKS = {
 /** What its maker is working on: the change beside an accepted extra, or a new one. */
 export const workOn = (extra: MyExtra) => extra.change ?? (["in_store", "over", "off"].includes(extra.state) ? null : extra);
 
-export type Step = "kind" | "name" | "says" | "price";
+/** The questions that have a screen each. The last one of a new extra, "Check it, then send", is the extra's own screen. */
+export const STEPS = ["kind", "name", "says", "price"] as const;
+export type Step = typeof STEPS[number];
+export const QUESTIONS = STEPS.length + 1;
 /** The first question that has no answer yet. The server looks again before it sends one. */
 export function unanswered({ kind, lastDay, name, says, priceCents }: ExtraParts): Step | null {
   if (kind === "pass" && lastDay === null) return "kind";
   return name === null ? "name" : says === null ? "says" : priceCents === null ? "price" : null;
 }
 
-const cash = (cents: number, language: string) => makeFormat({ language, country: "US" }).price(cents, "USD");
+/** The days a season can end that are on a chip: the next of each, today too, the first to come first. */
+export const lastDays = (today: string) => ["01-31", "03-31", "06-30"]
+  .map(day => [0, 1].map(on => `${Number(today.slice(0, 4)) + on}-${day}`).find(one => one >= today)!).sort();
+
+export const cash = (cents: number, language: string) => makeFormat({ language, country: "US" }).price(cents, "USD");
 /** A last day is a day already, so no time zone may move it. */
 export const dayOf = (day: string, language: string) => makeFormat({ language, timeZone: "UTC" }).date(new Date(day));
 
@@ -58,12 +65,18 @@ export function partsOf(parts: ExtraParts, w: SellingWords, language: string) {
   ] as const satisfies readonly { part: keyof ExtraParts; step: Step; label: string; value: string | null }[];
 }
 
-/** One row of the Store room: what it is, until when, and how many people bought it. */
-export function rowOf({ kind, lastDay, name, priceCents, state, sold }: MyExtra, w: SellingWords, language: string) {
-  const { store } = w, count = makeFormat({ language }).number(sold);
+/** One row of the Store room: what it is, until when, and how many people bought it, or which question comes next. */
+export function rowOf(extra: MyExtra, w: SellingWords, language: string) {
+  const { kind, lastDay, name, priceCents, state, sold } = extra, { store } = w, next = unanswered(extra), count = makeFormat({ language }).number(sold);
   return {
     title: name ?? store.unnamed, price: priceCents === null ? undefined : cash(priceCents, language),
     line: [w.kinds[kind].name, lastDay && store.until(dayOf(lastDay, language)),
-      state === "draft" ? null : sold ? store.sold(count) : store.fresh].filter(Boolean).join(" · "),
+      state === "draft" ? w.goOn(next ? STEPS.indexOf(next) + 1 : QUESTIONS) : sold ? store.sold(count) : store.fresh].filter(Boolean).join(" · "),
   };
 }
+
+/** For the tile on a game's home: how many players can buy, and how many wait for a check, with a change to one that is out. */
+export const tally = (extras: Pick<MyExtra, "state" | "change">[]) => ({
+  selling: extras.filter(({ state }) => state === "in_store").length,
+  waiting: extras.filter(({ state, change }) => state === "waiting" || change?.state === "waiting").length,
+});

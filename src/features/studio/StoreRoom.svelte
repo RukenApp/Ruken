@@ -2,6 +2,7 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
   import { resolve } from "$app/paths";
+  import Button from "../../lib/ui/Button.svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
   import FailedState from "../../lib/ui/FailedState.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
@@ -12,12 +13,14 @@
   import { LOOKS, rowOf, type MyExtra } from "./extras.ts";
   import "./studio.css";
 
-  let { slug, name, extras, closed }: {
+  let { visit = (path: string) => location.assign(path), slug, name, extras, closed }: {
+    visit?: (path: string) => void;
     slug: string; name: string; /** Null when they didn't load. */ extras: MyExtra[] | null;
     /** Why no player sees them now: Ruken turned this game's store off, or nobody can buy on Ruken yet. */ closed: "ruken" | "notOpen" | null;
   } = $props();
   const { locale } = getWords(), w = pickSellingWords(locale);
   const base = $derived("/make/" + slug);
+  const add = () => visit(base + "/store/new");
   let trying = $state(false);
   async function retry() {
     trying = true;
@@ -28,12 +31,16 @@
 
 <section class="studio rk-solid" data-store-room data-state={!extras ? "failed" : extras.length ? "ready" : "empty"}>
   <a href={resolve(base)}><Icon name="back" />{name}</a>
-  <h1>{w.store.title}</h1>
+  <div class="split">
+    <h1>{w.store.title}</h1>
+    {#if extras?.length}<Button onclick={add}>{w.store.add}</Button>{/if}
+  </div>
   {#if closed}<p class="panel" data-closed={closed}>{w.store[closed]}</p>{/if}
   {#if !extras}
     <FailedState title={w.store.failed} line={w.connection} {trying} onretry={retry} />
   {:else if !extras.length}
     <EmptyState icon="bag" title={w.store.empty} line={w.store.emptyLine} />
+    <div class="split middle"><Button onclick={add}>{w.store.add}</Button></div>
   {:else}
     <p class="hint">{w.store.line(name)}</p>
     <div class="panel extras">
@@ -64,6 +71,7 @@
   .extras :global(.value) { color: var(--chalk); font: var(--weight-strong) var(--text-lg) / 1 var(--font-text); }
   .extras :global(:is(.words, .title)) { min-width: 0; }
   img { width: calc(1.6 * var(--target)); height: var(--target); object-fit: cover; border-radius: var(--radius-box); }
+  .middle { justify-content: center; }
   .said { display: block; }
   .pills { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
   @media (max-width: 37.5rem) {

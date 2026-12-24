@@ -116,7 +116,7 @@ Only `/feed`, the landing page and the frame have a budget test today.
 | `/g/[slug]/store` | The store page. `?buy=<code>` opens the buy card on that extra. `404` while buying is `off` | D, E2 |
 | `/me/owned` (on `main`, empty) | What you own | H |
 | `/settings/membership` (a new section of `/settings/[section]`) | Membership | I |
-| `/make/[game]/store`, `/make/[game]/store/[extra=id]`, `/make/[game]/store/[extra=id]/[step=extrastep]` | The Store room, one extra, its five questions | K |
+| `/make/[game]/store`, `/make/[game]/store/[extra=id]`, `/make/[game]/store/new`, `/make/[game]/store/[extra=id]/[step=extrastep]` | The Store room, one extra, its five questions. `new` is the first one, whose answer makes the extra. The steps are `kind`, `name`, `says` and `price`, and the fifth question is the extra's own screen. With `?onechange` a step changes one part and goes back to the extra | K |
 | `/make/[game]/achievements`, `/make/[game]/achievements/[award=id]`, `…/[award=id]/[step=awardstep]` | The Achievements room, one achievement, its three questions | L |
 | `/make/[game]/kit` | The Ruken kit | L |
 | `/staff/store/[listing=id]` | One extra or achievement to check. Not under `/staff/games/`, where a game could be called `store` | M1 |
@@ -356,10 +356,10 @@ A maker lists what a game may report: a stat (`Best time`, lower or higher is be
 
 The Store room lists what a game sells: name, kind, sold count, price, and `In the store`, `Waiting for a check`, `Sent back`, `Not finished`, `Season over` or `Out of the store`. Empty: `Nothing in the store yet`. Then `Players can't get refunds on extras, so we check each one before it goes in the store.`
 
-Five questions, one screen each, saved at every step, `Finish later` on each:
+Five questions, one screen each, saved at every step, `Finish later` on each. A new extra opens on its first question without an answer, and its row in the room says which. An answer that didn't change isn't sent, so one that waits for a check goes on waiting:
 
 1. **Kind**: `Something to keep`, or a season pass with `Until which day?` (31 January, 31 March, 30 June, another day; from today to 365 days ahead, in Chicago). Players can buy a pass until its last day ends, so the day itself still counts, when it is picked and when it is sent.
-2. **Name**, 40 letters. Its code is made from the name, shown to copy, and fixed once sent. A maker may give one instead, of the same shape: `--code` in the terminal, `code` in the API, and in the AI tools `code` to add and `newCode` to change. A name in another alphabet, with no letter from A to Z and no number, makes none, and the answer says to give one, so Studio (K2) asks for it then. Until the first send, a code equal to the one its name makes follows a new name, typed or not, because nothing marks who gave it. Any other code stays. When a code changes, the terminal and the AI tools say so, from what to what. Until there is a name there is no code, so Studio says an extra's id and the API and the terminal, which ask for the name first, its code. A new extra may not take a code that any other extra of the game has, accepted or not, on sale or not: `ExtraDraft` and `GameExtra` are both looked at under the game's row lock. Achievements follow the same rule with their two tables.
+2. **Name**, 40 letters. Its code is made from the name, shown to copy, and fixed once sent. A maker may give one instead, of the same shape: `--code` in the terminal, `code` in the API, and in the AI tools `code` to add and `newCode` to change. A name in another alphabet, with no letter from A to Z and no number, makes none, and the answer says to give one, so Studio's name question then shows a field for it. Until the first send, a code equal to the one its name makes follows a new name, typed or not, because nothing marks who gave it. Any other code stays. When a code changes, the terminal and the AI tools say so, from what to what. Until there is a name there is no code, so Studio says an extra's id and the API and the terminal, which ask for the name first, its code. A new extra may not take a code that any other extra of the game has, accepted or not, on sale or not: `ExtraDraft` and `GameExtra` are both looked at under the game's row lock. Achievements follow the same rule with their two tables.
 3. **What do players get?**, 300 letters, and a picture. The picture uses the path pictures use today: `pictureInfo`, `storeUpload`, `PICTURE_MAX_BYTES`, a random key. The media route asks `extraPicture(key, viewer)` in `store` when `pictureAccess()` knows no such key, so `games` learns nothing of extras.
 4. **How much?**, picked from twelve prices, each with `You get about`. Nobody types a price here. The terminal sends the one it was given, and the server answers any other with the twelve, so an old version of it never refuses a new price. `takeHome(cents)` in `src/features/store/take-home.ts` is worked out, never stored.
 5. **Check it, then send**: `Send for a check`.
@@ -586,7 +586,7 @@ src/features/store/                             new
   take-home.ts     the twelve prices and what the maker gets
   StoreTile.svelte, StorePage.svelte, StoreFailed.svelte, ExtraRow.svelte, BuyFlow.svelte, ExtrasList.svelte
 src/features/studio/                            new files
-  StoreRoom.svelte, ExtraScreen.svelte, ExtraQuestion.svelte
+  StoreRoom.svelte, ExtraScreen.svelte, ExtraQuestion.svelte, DeleteExtra.svelte
   AchievementsRoom.svelte, AchievementScreen.svelte, AchievementQuestion.svelte, KitPage.svelte
 src/features/checks/listings.ts, library/listing-reasons.json      new
 src/features/staff/ListingCase.svelte                              new
