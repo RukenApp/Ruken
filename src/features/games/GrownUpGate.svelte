@@ -19,19 +19,13 @@
     return () => pending?.abort();
   });
   const warnings = $derived(marks.filter(mark => mark !== "none"));
-  /** This page's own address with the one word more, once however often they try, so a post that they came from stays in it. */
-  function here() {
-    const back = new URL(location.href);
-    back.searchParams.set("checked", "1");
-    return back.pathname + back.search;
-  }
   async function start() {
     const abort = (pending = new AbortController());
     stage = "waiting";
     try {
       const response = await fetch("/api/accounts/age-check/start", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ next: next ?? here() }),
+        body: JSON.stringify({ next: next ?? location.pathname + "?checked=1" }),
         signal: waitOrLeave(abort.signal),
       });
       if (!response.ok) throw new Error();

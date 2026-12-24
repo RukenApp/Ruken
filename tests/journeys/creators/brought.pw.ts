@@ -23,19 +23,19 @@ async function cameFrom(page: Page, info: TestInfo, area: string, slug: string) 
   return {
     ...fixture, id, play,
     /** Joins for $0 from here, and opens the game with the Play that stands there then. */
-    async joinsAndPlays(next: string) {
-      const query = "?next=" + encodeURIComponent(next);
+    async joinsAndPlays() {
+      const query = "?next=" + encodeURIComponent(play);
       await waitForState(screen, "pick");
       await expect(page).toHaveURL("/join" + query);
       await screen.getByRole("button", { name: words.join.free, exact: true }).click();
       await waitForState(screen, "done");
       await expect(page).toHaveURL("/join/done" + query);
       const go = screen.getByRole("link", { name: words.join.play(game.name) });
-      await expect(go).toHaveAttribute("href", next);
+      await expect(go).toHaveAttribute("href", play);
       // It is kept once the game opens, and not before.
       expect(await db.playerBrought.count({ where: { playerUserId: id } })).toBe(0);
       await go.click();
-      await expect(page).toHaveURL(next);
+      await expect(page).toHaveURL(play);
       await playing(page);
       await expect.poll(() => db.playerBrought.findMany({ where: { playerUserId: id }, select: { gameId: true, postId: true } }))
         .toEqual([{ gameId: game.id, postId: clip }]);
@@ -59,7 +59,7 @@ test("someone signed out opens a game from a clip, signs in, joins and plays, an
     await page.getByLabel(words.field.phone, { exact: true }).fill(phone);
     await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill(password);
     await button(words.gettingIn.signIn).click();
-    await joinsAndPlays(play);
+    await joinsAndPlays();
   } finally { await cleanup(); }
 });
 
@@ -82,8 +82,8 @@ test("an adult opens an 18+ game from a clip, passes the age check, joins and pl
     await check(words.ageCheck.start, "failed");
     await waitForState(gate, "failed");
     await expect(page).toHaveURL(checked);
-    // The second try comes back to that same address, with the one word in it once, and from there on to join.
+    // The second try comes back to that same address, and from there on to join, with the clip alone.
     await check(words.common.tryAgain, "passed");
-    await joinsAndPlays(checked);
+    await joinsAndPlays();
   } finally { await cleanup(); }
 });

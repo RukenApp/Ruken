@@ -1,5 +1,6 @@
 import { error, redirect } from "@sveltejs/kit";
 import { safeNext } from "../../features/accounts/accounts.ts";
+import { gate } from "../../features/creators/creators.ts";
 import { feedOf } from "../../features/feed/feed.ts";
 import { gamePage } from "../../features/games/games.ts";
 import { gameSlugOfNext, isBuying, playOfNext } from "../../features/membership/membership.ts";
@@ -22,7 +23,8 @@ export const load: LayoutServerLoad = async ({ url, route, locals, setHeaders })
   const age = viewer?.ageBand ?? null;
   const target = member && slug ? await feed.pageForSlug(slug, undefined, null, age) : null;
   const page = target ?? await feed.page(null, undefined, null, age);
-  const play = playOfNext(next);
+  // Which post brought them goes along to the game, once that is kept at all.
+  const play = gate(root, "brings") ? playOfNext(next) : null;
   // The feed has no game for over 18. Whoever came to join from its play page still goes back there, by its name.
   const asked = !target && member && slug && play ? await gamePage(slug, viewer) : null;
   const game = target?.clips[0] ?? (asked?.state === "ready" ? { name: asked.name, slug: slug! } : null);

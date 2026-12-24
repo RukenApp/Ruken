@@ -4,6 +4,7 @@ import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { gate } from "../../../src/features/creators/gates.ts";
 import { seenPosts } from "../../../src/features/creators/store/posts.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { load as joinLoad } from "../../../src/routes/join/+layout.server.ts";
 import { load as playLoad } from "../../../src/routes/play/[slug]/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { grownUp, liveStream, shownClip } from "../../support/posts.ts";
@@ -41,8 +42,13 @@ async function page(who: Viewer | null, query: string, later: Later, { slug = ga
     url: new URL(`https://example.test/play/${slug}${query}`), params: { slug }, parent: async () => ({ languages: ["en"] }), setHeaders() {},
     getClientAddress: () => `test-${++plays}`, request: new Request("https://example.test/"), cookies: { get: () => undefined },
     locals: { viewer: who, consent: { analytics: false, answered: false }, root: { auth: { production }, play, runInBackground: (task: Later[number]) => { later.push(task); } } },
-  } as never) as { play?: { session: { id: string } } };
+  } as never) as { play?: { session: { id: string } }; gate?: { next: string } };
 }
+/** The game that the page to join, or the one after it, sends them on to. */
+const goesOn = async (who: Viewer, next: string, production = false) => (await joinLoad({
+  url: new URL("https://example.test/join/done?next=" + encodeURIComponent(next)), route: { id: "/join/done" }, setHeaders() {},
+  locals: { viewer: who, root: { auth: { production }, privateFeed: () => null } },
+} as never) as { game: object | null }).game;
 /** Opens the game from this address, to the end of what comes after. */
 async function opens(who: Viewer, query: string, options: Parameters<typeof page>[3] = {}, on = db) {
   await inside(async () => {
@@ -55,9 +61,9 @@ const from = (post: string) => "?from=" + post;
 const brought = async (who: Viewer) => (await db.playerBrought.findMany({ where: { playerUserId: who.userId }, orderBy: { gameId: "asc" } })).map(({ gameId, postId }) => [gameId, postId]);
 /** Changes the game for one test and puts it back. */
 async function having(data: Parameters<PrismaClient["game"]["update"]>[0]["data"], work: () => Promise<void>) {
-  const { makerUserId, releasedAt } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+  const { makerUserId, releasedAt, freeToPlay } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
   await db.game.update({ where: { id: gameId }, data });
-  try { await work(); } finally { await db.game.update({ where: { id: gameId }, data: { makerUserId, releasedAt } }); }
+  try { await work(); } finally { await db.game.update({ where: { id: gameId }, data: { makerUserId, releasedAt, freeToPlay } }); }
 }
 
 it("keeps the post that brought somebody new, from when they opened the game, and no other after it", async () => {
@@ -110,6 +116,30 @@ it("keeps nobody of the studio, of Ruken, or the creator, and never for one of R
   for (const who of [maker, staff, as(creator), player]) expect(await brought(who)).toEqual([]);
 });
 
+it("keeps nobody whose play isn't a member's: a playtester, and whoever plays a free game", async () => {
+  const tester = await someone({ isMember: false }), member = await someone(), free = [await someone({ isMember: false }), await someone()];
+  for (const { userId } of [tester, member]) await db.playtester.create({ data: { gameId, userId, state: "in", via: "link", decidedAt: new Date() } });
+  await opens(tester, from(clip));
+  await opens(member, from(clip));
+  await having({ freeToPlay: true }, async () => { for (const who of free) await opens(who, from(clip)); });
+  const basis = async (who: Viewer) => (await db.playSession.findFirstOrThrow({ where: { userId: who.userId } })).basis;
+  expect(await Promise.all([tester, member, ...free].map(basis))).toEqual(["playtest", "playtest", "free_game", "free_game"]);
+  for (const who of [tester, member, ...free]) expect(await brought(who)).toEqual([]);
+});
+
+it("takes no post that is locked, taken down or reported as harm to a child, and takes one with any other report", async () => {
+  const at = new Date(), [locked, down, harm, other] = [await shownClip(db, creator, gameId), await shownClip(db, creator, gameId), await shownClip(db, creator, gameId), await shownClip(db, creator, gameId)];
+  await db.creatorPost.update({ where: { id: locked }, data: { state: "locked", lockedAt: at } });
+  await db.creatorPost.update({ where: { id: down }, data: { state: "taken_down", why: "other", downAt: at, downById: "staff" } });
+  for (const [postId, reason] of [[harm, "child"], [other, "scam"]] as const)
+    await db.creatorReport.create({ data: { userId: await grownUp(db), postId, reason, madeAt: at, changedAt: at } });
+  for (const [post, kept] of [[locked, false], [down, false], [harm, false], [other, true]] as const) {
+    const who = await someone();
+    await opens(who, from(post));
+    expect(await brought(who)).toEqual(kept ? [[gameId, post]] : []);
+  }
+});
+
 it("takes no post that they can't see, that is of another game, or that there isn't, and opens the game", async () => {
   const elsewhere = await shownClip(db, creator, other.id), gone = await shownClip(db, creator, gameId), blocked = await someone();
   await db.creatorPost.update({ where: { id: gone }, data: { state: "deleted" } });
@@ -138,6 +168,38 @@ it("sends whoever can't play yet on their way with the post, and keeps nothing u
   // They joined, and that is their first play.
   await opens({ ...who, isMember: true }, from(clip));
   expect(await brought(who)).toEqual([[gameId, clip]]);
+});
+
+/** What an age checker adds to the address it sends somebody back to, and what else can stand in one. */
+const more = "&checked=1&verificationSessionId=abc&status=Approved&a=b\\c";
+
+it("passes on the post and nothing else of an address, on every way to the game", async () => {
+  const adult = await someone({ isMember: false, ageVerified: false }), member = await someone(), night = "/play/test-night?from=" + clip, orbit = `/play/${game.slug}?from=${clip}`;
+  await inside(async () => {
+    await expect(page(null, from(clip) + more, [])).rejects.toMatchObject({ location: "/sign-in?next=" + encodeURIComponent(orbit) });
+    await expect(page(adult, from(clip) + more, [])).rejects.toMatchObject({ location: "/join?next=" + encodeURIComponent(orbit) });
+    await expect(page(null, "?from=/feed" + more, [])).rejects.toMatchObject({ location: "/sign-in?next=" + encodeURIComponent("/play/" + game.slug) });
+    expect((await page(adult, from(clip) + more, [], { slug: "test-night" })).gate?.next).toBe(night + "&checked=1");
+    expect(await goesOn(member, orbit + "&checked=1&status=Approved")).toEqual({ name: game.name, slug: game.slug, href: orbit });
+    // No feed has a game for over 18.
+    expect(await goesOn(member, night)).toEqual({ name: "Test Night", slug: "test-night", href: night });
+  });
+});
+
+it("has the addresses it had before while its gate is shut", async () => {
+  const root = { auth: { production: true } };
+  if (gate(root, "brings")) return;
+  const adult = await someone({ isMember: false, ageVerified: false }), member = await someone(), production = true, plain = encodeURIComponent("/play/" + game.slug), later: Later = [];
+  await inside(async () => {
+    await expect(page(null, from(clip) + more, later, { production })).rejects.toMatchObject({ location: "/sign-in?next=" + plain });
+    await expect(page(adult, from(clip) + more, later, { production })).rejects.toMatchObject({ location: "/join?next=" + plain });
+    expect((await page(adult, from(clip) + more, later, { slug: "test-night", production })).gate?.next).toBe("/play/test-night?checked=1");
+    expect(await goesOn(member, `/play/${game.slug}?from=${clip}`, production)).toEqual({ name: game.name, slug: game.slug });
+    expect(await goesOn(member, "/play/test-night?from=" + clip, production)).toBeNull();
+    // Nothing is even asked about who came.
+    expect(await page(member, from(clip), later, { production })).toMatchObject({ play: { session: {} } });
+  });
+  expect(later).toEqual([]);
 });
 
 it("opens the game before it keeps who came, and also when that can't be kept", async () => {
