@@ -36,14 +36,17 @@ describe("cloudflare/worker.ts", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("runs only the account purge at 09:17 UTC", async () => {
+  it("does the books and then the account purge at 09:17 UTC, and the purge still runs when the books fail", async () => {
     appFetch.mockClear();
-    await worker.default.scheduled({ cron: "17 9 * * *" }, { JOBS_SECRET: "example" }, {});
-    expect(appFetch).toHaveBeenCalledTimes(1);
-    const request = appFetch.mock.calls[0]?.[0];
-    expect(request?.url).toBe("http://ruken.internal/jobs/purge-accounts");
-    expect(request?.method).toBe("POST");
-    expect(request?.headers.get("authorization")).toBe("Bearer example");
+    const run = () => worker.default.scheduled({ cron: "17 9 * * *" }, { JOBS_SECRET: "example" }, {});
+    const asked = ["http://ruken.internal/jobs/money", "http://ruken.internal/jobs/purge-accounts"].map(url => [url, "POST", "Bearer example"]);
+    const calls = () => appFetch.mock.calls.map(([request]) => [request.url, request.method, request.headers.get("authorization")]);
+    await run();
+    expect(calls()).toEqual(asked);
+    appFetch.mockClear();
+    appFetch.mockImplementationOnce(() => new Response(null, { status: 500 }));
+    await expect(run()).rejects.toThrow("/jobs/money answered 500");
+    expect(calls()).toEqual(asked);
   });
 
   it.each(["0 * * * *"])("asks for clip encoding, decision day, the receipt sweep and the staff AI on the %s cron", async (cron) => {

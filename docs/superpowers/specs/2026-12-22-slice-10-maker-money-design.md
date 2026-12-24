@@ -116,6 +116,15 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - Rule 8 lets `store/fake-rows.ts` read a token and an address too, and rule 4 lets `answers.ts` hand `send` on.
 - B1 has Units B2, B3 and W joined into it, so it is the one place the next units start from.
 
+**What Unit C1 adds to sections 2 and 7.**
+
+- A refund waits for the provider's fee for giving it back (`refundFeeCents`), as a payment waits for its own. Both entries are then posted together.
+- An entry that moves nothing isn't written, because the database wants two lines. So a payment whose fee was its whole price has a `MoneyIn` row and no entry.
+- `MoneyBack.lostCents` is all that went to `platform:costs` for a refund: the card fee, and a fan's part that can't be taken from a maker who left. A loss that is turned round goes back to the same places.
+- A maker is gone when their account is deleted, or when the sale names `ruken-custodian`. Someone past their last day is still paid for a sale, but nothing more is taken from them.
+- Every month up to the last closed one counts as closed, also one with no row. So nothing opens an older month again.
+- A refund of another amount than its charge can't be written: the database's key holds both to one amount. The check is there for a payment that was posted with another one.
+
 ### What the provider's public pages say
 
 Read on 2026-12-22, with no account and nothing about Ruken sent. They shape the ports. Everything here is confirmed with Coinflow before real money (section 15).
