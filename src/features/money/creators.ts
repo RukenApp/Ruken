@@ -6,11 +6,13 @@ import { partOf, roundParts } from "./sums.ts";
 // that is shared. Pure, so the same facts always give the same cents.
 
 /**
- * The most a payment can bring creators, as a percent of what it put into the makers' pool: $2.35 of the $4.70 from $9.99. It counts
- * over every game and every month, so accounts opened to bring players cost more than they bring. The number is the owner's to
- * change, and 100 is all of it.
+ * The most a payment can bring all creators together, as a percent of what it put into the makers' pool: $2.35 of the $4.70 from
+ * $9.99. It counts over every game and every month, so accounts opened to bring players cost more than they bring. The number is the
+ * owner's to change, and 100 is all of it.
  */
 export const MOST_BROUGHT_PERCENT = 50;
+/** The same for one creator: $1.88. So a member who opens a second account, and brings themselves with its clips, gets less than a fifth of their $9.99 back. */
+export const MOST_FOR_ONE_PERCENT = 40;
 
 /** A part that is made smaller is kept in billionths of a cent, rounded down, as the pool's are. */
 const FINE = 1_000_000_000n;
@@ -40,8 +42,8 @@ export interface CreatorMonth {
   /** The studios that give creators something this month, by the maker's id. */
   deals: ReadonlyMap<string, PoolDeal>;
   players: readonly BroughtPlayer[];
-  /** What each player's payment put into the makers' pool, and what it has brought creators already, in every month. */
-  payments: ReadonlyMap<string, { poolCents: bigint; usedCents: bigint }>;
+  /** What each player's payment put into the makers' pool, and what it has brought each creator already, by their id, in every month. */
+  payments: ReadonlyMap<string, { poolCents: bigint; broughtCents: ReadonlyMap<string, bigint> }>;
 }
 
 export interface CreatorShares {
@@ -56,6 +58,18 @@ interface Side {
   gameId: string;
   cents: bigint;
   players: readonly BroughtPlayer[];
+}
+
+/** What a payment can still bring, to one creator or to all: the whole cents left, and how much of what its parts come to is kept. */
+interface Limit {
+  room: bigint;
+  wanted: bigint;
+  kept: bigint;
+}
+/** `wanted` and `kept` are in `whole`ths of a cent, so that no part of a cent is lost on the way. */
+function limitOf(most: bigint, wanted: bigint, whole: bigint): Limit {
+  const room = most > 0n ? most : 0n;
+  return { room, wanted, kept: wanted > room * whole ? room * whole : wanted };
 }
 
 /** What each game made. Fans and fixes are the studio's and no game's, so their lines name none. */
@@ -81,7 +95,8 @@ function sidesOf(gameId: string, cents: bigint, clipsPercent: number, players: r
 
 /**
  * Shares one month's creator money. In each game, clips and streams each have a side, shared equally by the players it brought. No
- * payment brings more than `MOST_BROUGHT_PERCENT` allows, and what nobody gets stays with the studio.
+ * payment brings one creator more than `MOST_FOR_ONE_PERCENT` allows, or all of them more than `MOST_BROUGHT_PERCENT` does, and what
+ * nobody gets stays with the studio.
  */
 export function shareCreators({ studios, deals, players, payments }: CreatorMonth): CreatorShares {
   if (new Set(players.map(({ gameId, playerUserId }) => `${gameId} ${playerUserId}`)).size < players.length) throw new RangeError("A player is counted twice for one game");
@@ -98,26 +113,30 @@ export function shareCreators({ studios, deals, players, payments }: CreatorMont
   // The order the cents left over are given in. The sort keeps a game's clips before its streams.
   sides.sort((a, b) => byText(a.gameId, b.gameId));
 
-  // What each payment can still bring, and how much smaller its parts are when they come to more: `most` of `wanted`, over `whole`.
+  // What each payment can still bring each creator, and then all of them, of what the first limits leave.
   const inSides = Map.groupBy(sides.flatMap(side => side.players.map(player => ({ side, player }))), ({ player }) => player.moneyInId);
   const limits = new Map([...inSides].map(([id, rows]) => {
     const payment = payments.get(id);
     if (!payment) throw new RangeError("A player's payment is missing");
     if (rows.some(({ player }) => player.playerUserId !== rows[0]!.player.playerUserId)) throw new RangeError("A payment is of two players");
-    const most = partOf(payment.poolCents, MOST_BROUGHT_PERCENT) - payment.usedCents, whole = rows.reduce((all, { side }) => all * BigInt(side.players.length), 1n);
-    return [id, { most: most > 0n ? most : 0n, wanted: sum(rows.map(({ side }) => side.cents * whole / BigInt(side.players.length))), whole }] as const;
+    const { poolCents, broughtCents } = payment, whole = rows.reduce((all, { side }) => all * BigInt(side.players.length), 1n);
+    const each = new Map([...Map.groupBy(rows, ({ player }) => player.creatorUserId)].map(([creatorUserId, theirs]) => [creatorUserId, limitOf(
+      partOf(poolCents, MOST_FOR_ONE_PERCENT) - (broughtCents.get(creatorUserId) ?? 0n), sum(theirs.map(({ side }) => side.cents * whole / BigInt(side.players.length))), whole)]));
+    return [id, { each, all: limitOf(partOf(poolCents, MOST_BROUGHT_PERCENT) - sum(broughtCents.values()), sum([...each.values()].map(({ kept }) => kept)), whole) }] as const;
   }));
+  const limitsOn = ({ moneyInId, creatorUserId }: BroughtPlayer) => { const { each, all } = limits.get(moneyInId)!; return [each.get(creatorUserId)!, all] as const; };
 
   /** One player's part of a side, in billionths of a cent times the players of that side: so what isn't made smaller is exact, and a third of a cent stays a third. */
-  function partIn({ cents, players: { length } }: Side, { moneyInId }: BroughtPlayer): bigint {
-    const { most, wanted, whole } = limits.get(moneyInId)!, all = BigInt(length);
-    return wanted > most * whole ? cents * most * whole * FINE / (all * wanted) * all : cents * FINE;
+  function partIn({ cents, players: { length } }: Side, player: BroughtPlayer): bigint {
+    const [one, all] = limitsOn(player), wanted = one.wanted * all.wanted, brought = BigInt(length);
+    if (one.kept === one.wanted && all.kept === all.wanted) return cents * FINE;
+    return wanted ? cents * one.kept * all.kept * FINE / (brought * wanted) * brought : 0n;
   }
   // The whole cents of every part are set aside first, so a cent left over in one game never takes a payment's room in the next.
-  const room = new Map([...limits].map(([id, { most }]) => [id, most]));
+  const take = (player: BroughtPlayer, cents: bigint) => { for (const limit of limitsOn(player)) limit.room -= cents; };
   const cut = sides.map(side => {
     const whole = FINE * BigInt(side.players.length), parts = new Map(side.players.map(player => [player.playerUserId, partIn(side, player)]));
-    for (const { moneyInId, playerUserId } of side.players) room.set(moneyInId, room.get(moneyInId)! - parts.get(playerUserId)! / whole);
+    for (const player of side.players) take(player, parts.get(player.playerUserId)! / whole);
     return { ...side, whole, parts };
   });
 
@@ -125,12 +144,12 @@ export function shareCreators({ studios, deals, players, payments }: CreatorMont
     const byCreator = Map.groupBy(brought, ({ creatorUserId }) => creatorUserId);
     const theirs = (creatorUserId: string) => new Map(byCreator.get(creatorUserId)!.map(({ playerUserId }) => [playerUserId, parts.get(playerUserId)!]));
     const creators = roundParts(new Map([...byCreator.keys()].map(id => [id, sum(theirs(id).values())])), whole);
-    const paymentOf = new Map(brought.map(({ playerUserId, moneyInId }) => [playerUserId, moneyInId]));
+    const byId = new Map(brought.map(player => [player.playerUserId, player]));
     // What a creator got beyond their players' own whole cents goes on to those players, where their payments still have room.
-    const cents = new Map([...creators].flatMap(([id, total]) => [...roundParts(theirs(id), whole, total, player => room.get(paymentOf.get(player)!)! > 0n)]));
+    const cents = new Map([...creators].flatMap(([id, total]) => [...roundParts(theirs(id), whole, total, player => limitsOn(byId.get(player)!).every(({ room }) => room > 0n))]));
     return brought.map((player): CountedPlayer => {
       const got = cents.get(player.playerUserId)!;
-      room.set(player.moneyInId, room.get(player.moneyInId)! - (got - parts.get(player.playerUserId)! / whole));
+      take(player, got - parts.get(player.playerUserId)! / whole);
       return { ...player, cents: got };
     });
   }).sort((a, b) => byText(a.gameId, b.gameId) || byText(a.playerUserId, b.playerUserId));

@@ -7,8 +7,8 @@ import type { MoneyLine, StudioMonth } from "../../../src/features/money/month.t
 // studios have less than their games made. What each player should bring is worked out here a second time, in plain fractions.
 
 const STUDIOS = ["ada", "fern", "leo"], CREATORS = ["c1", "c2", "c3", "c4"], MEMBERS = Array.from({ length: 9 }, (_, at) => `m${at}`), GAMES = ["1", "2", "3"];
-/** What a payment can bring of what it put in. The number is kept in creators.test.ts too. */
-const mostOf = (poolCents: bigint) => poolCents / 2n;
+/** What a payment can bring all creators, and one of them, of what it put in. The numbers are kept in creators.test.ts too. */
+const mostOf = (poolCents: bigint) => poolCents / 2n, mostForOne = (poolCents: bigint) => poolCents * 2n / 5n;
 const total = (rows: readonly { cents: bigint }[]) => rows.reduce((all, { cents }) => all + cents, 0n);
 
 function keepMonths(seed: number, months: number) {
@@ -18,13 +18,13 @@ function keepMonths(seed: number, months: number) {
   const shuffled = <T>(list: readonly T[]) => list.map(one => ({ one, at: next(1_000_000) })).sort((a, b) => a.at - b.at).map(({ one }) => one);
 
   /** The payment each member has now, and what it brought so far by a count of our own. */
-  const paid = new Map<string, { id: string; poolCents: bigint; usedCents: bigint; until: number }>();
+  const paid = new Map<string, { id: string; poolCents: bigint; usedCents: bigint; by: Map<string, bigint>; until: number }>();
   let made = 0;
-  const seen = { cut: 0, usedBefore: 0, usedUp: 0, twoStudios: 0, gameBelowZero: 0, shortStudio: 0, emptyStudio: 0, nobody: 0, oddCents: 0 };
+  const seen = { cut: 0, cutForOne: 0, cutForOneAndAll: 0, usedBefore: 0, usedUp: 0, twoStudios: 0, gameBelowZero: 0, shortStudio: 0, emptyStudio: 0, nobody: 0, oddCents: 0 };
 
   for (let now = 0; now < months; now++) {
     const month = addMonths(toMonth("2027-01"), now), deals = new Map<string, PoolDeal>(), studios: StudioMonth[] = [], players: BroughtPlayer[] = [];
-    for (const userId of MEMBERS) if ((paid.get(userId)?.until ?? 0) <= now) paid.set(userId, { id: `p${made++}`, poolCents: BigInt(pick([470, 470, 471, 235, 3])), usedCents: 0n, until: now + 1 + next(2) });
+    for (const userId of MEMBERS) if ((paid.get(userId)?.until ?? 0) <= now) paid.set(userId, { id: `p${made++}`, poolCents: BigInt(pick([470, 470, 471, 235, 3])), usedCents: 0n, by: new Map(), until: now + 1 + next(2) });
 
     for (const makerUserId of STUDIOS) {
       const lines: MoneyLine[] = [];
@@ -42,7 +42,7 @@ function keepMonths(seed: number, months: number) {
         players.push({ gameId: `${makerUserId}-${game}`, playerUserId, creatorUserId: pick(CREATORS), studioUserId: makerUserId, postId: "post", kind: next(3) ? "clip" : "stream", moneyInId: paid.get(playerUserId)!.id });
     }
 
-    const payments = new Map([...paid.values()].map(({ id, poolCents, usedCents }) => [id, { poolCents, usedCents }]));
+    const payments = new Map([...paid.values()].map(({ id, poolCents, by }) => [id, { poolCents, broughtCents: new Map(by) }]));
     const shared = shareCreators({ studios, deals, players, payments });
     expect(shareCreators({ studios: shuffled(studios).map(studio => ({ ...studio, lines: shuffled(studio.lines) })), deals: new Map(shuffled([...deals])), players: shuffled(players), payments })).toEqual(shared);
 
@@ -81,8 +81,16 @@ function keepMonths(seed: number, months: number) {
     const cut = new Set<string>();
     for (const payment of paid.values()) {
       const rows = shared.players.filter(({ moneyInId }) => moneyInId === payment.id), most = mostOf(payment.poolCents) - payment.usedCents;
-      const parts = rows.map(row => Number(has.get(sideOf(row))!) / bySide.get(sideOf(row))!.length), wanted = parts.reduce((all, part) => all + part, 0);
-      const smaller = wanted > Number(most) + 1e-6 ? Number(most) / wanted : 1;
+      const whole = rows.map(row => Number(has.get(sideOf(row))!) / bySide.get(sideOf(row))!.length), add = (all: number, part: number) => all + part;
+      // First each creator's own limit, and then the one of all of them.
+      const shrunk = (wanted: number, left: bigint) => wanted > Number(left) + 1e-6 ? Number(left) / wanted : 1;
+      const forOne = new Map([...Map.groupBy(rows.map((row, at) => ({ creator: row.creatorUserId, part: whole[at]! })), ({ creator }) => creator)]
+        .map(([creator, theirs]) => [creator, shrunk(theirs.map(({ part }) => part).reduce(add, 0), mostForOne(payment.poolCents) - (payment.by.get(creator) ?? 0n))]));
+      const parts = rows.map((row, at) => whole[at]! * forOne.get(row.creatorUserId)!), smaller = shrunk(parts.reduce(add, 0), most), one = [...forOne.values()].some(part => part < 1);
+      if (one) {
+        for (const row of rows) if (forOne.get(row.creatorUserId)! < 1) cut.add(sideOf(row));
+        seen[smaller < 1 ? "cutForOneAndAll" : "cutForOne"]++;
+      }
       if (smaller < 1) {
         for (const row of rows) cut.add(sideOf(row));
         seen.cut++;
@@ -92,16 +100,19 @@ function keepMonths(seed: number, months: number) {
       rows.forEach(({ cents }, at) => expect(Math.abs(Number(cents) - parts[at]! * smaller)).toBeLessThanOrEqual(1 + 1e-6));
       payment.usedCents += total(rows);
       expect(payment.usedCents <= mostOf(payment.poolCents)).toBe(true);
+      for (const { creatorUserId, cents } of rows) payment.by.set(creatorUserId, (payment.by.get(creatorUserId) ?? 0n) + cents);
+      for (const cents of payment.by.values()) expect(cents <= mostForOne(payment.poolCents)).toBe(true);
     }
 
     // A side gives all it has, unless a payment on it is at its limit.
-    const full = new Set([...paid.values()].filter(({ poolCents, usedCents }) => usedCents === mostOf(poolCents)).map(({ id }) => id));
+    const byId = new Map([...paid.values()].map(payment => [payment.id, payment]));
+    const isFull = ({ moneyInId, creatorUserId }: BroughtPlayer) => { const { poolCents, usedCents, by } = byId.get(moneyInId)!; return usedCents === mostOf(poolCents) || by.get(creatorUserId) === mostForOne(poolCents); };
     for (const [side, rows] of bySide) {
       const gave = total(rows), all = has.get(side)!;
       expect(gave <= all).toBe(true);
       if (cut.has(side)) continue;
       if (all % BigInt(rows.length)) seen.oddCents++;
-      if (gave < all) expect(rows.some(({ moneyInId }) => full.has(moneyInId)), side).toBe(true);
+      if (gave < all) expect(rows.some(isFull), side).toBe(true);
     }
 
     // The creators' statements add up to what the studios gave.
