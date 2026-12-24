@@ -17,13 +17,16 @@ import type { Access, PressRun } from "./shell.ts";
 const { shell, secondYes } = pickStaffWords("en"), { hold: w, plays, two } = pickMoneyDeskWords("en");
 const ROOM = "money_held", KINDS = Object.values(HOLD_ASKS);
 
+/** Whether letting money of these people go always takes two, whoever asks: more than one of those who may isn't one of them. */
+const takesTwo = (movers: readonly string[], people: readonly string[] = []) => movers.filter(one => !people.includes(one)).length > 1;
+
 /** Held payouts. */
 export async function holdsRoom(access: Access, clock: Clock = systemClock): Promise<HoldsView> {
   const { staff, userId } = access, now = new Date(clock.epochMs()), rows = await heldMoney(now);
-  const asks = await holdAsks(access), waits = await openAsks(KINDS), name = await namesOf(rows.flatMap(({ studioUserId, byId }) => [studioUserId, byId])), others = (await atWork())("money_move").filter(one => one !== userId);
+  const asks = await holdAsks(access), waits = await openAsks(KINDS), name = await namesOf(rows.flatMap(({ studioUserId, byId }) => [studioUserId, byId])), movers = (await atWork())("money_move"), others = movers.filter(one => one !== userId);
   const isAlone = (people: readonly string[]) => !others.some(one => !people.includes(one));
   return {
-    now: now.getTime(), two: !isAlone([]) && !rows.some(({ people }) => isAlone(people)), can: may(staff.job, staff.ticks, "money_move"), ...await holdsGo(now),
+    now: now.getTime(), two: takesTwo(movers) && rows.every(({ people }) => takesTwo(movers, people)), can: may(staff.job, staff.ticks, "money_move"), ...await holdsGo(now),
     rows: rows.map(({ id, game, studioUserId, period, cents, says, byId, at, until, people }) => ({
       id, game, studio: name(studioUserId), month: period, cents, says, by: name(byId), at: at.toISOString(), until: until?.toISOString() ?? null,
       ask: asks.find(({ hold }) => hold === id) ?? null, asked: waits.some(({ about }) => about === id), alone: isAlone(people),
