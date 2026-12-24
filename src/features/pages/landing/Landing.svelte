@@ -60,7 +60,7 @@
   <div class="pair pay">
     <LandingBand title={w.pay} label={w.makers.label}>
       <p>{w.formula}</p><p>{w.dates}</p>
-      <a href={resolve("/legal/maker-agreement")}>{w.read}</a>
+      <a href={resolve("/(public)/legal/maker-agreement")}>{w.read}</a>
     </LandingBand>
     <div class="panel splits">
       <strong>{w.extra}</strong>

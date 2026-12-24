@@ -41,7 +41,7 @@ async function checker() {
   await db.staffAssignment.create({ data: { userId, role: "curator" } });
   return userId;
 }
-const inside = (work: () => Promise<void>) => databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { await work(); return new Response(); } });
+const inside = async (work: () => Promise<void>) => { await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { await work(); return new Response(); } }); };
 const own = () => ownGameOr404(createGames(gamesRepository(), clock), "test-store-frog", maker);
 const decide = (id: string, call: ListingCall, by = staff) => checks.decideListing(pressBy(by), id, call);
 
@@ -98,8 +98,7 @@ it("puts a new extra in the store with its draft's id, so its picture and its ad
 it("changes the extra that is out, raises its version, and lets go of its old picture", async () => {
   const where = { id: hats.id }, before = await db.gameExtra.findUniqueOrThrow({ where });
   await decide(newPrice.id, yes(2));
-  const { updatedAt: _, ...rest } = before;
-  expect(await db.gameExtra.findUnique({ where })).toMatchObject({ ...rest, priceCents: 299, version: 2, acceptedAt: at });
+  expect(await db.gameExtra.findUnique({ where })).toMatchObject({ ...before, updatedAt: expect.any(Date), priceCents: 299, version: 2, acceptedAt: at });
   expect(await db.gameExtra.count({ where: { code: hats.code } })).toBe(1);
   expect(await db.extraDraft.count({ where: { id: newPrice.id } })).toBe(0);
 

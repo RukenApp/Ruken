@@ -84,7 +84,7 @@ export type ExtraStore = ReturnType<typeof extraStore>;
  * Runs one change to a maker's extras with their game's row held, so the codes, the count and the rows it looks at can't move
  * meanwhile. Only the game's own maker gets here. Ruken's own games sell nothing, so nobody makes an extra for one.
  */
-export function changingExtras<T>(owner: MakerGame, work: (extras: ExtraStore) => Promise<T>): Promise<T> {
+export async function changingExtras<T>(owner: MakerGame, work: (extras: ExtraStore) => Promise<T>): Promise<T> {
   if (owner.makerUserId === "ruken-custodian") throw new GameError(w.missing, 404);
   return gamesRepository().locked(owner.slug, owner.makerUserId, async (_, tx) => {
     const { id, state } = await tx.game.findUniqueOrThrow({ where: { slug: owner.slug }, select: { id: true, state: true } });

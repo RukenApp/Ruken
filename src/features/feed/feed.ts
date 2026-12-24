@@ -11,7 +11,7 @@ import { isRankedPageOrBadCursor, type FeedNote } from "./ranker.ts";
 import { feedRepository } from "./repository.ts";
 import { createFeedService, InvalidRankerAnswer } from "./service.ts";
 
-export type { FeedPage, FeedClip, ClipSource } from "./service.ts";
+export type { FeedPage, FeedClip, ShownGame, ClipSource } from "./service.ts";
 
 function rankerOf(root: Root): Ranker | null {
   const rpc = root.privateFeed();
