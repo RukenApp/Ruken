@@ -4,7 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Decider } from "../actions/actions.ts";
-import { appendRecord, type Press } from "../record/record.ts";
+import { appendRecord, wasShown, type Press } from "../record/record.ts";
 import { bringBack, keepLocked, quarantine } from "./move.ts";
 import type { CaseRow, PostFacts, SafetyCase, SafetyFacts, SafetyKind } from "./ports.ts";
 
@@ -49,9 +49,15 @@ async function factsOf(tx: Tx, userId: string): Promise<SafetyFacts> {
 /** What a case still holds about the person: null once it was cleared. */
 const copied = (facts: Prisma.JsonValue) => Object.keys(facts as SafetyFacts).length ? facts as SafetyFacts : null;
 
+/**
+ * An id of our own making, for a thing or a case that needs one before its row is there. It has no digits, as the record refuses an
+ * id that could be a phone number.
+ */
+export const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 24).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!);
+
 /** Writes the case, in the transaction that takes the thing out of every other press's reach. */
 export async function openCase(tx: Tx, { post, ...locked }: {
-  kind: SafetyKind; subjectId: string; key: string; sentAt: Date | null; why: string | null; aiCallId: string | null; wasUp: boolean; uploaderId: string;
+  id?: string; kind: SafetyKind; subjectId: string; key: string; sentAt: Date | null; why: string | null; aiCallId: string | null; wasUp: boolean; uploaderId: string;
   lockedAt: Date; lockedById: string; lockedKey?: string; settledAt?: Date; post?: PostFacts;
 }): Promise<string> {
   const lockedKey = locked.lockedKey ?? `locked/${crypto.randomUUID().replaceAll("-", "")}.${locked.key.split(".").at(-1)}`;
@@ -66,16 +72,17 @@ const wordsKey = ({ kind, id }: { kind: string; id: string }) => `words/${kind}/
  * Locks what somebody wrote in a post, once it is hidden. `keepWords` put the copy at `lockedKey` before this transaction began,
  * so a case always has one, and deleting the post or the account leaves it. `wasUp` is false when the post said something else, or was
  * gone, before it could be hidden: the case then has only the copy and holds nothing. `at` is when the post was hidden, which is how
- * "not harm" knows its own hide. Our AI locks them, or `by` is the Owner, whose report took the words along that the post has by
- * now. The writer's page is held (`holdPage`), as for every lock.
+ * "not harm" knows its own hide. Our AI locks them, or `by` is a person: the Owner, whose report took the words along that the post
+ * has by now, or whoever on staff pressed the lock. That press has its own line already, which names the case as `caseId`. The
+ * writer's page is held (`holdPage`), as for every lock.
  */
 export async function lockWords(tx: Tx, post: {
-  kind: string; id: string; lockedKey: string; sentAt: Date; writerId: string; aiCallId: string | null; wasUp?: boolean; place?: PostFacts; by?: string;
+  kind: string; id: string; lockedKey: string; sentAt: Date; writerId: string; aiCallId: string | null; wasUp?: boolean; place?: PostFacts; by?: string; caseId?: string;
 }, at: Date): Promise<void> {
-  const { kind, id: subjectId, lockedKey, sentAt, writerId, aiCallId, wasUp = true, place, by } = post;
-  const id = await openCase(tx, { kind: "words", subjectId, key: wordsKey(post), lockedKey, sentAt, why: null, aiCallId, wasUp,
+  const { kind, id: subjectId, lockedKey, sentAt, writerId, aiCallId, wasUp = true, place, by, caseId } = post;
+  const id = await openCase(tx, { id: caseId, kind: "words", subjectId, key: wordsKey(post), lockedKey, sentAt, why: null, aiCallId, wasUp,
     uploaderId: writerId, lockedAt: at, lockedById: by ?? "ai", settledAt: at, post: place });
-  await appendRecord(tx, { actor: by ? "system" : "ai", at, action: "child_safety.lock", room: "child_safety", subjectKind: kind, subjectId,
+  if (!caseId) await appendRecord(tx, { actor: by ? "system" : "ai", at, action: "child_safety.lock", room: "child_safety", subjectKind: kind, subjectId,
     ...aiCallId && { aiCallId }, detail: { case: id } });
 }
 
@@ -145,12 +152,15 @@ const stillHeld = (tx: Tx) => async () => { await tx.$queryRaw`SELECT 1`; };
 
 /**
  * Says that an open case's file is on the move, in a commit of its own, before it is copied back. Whatever then stops the
- * answer, the hourly job finds the case and takes the second copy away. False, and nothing written, for someone taken off staff.
+ * answer, the hourly job finds the case and takes the second copy away. Nothing is written for someone taken off staff (`off`), or
+ * for someone who never opened the picture of a case that waits, so they can't know that it isn't harm (`unseen`).
  */
-export const startReturn = (id: string, by: Decider, db = prisma()) => db.$transaction(async tx => {
-  if (!await by.still(tx)) return false;
+export const startReturn = (id: string, by: Decider, db = prisma()) => db.$transaction(async (tx): Promise<"done" | "off" | "unseen"> => {
+  if (!await by.still(tx)) return "off";
+  // One that has an answer says so itself, after this.
+  if (await tx.childSafetyCase.count({ where: { id, ...open } }) && !await wasShown(tx, id, by.actorId)) return "unseen";
   await tx.childSafetyCase.updateMany({ where: { id, ...open, settledAt: { not: null } }, data: { settledAt: null } });
-  return true;
+  return "done";
 });
 
 /** A case that waits for an answer, held. Null once it has one. */

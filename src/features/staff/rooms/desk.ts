@@ -55,10 +55,10 @@ async function watchFor({ staff, looker }: Access, now: Date): Promise<DeskView[
   const lines = await linesSince(["sign_in", "sign_in.locked", "ai.refused"], new Date(now.getTime() - 86_400_000)), people = new Map<string | null, { name: string | null; at: string[] }>();
   for (const { action, actorId, actorName, at } of lines)
     if (action === "sign_in") people.set(actorId, { name: actorName, at: [...people.get(actorId)?.at ?? [], at] });
-  const all = await stoppedNow(), why = await shutOut(looker, now), ofPosts = all.filter(what => what === "words" || what.startsWith("rest_"));
-  // While nothing checks new posts, the red line says it all. Our AI has a Try again only while the full check waits for one.
-  const stopped = [...all.filter(what => !why || !ofPosts.includes(what)), ...!why && lines.some(({ action }) => action === "ai.refused") ? ["refused" as const] : [], ...await purgeWaits(now) ? ["purge" as const] : []];
-  return { shut: why && why !== "none" && ofPosts.length ? `${why}_again` as const : why, stopped, signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
+  const shut = await shutOut(looker, now);
+  // While nothing checks new posts, the red line says it all, and leads to Our AI, which says what to press.
+  const stopped = [...(await stoppedNow()).filter(what => !shut || what !== "words" && !what.startsWith("rest_")), ...!shut && lines.some(({ action }) => action === "ai.refused") ? ["refused" as const] : [], ...await purgeWaits(now) ? ["purge" as const] : []];
+  return { shut, stopped, signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
     looks: (await looksLately(now)).filter(({ n }) => n >= MANY_LOOKS) };
 }
 

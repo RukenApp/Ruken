@@ -463,7 +463,7 @@ it("leaves out one deleted while the list was being read", async () => {
 it("lists them in Held with what the AI found, and leaves out one its writer deleted", async () => {
   const { id } = await hide("talk");
   const { name } = await db.user.findUniqueOrThrow({ where: { id: writer } });
-  const row = { id, kind: "talk", name, game: GAMES[0].name, title: "Tips", words: BAD, since: expect.any(String), ai: { state: "sure", verdict: "no", saw: "scam" }, own: null };
+  const row = { id, postId: expect.any(String), version: expect.any(String), kind: "talk", name, game: GAMES[0].name, title: "Tips", words: BAD, since: expect.any(String), ai: { state: "sure", verdict: "no", saw: "scam" }, own: null };
   expect((await queue()).posts).toEqual([row] as never);
   expect(await queue("?show=posts")).toMatchObject({ show: "posts", rows: [], posts: [row] });
   expect((await queue("?show=links")).posts).toEqual([]);

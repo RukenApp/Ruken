@@ -112,7 +112,7 @@
   </Tile>
   <LookSwitches looks={now.looks} blocked={!!asking || !!answering} sample={start?.look} bind:asking={looking} onpressed={(room, said) => { now = room; toast = said; }} />
   <Tile title={up.title}>
-    <div data-up>{#each parts as name (name)}<div class:down={now.up.services[name] === "down"}><Row title={up[name]} line={serviceLine(name, now.up.services[name], up)} /></div>{/each}</div>
+    <div data-up>{#each parts as name (name)}<div class:down={now.up.services[name] === "down"}><Row title={up[name]} line={serviceLine(name, now.up.services[name], up, now.up.services.database === "down")} /></div>{/each}</div>
     <small role="status">{up.checked(timeOf(now.up.checkedAt, locale))}</small>
     <Button wide variant="quiet" state={checking ? "busy" : "rest"} busyWord={up.checking} onclick={again}>{up.again}</Button>
   </Tile>

@@ -28,7 +28,6 @@
 {#snippet found()}
   {#if "verdict" in view}
     <span class="sure">{w[view.state]}</span>
-    {#if view.state === "unsure"}<p>{w.wasnt}</p>{/if}
     {#if saw}<p><b>{w.saw}</b><br />{saw}</p>{/if}
     <p><b>{w.would}</b><br />{w[would][view.state === "unsure" ? "unsure" : view.verdict]}</p>
     <small>{w.advice}{#if would !== "looks"}{" " + w.from}{/if}</small>

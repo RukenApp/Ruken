@@ -30,9 +30,8 @@
 
   const count = (n: number) => new Intl.NumberFormat(locale).format(n);
   const first = $derived(looks.first.ready ? w.ready(count(looks.first.agreed), count(looks.first.of)) : w.soFar(count(looks.first.days), count(looks.first.agreed), count(looks.first.of)));
-  const lineOf = ({ name, on, last, waits }: LookSwitchRow) => [w.switches[name].line,
-    !on && waits.length ? w.notYet(waits.map(wait => w.waits[wait]).join(" ")) : "",
-    !on && last ? setUp.offSince(`${dayOf(last.at, locale)}, ${timeOf(last.at, locale)}`, last.by ?? shell.left, last.why) : ""].filter(Boolean).join(" · ");
+  /** Only the Owner has one to press, and only while it can go on or off. */
+  const presses = ({ on, waits }: LookSwitchRow) => looks.owner && (on || !waits.length);
 
   function open(which: LookKey) {
     [name, reason, typed, says] = [which, "", "", ""];
@@ -76,9 +75,16 @@
     {#each looks.rows as row (row.name)}
       <div data-look={row.name} data-state={saving && name === row.name ? "saving" : row.on ? "on" : row.waits.length ? "waits" : "off"} tabindex="-1">
         <!-- It moves when the server says so, and not under the finger. -->
-        {#if looks.owner && (row.on || !row.waits.length)}<Switch title={w.switches[row.name].title} line={lineOf(row)} bind:checked={() => row.on, () => open(row.name)} />
-        {:else}<Row title={w.switches[row.name].title} line={lineOf(row)} value={row.on ? setUp.on : setUp.off} />{/if}
-        {#if row.name === "ai_look_hide" && !row.on && !row.waits.includes("first")}<p data-first>{first}</p>{/if}
+        {#if presses(row)}<Switch title={w.switches[row.name].title} line={w.switches[row.name].line} bind:checked={() => row.on, () => open(row.name)} />
+        {:else}<Row title={w.switches[row.name].title} line={w.switches[row.name].line} value={row.on ? setUp.on : setUp.off} />{/if}
+        <!-- What it waits for and since when it is off are two more things than what it does, so each has a line of its own. -->
+        {#if !row.on}
+          <div class="how" class:inset={!presses(row)}>
+            {#if row.waits.length}<p data-waits>{w.notYet(row.waits.map(wait => w.waits[wait]).join(" "))}</p>{/if}
+            {#if row.last}<p data-off>{setUp.offSince(`${dayOf(row.last.at, locale)}, ${timeOf(row.last.at, locale)}`, row.last.by ?? shell.left, row.last.why)}</p>{/if}
+            {#if row.name === "ai_look_hide" && !row.waits.includes("first")}<p data-first>{first}</p>{/if}
+          </div>
+        {/if}
       </div>
     {/each}
   </Tile>
@@ -86,7 +92,7 @@
 {#if about}
   {@const k = w.switches[about.name]}
   <ReasonCard title={about.on ? k.ask : k.back} bind:reason problem={says} holdsWords={!!typed.trim()} onpick={press} onclose={close}
-    lines={about.on ? [k.off] : [k.on, ...about.name === "ai_look_hide" ? [first] : [], ...early ? [w.sooner] : [], setUp.onlyYours]}
+    lines={about.on ? [k.off] : [k.on, ...about.name === "ai_look_hide" ? [first] : [], ...early ? [w.sooner] : [], writes ? setUp.yours : setUp.onlyYours]}
     reasons={about.on ? OFF_CODES.map(value => ({ value, title: setUp.reasons[value] })) : undefined}
     go={about.on ? setUp.turnOff : setUp.turnOn} busyWord={!saving ? undefined : about.on ? setUp.turningOff : setUp.turningOn}>
     {#snippet more()}
@@ -97,5 +103,11 @@
 
 <style>
   p { margin: 0; }
+  .how { display: grid; gap: var(--space-2); font-size: var(--text-sm); line-height: var(--line-text); }
+  .how p:last-child { padding-bottom: var(--space-2); }
+  /* A row keeps its words this far in, and a switch doesn't. */
+  .inset { padding-inline: var(--space-2); }
+  /* As on the switches above. */
+  [data-off] { color: var(--wrong); }
   [data-look]:focus { outline: none; }
 </style>

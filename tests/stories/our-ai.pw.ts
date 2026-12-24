@@ -157,19 +157,42 @@ test("the room says what happens to new posts only while that is true", async ({
   const free = page.getByText("The free checker looks at new posts until then."), harm = page.getByText("It hides a new post that could harm a child, and the owner decides."), shut = page.getByText("Nothing is checking new posts");
   const out = page.getByText("The full check of new posts has used up its share"), until = page.getByText("The free checker looks at them until the owner raises it or a new month starts."), goesOn = page.getByText("Our free checker goes on.");
   for (const [story, ...shown] of [["OurAi owner", 0, 1, 0, 0, 0, 0], ["OurAi limit reached", 1, 1, 0, 0, 0, 0], ["OurAi used up for today", 1, 1, 0, 0, 0, 0], ["OurAi limit reached, new posts off", 0, 0, 0, 0, 0, 0],
-    ["OurAi not checking new posts", 0, 0, 0, 0, 0, 0], ["OurAi nothing checks new posts", 0, 1, 1, 0, 0, 0], ["OurAi no key for new posts", 0, 1, 1, 0, 0, 0], ["OurAi full check used up", 0, 1, 0, 1, 1, 0],
-    ["OurAi full check used up, nothing checks new posts", 0, 1, 1, 1, 0, 0], ["OurAi stopped itself", 0, 1, 0, 0, 0, 1]] as const) {
+    ["OurAi not checking new posts", 0, 0, 0, 0, 0, 0], ["OurAi nothing checks new posts", 0, 0, 1, 0, 0, 0], ["OurAi no key for new posts", 0, 0, 1, 0, 0, 0], ["OurAi full check used up", 0, 1, 0, 1, 1, 0],
+    ["OurAi full check used up, nothing checks new posts", 0, 0, 1, 1, 0, 0], ["OurAi stopped itself", 0, 1, 0, 0, 0, 1]] as const) {
     await open(page, story);
     for (const [n, line] of [free, harm, shut, out, until, goesOn].entries()) await expect(line, story).toHaveCount(shown[n]!);
   }
 });
 
-test("the room says why nothing checks new posts", async ({ page }) => {
-  for (const [story, why] of [["OurAi nothing checks new posts", "our free checker uses the same one"], ["OurAi no key for new posts", "The checks are on, but our AI has no key."]] as const) {
+test("that nothing checks new posts, and why, comes first in the first card, in red", async ({ page }) => {
+  for (const [story, why] of [["OurAi nothing checks new posts", "our free checker uses the same one"], ["OurAi no key for new posts", "The checks are on, but our AI has no key."],
+    ["OurAi full check used up, nothing checks new posts", "our free checker was turned away too"]] as const) {
     await open(page, story);
-    await expect(page.getByText("Nothing is checking new posts"), story).toBeVisible();
-    await expect(page.getByText(why), story).toBeVisible();
+    const first = page.locator(".tiles .tile").first().locator(".body > *").first();
+    await expect(first, story).toContainText(/^Nothing is checking new posts/);
+    await expect(first, story).toContainText(why);
+    await expect(first.getByText("Nothing is checking new posts"), story).toHaveCSS("color", "rgb(255, 180, 168)");
   }
+});
+
+test("only the owner is sent to turn the checks on or off, and a Lead to see them", async ({ page }) => {
+  for (const [story, there, not] of [["OurAi owner", "Turn it on or off", "See the switches"], ["OurAi lead", "See the switches", "Turn it on or off"]] as const) {
+    await open(page, story);
+    await expect(press(page, there), story).toBeVisible();
+    await expect(press(page, not), story).toHaveCount(0);
+  }
+});
+
+test("on a phone new posts come before this week's calls, and Agree and Disagree stay side by side", async ({ page }) => {
+  await open(page, "OurAi owner");
+  const titles = await page.locator(".tiles .tile h2").allTextContents();
+  expect(titles.slice(0, 3)).toEqual(["Spent this month", "New posts", "Check the AI this week"]);
+  const pairs = await page.locator("[data-spot]").evaluateAll((all) => all.flatMap((one) => {
+    const [agree, disagree] = ["Agree", "Disagree"].map((name) => [...one.querySelectorAll("button")].find((button) => button.textContent!.trim() === name)?.getBoundingClientRect());
+    return agree && disagree ? [[agree.top === disagree.top, disagree.right <= innerWidth]] : [];
+  }));
+  expect(pairs.length).toBeGreaterThan(0);
+  expect(pairs).toEqual(pairs.map(() => [true, true]));
 });
 
 test("a Lead asks the owner for a higher limit, and can take it back", async ({ page }) => {

@@ -44,8 +44,8 @@
 <Story asChild name="ChildSafety case little known"><ChildSafetyCase {onback} view={bare} /></Story>
 <Story asChild name="ChildSafety case shown"><ChildSafetyCase {onback} {view} sample={{ picture }} /></Story>
 <Story asChild name="ChildSafety case sure"><ChildSafetyCase {onback} {view} sample={{ ask: "report", number: "123456789" }} /></Story>
-<Story asChild name="ChildSafety case not harm"><ChildSafetyCase {onback} {view} sample={{ ask: "not-harm" }} /></Story>
-<Story asChild name="ChildSafety case not harm, account gone"><ChildSafetyCase {onback} view={{ ...view, standing: null, pageGone: true }} sample={{ ask: "not-harm" }} /></Story>
+<Story asChild name="ChildSafety case not harm"><ChildSafetyCase {onback} {view} sample={{ picture, ask: "not-harm" }} /></Story>
+<Story asChild name="ChildSafety case not harm, account gone"><ChildSafetyCase {onback} view={{ ...view, standing: null, pageGone: true }} sample={{ picture, ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety case failed"><ChildSafetyCase {onback} {view} sample={{ number: "123456789", failed: "We couldn’t confirm your decision. Try again." }} /></Story>
 <Story asChild name="ChildSafety case reported"><ChildSafetyCase {onback} view={told} /></Story>
 <Story asChild name="ChildSafety case closing"><ChildSafetyCase {onback} view={told} sample={{ close: { typed: "I reported it today." } }} /></Story>
@@ -58,6 +58,7 @@
 <Story asChild name="ChildSafety case kept from before"><ChildSafetyCase {onback} view={{ ...wrong, clearsAt: null }} /></Story>
 <Story asChild name="ChildSafety case closed"><ChildSafetyCase {onback} view={{ ...wrong, name: null, facts: null, notHarmAt: "2026-12-10T17:00:00Z", clearsAt: "2026-12-17T17:00:00Z" }} /></Story>
 <Story asChild name="ChildSafety post"><ChildSafetyCase {onback} view={post} /></Story>
+<Story asChild name="ChildSafety post a person locked"><ChildSafetyCase {onback} view={{ ...post, byAi: false, lockedBy: "Rae" }} /></Story>
 <Story asChild name="ChildSafety post shown"><ChildSafetyCase {onback} view={post} sample={{ wrote }} /></Story>
 <Story asChild name="ChildSafety post not harm"><ChildSafetyCase {onback} view={post} sample={{ wrote, ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety post put back up"><ChildSafetyCase {onback} view={post} sample={{ answer: "up" }} /></Story>

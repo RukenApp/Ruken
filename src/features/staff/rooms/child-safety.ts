@@ -4,7 +4,7 @@ import { validHandle } from "../../accounts/accounts.ts";
 import { empty, respond } from "../../actions/actions.ts";
 import { lockedFile, safetyRows, settleCases } from "../../childsafety/childsafety.ts";
 import { GameError } from "../../games/games.ts";
-import { reportWords, returnWords, wordsCase } from "../../looks/looks.ts";
+import { isPost, lockPost, reportWords, returnWords, wordsCase } from "../../looks/looks.ts";
 import { lockPicture, picturesUp, reportedPage, reportLocked, returnLocked } from "../../profiles/profiles.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
@@ -14,7 +14,7 @@ import { standingOf } from "./safety.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 // Child safety (staff spec, section 5.5). The room is the Owner's: its routes ask for the `owner` power, so for anyone else
-// none of its addresses exist. Anyone who may decide can lock what a person has up.
+// none of its addresses exist. Anyone who may decide can lock what a person has up, and what they wrote in a post.
 
 /** The photo and banner a person has up, for someone who may lock them. Their own only with nobody else to ask. */
 export async function putUp(access: Pick<Access, "staff" | "power">, account: string): Promise<PutUp[]> {
@@ -30,7 +30,7 @@ const STATUS = { done: 204, gone: 409, changed: 409, own: 404, off: 404, no_file
  * Locks the photo or banner this person saw, wherever they saw it. One that was replaced since is `409`. An account page says
  * whose it is by the account, and a reported page by its address.
  */
-export const lockPutUp: PressRun = async (access, { account, page, kind, key, room, ...rest }, { locals }) => {
+const lockPutUp: PressRun = async (access, { account, page, kind, key, room, ...rest }, { locals }) => {
   if (Object.keys(rest).length || typeof key !== "string" || kind !== "photo" && kind !== "banner" || room !== "find" && room !== "reports") return empty(400);
   const [whose, other] = room === "find" ? [account, page] : [page, account];
   if (typeof whose !== "string" || other !== undefined) return empty(400);
@@ -39,6 +39,20 @@ export const lockPutUp: PressRun = async (access, { account, page, kind, key, ro
   const ownerId = room === "find" ? whose : validHandle(whose) ? (await reportedPage(whose))?.userId : undefined;
   return empty(STATUS[ownerId === undefined ? "gone" : await lockPicture({ ownerId, kind, key }, pressOf(access), room, locals.root.files)]);
 };
+
+/**
+ * Locks the post this person read, in Held or on a report. One whose words have changed since, that was deleted, or that the Owner has
+ * already is `409`.
+ */
+const lockWritten: PressRun = async (access, { kind, id, version, room, ...rest }, { locals }) => {
+  if (Object.keys(rest).length || !isPost(kind) || typeof id !== "string" || !/^[a-z0-9]{1,64}$/.test(id) || typeof version !== "string" || room !== "held" && room !== "reports") return empty(400);
+  const limit = await safetyRows().limit(access.userId);
+  if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
+  return empty(STATUS[await lockPost({ kind, thingId: id, version }, pressOf(access), room, locals.root)]);
+};
+
+/** Locks what could harm a child where this person saw it: what somebody has up, or what they wrote. */
+export const lockSeen: PressRun = (access, fields, event) => (isPost(fields.kind) ? lockWritten : lockPutUp)(access, fields, event);
 
 export async function caseList(): Promise<CaseList> {
   return { now: systemClock.epochMs(), rows: await safetyRows().all() };
@@ -56,7 +70,7 @@ export async function openedCase(access: Access, id: string, root: Pick<App.Loca
 /**
  * Shows the picture or the words, keeps the tip line's number, or answers that it isn't harm. That last one says whether their
  * page, or the post, was shown as `gone`, because it decides what happens. A tab from before it was asked for is refused, and so is
- * someone who never opened the words they answer about.
+ * someone who never opened the picture or the words they answer about.
  */
 export const answerCase: PressRun = async (access, { do: action, number, gone, ...rest }, { params, locals }) => {
   const id = params.id ?? "", { files } = locals.root, cases = safetyRows(), by = pressOf(access);
@@ -75,7 +89,7 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   }
   const places = await cases.places(id);
   if (!places) return empty(STATUS.gone);
-  // Only what opens is written down as shown: nobody may say "not harm" about words they couldn't read.
+  // Only what opens is written down as shown: nobody may say "not harm" about what they couldn't see.
   const file = await lockedFile(files, places);
   if (!file) return empty(STATUS.no_file);
   const shown = await cases.show(id, by);

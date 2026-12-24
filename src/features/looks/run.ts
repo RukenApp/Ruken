@@ -8,7 +8,7 @@ import { looksOn, setAside } from "../record/record.ts";
 import { wordOf, wordWithoutChild, type Said } from "./levels.ts";
 import type { Word } from "./ports.ts";
 import { lookAt } from "./questions.ts";
-import { claim, close, closeOld, count, finish, FREE, handOn, heldOn, holdReturned, isOld, isResting, keep, keepReport, later, mayPayFor, mayReturn, PAID, printWith, read, rest, saidBefore, tellOfFlood, tidy, type Kept, type Row } from "./repository.ts";
+import { claim, close, closeOld, count, finish, FREE, handOn, heldOn, holdReturned, isOld, isResting, keep, keepLock, keepReport, later, mayPayFor, mayReturn, PAID, printWith, read, rest, saidBefore, tellOfFlood, tidy, type Kept, type Row, type SeenPost } from "./repository.ts";
 
 // Looks at what people post, once they have their answer (AI moderation spec, sections 2, 7 and 8). A post waits in its own row
 // until its look is over, so a run may stop anywhere and lose nothing.
@@ -143,6 +143,19 @@ export async function reportWords(caseId: string, number: string, by: Decider, {
   try {
     if (more) await handOn(more.about, more.held, files, new Date(clock.epochMs()));
   } catch { captureException(new Error("The newer words of a reported post have no case yet")); }
+  return result;
+}
+
+/**
+ * Locks a post that could harm a child, for someone on staff who read it: it is hidden, and the Owner gets a case with a copy of its
+ * words. Any answer but `done` changed nothing. After `done` nobody else can see the post, whether or not our store could keep the
+ * copy yet. The hourly job tries that again.
+ */
+export async function lockPost(seen: SeenPost, by: Decider, room: "held" | "reports", { files, looks }: Pick<AppRoot, "files" | "looks">, clock = systemClock) {
+  const { result, more } = await keepLock(seen, by, room, { looks }, clock);
+  try {
+    if (more) await handOn(more.about, more.held, files, new Date(clock.epochMs()));
+  } catch { captureException(new Error("A post that a person locked has no case yet")); }
   return result;
 }
 

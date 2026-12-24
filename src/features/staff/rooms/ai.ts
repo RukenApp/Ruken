@@ -59,8 +59,8 @@ export async function seriousFirst<T extends object>(rows: T[], aboutOf: (row: T
 /** What the AI hid until a person looks. */
 export async function hiddenQueue(access: Pick<Access, "staff" | "power">): Promise<HiddenPost[]> {
   const rows = await hiddenPosts(), found = new Map((await findingsOf(rows.map(({ aiCallId }) => aiCallId))).map(said => [said.callId, viewOf(said)]));
-  return Promise.all(rows.map(async ({ aiCallId, whose, hiddenAt, ...row }) =>
-    ({ ...row, since: hiddenAt.toISOString(), ai: found.get(aiCallId), own: await ownFor(access, whose) })));
+  return Promise.all(rows.map(async ({ aiCallId, whose, hiddenAt, changedAt, ...row }) =>
+    ({ ...row, since: hiddenAt.toISOString(), version: changedAt.toISOString(), ai: found.get(aiCallId), own: await ownFor(access, whose) })));
 }
 
 const AN_HOUR = 50, AT_ONCE = 5;

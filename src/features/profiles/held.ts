@@ -41,11 +41,12 @@ export async function lockHeld(id: string, by: Decider, files: FileStore, clock?
 
 /**
  * Puts a picture that was locked by mistake back in Held, for a decision like any other, or leaves it locked when its page is
- * gone. `pageGone` is what the person was shown: when that has changed, so does nothing here.
+ * gone. `pageGone` is what the person was shown: when that has changed, so does nothing here. `unseen` is someone who never opened it.
  */
 export async function returnLocked(caseId: string, pageGone: boolean, by: Decider, files: FileStore, clock: Clock = systemClock) {
   for (;;) {
-    if (!await startReturn(caseId, by)) return "off";
+    const start = await startReturn(caseId, by);
+    if (start !== "done") return start;
     const result = await returnMedia(caseId, pageGone, by, files, clock);
     if (result !== "again") return result;
   }

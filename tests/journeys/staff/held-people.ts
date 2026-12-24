@@ -42,6 +42,7 @@ export async function maker(browser: Browser, info: TestInfo, area: string) {
     async finish() {
       await db.moderationNotice.deleteMany({ where: { userId: id } });
       await db.aiFlag.deleteMany({ where: { personId: id } });
+      await db.aiLook.deleteMany({ where: { personId: id } });
       await db.talk.deleteMany({ where: { userId: id } });
       await account.finish();
       await context.close();

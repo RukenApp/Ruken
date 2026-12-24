@@ -156,6 +156,38 @@ test("a switch for new posts that waits can't be pressed, and says what for", as
   await expect(page.locator("[data-look]").getByRole("switch")).toHaveCount(0);
 });
 
+test("what a switch for new posts does, what it waits for and since when it is off are three lines, the last one red", async ({ page }) => {
+  await open(page, "SetUp new posts turned off");
+  const row = (name: string) => page.locator(`[data-look="${name}"]`), since = /^Off since December 17, 2026, .* · by Theo: "Too much at once"$/;
+  const reads = "Our AI reads each review, answer, talk and reply, and lists what it isn't sure about in Held";
+  await expect(row("ai_looks").getByText(reads, { exact: true })).toBeVisible();
+  await expect(row("ai_look_messages").getByText('Not yet. "Check new posts" goes on first.', { exact: true })).toBeVisible();
+  for (const name of ["ai_looks", "ai_look_messages"]) {
+    await expect(row(name).getByText(since)).toBeVisible();
+    await expect(row(name).getByText(since)).toHaveCSS("color", "rgb(255, 170, 155)");
+  }
+  // One that is on says nothing of when it was off.
+  await open(page, "SetUp new posts on");
+  await expect(row("ai_looks")).not.toContainText("Off since");
+});
+
+test("the card that turns a check on says once that it goes in the record", async ({ page }) => {
+  for (const story of ["SetUp turning new posts on", "SetUp hiding ready", "SetUp hiding sooner with no why"]) {
+    await open(page, story);
+    const said = await page.getByRole("dialog").innerText();
+    expect(said, story).toContain("This one needs only your yes.");
+    expect(said.split("This goes in the record.").length - 1, story).toBe(1);
+  }
+});
+
+test("while our own data doesn't answer, nothing says that a report or a new picture gets through", async ({ page }) => {
+  await open(page, "SetUp database down");
+  const up = page.locator("[data-up] > div");
+  await expect(up.first()).toContainText("Our data");
+  for (const name of ["Checks of new posts", "Picture checks"]) await expect(up.filter({ hasText: name }).locator(".line")).toHaveText("Not switched on");
+  await expect(page.locator("[data-up]")).not.toContainText("People can still report posts");
+});
+
 test("a Lead reads the switches for new posts as they are, and has none to press", async ({ page }) => {
   await open(page, "SetUp new posts on, lead");
   await expect(page.locator('[data-look="ai_looks"]')).toHaveAttribute("data-state", "on");

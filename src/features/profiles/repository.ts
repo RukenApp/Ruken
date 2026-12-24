@@ -7,7 +7,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { visibleAges, ladderFolderOf } from "../games/games.ts";
-import { closeCase, everLocked, lastLock, MOVING, openCase, reportCase, uploaderOf } from "../childsafety/childsafety.ts";
+import { closeCase, everLocked, lastLock, MOVING, newId, openCase, reportCase, uploaderOf } from "../childsafety/childsafety.ts";
 import { appendRecord, blot, recordAiCall, tell } from "../record/record.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Finding } from "../../lib/server/picture-check.ts";
@@ -228,8 +228,8 @@ export function lockMedia(seen: SeenPicture, by: Decider | AiLock, room: LockRoo
     // A wrong call takes a picture off the page, and its new check can only say when it was locked, so an earlier case knows better.
     const earlier = await lastLock(key, tx);
     // One put up before there were checks has none, and nothing says when it was sent. Its id has to fit the address of a held
-    // thing, for a wrong call, and has no digits, as the record refuses an id that could be a phone number.
-    const subjectId = check?.id ?? crypto.randomUUID().replaceAll("-", "").slice(0, 24).replace(/\d/g, digit => "ghijklmnop"[Number(digit)]!), aiCallId = isAi(by) ? by.aiCallId : check?.aiCallId ?? null;
+    // thing, for a wrong call.
+    const subjectId = check?.id ?? newId(), aiCallId = isAi(by) ? by.aiCallId : check?.aiCallId ?? null;
     const caseId = await openCase(tx, { kind, subjectId, key, sentAt: earlier ? earlier.sentAt : check?.at ?? null, why: check?.why ?? null, aiCallId,
       wasUp: isUp || !!earlier?.wasUp, uploaderId: ownerId, lockedAt: at, lockedById: press?.actorId ?? "ai" });
     await leaveToCase(tx, seen, pageId, isUp);

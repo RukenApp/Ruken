@@ -200,6 +200,34 @@ test("a post somebody else decided says so, and a flood is closed with one press
   await expect(flood.getByRole("status")).toBeFocused();
 });
 
+test("a card about someone who posted a lot opens their account, or says that it is gone", async ({ page }) => {
+  await open(page, "Held AI isn't sure");
+  const there = page.locator('[data-flood="flood"]'), old = page.locator('[data-flood="flood-old"]'), gone = "This account is gone.";
+  await expect(there.getByRole("link", { name: "Open their account" })).toHaveAttribute("href", /^\/staff\/accounts\//);
+  await expect(there).not.toContainText(gone);
+  await expect(old.getByRole("link")).toHaveCount(0);
+  await expect(old).toContainText(gone);
+  await expect(button(old, "I've looked")).toBeVisible();
+});
+
+test("a press that failed isn't read as part of the red button about harm to a child", async ({ page }) => {
+  for (const story of ["FlaggedPosts failed", "FlaggedPosts limited", "HiddenPosts failed", "PostCase failed"]) {
+    await open(page, story);
+    const wrong = page.getByRole("alert").first(), harm = button(page, "Lock it: it could harm a child").first();
+    await expect(wrong, story).toBeVisible();
+    // Another colour, and a box of its own.
+    const look = (line: Locator) => line.evaluate((el) => { const { color, backgroundColor } = getComputedStyle(el); return { color, backgroundColor }; });
+    const [one, other] = [await look(wrong), await look(harm)];
+    expect(one.color, story).not.toBe(other.color);
+    expect(one.backgroundColor, story).not.toBe(other.backgroundColor);
+  }
+});
+
+test("a post our AI isn't sure about says so once", async ({ page }) => {
+  await open(page, "Held AI isn't sure");
+  expect((await flagged(page, "flag-reply").innerText()).match(/(not|wasn't) sure/gi)).toHaveLength(1);
+});
+
 test("the main button on a post goes the way our AI is sure of, and neither is one when it isn't, or when it said nothing", async ({ page }) => {
   await open(page, "Held AI isn't sure");
   await expect(button(flagged(page), "Take it down")).toHaveClass(/main/);
@@ -213,27 +241,77 @@ test("the main button on a post goes the way our AI is sure of, and neither is o
   }
 });
 
-test("every button on a post says what to do when it could harm a child, for staff and for the Owner", async ({ page }) => {
-  const tell = "Could it harm a child? Don't press these. Tell the owner now.", report = "Could it harm a child? Copy the words and who wrote them, take it down, then report it to the national tip line.";
-  // One that is hidden already stays so.
-  for (const [story, up, hidden] of [["Held AI isn't sure", tell, tell], ["Held AI isn't sure owner", report, report.replace("take it down", "keep it hidden")]] as const) {
-    await open(page, story);
-    for (const [post, says] of [[flagged(page), up], [page.locator("[data-hidden-post]").first(), hidden]] as const) {
-      const all = post.getByRole("button");
-      await expect(all).toHaveCount(2);
-      for (const one of await all.all()) await expect(one, story).toHaveAccessibleDescription(says);
-    }
-    // One they can't decide has no button to warn about.
-    await expect(flagged(page, "flag-own")).not.toContainText("harm a child");
+/** The posts that a person can lock, each with the story it is in, what it sends and the button. */
+const LOCKS = [
+  ["Held AI isn't sure", "[data-flagged-post=flag]", { room: "held", kind: "talk", id: "flag", version: "sample" }],
+  ["Held AI isn't sure", "[data-hidden-post=post]", { room: "held", kind: "review", id: "hiddenreview", version: "sample" }],
+  ["PostCase review ready", "[data-staff-room=reports] aside", { room: "reports", kind: "review", id: "sample", version: "sample" }],
+] as const;
+for (const [story, where, body] of LOCKS) test(`a post is locked after one question, and a press that fails goes back to its button: ${story} ${where}`, async ({ page }) => {
+  let status = 500;
+  const sent: unknown[] = [], post = page.locator(where), lock = button(post, "Lock it: it could harm a child"), sure = page.getByRole("dialog", { name: "Could it harm a child?" });
+  await page.route("**/api/staff/child-safety", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status }); });
+  await open(page, story);
+  // It is the first of its buttons, and none of the others.
+  await expect(post.getByRole("button").first()).toHaveText("Lock it: it could harm a child");
+  await lock.click();
+  await expect(sure).toContainText("Written by Pebble");
+  await expect(sure).toContainText("We hide it and keep its words, so nobody but the owner of Ruken can read it. We don't tell the writer why.");
+  await expect(sure).toContainText("The owner reports it.");
+  await expect(sure.getByRole("radio")).toHaveCount(0);
+  await button(sure, "Close").click();
+  await expect(lock).toBeFocused();
+  expect(sent).toEqual([]);
+  for (const [answer, says] of [[500, "We couldn’t confirm your decision. Try again."], [429, "You've done that a lot. Wait a little, then try again."]] as const) {
+    status = answer;
+    await lock.click();
+    await button(sure, "Yes, lock it").click();
+    await expect(post.getByRole("alert")).toHaveText(says);
+    await expect(lock).toBeFocused();
   }
-  for (const [story, says] of [["PostCase review ready", tell], ["PostCase owner", report]] as const) {
+  status = 204;
+  await lock.click();
+  await button(sure, "Yes, lock it").click();
+  await expect(post.getByRole("status")).toHaveText("Locked. It's first in the owner's list. Tell them now.");
+  await expect(post.getByRole("status")).toBeFocused();
+  await expect(lock).toHaveCount(0);
+  expect(sent).toEqual(Array(3).fill(body));
+});
+
+test("a post that was changed or decided before it was locked says so", async ({ page }) => {
+  await page.route("**/api/staff/child-safety", (route) => route.fulfill({ status: 409 }));
+  for (const [story, where, says] of [[LOCKS[0][0], LOCKS[0][1], "This one isn't waiting any more. Someone decided it, or its owner changed it."], [LOCKS[2][0], LOCKS[2][1], "Something changed. Open it again to see the latest."]] as const) {
     await open(page, story);
-    for (const name of ["Take it down", "Leave it up"]) await expect(button(page, name), story).toHaveAccessibleDescription(says);
+    await button(page.locator(where), "Lock it: it could harm a child").click();
+    await button(page.getByRole("dialog"), "Yes, lock it").click();
+    await expect(page.locator(where).getByRole("status")).toHaveText(says);
+    await expect(page.locator(where).getByRole("status")).toBeFocused();
   }
-  // And on the card that asks why.
-  for (const [story, says] of [["Held take a post down", tell], ["Held take a post down owner", report], ["PostCase take down", tell]] as const) {
+});
+
+test("the Owner reads that they report a locked post themselves", async ({ page }) => {
+  await page.route("**/api/staff/child-safety", (route) => route.fulfill({ status: 204 }));
+  for (const [story, where] of [["Held AI isn't sure owner", LOCKS[0][1]], ["Held AI isn't sure owner", LOCKS[1][1]], ["PostCase owner", LOCKS[2][1]]] as const) {
     await open(page, story);
-    await expect(button(page.getByRole("dialog"), "Take it down"), story).toHaveAccessibleDescription(says);
+    await button(page.locator(where), "Lock it: it could harm a child").click();
+    await expect(page.getByRole("dialog")).toContainText("You report it from Child safety.");
+    await button(page.getByRole("dialog"), "Yes, lock it").click();
+    await expect(page.locator(where).getByRole("status")).toHaveText("Locked. It's in Child safety, ready to report.");
+  }
+});
+
+test("a post has no lock when it isn't theirs to decide or has no words, and the card that asks why names the lock", async ({ page }) => {
+  await open(page, "Held AI isn't sure");
+  for (const where of ["[data-flagged-post=flag-own]", "[data-hidden-post=own]"]) await expect(page.locator(where)).not.toContainText("harm a child");
+  for (const story of ["PostCase own", "PostCase only stars"]) {
+    await open(page, story);
+    await expect(page.locator("aside"), story).not.toContainText("harm a child");
+  }
+  await button(page, "Take it down").click();
+  await expect(page.getByRole("dialog")).not.toContainText("harm a child");
+  for (const story of ["Held take a post down", "PostCase take down"]) {
+    await open(page, story);
+    await expect(button(page.getByRole("dialog"), "Take it down"), story).toHaveAccessibleDescription("If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.");
   }
 });
 

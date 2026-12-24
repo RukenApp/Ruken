@@ -402,22 +402,22 @@ it("tells the Owner alone that nothing checks new posts, while the full check ca
   expect((await watch()).shut).toBeNull();
   await rests("key");
   // That says more than that the full check rests.
-  expect([await watch(), (await desk("lead", { looker })).watch]).toMatchObject([{ shut: "key_again", stopped: [] }, null]);
+  expect([await watch(), (await desk("lead", { looker })).watch]).toMatchObject([{ shut: "key", stopped: [] }, null]);
   // While the checks are off, nobody expects one.
   await turn(true);
   expect((await watch()).shut).toBeNull();
   await turn(false);
   await rests("money");
   await looked("look_free", "money", 0.8);
-  expect((await watch()).shut).toBe("money_again");
+  expect((await watch()).shut).toBe("money");
   // It goes at once when they start it again, before anything was looked at.
   expect((await visit("owner", "/api/staff/ai/again", { body: { what: "rest_money" } })).status).toBe(200);
   const { shut: now, stopped } = await watch();
   expect([now, stopped.filter(one => one !== "refused")]).toEqual([null, []]);
   await rests("key");
   // The free checker works, and is turned away again. One that is slow, or a call we made wrong, says nothing of the key. A full look that worked does.
-  for (const [purpose, answer, days, shut] of [["look_free", "fine", 0.7, null], ["look_free", "key", 0.6, "key_again"], ["look_free", "later", 0.5, "key_again"], ["look_free", "mistake", 0.45, "key_again"],
-    ["look", "later", 0.42, "key_again"], ["look", "fine", 0.4, null]] as const) {
+  for (const [purpose, answer, days, shut] of [["look_free", "fine", 0.7, null], ["look_free", "key", 0.6, "key"], ["look_free", "later", 0.5, "key"], ["look_free", "mistake", 0.45, "key"],
+    ["look", "later", 0.42, "key"], ["look", "fine", 0.4, null]] as const) {
     await looked(purpose, answer, days);
     expect((await watch()).shut, purpose + " " + answer).toBe(shut);
   }
@@ -433,7 +433,7 @@ it("goes on telling the Owner that nothing checks new posts for as long as the f
   await db.staffSwitch.create({ data: { name: "ai_over_words", off: true, why: "It cost more", byId: "system", at: new Date() } });
   expect([await later(0.6), await later(0.8)]).toEqual(["key", null]);
   // The staff AI goes on meanwhile, and the red line says all there is to say of the posts.
-  expect([await watch(), (await desk("lead", { port: writer().port })).rest]).toMatchObject([{ shut: "key_again", stopped: [] }, null]);
+  expect([await watch(), (await desk("lead", { port: writer().port })).rest]).toMatchObject([{ shut: "key", stopped: [] }, null]);
 });
 
 it("tells the Owner alone that nothing checks new posts when the checks are on and there is no key", async () => {

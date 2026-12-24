@@ -1,7 +1,7 @@
 /** What a locked thing was. `words` is what somebody wrote in a post, kept as a text file. Slice 10a's fan clips add theirs here. */
 export type SafetyKind = "photo" | "banner" | "words";
 
-/** Where a post was when our AI looked: its game's name, its address on Ruken, and the words it answers, if it answers any. */
+/** Where a post was when our AI looked, or a person locked it: its game's name, its address on Ruken, and the words it answers, if it answers any. */
 export type PostFacts = { game: string; address: string; answers: string | null };
 
 /** What a report needs that we hold, copied when the thing is locked, because the account may go later. */

@@ -16,7 +16,7 @@
   import HeldCard from "./HeldCard.svelte";
   import HiddenPosts from "./HiddenPosts.svelte";
   import ReasonCard from "./ReasonCard.svelte";
-  import type { HeldQueue, HeldRow, HeldShow } from "./rooms/held.browser.ts";
+  import type { HeldQueue, HeldRow, HeldShow, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
@@ -27,7 +27,7 @@
   type Ask = { go: Go; rows: HeldRow[]; bar: boolean };
   let { view, onback, sample }: {
     view: HeldQueue; onback?: () => void;
-    sample?: { phase?: Phase; ask?: Go; picked?: number; clear?: boolean; results?: Result[]; said?: string; taking?: string };
+    sample?: { phase?: Phase; ask?: Go; picked?: number; clear?: boolean; results?: Result[]; said?: string; post?: PostAsk };
   } = $props();
   const { held: w, queue, shell, secondYes, failed: unsure, down, reason: whyDown, reasons } = pickStaffWords(getWords().locale);
   const shows = [
@@ -41,12 +41,16 @@
   /** The posts that wait, over the pictures and links. */
   let top = $state.raw<Pick<HeldQueue, "posts" | "flagged">>(start.view);
   const flags = $derived(top.flagged.posts.length + top.flagged.floods.length), onTop = $derived(top.posts.length + flags > 0);
-  /** A post that is being taken down asks why on a card over the whole page, and is answered here. */
-  let taking = $state.raw<{ answer: (reason: string | null) => void } | undefined>(start.sample?.taking === undefined ? undefined : { answer: () => {} });
-  let why = $state(start.sample?.taking ?? "");
-  function answerWhy(reason: string | null) {
-    const answer = taking?.answer;
-    taking = undefined;
+  /** A post that is taken down or locked asks first, on a card over the whole page, and is answered here. */
+  let postAsk = $state.raw<{ about: PostAsk; answer: (reason: string | null) => void } | undefined>(start.sample?.post && { about: start.sample.post, answer: () => {} });
+  let why = $state(start.sample?.post && "why" in start.sample.post ? start.sample.post.why : "");
+  const onask: OnPostAsk = (about, answer) => {
+    if ("why" in about) why = about.why;
+    postAsk = { about, answer };
+  };
+  function answerPost(reason: string | null) {
+    const answer = postAsk?.answer;
+    postAsk = undefined;
     answer?.(reason);
   }
   let { rows, next, now } = $state(start.view), show = $state<string>(start.view.show);
@@ -163,12 +167,12 @@
   }
 </script>
 
-<StaffPage title={w.title} room="held" back="/staff/desk" phase={phase === "empty" && onTop ? "ready" : phase} {onback} blocked={!!ask || !!taking}>
+<StaffPage title={w.title} room="held" back="/staff/desk" phase={phase === "empty" && onTop ? "ready" : phase} {onback} blocked={!!ask || !!postAsk}>
   <Chips label={w.title} chips={shows} bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => load()} />
   <div class="list" tabindex="-1" bind:this={list} onfocusin={clearOfBar} style:--bar-height={cards.length ? `${barHeight / 16}rem` : undefined}>
     {#if phase !== "loading" && phase !== "failed"}
-      {#if top.posts.length}<HiddenPosts posts={top.posts} {now} owner={view.owner} />{/if}
-      {#if flags}<FlaggedPosts flagged={top.flagged} {now} owner={view.owner} onask={(first, answer) => { why = first; taking = { answer }; }} />{/if}
+      {#if top.posts.length}<HiddenPosts posts={top.posts} {now} owner={view.owner} {onask} />{/if}
+      {#if flags}<FlaggedPosts flagged={top.flagged} {now} owner={view.owner} {onask} />{/if}
     {/if}
     {#if phase === "loading"}<Skeleton />
     {:else if phase === "failed"}<FailedState onretry={() => load()} />
@@ -208,8 +212,12 @@
     reasons={go !== "keep-out" ? undefined : Object.entries(w.reasons).map(([value, title]) => ({ value, title }))
       .filter(({ value }) => value !== "unsafe" || links)} />
 {/if}
-{#if taking}
-  <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={view.owner ? w.harm.postOwner : w.harm.post} go={down} reasons={Object.entries(reasons).map(([value, title]) => ({ value, title }))} bind:reason={why} onpick={answerWhy} onclose={() => answerWhy(null)} />
+{#if postAsk}
+  {#if "lock" in postAsk.about}
+    <ReasonCard title={w.locking} lines={[postAsk.about.lock, w.lockPost, view.owner ? w.lockNextOwner : w.lockNext]} go={w.lockYes} onpick={answerPost} onclose={() => answerPost(null)} />
+  {:else}
+    <ReasonCard title={whyDown} lines={[w.flags.tell]} warning={w.harm.post} go={down} reasons={Object.entries(reasons).map(([value, title]) => ({ value, title }))} bind:reason={why} onpick={answerPost} onclose={() => answerPost(null)} />
+  {/if}
 {/if}
 {#key toast}{#if toast}<Toast message={toast.message} kind={toast.kind} place={cards.length ? "top" : "bottom"} onretry={toast.retry} stays={!!start.sample?.said} />{/if}{/key}
 
