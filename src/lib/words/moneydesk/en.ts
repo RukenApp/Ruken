@@ -197,6 +197,9 @@ export const words = {
     account: "Account", made: (day: string) => `Made ${day}`, hours: (n: number) => some(n, "hour", "hours"), brought: (amount: string) => `Brought ${amount}`, share: (amount: string) => `${amount} in all`,
     ticked: (n: number, amount: string) => `${accounts(n)} ticked · ${amount}`, hold: (amount: string) => `Hold ${amount}`, wholeGame: "Hold the whole game's share", none: "No plays counted for this game that month.", notFinal: "You can hold money once its month is final.",
     differs: "The shares don't come out the same now, so nothing can be held from here. Hold the whole share, or tell the owner.",
+    // Unit I4's, for the owner to read.
+    biggest: (n: number) => `The ${n} biggest shares are here. Type a studio's address to see its games.`, nothing: "This studio made nothing that month.", mostTicked: (n: number) => `You can tick ${accounts(n)} at a time.`,
+    whose: "Press one to see whose it is. You say why first.", held: "Held already",
   },
   payday: {
     title: (day: string) => `Payday, ${day}`, line: (least: string, owed: string) => `This pays everyone owed ${least} or more: ${owed} is owed in all.`, closed: (month: string, day: string) => `${month} closed on ${day}.`,

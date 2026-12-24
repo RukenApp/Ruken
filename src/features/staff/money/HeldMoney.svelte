@@ -8,6 +8,7 @@
   import EmptyState from "../../../lib/ui/EmptyState.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
   import { giveFocus } from "../../../lib/ui/give-focus.ts";
+  import Row from "../../../lib/ui/Row.svelte";
   import TextArea from "../../../lib/ui/TextArea.svelte";
   import Tile from "../../../lib/ui/Tile.svelte";
   import Toast from "../../../lib/ui/Toast.svelte";
@@ -104,6 +105,7 @@
       <EmptyState icon="lock" title={w.none} line={w.noneLine} />
     {/each}
     {#if view.rows.length}<p class="hint">{view.can ? w.pool : w.notYours}</p>{/if}
+    <div><Row icon="search" title={desk.plays.pick} href="/staff/money-held/plays" /></div>
   </div>
 </StaffPage>
 {#if open && picked}

@@ -368,7 +368,9 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **Asking to end one needs `money_move` as well as answering.** A Checker holds, and then reads that somebody asked and nothing more. The money tick has `money_move` and not `money_hold`: with it someone answers on the Desk, and the room stays shut.
 - **`alone` is in the body**, as for a dispute.
 - **The page promises no day.** Money that is let go is owed again, and goes on the next payday that person can be paid on: they may be owed less than $25, have no way to be paid, or payday may be paused.
-- **Not as `#heldpay` draws it:** `Open the case` comes with I3, asking for another look with F2, and Ruken AI says nothing here. The plays behind a share are a page of their own, and until it is there only the press can hold.
+- **Not as `#heldpay` draws it:** `Open the case` comes with I3, asking for another look with F2, and Ruken AI says nothing here. The plays behind a share are a page of their own, `/staff/money-held/plays`, with the same power as the room.
+- **That page picks a month, a studio and a game**: the last 12 final months, the 50 biggest shares of one, and all of one studio's by its address. Then it lists the accounts behind the game's share, 100 at a time and at most 1,000, the ones who brought the most first. What a hold comes to is worked out with the sums the press uses.
+- **An account there has no name**, only when it was made, its hours and what it brought. Whose it is comes behind the `WhyGate` of the account page, which writes the look down with its why, and then a link to that account. One that is held already says so and can't be ticked.
 
 **What Unit E2 has to know from E1.**
 
