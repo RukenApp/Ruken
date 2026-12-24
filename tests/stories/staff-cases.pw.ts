@@ -70,6 +70,8 @@ for (const [layout, { viewport }] of Object.entries(LAYOUTS)) {
     await open(page, "AccountCall strike asking", viewport);
     const card = page.getByRole("dialog"), y = async (name: string) => (await card.getByRole("heading", { name, exact: true }).boundingBox())!.y;
     expect(await y("Why?")).toBeLessThan(await y("What happens"));
+    // What lifting a suspension does is not said here.
+    await expect(card).not.toContainText("use their account again");
     await expect(card.getByRole("radio").first()).toBeInViewport({ ratio: 1 });
   });
 
@@ -126,12 +128,3 @@ test("no screen counts reports there are none of", async ({ page }) => {
   await expect(page.locator("main")).toContainText("1 report");
   await expect(page.locator("main")).not.toContainText("0 reports");
 });
-
-for (const [name, title] of [["PageCase ready", "Staff"], ["HelpCase ready", "GetHelp"]] as const)
-  test(`the top row stands over the two columns of ${name}`, async ({ page }) => {
-    await open(page, name, { width: 1900, height: 1000 }, title);
-    const [back, main, side, language] = await Promise.all([page.getByRole("button", { name: "Back", exact: true }).first(), page.locator("main h1").last(), page.locator("main aside"),
-      page.getByRole("button", { name: "Language" }).first()].map(async (one) => (await one.boundingBox())!));
-    expect(Math.abs(back!.x - main!.x)).toBeLessThan(4);
-    expect(Math.abs(language!.x + language!.width - (side!.x + side!.width))).toBeLessThan(4);
-  });

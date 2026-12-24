@@ -141,7 +141,7 @@
         <section><h3>{w.howLong}</h3><ChoiceList label={w.howLong} choices={SUSPEND_DAYS.map(n => ({ value: String(n), title: w.days(n) }))} bind:value={days} /></section>
       {:else if call === "ban"}
         <p>{alone ? w.banSolo : w.banLine}</p>
-      {:else}
+      {:else if call === "lift"}
         {#each running as { id, reason, at, until } (id)}
           {#if until}<p>{w.strike(w.reasons[reason], dayOf(at, locale))}<br />{w.suspended(dayOf(until, locale))}</p>{/if}
         {/each}
