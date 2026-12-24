@@ -12,8 +12,8 @@ import { mayLockPosts } from "../../looks/looks.ts";
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
 import { shownOf } from "../case.ts";
 import { may } from "../jobs.ts";
-import { keepTaken, lastChanges, latest, postsNow, saidAtFirst, stillHere, withWords } from "../repository.ts";
-import type { PostKind, ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
+import { keepTaken, lastChanges, latest, postsNow, saidAtFirst, stillHere, tookDown, withWords, writerOfLocked } from "../repository.ts";
+import type { GonePost, PostKind, ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
 import { mayLock, putUp } from "./child-safety.ts";
 import { accountAddress } from "./find.browser.ts";
@@ -146,15 +146,27 @@ export const decideReportedPage: PressRun = async (access, { do: action, reason:
   return result === "done" ? Response.json({ down: call.do === "take-down" }) : empty(result === "changed" ? 409 : 404);
 };
 
-/** A post that a person took down, for the Owner alone: staff send them its address when it could harm a child, and they report it. */
-async function takenDown(access: Access, kind: PostKind, id: string): Promise<ReportedPost | null> {
-  const post = access.staff.job === "owner" && (await postsNow([{ kind, id }])).get(kind + " " + id);
-  if (!post || !post.hiddenAt || !post.hiddenById) return null;
-  return { kind, id, owner: true, locks: mayLockPosts(access.looks), down: true, version: post.changedAt.toISOString(), account: accountOf(access, post.whose), own: null, ai: null, went: null,
+/**
+ * A post that a person took down. While nobody can lock one it is for the Owner alone: staff send them its address when it could harm a child, and
+ * they report it. After that it opens for whoever may decide on posts, to lock it, and says when it is locked already or was deleted. Someone on
+ * staff who wrote it finds nothing here, as nobody tells a writer of a lock. The Owner knows of every lock.
+ */
+async function takenDown(access: Access, kind: PostKind, id: string): Promise<ReportedPost | GonePost | null> {
+  const owner = access.staff.job === "owner", locks = mayLockPosts(access.looks);
+  if (!owner && !locks) return null;
+  const post = (await postsNow([{ kind, id }])).get(kind + " " + id), wroteIt = (writer: string) => !owner && writer === access.userId;
+  if (post && (!post.hiddenAt || wroteIt(post.whose.writer))) return null;
+  if (locks) {
+    const writer = await writerOfLocked({ kind, id }, post?.whose.writer);
+    if (writer && !wroteIt(writer)) return { kind, id, owner, gone: "locked" };
+    if (!post) return await tookDown({ kind, id }) ? { kind, id, owner, gone: "deleted" } : null;
+  }
+  if (!post?.hiddenById) return null;
+  return { kind, id, owner, locks, down: true, version: post.changedAt.toISOString(), account: accountOf(access, post.whose), own: locks ? await ownFor(access, post.whose) : null, ai: null, went: null,
     writer: post.name, game: { name: post.game }, title: post.title ?? undefined, words: post.words, reports: [] };
 }
 
-export async function reportedPost(access: Access, kind: string, id: string): Promise<ReportedPost> {
+export async function reportedPost(access: Access, kind: string, id: string): Promise<ReportedPost | GonePost> {
   const { userId } = access, owner = access.staff.job === "owner", locks = mayLockPosts(access.looks);
   if (kind === "review" || kind === "answer") {
     const row = await reviewCase(userId, kind, id), whose = row && await whoseReview(kind, id);

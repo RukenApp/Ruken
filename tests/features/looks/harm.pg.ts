@@ -10,6 +10,7 @@ import { appendRecord, setAiLimit, wantLook, type StaffJob } from "../../../src/
 import { answerReview, makerReviews, reviewRepository, reviewsOf } from "../../../src/features/reviews/reviews.ts";
 import type { CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
 import { heldRows, judgedThings } from "../../../src/features/staff/repository.ts";
+import type { GonePost, ReportedPost } from "../../../src/features/staff/views.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
 import { repliesOf, thread } from "../../../src/features/talks/talks.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
@@ -23,6 +24,7 @@ import { POST as lockIt } from "../../../src/routes/api/staff/child-safety/+serv
 import { POST as answer } from "../../../src/routes/api/staff/child-safety/[id=id]/+server.ts";
 import { POST as decide } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
 import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
+import { load as onReport } from "../../../src/routes/staff/reports/post/[kind=post]/[id=id]/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork, pressBy } from "../../support/press.ts";
@@ -68,6 +70,11 @@ async function said(id: string, body: object) {
 /** The case as this person opens it, or the status they get. */
 async function open(id: string, staff = ava) {
   try { return (await opened({ url: new URL(origin), params: { id }, locals: locals(staff) } as never) as { view: CaseView }).view; }
+  catch (cause) { return (cause as { status?: number }).status; }
+}
+/** The page of a post as this person opens it, or the status they get. */
+async function pageOf(staff: Staff, kind: Kind, id: string) {
+  try { return (await onReport({ url: new URL(origin), params: { kind, id }, locals: locals(staff) } as never) as { view: ReportedPost | GonePost }).view; }
   catch (cause) { return (cause as { status?: number }).status; }
 }
 
@@ -690,6 +697,43 @@ it("locks a post that is hidden already, tells its writer nothing new, and leave
   }
 });
 
+for (const kind of KINDS) it(`opens a ${kind} that staff took down for whoever may decide, who can lock it there, and after that says only that it is locked`, async () => {
+  const by = await person(), wrote = `Meet me ${++made}`, id = await post(kind, by, wrote);
+  await mark(kind, id, { hiddenAt: new Date(Date.now() - 1000), hiddenById: "lena", hiddenReason: "scam" });
+  const before = await whole(kind, id), version = (await now(kind, id)).changedAt.toISOString(), down = { kind, id, down: true, locks: true, own: null, reports: [], version, [kind === "talk" ? "title" : "words"]: wrote };
+  for (const staff of [rae, lena, ava]) expect(await pageOf(staff, kind, id), staff.userId).toMatchObject({ ...down, owner: staff === ava });
+  expect(await lock(rae, kind, id, { room: "reports" })).toBe(204);
+  const [row, ...more] = await casesOf(id);
+  // It was hidden already, so nothing about it changes, and its writer hears nothing.
+  expect([more, await copyOf(row!), await whole(kind, id), await told(by)]).toEqual([[], wrote, before, []]);
+  expect(await locks()).toMatchObject([{ actor: "person", actorId: "rae", job: "checker", room: "reports", subjectKind: kind, subjectId: id, detail: { case: row!.id } }]);
+  const pages = () => Promise.all([rae, lena, ava].map(staff => pageOf(staff, kind, id))), says = [rae, lena, ava].map(staff => ({ kind, id, owner: staff === ava, gone: "locked" }));
+  expect(await pages()).toEqual(says);
+  // A wrong call leaves it down, as staff had taken it down, and it can be locked again.
+  await openWords(row!.id);
+  expect(await said(row!.id, notHarm)).toEqual([200, { result: "down" }]);
+  expect(await pageOf(lena, kind, id)).toMatchObject(down);
+  expect(await lock(lena, kind, id, { room: "reports" })).toBe(204);
+  await remove(kind, id);
+  expect(await pages()).toEqual(says);
+});
+
+it("opens a post that staff took down for nobody whose own case it is, and tells nobody on staff that theirs was locked", async () => {
+  const [mine, reported] = [await post("talk", "rae", `Meet me ${++made}`), await post("talk", await person(), `Meet me ${++made}`)], at = new Date();
+  await db.talkReport.create({ data: { talkId: reported, userId: "rae", reason: "other", madeAt: at, changedAt: at } });
+  for (const id of [mine, reported]) await mark("talk", id, { hiddenAt: new Date(Date.now() - 1000), hiddenById: "lena", hiddenReason: "scam" });
+  expect([await pageOf(rae, "talk", mine), await lock(rae, "talk", mine, { room: "reports" })]).toEqual([404, 404]);
+  expect(await pageOf(rae, "talk", reported)).toMatchObject({ down: true, own: "reported" });
+  expect(await lock(rae, "talk", reported, { room: "reports" })).toBe(404);
+  expect(await lock(lena, "talk", mine, { room: "reports" })).toBe(204);
+  expect([await pageOf(rae, "talk", mine), await pageOf(lena, "talk", mine)]).toEqual([404, { kind: "talk", id: mine, owner: false, gone: "locked" }]);
+  // While the Privacy page doesn't cover it, all is as it was: the Owner alone reads it.
+  const day = looks.postLockSince;
+  looks.postLockSince = null;
+  try { expect([await pageOf(lena, "talk", reported), await pageOf(ava, "talk", reported)]).toMatchObject([404, { down: true, locks: false, own: null, owner: true }]); }
+  finally { looks.postLockSince = day; }
+});
+
 it("locks only the words that were read, and changes nothing about a post that is gone, says nothing or is their own", async () => {
   const by = await person(), id = await post("talk", by, `Meet me ${++made}`), seen = (await now("talk", id)).changedAt.toISOString();
   await mark("talk", id, { changedAt: new Date(Date.now() + 1000) }, "Something else");
@@ -720,6 +764,8 @@ it("hides a post at once when our store is down, keeps it from everyone's presse
     expect(quiet.mock.calls.map(([problem]) => String(problem))).toEqual(Array(4).fill("Error: A post that a person locked has no case yet"));
     for (const go of ["put-back", "keep-hidden"]) expect((await send(decide, lena, { id: card.id }, { do: go })).status).toBe(409);
     expect(await now("reply", hidden)).toMatchObject({ hiddenAt, hiddenById: null });
+    // Its page says that it is locked, and nothing of what it says, though the Owner has no case yet.
+    for (const [kind, one] of [["talk", id], ["reply", hidden]] as const) expect(await pageOf(lena, kind, one)).toEqual({ kind, id: one, owner: false, gone: "locked" });
     // Nor does the week's check of our AI's calls show what they say.
     expect((await judgedThings([["talk", id], ["reply", hidden]].map(([subjectKind, subjectId]) => ({ purpose: "post", subjectKind: subjectKind!, subjectId: subjectId! })))).size).toBe(0);
 

@@ -53,7 +53,7 @@ export const words = {
     on_your_game: "This is on your game, so someone else decides.",
     part_yours: "Something under this is yours, so someone else decides.",
     first_call: "You made the first call, so someone else has to look." },
-  conflict: "Something changed. Open it again to see the latest.",
+  conflict: "Something changed. Open it again to see the latest.", again: "Open it again",
   failed: "We couldn’t confirm your decision. Try again.",
 
   locale: "en",
@@ -405,11 +405,21 @@ export const words = {
       fileOwner: "Could a clip or a picture harm a child? Don't save it. Write down whose game it is. Take the game down, or send it back if it isn't out yet. Then report it to the national tip line.",
       // On a post that staff took down, which the Owner alone can still open.
       downTitle: "Staff took it down", down: "Nobody else on staff can open it now. If it could harm a child, report it to the national tip line. Don't save it or send it to anyone else, and don't tell the account.",
+      // On that page once staff can lock a post, for whoever may decide on one. After the lock nobody reads its words there.
+      downLock: "If it could harm a child, lock it. Then the owner gets its words, even if its writer deletes it.",
+      downLockOwner: "If it could harm a child, lock it. Then you have its words in Child safety, even if its writer deletes it.",
+      downStars: "It's only stars, so there's nothing to lock.",
+      gone: {
+        locked: { title: "It's locked already", staff: "The owner decides on it. Nobody else on staff can open it now.", owner: "You decide on it in Child safety. Nobody else on staff can open it now." },
+        deleted: { title: "It's deleted", staff: "Staff took it down, and it was deleted after that, so there's nothing left to lock. If you read something that could harm a child, tell the owner now.",
+          owner: "Staff took it down, and it was deleted after that, so there's nothing left to lock. If you know that it could harm a child, report it to the national tip line now." },
+      },
       // On the card that asks why a post comes down, once staff can lock one.
       post: "If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.",
     },
     locking: "Could it harm a child?", lockLine: "We lock it, so nobody but the owner of Ruken can see it. It isn't deleted, and we don't tell the account.",
     lockPost: "We hide it and keep its words, so nobody but the owner of Ruken can read it. We don't tell the writer why.",
+    lockDown: "We keep its words for the owner of Ruken, even if its writer deletes it. We don't tell the writer.",
     lockNext: "The owner reports it.", lockNextOwner: "You report it from Child safety.", lockYes: "Yes, lock it",
     locked: "Locked. It's first in the owner's list. Tell them now.", lockedOwner: "Locked. It's in Child safety, ready to report.",
     // A post that is hidden while our store can't keep its words.

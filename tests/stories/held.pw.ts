@@ -607,6 +607,66 @@ test("a post that staff took down is there for the owner to read and report, wit
   await expect(page.getByRole("link", { name: "Report it to the national tip line" })).toHaveAttribute("href", "https://report.cybertip.org/");
 });
 
+test("a post that staff took down is locked from its page, and nothing else is decided there", async ({ page }) => {
+  const sent: unknown[] = [], side = page.locator("[data-staff-room=reports] aside"), lock = button(side, "Lock it: it could harm a child"), sure = page.getByRole("dialog", { name: "Could it harm a child?" });
+  let status = 500;
+  await page.route("**/api/staff/child-safety", (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status }); });
+  for (const [story, says, next, done] of [
+    ["PostCase taken down, with a lock", "If it could harm a child, lock it. Then the owner gets its words, even if its writer deletes it.", "The owner reports it.", "Locked. It's first in the owner's list. Tell them now."],
+    ["PostCase taken down, with a lock, owner", "If it could harm a child, lock it. Then you have its words in Child safety, even if its writer deletes it.", "You report it from Child safety.", "Locked. It's in Child safety, ready to report."],
+  ] as const) {
+    status = 500;
+    await open(page, story);
+    await expect(side.getByRole("heading", { name: "Staff took it down" })).toBeVisible();
+    await expect(side).toContainText(says);
+    await expect(side.getByRole("button")).toHaveText(["Lock it: it could harm a child"]);
+    await lock.click();
+    // It is hidden already, so the card says only what the lock adds.
+    await expect(sure).toContainText("We keep its words for the owner of Ruken, even if its writer deletes it. We don't tell the writer.");
+    await expect(sure).toContainText(next);
+    await expect(sure).not.toContainText("We hide it");
+    await button(sure, "Yes, lock it").click();
+    await expect(side.getByRole("alert")).toHaveText("We couldn’t confirm your decision. Try again.");
+    await expect(lock).toBeFocused();
+    status = 204;
+    await lock.click();
+    await button(sure, "Yes, lock it").click();
+    await expect(side.getByRole("status")).toHaveText(done);
+    await expect(side.getByRole("status")).toBeFocused();
+  }
+  expect(sent).toEqual(Array(4).fill({ room: "reports", kind: "review", id: "sample", version: "sample" }));
+
+  // Its writer deleted it, or somebody locked it, since it was opened. Its own page says which.
+  status = 409;
+  await open(page, "PostCase taken down, with a lock");
+  await lock.click();
+  await button(sure, "Yes, lock it").click();
+  await expect(side.getByRole("status")).toHaveText("Something changed. Open it again to see the latest.");
+  await expect(side.getByRole("status")).toBeFocused();
+  await expect(side.getByRole("button")).toHaveText(["Open it again"]);
+  for (const [story, says] of [["PostCase taken down, own", "You reported this, or something under it, so someone else decides."], ["PostCase taken down, only stars", "It's only stars, so there's nothing to lock."]] as const) {
+    await open(page, story);
+    await expect(side).toContainText(says);
+    await expect(side.getByRole("button"), story).toHaveCount(0);
+  }
+});
+
+test("the page of a post that is locked or deleted says so, and nothing of what it was", async ({ page }) => {
+  for (const [story, title, says, leads] of [
+    ["PostGone locked", "It's locked already", "The owner decides on it. Nobody else on staff can open it now.", "Reports"],
+    ["PostGone locked, owner", "It's locked already", "You decide on it in Child safety. Nobody else on staff can open it now.", "Child safety"],
+    ["PostGone deleted", "It's deleted", "If you read something that could harm a child, tell the owner now.", "Reports"],
+    ["PostGone deleted, owner", "It's deleted", "If you know that it could harm a child, report it to the national tip line now.", "Reports"],
+  ] as const) {
+    await open(page, story);
+    const main = page.locator("main");
+    await expect(main.getByRole("heading", { name: title }), story).toBeVisible();
+    await expect(main).toContainText(says);
+    await expect(main.getByRole("button"), story).toHaveText([leads]);
+    await expect(main).not.toContainText("Pebble");
+  }
+});
+
 test("a reported post opens with what our AI found after the report", async ({ page }) => {
   await open(page, "PostCase AI both times");
   await expect(page.locator("aside h2")).toHaveText(["What our AI found after the report", "What our AI found when it went up", "Your call"]);

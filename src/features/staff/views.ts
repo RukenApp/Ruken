@@ -166,10 +166,12 @@ export type ReportedPost = {
   owner: boolean;
   /** Staff can lock a post that could harm a child. */
   locks: boolean;
-  /** Staff took it down. The Owner alone can still read it, to report it, and there is nothing left to decide. */
+  /** Staff took it down, so there is nothing left to decide. While nobody can lock a post the Owner alone reads it, to report it. After that staff can still lock it. */
   down?: boolean;
   reports: { reason: "not_for_kids" | "hateful" | "scam" | "private_info" | "other"; note: string | null; at: string }[];
 };
+/** A post with nothing left to read: it was deleted after staff took it down, or it is locked and the Owner's alone. It says nothing of who wrote it. */
+export type GonePost = Pick<ReportedPost, "kind" | "id" | "owner"> & { gone: "deleted" | "locked" };
 
 /**
  * What the buttons beside it do: take a post down, which the Owner can still read then, nothing to one that is hidden, or take down what
@@ -179,5 +181,5 @@ export type Beside = "post" | "hidden" | "label" | "link" | "other";
 const HARM = { post: ["openPost", "postOwner"], hidden: ["hiddenPost", "hiddenOwner"], label: ["openLabel", "labelOwner"], link: ["link", "linkOwner"], other: ["onlyTell", "onlyReport"] } as const;
 /** What to do about words that could harm a child while nobody can lock them. The Owner has nobody to tell. */
 export const harmOfPost = (harm: StaffWords["held"]["harm"], { owner }: { owner: boolean }, beside: Beside = "post") => harm[HARM[beside][owner ? 1 : 0]];
-/** Where the Owner finds a post, also once staff took it down. That of a private message tells which one it is, and opens only while it is up and reported. */
+/** Where a post opens, also once staff took it down: for the Owner alone while nobody can lock one. That of a private message tells which one it is, and opens only while it is up and reported. */
 export const postAddress = ({ kind, id }: { kind: PostKind | "message"; id: string }) => "/staff/reports/" + (kind === "message" ? "help/" : `post/${kind}/`) + id;

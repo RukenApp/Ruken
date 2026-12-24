@@ -131,19 +131,25 @@
       <Tile title={view.down ? w.held.harm.downTitle : view.own ? w.notCall : w.call}>
         {#if phase === "decided" || phase === "locked" || phase === "waits" || phase === "conflict"}
           <p role="status" tabindex="-1" bind:this={said}>{phase === "conflict" ? w.conflict : phase === "locked" ? view.owner ? w.held.lockedOwner : w.held.locked : phase === "waits" ? view.owner ? w.held.lockWaitsOwner : w.held.lockWaits : hidden ? w.removed : w.left}</p>
-          <Button wide onclick={() => visit("/staff/reports")}>{w.reports}</Button>
-        {:else if view.down}
+          <!-- Its page says which it is by now: locked, or deleted by its writer. -->
+          {#if view.down && phase === "conflict"}<Button wide onclick={() => visit(postAddress(view))}>{w.again}</Button>
+          {:else}<Button wide onclick={() => visit("/staff/reports")}>{w.reports}</Button>{/if}
+        {:else if view.down && !view.locks}
           <p>{w.held.harm.down}</p>
           <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The tip line's own site. -->
           <a href={TIP_LINE.address} target="_blank" rel="noopener noreferrer">{w.childSafety.go}</a>
           <small>{w.childSafety.newTab}</small>
         {:else if view.own}<p>{w.own[view.own]}</p>
+        {:else if view.down && !says}<p>{w.held.harm.downStars}</p>
         {:else}
+          {#if view.down}<p>{view.owner ? w.held.harm.downLockOwner : w.held.harm.downLock}</p>{/if}
           {#if warned}<HarmLine id={warned} owner={view.owner} beside="post" address={postAddress(view)} />{/if}
           {#if !taking && phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? w.shell.limited : w.failed} />{/if}
           {#if says && view.locks}<LockButton state={!busy ? "rest" : active === "lock" ? "busy" : "disabled"} onclick={openLock} />{/if}
-          <Button wide aria-describedby={warned} variant={lead === "leave" ? "main" : "quiet"} state={!busy ? "rest" : active === "take-down" || active === "lock" ? "disabled" : "busy"} onclick={() => decide("leave-up")}>{w.leave}</Button>
-          <Button wide aria-describedby={warned} variant={lead === "down" ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={openTakeDown}>{w.down}</Button>
+          {#if !view.down}
+            <Button wide aria-describedby={warned} variant={lead === "leave" ? "main" : "quiet"} state={!busy ? "rest" : active === "take-down" || active === "lock" ? "disabled" : "busy"} onclick={() => decide("leave-up")}>{w.leave}</Button>
+            <Button wide aria-describedby={warned} variant={lead === "down" ? "main" : "quiet"} state={busy ? "disabled" : "rest"} onclick={openTakeDown}>{w.down}</Button>
+          {/if}
         {/if}
       </Tile>
     </div>
@@ -162,7 +168,7 @@
       </Card>
     {/if}
     {#if locking}
-      <ReasonCard title={w.held.locking} lines={[w.held.post(view.writer), w.held.lockPost, view.owner ? w.held.lockNextOwner : w.held.lockNext]} go={w.held.lockYes} onpick={lock} onclose={closeLock} />
+      <ReasonCard title={w.held.locking} lines={[w.held.post(view.writer), view.down ? w.held.lockDown : w.held.lockPost, view.owner ? w.held.lockNextOwner : w.held.lockNext]} go={w.held.lockYes} onpick={lock} onclose={closeLock} />
     {/if}
     {#if language}<LanguagePicker bind:open={language} />{/if}
   {/snippet}

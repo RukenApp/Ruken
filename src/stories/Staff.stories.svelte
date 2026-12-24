@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, StaffShell, type AskAiSample, type DeskView, type Shell, PostCase, type ReportedPost, ToCheck, CaseScreen, ListingCase, type Listing, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
+  import { Desk, StaffShell, type AskAiSample, type DeskView, type Shell, PostCase, PostGone, type ReportedPost, ToCheck, CaseScreen, ListingCase, type Listing, ReportsList, ReportCase, PageCase, type ReportedPage, type ReportQueue, type Queue, type Review, type Reported } from "../features/staff/staff.browser.ts";
   import wide from "./clips/wide.mp4";
   import poster from "./clips/ladder/wide/poster.jpg";
   import shot from "../../tests/support/sample-game/0.jpg";
@@ -215,6 +215,14 @@
 <Story asChild name="PostCase no lock yet"><PostCase onback={() => {}} view={{ ...post, locks: false }} /></Story>
 <Story asChild name="PostCase no lock yet, owner"><PostCase onback={() => {}} view={{ ...post, owner: true, locks: false }} /></Story>
 <Story asChild name="PostCase taken down, owner"><PostCase onback={() => {}} view={{ ...post, owner: true, locks: false, down: true, reports: [] }} /></Story>
+<Story asChild name="PostCase taken down, with a lock"><PostCase onback={() => {}} view={{ ...post, down: true, reports: [] }} /></Story>
+<Story asChild name="PostCase taken down, with a lock, owner"><PostCase onback={() => {}} view={{ ...post, owner: true, down: true, reports: [] }} /></Story>
+<Story asChild name="PostCase taken down, own"><PostCase onback={() => {}} view={{ ...post, own: "reported", down: true, reports: [] }} /></Story>
+<Story asChild name="PostCase taken down, only stars"><PostCase onback={() => {}} view={{ ...post, words: null, down: true, reports: [] }} /></Story>
+<Story asChild name="PostGone locked"><PostGone onback={() => {}} view={{ kind: "review", id: "sample", owner: false, gone: "locked" }} /></Story>
+<Story asChild name="PostGone locked, owner"><PostGone onback={() => {}} view={{ kind: "review", id: "sample", owner: true, gone: "locked" }} /></Story>
+<Story asChild name="PostGone deleted"><PostGone onback={() => {}} view={{ kind: "talk", id: "sample", owner: false, gone: "deleted" }} /></Story>
+<Story asChild name="PostGone deleted, owner"><PostGone onback={() => {}} view={{ kind: "talk", id: "sample", owner: true, gone: "deleted" }} /></Story>
 <Story asChild name="PostCase take down, no lock yet"><PostCase onback={() => {}} view={{ ...post, locks: false }} confirmDown /></Story>
 <Story asChild name="PostCase lock"><PostCase onback={() => {}} view={post} confirmLock /></Story>
 {#snippet desk(view: Shell, more: Partial<DeskView> = {}, asked?: AskAiSample)}<StaffShell {view} current="desk"><Desk {view} desk={{ ...calm, ...more }} {asked} /></StaffShell>{/snippet}
