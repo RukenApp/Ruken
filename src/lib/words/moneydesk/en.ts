@@ -103,6 +103,7 @@ export const words = {
     title: (month: string) => `Close ${month}`, waits: (day: string) => `Statements go final once these agree, from ${day}.`, done: (day: string) => `Closed on ${day}. Statements are final.`,
     early: (month: string, day: string) => `${month} can go final from ${day}.`, first: (month: string) => `${month} isn't final yet. Close it first.`, days: (month: string) => `We're still adding up ${month}'s play.`,
     check: "Check it against Coinflow", again: "Check again", checking: "Checking…", checked: (when: string) => `Checked ${when}`, none: "Not checked yet", old: "This check is too old. Check again before you close.", down: "Couldn't reach Coinflow. Try again.",
+    moved: "Money moved while we checked. Try again in a minute.",
     ours: "Our books", theirs: "Coinflow", came: (amount: string) => `${amount} in`, holds: (amount: string) => `Coinflow holds ${amount}`, should: (amount: string) => `Our books say it holds ${amount}`,
     agrees: "Everything matches.", differs: "These don't match. Fix them first.", less: (amount: string) => `${amount} less than our books`, more: (amount: string) => `${amount} more than our books`,
     differ: {

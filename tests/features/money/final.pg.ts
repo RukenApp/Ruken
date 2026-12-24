@@ -181,12 +181,12 @@ describe("checking a month", () => {
 
     it("can't say, and writes no difference, when it happens both times", async () => {
       const sales = moving((_, now) => books.charge(now));
-      expect(await check(0, sales.says)).toEqual({ problem: "down" });
+      expect(await check(0, sales.says)).toEqual({ problem: "moved" });
       const posted = moving(async () => {
         await books.charge("2027-04-09T18:00:00Z");
         await post();
       });
-      expect(await check(0, posted.says)).toEqual({ problem: "down" });
+      expect(await check(0, posted.says)).toEqual({ problem: "moved" });
       expect([sales.times(), posted.times(), await db.monthCheck.count()]).toEqual([2, 2, 0]);
       expect(await found()).toMatchObject({ agrees: true });
     });
