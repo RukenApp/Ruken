@@ -12,13 +12,13 @@ export interface WantedShare {
 /**
  * `person`: someone can't be added. It never says who or why, so it tells nobody that they were blocked, or that an account is on
  * hold. `open`: the open ask or the agreed shares aren't the ones the asker knew of. `missing`: the asker makes no games. `leaving`:
- * someone who shares is closing their account, so nobody can get their yes. `wait`: someone said no and can't be asked again yet. `fresh`:
- * too many new people in one day.
+ * someone who shares is closing their account, so nobody can get their yes. `wait`: someone said no and can't be asked again yet. `today`:
+ * someone was asked today already and didn't answer. `fresh`: too many new people in one day.
  */
-export type AskProblem = SplitProblem | "person" | "open" | "missing" | "leaving" | "wait" | "fresh";
-/** What asking came to. A `wait` says who said no and the day they can be asked again, and `open` names the ask to look at first. */
-export type AskAnswer = { asked: string } | { problem: Exclude<AskProblem, "wait" | "open"> } | { problem: "open"; id: string | null }
-  | { problem: "wait"; names: (string | null)[]; from: Day };
+export type AskProblem = SplitProblem | "person" | "open" | "missing" | "leaving" | "wait" | "today" | "fresh";
+/** What asking came to. A `wait` says who said no and the day they can be asked again, `today` who has to wait until tomorrow, and `open` names the ask to look at first. */
+export type AskAnswer = { asked: string } | { problem: Exclude<AskProblem, "wait" | "today" | "open"> } | { problem: "open"; id: string | null }
+  | { problem: "wait"; names: (string | null)[]; from: Day } | { problem: "today"; names: (string | null)[] };
 
 /** How many people who don't share yet one maker can ask in a day. */
 export const FRESH_A_DAY = 5;
@@ -37,7 +37,7 @@ export type ShareAskNow = "open" | "agreed" | "taken_back" | "missing" | "over" 
  * The UTC day the live Privacy page first said `Who shares your studio's money`, as "2027-01-31". Null until it does, and that is the
  * one gate for asking, the public page and the line itself. Set it only with the owner's yes, in the commit that moves
  * `PRIVACY_CHANGED` to that day and `OWNER_READ` to the time of the yes. A test holds them together.
- * The line says "who said yes", and a no is kept for up to 8 days too. So it has to say that first, and the owner reads it before this has a day.
+ * The line says "who said yes", and a no is kept too, while its ask is open and until the 8th day after it. So it has to say that first, and the owner reads it before this has a day.
  */
 export const SHARES_SINCE: string | null = null;
 /**
@@ -78,7 +78,7 @@ export interface ShareAskView {
   /** The asker's Ruken address. */
   handle: string | null;
   yours: boolean;
-  /** The reader is 18, so the public page can show their name. */
+  /** The reader is 18, or was when they said yes, so the public page can show their name. */
   adult: boolean;
   seen: PageSeen;
   /** Someone in it is closing their account, so it can't finish. */

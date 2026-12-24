@@ -95,12 +95,13 @@ async function question(userId: string, studioUserId: string, says: string) {
   await db.statementQuestion.create({ data: { statementId, lineKey: "fans", userId, says, askedAt: at } });
 }
 
-async function payout({ id: userId }: { id: string }, state: PayoutState) {
+/** One payout, on a list of its own, or on a list that is there already: a month has one list at a time. */
+async function payout({ id: userId }: { id: string }, state: PayoutState, listId?: string) {
   const asked = state === "ready" || state === "left_out";
-  const run = await db.payRun.create({ data: { kind: "makers", period: "2027-02", state: "approved", askId: "ask", count: 1, totalCents: 4200n, listHash: "h",
+  const run = listId ? { id: listId } : await db.payRun.create({ data: { kind: "makers", period: "2027-02", state: "approved", askId: "ask", count: 1, totalCents: 4200n, listHash: "h",
     startsOn: new Date("2027-03-15"), createdById: "staff", createdAt: at } });
   return db.payout.create({ data: { runId: run.id, userId, wayId: "way-" + userId, cents: 4200, sentCents: asked ? null : 4200, state,
-    providerId: asked || state === "sending" ? null : "sent-" + run.id, createdAt: at } });
+    providerId: asked || state === "sending" ? null : "sent-" + userId, createdAt: at } });
 }
 /** An ask to share a studio's money. One that everyone agreed to has its split, from March. */
 async function shares(studioUserId: string, percents: Record<string, number>, state: "open" | "agreed" = "agreed", fromPeriod = "2027-03") {
@@ -427,6 +428,7 @@ describe("payouts", () => {
     const [one, paid, no] = [await maker(), await maker(), await maker()], { runId } = await payout(one, "ready");
     for (const [{ id: userId }, state, answer] of [[paid, "sent", "sent:first"], [no, "failed", "refused:bank"]] as const)
       await db.payout.create({ data: { runId, userId, wayId: "way-" + userId, cents: 100, sentCents: 100, state, createdAt: at, sendingAt: at, sentAt: state === "sent" ? at : null,
+        providerId: state === "sent" ? "sent-" + userId : null,
         endedAt: state === "failed" ? new Date(+at + 2) : null, calls: { create: [{ what: "send", answer: "asking", at }, { what: "send", answer, at: new Date(+at + 1) }] } } });
     await refuse(one);
     await due(one);
@@ -490,7 +492,7 @@ describe("while money is off", () => {
     expect([await whole(one), await lastDays()]).toEqual([GONE, []]);
   }, 60_000);
 
-  it("still takes back the open asks that name them, with everyone's answers, and deletes their ways and questions", async () => {
+  it("still takes back the open asks that name them, with their answers and with all of their own asks', and deletes their ways and questions", async () => {
     const one = await maker(), other = await maker(), third = await maker();
     const old = await shares(other.id, { [other.id]: 60, [one.id]: 40 });
     const theirs = await shares(one.id, { [one.id]: 50, [third.id]: 50 }, "open"), names = await shares(other.id, { [other.id]: 60, [one.id]: 0, [third.id]: 40 }, "open");
@@ -499,7 +501,7 @@ describe("while money is off", () => {
     await due(one);
     expect(await purge(off())).toBe(1);
     expect(await whole(one)).toEqual(GONE);
-    expect([await askOf(theirs), await askOf(names), await askOf(apart), await askOf(old)]).toEqual([["taken_back", true, 0], ["taken_back", true, 0], ["open", false, 2], ["agreed", true, 2]]);
+    expect([await askOf(theirs), await askOf(names), await askOf(apart), await askOf(old)]).toEqual([["taken_back", true, 0], ["taken_back", true, 2], ["open", false, 2], ["agreed", true, 2]]);
     expect(await db.splitShare.count({ where: { userId: one.id } })).toBe(1);
     expect((await db.statementQuestion.findMany()).map(({ userId }) => userId)).toEqual([other.id]);
     expect((await db.payoutWay.findMany({ select: { userId: true } })).map(({ userId }) => userId).sort()).toEqual([other.id, third.id].sort());
@@ -562,7 +564,7 @@ describe("at the same moment as someone else", () => {
       await tx.moneyIn.create({ data: moneyIn(one) });
       ask = (await tx.shareAsk.create({ data: { studioUserId: other.id, askedAt: at, parts: { create: [{ userId: other.id, percent: 60 }, { userId: one.id, percent: 40 }] } } })).id;
     })).toBe(1);
-    expect([await whole(one), await askOf(ask), await db.moneyIn.count()]).toEqual([GONE, ["taken_back", true, 0], 1]);
+    expect([await whole(one), await askOf(ask), await db.moneyIn.count()]).toEqual([GONE, ["taken_back", true, 1], 1]);
   }, 60_000);
 
   it.each(ASKS)("the %s ask: the last yes to a share of theirs holds the ask, and their share then stays, with no deadlock", async when => {
@@ -591,14 +593,16 @@ describe("at the same moment as someone else", () => {
 
   it("the hourly job comes to the pay of several who go, with no deadlock", async () => {
     const ids: string[] = [];
+    let list: string | undefined;
     for (let n = 0; n < 4; n++) {
-      const one = await leaver();
-      ids.push((await payout(one, "ready")).id);
+      const one = await leaver(), { id, runId } = await payout(one, "ready", list);
+      ids.push(id);
+      list = runId;
       await requestDeletion({ prisma: db, clock }, one.id);
     }
     clock.advance(15 * DAY);
     const [gone] = await Promise.all([purge(), ...ids.map(id => asRequest(db, () => setAside(id, clock)))]);
-    expect([gone, await db.payout.count({ where: { state: "left_out" } }), await db.payRun.count({ where: { state: "stopped" } }), await db.payoutWay.count()]).toEqual([4, 4, 4, 0]);
+    expect([gone, await db.payout.count({ where: { state: "left_out" } }), await db.payRun.count({ where: { state: "stopped" } }), await db.payoutWay.count()]).toEqual([4, 4, 1, 0]);
   }, 60_000);
 
   it("another run of the purge", async () => {

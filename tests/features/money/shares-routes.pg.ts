@@ -172,7 +172,7 @@ it("ends an ask when someone in it closes their account, and tells the maker and
   expect(await ended()).toEqual([false]);
   const { closeMoney } = leavers(true, undefined, db);
   expect(await db.$transaction(tx => closeMoney(tx, other))).toBe(true);
-  expect(await db.shareAsk.findUnique({ where: { id: first }, include: { parts: true } })).toMatchObject({ state: "taken_back", parts: [] });
+  expect(await db.shareAsk.findUnique({ where: { id: first }, include: { parts: true } })).toMatchObject({ state: "taken_back", parts: [{ userId: studio, answer: "yes" }, { userId: third, answer: "yes" }] });
   expect([await ended(), await money(other), await money(third)]).toEqual([[true], none, none]);
   expect([await askPage(first, other), await askPage(first, third)]).toEqual([404, 404]);
   expect(await askPage(first, studio)).toMatchObject({ ask: { state: "taken_back", people: [] } });

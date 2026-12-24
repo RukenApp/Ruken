@@ -13,8 +13,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   await mendReturns(locals.root.files);
   await clearCases(locals.root.files);
   const removed = await sweepCommands();
-  // Who was asked for shares, and said no, in an ask that was taken back, once that counts for nothing any more.
-  await forgetAsks();
+  // Who was asked for shares, and said no, in an ask that was taken back, once that counts for nothing any more. The next hour tries again.
+  await forgetAsks().catch(error => console.error("shares:forget", error instanceof Error ? error.name : typeof error));
   // Refunds whose answer was lost. Last, so one that still has none stops nothing else.
   await finishRefunds(refundsOf(locals.root));
   return Response.json({ removed }, { headers: noStore });

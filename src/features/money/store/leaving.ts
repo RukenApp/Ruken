@@ -135,14 +135,15 @@ export async function lastPayOf(on: boolean, userId: string, clock: Clock = syst
 }
 
 /**
- * Takes back every open ask that is theirs or names them, with everyone's answers, because it can never get its last yes. An answer holds
- * the ask's row. So this waits for that row before it reads the state, and an ask that was agreed meanwhile stays. The maker may have no part.
+ * Takes back every open ask that is theirs or names them, because it can never get its last yes. Their part goes, and in an ask of their
+ * own everyone's. In someone else's the others' answers still count for a while: `forgetAsks()` deletes those. An answer holds the ask's
+ * row. So this waits for that row before it reads the state, and an ask that was agreed meanwhile stays. The maker may have no part.
  */
 async function endAsks(tx: LedgerTx, userId: string, endedAt: Date) {
   const asks = await tx.$queryRaw<{ id: string }[]>`SELECT a."id" FROM "ShareAsk" a WHERE a."state" = 'open' AND (a."studioUserId" = ${userId}
     OR EXISTS (SELECT 1 FROM "SharePart" p WHERE p."askId" = a."id" AND p."userId" = ${userId})) ORDER BY a."id" FOR UPDATE OF a`;
   const ids = asks.map(({ id }) => id);
-  await tx.sharePart.deleteMany({ where: { askId: { in: ids } } });
+  await tx.sharePart.deleteMany({ where: { askId: { in: ids }, OR: [{ userId }, { ask: { studioUserId: userId } }] } });
   await tx.shareAsk.updateMany({ where: { id: { in: ids } }, data: { state: "taken_back", endedAt } });
 }
 

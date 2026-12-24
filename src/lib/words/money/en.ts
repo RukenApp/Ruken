@@ -44,7 +44,7 @@ export const words = {
     year: (studio: string) => `${studio} this year`, upTo: (month: string) => `Up to ${month}`,
     open: (studio: string) => `Anyone can see how ${studio}'s money is shared, but never how much.`, openGo: "See that page",
     // While the maker is under 18.
-    openFriends: (studio: string) => `Only ${studio}'s friends can see how its money is shared, but never how much.`,
+    openFriends: (studio: string) => `For now, only ${studio}'s friends can see how its money is shared, but never how much.`,
   },
   /** One card on top, and only the person themselves and staff ever see it. The keys are what `payState()` answers. */
   pay: {
@@ -151,11 +151,11 @@ export const words = {
     wants: (name: string) => `${name} wants to change shares`, wantsLine: "Everyone has to say yes", look: "Look at it", saidYes: "You said yes", saidNo: "You said no",
     // For whoever asked. It never says which of the two it was, or why someone can't be in it.
     ended: "Your last ask is over. It changed nothing. An ask ends when you take it back, or when someone in it can't be asked any more.",
-    // Who can see what on the public page. Only friends can, while the maker is under 18, and it isn't there before a game is out.
+    // Who can see what on the public page. Only friends can, while the maker is under 18, and it isn't there without a game out and the maker's page up.
     seen: {
-      anyone: "Anyone", friends: (studio: string) => `Only ${studio}'s friends`, each: "each person's share", named: "your name and your share", share: "your share",
+      anyone: "Anyone", friends: (studio: string) => `For now, only ${studio}'s friends`, each: "each person's share", named: "your name and your share", share: "your share",
       now: (who: string, what: string, studio: string) => `${who} can see ${what} on ${studio}'s money page, but never how much.`,
-      later: (who: string, what: string, studio: string) => `${studio} gets a money page when a game is out. ${who} can see ${what} there, but never how much.`,
+      later: (who: string, what: string, studio: string) => `${studio} gets a money page once a game is out and its own page is up. ${who} can see ${what} there, but never how much.`,
       // For someone under 18 who is asked.
       member: `You show there as "${teamMember}", not by name.`,
     },
@@ -179,6 +179,7 @@ export const words = {
       full: (most: number) => `Up to ${most} people can share a studio's money.`, same: "These are the shares now. Change one first.",
       open: "Something changed with your last ask. Look at it first.", many: "You've changed shares a lot this hour. Wait a little, then try again.",
       wait: (names: string, day: string) => `${names} said no. You can ask again on ${day}.`,
+      today: (names: string) => `You already asked ${names} today. You can ask again tomorrow.`,
       fresh: (most: number) => `You can ask ${most} new people a day. Take someone out, or ask tomorrow.`,
       leaving: "Someone who shares is closing their account, so the shares can't change yet. Try again in two weeks.",
       over: "This ask is over, so your answer can't change.", changed: "Someone just changed their answer. Look again before you ask again.",
@@ -278,7 +279,7 @@ export const words = {
     title: (studio: string) => `How ${studio}'s money is shared`, address: (handle: string) => `ruken.io/@${handle}/money`,
     line: (address: string) => `Anyone can see this page at ${address}. Every studio with a game out has one. It shows shares, never amounts.`,
     // While the maker is under 18.
-    lineFriends: (studio: string, address: string) => `Only ${studio}'s friends can see this page at ${address}. Every studio with a game out has one. It shows shares, never amounts.`,
+    lineFriends: (studio: string, address: string) => `For now, only ${studio}'s friends can see this page at ${address}. Every studio with a game out has one. It shows shares, never amounts.`,
     today: `${nobodyPays} This is how it works from launch.`,
     extra: "When you buy an extra", fees: feesFirst, ruken: "Ruken",
     play: "When members play", playLine: "Half of every membership goes into the makers' pool. Each member's part goes to the games they played, by how long they played each one.",

@@ -60,10 +60,27 @@ async function sharingWith(tx: Reads, userId: string, others: readonly string[],
   return others.filter(other => together.some(people => people.includes(other)));
 }
 
+/** Those in an ask who don't share the studio's money yet. */
+async function freshIn(tx: Reads, makerUserId: string, parts: readonly { userId: string }[], now: Date): Promise<string[]> {
+  const sharing = await sharersOf(tx, makerUserId, now);
+  return parts.map(({ userId }) => userId).filter(userId => userId !== makerUserId && !sharing.includes(userId));
+}
+/**
+ * The pages of those a maker may ask. Someone new is here and not on hold, with their page up and no block between the two. Under 18
+ * they are also a friend, or share money with the maker. `sharing` may be asked whatever has changed since.
+ */
+async function askable(tx: Reads, makerUserId: string, which: Prisma.MakerPageWhereInput, sharing: readonly string[], now: Date, clock: Clock): Promise<{ handle: string; userId: string }[]> {
+  const pages = await tx.makerPage.findMany({ select: { handle: true, userId: true, user: { select: { adultOn: true, ...friendsWith(makerUserId) } } }, where: { AND: [which, {
+    OR: [{ userId: { in: [...sharing] } }, { listed: true, userId: { not: CUSTODIAN }, user: { status: "active", holds: { none: heldAt(now) }, ...notApart(makerUserId) } }],
+  }] } });
+  const young = pages.filter(({ userId, user }) => !sharing.includes(userId) && !isAdultOn(user.adultOn, clock) && !isFriend(user)).map(({ userId }) => userId);
+  const known = young.length ? await sharingWith(tx, makerUserId, young, splitStarts(now.getTime())) : [];
+  return pages.filter(({ userId }) => !young.includes(userId) || known.includes(userId));
+}
+
 /** Whether a block stands between the maker and someone in their ask who doesn't share the studio's money yet. Such an ask is over. */
 async function apart(tx: Reads, makerUserId: string, parts: readonly { userId: string }[], now: Date): Promise<boolean> {
-  const sharing = await sharersOf(tx, makerUserId, now);
-  const fresh = parts.map(({ userId }) => userId).filter(userId => userId !== makerUserId && !sharing.includes(userId));
+  const fresh = await freshIn(tx, makerUserId, parts, now);
   return !!await tx.personLimit.count({ where: { kind: "block", OR: [{ userId: makerUserId, otherId: { in: fresh } }, { userId: { in: fresh }, otherId: makerUserId }] } });
 }
 
@@ -99,6 +116,8 @@ export async function splitsOf(makers: readonly string[], db: Reads = prisma(), 
  * friend, or by someone they share money with. `instead` is the open ask that the maker changes: it is taken back once nothing is wrong
  * with the new one, so there is never a moment with neither. `agreed` is the ask the newest agreed shares came from, as the maker's
  * page knew it. Left out, it isn't looked at.
+ *
+ * Someone who didn't answer an ask of today that is over can be asked again tomorrow.
  */
 export function askForShares(makerUserId: string, wanted: readonly WantedShare[], clock: Clock = systemClock, instead: string | null = null, agreed?: string | null): Promise<AskAnswer> {
   if (wanted.length > MOST_PEOPLE) return Promise.resolve({ problem: "too-many" });
@@ -109,17 +128,12 @@ export function askForShares(makerUserId: string, wanted: readonly WantedShare[]
     if (!await tx.user.count({ where: { id: makerUserId, status: "active", games: makes } })) return { problem: "missing" };
     // An answer holds this row, so whatever it makes of the ask is there to read once the lock is ours.
     await tx.$queryRaw`SELECT id FROM "ShareAsk" WHERE "studioUserId" = ${makerUserId} AND state = 'open' FOR UPDATE`;
-    const open = await tx.shareAsk.findFirst({ where: { studioUserId: makerUserId, state: "open" }, select: { id: true } });
+    const open = await tx.shareAsk.findFirst({ where: { studioUserId: makerUserId, state: "open" }, select: { id: true, parts: { select: { userId: true } } } });
     const newest = await newestAgreed(makerUserId, tx), changed = agreed !== undefined && newest !== agreed;
     if ((open?.id ?? null) !== instead || changed) return { problem: "open", id: open?.id ?? (changed ? newest : instead ?? newest) };
     const month = splitStarts(now.getTime()), splits = await splitsOf([makerUserId], tx), old = splits(makerUserId, month), sharing = [makerUserId, ...old.map(({ userId }) => userId)];
-    const pages = await tx.makerPage.findMany({ select: { handle: true, userId: true, user: { select: { adultOn: true, ...friendsWith(makerUserId) } } }, where: {
-      handle: { in: lines.flatMap(({ handle }) => handle === null ? [] : [handle]) },
-      OR: [{ userId: { in: sharing } }, { listed: true, userId: { not: CUSTODIAN }, user: { status: "active", holds: { none: heldAt(now) }, ...notApart(makerUserId) } }],
-    } });
-    const young = pages.filter(({ userId, user }) => !sharing.includes(userId) && !isAdultOn(user.adultOn, clock) && !isFriend(user)).map(({ userId }) => userId);
-    const known = young.length ? await sharingWith(tx, makerUserId, young, month) : [];
-    const byHandle = new Map(pages.filter(({ userId }) => !young.includes(userId) || known.includes(userId)).map(({ handle, userId }) => [handle, userId]));
+    const pages = await askable(tx, makerUserId, { handle: { in: lines.flatMap(({ handle }) => handle === null ? [] : [handle]) } }, sharing, now, clock);
+    const byHandle = new Map(pages.map(({ handle, userId }) => [handle, userId]));
     const next = lines.flatMap(({ handle, percent }) => {
       const userId = handle === null ? makerUserId : byHandle.get(handle);
       return userId ? [{ userId, percent }] : [];
@@ -134,9 +148,13 @@ export function askForShares(makerUserId: string, wanted: readonly WantedShare[]
       .filter(no => againFrom([no], sharing, now));
     const from = againFrom(noes, sharing, now);
     if (from) return { problem: "wait", names: [...called(noes.map(({ user }) => user)).values()], from };
+    const today = await tx.shareAsk.findMany({ where: { studioUserId: makerUserId, askedAt: { gte: startOf(chicagoDayOf(now.getTime())) } }, select: { askedAt: true, parts: { select: { userId: true, answer: true } } } });
+    // Someone in the open ask still has that one to answer, and the new one takes its place.
+    const said = today.flatMap(({ parts }) => parts).filter(({ userId }) => ids.includes(userId) && !open?.parts.some(part => part.userId === userId));
+    const silent = said.map(({ userId }) => userId).filter(id => said.every(({ userId, answer }) => userId !== id || !answer));
+    if (silent.length) return { problem: "today", names: [...called(await tx.user.findMany({ where: { id: { in: silent } }, select: named })).values()] };
     const fresh = new Set(asked.filter(({ had }) => !had).map(({ userId }) => userId));
     if (fresh.size) {
-      const today = await tx.shareAsk.findMany({ where: { studioUserId: makerUserId, askedAt: { gte: startOf(chicagoDayOf(now.getTime())) } }, select: { askedAt: true, parts: { select: { userId: true } } } });
       for (const { askedAt, parts } of today) {
         // Someone who said yes since was new when they were asked.
         const then = splits(makerUserId, splitStarts(askedAt.getTime()), askedAt);
@@ -201,6 +219,12 @@ export async function answerShares(askId: string, userId: string, reply: ShareRe
         return "taken_back";
       }
       if (isStuck(studio, parts)) return "stuck";
+      // Someone new who couldn't be asked now can't be asked again either.
+      const fresh = await freshIn(tx, studioUserId, parts, now);
+      if ((await askable(tx, studioUserId, { userId: { in: fresh } }, [], now, clock)).length < fresh.length) {
+        await takeBack(tx, askId, now);
+        return "over";
+      }
       if (seen && seen.join() !== parts.toSorted(bySize).map(({ answer }) => heard(answer, true)).join()) return "changed";
       if (againFrom(parts, await sharersOf(tx, studioUserId, now), now)) return "wait";
       await tx.sharePart.updateMany({ where: { askId, userId: { not: userId } }, data: { answer: null, answeredAt: null } });
@@ -241,6 +265,9 @@ function called(people: Iterable<Named>): Map<string, string | null> {
 /** The same of these people, by their ids. */
 export const namesOf = async (ids: readonly string[]) => called((await peopleOf(ids)).values());
 
+/** Whether someone was 18 on the day of their yes. Before that they were told that their name won't show, so it doesn't until they say yes to that too. */
+const saidAsAdult = (adultOn: Date | null, answeredAt: Date) => adultOn !== null && adultOn.toISOString().slice(0, 10) <= chicagoDayOf(answeredAt.getTime());
+
 /** Who an ask is there for: whoever asked, and everyone in it until it is taken back. */
 const isIn = (userId: string) => ({ OR: [{ studioUserId: userId }, { state: { not: "taken_back" }, parts: { some: { userId } } }] }) satisfies Prisma.ShareAskWhereInput;
 /** Someone in it is closing their account, so they can't say yes, and a yes of theirs from before would name someone who goes. */
@@ -265,11 +292,11 @@ export async function shareAskFor(askId: string, viewerId: string, clock: Clock 
   const { studioUserId: maker, split } = ask, yours = maker === viewerId, open = ask.state === "open", parts = ask.state === "taken_back" ? [] : ask.parts;
   const from = split ? toMonth(split.fromPeriod) : splitStarts(clock.epochMs());
   const had = new Map((await splitsOf([maker]))(maker, from, split?.at).map(({ userId, percent }) => [userId, percent]));
-  const month = monthOf(clock.epochMs()), names = called([ask.studio, ...parts.map(({ user }) => user)]);
+  const month = monthOf(clock.epochMs()), names = called([ask.studio, ...parts.map(({ user }) => user)]), own = parts.find(({ userId }) => userId === viewerId);
   // Until the month a newer split starts in, these still count.
   const replaced = !!split && !!await prisma().splitVersion.count({ where: { studioUserId: maker, at: { gt: split.at }, fromPeriod: { lte: from > month ? from : month } } });
   return { id: ask.id, state: ask.state, asker: names.get(maker) ?? null, handle: handleOf(ask.studio), yours, replaced, from,
-    adult: isAdultOn(parts.find(({ userId }) => userId === viewerId)?.user.adultOn ?? null, clock), seen: await pageSeen(maker, clock),
+    adult: own?.answer === "yes" ? saidAsAdult(own.user.adultOn, own.answeredAt!) : isAdultOn(own?.user.adultOn ?? null, clock), seen: await pageSeen(maker, clock),
     stuck: open && isStuck(ask.studio, parts), again: open && yours ? againFrom(parts, [...had.keys()], new Date(clock.epochMs())) : null, people: parts.toSorted(bySize).map(({ userId, percent, answer }) => ({
     name: names.get(userId) ?? null, you: userId === viewerId, asker: userId === maker, had: had.get(userId) ?? 0, percent, says: heard(answer, yours || userId === viewerId),
   })) };
@@ -324,17 +351,22 @@ export async function shareForm(makerUserId: string, clock: Clock = systemClock)
   return { studio: names.get(makerUserId) ?? maker.name, lines, seen: await pageSeen(makerUserId, clock), instead: ask?.id ?? null, agreed: await newestAgreed(makerUserId) };
 }
 
-/** The other studios whose money someone shares, now or from next month on, and the open asks of others that name them. */
+/**
+ * The other studios whose money someone shares, now or from next month on, and the open asks of others that name them. An ask from
+ * someone with a block between the two is left out, unless they share that studio's money: then both still need a way to change it.
+ */
 export async function sharedWith(userId: string, clock: Clock = systemClock) {
   const db = prisma(), next = splitStarts(clock.epochMs()), month = monthOf(clock.epochMs());
   const ever = await db.splitVersion.findMany({ where: { studioUserId: { not: userId }, shares: { some: { userId } } }, distinct: ["studioUserId"], select: { studioUserId: true } });
   const makers = ever.map(({ studioUserId }) => studioUserId), splits = await splitsOf(makers);
   const asks = await db.sharePart.findMany({ where: { userId, ask: { state: "open", studioUserId: { not: userId } } }, orderBy: { ask: { askedAt: "asc" } },
     select: { askId: true, answer: true, ask: { select: { studio: { select: named } } } } });
-  const names = called(asks.map(({ ask }) => ask.studio));
+  const near = await db.user.findMany({ where: { id: { in: asks.map(({ ask }) => ask.studio.id) }, ...notApart(userId) }, select: { id: true } });
+  const shown = asks.filter(({ ask: { studio } }) => near.some(({ id }) => id === studio.id) || splits(studio.id, next).some(share => share.userId === userId));
+  const names = called(shown.map(({ ask }) => ask.studio));
   return {
     studios: makers.filter(maker => [month, next].some(at => splits(maker, at).some(share => share.userId === userId))),
-    asks: asks.map(({ askId, answer, ask: { studio } }) => ({ id: askId, asker: names.get(studio.id) ?? null, handle: handleOf(studio), answer })),
+    asks: shown.map(({ askId, answer, ask: { studio } }) => ({ id: askId, asker: names.get(studio.id) ?? null, handle: handleOf(studio), answer })),
   };
 }
 
@@ -363,7 +395,7 @@ const hasSplitPage = (clock: Clock) => ({ status: "active", makerPage: { listed:
 
 /**
  * A studio's shares as anyone may see them: percents and never an amount or an id. Null without a game out. A name is there only
- * for the maker, and for an adult whose page is up and who isn't blocked by the reader or blocking them. Whether the reader may see
+ * for the maker, and for someone who said yes to that at 18 or over, whose page is up and who isn't blocked by the reader or blocking them. Whether the reader may see
  * the maker at all is for the profile's own rules to say first.
  */
 export async function publicSplit(makerUserId: string, viewerId: string | null, clock: Clock = systemClock): Promise<PublicSplit | null> {
@@ -374,6 +406,7 @@ export async function publicSplit(makerUserId: string, viewerId: string | null, 
   const open = await db.user.findMany({ where: { id: { in: shares.map(({ userId }) => userId) }, status: "active", makerPage: { listed: true }, holds: { none: heldAt(now) },
     ...(viewerId !== null && { limitsGiven: { none: { otherId: viewerId, kind: "block" } }, limitsReceived: { none: { userId: viewerId, kind: "block" } } }),
   }, select: { ...named, adultOn: true } });
-  const names = called([maker, ...open.filter(({ adultOn }) => isAdultOn(adultOn, clock))]);
+  const yeses = await db.sharePart.findMany({ where: { userId: { in: open.map(({ id }) => id) }, answer: "yes", ask: { studioUserId: makerUserId, state: "agreed" } }, select: { userId: true, answeredAt: true } });
+  const names = called([maker, ...open.filter(({ id, adultOn }) => yeses.some(({ userId, answeredAt }) => userId === id && saidAsAdult(adultOn, answeredAt!)))]);
   return { studio: names.get(makerUserId) ?? maker.name, friends: !isAdultOn(maker.adultOn, clock), shares: shares.toSorted(bySize).map(({ userId, percent }) => ({ name: names.get(userId) ?? null, percent })) };
 }
