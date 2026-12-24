@@ -14,6 +14,7 @@ import { DELETE as signOut } from "../../src/routes/api/v1/me/key/+server.ts";
 
 import { createUser } from "../features/accounts/create-user.ts";
 import { pressBy } from "../support/press.ts";
+import { sendGame } from "../support/send-game.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
 import { TestClock } from "../support/test-clock.ts";
 import { createFakeLinkChecker } from "../../src/lib/server/link-check.ts";
@@ -923,9 +924,7 @@ it("refuses a reserved page address from the API and the CLI, and keeps one the 
   }
 }, 30000);
 
-/** The game waits for a check, as after `ruken send`, which has a test of its own. */
-const sendGame = (id: string) => db.prisma.game.update({ where: { id }, data: { state: "waiting", pendingSince: new Date(), oneLine: "Jump.", playsOn: "computer_only",
-  repoFullName: "maker/pond", ageRating: "age_3" } });
+const whole = { oneLine: "Jump.", playsOn: "computer_only", repoFullName: "maker/pond", ageRating: "age_3" };
 /** A person at Ruken accepts what waits, on the version they looked at. */
 async function accept(id: string, version: number) {
   const checker = await createUser(db.prisma);
@@ -971,7 +970,7 @@ it("makes an extra from the terminal and sends it until it is on sale, and only 
     expect(await picturesWith(`pictures/${publicId}/`, PLACE)).toEqual([]);
     expect(await cli(1, "take-off", "lily-pond", "frog-island")).toContain("This isn't here.");
     expect(await cli(1, "send", "lily-pond", "frog-island")).toContain("Send your game for a check first.");
-    await sendGame(gameId);
+    await sendGame(db.prisma, gameId, new Date(), whole);
     const waits = async () => (await db.prisma.extraDraft.findFirstOrThrow({ where: { gameId, state: "waiting" } })).id;
     expect(await cli(0, "send", "lily-pond", "frog-island")).toBe(`frog-island · ${levels} · Has a picture · Waiting for a check${says}\n${asked}`);
     await accept(await waits(), 1);
@@ -1036,7 +1035,7 @@ it("makes an achievement from the terminal and sends it until it is live, and re
     expect(await cli(1, "retire", "coin-cave", "gold-keeper")).toBe("Nobody can earn this one yet, so nothing was changed. Use remove to delete it.\n");
     expect(await cli(1, "retire", "coin-cave", "gold-keepr")).toBe("Your game has no achievement with that code, so nothing was changed.\n");
     await cli(0, "change", "coin-cave", "gold-keeper", "--name", "Coin keeper");
-    await sendGame(gameId);
+    await sendGame(db.prisma, gameId, new Date(), whole);
     expect(await cli(0, "send", "coin-cave", "coin-keeper")).toBe(`coin-keeper · Coin keeper · Not a secret · Waiting for a check\n  ${how}\n${asked}`);
     await accept((await db.prisma.achievementDraft.findFirstOrThrow({ where: { gameId, state: "waiting" } })).id, 1);
     const out = `coin-keeper · Coin keeper · Not a secret · Live\n  ${how}\n  New, so no number yet\n`;

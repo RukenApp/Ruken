@@ -190,6 +190,33 @@ it("tells its maker in their Studio inbox, once for each answer, with why it cam
   expect(await studioInboxCount(maker, clock)).toBe(0);
 }));
 
+it("tells a maker every answer, and never gives a deleted one the name of another with its code", () => inside(async () => {
+  const names = async () => (await forMaker(maker, { clock })).notices.flatMap(one => one.kind === "listing" ? [one.name] : []);
+  // Two changes and a new one each come back. Their maker deletes them, and the new one's code goes to another that gets in.
+  const { id: extraId, code } = await db.gameExtra.create({ data: { gameId, code: `level-${++made}`, kind: "keep", name: "Cave as it is", says: "One more level.",
+    priceCents: 199, position: 50, version: 1, acceptedAt: at } });
+  const out = await db.gameAchievement.create({ data: { gameId, code: `award-${++made}`, title: "Climb as it is", description: "Climb a tree.", position: 50 } });
+  const change = await extra({ extraId, code, name: "Rude cave", version: 2 }), other = await award({ achievementId: out.id, code: out.code, title: "Rude climb" });
+  const first = await extra({ name: "Rude pond" });
+  for (const [id, version] of [[change.id, 2], [other.id, 1], [first.id, 1]] as const) await decide(id, no(["rude"], undefined, version));
+  expect(await names()).toEqual(expect.arrayContaining(["Rude cave", "Rude climb", "Rude pond"]));
+  await db.extraDraft.deleteMany({ where: { id: { in: [change.id, first.id] } } });
+  await db.achievementDraft.delete({ where: { id: other.id } });
+  await decide((await extra({ code: first.code, name: "Kind pond" })).id, yes());
+  const now = await names();
+  expect(now).toEqual(expect.arrayContaining([code, out.code, first.code!, "Kind pond"]));
+  expect(now.filter(name => ["Cave as it is", "Climb as it is", "Kind pond"].includes(name))).toEqual(["Kind pond"]);
+  // A change that gets in has the name it gave the one that is out.
+  await decide((await extra({ extraId, code, name: "Kind cave", version: 2 })).id, yes(2));
+  expect(await names()).toContain("Kind cave");
+
+  const busy = await createUser(db), game = await db.game.create({ data: { publicId: "testbusy22", slug: "test-busy", name: "Busy", makerUserId: busy } });
+  await db.listingCheck.createMany({ data: Array.from({ length: 130 }, (_, n) => ({ gameId: game.id, kind: "achievement" as const, listingId: `busy-${n}`, code: `busy-${n}`, version: 1,
+    decision: "sent_back" as const, reasons: ["rude"], byId: staff, at })) });
+  expect((await forMaker(busy, { clock })).notices).toHaveLength(130);
+  expect(await studioInboxCount(busy, clock)).toBe(130);
+}));
+
 it("refuses an old version, one that doesn't wait, a person's own and half an answer, and changes nothing", async () => {
   const waiting = [await extra({ version: 2 }), await award({ version: 2 })], still = [await extra({ state: "draft" }), await award({ state: "sent_back" })];
   await db.staffAssignment.create({ data: { userId: maker, role: "curator" } });

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, it } from "bun:test";
 import { createGames, gamesRepository, ownGameOr404, type MakerGame } from "../../../src/features/games/games.ts";
 import { ACHIEVEMENTS_MAX, listedAchievement, makingAchievements } from "../../../src/features/kit/kit.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { sendGame } from "../../support/send-game.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { createUser } from "../accounts/create-user.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -33,8 +34,6 @@ const SHOWN = { name: PLAYERS_SEE.title, how: PLAYERS_SEE.description, secret: f
 const accepted = ({ id: gameId }: MakerGame, code: string, data: { retired?: boolean } = {}) =>
   database.prisma.gameAchievement.create({ data: { ...PLAYERS_SEE, gameId, code, position: 0, ...data } });
 const drafts = (owner: MakerGame) => database.prisma.achievementDraft.findMany({ where: { gameId: owner.id } });
-/** Its game waits for a check, so there is a version to play. */
-const sendGame = ({ id }: MakerGame) => database.prisma.game.update({ where: { id }, data: { state: "waiting", pendingSince: at } });
 /** One that was sent, or came back, for a test about something else. */
 const sent = (id: string, state: "waiting" | "sent_back" = "waiting") =>
   database.prisma.achievementDraft.update({ where: { id }, data: { state, version: 1, sentAt: at } });
@@ -148,9 +147,12 @@ it("sends a whole one once its game was sent, one time however often it is asked
   await expect(send()).rejects.toMatchObject(notSent);
   await database.prisma.game.update({ where: { id: owner.id }, data: { state: "sent_back" } });
   await expect(send()).rejects.toMatchObject(notSent);
+  // Sent, but its files weren't copied.
+  await sendGame(database.prisma, owner.id, at, { pullProblem: "Add your game's files first." });
+  await expect(send()).rejects.toMatchObject(notSent);
   expect(await drafts(owner)).toMatchObject([{ state: "draft", version: 0, sentAt: null }]);
 
-  await sendGame(owner);
+  await database.prisma.game.update({ where: { id: owner.id }, data: { pullProblem: null } });
   expect(await Promise.all([send(), send()])).toMatchObject([1, 2].map(() => ({ id, state: "waiting", words: "Waiting for a check" })));
   today.advance({ minutes: 5 });
   await send();
@@ -167,7 +169,7 @@ it("sends a whole one once its game was sent, one time however often it is asked
 it("sends the change beside one that is out, and nothing when there is none", () => inside(async () => {
   const { owner, making } = await studio(), before = await accepted(owner, "coin-keeper"), send = () => making.send({ code: "coin-keeper" });
   await accepted(owner, "first-coin", { retired: true });
-  await sendGame(owner);
+  await sendGame(database.prisma, owner.id, at);
   await expect(send()).rejects.toMatchObject({ status: 409, message: "There's no change to send. Change it first." });
   await expect(making.send({ code: "first-coin" })).rejects.toMatchObject({ status: 409, message: "This one is retired, so it can't change." });
   await expect(making.send({ code: "nothing" })).rejects.toMatchObject({ status: 404 });

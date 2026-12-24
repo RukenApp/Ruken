@@ -4,7 +4,7 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import type { Viewer } from "../accounts/accounts.ts";
-import { GameError, gamesRepository, type MakerGame } from "../games/games.ts";
+import { GameError, gamesRepository, hasPlayable, type MakerGame } from "../games/games.ts";
 
 const w = pickMakerWords("en").questions;
 
@@ -47,10 +47,7 @@ function extraStore(tx: Prisma.TransactionClient, gameId: string) {
     async inStore() {
       return await tx.gameExtra.count({ where: { gameId, offAt: null } }) + await tx.extraDraft.count({ where: { gameId, extraId: null } });
     },
-    /** Whether there is a version of the game to play: one that waits for a check, or the live one. */
-    async canPlay() {
-      return !!await tx.game.count({ where: { id: gameId, OR: [{ pendingSince: { not: null } }, { livePullId: { not: null } }] } });
-    },
+    canPlay: () => hasPlayable(tx, gameId),
     async addDraft(data: Partial<ExtraAnswers> & Pick<ExtraAnswers, "kind"> & { extraId?: string; version?: number }) {
       return (await tx.extraDraft.create({ data: { ...data, gameId }, select: { id: true } })).id;
     },

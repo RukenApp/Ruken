@@ -175,7 +175,8 @@ function studioNotices(userId: string, now: Date) {
 
 /**
  * The answers about this maker's extras and achievements. Each is read from its check, which is kept with the decision, once and for
- * good, so no message can be lost or come twice. Its name is the one it has now, or its code when its maker deleted it.
+ * good, so no message can be lost or come twice, and no number of them is left out: a person at Ruken made each one. Its name is
+ * the one it has now. A deleted one has only its code, also when the extra it would have changed, or a later one, has that code.
  */
 function listingNews(userId: string, now: Date) {
   return sql`
@@ -184,10 +185,10 @@ function listingNews(userId: string, now: Date) {
       coalesce(xd.name, ad.title, CASE c.kind WHEN 'extra' THEN x.name ELSE a.title END, c.code) AS name
     FROM "ListingCheck" c JOIN "Game" g ON g.id = c."gameId" LEFT JOIN "InboxState" s ON s."userId" = g."makerUserId"
     LEFT JOIN "ExtraDraft" xd ON xd.id = c."listingId" LEFT JOIN "AchievementDraft" ad ON ad.id = c."listingId"
-    LEFT JOIN "GameExtra" x ON x."gameId" = c."gameId" AND x.code = c.code
-    LEFT JOIN "GameAchievement" a ON a."gameId" = c."gameId" AND a.code = c.code
+    LEFT JOIN "GameExtra" x ON x."gameId" = c."gameId" AND x.code = c.code AND (x.id = c."listingId" OR c.decision = 'accepted')
+    LEFT JOIN "GameAchievement" a ON a."gameId" = c."gameId" AND a.code = c.code AND (a.id = c."listingId" OR c.decision = 'accepted')
     WHERE g."makerUserId" = ${userId} AND c.at BETWEEN ${newsSince(now)} AND ${now}
-    ORDER BY c.at DESC, c.id DESC LIMIT 100`;
+    ORDER BY c.at DESC, c.id DESC`;
 }
 
 export async function studioInboxCount(userId: string, clock = systemClock) {
