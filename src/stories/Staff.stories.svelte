@@ -18,10 +18,10 @@
     ],
   };
   const listed = { id: "s".repeat(24), version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", plays: "live", stop: null, own: null, off: false } as const;
-  const sky = { kind: "keep", name: "Sky levels", says: "Ten levels above the clouds.", priceCents: 299, picture: shot, lastDay: null } as const;
-  const extra: Listing = { ...listed, kind: "extra", code: "sky-levels", asked: sky, out: null };
-  const change: Listing = { ...extra, asked: { ...sky, priceCents: 499, picture: poster }, out: sky };
-  const season: Listing = { ...extra, code: "season-2-pass", stop: "over", asked: { ...sky, kind: "pass", name: "Season 2 pass", says: "Every level added this season.", lastDay: "2026-12-14" } };
+  const clouds = { kind: "keep", name: "Sky levels", says: "Ten levels above the clouds.", priceCents: 299, picture: shot, lastDay: null } as const;
+  const extra: Listing = { ...listed, kind: "extra", code: "sky-levels", asked: clouds, out: null };
+  const change: Listing = { ...extra, asked: { ...clouds, priceCents: 499, picture: poster }, out: clouds };
+  const season: Listing = { ...extra, code: "season-2-pass", stop: "over", asked: { ...clouds, kind: "pass", name: "Season 2 pass", says: "Every level added this season.", lastDay: "2026-12-14" } };
   const award: Listing = { ...listed, kind: "achievement", code: "dry-feet", asked: { name: "Dry feet", how: "Finish a level and never touch the water.", secret: true }, out: null };
   const view: Review = {
     slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null, store: null,

@@ -16,7 +16,6 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
   const { country, regionCode } = locals.root.placeOf(request);
   depends("inbox:new");
   let count = 0;
-  const person = locals.viewer ?? locals.held ?? locals.pendingDeletion;
   if (locals.viewer) {
     try {
       count = await inboxNew(locals.viewer, { opensAt: locals.root.opensAt });
@@ -29,7 +28,7 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
     country, regionCode, welcome,
     signedIn: !!locals.viewer,
     // Whose events a no to "Shows what people like" deletes. While Ruken keeps none, no page asks.
-    eventsOf: person && reportsOpen(locals.root) ? eventsMark(person.userId) : null,
+    eventsOf: locals.choiceOf && reportsOpen(locals.root) ? eventsMark(locals.choiceOf) : null,
     adult: locals.viewer?.ageBand === "adult",
     languages: [cookies.get("rk_lang") ?? "", ...wantedLanguages(request.headers.get("accept-language"))],
     telemetry: telemetryOf(locals.root.services, url.hostname, version),

@@ -135,7 +135,7 @@
   /** The feed loads this file first, so what deletes events comes only for someone whose events Ruken keeps. */
   function forget(what: "forgetEvents" | "forgetOwed") {
     const whose = eventsOf;
-    if (whose) void import("./forget-events.ts").then(file => file[what](whose)).catch(() => {});
+    if (whose) void import("./forget-events.ts").then(async file => { await file[what](whose); }).catch(() => {});
   }
   // What an earlier visit couldn't delete is asked for again, once for each account that opens a page here.
   $effect(() => forget("forgetOwed"));

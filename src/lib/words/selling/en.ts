@@ -82,7 +82,7 @@ export const words = {
   },
   kit: {
     title: "Ruken kit", line: "Small pieces your game can use. Add one line, then use what you need.", guide: "Guide",
-    guideTo: (piece: string) => `Guide: ${piece}`, tile: (reports: boolean) => reports ? "Achievements, the buy card" : "The buy card, pause and sound",
+    guideTo: (piece: string) => `Guide: ${piece}`, tile: "Achievements, the buy card", tileClosed: "The buy card, pause and sound",
     failed: "What you set up didn't load", first: "Put it before your game's own script.", setUp: (count: number) => `${count} set up.`,
     achievements: "Your game sends one line when a player gets one.", card: "The buy card", cardLine: "Opens your store inside the game.",
     events: "Events for Numbers", eventsLine: "Tell us when a level starts and ends, to see where players stop.",
