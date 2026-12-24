@@ -5,6 +5,7 @@ import { sendNext } from "../../../src/features/money/payday.ts";
 import type { Payouts } from "../../../src/features/money/ports.ts";
 import { inLedger, postEntry, type LedgerLine } from "../../../src/features/money/store/ledger.ts";
 import { approvePayday, buildPayday, settlePayout, stopPayday } from "../../../src/features/money/store/payday.ts";
+import type { PayoutState, PayRunState } from "../../../src/lib/server/generated/prisma/client.ts";
 import { asRequest, booksIn, stoppingAt } from "../../support/books.ts";
 import { empty } from "../../support/empty.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -152,7 +153,7 @@ describe("what may go", () => {
 });
 
 describe("what the provider answers first", () => {
-  it.each<[name: string, says: () => Said | Promise<Said>, answer: string, state: string, reason: string | null, run: string, failed: string[]]>([
+  it.each<[name: string, says: () => Said | Promise<Said>, answer: string, state: PayoutState, reason: string | null, run: PayRunState, failed: string[]]>([
     ["a bank that was refused", () => ({ refused: "bank" }), "refused:bank", "failed", "bank", "done", []],
     ["a person who was refused", () => ({ refused: "person" }), "refused:person", "failed", "person", "done", []],
     ["too little money", () => ({ short: true }), "short", "failed", "short", "stopped", ["short"]],
@@ -271,7 +272,7 @@ describe("what happens meanwhile", () => {
     expect([sends.length, new Set(sends.map(({ key }) => key)).size, await runState(runId)]).toEqual([3, 3, "done"]);
   });
 
-  it.each<[Said, string]>([[{ sent: "co" }, "sent"], [{ refused: "other" }, "failed"], [{ short: true }, "failed"]])("settles %p after a Stop, and the list stays stopped", async (said, state) => {
+  it.each<[Said, PayoutState]>([[{ sent: "co" }, "sent"], [{ refused: "other" }, "failed"], [{ short: true }, "failed"]])("settles %p after a Stop, and the list stays stopped", async (said, state) => {
     const { runId } = await agreed([await payee(), 3000], [await payee(), 3000]);
     await hour(async () => { await stop(runId); return said; });
     expect([sends.length, await states()]).toEqual([1, [state, "left_out"].sort()]);
