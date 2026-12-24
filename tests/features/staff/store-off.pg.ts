@@ -79,7 +79,7 @@ it("sells nothing of one game while its store is off, leaves what was bought, an
   expect([off.status, said]).toEqual([200, now]);
   expect((await page()).store).toEqual({ maker: expect.any(String), ...now, can: true });
 
-  expect(await buy("hats")).toEqual({ state: "gone" });
+  expect(await buy("hats")).toEqual({ state: "store-off" });
   const seen = () => inside(async () => Response.json({ owned: await ownedCodes(buyer, gameId),
     store: await storeOf(slug, { userId: buyer, ageBand: "adult", isMember: true } as never, { payments: { name: "fake" }, paused: async () => false }) }));
   expect(await (await seen()).json()).toMatchObject({ owned: ["frog-island"], store: { state: "store-off", step: "none", rows: [{ code: "frog-island", owned: true }] } });

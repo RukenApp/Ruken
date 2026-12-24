@@ -240,7 +240,7 @@ it("finishes a payment that had started when its game's store was turned off, an
   expect(await press(buyer, extra.id, shared)).toMatchObject({ state: "unsure" });
   await db.gameStoreOff.create({ data: { gameId: extra.gameId, why: "Reports", byId: extra.makerUserId, at } });
   shared.hooks.pay = undefined;
-  expect(await press(await person(), extra.id, shared)).toEqual({ state: "gone" });
+  expect(await press(await person(), extra.id, shared)).toEqual({ state: "store-off" });
   expect(await press(buyer, extra.id, shared)).toEqual({ state: "yours" });
   expect([shared.taken.length, new Set(shared.asked).size, (await sales(buyer.userId)).length]).toEqual([1, 1, 1]);
 });
@@ -383,7 +383,7 @@ const changes: [string, (extra: Awaited<ReturnType<typeof selling>>, time: TestC
   ["a pass ends", (_, time) => time.advance(DAY_MS), { state: "gone" }],
   ["the extra leaves the store", ({ id }) => db.gameExtra.update({ where: { id }, data: { offAt: at } }), { state: "gone" }],
   ["the game is taken down", ({ gameId }) => db.game.update({ where: { id: gameId }, data: { state: "taken_down", livePullId: null } }), { state: "gone" }],
-  ["the store is switched off", ({ gameId }) => db.gameStoreOff.create({ data: { gameId, why: "test", byId: "ruken-custodian", at } }), { state: "gone" }],
+  ["the store is switched off", ({ gameId }) => db.gameStoreOff.create({ data: { gameId, why: "test", byId: "ruken-custodian", at } }), { state: "store-off" }],
   ["the price goes up", ({ id }) => raise(id), { state: "changed", version: 2, priceCents: 399 }],
 ];
 describe.each(changes)("when %s before a payment starts", (_, change, state) => {

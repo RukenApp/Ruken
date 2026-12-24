@@ -310,7 +310,7 @@ for (const [way, place, waits] of [["this device", /^A wallet on this/, "walletW
 
 test("each answer that takes no payment opens what has to happen first", async ({ page }) => {
   for (const [answer, says] of [
-    [{ state: "gone" }, "This isn't in the store any more."], [404, "This isn't in the store any more."], [{ state: "paused" }, "Buying is off for a bit."],
+    [{ state: "gone" }, "This isn't in the store any more."], [404, "This isn't in the store any more."], [{ state: "paused" }, "Buying is off for a bit."], [{ state: "store-off" }, "Buying is off for a bit."],
     [401, "Then Frog Island stays with your account. After you sign in, you go straight back to buying it."], [{ state: "age-check" }, "Didit checks you're 18 or over."],
   ] as const) {
     await page.unrouteAll();

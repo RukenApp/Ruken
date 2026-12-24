@@ -19,5 +19,5 @@ export interface StorePayments {
 export type BuyAsk = Pay & { version: number };
 /** What the card shows after it. `changed` and `unsure` bring the version and the price of what would be paid. */
 export type Bought =
-  | { state: "yours" | "declined" | "wallet-no" | "ask-help" | "gone" | "paused" | "sign-in" | "join" | "age-check" }
+  | { state: "yours" | "declined" | "wallet-no" | "ask-help" | "gone" | "paused" | "store-off" | "sign-in" | "join" | "age-check" }
   | { state: "changed" | "unsure"; version: number; priceCents: number };

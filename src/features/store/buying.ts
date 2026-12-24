@@ -39,7 +39,8 @@ const changed = ({ version, priceCents }: Extra): Step => ({ say: { state: "chan
 /** Why this person can't start buying this now, or the extra as it is sold today. */
 function today(shelf: Shelf | null, extraId: string, viewer: Viewer, now: Date) {
   const extra = shelf?.extras.find(({ id }) => id === extraId);
-  if (!shelf || !extra || !onSale(extra, shelf, now)) return "gone";
+  if (!shelf || !extra || !onSale(extra, { ...shelf, storeOff: false }, now)) return "gone";
+  if (shelf.storeOff) return "store-off";
   const step = buyStep("open", shelf, viewer, now);
   return step === "none" ? "gone" : step === "card" ? extra : step;
 }
