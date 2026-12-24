@@ -1,0 +1,400 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { purgeDueAccounts, purgePreviewAccounts, requestDeletion, restoreOnSignIn, type LeaverMoney } from "../../../src/features/accounts/deletion.ts";
+import { hasMoney } from "../../../src/features/accounts/repository.ts";
+import { toMonth } from "../../../src/features/money/calendar.ts";
+import { postPayments } from "../../../src/features/money/store/incoming.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
+import { inLedger, lockLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
+import type { PayoutState } from "../../../src/lib/server/generated/prisma/client.ts";
+import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
+import { empty } from "../../support/empty.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+// Everyone asks to leave on 5 March 2027, and the job first sees them on 20 March. So 20 March is the last day of whoever has to wait,
+// and the 80 days are over on 8 June.
+
+const ASKED = "2027-03-05T12:00:00Z", DAY = 864e5, SECRET = "test-secret-that-is-long-enough", at = new Date(ASKED);
+let database: TestDatabase, db: TestDatabase["prisma"], books: ReturnType<typeof booksIn>, files: MemoryFileStore, clock: TestClock, made = 0;
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  books = booksIn(db);
+}, 60_000);
+afterAll(async () => { await database?.stop(); });
+beforeEach(async () => {
+  await empty(db, "User", "LedgerPeriod", "PayRun");
+  files = new MemoryFileStore();
+  clock = new TestClock(ASKED);
+});
+
+/** A maker with a photo and a game that sells an extra. The bank, the ID check and the tax form are all good. */
+async function maker(id = "maker" + ++made) {
+  const photo = `photos/${String(++made).padStart(16, "0")}.png`, phoneNumber = `+1312555${String(made).padStart(4, "0")}`;
+  await books.person(id);
+  await db.user.update({ where: { id }, data: { adultOn: new Date("2010-01-01"), phoneNumber } });
+  await db.makerPage.create({ data: { userId: id, name: id, handle: id, photoKey: photo } });
+  await files.put(photo, new Uint8Array([1]));
+  await db.payoutWay.create({ data: { id: "way-" + id, userId: id, kind: "bank", token: "fake-bank", last4: "4417", addedAt: at } });
+  await db.payoutPerson.create({ data: { userId: id, check: "passed", tax: "done" } });
+  return { id, photo, phoneNumber, game: await books.game(id) };
+}
+type Maker = Awaited<ReturnType<typeof maker>>;
+
+const purge = (money: LeaverMoney | undefined = leavers(true, clock, db)) => purgeDueAccounts({ prisma: db, clock, files, secret: SECRET, money });
+async function due({ id }: { id: string }) {
+  await requestDeletion({ prisma: db, clock }, id);
+  clock.advance(15 * DAY);
+}
+/** What they are owed, in a month that is over. Below zero takes it off again, as a payout does. */
+async function owe({ id }: { id: string }, cents: number) {
+  await db.ledgerPeriod.createMany({ data: { period: "2027-02" }, skipDuplicates: true });
+  await asRequest(db, () => inLedger(tx => postEntry(tx, { key: "owed" + ++made, period: toMonth("2027-02"), kind: "release",
+    lines: [[`maker:${id}:payable`, BigInt(-cents)], ["platform:costs", BigInt(cents)]] })));
+}
+async function final(period: string) {
+  await books.close(period);
+  await db.ledgerPeriod.update({ where: { period }, data: { state: "final" } });
+}
+const lastDays = async () => (await db.moneyLeaving.findMany()).map(({ userId, lastDay }) => [userId, lastDay.toISOString().slice(0, 10)]);
+/** Whether all of theirs is still there: the account and its name, their photo, and how they are paid. */
+async function whole({ id, photo }: Maker) {
+  const { status, name } = await db.user.findUniqueOrThrow({ where: { id } });
+  return [status, name, await files.head(photo) !== null, await db.makerPage.count({ where: { userId: id } })];
+}
+const kept = ({ id }: Maker) => ["pending_deletion", id, true, 1], GONE = ["deleted", "Deleted", false, 0];
+
+async function payout({ id: userId }: { id: string }, state: PayoutState) {
+  const asked = state === "ready" || state === "left_out";
+  const run = await db.payRun.create({ data: { kind: "makers", period: "2027-02", state: "approved", askId: "ask", count: 1, totalCents: 4200n, listHash: "h",
+    startsOn: new Date("2027-03-15"), createdById: "staff", createdAt: at } });
+  return db.payout.create({ data: { runId: run.id, userId, wayId: "way-" + userId, cents: 4200, sentCents: asked ? null : 4200, state,
+    providerId: asked || state === "sending" ? null : "sent-" + run.id, createdAt: at } });
+}
+/** An ask to share a studio's money. One that everyone agreed to has its split, from March. */
+async function shares(studioUserId: string, percents: Record<string, number>, state: "open" | "agreed" = "agreed", fromPeriod = "2027-03") {
+  const each = Object.entries(percents).map(([userId, percent]) => ({ userId, percent }));
+  const ask = await db.shareAsk.create({ data: { studioUserId, state, askedAt: at, endedAt: state === "open" ? null : at, parts: { create: each } } });
+  if (state === "agreed") await db.splitVersion.create({ data: { studioUserId, fromPeriod, askId: ask.id, at, shares: { create: each } } });
+  return ask.id;
+}
+const askOf = async (id: string) => {
+  const { state, endedAt, parts } = await db.shareAsk.findUniqueOrThrow({ where: { id }, include: { parts: true } });
+  return [state, endedAt !== null, parts.length];
+};
+async function plays(gameId: string, day: string, paid = true) {
+  const userId = await books.person();
+  if (paid) await books.charge(day + "T12:00:00Z", { userId });
+  await db.playDay.create({ data: { day: new Date(day), userId, gameId, seconds: 600 } });
+}
+const pays = async (gameId: string) => db.extraCheckout.create({ data: { userId: await books.person(), extraId: gameId, extraVersion: 1, priceCents: 499, provider: "fake",
+  providerSessionId: "s" + ++made, state: "paying", openedAt: at } });
+
+const post = () => asRequest(db, () => postPayments(moneyDay(takingsSaying(), new Date(clock.epochMs()))));
+
+async function everything() {
+  const tables = await db.$queryRaw<{ name: string }[]>`SELECT tablename::text AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY 1`, rows: string[] = [];
+  for (const { name } of tables) for (const { row } of await db.$queryRawUnsafe<{ row: string }[]>(`SELECT to_jsonb(t)::text AS row FROM "${name}" t`)) rows.push(name + " " + row);
+  return rows.sort();
+}
+/** Until this many wait for a lock. */
+async function waiting(count: number) {
+  for (const end = Date.now() + 5000; ; await Bun.sleep(5)) {
+    const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if (row!.n >= count) return;
+    if (Date.now() > end) throw new Error(`${row!.n} wait, not ${count}`);
+  }
+}
+
+describe("someone who is owed money", () => {
+  it("stays closed and whole until it is paid, sells nothing meanwhile, and then goes", async () => {
+    const one = await maker();
+    await db.extraDraft.create({ data: { gameId: one.game, code: "cape", kind: "keep", name: "Cape", says: "A cape.", priceCents: 299, state: "waiting", version: 1, sentAt: at } });
+    const other = await maker(), askId = await shares(other.id, { [other.id]: 60, [one.id]: 40 }, "open");
+    await owe(one, 4200);
+    await due(one);
+    for (let day = 0; day < 2; day++) {
+      expect(await purge()).toBe(0);
+      expect(await whole(one)).toEqual(kept(one));
+      expect(await lastDays()).toEqual([[one.id, "2027-03-20"]]);
+      clock.advance(DAY);
+    }
+    expect(await db.gameExtra.findUnique({ where: { id: one.game } })).toMatchObject({ offAt: new Date("2027-03-20T12:00:00Z") });
+    expect(await db.extraDraft.findFirst()).toMatchObject({ state: "draft" });
+    expect(await askOf(askId)).toEqual(["taken_back", true, 0]);
+    expect(await restoreOnSignIn(db, new TestClock("2027-03-05T12:00:01Z"), one.id)).toBe(false);
+
+    await owe(one, -4200);
+    expect(await purge()).toBe(1);
+    expect(await whole(one)).toEqual(GONE);
+    expect([await db.payoutWay.count({ where: { userId: one.id } }), await db.payoutPerson.count({ where: { userId: one.id } })]).toEqual([0, 0]);
+    expect(await lastDays()).toEqual([[one.id, "2027-03-20"]]);
+    const left = (await everything()).join("\n");
+    for (const detail of [one.phoneNumber, one.photo, one.id + "@test.ruken.invalid"]) expect(left).not.toContain(detail);
+  }, 60_000);
+
+  it.each<[string, (one: Maker) => Promise<unknown>]>([
+    ["they saved no way", ({ id }) => db.payoutWay.deleteMany({ where: { userId: id } })],
+    ["their bank said no", ({ id }) => db.payoutWay.updateMany({ where: { userId: id }, data: { refusedAt: at } })],
+    ["they never said a wallet is theirs", ({ id }) => db.payoutWay.updateMany({ where: { userId: id }, data: { confirmAskedAt: at } })],
+    ["their ID check failed", ({ id }) => db.payoutPerson.update({ where: { userId: id }, data: { check: "failed" } })],
+    ["they never had an ID check", ({ id }) => db.payoutPerson.deleteMany({ where: { userId: id } })],
+    ["their tax form isn't done", ({ id }) => db.payoutPerson.update({ where: { userId: id }, data: { tax: "none" } })],
+    ["they are under 18", ({ id }) => db.user.update({ where: { id }, data: { adultOn: new Date("2027-03-21") } })],
+    ["their account is on hold", ({ id }) => db.accountHold.create({ data: { userId: id, kind: "for_good", reason: "scam", fromAt: at, madeById: "staff" } })],
+  ])("goes at once when %s, and the money stays owed", async (_, but) => {
+    const one = await maker();
+    await owe(one, 4200);
+    await but(one);
+    await due(one);
+    expect(await purge()).toBe(1);
+    expect(await whole(one)).toEqual(GONE);
+    expect([await db.payoutWay.count(), await db.payoutPerson.count(), await lastDays()]).toEqual([0, 0, []]);
+    expect((await books.accounts())[`maker:${one.id}:payable`]).toBe(-4200);
+  }, 60_000);
+
+  it("waits while their ID check still runs, and for money that is held", async () => {
+    const checked = await maker(), held = await maker();
+    await owe(checked, 4200);
+    await db.payoutPerson.update({ where: { userId: checked.id }, data: { check: "waiting" } });
+    const hold = await db.moneyHold.create({ data: { studioUserId: held.id, period: "2027-02", cents: 900, says: "We are looking.", byId: "staff", at, parts: { create: { userId: held.id, cents: 900 } } } });
+    await requestDeletion({ prisma: db, clock }, held.id);
+    await due(checked);
+    expect(await purge()).toBe(0);
+    await db.moneyHold.update({ where: { id: hold.id }, data: { state: "fake", endedAt: at } });
+    expect(await purge()).toBe(1);
+    expect([await whole(checked), await whole(held)]).toEqual([kept(checked), GONE]);
+  }, 60_000);
+});
+
+describe("someone with money still to come", () => {
+  it.each<[string, (one: Maker) => Promise<unknown>]>([
+    ["a sale that isn't in the books yet", ({ id, game }) => books.sale(game, id, "2027-03-10T12:00:00Z")],
+    ["a sale in a month that isn't final", async ({ id, game }) => { await books.sale(game, id, "2027-03-10T12:00:00Z"); await post(); }],
+    ["an extra someone is paying for", ({ game }) => pays(game)],
+    ["play by a member who paid", ({ game }) => plays(game, "2027-03-10")],
+    ["a fan they brought", async ({ id }) => {
+      const userId = await books.person();
+      await db.membershipStart.create({ data: { checkoutIntentId: "i" + ++made, userId, plan: "monthly", startedAt: at, broughtByUserId: id, arrivalPath: "/join/@" + id, arrivedAt: at } });
+      await books.charge("2027-03-06T12:00:00Z", { userId });
+    }],
+    ["a share of what another studio sold", async ({ id }) => {
+      const other = await maker();
+      await shares(other.id, { [other.id]: 60, [id]: 40 });
+      await books.sale(other.game, other.id, "2027-03-10T12:00:00Z");
+    }],
+  ])("waits for %s, until that month is final", async (_, earn) => {
+    const one = await maker();
+    await earn(one);
+    await due(one);
+    expect(await purge()).toBe(0);
+    expect([await whole(one), await lastDays()]).toEqual([kept(one), [[one.id, "2027-03-20"]]]);
+
+    // What their games bring after their last day isn't theirs.
+    await plays(one.game, "2027-04-02");
+    await post();
+    clock.advance(22 * DAY);
+    expect(await purge()).toBe(0);
+    await db.extraCheckout.updateMany({ where: { state: "paying" }, data: { state: "open" } });
+    await final("2027-03");
+    expect(await purge()).toBe(1);
+    expect(await whole(one)).toEqual(GONE);
+  }, 60_000);
+
+  it("doesn't wait for money that isn't theirs, or for play nobody paid for", async () => {
+    const one = await maker(), other = await maker();
+    await shares(other.id, { [other.id]: 60, [one.id]: 40 }, "agreed", "2027-02");
+    await shares(other.id, { [other.id]: 100 });
+    // All of their own studio's money goes to the other maker.
+    await shares(one.id, { [other.id]: 100 });
+    await books.sale(other.game, other.id, "2027-03-10T12:00:00Z");
+    await books.sale(one.game, one.id, "2027-03-10T12:00:00Z");
+    await plays(one.game, "2027-03-10", false);
+    await due(one);
+    expect(await purge()).toBe(1);
+    expect([await whole(one), await lastDays()]).toEqual([GONE, []]);
+  }, 60_000);
+});
+
+describe("payouts", () => {
+  it.each<[PayoutState, boolean]>([["sending", false], ["sent", false], ["paid", true], ["left_out", true], ["failed", true], ["returned", true]])(
+    "one that is %s: may its maker go, with no way to be paid? %s", async (state, goes) => {
+      const one = await maker();
+      await db.payoutWay.deleteMany();
+      const { id } = await payout(one, state);
+      await due(one);
+      expect(await purge()).toBe(goes ? 1 : 0);
+      expect(await whole(one)).toEqual(goes ? GONE : kept(one));
+      expect(await db.payout.findUnique({ where: { id } })).toMatchObject({ state, userId: one.id });
+    }, 60_000);
+
+  it("waits 79 days and no longer: what was only listed is left out, and its run is done", async () => {
+    const one = await maker();
+    await owe(one, 4200);
+    const { id, runId } = await payout(one, "ready");
+    await due(one);
+    expect(await purge()).toBe(0);
+    clock.advance(79 * DAY);
+    expect(await purge()).toBe(0);
+    expect([await whole(one), (await db.payout.findUnique({ where: { id } }))?.state]).toEqual([kept(one), "ready"]);
+    clock.advance(DAY);
+    expect(await purge()).toBe(1);
+    expect([await whole(one), await db.payoutWay.count()]).toEqual([GONE, 0]);
+    expect(await db.payout.findUnique({ where: { id }, include: { run: true } })).toMatchObject({ state: "left_out", reason: "gone", run: { id: runId, state: "done" } });
+    expect((await books.accounts())[`maker:${one.id}:payable`]).toBe(-4200);
+  }, 60_000);
+
+  it("keeps only the way that a payout is still sending with, on day 80", async () => {
+    const one = await maker();
+    await db.payoutWay.create({ data: { id: "newer", userId: one.id, kind: "bank", token: "fake-bank", last4: "1111", addedAt: at } });
+    await payout(one, "sending");
+    await due(one);
+    expect(await purge()).toBe(0);
+    clock.advance(80 * DAY);
+    expect(await purge()).toBe(1);
+    expect(await db.payoutWay.findMany({ select: { id: true } })).toEqual([{ id: "way-" + one.id }]);
+  }, 60_000);
+});
+
+describe("while money is off", () => {
+  const off = () => leavers(false, clock, db);
+
+  it("deletes an account exactly as the purge did before there was money", async () => {
+    const seen: string[][] = [];
+    for (const [id, money] of [["twin-a", undefined], ["twin-b", off]] as const) {
+      clock = new TestClock(ASKED);
+      const one = await maker(id), { publicId } = await db.game.findUniqueOrThrow({ where: { id: one.game } });
+      // Nothing of this kind is in production, so neither twin has it.
+      await db.payoutWay.deleteMany();
+      await db.payoutPerson.deleteMany();
+      await due(one);
+      expect(await purgeDueAccounts({ prisma: db, clock, files, secret: SECRET, money: money?.() })).toBe(1);
+      const names = [publicId, one.game, one.photo, one.id];
+      seen.push((await everything()).filter(row => names.some(name => row.includes(`${name}"`) || row.includes(`${name}@`)))
+        .map(row => names.reduce((text, name, n) => text.replaceAll(name, `<${n}>`), row).replace(/"(?:id|createdAt|updatedAt)": "[^"]*"/g, "")).sort());
+    }
+    expect(seen[0]!.length).toBeGreaterThan(3);
+    expect(seen[1]).toEqual(seen[0]!);
+    expect(await lastDays()).toEqual([]);
+  }, 60_000);
+
+  it("still takes back the open asks that name them, with everyone's answers, and deletes their ways and questions", async () => {
+    const one = await maker(), other = await maker(), third = await maker();
+    const old = await shares(other.id, { [other.id]: 60, [one.id]: 40 });
+    const theirs = await shares(one.id, { [one.id]: 50, [third.id]: 50 }, "open"), names = await shares(other.id, { [other.id]: 60, [one.id]: 0, [third.id]: 40 }, "open");
+    const apart = await shares(third.id, { [third.id]: 50, [other.id]: 50 }, "open");
+    await db.ledgerPeriod.create({ data: { period: "2027-02" } });
+    const { id: statementId } = await db.statement.create({ data: { makerUserId: other.id, period: "2027-02", document: {}, totalsHash: "h" } });
+    for (const { id: userId } of [one, other]) await db.statementQuestion.create({ data: { statementId, lineKey: "fans", userId, says: "Why so few?", askedAt: at } });
+    await due(one);
+    expect(await purge(off())).toBe(1);
+    expect(await whole(one)).toEqual(GONE);
+    expect([await askOf(theirs), await askOf(names), await askOf(apart), await askOf(old)]).toEqual([["taken_back", true, 0], ["taken_back", true, 0], ["open", false, 2], ["agreed", true, 2]]);
+    expect(await db.splitShare.count({ where: { userId: one.id } })).toBe(1);
+    expect((await db.statementQuestion.findMany()).map(({ userId }) => userId)).toEqual([other.id]);
+    expect((await db.payoutWay.findMany({ select: { userId: true } })).map(({ userId }) => userId).sort()).toEqual([other.id, third.id].sort());
+    expect(await lastDays()).toEqual([]);
+  }, 60_000);
+
+  it("waits for a payment that is in the books, writes no last day, and ends 80 days after they asked", async () => {
+    const one = await maker();
+    await db.moneyIn.create({ data: moneyIn(one) });
+    await due(one);
+    expect(await purge(off())).toBe(0);
+    clock.advance(64 * DAY);
+    expect(await purge(off())).toBe(0);
+    expect([await whole(one), await lastDays()]).toEqual([kept(one), []]);
+    clock.advance(DAY);
+    expect(await purge(off())).toBe(1);
+    expect(await lastDays()).toEqual([]);
+  }, 60_000);
+});
+
+const moneyIn = ({ id, game }: Maker) => ({ kind: "extra" as const, sourceId: "sale-" + id, paymentId: "pay-" + id, gameId: game, makerUserId: id, period: "2027-03",
+  cents: 499, taxCents: 0, feeCents: 44, makersCents: 319, rukenCents: 136, rules: 1, at });
+
+describe("at the same moment as someone else", () => {
+  /** Starts a purge while `hold` has its lock, and runs `then` once the purge waits for it. */
+  async function meets(hold: (tx: Parameters<typeof lockLedger>[0]) => Promise<unknown>, then: (tx: Parameters<typeof lockLedger>[0]) => Promise<unknown>) {
+    let purging!: Promise<number>;
+    await db.$transaction(async tx => {
+      await hold(tx);
+      purging = purge();
+      void purging.catch(() => {});
+      await waiting(1);
+      await then(tx);
+    }, { timeout: 30_000 });
+    return purging;
+  }
+  /** They can go, as there is no way to pay them. So only the end of the purge waits for the ledger. */
+  async function leaver() {
+    const one = await maker();
+    await db.payoutWay.deleteMany({ where: { userId: one.id } });
+    return one;
+  }
+
+  it("the daily job posts a sale of theirs, and an ask names them", async () => {
+    const one = await leaver(), other = await maker();
+    await due(one);
+    let ask = "";
+    expect(await meets(lockLedger, async tx => {
+      await tx.moneyIn.create({ data: moneyIn(one) });
+      ask = (await tx.shareAsk.create({ data: { studioUserId: other.id, askedAt: at, parts: { create: [{ userId: other.id, percent: 60 }, { userId: one.id, percent: 40 }] } } })).id;
+    })).toBe(1);
+    expect([await whole(one), await askOf(ask), await db.moneyIn.count()]).toEqual([GONE, ["taken_back", true, 0], 1]);
+  }, 60_000);
+
+  it("the last yes to a share of theirs, which then stays", async () => {
+    const one = await leaver(), other = await maker(), percents = [{ userId: other.id, percent: 60 }, { userId: one.id, percent: 40 }];
+    const askId = await shares(other.id, { [other.id]: 60, [one.id]: 40 }, "open");
+    await due(one);
+    expect(await meets(tx => tx.$queryRaw`SELECT id FROM "ShareAsk" WHERE id = ${askId} FOR UPDATE`, async tx => {
+      await tx.shareAsk.update({ where: { id: askId }, data: { state: "agreed", endedAt: at } });
+      await tx.splitVersion.create({ data: { studioUserId: other.id, fromPeriod: "2027-04", askId, at, shares: { create: percents } } });
+    })).toBe(1);
+    expect([await whole(one), await askOf(askId), await db.splitShare.count({ where: { userId: one.id } })]).toEqual([GONE, ["agreed", true, 2], 1]);
+  }, 60_000);
+
+  it("a payout starts, so the purge keeps everything it hadn't deleted yet and ends another day", async () => {
+    const one = await leaver(), { id } = await payout(one, "ready");
+    await due(one);
+    expect(await meets(lockLedger, tx => tx.payout.update({ where: { id }, data: { state: "sending", sentCents: 4200, sendingAt: at } }))).toBe(0);
+    expect(await db.user.findUnique({ where: { id: one.id } })).toMatchObject({ status: "pending_deletion", name: one.id, phoneNumber: one.phoneNumber });
+    expect([await db.payoutPerson.count({ where: { userId: one.id } }), await db.deletionRequest.count({ where: { userId: one.id, purgedAt: null } })]).toEqual([1, 1]);
+    await db.payout.update({ where: { id }, data: { state: "failed", endedAt: at } });
+    expect(await purge()).toBe(1);
+  }, 60_000);
+
+  it("another run of the purge", async () => {
+    const goes = await maker(), waits = await maker();
+    await owe(waits, 4200);
+    await requestDeletion({ prisma: db, clock }, waits.id);
+    await due(goes);
+    const both = await Promise.all([purge(), purge()]);
+    expect(both[0]! + both[1]!).toBe(1);
+    expect([await whole(goes), await whole(waits), await lastDays()]).toEqual([GONE, kept(waits), [[waits.id, "2027-03-20"]]]);
+  }, 60_000);
+});
+
+it("a preview's old accounts wait for their money too", async () => {
+  const one = await maker();
+  await db.user.update({ where: { id: one.id }, data: { email: one.id + "@preview.ruken.invalid", createdAt: new Date("2027-02-20") } });
+  await owe(one, 4200);
+  const clean = () => purgePreviewAccounts({ prisma: db, clock, files, secret: SECRET, money: leavers(true, clock, db) });
+  await clean();
+  expect([await whole(one), await lastDays()]).toEqual([kept(one), [[one.id, "2027-03-05"]]]);
+  await owe(one, -4200);
+  await clean();
+  expect(await whole(one)).toEqual(GONE);
+}, 60_000);
+
+it("a share, a way to be paid and a sale each count as money, so a text alone doesn't open the account", async () => {
+  const [none, sharer, saver, seller] = [await books.person(), await books.person(), await books.person(), await maker()];
+  await shares(seller.id, { [sharer]: 100 });
+  await db.payoutWay.deleteMany();
+  await db.payoutWay.create({ data: { userId: saver, kind: "bank", token: "fake-bank", last4: "4417", addedAt: at } });
+  expect(await hasMoney(db, seller.id)).toBe(false);
+  await db.moneyIn.create({ data: moneyIn(seller) });
+  expect(await Promise.all([none, sharer, saver, seller.id].map(id => hasMoney(db, id)))).toEqual([false, true, true, true]);
+}, 60_000);

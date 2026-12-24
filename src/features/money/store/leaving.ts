@@ -1,2 +1,156 @@
-// Unit J fills this in.
-export {};
+import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
+import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
+import { heldAt, isAdultOn, startPurge, stopSelling } from "../../accounts/accounts.ts";
+import { addDays, monthOf, startOf, toMonth, type Day } from "../calendar.ts";
+import { payState, type PayState } from "../pay-state.ts";
+import { rulesFor } from "../rules.ts";
+import { sharesFor, type Split } from "../split.ts";
+import { lockLedger, type LedgerTx } from "./ledger.ts";
+
+// Leaving. "Money owed is paid out first", so an account whose 14 days are over stays closed, and whole, until its last pay is out.
+// Accounts is below money, so its purge is handed these functions by the job that runs it. scripts/seed-preview.ts loads this file
+// with Node alone, so it may load nothing of the store or the games.
+
+/** The longest honest wait is 79 days: a last month that began on the last day, its payday missed, and the next one. */
+const MOST_DAYS = 80;
+
+/** What nobody can put right once they are signed out. An ID check that still runs isn't one: it can pass by itself. */
+const NEVER: readonly PayState[] = ["suspended", "under-18", "no-way", "bank-no", "confirm", "check-no", "tax"];
+
+/** Whether someone can be paid as things are now, from the newest way they saved. */
+export async function stateNow(db: LedgerTx, userId: string, clock: Clock): Promise<PayState> {
+  const now = new Date(clock.epochMs()), person = await db.payoutPerson.findUnique({ where: { userId }, select: { check: true, tax: true } });
+  const { adultOn } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { adultOn: true } });
+  return payState({
+    // What is owed, what is on its way and the switch are asked apart.
+    off: false, inFlight: false, owedCents: 1n, leaving: true,
+    onHold: await db.accountHold.count({ where: { userId, ...heldAt(now) } }) > 0, under18: !isAdultOn(adultOn, clock),
+    ways: await db.payoutWay.findMany({ where: { userId }, select: { addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } }),
+    check: person?.check ?? "none", tax: person?.tax ?? "none",
+  }, monthOf(+now));
+}
+
+/** What someone is owed from final months, with what is held of it while a person looks. Below zero when they owe it back. */
+export async function owedTo(db: LedgerTx, userId: string): Promise<bigint> {
+  const books = await db.journalLine.aggregate({ where: { account: `maker:${userId}:payable` }, _sum: { amount: true } });
+  const held = await db.moneyHoldPart.aggregate({ where: { userId, hold: { state: "held" } }, _sum: { cents: true } });
+  return BigInt(held._sum.cents ?? 0) - (books._sum.amount ?? 0n);
+}
+
+/** Whether a month that isn't final yet will bring someone money, from a studio of theirs or one they share, up to their last day. */
+export async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: Day): Promise<boolean> {
+  const shared = await db.splitVersion.findMany({ where: { shares: { some: { userId } } }, distinct: ["studioUserId"], select: { studioUserId: true } });
+  const studios = [...new Set([userId, ...shared.map(({ studioUserId }) => studioUserId)])];
+  const final = await db.ledgerPeriod.findFirst({ where: { state: "final" }, orderBy: { period: "desc" }, select: { period: true } });
+  const month = monthOf(+now), { fanMonths } = rulesFor(month);
+  // What was sold and isn't in the books yet goes in the month that is open then, also when it was sold after their last day.
+  const earned = await db.$queryRaw<{ studio: string; month: string }[]>`
+    SELECT DISTINCT "studio", "month" FROM (
+      SELECT m."makerUserId" AS "studio", m."period" AS "month" FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."makersCents" > 0
+      UNION ALL
+      SELECT p."makerUserId", ${month}::text FROM "ExtraPurchase" p
+      WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."sourceId" = p."id")
+      UNION ALL
+      SELECT g."makerUserId", ${month}::text FROM "ExtraCheckout" c JOIN "GameExtra" e ON e."id" = c."extraId" JOIN "Game" g ON g."id" = e."gameId"
+      WHERE c."state" = 'paying'
+      UNION ALL
+      SELECT l."makerUserId", l."period" FROM "StudioLine" l WHERE l."cents" > 0
+      UNION ALL
+      SELECT g."makerUserId", to_char(d."day", 'YYYY-MM') FROM "PlayDay" d JOIN "Game" g ON g."id" = d."gameId"
+      WHERE d."day" <= ${lastDay}::date AND EXISTS (SELECT 1 FROM "MembershipCharge" c WHERE c."userId" = d."userId"
+        AND d."day" BETWEEN (c."periodStart" AT TIME ZONE 'America/Chicago')::date AND (c."periodEnd" AT TIME ZONE 'America/Chicago')::date
+        AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = c."id"))
+      UNION ALL
+      SELECT s."broughtByUserId", to_char(c."paidAt" AT TIME ZONE 'America/Chicago', 'YYYY-MM') FROM "MembershipStart" s
+      JOIN "MembershipCharge" c ON c."userId" = s."userId"
+      WHERE c."paidAt" < ${startOf(addDays(lastDay, 1))} AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId" = c."id")
+        AND c."paidAt" < (SELECT min(f."paidAt") FROM "MembershipCharge" f WHERE f."userId" = s."userId") + make_interval(months => ${fanMonths}::int)
+    ) AS "all" WHERE "studio" = ANY(${studios}) AND "month" > ${final?.period ?? ""}`;
+  if (!earned.length) return false;
+
+  const versions = await db.splitVersion.findMany({ where: { studioUserId: { in: studios } },
+    select: { id: true, studioUserId: true, fromPeriod: true, at: true, shares: { select: { userId: true, percent: true } } } });
+  const splitsOf = (studio: string): Split[] => versions.filter(({ studioUserId }) => studioUserId === studio)
+    .map(({ id, fromPeriod, at, shares }) => ({ id, from: toMonth(fromPeriod), at, shares }));
+  return earned.some(from => sharesFor(from.studio, toMonth(from.month), splitsOf(from.studio), [{ userId, lastDay }]).some(share => share.userId === userId));
+}
+
+/**
+ * Takes back every open ask that is theirs or names them, with everyone's answers, because it can never get its last yes. An answer holds
+ * the ask's row. So this waits for that row before it reads the state, and an ask that was agreed meanwhile stays. The maker may have no part.
+ */
+async function endAsks(tx: LedgerTx, userId: string, endedAt: Date) {
+  const asks = await tx.$queryRaw<{ id: string }[]>`SELECT a."id" FROM "ShareAsk" a WHERE a."state" = 'open' AND (a."studioUserId" = ${userId}
+    OR EXISTS (SELECT 1 FROM "SharePart" p WHERE p."askId" = a."id" AND p."userId" = ${userId})) ORDER BY a."id" FOR UPDATE OF a`;
+  const ids = asks.map(({ id }) => id);
+  await tx.sharePart.deleteMany({ where: { askId: { in: ids } } });
+  await tx.shareAsk.updateMany({ where: { id: { in: ids } }, data: { state: "taken_back", endedAt } });
+}
+
+const dayOf = (date: Date): Day => date.toISOString().slice(0, 10);
+
+/** What the purge asks about someone's money. `on` is `moneyOn(root)`. */
+export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClient = prisma()) {
+  const now = () => new Date(clock.epochMs());
+
+  /** Whether someone has to wait for money that is owed, on its way or still to come. */
+  async function waits(tx: LedgerTx, userId: string): Promise<boolean> {
+    // With no provider and nothing that names them, there is nothing to wait for. So it is in production until the owner turns one on.
+    if (!on && !await tx.moneyIn.count({ where: { makerUserId: userId } }) && !await tx.payout.count({ where: { userId } })) return false;
+    const today = chicagoDayOf(+now()), left = await tx.moneyLeaving.findUnique({ where: { userId }, select: { lastDay: true } });
+    // Nobody's last day is written down while money is off. The wait still ends, counted from the day they asked to leave.
+    const asked = left || on ? null : await tx.deletionRequest.findFirst({ where: { userId }, orderBy: { requestedAt: "desc" }, select: { requestedAt: true } });
+    const from = left ? dayOf(left.lastDay) : asked ? chicagoDayOf(+asked.requestedAt) : today;
+    if (today >= addDays(from, MOST_DAYS)) return false;
+    // Money that has left may still come back, whatever else is true of them.
+    if (await tx.payout.count({ where: { userId, state: { in: ["sending", "sent"] } } })) return true;
+    if (NEVER.includes(await stateNow(tx, userId, clock))) return false;
+    return await owedTo(tx, userId) > 0n || hasMoreComing(tx, userId, now(), left ? from : today);
+  }
+
+  return {
+    /**
+     * Whether a person whose 14 days are over can be deleted now. It is asked before anything of theirs goes. A no writes down their last
+     * day, ends the asks that name them and takes their extras out of the store, and the next day's run asks again.
+     */
+    mayGo: (userId: string): Promise<boolean> => db.$transaction(async tx => {
+      if (!await waits(tx, userId)) return true;
+      // The last day is kept for good, so nobody may come back after it, not even by a sign-in that began while the 14 days still
+      // ran. The purge holds the request before the ledger, and so does this.
+      const request = await tx.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null }, select: { id: true } });
+      if (!request || !await startPurge(tx, request.id, now())) return false;
+      await lockLedger(tx);
+      if (!await waits(tx, userId)) return true;
+      if (on) await tx.moneyLeaving.createMany({ data: { userId, lastDay: new Date(chicagoDayOf(+now())), at: now() }, skipDuplicates: true });
+      await endAsks(tx, userId, now());
+      await stopSelling(tx, userId, now());
+      return false;
+    }, { maxWait: 10_000, timeout: 60_000 }),
+
+    /**
+     * Asks again, now that nobody else can move money, and deletes what is personal. The purge calls it with only the account held. False
+     * undoes the purge. What stays names an id with no name behind it: the books, statements, agreed shares, payouts and the last day.
+     */
+    async closeMoney(tx: LedgerTx, userId: string): Promise<boolean> {
+      await lockLedger(tx);
+      if (await waits(tx, userId)) return false;
+      const endedAt = now();
+
+      await endAsks(tx, userId, endedAt);
+
+      const runs = await tx.$queryRaw<{ id: string }[]>`SELECT r."id" FROM "PayRun" r
+        WHERE EXISTS (SELECT 1 FROM "Payout" p WHERE p."runId" = r."id" AND p."userId" = ${userId} AND p."state" = 'ready') ORDER BY r."id" FOR UPDATE OF r`;
+      await tx.payout.updateMany({ where: { userId, state: "ready" }, data: { state: "left_out", reason: "gone", endedAt } });
+      await tx.payRun.updateMany({
+        where: { id: { in: runs.map(({ id }) => id) }, state: "approved", payouts: { none: { state: { in: ["ready", "sending"] } } } }, data: { state: "done", endedAt },
+      });
+
+      // A payout nobody has an answer about needs its way until it has. The daily job deletes that way then.
+      const sending = await tx.payout.findMany({ where: { userId, state: "sending" }, select: { wayId: true } });
+      await tx.payoutWay.deleteMany({ where: { userId, id: { notIn: sending.map(({ wayId }) => wayId) } } });
+      await tx.payoutPerson.deleteMany({ where: { userId } });
+      await tx.statementQuestion.deleteMany({ where: { userId } });
+      return true;
+    },
+  };
+}

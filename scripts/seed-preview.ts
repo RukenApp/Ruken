@@ -27,6 +27,7 @@ import { isMadeUpNumber } from "../src/lib/server/text.ts";
 import { seal } from "../src/features/staff/seal.ts";
 import { pickStaffWords } from "../src/lib/words/staff/index.ts";
 import { purgePreviewAccounts } from "../src/features/accounts/accounts.ts";
+import { leavers } from "../src/features/money/store/leaving.ts";
 import { r2FileStore, type R2Bucket } from "../src/lib/files/r2-store.ts";
 import { servedTypeFor } from "../src/lib/files/content-types.ts";
 import { seedRace, seedStore, storeId } from "./seed-store.ts";
@@ -573,10 +574,11 @@ async function cleanPreview(db: PrismaClient, remote: boolean, clock: Clock) {
   }
 
   try {
+    // Both clients use the same schema, with different generated runtimes.
+    const prisma = db as unknown as import("../src/lib/server/db.ts").PrismaClient;
     await purgePreviewAccounts({
-      // Both clients use the same schema, with different generated runtimes.
-      prisma: db as unknown as import("../src/lib/server/db.ts").PrismaClient,
-      clock, secret: authSecret(),
+      // A preview's money is the fakes'.
+      prisma, money: leavers(true, clock, prisma), clock, secret: authSecret(),
       files: {
         list,
         async delete(key) {
