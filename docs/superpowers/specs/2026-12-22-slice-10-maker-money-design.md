@@ -128,6 +128,17 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - Every month up to the last closed one counts as closed, also one with no row. So nothing opens an older month again.
 - A refund of another amount than its charge can't be written: the database's key holds both to one amount. The check is there for a payment that was posted with another one.
 
+**What Unit D1 adds to sections 5, 8 and 9.**
+
+- **Asking takes the ledger's lock**, and reads the clock and the accounts after it. A purge holds the same lock, so an ask names nobody whose purge is running. An answer takes the ask's row and not the ledger's lock.
+- Someone who can't be added gets the maker one answer, `person`, whatever the reason. So nobody learns that they were blocked, or that an account is on hold. Someone who shares already isn't looked at again.
+- **Only the asker learns of a no.** To the others in the ask that person hasn't answered yes yet.
+- `Ask again` keeps the asker's own yes. After a take-back only the asker can open the ask, because the others' rows are gone.
+- An agreed ask still shows what each person had before it.
+- The split page's names follow this: the maker always; anyone else only as an adult, with a listed page, not on hold, and with no block either way with the reader.
+- 20 presses an hour count asks and answers together. The routes of D2 and D3 ask `takeShareChange()` first.
+- **What J must do about shares.** In `closeMoney()`, under the ledger's lock, it finds every open `ShareAsk` where the person is the studio's maker **or** has a part. The maker may have no part, so both are asked. It locks those rows `FOR UPDATE`, in the order of their ids, and reads their state after the wait. For each one still open it deletes **all** its parts and sets `taken_back` and `endedAt`. An answer holds the same row, so this meets it in one order only. J does the same when it writes `MoneyLeaving`: an ask that names someone who is leaving can never get its last yes. Old splits, their shares and the parts of agreed asks stay. `splitsOf()` gives a leaver's part to the maker by `MoneyLeaving.lastDay`, or by `DeletionRequest.purgedAt` where there is no such row, so J keeps both.
+
 ### What the provider's public pages say
 
 Read on 2026-12-22, with no account and nothing about Ruken sent. They shape the ports. Everything here is confirmed with Coinflow before real money (section 15).
