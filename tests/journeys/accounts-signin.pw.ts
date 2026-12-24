@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { accountFixture, secret } from "../support/accounts.ts";
 import { openApp } from "../support/phone.ts";
+import { waitForState } from "../support/wait.ts";
 import { accountsOf } from "../../src/features/accounts/accounts.ts";
 import { createFakeTexter } from "../../src/lib/server/text.ts";
 import { words } from "../../src/lib/words/en.ts";
@@ -51,4 +52,27 @@ test("sign in works for existing accounts, pauses after ten wrong tries, and pas
     expect(await db.session.count({ where: { userId: id } })).toBe(1);
     expect((await (await page.request.get("/api/auth/get-session")).json()).user.id).toBe(id);
   } finally { await cleanup(); }
+});
+
+test("signing in gives up when no answer comes, keeps what was typed and tries again", async ({ page }) => {
+  // The wait is the real one, made twenty times shorter.
+  await page.addInitScript(() => {
+    const wait = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = ms => wait(ms / 20);
+  });
+  const w = words.gettingIn;
+  await openApp(page, "/sign-in");
+  const sheet = page.locator('[data-sheet="signin"]');
+  const phone = sheet.getByLabel(words.field.phone, { exact: true });
+  const signIn = page.getByRole("dialog").getByRole("button", { name: w.signIn, exact: true });
+  let sent = 0;
+  await page.route("**/api/accounts/getting-in", route => { if (++sent === 2) return route.fulfill({ json: { outcome: "wrongpw" } }); });
+  await phone.fill("3125550199");
+  await sheet.getByLabel(w.password).and(page.locator("input")).fill("eight123");
+  await signIn.click();
+  await waitForState(sheet, "failed");
+  await expect(sheet.getByText(w.failed)).toBeVisible();
+  await expect(phone).toHaveValue("3125550199");
+  await signIn.click();
+  await waitForState(sheet, "wrongpw");
 });

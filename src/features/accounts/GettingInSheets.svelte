@@ -3,6 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import { form } from "../../lib/machines/form.ts";
   import { code, type CodeState } from "../../lib/machines/code.ts";
+  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import AddressField from "../../lib/ui/AddressField.svelte";
   import BirthdayField from "../../lib/ui/BirthdayField.svelte";
   import Button from "../../lib/ui/Button.svelte";
@@ -128,10 +129,11 @@
   }
   async function changeNumber() {
     if (sheet === "parentsent") {
+      const late = AbortSignal.timeout(WAIT_BUDGET_MS);
       try {
-        const cancelled = await fetch("/api/accounts/parent-ask", { method: "DELETE" });
+        const cancelled = await fetch("/api/accounts/parent-ask", { method: "DELETE", signal: late });
         if (!cancelled.ok) { reason = "failed"; return; }
-      } catch { reason = "noconn"; return; }
+      } catch { reason = late.aborted ? "failed" : "noconn"; return; }
       turn("parent");
     } else turn(sheet === "newpw" ? "forgot" : "signup");
   }
@@ -173,12 +175,14 @@
       step === "code" ? { step, ...fields, code: digits } : { step, ...fields };
     const route = step === "nocountry" ? "country-waitlist" : step === "parent" ? "parent-ask" : "getting-in";
     request = new AbortController();
+    const late = AbortSignal.timeout(WAIT_BUDGET_MS);
+    const signal = AbortSignal.any([request.signal, late]);
     try {
       if (sheet === "parentsent") {
-        const cancelled = await fetch("/api/accounts/parent-ask", { method: "DELETE", signal: request.signal });
+        const cancelled = await fetch("/api/accounts/parent-ask", { method: "DELETE", signal });
         if (!cancelled.ok) throw new Error();
       }
-      const response = await fetch("/api/accounts/" + route, { method: "POST", signal: request.signal,
+      const response = await fetch("/api/accounts/" + route, { method: "POST", signal,
         headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       const result = response.ok ? await response.json() : { outcome: response.status === 429 ? "many" : response.status === 400 ? "badphone" : "failed" };
       if (request.signal.aborted) return;
@@ -229,8 +233,8 @@
     } catch {
       if (request.signal.aborted) return;
       if (verify) challenge = code.create();
-      else if (formMachine.can("offline")) formMachine.send("offline");
-      reason = "noconn";
+      else if (formMachine.can("offline")) formMachine.send(late.aborted ? "wrong" : "offline");
+      reason = late.aborted ? "failed" : "noconn";
     }
   }
 
