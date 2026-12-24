@@ -18,14 +18,17 @@ const named = (name: string) => {
   return folder;
 };
 
-const moneyIn = named("money_in"), shares = named("money_shares"), moneyOut = named("money_out");
-const units = [moneyIn, shares, moneyOut];
+const moneyIn = named("money_in"), shares = named("money_shares"), moneyOut = named("money_out"), fight = named("dispute_fight");
+const units = [moneyIn, shares, moneyOut, fight];
 /** Each table after the ones it points at. */
 const tablesOf: Record<string, string[]> = {
   [moneyIn]: ["MoneyIn", "MoneyBack", "StudioLine", "MoneyDispute", "MonthCheck"],
   [shares]: ["ShareAsk", "SharePart", "SplitVersion", "SplitShare", "StatementQuestion"],
   [moneyOut]: ["PayoutWay", "PayoutPerson", "PayRun", "Payout", "PayoutCall", "MoneyHold", "MoneyHoldPart", "RukenReserve", "RukenWay", "MoneyLeaving"],
+  [fight]: ["DisputeFight"],
 };
+/** The one older table each file points at that somebody else can hold. The last only points at a dispute. */
+const heldBy = (unit: string) => unit === fight ? "MoneyDispute" : "User";
 const tables = units.flatMap(unit => tablesOf[unit]!);
 const appendOnly = ["MoneyIn", "MoneyBack", "StudioLine", "MonthCheck", "SplitVersion", "SplitShare", "PayoutCall", "MoneyHoldPart", "RukenReserve",
   "RukenWay", "MoneyLeaving"];
@@ -39,6 +42,7 @@ const enums: Record<string, string[]> = {
   StudioLineKind: ["fan", "fan_back", "dispute", "dispute_back", "fix"],
   MoneyDisputeState: ["open", "answered", "won", "lost"],
   DisputeAnswer: ["fight", "give_back"],
+  DisputeFightState: ["sending", "unsure", "done", "too_late", "never"],
   ShareAskState: ["open", "agreed", "taken_back"],
   ShareAnswer: ["yes", "no"],
   PayoutWayKind: ["bank", "usdc"],
@@ -57,6 +61,7 @@ const moves: Record<string, { from: Record<string, string[]>; may: string[] }> =
     from: { open: ["answered", "won", "lost"], answered: ["won", "lost"], won: ["lost"], lost: ["won"] },
     may: ["feeCents", "turn", "answer", "answeredAt", "endedAt"],
   },
+  DisputeFight: { from: { sending: ["unsure", "done", "too_late", "never"], unsure: ["done", "never"], done: [], too_late: [], never: [] }, may: [] },
   ShareAsk: { from: { open: ["agreed", "taken_back"], agreed: [], taken_back: [] }, may: ["endedAt"] },
   PayRun: { from: { asked: ["approved", "stopped"], approved: ["done", "stopped"], done: [], stopped: [] }, may: ["why", "approvedAt", "endedAt"] },
   Payout: {
@@ -112,6 +117,7 @@ const good: Record<string, Record<string, string>> = {
   StudioLine: { id: "'line'", makerUserId: "'maker'", period: "'2027-04'", kind: "'dispute'", refId: "'back'", cents: "-319", at: "now()" },
   MoneyDispute: { id: "'d'", providerDisputeId: "'p'", moneyInId: "'in'", cents: "499", feeCents: "1500", reason: "'fraud'", respondBy: "now()",
     state: "'open'", turn: "0", answer: "'fight'", openedAt: "now()", answeredAt: "now()", endedAt: "now()" },
+  DisputeFight: { id: "'f'", disputeId: "'d'", state: "'sending'", at: "now()" },
   MonthCheck: { id: "'c'", period: "'2027-03'", oursCents: "10310", theirsCents: "10310", waitingCents: "0", waitingBackCents: "0", goneCents: "0", backCents: "0",
     entries: "12", differences: "'[]'", agrees: "true", at: "now()" },
   ShareAsk: { id: "'a'", studioUserId: "'maker'", state: "'open'", askedAt: "now()", endedAt: "now()" },
@@ -135,7 +141,7 @@ const good: Record<string, Record<string, string>> = {
 };
 /** The new table a row can't go in without. */
 const needs: Record<string, string> = {
-  MoneyBack: "MoneyIn", MoneyDispute: "MoneyIn", SharePart: "ShareAsk", SplitVersion: "ShareAsk", SplitShare: "SplitVersion",
+  MoneyBack: "MoneyIn", MoneyDispute: "MoneyIn", DisputeFight: "MoneyDispute", SharePart: "ShareAsk", SplitVersion: "ShareAsk", SplitShare: "SplitVersion",
   Payout: "PayRun", PayoutCall: "Payout", MoneyHoldPart: "MoneyHold",
 };
 type Change = Record<string, string>;
@@ -247,6 +253,7 @@ function rules(): Rule[] {
     twice("MoneyBack", "moneyInId_turn_key", { id: "'2'" }, { id: "'2'", turn: "2", kind: "'reversed'" }),
     twice("StudioLine", "kind_refId_key", { id: "'2'" }, { id: "'2'", kind: "'dispute_back'", cents: "319" }),
     twice("MoneyDispute", "providerDisputeId_key", { id: "'2'" }, { id: "'2'", providerDisputeId: "'p-2'" }),
+    twice("DisputeFight", "open_key", { id: "'2'", state: "'unsure'" }, { id: "'2'", state: "'never'" }),
     twice("ShareAsk", "open_key", { id: "'2'" }, { id: "'2'", state: "'agreed'" }),
     twice("ShareAsk", "open_key", { id: "'2'" }, { id: "'2'", studioUserId: "'player'" }),
     twice("SharePart", "pkey", {}, { userId: "'maker'" }),
@@ -303,7 +310,7 @@ it.each(units)("%s only creates, and its rollback locks, checks and then drops",
   expect(/^LOCK TABLE (.+) IN ACCESS EXCLUSIVE MODE$/.exec(lock!)?.[1]?.replaceAll('"', "").split(", ").sort()).toEqual(tablesOf[unit]!.toSorted());
   expect(guard).toStartWith("DO $$");
   // Deleting an account writes to `Game` before `User`. A file that locked them the other way round could deadlock with it.
-  expect(/REFERENCES "(Game|User)"/.exec(sql(unit))?.[1]).toBe(sql(unit).includes('REFERENCES "Game"') ? "Game" : "User");
+  expect(/REFERENCES "(Game|User)"/.exec(sql(unit))?.[1]).toBe(unit === fight ? undefined : sql(unit).includes('REFERENCES "Game"') ? "Game" : "User");
   for (const drop of drops) expect(drop).toMatch(/^DROP (?:(?:TABLE|TYPE) "\w+"|FUNCTION "\w+"\(\))$/);
   const dropped = drops.map(drop => /^DROP TABLE "(\w+)"$/.exec(drop)?.[1]).filter(table => table !== undefined);
   expect(dropped.sort()).toEqual(tablesOf[unit]!.toSorted());
@@ -416,7 +423,7 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
     // Behind a held lock each migration gives up and leaves nothing. Once the lock is gone it goes in.
     for (const unit of units) {
       const start = await whole(empty);
-      await second.query(`BEGIN; LOCK TABLE "User" IN ACCESS EXCLUSIVE MODE`);
+      await second.query(`BEGIN; LOCK TABLE "${heldBy(unit)}" IN ACCESS EXCLUSIVE MODE`);
       await expect(empty.query(sql(unit))).rejects.toMatchObject({ code: "55P03" });
       await empty.query("ROLLBACK");
       await second.query("ROLLBACK");

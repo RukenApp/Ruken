@@ -6,7 +6,7 @@ import { fixRoom, fixRow, staffLoad, type Access } from "../../../src/features/s
 import type { FixLook, FixView } from "../../../src/features/staff/rooms/fixes.browser.ts";
 import { asRequest, stoppingAt } from "../../support/books.ts";
 import { codeApps, numbersNow, sealKey, wrongNumbers } from "../../support/code-app.ts";
-import { bankSays, disputed } from "../../support/dispute.ts";
+import { bankSays, disputed, hears, sharesWith } from "../../support/dispute.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -167,6 +167,17 @@ describe("a fix with two people", () => {
     expect((await answer("sam", id, await yes())).status).toBe(200);
   });
 
+  it.each([["before", false], ["after", true]] as const)("never takes the yes of someone who got a share of the studio %s the ask", async (_, late) => {
+    const { line, studio } = await sold();
+    if (!late) await sharesWith(db, studio, idOf("ava"), NOW);
+    const id = await asked(line(500));
+    expect((await db.staffAsk.findUniqueOrThrow({ where: { id } })).payload).toMatchObject({ first: late ? [studio] : [studio, idOf("ava")] });
+    if (late) await sharesWith(db, studio, idOf("ava"), NOW);
+    expect((await page("ava")).asks).toMatchObject([{ id, seat: "first" }]);
+    expect((await answer("ava", id, await yes())).status).toBe(404);
+    expect((await answer("sam", id, await yes())).status).toBe(200);
+  });
+
   it("is one press for someone alone, and the same press again is refused", async () => {
     const { line, studio, moved } = await sold("noor");
     await only("noor");
@@ -211,6 +222,36 @@ describe("what doesn't fit the books", () => {
     await rows.refund(charge, new Date().toISOString());
     listed.mockImplementation(async () => []);
     expect((await page()).odd).toEqual([{ id: "refund-" + charge, what: "refund", why: "amount", cents: 999, number: "pay-" + charge }]);
+  });
+
+  it("is refused when the dispute it settles fits by the yes, and nothing of it is kept", async () => {
+    const { books: rows, game, studio, moved } = await sold(), late = "latesale";
+    listed.mockImplementation(async () => [bankSays(late, "open")]);
+    const id = await asked(books(-499, { odd: "dp-" + late }));
+    // Its sale arrives after all.
+    await rows.sale(game, studio, new Date(Date.now() - 4 * 864e5).toISOString(), late);
+    expect(await answer("ava", id, await yes())).toMatchObject({ status: 409, says: "This fits the books now, or somebody settled it. Look at the list again." });
+    expect([await moved(), (await db.staffAsk.findUniqueOrThrow({ where: { id } })).answer]).toEqual([{}, null]);
+    // A no doesn't mind, and the numbers weren't used up.
+    expect((await answer("sam", id, { do: "no", why: "It came in." })).status).toBe(200);
+    const next = await asked(books(25), "sam");
+    expect((await answer("ava", next, await yes())).status).toBe(200);
+  });
+
+  it("shows a settled dispute again when it changes at Coinflow, and never posts it by itself", async () => {
+    const { payment, moved } = await sold(), more = "dp-" + payment + "-more", says = (cents: number, state: "open" | "answered" | "lost" = "open") => bankSays(payment, state, { id: more, cents });
+    const odd = async (now: ReturnType<typeof bankSays>) => { listed.mockImplementation(async () => [now]); await hears(db, now); return (await page()).odd.map(({ why, cents }) => [why, cents]); };
+    expect(await odd(says(500))).toEqual([["amount", 500]]);
+    expect((await answer("ava", await asked(books(-500, { odd: more })), await yes())).status).toBe(200);
+    const fixed = await moved();
+    // An answer moves no money, so that one stays settled.
+    for (const now of [says(500), says(500, "answered")]) expect(await odd(now)).toEqual([]);
+    for (const [now, why] of [[says(600), "amount"], [says(500, "lost"), "amount"], [says(499), "settled"], [says(499, "lost"), "settled"]] as const) expect(await odd(now)).toEqual([[why, now.cents]]);
+    // Nothing of it was counted a second time.
+    expect([await moved(), await db.moneyDispute.count({ where: { providerDisputeId: more } })]).toEqual([fixed, 0]);
+    expect((await press("noor", books(0, { odd: more, look: true }))).fix).toMatchObject({ cents: 0, settles: { why: "settled", cents: 499 } });
+    expect((await answer("ava", await asked(books(0, { odd: more }), "sam"), await yes(await numbersNow(1)))).status).toBe(200);
+    expect([await odd(says(499, "lost")), await moved()]).toEqual([[], fixed]);
   });
 
   it("says that there can be more when Coinflow doesn't answer, and settles none of its disputes", async () => {

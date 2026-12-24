@@ -2,6 +2,7 @@ import { prisma } from "../../../lib/server/db.ts";
 import { monthOf, type Month } from "../calendar.ts";
 import { isGone, takenFrom } from "./incoming.ts";
 import { monthFor, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
+import type { OddMoney } from "./odd.ts";
 
 // Putting a mistake right, with two people. Nothing written is changed: a fix is one more entry, in the month that is open.
 
@@ -64,14 +65,19 @@ export const ODD_MONEY = "money_odd";
 /** The ask to give the money of a dispute back. It is about that dispute. */
 export const GIVE_BACK_ASK = "money_give_back";
 
-/** Which of these rows a fix settled, by the ids the daily job names them by. The yes to a fix about one is what settles it, so nothing else is written. */
-export async function settledOf(rows: readonly { id: string }[], db: LedgerTx = prisma()): Promise<Set<string>> {
-  if (!rows.length) return new Set();
-  const asks = await db.staffAsk.findMany({ where: { kind: FIX_ASK, answer: "yes", subjectKind: ODD_MONEY, subjectId: { in: rows.map(({ id }) => id) } }, select: { subjectId: true } });
-  return new Set(asks.flatMap(({ subjectId }) => subjectId ?? []));
+/**
+ * What each of these rows looked like when a fix last settled it, by the id the daily job names it by. The yes to a fix about one is what settles it, so
+ * nothing else is written. A row nobody settled isn't in it.
+ */
+export async function settledAs(rows: readonly { id: string }[], db: LedgerTx = prisma()): Promise<Map<string, Partial<Omit<OddMoney, "id">>>> {
+  if (!rows.length) return new Map();
+  const asks = await db.staffAsk.findMany({ where: { kind: FIX_ASK, answer: "yes", subjectKind: ODD_MONEY, subjectId: { in: rows.map(({ id }) => id) } }, orderBy: [{ answeredAt: "asc" }, { id: "asc" }], select: { subjectId: true, payload: true } });
+  return new Map(asks.map(({ subjectId, payload }) => [subjectId!, (payload as { settles?: Partial<Omit<OddMoney, "id">> } | null)?.settles ?? {}]));
 }
-/** Those of the rows that don't fit which nobody has settled yet. */
-export async function notSettled<Odd extends { id: string }>(odd: Odd[]): Promise<Odd[]> {
-  const settled = await settledOf(odd);
+/** Which of these rows a fix settled. */
+export const settledOf = async (rows: readonly { id: string }[], db?: LedgerTx): Promise<Set<string>> => new Set((await settledAs(rows, db)).keys());
+/** Those of the rows that don't fit which nobody has settled yet. For payments and refunds, which never change. */
+export async function notSettled<Odd extends { id: string }>(odd: Odd[], db?: LedgerTx): Promise<Odd[]> {
+  const settled = await settledOf(odd, db);
   return odd.filter(({ id }) => !settled.has(id));
 }

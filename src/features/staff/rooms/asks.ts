@@ -11,8 +11,8 @@ import { may, type Power } from "../jobs.ts";
 import { aloneWith, changeLimit, memberThere, openAsks, turn, type Ask, type AskTx, type Settle, type TypedCode } from "../repository.ts";
 import { SECOND_YES, type AskKind, type AskRow, type AskSeat, type BanAsk, type CodeProblem, type FinalAsk, type FixAsk, type GiveBackAsk, type HoldAsk, type LimitAsk, type PaydayAsk, type RefundAsk, type SwitchAsk, type Waiting } from "./asks.browser.ts";
 import { booksIn, finalSays, seenIn } from "./close.ts";
-import { giveBackOver, losingNow, tellToGiveBack } from "./disputes.ts";
-import { fixOf, fixOver, fixSeen } from "./fixes.ts";
+import { giveBackOver, losingNow, tellToGiveBack, whoseDispute } from "./disputes.ts";
+import { fixOf, fixOver, fixSeen, mustNotFit, whoseFix } from "./fixes.ts";
 import { holdOver } from "./holds.ts";
 import { dropPayday, paydayOver } from "./payday.ts";
 import { REFUND_REASONS, type RefundReason } from "./refunds.browser.ts";
@@ -30,6 +30,10 @@ interface Kind {
   why?: (ask: Ask) => string;
   /** It is about money: there is no such ask while there is no provider, and `code` says whether a yes takes the six numbers. With `list` it also takes the list that the person's page showed. It is never about an account. */
   money?: { code: boolean; list?: true };
+  /** Whose money it is now, for one that isn't a whole month or Ruken's own. Someone can have got a share since it was asked. */
+  whose?: (ask: Pick<Ask, "about" | "payload">, now: Date, tx?: AskTx) => Promise<string[]>;
+  /** Throws a `GameError` that says why when it can't be done any more, before a yes uses up any numbers. A no needs none of it. */
+  still?: (tx: AskTx, ask: Ask) => Promise<void>;
   /** What a yes locks before any account. */
   lock?: (tx: AskTx, about: string) => Promise<void>;
   /** Does what was asked, last in the answer's transaction. `by` said yes. It throws a `GameError` that says why when it can't. */
@@ -89,6 +93,7 @@ export const KINDS: Record<AskKind, Kind> = {
     } },
   // Coinflow is only told once both yeses are kept. If that stops half way, the daily job tells it.
   [GIVE_BACK_ASK]: { ask: "money_move", yes: "money_move", money: { code: true }, room: "money", did: "dispute.give_back", detail: ({ payload }) => ({ cents: Number(payload.cents) }),
+    whose: ({ about }, now, tx) => whoseDispute(about, now, tx),
     run: async (tx, { about }, at, _root, _by, line) => {
       await agreeToGiveBack(tx, about, at).catch(giveBackOver);
       await appendRecord(tx, line);
@@ -96,6 +101,9 @@ export const KINDS: Record<AskKind, Kind> = {
     finish: ({ about }, root) => tellToGiveBack(root, about) },
   // The entry, the maker's line and the yes are one transaction, so a stop keeps none of them.
   [FIX_ASK]: { ask: "money_move", yes: "money_move", money: { code: true }, room: "money", did: "money.fix", detail: ({ payload }) => ({ cents: Number(payload.cents) }),
+    whose: ({ payload }, now, tx) => whoseFix(fixOf(payload), now, tx),
+    // Its payment can have come into the books since the ask. Then this would count its money twice.
+    still: (tx, { about, payload }) => mustNotFit(tx, about, payload.settles),
     run: (tx, { id, payload }, at) => addFix(tx, id, fixOf(payload), at).catch(fixOver) },
   // Nothing is sent here. The hourly job sends it from its day on, until somebody stops it.
   [PAYDAY_ASK]: { ask: "money_move", yes: "money_move", money: { code: true, list: true }, room: "money", did: "payday.approve", over: dropPayday,
@@ -122,15 +130,21 @@ export async function checkBan(tx: AskTx, about: string, at: Date, reason: Strik
   return { reason, first: heldBy };
 }
 
-/** Who an ask counts as the own case of: whoever asked, and those in `first`, who made the first call about an account, or whose money it is. An older ask names one person there, or nobody. */
-const whoseAsk = ({ about, askedById, payload: { first } }: Pick<Ask, "about" | "askedById" | "payload">) =>
-  ({ writer: about, reporters: [askedById, ...[first].flat().filter(id => typeof id === "string")] });
+/**
+ * Who an ask counts as the own case of: whoever asked, and those in `first`, who made the first call about an account, or whose money it was at the ask. An older ask names one person there, or
+ * nobody. Money can go to someone else by the yes, or land in another month, so whose it is now counts too.
+ */
+async function whoseAsk({ about, askedById, payload }: Pick<Ask, "about" | "askedById" | "payload">, kind: AskKind, tx?: AskTx) {
+  const now = await KINDS[kind].whose?.({ about, payload }, new Date(systemClock.epochMs()), tx) ?? [];
+  return { writer: about, reporters: [...new Set([askedById, ...[payload.first].flat().filter(id => typeof id === "string"), ...now])] };
+}
 
 /** What this person can do with an ask. The press asks again, in its own transaction. */
 export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<Ask, "about" | "askedById" | "payload">, kind: AskKind, tx?: AskTx): Promise<AskSeat> {
-  const { yes } = KINDS[kind], mine = ask.askedById === userId, whose = whoseAsk(ask);
+  const { yes } = KINDS[kind], mine = ask.askedById === userId;
   // Nobody answers an ask about themselves, alone or not.
   if (!may(job, ticks, yes, { own: ask.about === userId, job: null })) return mine ? "own" : "job";
+  const whose = await whoseAsk(ask, kind, tx);
   if (!ownOf(whose, userId)) return "second";
   return await aloneWith([yes], whose, tx) ? "alone" : mine ? "own" : "first";
 }
@@ -143,6 +157,7 @@ export const yesTo = ({ staff, userId }: Who, ask: Ask, name: AskKind, root: App
       const seat = await seatOf(staff, ask, name, tx);
       return seat === "second" || seat === "alone" ? { doneAlone: seat === "alone" } : null;
     },
+    still: async tx => { await kind.still?.(tx, ask); },
     run: (tx, at, line) => kind.run(tx, ask, at, root, userId, line, saw) };
 };
 
@@ -203,7 +218,7 @@ export async function asksOnlyFor(who: Who & Pick<Access, "open">): Promise<AskR
   const only = await Promise.all(rows.map(async ({ id, kind, seat }) => {
     const ask = asks.find(one => one.id === id);
     if (!ask || seat !== "second") return seat === "alone";
-    const { writer, reporters } = whoseAsk(ask);
+    const { writer, reporters } = await whoseAsk(ask, kind);
     return aloneWith([KINDS[kind].yes], { writer, reporters: [...reporters, who.userId] });
   }));
   return rows.filter((_, i) => only[i]);

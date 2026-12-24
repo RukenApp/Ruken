@@ -362,6 +362,14 @@ enum DisputeAnswer {
   give_back
 }
 
+enum DisputeFightState {
+  sending
+  unsure
+  done
+  too_late
+  never
+}
+
 /// One payment that was posted, and how it was split: tax, the provider's fee, the makers' part and Ruken's. `sourceId` is the
 /// ExtraPurchase or the MembershipCharge, `paymentId` the provider's own id, and `rules` the number of the rates it was split by.
 /// Added, never changed or deleted.
@@ -463,9 +471,23 @@ model MoneyDispute {
   answeredAt        DateTime?         @db.Timestamptz
   endedAt           DateTime?         @db.Timestamptz
 
-  moneyIn MoneyIn @relation(fields: [moneyInId], references: [id], onDelete: Restrict)
+  moneyIn MoneyIn        @relation(fields: [moneyInId], references: [id], onDelete: Restrict)
+  fights  DisputeFight[]
 
   @@index([state, respondBy])
+}
+
+/// One answer to fight a dispute, written before the provider is asked, so that two people never send two. It is `sending` until the provider
+/// says `done` or `too_late`, or isn't sure. `never`: asked later, the provider didn't have it. The record's line of the same `at` has the words and who sent them.
+/// SQL: a partial unique index "DisputeFight_open_key" (one `sending` or `unsure` for each dispute); triggers let it change only when
+/// `state` moves, and refuse DELETE and TRUNCATE.
+model DisputeFight {
+  id        String            @id @default(cuid(2))
+  disputeId String
+  state     DisputeFightState @default(sending)
+  at        DateTime          @db.Timestamptz
+
+  dispute MoneyDispute @relation(fields: [disputeId], references: [id], onDelete: Restrict)
 }
 
 /// One comparison of a month with the provider: what each says is held, the price of the payments and of the refunds that wait for their fee, and which payouts were taken as gone

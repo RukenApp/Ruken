@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, spyOn } from "bun:test";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { runMoneyDay } from "../../../src/features/money/daily.ts";
+import { postDisputes } from "../../../src/features/money/store/disputes.ts";
 import { addFix, FIX_ASK, FixRefused, ODD_MONEY, type Fix } from "../../../src/features/money/store/fixes.ts";
 import { postPayments } from "../../../src/features/money/store/incoming.ts";
 import { inLedger } from "../../../src/features/money/store/ledger.ts";
@@ -70,6 +71,32 @@ it("is refused when it can't be right, and keeps nothing", async () => {
   for (let i = 0; i < 2; i++) await fix("yes", forMaker(leaving, -319));
   await fix("also", forMaker(here, -320));
   expect(await db.studioLine.count()).toBe(2);
+});
+
+it("settles a dispute as it was, so one whose sale comes in late is shown again and not posted", async () => {
+  const id = await books.person(), game = await books.game(id), log = spyOn(console, "error").mockImplementation(() => {});
+  const theirs = { id: "dp-late", paymentId: "pay-late", cents: 499, feeCents: 0, reason: "fraudulent", openedAt: new Date("2027-03-20T12:00:00Z"), respondBy: new Date("2027-04-20T12:00:00Z"), state: "open" } as const;
+  const odd = async () => (await asRequest(db, () => postDisputes(moneyDay({ ...takingsSaying(), disputes: async () => [theirs] }, NOW)))).odd;
+  const settled = async (why: string) => db.staffAsk.create({ data: { kind: FIX_ASK, subjectKind: ODD_MONEY, subjectId: theirs.id, why: "Settled.", askedById: id, askedAt: NOW, answer: "yes", answeredById: await books.person(), answeredAt: new Date(NOW.getTime() + ++at),
+    payload: { cents: 0, settles: { what: "dispute", why, cents: 499, number: theirs.id, paymentId: theirs.paymentId, state: "open" } } } });
+  let at = 0;
+  try {
+    expect(await odd()).toEqual([{ id: theirs.id, why: "payment" }]);
+    await settled("payment");
+    expect(await odd()).toEqual([]);
+    await books.sale(game, id, "2027-03-06T12:00:00Z", "late");
+    // It waits with its sale, and then it would fit.
+    expect(await odd()).toEqual([]);
+    await asRequest(db, () => postPayments(moneyDay(takingsSaying(), NOW)));
+    const before = await books.accounts();
+    expect(await odd()).toEqual([{ id: theirs.id, why: "settled" }]);
+    await settled("settled");
+    expect(await odd()).toEqual([]);
+    expect([await books.accounts(), await db.moneyDispute.count()]).toEqual([before, 0]);
+  } finally {
+    log.mockRestore();
+    await db.staffAsk.deleteMany({ where: { subjectId: theirs.id } });
+  }
 });
 
 it("settles what doesn't fit with its yes, so the daily job stops failing for it", async () => {
