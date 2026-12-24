@@ -165,7 +165,7 @@ it("keeps the pictures of a page Ruken took down from everyone but its owner and
   for (const key of [photoKey, bannerKey]) await files.put(key, new Uint8Array([1]));
   const see = async (viewer: string | null, job?: "checker" | "help") => inside(() => Promise.all([photoKey, bannerKey].map(async key => {
     const { status, headers } = await media({ params: { key }, request: new Request("https://example.test/media/" + key), locals: {
-      root: { files }, viewer: viewer && { userId: viewer }, staff: job && { userId: staff, job, ticks: [] } } } as never);
+      root: { files, looks: { postLockSince: null } }, viewer: viewer && { userId: viewer }, staff: job && { userId: staff, job, ticks: [] } } } as never);
     return status + " " + headers.get("cache-control");
   })));
   const all = (answer: string) => [answer, answer], open = all("200 public, max-age=31536000, immutable");
@@ -198,7 +198,7 @@ it("keeps a picture private when its owner changes or removes it while the page 
   const failing = { put: files.put.bind(files), delete: async () => { throw new Error("The store is down"); } } as unknown as FileStore;
   const edit = (store: FileStore) => pageEditor(owner, store, { pictures: createFakePictureChecker(), links: createFakeLinkChecker() }, editorRepository(owner, db, clock));
   const see = async (key: string, viewer: string | null) => inside(async () => (await media({ params: { key }, request: new Request("https://example.test/media/" + key),
-    locals: { root: { files }, viewer: viewer && { userId: viewer }, staff: null } } as never)).status);
+    locals: { root: { files, looks: { postLockSince: null } }, viewer: viewer && { userId: viewer }, staff: null } } as never)).status);
   try {
     for (const kind of ["photo", "banner"] as const) for (const upload of [jpeg, null]) for (const checked of [true, false]) {
       await db.pageTakedown.deleteMany();

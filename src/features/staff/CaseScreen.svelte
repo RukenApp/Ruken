@@ -8,21 +8,24 @@
   import BlurredPicture from "./BlurredPicture.svelte";
   import GameStore, { type Sample as StoreSample } from "./GameStore.svelte";
   import GameMedia from "./GameMedia.svelte";
+  import LockCard from "./LockCard.svelte";
+  import LockFile from "./LockFile.svelte";
   import PlayItYourself from "./PlayItYourself.svelte";
   import StaffPage from "./StaffPage.svelte";
   import YourCall from "./YourCall.svelte";
-  import type { Review } from "./views.ts";
+  import type { LockAsk, Review } from "./views.ts";
   let { onback, view, initial, store }: { onback?: () => void; view: Review; initial?: "accept" | "send-back" | "take-down"; /** For the catalogue. */ store?: StoreSample } = $props();
   const words = getWords();
   const { staff: w, gameFiles } = pickMakerWords(words.locale);
   const reasons = Object.fromEntries(reasonsFor("files").map(({ code, staff }) => [code, staff]));
   // svelte-ignore state_referenced_locally
   let action = $state<"accept" | "send-back" | "take-down" | "leave-up" | undefined>(initial);
-  let phase = $state("ready"), expanded = $state(false), storing = $state(false);
+  let phase = $state("ready"), expanded = $state(false), storing = $state(false), asking = $state<LockAsk>();
   const opened = () => { if (phase === "failed") phase = "ready"; };
+  const lock = $derived({ room: "games", lock: view.lock, locks: view.locks, onlock: (ask: LockAsk) => { asking = ask; } } as const);
 </script>
 
-<StaffPage {onback} blocked={!!action || storing} title={w.queue} room="games" back="/staff/games" {phase}>
+<StaffPage {onback} blocked={!!action || !!asking || storing} title={w.queue} room="games" back="/staff/games" {phase}>
   <h1>{view.name}</h1>
   <Tile title={w.answers}>
     {#each view.rows as row (row.title)}
@@ -35,11 +38,15 @@
     {/each}
     {#each view.updates as update, i (i)}
       <b>{update.title}</b><p>{update.body}</p>
-      {#if update.picture && update.held}<b>{w.pending}</b><BlurredPicture src={update.picture} title={update.title} />
-      {:else if update.picture}<img src={update.picture} alt={update.title} />{/if}
+      {#if update.picture}
+        {@const { key, src, ai } = update.picture}
+        <LockFile file={key} about={update.title} {ai} {...lock}>
+          {#if update.held}<b>{w.pending}</b><BlurredPicture {src} title={update.title} />{:else}<img {src} alt={update.title} />{/if}
+        </LockFile>
+      {/if}
     {/each}
   </Tile>
-  <GameMedia clips={view.clips} pictures={view.pictures} />
+  <GameMedia clips={view.clips} pictures={view.pictures} {...lock} />
   {#if view.size}
     <Tile title={w.files}>
       <b>{view.size}</b><p>{view.sites}</p>
@@ -56,7 +63,7 @@
     </Tile>
   {/if}
   {#snippet side()}
-    <div class="side">
+    <div class="side" inert={!!asking}>
     {#if view.asked}<div data-asked><Tile title={w.asked}>{#if view.asked.byAi}<p class="asked">{w.aiSent}</p>{/if}<p class="asked">{view.asked.words}</p></Tile></div>{/if}
     {#if view.ai}<AIFinding view={view.ai} would="game" {reasons} />{/if}
     <Tile title={w.maker}>
@@ -72,6 +79,7 @@
     </div>
   {/snippet}
 </StaffPage>
+<LockCard bind:ask={asking} lock={view.lock} />
 
 <style>
   .side { display: grid; gap: var(--space-4); min-width: 0; }

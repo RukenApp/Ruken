@@ -1,5 +1,6 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { accountsOf, validHandle } from "../../../../features/accounts/accounts.ts";
+import { lookSoon } from "../../../../features/looks/looks.ts";
 
 export const POST: RequestHandler = async ({ request, url, locals, getClientAddress }) => {
   const { viewer, root } = locals;
@@ -22,6 +23,7 @@ export const POST: RequestHandler = async ({ request, url, locals, getClientAddr
         return reply(suggestions.length ? "taken" : "free", { suggestions });
       }
       const result = await service.saveName(userId, field("name"), handle);
+      if (result.status === "saved") lookSoon(root, userId);
       return reply(result.status, { suggestions: result.suggestions });
     }
     case "rename": return saved(await service.renameComputer(userId, id, field("name")));

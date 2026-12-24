@@ -172,13 +172,13 @@
   $effect(() => {
     const box = body;
     if (!scrolls || !box) return;
-    const sizes = new ResizeObserver(() => look()), look = () => (reads = box.scrollHeight > box.clientHeight + 1 && [...box.querySelectorAll(CONTROLS)].every((one) => one.matches("textarea")));
+    const sizes = new ResizeObserver(() => look()), look = () => (reads = box.scrollHeight > box.clientHeight + 1 && [...box.querySelectorAll(CONTROLS)].every((one) => one.matches("textarea, :disabled") || one.closest("[inert]")));
     const watch = () => {
       for (const part of [box, ...box.children]) sizes.observe(part);
       look();
     };
     const parts = new MutationObserver(watch);
-    parts.observe(box, { childList: true, subtree: true });
+    parts.observe(box, { childList: true, subtree: true, attributeFilter: ["inert", "disabled"] });
     watch();
     return () => {
       sizes.disconnect();

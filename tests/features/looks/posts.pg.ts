@@ -11,6 +11,7 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLooker, createOffLooker, type Looker } from "../../../src/lib/server/looker.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { oldFiles } from "../../support/old-files.ts";
 import { atWork, pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -76,6 +77,7 @@ beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
+  await oldFiles(db);
   await db.user.create({ data: { id: rae, name: "Rae", email: "rae@example.test", staffAssignments: { create: rolesOf("checker").map(role => ({ role })) } } });
   await atWork(db, rae, "checker");
   clock = new TestClock("2026-12-23T18:00:00Z");

@@ -20,6 +20,7 @@ import type { Changes, GamesRepository, GameStore, MakerGame, State } from "./po
 import { firstUnanswered, type Part } from "./questions.ts";
 import { releaseAt } from "./release.ts";
 import { gamesRepository, ladderRepository, type StillOpen } from "./repository.ts";
+import { deleteRemoved } from "./undo.ts";
 
 const words = pickMakerWords("en");
 
@@ -271,7 +272,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
         return;
       }
       const { key, old } = await storePicture(files, owner, bytes, keyOf, async ({ key }) => ({ key, old: await save(key) }), true);
-      if (old && old !== key) await files.delete(old);
+      if (old && old !== key) await deleteRemoved(files, [old], clock);
     },
     changeField: (slug: string, userId: string, key: SingleField, value: unknown) =>
       own(slug, userId, (store, game) => changeField(store, game, key, value, clock)),

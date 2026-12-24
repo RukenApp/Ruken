@@ -100,6 +100,12 @@ function pinned(element: Element): boolean {
   return pinnedIn(element) !== null;
 }
 
+/** Whether the element is out of the window in a column that is pinned only once the page has scrolled, so a scroll shows it. */
+function waitsBelow(element: Element): boolean {
+  const part = pinnedIn(element);
+  return part !== null && getComputedStyle(part).position === "sticky" && element.getBoundingClientRect().top >= innerHeight;
+}
+
 /** The box the element scrolls in (a list of results, a long page), or null when nothing round it scrolls. */
 function scrollerOf(element: Element): Element | null {
   for (
@@ -460,8 +466,9 @@ export function startPad(options: PadOptions): () => void {
     // Nothing that way on screen: the box the focus scrolls in may hold more below or above. Only that box: a result
     // scrolled up out of its list is not above the search page's Back, which scrolls in no box of its own.
     const sameBox = scrollerOf(from);
-    // A pinned column taller than the window (a staff page's side) holds more of its own below, which a scroll shows.
-    const inBox = others.filter((control) => scrollerOf(control) === sameBox && (!pinned(control) || pinnedIn(control) === layer));
+    // A pinned column taller than the window (a staff page's side) holds more of its own below, which a scroll shows. The page
+    // beside it goes on there too: with every button of that column below the fold, nothing else would lead to them.
+    const inBox = others.filter((control) => scrollerOf(control) === sameBox && (!pinned(control) || pinnedIn(control) === layer || waitsBelow(control)));
     index = nextBox(
       box,
       inBox.map(place),

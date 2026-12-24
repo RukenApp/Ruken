@@ -88,7 +88,7 @@ it("lists what waits, the longest first, with what each check said and nothing p
     [old.id, "letters"], [banner.id, "slow"], [link.id, "short"], [photo.id, null], [dying.id, "slow"], [odd.id, null]]);
   expect([view.next, view.owner, (await queue(ava)).owner]).toEqual([null, false, true]);
   expect(view.rows[1]).toEqual({ id: banner.id, kind: "banner", name: "Name of leo", handle: "leo", since: expect.any(String),
-    picture: "/media/" + banner.key, link: null, said: "slow", own: null });
+    picture: "/media/" + banner.key, link: null, said: "slow", hidden: false, own: null });
   expect(view.rows[2]).toMatchObject({ kind: "link", picture: null, link: { title: "Shop " + link.id.slice(-16), url: "https://bit.ly/" + link.id.slice(-16) } });
   expect((await queue(rae, "?show=links")).rows.map(({ id }) => id)).toEqual([old.id, link.id]);
   expect((await queue(rae, "?show=pictures")).rows.map(({ id }) => id)).toEqual([banner.id, photo.id, dying.id, odd.id]);
@@ -279,8 +279,9 @@ it("pages through 10,000 that wait from the index, without reading or sorting th
       expect((await queue(rae, "?after=" + encodeURIComponent(deep))).rows[0]!.id).toBe("w" + String(4900).padStart(23, "0"));
     }, () => logged as unknown as typeof db);
   } finally { await logged.$disconnect(); }
-  const reads = seen.filter(({ query }) => query.includes('FROM "public"."MediaCheck"'));
-  expect(reads).toHaveLength(12);
+  const all = seen.filter(({ query }) => query.includes('FROM "public"."MediaCheck"')), reads = all.filter(({ query }) => query.includes("ORDER BY"));
+  // The first page also asks once, by their ids, which pictures of the cards above the list are still up.
+  expect([reads.length, all.length]).toEqual([12, 13]);
   const client = new pg.Client({ connectionString: database.url });
   await client.connect();
   try {

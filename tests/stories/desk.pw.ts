@@ -111,6 +111,8 @@ test("what our AI stopped has a card of its own, which names the button and lead
   await expect(page.locator("[data-watch]")).not.toContainText("Our AI");
   await card.getByRole("button", { name: "Open" }).click();
   await page.waitForURL("**/staff/ai");
+  await open(page, "Desk ai stopped hiding posts");
+  await expect(card).toContainText("Our AI stopped hiding new posts. Staff put back more than 1 in 10 of what our AI hid. It still lists them in Held. You can turn hiding on again in Set up.");
   // An account that can't be deleted isn't our AI's doing.
   await open(page, "Desk an account can't be deleted");
   await expect(page.locator("[data-watch]")).toContainText("An account that should be deleted by now is still here.");

@@ -86,7 +86,7 @@
       <Tile title={w.desk.brief.title}>
         <div data-morning>
           {#if view.unreported}{@render harm()}{/if}
-          {#each desk.rows as row (row.id)}<Row title={w.desk.rows[row.id]} href={row.href} line={lineOf(row)} />{/each}
+          {#each desk.rows as row (row.id)}<Row title={w.desk.rows[row.id]} href={row.href} line={lineOf(row)} fresh={row.id === "care"} />{/each}
         </div>
         <small>{w.desk.brief.counts}</small>
       </Tile>

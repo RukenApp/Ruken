@@ -7,16 +7,18 @@ import { empty, type Whose } from "../../actions/actions.ts";
 import { GAME_PARTS, NOTE_LETTERS, type Fix } from "../../checks/checks.ts";
 import { recordLines } from "../../record/record.ts";
 import { GameError } from "../../games/games.ts";
+import { mayLockPosts } from "../../looks/looks.ts";
 import { storePaymentsOf } from "../../store/store.ts";
 import { caseView, revision } from "../case.ts";
 import { may } from "../jobs.ts";
-import { sentAt, storeNow, storesOffNow, turnStore, type StoreTurn } from "../repository.ts";
+import { sentAt, storeNow, storesOffNow, turnStore, withWords, type StoreTurn } from "../repository.ts";
 import type { GameStore, ReportQueue } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
+import { mayLock } from "./child-safety.ts";
 import { whyIn } from "./people.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
-import type { Review } from "../views.ts";
+import type { Listing, Review } from "../views.ts";
 
 const words = pickMakerWords("en").checks;
 
@@ -67,8 +69,9 @@ export async function review(access: Access, root: StoreRoot) {
   const calls = Object.keys(CALLS).filter(action => game.state === "taken_off" || CALLS[action] !== "tookDown");
   const [last] = waits ? [] : (await recordLines({ see: "every", about: { kind: "game", id }, any: { actions: calls } }))!.lines;
   const decision = last ? { did: CALLS[last.action]!, by: { actor: last.actor, actorName: last.actorName }, at: last.at, day: day ?? null } : null;
-  return { ...view, ...can, decision, rest, ai, asked, own: can.waiting || can.canRemove || notCopied ? null : letIn ?? down,
-    store: await storeOf(access, root, whose.down) };
+  const lock = await mayLock(access, whose.down.writer);
+  return { ...lock ? await withWords(view) : view, ...can, decision, rest, ai, asked, own: can.waiting || can.canRemove || notCopied ? null : letIn ?? down,
+    lock, locks: mayLockPosts(access.looks), store: await storeOf(access, root, whose.down) };
 }
 
 function fixes(parts: unknown) {
@@ -109,9 +112,12 @@ export const decideGame: PressRun = async (access, body) => {
 };
 
 /** An extra or an achievement that waits for a check, for the page. */
-export async function listingCase(access: Access, id: string) {
-  const { view, writer } = await access.checks.listing(access.userId, id);
-  return { ...view, own: await ownFor(access, { writer, reporters: [] }) };
+export async function listingCase(access: Access, id: string): Promise<Listing> {
+  const { view, writer } = await access.checks.listing(access.userId, id), lock = await mayLock(access, writer);
+  const inStore = view.kind === "extra" ? view.out?.picture : null, shown = view.kind === "extra" ? [...new Set([view.asked.picture, inStore])] : [];
+  const pictures = shown.flatMap(src => src ? [{ key: src.slice("/media/".length), src, held: src !== inStore }] : []);
+  return { ...view, own: await ownFor(access, { writer, reporters: [] }), lock, locks: mayLockPosts(access.looks),
+    pictures: lock ? (await withWords({ clips: [], pictures })).pictures : pictures };
 }
 
 /** An answer about an extra or an achievement, or "Play it yourself", which opens the game it is in. */

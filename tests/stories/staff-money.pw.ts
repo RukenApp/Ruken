@@ -15,9 +15,9 @@ for (const story of stories)
   test(`${story.name} has nothing axe finds`, async ({ page }) => {
     test.skip(!process.env.AXE_PATH, "AXE_PATH names no axe");
     await page.goto(storyPath(story.id));
-    await storyHasSettled(page);
     for (const layout of ["phone", "computer"] as const) {
       await page.setViewportSize(LAYOUTS[layout].viewport);
+      await storyHasSettled(page);
       await checkAxe(page);
     }
   });

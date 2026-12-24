@@ -17,7 +17,7 @@ setDefaultTimeout(60_000);
 const origin = "https://example.test", slug = "test-store-frog", gameId = "seed-store-frog", buyer = storeId("buyer");
 let database: TestDatabase, db: TestDatabase["prisma"];
 const rootIn = (production: boolean) => ({ ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, files: new MemoryFileStore(),
-  play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" }, pictures: { name: "off" }, links: { name: "local" },
+  play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" }, pictures: { name: "off" }, links: { name: "local" }, looks: { postLockSince: null },
   auth: { baseURL: origin, secret: "test-secret-long-enough-for-better-auth", production } });
 type Who = { id: string; job?: StaffJob; ticks?: Tick[]; production?: boolean };
 const checker: Who = { id: "job-checker", job: "checker" }, helper: Who = { id: "job-help", job: "help", ticks: ["to_check"] };

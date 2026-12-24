@@ -45,7 +45,7 @@ test("a member reads what Ruken decided about them", async ({ page, browser, bas
     await expect(heard.locator("a,button")).toHaveCount(0);
     for (const secret of [reported.id, reported.name!, "moss-" + tag]) expect(await page.content()).not.toContain(secret);
     // The reason comes with a person's decision.
-    await expect(rows.filter({ hasText: "We hid something you wrote until a person looks" })).not.toContainText("Why");
+    await expect(rows.filter({ hasText: "We hid something of yours until a person looks" })).not.toContainText("Why");
     await expect(rows.filter({ hasText: "We took down something you wrote" })).toContainText("Why: someone's private info.");
     await expect(screen).not.toContainText("message you reported");
     // A strike is asked about right where they read of it.

@@ -38,6 +38,7 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 
 | Back past | What the older version does |
 |---|---|
+| Names, links, pictures, messages, and clips and pictures in games and their stores (`t3/ai-looks-h7` to `-h18`) | Our AI looks at posts only. The older version shows no card in Held for a name, a line, a link, a picture, a message, or **someone who may need help**, so work through Held first. A new name leaves its old card open, and once the newer version is back, `Put it back` on that card would bring the old name over the new one. What is hidden stays hidden. Possible harm to a child in any of these waits, and nobody hears, until the newer version is back. It can't show a case about a clip, a game's picture or something its owner took away, and calls a name, a line, a link or a message in a case "deleted". It empties a thrown-away game's folder, a locked file in it too. A picture that was taken off during a look is never deleted by it. An extra whose picture is locked stays in the store with none, and its maker can put another in. **Before going back**, [do these three things](#before-going-back-past-the-other-looks) |
 | Money set aside for the AI (`ai_looks`) | Counts what an AI call cost only after it, so calls at once can pass the month's limit by a few. With no AI service switched on, nothing costs anything. It leaves the new tables alone, so an account it deletes keeps its rows in them, and `AiFlag` can hold a name or a line that was hidden. Once the newer version is back, [clear them](#accounts-deleted-while-an-older-version-ran). **Before going back**, [let the hourly job finish](#before-going-back-past-ai_looks) |
 | Wrong locks clear their details (`slice8_wrong_lock_clears`) | Stops clearing them, and takes no report for a wrong call. A wrong call it writes is never cleared, not even once the newer version is back. The 7 days of the others go on meanwhile, though nobody can type a late number. So the newer version, at its first hourly run, gives every one that isn't cleared yet the whole time since the job last ran, and clears nothing in that run. That is automatic and needs no step: leave the `job:child-safety` row in `RateLimit` alone, and if it is gone each gets 7 days. After less than 2 hours back nothing is given, and a case loses at most that much of its 7 days. In the Owner's list a case that was cleared has `undefined` for a name, and its page doesn't open. Every other case opens and can be reported. Leave the migration in place |
 | #276, Set up | Ignores every switch: anything turned off, such as joining or sending games, is open again |
@@ -48,11 +49,28 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 | #238, held pictures | Serves a held picture to anyone with its address |
 | #227, the staff door | Opens `/staff` to a member session with a staff role, with no code |
 
+#### Before going back past the other looks
+
+This is for going back to a version that looks at posts and nothing else (`t3/ai-looks-h6`).
+
+1. In Set up, have the owner turn "Check new posts" off. Ask staff to lock nothing until you are done.
+2. Count what still waits, and which locked files haven't finished moving, on the live database. This only reads:
+
+   ```sql
+   SELECT count(*) FROM "AiLook" WHERE ("scores" -> 'harm') IS NOT NULL;
+   SELECT count(*) FROM "ChildSafetyCase" WHERE "settledAt" IS NULL;
+   ```
+
+   When either isn't 0, leave the newer version up until the hourly job has run, on the hour, and count again. Go back only when both are 0. An older version can delete the only copy of a locked file that hasn't moved.
+3. Have staff decide on every card in Held about someone who may need help. The older version doesn't show them.
+
+Until the newer version is back, the owner answers no case about a clip, a game's picture, an extra's picture, a name, a line, a link, a message, or something its owner took away. `This isn't harm` there would close the case and put nothing back. A version with all the rest but not the stores (`t3/ai-looks-h17`) would put an extra's picture among the game's own, so the owner answers none of those there either. A report's number can wait for the newer version too. If a report can't wait, make it by hand and keep its number.
+
 #### Before going back past `ai_looks`
 
 A post that could harm a child waits on its `AiLook` row until the owner has a case about it. That takes seconds, or longer while our file storage is down. An older version doesn't know these rows.
 
-1. In Set up, have the owner turn "Check new posts" off, so nothing new is found. Once posts can be locked (`POST_LOCK_SINCE`), a person's lock of one waits there too, with that switch on or off, so ask staff to lock none until you are done.
+1. In Set up, have the owner turn "Check new posts" off, so nothing new is found. Once the rest can be locked (`POST_LOCK_SINCE`), a person's lock of words waits there too, with that switch on or off, so ask staff to lock none until you are done.
 2. Count what still waits, on the live database. This only reads:
 
    ```sql

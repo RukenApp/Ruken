@@ -36,7 +36,7 @@ function post(body: string | Uint8Array, userId: string = makerUserId, length = 
   return { request, answer: handler({ url, request, params: { game: slug }, locals: { viewer: { userId }, root: { files } } } as never) };
 }
 const media = (key: string, viewer: { userId: string; isStaff: boolean } | null = null) =>
-  GET({ request: new Request(url), params: { key }, locals: { viewer, root: { files } } } as never);
+  GET({ request: new Request(url), params: { key }, locals: { viewer, root: { files, looks: { postLockSince: null } } } } as never);
 
 async function expectPrivate(key: string) {
   for (const viewer of [null, { userId: "other", isStaff: false }]) {

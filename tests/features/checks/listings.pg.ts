@@ -181,7 +181,7 @@ it("puts a new extra in the store with its draft's id, so its picture and its ad
   expect(await gamesOf([{ subjectKind: "extra", subjectId: id }])).toEqual(new Map([[id, "Test Frog Hop"]]));
 }));
 
-it("changes the extra that is out, raises its version, and lets go of its old picture", async () => {
+it("changes the extra that is out, raises its version, and lets go of its old picture", () => inside(async () => {
   const where = { id: hats.id }, before = await db.gameExtra.findUniqueOrThrow({ where });
   await played(db, { kind: "extra", id: newPrice.id }, [staff], at);
   await decide(newPrice.id, yes(2));
@@ -199,7 +199,7 @@ it("changes the extra that is out, raises its version, and lets go of its old pi
   for (const { id: extraId, code } of [one, two]) await decide((await extra({ extraId, code, version: 2, pictureKey: next })).id, yes(2));
   expect(await db.gameExtra.findMany({ where: { id: { in: [one.id, two.id] } } })).toMatchObject([{ offAt: at, pictureKey: next }, { offAt: at, pictureKey: next }]);
   expect(files.keys().filter(key => [old, next, shared].includes(key)).sort()).toEqual([next, shared].sort());
-});
+}));
 
 it("puts out a new achievement and changes one that is out, and whoever earned it keeps it", () => inside(async () => {
   const last = await db.gameAchievement.findFirstOrThrow({ where: { gameId }, orderBy: { position: "desc" } }), { id, code, title, description } = ACHIEVEMENT_DRAFT;

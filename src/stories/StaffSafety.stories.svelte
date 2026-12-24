@@ -41,7 +41,8 @@
 <Story asChild name="Appeals alone"><Appeals onback={() => {}} view={banned} /></Story>
 <Story asChild name="Appeals about strikes"><Appeals onback={() => {}} view={strikes} sample={{ go: "change" }} /></Story>
 <Story asChild name="Appeals about the rest"><Appeals onback={() => {}} view={{ ...looks, rows: [strikes.rows[1]!, look("v", "review", "Pebble", { shown: "Way too hard." }),
-  look("w", "page", "Marsh Co.", { handle: "marsh-co", wasOff: true }), look("x", "game", "Frog Friends", { shown: "Soup Day", wasOff: true })] }} /></Story>
+  look("w", "page", "Marsh Co.", { handle: "marsh-co", wasOff: true }), look("x", "game", "Frog Friends", { shown: "Soup Day", wasOff: true }),
+  look("y", "name", "Player 4821", { reason: "scam", shown: "Free Coins Here", says: "It's what my friends call me." })] }} /></Story>
 <Story asChild name="Appeals changing a game"><Appeals onback={() => {}} view={{ ...looks, rows: looks.rows.filter(({ kind }) => kind === "game") }} sample={{ go: "change" }} /></Story>
 <Story asChild name="Appeals empty"><Appeals onback={() => {}} view={{ ...looks, rows: [] }} /></Story>
 <Story asChild name="Appeals changing"><Appeals onback={() => {}} view={looks} sample={{ go: "change" }} /></Story>

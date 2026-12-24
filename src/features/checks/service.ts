@@ -2,7 +2,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
-import { GameError, type Decision, type StillOpen } from "../games/games.ts";
+import { deleteRemoved, GameError, type Decision, type StillOpen } from "../games/games.ts";
 import type { AppealState, Decider } from "../actions/actions.ts";
 import { blot, type NewLine, type Press } from "../record/record.ts";
 import { reportsOpen } from "../kit/kit.ts";
@@ -179,7 +179,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
   async function decideListing(by: Decider, id: string, call: ListingCall) {
     await requireStaff(by.actorId);
     const { check } = pickSellingWords("en"), { auth } = root;
-    await dropPicture(root.files, await rows.decideListing(by, id, call, !!auth && reportsOpen({ auth })));
+    await dropPicture(root.files, await rows.decideListing(by, id, call, !!auth && reportsOpen({ auth })), clock);
     return { says: call.decision === "accepted" ? check.accepted : check.returned };
   }
 
@@ -234,10 +234,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
         : words.live(game.name, kind === "update");
       return { says, removed };
     }, ai?.tx);
-    for (const key of removed) {
-      if (key.endsWith("/")) await root.files.deleteAll(key);
-      else await root.files.delete(key);
-    }
+    await deleteRemoved(root.files, removed, clock);
     return { says };
   }
 

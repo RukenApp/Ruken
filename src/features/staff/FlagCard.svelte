@@ -15,7 +15,7 @@
   import LockButton from "./LockButton.svelte";
   import PressError from "./PressError.svelte";
   import type { FlaggedPost, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
-  import { waited } from "./views.ts";
+  import { postAddress, waited } from "./views.ts";
 
   type Phase = "rest" | "saving" | "failed" | "limited" | "left" | "down" | "locked" | "waits" | "gone";
   type Action = "leave-up" | "take-down";
@@ -84,7 +84,7 @@
       <small><time datetime={post.since}>{w.flags.looked(waited(post.since, now, locale))}</time></small>
       {#if post.own}<p>{staff.own[post.own]}</p>
       {:else}
-        {#if warned}<HarmLine id={warned} {owner} {post} />{/if}
+        {#if warned}<HarmLine id={warned} {owner} beside="post" address={postAddress(post)} />{/if}
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
         {#if says && locks}<LockButton state={stateOf("lock")} onclick={event => ask(event, { lock: w.post(post.name) }, lock)} />{/if}
         <Button wide aria-describedby={warned} variant={lead === "leave" ? "main" : "quiet"} state={stateOf("leave-up")} busyWord={shell.saving} onclick={event => { opener = event.currentTarget as HTMLElement; decide("leave-up", null); }}>{staff.leave}</Button>

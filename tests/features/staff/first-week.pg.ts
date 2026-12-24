@@ -15,7 +15,7 @@ import { presses } from "./presses.ts";
 // A first week: calls that are real and looked over, and practice that changes nothing (staff spec, section 7.6).
 setDefaultTimeout(60_000);
 const origin = "https://example.test", lead = "seed-staff-lead";
-const root = { files: new MemoryFileStore(), auth: { production: false }, play: {
+const root = { files: new MemoryFileStore(), auth: { production: false }, looker: { name: "off" }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
 let database: TestDatabase, db: TestDatabase["prisma"];
 beforeAll(async () => {

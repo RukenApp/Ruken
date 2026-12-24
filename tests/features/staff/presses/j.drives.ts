@@ -5,7 +5,7 @@ import type { Drive } from "./drive.ts";
 const switches = { press: "PUT /api/staff/switches/[name]", room: "set_up" } as const;
 /** One switch as it is before the press, with nobody asking about it. */
 const switched = async (db: Parameters<Drive["make"]>[0], name: string, off: boolean) => {
-  const row = { off, why: "", byId: "job-owner", at: new Date() };
+  const row = { off, why: "", byId: "jobowner", at: new Date() };
   await db.staffAsk.deleteMany({ where: { subjectKind: "switch" } });
   await db.staffSwitch.upsert({ where: { name }, create: { name, ...row }, update: row });
   return { params: { name }, subject: { kind: "switch", id: name } };
@@ -24,8 +24,8 @@ export const drives: Drive[] = [
     ({ params: {}, body: { question: "How many reports are open?" }, aiCallId: expect.any(String) as string }) },
   { press: "PUT /api/staff/owner/away", action: "owner.away", room: "owner", same: true, make: async db => {
     await db.staffAway.deleteMany();
-    const day = (ahead: number) => chicagoDayOf(Date.now() + ahead * 86_400_000), body = { do: "away", from: day(0), until: day(7), cover: "job-lead" };
-    return { params: {}, body, stale: { ...body, cover: "job-checker" }, detail: { on: true } };
+    const day = (ahead: number) => chicagoDayOf(Date.now() + ahead * 86_400_000), body = { do: "away", from: day(0), until: day(7), cover: "joblead" };
+    return { params: {}, body, stale: { ...body, cover: "jobchecker" }, detail: { on: true } };
   } },
   { ...switches, action: "switch.off", make: async db => ({ ...await switched(db, "new_games", false), body: { off: true, reason: "flood" }, why: "Too much at once" }) },
   { ...switches, action: "switch.on", make: async db => ({ ...await switched(db, "ai_auto_hide", true), body: { off: false } }) },
