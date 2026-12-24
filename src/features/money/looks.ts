@@ -22,7 +22,8 @@ export const movesTo = (state: Asked, says: Says) => MOVES[state][says];
 /** What the provider answered in writing about a payout nobody can explain. */
 export type Written = "arrived" | "never-sent" | "came-back";
 const WRITTEN: Record<Written, Partial<Record<Asked, readonly Asked[]>>> = {
-  arrived: { sending: ["sent", "paid"], sent: ["paid"] },
+  // A `paid` one that is `stuck` stays where it is. The answer only says that nobody has to wonder about it any more.
+  arrived: { sending: ["sent", "paid"], sent: ["paid"], paid: [] },
   "never-sent": { sending: ["failed"], sent: ["failed"] },
   "came-back": { sending: ["sent", "returned"], sent: ["returned"], paid: ["returned"] },
 };
@@ -63,4 +64,18 @@ export function stillWritten(calls: readonly Call[], says: string): boolean {
   if (!entered) return false;
   const search = entered.answer.split(" ")[1];
   return says === search && calls.slice(calls.indexOf(entered) + 1).every(({ what, answer }) => what !== "find" || answer === search || answer === "down" || answer.startsWith("number:"));
+}
+
+/** How long one may be `paid` and `stuck`, or `sent`, before nobody can explain it. */
+export const DOUBT_MS = 14 * 24 * HOUR_MS;
+/**
+ * Whether nobody can explain a payout we have as `paid`: the search has said `stuck` and nothing else for over 14 days. A written "it arrived"
+ * ends that, and it begins again at once when the search says something else than it did then, unless that is `paid`.
+ */
+export function doubtsPaid(calls: readonly Call[], now: Date): boolean {
+  const looks = calls.filter(({ what, answer }) => what === "find" && answer !== "down" && !answer.startsWith("number:")), last = looks.at(-1);
+  if (!last || last.answer === "paid" || stillWritten(calls, last.answer)) return false;
+  if (calls.filter(({ what }) => what === "written").at(-1)?.answer.startsWith("arrived ")) return true;
+  const since = looks[looks.findLastIndex(({ answer }) => answer !== "stuck") + 1];
+  return !!since && now.getTime() - since.at.getTime() > DOUBT_MS;
 }

@@ -276,7 +276,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **At the first press** I3 calls `askAbout()`, then `writtenProblem()` inside the ask's transaction, and keeps the payout's id, the answer, the number and what `askAbout()` answered with the ask. **At the second** it calls `askAbout()` again, and then `coinflowSaid()` in the transaction of the yes, with what was kept.
 - **Both throw or answer a `WrittenProblem`**: `off`, `down`, `state`, `early`, `number`, `old` and `changed`. `changed` is the `409`, and I3 takes the ask back then. `old` means the search was asked over two minutes ago: press again. After `askAbout()` I3 shows where the payout stands, so someone whose press moved it sees that.
 - **`unexplained()` is the list for the Payday page**: `sending` for over a day, `sent` for over 14, and `paid` with `stuck` as its only answer for over 14 days in a row.
-- **One that is `paid` and `stuck` stays on that list when Coinflow writes that it arrived**, because only `It came back` can be entered for a `paid` one. Whether `It arrived` should take it off the list is open (proposed: yes, with no move).
+- **`It arrived` takes one that is `paid` and `stuck` off that list and moves no money.** It takes the same two people, codes, reason and number as `It came back`. When the search then says anything but `stuck` or `paid`, or `stuck` after that, the payout is back on the list at once, and `It arrived` can be entered again. One it calls `failed` or `returned` moves as the table says.
 - **`turn` is 0 for a payout whose money never came back.** `sentAt` is when it last went, `paidAt` and `endedAt` are empty again once it is on its way after all, and so is `reason`.
 - **I6's cash-out isn't looked up**, and an answer to a send changes nothing for a payout with no person. `movePayout()` needs to be told where its money comes from.
 
@@ -895,13 +895,13 @@ Each send writes a `PayoutCall` before it is made and another with its answer, s
 
 **A payout nobody can explain** is `sending` for over a day, `sent` for over 14, or `paid` with nothing but `stuck` as its answer for over 14. It is not paid twice and not lost, because it sits in the ledger, and it holds up only that person: other people's months and paydays go on (3.4). The Payday page shows it (proposed: `We're asking Coinflow about this one`). A person at Ruken writes to Coinflow, and **two people then enter what Coinflow answered**, each with a fresh code. They give a reason, and for the first and the third answer Coinflow's own number for that payout:
 
-| Written answer | From `sending` | From `sent` |
-|---|---|---|
-| `It arrived` | `sent`, then `paid` | `paid` |
-| `It was never sent` | `failed` | `failed` |
-| `It came back` | `sent`, then `returned` | `returned` |
+| Written answer | From `sending` | From `sent` | From `paid` |
+|---|---|---|---|
+| `It arrived` | `sent`, then `paid` | `paid` | stays `paid`, and is off the list |
+| `It was never sent` | `failed` | `failed` | can't be entered |
+| `It came back` | `sent`, then `returned` | `returned` | `returned` |
 
-- **The server takes this only for a payout like that.** For one that is `paid` it takes only `It came back`, and takes that at any time, for a return Coinflow's search never shows.
+- **The server takes this only for a payout like that.** The one other thing it takes is `It came back` for any that is `paid`, at any time, for a return Coinflow's search never shows.
 - **It asks `find` before each of the two presses**, outside the transaction, and keeps the answer. If `find` now says something the second table of 7.5 acts on, that is written down instead. If the payout has moved since the ask, or `find` says something else than it did then, the yes gets `409` and the ask is taken back. If `find` is `down`, the press says so and nothing is entered.
 - **A written answer stays until Coinflow's search changes.** After one, a look moves the payout only when `find` no longer answers what it did when that answer was entered. So a search that goes on saying `sent` about a payout that never went doesn't undo it the next day, and one that changes is believed. The written answer and each `find` are `PayoutCall` rows, so this is read from what is stored.
 
@@ -1192,7 +1192,7 @@ src/features/staff/money/                       new
 src/lib/words/money/, src/lib/words/moneydesk/  new: {en,index,shape}.ts each
 ```
 
-**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `takenFrom`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `askForPayday`, `askAgain`, `buildPayday`, `approvePayday`, `stopPayday`, `peopleOwed`, `whoIsPaid`, `notChecked`, `sendNext`, `payoutsDue`, `setAside`, `settlePayout`, `markRefused`, `tryAgain`, `movePayout`, `payHour`, `lookUpPayouts`, `keepLook`, `payoutsOut`, `payoutsEnded`, `movesTo`, `notFound`, `askAbout`, `standsAt`, `writtenProblem`, `movesWritten`, `lastSearch`, `stillWritten`, `unexplained`, `coinflowSaid`, `holdMoney`, `endHold`, `postDisputes`, `fightDispute`, `canGiveBack`, `agreeToGiveBack`, `giveDisputeBack`, `endLostDays`, `fixProblem`, `addFix`, `notSettled`, `settledOf`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `poolOf`, `bringerOf`, `rukenReady`, `takeShareChange`, `splitsOf`, `askForShares`, `answerShares`, `shareAskFor`, `studioShares`, `sharedWith`, `publicSplit`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
+**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `takenFrom`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `askForPayday`, `askAgain`, `buildPayday`, `approvePayday`, `stopPayday`, `peopleOwed`, `whoIsPaid`, `notChecked`, `sendNext`, `payoutsDue`, `setAside`, `settlePayout`, `markRefused`, `tryAgain`, `movePayout`, `payHour`, `lookUpPayouts`, `keepLook`, `payoutsOut`, `payoutsEnded`, `movesTo`, `notFound`, `askAbout`, `standsAt`, `writtenProblem`, `movesWritten`, `lastSearch`, `stillWritten`, `doubtsPaid`, `unexplained`, `coinflowSaid`, `holdMoney`, `endHold`, `postDisputes`, `fightDispute`, `canGiveBack`, `agreeToGiveBack`, `giveDisputeBack`, `endLostDays`, `fixProblem`, `addFix`, `notSettled`, `settledOf`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `poolOf`, `bringerOf`, `rukenReady`, `takeShareChange`, `splitsOf`, `askForShares`, `answerShares`, `shareAskFor`, `studioShares`, `sharedWith`, `publicSplit`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
 
 **Every name that is not on `main` yet.** Slice 8's: `AccountPage.svelte`, `WhyGate`, `switches()`, `/staff/set-up`, `/api/staff/asks`, `src/features/staff/refunds.ts`. Slice 9's: `ExtraPurchase`, `MembershipCharge`, `MembershipRefund`, `GameExtra`, `StoreRoom.svelte`, `store.ts`. If one lands under another name, the unit that uses it follows the code.
 

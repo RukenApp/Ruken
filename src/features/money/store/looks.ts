@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { monthOf } from "../calendar.ts";
-import { lastSearch, movesTo, movesWritten, notFound, stillWritten, type Asked, type Written } from "../looks.ts";
+import { DOUBT_MS, doubtsPaid, lastSearch, movesTo, movesWritten, notFound, stillWritten, type Asked, type Written } from "../looks.ts";
 import type { Found } from "../ports.ts";
 import { inLedger, openMonth, postEntry, type LedgerTx } from "./ledger.ts";
 import { callsOf, holdPayout, movePayout, noteCall } from "./payday.ts";
@@ -92,19 +92,24 @@ export const keepLook = (id: string, found: Found, clock: Clock = systemClock): 
   return moves.length ? "moved" : "same";
 });
 
-/** After this long nobody can explain a payout that is `sending`, and after this long one that is `sent`, or `paid` and `stuck` ever since. */
-const SENDING_MS = DAY_MS, SENT_MS = 14 * DAY_MS;
+/** After this long nobody can explain a payout that is `sending`. */
+const SENDING_MS = DAY_MS;
 export interface Unexplained { id: string; userId: string; cents: number; state: Asked; sendingAt: Date; month: string }
-/** Every payout nobody can explain, the oldest first. Someone writes to the provider about each, and two people enter its answer with `coinflowSaid()`. */
-export async function unexplained(clock: Clock = systemClock): Promise<Unexplained[]> {
-  const now = clock.epochMs(), sent = new Date(now - SENT_MS);
-  return prisma().$queryRaw<Unexplained[]>`
-    SELECT p."id", p."userId", p."sentCents" AS "cents", p."state"::text AS "state", p."sendingAt", r."period" AS "month" FROM "Payout" p JOIN "PayRun" r ON r."id" = p."runId"
-    WHERE r."kind" = 'makers' AND (p."state" = 'sending' AND p."sendingAt" < ${new Date(now - SENDING_MS)} OR p."state" = 'sent' AND p."sentAt" < ${sent}
-      OR p."state" = 'paid' AND NOT EXISTS (SELECT 1 FROM "PayoutCall" w WHERE w."payoutId" = p."id" AND w."what" = 'written') AND (
-        SELECT min(c."at") FROM "PayoutCall" c WHERE c."payoutId" = p."id" AND c."what" = 'find' AND c."answer" = 'stuck' AND NOT EXISTS (
-          SELECT 1 FROM "PayoutCall" l WHERE l."payoutId" = p."id" AND l."what" = 'find' AND l."answer" NOT IN ('stuck', 'down') AND l."answer" NOT LIKE 'number:%' AND l."at" > c."at")) < ${sent})
-    ORDER BY p."sendingAt", p."id"`;
+/**
+ * Every payout nobody can explain, the oldest first, or `only` this one if it is such a payout. Someone writes to the provider about each, and two people enter its answer
+ * with `coinflowSaid()`. One that is `paid` can only be in doubt once the search said `stuck` or something was written about it.
+ */
+export async function unexplained(clock: Clock = systemClock, only?: string, tx: LedgerTx = prisma()): Promise<Unexplained[]> {
+  const now = clock.epochMs(), rows = await tx.payout.findMany({
+    where: { ...(only !== undefined && { id: only }), run: { kind: "makers" }, OR: [
+      { state: "sending", sendingAt: { lt: new Date(now - SENDING_MS) } }, { state: "sent", sentAt: { lt: new Date(now - DOUBT_MS) } },
+      { state: "paid", calls: { some: { OR: [{ what: "written" }, { what: "find", answer: "stuck" }] } } },
+    ] },
+    orderBy: [{ sendingAt: "asc" }, { id: "asc" }],
+    select: { id: true, userId: true, sentCents: true, state: true, sendingAt: true, run: { select: { period: true } }, calls: { orderBy: { at: "asc" }, select: { what: true, answer: true, at: true } } },
+  });
+  return rows.flatMap(({ id, userId, sentCents, state, sendingAt, run, calls }) => !userId || !isAsked(state) || sentCents === null || !sendingAt || state === "paid" && !doubtsPaid(calls, new Date(now))
+    ? [] : [{ id, userId, cents: sentCents, state, sendingAt, month: run.period }]);
 }
 
 /**
@@ -130,10 +135,9 @@ export async function standsAt(id: string, tx: LedgerTx = prisma()): Promise<Sta
 export interface WrittenAnswer { payoutId: string; said: Written; number: string | null }
 /** Why it can't be entered now, or null. For the one who asks, and again with the yes. A return can be entered for a `paid` one at any time, because the search may never show it. */
 export async function writtenProblem(tx: LedgerTx, { payoutId, said, number }: WrittenAnswer, clock: Clock = systemClock): Promise<WrittenProblem | null> {
-  const payout = await tx.payout.findUnique({ where: { id: payoutId }, select: { state: true, userId: true, sendingAt: true, sentAt: true } }), now = clock.epochMs();
+  const payout = await tx.payout.findUnique({ where: { id: payoutId }, select: { state: true, userId: true } });
   if (!payout?.userId || !isAsked(payout.state) || !movesWritten(payout.state, said)) return "state";
-  const { state, sendingAt, sentAt } = payout, over = (at: Date | null, ms: number) => !!at && now - at.getTime() > ms;
-  if (state === "sending" ? !over(sendingAt, SENDING_MS) : state === "sent" && !over(sentAt, SENT_MS)) return "early";
+  if (!(payout.state === "paid" && said === "came-back") && !(await unexplained(clock, payoutId, tx)).length) return "early";
   if (said === "never-sent") return null;
   return !number || !/^\S{1,200}$/.test(number) || await tx.payout.count({ where: { providerId: number, id: { not: payoutId } } }) ? "number" : null;
 }
@@ -158,5 +162,5 @@ export async function coinflowSaid(tx: LedgerTx, answer: WrittenAnswer, asked: S
   const way = said === "came-back" ? await tx.payoutWay.findUnique({ where: { id: payout.wayId }, select: { kind: true } }) : null;
   await movePayout(tx, payout, moves, { providerId: number, reason: way ? way.kind === "bank" ? "bank" : "wallet" : said === "never-sent" ? "not-sent" : "other", now });
   if (way) await markWay(tx, payout.wayId, { refusedAt: now });
-  return moves.at(-1)!;
+  return moves.at(-1) ?? asked.state;
 }

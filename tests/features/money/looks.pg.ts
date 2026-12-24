@@ -460,12 +460,31 @@ describe("what the provider answers in writing", () => {
     expect(await whereMoneyIs()).toBe(where);
   });
 
-  it("takes only a return for one that is paid, and takes it at any time", async () => {
+  it("takes a return for one that is paid at any time, and nothing else while nobody doubts it", async () => {
     await standing("paid");
-    for (const said of ["arrived", "never-sent"] as const) expect(await write(said, after(2))).toBe("state");
+    expect([await write("arrived", after(2)), await write("never-sent", after(2))]).toEqual(["early", "state"]);
     expect(await write("came-back", after(3))).toBe("returned");
     expect(await whereMoneyIs()).toBe("owed");
     expect(await write("came-back", after(4))).toBe("state");
+  });
+
+  it("takes one that is paid and stuck off the list when it arrived, moves no money, and puts it back when the search disagrees", async () => {
+    await standing("paid");
+    const listed = async (now: Date) => (await asRequest(db, () => unexplained(at(now)))).length, before = await books.entries();
+    finding("stuck");
+    await day(after(DAY));
+    expect(await write("arrived", after(15 * DAY))).toBe("early");
+    expect([await listed(after(15 * DAY + 1)), await write("arrived", after(15 * DAY + 1)), await listed(after(15 * DAY + 1))]).toEqual([1, "paid", 0]);
+    await day(after(16 * DAY));
+    expect([await listed(after(40 * DAY)), await write("arrived", after(40 * DAY))]).toEqual([0, "early"]);
+    expect([await books.entries(), await whereMoneyIs(), (await theOne()).turn]).toEqual([before, "gone", 0]);
+    finding("none");
+    await ask((await theOne()).id, after(41 * DAY));
+    expect([await listed(after(41 * DAY)), await write("arrived", after(41 * DAY)), await listed(after(41 * DAY))]).toEqual([1, "paid", 0]);
+    // One that says the money is back moves it, as it always does.
+    finding("returned");
+    await ask((await theOne()).id, after(42 * DAY));
+    expect([(await theOne()).state, await whereMoneyIs()]).toEqual(["returned", "owed"]);
   });
 
   it("wants a number, and not another payout's", async () => {

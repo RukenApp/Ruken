@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { notFound, stillWritten, type Call } from "../../../src/features/money/looks.ts";
+import { doubtsPaid, notFound, stillWritten, type Call } from "../../../src/features/money/looks.ts";
 
 // A payout the provider doesn't find, by what it was asked and answered before. `15.5` is half past three in the afternoon of the first day.
 
@@ -39,5 +39,23 @@ describe("a written answer", () => {
     ["is the last one", written([3, "find", "stuck"], [3, "written", "came-back stuck co"]), "stuck", true],
   ])("%s", (_, calls, says, stands) => {
     expect(stillWritten(calls, says)).toBe(stands);
+  });
+});
+
+describe("one that is paid", () => {
+  const DAY = 24, stuck = (...more: [number, Call["what"], string][]) => first([1, "find", "paid"], [2, "find", "stuck"], ...more), arrived: [number, Call["what"], string] = [15 * DAY, "written", "arrived stuck co"];
+  it.each<[name: string, calls: Call[], hours: number, doubted: boolean]>([
+    ["is fine without a look", first(), 90 * DAY, false],
+    ["is fine when it was stuck for no longer than 14 days", stuck([3, "find", "down"]), 14 * DAY + 2, false],
+    ["is in doubt after that", stuck([3, "find", "down"], [4, "find", "number:co"]), 14 * DAY + 3, true],
+    ["is counted from the last other answer", stuck([DAY, "find", "sent"], [2 * DAY, "find", "stuck"]), 15 * DAY, false],
+    ["is fine once it was written that it arrived", stuck(arrived), 60 * DAY, false],
+    ["stays so while the search goes on as it did", stuck(arrived, [16 * DAY, "find", "stuck"], [17 * DAY, "find", "down"]), 60 * DAY, false],
+    ["is in doubt again when the search says something else", stuck(arrived, [16 * DAY, "find", "sent"]), 16 * DAY, true],
+    ["and also when that is stuck once more", stuck(arrived, [16 * DAY, "find", "sent"], [17 * DAY, "find", "stuck"]), 17 * DAY, true],
+    ["is fine when the search agrees after all", stuck(arrived, [16 * DAY, "find", "paid"]), 60 * DAY, false],
+    ["is fine once that was written again", stuck(arrived, [16 * DAY, "find", "sent"], [17 * DAY, "written", "arrived sent co"], [18 * DAY, "find", "sent"]), 60 * DAY, false],
+  ])("%s", (_, calls, hours, doubted) => {
+    expect(doubtsPaid(calls, at(hours))).toBe(doubted);
   });
 });
