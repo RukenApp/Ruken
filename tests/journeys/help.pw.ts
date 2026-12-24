@@ -66,7 +66,8 @@ test("the guide needs no account, and its how-tos come back to it", async ({ pag
     await link(page, w.answers[id].title).first().click();
     await expect(page).toHaveURL("/help/" + id + "?from=/help/" + guide);
     await expect(heading(page, w.answers[id].title)).toBeVisible();
-    await page.getByRole("button", { name: words.common.back, exact: true }).click();
+    await page.locator(".help > a").first().click();
+    await expect(page).toHaveURL("/help/" + guide);
     await expect(heading(page, w.answers[guide].title)).toBeVisible();
   }
 });
@@ -75,7 +76,9 @@ test("How the feed works opens at its old address and says what Ruken never does
   await openApp(page, "/help/how-the-feed-works");
   await expect(heading(page, w.answers["how-the-feed-works"].title)).toBeVisible();
   for (const line of w.feed[2].lines) await expect(page.getByText(line)).toBeVisible();
-  await page.getByRole("button", { name: words.common.back, exact: true }).click();
+  await link(page, w.topics.playing).click();
+  await expect(heading(page, w.topics.playing)).toBeVisible();
+  await link(page, w.home).click();
   await expect(heading(page, w.title)).toBeVisible();
 });
 
@@ -85,6 +88,8 @@ test("an answer that does not exist shows the way back to Help", async ({ page }
     expect((await page.goto(path))?.status()).toBe(404);
     await waitForState(pageRoot(page), "ready");
     await expect(heading(page, w.missing)).toBeVisible();
+    await expect(page.locator("main > [data-public-frame]")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: w.home })).toBeInViewport({ ratio: 1 });
     await page.getByRole("button", { name: w.home }).click();
     await expect(heading(page, w.title)).toBeVisible();
   }
@@ -104,8 +109,9 @@ test("every link on Help goes somewhere", async ({ page }) => {
     if (topic === "making") await expect(link(page, w.pay)).toHaveAttribute("href", "/legal/maker-agreement");
     await openApp(page, "/help");
   }
-  for (const href of await page.locator("footer a, .help .rows a").evaluateAll(links => links.map(a => a.getAttribute("href")))) {
-    await page.locator(`a[href="${href}"]`).first().click();
+  // The foot's own link to Help leads to the page this is on.
+  for (const href of await page.locator('footer a:not([href="/help"]), .help .rows a').evaluateAll(links => links.map(a => a.getAttribute("href")))) {
+    await page.locator(`:is(footer, .help) a[href="${href}"]`).first().click();
     await expect(page).not.toHaveURL("/help");
     await waitForState(pageRoot(page), "ready");
     await expect(heading(page, words.notFound.title)).toHaveCount(0);

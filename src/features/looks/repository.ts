@@ -5,7 +5,7 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isOldEnough } from "../accounts/accounts.ts";
 import { holdPage, keepWords, lockWords, wasNotHarm } from "../childsafety/childsafety.ts";
-import { appendRecord, chicagoDay, lastDone, lockAiLimit, looksOn, recordAiCall, restLooks, settle, type AiHold, type FreeAiCall } from "../record/record.ts";
+import { appendRecord, chicagoDay, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, recordAiCall, restLooks, settle, type AiHold, type FreeAiCall } from "../record/record.ts";
 import { hideReview } from "../reviews/reviews.ts";
 import { hideTalk } from "../talks/talks.ts";
 import type { Said } from "./levels.ts";
@@ -148,9 +148,8 @@ export async function saidBefore({ kind, thingId }: Row, print: string, now: Dat
   const rows = await db.aiLook.findMany({ where: { said: print }, select: { kind: true, thingId: true, scores: true, aiCallId: true } });
   const ids = rows.flatMap(({ aiCallId }) => aiCallId ?? []);
   const wrong = await db.childSafetyCase.findMany({ where: { aiCallId: { in: ids }, notHarmAt: { not: null } }, select: { aiCallId: true } });
-  const call = await db.aiCall.findFirst({ where: { id: { in: ids, notIn: wrong.flatMap(({ aiCallId }) => aiCallId ?? []) }, at: { gt: before(now, LASTS_MS) } },
-    orderBy: { at: "desc" }, select: { id: true } });
-  const found = call && rows.find(({ aiCallId }) => aiCallId === call.id);
+  const call = await newestCall(ids.filter(id => !wrong.some(({ aiCallId }) => aiCallId === id)), before(now, LASTS_MS));
+  const found = call && rows.find(({ aiCallId }) => aiCallId === call);
   // The fingerprint stays on the row whose look it was.
   return found ? { said: found.kind === kind && found.thingId === thingId ? print : null, scores: { ...found.scores as unknown as Scores, harm: undefined }, aiCallId: found.aiCallId } : null;
 }
@@ -204,10 +203,13 @@ export const rest = (row: Row, why: "money" | "key", now: Date) => prisma().$tra
 
 type Paid = { at: Date; answer: string | null; personId: string | null };
 /** The newest paid looks, the newest first, and whose post each was about. */
-const lastPaid = (db: Tx, take: number) => db.$queryRaw<Paid[]>`
-  SELECT asked."at", asked."answer", look."personId" FROM "AiCall" asked
-  LEFT JOIN "AiLook" look ON look."kind" = asked."subjectKind" AND look."thingId" = asked."subjectId"
-  WHERE asked."purpose" = ${PAID} ORDER BY asked."at" DESC, asked."id" DESC LIMIT ${take}`;
+async function lastPaid(db: Tx, take: number): Promise<Paid[]> {
+  const calls = await lastCalls(db, PAID, take);
+  const looks = await db.aiLook.findMany({ where: { OR: calls.map(({ subjectKind, subjectId }) => ({ kind: subjectKind ?? "", thingId: subjectId ?? "" })) },
+    select: { kind: true, thingId: true, personId: true } });
+  return calls.map(({ at, answer, subjectKind, subjectId }) =>
+    ({ at, answer, personId: looks.find(({ kind, thingId }) => kind === subjectKind && thingId === subjectId)?.personId ?? null }));
+}
 /** What the checker said about a post, and not that it was slow or down. */
 const abouts = (calls: Paid[]) => calls.filter(({ answer }) => answer !== "later");
 /** Five in a row that gave us nothing. */
@@ -292,7 +294,7 @@ export async function finish(row: Row, files: FileStore, answer: Answered, at: D
         if (kind === "review" || kind === "answer") await hideReview(tx, kind, thingId, changedAt, "other", at, true);
         else await hideTalk(tx, kind === "talk" ? { talkId: thingId } : { replyId: thingId }, changedAt, "other", at, true);
       }
-      await tx.$queryRaw`SELECT id FROM ${TABLE[kind]} WHERE id = ${thingId} FOR UPDATE`;
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM ${TABLE[kind]} WHERE id = ${thingId} FOR UPDATE`);
       const post = await postOf(tx, kind, thingId), leftUp = await wasLeftUp(tx, row, changedAt);
       const { count } = await tx.aiLook.updateMany({ where: still(row), data: { ...kept, state: "done", doneAt: at, leaseUntil: null } });
       // The hide above came before anyone could know these, so it goes too.

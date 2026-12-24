@@ -68,7 +68,7 @@ const indexes = ["StaffMember_one_owner_key", "StaffSession_tokenHash_key", "Sta
   "MediaCheck_ownerId_idx", "HeldPost_open_key", "Appeal_subjectKind_subjectId_key", "ModerationNotice_userId_studio_at_idx",
   "ModerationNotice_at_idx", "StaffAsk_answer_askedAt_idx", "StaffNote_subjectKind_subjectId_at_idx", "StaffHowTo_slug_key",
   "StaffHowToSuggestion_state_at_idx", "ChildSafetyCase_lockedKey_key", "ChildSafetyCase_key_idx",
-  "AiLook_state_dueAt_idx", "AiLook_personId_idx", "AiLook_said_idx", "AiFlag_kind_thingId_idx", "AiFlag_personId_idx", "AiFlag_open_key"];
+  "AiLook_state_dueAt_idx", "AiLook_personId_idx", "AiLook_said_idx", "AiFlag_kind_thingId_idx", "AiFlag_personId_idx", "AiFlag_said_idx", "AiFlag_open_key"];
 /** The tables with a foreign key to User, and the column that holds it. */
 const people: Record<string, string> = {
   StaffMember: "userId", StaffTick: "userId", StaffCodeApp: "userId", StaffSession: "userId", AccountStrike: "userId",

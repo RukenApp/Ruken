@@ -573,6 +573,7 @@ model AiFlag {
 
   @@index([kind, thingId])
   @@index([personId])
+  @@index([said])
 }
 
 /// Money set aside for a call that isn't over. It goes when the call is counted.

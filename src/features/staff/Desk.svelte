@@ -16,6 +16,7 @@
   import type { Shell } from "./rooms/shell.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { age, dayOf, partOfDay, timeOf, toReport, visit } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { view, desk, sample, asked }: {
     view: Shell; desk: DeskView;
@@ -45,7 +46,7 @@
   const answered: ComponentProps<typeof AskCard>["onanswered"] = after => {
     asks = asks.flatMap(one => one.id !== after.ask.id ? [one] : after.refund?.waits ? [after.refund.waits] : []);
     said = { message: after.said, bad: !after.done };
-    void tick().then(() => list.focus({ preventScroll: true }));
+    void tick().then(() => giveFocus(list, { preventScroll: true }));
   };
 </script>
 

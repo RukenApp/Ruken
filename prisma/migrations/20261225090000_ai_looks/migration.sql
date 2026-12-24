@@ -59,6 +59,8 @@ CREATE INDEX "AiFlag_kind_thingId_idx" ON "AiFlag"("kind", "thingId");
 
 CREATE INDEX "AiFlag_personId_idx" ON "AiFlag"("personId");
 
+CREATE INDEX "AiFlag_said_idx" ON "AiFlag"("said");
+
 -- One undecided flag for each thing.
 CREATE UNIQUE INDEX "AiFlag_open_key" ON "AiFlag"("kind", "thingId") WHERE "decidedAt" IS NULL;
 

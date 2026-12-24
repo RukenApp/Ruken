@@ -91,7 +91,7 @@ bun scripts/smoke.ts "$WORKERS_ORIGIN"
 bun scripts/smoke.ts https://ruken.io --also "$WORKERS_ORIGIN"
 ```
 
-Expect healthy database JSON, a private no-store landing with its title, 200 on feed, reading pages, all Help topics and articles, robots and sitemap. Only the apex allows indexing and names the public sitemap. Check the three old-address redirects, two app 404s and the unsigned games API's JSON 401. The second host redirects home to the apex, serves health and redirects healthz locally.
+Expect healthy database JSON, a private no-store Home with its title, 200 on feed, every page to read before signing in, all Help topics and articles, robots and sitemap. Only the apex allows indexing and names the public sitemap. Check the three old-address redirects, two app 404s and the unsigned games API's JSON 401. The second host redirects home to the apex, serves health and redirects healthz locally.
 
 Have a returning V1 member open the apex, keep their session or sign in by number, see the notice once with both choices initially off, open a live game from Play and confirm it loads inside the frame with no 403 or CSP error (if it still answers 403 after setting `SITE_ORIGIN` on `ruken-games`, verify `PLAY_PASS_SECRET` matches on `ruken` and `ruken-games`). Verify no browser requests to Sentry or PostHog with both off. Check the next uptime run closes any outage issue.
 

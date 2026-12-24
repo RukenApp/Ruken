@@ -430,7 +430,7 @@ The person who posted never notices. Their post is already up.
 | 429 because the credit or a spending limit is used up | The paid looks rest until someone presses `Try again`, and the free checker is asked. It uses the same account. We don't know yet whether it answers one with no credit: we check that once, before the switch goes on. If it is turned away too, nothing checks new posts, and the owner's Desk says so, again each day |
 | 401 or 403, a bad key | The paid looks rest in the same way. The free checker uses the same key, so it is turned away too, and the Desk says that nothing checks new posts |
 | 404, a model it can't use | The paid looks rest in the same way. The free checker has a model of its own, so it goes on |
-| 400 that names the part of our call that was wrong | Our own mistake. Close it, and count it in Our AI |
+| 400 that names the part of our call that was wrong | Our own mistake. Close it, and count it in Our AI. With a picture or a clip, a name that starts with `input` is where the picture was, so it is the row for no reason we know |
 | 400 for a rule of theirs, or `invalid_prompt`, or a refused question | A refusal: section 5 |
 | 400 for a picture or a clip, with no reason we know | A refusal too. OpenAI may block a picture and give no code, so the owner sees it before anyone else |
 | 400 for a picture it says it can't open, or for words, with no reason | Not sure. Staff look |
@@ -513,7 +513,7 @@ Slice 8's own switches for games and reports count as on when they have no row. 
 | Table | Holds | Notes |
 |---|---|---|
 | `AiLook` | `kind`, `thingId`, `personId`, `state` (`waiting`, `done`, `gave_up`, `skipped`), `round`, `tries`, `dueAt`, `leaseUntil`, `said` (the fingerprint), `scores`, `aiCallId`, `at`, `doneAt` | One row for each thing. An index on what waits |
-| `AiFlag` | `kind`, `thingId`, `personId`, `aiCallId`, `reason`, `wouldHide`, `hid`, `kept`, `said`, `at`, `decidedAt`, `decidedById`, `decision` | One open row for each thing. `kept` holds a hidden name or line |
+| `AiFlag` | `kind`, `thingId`, `personId`, `aiCallId`, `reason`, `wouldHide`, `hid`, `kept`, `said`, `at`, `decidedAt`, `decidedById`, `decision` | One open row for each thing. `kept` holds a hidden name or line. An index on `said`: each look first asks whether staff once let the same words stay |
 | `AiHold` | `month`, `micros`, `lane`, `at` | Gone when the call is settled |
 
 It follows Slice 8's rules: a lock timeout, creates only, and a rollback file that refuses while rows exist. An older Worker ignores all three. The purge deletes a person's looks and flags.

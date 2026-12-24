@@ -19,6 +19,7 @@
   import { accountAddress } from "./rooms/find.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, pageReasons, waited } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Go = "change" | "keep";
   type Sample = { go: Go; typed?: string; saving?: boolean; says?: string };
@@ -53,7 +54,7 @@
     const was = open;
     open = undefined;
     typed = says = "";
-    void tick().then(() => list.querySelector<HTMLElement>(`[data-look="${was?.row.id}"] [data-go=${was?.go}]`)?.focus({ preventScroll: true }));
+    void tick().then(() => giveFocus(list.querySelector<HTMLElement>(`[data-look="${was?.row.id}"] [data-go=${was?.go}]`), { preventScroll: true }));
   }
   async function press() {
     if (saving || !open) return;
@@ -80,7 +81,7 @@
     typed = says = "";
     // The button that had the focus went with its ask.
     await tick();
-    news?.focus();
+    giveFocus(news);
   }
 </script>
 

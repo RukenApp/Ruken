@@ -18,6 +18,7 @@
   import StaffPage from "./StaffPage.svelte";
   import TeamAsk from "./TeamAsk.svelte";
   import { dayOf, visit } from "./views.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   export interface Sample { open?: string; not?: boolean; typed?: string; alone?: boolean; saving?: boolean; says?: string; said?: string }
   let { view, onback, sample }: { view: WeekView; onback?: () => void; /** For the catalogue. */ sample?: Sample } = $props();
@@ -84,20 +85,20 @@
     open = undefined;
     await shown();
     const rows = list?.querySelectorAll<HTMLElement>("button");
-    (rows?.[at] ?? rows?.[at - 1] ?? list)?.focus();
+    giveFocus(rows?.[at] ?? rows?.[at - 1] ?? list);
   }
   async function alone() {
     if (!await press<PersonView>("people/" + person.id, { do: "alone", version: person.version }, next => now = { ...now, person: next, calls: next.firstWeek ? now.calls : [] }, () => w.aloneDone(name))) return;
     asking = false;
     await shown();
-    document.querySelector<HTMLElement>("[data-week]")?.focus();
+    giveFocus(document.querySelector<HTMLElement>("[data-week]"));
   }
   async function shut(back: string) {
     open = undefined;
     asking = false;
     says = "";
     await shown();
-    document.querySelector<HTMLElement>(back)?.focus();
+    giveFocus(document.querySelector<HTMLElement>(back));
   }
 </script>
 

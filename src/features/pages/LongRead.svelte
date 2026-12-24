@@ -12,6 +12,7 @@
   import { pickSiteWords } from "../../lib/words/site/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import type { Part } from "./long-read.ts";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   const words = pickSiteWords(getWords().locale);
 
@@ -23,7 +24,6 @@
     parts,
     more,
     draft,
-    footer,
   }: {
     title: string;
     /** The day the page last changed, already written the person's way. */
@@ -32,7 +32,6 @@
     short: readonly string[];
     parts: readonly Part[];
     draft?: string;
-    footer?: Snippet;
     /** What a part holds beyond its words, by the part's id. */
     more?: Snippet<[string]>;
   } = $props();
@@ -52,7 +51,7 @@
     open = false;
     void tick().then(() => {
       target.scrollIntoView({ block: "start" });
-      target.focus({ preventScroll: true });
+      giveFocus(target, { preventScroll: true });
     });
   }
 </script>
@@ -99,7 +98,6 @@
     {/each}
   </article>
 </div>
-{@render footer?.()}
 
 <style>
   .bullets { padding-inline-start: var(--space-5); list-style: disc; }
@@ -107,7 +105,7 @@
   dl { margin: 0; display: grid; gap: var(--space-3); }
   dt { overflow-wrap: anywhere; font-weight: var(--weight-strong); }
   a { display: flex; align-items: center; min-height: var(--target); color: var(--pay-light); }
-  .long-read { overflow-wrap: break-word; grid-template-columns: minmax(0, 1fr); display: grid; gap: var(--space-5); width: min(var(--reading-width), 100%); margin: 0 auto; padding: var(--space-3) 0 var(--space-7); }
+  .long-read { overflow-wrap: break-word; grid-template-columns: minmax(0, 1fr); display: grid; gap: var(--space-5); width: min(var(--reading-width), 100%); padding: var(--space-3) 0 var(--space-7); }
   .jump { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-card); background: var(--felt-raised); }
   .jump-title { padding-inline: var(--space-3); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); color: var(--sage); }
   .jump :global(.rk-chips) { flex-direction: column; gap: var(--space-1); }
