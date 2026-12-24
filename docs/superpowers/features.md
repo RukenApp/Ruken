@@ -729,7 +729,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - `tests/journeys/store/signals.pw.ts` › `a game's stats and events go in one report, and events only with the person's yes`
 - `tests/journeys/store/signals.pw.ts` › `turning Shows what people like off deletes the events games told us, on Cookies, in Settings and on the cookie card`
-- That no, pressed twice, with reports on their way, and what it leaves alone: `tests/features/kit/signals.pg.ts`. One that failed is asked for again on the next visit, and never for another account: `tests/features/shell/forget-events.test.ts`. While Ruken keeps no events, no page asks: `tests/routes/layout-inbox.test.ts`.
+- That no, pressed twice, with reports on their way, and what it leaves alone: `tests/features/kit/signals.pg.ts`. One that failed is asked for again on the next visit, with how long ago it was said, and never for another account: `tests/features/shell/forget-events.test.ts`. A late one leaves what a newer yes allowed on a later day: `tests/features/kit/signals.pg.ts`. While Ruken keeps no events, no page asks: `tests/routes/layout-inbox.test.ts`.
 - What the page gathers, holds back and never sends twice, when it is hidden, after a no and when what sends it doesn't come: `tests/features/kit/sender.test.ts`. What a play may send: `tests/features/store/store.pg.ts`. Numbers shows them with N2b.
 - What the server takes and what a maker reads of it is in `tests/features/kit/signals.pg.ts`: a person's best value, also of many at once; an event for each person and Chicago day, only with that person's own yes; nothing from a test play, or for one the maker never listed or has stopped; 20 a game; and totals only, with `Fewer than 10` for 9 people and a number for 10.
 - Nothing is kept in production until Privacy covers it, and an older yes to the switch doesn't count: `tests/features/kit/covered.test.ts` and `signals.pg.ts`. Until then no achievement is let in, and none is on a game's page or in `Just earned`: `tests/features/checks/listings.pg.ts`, `tests/features/kit/reports.pg.ts` and `tests/features/people/friends-see.pg.ts`.
@@ -744,7 +744,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### O2. One game's store off
 
 - `tests/journeys/staff/store-off.pw.ts` › `one game's store is turned off and on`
-- While it is off nothing of that game is sold and what was bought stays. Two presses at once, an old page that can't lift a newer stop, no press without a why, the same tile on the reports of a game, and nothing to press where nobody can buy, as in production: `tests/features/staff/store-off.pg.ts`. A payment that had started is still finished: `tests/features/store/buying.pg.ts`.
+- While it is off nothing of that game is sold and what was bought stays. Two presses at once, an old page that can't lift a newer stop, no press without a why, the same tile on the reports of a game, also once none is left, and nothing to press where nobody can buy, as in production: `tests/features/staff/store-off.pg.ts`. A payment that had started is still finished: `tests/features/store/buying.pg.ts`.
 - A try that fails, somebody else who was first, someone who may only read it, the tile on a game's reports, and a gamepad: `tests/stories/game-store.pw.ts`.
 - The account page says whether someone is a member now and how many extras they bought. Which ones comes after a why: `tests/features/staff/account.pg.ts`.
 

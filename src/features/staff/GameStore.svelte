@@ -24,7 +24,7 @@
   let open = $state(!!start?.asking), typed = $state(start?.typed ?? ""), saving = $state(!!start?.saving), says = $state(start?.says ?? "");
   let tile: HTMLElement;
   $effect.pre(() => { asking = open; });
-  const focus = (selector: string, inside: ParentNode = document) => tick().then(() => giveFocus(inside.querySelector<HTMLElement>(selector)));
+  const focus = (selector: string, inside: Document | HTMLElement = document) => tick().then(() => giveFocus(inside.querySelector<HTMLElement>(selector)));
 
   function close() {
     [open, typed, says] = [false, "", ""];

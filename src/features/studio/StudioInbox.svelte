@@ -1,6 +1,7 @@
 <!-- Xbox Game Pass activity list, studio.html#s-inbox -->
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import type { PathnameWithSearchOrHash } from "$app/types";
   import Button from "../../lib/ui/Button.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import Face from "../../lib/ui/Face.svelte";
@@ -83,7 +84,7 @@
           {#if one.kind === "listing"}
             {@const { why } = one}
             {#snippet below()}{why}{/snippet}
-            <Row href={one.opens ? resolve(`/make/${one.slug}/${one.opens}?inbox`) : undefined} title={one.accepted ? w.passed(one.name) : w.sentBack(one.name)} line={w.line(one.game, time)} {fresh}
+            <Row href={one.opens ? resolve(`/make/${one.slug}/${one.opens}?inbox` as PathnameWithSearchOrHash) : undefined} title={one.accepted ? w.passed(one.name) : w.sentBack(one.name)} line={w.line(one.game, time)} {fresh}
               icon={one.accepted ? "check" : "info"} below={why ? below : undefined} />
           {:else}
             <Row title={Object.hasOwn(w.told, one.kind) ? w.told[one.kind] : w.toldOther} line={time} {fresh}

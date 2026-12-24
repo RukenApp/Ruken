@@ -90,6 +90,17 @@ test("someone who decides reports turns the store off from the reports of the ga
   expect(sent).toEqual([{ off: true, why: off.why }]);
 });
 
+test("a store that is off opens with no report left, to be turned on again, and there is nothing else to decide", async ({ page }) => {
+  const sent = await answers(page, { json: { off: null } });
+  await open(page, "ReportCase store off, no reports");
+  const tile = tileOf(page);
+  await expect(page.getByText("No reports.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your call" })).toHaveCount(0);
+  await tile.getByRole("button", { name: "Turn its store on" }).click();
+  await expect(tile).toHaveAttribute("data-game-store", "on");
+  expect(sent).toEqual([{ off: false, at: "2026-12-17T16:12Z" }]);
+});
+
 test("someone who only checks games reads that a store is off, and has no button for it", async ({ page }) => {
   await open(page, "CaseScreen store off, not theirs");
   await expect(tileOf(page)).toContainText("Players keep what they bought.");

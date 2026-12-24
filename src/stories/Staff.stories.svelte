@@ -156,6 +156,7 @@
 <Story asChild name="ReportCase only leave up"><ReportCase onback={() => {}} view={{ ...reported, canRemove: false, rest: "down_reported" }} /></Story>
 <Story asChild name="ReportCase take down"><ReportCase onback={() => {}} view={reported} initial="take-down" /></Story>
 <Story asChild name="ReportCase leave up"><ReportCase onback={() => {}} view={reported} initial="leave-up" /></Story>
+<Story asChild name="ReportCase store off, no reports"><ReportCase onback={() => {}} view={{ ...reported, reports: [], store: { maker: view.maker, off: storeOff, can: true } }} /></Story>
 <Story asChild name="ReportCase store on"><ReportCase onback={() => {}} view={{ ...reported, store: selling.store }} /></Story>
 <Story asChild name="PostCase review ready"><PostCase onback={() => {}} view={review} /></Story>
 <Story asChild name="PostCase answer ready"><PostCase onback={() => {}} view={answer} /></Story>

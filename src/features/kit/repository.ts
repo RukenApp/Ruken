@@ -57,13 +57,17 @@ export async function countEvents(userId: string, now: number, events: { signalI
 
 /** What a page calls the person whose events a no deletes. A browser may keep it, so it isn't their id. */
 export const eventsMark = (userId: string) => createHash("sha256").update("events:" + userId).digest("hex").slice(0, 32);
-/** Deletes every event of a person, in every game. What they earned and their best values stay. */
-export async function forgetEvents(userId: string, clock: Clock = systemClock) {
-  const key = forgottenKey(userId), lastRequest = clock.epochMs();
+/**
+ * Deletes every event of a person, in every game. What they earned and their best values stay. A no from longer than a minute `ago`
+ * deletes up to its own day, so what a newer yes allowed on a later day stays. One from the future is one from now.
+ */
+export async function forgetEvents(userId: string, clock: Clock = systemClock, ago = 0) {
+  const key = forgottenKey(userId), lastRequest = clock.epochMs(), late = ago > FORGET_MS;
   await prisma().$transaction(async tx => {
     await holdEvents(tx, userId);
-    await tx.rateLimit.upsert({ where: { key }, create: { key, count: 1, lastRequest }, update: { lastRequest } });
-    await tx.playerEvent.deleteMany({ where: { userId } });
+    // No report from before a late one is still on its way.
+    if (!late) await tx.rateLimit.upsert({ where: { key }, create: { key, count: 1, lastRequest }, update: { lastRequest } });
+    await tx.playerEvent.deleteMany({ where: { userId, ...late && { day: { lte: new Date(chicagoDayOf(Math.max(0, lastRequest - ago))) } } } });
   });
 }
 

@@ -92,6 +92,10 @@ test("turning Shows what people like off deletes the events games told us, on Co
     await expect(page.getByText(words.cookies.signInToDelete)).toBeVisible();
     await expect(page.getByRole("button", { name: words.common.signIn, exact: true })).toBeFocused();
     expect(await member.signals()).toEqual({ stats: [40], events: [1] });
+    // Another choice can be saved again.
+    await likes.click();
+    await expect(save).toBeVisible();
+    await expect(page.getByText(words.cookies.signInToDelete)).toHaveCount(0);
     // They left it there, and the next visit finishes it.
     const finished = () => page.waitForResponse(response => new URL(response.url()).pathname === "/api/me/events" && response.status() === 204);
     let done = finished();

@@ -33,7 +33,7 @@ test("the bell counts notices for this viewer at the configured opening", async 
 });
 
 test("a page knows whose events a no deletes without their id, and of none while Ruken keeps none", async () => {
-  using _count = spyOn(inbox, "inboxNew").mockResolvedValue(0);
+  using count = spyOn(inbox, "inboxNew").mockResolvedValue(0);
   const { eventsOf } = await layout(member) as { eventsOf: string };
   expect(eventsOf).toMatch(/^[0-9a-f]{32}$/);
   expect(await layout(null, { held: member })).toMatchObject({ eventsOf });
@@ -41,6 +41,7 @@ test("a page knows whose events a no deletes without their id, and of none while
   expect(((await layout({ ...member, userId: "other" })) as { eventsOf: string }).eventsOf).not.toBe(eventsOf);
   expect(await layout(null)).toMatchObject({ eventsOf: null });
   expect(await layout(member, {}, true)).toMatchObject({ eventsOf: COVERED_SINCE === null ? null : eventsOf });
+  expect(count).toHaveBeenCalled();
 });
 
 test("a failed count leaves the feed available and logs only the error name", async () => {

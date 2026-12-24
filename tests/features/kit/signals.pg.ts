@@ -207,13 +207,30 @@ it("keeps no event of a report that was on its way when the person said no", () 
   expect((await events()).map(({ userId }) => userId).sort()).toEqual([one, two].sort());
 }));
 
+it("deletes up to the day of a no that comes late, so what a newer yes allowed stays, and takes one from the future as one from now", () => inside(async () => {
+  await (await making()).add(DONE);
+  await say(one, await play(one), done);
+  // They say no that evening, and the page can't reach the server. The next day they say yes, and play.
+  clock.advance({ hours: 24 });
+  const session = await play(one);
+  await say(one, session, done);
+  await forgetEvents(one, clock, 23 * 3_600_000);
+  expect(await events()).toEqual([{ userId: one, day: NEW_YEAR, times: 1 }]);
+  // Nothing is still on its way after so long, so the next one counts at once.
+  await say(one, session, done);
+  expect(await events()).toEqual([{ userId: one, day: NEW_YEAR, times: 2 }]);
+  await forgetEvents(one, clock, -48 * 3_600_000);
+  await say(one, session, done);
+  expect(await events()).toEqual([]);
+}));
+
 it("deletes at its address only for whoever is signed in and the page was opened for, also while the account is held or leaving", () => inside(async () => {
   const { id } = await (await making()).add(DONE), url = new URL("https://app.test/api/me/events");
-  const ask = async (locals: object, whose: string | undefined = eventsMark(one), origin = url.origin) => {
+  const ask = async (locals: object, whose: string | undefined = eventsMark(one), origin = url.origin, ago?: unknown) => {
     await database.prisma.playerEvent.deleteMany({ where: { signalId: id } });
     await database.prisma.playerEvent.create({ data: { signalId: id, userId: one, day: new Date(EVE), times: 1 } });
     const { status } = await DELETE({ url, locals: { viewer: null, held: null, pendingDeletion: null, ...locals },
-      request: new Request(url, { method: "DELETE", headers: { origin }, body: JSON.stringify({ whose }) }) } as never);
+      request: new Request(url, { method: "DELETE", headers: { origin }, body: JSON.stringify({ whose, ago }) }) } as never);
     return [status, (await events()).length];
   };
   expect(await ask({ viewer: { userId: one } }, eventsMark(one), "https://evil.test")).toEqual([403, 1]);
@@ -222,6 +239,9 @@ it("deletes at its address only for whoever is signed in and the page was opened
   // Somebody else signed in since the page was opened, or it doesn't say whose.
   for (const whose of [eventsMark(two), one, ""]) expect(await ask({ viewer: { userId: one } }, whose), whose).toEqual([401, 1]);
   for (const who of ["viewer", "held", "pendingDeletion"]) expect(await ask({ [who]: { userId: one } }), who).toEqual([204, 0]);
+  // The event is from a later day than a no of two days ago, or of any time before. What isn't a time counts as now.
+  for (const [ago, left] of [[2 * 86_400_000, 1], [Number.MAX_SAFE_INTEGER, 1], [0, 0], [-86_400_000, 0], ["2", 0], [null, 0], [1.5, 0]] as const)
+    expect(await ask({ viewer: { userId: one } }, eventsMark(one), url.origin, ago), String(ago)).toEqual([204, left]);
 }));
 
 it("keeps nothing in production, and lets no maker add one, until Privacy covers it", () => inside(async () => {

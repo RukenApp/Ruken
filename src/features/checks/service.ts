@@ -144,7 +144,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
   async function resolveReports(by: Decider, slug: string, version: string, call: Resolution) {
     await requireStaff(by.actorId, true);
     const before = await rows.reportCase(slug);
-    if (!before) throw conflict();
+    if (!before?.reports.length) throw conflict();
     return commit(by.actorId, by, before, call, { slug, version });
   }
 

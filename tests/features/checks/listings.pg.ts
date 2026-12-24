@@ -86,7 +86,7 @@ it("lists what waits for a check, the oldest first, for staff who check", async 
 });
 
 it("shows a checker what waits beside what players have now, and why it can't go in", async () => {
-  const { name } = await db.user.findUniqueOrThrow({ where: { id: maker } }), about = { game: { slug: "test-store-frog", name: "Test Frog Hop" }, maker: name, plays: "live", stop: null, off: false };
+  const { name } = await db.user.findUniqueOrThrow({ where: { id: maker } }), about = { game: { slug: "test-store-frog", name: "Test Frog Hop" }, maker: name, plays: "live" as const, stop: null, off: false as const };
   const words = { kind: hats.kind, name: hats.name, says: hats.says, picture: "/media/" + hats.pictureKey, lastDay: null };
   expect(await checks.listing(staff, newPrice.id)).toEqual({ writer: maker, view: { ...about, id: newPrice.id, code: "party-hats", version: 2, kind: "extra",
     asked: { ...words, priceCents: 299 }, out: { ...words, priceCents: 199 } } });
@@ -291,7 +291,8 @@ it("tells a maker every answer, and never gives a deleted one the name of anothe
   const opens = async () => (await forMaker(maker, { clock })).notices.flatMap(one => one.kind === "listing" && ["Rude cave", "Rude climb", "Rude pond", code].includes(one.name) ? [one.opens] : []);
   expect((await opens()).sort()).toEqual(["store/" + extraId, "store/" + first.id, "achievements/" + out.id].sort());
   await db.extraDraft.deleteMany({ where: { id: { in: [change.id, first.id] } } });
-  expect(await opens()).toEqual(["achievements/" + out.id]);
+  // The deleted change has only its code, which opens nothing.
+  expect((await opens()).sort()).toEqual(["achievements/" + out.id, null]);
   await db.achievementDraft.delete({ where: { id: other.id } });
   await decide((await extra({ code: first.code, name: "Kind pond" })).id, yes());
   const now = await names();

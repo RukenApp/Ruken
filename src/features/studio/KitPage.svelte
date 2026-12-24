@@ -59,7 +59,7 @@
             <Icon name={icon} />
             <div class="group">
               <h2>{title}</h2>
-              <p class="hint">{#if count}{w.setUp(count)}{" "}{/if}{line}</p>
+              <p class="hint">{count ? w.setUp(count) + " " : ""}{line}</p>
               {#if note}<p class="hint" data-closed>{note}</p>{/if}
             </div>
           </div>
