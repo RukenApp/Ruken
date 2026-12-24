@@ -3,23 +3,30 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  import { LazyLastPayLines, type LastPay } from "../money/money.browser.ts";
+  import { LazyLastPayLines, type loadLastPayLines, type LastPay } from "../money/money.browser.ts";
 
-  let { date, maker, lastPay = null, asking = false, onlanguage }: {
-    /** When it would be gone. */ date: Date; /** Has a game that is up. */ maker: boolean; /** What they are still owed. */ lastPay?: LastPay | null; /** For the catalogue. */ asking?: boolean; onlanguage: () => void;
+  let { date, maker, lastPay = null, LastPayLines, asking = false, onlanguage }: {
+    /** When it would be gone. */ date: Date; /** Has a game that is up. */ maker: boolean; /** What they are still owed. */ lastPay?: LastPay | null;
+    /** For the catalogue. */ LastPayLines?: Awaited<ReturnType<typeof loadLastPayLines>>; asking?: boolean;
+    onlanguage: () => void;
   } = $props();
   const words = getWords(), w = words.settings;
   const day = $derived(new Intl.DateTimeFormat(words.locale, { day: "numeric", month: "long", timeZone: "America/Chicago" }).format(date));
   let open = $derived(asking), busy = $state(false);
-  let payReady = $state(false);
+  let lazyReady = $state(false);
+  const payReady = $derived(!!LastPayLines || lazyReady);
   const blocked = $derived(!!lastPay && !payReady);
-  $effect(() => { if (!open || !lastPay) payReady = false; });
+  $effect(() => { if (!open || !lastPay) lazyReady = false; });
 </script>
 
 <Button wide variant="remove" onclick={() => { open = true; }}>{w.delete}</Button>
 <Card bind:open look="solid" title={w.question} {busy} {onlanguage}>
   {#if lastPay}
-    {#if open}<LazyLastPayLines {lastPay} {day} onready={ready => { payReady = ready; }} />{/if}
+    {#if open && LastPayLines}
+      <LastPayLines {lastPay} {day} />
+    {:else if open}
+      <LazyLastPayLines {lastPay} {day} onready={ready => { lazyReady = ready; }} />
+    {/if}
   {:else}
     <p>{w.goes(day)} {w.lost}</p>
   {/if}

@@ -51,7 +51,10 @@
 {:else}
   {#key screenTries}
     {#await settingsScreen()}
-      <Spinner />
+      <Card open look="solid" title={words.feed.settings} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}>
+        <Spinner />
+      </Card>
     {:then screen}
       {#snippet lastPay(day: string)}
         {#if known}
@@ -64,7 +67,8 @@
         <screen.default settings={data.settings} eventsOf={data.eventsOf} section={data.section} deleteReady={!known || payReady} lastPay={known ? lastPay : undefined} />
       {/key}
     {:catch}
-      <Card open look="solid" title={words.feed.settings}>
+      <Card open look="solid" title={words.feed.settings} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}>
         <p role="alert">{words.buy.loadFailedLine}</p>
         <Button wide onclick={retryScreen}>{words.common.tryAgain}</Button>
       </Card>

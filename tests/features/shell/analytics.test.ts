@@ -41,8 +41,12 @@ describe("the analytics events", () => {
 
   it("load PostHog only by a dynamic import, so it is never in the first load", () => {
     const file = parse("src/features/shell/analytics.ts");
-    const eager = file.statements.filter(ts.isImportDeclaration).filter(node =>
-      !node.importClause?.isTypeOnly && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === "posthog-js");
+    const eager = file.statements.filter(node => {
+      if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return false;
+      if (ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly) return false;
+      const source = node.moduleSpecifier;
+      return source && ts.isStringLiteral(source) && /^posthog-js(?:\/|$)/.test(source.text);
+    });
     expect(eager.map(node => node.getText(file))).toEqual([]);
     expect(file.text).toMatch(/import\(\s*["']posthog-js["']\s*\)/);
   });

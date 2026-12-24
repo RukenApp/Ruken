@@ -40,7 +40,10 @@
 
 {#key screenTries}
   {#await settingsScreen()}
-    <Spinner />
+    <Card open look="solid" title={words.feed.settings} onclose={() => visit("/feed")}
+      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}>
+      <Spinner />
+    </Card>
   {:then screen}
     {#snippet lastPay(day: string)}{#if known}<LazyLastPayLines lastPay={known} {day} asked />{/if}{/snippet}
     {#key data.settings}
@@ -49,7 +52,8 @@
         friendsLabel={pickPeopleWords(data.languages).friendsSee.title} videoLabel={video.title} videoValue={video[pickedVideoQuality()]} kept={data.kept} lastPay={known ? lastPay : undefined} />
     {/key}
   {:catch}
-    <Card open look="solid" title={words.feed.settings}>
+    <Card open look="solid" title={words.feed.settings} onclose={() => visit("/feed")}
+      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}>
       <p role="alert">{words.buy.loadFailedLine}</p>
       <Button wide onclick={retryScreen}>{words.common.tryAgain}</Button>
     </Card>
