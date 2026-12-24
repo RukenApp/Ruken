@@ -61,6 +61,9 @@ async function maker(id = "maker" + ++made) {
 }
 type Maker = Awaited<ReturnType<typeof maker>>;
 
+/** Their bank said no, so they can't be paid. The way itself stays: only the purge deletes one. */
+const refuse = ({ id }: { id: string }) => db.payoutWay.updateMany({ where: { userId: id }, data: { refusedAt: at } });
+
 const purge = (money: LeaverMoney = leavers(true, clock, db)) => purgeDueAccounts({ prisma: db, clock, files, secret: SECRET, money });
 async function due({ id }: { id: string }) {
   await requestDeletion({ prisma: db, clock }, id);
@@ -197,8 +200,9 @@ describe("someone who is owed money", () => {
     ["their ID check failed", ({ id }) => db.payoutPerson.update({ where: { userId: id }, data: { check: "failed" } })],
     ["they never had an ID check", ({ id }) => db.payoutPerson.deleteMany({ where: { userId: id } })],
     ["their tax form isn't done", ({ id }) => db.payoutPerson.update({ where: { userId: id }, data: { tax: "none" } })],
-    ["they turn 18 on day 80", ({ id }) => db.user.update({ where: { id }, data: { adultOn: new Date("2027-06-08") } })],
-    ["their suspension ends on day 80", ({ id }) => db.accountHold.create({ data: { userId: id, kind: "days", until: new Date("2027-06-08T12:00:00Z"), reason: "scam", fromAt: at, madeById: "staff" } })],
+    // The last payday inside their 80 days is 17 May.
+    ["they turn 18 the day after the last payday", ({ id }) => db.user.update({ where: { id }, data: { adultOn: new Date("2027-05-18") } })],
+    ["their suspension ends during the last payday", ({ id }) => db.accountHold.create({ data: { userId: id, kind: "days", until: new Date("2027-05-17T12:00:00Z"), reason: "scam", fromAt: at, madeById: "staff" } })],
     ["their account is closed for good", ({ id }) => db.accountHold.create({ data: { userId: id, kind: "for_good", reason: "scam", fromAt: at, madeById: "staff" } })],
   ])("goes at once when %s, and the money stays owed", async (_, but) => {
     const one = await maker();
@@ -212,9 +216,9 @@ describe("someone who is owed money", () => {
   }, 60_000);
 
   it.each<[string, (one: Maker) => Promise<unknown>]>([
-    ["they turn 18", ({ id }) => db.user.update({ where: { id }, data: { adultOn: new Date("2027-06-07") } })],
-    ["their suspension ends", ({ id }) => db.accountHold.create({ data: { userId: id, kind: "days", until: new Date("2027-06-06T12:00:00Z"), reason: "scam", fromAt: at, madeById: "staff" } })],
-  ])("waits when %s before the 80 days are over, and no longer than that", async (_, but) => {
+    ["they turn 18", ({ id }) => db.user.update({ where: { id }, data: { adultOn: new Date("2027-05-17") } })],
+    ["their suspension ends", ({ id }) => db.accountHold.create({ data: { userId: id, kind: "days", until: new Date("2027-05-16T12:00:00Z"), reason: "scam", fromAt: at, madeById: "staff" } })],
+  ])("waits when %s before the last payday, and for 80 days at most", async (_, but) => {
     const one = await maker();
     await owe(one, 4200);
     await but(one);
@@ -248,7 +252,7 @@ describe("someone with money still to come", () => {
     ["play by a member who paid", ({ game }) => plays(game, "2027-03-10")],
     ["a fan they brought", async ({ id }) => {
       const userId = await books.person();
-      await db.membershipStart.create({ data: { checkoutIntentId: "i" + ++made, userId, plan: "monthly", startedAt: at, broughtByUserId: id, arrivalPath: "/join", arrivedAt: at } });
+      await db.membershipStart.create({ data: { checkoutIntentId: "intent_" + userId, providerSubscriptionId: "sub_" + userId, userId, plan: "monthly", startedAt: at, broughtByUserId: id, arrivalPath: "/join", arrivedAt: at } });
       await books.charge("2027-03-06T12:00:00Z", { userId });
     }],
     ["a share of what another studio sold", async ({ id }) => {
@@ -375,10 +379,27 @@ describe("a studio whose month isn't final", () => {
 });
 
 describe("payouts", () => {
+  it.each([false, true])("one that turns out to have been sent after the yes doesn't take it back. A file failed: %s", async fails => {
+    const one = await maker(), { id } = await payout(one, "failed"), money = leavers(true, clock, db);
+    const turns = async (userId: string) => {
+      const goes = await money.mayGo(userId);
+      await db.payout.update({ where: { id }, data: { state: "sent" } });
+      return goes;
+    };
+    await due(one);
+    files.fails = fails;
+    if (fails) {
+      await expect(purge({ ...money, mayGo: turns })).rejects.toThrow("1 account(s) could not be deleted; 0 were.");
+      clock.advance(DAY);
+      expect(await purge()).toBe(1);
+    } else expect(await purge({ ...money, mayGo: turns })).toBe(1);
+    expect([await whole(one), await lastDays(), (await db.payout.findUnique({ where: { id } }))?.state]).toEqual([GONE, [], "sent"]);
+  }, 60_000);
+
   it.each<[PayoutState, boolean]>([["sending", false], ["sent", false], ["paid", true], ["left_out", true], ["failed", true], ["returned", true]])(
-    "one that is %s: may its maker go, with no way to be paid? %s", async (state, goes) => {
+    "one that is %s: may its maker go, when their bank said no? %s", async (state, goes) => {
       const one = await maker();
-      await db.payoutWay.deleteMany();
+      await refuse(one);
       const { id } = await payout(one, state);
       await due(one);
       expect(await purge()).toBe(goes ? 1 : 0);
@@ -445,6 +466,17 @@ describe("while money is off", () => {
     expect(await lastDays()).toEqual([]);
   }, 60_000);
 
+  it("deletes a way to be paid before the first file goes", async () => {
+    const one = await maker();
+    await due(one);
+    files.fails = true;
+    await expect(purge(off())).rejects.toThrow("1 account(s) could not be deleted; 0 were.");
+    expect([await whole(one), await db.payoutWay.count(), await db.payoutPerson.count()]).toEqual([kept(one), 0, 0]);
+    clock.advance(DAY);
+    expect(await purge(off())).toBe(1);
+    expect([await whole(one), await lastDays()]).toEqual([GONE, []]);
+  }, 60_000);
+
   it("still takes back the open asks that name them, with everyone's answers, and deletes their ways and questions", async () => {
     const one = await maker(), other = await maker(), third = await maker();
     const old = await shares(other.id, { [other.id]: 60, [one.id]: 40 });
@@ -495,10 +527,10 @@ describe("at the same moment as someone else", () => {
     }, { timeout: 30_000 });
     return purging;
   }
-  /** They can go, as there is no way to pay them. */
+  /** They can go, as they can't be paid. */
   async function leaver() {
     const one = await maker();
-    await db.payoutWay.deleteMany({ where: { userId: one.id } });
+    await refuse(one);
     return one;
   }
 
@@ -581,18 +613,18 @@ describe("the delete card", () => {
     // Saved after the 10th that fixes this month's ways, so the bank is the way that is paid.
     ["bank", "a bank, and a later wallet asked about again since their yes", ({ id }) => db.payoutWay.create({ data: { userId: id, ...WALLET, addedAt: new Date("2027-05-01"), confirmAskedAt: new Date("2027-05-03"), confirmedAt: new Date("2027-05-02") } })],
     ["young", "someone under 18", ({ id }) => db.user.update({ where: { id }, data: { adultOn: new Date("2030-01-01") } })],
-    ["bank", "someone who turns 18 in time", ({ id }) => db.user.update({ where: { id }, data: { adultOn: new Date("2027-06-01") } })],
-    ["bank", "a suspension that ends in time", ({ id }) => suspend(id, "2027-06-01T12:00:00Z")],
+    ["bank", "someone who turns 18 in time", ({ id }) => db.user.update({ where: { id }, data: { adultOn: new Date("2027-05-17") } })],
+    ["bank", "a suspension that ends in time", ({ id }) => suspend(id, "2027-05-16T12:00:00Z")],
     ["confirm", "a wallet nobody said is theirs", ({ id }) => db.payoutWay.updateMany({ where: { userId: id }, data: { confirmAskedAt: at } })],
     ["checking", "a check that still runs", ({ id }) => db.payoutPerson.update({ where: { userId: id }, data: { check: "waiting" } })],
     ["tax", "a check that still runs, and no tax form", ({ id }) => db.payoutPerson.update({ where: { userId: id }, data: { check: "waiting", tax: "none" } })],
     ["check", "a check they never began", ({ id }) => db.payoutPerson.update({ where: { userId: id }, data: { check: "none", tax: "none" } })],
     ["check", "someone who only ever saved a way", ({ id }) => db.payoutPerson.delete({ where: { userId: id } })],
-    ["cant", "someone suspended, who never began the check", async ({ id }) => { await suspend(id, "2027-06-01T12:00:00Z"); await db.payoutPerson.delete({ where: { userId: id } }); }],
+    ["cant", "someone suspended, who never began the check", async ({ id }) => { await suspend(id, "2027-05-16T12:00:00Z"); await db.payoutPerson.delete({ where: { userId: id } }); }],
     ["cant", "a check that failed", ({ id }) => db.payoutPerson.update({ where: { userId: id }, data: { check: "failed" } })],
     ["tax", "no tax form", ({ id }) => db.payoutPerson.update({ where: { userId: id }, data: { tax: "none" } })],
     ["cant", "an account closed for good", ({ id }) => suspend(id, null)],
-    ["cant", "someone suspended, who can't add a way", async ({ id }) => { await suspend(id, "2027-06-01T12:00:00Z"); await db.payoutWay.deleteMany({ where: { userId: id } }); }],
+    ["cant", "someone suspended, who can't add a way", async ({ id }) => { await suspend(id, "2027-05-16T12:00:00Z"); await db.payoutWay.deleteMany({ where: { userId: id } }); }],
   ])("says %s for %s", async (way, _, but) => {
     const one = await maker();
     await owe(one, 4200);
@@ -600,10 +632,11 @@ describe("the delete card", () => {
     expect(await card(one)).toEqual({ cents: 4200, way, sharers: false } as never);
   }, 60_000);
 
-  it("counts from the day the 14 days end, also once they run", async () => {
-    // 80 days from 19 March end on 7 June.
+  // Asked on the 13th, the 80 days run from 27 March to 14 June, so the last payday in them is 17 May. A day later it is 15 June.
+  it.each([["2027-03-13", "2027-05-17", "2027-05-18"], ["2027-03-14", "2027-06-15", "2027-06-16"]])("counts from the day the 14 days end, also once they run: asked on %s", async (asked, inTime, tooLate) => {
+    clock = new TestClock(asked + "T12:00:00Z");
     const one = await maker(), late = await maker();
-    for (const [{ id }, day] of [[one, "2027-06-06"], [late, "2027-06-07"]] as const) {
+    for (const [{ id }, day] of [[one, inTime], [late, tooLate]] as const) {
       await owe({ id }, 4200);
       await db.user.update({ where: { id }, data: { adultOn: new Date(day) } });
     }

@@ -82,6 +82,12 @@ export function paydayOf(month: Month): Day {
   while (!isWorkingDay(day)) day = addDays(day, 1);
   return day;
 }
+/** The last payday on or before a day. */
+export function lastPaydayBy(day: Day): Day {
+  let month = addMonths(monthOfDay(day), -1);
+  while (paydayOf(month) > day) month = addMonths(month, -1);
+  return paydayOf(month);
+}
 
 /**
  * The last day of a payment that is for more than 31 days, or null when it is for 31 or fewer. Such a payment is split only

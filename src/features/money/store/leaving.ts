@@ -2,7 +2,7 @@ import { DELETION_WAIT_DAYS } from "../../../lib/account-rules.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { heldAt, isAdultOn, startPurge, stopSelling } from "../../accounts/accounts.ts";
-import { addDays, addMonths, monthOf, monthOfDay, startOf, toMonth, type Day } from "../calendar.ts";
+import { addDays, addMonths, lastPaydayBy, monthOf, monthOfDay, startOf, toMonth, type Day } from "../calendar.ts";
 import { MOST_DAYS, type LastPay } from "../last-pay.ts";
 import { payState, unconfirmed, type PayState } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
@@ -15,18 +15,18 @@ import { lockLedger, type LedgerTx } from "./ledger.ts";
 
 /**
  * What nobody can put right once they are signed out. An ID check that still runs isn't one: it can pass by itself. Nor is a suspension that
- * ends, or an 18th birthday, while the wait still runs: `stateBy` looks at both as they will be.
+ * ends, or an 18th birthday, before the last payday of the wait: `stateBy` looks at both as they will be then.
  */
 const NEVER: readonly PayState[] = ["suspended", "under-18", "no-way", "bank-no", "confirm", "check-no", "tax"];
 
 /** Whether someone whose last day is `lastDay` can be paid before their wait is over, from the ways they have now. */
 async function stateBy(db: LedgerTx, userId: string, clock: Clock, lastDay: Day): Promise<PayState> {
-  const end = startOf(addDays(lastDay, MOST_DAYS - 1)), person = await db.payoutPerson.findUnique({ where: { userId }, select: { check: true, tax: true } });
+  const payday = startOf(lastPaydayBy(addDays(lastDay, MOST_DAYS - 1))), person = await db.payoutPerson.findUnique({ where: { userId }, select: { check: true, tax: true } });
   const { adultOn } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { adultOn: true } });
   return payState({
     // What is owed, what is on its way and the switch are asked apart.
     off: false, inFlight: false, owedCents: 1n, leaving: true,
-    onHold: await db.accountHold.count({ where: { userId, ...heldAt(end) } }) > 0, under18: !isAdultOn(adultOn, { ...clock, epochMs: () => +end }),
+    onHold: await db.accountHold.count({ where: { userId, ...heldAt(payday) } }) > 0, under18: !isAdultOn(adultOn, { ...clock, epochMs: () => +payday }),
     ways: await db.payoutWay.findMany({ where: { userId }, select: { addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } }),
     check: person?.check ?? "none", tax: person?.tax ?? "none",
   }, monthOf(clock.epochMs()));
@@ -158,8 +158,10 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
     const asked = left || on ? null : await tx.deletionRequest.findFirst({ where: { userId }, orderBy: { requestedAt: "desc" }, select: { requestedAt: true } });
     const from = left ? dayOf(left.lastDay) : asked ? chicagoDayOf(+asked.requestedAt) : today;
     if (today >= addDays(from, MOST_DAYS)) return false;
-    // Money that has left may still come back, whatever else is true of them.
-    if (await tx.payout.count({ where: { userId, state: { in: ["sending", "sent"] } } })) return true;
+    // Money that has left may still come back, whatever else is true of them. Only the purge deletes a way. So a payout whose way is gone
+    // had its yes before, and one that turns out to have been sent after all can't take that back.
+    const ways = await tx.payoutWay.findMany({ where: { userId }, select: { id: true } });
+    if (await tx.payout.count({ where: { userId, state: { in: ["sending", "sent"] }, wayId: { in: ways.map(({ id }) => id) } } })) return true;
     if (NEVER.includes(await stateBy(tx, userId, clock, from))) return false;
     const { free, held } = await owedTo(tx, userId);
     return free + held > 0n || hasMoreComing(tx, userId, now(), left ? from : today);
@@ -202,7 +204,8 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
      * the run that comes back for a file that failed.
      */
     mayGo: (userId: string): Promise<boolean> => db.$transaction(async tx => {
-      if (await nothing(tx, userId)) return true;
+      // A way to be paid goes before the first file too, so someone who saved one takes the whole path.
+      if (await nothing(tx, userId) && !await tx.payoutWay.count({ where: { userId } })) return true;
       // Either answer is for good, so nobody may come back after it, not even by a sign-in that began while the 14 days still
       // ran. The purge holds the request before the ledger, and so does this.
       const request = await tx.deletionRequest.findFirst({ where: { userId, cancelledAt: null, purgedAt: null }, select: { id: true, requestedAt: true, purgeAfter: true } });
