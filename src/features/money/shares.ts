@@ -12,7 +12,7 @@ export interface WantedShare {
 /**
  * `person`: someone can't be added. It never says who or why, so it tells nobody that they were blocked, or that an account is on
  * hold. `open`: the open ask or the agreed shares aren't the ones the asker knew of. `missing`: the asker makes no games. `leaving`:
- * someone who shares is closing their account, so nobody can get their yes. `wait`: someone said no less than 7 days ago. `fresh`:
+ * someone who shares is closing their account, so nobody can get their yes. `wait`: someone said no and can't be asked again yet. `fresh`:
  * too many new people in one day.
  */
 export type AskProblem = SplitProblem | "person" | "open" | "missing" | "leaving" | "wait" | "fresh";
@@ -29,7 +29,7 @@ export type ShareReply = (typeof REPLIES)[number];
 export const isShareReply = (said: unknown): said is ShareReply => (REPLIES as readonly unknown[]).includes(said);
 /**
  * Where the ask is after a press. `over`: it had ended. `changed`: someone answered since the asker looked. `wait`: someone said no
- * less than 7 days ago. `stuck`: someone in it is closing their account. The last four change nothing.
+ * and can't be asked again yet. `stuck`: someone in it is closing their account. The last four change nothing.
  */
 export type ShareAskNow = "open" | "agreed" | "taken_back" | "missing" | "over" | "changed" | "wait" | "stuck";
 
@@ -37,6 +37,7 @@ export type ShareAskNow = "open" | "agreed" | "taken_back" | "missing" | "over" 
  * The UTC day the live Privacy page first said `Who shares your studio's money`, as "2027-01-31". Null until it does, and that is the
  * one gate for asking, the public page and the line itself. Set it only with the owner's yes, in the commit that moves
  * `PRIVACY_CHANGED` to that day and `OWNER_READ` to the time of the yes. A test holds them together.
+ * The line says "who said yes", and a no is kept for up to 8 days too. So it has to say that first, and the owner reads it before this has a day.
  */
 export const SHARES_SINCE: string | null = null;
 /**

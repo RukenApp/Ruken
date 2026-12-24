@@ -179,12 +179,20 @@ describe("asking", () => {
     expect(await ask(stranger, { [stranger]: 60, [other]: 40 })).toEqual({ asked: expect.any(String) });
   });
 
-  it("asks someone who shares already no sooner after their no", async () => {
+  it("asks someone who shares already again from the next day, so one no doesn't hold the shares still", async () => {
     const studio = await maker(), other = await person();
     await agreed(studio, { [studio]: 60, [other]: 40 });
     const id = await asked(studio, { [studio]: 100 });
     await says(id, other, "no");
-    expect(await ask(studio, { [studio]: 90, [other]: 10 }, noon(), id)).toMatchObject({ problem: "wait", from: "2027-03-18" });
+    const last = new TestClock("2027-03-11T05:59:59Z"), next = new TestClock("2027-03-11T06:00:00Z");
+    expect(await ask(studio, { [studio]: 90, [other]: 10 }, last, id)).toMatchObject({ problem: "wait", from: "2027-03-11" });
+    expect((await asRequest(db, () => shareAskFor(id, studio, last)))?.again).toBe("2027-03-11");
+    expect([await says(id, studio, "again", last), await says(id, studio, "again", next)]).toEqual(["wait", "open"]);
+    // Someone new who says no with them still has their 7 days.
+    const third = await person(), both = await asked(studio, { [studio]: 50, [other]: 30, [third]: 20 }, next, id);
+    for (const who of [other, third]) await says(both, who, "no", next);
+    const after = new TestClock("2027-03-12T12:00:00Z"), without = await asked(studio, { [studio]: 90, [other]: 10 }, after, both);
+    expect(await ask(studio, { [studio]: 70, [other]: 10, [third]: 20 }, after, without)).toMatchObject({ problem: "wait", names: ["Page of " + third], from: "2027-03-19" });
   });
 
   it("asks 5 new people a day at most, over all of the day's asks", async () => {
@@ -361,15 +369,21 @@ describe("answering", () => {
     expect(await says(id, third, "yes")).toBe("agreed");
   });
 
-  it("keeps who was asked for 9 days after a take-back, and who agreed for good", async () => {
-    const [studio, other] = [await maker(), await person()], old = await agreed(studio, { [studio]: 60, [other]: 40 }), id = await asked(studio, { [studio]: 70, [other]: 30 });
+  it("keeps who was asked only while it counts after a take-back, and who agreed for good", async () => {
+    const studio = await maker(), [other, third] = [await person(), await person()], old = await agreed(studio, { [studio]: 60, [other]: 40 }), id = await asked(studio, { [studio]: 50, [other]: 30, [third]: 20 });
+    await says(id, third, "no");
     await says(id, studio, "take_back");
     const forget = (clock: TestClock) => asRequest(db, () => forgetAsks(clock));
-    await forget(new TestClock("2027-03-19T12:00:00Z"));
-    expect(await answers(id)).toEqual({ [studio]: "yes", [other]: null });
+    // The day of the ask counts who was asked, and the 7 days after a no count that no.
+    await forget(new TestClock("2027-03-11T05:59:59Z"));
+    expect(await answers(id)).toEqual({ [studio]: "yes", [other]: null, [third]: "no" });
+    await forget(new TestClock("2027-03-11T06:00:00Z"));
+    expect(await answers(id)).toEqual({ [third]: "no" });
+    await forget(new TestClock("2027-03-18T04:59:59Z"));
+    expect(await answers(id)).toEqual({ [third]: "no" });
     // Nobody can look at them meanwhile, not even whoever asked.
     expect((await asRequest(db, () => shareAskFor(id, studio, noon())))?.people).toEqual([]);
-    await forget(new TestClock("2027-03-19T12:00:01Z"));
+    await forget(new TestClock("2027-03-18T05:00:00Z"));
     expect([await answers(id), await answers(old)]).toEqual([{}, { [studio]: "yes", [other]: "yes" }]);
   });
 

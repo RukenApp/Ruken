@@ -16,7 +16,7 @@ import { inLedger } from "./ledger.ts";
 // Asking holds the ledger's lock, as a purge does, so an ask never names someone whose purge is running. An answer holds the ask's
 // row and not the ledger's lock. So whoever ends an ask for another reason, as a purge does, locks that row before its parts.
 //
-// An ask that was taken back keeps its parts for `KEPT_DAYS`, and no reader may show them to anyone. They hold who said no and who was
+// An ask that was taken back keeps its parts for some days, and no reader may show them to anyone. They hold who said no and who was
 // asked today, which is what keeps a maker from asking someone again and again.
 
 type Reads = Prisma.TransactionClient;
@@ -26,20 +26,27 @@ const CUSTODIAN = "ruken-custodian";
 export const takeShareChange = async (userId: string, clock: Clock = systemClock) =>
   (await createRateLimiter(prisma(), clock).hit("api:money:shares:" + userId, SHARE_CHANGES)).allowed;
 
-/** Longer than a no lasts, so no part goes while it still counts. */
-const KEPT_DAYS = 9;
-const DAY_MS = 24 * 60 * 60_000;
-/** Deletes who was asked, and what they said, in asks that were taken back long enough ago. */
-export const forgetAsks = async (clock: Clock = systemClock) =>
-  (await prisma().sharePart.deleteMany({ where: { ask: { state: "taken_back", endedAt: { lt: new Date(clock.epochMs() - KEPT_DAYS * DAY_MS) } } } })).count;
-
-/** The day the latest of these can be asked again, or null when they all can now. That is after 7 whole days, in Chicago. */
-function againFrom(noes: readonly { answer: string | null; answeredAt: Date | null }[], now: Date): Day | null {
-  const last = Math.max(...noes.map(({ answer, answeredAt }) => answer === "no" ? answeredAt!.getTime() : 0));
-  if (last <= 0) return null;
-  const from = addDays(chicagoDayOf(last), 8);
-  return from > chicagoDayOf(now.getTime()) ? from : null;
+/** How many whole days pass after a no before the same maker can ask that person again: none for someone who shares already, so one no doesn't hold everyone's shares still. */
+const QUIET_DAYS = 7;
+/**
+ * Deletes who was asked, and what they said, in asks that were taken back, as soon as it counts for nothing any more: a no after its
+ * quiet days, and the rest after the day of the ask. Someone who shares now can lose that share, so their no is kept as long.
+ */
+export async function forgetAsks(clock: Clock = systemClock): Promise<number> {
+  const today = chicagoDayOf(clock.epochMs()), ended = { state: "taken_back" } as const;
+  return (await prisma().sharePart.deleteMany({ where: { OR: [
+    { answer: "no", answeredAt: { lt: startOf(addDays(today, -QUIET_DAYS)) }, ask: ended },
+    { OR: [{ answer: null }, { answer: "yes" }], ask: { ...ended, askedAt: { lt: startOf(today) } } },
+  ] } })).count;
 }
+
+/** The day all of these can be asked again, in Chicago, or null when they can now. `sharing` are those who share the studio's money already. */
+function againFrom(parts: readonly { userId: string; answer: string | null; answeredAt: Date | null }[], sharing: readonly string[], now: Date): Day | null {
+  const from = parts.flatMap(({ userId, answer, answeredAt }) => answer === "no" ? [addDays(chicagoDayOf(answeredAt!.getTime()), sharing.includes(userId) ? 1 : QUIET_DAYS + 1)] : []).sort().at(-1);
+  return from && from > chicagoDayOf(now.getTime()) ? from : null;
+}
+/** Those who share a studio's money from next month on, which is what a new ask changes. */
+const sharersOf = async (db: Reads, makerUserId: string, now: Date) => (await splitsOf([makerUserId], db))(makerUserId, splitStarts(now.getTime())).map(({ userId }) => userId);
 
 /** Both follow each other. For a person's row, as someone else sees it. */
 const friendsWith = (userId: string) => ({ followers: { where: { followerId: userId }, select: { id: true } }, follows: { where: { makerId: userId }, select: { id: true } } }) satisfies Prisma.UserSelect;
@@ -55,7 +62,7 @@ async function sharingWith(tx: Reads, userId: string, others: readonly string[],
 
 /** Whether a block stands between the maker and someone in their ask who doesn't share the studio's money yet. Such an ask is over. */
 async function apart(tx: Reads, makerUserId: string, parts: readonly { userId: string }[], now: Date): Promise<boolean> {
-  const sharing = (await splitsOf([makerUserId], tx))(makerUserId, splitStarts(now.getTime())).map(({ userId }) => userId);
+  const sharing = await sharersOf(tx, makerUserId, now);
   const fresh = parts.map(({ userId }) => userId).filter(userId => userId !== makerUserId && !sharing.includes(userId));
   return !!await tx.personLimit.count({ where: { kind: "block", OR: [{ userId: makerUserId, otherId: { in: fresh } }, { userId: { in: fresh }, otherId: makerUserId }] } });
 }
@@ -122,9 +129,9 @@ export function askForShares(makerUserId: string, wanted: readonly WantedShare[]
     const asked = change.parts.filter(({ userId }) => userId !== makerUserId), ids = asked.map(({ userId }) => userId);
     // Only someone who shares already can be leaving: nobody else was let in above.
     if (await tx.user.count({ where: { id: { in: ids }, status: { not: "active" } } })) return { problem: "leaving" };
-    const noes = (await tx.sharePart.findMany({ where: { userId: { in: ids }, answer: "no", ask: { studioUserId: makerUserId } }, select: { answer: true, answeredAt: true, user: { select: named } } }))
-      .filter(no => againFrom([no], now));
-    const from = againFrom(noes, now);
+    const noes = (await tx.sharePart.findMany({ where: { userId: { in: ids }, answer: "no", ask: { studioUserId: makerUserId } }, select: { userId: true, answer: true, answeredAt: true, user: { select: named } } }))
+      .filter(no => againFrom([no], sharing, now));
+    const from = againFrom(noes, sharing, now);
     if (from) return { problem: "wait", names: [...called(noes.map(({ user }) => user)).values()], from };
     const fresh = new Set(asked.filter(({ had }) => !had).map(({ userId }) => userId));
     if (fresh.size) {
@@ -194,7 +201,7 @@ export async function answerShares(askId: string, userId: string, reply: ShareRe
       }
       if (isStuck(studio, parts)) return "stuck";
       if (seen && seen.join() !== parts.toSorted(bySize).map(({ answer }) => heard(answer, true)).join()) return "changed";
-      if (againFrom(parts, now)) return "wait";
+      if (againFrom(parts, await sharersOf(tx, studioUserId, now), now)) return "wait";
       await tx.sharePart.updateMany({ where: { askId, userId: { not: userId } }, data: { answer: null, answeredAt: null } });
       await tx.sharePart.updateMany({ where: { askId, userId }, data: { answer: "yes", answeredAt: now } });
       return "open";
@@ -260,7 +267,7 @@ export async function shareAskFor(askId: string, viewerId: string, clock: Clock 
   const replaced = !!split && !!await prisma().splitVersion.count({ where: { studioUserId: maker, at: { gt: split.at }, fromPeriod: { lte: from > month ? from : month } } });
   return { id: ask.id, state: ask.state, asker: names.get(maker) ?? null, handle: handleOf(ask.studio), yours, replaced, from,
     adult: isAdultOn(parts.find(({ userId }) => userId === viewerId)?.user.adultOn ?? null, clock), seen: await pageSeen(maker, clock),
-    stuck: open && isStuck(ask.studio, parts), again: open && yours ? againFrom(parts, new Date(clock.epochMs())) : null, people: parts.toSorted(bySize).map(({ userId, percent, answer }) => ({
+    stuck: open && isStuck(ask.studio, parts), again: open && yours ? againFrom(parts, [...had.keys()], new Date(clock.epochMs())) : null, people: parts.toSorted(bySize).map(({ userId, percent, answer }) => ({
     name: names.get(userId) ?? null, you: userId === viewerId, asker: userId === maker, had: had.get(userId) ?? 0, percent, says: heard(answer, yours || userId === viewerId),
   })) };
 }
