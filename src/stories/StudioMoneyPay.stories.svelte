@@ -12,7 +12,7 @@
   const toWallet = { ...how, wallet, now: "usdc" as const, next: { day: "2027-01-15", kind: "usdc" as const, last4: "eAed" } };
   const none = { ...how, state: "no-way" as const, check: "none" as const, tax: "none" as const, bank: null, now: null, next: null };
   const page = { visit, reload }, add = { ...page, network: "Base", stands: ready };
-  const tax = { state: "none" as const, where: null, day: null }, taxDone = { state: "done" as const, where: "us" as const, day: "2026-11-03" };
+  const tax = { state: "none" as const, where: null }, taxDone = { state: "done" as const, where: "us" as const };
   const said = (outcome: string) => ({ outcome, kind: "bank" as const, last4: "4410", way: "bank-1", from: "2027-01-15" });
 </script>
 

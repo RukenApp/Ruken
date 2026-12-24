@@ -87,8 +87,6 @@ export interface TaxForm {
   state: Payee["tax"];
   /** Where they last said they pay tax, which picks the form. */
   where: "us" | "other" | null;
-  /** The day it was done. */
-  day: Day | null;
 }
 
 /** What How you're paid shows its owner. Nothing here is an amount, a token or, but for the one case below, an address. */

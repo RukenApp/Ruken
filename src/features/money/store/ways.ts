@@ -39,8 +39,8 @@ export const walletOf = async (userId: string, id: string) =>
 
 /** What is known of someone's ID check and tax form. */
 export async function checksOf(userId: string) {
-  const row = await prisma().payoutPerson.findUnique({ where: { userId }, select: { check: true, tax: true, taxAt: true, taxWhere: true } });
-  return row ?? { check: "none" as const, tax: "none" as const, taxAt: null, taxWhere: null };
+  const row = await prisma().payoutPerson.findUnique({ where: { userId }, select: { check: true, tax: true, taxWhere: true } });
+  return row ?? { check: "none" as const, tax: "none" as const, taxWhere: null };
 }
 
 /**
@@ -147,9 +147,8 @@ export const keepChecks = (who: Payer, check: PersonAtProvider["check"] | null, 
   if (check) await keepCheck(tx, userId, check, now);
   if (!tax) return;
   const old = await tx.payoutPerson.findUnique({ where: { userId }, select: { tax: true } });
-  // Pay goes on while a changed form is checked. Once a form is done, only one that has to be fixed stops it. `taxAt` is the day
-  // they are shown, so an answer that says the same again doesn't move it.
-  if (old && (old.tax === tax || old.tax === "done" && tax === "none")) return;
+  // Pay goes on while a changed form is checked. Once a form is done, only one that has to be fixed stops it.
+  if (old?.tax === "done" && tax === "none") return;
   await tx.payoutPerson.upsert({ where: { userId }, create: { userId, tax, taxAt: now }, update: { tax, taxAt: now } });
 });
 

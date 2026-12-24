@@ -11,7 +11,7 @@
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import type { TaxForm } from "../../money/money.browser.ts";
-  import { ask, payday, reasonOf, type Said } from "./ask.ts";
+  import { ask, reasonOf, type Said } from "./ask.ts";
   import FormFrame from "./FormFrame.svelte";
   import SureCard from "./SureCard.svelte";
   import "../studio.css";
@@ -21,7 +21,7 @@
     form: TaxForm;
     /** For the catalogue: a done form that they change, the form that is open, and what the last press was answered. */ sample?: { change?: boolean; url?: string; said?: Said };
   } = $props();
-  const { locale } = getWords(), w = pickMoneyWords(locale), { tax } = w, MONEY: string = "/studio/money";
+  const w = pickMoneyWords(getWords().locale), { tax } = w, MONEY: string = "/studio/money";
 
   let where = $state<string>(untrack(() => form.where ?? "us")), changing = $state(untrack(() => !!sample?.change));
   let url = $state(untrack(() => sample?.url ?? "")), said = $state<Said | null>(untrack(() => sample?.said ?? null));
@@ -30,7 +30,6 @@
   let proof = "";
 
   const step = $derived(url ? "form" : form.state !== "done" ? form.state : changing ? "change" : "done");
-  const line = $derived(step !== "done" ? tax.line : form.day ? tax.doneOn(payday(form.day, locale)) + " " + tax.doneLine : tax.doneLine);
   const problem = $derived.by(() => {
     switch (said?.outcome) {
       case undefined: return "";
@@ -85,8 +84,8 @@
 <section class="studio rk-solid" data-tax={step} data-state={busy ? "busy" : problem ? "failed" : "ready"}>
   <a href={resolve(MONEY)}><Icon name="back" />{w.title}</a>
   <div class="group">
-    <h1 bind:this={heading} tabindex="-1">{tax.title}</h1>
-    <p class="hint">{line}</p>
+    <h1 bind:this={heading} tabindex="-1">{step === "done" ? tax.done : tax.title}</h1>
+    <p class="hint">{step === "done" ? tax.doneLine : tax.line}</p>
   </div>
   {#if step === "form"}
     <FormFrame {url} title={tax.form} close={w.add.close} ondone={() => shut(true)} onclose={() => shut(false)} ondown={() => { url = ""; said = { outcome: "down" }; }} />

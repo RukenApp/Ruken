@@ -191,10 +191,11 @@ test("asks who they are before the tax form, sends where they pay tax, and keeps
   await expect(page.getByRole("radio", { name: "Somewhere else" })).toHaveAttribute("data-state", "on");
 });
 
-test("shows a done tax form with its day and no number, and opens it again only after Change", async ({ page }) => {
+test("shows a done tax form with where they pay tax, and opens it again only after Change", async ({ page }) => {
   await open(page, "tax form, done");
   const tax = page.locator("[data-tax]");
-  await expect(tax).toContainText("Done on November 3. If anything changed, change it here.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tax form done");
+  await expect(tax).toContainText("If anything changed, change it here.");
   await expect(tax).toContainText("The United States");
   await expect(button(page, "Open the form")).toHaveCount(0);
   await button(page, "Change").click();

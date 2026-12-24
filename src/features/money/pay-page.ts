@@ -20,8 +20,8 @@ export function paidHow(ways: readonly ShownWay[], { check, tax }: Pick<Payee, "
 
 /** How someone's tax form stands. It asks no tax company. */
 export async function taxForm(userId: string): Promise<TaxForm> {
-  const { tax, taxAt, taxWhere } = await checksOf(userId);
-  return { state: tax, where: taxWhere, day: tax === "done" && taxAt ? chicagoDayOf(taxAt.getTime()) : null };
+  const { tax, taxWhere } = await checksOf(userId);
+  return { state: tax, where: taxWhere };
 }
 
 /** Everything How you're paid says to its owner. Only they may be given it: a wallet that staff ask about is whole here. */
