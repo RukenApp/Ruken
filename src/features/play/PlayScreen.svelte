@@ -35,12 +35,12 @@
   // One note at a time, and only over a game being played: the paused card would cover it.
   let notes = $state.raw<GameNote[]>(untrack(() => sample?.note ? [sample.note] : []));
   const note = $derived(now === "playing" ? notes[0] : undefined);
-  let noting = $state(untrack(() => !!sample?.note));
-  const reports = untrack(() => reporter?.(session, next => { notes = [...notes, next]; }));
+  let PlayNote = $state.raw<typeof import("./PlayNote.svelte").default>();
+  const reports = untrack(() => reporter?.(session, next => { notes = [...notes, next]; load(); }));
 
-  function earn(code: string) {
-    noting = true;
-    reports?.earn(code);
+  /** Fetched with the first note, when the connection has just brought it. If it doesn't come, the next note asks again. */
+  function load() {
+    if (!PlayNote) void import("./PlayNote.svelte").then(file => { PlayNote = file.default; }, () => {});
   }
   function start() {
     if (loaded && !moving && now === "getting-ready") {
@@ -103,6 +103,7 @@
   }
 
   onMount(() => {
+    if (sample?.note) load();
     const connection = () => offline = !navigator.onLine;
     const screen = () => full = !!document.fullscreenElement;
     canFull = sample ? !sample.noControls : !!document.fullscreenEnabled;
@@ -149,14 +150,12 @@
   {:else if !sample && (active || now === "getting-ready")}
     {#key attempt}
       <GameFrame bind:this={frame} {frameUrl} title={game.name} paused={now === "paused"}
-        {onready} onearn={earn} onloaded={() => { loaded = true; start(); }} onfailed={fail} />
+        {onready} onearn={reports?.earn} onloaded={() => { loaded = true; start(); }} onfailed={fail} />
     {/key}
   {/if}
-  {#if noting}
-    <!-- Fetched when a game first reports something. It stands before the tab, which is drawn over it. -->
-    {#await import("./PlayNote.svelte") then { default: PlayNote }}
-      <PlayNote {note} stays={!!sample} ongone={() => { notes = notes.slice(1); }} />
-    {:catch}{/await}
+  {#if PlayNote}
+    <!-- It stands before the tab, which is drawn over it. -->
+    <PlayNote {note} stays={!!sample?.note} ongone={() => { notes = notes.slice(1); }} />
   {/if}
   {#if now === "playing"}
     <EdgeTab bind:this={tab} initial={sample?.place} dragging={sample?.dragging} onopen={open} />

@@ -1,18 +1,25 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { words } from "../../src/lib/words/en.ts";
 import { LAYOUTS } from "../support/phone.ts";
+import { waitForState } from "../support/wait.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
 const index: { entries: Record<string, StoryEntry> } = JSON.parse(readFileSync("storybook-static/index.json", "utf8"));
 const states: Record<string, string> = { ach: "achievement", "ach.anew": "new", "ach long": "achievement", xgot: "owned" };
+/** Opens a story of the play screen, and gives back its note. */
+async function open(page: Page, name: string) {
+  await page.goto(storyPath(Object.values(index.entries).find(entry => entry.title === "Play/PlayScreen" && entry.name === name)!.id));
+  return page.locator("[data-play-note]");
+}
+/** How long a note stays. */
+const STAYS_MS = 5000;
 
 for (const [name, state] of Object.entries(states)) {
   test(`Play/PlayScreen / ${name} stays at the top edge, off the middle, and takes no press and no focus`, async ({ page }) => {
-    const story = Object.values(index.entries).find(entry => entry.title === "Play/PlayScreen" && entry.name === name)!;
     for (const { viewport } of Object.values(LAYOUTS)) {
       await page.setViewportSize(viewport);
-      await page.goto(storyPath(story.id));
-      const note = page.locator("[data-play-note]");
+      const note = await open(page, name);
       await expect(note).toHaveAttribute("data-state", state);
       await storyHasSettled(page);
       const box = (await note.boundingBox())!;
@@ -34,3 +41,36 @@ for (const [name, state] of Object.entries(states)) {
     }
   });
 }
+
+test("two notes wait their turn", async ({ page }) => {
+  await page.clock.install();
+  const note = await open(page, "ach two");
+  await expect(note).toContainText("Coin keeper");
+  await expect(note).not.toContainText("Pond hopper");
+  await page.clock.fastForward(STAYS_MS);
+  await expect(note).toContainText("Pond hopper");
+  await expect(note).not.toContainText("Coin keeper");
+  await page.clock.fastForward(STAYS_MS);
+  await waitForState(note, "hidden");
+});
+
+test("a note that comes while the game is paused waits, and is read out once", async ({ page }) => {
+  await page.clock.install();
+  const note = await open(page, "ach held");
+  // Its empty line is there first, which is what makes a screen reader say what comes into it.
+  await waitForState(note, "hidden");
+  await expect(note).toHaveText("");
+  await note.evaluate(el => {
+    let said = 0;
+    new MutationObserver(changes => {
+      for (const { addedNodes } of changes) for (const added of addedNodes) if (added instanceof Element && added.matches(".line")) document.body.dataset.said = String(++said);
+    }).observe(el, { childList: true });
+  });
+  await page.clock.fastForward(STAYS_MS * 2);
+  await expect(note).toHaveText("");
+  await page.getByRole("button", { name: words.playCard.keep, exact: true }).click();
+  await expect(note).toContainText("Coin keeper");
+  await page.clock.fastForward(STAYS_MS);
+  await waitForState(note, "hidden");
+  await expect(page.locator("body")).toHaveAttribute("data-said", "1");
+});
